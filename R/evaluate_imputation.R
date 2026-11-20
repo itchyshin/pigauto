@@ -14,6 +14,12 @@
 #' For raw matrices or older prediction objects this cannot be checked; callers
 #' must ensure the cells were held out themselves.
 #'
+#' For repeated-observation predictions (\code{species_col}), baseline
+#' \code{coverage_95} is \code{NA}: species-summary SEs do not quantify
+#' record-level uncertainty. \code{evaluate(fit)} reports separately labelled
+#' conformal prediction coverage where available. Neither metric measures
+#' coverage of downstream Rubin-pooled coefficient confidence intervals.
+#'
 #' **Metrics by trait type:**
 #' \describe{
 #'   \item{continuous}{RMSE on the latent scale, Pearson r, and

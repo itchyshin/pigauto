@@ -751,7 +751,8 @@ for the regimes and criteria.
 With `draws_method = "auto"`, `multi_impute()` selects posterior draws
 when every trait is continuous and you supply no `covariates`, `species_col`,
 or `multi_proportion_groups`. If one of those route-selection conditions is
-not met, it selects conformal draws. This selection does not guarantee that
+not met, it stops with an explanatory error. Diagnostic draws require explicit
+selection. Eligibility does not guarantee that
 the posterior run can proceed: it errors if there are no missing cells or if
 a trait has fewer than two observed values.
 

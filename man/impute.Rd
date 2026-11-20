@@ -58,7 +58,12 @@ See the \strong{Trait type auto-detection} section below.}
 
 \item{species_col}{character. Name of the column in \code{traits} that
 identifies species.  When supplied, multiple observations per species
-are supported.  Default \code{NULL} uses row names (one row per species).}
+are supported. Default \code{NULL} uses row names (one row per species).
+Numeric observation-level SEs are unavailable in this mode: prediction
+\code{se}, \code{se_latent}, and baseline \code{coverage_95} are
+\code{NA}; binary/categorical uncertainty scores are retained.
+Conformal prediction bounds remain diagnostic and are not confidence
+intervals for downstream coefficients. See \code{\link{multi_impute}}.}
 
 \item{trait_types}{named character vector overriding the auto-detected
 type for specific trait columns, e.g.

@@ -126,6 +126,8 @@ per latent trait column. Returned when \code{return_se = TRUE} for
 current trait-map fits; otherwise \code{NULL}. Binary and categorical
 entries are \code{NA}; for \code{zi_count}, only the magnitude
 column has a summary.}
+\item{se_note}{Explanation of unavailable observation-level uncertainty
+for repeated-observation fits; otherwise \code{NULL}.}
 \item{probabilities}{Named list. Binary traits: numeric probability
 vector; categorical traits: n x K class-probability matrix;
 zi_count traits: probability of nonzero. A single-run
@@ -285,6 +287,15 @@ For fits with a \code{trait_map}, \code{pred$se} is an
 Its construction also depends on \code{n_imputations}. It is not a
 uniformly Gaussian standard error, a calibrated total predictive SD, or
 an input to Rubin pooling.
+
+With \code{species_col} (repeated observations), numeric \code{se}
+entries and all \code{se_latent} entries are \code{NA}, for both single
+and multiple diagnostic draws. Species-summary SEs omit within-species
+variation and uncertainty in estimated species means. They cannot be used
+as record-level predictive SDs, including for wholly unobserved species.
+Binary/categorical probability-based uncertainty scores are retained.
+\code{se_note} explains this limitation. Conformal bounds remain available
+as prediction diagnostics subject to their calibration assumptions.
 
 \ifelse{html}{\out{
 <table>

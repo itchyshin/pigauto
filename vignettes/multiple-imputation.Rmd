@@ -77,15 +77,16 @@ different requirements.
 
 `multi_impute()` offers three ways to draw the missing cells. The default,
 `draws_method = "auto"`, uses `"posterior"` when the trait types and supplied
-arguments fit that method (below). If they do not, it falls back to
-`"conformal"` with a message explaining why. Inputs that cannot be imputed,
-such as data with no missing cells or fewer than two observed values for a
-trait, produce an error instead of a fallback.
+arguments fit that method (below). If they do not, it stops with the reason;
+it does not substitute prediction diagnostics for requested MI. Select
+`"conformal"` or `"mc_dropout"` explicitly only for diagnostic work. Inputs
+with no missing cells or fewer than two observed values for a trait also
+produce an error.
 
 | `draws_method` | What these draws provide | Can the software fit and combine them? |
 |---|---|---|
 | `"posterior"` | Posterior draws for eligible continuous traits; inferential validity is not established | Yes; software does not check whether your analysis formula meets the conditions below |
-| `"conformal"` (`"auto"` fallback) | Show spread around point predictions for exploration; not for downstream inference | No; `with_imputations()` rejects these draws |
+| `"conformal"` (explicit opt-in) | Show spread around point predictions for exploration; not for downstream inference | No; `with_imputations()` rejects these draws |
 | `"mc_dropout"` | Show spread around point predictions for exploration; not for downstream inference | No; `with_imputations()` rejects these draws |
 
 The conformal and MC-dropout draws perturb each missing cell around a point
@@ -194,6 +195,58 @@ uncertainty. See the [documented conditions for
 `multi_impute_analysis()`](../reference/multi_impute_analysis.html). This
 experimental route does not validate the posterior-draw route described
 above.
+
+## Which SE or interval do you need?
+
+There are two different targets. For a missing trait value, eligible posterior
+imputation returns `mi$se` (posterior predictive SD) and
+`mi$posterior$cell_interval` (posterior predictive quantiles). These describe
+uncertainty in that missing value; they are not SEs or confidence intervals
+for a regression coefficient. Do not divide the predictive SD by `sqrt(m)`:
+more imputations reduce Monte Carlo error, not the uncertainty in the missing
+measurement.
+
+For a downstream fixed-effect coefficient, fit the same analysis to every
+eligible completed dataset using `with_imputations()`, then use `pool_mi()`.
+Its `std.error`, `conf.low`, and `conf.high` combine the within-analysis
+sampling variance with the between-imputation variance. Conformal prediction
+bounds do not enter this calculation. Correct pooling still requires a
+suitable imputation model and analysis; the validation limits above apply.
+
+### Repeated observations within species
+
+With `species_col`, `impute()` predicts records using species summaries and,
+where enabled, observation-level covariate refinement. The species-summary
+SE does not include within-species variation or uncertainty in the estimated
+species mean. Numeric `prediction$se`, all `prediction$se_latent` entries,
+and baseline `evaluation$coverage_95` are therefore `NA`. This applies even
+to species with no observed value of a trait. Binary and categorical
+probability-based uncertainty scores are retained. Conformal bounds and
+`evaluate(result$fit)` remain prediction diagnostics; good average coverage
+does not establish coverage in each species or research group.
+
+The posterior sampler in `multi_impute()` does **not** support repeated
+observations or user covariates. `draws_method = "auto"` now stops for these
+inputs. Explicit conformal or MC-dropout draws cannot be pooled, and
+increasing their number does not repair the missing uncertainty components.
+Conformal diagnostic draws also stop if a required numeric conformal score
+is unavailable, rather than substituting a zero observation-level scale.
+
+For inference on record-level data, use a model that represents the
+observation hierarchy, covariates, and phylogenetic dependence required by
+your analysis. If missing traits are outcomes only, a suitable model can
+often be fitted to the observed outcomes under an ignorable missingness
+assumption, with predictions for missing records drawn afterwards. Missing
+predictors require a compatible joint model or a suitable multilevel MI
+method. Each completed dataset must retain within-species variation as
+well as uncertainty in species effects and model parameters. Simply adding
+independent noise around species means is insufficient.
+
+`multi_impute_analysis(model = "lmer")` is an existing **non-phylogenetic**
+option only for its narrow contract: one incomplete continuous predictor,
+fully observed outcome and other variables, and an additive Gaussian model
+with one random intercept. It is not a general replacement for a
+multivariate phylogenetic model of the six incomplete traits in issue #315.
 
 ## Impute
 
