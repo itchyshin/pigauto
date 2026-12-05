@@ -336,12 +336,12 @@ test_that("automatic multiple-imputation route resolves without sampling", {
       log_transform = TRUE, covariates = covariates, verbose = FALSE))
   }
   expect_identical(route("continuous"), "posterior")
-  expect_identical(route(c("continuous", "binary")), "conformal")
-  expect_identical(route("continuous", species_col = "species"), "conformal")
-  expect_identical(route("continuous", covariates = matrix(1)), "conformal")
-  expect_identical(route(c("comp_a", "comp_b", "comp_c"),
+  expect_error(route(c("continuous", "binary")), "No diagnostic fallback")
+  expect_error(route("continuous", species_col = "species"), "species_col")
+  expect_error(route("continuous", covariates = matrix(1)), "covariates")
+  expect_error(route(c("comp_a", "comp_b", "comp_c"),
                          multi_proportion_groups = list(comp =
-                           c("comp_a", "comp_b", "comp_c"))), "conformal")
+                           c("comp_a", "comp_b", "comp_c"))), "multi_proportion_groups")
 })
 
 test_that("multi_impute actually dispatches the automatic route", {
@@ -365,7 +365,7 @@ test_that("multi_impute actually dispatches the automatic route", {
   expect_identical(reached, "posterior")
   expect_error(multi_impute(fx$traits[, c("continuous", "binary"), drop = FALSE],
                             fx$tree, m = 2L, verbose = FALSE,
-                            gnn = TRUE,
+                            draws_method = "conformal", gnn = TRUE,
                             lambda_mode = "fixed_1",
                             predict_method = "per_column",
                             joint_solver = "inhouse"),
@@ -386,15 +386,14 @@ test_that("multi_impute actually dispatches the automatic route", {
   expect_identical(seen$lambda_mode, "fixed_1")
 })
 
-test_that("automatic conformal fallback warns users and remains diagnostic", {
+test_that("automatic MI refusal leaves diagnostic draws as explicit opt-in", {
   fx <- cran_defaults_fixture(n = 12L, seed = 1115L)
-  expect_message(
-    mi <- suppressWarnings(multi_impute(
-      fx$traits[, c("continuous", "binary"), drop = FALSE], fx$tree,
-      m = 2L, epochs = 1L, verbose = FALSE, seed = 1115L
-    )),
-    "draws_method = \\\"auto\\\": using \\\"conformal\\\" because some traits are not continuous"
-  )
+  d <- fx$traits[, c("continuous", "binary"), drop = FALSE]
+  expect_error(multi_impute(d, fx$tree, m = 2L, verbose = FALSE),
+               "No diagnostic fallback")
+  mi <- suppressWarnings(multi_impute(
+    d, fx$tree, m = 2L, draws_method = "conformal",
+    epochs = 1L, verbose = FALSE, seed = 1115L))
   expect_s3_class(mi, "pigauto_diagnostic_mi")
   expect_identical(mi$draws_method, "conformal")
   expect_identical(mi$mi_workflow, "pigauto_diagnostic_mi")

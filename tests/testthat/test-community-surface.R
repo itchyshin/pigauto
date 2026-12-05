@@ -32,8 +32,8 @@ test_that("canonical novice journey is present in the public sources", {
     'traits <- read_traits("traits.csv", species_col = "species")',
     'tree <- read_tree("tree.nwk")',
     'check_pigauto(traits, tree, species_col = "Species_Key")',
-    'mi <- multi_impute(traits, tree, species_col = "Species_Key", m = 20)',
-    "datasets <- get_imputed_datasets(mi)", "pigauto_report(mi$fit)"
+    'result <- impute(traits, tree, species_col = "Species_Key")',
+    "completed <- completed_data(result)", "pigauto_report(result$fit)"
   ), grepl, logical(1), x = readme, fixed = TRUE)), info = "README.md")
   expect_true(all(vapply(c(
     'traits <- read_traits("traits.csv", species_col = "species")',

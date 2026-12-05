@@ -101,31 +101,19 @@ tree   <- tree300
 # Check the traits and tree match and are ready to impute
 check_pigauto(traits, tree, species_col = "Species_Key")
 
-# Fill in missing trait values m times, using the tree and the other
-# traits, to inspect variation among completed datasets
-mi <- multi_impute(traits, tree, species_col = "Species_Key", m = 20)
-
-# Extract all m datasets. Before fitting downstream models, check the
-# draw method and inference limitations described below.
-datasets <- get_imputed_datasets(mi)
-
-# Write an HTML report on the fitted imputation model behind the
-# datasets (mi$fit): how well it predicted each trait on held-out data
-pigauto_report(mi$fit)
+# Obtain a point completion and inspect held-out prediction diagnostics
+result <- impute(traits, tree, species_col = "Species_Key")
+completed <- completed_data(result)
+pigauto_report(result$fit)
 ```
 
-Inspect the route used for these datasets:
-
-```r
-mi$draws_method
-# "conformal" for this example
-```
-
-Here the data contain mixed trait types, so the returned datasets are
-prediction diagnostics. Compare them to see how the sampled missing values
-vary; `with_imputations()` and `pool_mi()` refuse these draws for downstream
-inference. Increasing `m` supplies more draws from the same procedure; it
-does not make that procedure suitable for inference.
+This example handles mixed trait types. The completed table is useful for
+exploration; do not treat its filled values as measured data in a downstream
+analysis. For coefficient SEs and confidence intervals, use eligible posterior
+or analysis-aware imputations, fit each completed dataset, and pool the
+estimates as described in the [MI guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html).
+Repeated-observation data need a suitable multilevel imputation model; the
+current posterior route does not support them.
 
 For your own files with one row per species, `read_traits()` moves the
 species column into row names. Check and impute those data without a
@@ -138,8 +126,9 @@ check_pigauto(traits, tree)
 result <- impute(traits, tree)
 ```
 
-For several completed tables, use `multi_impute(traits, tree, m = 20)` and
-inspect its `draws_method` as described below. A posterior result does not
+For eligible continuous traits, use `multi_impute(traits, tree, m = 20)` and
+inspect its convergence and model compatibility as described below. Unsupported
+inputs now stop rather than returning diagnostic completions. A posterior result does not
 contain a fitted prediction model in `mi$fit`; use an `impute()` result for
 the prediction report in that case.
 
@@ -151,7 +140,8 @@ the prediction report in that case.
 | Check species names, trait types and missing values | `check_pigauto(traits, tree)` | An input-check report; no imputation model is fitted. |
 | Inspect where values are missing | `preprocess_traits()`, then `plot_missingness()` | Trait summaries, matrices, tree-ordered rows or co-missingness fractions. |
 | Obtain one point completion for reporting or exploration | `impute()`, then `completed_data(result)` | One table with observed values preserved and modeled missing cells filled. |
-| Inspect variation across several completed tables | `multi_impute(m = 20)`, then `get_imputed_datasets(mi)` | A list of 20 tables. Check `mi$draws_method` and the restrictions below before fitting analyses. |
+| Generate eligible posterior imputations | `multi_impute(m = 20)`, then `get_imputed_datasets(mi)` | A list of 20 tables. Check convergence, analysis compatibility and the restrictions below. |
+| Explore diagnostic completions only | `multi_impute(draws_method = "conformal")` or `"mc_dropout"` | Explicit prediction diagnostics; not accepted for downstream inference. |
 | Check predictions against hidden known values | `evaluate(fit)` or `cross_validate()`; `pigauto_report(fit)` for an HTML report | Held-out metrics. For lower-level scoring, use `predict(fit, evaluation = TRUE)`. |
 
 | Fit an analysis separately to eligible imputations and combine fixed-effect estimates | `with_imputations()` then `pool_mi()` | A pooled analysis under the documented conditions, not certification that the imputation model suits your analysis. |
@@ -172,7 +162,8 @@ an explicit record of how their missing values were drawn.
 For `multi_impute()`, the default `draws_method = "auto"` selects
 `"posterior"` only for all-continuous traits with one row per species,
 species names in the row names (`species_col = NULL`), and no covariates or
-compositional groups. Otherwise it selects `"conformal"` and explains why.
+compositional groups. Otherwise it stops and explains which requirement is
+not met. Prediction-diagnostic draws require explicit selection.
 
 - **`"conformal"` or `"mc_dropout"`:** use the outputs for prediction
   diagnostics. Do not fit and pool downstream analyses from these draws.

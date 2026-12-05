@@ -411,6 +411,8 @@ fit_pigauto <- function(
   # (see fit_baseline()'s identical comment for why order matters here but
   # reassignment afterwards does not).
   predict_method_explicit <- !missing(predict_method)
+  if (!is.null(seed)) withr::local_preserve_seed()
+
   conformal_method    <- match.arg(conformal_method)
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)

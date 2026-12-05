@@ -45,13 +45,12 @@ missing cells. One of:
 \item{\code{"auto"}}{(default; previously \code{"conformal"}) Use \code{"posterior"} when
 the data fit its requirements (every trait continuous, one row per
 species, no \code{covariates}, no \code{multi_proportion_groups}); otherwise
-use \code{"conformal"} and print a message saying why and that the draws
-cannot be pooled. The chosen method is stored in
-\code{result$draws_method}. To get the previous default, set
-\code{draws_method = "conformal"}.}
-\item{\code{"conformal"}}{Use this method when \code{"auto"} falls back
-because the posterior sampler's requirements are not met, or when
-explicitly requested. Run the model once, then sample each
+stop with the unsupported-input reason. Diagnostic draws are never
+substituted automatically. The chosen method is stored in
+\code{result$draws_method}. For prediction diagnostics only, explicitly set
+\code{draws_method = "conformal"} or \code{"mc_dropout"}.}
+\item{\code{"conformal"}}{Explicit opt-in for prediction diagnostics only.
+Run the model once, then sample each
 originally-missing cell from a Normal distribution centred on the
 point estimate with SD = conformal_score / 1.96. Converting a
 split-conformal residual quantile to a Normal scale is a heuristic;
@@ -64,7 +63,10 @@ log-transformed continuous traits, log1p-transformed counts, and
 logit-transformed proportions, \code{pred$se} is reported on the original
 scale, but the draw is made on the transformed scale. Pigauto does
 not fully convert \code{pred$se} between these scales, so diagnostic draw
-spread may be too wide or too narrow. Fitted point predictions are
+spread may be too wide or too narrow. With repeated observations,
+unavailable observation-level scales are never replaced with zero:
+a missing conformal score for a numeric trait stops diagnostic draws.
+Fitted point predictions are
 unchanged. Binary and
 categorical traits use Bernoulli /
 categorical draws from predicted probabilities.}
@@ -390,8 +392,9 @@ analysis-aware backend,
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, covers its own documented narrow regime.
 
 With the default \code{draws_method = "auto"}, eligible continuous-trait data
-use posterior draws; other inputs use conformal prediction-diagnostic
-draws. Check \code{result$draws_method} before downstream fitting.
+use posterior draws; unsupported inputs produce an error explaining why.
+Conformal and MC-dropout diagnostics require explicit selection. Check
+\code{result$draws_method} before downstream fitting.
 
 The conformal and MC-dropout draws do not condition on a declared
 substantive analysis model.

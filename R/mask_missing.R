@@ -108,6 +108,8 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
                                               "MAR_phylo", "MNAR"),
                                 mechanism_args = list(),
                                 tree = NULL) {
+  if (!is.null(seed)) withr::local_preserve_seed()
+
   mechanism <- match.arg(mechanism)
   if (!is.matrix(X)) stop("'X' must be a matrix.")
   if (missing_frac <= 0 || missing_frac >= 1)

@@ -41,7 +41,10 @@ simulate_non_bm <- function(tree, n_traits = 4,
                             shift_magnitude = 2.0, seed = NULL) {
 
   scenario <- match.arg(scenario)
-  if (!is.null(seed)) set.seed(seed)
+  if (!is.null(seed)) {
+    withr::local_preserve_seed()
+    set.seed(seed)
+  }
 
   n <- length(tree$tip.label)
   sp <- tree$tip.label

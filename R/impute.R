@@ -25,7 +25,13 @@
 #'   scales the dimension to tree size; an integer overrides that choice.
 #' @param species_col character. Name of the column in \code{traits} that
 #'   identifies species.  When supplied, multiple observations per species
-#'   are supported.  Default \code{NULL} uses row names (one row per species).
+#'   are supported. Default \code{NULL} uses row names (one row per species).
+#'   Numeric observation-level SEs are unavailable in this mode: prediction
+#'   \code{se}, \code{se_latent}, and baseline \code{coverage_95} are
+#'   \code{NA}; binary/categorical uncertainty scores are retained.
+#'   Conformal prediction bounds remain diagnostic and are not confidence
+#'   intervals for downstream coefficients. See \code{\link{multi_impute}}.
+
 #' @param trait_types named character vector overriding the auto-detected
 #'   type for specific trait columns, e.g.
 #'   \code{c(Survival = "proportion", Parasites = "zi_count")}. Required for
@@ -99,7 +105,7 @@
 #' @param verbose logical. Print progress (default \code{TRUE}).
 #' @param seed optional integer. When supplied, makes the stochastic fitting
 #'   and prediction steps reproducible; the default \code{NULL} uses the
-#'   current RNG stream. Predictions can vary between seeds; a fixed seed
+#'   current RNG stream. An explicit seed preserves the caller's R RNG state. Predictions can vary between seeds; a fixed seed
 #'   supports reproducibility, not a measure of predictive uncertainty.
 #' @param multi_obs_aggregation character. How to aggregate multiple
 #'   observations per species before a joint baseline.  \code{"hard"}
@@ -486,6 +492,8 @@ impute <- function(traits, tree, species_col = NULL,
                    ..., ordinal_levels = NULL) {
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method.
   predict_method_explicit <- !missing(predict_method)
+  if (!is.null(seed)) withr::local_preserve_seed()
+
   multi_obs_aggregation <- match.arg(multi_obs_aggregation)
   pool_method <- match.arg(pool_method)
   lambda_mode <- match.arg(lambda_mode)
@@ -933,6 +941,10 @@ print.pigauto_result <- function(x, ...) {
         }
       }
     }
+  }
+
+  if (!is.null(x$prediction$se_note)) {
+    cat("  Uncertainty: ", x$prediction$se_note, "\n", sep = "")
   }
 
   # Evaluation metrics (held-out test set)
