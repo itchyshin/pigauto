@@ -105,6 +105,8 @@ simulate_benchmark <- function(
     gnn        = TRUE,
     ...
 ) {
+  if (!is.null(seed)) withr::local_preserve_seed()
+
   all_scenarios <- c("BM", "OU", "regime_shift", "nonlinear", "mixed")
   scenarios <- match.arg(scenarios, all_scenarios, several.ok = TRUE)
 

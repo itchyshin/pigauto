@@ -85,6 +85,8 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
                            epochs = 500L, verbose = TRUE,
                            holdout = c("cell", "species", "clade"), ...) {
   holdout <- match.arg(holdout)
+  if (!is.null(seeds)) withr::local_preserve_seed()
+
   if (!inherits(data, "pigauto_data")) {
     stop("'data' must be a pigauto_data object (output of preprocess_traits).")
   }

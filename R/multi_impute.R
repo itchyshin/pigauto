@@ -606,6 +606,8 @@ multi_impute <- function(traits, tree, m = 100L,
                          if (!missing(epochs)) "epochs",
                          if (!missing(missing_frac)) "missing_frac",
                          if (!missing(lambda_mode)) "lambda_mode")
+  if (!is.null(seed)) withr::local_preserve_seed()
+
   draws_method <- match.arg(draws_method)
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,

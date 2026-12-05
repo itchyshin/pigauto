@@ -142,7 +142,7 @@ Must be a positive integer.}
 
 \item{seed}{optional integer. When supplied, makes the stochastic fitting
 and prediction steps reproducible; the default \code{NULL} uses the
-current RNG stream. Predictions can vary between seeds; a fixed seed
+current RNG stream. An explicit seed preserves the caller's R RNG state. Predictions can vary between seeds; a fixed seed
 supports reproducibility, not a measure of predictive uncertainty.}
 
 \item{multi_obs_aggregation}{character. How to aggregate multiple
