@@ -247,8 +247,8 @@ test_that("multi_impute(gnn = FALSE) works with both draw methods", {
   skip_on_cran()
   fx <- make_gnn_off_fixture()
 
-  mi <- multi_impute(fx$df, fx$tree, m = 3L, gnn = FALSE, verbose = FALSE,
-                      seed = 5L)
+  mi <- multi_impute(fx$df, fx$tree, m = 3L, gnn = FALSE,
+                      draws_method = "conformal", verbose = FALSE, seed = 5L)
   expect_s3_class(mi, "pigauto_mi")
   expect_length(mi$datasets, 3L)
 
