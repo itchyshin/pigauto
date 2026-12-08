@@ -191,6 +191,79 @@ and [paired summary table](https://github.com/itchyshin/pigauto/blob/main/script
 give the scenario criteria, paired uncertainty, gate behaviour, and
 reproducibility records.
 
+## Comparing the baseline and GNN on amphibian CTmax
+
+In the standard-condition holdouts shared in
+[issue #260](https://github.com/itchyshin/pigauto/issues/260#issuecomment-7488995169),
+the mean of three GNN fits had lower point prediction error than the baseline.
+The GNN fits used pigauto 0.11.0. The baseline was refitted after the
+covariate lambda fix, so this saved-prediction comparison mixes versions.
+
+| Held-out group | Measurements | Refitted baseline RMSE | Three-seed GNN mean RMSE |
+|:--|--:|--:|--:|
+| All measurements | 375 | 2.16 | 1.58 |
+| Excluding the eastern newt | 274 | 2.05 | 1.61 |
+| Species with no CTmax left in training | 53 | 1.52 | 1.09 |
+
+Errors are in degrees Celsius. Giving every species equal weight, overall
+RMSE was 2.16 for the baseline and 1.76 for the GNN mean. The GNN mean reduced
+mean squared error for 12 of the 16 species with no CTmax left in training,
+but individual seeds in that group ranged from 1.18 to 2.16 degrees Celsius
+in measurement-weighted RMSE. In a separate set of row holdouts on the same
+dataset, the baseline had lower RMSE than either three-seed mean for 237
+species whose only CTmax measurement was hidden
+([PR #283](https://github.com/itchyshin/pigauto/pull/283)). Method rankings
+can depend on which species and measurements are held out.
+
+Choose the holdout to match the prediction task. To fill gaps in measured
+species, withhold some rows and check that each scored species retains at
+least one observed CTmax value. To predict for species without measurements,
+withhold **all** CTmax values for selected species. In either case, retain
+only predictors that would be available at prediction time. Fix the holdouts
+and seeds before fitting. Compare the methods on identical held-out rows.
+
+This code scores one fold. Here `traits` has columns `species` and
+`CTmax`, `tree` contains the matching species, `covariates` is a complete
+row-aligned data frame, and `hidden` contains the integer row indices of
+observed CTmax values to withhold. Repeat on the other folds with both
+methods fitted on the same package version.
+
+```{r ctmax-workflow, eval=FALSE}
+observed <- traits$CTmax[hidden]
+training <- traits
+training$CTmax[hidden] <- NA_real_
+
+fit_once <- function(gnn, seed) {
+  result <- pigauto::impute(
+    training, tree, species_col = "species", covariates = covariates,
+    log_transform = FALSE, gnn = gnn, seed = seed, verbose = FALSE
+  )
+  result$completed$CTmax[hidden]
+}
+
+baseline <- fit_once(FALSE, 51000L)
+gnn_runs <- vapply(51001:51003, function(seed) fit_once(TRUE, seed),
+                   numeric(length(hidden)))
+stopifnot(all(is.finite(observed)), all(is.finite(baseline)),
+          all(is.finite(gnn_runs)))
+predictions <- cbind(baseline = baseline, gnn_mean = rowMeans(gnn_runs))
+squared_error <- (predictions - observed)^2
+species_mse <- rowsum(squared_error, traits$species[hidden]) /
+  as.vector(rowsum(rep.int(1, length(hidden)), traits$species[hidden]))
+rbind(by_measurement = sqrt(colMeans(squared_error)),
+      by_species = sqrt(colMeans(species_mse)))
+
+seed_range <- apply(gnn_runs, 1L, function(x) diff(range(x)))
+summary(seed_range)
+```
+
+Use the point prediction errors and fit times to decide whether the GNN is
+worth the additional computation for your task. If you use validation folds
+to choose a method and want an estimate of its performance after selection,
+score it on separate holdouts. The spread across fits measures seed
+sensitivity. It does not estimate a prediction interval or provide multiple
+imputations for downstream inference.
+
 ## Inferential results
 
 The assessment used prespecified bands for nominal 95% coverage, reported
