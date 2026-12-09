@@ -193,27 +193,60 @@ reproducibility records.
 
 ## Comparing the baseline and GNN on amphibian CTmax
 
-In the standard-condition holdouts shared in
-[issue #260](https://github.com/itchyshin/pigauto/issues/260#issuecomment-7488995169),
-the mean of three GNN fits had lower point prediction error than the baseline.
-The GNN fits used pigauto 0.11.0. The baseline was refitted after the
-covariate lambda fix, so this saved-prediction comparison mixes versions.
+The amphibian CTmax data used in
+[issue #260](https://github.com/itchyshin/pigauto/issues/260) contain 2,661
+experimental measurements from 524 species. Patrice Pottier's earlier
+comparison gave 2.16 °C RMSE for a refitted baseline and 1.58 °C for the
+average of three GNN predictions on 375 standard-condition holdouts.
+Those fits used different Pigauto revisions.
 
-| Held-out group | Measurements | Refitted baseline RMSE | Three-seed GNN mean RMSE |
-|:--|--:|--:|--:|
-| All measurements | 375 | 2.16 | 1.58 |
-| Excluding the eastern newt | 274 | 2.05 | 1.61 |
-| Species with no CTmax left in training | 53 | 1.52 | 1.09 |
+The comparison below fits both methods at commit
+`7275f725e4f121f426290768144d2942d7e1ae9a`, with the same six predictors
+and the same holdout rows within each design. We selected 52 species
+with repeated observations using the seeded fold assignment. The
+within-species design hides the first measurement from each species.
+The whole-species design hides all 339 measurements from those same
+species. Scoring the whole-species fits on the same 52 rows shows how
+the comparison changes when the remaining measurements are also withheld.
 
-Errors are in degrees Celsius. Giving every species equal weight, overall
-RMSE was 2.16 for the baseline and 1.76 for the GNN mean. The GNN mean reduced
-mean squared error for 12 of the 16 species with no CTmax left in training,
-but individual seeds in that group ranged from 1.18 to 2.16 degrees Celsius
-in measurement-weighted RMSE. In a separate set of row holdouts on the same
-dataset, the baseline had lower RMSE than either three-seed mean for 237
-species whose only CTmax measurement was hidden
-([PR #283](https://github.com/itchyshin/pigauto/pull/283)). Method rankings
-can depend on which species and measurements are held out.
+| Holdout and scored rows | RMSE weighting | Baseline | Three-seed GNN average | Fallback |
+|:--|:--|--:|--:|--:|
+| Within species, 52 rows | Each measurement or species | 2.50 | 1.91 | 1.91 |
+| Whole species, 339 rows | Each measurement | 2.14 | 2.07 | 2.14 |
+| Whole species, 339 rows | Each species | 2.25 | 2.10 | 2.25 |
+| Whole species, same 52 rows | Each measurement or species | 2.31 | 2.09 | 2.31 |
+
+All RMSE values are in °C. For equal species weighting, first compute
+mean squared error within each species, then average those errors and
+take the square root. The fallback uses the GNN average for species
+with measurements left in training and the baseline for species
+without them. It matches the GNN average in the within-species design
+and the baseline in the whole-species design.
+
+Within species, individual GNN fits had RMSEs of 1.81 to 2.47 °C, all
+below the baseline. Across the 339 whole-species rows, individual
+fits ranged from 2.12 to 2.38 °C by measurement and from 2.18 to
+2.50 °C by species. On the shared 52 rows, individual whole-species
+fits ranged from 2.12 to 2.46 °C. Seed 51003 had higher RMSE than the
+baseline on both whole-species score sets. The median difference
+between the highest and lowest seed prediction was 0.89 °C within
+species, 1.16 °C across all whole-species rows, and 1.13 °C on the
+shared rows.
+
+On Totoro, the baseline took 1.27 seconds within species and 1.91
+seconds for whole species. Each GNN fit took 4.1 to 4.8 minutes with
+a 2,000-epoch cap. Adding the three fit times gives 13.08 minutes for
+the within-species average and 13.04 minutes for the whole-species
+average. The fallback costs the same as the method it uses for each
+of these designs. The shared-row score reuses the whole-species fits.
+
+Here the three-seed average cut RMSE by 0.60 °C within species and by
+0.07 °C across all whole-species measurements. For within-species
+imputation, that gain makes the average worth trying when the extra
+training time is acceptable. For new species, start with the baseline and
+check whether an average improves held-out predictions enough to justify
+its cost. These comparisons cover one selection of 52 repeated species
+from this dataset.
 
 Choose the holdout to match the prediction task. To fill gaps in measured
 species, withhold some rows and check that each scored species retains at
@@ -225,8 +258,9 @@ and seeds before fitting. Compare the methods on identical held-out rows.
 This code scores one fold. Here `traits` has columns `species` and
 `CTmax`, `tree` contains the matching species, `covariates` is a complete
 row-aligned data frame, and `hidden` contains the integer row indices of
-observed CTmax values to withhold. Repeat on the other folds with both
-methods fitted on the same package version.
+observed CTmax values to withhold. Fit both methods on the same package version. The benchmark scripts in
+`script/seed_validation_260/` show how to prepare the data, generate both holdouts, check row alignment,
+time the fits, and score the shared rows.
 
 ```{r ctmax-workflow, eval=FALSE}
 observed <- traits$CTmax[hidden]
@@ -236,7 +270,8 @@ training$CTmax[hidden] <- NA_real_
 fit_once <- function(gnn, seed) {
   result <- pigauto::impute(
     training, tree, species_col = "species", covariates = covariates,
-    log_transform = FALSE, gnn = gnn, seed = seed, verbose = FALSE
+    log_transform = FALSE, gnn = gnn, seed = seed, epochs = 2000L,
+    verbose = FALSE
   )
   result$completed$CTmax[hidden]
 }
@@ -246,7 +281,12 @@ gnn_runs <- vapply(51001:51003, function(seed) fit_once(TRUE, seed),
                    numeric(length(hidden)))
 stopifnot(all(is.finite(observed)), all(is.finite(baseline)),
           all(is.finite(gnn_runs)))
-predictions <- cbind(baseline = baseline, gnn_mean = rowMeans(gnn_runs))
+gnn_mean <- rowMeans(gnn_runs)
+measured_species <- training$species[!is.na(training$CTmax)]
+fallback <- ifelse(traits$species[hidden] %in% measured_species,
+                   gnn_mean, baseline)
+predictions <- cbind(baseline = baseline, gnn_mean = gnn_mean,
+                     fallback = fallback)
 squared_error <- (predictions - observed)^2
 species_mse <- rowsum(squared_error, traits$species[hidden]) /
   as.vector(rowsum(rep.int(1, length(hidden)), traits$species[hidden]))
