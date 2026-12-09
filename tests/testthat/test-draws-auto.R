@@ -1,5 +1,5 @@
 # multi_impute(draws_method = "auto"): posterior when the data fit the
-# posterior route's contract, otherwise conformal with a message.
+# posterior route's contract, otherwise an informative error.
 
 da_tree_df <- function(n = 30L, factor_col = FALSE) {
   set.seed(31L)
@@ -34,33 +34,19 @@ test_that("auto resolves to posterior for continuous-only, one-row-per-species d
     covariates = NULL, verbose = FALSE))
 })
 
-test_that("auto falls back to conformal, with a reason, when the posterior route cannot apply", {
+test_that("auto refuses unsupported inputs rather than substituting diagnostics", {
   x <- da_tree_df(factor_col = TRUE)
-  expect_message(
-    out <- pigauto:::.mi_resolve_draws_auto(
-      x$df, x$tree, species_col = NULL, trait_types = NULL,
-      multi_proportion_groups = NULL, log_transform = TRUE,
-      covariates = NULL, verbose = FALSE),
-    "not continuous \\(diet: binary\\).*refuse them")
-  expect_identical(out, "conformal")
-
-  y <- da_tree_df()
-  covs <- data.frame(t = rnorm(nrow(y$df)), row.names = rownames(y$df))
-  expect_message(
-    out <- pigauto:::.mi_resolve_draws_auto(
-      y$df, y$tree, species_col = NULL, trait_types = NULL,
-      multi_proportion_groups = NULL, log_transform = TRUE,
-      covariates = covs, verbose = FALSE),
-    "`covariates` were supplied")
-  expect_identical(out, "conformal")
-
-  expect_message(
-    out <- pigauto:::.mi_resolve_draws_auto(
-      y$df, y$tree, species_col = "sp", trait_types = NULL,
-      multi_proportion_groups = NULL, log_transform = TRUE,
-      covariates = NULL, verbose = FALSE),
-    "`species_col` was supplied")
-  expect_identical(out, "conformal")
+  auto <- function(df = x$df, species_col = NULL, covariates = NULL,
+                   groups = NULL) {
+    pigauto:::.mi_resolve_draws_auto(
+      df, x$tree, species_col = species_col, trait_types = NULL,
+      multi_proportion_groups = groups, log_transform = TRUE,
+      covariates = covariates, verbose = FALSE)
+  }
+  expect_error(auto(), "not continuous.*No diagnostic fallback")
+  expect_error(auto(covariates = data.frame(t = seq_len(30))), "covariates")
+  expect_error(auto(species_col = "species"), "species_col")
+  expect_error(auto(groups = list(g = c("mass", "wing"))), "multi_proportion_groups")
 })
 
 test_that("default multi_impute() on continuous data gives poolable posterior draws", {
@@ -78,13 +64,14 @@ test_that("default multi_impute() on continuous data gives poolable posterior dr
   expect_true(all(is.finite(pooled$estimate)))
 })
 
-test_that("default multi_impute() on mixed-type data falls back to conformal", {
-  skip_on_cran()
+test_that("mixed-type diagnostics require explicit selection and remain non-poolable", {
   x <- da_tree_df(factor_col = TRUE)
-  expect_message(
-    mi <- suppressWarnings(multi_impute(x$df, x$tree, m = 2L, gnn = FALSE,
-                                        verbose = FALSE, seed = 1)),
-    "using \"conformal\"")
+  expect_error(multi_impute(x$df, x$tree, m = 2L, verbose = FALSE),
+               "No diagnostic fallback")
+  mi <- suppressWarnings(multi_impute(
+    x$df, x$tree, m = 2L, draws_method = "conformal", gnn = FALSE,
+    verbose = FALSE, seed = 1))
   expect_identical(mi$draws_method, "conformal")
-  expect_error(with_imputations(mi, function(d) stats::lm(mass ~ wing, data = d)))
+  expect_error(with_imputations(mi, function(d) stats::lm(mass ~ wing, data = d)),
+               "diagnostic")
 })

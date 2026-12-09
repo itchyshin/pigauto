@@ -418,7 +418,7 @@ Source: `R/bm_internal.R` → `bm_impute_col()`.
 For continuous/count/ordinal/proportion traits: standard conditional-MVN formula,
 `SE = sqrt(σ² (1 - h_i))` where `h_i = diag(R_mo R_oo⁻¹ R_om)`.
 **Validity**: exact under Brownian motion; model-dependent (assumes BM is the true process).
-**Used in**: `pred$se` for these trait types (after delta-method back-transformation).
+**Used in**: `pred$se` for these trait types in single-observation mode (after delta-method back-transformation). With `species_col`, numeric `se` and all `se_latent` entries are `NA`: species-summary uncertainty omits within-species variation and uncertainty in the species mean. `coverage_95` is consequently unavailable. Do not replace these missing scales with zero or pool diagnostic draws.
 
 ### 2. Conformal prediction intervals (distribution-free, empirically calibrated)
 Source: `R/fit_helpers.R` → `compute_conformal_scores()`.
@@ -427,10 +427,10 @@ After training, on the held-out validation set: `score_j = quantile(|truth - ble
 **Used in**: `pred$conformal_lower`, `pred$conformal_upper`. These are prediction bounds for individual cells, not confidence intervals for model parameters.
 
 ### 3. Multiple-imputation draws (`multi_impute()`)
-The default `draws_method = "auto"` selects posterior draws for all-continuous traits with one row per species and no covariates or compositional groups. Otherwise it announces a fallback to conformal draws. Check `mi$draws_method` before fitting a downstream model.
-- **`"posterior"`**: Proper posterior imputations in that documented continuous-trait regime. `with_imputations()` and `pool_mi()` admit these draws for the analyses described in the help page.
+The default `draws_method = "auto"` selects posterior draws for all-continuous traits with one row per species and no covariates or compositional groups. Otherwise it stops with the unsupported-input reason; diagnostics require explicit opt-in. Check `mi$draws_method` before fitting a downstream model.
+- **`"posterior"`**: Posterior predictive imputations in the documented continuous-trait regime. Software eligibility does not establish inferential calibration; read the registered validation results. `with_imputations()` and `pool_mi()` admit these draws for the analyses described in the help page.
 - **`"conformal"`**: Prediction-diagnostic draws centred on the fitted values, using the conformal residual quantile divided by 1.96 as a Normal standard deviation when available. This conversion does not make them proper multiple imputations.
-- **`"mc_dropout"`**: Prediction-diagnostic Brownian draws combined with stochastic GNN passes when `gnn = TRUE`; with the default GNN-off fit, only the Brownian term varies. Conformal and MC-dropout draws are refused by `with_imputations()` and must not be pooled. The separate `multi_impute_analysis()` backend admits its own narrow analysis-aware regime.
+- **`"mc_dropout"`**: Prediction-diagnostic independent latent-cell Gaussian perturbations scaled by baseline SD, combined with stochastic GNN passes when `gnn = TRUE`. These are not joint Brownian posterior draws. Conformal and MC-dropout draws are refused by `with_imputations()` and must not be pooled. The separate `multi_impute_analysis()` backend admits its own narrow analysis-aware regime.
 
 ### 4. `pred$se` for discrete types — uncertainty scores, not SEs
 Binary: `min(p, 1-p)` — probability of being wrong (0 = certain, 0.5 = maximally uncertain).

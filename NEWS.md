@@ -1,3 +1,21 @@
+# pigauto 0.11.2.9000
+
+## Observation-level uncertainty and explicit MI routing
+
+- Repeated-observation predictions (`species_col`) now return `NA` for
+  numeric SEs and all latent SEs, rather than copying species-summary
+  uncertainty onto individual records. Baseline `coverage_95` is therefore
+  `NA`. Probability-based binary/categorical scores and conformal prediction
+  bounds remain available. Printed results explain the limitation (#315).
+- `multi_impute(draws_method = "auto")` now stops when posterior MI is
+  unsupported instead of returning non-poolable conformal diagnostics.
+  Diagnostic draws remain available by explicit request. For repeated
+  observations they stop when a required numeric draw scale is unavailable.
+- The MI guide separates posterior predictive intervals for missing values
+  from Rubin-pooled confidence intervals for downstream coefficients and
+  explains the current repeated-observation limitation. This release does
+  not add a repeated-observation posterior sampler.
+
 # pigauto 0.11.2
 
 ## Cross-validation by species and clade

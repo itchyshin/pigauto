@@ -632,14 +632,15 @@ test_that("multi_impute() multi-obs aligns datasets when input is shuffled", {
   # to make sure both code paths in multi_impute.R were patched.
   set.seed(20260426)
   tree <- ape::rtree(15)
-  # Two obs per species, species column SHUFFLED.
-  sp_shuffled <- sample(rep(tree$tip.label, each = 2L))
+  # Four obs per species, species column SHUFFLED. Calibration requires
+  # held-out observations; an unavailable record-level scale is not zero.
+  sp_shuffled <- sample(rep(tree$tip.label, each = 4L))
   sp_truth <- setNames(rnorm(15, mean = 5, sd = 3), tree$tip.label)
   trait_full <- sp_truth[sp_shuffled] + rnorm(length(sp_shuffled), sd = 0.05)
   df <- data.frame(species = sp_shuffled, trait = trait_full,
                     stringsAsFactors = FALSE)
 
-  # Mask one of each species's two observations.
+  # Mask one of each species's four observations.
   mask_idx <- vapply(unique(df$species),
                       function(sp) sample(which(df$species == sp), 1L),
                       integer(1))
@@ -654,7 +655,7 @@ test_that("multi_impute() multi-obs aligns datasets when input is shuffled", {
       m             = 2L,
       draws_method  = method,
       epochs        = 30L,
-      missing_frac  = 0.0,
+      missing_frac  = 0.2,
       verbose       = FALSE,
       seed          = 1L
     )

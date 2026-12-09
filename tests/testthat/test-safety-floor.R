@@ -369,7 +369,7 @@ test_that("legacy v0.9.1 fit fixture loads and predicts via %||% fallback", {
   }
 })
 
-test_that("multi_impute(safety_floor = TRUE) pooled point + SE are finite", {
+test_that("explicit conformal diagnostics with safety_floor have finite summaries", {
   skip_if_no_libtorch()
   data("avonet300",  package = "pigauto")
   data("tree300",    package = "pigauto")
@@ -380,7 +380,7 @@ test_that("multi_impute(safety_floor = TRUE) pooled point + SE are finite", {
   df$Mass[sample(300, 30)]               <- NA_real_
   df$Beak.Length_Culmen[sample(300, 30)] <- NA_real_
   mi <- pigauto::multi_impute(df, tree300, m = 5L, safety_floor = TRUE,
-                                epochs = 50L, verbose = FALSE, seed = 2026L)
+                                draws_method = "conformal", epochs = 50L, verbose = FALSE, seed = 2026L)
   # Pooled point: restrict to numeric columns only (mixed df includes factors).
   num_cols <- vapply(mi$pooled_point, is.numeric, logical(1))
   pp_num <- as.matrix(mi$pooled_point[, num_cols, drop = FALSE])

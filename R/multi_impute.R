@@ -54,13 +54,12 @@
 #'     \item{`"auto"`}{(default; previously `"conformal"`) Use `"posterior"` when
 #'       the data fit its requirements (every trait continuous, one row per
 #'       species, no `covariates`, no `multi_proportion_groups`); otherwise
-#'       use `"conformal"` and print a message saying why and that the draws
-#'       cannot be pooled. The chosen method is stored in
-#'       `result$draws_method`. To get the previous default, set
-#'       `draws_method = "conformal"`.}
-#'     \item{`"conformal"`}{Use this method when `"auto"` falls back
-#'       because the posterior sampler's requirements are not met, or when
-#'       explicitly requested. Run the model once, then sample each
+#'       stop with the unsupported-input reason. Diagnostic draws are never
+#'       substituted automatically. The chosen method is stored in
+#'       `result$draws_method`. For prediction diagnostics only, explicitly set
+#'       `draws_method = "conformal"` or `"mc_dropout"`.}
+#'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
+#'       Run the model once, then sample each
 #'       originally-missing cell from a Normal distribution centred on the
 #'       point estimate with SD = conformal_score / 1.96. Converting a
 #'       split-conformal residual quantile to a Normal scale is a heuristic;
@@ -73,7 +72,10 @@
 #'       logit-transformed proportions, `pred$se` is reported on the original
 #'       scale, but the draw is made on the transformed scale. Pigauto does
 #'       not fully convert `pred$se` between these scales, so diagnostic draw
-#'       spread may be too wide or too narrow. Fitted point predictions are
+#'       spread may be too wide or too narrow. With repeated observations,
+#'       unavailable observation-level scales are never replaced with zero:
+#'       a missing conformal score for a numeric trait stops diagnostic draws.
+#'       Fitted point predictions are
 #'       unchanged. Binary and
 #'       categorical traits use Bernoulli /
 #'       categorical draws from predicted probabilities.}
@@ -364,8 +366,9 @@
 #'
 #' @details
 #' With the default \code{draws_method = "auto"}, eligible continuous-trait data
-#' use posterior draws; other inputs use conformal prediction-diagnostic
-#' draws. Check \code{result$draws_method} before downstream fitting.
+#' use posterior draws; unsupported inputs produce an error explaining why.
+#' Conformal and MC-dropout diagnostics require explicit selection. Check
+#' \code{result$draws_method} before downstream fitting.
 #'
 #' The conformal and MC-dropout draws do not condition on a declared
 #' substantive analysis model.
@@ -603,6 +606,8 @@ multi_impute <- function(traits, tree, m = 100L,
                          if (!missing(epochs)) "epochs",
                          if (!missing(missing_frac)) "missing_frac",
                          if (!missing(lambda_mode)) "lambda_mode")
+  if (!is.null(seed)) withr::local_preserve_seed()
+
   draws_method <- match.arg(draws_method)
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
@@ -864,6 +869,10 @@ multi_impute <- function(traits, tree, m = 100L,
       rows <- to_internal(which(missing_rows))
       if (length(rows) == 0L) next
 
+      if (isTRUE(pred$multi_obs)) {
+        stop("Observation-level draw scales are unavailable for repeated-observation ",
+             "compositions; diagnostic draws cannot be generated.", call. = FALSE)
+      }
       lc <- tm$latent_cols
       latent_mu <- pred$imputed_latent[rows, lc, drop = FALSE]
       s_latent <- pred$se_latent[rows, lc, drop = FALSE]
@@ -910,6 +919,13 @@ multi_impute <- function(traits, tree, m = 100L,
           } else {
             NULL
           }
+
+    if (isTRUE(pred$multi_obs) && is.null(cs) &&
+        !tm$type %in% c("binary", "categorical")) {
+      stop("No finite conformal score for repeated-observation trait '", nm,
+           "'; observation-level SE is unavailable, so diagnostic draws ",
+           "cannot be generated. Do not substitute zero uncertainty.", call. = FALSE)
+    }
 
     if (tm$type == "continuous") {
       mu       <- imp[[nm]][rows]           # original-scale point estimate
@@ -1089,8 +1105,9 @@ print.pigauto_mi <- function(x, ...) {
 # ---- Internal: resolve draws_method = "auto" --------------------------------
 # "posterior" when the data fit the posterior route's input contract
 # (.multi_impute_posterior() in R/mi_posterior.R: continuous traits only, one
-# row per species, no covariates); otherwise "conformal", with a message
-# saying why and that those draws cannot be pooled. Missing-cell and tree
+# row per species, no covariates); otherwise stop with a reason.
+# Diagnostic draws require explicit opt-in, never an automatic MI fallback.
+# Missing-cell and tree
 # checks are left to the chosen route so its own error messages apply.
 .mi_resolve_draws_auto <- function(traits, tree, species_col, trait_types,
                                    multi_proportion_groups, log_transform,
@@ -1126,9 +1143,11 @@ print.pigauto_mi <- function(x, ...) {
     }
     return("posterior")
   }
-  message("draws_method = \"auto\": using \"conformal\" because ", reason,
-          ". These draws show the spread of plausible values but are not ",
-          "proper multiple imputations; with_imputations() and pool_mi() ",
-          "refuse them. See ?multi_impute.")
-  "conformal"
+  stop("draws_method = \"auto\" cannot provide posterior multiple imputations because ",
+       reason, ". No diagnostic fallback was used. ",
+       "For prediction diagnostics only, explicitly set draws_method = \"conformal\" ",
+       "or \"mc_dropout\"; those draws cannot be used for downstream inference. ",
+       "For inference, use an imputation model that supports your observation ",
+       "structure and analysis, or see ?multi_impute_analysis for its narrow ",
+       "non-phylogenetic scope.", call. = FALSE)
 }

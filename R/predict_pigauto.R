@@ -173,6 +173,8 @@
 #'       current trait-map fits; otherwise \code{NULL}. Binary and categorical
 #'       entries are \code{NA}; for \code{zi_count}, only the magnitude
 #'       column has a summary.}
+#'     \item{se_note}{Explanation of unavailable observation-level uncertainty
+#'       for repeated-observation fits; otherwise \code{NULL}.}
 #'     \item{probabilities}{Named list. Binary traits: numeric probability
 #'       vector; categorical traits: n x K class-probability matrix;
 #'       zi_count traits: probability of nonzero. A single-run
@@ -253,6 +255,15 @@
 #' Its construction also depends on \code{n_imputations}. It is not a
 #' uniformly Gaussian standard error, a calibrated total predictive SD, or
 #' an input to Rubin pooling.
+#'
+#' With \code{species_col} (repeated observations), numeric \code{se}
+#' entries and all \code{se_latent} entries are \code{NA}, for both single
+#' and multiple diagnostic draws. Species-summary SEs omit within-species
+#' variation and uncertainty in estimated species means. They cannot be used
+#' as record-level predictive SDs, including for wholly unobserved species.
+#' Binary/categorical probability-based uncertainty scores are retained.
+#' \code{se_note} explains this limitation. Conformal bounds remain available
+#' as prediction diagnostics subject to their calibration assumptions.
 #'
 #' \ifelse{html}{\out{
 #' <table>
@@ -927,6 +938,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # ---- SE ------------------------------------------------------------------
   se_mat <- NULL
   se_latent_mat <- NULL
+  se_note <- NULL
   if (return_se) {
     # Expand species-level baseline SE to obs level if multi_obs
     bse <- effective_baseline$se
@@ -948,6 +960,24 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
     se_latent_mat <- compute_latent_se(latent_runs, trait_map,
                                        bse, row_names)
+    if (multi_obs) {
+      # Species-summary SE omits within-species variation and uncertainty in
+      # estimated species means. It is not an observation-level predictive SD,
+      # even for species with no observed values. More diagnostic draws do not
+      # supply the missing variance components (#315).
+      for (tm in trait_map) {
+        if (!tm$type %in% c("binary", "categorical")) {
+          se_mat[, tm$name] <- NA_real_
+        }
+      }
+      se_latent_mat[,] <- NA_real_
+      se_note <- paste0(
+        "Observation-level SEs are unavailable with species_col; numeric SEs ",
+        "and baseline coverage_95 are NA. Binary/categorical uncertainty ",
+        "scores remain available. Conformal bounds are prediction diagnostics, ",
+        "not downstream coefficient confidence intervals."
+      )
+    }
   }
 
   # ---- Conformal prediction intervals -----------------------------------
@@ -1070,6 +1100,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       imputed_latent   = latent_pred,
       se               = se_mat,
       se_latent        = se_latent_mat,
+      se_note          = se_note,
       probabilities    = probs,
       imputed_datasets = imputed_datasets,
       conformal_lower  = conformal_lower,
