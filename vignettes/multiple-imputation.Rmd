@@ -54,6 +54,110 @@ The posterior parameters are in `posterior$params`. Model assumptions and
 convergence remain relevant, and software eligibility does not establish
 inferential validity.
 
+## Predict one missing bird body mass
+
+How much does wing length tell us about a bird's missing body mass? The
+bundled AVONET data and phylogeny contain 300 species. Hide the measured
+mass of *Nothoprocta pentlandii* and keep its 148.2 mm wing length observed.
+
+```{r bird-mass-prepare}
+library(pigauto)
+data(avonet300, tree300)
+
+bird_traits <- avonet300[c("Mass", "Wing.Length")]
+rownames(bird_traits) <- avonet300$Species_Key
+
+bird <- "Nothoprocta_pentlandii"
+bird_row <- match(bird, rownames(bird_traits))
+measured_g <- bird_traits$Mass[bird_row]
+bird_traits$Mass[bird_row] <- NA_real_
+bird_traits[bird_row, , drop = FALSE]
+```
+
+Fit the two traits together so the posterior model can use the recorded
+wing length when drawing the missing mass. The model uses log mass and
+log wing length. Check sampler convergence before reading the results.
+
+```{r bird-mass-fit}
+bird_mi <- multi_impute(
+  bird_traits, tree300, m = 500L, draws_method = "posterior",
+  log_transform = TRUE, seed = 42L
+)
+stopifnot(isTRUE(bird_mi$posterior$converged))
+```
+
+Read the point prediction from `pooled_point`, the predictive standard
+deviation from `se`, and the 95% predictive interval from `cell_interval`.
+
+```{r bird-mass-summary}
+cell_intervals <- bird_mi$posterior$cell_interval
+mass_interval <- cell_intervals[
+  cell_intervals$row == bird_row & cell_intervals$trait == "Mass", ]
+data.frame(
+  measured_g = measured_g,
+  point_g = bird_mi$pooled_point$Mass[bird_row],
+  predictive_sd_g = bird_mi$se[bird_row, "Mass"],
+  lower_g = mass_interval$lower,
+  upper_g = mass_interval$upper
+)
+```
+
+In the recorded run, the point estimate was **286.6 g**, the predictive SD
+was **205.2 g**, and the 95% interval was **90.7 to 893.3 g**. The hidden
+measurement was **300.7 g**. The point estimate is the back-transformed
+mean on the log scale. The SD and interval describe variation in grams
+across all retained draws.
+
+Take the same cell from each completed table to see the 500 returned
+draws. The orange line marks the hidden measurement.
+
+```{r bird-mass-draws}
+mass_draws_g <- vapply(
+  bird_mi$datasets, function(completed) completed$Mass[bird_row], numeric(1)
+)
+hist(mass_draws_g, breaks = 25, col = "lightblue", border = "white",
+     main = "Predictive draws for Nothoprocta pentlandii",
+     xlab = "Body mass (g)")
+abline(v = measured_g, col = "darkorange3", lwd = 2)
+```
+
+To compare with the mass-only fit, rerun the fit and summaries with
+`bird_traits["Mass"]` as the input. Its interval in the recorded run was
+56.6 to 14,184.2 g, with one retained draw of 130.8 kg.
+
+### Does wing length help across birds?
+
+We repeated the comparison for all 300 species at Pigauto commit
+`1b6dc3ff`. Each pair withheld only one species' mass. The two-trait fit
+kept wing length available for all birds, including the held-out bird.
+All 600 fits passed the sampler's convergence checks.
+
+| Measure | Mass only | Mass and wing length |
+|:--|--:|--:|
+| Median 95% interval width | 131.0 g | 44.8 g |
+| Measured masses inside the interval | 285/300 | 285/300 |
+| Point prediction RMSE | 1,634.6 g | 1,127.3 g |
+| Largest predictive draw | 212.4 kg | 40.4 kg |
+| Draws above 100 kg | 4 | 0 |
+| Birds with any draw above ten times their measured mass | 165 | 4 |
+
+Wing length narrowed the interval for 286 birds, with a median paired
+reduction of 66%. Overall coverage stayed at 95%. The joint model covered
+10 birds that the mass-only model missed and missed 10 birds that the
+mass-only model covered. Point RMSE fell by 31%, with the largest birds
+accounting for most of the squared error.
+
+Wing length still left large errors for some birds. The held-out greater
+rhea (*Rhea americana*) weighed 23 kg. With wing length, its point estimate
+was 5.6 kg and its 95% interval ended at 17.7 kg. Its largest draw was
+40.4 kg. This comparison describes the 300 bundled species with wing
+length observed for every target bird. It measures prediction of missing
+mass and does not evaluate downstream regression inference.
+
+This example uses a joint phylogenetic model. To see when the optional
+graph neural network improves point prediction over the phylogenetic
+baseline, see the [amphibian CTmax comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax).
+
 ## Which imputations can be pooled
 
 ### Choose a route
