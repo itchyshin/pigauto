@@ -107,8 +107,9 @@ proper roles.
 
 Start with a data frame called `traits` and a matching `phylo` object called
 `tree`. Put species names in `rownames(traits)` and keep unknown measurements
-as `NA`. For repeated observations, use a `species` column and follow the
-multi-observation instructions in [Getting started](getting-started.html).
+as `NA`. For repeated observations, keep species names in a `species`
+column and pass `species_col = "species"` to both `check_pigauto()`
+and `impute()`.
 
 ```r
 library(pigauto)
@@ -134,8 +135,8 @@ if (check$status == "not_needed") {
 `check_pigauto()` checks inputs without fitting a model. Review its messages
 and actions before fitting, even when the inputs are marked ready. If species
 names do not match, inspect `check$species$matched`, `check$species$data_only`,
-and `check$species$tree_only`; the [Getting started guide](getting-started.html)
-explains how to align them. `completed` keeps observed values and fills
+and `check$species$tree_only`. Compare the reported names and correct any
+spelling or identifier differences. `completed` keeps observed values and fills
 modeled missing cells when predictions are available. If any `NA` remains,
 inspect the reported rows and traits and resolve the input or prediction issue
 before treating the table as complete. If you inspect
