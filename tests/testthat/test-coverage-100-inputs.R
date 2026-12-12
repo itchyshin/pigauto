@@ -319,7 +319,7 @@ test_that("preprocessed data print describes grouped observations", {
   d <- data.frame(species=c("a", "a", "b", "c"), x=c(1, NA, 2, 3))
   pd <- preprocess_traits(d, tree, species_col="species")
   expect_output(print(pd), "Observations: 4", fixed=TRUE)
-  expect_output(print(pd), "Missing values:", fixed=TRUE)
+  expect_output(print(pd), "x: 1 of 4", fixed=TRUE)
   legacy <- pd; legacy$trait_map <- NULL; legacy$log_transform <- FALSE
   expect_output(print(legacy), "Log-transformed: FALSE", fixed=TRUE)
 })

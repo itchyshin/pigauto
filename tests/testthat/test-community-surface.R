@@ -36,10 +36,10 @@ test_that("canonical novice journey is present in the public sources", {
     "completed <- completed_data(result)", "pigauto_report(result$fit)"
   ), grepl, logical(1), x = readme, fixed = TRUE)), info = "README.md")
   expect_true(all(vapply(c(
-    'traits <- read_traits("traits.csv", species_col = "species")',
-    'tree <- read_tree("tree.nwk")', "check_pigauto(traits, tree)",
-    "result <- impute(traits, tree, gnn = FALSE)",
-    "completed <- completed_data(result)", "pigauto_report(result)"
+    "data(avonet300, tree300)", 'traits <- avonet300["Mass"]',
+    "traits$Mass[target] <- NA_real_", "check_pigauto(traits, tree300)",
+    "result <- impute(traits, tree300, gnn = FALSE",
+    "completed <- completed_data(result)", "imputed_g = completed$Mass[target]"
   ), grepl, logical(1), x = getting, fixed = TRUE)), info = "getting-started.Rmd")
 })
 
@@ -85,7 +85,7 @@ test_that("recipes, advanced controls, and bounded claims remain visible", {
   expect_match(readme, "check\\$species")
   expect_match(readme, "## Advanced controls", fixed = TRUE)
   expect_match(readme, 'predict_method = "exact"', fixed = TRUE)
-  expect_match(getting, "nominal held-out diagnostic", fixed = TRUE)
+  expect_match(getting, "validation-results.html", fixed = TRUE)
   expect_match(mixed, "multi_impute_analysis", fixed = TRUE)
   expect_false(grepl("maximally reduce imputation uncertainty|Why this is novel|certified coverage", readme, ignore.case = TRUE))
 })
@@ -112,7 +112,7 @@ test_that("current public claim surfaces retain their stated boundaries", {
   expect_false(grepl("confirmed .* beats|z-RMSE 1\\.038|giving \\>= 95", read_text("vignettes", "gnn-architecture.Rmd"), ignore.case = TRUE))
   expect_match(read_text("R", "active_impute.R"), "These are model-based screening scores", fixed = TRUE)
   expect_match(read_text("R", "active_impute.R"), "field-sampling or downstream-analysis gains", fixed = TRUE)
-  expect_match(read_text("vignettes", "getting-started.Rmd"), "nominal\\s+held-out diagnostics")
+  expect_match(read_text("vignettes", "gnn-architecture.Rmd"), "nominal held-out diagnostic", fixed = TRUE)
 })
 
 test_that("tree benchmark and interval help retain current boundaries", {

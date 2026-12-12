@@ -394,13 +394,27 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 #' @param ... Unused.
 #' @return `x`, invisibly.
 #' @section Printing:
-#' Always prints the status line. When messages are present, also prints
-#' their count and at most the first three text/action pairs. With no
-#' messages, only the status line is printed. Inspect \code{x$messages}
-#' for the complete structured message table; \code{...} is unused.
+#' Prints the status and, when available, species matching, repeated rows,
+#' and missing counts per trait among matched input rows. Prints at most
+#' three messages with suggested actions. Inspect `x$messages` for the full
+#' message table.
 #' @export
 print.pigauto_check <- function(x, ...) {
   cat("pigauto input check:", x$status, "\n")
+  species <- x$species
+  if (!is.null(species$matched$count)) {
+    cat(sprintf("  Matched species: %d of %d in the table (%d tree tips)\n",
+                species$matched$count, species$input_species, species$tree_tips))
+  }
+  if (isTRUE(species$repeated$state)) {
+    cat(sprintf("  Repeated rows detected for %d species (up to %d rows per species)\n",
+                species$repeated$count, species$repeated$max))
+  }
+  if (is.data.frame(x$traits) && nrow(x$traits)) {
+    cat("  Missing values by trait (matched rows):\n")
+    cat(sprintf("    %s: %d of %d\n", x$traits$trait, x$traits$n_missing,
+                x$traits$n_matched_rows), sep = "")
+  }
   if (nrow(x$messages)) {
     cat("  messages:", nrow(x$messages), "\n")
     for (i in seq_len(min(3L, nrow(x$messages)))) cat("  -", x$messages$text[[i]], " Action:", x$messages$action[[i]], "\n")

@@ -1159,8 +1159,9 @@ encode_to_latent <- function(traits, trait_map) {
 #' observation-per-species range and median in multi-observation mode.
 #' With \code{trait_map}, it reports type counts and the latent-column
 #' count. Without \code{trait_map}, it reports column names and log-transform
-#' status. The latent-cell missing fraction is printed only when greater
-#' than zero and can differ from original-cell missingness. Covariates are
+#' status. Missing counts are printed per original trait column among matched
+#' input rows. Older objects without original data show latent-column counts.
+#' Covariates are
 #' stored in \code{x$covariates}, not displayed by this method. The dots
 #' argument is unused.
 #' @return The print method returns `x` invisibly.
@@ -1187,9 +1188,19 @@ print.pigauto_data <- function(x, ...) {
     cat("  Log-transformed:", x$log_transform, "\n")
   }
 
-  missing_frac <- mean(is.na(x$X_scaled))
-  if (missing_frac > 0) {
-    cat("  Missing values:", round(100 * missing_frac, 1), "%\n")
+  if (!is.null(x$X_original)) {
+    original <- x$X_original
+    if (!is.null(x$input_row_order)) {
+      original <- original[!is.na(x$input_row_order), , drop = FALSE]
+    }
+    cat("  Missing values by input trait:\n")
+    cat(sprintf("    %s: %d of %d\n", colnames(original), colSums(is.na(original)),
+                nrow(original)), sep = "")
+  } else if (anyNA(x$X_scaled)) {
+    cat("  Missing values by latent column:\n")
+    labels <- colnames(x$X_scaled) %||% seq_len(ncol(x$X_scaled))
+    cat(sprintf("    %s: %d of %d\n", labels, colSums(is.na(x$X_scaled)),
+                nrow(x$X_scaled)), sep = "")
   }
   invisible(x)
 }
