@@ -19,9 +19,9 @@ Print a pigauto input check
 }
 \section{Printing}{
 
-Always prints the status line. When messages are present, also prints
-their count and at most the first three text/action pairs. With no
-messages, only the status line is printed. Inspect \code{x$messages}
-for the complete structured message table; \code{...} is unused.
+Prints the status and, when available, species matching, repeated rows,
+and missing counts per trait among matched input rows. Prints at most
+three messages with suggested actions. Inspect \code{x$messages} for the full
+message table.
 }
 

@@ -126,6 +126,14 @@ pd$trait_map$diet
 
 ## Creating splits
 
+This example randomly hides 20% of the observed trait entries across the
+table. Roughly one quarter of the hidden entries go to validation and the
+rest go to testing. When the GNN is on, the validation entries help choose
+how much weight to give its predictions. The test entries are held back
+to score predictions after those choices. These scores describe the
+random holdout used here. If your real gaps occur in particular species
+or under particular conditions, use a holdout that reflects those gaps.
+
 When `trait_map` is supplied, `make_missing_splits()` operates at the
 original-trait level. For categorical traits, all K one-hot columns are held
 out together. A zero-inflated count uses two latent columns: a recorded zero
@@ -164,7 +172,15 @@ does not describe uncertainty about whether the count is zero. Binary,
 categorical, and multi-proportion traits do not receive these conformal scores.
 The lower-level fitter defaults to `gnn = FALSE`, so this example fits the
 baseline without constructing a network. Set `gnn = TRUE` to train the GNN
-correction as well. The example fixes both continuous and discrete Pagel's
+as an additional source of predictions. Its calibrated gate is the weight
+given to its prediction for a trait column. A weight of zero means the
+GNN contributes nothing for that column. In a baseline-only fit like
+this one, the GNN is disabled, so zero GNN weights are expected. See the
+[CTmax comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
+for an example where the GNN improved predictions and the gain depended
+on which measurements were hidden.
+
+The example fixes both continuous and discrete Pagel's
 lambda at 1 to keep this small illustration quick; it does not compare
 lambda settings. The `impute()` convenience function also defaults to the
 baseline-only route.

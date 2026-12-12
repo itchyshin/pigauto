@@ -255,8 +255,9 @@ Reports species and trait counts, and observation counts plus the
 observation-per-species range and median in multi-observation mode.
 With \code{trait_map}, it reports type counts and the latent-column
 count. Without \code{trait_map}, it reports column names and log-transform
-status. The latent-cell missing fraction is printed only when greater
-than zero and can differ from original-cell missingness. Covariates are
+status. Missing counts are printed per original trait column among matched
+input rows. Older objects without original data show latent-column counts.
+Covariates are
 stored in \code{x$covariates}, not displayed by this method. The dots
 argument is unused.
 }
