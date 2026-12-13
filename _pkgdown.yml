@@ -50,6 +50,8 @@ navbar:
           href: articles/visualisation.html
         - text: "Mixed-type traits"
           href: articles/mixed-types.html
+        - text: "Sparse Joint on large phylogenies"
+          href: articles/large-tree-imputation.html
         - text: "Multiple imputation and downstream models"
           href: articles/multiple-imputation.html
         - text: "Tree sensitivity (prediction only)"
