@@ -149,6 +149,45 @@ cat("Val cells (latent):", length(spl$val_idx), "\n")
 cat("Test cells (latent):", length(spl$test_idx), "\n")
 ```
 
+### See which cells are held out
+
+Each panel uses the same illustrative table. Gray cells were already
+missing. In the left panel, we hide individual measured cells. In the
+right panel, we hide all measured traits for selected species. Validation
+cells help choose the model settings. Test cells are reserved for scoring.
+
+```{r holdout-figure, echo=FALSE, eval=TRUE, dpi=180, fig.width=8, fig.height=4.1, fig.alt="Two trait grids show individual cells withheld in one panel and entire species rows withheld in the other. Originally missing cells remain gray."}
+traits_shown <- c("Mass", "Wing", "Bill", "Tail")
+status <- matrix(1L, 8, 4)
+status[cbind(c(2, 4, 6, 8), c(1, 3, 2, 4))] <- 4L
+scattered <- status
+scattered[cbind(c(1, 5), c(2, 3))] <- 2L
+scattered[cbind(c(2, 3, 5, 6, 7, 8), c(3, 1, 4, 4, 2, 1))] <- 3L
+whole <- status
+whole[3, ] <- 2L
+whole[row(whole) %in% 6:7 & whole == 1L] <- 3L
+
+palette <- c("#d9ece6", "#e4ac4e", "#376da0", "#b9bdc4")
+grid_data <- function(grid, design) {
+  data.frame(species = rep(8:1, 4), trait = rep(traits_shown, each = 8),
+             use = c("Training", "Validation", "Test", "Originally missing")[c(grid)],
+             design = design)
+}
+grid <- rbind(grid_data(scattered, "Scattered cells"),
+              grid_data(whole, "Whole species"))
+grid$trait <- factor(grid$trait, levels = traits_shown)
+grid$use <- factor(grid$use, levels = c("Training", "Validation", "Test", "Originally missing"))
+ggplot2::ggplot(grid, ggplot2::aes(trait, species, fill = use)) +
+  ggplot2::geom_tile(colour = "white", linewidth = 0.7) +
+  ggplot2::facet_wrap(~ design) +
+  ggplot2::scale_y_continuous(breaks = 8:1, labels = paste("Species", 1:8)) +
+  ggplot2::scale_fill_manual(values = palette) +
+  ggplot2::labs(x = NULL, y = NULL, fill = NULL) +
+  ggplot2::theme_minimal(base_size = 13) +
+  ggplot2::theme(panel.grid = ggplot2::element_blank(), legend.position = "bottom",
+                 strip.text = ggplot2::element_text(face = "bold"))
+```
+
 ## Baseline fitting
 
 The baseline depends on trait type. Continuous-family latent columns use
