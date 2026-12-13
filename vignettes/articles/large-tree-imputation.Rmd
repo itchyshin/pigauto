@@ -8,10 +8,26 @@ vignette: >
 ---
 
 This development preview shows results from the checked Sparse Joint build
-(`0.11.2.9000`). The current public package does not include this engine.
+(`0.11.2.9000`). The regular package release does not include this engine.
 The examples and figure-generating R code are in the article source.
 The three development-build figures are included as images so pkgdown can
 build the article with the current public package.
+
+## Install the GitHub prerelease
+
+Download the [Sparse Joint source package](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9000-sparse-joint/pigauto_0.11.2.9000.tar.gz)
+from the [GitHub prerelease](https://github.com/itchyshin/pigauto/releases/tag/v0.11.2.9000-sparse-joint).
+Building from source requires a C++ compiler and the package dependencies,
+including Rcpp and RcppEigen. Open a fresh R session in the folder where
+you saved the archive.
+
+```r
+install.packages("pigauto_0.11.2.9000.tar.gz", repos = NULL, type = "source")
+library(pigauto)
+stopifnot("engine" %in% names(formals(multi_impute)))
+```
+
+For the plant-data smoke test, see [issue #321](https://github.com/itchyshin/pigauto/issues/321#issuecomment-7672172228).
 
 **Classic Pigauto** is the default `impute()` workflow. Use it for the
 full range of trait types, GNN training and established package workflows.
