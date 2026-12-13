@@ -25,6 +25,14 @@ on:
       - '.github/workflows/pkgdown.yaml'
   pull_request:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Hosted runner for this deployment
+        type: choice
+        default: ubuntu-latest
+        options:
+          - ubuntu-latest
+          - macos-latest
 
 # Note: no `release:` trigger.
 # Our release flow always bumps DESCRIPTION + NEWS.md via a PR merge to
@@ -57,7 +65,7 @@ jobs:
     # on PRs avoids the spurious red X. Build-on-PR can be re-added as a
     # separate job if/when we want PR authors to see "did pkgdown build?".
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -72,7 +80,8 @@ jobs:
       # load optional terra metadata while building NEWS/reference links;
       # install its geospatial runtime libraries even though Suggests are
       # otherwise excluded from the website dependency plan.
-      - name: Install system dependencies
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -81,6 +90,13 @@ jobs:
             libglpk40 \
             libglpk-dev \
             libproj-dev
+
+      - name: Install macOS system dependencies
+        if: runner.os == 'macOS'
+        run: |
+          for formula in glpk gdal geos proj; do
+            brew list --versions "$formula" || brew install "$formula"
+          done
 
       - uses: r-lib/actions/setup-pandoc@v2
 
