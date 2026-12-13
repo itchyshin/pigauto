@@ -1,0 +1,87 @@
+---
+title: "Getting started with pigauto"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with pigauto}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+How would you fill in a missing body-mass measurement for a bird using
+measurements from other species and a phylogenetic tree? Try it with the
+bird data and tree bundled with pigauto.
+
+## Install pigauto
+
+If you need to install the package, run this once in R.
+
+```{r install, eval=FALSE, purl=FALSE}
+install.packages("pigauto")
+```
+
+This example uses the default phylogenetic baseline. It runs without setting
+up the separate Torch runtime used by the optional neural network.
+
+## Prepare one trait
+
+The table has one row per species. Keep only body mass (`Mass`, in grams).
+Use the species names as row names so pigauto can match them to the tree.
+
+```{r prepare}
+library(pigauto)
+data(avonet300, tree300)
+
+traits <- avonet300["Mass"]
+rownames(traits) <- avonet300$Species_Key
+
+# Save one measured value so we can compare it with the imputed value.
+target <- which(!is.na(traits$Mass))[1]
+measured_mass <- traits$Mass[target]
+traits$Mass[target] <- NA_real_
+
+head(traits, 3)
+```
+
+## Check the inputs
+
+`check_pigauto()` reports whether pigauto can match the species to the tree
+and whether there are missing values to fill. Read its output before fitting.
+
+```{r check}
+check <- check_pigauto(traits, tree300)
+print(check)
+data.frame(
+  matched_species = check$species$matched$count,
+  missing_mass = sum(is.na(traits$Mass))
+)
+```
+
+If all matched values are observed, there is nothing to fill. If the check
+reports input errors, address them before calling `impute()`.
+
+## Fill the missing value
+
+`impute()` uses observed body masses and relationships in the tree to estimate
+the missing value. `completed_data()` returns the filled-in table.
+
+```{r impute}
+result <- impute(traits, tree300, gnn = FALSE, seed = 42L, verbose = FALSE)
+completed <- completed_data(result)
+
+data.frame(
+  species = rownames(traits)[target],
+  measured_g = measured_mass,
+  imputed_g = completed$Mass[target]
+)
+```
+
+The imputed value is what the model predicted without seeing that measurement.
+One hidden value lets you check that the workflow runs. To assess accuracy,
+score several held-out measurements using a holdout design that matches what
+you want to predict. See the [validation examples](validation-results.html).
+
+## Next steps
+
+- [Use your own data](gnn-architecture.html#run-and-check-your-own-data), including repeated measurements per species.
+- [Impute several types of traits](mixed-types.html).
+- [Choose a multiple-imputation workflow](multiple-imputation.html) or [visualise your results](visualisation.html).

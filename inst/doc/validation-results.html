@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Pigauto validation results and limits</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Pigauto validation results and limits</h1>
+
+
+
+<p>This article summarizes pigauto’s validation evidence, including a
+campaign completed in October 2026. It describes the tested source,
+simulation settings, run accounting, and scientific findings. Each
+result applies to the stated scenarios; it does not certify performance
+for every dataset or use.</p>
+<div id="quick-guide-to-the-results" class="section level2">
+<h2>Quick guide to the results</h2>
+<dl class="row gy-3">
+<dt class="col-md-4">
+Can I assume the prediction intervals give 95% coverage?
+</dt>
+<dd class="col-md-8">
+No. Across the tested scenarios, mean coverage was below 95% when the
+GNN was off (<code>gnn = FALSE</code>, the package default) for
+continuous traits, counts, and proportions. The results varied by
+scenario. <strong>For your analysis:</strong> check coverage for a
+prediction task like yours in
+<a href="#prediction-interval-results">Prediction interval results</a>.
+</dd>
+<dt class="col-md-4">
+Did the optional GNN improve prediction?
+</dt>
+<dd class="col-md-8">
+It improved predictions over the same fitted model with its neural
+contribution removed in two confirmatory repeated-observation scenarios
+with covariates. It did not consistently beat non-neural reference
+methods. <strong>For your analysis:</strong> compare methods on held-out
+data that match your task in
+<a href="#when-does-the-neural-component-add-predictive-value">When does
+the neural component add predictive value?</a>.
+</dd>
+<dt class="col-md-4">
+Do these results validate downstream inference?
+</dt>
+<dd class="col-md-8">
+None of the tested scenarios for downstream inference met all criteria
+for support. Some failures also occurred in complete-data controls.
+<strong>For your analysis:</strong> treat inference as requiring further
+evidence for your model and missingness process. See
+<a href="#inferential-results">Inferential results</a>.
+</dd>
+</dl>
+</div>
+<div id="what-was-tested" class="section level2">
+<h2>What was tested</h2>
+<p>The campaign used a frozen manifest of 151 configurations and 32,240
+dataset-generation or masking attempts. It covered the eight supported
+trait types, mixed-type input, prediction under several evolutionary and
+missingness conditions, zero-inflated counts, compositions, repeated
+observations, covariates, posterior-tree workflows, posterior inference,
+analysis-aware inference, and available real-data examples. Most
+simulation scenarios used 200 replicates; selected inferential scenarios
+used 500. The complete scenario definitions and data-generating contract
+are retained with the campaign records.</p>
+<p>The package contract tests exercised type encoding and decoding,
+preservation of observed values, valid ranges and simplex constraints,
+alignment, seed reproducibility, prediction, and save/reload behaviour.
+The Totoro development test suite reported 3,554 passes, no failures,
+182 warnings, and 9 skips. The skips were retained as skips; they are
+not evidence of passing optional integrations.</p>
+</div>
+<div id="run-accounting" class="section level2">
+<h2>Run accounting</h2>
+<p>Of the 32,240 production attempts, 32,199 completed successfully, one
+was retained as failed, and 40 were unavailable because the registered
+PanTHERIA and FishBase inputs were absent. The available AVONET and
+configured BIEN examples each contributed 20 repeated masks; these are
+not independent dataset generations. The production results contain
+1,122,060 metric rows, including expected unavailable metrics where a
+measure does not apply.</p>
+<p>The single failed attempt was an OU prediction scenario with 100
+species, phylogenetic signal parameter 0.3, trait correlation 0.5,
+observed-variable MAR missingness, and 30% missing values. Some GNN-off
+conformal interval metrics were non-finite or absent. It remains in the
+denominator and is not counted as a package crash.</p>
+</div>
+<div id="prediction-interval-results" class="section level2">
+<h2>Prediction interval results</h2>
+<p>Across 82 prediction scenarios with 200 planned replicates each, the
+equal-weighted mean scenario-level 95% conformal coverage for GNN-off
+fits was 91.2% for the first simulated continuous trait, 91.1% for the
+second simulated continuous trait, 92.3% for counts, and 92.1% for
+proportions. Scenario means ranged from 69.5% to 97.7% across these four
+trait families.</p>
+<p>Coverage is the fraction of held-out values that fall inside their
+prediction intervals. The percentages above average that fraction across
+the 82 tested scenarios. They do not guarantee coverage for a new
+dataset.</p>
+<p>These observed rates are below nominal 95% on average. They show that
+the split-conformal intervals did not attain nominal coverage in every
+tested regime. Phylogenetic dependence and structured missingness can
+violate the exchangeability conditions behind the usual split-conformal
+guarantee, so these results do not support a blanket distribution-free
+coverage claim.</p>
+</div>
+<div id="when-does-the-neural-component-add-predictive-value" class="section level2">
+<h2>When does the neural component add predictive value?</h2>
+<p>Pigauto combines a phylogenetic baseline with a gated neural
+component. The broader question is whether the neural component improves
+predictions for unobserved data. The evidence here addresses one
+candidate setting: repeated observations with environmental covariates
+for a continuous response. Each scenario used 500 independent datasets
+with 500 species, about five observations per species, ten covariates
+per observation, a Brownian species effect, and independent observation
+error. Half the species were fully withheld; 20% of observations among
+the remaining species were masked. The confirmatory policy used
+<code>phylo_signal_gate = FALSE</code> and
+<code>lambda_mode = &quot;estimate&quot;</code>, the current defaults for these
+settings. It set <code>gnn = TRUE</code> explicitly to test the neural
+component; the package default is <code>gnn = FALSE</code>.</p>
+<p>We compare predictions from the same fitted pigauto model with the
+neural component switched on and off. When it is off, its weight is
+reassigned to the Brownian baseline; the mean-baseline weight and fitted
+linear covariate effect stay the same. This tests the full neural
+branch, including the observation-level network, rather than graph
+message passing alone.</p>
+<p>The two confirmatory scenarios use curved covariate effects and
+effects that depend on combinations of covariates. A Brownian variance
+multiplier of 0.3 sets the variance of the simulated Brownian species
+effect; it is not Pagel’s lambda. For each scenario, we compare
+prediction errors on the same 500 simulated datasets. The paired tests
+and simultaneous 95% intervals quantify uncertainty in the average
+difference in mean squared error (MSE). Both scenarios met the
+prespecified support rule: the Holm-adjusted paired tests and Bonferroni
+intervals favoured the full model, and its root mean squared error
+(RMSE) was more than 2% lower than with the neural component switched
+off. This result applies to these simulated settings, not every
+dataset.</p>
+<div class="table-responsive">
+<table class="table">
+<caption>
+Held-out observation-level RMSE by simulated scenario. Lower values
+indicate better prediction. Neural on and off are paired predictions
+from the same fitted pigauto model.
+</caption>
+<thead>
+<tr>
+<th scope="col">
+Scenario
+</th>
+<th scope="col">
+Pigauto, neural on
+</th>
+<th scope="col">
+Pigauto, neural off
+</th>
+<th scope="col">
+Relative RMSE reduction (95% dataset-bootstrap interval)
+</th>
+<th scope="col">
+Phylogenetic GLS
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+Nonlinear, variance multiplier 0.3
+</th>
+<td>
+0.764
+</td>
+<td>
+0.924
+</td>
+<td>
+17.3% (17.2%, 17.5%)
+</td>
+<td>
+0.768
+</td>
+</tr>
+<tr>
+<th scope="row">
+Interactive, variance multiplier 0.3
+</th>
+<td>
+0.911
+</td>
+<td>
+1.213
+</td>
+<td>
+24.9% (24.8%, 25.0%)
+</td>
+<td>
+0.602
+</td>
+</tr>
+<tr>
+<th scope="row">
+Nonlinear, variance multiplier 0.05
+</th>
+<td>
+0.709
+</td>
+<td>
+0.882
+</td>
+<td>
+19.7% (19.5%, 19.8%)
+</td>
+<td>
+0.720
+</td>
+</tr>
+<tr>
+<th scope="row">
+Linear recovery
+</th>
+<td>
+0.654
+</td>
+<td>
+0.787
+</td>
+<td>
+16.8% (16.7%, 17.0%)
+</td>
+<td>
+0.603
+</td>
+</tr>
+<tr>
+<th scope="row">
+No covariate signal
+</th>
+<td>
+0.593
+</td>
+<td>
+0.591
+</td>
+<td>
+-0.2% (-0.3%, -0.2%)
+</td>
+<td>
+0.603
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>RMSE is the square root of mean dataset-level MSE, giving equal
+weight to independent datasets. The reduction interval resamples
+datasets.</p>
+<p>The first two rows are confirmatory; the other rows are descriptive
+controls. The no-signal control shows a small deterioration from the
+neural branch. The separately fitted phylogenetic GLS uses the same
+observed rows, tree, and linear, quadratic, and pairwise-interaction
+covariate basis. It is a reference method; it does not define a
+universal performance ceiling. In the interactive scenario, the
+polynomial OLS basis exactly represented the generated covariate
+function. GLS RMSE was 0.602 and polynomial OLS RMSE was 0.742, both
+below pigauto’s 0.911. This study therefore does not show that the
+neural model outperforms these non-neural references in every
+setting.</p>
+<p>In the nonlinear scenario, overall pooled RMSE was near parity (0.764
+for pigauto and 0.768 for GLS). For fully withheld species, pooled RMSE
+was 0.756 for pigauto and 0.771 for GLS; among partly observed species
+it was 0.802 for pigauto and 0.750 for GLS.</p>
+<p>Under the confirmatory policy, relative RMSE reductions for fully
+withheld versus partly observed species were 15.1% and 25.4% in the
+nonlinear scenario, and 23.7% and 29.7% in the interactive scenario.
+These stratum-specific results are descriptive. A separate
+<code>phylo_signal_gate = TRUE</code> policy-sensitivity arm triggered
+in 8.6% of nonlinear, 12.2% of interactive, and 89.6% of low-signal
+datasets; it is not a second confirmatory analysis. All five scenarios
+completed 500/500 datasets. The audit reconciled 2,500 datasets, 5,000
+gate fits, and 30,000 method attempts with no failures or
+nonconvergence, and the summary regenerated from retained replicate
+records.</p>
+<p>These results suggest a candidate setting in which to test pigauto:
+prediction from repeated observations when observation-level covariates
+carry signal, including nonlinear or interactive signal. In the tested
+signal scenarios, the neural component improved predictions relative to
+the same fitted model with that contribution removed. The no-signal
+control showed a small loss.</p>
+<p>This within-fit gain does not mean pigauto will outperform a
+well-specified non-neural model. GLS and polynomial regression performed
+better in some comparisons, and GLS did better for partly observed
+species in the nonlinear scenario.</p>
+<p>For an applied dataset, compare pigauto with a covariate-aware
+non-neural model using held-out data that match the intended prediction
+task. Report fully withheld and partly observed species separately. A
+direct test of whether graph message passing adds value would compare
+this branch with a matched observation-level neural network without
+graph message passing. Broader recommendations require testing other
+sample sizes, numbers of repeat observations, covariate signal
+strengths, and missingness patterns. These results do not establish
+performance for those settings or uncertainty calibration. The <a href="https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/gnn-incremental/RESULTS-20261020.md">full
+GNN report</a> and <a href="https://github.com/itchyshin/pigauto/blob/main/script/gnn_incremental/results/production-20261019-v1-summary/summaries/paired_summary.csv">paired
+summary table</a> give the scenario criteria, paired uncertainty, gate
+behaviour, and reproducibility records.</p>
+</div>
+<div id="comparing-the-baseline-and-gnn-on-amphibian-ctmax" class="section level2">
+<h2>Comparing the baseline and GNN on amphibian CTmax</h2>
+<p>The amphibian CTmax data used in <a href="https://github.com/itchyshin/pigauto/issues/260">issue #260</a>
+contain 2,661 experimental measurements from 524 species. Patrice
+Pottier’s earlier comparison gave 2.16 °C RMSE for a refitted baseline
+and 1.58 °C for the average of three GNN predictions on 375
+standard-condition holdouts. Those fits used different Pigauto
+revisions.</p>
+<p>The comparison below fits both methods at commit
+<code>7275f725e4f121f426290768144d2942d7e1ae9a</code>, with the same six
+predictors and the same holdout rows within each design. We selected 52
+species with repeated observations using the seeded fold assignment. The
+within-species design hides the first measurement from each species. The
+whole-species design hides all 339 measurements from those same species.
+Scoring the whole-species fits on the same 52 rows shows how the
+comparison changes when the remaining measurements are also
+withheld.</p>
+<table>
+<colgroup>
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Holdout and scored rows</th>
+<th align="left">RMSE weighting</th>
+<th align="right">Baseline</th>
+<th align="right">Three-seed GNN average</th>
+<th align="right">Fallback</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Within species, 52 rows</td>
+<td align="left">Each measurement or species</td>
+<td align="right">2.50</td>
+<td align="right">1.91</td>
+<td align="right">1.91</td>
+</tr>
+<tr class="even">
+<td align="left">Whole species, 339 rows</td>
+<td align="left">Each measurement</td>
+<td align="right">2.14</td>
+<td align="right">2.07</td>
+<td align="right">2.14</td>
+</tr>
+<tr class="odd">
+<td align="left">Whole species, 339 rows</td>
+<td align="left">Each species</td>
+<td align="right">2.25</td>
+<td align="right">2.10</td>
+<td align="right">2.25</td>
+</tr>
+<tr class="even">
+<td align="left">Whole species, same 52 rows</td>
+<td align="left">Each measurement or species</td>
+<td align="right">2.31</td>
+<td align="right">2.09</td>
+<td align="right">2.31</td>
+</tr>
+</tbody>
+</table>
+<p>All RMSE values are in °C. For equal species weighting, first compute
+mean squared error within each species, then average those errors and
+take the square root. The fallback uses the GNN average for species with
+measurements left in training and the baseline for species without them.
+It matches the GNN average in the within-species design and the baseline
+in the whole-species design.</p>
+<p>Within species, individual GNN fits had RMSEs of 1.81 to 2.47 °C, all
+below the baseline. Across the 339 whole-species rows, individual fits
+ranged from 2.12 to 2.38 °C by measurement and from 2.18 to 2.50 °C by
+species. On the shared 52 rows, individual whole-species fits ranged
+from 2.12 to 2.46 °C. Seed 51003 had higher RMSE than the baseline on
+both whole-species score sets. The median difference between the highest
+and lowest seed prediction was 0.89 °C within species, 1.16 °C across
+all whole-species rows, and 1.13 °C on the shared rows.</p>
+<p>On Totoro, the baseline took 1.27 seconds within species and 1.91
+seconds for whole species. Each GNN fit took 4.1 to 4.8 minutes with a
+2,000-epoch cap. Adding the three fit times gives 13.08 minutes for the
+within-species average and 13.04 minutes for the whole-species average.
+The fallback costs the same as the method it uses for each of these
+designs. The shared-row score reuses the whole-species fits.</p>
+<p>Here the three-seed average cut RMSE by 0.60 °C within species and by
+0.07 °C across all whole-species measurements. For within-species
+imputation, that gain makes the average worth trying when the extra
+training time is acceptable. For new species, start with the baseline
+and check whether an average improves held-out predictions enough to
+justify its cost. These comparisons cover one selection of 52 repeated
+species from this dataset.</p>
+<p>Choose the holdout to match the prediction task. To fill gaps in
+measured species, withhold some rows and check that each scored species
+retains at least one observed CTmax value. To predict for species
+without measurements, withhold <strong>all</strong> CTmax values for
+selected species. In either case, retain only predictors that would be
+available at prediction time. Fix the holdouts and seeds before fitting.
+Compare the methods on identical held-out rows.</p>
+<p>This code scores one fold. Here <code>traits</code> has columns
+<code>species</code> and <code>CTmax</code>, <code>tree</code> contains
+the matching species, <code>covariates</code> is a complete row-aligned
+data frame, and <code>hidden</code> contains the integer row indices of
+observed CTmax values to withhold. Fit both methods on the same package
+version. The benchmark scripts in
+<code>script/seed_validation_260/</code> show how to prepare the data,
+generate both holdouts, check row alignment, time the fits, and score
+the shared rows.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>observed <span class="ot">&lt;-</span> traits<span class="sc">$</span>CTmax[hidden]</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>training <span class="ot">&lt;-</span> traits</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>training<span class="sc">$</span>CTmax[hidden] <span class="ot">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>fit_once <span class="ot">&lt;-</span> <span class="cf">function</span>(gnn, seed) {</span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a>  result <span class="ot">&lt;-</span> pigauto<span class="sc">::</span><span class="fu">impute</span>(</span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>    training, tree, <span class="at">species_col =</span> <span class="st">&quot;species&quot;</span>, <span class="at">covariates =</span> covariates,</span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a>    <span class="at">log_transform =</span> <span class="cn">FALSE</span>, <span class="at">gnn =</span> gnn, <span class="at">seed =</span> seed, <span class="at">epochs =</span> <span class="dv">2000</span><span class="dt">L</span>,</span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a>    <span class="at">verbose =</span> <span class="cn">FALSE</span></span>
+<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a>  )</span>
+<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a>  result<span class="sc">$</span>completed<span class="sc">$</span>CTmax[hidden]</span>
+<span id="cb1-12"><a href="#cb1-12" tabindex="-1"></a>}</span>
+<span id="cb1-13"><a href="#cb1-13" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" tabindex="-1"></a>baseline <span class="ot">&lt;-</span> <span class="fu">fit_once</span>(<span class="cn">FALSE</span>, <span class="dv">51000</span><span class="dt">L</span>)</span>
+<span id="cb1-15"><a href="#cb1-15" tabindex="-1"></a>gnn_runs <span class="ot">&lt;-</span> <span class="fu">vapply</span>(<span class="dv">51001</span><span class="sc">:</span><span class="dv">51003</span>, <span class="cf">function</span>(seed) <span class="fu">fit_once</span>(<span class="cn">TRUE</span>, seed),</span>
+<span id="cb1-16"><a href="#cb1-16" tabindex="-1"></a>                   <span class="fu">numeric</span>(<span class="fu">length</span>(hidden)))</span>
+<span id="cb1-17"><a href="#cb1-17" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">all</span>(<span class="fu">is.finite</span>(observed)), <span class="fu">all</span>(<span class="fu">is.finite</span>(baseline)),</span>
+<span id="cb1-18"><a href="#cb1-18" tabindex="-1"></a>          <span class="fu">all</span>(<span class="fu">is.finite</span>(gnn_runs)))</span>
+<span id="cb1-19"><a href="#cb1-19" tabindex="-1"></a>gnn_mean <span class="ot">&lt;-</span> <span class="fu">rowMeans</span>(gnn_runs)</span>
+<span id="cb1-20"><a href="#cb1-20" tabindex="-1"></a>measured_species <span class="ot">&lt;-</span> training<span class="sc">$</span>species[<span class="sc">!</span><span class="fu">is.na</span>(training<span class="sc">$</span>CTmax)]</span>
+<span id="cb1-21"><a href="#cb1-21" tabindex="-1"></a>fallback <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(traits<span class="sc">$</span>species[hidden] <span class="sc">%in%</span> measured_species,</span>
+<span id="cb1-22"><a href="#cb1-22" tabindex="-1"></a>                   gnn_mean, baseline)</span>
+<span id="cb1-23"><a href="#cb1-23" tabindex="-1"></a>predictions <span class="ot">&lt;-</span> <span class="fu">cbind</span>(<span class="at">baseline =</span> baseline, <span class="at">gnn_mean =</span> gnn_mean,</span>
+<span id="cb1-24"><a href="#cb1-24" tabindex="-1"></a>                     <span class="at">fallback =</span> fallback)</span>
+<span id="cb1-25"><a href="#cb1-25" tabindex="-1"></a>squared_error <span class="ot">&lt;-</span> (predictions <span class="sc">-</span> observed)<span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb1-26"><a href="#cb1-26" tabindex="-1"></a>species_mse <span class="ot">&lt;-</span> <span class="fu">rowsum</span>(squared_error, traits<span class="sc">$</span>species[hidden]) <span class="sc">/</span></span>
+<span id="cb1-27"><a href="#cb1-27" tabindex="-1"></a>  <span class="fu">as.vector</span>(<span class="fu">rowsum</span>(<span class="fu">rep.int</span>(<span class="dv">1</span>, <span class="fu">length</span>(hidden)), traits<span class="sc">$</span>species[hidden]))</span>
+<span id="cb1-28"><a href="#cb1-28" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">by_measurement =</span> <span class="fu">sqrt</span>(<span class="fu">colMeans</span>(squared_error)),</span>
+<span id="cb1-29"><a href="#cb1-29" tabindex="-1"></a>      <span class="at">by_species =</span> <span class="fu">sqrt</span>(<span class="fu">colMeans</span>(species_mse)))</span>
+<span id="cb1-30"><a href="#cb1-30" tabindex="-1"></a></span>
+<span id="cb1-31"><a href="#cb1-31" tabindex="-1"></a>seed_range <span class="ot">&lt;-</span> <span class="fu">apply</span>(gnn_runs, <span class="dv">1</span><span class="dt">L</span>, <span class="cf">function</span>(x) <span class="fu">diff</span>(<span class="fu">range</span>(x)))</span>
+<span id="cb1-32"><a href="#cb1-32" tabindex="-1"></a><span class="fu">summary</span>(seed_range)</span></code></pre></div>
+<p>Use the point prediction errors and fit times to decide whether the
+GNN is worth the additional computation for your task. If you use
+validation folds to choose a method and want an estimate of its
+performance after selection, score it on separate holdouts. The spread
+across fits measures seed sensitivity. It does not estimate a prediction
+interval or provide multiple imputations for downstream inference.</p>
+</div>
+<div id="inferential-results" class="section level2">
+<h2>Inferential results</h2>
+<p>The assessment used prespecified bands for nominal 95% coverage,
+reported standard-error calibration, and standardized bias. None of the
+tested scenarios for downstream inference met all criteria for support.
+Of 44 inferential results, 12 were classified as failed and 32 as
+indeterminate. “Indeterminate” means the simulation was too imprecise to
+decide whether its criteria were met. This includes complete-data
+controls, so the observed failures are not all attributable to
+imputation.</p>
+<p>For the eight posterior slope regimes with an independently defined
+truth, five were classified as failed and three as indeterminate.
+Empirical 95% coverage ranged from 86.2% to 95.2%; reported-to-empirical
+standard-error ratios ranged from 0.750 to 1.039. This ratio compares
+the model-reported standard errors with the observed variation in
+estimates across repeated simulated datasets; values below 1 mean the
+reported errors were smaller than that variation. In the analysis-aware
+simulations, 23 of 24 rows were indeterminate and one binomial-logit GLM
+row failed. None was classified as supported.</p>
+<p>These classifications describe the registered regimes and criteria.
+They do not establish that every use of pigauto will fail, nor do the
+indeterminate rows establish calibration. Users should treat inferential
+use as requiring further evidence for their model, data, and missingness
+process.</p>
+</div>
+<div id="package-check-scope" class="section level2">
+<h2>Package-check scope</h2>
+<p>The package built with its vignettes. A strict check stopped because
+the suggested packages <code>brms</code> and <code>rgbif</code> were
+unavailable in the environment. A separately labelled check with forced
+suggested packages disabled completed with <code>Status: OK</code>; it
+reported 3,272 passes, no failures, 163 warnings, and 87 skips. This is
+not an all-dependency, manual, cross-platform, or CRAN submission
+check.</p>
+</div>
+<div id="reproducibility-and-limits" class="section level2">
+<h2>Reproducibility and limits</h2>
+<p>The full scenario manifest, result tables, per-attempt receipts,
+runtime identities, hashes, and independent review are retained in the
+campaign record. Its source identity is
+<code>67ea5121b8e9e6db4009f562ebf3758384deeff7f16a01685e61f5e20761dcfa</code>,
+and its frozen job-list hash is
+<code>0adafdb698ecce426f75ca09e9c6ba6028829ae98495f5453ba919e5b61d8769</code>.
+Production used 48 single-thread workers on Totoro and completed in 6
+hours 12 minutes. The records preserve one failed attempt, 40
+unavailable attempts, and host package-inventory variation; no earlier
+run was silently substituted.</p>
+<p>The <a href="https://github.com/itchyshin/pigauto/blob/da71711cdc6fcb587babaf4d5b323c4468cb4492/docs/dev-log/validation-20261018/scientific-report.md">full
+scientific report</a>, <a href="https://github.com/itchyshin/pigauto/blob/da71711cdc6fcb587babaf4d5b323c4468cb4492/docs/dev-log/validation-20261018/scenarios.csv">scenario
+manifest</a>, <a href="https://github.com/itchyshin/pigauto/blob/da71711cdc6fcb587babaf4d5b323c4468cb4492/docs/dev-log/validation-20261018/validation-ledger.md">validation
+ledger</a>, and <a href="https://github.com/itchyshin/pigauto/blob/da71711cdc6fcb587babaf4d5b323c4468cb4492/docs/dev-log/validation-20261018/receipts/production-summary.csv.gz">scenario-level
+summary table</a> are available at the exact validation commit.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

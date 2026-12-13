@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Multiple imputation and downstream models</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Multiple imputation and downstream
+models</h1>
+
+
+
+<p>This article shows how to carry imputation uncertainty into a
+downstream model: impute the missing cells <code>m</code> times, fit the
+same model to each completed dataset, and combine the fits. The code
+examples are not run during site builds because posterior sampling can
+take several minutes. A successful site build therefore does not verify
+that these examples run.</p>
+<blockquote>
+<p><strong>Read this before using pooled estimates.</strong> The
+posterior route is implemented for a narrow set of analyses, but the
+registered validation found no supported result in 44 tested inferential
+rows: 12 failed and 32 were indeterminate (the simulations were too
+imprecise to decide whether their criteria were met). These rows include
+complete-data controls and cover only the frozen simulation settings.
+Within that total, five of eight posterior slope regimes failed and
+three were indeterminate. Software eligibility is not evidence that an
+analysis is validated. See the <a href="validation-results.html#inferential-results">registered
+inferential results</a>.</p>
+</blockquote>
+<div id="what-to-score" class="section level2">
+<h2>What to score</h2>
+<p>A point prediction and a draw answer different questions. To assess
+point prediction, hide known values before fitting and compare
+<code>pooled_point</code> with the held-out truth using an appropriate
+metric, such as RMSE or correlation for continuous traits. A single
+completed dataset also contains draw-to-draw variation, so its point
+error combines prediction error and that variation. A lower error for
+<code>pooled_point</code> is not cheating; it evaluates a different
+target. For uncertainty, assess the predictive distribution using
+coverage and width or a proper distributional score on held-out values.
+For downstream inference, assess the estimand and its interval across
+replicated datasets; point accuracy alone cannot establish valid
+inference.</p>
+<p>A single <code>impute()</code> completion is useful for point
+prediction but treating its filled values as observed in a subsequent
+analysis ignores imputation uncertainty and can also change estimates.
+The posterior route provides <code>pooled_point</code> by decoding the
+mean latent draw, and <code>se</code> from decoded retained posterior
+predictive draws. <code>posterior$cell_interval</code> gives per-cell
+intervals and medians from those draws; these summaries need not be
+calculated from only the <code>m</code> returned datasets. The posterior
+parameters are in <code>posterior$params</code>. Model assumptions and
+convergence remain relevant, and software eligibility does not establish
+inferential validity.</p>
+</div>
+<div id="predict-one-missing-bird-body-mass" class="section level2">
+<h2>Predict one missing bird body mass</h2>
+<p>How much does wing length tell us about a bird’s missing body mass?
+The bundled AVONET data and phylogeny contain 300 species. Hide the
+measured mass of <em>Nothoprocta pentlandii</em> and keep its 148.2 mm
+wing length observed.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(pigauto)</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">data</span>(avonet300, tree300)</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>bird_traits <span class="ot">&lt;-</span> avonet300[<span class="fu">c</span>(<span class="st">&quot;Mass&quot;</span>, <span class="st">&quot;Wing.Length&quot;</span>)]</span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="fu">rownames</span>(bird_traits) <span class="ot">&lt;-</span> avonet300<span class="sc">$</span>Species_Key</span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>bird <span class="ot">&lt;-</span> <span class="st">&quot;Nothoprocta_pentlandii&quot;</span></span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a>bird_row <span class="ot">&lt;-</span> <span class="fu">match</span>(bird, <span class="fu">rownames</span>(bird_traits))</span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a>measured_g <span class="ot">&lt;-</span> bird_traits<span class="sc">$</span>Mass[bird_row]</span>
+<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a>bird_traits<span class="sc">$</span>Mass[bird_row] <span class="ot">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a>bird_traits[bird_row, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span></code></pre></div>
+<p>Fit the two traits together so the posterior model can use the
+recorded wing length when drawing the missing mass. The model uses log
+mass and log wing length. Check sampler convergence before reading the
+results.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>bird_mi <span class="ot">&lt;-</span> <span class="fu">multi_impute</span>(</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  bird_traits, tree300, <span class="at">m =</span> <span class="dv">500</span><span class="dt">L</span>, <span class="at">draws_method =</span> <span class="st">&quot;posterior&quot;</span>,</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="at">log_transform =</span> <span class="cn">TRUE</span>, <span class="at">seed =</span> <span class="dv">42</span><span class="dt">L</span></span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>)</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">isTRUE</span>(bird_mi<span class="sc">$</span>posterior<span class="sc">$</span>converged))</span></code></pre></div>
+<p>Read the point prediction from <code>pooled_point</code>, the
+predictive standard deviation from <code>se</code>, and the 95%
+predictive interval from <code>cell_interval</code>.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>cell_intervals <span class="ot">&lt;-</span> bird_mi<span class="sc">$</span>posterior<span class="sc">$</span>cell_interval</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>mass_interval <span class="ot">&lt;-</span> cell_intervals[</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  cell_intervals<span class="sc">$</span>row <span class="sc">==</span> bird_row <span class="sc">&amp;</span> cell_intervals<span class="sc">$</span>trait <span class="sc">==</span> <span class="st">&quot;Mass&quot;</span>, ]</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>  <span class="at">measured_g =</span> measured_g,</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>  <span class="at">point_g =</span> bird_mi<span class="sc">$</span>pooled_point<span class="sc">$</span>Mass[bird_row],</span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>  <span class="at">predictive_sd_g =</span> bird_mi<span class="sc">$</span>se[bird_row, <span class="st">&quot;Mass&quot;</span>],</span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>  <span class="at">lower_g =</span> mass_interval<span class="sc">$</span>lower,</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>  <span class="at">upper_g =</span> mass_interval<span class="sc">$</span>upper</span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>)</span></code></pre></div>
+<p>In the recorded run, the point estimate was <strong>286.6 g</strong>,
+the predictive SD was <strong>205.2 g</strong>, and the 95% interval was
+<strong>90.7 to 893.3 g</strong>. The hidden measurement was
+<strong>300.7 g</strong>. The point estimate is the back-transformed
+mean on the log scale. The SD and interval describe variation in grams
+across all retained draws.</p>
+<p>Take the same cell from each completed table to see the 500 returned
+draws. The orange line marks the hidden measurement.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>mass_draws_g <span class="ot">&lt;-</span> <span class="fu">vapply</span>(</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  bird_mi<span class="sc">$</span>datasets, <span class="cf">function</span>(completed) completed<span class="sc">$</span>Mass[bird_row], <span class="fu">numeric</span>(<span class="dv">1</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>)</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="fu">hist</span>(mass_draws_g, <span class="at">breaks =</span> <span class="dv">25</span>, <span class="at">col =</span> <span class="st">&quot;lightblue&quot;</span>, <span class="at">border =</span> <span class="st">&quot;white&quot;</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>     <span class="at">main =</span> <span class="st">&quot;Predictive draws for Nothoprocta pentlandii&quot;</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>     <span class="at">xlab =</span> <span class="st">&quot;Body mass (g)&quot;</span>)</span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">v =</span> measured_g, <span class="at">col =</span> <span class="st">&quot;darkorange3&quot;</span>, <span class="at">lwd =</span> <span class="dv">2</span>)</span></code></pre></div>
+<p>To compare with the mass-only fit, rerun the fit and summaries with
+<code>bird_traits[&quot;Mass&quot;]</code> as the input. Its interval in the
+recorded run was 56.6 to 14,184.2 g, with one retained draw of 130.8
+kg.</p>
+<div id="does-wing-length-help-across-birds" class="section level3">
+<h3>Does wing length help across birds?</h3>
+<p>We repeated the comparison for all 300 species at Pigauto commit
+<code>1b6dc3ff</code>. Each pair withheld only one species’ mass. The
+two-trait fit kept wing length available for all birds, including the
+held-out bird. All 600 fits passed the sampler’s convergence checks.</p>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Measure</th>
+<th align="right">Mass only</th>
+<th align="right">Mass and wing length</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Median 95% interval width</td>
+<td align="right">131.0 g</td>
+<td align="right">44.8 g</td>
+</tr>
+<tr class="even">
+<td align="left">Measured masses inside the interval</td>
+<td align="right">285/300</td>
+<td align="right">285/300</td>
+</tr>
+<tr class="odd">
+<td align="left">Point prediction RMSE</td>
+<td align="right">1,634.6 g</td>
+<td align="right">1,127.3 g</td>
+</tr>
+<tr class="even">
+<td align="left">Largest predictive draw</td>
+<td align="right">212.4 kg</td>
+<td align="right">40.4 kg</td>
+</tr>
+<tr class="odd">
+<td align="left">Draws above 100 kg</td>
+<td align="right">4</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">Birds with any draw above ten times their measured
+mass</td>
+<td align="right">165</td>
+<td align="right">4</td>
+</tr>
+</tbody>
+</table>
+<p>Wing length narrowed the interval for 286 birds, with a median paired
+reduction of 66%. Overall coverage stayed at 95%. The joint model
+covered 10 birds that the mass-only model missed and missed 10 birds
+that the mass-only model covered. Point RMSE fell by 31%, with the
+largest birds accounting for most of the squared error.</p>
+<p>Wing length still left large errors for some birds. The held-out
+greater rhea (<em>Rhea americana</em>) weighed 23 kg. With wing length,
+its point estimate was 5.6 kg and its 95% interval ended at 17.7 kg. Its
+largest draw was 40.4 kg. This comparison describes the 300 bundled
+species with wing length observed for every target bird. It measures
+prediction of missing mass and does not evaluate downstream regression
+inference.</p>
+<p>This example uses a joint phylogenetic model. To see when the
+optional graph neural network improves point prediction over the
+phylogenetic baseline, see the <a href="validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax">amphibian
+CTmax comparison</a>.</p>
+</div>
+</div>
+<div id="which-imputations-can-be-pooled" class="section level2">
+<h2>Which imputations can be pooled</h2>
+<div id="choose-a-route" class="section level3">
+<h3>Choose a route</h3>
+<ul>
+<li><strong>You want to fit a downstream model to several completed
+datasets.</strong> If continuous traits are missing, the posterior route
+may be eligible only with one row per species, no covariates, and an
+analysis meeting the conditions below. Its inferential validity has not
+been established.</li>
+<li><strong>One continuous predictor is missing, while the outcome and
+other model variables are complete.</strong> If missingness is at random
+(MAR), see the separate experimental <a href="../reference/multi_impute_analysis.html"><code>multi_impute_analysis()</code>
+route documentation</a>. Its eligibility rules differ from those for
+posterior draws.</li>
+<li><strong>You want to explore spread around point
+predictions.</strong> Conformal or MC-dropout draws are for prediction
+diagnostics, not downstream inference; <code>with_imputations()</code>
+refuses them for that purpose.</li>
+</ul>
+<p>The registered validation did not establish reliable downstream
+inference for either route in the tested settings. These are different
+workflows with different requirements.</p>
+<p><code>multi_impute()</code> offers three ways to draw the missing
+cells. The default, <code>draws_method = &quot;auto&quot;</code>, uses
+<code>&quot;posterior&quot;</code> when the trait types and supplied arguments fit
+that method (below). If they do not, it stops with the reason; it does
+not substitute prediction diagnostics for requested MI. Select
+<code>&quot;conformal&quot;</code> or <code>&quot;mc_dropout&quot;</code> explicitly only
+for diagnostic work. Inputs with no missing cells or fewer than two
+observed values for a trait also produce an error.</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th><code>draws_method</code></th>
+<th>What these draws provide</th>
+<th>Can the software fit and combine them?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&quot;posterior&quot;</code></td>
+<td>Posterior draws for eligible continuous traits; inferential validity
+is not established</td>
+<td>Yes; software does not check whether your analysis formula meets the
+conditions below</td>
+</tr>
+<tr class="even">
+<td><code>&quot;conformal&quot;</code> (explicit opt-in)</td>
+<td>Show spread around point predictions for exploration; not for
+downstream inference</td>
+<td>No; <code>with_imputations()</code> rejects these draws</td>
+</tr>
+<tr class="odd">
+<td><code>&quot;mc_dropout&quot;</code></td>
+<td>Show spread around point predictions for exploration; not for
+downstream inference</td>
+<td>No; <code>with_imputations()</code> rejects these draws</td>
+</tr>
+</tbody>
+</table>
+<p>The conformal and MC-dropout draws perturb each missing cell around a
+point prediction. They do not draw the cells jointly from their
+distribution given the observed data. In the conformal route,
+continuous, count, ordinal, and proportion traits use the reported
+<code>pred$se</code> as a scale input for fallback draws when no finite
+conformal score is available. For log-transformed continuous traits,
+log1p-transformed counts, and logit-transformed proportions,
+<code>pred$se</code> is reported on the original scale, but the draw is
+made on the transformed scale. Pigauto does not fully convert
+<code>pred$se</code> between these scales, so diagnostic draw spread may
+be too wide or too narrow. Fitted point predictions are unchanged. In a
+simulation of a phylogenetic regression slope (16 regimes: two traits, n
+= 300 or 1000, Pagel’s lambda 1 or 0.5, random or clade-structured
+missingness, 120 replicates each), conformal draws biased the pooled
+slope towards zero by 0.20 to 0.46 and the pooled 95% intervals covered
+the true slope in 0 to 17% of replicates. Other estimands were not
+measured. <code>with_imputations()</code> therefore refuses these draws.
+A list of fits built by hand is still pooled by <code>pool_mi()</code>,
+with a warning that its provenance cannot be checked; do not do this
+with conformal or MC-dropout draws.</p>
+<p>This applies to the draws, not to the per-cell conformal intervals
+that <code>impute()</code> reports. Those intervals summarise
+uncertainty about a single imputed value and were close to 95% coverage
+in simulation (0.954 to 0.971, GNN off, random missingness), but
+coverage can fall below 95% at small n (about 100 species) and when
+missingness is clustered in clades.</p>
+<p><code>draws_method = &quot;posterior&quot;</code> fits a Bayesian multivariate
+phylogenetic mixed model and samples each completed dataset from the
+posterior predictive distribution of the missing cells. It currently
+requires:</p>
+<ul>
+<li>continuous traits only,</li>
+<li>one row per species (no <code>species_col</code>),</li>
+<li>no <code>covariates</code>,</li>
+<li>at least one missing cell and at least two observed values for each
+trait.</li>
+</ul>
+<p>For the documented downstream route, the model must be linear in the
+imputed traits on the scale used for imputation, and it must use only
+those traits. For example, do not add an external covariate, a squared
+trait, or an interaction. <code>with_imputations()</code> runs your
+fitting function on each completed dataset and returns the fits.
+<code>pool_mi()</code> combines fixed-effect estimates and their
+uncertainty across successful fits. Neither function checks whether the
+model formula meets these conditions. Passing the software checks does
+not establish that the analysis meets them or that its inference is
+validated.</p>
+</div>
+<div id="evidence-and-limits" class="section level3">
+<h3>Evidence and limits</h3>
+<p>These results come from separate simulation campaigns and answer
+related, distinct questions. The earlier campaign estimates coverage
+under its listed conditions. The later registered campaign applies
+prespecified support criteria across a broader, frozen set of scenarios.
+Read each result within its own scope; for the current inferential
+evidence, see the <a href="validation-results.html#inferential-results">registered
+results</a>.</p>
+<p><strong>Later rerun of the earlier simulation campaign.</strong> With
+pigauto’s separation prior, continuous traits, 30% missing completely at
+random, 200 datasets per condition, n = 100 to 1000, Pagel’s lambda 0.3
+to 1, and trait correlation 0 or 0.5, Rubin-pooled downstream PGLS
+slopes and phylogenetic correlations had 95% interval coverage from
+0.925 to 0.975 across the tested conditions. At lambda = 1 and trait
+correlation = 0.5, pigauto slope coverage was 0.955, 0.940, and 0.965 at
+n = 100, 300, and 1000. At n = 100, pigauto’s slope bias relative to the
+complete-data estimate was about -0.037; the matched frequentist
+multiple-imputation comparator had bias about -0.021. These results
+describe this simulation, not general calibration.</p>
+<p><strong>Later registered validation.</strong> Across 44 tested
+inferential rows, none was supported: 12 failed and 32 were
+indeterminate. This includes complete-data controls and is limited to
+the frozen simulation settings. Within those results, five of eight
+posterior slope regimes failed and three were indeterminate, with
+empirical 95% coverage from 86.2% to 95.2%. See the <a href="validation-results.html#inferential-results">registered
+inferential results</a> for scope and criteria.</p>
+<p><strong>Sampler details.</strong> The current separation prior uses
+half-Cauchy priors for residual standard deviations, scaled to the
+observed latent traits, and an LKJ(1) prior for the full
+residual-correlation matrix. Before applying the numerical cutoff, the
+LKJ(1) prior does not give each pairwise correlation a uniform
+distribution when there are more than two traits. For numerical
+stability, the sampler gives zero prior density if the smallest
+eigenvalue of the residual covariance matrix, standardized by observed
+latent-trait standard deviations, is below 0.000001. In plain language,
+on this standardized scale, variance along every unit-length direction
+must be at least 0.000001. This cutoff narrows the prior support. Before
+pigauto 0.11.0.9002, the sampler used an inverse-Wishart residual prior.
+In the earlier campaign, that legacy prior attenuated the relationship
+between correlated traits at lambda near 1 (coverage 0.75 at n = 1000).
+It remains selectable only when reproducing that analysis: set
+<code>posterior_control = list(residual_prior = &quot;iw&quot;)</code>. New
+posterior fits use the separation prior described above by default.</p>
+<p>As a separate, experimental option,
+<code>multi_impute_analysis()</code> declares the substantive analysis
+model and supports one incomplete double-precision continuous covariate
+under missing at random (MAR); the outcome and all other analysis
+variables must be fully observed. Current supported models are a
+Gaussian <code>lm</code>, binomial-logit <code>glm</code>, or Gaussian
+<code>lmer</code> with one random intercept. Validity also depends on a
+correctly specified conditional imputation model. For the binomial-logit
+<code>glm</code> (SMCFCS) and Gaussian <code>lmer</code>
+(<code>jomo</code>) routes, inspect the engine’s convergence diagnostics
+yourself: pigauto captures engine warnings and stops if either route
+emits them, but it does not calculate or certify sampler convergence.
+The Gaussian <code>lm</code> route uses a separate Bayesian
+Normal-regression sampler. This route does not use pigauto’s
+phylogenetic baseline or GNN and does not propagate posterior-tree
+uncertainty. See the <a href="../reference/multi_impute_analysis.html">documented conditions for
+<code>multi_impute_analysis()</code></a>. This experimental route does
+not validate the posterior-draw route described above.</p>
+</div>
+</div>
+<div id="which-se-or-interval-do-you-need" class="section level2">
+<h2>Which SE or interval do you need?</h2>
+<p>There are two different targets. For a missing trait value, eligible
+posterior imputation returns <code>mi$se</code> (posterior predictive
+SD) and <code>mi$posterior$cell_interval</code> (posterior predictive
+quantiles). These describe uncertainty in that missing value; they are
+not SEs or confidence intervals for a regression coefficient. Do not
+divide the predictive SD by <code>sqrt(m)</code>: more imputations
+reduce Monte Carlo error, not the uncertainty in the missing
+measurement.</p>
+<p>For a downstream fixed-effect coefficient, fit the same analysis to
+every eligible completed dataset using <code>with_imputations()</code>,
+then use <code>pool_mi()</code>. Its <code>std.error</code>,
+<code>conf.low</code>, and <code>conf.high</code> combine the
+within-analysis sampling variance with the between-imputation variance.
+Conformal prediction bounds do not enter this calculation. Correct
+pooling still requires a suitable imputation model and analysis; the
+validation limits above apply.</p>
+<div id="repeated-observations-within-species" class="section level3">
+<h3>Repeated observations within species</h3>
+<p>With <code>species_col</code>, <code>impute()</code> predicts records
+using species summaries and, where enabled, observation-level covariate
+refinement. The species-summary SE does not include within-species
+variation or uncertainty in the estimated species mean. Numeric
+<code>prediction$se</code>, all <code>prediction$se_latent</code>
+entries, and baseline <code>evaluation$coverage_95</code> are therefore
+<code>NA</code>. This applies even to species with no observed value of
+a trait. Binary and categorical probability-based uncertainty scores are
+retained. Conformal bounds and <code>evaluate(result$fit)</code> remain
+prediction diagnostics; good average coverage does not establish
+coverage in each species or research group.</p>
+<p>The posterior sampler in <code>multi_impute()</code> does
+<strong>not</strong> support repeated observations or user covariates.
+<code>draws_method = &quot;auto&quot;</code> now stops for these inputs. Explicit
+conformal or MC-dropout draws cannot be pooled, and increasing their
+number does not repair the missing uncertainty components. Conformal
+diagnostic draws also stop if a required numeric conformal score is
+unavailable, rather than substituting a zero observation-level
+scale.</p>
+<p>For inference on record-level data, use a model that represents the
+observation hierarchy, covariates, and phylogenetic dependence required
+by your analysis. If missing traits are outcomes only, a suitable model
+can often be fitted to the observed outcomes under an ignorable
+missingness assumption, with predictions for missing records drawn
+afterwards. Missing predictors require a compatible joint model or a
+suitable multilevel MI method. Each completed dataset must retain
+within-species variation as well as uncertainty in species effects and
+model parameters. Simply adding independent noise around species means
+is insufficient.</p>
+<p><code>multi_impute_analysis(model = &quot;lmer&quot;)</code> is an existing
+<strong>non-phylogenetic</strong> option only for its narrow contract:
+one incomplete continuous predictor, fully observed outcome and other
+variables, and an additive Gaussian model with one random intercept. It
+is not a general replacement for a multivariate phylogenetic model of
+the six incomplete traits in issue #315.</p>
+</div>
+</div>
+<div id="impute" class="section level2">
+<h2>Impute</h2>
+<p>The bundled AVONET300 data are complete for the four continuous
+traits, so we delete some values to have something to impute.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">library</span>(pigauto)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="fu">data</span>(avonet300, tree300)</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>traits <span class="ot">&lt;-</span> avonet300[, <span class="fu">c</span>(<span class="st">&quot;Mass&quot;</span>, <span class="st">&quot;Wing.Length&quot;</span>,</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>                        <span class="st">&quot;Beak.Length_Culmen&quot;</span>, <span class="st">&quot;Tarsus.Length&quot;</span>)]</span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="fu">rownames</span>(traits) <span class="ot">&lt;-</span> avonet300<span class="sc">$</span>Species_Key</span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>traits<span class="sc">$</span>Mass[<span class="fu">sample</span>(<span class="fu">nrow</span>(traits), <span class="dv">60</span>)] <span class="ot">&lt;-</span> <span class="cn">NA</span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>traits<span class="sc">$</span>Wing.Length[<span class="fu">sample</span>(<span class="fu">nrow</span>(traits), <span class="dv">45</span>)] <span class="ot">&lt;-</span> <span class="cn">NA</span></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a>mi <span class="ot">&lt;-</span> <span class="fu">multi_impute</span>(traits, tree300, <span class="at">m =</span> <span class="dv">20</span><span class="dt">L</span>,</span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a>                   <span class="at">draws_method =</span> <span class="st">&quot;posterior&quot;</span>, <span class="at">seed =</span> <span class="dv">1</span><span class="dt">L</span>)</span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a>mi</span></code></pre></div>
+<p>With the default sampler settings, one sampler run for a simulated
+four-trait dataset of 300 species took about ten minutes on one core
+(median 616 s, Totoro server). That run produces all <code>m</code>
+completed datasets; the time is not ten minutes for each dataset. Fits
+that need automatic chain extensions take longer. Check convergence
+before using the draws: <code>mi$posterior$diagnostics</code> holds
+split R-hat and bulk effective sample size for the monitored covariance
+and lambda parameters. <code>multi_impute()</code> warns if the chains
+have not converged after its automatic extensions. If the convergence
+flag is <code>FALSE</code> or unavailable, stop before interpreting or
+pooling these draws. Inspect the reported diagnostics and the sampler
+controls in the <a href="../reference/multi_impute.html"><code>multi_impute()</code>
+reference</a>, then refit and check again. Passing the sampler’s
+convergence rule does not establish calibrated downstream inference.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>mi<span class="sc">$</span>posterior<span class="sc">$</span>diagnostics</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="fu">attr</span>(mi<span class="sc">$</span>posterior<span class="sc">$</span>diagnostics, <span class="st">&quot;converged&quot;</span>)</span></code></pre></div>
+<p><code>mi$datasets</code> is a list of <code>m</code> completed data
+frames with species as row names. Observed values are unchanged in every
+dataset; only the missing cells differ.</p>
+</div>
+<div id="fit-and-pool" class="section level2">
+<h2>Fit and pool</h2>
+<p><code>with_imputations()</code> applies a model-fitting function to
+every completed dataset and attaches a workflow tag so pigauto can
+distinguish known imputation routes. The tag does not check your model
+formula or independently verify where the data came from. By default, a
+failed model fit is recorded and reported while fitting continues;
+<code>pool_mi()</code> drops failed fits. Check the failed dataset
+indices and the number of fits left before interpreting pooled results.
+At least two successful fits are required. <code>pool_mi()</code>
+combines the fixed-effect estimates with Rubin’s rules (Rubin 1987;
+Barnard and Rubin 1999) and returns one row per coefficient with the
+pooled estimate, standard error, degrees of freedom, confidence interval
+and the fraction of missing information (<code>fmi</code>).</p>
+<p><code>drmTMB</code> and <code>gllvmTMB</code> are optional model
+packages, not pigauto dependencies. Install either separately before
+running its example: use <code>install.packages(&quot;drmTMB&quot;)</code> for the
+location-scale model, or
+<code>remotes::install_github(&quot;itchyshin/gllvmTMB&quot;)</code> for the
+latent-variable model. Other external model packages used below also
+need to be installed separately.</p>
+<p>The examples below show how each model class is fitted and how its
+fixed effects are extracted. The registered posterior tests did not
+establish calibrated inference: five of eight slope regimes failed and
+three were indeterminate. The documented software route is limited to
+analyses linear in the imputed continuous traits on the scale where they
+were imputed, using variables among those traits. Check which traits
+<code>log_transform</code> transformed before fitting
+<code>log(...)</code>. The joined diet variable, distributional model,
+and latent-model structure in later examples are compatibility
+demonstrations only. They are outside the documented posterior inference
+eligibility conditions as well as the tested slope scenarios. Do not
+treat those examples as supported downstream inference workflows.</p>
+<p>The regression examples ask how wing length scales with body mass.
+The latent-variable example is separate: it demonstrates pooling trait
+means from a joint multivariate model.</p>
+<div id="phylogenetic-regression-nlme" class="section level3">
+<h3>Phylogenetic regression (nlme)</h3>
+<p>By default, <code>multi_impute()</code> logs each continuous trait
+whose observed values are all positive, then returns completed data on
+the original scale. In this example, the <code>log(...)</code> formula
+uses the scale on which those traits were imputed. If your input columns
+already contain logged values, set <code>log_transform = FALSE</code>
+and use those columns directly in the model, for example
+<code>Wing.Length ~ Mass</code>; wrapping them in <code>log()</code>
+would log them again.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>fits <span class="ot">&lt;-</span> <span class="fu">with_imputations</span>(mi, <span class="cf">function</span>(d) {</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  d<span class="sc">$</span>species <span class="ot">&lt;-</span> <span class="fu">rownames</span>(d)</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  nlme<span class="sc">::</span><span class="fu">gls</span>(<span class="fu">log</span>(Wing.Length) <span class="sc">~</span> <span class="fu">log</span>(Mass), <span class="at">data =</span> d,</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>            <span class="at">correlation =</span> ape<span class="sc">::</span><span class="fu">corBrownian</span>(<span class="at">phy =</span> tree300, <span class="at">form =</span> <span class="sc">~</span>species),</span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>            <span class="at">method =</span> <span class="st">&quot;ML&quot;</span>)</span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>})</span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="fu">pool_mi</span>(fits)</span></code></pre></div>
+</div>
+<div id="compatibility-example-mixed-models-lme4-and-glmmtmb" class="section level3">
+<h3>Compatibility example: mixed models (lme4 and glmmTMB)</h3>
+<p>These examples add a diet effect after imputation. Diet is not part
+of the posterior imputation model, so these fits are outside its
+documented downstream-inference conditions.</p>
+<p>Variables that were not imputed can be joined to each completed
+dataset inside the fitting function. Here diet category
+(<code>Trophic.Level</code>) becomes a random intercept.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>add_diet <span class="ot">&lt;-</span> <span class="cf">function</span>(d) {</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>  d<span class="sc">$</span>Trophic.Level <span class="ot">&lt;-</span> avonet300<span class="sc">$</span>Trophic.Level[</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>    <span class="fu">match</span>(<span class="fu">rownames</span>(d), avonet300<span class="sc">$</span>Species_Key)]</span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>  d</span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>}</span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a>fits_lmer <span class="ot">&lt;-</span> <span class="fu">with_imputations</span>(mi, <span class="cf">function</span>(d) {</span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a>  lme4<span class="sc">::</span><span class="fu">lmer</span>(<span class="fu">log</span>(Wing.Length) <span class="sc">~</span> <span class="fu">log</span>(Mass) <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Trophic.Level),</span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a>             <span class="at">data =</span> <span class="fu">add_diet</span>(d))</span>
+<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a>})</span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a><span class="fu">pool_mi</span>(fits_lmer)</span>
+<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a></span>
+<span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a>fits_tmb <span class="ot">&lt;-</span> <span class="fu">with_imputations</span>(mi, <span class="cf">function</span>(d) {</span>
+<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a>  glmmTMB<span class="sc">::</span><span class="fu">glmmTMB</span>(<span class="fu">log</span>(Wing.Length) <span class="sc">~</span> <span class="fu">log</span>(Mass) <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> Trophic.Level),</span>
+<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a>                   <span class="at">data =</span> <span class="fu">add_diet</span>(d))</span>
+<span id="cb8-16"><a href="#cb8-16" tabindex="-1"></a>})</span>
+<span id="cb8-17"><a href="#cb8-17" tabindex="-1"></a><span class="fu">pool_mi</span>(fits_tmb)</span></code></pre></div>
+<p>For <code>glmmTMB</code> fits, <code>pool_mi()</code> pools the
+conditional (mean) model only; zero-inflation and dispersion
+coefficients are not included.</p>
+<p>A caveat on joined variables: the posterior imputation model
+conditions on the imputed traits and the tree, not on
+<code>Trophic.Level</code>. When a variable that matters for the
+analysis is left out of the imputation model, its association with the
+imputed traits is weakened in the imputed cells. Because the posterior
+route accepts continuous traits only, a categorical variable such as
+diet cannot currently be added to the imputation model; treat its
+estimated effects with this in mind. (Diet is also a small grouping
+factor here, four levels, one of them with a single species, so the
+random-intercept variance is poorly estimated.)</p>
+</div>
+<div id="compatibility-example-location-scale-model-drmtmb" class="section level3">
+<h3>Compatibility example: location-scale model (drmTMB)</h3>
+<p>This model estimates how residual spread changes with body mass,
+while the imputation model assumes constant residual variance. This
+example demonstrates software compatibility and falls outside the
+documented posterior-inference conditions.</p>
+<p><code>drmTMB</code> models the mean and the residual standard
+deviation together. <code>pool_mi()</code> pools both sets of fixed
+effects, labelled <code>mu:</code> and <code>sigma:</code>. The
+posterior imputation model has a constant residual variance, so the
+imputed cells carry no relationship between body mass and residual
+spread. We expect this to weaken a pooled <code>sigma:</code> slope when
+many cells are imputed; this has not been measured.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>fits_drm <span class="ot">&lt;-</span> <span class="fu">with_imputations</span>(mi, <span class="cf">function</span>(d) {</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  drmTMB<span class="sc">::</span><span class="fu">drmTMB</span>(drmTMB<span class="sc">::</span><span class="fu">bf</span>(<span class="fu">log</span>(Wing.Length) <span class="sc">~</span> <span class="fu">log</span>(Mass),</span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>                            sigma <span class="sc">~</span> <span class="fu">log</span>(Mass)),</span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>                 <span class="at">data =</span> d)</span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>})</span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a><span class="fu">pool_mi</span>(fits_drm)</span></code></pre></div>
+</div>
+<div id="compatibility-example-latent-variable-model-gllvmtmb" class="section level3">
+<h3>Compatibility example: latent-variable model (gllvmTMB)</h3>
+<p>This joint latent-variable model demonstrates software compatibility
+and falls outside the documented posterior-inference conditions.
+<code>pool_mi()</code> below combines its fixed trait means; it does not
+pool latent loadings or variance components.</p>
+<p><code>gllvmTMB</code> fits all traits jointly in long format.
+<code>pool_mi()</code> pools its fixed effects (here the trait means);
+latent loadings and variance components are not pooled.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>to_long <span class="ot">&lt;-</span> <span class="cf">function</span>(d) {</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a>  tr <span class="ot">&lt;-</span> <span class="fu">names</span>(d)</span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">species =</span> <span class="fu">factor</span>(<span class="fu">rep</span>(<span class="fu">rownames</span>(d), <span class="at">times =</span> <span class="fu">length</span>(tr))),</span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a>             <span class="at">trait   =</span> <span class="fu">factor</span>(<span class="fu">rep</span>(tr, <span class="at">each =</span> <span class="fu">nrow</span>(d)), <span class="at">levels =</span> tr),</span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a>             <span class="at">value   =</span> <span class="fu">log</span>(<span class="fu">unlist</span>(d, <span class="at">use.names =</span> <span class="cn">FALSE</span>)))</span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a>}</span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a>fits_gllvm <span class="ot">&lt;-</span> <span class="fu">with_imputations</span>(mi, <span class="cf">function</span>(d) {</span>
+<span id="cb10-9"><a href="#cb10-9" tabindex="-1"></a>  gllvmTMB<span class="sc">::</span><span class="fu">gllvmTMB</span>(value <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> trait <span class="sc">+</span></span>
+<span id="cb10-10"><a href="#cb10-10" tabindex="-1"></a>                       <span class="fu">latent</span>(<span class="dv">0</span> <span class="sc">+</span> trait <span class="sc">|</span> species, <span class="at">d =</span> <span class="dv">1</span>, <span class="at">unique =</span> <span class="cn">FALSE</span>),</span>
+<span id="cb10-11"><a href="#cb10-11" tabindex="-1"></a>                     <span class="at">data =</span> <span class="fu">to_long</span>(d), <span class="at">trait =</span> <span class="st">&quot;trait&quot;</span>, <span class="at">unit =</span> <span class="st">&quot;species&quot;</span>,</span>
+<span id="cb10-12"><a href="#cb10-12" tabindex="-1"></a>                     <span class="at">family =</span> <span class="fu">gaussian</span>(), <span class="at">REML =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb10-13"><a href="#cb10-13" tabindex="-1"></a>                     <span class="at">engine =</span> <span class="st">&quot;tmb&quot;</span>, <span class="at">silent =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb10-14"><a href="#cb10-14" tabindex="-1"></a>})</span>
+<span id="cb10-15"><a href="#cb10-15" tabindex="-1"></a><span class="fu">pool_mi</span>(fits_gllvm)</span></code></pre></div>
+</div>
+<div id="other-models" class="section level3">
+<h3>Other models</h3>
+<p>For other model classes, pass extractor functions to
+<code>pool_mi()</code> through <code>coef_fun</code> and
+<code>vcov_fun</code>, or a <code>tidy_fun</code> returning
+<code>term</code>, <code>estimate</code> and <code>std.error</code>. The
+same named, finite fixed-effect terms must be available across the
+retained fits; inspect reported fit failures before using pooled
+estimates.</p>
+</div>
+</div>
+<div id="bayesian-models-concatenate-do-not-pool" class="section level2">
+<h2>Bayesian models: concatenate, do not pool</h2>
+<p>For eligible posterior imputations and a compatible Bayesian
+analysis, combine the fits by giving posterior draws from each imputed
+dataset equal representation in the combined sample. Check convergence
+for every fit before combining. Concatenating draws describes the
+combining procedure; it does not establish calibrated inference beyond
+the regimes reported above. The eligibility limits for the imputation
+method still apply. <code>pool_mi()</code> refuses <code>brmsfit</code>
+and <code>MCMCglmm</code> objects because they have posterior draws
+rather than Rubin-pooled coefficient estimates.</p>
+<p>With brms, <code>brm_multiple()</code> fits every completed dataset
+and combines the draws for you:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>fit_b <span class="ot">&lt;-</span> brms<span class="sc">::</span><span class="fu">brm_multiple</span>(<span class="fu">log</span>(Wing.Length) <span class="sc">~</span> <span class="fu">log</span>(Mass),</span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a>                            <span class="at">data =</span> mi<span class="sc">$</span>datasets, <span class="at">chains =</span> <span class="dv">2</span>, <span class="at">refresh =</span> <span class="dv">0</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="fu">summary</span>(fit_b)</span></code></pre></div>
+<p>Check convergence separately for each imputed dataset, following the
+current <a href="https://paulbuerkner.com/brms/reference/brm_multiple.html"><code>brm_multiple()</code>
+diagnostics guidance</a>. The combined diagnostics can look poor because
+the imputed datasets have different posterior distributions. Zhou and
+Reiter (2010) found that posterior interval estimates from stacked draws
+could be too narrow with <code>m = 5</code> and, in some settings,
+<code>m = 20</code> compared with <code>m = 100</code>. Their results
+motivate checking posterior-draw pooling as <code>m</code> increases,
+while recognizing that the suitable number of imputations may differ by
+setting and pooling method. Check whether the posterior summaries of
+interest change as <code>m</code> increases.</p>
+<p>With MCMCglmm, fit each dataset and bind the fixed-effect
+samples:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>fits_mc <span class="ot">&lt;-</span> <span class="fu">lapply</span>(mi<span class="sc">$</span>datasets, <span class="cf">function</span>(d) {</span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a>  MCMCglmm<span class="sc">::</span><span class="fu">MCMCglmm</span>(<span class="fu">log</span>(Wing.Length) <span class="sc">~</span> <span class="fu">log</span>(Mass), <span class="at">data =</span> d, <span class="at">verbose =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a>})</span>
+<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a>sol <span class="ot">&lt;-</span> coda<span class="sc">::</span><span class="fu">as.mcmc</span>(<span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(fits_mc, <span class="cf">function</span>(f) f<span class="sc">$</span>Sol)))</span>
+<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="fu">summary</span>(sol)</span></code></pre></div>
+</div>
+<div id="references" class="section level2">
+<h2>References</h2>
+<p>Barnard J, Rubin DB (1999). Small-sample degrees of freedom with
+multiple imputation. <em>Biometrika</em> 86: 948-955.</p>
+<p>Nakagawa S, Freckleton RP (2008). Missing inaction: the dangers of
+ignoring missing data. <em>Trends in Ecology and Evolution</em> 23:
+592-596.</p>
+<p>Rubin DB (1987). <em>Multiple Imputation for Nonresponse in
+Surveys</em>. Wiley.</p>
+<p>Zhou X, Reiter JP (2010). A note on Bayesian inference after multiple
+imputation. <em>The American Statistician</em> 64: 159-163.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
