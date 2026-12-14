@@ -26,7 +26,7 @@
 #' @param species_col character. Name of the column in \code{traits} that
 #'   identifies species.  When supplied, multiple observations per species
 #'   are supported. Default \code{NULL} uses row names (one row per species).
-#'   Numeric observation-level SEs are unavailable in this mode: prediction
+#'   When species have repeated rows, numeric observation-level SEs are unavailable: prediction
 #'   \code{se}, \code{se_latent}, and baseline \code{coverage_95} are
 #'   \code{NA}; binary/categorical uncertainty scores are retained.
 #'   Conformal prediction bounds remain diagnostic and are not confidence

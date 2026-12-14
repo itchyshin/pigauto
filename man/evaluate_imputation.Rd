@@ -49,7 +49,7 @@ Predictions with provenance are rejected if scored indices were not held out.
 For raw matrices or older prediction objects this cannot be checked; callers
 must ensure the cells were held out themselves.
 
-For repeated-observation predictions (\code{species_col}), baseline
+For predictions from fits with repeated species rows, baseline
 \code{coverage_95} is \code{NA}: species-summary SEs do not quantify
 record-level uncertainty. \code{evaluate(fit)} reports separately labelled
 conformal prediction coverage where available. Neither metric measures

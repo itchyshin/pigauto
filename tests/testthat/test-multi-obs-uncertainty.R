@@ -104,3 +104,18 @@ test_that("GNN multi-obs predictions also leave record SE unavailable", {
   expect_true(all(is.na(p$se)))
   expect_true(all(is.na(p$se_latent)))
 })
+
+test_that("a species column with unique species retains baseline uncertainty", {
+  fx <- mo_uncertainty_fixture()
+  d <- fx$data[seq(1, 72, by = 3), ]
+  d$x[2] <- NA_real_
+  r <- suppressWarnings(impute(
+    d, fx$tree, species_col = "species", log_transform = FALSE,
+    gnn = FALSE, verbose = FALSE, seed = 315
+  ))
+  expect_null(r$prediction$se_note)
+  expect_true(all(is.finite(r$prediction$se)))
+  expect_true(any(r$prediction$se_latent > 0, na.rm = TRUE))
+  expect_true(any(is.finite(r$evaluation$coverage_95)))
+  expect_true(all(is.finite(r$completed$x)))
+})

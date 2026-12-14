@@ -288,7 +288,7 @@ Its construction also depends on \code{n_imputations}. It is not a
 uniformly Gaussian standard error, a calibrated total predictive SD, or
 an input to Rubin pooling.
 
-With \code{species_col} (repeated observations), numeric \code{se}
+When species have repeated observations, numeric \code{se}
 entries and all \code{se_latent} entries are \code{NA}, for both single
 and multiple diagnostic draws. Species-summary SEs omit within-species
 variation and uncertainty in estimated species means. They cannot be used

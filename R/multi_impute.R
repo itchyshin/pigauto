@@ -869,7 +869,7 @@ multi_impute <- function(traits, tree, m = 100L,
       rows <- to_internal(which(missing_rows))
       if (length(rows) == 0L) next
 
-      if (isTRUE(pred$multi_obs)) {
+      if (!is.null(pred$se_note)) {
         stop("Observation-level draw scales are unavailable for repeated-observation ",
              "compositions; diagnostic draws cannot be generated.", call. = FALSE)
       }
@@ -920,7 +920,7 @@ multi_impute <- function(traits, tree, m = 100L,
             NULL
           }
 
-    if (isTRUE(pred$multi_obs) && is.null(cs) &&
+    if (!is.null(pred$se_note) && is.null(cs) &&
         !tm$type %in% c("binary", "categorical")) {
       stop("No finite conformal score for repeated-observation trait '", nm,
            "'; observation-level SE is unavailable, so diagnostic draws ",
