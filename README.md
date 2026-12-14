@@ -1,4 +1,4 @@
-# pigauto: Phylogenetic Imputation via Graph AUTO-encoders <img src="https://raw.githubusercontent.com/itchyshin/pigauto/main/man/figures/logo.png" align="right" height="139" alt="pigauto logo"/>
+# pigauto: Phylogenetic Imputation by Graph AUTO-encoder <img src="https://raw.githubusercontent.com/itchyshin/pigauto/main/man/figures/logo.png" align="right" height="139" alt="pigauto logo"/>
 
 <!-- badges: start -->
 
