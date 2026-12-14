@@ -256,7 +256,7 @@
 #' uniformly Gaussian standard error, a calibrated total predictive SD, or
 #' an input to Rubin pooling.
 #'
-#' With \code{species_col} (repeated observations), numeric \code{se}
+#' When species have repeated observations, numeric \code{se}
 #' entries and all \code{se_latent} entries are \code{NA}, for both single
 #' and multiple diagnostic draws. Species-summary SEs omit within-species
 #' variation and uncertainty in estimated species means. They cannot be used
@@ -960,7 +960,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
     se_latent_mat <- compute_latent_se(latent_runs, trait_map,
                                        bse, row_names)
-    if (multi_obs) {
+    if (multi_obs && anyDuplicated(obs_to_sp) > 0L) {
       # Species-summary SE omits within-species variation and uncertainty in
       # estimated species means. It is not an observation-level predictive SD,
       # even for species with no observed values. More diagnostic draws do not
@@ -972,7 +972,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
       se_latent_mat[,] <- NA_real_
       se_note <- paste0(
-        "Observation-level SEs are unavailable with species_col; numeric SEs ",
+        "Observation-level SEs are unavailable for repeated species rows; numeric SEs ",
         "and baseline coverage_95 are NA. Binary/categorical uncertainty ",
         "scores remain available. Conformal bounds are prediction diagnostics, ",
         "not downstream coefficient confidence intervals."
