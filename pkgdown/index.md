@@ -1,4 +1,4 @@
-# pigauto
+# pigauto: Phylogenetic Imputation by Graph AUTO-encoder
 
 Pigauto fills missing species trait values using a phylogenetic tree.
 It can also use information from other traits and, where supported,

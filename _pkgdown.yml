@@ -17,7 +17,7 @@ template:
 
 home:
   logo: man/figures/logo.png
-  title: "pigauto: Phylogenetic Imputation via Graph AUTO-encoders"
+  title: "pigauto: Phylogenetic Imputation by Graph AUTO-encoder"
   sidebar:
     structure: [links, license, citation, authors, dev]
   description: >

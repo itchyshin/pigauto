@@ -1,5 +1,5 @@
 Package: pigauto
-Title: Fill in Missing Species Traits Using a Phylogenetic Tree
+Title: Phylogenetic Imputation by Graph AUTO-encoder
 Version: 0.11.2.9000
 Authors@R:
     c(person("Shinichi", "Nakagawa", role = c("aut", "cre", "cph"),
