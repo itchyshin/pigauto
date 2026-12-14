@@ -2,8 +2,35 @@ Package: pigauto
 Title: Fill in Missing Species Traits Using a Phylogenetic Tree
 Version: 0.11.2.9000
 Authors@R:
-    c(person("Shinichi", "Nakagawa", role = c("aut", "cre", "cph"), email = "itchyshin@gmail.com"),
-      person("Daniel", "Noble", role = "ctb"))
+    c(person("Shinichi", "Nakagawa", role = c("aut", "cre", "cph"),
+             email = "itchyshin@gmail.com",
+             comment = c(ORCID = "0000-0002-7765-5182")),
+      person("Jimuel Jr.", "Celeste", role = "aut",
+             comment = c(ORCID = "0000-0003-0224-4124")),
+      person("Russell", "Dinnage", role = "aut",
+             comment = c(ORCID = "0000-0003-0846-2819")),
+      person("Szymon", "Drobniak", role = "aut",
+             comment = c(ORCID = "0000-0001-8101-6247")),
+      person("Iwo", "Gross", role = "aut",
+             comment = c(ORCID = "0000-0001-6573-832X")),
+      person("Bhavya", "Jain", role = "aut",
+             comment = c(ORCID = "0009-0000-1021-4326")),
+      person("Malgorzata", "Lagisz", role = "aut",
+             comment = c(ORCID = "0000-0002-3993-6127")),
+      person("Erick", "Lundgren", role = "aut",
+             comment = c(ORCID = "0000-0001-9893-3324")),
+      person("Christin", "Manthey", role = "aut",
+             comment = c(ORCID = "0000-0002-4118-8367")),
+      person("Ayumi", "Mizuno", role = "aut",
+             comment = c(ORCID = "0000-0003-0822-5637")),
+      person("Santiago", "Ortega Ramirez", role = "aut",
+             comment = c(ORCID = "0000-0002-3518-276X")),
+      person("Patrice", "Pottier", role = "aut",
+             comment = c(ORCID = "0000-0003-2106-6597")),
+      person("Eduardo", "Santos", role = "aut",
+             comment = c(ORCID = "0000-0002-0434-3655")),
+      person("Daniel", "Noble", role = "aut",
+             comment = c(ORCID = "0000-0001-9460-8743")))
 Description: Imputes missing species trait data for comparative analyses
     by combining three sources of information: phylogenetic similarity
     (closely related species share similar traits), cross-trait
