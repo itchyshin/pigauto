@@ -912,8 +912,11 @@ build_completed <- function(original, imputed, species_col = NULL,
 #' @export
 print.pigauto_result <- function(x, ...) {
   cat("pigauto imputation result\n")
+  gnn_weights <- x$fit$r_cal_gnn
   if (isFALSE(x$fit$model_config$gnn)) {
     cat("  GNN: off (baseline only)\n")
+  } else if (length(gnn_weights) && all(is.finite(gnn_weights) & gnn_weights == 0)) {
+    cat("  GNN: fitted, with zero calibrated weight for all traits\n")
   }
   cat("  Species :", length(x$data$species_names), "\n")
   cat("  Traits  :", length(x$data$trait_map),
