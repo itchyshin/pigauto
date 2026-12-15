@@ -1,4 +1,4 @@
-# pigauto 0.11.2.9000
+# pigauto 0.12.0
 
 - Set `options(pigauto.device = "cpu")` to run optional GNN fitting and
   prediction on the CPU on systems with Torch accelerator errors.
