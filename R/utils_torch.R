@@ -2,6 +2,14 @@
 
 # Detect best available device (CUDA > MPS > CPU)
 get_device <- function() {
+  device <- getOption("pigauto.device", "auto")
+  if (!identical(device, "auto") && !identical(device, "cpu")) {
+    stop("Set options(pigauto.device = \"auto\") or options(pigauto.device = \"cpu\").",
+         call. = FALSE)
+  }
+  if (identical(device, "cpu")) {
+    return(torch::torch_device("cpu"))
+  }
   if (torch::cuda_is_available()) {
     torch::torch_device("cuda")
   } else if (torch::backends_mps_is_available()) {
