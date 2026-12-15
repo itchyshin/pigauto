@@ -102,7 +102,7 @@ data.frame(
 )
 ```
 
-In the recorded run, the point estimate was **286.7 g**, the predictive SD
+In a run at Pigauto commit `85cd852e`, the point estimate was **286.7 g**, the predictive SD
 was **194.9 g**, and the 95% interval was **102.6 to 861.9 g**. The hidden
 measurement was **300.7 g**. The point estimate is the back-transformed
 mean on the log scale. The SD and interval describe variation in grams
@@ -124,8 +124,9 @@ abline(v = measured_g, col = "darkorange3", lwd = 2)
 ![Histogram of 500 predictive draws for bird body mass. An orange line marks the hidden measurement of 300.7 grams.](figures/bird-mass-predictive-draws.png)
 
 To compare with the mass-only fit, rerun the fit and summaries with
-`bird_traits["Mass"]` as the input. Its interval in the recorded run was
-56.6 to 14,184.2 g, with one retained draw of 130.8 kg.
+`bird_traits["Mass"]` as the input. At the same commit its interval was
+56.6 to 14,184.2 g. An earlier run of the mass-only fit returned a draw of
+130.8 kg.
 
 ### Does wing length help across birds?
 

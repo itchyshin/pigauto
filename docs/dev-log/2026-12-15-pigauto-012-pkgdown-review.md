@@ -23,6 +23,10 @@ The review started from main at `85cd852e4f4c68cf33d8c858c03a888d43846527`. The 
 | #135 and #260 | Follow-up. Wider comparator and seed studies are separate from the site release. Keep #260 open. |
 | #321 | Follow-up for the experimental preview. Keep the issue open and the collaborator data and follow-up results private. |
 
+## Website build evidence
+
+The full local pkgdown build completed using the installed development package with CPU selected for the GNN. A second reviewer used Chrome device emulation at 390 and 1280 CSS pixels. The reviewed pages fit the viewport, informative figures had alternative text, and the bird histogram showed the measured value. The default-device check remains open because of the local Metal failure.
+
 ## Freeze checkpoint
 
 Waiting for Eduardo's retest of #328, Iwo's separate Mac RNG retest, Erick's first-run feedback, Szymon's visualisation feedback and Malgorzata's Getting Started review. Ask which can carry forward before freezing. The local Metal failure remains an open verification item.

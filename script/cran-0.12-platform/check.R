@@ -1,0 +1,25 @@
+# Check the downloaded archive directly and retain platform evidence.
+Sys.unsetenv("NOT_CRAN")
+Sys.setenv(`_R_CHECK_ALWAYS_LOG_VIGNETTE_OUTPUT_` = "true")
+stopifnot(torch::torch_tensor(1)$item() == 1)
+dir.create("platform-evidence", showWarnings = FALSE)
+evidence <- normalizePath("platform-evidence")
+archive <- normalizePath("frozen/pigauto_0.12.0.tar.gz", mustWork = TRUE)
+writeLines(capture.output(sessionInfo()), file.path(evidence, "session-info.txt"))
+write.csv(installed.packages(), file.path(evidence, "installed-packages.csv"))
+writeLines(paste(c("GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"),
+                 Sys.getenv(c("GITHUB_SHA", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT")), sep = "="),
+           file.path(evidence, "run-identity.txt"))
+r <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "R.exe" else "R")
+args <- c("CMD", "check", "--as-cran", "--run-donttest", "--timings", shQuote(archive))
+writeLines(paste(shQuote(r), paste(args, collapse = " ")),
+           file.path(evidence, "check-command.txt"))
+console <- file.path(evidence, "check-console.log")
+setwd(evidence)
+status <- system2(r, args, stdout = console, stderr = console)
+writeLines(paste0("exit=", status), "check-exit.txt")
+cat(readLines(console, warn = FALSE), sep = "\n")
+log <- readLines("pigauto.Rcheck/00check.log", warn = FALSE)
+summary <- grep("^Status:", log, value = TRUE)
+stopifnot(status == 0L, length(summary) == 1L, !grepl("ERROR|WARNING", summary))
+writeLines(summary, "check-status.txt")

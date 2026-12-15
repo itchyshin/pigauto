@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import sys
 import tarfile
@@ -23,6 +24,9 @@ def verify(manifest, archive):
             raise ValueError(f"Unexpected archive {field}")
     if not re.fullmatch(r"[0-9a-f]{40}", manifest["commit"]):
         raise ValueError("Invalid manifest source commit")
+    checkout = os.getenv("GITHUB_SHA")
+    if checkout and manifest["commit"] != checkout:
+        raise ValueError("Manifest commit does not match the workflow checkout")
     return description
 
 
