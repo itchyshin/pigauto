@@ -1,5 +1,8 @@
 # pigauto 0.11.2.9000
 
+- Set `options(pigauto.device = "cpu")` to run optional GNN fitting and
+  prediction on the CPU on systems with Torch accelerator errors.
+
 ## Observation-level uncertainty and explicit MI routing
 
 - Repeated-observation predictions (`species_col`) now return `NA` for
