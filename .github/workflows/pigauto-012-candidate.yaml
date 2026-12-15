@@ -1,0 +1,134 @@
+name: Pigauto 0.12.0 frozen candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"hard"'
+          extra-packages: |
+            any::knitr
+            any::rmarkdown
+      - name: Build one archive from the versioned candidate commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          Rscript -e 'stopifnot(read.dcf("DESCRIPTION")[1, "Version"] == "0.12.0")'
+          git diff --exit-code
+          R CMD build --no-manual .
+          mkdir frozen
+          mv pigauto_0.12.0.tar.gz frozen/
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          archive = Path("frozen/pigauto_0.12.0.tar.gz")
+          manifest = dict(version="0.12.0", commit=os.environ["GITHUB_SHA"],
+                          sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
+                          size_bytes=archive.stat().st_size)
+          Path("frozen/manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          print(json.dumps(manifest))
+          PY
+          python script/cran-0.12-platform/identity.py frozen/manifest.json frozen/pigauto_0.12.0.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pigauto-012-frozen
+          path: frozen/
+          if-no-files-found: error
+
+  check:
+    needs: freeze
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, r: release}
+          - {os: ubuntu-latest, r: devel}
+          - {os: macos-latest, r: release}
+          - {os: windows-latest, r: release}
+          - {os: windows-latest, r: devel}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      TORCH_INSTALL: 1
+      _R_CHECK_FORCE_SUGGESTS_: 'true'
+      _R_CHECK_LIMIT_CORES_: 'true'
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: pigauto-012-frozen
+          path: frozen
+      - name: Verify candidate bytes before dependency setup
+        run: python script/cran-0.12-platform/identity.py frozen/manifest.json frozen/pigauto_0.12.0.tar.gz frozen-deps
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript libgdal-dev libgeos-dev libglpk-dev libproj-dev libnode-dev qpdf tidy
+      - name: Install macOS system dependencies
+        if: runner.os == 'macOS'
+        run: brew install gdal geos ghostscript glpk proj qpdf
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: ${{ runner.os == 'Linux' }}
+      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-tinytex@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: frozen-deps
+          dependencies: '"all"'
+          extra-packages: any::rcmdcheck
+      - name: Check the original source archive
+        shell: Rscript {0}
+        run: |
+          torch::install_torch()
+          stopifnot(torch::torch_tensor(1)$item() == 1)
+          dir.create("platform-evidence")
+          writeLines(capture.output(sessionInfo()), "platform-evidence/session-info.txt")
+          write.csv(installed.packages(), "platform-evidence/installed-packages.csv")
+          result <- rcmdcheck::rcmdcheck(
+            "frozen/pigauto_0.12.0.tar.gz", args = "--as-cran",
+            check_dir = "platform-evidence", error_on = "never"
+          )
+          saveRDS(result, "platform-evidence/result.rds")
+          stopifnot(length(result$errors) == 0L, length(result$warnings) == 0L)
+      - name: Smoke test the checked installation
+        shell: Rscript {0}
+        run: |
+          library(pigauto, lib.loc = "platform-evidence/pigauto.Rcheck")
+          stopifnot(as.character(packageVersion("pigauto")) == "0.12.0")
+          data(avonet300, tree300)
+          traits <- avonet300["Mass"]
+          rownames(traits) <- avonet300$Species_Key
+          target <- which(!is.na(traits$Mass))[1L]
+          traits$Mass[target] <- NA_real_
+          stopifnot(check_pigauto(traits, tree300)$ready)
+          completed <- completed_data(impute(traits, tree300, seed = 42L, verbose = FALSE))
+          stopifnot(identical(rownames(completed), rownames(traits)),
+                    is.finite(completed$Mass[target]),
+                    identical(completed$Mass[-target], traits$Mass[-target]))
+          writeLines("INSTALLED_CANDIDATE_SMOKE_PASS", "platform-evidence/install-smoke.txt")
+      - name: Verify candidate bytes again
+        if: always()
+        run: python script/cran-0.12-platform/identity.py frozen/manifest.json frozen/pigauto_0.12.0.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pigauto-012-${{ matrix.os }}-${{ matrix.r }}
+          path: |
+            frozen/manifest.json
+            platform-evidence/
