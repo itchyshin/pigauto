@@ -102,8 +102,8 @@ data.frame(
 )
 ```
 
-In the recorded run, the point estimate was **286.6 g**, the predictive SD
-was **205.2 g**, and the 95% interval was **90.7 to 893.3 g**. The hidden
+In the recorded run, the point estimate was **286.7 g**, the predictive SD
+was **194.9 g**, and the 95% interval was **102.6 to 861.9 g**. The hidden
 measurement was **300.7 g**. The point estimate is the back-transformed
 mean on the log scale. The SD and interval describe variation in grams
 across all retained draws.
@@ -120,6 +120,8 @@ hist(mass_draws_g, breaks = 25, col = "lightblue", border = "white",
      xlab = "Body mass (g)")
 abline(v = measured_g, col = "darkorange3", lwd = 2)
 ```
+
+![Histogram of 500 predictive draws for bird body mass. An orange line marks the hidden measurement of 300.7 grams.](figures/bird-mass-predictive-draws.png)
 
 To compare with the mass-only fit, rerun the fit and summaries with
 `bird_traits["Mass"]` as the input. Its interval in the recorded run was

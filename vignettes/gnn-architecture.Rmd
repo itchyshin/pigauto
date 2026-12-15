@@ -86,7 +86,7 @@ proper roles.
    comparing separately refitted `gnn = TRUE` and `gnn = FALSE` models and
    does not establish a general advantage. To compare the two fitted options
    on your data,
-   follow the paired example below or the [held-out workflow in Getting started](getting-started.html#step-2-create-evaluation-splits):
+   follow the paired example below:
    `cross_validate()` temporarily masks observed values in each fold. Run it
    with the same seed for both options so they use the same held-out values.
    The [validation results](

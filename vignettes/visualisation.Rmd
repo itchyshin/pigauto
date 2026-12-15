@@ -35,15 +35,21 @@ concentrated in particular groups.
 
 Before fitting, compare missing fractions and inspect the observation-by-trait matrix. Labels include trait types; each expanded categorical trait is represented once.
 
-```{r, fig.height=6, fig.width=8, out.width="100%"}
+```{r, fig.height=6, fig.width=8, out.width="100%", fig.alt="Bar chart showing the fraction of records missing for each of four bird traits."}
 plot_missingness(x, "summary")
+```
+
+```{r, fig.height=6, fig.width=8, out.width="100%", fig.alt="Matrix showing observed and missing values for each bird and trait."}
 plot_missingness(x, "matrix")
 ```
 
 The tree-ordered matrix places related tips close together, helping reveal clades with more missing data. The co-missingness map reports the fraction of all observations missing each pair of traits, including the marginal fraction on its diagonal. Such patterns guide investigation; neither plot establishes the missingness mechanism or proves data are missing completely at random.
 
-```{r, fig.height=6, fig.width=8, out.width="100%"}
+```{r, fig.height=6, fig.width=8, out.width="100%", fig.alt="Phylogeny and a trait matrix aligned by tip, showing where missing values cluster."}
 plot_missingness(x, "phylo", tree)
+```
+
+```{r, fig.height=6, fig.width=8, out.width="100%", fig.alt="Heat map of the fraction of records missing each pair of traits, with single-trait fractions on the diagonal."}
 plot_missingness(x, "co_missing")
 ```
 
@@ -81,7 +87,7 @@ actual dataset the cross would be unavailable for a genuinely missing value.
 An especially broad interval, or a hidden value outside its interval, prompts
 closer investigation rather than unquestioning reliance on the imputation.
 
-```{r mass-intervals, fig.width=8, fig.height=5}
+```{r mass-intervals, fig.width=8, fig.height=5, fig.alt="Eight birds with point predictions, intervals and measured masses. All measured masses sit outside the intervals."}
 ggplot2::ggplot(mass_predictions,
   ggplot2::aes(x = predicted_mass_g, y = species,
                xmin = lower_g, xmax = upper_g)) +
@@ -89,7 +95,7 @@ ggplot2::ggplot(mass_predictions,
   ggplot2::geom_point(ggplot2::aes(x = hidden_mass_g),
                       shape = 4, colour = "#B33A3A", size = 2.5) +
   ggplot2::scale_x_log10() +
-  ggplot2::labs(x = "Predicted body mass (g; log scale)", y = NULL,
+  ggplot2::labs(x = "Body mass (g, log scale)", y = NULL,
                 title = "Missing body masses: predictions and exploratory intervals") +
   ggplot2::theme_minimal()
 ```
