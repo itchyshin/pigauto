@@ -75,12 +75,29 @@ data.frame(
 )
 ```
 
+```{r compare-mass, fig.width=6, fig.height=2.4, fig.alt="Measured and imputed body masses plotted on the same gram scale."}
+comparison <- data.frame(
+  mass_g = c(measured_mass, completed$Mass[target]),
+  value = factor(c("Measured", "Imputed"), levels = c("Imputed", "Measured"))
+)
+ggplot2::ggplot(comparison, ggplot2::aes(mass_g, value, colour = value)) +
+  ggplot2::geom_point(size = 3) +
+  ggplot2::scale_colour_manual(values = c(Measured = "#A64B00", Imputed = "#236859"),
+                               guide = "none") +
+  ggplot2::labs(x = "Body mass (g)", y = NULL) +
+  ggplot2::theme_minimal()
+```
+
 The imputed value is what the model predicted without seeing that measurement.
 One hidden value lets you check that the workflow runs. To assess accuracy,
 score several held-out measurements using a holdout design that matches what
 you want to predict. See the [validation examples](validation-results.html).
 
 ## Next steps
+
+If a species is in your tree but absent from the trait table, add a row
+with its tip label and missing trait values to request predictions for it.
+The completed table follows the rows you supplied.
 
 - [Use your own data](gnn-architecture.html#run-and-check-your-own-data), including repeated measurements per species.
 - [Impute several types of traits](mixed-types.html).

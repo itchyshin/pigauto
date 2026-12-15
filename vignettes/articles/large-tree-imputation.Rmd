@@ -17,6 +17,7 @@ build the article with the current public package.
 
 Download the [Sparse Joint source package](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9000-sparse-joint/pigauto_0.11.2.9000.tar.gz)
 from the [GitHub prerelease](https://github.com/itchyshin/pigauto/releases/tag/v0.11.2.9000-sparse-joint).
+The release includes a [SHA-256 checksum](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9000-sparse-joint/SHA256SUMS) for the source archive.
 Building from source requires a C++ compiler and the package dependencies,
 including Rcpp and RcppEigen. Open a fresh R session in the folder where
 you saved the archive.
