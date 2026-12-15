@@ -277,7 +277,11 @@ binary values at zero. It uses uniform lambda, flat intercepts and an
 inverse Wishart prior with identity scale and p + 2 degrees of freedom
 on the standardized continuous and latent binary scale. Check
 \code{posterior$diagnostics} and hold out comparable species before pooling.
-The returned \code{se} is the empirical predictive SD across stored draws.}
+The returned \code{se} is the empirical predictive SD across stored draws.
+On the experimental Sparse Joint route, \code{refresh_every = 3L}
+refreshes missing continuous values on every third sweep. Requires shared
+covariance and two traits ordered continuous, binary. The default is
+\code{0L} (disabled).}
 
 \item{x}{A stochastic-completion or posterior MI object.}
 }

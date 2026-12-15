@@ -1,5 +1,5 @@
 .sparse_chains <- function(y, binary, top, m, warm, keep, thin = 1L, verbose = FALSE,
-                           cores = 1L, separate = FALSE) {
+                           cores = 1L, separate = FALSE, refresh_every = 0L) {
   counts <- tabulate((seq_len(m)-1L) %% 4L+1L,4L)
   sampler <- if (separate) flexible_cpp else tree_draws_cpp
   if (separate && ncol(y)!=2L) stop("Separate covariance currently requires two traits.")
@@ -11,8 +11,10 @@
     if (cores>1L) set.seed(seeds[i])
     if (verbose) message("Sparse Joint chain ",i," of 4")
     save <- as.integer(ceiling(seq_len(counts[i])*keep/counts[i]))
-    sampler(y,as.integer(binary),top$parent,top$child,top$edge_length,
-                   top$sqrt_depth,warm,keep,thin,save,c(.15,.4,.65,.9)[i])
+    args <- list(y, as.integer(binary), top$parent, top$child, top$edge_length,
+                 top$sqrt_depth, warm, keep, thin, save, c(.15,.4,.65,.9)[i])
+    if (!separate) args$refresh_every <- refresh_every
+    do.call(sampler, args)
   }
   runs <- parallel::mclapply(1:4,chain,mc.cores=cores,mc.set.seed=FALSE)
   if (!all(vapply(runs,function(r) is.list(r) && is.matrix(r$trace),TRUE)))
@@ -46,10 +48,10 @@
       !all(types %in% c("continuous","binary")))) stop("Declare continuous or binary traits by name.")
   check_count <- function(x,lo) is.numeric(x) && length(x)==1L && is.finite(x) &&
     x>=lo && x<=.Machine$integer.max && x==floor(x)
-  defaults <- list(n_iter=6000L,burnin=1000L,thin=1L,cores=1L,covariance="shared",targets=NULL)
+  defaults <- list(n_iter=6000L,burnin=1000L,thin=1L,cores=1L,covariance="shared",targets=NULL,refresh_every=0L)
   if (!is.list(control) || (length(control)>0L && (is.null(names(control)) ||
       anyDuplicated(names(control)) || !all(names(control) %in% names(defaults))))) {
-    stop("Sparse Joint accepts n_iter, burnin, thin, cores, covariance and targets in posterior_control.")
+    stop("Sparse Joint accepts n_iter, burnin, thin, cores, covariance, targets and refresh_every in posterior_control.")
   }
   defaults[names(control)] <- control
   if (!check_count(defaults$cores,1) || defaults$cores>4 ||
@@ -95,10 +97,18 @@
   rownames(traits) <- targets
   ix <- match(targets,tree$tip.label)
   if (all(binary) || !anyNA(traits)) stop("Need a continuous trait and missing cells.")
+  if (!check_count(defaults$refresh_every, 0L)) {
+    stop("refresh_every must be a nonnegative integer.")
+  }
+  if (defaults$refresh_every > 0L &&
+      (defaults$covariance != "shared" || !identical(binary, c(FALSE, TRUE)))) {
+    stop("Refresh requires shared covariance and two traits ordered continuous, binary.")
+  }
   if (!is.null(seed)) set.seed(seed)
   start <- proc.time()[["elapsed"]]
   f <- .sparse_chains(y,binary,top,m,defaults$burnin,defaults$n_iter,defaults$thin,verbose,
-                      defaults$cores,defaults$covariance=="separate")
+                      defaults$cores,defaults$covariance=="separate",
+                      as.integer(defaults$refresh_every))
   missing <- is.na(traits)
   point <- traits
   datasets <- rep(list(traits),m)
