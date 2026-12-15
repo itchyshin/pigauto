@@ -34,7 +34,12 @@ the optional GNN, and an optional mean prediction. Any direct covariate effect i
 added separately; it is not part of these weights. The weights reflect held-out
 performance; they do not guarantee accuracy for missing values.
 
-The default is `gnn = FALSE`. In a bounded study, a fitted model predicted
+The default is `gnn = FALSE`. With the GNN enabled, pigauto selects a Torch
+device automatically. If the Apple Metal backend reports errors, set
+`options(pigauto.device = "cpu")` before fitting or predicting. Set
+`options(pigauto.device = "auto")` to restore automatic selection.
+
+In a bounded study, a fitted model predicted
 held-out values better than a same-fit version with its neural contribution
 removed, in two repeated-observation scenarios with environmental covariates.
 In that comparison, the neural weight moved to the Brownian component; the
