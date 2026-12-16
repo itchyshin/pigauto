@@ -21,3 +21,41 @@ Each panel had 750 simulated tips, Pagel's lambda 0.9 and latent cross-trait cor
 | 80% | 2.87, 3.89, 2.96 | 1.37, 1.41, 1.51 | 0/3 and 0/3 |
 
 The diagnostic gate requires bulk ESS above 400 and R-hat below 1.05 for every parameter. At 80% missingness, the refresh improved correlation mixing on all three panels, and the slowest parameter still needed more draws. At 40%, gains depended on the panel. These checks address the transition and mixing under this synthetic design. Prediction coverage and downstream pooling accuracy require their own held-out checks.
+
+## Prediction intervals for large held-out values
+
+We tested a fixed upper-endpoint extension on six fresh synthetic panels using
+the same 750-tip design, with 80% continuous and 15% binary missingness. All fits
+used the opt-in refresh every third sweep. Each used four chains of 1,200 warmup
+and 12,000 retained sweeps. We saved every tenth retained draw and used the 2.5%
+and 97.5% predictive quantiles on the original simulated trait scale.
+
+Within each panel, rank the 600 missing continuous values by their predicted
+upper endpoints. For the highest-ranked 120, raise the upper endpoint by 20%
+of the original interval width. Keep all lower endpoints. The rule uses only
+the predicted intervals. To score coverage of extremes, select the 30 largest
+true held-out values per panel after applying the rule.
+
+| Panel seed index | All held-out values covered, original → extended | Largest values covered, original → extended |
+|---|---:|---:|
+| 101 | 559/600 → 562/600 | 24/30 → 27/30 |
+| 102 | 548/600 → 549/600 | 22/30 → 23/30 |
+| 103 | 565/600 → 566/600 | 27/30 → 28/30 |
+| 104 | 553/600 → 554/600 | 15/30 → 16/30 |
+| 105 | 574/600 → 575/600 | 26/30 → 27/30 |
+| 106 | 557/600 → 563/600 | 17/30 → 23/30 |
+| **Combined** | **3,356/3,600 (93.2%) → 3,369/3,600 (93.6%)** | **131/180 (72.8%) → 144/180 (80.0%)** |
+
+All six fits passed the chain diagnostics. The extension left both endpoints
+identical for 2,880 of 3,600 intervals. Mean width across all intervals increased
+by 4.2%. Coverage of the largest values improved in each panel, with gains of
+one to six values out of 30. That subset is selected by the true values, so its
+coverage is a descriptive stress test. The extension is experimental and lives
+in the scoring script. The package's sampler refresh remains opt-in.
+
+Run from the repository root with this checkout installed:
+
+```sh
+Rscript script/sparse-refresh/fresh-coverage.R fresh-coverage.csv
+python3 script/sparse-refresh/score-fresh-coverage.py fresh-coverage.csv adjusted-intervals.csv
+```
