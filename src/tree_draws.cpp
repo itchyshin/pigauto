@@ -17,6 +17,57 @@ static double lower_normal(double a) {
   }
 }
 
+// Refresh missing x conditional on the augmented binary column, integrating
+// the conditional regression coefficients and residual variance. The diagonal
+// scale of the inverse-Wishart prior induces a unit ridge on the slope only.
+static void refresh_continuous(MatrixXd& Z, const std::vector<int>& observed,
+                         const std::vector<int>& active, const VectorXd& t,
+                         const Rcpp::IntegerVector& parent, const Rcpp::IntegerVector& child,
+                         const Rcpp::NumericVector& depth, double nu,
+                         MatrixXd& stats, VectorXd& prec) {
+  int n=Z.rows(), N=child.size()+1, count=0;
+  stats.setZero(); prec.setZero();
+  Eigen::Matrix3d G=Eigen::Matrix3d::Zero();
+  for(int e=N-2;e>=0;e--){
+    int a=parent[e]-1,b=child[e]-1;
+    double v=t[b];
+    if(b<n){
+      if(!observed[b]) continue;
+      count++;
+      stats.row(b)<<depth[b]*Z(b,0),depth[b],depth[b]*Z(b,1);
+      prec[b]=1/v;
+      G.noalias()+=prec[b]*stats.row(b).transpose()*stats.row(b);
+      stats.row(b)*=prec[b];
+    }else{
+      if(prec[b]==0) continue;
+      double w=1/(1+v*prec[b]);
+      G.noalias()-=(v*w)*stats.row(b).transpose()*stats.row(b);
+      stats.row(b)*=w; prec[b]*=w;
+    }
+    stats.row(a)+=stats.row(b); prec[a]+=prec[b];
+  }
+  G(2,2)+=1;
+  Eigen::LLT<Eigen::Matrix2d> chol(G.bottomRightCorner<2,2>());
+  if(chol.info()!=Eigen::Success) Rcpp::stop("Invalid collapsed regression precision");
+  Eigen::Vector2d g=G.col(0).tail<2>(), coef=chol.solve(g);
+  double scale=1+G(0,0)-coef.dot(g);
+  if(!(scale>0) || !std::isfinite(scale) || count<2) Rcpp::stop("Invalid collapsed regression scale");
+  double sd=std::sqrt(scale/R::rchisq(nu+count-1));
+  Eigen::Vector2d normal;
+  normal[0]=R::rnorm(0,1);
+  normal[1]=R::rnorm(0,1);
+  coef+=sd*chol.matrixU().solve(normal);
+  VectorXd state=VectorXd::Zero(N);
+  for(int e=0;e<N-1;e++){
+    int a=parent[e]-1,b=child[e]-1;
+    if(b<n && (!active[b] || observed[b])) continue;
+    double w=std::max(0.,1-t[b]*prec[b]);
+    state[b]=w*state[a]+t[b]*(stats(b,0)-stats.row(b).tail(2).dot(coef))+
+             sd*std::sqrt(t[b]*w)*R::rnorm(0,1);
+    if(b<n) Z(b,0)=coef[0]+coef[1]*Z(b,1)+state[b]/depth[b];
+  }
+}
+
 // Complete latent data share a row covariance across traits. Each subtree
 // therefore needs one scalar precision and one vector of sufficient statistics.
 // Integrate entirely missing tips out of the parameter transition.
@@ -24,7 +75,7 @@ static double lower_normal(double a) {
 Rcpp::List tree_draws_cpp(Eigen::Map<Eigen::MatrixXd> y, Rcpp::IntegerVector binary,
  Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge,
  Rcpp::NumericVector depth, int warm, int keep, int thin, Rcpp::IntegerVector save,
- double lambda) {
+ double lambda, int refresh_every = 0) {
   int n=y.rows(), k=y.cols(), N=child.size()+1, p=k+1;
   if(n<2 || k<2 || N<=n || parent.size()!=N-1 || edge.size()!=N-1 ||
      depth.size()!=n || binary.size()!=k || warm<0 || keep<1 || thin<1 ||
@@ -46,6 +97,21 @@ Rcpp::List tree_draws_cpp(Eigen::Map<Eigen::MatrixXd> y, Rcpp::IntegerVector bin
       Z(i,j)=binary[j] ? (y(i,j)>0 ? 1 : -1) : y(i,j);
     }
     na+=active[i];
+  }
+  if(refresh_every<0 || (refresh_every>0 && (k!=2 || binary[0] || !binary[1])))
+    Rcpp::stop("Refresh requires a continuous trait followed by a binary trait");
+  std::vector<int> observed_continuous;
+  if(refresh_every>0){
+    observed_continuous.resize(n);
+    bool has_missing=false;
+    int n_observed=0;
+    for(int i=0;i<n;i++){
+      observed_continuous[i]=std::isfinite(y(i,0));
+      n_observed+=observed_continuous[i];
+      has_missing=has_missing || (active[i] && !observed_continuous[i]);
+    }
+    if(n_observed<2) Rcpp::stop("Refresh requires at least two observed continuous values");
+    if(!has_missing) refresh_every=0;
   }
   const double nu=k+2;
   MatrixXd prior=MatrixXd::Identity(k,k), G(p,p), S(k,k), Q(k,k);
@@ -149,6 +215,8 @@ Rcpp::List tree_draws_cpp(Eigen::Map<Eigen::MatrixXd> y, Rcpp::IntegerVector bin
         trace(row,col++)=j==h ? Sigma(j,j) : Sigma(j,h)/std::sqrt(Sigma(j,j)*Sigma(h,h));
       if(output) draws[next++]=Rcpp::wrap(Z);
     }
+    if(refresh_every>0 && iter%refresh_every==0)
+      refresh_continuous(Z,observed_continuous,active,t,parent,child,depth,nu,stats,prec);
   }
   if(next!=save.size() || !trace.allFinite()) Rcpp::stop("Invalid posterior draws");
   return Rcpp::List::create(Rcpp::_["trace"]=trace,Rcpp::_["draws"]=draws,

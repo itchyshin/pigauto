@@ -219,6 +219,10 @@
 #'   on the standardized continuous and latent binary scale. Check
 #'   `posterior$diagnostics` and hold out comparable species before pooling.
 #'   The returned `se` is the empirical predictive SD across stored draws.
+#'   On the experimental Sparse Joint posterior route, set
+#'   `posterior_control = list(refresh_every = 3L)` to refresh missing
+#'   continuous values on every third sweep with shared covariance and two
+#'   traits ordered continuous, binary. The default is `0L` (disabled).
 #' @param posterior_control list of settings for `draws_method =
 #'   "posterior"` (ignored otherwise). Elements, with defaults:
 #'   \describe{

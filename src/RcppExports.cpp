@@ -33,8 +33,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // tree_draws_cpp
-Rcpp::List tree_draws_cpp(Eigen::Map<Eigen::MatrixXd> y, Rcpp::IntegerVector binary, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, int warm, int keep, int thin, Rcpp::IntegerVector save, double lambda);
-RcppExport SEXP _pigauto_tree_draws_cpp(SEXP ySEXP, SEXP binarySEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP warmSEXP, SEXP keepSEXP, SEXP thinSEXP, SEXP saveSEXP, SEXP lambdaSEXP) {
+Rcpp::List tree_draws_cpp(Eigen::Map<Eigen::MatrixXd> y, Rcpp::IntegerVector binary, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, int warm, int keep, int thin, Rcpp::IntegerVector save, double lambda, int refresh_every);
+RcppExport SEXP _pigauto_tree_draws_cpp(SEXP ySEXP, SEXP binarySEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP warmSEXP, SEXP keepSEXP, SEXP thinSEXP, SEXP saveSEXP, SEXP lambdaSEXP, SEXP refresh_everySEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -49,7 +49,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type thin(thinSEXP);
     Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type save(saveSEXP);
     Rcpp::traits::input_parameter< double >::type lambda(lambdaSEXP);
-    rcpp_result_gen = Rcpp::wrap(tree_draws_cpp(y, binary, parent, child, edge, depth, warm, keep, thin, save, lambda));
+    Rcpp::traits::input_parameter< int >::type refresh_every(refresh_everySEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_draws_cpp(y, binary, parent, child, edge, depth, warm, keep, thin, save, lambda, refresh_every));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -74,7 +75,7 @@ END_RCPP
 
 static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_flexible_cpp", (DL_FUNC) &_pigauto_flexible_cpp, 11},
-    {"_pigauto_tree_draws_cpp", (DL_FUNC) &_pigauto_tree_draws_cpp, 11},
+    {"_pigauto_tree_draws_cpp", (DL_FUNC) &_pigauto_tree_draws_cpp, 12},
     {"_pigauto_tree_reml_cpp", (DL_FUNC) &_pigauto_tree_reml_cpp, 8},
     {NULL, NULL, 0}
 };

@@ -5,8 +5,8 @@ flexible_cpp <- function(y, binary, parent, child, edge, depth, warm, keep, thin
     .Call(`_pigauto_flexible_cpp`, y, binary, parent, child, edge, depth, warm, keep, thin, save, lambda)
 }
 
-tree_draws_cpp <- function(y, binary, parent, child, edge, depth, warm, keep, thin, save, lambda) {
-    .Call(`_pigauto_tree_draws_cpp`, y, binary, parent, child, edge, depth, warm, keep, thin, save, lambda)
+tree_draws_cpp <- function(y, binary, parent, child, edge, depth, warm, keep, thin, save, lambda, refresh_every = 0L) {
+    .Call(`_pigauto_tree_draws_cpp`, y, binary, parent, child, edge, depth, warm, keep, thin, save, lambda, refresh_every)
 }
 
 tree_reml_cpp <- function(y, A, parent, child, edge, depth, lambda, predict) {
