@@ -24,9 +24,9 @@ jobs:
         with:
           dependencies: '"hard"'
           extra-packages: any::testthat
-      - name: Install Pigauto
-        run: R CMD INSTALL .
-      - name: Test the opt-in sampler
-        run: Rscript -e 'library(pigauto); testthat::test_file("tests/testthat/test-sparse-refresh.R", stop_on_failure = TRUE)'
+      - name: Build and test the preview archive in a clean library
+        run: bash script/sparse-refresh/check-archive.sh
       - name: Check dense reference and disabled-mode replay
-        run: Rscript script/sparse-refresh/verify-reference.R
+        run: |
+          R CMD INSTALL .
+          Rscript script/sparse-refresh/verify-reference.R
