@@ -15,15 +15,15 @@ build the article with the current public package.
 
 ## Install the GitHub prerelease
 
-Download the [Sparse Joint source package](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9000-sparse-joint/pigauto_0.11.2.9000.tar.gz)
-from the [GitHub prerelease](https://github.com/itchyshin/pigauto/releases/tag/v0.11.2.9000-sparse-joint).
-The release includes a [SHA-256 checksum](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9000-sparse-joint/SHA256SUMS) for the source archive.
+Download the [Sparse Joint source package](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9000-sparse-joint-refresh/pigauto_0.11.2.9000-sparse-joint-refresh.tar.gz)
+from the [GitHub prerelease](https://github.com/itchyshin/pigauto/releases/tag/v0.11.2.9000-sparse-joint-refresh).
+The release includes a [SHA-256 checksum](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9000-sparse-joint-refresh/SHA256SUMS) for the source archive.
 Building from source requires a C++ compiler and the package dependencies,
 including Rcpp and RcppEigen. Open a fresh R session in the folder where
 you saved the archive.
 
 ```r
-install.packages("pigauto_0.11.2.9000.tar.gz", repos = NULL, type = "source")
+install.packages("pigauto_0.11.2.9000-sparse-joint-refresh.tar.gz", repos = NULL, type = "source")
 library(pigauto)
 stopifnot("engine" %in% names(formals(multi_impute)))
 ```
@@ -194,6 +194,31 @@ We checked the pooled slope, standard error and degrees of freedom
 against independent calculations. The one failed fit contributed no
 interval. These results concern a fully observed outcome and a
 correctly specified regression covariance.
+
+### Try the opt-in sampler refresh
+
+The updated prerelease can refresh missing continuous values every third
+sweep. Use shared covariance and supply exactly two traits, with the
+continuous trait first and the binary trait second. Here we reuse the tree
+and simulated data above and supply only size and state.
+
+```{r sampler-refresh, eval=FALSE}
+mi_refresh <- pigauto::multi_impute(
+  dat[, c("size", "state")], tree, m = 40L, seed = 92001,
+  engine = "sparse_joint", log_transform = FALSE,
+  posterior_control = list(refresh_every = 3L)
+)
+mi_refresh$posterior$diagnostics
+mi_refresh$posterior$converged
+```
+
+The default is `refresh_every = 0L`. For a matched comparison, repeat the
+same two-trait call with the default and compare the correlation's bulk
+effective sample size per second using `mi_refresh$posterior$wall_s`.
+Check all chain diagnostics before pooling. In the synthetic benchmark,
+the refresh improved correlation mixing at 80% continuous missingness,
+with mixed results at 40%. The upper-endpoint extension is experimental
+and is only evaluated in the benchmark scripts.
 
 ### Keep the full tree and return just the species of interest
 
