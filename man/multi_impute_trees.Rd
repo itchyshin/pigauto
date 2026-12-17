@@ -293,14 +293,9 @@ category.
 
 With \code{draws_method = "conformal"}, missing-value sampling occurs even
 when \code{m_per_tree = 1}. For continuous, count, ordinal and proportion
-traits, it uses conformal widths where available and reported uncertainty.
-When no finite conformal score is available for these traits, the route uses the reported
-\code{pred$se} as the fallback scale input. For log-transformed
-continuous traits, log1p-transformed counts, and logit-transformed
-proportions, \code{pred$se} is reported on the original scale, but the draw is
-made on the transformed scale. Pigauto does not fully convert \code{pred$se}
-between these scales, so diagnostic draw spread may be too wide or too
-narrow. Fitted point predictions are unchanged. These tree-based conformal
+traits, the fallback uses the latent-scale standard error
+(\code{pred$se_latent}) when no finite conformal score is available.
+These tree-based conformal
 completions use global trait scores; they do not carry
 per-cell near/far Mondrian scores into the draws, even when prediction
 intervals use Mondrian calibration. Binary

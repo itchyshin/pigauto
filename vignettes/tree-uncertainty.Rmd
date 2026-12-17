@@ -275,13 +275,9 @@ dataset, so group by this field when summarising repeated draws; do not count
 each draw as a separate tree. The draws' spread depends on `draws_method` and
 its sampling assumptions. Treat it as a method-dependent diagnostic. Its use
 as a posterior uncertainty interval has not been validated. In the conformal route, continuous, count, ordinal, and
-proportion traits use the reported `pred$se` as a scale input for fallback draws
-when no finite conformal score is available. For log-transformed continuous
-traits, log1p-transformed counts, and
-logit-transformed proportions, `pred$se` is reported on the original scale, but
-the draw is made on the transformed scale. Pigauto does not fully convert
-`pred$se` between these scales, so diagnostic draw spread may be too wide or
-too narrow. Fitted point predictions are unchanged. The function help describes other draw details. These
+proportion traits use the latent-scale standard error when no finite
+conformal score is available. Pigauto converts these draws back to the
+original units. The function help describes other draw details. These
 illustrative values, not results
 from `trees300`, show how the summary treats different amounts of available
 predictions:

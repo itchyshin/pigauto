@@ -201,15 +201,15 @@ test_that("tree inputs and pooling reject unsupported cases", {
 
 test_that("conformal transformed draws honor scale and preserve other cells", {
   pred <- list(imputed = data.frame(p = c(0.25, 0.8), v = c(4, 10)),
-               se = cbind(p = c(0, 0), v = c(0, 0)), probabilities = list(),
+               se_latent = cbind(p = c(0, 0), v = c(0, 0)), probabilities = list(),
                conformal_scores = NULL)
   mask <- matrix(c(TRUE, FALSE, TRUE, FALSE), 2, dimnames = list(NULL, c("p", "v")))
-  tm <- list(list(name = "p", type = "proportion", mean = 0.3, sd = 2),
-             list(name = "v", type = "continuous", mean = 1, sd = 2, log_transform = TRUE))
+  tm <- list(list(name = "p", type = "proportion", latent_cols = 1L, mean = 0.3, sd = 2),
+             list(name = "v", type = "continuous", latent_cols = 2L, mean = 1, sd = 2, log_transform = TRUE))
   out <- .sample_conformal_draw(pred, mask, tm, seed_i = 1)
   expect_equal(out$p, pred$imputed$p)
   expect_equal(out$v, pred$imputed$v)
-  pred$se[1, ] <- c(0.2, 0.4)
+  pred$se_latent[1, ] <- c(0.2, 0.4)
   out <- .sample_conformal_draw(pred, mask, tm, seed_i = 7)
   expect_true(out$p[1] > 0 && out$p[1] < 1)
   expect_true(out$v[1] > 0)
