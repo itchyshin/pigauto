@@ -199,13 +199,9 @@ produce an error.
 The conformal and MC-dropout draws perturb each missing cell around a point
 prediction. They do not draw the cells jointly from their distribution given
 the observed data. In the conformal route, continuous, count, ordinal, and
-proportion traits use the reported `pred$se` as a scale input for fallback draws
-when no finite conformal score is available. For log-transformed continuous
-traits, log1p-transformed counts, and
-logit-transformed proportions, `pred$se` is reported on the original scale, but
-the draw is made on the transformed scale. Pigauto does not fully convert
-`pred$se` between these scales, so diagnostic draw spread may be too wide or
-too narrow. Fitted point predictions are unchanged. In a simulation of a
+proportion traits use the latent-scale standard error when no finite
+conformal score is available. Pigauto converts these draws back to the
+original units. In a simulation of a
 phylogenetic regression slope (16 regimes: two traits,
 n = 300 or 1000, Pagel's lambda 1 or 0.5, random or
 clade-structured missingness, 120 replicates each), conformal draws biased

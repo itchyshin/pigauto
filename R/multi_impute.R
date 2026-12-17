@@ -66,13 +66,9 @@
 #'       a nominal held-out conformal diagnostic does not establish that these
 #'       draws are suitable for downstream multiple-imputation inference.
 #'       For continuous, count, ordinal, and proportion traits, when no finite
-#'       conformal score is available, pigauto uses the reported `pred$se` as a
-#'       scale input for fallback draws. For
-#'       log-transformed continuous traits, log1p-transformed counts, and
-#'       logit-transformed proportions, `pred$se` is reported on the original
-#'       scale, but the draw is made on the transformed scale. Pigauto does
-#'       not fully convert `pred$se` between these scales, so diagnostic draw
-#'       spread may be too wide or too narrow. With repeated observations,
+#'       conformal score is available, pigauto uses the latent-scale standard
+#'       error (`pred$se_latent`) and converts draws back to the trait scale.
+#'       With repeated observations,
 #'       unavailable observation-level scales are never replaced with zero:
 #'       a missing conformal score for a numeric trait stops diagnostic draws.
 #'       Fitted point predictions are
@@ -927,13 +923,15 @@ multi_impute <- function(traits, tree, m = 100L,
            "cannot be generated. Do not substitute zero uncertainty.", call. = FALSE)
     }
 
+    # Transformed draws need the latent SE. The reported SE already
+    # includes the derivative of the inverse transformation.
+    if (tm$type %in% c("continuous", "count", "ordinal", "proportion")) {
+      s_latent <- if (!is.null(cs)) cs else pred$se_latent[rows, tm$latent_cols]
+    }
+
     if (tm$type == "continuous") {
       mu       <- imp[[nm]][rows]           # original-scale point estimate
-      # s_latent = SE in z-score (latent) space
-      s_latent <- if (!is.null(cs)) cs else pred$se[rows, nm] / tm$sd
       if (isTRUE(tm$log_transform)) {
-        # Draw on the z-score scale then back-transform to avoid the
-        # delta-method approximation error (s_orig/mu is tiny when mu >> 1).
         z_mu  <- (log(pmax(mu, .Machine$double.eps)) - tm$mean) / tm$sd
         z_drw <- rnorm(N, z_mu, s_latent)
         imp[[nm]][rows] <- exp(z_drw * tm$sd + tm$mean)
@@ -945,7 +943,6 @@ multi_impute <- function(traits, tree, m = 100L,
     } else if (tm$type == "count") {
       # log1p transform: draw on z-score scale, back via expm1
       mu       <- as.numeric(imp[[nm]][rows])
-      s_latent <- if (!is.null(cs)) cs else pred$se[rows, nm] / tm$sd
       z_mu  <- (log1p(pmax(mu, 0)) - tm$mean) / tm$sd
       z_drw <- rnorm(N, z_mu, s_latent)
       draw  <- pmax(round(expm1(z_drw * tm$sd + tm$mean)), 0L)
@@ -954,7 +951,6 @@ multi_impute <- function(traits, tree, m = 100L,
     } else if (tm$type == "ordinal") {
       K        <- length(tm$levels)
       int_mu   <- as.integer(imp[[nm]][rows]) - 1L
-      s_latent <- if (!is.null(cs)) cs else pred$se[rows, nm] / tm$sd
       s_orig   <- s_latent * tm$sd   # ordinal is integer-scale, no transform
       draw_i   <- pmin(pmax(round(rnorm(N, int_mu, s_orig)), 0L), K - 1L)
       imp[[nm]][rows] <- factor(tm$levels[as.integer(draw_i) + 1L],
@@ -963,7 +959,6 @@ multi_impute <- function(traits, tree, m = 100L,
     } else if (tm$type == "proportion") {
       # logit transform: draw on z-score scale, back via plogis
       mu       <- imp[[nm]][rows]
-      s_latent <- if (!is.null(cs)) cs else pred$se[rows, nm] / tm$sd
       p_mu     <- pmin(pmax(mu, 1e-6), 1 - 1e-6)
       logit_mu <- stats::qlogis(p_mu)
       z_mu     <- (logit_mu - tm$mean) / tm$sd

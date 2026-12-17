@@ -57,13 +57,9 @@ split-conformal residual quantile to a Normal scale is a heuristic;
 a nominal held-out conformal diagnostic does not establish that these
 draws are suitable for downstream multiple-imputation inference.
 For continuous, count, ordinal, and proportion traits, when no finite
-conformal score is available, pigauto uses the reported \code{pred$se} as a
-scale input for fallback draws. For
-log-transformed continuous traits, log1p-transformed counts, and
-logit-transformed proportions, \code{pred$se} is reported on the original
-scale, but the draw is made on the transformed scale. Pigauto does
-not fully convert \code{pred$se} between these scales, so diagnostic draw
-spread may be too wide or too narrow. With repeated observations,
+conformal score is available, pigauto uses the latent-scale standard
+error (\code{pred$se_latent}) and converts draws back to the trait scale.
+With repeated observations,
 unavailable observation-level scales are never replaced with zero:
 a missing conformal score for a numeric trait stops diagnostic draws.
 Fitted point predictions are
