@@ -277,6 +277,10 @@ suggest_next_observation	result	<required>
 suggest_next_observation	top_n	10L
 suggest_next_observation	by	c("cell", "species")
 suggest_next_observation	types	c("continuous", "count", "ordinal", "proportion", "binary", "categorical", "zi_count", "multi_proportion")
+trait_signal	traits	<required>
+trait_signal	tree	<required>
+trait_signal	trait_types	NULL
+trait_signal	log_transform	FALSE
 with_imputations	mi	<required>
 with_imputations	.f	<required>
 with_imputations	...	<required>
