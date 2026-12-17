@@ -9,7 +9,8 @@ multi_impute(
   traits,
   tree,
   m = 100L,
-  draws_method = c("auto", "conformal", "mc_dropout", "posterior", "reml_bootstrap"),
+  draws_method = c("auto", "conformal", "mc_dropout", "posterior", "reml_bootstrap",
+    "fit_once"),
   species_col = NULL,
   trait_types = NULL,
   multi_proportion_groups = NULL,
@@ -24,7 +25,8 @@ multi_impute(
   posterior_control = list(),
   ...,
   ordinal_levels = NULL,
-  engine = c("classic", "sparse_joint")
+  engine = c("classic", "sparse_joint"),
+  targets = NULL
 )
 
 \method{print}{pigauto_mi}(x, ...)
@@ -50,6 +52,9 @@ stop with the unsupported-input reason. Diagnostic draws are never
 substituted automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
 \code{draws_method = "conformal"} or \code{"mc_dropout"}.}
+\item{\code{"fit_once"}}{Sparse Joint only. Joint draws conditioned on
+a single REML covariance fit. These draws omit covariance parameter
+uncertainty and are for prediction diagnostics only.}
 \item{\code{"reml_bootstrap"}}{Experimental Sparse Joint only. Fit the
 shared covariance model used by \code{\link[=impute]{impute()}}. For each dataset, simulate
 a new tree-wide Gaussian sample with the original pattern of missing
@@ -204,7 +209,7 @@ preserves the pre-lambda Brownian correlation matrix everywhere;
 \code{predict_method = "exact"} / \code{joint_refine_iter > 0} interaction with
 \code{lambda_block}.}
 
-\item{posterior_control}{list of settings for \code{draws_method = "posterior"}. For \code{"reml_bootstrap"}, only \code{targets} is accepted.
+\item{posterior_control}{list of settings for \code{draws_method = "posterior"}. For \code{"reml_bootstrap"} and \code{"fit_once"}, only \code{targets} is accepted.
 Posterior settings and defaults follow.
 \describe{
 \item{\code{n_chains}}{\code{4L}. Number of MCMC chains. Chain 1 starts at the
@@ -299,6 +304,10 @@ On the experimental Sparse Joint posterior route, set
 \code{posterior_control = list(refresh_every = 3L)} to refresh missing
 continuous values on every third sweep with shared covariance and two
 traits ordered continuous, binary. The default is \code{0L} (disabled).}
+
+\item{targets}{Optional Sparse Joint species names in output order.
+All observations still inform the fit. Use either this argument or the
+older \code{posterior_control$targets} argument, never both.}
 
 \item{x}{A stochastic-completion or posterior MI object.}
 }

@@ -55,10 +55,14 @@ impute_sparse <- function(traits, tree, trait_types, targets = rownames(traits),
   targets
 }
 
-.impute_sparse_joint <- function(traits, tree, trait_types, targets, log_transform) {
+.sparse_input <- function(traits, tree, trait_types, targets, log_transform, draws = FALSE) {
   if (!is.data.frame(traits) || anyDuplicated(names(traits)) ||
+      anyNA(names(traits)) || any(!nzchar(names(traits))) ||
       !is.logical(log_transform) || length(log_transform) != 1L || is.na(log_transform)) {
     stop("Supply a named trait data frame and TRUE or FALSE for log_transform.")
+  }
+  if (draws && !all(rownames(traits) %in% tree$tip.label)) {
+    stop("Supply one row per species on the tree for joint draws.")
   }
   types <- vapply(traits, function(x) {
     if (is.logical(x) || (is.factor(x) && !is.ordered(x) && nlevels(x) == 2L)) {
@@ -75,11 +79,25 @@ impute_sparse <- function(traits, tree, trait_types, targets = rownames(traits),
   if (!all(types %in% c("continuous", "binary")) || any(vapply(traits, is.ordered, TRUE))) {
     stop("Sparse Joint supports continuous and binary traits only.")
   }
+  if (length(types) < 2L || !any(types == "continuous")) {
+    stop("Joint prediction needs at least two traits including a continuous trait.")
+  }
   targets <- .sparse_targets(targets, traits, tree)
   x <- traits
   logged <- character()
   for (nm in names(types)) {
-    if (types[nm] == "binary" && is.logical(x[[nm]])) x[[nm]] <- as.integer(x[[nm]])
+    v <- x[[nm]]
+    if (!is.null(dim(v))) stop("Expected a trait vector in ", nm)
+    if (types[nm] == "binary") {
+      if (is.factor(v) && nlevels(v) == 2L) v <- as.integer(v) - 1L
+      if (is.logical(v)) v <- as.integer(v)
+      if (!is.numeric(v) || is.object(v) || !all(v[!is.na(v)] %in% 0:1)) {
+        stop("Expected two binary states in ", nm)
+      }
+      x[[nm]] <- v
+    } else if (!is.numeric(v) || is.object(v)) {
+      stop("Expected numeric measurements in ", nm)
+    }
     if (types[nm] == "continuous" && is.numeric(x[[nm]]) && !is.object(x[[nm]])) {
       if (is.integer(x[[nm]])) x[[nm]] <- as.double(x[[nm]])
       if (log_transform && all(x[[nm]] > 0, na.rm = TRUE)) {
@@ -88,6 +106,17 @@ impute_sparse <- function(traits, tree, trait_types, targets = rownames(traits),
       }
     }
   }
+  list(x = x, types = types, targets = targets, logged = logged)
+}
+
+.impute_sparse_joint <- function(traits, tree, trait_types, targets, log_transform) {
+  input <- .sparse_input(traits, tree, trait_types, targets, log_transform)
+  targets <- input$targets
+  types <- input$types
+  logged <- input$logged
+  # Keep factors in the original data for level-preserving point decoding.
+  x <- input$x
+  for (nm in names(types)) if (is.factor(traits[[nm]])) x[[nm]] <- traits[[nm]]
   fit <- impute_sparse(x, tree, types, targets, method = "joint")
   p <- fit$predictions
   original <- traits[match(targets, rownames(traits)), , drop = FALSE]

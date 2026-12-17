@@ -319,17 +319,30 @@
 #'   per species. Provide at least two traits, including a continuous trait.
 #'   Each column needs variation and at least ten observed values on the tree.
 #'   Binary inputs may be logical, two-level factors or declared numeric 0/1.
-#'   No GNN, covariates, conformal calibration or multiple draws are fitted.
+#'   No GNN, covariates or conformal calibration are fitted.
 #'   The liability approximation may overpredict rare binary states.
+#' @param draws_method For Sparse Joint, `"auto"` and `"fit_once"` use
+#'   analytic prediction from one restricted maximum likelihood (REML) fit.
+#'   Use `"reml_bootstrap"` or `"posterior"` for summaries of the same joint
+#'   draws as [multi_impute()]. The latter stops if chain diagnostics fail.
+#'   Classic uses its existing prediction settings and only accepts `"auto"`.
+#' @param m Draw count for Sparse Joint bootstrap or posterior summaries.
+#'   Defaults to 100 for those methods. At least four draws are required.
+#' @param posterior_control Sparse Joint posterior settings as in [multi_impute()].
 #' @param targets Optional species names in output order for Sparse Joint.
 #'   Supply distinct, nonempty tip names, including tips without input rows.
 #'   All measured tree tips still inform the fit. By default the input row
-#'   order is retained, with unmatched missing cells flagged in `predictions`.
+#'   order is retained. Analytic prediction flags unmatched missing cells.
+#'   Draws require every input species on the tree and a missing target cell.
 #' @return Sparse Joint returns a list with `completed`, `imputed_mask`,
 #'   `engine`, `diagnostics` and a long `predictions` table. For missing
-#'   continuous measurements, `estimate` is the conditional median and
+#'   continuous measurements under analytic REML, `estimate` is the conditional median and
 #'   `predictive_sd` the model SD on the original scale. Binary estimates
 #'   give the probability of the second level (or TRUE), with Bernoulli SD.
+#'   With bootstrap or posterior draws, estimates are original-scale sample means
+#'   or binary frequencies. The SD is the sample SD across draws. A mean can
+#'   exceed the median for a log-transformed trait. The `diagnostics` field
+#'   holds the bootstrap refit record or posterior chain information.
 #'   The completed table uses a 0.5 cutoff. Use [completed_data()] to extract it.
 #'   Classic returns an object of class \code{"pigauto_result"} with components:
 #'   \describe{
@@ -511,21 +524,37 @@ impute <- function(traits, tree, species_col = NULL,
                    conformal_split_val = FALSE,
                    gnn = FALSE,
                    ..., ordinal_levels = NULL,
-                   engine = c("classic", "sparse_joint"), targets = NULL) {
+                   engine = c("classic", "sparse_joint"), targets = NULL,
+                   draws_method = "auto", m = NULL, posterior_control = list()) {
   engine <- match.arg(engine)
+  if (!is.character(draws_method) || length(draws_method) != 1L ||
+      !draws_method %in% c("auto", "fit_once", "reml_bootstrap", "posterior")) {
+    stop("Choose auto, fit_once, reml_bootstrap or posterior for draws_method.")
+  }
   if (engine == "sparse_joint") {
     given <- names(match.call(expand.dots = FALSE))[-1L]
     unsupported <- setdiff(given, c("traits", "tree", "engine", "targets",
                                     "trait_types", "log_transform", "gnn",
                                     "verbose", "seed", "species_col", "covariates",
-                                    "n_imputations"))
+                                    "n_imputations", "draws_method", "m", "posterior_control"))
     if (!isFALSE(gnn) || !is.null(species_col) || !is.null(covariates) ||
         !isTRUE(n_imputations == 1) || length(unsupported)) {
       stop("Sparse Joint supports single-row baseline prediction only. ",
            "Use engine = 'classic' for other options. ",
            paste(unsupported, collapse = ", "), call. = FALSE)
     }
+    if (draws_method %in% c("posterior", "reml_bootstrap")) {
+      if (!is.null(seed)) withr::local_preserve_seed()
+      return(.sparse_mi(traits, tree, trait_types, log_transform, m %||% 100L,
+                        seed, posterior_control, verbose, draws_method, targets, summary_only = TRUE))
+    }
+    if (!is.null(m) || !identical(posterior_control, list())) {
+      stop("Analytic Sparse Joint prediction does not use m or posterior_control.")
+    }
     return(.impute_sparse_joint(traits, tree, trait_types, targets, log_transform))
+  }
+  if (draws_method != "auto" || !is.null(m) || !identical(posterior_control, list())) {
+    stop("Draw summaries require engine = 'sparse_joint'.")
   }
   if (!is.null(targets)) stop("targets requires engine = 'sparse_joint'.", call. = FALSE)
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method.

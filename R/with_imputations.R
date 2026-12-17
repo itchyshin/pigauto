@@ -114,6 +114,9 @@ with_imputations <- function(mi, .f, ...,
   if (identical(workflow, "pigauto_posterior_plugin_diagnostic")) {
     stop(.mip_plugin_refusal(), call. = FALSE)
   }
+  if (identical(workflow, "sparse_fit_once_diagnostic")) {
+    stop("Sparse Joint fit-once draws are for prediction only.", call. = FALSE)
+  }
   if (identical(workflow, "sparse_binary_diagnostic")) {
     stop("Sparse Joint binary bootstrap draws are for prediction only.", call. = FALSE)
   }

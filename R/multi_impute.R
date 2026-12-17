@@ -63,6 +63,9 @@
 #'       substituted automatically. The chosen method is stored in
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
+#'     \item{`"fit_once"`}{Sparse Joint only. Joint draws conditioned on
+#'       a single REML covariance fit. These draws omit covariance parameter
+#'       uncertainty and are for prediction diagnostics only.}
 #'     \item{`"reml_bootstrap"`}{Experimental Sparse Joint only. Fit the
 #'       shared covariance model used by [impute()]. For each dataset, simulate
 #'       a new tree-wide Gaussian sample with the original pattern of missing
@@ -214,6 +217,9 @@
 #'   [fit_pigauto()] for the full contract, including the
 #'   `predict_method = "exact"` / `joint_refine_iter > 0` interaction with
 #'   `lambda_block`.
+#' @param targets Optional Sparse Joint species names in output order.
+#'   All observations still inform the fit. Use either this argument or the
+#'   older `posterior_control$targets` argument, never both.
 #' @param engine Use `"classic"` for the usual workflow. Experimental
 #'   `"sparse_joint"` defaults to four posterior chains for continuous and binary
 #'   traits on a single tree. Use one row per species and include the outcome
@@ -240,7 +246,7 @@
 #'   continuous values on every third sweep with shared covariance and two
 #'   traits ordered continuous, binary. The default is `0L` (disabled).
 #' @param posterior_control list of settings for `draws_method =
-#'   "posterior"`. For `"reml_bootstrap"`, only `targets` is accepted.
+#'   "posterior"`. For `"reml_bootstrap"` and `"fit_once"`, only `targets` is accepted.
 #'   Posterior settings and defaults follow.
 #'   \describe{
 #'     \item{`n_chains`}{`4L`. Number of MCMC chains. Chain 1 starts at the
@@ -635,7 +641,7 @@
 #' @export
 multi_impute <- function(traits, tree, m = 100L,
                          draws_method = c("auto", "conformal", "mc_dropout",
-                                          "posterior", "reml_bootstrap"),
+                                          "posterior", "reml_bootstrap", "fit_once"),
                          species_col = NULL,
                          trait_types = NULL,
                                multi_proportion_groups = NULL,
@@ -647,7 +653,7 @@ multi_impute <- function(traits, tree, m = 100L,
                          lambda_mode = c("estimate", "fixed_1", "cv", "bayes"),
                          posterior_control = list(),
                          ..., ordinal_levels = NULL,
-                         engine = c("classic", "sparse_joint")) {
+                         engine = c("classic", "sparse_joint"), targets = NULL) {
 
   # Recorded before match.arg() reassigns lambda_mode (used only by
   # draws_method = "posterior" to report ignored fitting arguments).
@@ -657,19 +663,27 @@ multi_impute <- function(traits, tree, m = 100L,
                          if (!missing(lambda_mode)) "lambda_mode")
   if (!is.null(seed)) withr::local_preserve_seed()
 
-  draws_method <- match.arg(draws_method)
   engine <- match.arg(engine)
+  if (engine == "sparse_joint" && !missing(draws_method) &&
+      (!is.character(draws_method) || length(draws_method) != 1L ||
+       !draws_method %in% c("auto", "fit_once", "reml_bootstrap", "posterior"))) {
+    stop("Sparse Joint requires auto, fit_once, reml_bootstrap or posterior.")
+  }
+  draws_method <- match.arg(draws_method)
   if (engine == "sparse_joint") {
-    if (!draws_method %in% c("auto","posterior","reml_bootstrap") || !identical(gnn,FALSE) ||
+    if (!identical(gnn,FALSE) ||
         !is.null(covariates) || !is.null(species_col) || !is.null(multi_proportion_groups) ||
         !is.null(ordinal_levels) || length(list(...)) || !missing(lambda_mode) ||
         !missing(epochs) || !missing(missing_frac)) {
       stop("Sparse Joint requires single-row imputation without GNN or Classic controls.")
     }
-    return(.sparse_mi(traits,tree,trait_types,log_transform,m,seed,posterior_control,verbose,
-                      bootstrap = draws_method == "reml_bootstrap"))
+    if (draws_method == "auto") draws_method <- "posterior"
+    return(.sparse_mi(traits, tree, trait_types, log_transform, m, seed, posterior_control,
+                      verbose, draws_method, targets))
   }
-  if (draws_method == "reml_bootstrap") stop("reml_bootstrap requires engine = 'sparse_joint'.")
+  if (!is.null(targets) || draws_method %in% c("fit_once", "reml_bootstrap")) {
+    stop("targets and REML draws require engine = 'sparse_joint'.")
+  }
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
@@ -1082,6 +1096,10 @@ multi_impute <- function(traits, tree, m = 100L,
 #' @export
 print.pigauto_mi <- function(x, ...) {
   if (identical(x$engine,"sparse_joint")) {
+    if (identical(x$draws_method, "fit_once")) {
+      cat("Sparse Joint fit-once REML,", x$m, "completed datasets for prediction only.\n")
+      return(invisible(x))
+    }
     if (identical(x$draws_method, "reml_bootstrap")) {
       cat("Experimental Sparse Joint REML bootstrap,", x$m, "completed datasets,",
           sum(x$bootstrap$refits$at_bound), "lambda estimates at a bound.\n")

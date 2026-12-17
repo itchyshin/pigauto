@@ -148,6 +148,9 @@ impute	...	<required>
 impute	ordinal_levels	NULL
 impute	engine	c("classic", "sparse_joint")
 impute	targets	NULL
+impute	draws_method	"auto"
+impute	m	NULL
+impute	posterior_control	list()
 load_pigauto	path	<required>
 make_missing_splits	X	<required>
 make_missing_splits	missing_frac	0.25
@@ -161,7 +164,7 @@ mask_missing	X	<required>
 multi_impute	traits	<required>
 multi_impute	tree	<required>
 multi_impute	m	100L
-multi_impute	draws_method	c("auto", "conformal", "mc_dropout", "posterior", "reml_bootstrap")
+multi_impute	draws_method	c("auto", "conformal", "mc_dropout", "posterior", "reml_bootstrap", "fit_once")
 multi_impute	species_col	NULL
 multi_impute	trait_types	NULL
 multi_impute	multi_proportion_groups	NULL
@@ -177,6 +180,7 @@ multi_impute	posterior_control	list()
 multi_impute	...	<required>
 multi_impute	ordinal_levels	NULL
 multi_impute	engine	c("classic", "sparse_joint")
+multi_impute	targets	NULL
 multi_impute_analysis	data	<required>
 multi_impute_analysis	formula	<required>
 multi_impute_analysis	missing	<required>
