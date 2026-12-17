@@ -66,6 +66,21 @@
 #'     \item{`"fit_once"`}{Sparse Joint only. Joint draws conditioned on
 #'       a single REML covariance fit. These draws omit covariance parameter
 #'       uncertainty and are for prediction diagnostics only.}
+#'     \item{`"reml_profile"`}{Experimental Sparse Joint prediction only.
+#'       Supply exactly two traits in either order. One continuous response
+#'       has missing values. The other trait is a continuous or binary
+#'       predictor observed on every tree tip, even when returning a subset.
+#'       Binary predictors enter as standardized scores. At each value of
+#'       the shared phylogenetic signal (lambda), fit the two-trait model
+#'       by restricted maximum likelihood. Sample lambda using normalized
+#'       profile likelihood weights on the lambda scale between 0.0001 and
+#'       0.9999. Approximate the conditional uncertainty in the slope and
+#'       log standard deviations by a Normal distribution from the observed
+#'       information. Draw missing responses jointly given the measurements.
+#'       This approximation does not provide posterior samples. Check
+#'       `profile` for the mode, weighted mean, boundary indicator and grid
+#'       diagnostics. Use held-out measurements to assess prediction.
+#'       [with_imputations()] refuses profile draws.}
 #'     \item{`"reml_bootstrap"`}{Experimental Sparse Joint only. Fit the
 #'       shared covariance model used by [impute()]. For each dataset, simulate
 #'       a new tree-wide Gaussian sample with the original pattern of missing
@@ -246,7 +261,7 @@
 #'   continuous values on every third sweep with shared covariance and two
 #'   traits ordered continuous, binary. The default is `0L` (disabled).
 #' @param posterior_control list of settings for `draws_method =
-#'   "posterior"`. For `"reml_bootstrap"` and `"fit_once"`, only `targets` is accepted.
+#'   "posterior"`. For `"reml_bootstrap"`, `"reml_profile"` and `"fit_once"`, only `targets` is accepted.
 #'   Posterior settings and defaults follow.
 #'   \describe{
 #'     \item{`n_chains`}{`4L`. Number of MCMC chains. Chain 1 starts at the
@@ -641,7 +656,7 @@
 #' @export
 multi_impute <- function(traits, tree, m = 100L,
                          draws_method = c("auto", "conformal", "mc_dropout",
-                                          "posterior", "reml_bootstrap", "fit_once"),
+                                          "posterior", "reml_bootstrap", "fit_once", "reml_profile"),
                          species_col = NULL,
                          trait_types = NULL,
                                multi_proportion_groups = NULL,
@@ -666,8 +681,8 @@ multi_impute <- function(traits, tree, m = 100L,
   engine <- match.arg(engine)
   if (engine == "sparse_joint" && !missing(draws_method) &&
       (!is.character(draws_method) || length(draws_method) != 1L ||
-       !draws_method %in% c("auto", "fit_once", "reml_bootstrap", "posterior"))) {
-    stop("Sparse Joint requires auto, fit_once, reml_bootstrap or posterior.")
+       !draws_method %in% c("auto", "fit_once", "reml_bootstrap", "reml_profile", "posterior"))) {
+    stop("Sparse Joint requires auto, fit_once, reml_bootstrap, reml_profile or posterior.")
   }
   draws_method <- match.arg(draws_method)
   if (engine == "sparse_joint") {
@@ -681,7 +696,7 @@ multi_impute <- function(traits, tree, m = 100L,
     return(.sparse_mi(traits, tree, trait_types, log_transform, m, seed, posterior_control,
                       verbose, draws_method, targets))
   }
-  if (!is.null(targets) || draws_method %in% c("fit_once", "reml_bootstrap")) {
+  if (!is.null(targets) || draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile")) {
     stop("targets and REML draws require engine = 'sparse_joint'.")
   }
   lambda_mode <- match.arg(lambda_mode)
@@ -1096,6 +1111,10 @@ multi_impute <- function(traits, tree, m = 100L,
 #' @export
 print.pigauto_mi <- function(x, ...) {
   if (identical(x$engine,"sparse_joint")) {
+    if (identical(x$draws_method, "reml_profile")) {
+      cat("Sparse Joint REML profile,", x$m, "completed datasets for prediction only.\n")
+      return(invisible(x))
+    }
     if (identical(x$draws_method, "fit_once")) {
       cat("Sparse Joint fit-once REML,", x$m, "completed datasets for prediction only.\n")
       return(invisible(x))

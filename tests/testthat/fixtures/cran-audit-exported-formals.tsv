@@ -164,7 +164,7 @@ mask_missing	X	<required>
 multi_impute	traits	<required>
 multi_impute	tree	<required>
 multi_impute	m	100L
-multi_impute	draws_method	c("auto", "conformal", "mc_dropout", "posterior", "reml_bootstrap", "fit_once")
+multi_impute	draws_method	c("auto", "conformal", "mc_dropout", "posterior", "reml_bootstrap", "fit_once", "reml_profile")
 multi_impute	species_col	NULL
 multi_impute	trait_types	NULL
 multi_impute	multi_proportion_groups	NULL

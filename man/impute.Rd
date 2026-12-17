@@ -401,11 +401,14 @@ Draws require every input species on the tree and a missing target cell.}
 
 \item{draws_method}{For Sparse Joint, \code{"auto"} and \code{"fit_once"} use
 analytic prediction from one restricted maximum likelihood (REML) fit.
-Use \code{"reml_bootstrap"} or \code{"posterior"} for summaries of the same joint
-draws as \code{\link[=multi_impute]{multi_impute()}}. The latter stops if chain diagnostics fail.
+Use \code{"reml_bootstrap"}, \code{"reml_profile"} or \code{"posterior"} for summaries of the same joint
+draws as \code{\link[=multi_impute]{multi_impute()}}. The posterior method stops if chain diagnostics fail.
+Experimental \code{"reml_profile"} requires exactly one incomplete continuous
+trait and one continuous or binary predictor observed on every tree tip.
+See \code{\link[=multi_impute]{multi_impute()}} for the approximation and its limits.
 Classic uses its existing prediction settings and only accepts \code{"auto"}.}
 
-\item{m}{Draw count for Sparse Joint bootstrap or posterior summaries.
+\item{m}{Draw count for Sparse Joint bootstrap, profile or posterior summaries.
 Defaults to 100 for those methods. At least four draws are required.}
 
 \item{posterior_control}{Sparse Joint posterior settings as in \code{\link[=multi_impute]{multi_impute()}}.}
@@ -418,10 +421,13 @@ Sparse Joint returns a list with \code{completed}, \code{imputed_mask},
 continuous measurements under analytic REML, \code{estimate} is the conditional median and
 \code{predictive_sd} the model SD on the original scale. Binary estimates
 give the probability of the second level (or TRUE), with Bernoulli SD.
-With bootstrap or posterior draws, estimates are original-scale sample means
+With bootstrap, profile or posterior draws, estimates are original-scale sample means
 or binary frequencies. The SD is the sample SD across draws. A mean can
 exceed the median for a log-transformed trait. The \code{diagnostics} field
-holds the bootstrap refit record or posterior chain information.
+holds the refit record, profile diagnostics or posterior chain information.
+Classic reports trait RMSE when an internal test set supports it. For
+Sparse Joint, hide measured values before fitting and calculate RMSE
+against those same species on the original measurement scale.
 The completed table uses a 0.5 cutoff. Use \code{\link[=completed_data]{completed_data()}} to extract it.
 Classic returns an object of class \code{"pigauto_result"} with components:
 \describe{

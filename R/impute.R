@@ -323,10 +323,13 @@
 #'   The liability approximation may overpredict rare binary states.
 #' @param draws_method For Sparse Joint, `"auto"` and `"fit_once"` use
 #'   analytic prediction from one restricted maximum likelihood (REML) fit.
-#'   Use `"reml_bootstrap"` or `"posterior"` for summaries of the same joint
-#'   draws as [multi_impute()]. The latter stops if chain diagnostics fail.
+#'   Use `"reml_bootstrap"`, `"reml_profile"` or `"posterior"` for summaries of the same joint
+#'   draws as [multi_impute()]. The posterior method stops if chain diagnostics fail.
+#'   Experimental `"reml_profile"` requires exactly one incomplete continuous
+#'   trait and one continuous or binary predictor observed on every tree tip.
+#'   See [multi_impute()] for the approximation and its limits.
 #'   Classic uses its existing prediction settings and only accepts `"auto"`.
-#' @param m Draw count for Sparse Joint bootstrap or posterior summaries.
+#' @param m Draw count for Sparse Joint bootstrap, profile or posterior summaries.
 #'   Defaults to 100 for those methods. At least four draws are required.
 #' @param posterior_control Sparse Joint posterior settings as in [multi_impute()].
 #' @param targets Optional species names in output order for Sparse Joint.
@@ -339,10 +342,13 @@
 #'   continuous measurements under analytic REML, `estimate` is the conditional median and
 #'   `predictive_sd` the model SD on the original scale. Binary estimates
 #'   give the probability of the second level (or TRUE), with Bernoulli SD.
-#'   With bootstrap or posterior draws, estimates are original-scale sample means
+#'   With bootstrap, profile or posterior draws, estimates are original-scale sample means
 #'   or binary frequencies. The SD is the sample SD across draws. A mean can
 #'   exceed the median for a log-transformed trait. The `diagnostics` field
-#'   holds the bootstrap refit record or posterior chain information.
+#'   holds the refit record, profile diagnostics or posterior chain information.
+#'   Classic reports trait RMSE when an internal test set supports it. For
+#'   Sparse Joint, hide measured values before fitting and calculate RMSE
+#'   against those same species on the original measurement scale.
 #'   The completed table uses a 0.5 cutoff. Use [completed_data()] to extract it.
 #'   Classic returns an object of class \code{"pigauto_result"} with components:
 #'   \describe{
@@ -528,8 +534,8 @@ impute <- function(traits, tree, species_col = NULL,
                    draws_method = "auto", m = NULL, posterior_control = list()) {
   engine <- match.arg(engine)
   if (!is.character(draws_method) || length(draws_method) != 1L ||
-      !draws_method %in% c("auto", "fit_once", "reml_bootstrap", "posterior")) {
-    stop("Choose auto, fit_once, reml_bootstrap or posterior for draws_method.")
+      !draws_method %in% c("auto", "fit_once", "reml_bootstrap", "reml_profile", "posterior")) {
+    stop("Choose auto, fit_once, reml_bootstrap, reml_profile or posterior for draws_method.")
   }
   if (engine == "sparse_joint") {
     given <- names(match.call(expand.dots = FALSE))[-1L]
@@ -543,7 +549,7 @@ impute <- function(traits, tree, species_col = NULL,
            "Use engine = 'classic' for other options. ",
            paste(unsupported, collapse = ", "), call. = FALSE)
     }
-    if (draws_method %in% c("posterior", "reml_bootstrap")) {
+    if (draws_method %in% c("posterior", "reml_bootstrap", "reml_profile")) {
       if (!is.null(seed)) withr::local_preserve_seed()
       return(.sparse_mi(traits, tree, trait_types, log_transform, m %||% 100L,
                         seed, posterior_control, verbose, draws_method, targets, summary_only = TRUE))
