@@ -391,7 +391,9 @@ No GNN, covariates, conformal calibration or multiple draws are fitted.
 The liability approximation may overpredict rare binary states.}
 
 \item{targets}{Optional species names in output order for Sparse Joint.
-All measured tree tips still inform the fit. Defaults to input row names.}
+Supply distinct, nonempty tip names, including tips without input rows.
+All measured tree tips still inform the fit. By default the input row
+order is retained, with unmatched missing cells flagged in \code{predictions}.}
 
 \item{x}{A \code{pigauto_result} object returned by \code{impute()}.}
 }
@@ -401,7 +403,7 @@ Sparse Joint returns a list with \code{completed}, \code{imputed_mask},
 continuous measurements, \code{estimate} is the conditional median and
 \code{predictive_sd} the model SD on the original scale. Binary estimates
 give the probability of the second level (or TRUE), with Bernoulli SD.
-The completed table uses a 0.5 cutoff. Unmatched targets are flagged.
+The completed table uses a 0.5 cutoff. Use \code{\link[=completed_data]{completed_data()}} to extract it.
 Classic returns an object of class \code{"pigauto_result"} with components:
 \describe{
 \item{completed}{The input \code{traits} data.frame. Observed values

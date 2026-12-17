@@ -7,11 +7,12 @@
 completed_data(result)
 }
 \arguments{
-\item{result}{A \code{pigauto_result}.}
+\item{result}{A Classic or Sparse Joint point result from \code{\link[=impute]{impute()}}.}
 }
 \value{
-The input-shaped data frame returned by \code{\link[=impute]{impute()}}, with observed
-trait values and non-trait columns retained. Predictions fill modeled
+The completed data frame in input order or, for Sparse Joint with
+explicit targets, in requested species order. Classic retains observed
+trait values and non-trait columns. Predictions fill modeled
 missing trait cells when available; cells that could not be filled remain
 \code{NA}.
 }

@@ -54,14 +54,14 @@ test_that("impute selects Sparse Joint explicitly and keeps the estimate on the 
   x <- data.frame(y = exp(rnorm(60)), state = rep(c(TRUE,FALSE),30), row.names=tree$tip.label)
   x$y[1:5] <- NA
   x$state[5:8] <- NA
-  ids <- c(tree$tip.label[c(5,1,10,6)],"outside")
+  ids <- tree$tip.label[c(5,1,10,6)]
   f <- impute(x, tree, engine="sparse_joint", targets=ids)
   z <- impute(transform(x, y=log(y)), tree, engine="sparse_joint",
               targets=ids, log_transform=FALSE)
   expect_identical(f$engine,"sparse_joint")
   expect_identical(rownames(f$completed),ids)
   expect_identical(f$completed[3,], x[10,])
-  expect_identical(f$imputed_mask[,1],setNames(c(TRUE,TRUE,FALSE,FALSE,FALSE),ids))
+  expect_identical(f$imputed_mask[,1],setNames(c(TRUE,TRUE,FALSE,FALSE),ids))
   expect_true(is.logical(f$completed$state))
   expect_equal(f$completed$y[1:2],exp(z$completed$y[1:2]))
   v <- z$predictions$variance[1:2]

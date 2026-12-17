@@ -30,3 +30,5 @@ jobs:
         run: |
           R CMD INSTALL .
           Rscript script/sparse-refresh/verify-reference.R
+      - name: Check point and posterior targets
+        run: Rscript -e 'library(pigauto); testthat::test_file("tests/testthat/test-sparse-targets.R", stop_on_failure = TRUE)'

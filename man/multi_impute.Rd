@@ -268,6 +268,9 @@ least four draws. Set \code{n_iter} (6000 retained iterations per chain),
 \code{burnin} (1000) and \code{thin} (1) in posterior_control. Additional controls
 are \code{cores} (1 to 4, parallel only in a Unix Rscript), \code{targets} (species
 to return in order, retaining all training data), and \code{covariance}.
+Supply distinct, nonempty tip names for \code{targets}, including tips without
+input rows. By default, datasets follow input row order. Every input
+species must be on the tree for posterior imputation.
 The experimental two-trait \code{covariance = "separate"} option estimates
 independent phylogenetic and residual covariance matrices with inverse
 Wishart priors of scale 0.5 times identity and four degrees of freedom.
@@ -278,10 +281,10 @@ inverse Wishart prior with identity scale and p + 2 degrees of freedom
 on the standardized continuous and latent binary scale. Check
 \code{posterior$diagnostics} and hold out comparable species before pooling.
 The returned \code{se} is the empirical predictive SD across stored draws.
-On the experimental Sparse Joint route, \code{refresh_every = 3L}
-refreshes missing continuous values on every third sweep. Requires shared
-covariance and two traits ordered continuous, binary. The default is
-\code{0L} (disabled).}
+On the experimental Sparse Joint posterior route, set
+\code{posterior_control = list(refresh_every = 3L)} to refresh missing
+continuous values on every third sweep with shared covariance and two
+traits ordered continuous, binary. The default is \code{0L} (disabled).}
 
 \item{x}{A stochastic-completion or posterior MI object.}
 }
