@@ -9,7 +9,7 @@ multi_impute(
   traits,
   tree,
   m = 100L,
-  draws_method = c("auto", "conformal", "mc_dropout", "posterior"),
+  draws_method = c("auto", "conformal", "mc_dropout", "posterior", "reml_bootstrap"),
   species_col = NULL,
   trait_types = NULL,
   multi_proportion_groups = NULL,
@@ -50,6 +50,19 @@ stop with the unsupported-input reason. Diagnostic draws are never
 substituted automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
 \code{draws_method = "conformal"} or \code{"mc_dropout"}.}
+\item{\code{"reml_bootstrap"}}{Experimental Sparse Joint only. Fit the
+shared covariance model used by \code{\link[=impute]{impute()}}. For each dataset, simulate
+a new tree-wide Gaussian sample with the original pattern of missing
+cells. Refit by restricted maximum likelihood (REML), then draw all
+missing values jointly conditional on the actual measurements with
+the refitted covariance and lambda. A failed refit stops the run.
+Binary observations use standardized Gaussian scores and a noisy
+threshold for missing states. This approximation is for prediction
+only. For continuous traits only, you can try experimental Rubin
+pooling. Check the analysis model and its coverage separately.
+\code{bootstrap$refits} reports lambda and boundary flags for each draw.
+\code{pooled_point} uses draw means or majority states. \code{se} gives the
+predictive SD across returned draws on the original scale.}
 \item{\code{"conformal"}}{Explicit opt-in for prediction diagnostics only.
 Run the model once, then sample each
 originally-missing cell from a Normal distribution centred on the
@@ -191,7 +204,8 @@ preserves the pre-lambda Brownian correlation matrix everywhere;
 \code{predict_method = "exact"} / \code{joint_refine_iter > 0} interaction with
 \code{lambda_block}.}
 
-\item{posterior_control}{list of settings for \code{draws_method = "posterior"} (ignored otherwise). Elements, with defaults:
+\item{posterior_control}{list of settings for \code{draws_method = "posterior"}. For \code{"reml_bootstrap"}, only \code{targets} is accepted.
+Posterior settings and defaults follow.
 \describe{
 \item{\code{n_chains}}{\code{4L}. Number of MCMC chains. Chain 1 starts at the
 per-trait REML Pagel's lambda clamped to [0.02, 0.98] (up to 2,000
@@ -261,7 +275,7 @@ ordered factor. Observed values absent from the declared levels are an
 error. See \code{\link[=impute]{impute()}} / \code{\link[=read_traits]{read_traits()}}. Default \code{NULL}.}
 
 \item{engine}{Use \code{"classic"} for the usual workflow. Experimental
-\code{"sparse_joint"} uses four posterior chains for continuous and binary
+\code{"sparse_joint"} defaults to four posterior chains for continuous and binary
 traits on a single tree. Use one row per species and include the outcome
 when imputing predictors. Supply at least one continuous trait and at
 least four draws. Set \code{n_iter} (6000 retained iterations per chain),
@@ -295,13 +309,17 @@ An object of class \code{"pigauto_mi"} with components:
 data.frame with the same shape and column types as the input
 \code{traits}; observed cells are preserved. Missing cells are filled
 with stochastic draws where available. A cell marked for imputation
-can remain \code{NA} if no prediction is available. These datasets are
+can remain \code{NA} if no prediction is available. Sparse Joint uses
+the requested target rows. Its experimental REML bootstrap allows
+downstream fitting for continuous traits only. Classic datasets are
 for prediction diagnostics, not downstream inference, except with
 \code{draws_method = "posterior"} (unless
 \code{posterior_control$param_uncertainty = "none"}), whose datasets are
 posterior imputations: fit the analysis to them with
 \code{\link[=with_imputations]{with_imputations()}} and pool the fits with \code{\link[=pool_mi]{pool_mi()}} (see
 \code{posterior} below and "Posterior draws").}
+\item{\code{bootstrap}}{Sparse Joint REML bootstrap only. The fitted
+\code{lambda}, \code{refits} table, binary flags and elapsed seconds (\code{wall_s}).}
 \item{\code{m}}{Number of stochastic completion datasets.}
 \item{\code{pooled_point}}{A single data.frame of observed values and point
 completions for reporting; missing cells can remain \code{NA} when no

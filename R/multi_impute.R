@@ -63,6 +63,19 @@
 #'       substituted automatically. The chosen method is stored in
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
+#'     \item{`"reml_bootstrap"`}{Experimental Sparse Joint only. Fit the
+#'       shared covariance model used by [impute()]. For each dataset, simulate
+#'       a new tree-wide Gaussian sample with the original pattern of missing
+#'       cells. Refit by restricted maximum likelihood (REML), then draw all
+#'       missing values jointly conditional on the actual measurements with
+#'       the refitted covariance and lambda. A failed refit stops the run.
+#'       Binary observations use standardized Gaussian scores and a noisy
+#'       threshold for missing states. This approximation is for prediction
+#'       only. For continuous traits only, you can try experimental Rubin
+#'       pooling. Check the analysis model and its coverage separately.
+#'       `bootstrap$refits` reports lambda and boundary flags for each draw.
+#'       `pooled_point` uses draw means or majority states. `se` gives the
+#'       predictive SD across returned draws on the original scale.}
 #'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
 #'       originally-missing cell from a Normal distribution centred on the
@@ -202,7 +215,7 @@
 #'   `predict_method = "exact"` / `joint_refine_iter > 0` interaction with
 #'   `lambda_block`.
 #' @param engine Use `"classic"` for the usual workflow. Experimental
-#'   `"sparse_joint"` uses four posterior chains for continuous and binary
+#'   `"sparse_joint"` defaults to four posterior chains for continuous and binary
 #'   traits on a single tree. Use one row per species and include the outcome
 #'   when imputing predictors. Supply at least one continuous trait and at
 #'   least four draws. Set `n_iter` (6000 retained iterations per chain),
@@ -227,7 +240,8 @@
 #'   continuous values on every third sweep with shared covariance and two
 #'   traits ordered continuous, binary. The default is `0L` (disabled).
 #' @param posterior_control list of settings for `draws_method =
-#'   "posterior"` (ignored otherwise). Elements, with defaults:
+#'   "posterior"`. For `"reml_bootstrap"`, only `targets` is accepted.
+#'   Posterior settings and defaults follow.
 #'   \describe{
 #'     \item{`n_chains`}{`4L`. Number of MCMC chains. Chain 1 starts at the
 #'       per-trait REML Pagel's lambda clamped to \[0.02, 0.98\] (up to 2,000
@@ -295,13 +309,17 @@
 #'       data.frame with the same shape and column types as the input
 #'       `traits`; observed cells are preserved. Missing cells are filled
 #'       with stochastic draws where available. A cell marked for imputation
-#'       can remain `NA` if no prediction is available. These datasets are
+#'       can remain `NA` if no prediction is available. Sparse Joint uses
+#'       the requested target rows. Its experimental REML bootstrap allows
+#'       downstream fitting for continuous traits only. Classic datasets are
 #'       for prediction diagnostics, not downstream inference, except with
 #'       `draws_method = "posterior"` (unless
 #'       `posterior_control$param_uncertainty = "none"`), whose datasets are
 #'       posterior imputations: fit the analysis to them with
 #'       [with_imputations()] and pool the fits with [pool_mi()] (see
 #'       `posterior` below and "Posterior draws").}
+#'     \item{`bootstrap`}{Sparse Joint REML bootstrap only. The fitted
+#'       `lambda`, `refits` table, binary flags and elapsed seconds (`wall_s`).}
 #'     \item{`m`}{Number of stochastic completion datasets.}
 #'     \item{`pooled_point`}{A single data.frame of observed values and point
 #'       completions for reporting; missing cells can remain `NA` when no
@@ -617,7 +635,7 @@
 #' @export
 multi_impute <- function(traits, tree, m = 100L,
                          draws_method = c("auto", "conformal", "mc_dropout",
-                                          "posterior"),
+                                          "posterior", "reml_bootstrap"),
                          species_col = NULL,
                          trait_types = NULL,
                                multi_proportion_groups = NULL,
@@ -642,14 +660,16 @@ multi_impute <- function(traits, tree, m = 100L,
   draws_method <- match.arg(draws_method)
   engine <- match.arg(engine)
   if (engine == "sparse_joint") {
-    if (!draws_method %in% c("auto","posterior") || !identical(gnn,FALSE) ||
+    if (!draws_method %in% c("auto","posterior","reml_bootstrap") || !identical(gnn,FALSE) ||
         !is.null(covariates) || !is.null(species_col) || !is.null(multi_proportion_groups) ||
         !is.null(ordinal_levels) || length(list(...)) || !missing(lambda_mode) ||
         !missing(epochs) || !missing(missing_frac)) {
-      stop("Sparse Joint requires single-row posterior imputation without GNN or Classic controls.")
+      stop("Sparse Joint requires single-row imputation without GNN or Classic controls.")
     }
-    return(.sparse_mi(traits,tree,trait_types,log_transform,m,seed,posterior_control,verbose))
+    return(.sparse_mi(traits,tree,trait_types,log_transform,m,seed,posterior_control,verbose,
+                      bootstrap = draws_method == "reml_bootstrap"))
   }
+  if (draws_method == "reml_bootstrap") stop("reml_bootstrap requires engine = 'sparse_joint'.")
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
@@ -1062,6 +1082,11 @@ multi_impute <- function(traits, tree, m = 100L,
 #' @export
 print.pigauto_mi <- function(x, ...) {
   if (identical(x$engine,"sparse_joint")) {
+    if (identical(x$draws_method, "reml_bootstrap")) {
+      cat("Experimental Sparse Joint REML bootstrap,", x$m, "completed datasets,",
+          sum(x$bootstrap$refits$at_bound), "lambda estimates at a bound.\n")
+      return(invisible(x))
+    }
     cat("Sparse Joint posterior imputation,", x$m, "completed datasets, diagnostics",
         if (x$posterior$converged) "passed" else "failed", "\n")
     return(invisible(x))

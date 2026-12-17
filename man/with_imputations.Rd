@@ -19,7 +19,9 @@ with_imputations(
 \item{mi}{A \code{pigauto_analysis_mi} object returned by
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, or a \code{pigauto_posterior_mi} object returned
 by \code{\link[=multi_impute]{multi_impute()}} with \code{draws_method = "posterior"} (and
-\code{param_uncertainty = "full"}, the default, or \code{"both"}). Legacy
+\code{param_uncertainty = "full"}, the default, or \code{"both"}). A
+\code{pigauto_bootstrap_mi} object with continuous traits only is accepted
+experimentally for Sparse Joint. Legacy
 \code{pigauto_mi} objects, diagnostic completions, tree-sensitivity
 completions, plug-in posterior draws, and bare dataset lists are not
 supported fitting inputs.}
@@ -65,6 +67,11 @@ experimental and limited to fixed-effect coefficients and their covariance
 matrices. Passing software eligibility checks means the package permits
 fitting; it does not establish inferential performance across tested
 regimes or compatibility with every downstream model.
+}
+\details{
+Sparse Joint also accepts continuous-only \code{draws_method = "reml_bootstrap"}
+completions experimentally. Binary bootstrap completions are approximate
+and remain restricted to prediction.
 }
 \section{Posterior draws and congeniality}{
 
