@@ -84,6 +84,7 @@ reference:
       - read_traits
       - read_tree
       - check_pigauto
+      - trait_signal
       - print.pigauto_check
       - impute
       - completed_data

@@ -95,6 +95,7 @@ jobs:
           extra-packages: |
             any::rcmdcheck
             any::testthat
+            any::phylolm
             any::knitr
             any::rmarkdown
             any::rgbif
