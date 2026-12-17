@@ -41,7 +41,7 @@
   })
 }
 
-.sparse_bootstrap <- function(y, binary, top, m, ix, verbose) {
+.sparse_reml_draws <- function(y, binary, top, m, ix, verbose, refit) {
   # Continuous traits have already been standardized by .sparse_mi().
   # Match the binary score convention of .sparse_joint_fit().
   prevalence <- colMeans(y, na.rm = TRUE)
@@ -53,19 +53,22 @@
   draws <- vector("list", m)
   lambda <- numeric(m)
   for (i in seq_len(m)) {
-    if (verbose) message("Sparse Joint bootstrap refit ", i, " of ", m)
-    # Simulate the fitted Gaussian working model, then reapply the input
-    # mask. Re-thresholding binary scores here would attenuate signal twice.
-    sim <- sweep(.sparse_simulate(top, base$Sigma, base$lambda), 2, base$beta, "+")
-    sim[missing] <- NA_real_
-    model <- .sparse_refit(sim, top, i)
+    model <- base
+    if (refit) {
+      if (verbose) message("Sparse Joint bootstrap refit ", i, " of ", m)
+      # Simulate the fitted Gaussian working model, then reapply the input
+      # mask. Re-thresholding binary scores here would attenuate signal twice.
+      sim <- sweep(.sparse_simulate(top, base$Sigma, base$lambda), 2, base$beta, "+")
+      sim[missing] <- NA_real_
+      model <- .sparse_refit(sim, top, i)
+    }
     lambda[i] <- model$lambda
     S <- model$Sigma
     z <- .sparse_simulate(top, S, lambda[i])
     d <- .sparse_adjust(y, top, S, lambda[i], z)
     if (length(decode)) {
       # Use the intercept from the original observations for this covariance.
-      beta <- tree_reml_cpp(y, t(chol(S)), top$parent, top$child, top$edge_length,
+      beta <- if (!refit) base$beta else tree_reml_cpp(y, t(chol(S)), top$parent, top$child, top$edge_length,
                             top$sqrt_depth, lambda[i], FALSE)$beta
       for (j in decode) {
         rows <- missing[, j]
@@ -76,10 +79,10 @@
           sqrt(1 - r^2) * stats::rnorm(sum(rows))
       }
     }
-    if (!all(is.finite(d))) stop("Non-finite bootstrap draw ", i, ".")
+    if (!all(is.finite(d))) stop("Non-finite REML draw ", i, ".")
     draws[[i]] <- d[ix, , drop = FALSE]
   }
   list(draws = draws, lambda = base$lambda,
-       refits = data.frame(lambda = lambda,
+       refits = if (refit) data.frame(lambda = lambda,
                            at_bound = lambda <= .0001 | lambda >= .9999))
 }

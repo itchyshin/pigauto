@@ -35,17 +35,10 @@
        draws=do.call(c,lapply(runs,"[[","draws")))
 }
 
-.sparse_mi <- function(traits, tree, types, logged, m, seed, control, verbose, bootstrap = FALSE) {
+.sparse_mi <- function(traits, tree, types, logged, m, seed, control, verbose,
+                       method, targets = NULL, summary_only = FALSE) {
   top <- .sparse_tree_topology(tree)
-  if (!is.data.frame(traits) || anyDuplicated(names(traits)) || ncol(traits)<2 ||
-      any(!nzchar(names(traits))) || anyNA(names(traits)) ||
-      !all(rownames(traits) %in% tree$tip.label) || !is.logical(logged) ||
-      length(logged)!=1L || is.na(logged)) {
-    stop("Supply at least two named traits, one row per species on the tree, and logical log_transform.")
-  }
-  if (!is.null(types) && (!is.character(types) || is.null(names(types)) ||
-      anyDuplicated(names(types)) || !all(names(types) %in% names(traits)) ||
-      !all(types %in% c("continuous","binary")))) stop("Declare continuous or binary traits by name.")
+  reml <- method %in% c("fit_once", "reml_bootstrap")
   check_count <- function(x,lo) is.numeric(x) && length(x)==1L && is.finite(x) &&
     x>=lo && x<=.Machine$integer.max && x==floor(x)
   defaults <- list(n_iter=6000L,burnin=1000L,thin=1L,cores=1L,covariance="shared",targets=NULL,refresh_every=0L)
@@ -53,44 +46,40 @@
       anyDuplicated(names(control)) || !all(names(control) %in% names(defaults))))) {
     stop("Sparse Joint accepts n_iter, burnin, thin, cores, covariance, targets and refresh_every in posterior_control.")
   }
-  if (bootstrap && any(names(control) != "targets")) {
-    stop("Only targets is accepted in posterior_control for reml_bootstrap.")
+  if (reml && any(names(control) != "targets")) {
+    stop("Only targets is accepted in posterior_control for ", method, ".")
+  }
+  if (!is.null(targets) && "targets" %in% names(control)) {
+    stop("Supply targets only once.")
   }
   defaults[names(control)] <- control
+  if (!is.null(targets)) defaults$targets <- targets
   if (!check_count(defaults$cores,1) || defaults$cores>4 ||
       !is.character(defaults$covariance) || length(defaults$covariance)!=1 ||
       !defaults$covariance %in% c("shared","separate")) stop("Use cores 1 to 4 and shared or separate covariance.")
-  targets <- .sparse_targets(defaults$targets, traits, tree)
-  if (bootstrap && !check_count(m,4)) stop("Require integer m >= 4.")
-  if (!bootstrap && (!check_count(m,4) || !check_count(defaults$n_iter,20) ||
+  input <- .sparse_input(traits, tree, types, defaults$targets, logged, draws = TRUE)
+  targets <- input$targets
+  if (reml && !check_count(m,4)) stop("Require integer m >= 4.")
+  if (!reml && (!check_count(m,4) || !check_count(defaults$n_iter,20) ||
       !check_count(defaults$burnin,1) || !check_count(defaults$thin,1) ||
       defaults$burnin+as.double(defaults$n_iter)*defaults$thin>.Machine$integer.max ||
       m>4*defaults$n_iter)) stop("Require m >= 4, m <= 4*n_iter and valid integer chain lengths.")
   m <- as.integer(m)
-  binary <- logcol <- logical(ncol(traits))
-  y <- matrix(NA_real_,top$n_tip,ncol(traits),dimnames=list(tree$tip.label,names(traits)))
-  ix <- match(rownames(traits),tree$tip.label)
+  binary <- unname(input$types == "binary")
+  logcol <- names(traits) %in% input$logged
+  y <- matrix(NA_real_, top$n_tip, ncol(traits), dimnames = list(tree$tip.label, names(traits)))
+  ix <- match(rownames(traits), tree$tip.label)
   centers <- numeric(ncol(y))
-  scales <- rep(1,ncol(y))
+  scales <- rep(1, ncol(y))
   for (j in seq_along(traits)) {
-    x <- traits[[j]]
-    nm <- names(traits)[j]
-    binary[j] <- if(nm %in% names(types)) types[[nm]]=="binary" else is.logical(x) || is.factor(x)
-    if (binary[j]) {
-      if (is.factor(x) && !is.ordered(x) && nlevels(x)==2L) x <- as.integer(x)-1L
-      if (!(is.logical(x) || is.numeric(x)) || is.object(x) ||
-          !all(x[!is.na(x)] %in% 0:1)) stop("Expected two binary states in ",nm)
-    } else if (!is.numeric(x) || is.object(x) || (is.integer(x) && !nm %in% names(types))) {
-      stop("Declare integer measurements continuous or binary in trait_types.")
+    x <- input$x[[j]]
+    if (any(!is.finite(x[!is.na(x)])) || sum(!is.na(x)) < 10 || stats::sd(x,na.rm=TRUE) <= 0) {
+      stop("Need at least ten finite observations and variation in ", names(traits)[j])
     }
-    if (is.matrix(x) || any(!is.finite(x[!is.na(x)])) || sum(!is.na(x))<10 ||
-        stats::sd(x,na.rm=TRUE)<=0) stop("Need at least ten finite observations and variation in ",nm)
     if (!binary[j]) {
-      logcol[j] <- logged && all(x>0,na.rm=TRUE)
-      if (logcol[j]) x <- log(x)
-      centers[j] <- mean(x,na.rm=TRUE)
-      scales[j] <- stats::sd(x,na.rm=TRUE)
-      x <- (x-centers[j])/scales[j]
+      centers[j] <- mean(x, na.rm = TRUE)
+      scales[j] <- stats::sd(x, na.rm = TRUE)
+      x <- (x - centers[j]) / scales[j]
     }
     y[ix,j] <- x
   }
@@ -107,17 +96,20 @@
   }
   if (!is.null(seed)) set.seed(seed)
   start <- proc.time()[["elapsed"]]
-  if (bootstrap) {
-    f <- .sparse_bootstrap(y, binary, top, m, ix, verbose)
+  if (reml) {
+    f <- .sparse_reml_draws(y, binary, top, m, ix, verbose, refit = method == "reml_bootstrap")
     ix <- seq_along(ix)
   } else {
     f <- .sparse_chains(y,binary,top,m,defaults$burnin,defaults$n_iter,defaults$thin,verbose,
                         defaults$cores,defaults$covariance=="separate",
                         as.integer(defaults$refresh_every))
   }
+  if (summary_only && !reml && !f$converged) {
+    stop("Sparse Joint chains failed diagnostics. Use multi_impute() to inspect posterior$diagnostics.")
+  }
   missing <- is.na(traits)
   point <- traits
-  datasets <- rep(list(traits),m)
+  datasets <- if (!summary_only) rep(list(traits),m)
   se <- matrix(0,nrow(traits),ncol(traits),dimnames=dimnames(traits))
   prob <- list()
   for (j in seq_along(traits)) {
@@ -138,22 +130,49 @@
         if (is.logical(traits[[j]])) as.logical(v) else v
     }
     point[[j]][rows] <- decode(if(binary[j]) 1*(rowMeans(z)>=.5) else rowMeans(z))
-    for (i in seq_len(m)) datasets[[i]][[j]][rows] <- decode(z[,i])
+    if (!summary_only) for (i in seq_len(m)) datasets[[i]][[j]][rows] <- decode(z[,i])
   }
-  if (bootstrap) {
-    return(structure(list(
-      datasets = datasets, m = m, engine = "sparse_joint", draws_method = "reml_bootstrap",
-      pooled_point = point, se = se, probabilities = prob, imputed_mask = missing, tree = tree,
-      mi_workflow = if (any(binary)) "sparse_binary_diagnostic" else "sparse_reml_bootstrap_v1",
-      bootstrap = list(lambda = f$lambda, refits = f$refits, binary = binary,
-                       wall_s = proc.time()[["elapsed"]] - start)),
-      class = c("pigauto_bootstrap_mi", "pigauto_mi", "list")))
+  out <- list(datasets = datasets, m = m, engine = "sparse_joint", draws_method = method,
+              pooled_point = point, se = se, probabilities = prob, imputed_mask = missing, tree = tree)
+  wall <- proc.time()[["elapsed"]] - start
+  if (method == "fit_once") {
+    out$mi_workflow <- "sparse_fit_once_diagnostic"
+    out$fit_once <- list(lambda = f$lambda, binary = binary, wall_s = wall)
+    class(out) <- c("pigauto_mi", "list")
+  } else if (reml) {
+    out$mi_workflow <- if (any(binary)) "sparse_binary_diagnostic" else "sparse_reml_bootstrap_v1"
+    out$bootstrap <- list(lambda = f$lambda, refits = f$refits, binary = binary, wall_s = wall)
+    class(out) <- c("pigauto_bootstrap_mi", "pigauto_mi", "list")
+  } else {
+    if (!f$converged) warning("Sparse Joint chains failed diagnostics. Pooling disabled. Inspect posterior$diagnostics.")
+    out$mi_workflow <- if (f$converged) "pigauto_posterior_mi_v1" else "sparse_unconverged"
+    out$posterior <- list(converged = f$converged, diagnostics = f$diagnostics, control = defaults,
+                          acceptance = f$acceptance, wall_s = wall)
+    class(out) <- c("pigauto_posterior_mi", "pigauto_mi", "list")
   }
-  if (!f$converged) warning("Sparse Joint chains failed diagnostics. Pooling disabled. Inspect posterior$diagnostics.")
-  structure(list(datasets=datasets,m=m,engine="sparse_joint",draws_method="posterior",
-    pooled_point=point,se=se,probabilities=prob,imputed_mask=missing,tree=tree,
-    mi_workflow=if(f$converged) "pigauto_posterior_mi_v1" else "sparse_unconverged",
-    posterior=list(converged=f$converged,diagnostics=f$diagnostics,control=defaults,
-                   acceptance=f$acceptance,wall_s=proc.time()[["elapsed"]]-start)),
-    class=c("pigauto_posterior_mi","pigauto_mi","list"))
+  if (summary_only) return(.sparse_draw_summary(out, traits, binary))
+  out
+}
+
+# The same decoded samples determine the MI summary and the long point table.
+.sparse_draw_summary <- function(out, traits, binary) {
+  rows <- lapply(seq_along(traits), function(j) {
+    nm <- names(traits)[j]
+    obs <- traits[[j]]
+    observed <- if (is.factor(obs)) as.integer(obs) - 1L else as.numeric(obs)
+    estimate <- observed
+    fill <- out$imputed_mask[, j]
+    if (any(fill)) {
+      estimate[fill] <- if (binary[j]) out$probabilities[[nm]] else out$pooled_point[[j]][fill]
+    }
+    sd <- unname(out$se[, j])
+    data.frame(species = rownames(traits), trait = nm,
+               type = if (binary[j]) "binary" else "continuous",
+               observed = observed, estimate = estimate, variance = sd^2,
+               predictive_sd = sd, status = ifelse(unname(fill), "imputed", "observed"))
+  })
+  list(engine = "sparse_joint", method = "joint", draws_method = out$draws_method,
+       m = out$m, completed = out$pooled_point, imputed_mask = out$imputed_mask,
+       predictions = do.call(rbind, rows), diagnostics = if (is.null(out$posterior))
+         out$bootstrap else out$posterior)
 }

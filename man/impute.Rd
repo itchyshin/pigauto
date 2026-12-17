@@ -42,7 +42,10 @@ impute(
   ...,
   ordinal_levels = NULL,
   engine = c("classic", "sparse_joint"),
-  targets = NULL
+  targets = NULL,
+  draws_method = "auto",
+  m = NULL,
+  posterior_control = list()
 )
 
 \method{print}{pigauto_result}(x, ...)
@@ -387,22 +390,38 @@ semantics as the \code{ordinal_levels} argument of
 per species. Provide at least two traits, including a continuous trait.
 Each column needs variation and at least ten observed values on the tree.
 Binary inputs may be logical, two-level factors or declared numeric 0/1.
-No GNN, covariates, conformal calibration or multiple draws are fitted.
+No GNN, covariates or conformal calibration are fitted.
 The liability approximation may overpredict rare binary states.}
 
 \item{targets}{Optional species names in output order for Sparse Joint.
 Supply distinct, nonempty tip names, including tips without input rows.
 All measured tree tips still inform the fit. By default the input row
-order is retained, with unmatched missing cells flagged in \code{predictions}.}
+order is retained. Analytic prediction flags unmatched missing cells.
+Draws require every input species on the tree and a missing target cell.}
+
+\item{draws_method}{For Sparse Joint, \code{"auto"} and \code{"fit_once"} use
+analytic prediction from one restricted maximum likelihood (REML) fit.
+Use \code{"reml_bootstrap"} or \code{"posterior"} for summaries of the same joint
+draws as \code{\link[=multi_impute]{multi_impute()}}. The latter stops if chain diagnostics fail.
+Classic uses its existing prediction settings and only accepts \code{"auto"}.}
+
+\item{m}{Draw count for Sparse Joint bootstrap or posterior summaries.
+Defaults to 100 for those methods. At least four draws are required.}
+
+\item{posterior_control}{Sparse Joint posterior settings as in \code{\link[=multi_impute]{multi_impute()}}.}
 
 \item{x}{A \code{pigauto_result} object returned by \code{impute()}.}
 }
 \value{
 Sparse Joint returns a list with \code{completed}, \code{imputed_mask},
 \code{engine}, \code{diagnostics} and a long \code{predictions} table. For missing
-continuous measurements, \code{estimate} is the conditional median and
+continuous measurements under analytic REML, \code{estimate} is the conditional median and
 \code{predictive_sd} the model SD on the original scale. Binary estimates
 give the probability of the second level (or TRUE), with Bernoulli SD.
+With bootstrap or posterior draws, estimates are original-scale sample means
+or binary frequencies. The SD is the sample SD across draws. A mean can
+exceed the median for a log-transformed trait. The \code{diagnostics} field
+holds the bootstrap refit record or posterior chain information.
 The completed table uses a 0.5 cutoff. Use \code{\link[=completed_data]{completed_data()}} to extract it.
 Classic returns an object of class \code{"pigauto_result"} with components:
 \describe{
