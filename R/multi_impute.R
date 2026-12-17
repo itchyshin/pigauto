@@ -209,6 +209,9 @@
 #'   `burnin` (1000) and `thin` (1) in posterior_control. Additional controls
 #'   are `cores` (1 to 4, parallel only in a Unix Rscript), `targets` (species
 #'   to return in order, retaining all training data), and `covariance`.
+#'   Supply distinct, nonempty tip names for `targets`, including tips without
+#'   input rows. By default, datasets follow input row order. Every input
+#'   species must be on the tree for posterior imputation.
 #'   The experimental two-trait `covariance = "separate"` option estimates
 #'   independent phylogenetic and residual covariance matrices with inverse
 #'   Wishart priors of scale 0.5 times identity and four degrees of freedom.

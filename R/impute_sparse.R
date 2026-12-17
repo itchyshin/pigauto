@@ -40,6 +40,21 @@ impute_sparse <- function(traits, tree, trait_types, targets = rownames(traits),
   fit
 }
 
+# Explicit targets use the same contract for point and posterior prediction.
+.sparse_targets <- function(targets, traits, tree) {
+  if (is.null(targets)) return(rownames(traits))
+  if (!is.character(targets) || !length(targets) || anyNA(targets) ||
+      any(!nzchar(targets)) || anyDuplicated(targets)) {
+    stop("Supply distinct, nonempty species names in targets.", call. = FALSE)
+  }
+  absent <- setdiff(targets, tree$tip.label)
+  if (length(absent)) {
+    stop("Target species absent from the tree: ",
+         paste(utils::head(absent, 5L), collapse = ", "), call. = FALSE)
+  }
+  targets
+}
+
 .impute_sparse_joint <- function(traits, tree, trait_types, targets, log_transform) {
   if (!is.data.frame(traits) || anyDuplicated(names(traits)) ||
       !is.logical(log_transform) || length(log_transform) != 1L || is.na(log_transform)) {
@@ -60,7 +75,7 @@ impute_sparse <- function(traits, tree, trait_types, targets = rownames(traits),
   if (!all(types %in% c("continuous", "binary")) || any(vapply(traits, is.ordered, TRUE))) {
     stop("Sparse Joint supports continuous and binary traits only.")
   }
-  if (is.null(targets)) targets <- rownames(traits)
+  targets <- .sparse_targets(targets, traits, tree)
   x <- traits
   logged <- character()
   for (nm in names(types)) {

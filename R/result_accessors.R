@@ -1,8 +1,9 @@
 #' Extract completed trait data
 #'
-#' @param result A `pigauto_result`.
-#' @return The input-shaped data frame returned by [impute()], with observed
-#'   trait values and non-trait columns retained. Predictions fill modeled
+#' @param result A Classic or Sparse Joint point result from [impute()].
+#' @return The completed data frame in input order or, for Sparse Joint with
+#'   explicit targets, in requested species order. Classic retains observed
+#'   trait values and non-trait columns. Predictions fill modeled
 #'   missing trait cells when available; cells that could not be filled remain
 #'   `NA`.
 #' @seealso [impute()]. For analyses that should carry imputation
@@ -12,7 +13,13 @@
 #' \dontrun{completed_data(result)}
 #' @export
 completed_data <- function(result) {
-  if (!inherits(result, "pigauto_result")) stop("`result` must be a pigauto_result.", call. = FALSE)
+  # Sparse Joint point results are plain lists, including saved preview fits.
+  sparse_point <- is.list(result) && identical(result[["engine"]], "sparse_joint") &&
+    identical(result[["method"]], "joint") && is.data.frame(result[["completed"]]) &&
+    is.data.frame(result[["predictions"]])
+  if (!inherits(result, "pigauto_result") && !sparse_point) {
+    stop("`result` must be a pigauto_result or a Sparse Joint point result.", call. = FALSE)
+  }
   result$completed
 }
 

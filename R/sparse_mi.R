@@ -57,10 +57,7 @@
   if (!check_count(defaults$cores,1) || defaults$cores>4 ||
       !is.character(defaults$covariance) || length(defaults$covariance)!=1 ||
       !defaults$covariance %in% c("shared","separate")) stop("Use cores 1 to 4 and shared or separate covariance.")
-  targets <- defaults$targets
-  if (is.null(targets)) targets <- rownames(traits)
-  if (!is.character(targets) || !length(targets) || anyDuplicated(targets) ||
-      !all(targets %in% tree$tip.label)) stop("Provide distinct target species on the tree.")
+  targets <- .sparse_targets(defaults$targets, traits, tree)
   if (!check_count(m,4) || !check_count(defaults$n_iter,20) ||
       !check_count(defaults$burnin,1) || !check_count(defaults$thin,1) ||
       defaults$burnin+as.double(defaults$n_iter)*defaults$thin>.Machine$integer.max ||
