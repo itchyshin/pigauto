@@ -59,3 +59,63 @@ Run from the repository root with this checkout installed:
 Rscript script/sparse-refresh/fresh-coverage.R fresh-coverage.csv
 python3 script/sparse-refresh/score-fresh-coverage.py fresh-coverage.csv adjusted-intervals.csv
 ```
+
+## Experimental REML bootstrap
+
+How uncertain is one missing measurement? Use `impute()` for its point
+estimate and predictive standard deviation. For several plausible completed
+datasets, use `multi_impute()`. The Sparse Joint preview still defaults to
+four posterior chains. This branch also lets you choose a parametric
+bootstrap by setting `draws_method = "reml_bootstrap"`.
+
+```r
+library(pigauto)
+set.seed(451)
+tree <- ape::rtree(75)
+x <- ape::rTraitCont(tree)
+plants <- data.frame(size = x + rnorm(75, sd = 0.08),
+                     state = x + rnorm(75, sd = 0.18) > median(x),
+                     row.names = tree$tip.label)
+plants$size[1:15] <- NA_real_
+plants$state[12:20] <- NA
+
+point <- impute(plants, tree, engine = "sparse_joint", log_transform = FALSE)
+subset(point$predictions, species == tree$tip.label[1] & trait == "size",
+       select = c(estimate, predictive_sd))
+
+mi <- multi_impute(plants, tree, engine = "sparse_joint", log_transform = FALSE,
+                   draws_method = "reml_bootstrap", m = 40L, seed = 19L, verbose = FALSE)
+table(mi$bootstrap$refits$at_bound)
+draws <- vapply(mi$datasets, function(d) d$size[1], numeric(1))
+c(mean = mean(draws), sd = sd(draws))
+```
+
+The predictive SD in `point` conditions on the fitted covariance. The SD
+across completed datasets also reflects changes in that covariance across
+bootstrap refits. Both depend on the model. For a logged measurement,
+`impute()` back-transforms the log-scale estimate. The mean across
+back-transformed draws can differ substantially from that value.
+
+For each completion, the bootstrap simulates a Gaussian sample along the
+branches of the same tree, masks the same cells and refits the shared
+covariance and lambda by restricted maximum likelihood. A second,
+independent simulation supplies the variation for the joint draw. The tree
+solver predicts the observed differences between the real and simulated
+traits. Adding those predictions to the simulated missing values preserves
+conditional dependence across traits and tips and includes intercept
+uncertainty. The tests compare the full joint covariance to dense Gaussian
+conditioning on a small tree. A failed refit stops the run. Inspect lambda
+boundary flags and hold out similar species before interpreting predictions.
+
+For a binary trait the bootstrap works with standardized Gaussian scores
+and converts missing scores to states with a noisy threshold. This
+approximation differs from the posterior sampler's latent binary model.
+Use these mixed-trait bootstrap draws only for prediction.
+`with_imputations()` refuses them. For continuous traits it accepts the
+experimental bootstrap, and `pool_mi()` warns to check coverage for your
+analysis. A successful refit does not validate downstream intervals.
+
+The bootstrap fits one model per completed dataset. Its only supported
+`posterior_control` entry is `targets`, which limits the rows returned
+while retaining the full training data. Large-tree runtime and coverage
+under selective missingness still need testing.

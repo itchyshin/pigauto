@@ -12,6 +12,10 @@
 #' fitting; it does not establish inferential performance across tested
 #' regimes or compatibility with every downstream model.
 #'
+#' Sparse Joint also accepts continuous-only `draws_method = "reml_bootstrap"`
+#' completions experimentally. Binary bootstrap completions are approximate
+#' and remain restricted to prediction.
+#'
 #' @section Posterior draws and congeniality:
 #' The `draws_method = "posterior"` completions come from a linear-Gaussian
 #' phylogenetic mixed model of the imputed traits only, on the scale where
@@ -34,7 +38,9 @@
 #' @param mi A `pigauto_analysis_mi` object returned by
 #'   [multi_impute_analysis()], or a `pigauto_posterior_mi` object returned
 #'   by [multi_impute()] with `draws_method = "posterior"` (and
-#'   `param_uncertainty = "full"`, the default, or `"both"`). Legacy
+#'   `param_uncertainty = "full"`, the default, or `"both"`). A
+#'   `pigauto_bootstrap_mi` object with continuous traits only is accepted
+#'   experimentally for Sparse Joint. Legacy
 #'   `pigauto_mi` objects, diagnostic completions, tree-sensitivity
 #'   completions, plug-in posterior draws, and bare dataset lists are not
 #'   supported fitting inputs.
@@ -108,15 +114,20 @@ with_imputations <- function(mi, .f, ...,
   if (identical(workflow, "pigauto_posterior_plugin_diagnostic")) {
     stop(.mip_plugin_refusal(), call. = FALSE)
   }
+  if (identical(workflow, "sparse_binary_diagnostic")) {
+    stop("Sparse Joint binary bootstrap draws are for prediction only.", call. = FALSE)
+  }
+  is_bootstrap <- inherits(mi, "pigauto_bootstrap_mi") &&
+    identical(workflow, "sparse_reml_bootstrap_v1")
   is_posterior <- inherits(mi, "pigauto_posterior_mi") &&
     identical(workflow, "pigauto_posterior_mi_v1")
   if (inherits(mi, "pigauto_mi") && !inherits(mi, "pigauto_analysis_mi") &&
-      !is_posterior) {
+      !is_posterior && !is_bootstrap) {
     stop("Legacy `pigauto_mi` objects have no analysis-aware provenance. ",
          "Create a new object with `multi_impute_analysis()` before ",
          "`with_imputations()`.", call. = FALSE)
   }
-  if (!is_posterior && (!inherits(mi, "pigauto_analysis_mi") ||
+  if (!is_posterior && !is_bootstrap && (!inherits(mi, "pigauto_analysis_mi") ||
       !identical(workflow, "pigauto_analysis_mi_v1"))) {
     stop("`with_imputations()` requires an analysis-aware object from ",
          "`multi_impute_analysis()`.", call. = FALSE)

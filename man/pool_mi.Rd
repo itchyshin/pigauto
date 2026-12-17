@@ -103,6 +103,9 @@ components, correlations, random-effect predictions, BLUPs/conditional
 modes, latent loadings, and other structured parameters are unsupported.
 }
 \details{
+For experimental continuous-only Sparse Joint REML bootstrap fits, check
+slope coverage for your analysis before interpreting pooled intervals.
+
 Let \eqn{\hat\theta_i} be the coefficient vector from fit \emph{i} and
 \eqn{U_i = \mathrm{vcov}(\mathrm{fit}_i)}, for \eqn{i = 1, \ldots, M}.
 The implementation uses the following Rubin-style pooling equations:

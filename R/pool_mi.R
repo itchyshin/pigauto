@@ -14,6 +14,9 @@
 #' components, correlations, random-effect predictions, BLUPs/conditional
 #' modes, latent loadings, and other structured parameters are unsupported.
 #'
+#' For experimental continuous-only Sparse Joint REML bootstrap fits, check
+#' slope coverage for your analysis before interpreting pooled intervals.
+#'
 #' @param fits A list of model fits of length `M >= 2`. Automatic fixed-effect
 #'   adapters are provided for [`stats::lm`], [`stats::glm`], `nlme::gls`,
 #'   `nlme::lme`, `lme4::merMod`, `glmmTMB::glmmTMB`, `drmTMB`, and
@@ -229,12 +232,17 @@ pool_mi <- function(fits,
            "provenance. Refit with `multi_impute_analysis()` and ",
            "`with_imputations()` before pooling.", call. = FALSE)
     }
-    if (!(workflow %in% c("pigauto_analysis_mi_v1",
+    if (identical(workflow, "sparse_reml_bootstrap_v1")) {
+      warning("Sparse Joint bootstrap pooling is experimental. Check coverage for your analysis.",
+              call. = FALSE)
+    }
+    if (!(workflow %in% c("pigauto_analysis_mi_v1", "sparse_reml_bootstrap_v1",
                           "pigauto_posterior_mi_v1"))) {
       stop("`fits` carries unknown multiple-imputation provenance and cannot be ",
            "pooled safely.", call. = FALSE)
     }
-  } else if (identical(workflow, "pigauto_analysis_mi_v1") ||
+  } else if (identical(workflow, "sparse_reml_bootstrap_v1") ||
+             identical(workflow, "pigauto_analysis_mi_v1") ||
              identical(workflow, "pigauto_posterior_mi_v1")) {
     stop("`mi_workflow = \"", workflow, "\"` is inconsistent ",
          "provenance for a fit list not created by `with_imputations()`.",
