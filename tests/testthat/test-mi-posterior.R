@@ -262,6 +262,14 @@ test_that("the collapsed log-likelihood matches the dense integrated likelihood 
 })
 
 # ---- Diagnostics (Vehtari et al. 2021) ---------------------------------------
+test_that("bulk ESS stays finite when split chains have 32768 draws", {
+  set.seed(27)
+  chains <- matrix(stats::rnorm(65536L * 4L), nrow = 65536L)
+  expect_no_warning(ess <- .mip_ess_bulk(chains))
+  expect_true(is.finite(ess))
+  expect_equal(ess / length(chains), 1, tolerance = 0.05)
+})
+
 test_that("bulk ESS and split R-hat behave on known chains", {
   set.seed(12)
   iid <- matrix(stats::rnorm(4000), 1000, 4)
