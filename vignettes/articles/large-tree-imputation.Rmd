@@ -7,28 +7,33 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-This development preview shows results from the checked Sparse Joint build
-(`0.11.2.9000`). The regular package release does not include this engine.
+This article uses the Sparse Joint development preview. The regular package
+release does not include this engine.
 The examples and figure-generating R code are in the article source.
 The three development-build figures are included as images so pkgdown can
 build the article with the current public package.
 
 ## Install the GitHub prerelease
 
-Download the [Sparse Joint source package](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9000-sparse-joint-refresh/pigauto_0.11.2.9000-sparse-joint-refresh.tar.gz)
-from the [GitHub prerelease](https://github.com/itchyshin/pigauto/releases/tag/v0.11.2.9000-sparse-joint-refresh).
-The release includes a [SHA-256 checksum](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9000-sparse-joint-refresh/SHA256SUMS) for the source archive.
+Download the [Sparse Joint source package](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/pigauto_0.11.2.9001-sparse-joint-refresh.tar.gz)
+from the [GitHub prerelease](https://github.com/itchyshin/pigauto/releases/tag/v0.11.2.9001-sparse-joint-refresh).
+The release includes a [SHA-256 checksum](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/SHA256SUMS) for the source archive.
 Building from source requires a C++ compiler and the package dependencies,
-including Rcpp and RcppEigen. Open a fresh R session in the folder where
-you saved the archive.
+including Rcpp and RcppEigen. Save the [synthetic smoke test](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/quick-test.R)
+beside the archive. The test requires testthat. Open a fresh R session in
+that folder.
 
 ```r
-install.packages("pigauto_0.11.2.9000-sparse-joint-refresh.tar.gz", repos = NULL, type = "source")
+install.packages("pigauto_0.11.2.9001-sparse-joint-refresh.tar.gz", repos = NULL, type = "source")
 library(pigauto)
-stopifnot("engine" %in% names(formals(multi_impute)))
+cat("Loaded Pigauto", as.character(packageVersion("pigauto")),
+    "from", getNamespaceInfo(asNamespace("pigauto"), "path"), "\n")
+stopifnot(packageVersion("pigauto") == "0.11.2.9001")
+testthat::test_file("quick-test.R", stop_on_failure = TRUE)
 ```
 
-For the plant-data smoke test, see [issue #321](https://github.com/itchyshin/pigauto/issues/321#issuecomment-7672172228).
+The synthetic test checks that the opt-in refresh runs and preserves
+measured values. For the plant-data retest, see [issue #321](https://github.com/itchyshin/pigauto/issues/321#issuecomment-7672172228).
 
 **Classic Pigauto** is the default `impute()` workflow. Use it for the
 full range of trait types, GNN training and established package workflows.
