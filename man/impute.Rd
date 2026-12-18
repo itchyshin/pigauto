@@ -403,8 +403,10 @@ Draws require every input species on the tree and a missing target cell.}
 analytic prediction from one restricted maximum likelihood (REML) fit.
 Use \code{"reml_bootstrap"}, \code{"reml_profile"} or \code{"posterior"} for summaries of the same joint
 draws as \code{\link[=multi_impute]{multi_impute()}}. The posterior method stops if chain diagnostics fail.
-Experimental \code{"reml_profile"} requires exactly one incomplete continuous
-trait and one continuous or binary predictor observed on every tree tip.
+Experimental \code{"reml_profile"} supports two designs. Supply one incomplete
+continuous trait and one continuous or binary predictor observed on
+every tree tip, or three to five continuous traits that each have
+missing values. Use these draws for prediction only.
 See \code{\link[=multi_impute]{multi_impute()}} for the approximation and its limits.
 Classic uses its existing prediction settings and only accepts \code{"auto"}.}
 

@@ -325,8 +325,10 @@
 #'   analytic prediction from one restricted maximum likelihood (REML) fit.
 #'   Use `"reml_bootstrap"`, `"reml_profile"` or `"posterior"` for summaries of the same joint
 #'   draws as [multi_impute()]. The posterior method stops if chain diagnostics fail.
-#'   Experimental `"reml_profile"` requires exactly one incomplete continuous
-#'   trait and one continuous or binary predictor observed on every tree tip.
+#'   Experimental `"reml_profile"` supports two designs. Supply one incomplete
+#'   continuous trait and one continuous or binary predictor observed on
+#'   every tree tip, or three to five continuous traits that each have
+#'   missing values. Use these draws for prediction only.
 #'   See [multi_impute()] for the approximation and its limits.
 #'   Classic uses its existing prediction settings and only accepts `"auto"`.
 #' @param m Draw count for Sparse Joint bootstrap, profile or posterior summaries.
