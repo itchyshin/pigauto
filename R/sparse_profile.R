@@ -120,8 +120,11 @@
 
 .sparse_profile_draws <- function(y, binary, top, m, ix) {
   incomplete <- which(colSums(is.na(y)) > 0)
+  if (ncol(y) %in% 3:5 && !any(binary) && length(incomplete) == ncol(y)) {
+    return(.sparse_profile_continuous(y, top, m, ix))
+  }
   if (ncol(y) != 2L || length(incomplete) != 1L || binary[incomplete]) {
-    stop("reml_profile requires exactly two traits: one incomplete continuous response ",
+    stop("reml_profile requires 3-5 partially observed continuous traits or exactly two traits: one incomplete continuous response ",
          "and one predictor observed on every tree tip.")
   }
   order <- c(incomplete, 3L - incomplete)

@@ -67,16 +67,21 @@
 #'       a single REML covariance fit. These draws omit covariance parameter
 #'       uncertainty and are for prediction diagnostics only.}
 #'     \item{`"reml_profile"`}{Experimental Sparse Joint prediction only.
-#'       Supply exactly two traits in either order. One continuous response
-#'       has missing values. The other trait is a continuous or binary
-#'       predictor observed on every tree tip, even when returning a subset.
-#'       Binary predictors enter as standardized scores. At each value of
-#'       the shared phylogenetic signal (lambda), fit the two-trait model
-#'       by restricted maximum likelihood. Sample lambda using normalized
-#'       profile likelihood weights on the lambda scale between 0.0001 and
-#'       0.9999. Approximate the conditional uncertainty in the slope and
-#'       log standard deviations by a Normal distribution from the observed
-#'       information. Draw missing responses jointly given the measurements.
+#'       For two traits, supply one incomplete continuous response and one
+#'       continuous or binary predictor observed on every tree tip. Binary
+#'       predictors enter as standardized scores. For three to five traits,
+#'       all must be continuous and each must have missing values. The missing
+#'       species can differ among traits. These conditions apply to the full
+#'       tree even when you request predictions for a subset of species.
+#'       At each value of the shared phylogenetic signal (lambda), estimate
+#'       the trait covariance by restricted maximum likelihood. Sample lambda
+#'       using normalized profile likelihood weights on the lambda scale from
+#'       0.0001 to 0.9999. Approximate conditional uncertainty with a Normal
+#'       distribution based on the observed information. For two traits this
+#'       uses a slope and log standard deviations. For three to five traits it
+#'       uses a Cholesky factor with log diagonal entries. This approximation
+#'       can depend on trait order and requires repeated numerical fits.
+#'       Draw missing values jointly given the measurements.
 #'       This approximation does not provide posterior samples. Check
 #'       `profile` for the mode, weighted mean, boundary indicator and grid
 #'       diagnostics. Use held-out measurements to assess prediction.
