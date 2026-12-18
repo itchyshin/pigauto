@@ -31,20 +31,41 @@ NULL
     cached <<- ans
     ans
   }
-  fit <- stats::optim(start, function(x) evaluate(x)$objective,
-                     function(x) evaluate(x)$gradient, method="L-BFGS-B",
-                     lower=c(rep(-5,length(index)),.0001),
-                     upper=c(ifelse(diagonal,3,5),.9999),
-                     control=list(maxit=500L,factr=1e7,pgtol=1e-6))
-  if (fit$convergence != 0L || !is.finite(fit$value)) {
-    stop("Sparse Joint REML did not converge. Inspect trait variation and overlap.")
+  lower_bound <- c(rep(-5, length(index)), .0001)
+  upper_bound <- c(ifelse(diagonal, 3, 5), .9999)
+  solve_joint <- function(initial, refine = FALSE) {
+    fit <- stats::optim(initial, function(x) evaluate(x)$objective,
+                        function(x) evaluate(x)$gradient, method = "L-BFGS-B",
+                        lower = lower_bound, upper = upper_bound,
+                        control = list(maxit = 500L,
+                                       factr = if (refine) 1e3 else 1e7,
+                                       pgtol = if (refine) 1e-8 else 1e-6))
+    if (fit$convergence != 0L || !is.finite(fit$value)) {
+      stop("Sparse Joint REML did not converge. Inspect trait variation and overlap.")
+    }
+    fit
+  }
+  fit <- solve_joint(start)
+  evaluations <- fit$counts[1]
+  # An outward score at an endpoint need not rule out a better interior
+  # mode. Refit all covariance parameters jointly from two inward starts.
+  # Retain a genuine boundary solution on a numerical tie.
+  lambda <- fit$par[length(start)]
+  if (lambda <= .0001001 || lambda >= .9998999) {
+    initial <- fit$par
+    for (distance in c(.01, .1)) {
+      initial[length(start)] <- if (lambda < .5) distance else 1 - distance
+      candidate <- solve_joint(initial, refine = TRUE)
+      evaluations <- evaluations + candidate$counts[1]
+      if ((fit$value - candidate$value) * scale > 1e-8) fit <- candidate
+    }
   }
   out <- evaluate(fit$par,TRUE)
   if (any(!is.finite(out$mu)) || any(!is.finite(out$var)) ||
       any(out$var[is.na(L)]<=0)) stop("Invalid Sparse Joint prediction variance.")
   out$boundary <- any(abs(fit$par[index]) >= 4.9999) ||
     any(fit$par[index][diagonal] >= 2.9999)
-  out$evaluations <- unname(fit$counts[1])
+  out$evaluations <- unname(evaluations)
   out
 }
 
