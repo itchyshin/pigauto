@@ -10,7 +10,7 @@ multi_impute(
   tree,
   m = 100L,
   draws_method = c("auto", "conformal", "mc_dropout", "posterior", "reml_bootstrap",
-    "fit_once"),
+    "fit_once", "reml_profile"),
   species_col = NULL,
   trait_types = NULL,
   multi_proportion_groups = NULL,
@@ -55,6 +55,21 @@ substituted automatically. The chosen method is stored in
 \item{\code{"fit_once"}}{Sparse Joint only. Joint draws conditioned on
 a single REML covariance fit. These draws omit covariance parameter
 uncertainty and are for prediction diagnostics only.}
+\item{\code{"reml_profile"}}{Experimental Sparse Joint prediction only.
+Supply exactly two traits in either order. One continuous response
+has missing values. The other trait is a continuous or binary
+predictor observed on every tree tip, even when returning a subset.
+Binary predictors enter as standardized scores. At each value of
+the shared phylogenetic signal (lambda), fit the two-trait model
+by restricted maximum likelihood. Sample lambda using normalized
+profile likelihood weights on the lambda scale between 0.0001 and
+0.9999. Approximate the conditional uncertainty in the slope and
+log standard deviations by a Normal distribution from the observed
+information. Draw missing responses jointly given the measurements.
+This approximation does not provide posterior samples. Check
+\code{profile} for the mode, weighted mean, boundary indicator and grid
+diagnostics. Use held-out measurements to assess prediction.
+\code{\link[=with_imputations]{with_imputations()}} refuses profile draws.}
 \item{\code{"reml_bootstrap"}}{Experimental Sparse Joint only. Fit the
 shared covariance model used by \code{\link[=impute]{impute()}}. For each dataset, simulate
 a new tree-wide Gaussian sample with the original pattern of missing
@@ -209,7 +224,7 @@ preserves the pre-lambda Brownian correlation matrix everywhere;
 \code{predict_method = "exact"} / \code{joint_refine_iter > 0} interaction with
 \code{lambda_block}.}
 
-\item{posterior_control}{list of settings for \code{draws_method = "posterior"}. For \code{"reml_bootstrap"} and \code{"fit_once"}, only \code{targets} is accepted.
+\item{posterior_control}{list of settings for \code{draws_method = "posterior"}. For \code{"reml_bootstrap"}, \code{"reml_profile"} and \code{"fit_once"}, only \code{targets} is accepted.
 Posterior settings and defaults follow.
 \describe{
 \item{\code{n_chains}}{\code{4L}. Number of MCMC chains. Chain 1 starts at the

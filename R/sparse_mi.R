@@ -38,7 +38,7 @@
 .sparse_mi <- function(traits, tree, types, logged, m, seed, control, verbose,
                        method, targets = NULL, summary_only = FALSE) {
   top <- .sparse_tree_topology(tree)
-  reml <- method %in% c("fit_once", "reml_bootstrap")
+  reml <- method %in% c("fit_once", "reml_bootstrap", "reml_profile")
   check_count <- function(x,lo) is.numeric(x) && length(x)==1L && is.finite(x) &&
     x>=lo && x<=.Machine$integer.max && x==floor(x)
   defaults <- list(n_iter=6000L,burnin=1000L,thin=1L,cores=1L,covariance="shared",targets=NULL,refresh_every=0L)
@@ -97,7 +97,11 @@
   if (!is.null(seed)) set.seed(seed)
   start <- proc.time()[["elapsed"]]
   if (reml) {
-    f <- .sparse_reml_draws(y, binary, top, m, ix, verbose, refit = method == "reml_bootstrap")
+    f <- if (method == "reml_profile") {
+      .sparse_profile_draws(y, binary, top, m, ix)
+    } else {
+      .sparse_reml_draws(y, binary, top, m, ix, verbose, refit = method == "reml_bootstrap")
+    }
     ix <- seq_along(ix)
   } else {
     f <- .sparse_chains(y,binary,top,m,defaults$burnin,defaults$n_iter,defaults$thin,verbose,
@@ -135,7 +139,11 @@
   out <- list(datasets = datasets, m = m, engine = "sparse_joint", draws_method = method,
               pooled_point = point, se = se, probabilities = prob, imputed_mask = missing, tree = tree)
   wall <- proc.time()[["elapsed"]] - start
-  if (method == "fit_once") {
+  if (method == "reml_profile") {
+    out$mi_workflow <- "sparse_profile_diagnostic"
+    out$profile <- c(f$diagnostics, list(wall_s = wall))
+    class(out) <- c("pigauto_mi", "list")
+  } else if (method == "fit_once") {
     out$mi_workflow <- "sparse_fit_once_diagnostic"
     out$fit_once <- list(lambda = f$lambda, binary = binary, wall_s = wall)
     class(out) <- c("pigauto_mi", "list")
@@ -173,6 +181,5 @@
   })
   list(engine = "sparse_joint", method = "joint", draws_method = out$draws_method,
        m = out$m, completed = out$pooled_point, imputed_mask = out$imputed_mask,
-       predictions = do.call(rbind, rows), diagnostics = if (is.null(out$posterior))
-         out$bootstrap else out$posterior)
+       predictions = do.call(rbind, rows), diagnostics = out$profile %||% out$bootstrap %||% out$posterior)
 }

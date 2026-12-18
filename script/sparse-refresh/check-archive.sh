@@ -33,4 +33,8 @@ testthat::test_file(
   file.path(args[2], "tests/testthat/test-sparse-methods.R"),
   stop_on_failure = TRUE
 )
+testthat::test_file(
+  file.path(args[2], "tests/testthat/test-sparse-profile.R"),
+  stop_on_failure = TRUE
+)
 RSCRIPT
