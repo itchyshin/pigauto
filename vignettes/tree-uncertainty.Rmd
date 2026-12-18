@@ -119,7 +119,8 @@ across posterior trees. If you explicitly set `gnn = TRUE`,
 shares it across trees. The returned datasets are for prediction-sensitivity
 checks. Do not use them for downstream inference or pass them to
 `with_imputations()` or `pool_mi()`; those functions reject this diagnostic
-workflow.
+workflow. For an example of pooling regression slopes on a single tree,
+see the [bird regression](multiple-imputation.html#bird-regression).
 
 The example hides ten measured Mass values and compares predictions only for
 those cells. In a verified run with `seed = 2026`, all ten hidden values

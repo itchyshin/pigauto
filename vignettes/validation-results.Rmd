@@ -306,6 +306,10 @@ imputations for downstream inference.
 
 ## Inferential results
 
+The [bird regression](multiple-imputation.html#bird-regression) shows how to
+calculate a pooled slope and standard error. To check how often an interval
+contains the true slope, we need repeated datasets with a known slope.
+
 The assessment used prespecified bands for nominal 95% coverage, reported
 standard-error calibration, and standardized bias. None of the tested
 scenarios for downstream inference met all criteria for support. Of 44
