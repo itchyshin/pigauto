@@ -18,6 +18,10 @@ version <- read.dcf(file.path(args[2], "DESCRIPTION"), fields = "Version")[1, 1]
 stopifnot(identical(normalizePath(loaded_path), normalizePath(expected_path)),
           identical(as.character(getNamespaceVersion("pigauto")), unname(version)))
 testthat::test_file(
+  file.path(args[2], "tests/testthat/test-sparse-lambda.R"),
+  stop_on_failure = TRUE
+)
+testthat::test_file(
   file.path(args[2], "tests/testthat/test-sparse-refresh.R"),
   stop_on_failure = TRUE
 )
