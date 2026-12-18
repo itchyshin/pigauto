@@ -149,9 +149,10 @@ with a simple baseline; do not read these eight examples as a performance study.
 Conformal scores are quantiles of held-out errors on an encoded trait scale;
 they help construct bounds but do not measure prediction accuracy or establish
 coverage on their own. Conformal-based multiple-imputation draws are for
-prediction diagnostics, not Rubin pooling. For downstream estimates and
-confidence intervals, use a supported analysis-aware or posterior multiple-
-imputation route, and check its documented scope and validation limitations.
+prediction diagnostics, not Rubin pooling. For a regression, [fit the same model to each
+completed dataset](multiple-imputation.html#bird-regression) using eligible
+posterior or analysis-aware imputations. The pooled standard error accounts
+for variation within fits and across completed datasets.
 Eligibility for pooling does not itself establish reliable inference for your
 analysis; see the [validation results](validation-results.html).
 

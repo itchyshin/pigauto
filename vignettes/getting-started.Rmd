@@ -101,4 +101,5 @@ The completed table follows the rows you supplied.
 
 - [Use your own data](gnn-architecture.html#run-and-check-your-own-data), including repeated measurements per species.
 - [Impute several types of traits](mixed-types.html).
-- [Choose a multiple-imputation workflow](multiple-imputation.html) or [visualise your results](visualisation.html).
+- [Carry uncertainty about missing body masses into a regression](multiple-imputation.html#bird-regression).
+- [Visualise your results](visualisation.html).

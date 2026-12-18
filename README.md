@@ -80,7 +80,11 @@ The optional neural network adds another source of predictions. In the
    The separate held-out evaluation uses the baseline and inputs that kept
    the validation/test cells hidden.
 
-`multi_impute()` adds a choice of how to generate several completed tables.
+How much does missing body mass affect a regression of mass on wing length?
+[Fit the same model to 20 completed bird datasets](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#bird-regression)
+and combine the slopes with Rubin’s rules.
+
+In the main package, `multi_impute()` can generate several completed tables.
 Its `"conformal"` and `"mc_dropout"` routes use the fitted prediction workflow
 above. Its `"posterior"` route fits a separate Bayesian phylogenetic model
 for continuous traits and uses no neural network. The function map below
@@ -159,7 +163,7 @@ them into a point prediction; it does not select the posterior sampler.
 Use `multi_impute(m = 20)` when you need the separate completed tables and
 an explicit record of how their missing values were drawn.
 
-For `multi_impute()`, the default `draws_method = "auto"` selects
+In the main package, `multi_impute()` with `draws_method = "auto"` selects
 `"posterior"` only for all-continuous traits with one row per species,
 species names in the row names (`species_col = NULL`), and no covariates or
 compositional groups. Otherwise it stops and explains which requirement is

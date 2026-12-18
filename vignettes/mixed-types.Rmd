@@ -344,6 +344,11 @@ fits <- with_imputations(mi, function(d) {
 pool_mi(fits)
 ```
 
+This example fits a binomial model after `multi_impute_analysis()` imputes
+one continuous predictor. The [bird regression](multiple-imputation.html#bird-regression)
+uses a different imputation model for two continuous traits. Both examples
+combine estimates from separate fits using Rubin’s rules.
+
 `pool_mi()` returns a tidy data.frame with `estimate`, `std.error`, `p.value`,
 `df` (classical Rubin degrees of freedom by default, or Barnard-Rubin when
 `df_fun` supplies complete-data residual degrees of freedom), `fmi` (fraction of missing information),

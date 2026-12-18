@@ -734,8 +734,9 @@ completed dataset, confidence intervals for model parameters, or uncertainty
 intervals for downstream effects. Check coverage on a holdout design that
 matches the intended use.
 
-For eligible continuous traits, `multi_impute()` defaults to posterior
-draws. Automatic selection requires one row per species, supported
+The [bird regression](multiple-imputation.html#bird-regression) uses
+`multi_impute()` to generate 20 completed tables. In the main package,
+eligible continuous traits use posterior draws by default. Automatic selection requires one row per species, supported
 continuous traits, and no user covariates or `species_col`. This sampler
 fits its own phylogenetic model; it does not use the pigauto baseline or GNN
 and does not require a usable single-tree joint baseline. It uses MCMC, so

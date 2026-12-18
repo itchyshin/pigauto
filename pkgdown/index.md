@@ -13,7 +13,8 @@ missing value and inspect the result.
 ## Choose a workflow
 
 - [Impute a table with several types of traits](articles/mixed-types.html).
-- [Inspect predictive draws and use multiple imputation](articles/multiple-imputation.html).
+- [Carry uncertainty in body mass into a regression](articles/multiple-imputation.html#bird-regression).
+- [Explore Sparse Joint on large trees](articles/large-tree-imputation.html) with the separate experimental preview.
 - [Compare the GNN with the baseline on amphibian data](articles/validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax).
 - [Troubleshoot a result](articles/common-pitfalls.html).
 

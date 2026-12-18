@@ -15,11 +15,88 @@ knitr::opts_chunk$set(
 )
 ```
 
-This article shows how to carry imputation uncertainty into a downstream
-model: impute the missing cells `m` times, fit the same model to each
-completed dataset, and combine the fits. The code examples are not run during
-site builds because posterior sampling can take several minutes. A successful
-site build therefore does not verify that these examples run.
+## Do birds with longer wings tend to be heavier? {#bird-regression}
+
+Take every sixth species in the bundled AVONET data. That gives us 50 species with measured body mass and wing length. Hide 10 body masses. How can we estimate the slope while accounting for uncertainty about those missing values?
+
+If you have used the **mice** package in R, you already know the three steps of multiple imputation.
+
+1. Create several plausible versions of the complete dataset.
+2. Fit the same analysis to each one.
+3. Combine the estimates with Rubin’s rules.
+
+The pooled slope is the average of the fitted slopes. Its standard error accounts for the uncertainty within each fit and the variation in slopes across completed datasets. A predictive SD answers a different question. It describes how uncertain we are about a missing measurement for one bird.
+
+Pigauto uses the tree when imputing missing traits. We also use the tree in the regression because related species can resemble one another. Here we fit a phylogenetic regression on the same log scale as the imputation model.
+
+```{r first-mi}
+library(pigauto)
+data(avonet300, tree300)
+birds <- avonet300[c("Mass", "Wing.Length")]
+rownames(birds) <- avonet300$Species_Key
+birds <- birds[seq(1, 300, by = 6), ]
+tree <- ape::keep.tip(tree300, rownames(birds))
+birds$Mass[seq(5, 50, by = 5)] <- NA_real_
+
+mi <- multi_impute(birds, tree, m = 20L, draws_method = "posterior",
+                   log_transform = TRUE, seed = 42L, verbose = FALSE)
+stopifnot(isTRUE(mi$posterior$converged))
+fits <- with_imputations(mi, function(d) {
+  d$species <- rownames(d)
+  nlme::gls(log(Mass) ~ log(Wing.Length), data = d,
+            correlation = ape::corBrownian(phy = tree, form = ~species))
+}, .on_error = "stop")
+pooled <- pool_mi(fits)
+pooled[pooled$term == "log(Wing.Length)", c("term", "estimate", "std.error")]
+```
+
+Across the 20 fits, the estimated slope was **2.22** with a pooled standard error of **0.21**. In this subset, species with 1% longer wings tended to be about 2.22% heavier. This example shows how to combine the fits. Whether the interval has the coverage you need depends on both models and the pattern of missing data. See the [registered inferential results](validation-results.html#inferential-results).
+
+Each green dot shows one fitted slope. The orange dot shows the pooled
+slope. The bars extend one standard error either side of each estimate.
+The variation among the green dots contributes to the pooled SE.
+
+```{r bird-pooled-slopes, echo=FALSE, eval=FALSE}
+library(ggplot2)
+intervals <- data.frame(
+  dataset = seq_along(fits),
+  slope = vapply(fits, function(f) unname(coef(f)[2]), numeric(1)),
+  se = vapply(fits, function(f) sqrt(vcov(f)[2, 2]), numeric(1))
+)
+wing <- pooled[pooled$term == "log(Wing.Length)", ]
+plot_data <- rbind(intervals, data.frame(
+  dataset = 22, slope = wing$estimate, se = wing$std.error
+))
+plot_data$pooled <- plot_data$dataset == 22
+p <- ggplot(plot_data, aes(slope, dataset, colour = pooled)) +
+  geom_vline(xintercept = wing$estimate, colour = "#98420B", linetype = 2) +
+  geom_segment(aes(x = slope - se, xend = slope + se, yend = dataset),
+               linewidth = 0.9) +
+  geom_point(size = 2.7) +
+  scale_colour_manual(values = c("#24635C", "#98420B"), guide = "none") +
+  scale_y_continuous(breaks = c(1, 5, 10, 15, 20, 22),
+                     labels = c("1", "5", "10", "15", "20", "Pooled")) +
+  labs(x = "Slope of log body mass on log wing length", y = "Completed dataset") +
+  theme_minimal(base_size = 15) +
+  theme(panel.grid.major.y = element_blank(), panel.grid.minor = element_blank(),
+        axis.text = element_text(colour = "#263C39"))
+ggsave("figures/bird-pooled-slopes.png", p, width = 7, height = 4.6,
+       dpi = 200, bg = "white")
+```
+
+![Twenty phylogenetic regression slopes and the pooled slope of 2.22. Each bar spans one standard error on either side of its estimate.](figures/bird-pooled-slopes.png)
+
+## Which method should I use?
+
+The example above uses the main package. The [Sparse Joint preview](large-tree-imputation.html) is a separate installation for large trees.
+
+- For one prediction per missing cell, use `impute(..., engine = "sparse_joint")`. The preview reports a point estimate and predictive SD in `predictions`.
+- For plausible completed datasets, the preview’s `multi_impute(..., engine = "sparse_joint")` runs four posterior chains by default. Check the chain diagnostics before fitting any downstream model.
+- The [development branch](https://github.com/itchyshin/pigauto/pull/342) also has two experimental options that are absent from the linked 0.11.2.9001 archive. A single REML fit supplies diagnostic draws with fixed covariance parameters. A REML bootstrap refits the covariance model to simulated data before drawing missing cells jointly given the actual measurements. For binary traits, use these draws only for prediction checks.
+
+Neither convergence nor successful pooling establishes that a particular analysis gives reliable intervals.
+
+The sampling examples can take several minutes, so the website build skips them. We ran the opening example separately using Pigauto commit `c536bf5a`.
 
 > **Read this before using pooled estimates.** The posterior route is
 > implemented for a narrow set of analyses, but the registered validation
@@ -182,7 +259,7 @@ The registered validation did not establish reliable downstream inference
 for either route in the tested settings. These are different workflows with
 different requirements.
 
-`multi_impute()` offers three ways to draw the missing cells. The default,
+In the main package, `multi_impute()` offers three ways to draw the missing cells. The default,
 `draws_method = "auto"`, uses `"posterior"` when the trait types and supplied
 arguments fit that method (below). If they do not, it stops with the reason;
 it does not substitute prediction diagnostics for requested MI. Select
@@ -430,7 +507,7 @@ inference eligibility conditions as well as the tested slope scenarios. Do
 not treat those examples as supported downstream inference workflows.
 
 
-The regression examples ask how wing length scales with body mass. The
+The opening example predicted body mass from wing length. Here we reverse the question and ask how wing length scales with body mass. The
 latent-variable example is separate: it demonstrates pooling trait means
 from a joint multivariate model.
 

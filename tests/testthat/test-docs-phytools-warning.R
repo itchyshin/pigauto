@@ -13,25 +13,26 @@ skip_if_no_pkg_src <- function(...) {
   path
 }
 
-test_that("getting-started Step 6 uses matrix indexing and evaluate() for coverage", {
-  gs <- readLines(skip_if_no_pkg_src("vignettes", "getting-started.Rmd"))
-  text <- paste(gs, collapse = "\n")
+test_that("visualisation uses matrix indexing and evaluate() for coverage", {
+  vis <- readLines(skip_if_no_pkg_src("vignettes", "visualisation.Rmd"))
+  text <- paste(vis, collapse = "\n")
   expect_false(grepl('conformal_lower\\[\\["Mass"\\]\\]', text))
-  expect_true(grepl('conformal_lower\\[,\\s*"Mass"\\]', text))
+  expect_match(text, 'conformal_lower[missing_mass, "Mass"]', fixed = TRUE)
+  expect_match(text, 'conformal_upper[missing_mass, "Mass"]', fixed = TRUE)
   expect_false(grepl("pred\\$conformal_coverage", text))
-  expect_true(grepl("evaluate\\(\\)", text))
+  expect_match(text, "evaluate(result$fit)", fixed = TRUE)
 })
 
 test_that("install text identifies the required version and development fallback", {
   rd <- paste(readLines(skip_if_no_pkg_src("README.md")), collapse = "\n")
   gs <- paste(readLines(skip_if_no_pkg_src("vignettes", "getting-started.Rmd")),
               collapse = "\n")
-  for (text in c(rd, gs)) {
-    expect_match(text, "0.11.1", fixed = TRUE)
-    expect_match(text, 'packageVersion("pigauto")', fixed = TRUE)
-    expect_match(text, "itchyshin/pigauto", fixed = TRUE)
-    expect_match(text, "evaluate(fit)", fixed = TRUE)
-  }
+  expect_match(gs, 'install.packages("pigauto")', fixed = TRUE)
+  expect_match(gs, "multiple-imputation.html#bird-regression", fixed = TRUE)
+  expect_match(rd, "0.11.1", fixed = TRUE)
+  expect_match(rd, 'packageVersion("pigauto")', fixed = TRUE)
+  expect_match(rd, "itchyshin/pigauto", fixed = TRUE)
+  expect_match(rd, "evaluate(fit)", fixed = TRUE)
 })
 
 test_that("phytools-missing warning names an install step", {
@@ -43,13 +44,14 @@ test_that("phytools-missing warning names an install step", {
 
 test_that("docs state the split-conformal clade assumption", {
   rd <- paste(readLines(skip_if_no_pkg_src("README.md")), collapse = "\n")
-  gs <- paste(readLines(skip_if_no_pkg_src("vignettes", "getting-started.Rmd")),
-              collapse = "\n")
+  vis <- paste(readLines(skip_if_no_pkg_src("vignettes", "visualisation.Rmd")),
+               collapse = "\n")
   expect_true(grepl("clade", rd, ignore.case = TRUE))
-  expect_true(grepl("clade", gs, ignore.case = TRUE))
+  expect_true(grepl("clade", vis, ignore.case = TRUE))
   expect_match(rd, "represent errors at the predicted cells", fixed = TRUE)
   expect_match(rd, "exchangeability", fixed = TRUE)
-  expect_true(grepl("resemble", gs, ignore.case = TRUE))
+  expect_match(vis, "exchangeable", fixed = TRUE)
+  expect_match(vis, "related species", fixed = TRUE)
 })
 
 test_that("Wave 2 coverage figures are not quoted as a new measurement", {

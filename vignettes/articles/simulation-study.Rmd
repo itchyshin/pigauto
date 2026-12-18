@@ -72,7 +72,9 @@ entirely is visible as such rather than merely looking mediocre.
 
 The question is not only which is most accurate. An imputation you plan to analyse afterwards has to
 be honest about its own uncertainty, so accuracy, probability calibration and interval coverage are
-weighed together, with the cost of each fit recorded beside them.
+weighed together, with the cost of each fit recorded beside them. Here
+coverage concerns missing measurements. For coverage of regression
+coefficients, see the [inferential results](validation-results.html#inferential-results).
 
 ## How the data were made
 
