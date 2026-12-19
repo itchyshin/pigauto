@@ -14,7 +14,7 @@
 #'
 #' Sparse Joint also accepts continuous-only `draws_method = "reml_bootstrap"`
 #' completions experimentally. Binary bootstrap completions are approximate
-#' and remain restricted to prediction. Sparse Joint profile draws also
+#' and remain restricted to prediction. Classic and Sparse Joint profile draws also
 #' remain restricted to prediction for all trait combinations.
 #'
 #' @section Posterior draws and congeniality:
@@ -114,6 +114,10 @@ with_imputations <- function(mi, .f, ...,
   }
   if (identical(workflow, "pigauto_posterior_plugin_diagnostic")) {
     stop(.mip_plugin_refusal(), call. = FALSE)
+  }
+  if (isTRUE(workflow %in% c("classic_profile_diagnostic", "classic_reml_profile_diagnostic",
+                             "classic_fit_once_diagnostic", "classic_reml_bootstrap_diagnostic"))) {
+    stop("Classic joint REML draws are for prediction only.", call. = FALSE)
   }
   if (identical(workflow, "sparse_profile_diagnostic")) {
     stop("Sparse Joint REML profile draws are for prediction only.", call. = FALSE)

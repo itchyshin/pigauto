@@ -41,4 +41,12 @@ testthat::test_file(
   file.path(args[2], "tests/testthat/test-sparse-profile-general.R"),
   stop_on_failure = TRUE
 )
+testthat::test_file(
+  file.path(args[2], "tests/testthat/test-shared-imputation-contract.R"),
+  stop_on_failure = TRUE
+)
+testthat::test_file(
+  file.path(args[2], "tests/testthat/test-profile-classic.R"),
+  stop_on_failure = TRUE
+)
 RSCRIPT

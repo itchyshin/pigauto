@@ -40,7 +40,19 @@ NULL
                         control = list(maxit = 500L,
                                        factr = if (refine) 1e3 else 1e7,
                                        pgtol = if (refine) 1e-8 else 1e-6))
-    if (fit$convergence != 0L || !is.finite(fit$value)) {
+    converged <- fit$convergence == 0L
+    # A strict inward restart can encounter line-search precision at a
+    # constrained stationary endpoint. Check the actual projected score
+    # before treating that restart as a candidate.
+    at_lambda_limit <- tail(fit$par, 1L) %in% c(.0001, .9999)
+    if (refine && fit$convergence == 52L && at_lambda_limit &&
+        is.finite(fit$value)) {
+      score <- evaluate(fit$par)$gradient
+      score[fit$par == lower_bound & score > 0] <- 0
+      score[fit$par == upper_bound & score < 0] <- 0
+      converged <- all(is.finite(score)) && max(abs(score)) <= 1e-7
+    }
+    if (!converged || !is.finite(fit$value)) {
       stop("Sparse Joint REML did not converge. Inspect trait variation and overlap.")
     }
     fit

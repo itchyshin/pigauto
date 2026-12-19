@@ -52,10 +52,16 @@ stop with the unsupported-input reason. Diagnostic draws are never
 substituted automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
 \code{draws_method = "conformal"} or \code{"mc_dropout"}.}
-\item{\code{"fit_once"}}{Sparse Joint only. Joint draws conditioned on
+\item{\code{"fit_once"}}{Joint draws conditioned on
 a single REML covariance fit. These draws omit covariance parameter
 uncertainty and are for prediction diagnostics only.}
-\item{\code{"reml_profile"}}{Experimental Sparse Joint prediction only.
+\item{\code{"reml_profile"}}{Experimental prediction only. Select the engine explicitly.
+Classic profile, fit-once and bootstrap use dense calculations with
+\code{log_transform = FALSE} and exactly two continuous traits,
+one incomplete and one observed on every tip. It uses the joint
+REML model below, a different estimator from the default Classic
+prediction. Dense work is refused if the workspace estimate exceeds
+1 GiB. Sparse Joint supports the following designs.
 For two traits, supply one incomplete continuous response and one
 continuous or binary predictor observed on every tree tip. Binary
 predictors enter as standardized scores. For three to five traits,
@@ -75,7 +81,7 @@ This approximation does not provide posterior samples. Check
 \code{profile} for the mode, weighted mean, boundary indicator and grid
 diagnostics. Use held-out measurements to assess prediction.
 \code{\link[=with_imputations]{with_imputations()}} refuses profile draws.}
-\item{\code{"reml_bootstrap"}}{Experimental Sparse Joint only. Fit the
+\item{\code{"reml_bootstrap"}}{Experimental. Fit the
 shared covariance model used by \code{\link[=impute]{impute()}}. For each dataset, simulate
 a new tree-wide Gaussian sample with the original pattern of missing
 cells. Refit by restricted maximum likelihood (REML), then draw all
@@ -83,7 +89,7 @@ missing values jointly conditional on the actual measurements with
 the refitted covariance and lambda. A failed refit stops the run.
 Binary observations use standardized Gaussian scores and a noisy
 threshold for missing states. This approximation is for prediction
-only. For continuous traits only, you can try experimental Rubin
+only. For Sparse Joint continuous traits only, you can try experimental Rubin
 pooling. Check the analysis model and its coverage separately.
 \code{bootstrap$refits} reports lambda and boundary flags for each draw.
 \code{pooled_point} uses draw means or majority states. \code{se} gives the

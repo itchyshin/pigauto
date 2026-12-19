@@ -36,7 +36,8 @@
 }
 
 .sparse_mi <- function(traits, tree, types, logged, m, seed, control, verbose,
-                       method, targets = NULL, summary_only = FALSE) {
+                       method, targets = NULL, summary_only = FALSE, engine = "sparse_joint",
+                       requested_method = method) {
   top <- .sparse_tree_topology(tree)
   reml <- method %in% c("fit_once", "reml_bootstrap", "reml_profile")
   check_count <- function(x,lo) is.numeric(x) && length(x)==1L && is.finite(x) &&
@@ -94,11 +95,20 @@
       (defaults$covariance != "shared" || !identical(binary, c(FALSE, TRUE)))) {
     stop("Refresh requires shared covariance and two traits ordered continuous, binary.")
   }
+  classic <- engine == "classic"
+  analytic <- classic && summary_only && method == "fit_once"
+  if (classic && (any(logcol) || ncol(y) != 2L || any(binary) ||
+                  sum(colSums(is.na(y)) > 0) != 1L)) {
+    stop("Classic joint REML requires two identity-scale continuous traits, ",
+         "one incomplete response and a predictor observed on every tree tip.")
+  }
   if (!is.null(seed)) set.seed(seed)
   start <- proc.time()[["elapsed"]]
   if (reml) {
     f <- if (method == "reml_profile") {
-      .sparse_profile_draws(y, binary, top, m, ix)
+      .sparse_profile_draws(y, binary, top, m, ix, classic = engine == "classic")
+    } else if (classic) {
+      .profile_dense_reml(y, top, m, ix, method == "reml_bootstrap", analytic)
     } else {
       .sparse_reml_draws(y, binary, top, m, ix, verbose, refit = method == "reml_bootstrap")
     }
@@ -127,7 +137,7 @@
       z <- z*scales[j]+centers[j]
       if (logcol[j]) z <- exp(z)
     }
-    se[rows,j] <- apply(z,1,stats::sd)
+    se[rows,j] <- if (analytic) f$sd[ix[rows], j] * scales[j] else apply(z,1,stats::sd)
     if (any(!is.finite(z)) || any(!is.finite(se[rows,j]))) stop("Non-finite predictive draws or SD.")
     decode <- function(v) {
       if (is.factor(traits[[j]])) levels(traits[[j]])[v+1L] else
@@ -136,11 +146,12 @@
     point[[j]][rows] <- decode(if(binary[j]) 1*(rowMeans(z)>=.5) else rowMeans(z))
     if (!summary_only) for (i in seq_len(m)) datasets[[i]][[j]][rows] <- decode(z[,i])
   }
-  out <- list(datasets = datasets, m = m, engine = "sparse_joint", draws_method = method,
+  out <- list(datasets = datasets, m = m, engine = engine, draws_method = method,
+              requested_draws_method = requested_method,
               pooled_point = point, se = se, probabilities = prob, imputed_mask = missing, tree = tree)
   wall <- proc.time()[["elapsed"]] - start
   if (method == "reml_profile") {
-    out$mi_workflow <- "sparse_profile_diagnostic"
+    out$mi_workflow <- if (engine == "classic") "classic_profile_diagnostic" else "sparse_profile_diagnostic"
     out$profile <- c(f$diagnostics, list(wall_s = wall))
     class(out) <- c("pigauto_mi", "list")
   } else if (method == "fit_once") {
@@ -157,6 +168,11 @@
     out$posterior <- list(converged = f$converged, diagnostics = f$diagnostics, control = defaults,
                           acceptance = f$acceptance, wall_s = wall)
     class(out) <- c("pigauto_posterior_mi", "pigauto_mi", "list")
+  }
+  if (classic) {
+    out$mi_workflow <- paste0("classic_", method, "_diagnostic")
+    class(out) <- c("pigauto_mi", "list")
+    if (analytic) out$m <- NULL
   }
   if (summary_only) return(.sparse_draw_summary(out, traits, binary))
   out
@@ -179,7 +195,8 @@
                observed = observed, estimate = estimate, variance = sd^2,
                predictive_sd = sd, status = ifelse(unname(fill), "imputed", "observed"))
   })
-  list(engine = "sparse_joint", method = "joint", draws_method = out$draws_method,
+  list(engine = out$engine, method = "joint", draws_method = out$draws_method,
+       requested_draws_method = out$requested_draws_method,
        m = out$m, completed = out$pooled_point, imputed_mask = out$imputed_mask,
-       predictions = do.call(rbind, rows), diagnostics = out$profile %||% out$bootstrap %||% out$posterior)
+       predictions = do.call(rbind, rows), diagnostics = out$profile %||% out$bootstrap %||% out$fit_once %||% out$posterior)
 }

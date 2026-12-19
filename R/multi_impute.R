@@ -63,10 +63,16 @@
 #'       substituted automatically. The chosen method is stored in
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
-#'     \item{`"fit_once"`}{Sparse Joint only. Joint draws conditioned on
+#'     \item{`"fit_once"`}{Joint draws conditioned on
 #'       a single REML covariance fit. These draws omit covariance parameter
 #'       uncertainty and are for prediction diagnostics only.}
-#'     \item{`"reml_profile"`}{Experimental Sparse Joint prediction only.
+#'     \item{`"reml_profile"`}{Experimental prediction only. Select the engine explicitly.
+#'       Classic profile, fit-once and bootstrap use dense calculations with
+#'       `log_transform = FALSE` and exactly two continuous traits,
+#'       one incomplete and one observed on every tip. It uses the joint
+#'       REML model below, a different estimator from the default Classic
+#'       prediction. Dense work is refused if the workspace estimate exceeds
+#'       1 GiB. Sparse Joint supports the following designs.
 #'       For two traits, supply one incomplete continuous response and one
 #'       continuous or binary predictor observed on every tree tip. Binary
 #'       predictors enter as standardized scores. For three to five traits,
@@ -86,7 +92,7 @@
 #'       `profile` for the mode, weighted mean, boundary indicator and grid
 #'       diagnostics. Use held-out measurements to assess prediction.
 #'       [with_imputations()] refuses profile draws.}
-#'     \item{`"reml_bootstrap"`}{Experimental Sparse Joint only. Fit the
+#'     \item{`"reml_bootstrap"`}{Experimental. Fit the
 #'       shared covariance model used by [impute()]. For each dataset, simulate
 #'       a new tree-wide Gaussian sample with the original pattern of missing
 #'       cells. Refit by restricted maximum likelihood (REML), then draw all
@@ -94,7 +100,7 @@
 #'       the refitted covariance and lambda. A failed refit stops the run.
 #'       Binary observations use standardized Gaussian scores and a noisy
 #'       threshold for missing states. This approximation is for prediction
-#'       only. For continuous traits only, you can try experimental Rubin
+#'       only. For Sparse Joint continuous traits only, you can try experimental Rubin
 #'       pooling. Check the analysis model and its coverage separately.
 #'       `bootstrap$refits` reports lambda and boundary flags for each draw.
 #'       `pooled_point` uses draw means or majority states. `se` gives the
@@ -683,25 +689,36 @@ multi_impute <- function(traits, tree, m = 100L,
                          if (!missing(lambda_mode)) "lambda_mode")
   if (!is.null(seed)) withr::local_preserve_seed()
 
+  explicit_engine <- !missing(engine)
   engine <- match.arg(engine)
   if (engine == "sparse_joint" && !missing(draws_method) &&
       (!is.character(draws_method) || length(draws_method) != 1L ||
        !draws_method %in% c("auto", "fit_once", "reml_bootstrap", "reml_profile", "posterior"))) {
     stop("Sparse Joint requires auto, fit_once, reml_bootstrap, reml_profile or posterior.")
   }
+  profile_requested <- identical(draws_method, "reml_profile")
   draws_method <- match.arg(draws_method)
-  if (engine == "sparse_joint") {
+  if (draws_method == "reml_profile" && !profile_requested) {
+    stop("Use the full method name reml_profile.")
+  }
+  if (draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile") && !explicit_engine) {
+    stop("Choose engine = 'classic' or 'sparse_joint' explicitly for REML profile prediction.")
+  }
+  if (engine == "sparse_joint" || draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile")) {
     if (!identical(gnn,FALSE) ||
         !is.null(covariates) || !is.null(species_col) || !is.null(multi_proportion_groups) ||
         !is.null(ordinal_levels) || length(list(...)) || !missing(lambda_mode) ||
         !missing(epochs) || !missing(missing_frac)) {
+      if (engine == "classic") stop("Classic profile needs one row per species and no GNN, covariates or extra fitting controls.")
       stop("Sparse Joint requires single-row imputation without GNN or Classic controls.")
     }
+    requested_method <- draws_method
     if (draws_method == "auto") draws_method <- "posterior"
     return(.sparse_mi(traits, tree, trait_types, log_transform, m, seed, posterior_control,
-                      verbose, draws_method, targets))
+                      verbose, draws_method, targets, engine = engine,
+                      requested_method = requested_method))
   }
-  if (!is.null(targets) || draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile")) {
+  if (!is.null(targets) || draws_method %in% c("fit_once", "reml_bootstrap")) {
     stop("targets and REML draws require engine = 'sparse_joint'.")
   }
   lambda_mode <- match.arg(lambda_mode)
@@ -1115,6 +1132,12 @@ multi_impute <- function(traits, tree, m = 100L,
 #' @return The print method returns `x` invisibly.
 #' @export
 print.pigauto_mi <- function(x, ...) {
+  if (isTRUE(x$mi_workflow %in% c("classic_profile_diagnostic", "classic_reml_profile_diagnostic",
+                                 "classic_fit_once_diagnostic", "classic_reml_bootstrap_diagnostic"))) {
+    cat("Classic joint REML", switch(x$draws_method, reml_profile = "profile,",
+                                    fit_once = "fit-once,", reml_bootstrap = "bootstrap,"), x$m, "completed datasets for prediction only.\n")
+    return(invisible(x))
+  }
   if (identical(x$engine,"sparse_joint")) {
     if (identical(x$draws_method, "reml_profile")) {
       cat("Sparse Joint REML profile,", x$m, "completed datasets for prediction only.\n")

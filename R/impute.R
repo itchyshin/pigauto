@@ -330,16 +330,22 @@
 #'   every tree tip, or three to five continuous traits that each have
 #'   missing values. Use these draws for prediction only.
 #'   See [multi_impute()] for the approximation and its limits.
-#'   Classic uses its existing prediction settings and only accepts `"auto"`.
+#'   Classic keeps its usual predictions with `"auto"`. For an explicit
+#'   `engine = "classic"` and `draws_method = "reml_profile"`, fit the same
+#'   joint REML profile model with dense matrices. This selects a new estimator.
+#'   Supply exactly two continuous traits with one measured on every tip and
+#'   one partially observed. Both profile routes are for prediction only.
+#'   Classic also supports explicit `fit_once` (analytic) and `reml_bootstrap`
+#'   (draw summaries) for the same two traits with `log_transform = FALSE`.
 #' @param m Draw count for Sparse Joint bootstrap, profile or posterior summaries.
 #'   Defaults to 100 for those methods. At least four draws are required.
 #' @param posterior_control Sparse Joint posterior settings as in [multi_impute()].
-#' @param targets Optional species names in output order for Sparse Joint.
+#' @param targets Optional species in output order for Sparse Joint or Classic profile.
 #'   Supply distinct, nonempty tip names, including tips without input rows.
 #'   All measured tree tips still inform the fit. By default the input row
 #'   order is retained. Analytic prediction flags unmatched missing cells.
 #'   Draws require every input species on the tree and a missing target cell.
-#' @return Sparse Joint returns a list with `completed`, `imputed_mask`,
+#' @return Sparse Joint and Classic profile return a list with `completed`, `imputed_mask`,
 #'   `engine`, `diagnostics` and a long `predictions` table. For missing
 #'   continuous measurements under analytic REML, `estimate` is the conditional median and
 #'   `predictive_sd` the model SD on the original scale. Binary estimates
@@ -348,11 +354,11 @@
 #'   or binary frequencies. The SD is the sample SD across draws. A mean can
 #'   exceed the median for a log-transformed trait. The `diagnostics` field
 #'   holds the refit record, profile diagnostics or posterior chain information.
-#'   Classic reports trait RMSE when an internal test set supports it. For
-#'   Sparse Joint, hide measured values before fitting and calculate RMSE
+#'   Default Classic reports trait RMSE when an internal test set supports it. For
+#'   either profile engine or Sparse Joint, hide measured values before fitting and calculate RMSE
 #'   against those same species on the original measurement scale.
 #'   The completed table uses a 0.5 cutoff. Use [completed_data()] to extract it.
-#'   Classic returns an object of class \code{"pigauto_result"} with components:
+#'   Default Classic returns an object of class \code{"pigauto_result"} with components:
 #'   \describe{
 #'     \item{completed}{The input \code{traits} data.frame. Observed values
 #'       are preserved. Missing cells are filled when the input row is
@@ -534,12 +540,16 @@ impute <- function(traits, tree, species_col = NULL,
                    ..., ordinal_levels = NULL,
                    engine = c("classic", "sparse_joint"), targets = NULL,
                    draws_method = "auto", m = NULL, posterior_control = list()) {
+  explicit_engine <- !missing(engine)
   engine <- match.arg(engine)
   if (!is.character(draws_method) || length(draws_method) != 1L ||
       !draws_method %in% c("auto", "fit_once", "reml_bootstrap", "reml_profile", "posterior")) {
     stop("Choose auto, fit_once, reml_bootstrap, reml_profile or posterior for draws_method.")
   }
-  if (engine == "sparse_joint") {
+  if (draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile") && !explicit_engine) {
+    stop("Choose engine = 'classic' or 'sparse_joint' explicitly for REML profile prediction.")
+  }
+  if (engine == "sparse_joint" || draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile")) {
     given <- names(match.call(expand.dots = FALSE))[-1L]
     unsupported <- setdiff(given, c("traits", "tree", "engine", "targets",
                                     "trait_types", "log_transform", "gnn",
@@ -547,19 +557,27 @@ impute <- function(traits, tree, species_col = NULL,
                                     "n_imputations", "draws_method", "m", "posterior_control"))
     if (!isFALSE(gnn) || !is.null(species_col) || !is.null(covariates) ||
         !isTRUE(n_imputations == 1) || length(unsupported)) {
+      if (engine == "classic") stop("Classic profile needs one row per species and no GNN, covariates or extra fitting controls.")
       stop("Sparse Joint supports single-row baseline prediction only. ",
            "Use engine = 'classic' for other options. ",
            paste(unsupported, collapse = ", "), call. = FALSE)
     }
-    if (draws_method %in% c("posterior", "reml_bootstrap", "reml_profile")) {
+    if (engine == "classic" || draws_method %in% c("posterior", "reml_bootstrap", "reml_profile")) {
+      if (engine == "classic" && draws_method == "fit_once" && !is.null(m))
+        stop("Analytic Classic fit_once does not use m.")
       if (!is.null(seed)) withr::local_preserve_seed()
       return(.sparse_mi(traits, tree, trait_types, log_transform, m %||% 100L,
-                        seed, posterior_control, verbose, draws_method, targets, summary_only = TRUE))
+                        seed, posterior_control, verbose, draws_method, targets, summary_only = TRUE, engine = engine))
     }
     if (!is.null(m) || !identical(posterior_control, list())) {
       stop("Analytic Sparse Joint prediction does not use m or posterior_control.")
     }
-    return(.impute_sparse_joint(traits, tree, trait_types, targets, log_transform))
+    out <- .impute_sparse_joint(traits, tree, trait_types, targets, log_transform)
+    if (is.list(out)) {
+      out$requested_draws_method <- draws_method
+      out$draws_method <- "fit_once"
+    }
+    return(out)
   }
   if (draws_method != "auto" || !is.null(m) || !identical(posterior_control, list())) {
     stop("Draw summaries require engine = 'sparse_joint'.")

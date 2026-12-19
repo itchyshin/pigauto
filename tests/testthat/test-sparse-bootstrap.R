@@ -82,3 +82,27 @@ test_that("tree simulation and joint adjustment recover dense Gaussian moments",
   expect_error(ns$.sparse_refit(x, top, 7L, function(...) stop("forced failure")),
                "refit 7.*forced failure")
 })
+
+test_that("stationary boundary restarts complete the original bootstrap draws", {
+  for (panel in c(34L, 74L)) {
+    set.seed(6700 + panel)
+    tree <- ape::rtree(100L)
+    top <- pigauto:::.sparse_tree_topology(tree)
+    truth <- pigauto:::.sparse_simulate(
+      top, matrix(c(1, .6, .6, 1), 2), .99
+    )
+    x <- data.frame(response = truth[, 1], predictor = truth[, 2],
+                    row.names = tree$tip.label)
+    hidden <- sample.int(100L, 20L)
+    x$response[hidden] <- NA_real_
+    fit <- multi_impute(x, tree, engine = "sparse_joint",
+                        draws_method = "reml_bootstrap", log_transform = FALSE,
+                        m = 40L, seed = 809L, verbose = FALSE)
+    expect_length(fit$datasets, 40L)
+    expect_equal(nrow(fit$bootstrap$refits), 40L)
+    expect_true(all(vapply(fit$datasets, function(dataset) {
+      identical(dataset$response[-hidden], x$response[-hidden]) &&
+        all(is.finite(dataset$response[hidden]))
+    }, logical(1))))
+  }
+})
