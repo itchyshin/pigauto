@@ -46,6 +46,10 @@ testthat::test_file(
   stop_on_failure = TRUE
 )
 testthat::test_file(
+  file.path(args[2], "tests/testthat/test-reml-fit-reuse.R"),
+  stop_on_failure = TRUE
+)
+testthat::test_file(
   file.path(args[2], "tests/testthat/test-profile-classic.R"),
   stop_on_failure = TRUE
 )

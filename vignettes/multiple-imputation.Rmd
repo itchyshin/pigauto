@@ -114,6 +114,15 @@ prespecified 93–97% band. Profile also missed the prediction coverage
 criterion. Keep it opt-in and prediction-only for this design. The
 results illustrate why the two types of coverage need separate checks.
 
+A follow-up used 64 of the same panels per slope. We calculated intervals
+from the first 40, first 200, and all 1,000 profile draws from each fit.
+Coverage rose from about 90% with 40 draws to 93–94% with 200 and 94.1–94.2%
+with 1,000. The known simulation model covered 95.25% on these panels.
+Most of the shortfall in this check came from estimating the tail
+quantiles from only 40 draws. The remaining gap can reflect fitted-model
+and profile approximation error. Increasing the number of draws does not
+by itself qualify profile for pooled inference.
+
 This article shows how to carry imputation uncertainty into a downstream
 model: impute the missing cells `m` times, fit the same model to each
 completed dataset, and combine the fits. The code examples are not run during
