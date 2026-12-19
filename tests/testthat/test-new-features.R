@@ -485,7 +485,7 @@ test_that("explicit multi-obs covariate diagnostics run but auto MI is refused",
 
   expect_error(multi_impute(df, tree, m = 3L, species_col = "sp",
                             covariates = covs, verbose = FALSE),
-               "No diagnostic fallback")
+               "Choose draws_method explicitly")
   mi <- multi_impute(df, tree, m = 3L, species_col = "sp",
                      draws_method = "conformal", covariates = covs,
                      epochs = 20L, verbose = FALSE, seed = 601L,

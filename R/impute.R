@@ -337,6 +337,11 @@
 #'   one partially observed. Both profile routes are for prediction only.
 #'   Classic also supports explicit `fit_once` (analytic) and `reml_bootstrap`
 #'   (draw summaries) for the same two traits with `log_transform = FALSE`.
+#'   For an analytic joint REML fit, `reml_fit` retains model parameters
+#'   and the original analysis inputs for [multi_impute()]. The fitted trait
+#'   covariance describes the standardized working model. The per-cell
+#'   predictive SD conditions on that fit. These summaries do not establish
+#'   valid Rubin pooling.
 #' @param m Draw count for Sparse Joint bootstrap, profile or posterior summaries.
 #'   Defaults to 100 for those methods. At least four draws are required.
 #' @param posterior_control Sparse Joint posterior settings as in [multi_impute()].

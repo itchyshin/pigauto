@@ -74,11 +74,11 @@
        Sigma = matrix(c(ve + slope^2 * vx, slope * vx, slope * vx, vx), 2L))
 }
 
-.profile_dense_reml <- function(y, top, m, ix, refit, analytic) {
+.profile_dense_reml <- function(y, top, m, ix, refit, analytic, base = NULL) {
   order <- c(which(colSums(is.na(y)) > 0), which(colSums(is.na(y)) == 0))
   z <- y[, order, drop = FALSE]
   R <- .profile_dense_R(top)
-  base <- .profile_dense_mode(z, R)
+  if (is.null(base)) base <- .profile_dense_mode(z, R)
   missing <- is.na(z[, 1])
   if (analytic) {
     K <- base$lambda * R
@@ -92,7 +92,7 @@
     sd[missing, 1] <- sqrt(variance)
     mu <- .profile_dense_adjust(z, R, base$lambda, base$slope, matrix(0, nrow(z), 2L))
     return(list(draws = list(mu[ix, order, drop = FALSE]),
-                sd = sd[ix, order, drop = FALSE], lambda = base$lambda))
+                sd = sd[ix, order, drop = FALSE], lambda = base$lambda, base = base))
   }
   draws <- vector("list", m)
   lambda <- numeric(m)

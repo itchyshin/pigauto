@@ -6,8 +6,8 @@
 \title{Generate experimental stochastic completion datasets}
 \usage{
 multi_impute(
-  traits,
-  tree,
+  traits = NULL,
+  tree = NULL,
   m = 100L,
   draws_method = c("auto", "conformal", "mc_dropout", "posterior", "reml_bootstrap",
     "fit_once", "reml_profile"),
@@ -26,7 +26,8 @@ multi_impute(
   ...,
   ordinal_levels = NULL,
   engine = c("classic", "sparse_joint"),
-  targets = NULL
+  targets = NULL,
+  fit = NULL
 )
 
 \method{print}{pigauto_mi}(x, ...)
@@ -45,13 +46,9 @@ datasets; only originally-missing cells vary.}
 \item{draws_method}{character. How stochastic draws are generated for
 missing cells. One of:
 \describe{
-\item{\code{"auto"}}{(default; previously \code{"conformal"}) Use \code{"posterior"} when
-the data fit its requirements (every trait continuous, one row per
-species, no \code{covariates}, no \code{multi_proportion_groups}); otherwise
-stop with the unsupported-input reason. Diagnostic draws are never
-substituted automatically. The chosen method is stored in
-\code{result$draws_method}. For prediction diagnostics only, explicitly set
-\code{draws_method = "conformal"} or \code{"mc_dropout"}.}
+\item{\code{"auto"}}{Requests an explicit method during the transition to a
+validated frequentist default. Use \code{"posterior"} to opt into MCMC.
+No diagnostic or inferential method is chosen automatically.}
 \item{\code{"fit_once"}}{Joint draws conditioned on
 a single REML covariance fit. These draws omit covariance parameter
 uncertainty and are for prediction diagnostics only.}
@@ -306,8 +303,9 @@ ordered factor. Observed values absent from the declared levels are an
 error. See \code{\link[=impute]{impute()}} / \code{\link[=read_traits]{read_traits()}}. Default \code{NULL}.}
 
 \item{engine}{Use \code{"classic"} for the usual workflow. Experimental
-\code{"sparse_joint"} defaults to four posterior chains for continuous and binary
-traits on a single tree. Use one row per species and include the outcome
+\code{"sparse_joint"} supports continuous and binary traits on a single tree.
+Explicit \code{draws_method = "posterior"} runs four chains. Use one row per
+species and include the outcome
 when imputing predictors. Supply at least one continuous trait and at
 least four draws. Set \code{n_iter} (6000 retained iterations per chain),
 \code{burnin} (1000) and \code{thin} (1) in posterior_control. Additional controls
@@ -334,6 +332,13 @@ traits ordered continuous, binary. The default is \code{0L} (disabled).}
 \item{targets}{Optional Sparse Joint species names in output order.
 All observations still inform the fit. Use either this argument or the
 older \code{posterior_control$targets} argument, never both.}
+
+\item{fit}{Optional result from an analytic joint REML \code{\link[=impute]{impute()}} call.
+Omit \code{traits}, \code{tree} and fitting controls when supplying it.
+Fit-once draws reuse the fitted covariance. Bootstrap reuses the starting
+fit and refits simulated datasets. Profile uses the saved data and tree
+and evaluates the REML profile across candidate signal values.
+Fit-once and profile are for prediction only.}
 
 \item{x}{A stochastic-completion or posterior MI object.}
 }
@@ -372,8 +377,7 @@ meaning depends on the method and trait type, and they need not
 describe the spread among the returned datasets. They are
 descriptive, not Rubin's-rules pooled standard errors, and must not
 be used for downstream pooling.}
-\item{\code{draws_method}}{The method actually used, including the selected
-method when \code{draws_method = "auto"}.}
+\item{\code{draws_method}}{The method used to generate completed datasets.}
 \item{Diagnostic prediction outputs}{The \code{conformal_lower},
 \code{conformal_upper}, \code{probabilities}, and \code{evaluation} components are
 returned for the conformal and MC-dropout routes, not the posterior
@@ -476,9 +480,8 @@ before using \code{\link[=with_imputations]{with_imputations()}} and \code{\link
 analysis-aware backend,
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, covers its own documented narrow regime.
 
-With the default \code{draws_method = "auto"}, eligible continuous-trait data
-use posterior draws; unsupported inputs produce an error explaining why.
-Conformal and MC-dropout diagnostics require explicit selection. Check
+Select the draw method explicitly. Posterior MCMC, conformal and
+MC-dropout all require explicit selection. Check
 \code{result$draws_method} before downstream fitting.
 
 The conformal and MC-dropout draws do not condition on a declared

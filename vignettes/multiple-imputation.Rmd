@@ -15,6 +15,80 @@ knitr::opts_chunk$set(
 )
 ```
 
+## One prediction or several completed tables?
+
+Use `impute()` to fill each missing value once. Its predictive SD, where
+available, describes uncertainty about a missing value. Use
+`multi_impute()` to draw several plausible completed tables. To estimate
+a regression slope, fit the same model to each eligible table with
+`with_imputations()` and combine the estimates and their standard errors
+with `pool_mi()`. The pooled slope SE answers a different question from
+the predictive SD of a missing measurement.
+
+Consider a regression of leaf area on plant height. Several related
+species with missing leaf areas can be underpredicted together. Each
+species' interval can cover its true value at about the expected rate.
+The slope also depends on whether the errors move together, which species
+are affected, and how those species are distributed along the height
+gradient. To check a slope interval, simulate or otherwise obtain data
+with a known slope, repeat the entire imputation and regression workflow,
+and count how often the pooled interval includes that slope.
+
+### Reuse an analytic REML fit
+
+This example needs the development build with the shared-fit API and
+uses bundled birds. Setting `log_transform = FALSE` keeps predictions in
+gram units without a log transformation. The fit still standardizes the
+traits internally.
+
+```{r shared-reml-fit}
+library(pigauto)
+data(avonet300, tree300)
+birds <- avonet300[c("Mass", "Wing.Length")]
+rownames(birds) <- avonet300$Species_Key
+birds$Mass[1:4] <- NA_real_
+
+fit <- impute(birds, tree300, engine = "sparse_joint",
+              log_transform = FALSE)
+fit$predictions[fit$predictions$status == "imputed", ]
+fit$reml_fit$base$Sigma
+
+draws <- multi_impute(fit = fit, draws_method = "fit_once",
+                      m = 40L, seed = 42L)
+draws$datasets[[1L]][1:4, ]
+```
+
+The fitted `Sigma` is the trait variance–covariance matrix on the
+standardized model scale. It helps define how observations on different
+traits and species are related. The conditional prediction covariance
+also depends on which measurements were observed and on the tree.
+`predictive_sd` gives the marginal SD for each missing value on the
+reported scale. The package can draw jointly without returning a dense
+covariance matrix over all missing cells. For log-transformed continuous
+traits, the analytic point prediction is the back-transformed latent
+mean, which is a median on the original scale. The mean of the returned
+draws estimates the original-scale predictive mean and may be larger.
+
+Fit-once draws include the joint uncertainty in missing values conditional
+on the fitted covariance. The covariance parameters are held fixed.
+Use the draws for prediction checks. Pigauto blocks Rubin pooling with
+them, since good coverage for missing values can coexist with poor
+coverage for a downstream slope.
+
+| Method | What varies between completed tables | Downstream use |
+|---|---|---|
+| `fit_once` | Joint missing values from the saved REML fit | Prediction only |
+| `reml_profile` | Parameter values from an approximate REML likelihood profile, then joint missing values | Experimental prediction only pending coverage checks |
+| `reml_bootstrap` | Covariance parameters from REML refits of simulated data, then joint missing values | Experimental pooling for supported continuous Sparse Joint designs |
+| `posterior` | Model parameters and missing values sampled by MCMC | Explicit opt-in with method-specific checks and pooling rules |
+
+Profile uses the saved inputs and evaluates the likelihood at several
+phylogenetic signal values. Bootstrap starts from the saved estimates
+and refits simulated data. To opt into MCMC, call
+`multi_impute(traits, tree, draws_method = "posterior")` with eligible
+inputs. During validation, a call with `draws_method = "auto"` asks you
+to choose a method.
+
 This article shows how to carry imputation uncertainty into a downstream
 model: impute the missing cells `m` times, fit the same model to each
 completed dataset, and combine the fits. The code examples are not run during
@@ -179,13 +253,9 @@ The registered validation did not establish reliable downstream inference
 for either route in the tested settings. These are different workflows with
 different requirements.
 
-`multi_impute()` offers three ways to draw the missing cells. The default,
-`draws_method = "auto"`, uses `"posterior"` when the trait types and supplied
-arguments fit that method (below). If they do not, it stops with the reason;
-it does not substitute prediction diagnostics for requested MI. Select
-`"conformal"` or `"mc_dropout"` explicitly only for diagnostic work. Inputs
-with no missing cells or fewer than two observed values for a trait also
-produce an error.
+The Classic routes below require an explicit draw method. Choose
+`"posterior"` for eligible Bayesian workflows or choose
+`"conformal"` or `"mc_dropout"` for prediction diagnostics.
 
 | `draws_method` | What these draws provide | Can the software fit and combine them? |
 |---|---|---|
@@ -330,8 +400,7 @@ probability-based uncertainty scores are retained. Conformal bounds and
 does not establish coverage in each species or research group.
 
 The posterior sampler in `multi_impute()` does **not** support repeated
-observations or user covariates. `draws_method = "auto"` now stops for these
-inputs. Explicit conformal or MC-dropout draws cannot be pooled, and
+observations or user covariates. Explicit conformal or MC-dropout draws cannot be pooled, and
 increasing their number does not repair the missing uncertainty components.
 Conformal diagnostic draws also stop if a required numeric conformal score
 is unavailable, rather than substituting a zero observation-level scale.

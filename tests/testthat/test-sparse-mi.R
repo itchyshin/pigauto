@@ -24,7 +24,7 @@ test_that("Sparse Joint MI retains types and observations, and pools only after 
                   row.names=rev(tree$tip.label))
   x$size[1:16] <- NA
   x$state[9:25] <- NA
-  run <- function(n) suppressWarnings(multi_impute(x,tree,engine="sparse_joint",
+  run <- function(n) suppressWarnings(multi_impute(x,tree,engine="sparse_joint",draws_method="posterior",
     seed=123,m=20L,verbose=FALSE,posterior_control=list(n_iter=n,burnin=400L)))
   short <- run(25L)
   expect_false(short$posterior$converged)
@@ -41,8 +41,8 @@ test_that("Sparse Joint MI retains types and observations, and pools only after 
   expect_true(all(f$probabilities$state %in% (0:20/20)))
   fits <- with_imputations(f,function(d) lm(log(size)~state,d))
   expect_true(all(is.finite(pool_mi(fits)$std.error)))
-  expect_error(multi_impute(x,tree,engine="sparse_joint",gnn=TRUE),"without GNN")
-  expect_error(multi_impute(x,tree,engine="sparse_joint",posterior_control=list(foo=1)),"n_iter")
+  expect_error(multi_impute(x,tree,engine="sparse_joint",draws_method="posterior",gnn=TRUE),"without GNN")
+  expect_error(multi_impute(x,tree,engine="sparse_joint",draws_method="posterior",posterior_control=list(foo=1)),"n_iter")
 })
 
 test_that("target-only MI includes tree-only tips and respects observed binary states", {
@@ -52,7 +52,7 @@ test_that("target-only MI includes tree-only tips and respects observed binary s
                   row.names=tree$tip.label[-40])
   target <- tree$tip.label[c(40,1,39)]
   for (model in c("shared","separate")) {
-    fit <- suppressWarnings(multi_impute(x,tree,m=8,engine="sparse_joint",seed=7,
+    fit <- suppressWarnings(multi_impute(x,tree,m=8,engine="sparse_joint",draws_method="posterior",seed=7,
       verbose=FALSE,posterior_control=list(targets=target,n_iter=30,burnin=10,covariance=model)))
     expect_identical(rownames(fit$pooled_point),target)
     expect_identical(fit$pooled_point[2:3,],x[c(1,39),])

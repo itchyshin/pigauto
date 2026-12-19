@@ -74,7 +74,7 @@ test_that("ordinal_levels declarations fail closed on every entry point", {
                       ordinal_levels = list(nope = fx$levels)),
     "Ordinal columns not found")
   expect_error(
-    multi_impute(fx$chr, fx$tree, m = 2L,
+    multi_impute(fx$chr, fx$tree, m = 2L, draws_method = "conformal",
                  ordinal_levels = list(c("low", "mid", "high")),
                  verbose = FALSE),
     "uniquely named list")

@@ -9,7 +9,8 @@ test_that("Sparse Joint returns completed data in requested species order", {
   }
   multiple <- function(ids = NULL) {
     suppressWarnings(multi_impute(
-      x, tree, engine = "sparse_joint", m = 4L, seed = 7L, verbose = FALSE,
+      x, tree, engine = "sparse_joint", draws_method = "posterior",
+      m = 4L, seed = 7L, verbose = FALSE,
       posterior_control = list(targets = ids, n_iter = 30L, burnin = 10L)
     ))
   }
@@ -50,6 +51,6 @@ test_that("Sparse Joint point defaults keep unmatched input rows visible", {
   expect_identical(rownames(completed_data(fit)), rownames(x))
   expect_true(is.na(completed_data(fit)$size[40]))
   expect_identical(fit$predictions$status[40], "target_not_in_tree")
-  expect_error(multi_impute(x, tree, engine = "sparse_joint"),
+  expect_error(multi_impute(x, tree, engine = "sparse_joint", draws_method = "posterior"),
                "one row per species on the tree")
 })

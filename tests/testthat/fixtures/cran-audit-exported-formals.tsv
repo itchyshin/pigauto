@@ -161,8 +161,8 @@ make_missing_splits	mechanism	c("MCAR", "MAR_trait", "MAR_phylo", "MNAR")
 make_missing_splits	mechanism_args	list()
 make_missing_splits	tree	NULL
 mask_missing	X	<required>
-multi_impute	traits	<required>
-multi_impute	tree	<required>
+multi_impute	traits	NULL
+multi_impute	tree	NULL
 multi_impute	m	100L
 multi_impute	draws_method	c("auto", "conformal", "mc_dropout", "posterior", "reml_bootstrap", "fit_once", "reml_profile")
 multi_impute	species_col	NULL
@@ -181,6 +181,7 @@ multi_impute	...	<required>
 multi_impute	ordinal_levels	NULL
 multi_impute	engine	c("classic", "sparse_joint")
 multi_impute	targets	NULL
+multi_impute	fit	NULL
 multi_impute_analysis	data	<required>
 multi_impute_analysis	formula	<required>
 multi_impute_analysis	missing	<required>

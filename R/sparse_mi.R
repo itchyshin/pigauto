@@ -37,7 +37,8 @@
 
 .sparse_mi <- function(traits, tree, types, logged, m, seed, control, verbose,
                        method, targets = NULL, summary_only = FALSE, engine = "sparse_joint",
-                       requested_method = method) {
+                       requested_method = method, reml_base = NULL) {
+  original <- traits
   top <- .sparse_tree_topology(tree)
   reml <- method %in% c("fit_once", "reml_bootstrap", "reml_profile")
   check_count <- function(x,lo) is.numeric(x) && length(x)==1L && is.finite(x) &&
@@ -108,9 +109,11 @@
     f <- if (method == "reml_profile") {
       .sparse_profile_draws(y, binary, top, m, ix, classic = engine == "classic")
     } else if (classic) {
-      .profile_dense_reml(y, top, m, ix, method == "reml_bootstrap", analytic)
+      .profile_dense_reml(y, top, m, ix, method == "reml_bootstrap", analytic,
+                          base = reml_base)
     } else {
-      .sparse_reml_draws(y, binary, top, m, ix, verbose, refit = method == "reml_bootstrap")
+      .sparse_reml_draws(y, binary, top, m, ix, verbose,
+                         refit = method == "reml_bootstrap", base = reml_base)
     }
     ix <- seq_along(ix)
   } else {
@@ -174,7 +177,14 @@
     class(out) <- c("pigauto_mi", "list")
     if (analytic) out$m <- NULL
   }
-  if (summary_only) return(.sparse_draw_summary(out, traits, binary))
+  if (summary_only) {
+    result <- .sparse_draw_summary(out, traits, binary)
+    if (analytic) {
+      result$reml_fit <- .reml_draw_source(original, tree, input$types, targets,
+                                           logged, f$base, engine)
+    }
+    return(result)
+  }
   out
 }
 

@@ -412,9 +412,14 @@ Classic keeps its usual predictions with \code{"auto"}. For an explicit
 \code{engine = "classic"} and \code{draws_method = "reml_profile"}, fit the same
 joint REML profile model with dense matrices. This selects a new estimator.
 Supply exactly two continuous traits with one measured on every tip and
-one partially observed, with \code{log_transform = FALSE}. Classic also supports
-explicit \code{fit_once} and \code{reml_bootstrap} for this design. All three
-Classic routes are for prediction only.}
+one partially observed. Both profile routes are for prediction only.
+Classic also supports explicit \code{fit_once} (analytic) and \code{reml_bootstrap}
+(draw summaries) for the same two traits with \code{log_transform = FALSE}.
+For an analytic joint REML fit, \code{reml_fit} retains model parameters
+and the original analysis inputs for \code{\link[=multi_impute]{multi_impute()}}. The fitted trait
+covariance describes the standardized working model. The per-cell
+predictive SD conditions on that fit. These summaries do not establish
+valid Rubin pooling.}
 
 \item{m}{Draw count for Sparse Joint bootstrap, profile or posterior summaries.
 Defaults to 100 for those methods. At least four draws are required.}
