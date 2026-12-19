@@ -89,6 +89,31 @@ and refits simulated data. To opt into MCMC, call
 inputs. During validation, a call with `draws_method = "auto"` asks you
 to choose a method.
 
+### What did the matched validation find?
+
+We used 2,000 synthetic 150-tip trees for each true slope, with shared
+phylogenetic signal of 0.90, one fully observed continuous predictor,
+and 80% of the continuous response withheld at random. Each imputation
+method returned up to 40 completed tables. We measured how often
+nominal 95% intervals covered the missing responses and the known slope
+on the same panels. Failed fits counted as misses.
+
+| True slope | Method | Missing-value coverage | Pooled slope coverage |
+|---:|---|---:|---:|
+| 0 | Fit-once REML | 88.58% | 73.90% |
+| 0 | REML profile | 89.82% | 95.15% |
+| 0.55 | Fit-once REML | 88.63% | 73.95% |
+| 0.55 | REML profile | 89.76% | 94.95% |
+
+The slope calculation fitted a GLS regression to each completed table,
+estimating its phylogenetic covariance, and combined the coefficients and
+their standard errors independently of the package pooling guard. The
+complete-data control covered 95.0% at both slopes. The observed-only
+control covered 93.65% and its Monte Carlo interval extended below the
+prespecified 93–97% band. Profile also missed the prediction coverage
+criterion. Keep it opt-in and prediction-only for this design. The
+results illustrate why the two types of coverage need separate checks.
+
 This article shows how to carry imputation uncertainty into a downstream
 model: impute the missing cells `m` times, fit the same model to each
 completed dataset, and combine the fits. The code examples are not run during
