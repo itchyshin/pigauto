@@ -66,10 +66,20 @@ carry the uncertainty about each gap.
 
 This applies whether the gaps are in a predictor or in the outcome. Put the
 outcome and the other analysis variables in the imputation model, fit the same
-model to each completed table, and combine the fits with `pool_mi()`. The
-checks we have run so far used a missing predictor with a fully observed
-outcome and a known phylogenetic covariance. Read
-[Choose a route](#choose-a-route) for the conditions on your data.
+model to each completed table, and combine the fits with `pool_mi()`, where the
+draw method and your study design are eligible. The posterior route needs
+continuous traits, one row per species, no covariates, and a linear analysis
+model that uses only the imputed traits. See [Choose a route](#choose-a-route).
+
+Eligible does not mean validated. None of the 44 inferential rows in the
+registered validation study met its support criteria, including complete-data
+controls. Its eight posterior slope regimes used a two-trait phylogenetic
+regression with the simulation tree supplied to the model: four had gaps in the
+predictor only and four in both predictor and outcome. Its missing-predictor
+tests with a fully observed outcome used `multi_impute_analysis()` with `lm`,
+binomial `glm` and `lmer` models, which do not use a phylogeny. Read the
+[registered inferential results](validation-results.html#inferential-results)
+before relying on a pooled estimate.
 
 ## What to score
 

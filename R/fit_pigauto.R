@@ -663,6 +663,7 @@ fit_pigauto <- function(
         simplex_step          = 0.05,
         min_val_cells         = min_val_cells,
         fixed_cal             = fixed_cal,
+        gnn_trained           = FALSE,
         seed                  = seed,
         latent_names          = data$latent_names,
         verbose               = verbose
