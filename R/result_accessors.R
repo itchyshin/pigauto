@@ -1,7 +1,7 @@
 #' Extract completed trait data
 #'
 #' @param result A Classic or Sparse Joint point result from [impute()].
-#' @return The completed data frame in input order or, for Sparse Joint with
+#' @return The completed data frame in input order or, for a profile or Sparse Joint fit with
 #'   explicit targets, in requested species order. Classic retains observed
 #'   trait values and non-trait columns. Predictions fill modeled
 #'   missing trait cells when available; cells that could not be filled remain
@@ -14,7 +14,9 @@
 #' @export
 completed_data <- function(result) {
   # Sparse Joint point results are plain lists, including saved preview fits.
-  sparse_point <- is.list(result) && identical(result[["engine"]], "sparse_joint") &&
+  sparse_point <- is.list(result) &&
+    (identical(result[["engine"]], "sparse_joint") ||
+     (identical(result[["engine"]], "classic") && identical(result[["draws_method"]], "reml_profile"))) &&
     identical(result[["method"]], "joint") && is.data.frame(result[["completed"]]) &&
     is.data.frame(result[["predictions"]])
   if (!inherits(result, "pigauto_result") && !sparse_point) {

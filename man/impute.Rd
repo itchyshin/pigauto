@@ -393,7 +393,7 @@ Binary inputs may be logical, two-level factors or declared numeric 0/1.
 No GNN, covariates or conformal calibration are fitted.
 The liability approximation may overpredict rare binary states.}
 
-\item{targets}{Optional species names in output order for Sparse Joint.
+\item{targets}{Optional species in output order for Sparse Joint or Classic profile.
 Supply distinct, nonempty tip names, including tips without input rows.
 All measured tree tips still inform the fit. By default the input row
 order is retained. Analytic prediction flags unmatched missing cells.
@@ -408,7 +408,18 @@ continuous trait and one continuous or binary predictor observed on
 every tree tip, or three to five continuous traits that each have
 missing values. Use these draws for prediction only.
 See \code{\link[=multi_impute]{multi_impute()}} for the approximation and its limits.
-Classic uses its existing prediction settings and only accepts \code{"auto"}.}
+Classic keeps its usual predictions with \code{"auto"}. For an explicit
+\code{engine = "classic"} and \code{draws_method = "reml_profile"}, fit the same
+joint REML profile model with dense matrices. This selects a new estimator.
+Supply exactly two continuous traits with one measured on every tip and
+one partially observed. Both profile routes are for prediction only.
+Classic also supports explicit \code{fit_once} (analytic) and \code{reml_bootstrap}
+(draw summaries) for the same two traits with \code{log_transform = FALSE}.
+For an analytic joint REML fit, \code{reml_fit} retains model parameters
+and the original analysis inputs for \code{\link[=multi_impute]{multi_impute()}}. The fitted trait
+covariance describes the standardized working model. The per-cell
+predictive SD conditions on that fit. These summaries do not establish
+valid Rubin pooling.}
 
 \item{m}{Draw count for Sparse Joint bootstrap, profile or posterior summaries.
 Defaults to 100 for those methods. At least four draws are required.}
@@ -418,7 +429,7 @@ Defaults to 100 for those methods. At least four draws are required.}
 \item{x}{A \code{pigauto_result} object returned by \code{impute()}.}
 }
 \value{
-Sparse Joint returns a list with \code{completed}, \code{imputed_mask},
+Sparse Joint and Classic profile return a list with \code{completed}, \code{imputed_mask},
 \code{engine}, \code{diagnostics} and a long \code{predictions} table. For missing
 continuous measurements under analytic REML, \code{estimate} is the conditional median and
 \code{predictive_sd} the model SD on the original scale. Binary estimates
@@ -427,11 +438,11 @@ With bootstrap, profile or posterior draws, estimates are original-scale sample 
 or binary frequencies. The SD is the sample SD across draws. A mean can
 exceed the median for a log-transformed trait. The \code{diagnostics} field
 holds the refit record, profile diagnostics or posterior chain information.
-Classic reports trait RMSE when an internal test set supports it. For
-Sparse Joint, hide measured values before fitting and calculate RMSE
+Default Classic reports trait RMSE when an internal test set supports it. For
+either profile engine or Sparse Joint, hide measured values before fitting and calculate RMSE
 against those same species on the original measurement scale.
 The completed table uses a 0.5 cutoff. Use \code{\link[=completed_data]{completed_data()}} to extract it.
-Classic returns an object of class \code{"pigauto_result"} with components:
+Default Classic returns an object of class \code{"pigauto_result"} with components:
 \describe{
 \item{completed}{The input \code{traits} data.frame. Observed values
 are preserved. Missing cells are filled when the input row is

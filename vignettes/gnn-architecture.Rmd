@@ -729,8 +729,8 @@ completed dataset, confidence intervals for model parameters, or uncertainty
 intervals for downstream effects. Check coverage on a holdout design that
 matches the intended use.
 
-For eligible continuous traits, `multi_impute()` defaults to posterior
-draws. Automatic selection requires one row per species, supported
+For eligible continuous traits, explicitly select `draws_method = "posterior"`.
+This method requires one row per species, supported
 continuous traits, and no user covariates or `species_col`. This sampler
 fits its own phylogenetic model; it does not use the pigauto baseline or GNN
 and does not require a usable single-tree joint baseline. It uses MCMC, so
@@ -749,13 +749,8 @@ describe the tested settings, not every possible use. See the
 [registered inferential results](validation-results.html#inferential-results)
 for the regimes and criteria.
 
-With `draws_method = "auto"`, `multi_impute()` selects posterior draws
-when every trait is continuous and you supply no `covariates`, `species_col`,
-or `multi_proportion_groups`. If one of those route-selection conditions is
-not met, it stops with an explanatory error. Diagnostic draws require explicit
-selection. Eligibility does not guarantee that
-the posterior run can proceed: it errors if there are no missing cells or if
-a trait has fewer than two observed values.
+Choose an explicit method when calling `multi_impute()`. The posterior
+route requires missing cells and enough observations per trait.
 
 Conformal draws are prediction diagnostics, not proper multiple imputations.
 For continuous, count, ordinal, and proportion traits, a finite conformal

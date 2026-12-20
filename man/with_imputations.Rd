@@ -71,7 +71,7 @@ regimes or compatibility with every downstream model.
 \details{
 Sparse Joint also accepts continuous-only \code{draws_method = "reml_bootstrap"}
 completions experimentally. Binary bootstrap completions are approximate
-and remain restricted to prediction. Sparse Joint profile draws also
+and remain restricted to prediction. Classic and Sparse Joint profile draws also
 remain restricted to prediction for all trait combinations.
 }
 \section{Posterior draws and congeniality}{

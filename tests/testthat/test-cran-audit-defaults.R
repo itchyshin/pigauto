@@ -327,23 +327,12 @@ test_that("benchmark helper forwards its default GNN-on arm without fitting it",
   expect_true(isTRUE(seen$gnn))
 })
 
-test_that("automatic multiple-imputation route resolves without sampling", {
+test_that("automatic multiple imputation stops before fitting", {
   fx <- cran_defaults_fixture(n = 12L, seed = 1113L)
-  route <- function(cols, species_col = NULL, covariates = NULL,
-                    multi_proportion_groups = NULL) {
-    suppressMessages(.mi_resolve_draws_auto(
-      traits = fx$traits[, cols, drop = FALSE], tree = fx$tree,
-      species_col = species_col, trait_types = NULL,
-      multi_proportion_groups = multi_proportion_groups,
-      log_transform = TRUE, covariates = covariates, verbose = FALSE))
+  for (cols in list("continuous", c("continuous", "binary"))) {
+    expect_error(multi_impute(fx$traits[, cols, drop = FALSE], fx$tree),
+                 "Choose draws_method explicitly")
   }
-  expect_identical(route("continuous"), "posterior")
-  expect_error(route(c("continuous", "binary")), "No diagnostic fallback")
-  expect_error(route("continuous", species_col = "species"), "species_col")
-  expect_error(route("continuous", covariates = matrix(1)), "covariates")
-  expect_error(route(c("comp_a", "comp_b", "comp_c"),
-                         multi_proportion_groups = list(comp =
-                           c("comp_a", "comp_b", "comp_c"))), "multi_proportion_groups")
 })
 
 test_that("multi_impute actually dispatches the automatic route", {
@@ -362,7 +351,7 @@ test_that("multi_impute actually dispatches the automatic route", {
     }, .package = "pigauto"
   )
   out <- multi_impute(fx$traits[, "continuous", drop = FALSE], fx$tree,
-                      m = 2L, verbose = FALSE)
+                      m = 2L, draws_method = "posterior", verbose = FALSE)
   expect_identical(out$route, "posterior")
   expect_identical(reached, "posterior")
   expect_error(multi_impute(fx$traits[, c("continuous", "binary"), drop = FALSE],
@@ -392,7 +381,7 @@ test_that("automatic MI refusal leaves diagnostic draws as explicit opt-in", {
   fx <- cran_defaults_fixture(n = 12L, seed = 1115L)
   d <- fx$traits[, c("continuous", "binary"), drop = FALSE]
   expect_error(multi_impute(d, fx$tree, m = 2L, verbose = FALSE),
-               "No diagnostic fallback")
+               "Choose draws_method explicitly")
   mi <- suppressWarnings(multi_impute(
     d, fx$tree, m = 2L, draws_method = "conformal",
     epochs = 1L, verbose = FALSE, seed = 1115L))

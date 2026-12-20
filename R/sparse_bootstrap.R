@@ -41,12 +41,12 @@
   })
 }
 
-.sparse_reml_draws <- function(y, binary, top, m, ix, verbose, refit) {
+.sparse_reml_draws <- function(y, binary, top, m, ix, verbose, refit, base = NULL) {
   # Continuous traits have already been standardized by .sparse_mi().
   # Match the binary score convention of .sparse_joint_fit().
   prevalence <- colMeans(y, na.rm = TRUE)
   if (any(binary)) y[, binary] <- scale(y[, binary, drop = FALSE])
-  base <- .tree_reml(y, top)
+  if (is.null(base)) base <- .tree_reml(y, top)
   if (base$boundary) stop("Sparse Joint trait covariance reached a numerical bound.")
   missing <- is.na(y)
   decode <- which(binary & colSums(missing) > 0)

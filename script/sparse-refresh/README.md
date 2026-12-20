@@ -1,6 +1,6 @@
 # Sparse Joint continuous-trait refresh
 
-The opt-in refresh is available for shared covariance with two columns ordered continuous, binary. Use `posterior_control = list(refresh_every = 3L)` with `multi_impute(..., engine = "sparse_joint")`. Zero uses the original transition. The update draws the missing continuous cells jointly given the augmented binary column and the current phylogenetic signal. It integrates over the conditional regression coefficients and variance, then samples the missing values by a tree pass.
+The opt-in refresh is available for shared covariance with two columns ordered continuous, binary. Use `posterior_control = list(refresh_every = 3L)` with `multi_impute(..., engine = "sparse_joint", draws_method = "posterior")`. Zero uses the original transition. The update draws the missing continuous cells jointly given the augmented binary column and the current phylogenetic signal. It integrates over the conditional regression coefficients and variance, then samples the missing values by a tree pass.
 
 Install this checkout into a clean R library and run the verification scripts from the repository root:
 
@@ -64,9 +64,9 @@ python3 script/sparse-refresh/score-fresh-coverage.py fresh-coverage.csv adjuste
 
 How uncertain is one missing measurement? Use `impute()` for its point
 estimate and predictive standard deviation. For several plausible completed
-datasets, use `multi_impute()`. The Sparse Joint preview still defaults to
-four posterior chains. This branch also lets you choose a parametric
-bootstrap by setting `draws_method = "reml_bootstrap"`.
+datasets, use `multi_impute()`. Choose `draws_method = "posterior"` to run
+MCMC, or `draws_method = "reml_bootstrap"` for the experimental parametric
+bootstrap.
 
 ```r
 library(pigauto)

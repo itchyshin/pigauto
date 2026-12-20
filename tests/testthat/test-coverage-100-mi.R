@@ -121,17 +121,10 @@ test_that("failed fits and diagnostic provenance are not silently admitted", {
   expect_error(pool_mi(unknown), "unknown multiple-imputation provenance")
 })
 
-test_that("automatic and explicit posterior admission respect trait and covariate scope", {
+test_that("explicit posterior admission respects trait and covariate scope", {
   f <- mi_cov_tree_data(); d <- f$data; tr <- f$tree
-  auto <- function(data = d, species_col = NULL, types = NULL, groups = NULL, covs = NULL)
-    .mi_resolve_draws_auto(data, tr, species_col, types, groups, FALSE, covs, verbose = FALSE)
-  expect_identical(auto(), "posterior")
-  expect_error(auto(covs = data.frame(v = 1:8)), "covariates")
-  expect_error(auto(species_col = "species"), "species_col")
-  expect_error(auto(groups = list(col = c("x", "y"))), "multi_proportion_groups")
   mixed <- d; mixed$y <- factor(rep(c("a", "b"), 4))
-  expect_error(auto(mixed), "not continuous")
-  expect_error(multi_impute(d, tr, m = 1), "integer >= 2")
+  expect_error(multi_impute(d, tr, m = 1, draws_method = "posterior"), "integer >= 2")
   expect_error(multi_impute(d, tr, m = 2, draws_method = "posterior", covariates = data.frame(v = 1:8)), "does not support `covariates`")
   expect_error(multi_impute(mixed, tr, m = 2, draws_method = "posterior", log_transform = FALSE), "continuous traits only")
   species <- cbind(species = rownames(d), d)

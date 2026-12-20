@@ -54,7 +54,7 @@ test_that("single-observation baseline uncertainty is retained", {
 test_that("multi-obs diagnostics cannot replace unavailable draw scales with zero", {
   fx <- mo_uncertainty_fixture()
   expect_error(multi_impute(fx$data, fx$tree, species_col = "species",
-                            m = 2, verbose = FALSE), "No diagnostic fallback")
+                            m = 2, verbose = FALSE), "Choose draws_method explicitly")
   expect_error(multi_impute(
     fx$data, fx$tree, species_col = "species", m = 2,
     draws_method = "conformal", missing_frac = 0,

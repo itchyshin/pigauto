@@ -277,5 +277,7 @@
       list(status = fit$status, parameters = fit$parameters)
     })
   }
-  list(predictions = do.call(rbind, predictions), diagnostics = diagnostics)
+  out <- list(predictions = do.call(rbind, predictions), diagnostics = diagnostics)
+  if (joint) out$reml_parameters <- combined$parameters
+  out
 }

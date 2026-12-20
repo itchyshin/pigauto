@@ -50,23 +50,31 @@
 #'   Same input format as [impute()]. Supported column types are
 #'   numeric, integer, factor, ordered factor, and logical.
 #' @param tree object of class `phylo` aligned with `traits`.
+#' @param fit Optional result from an analytic joint REML [impute()] call.
+#'   Omit `traits`, `tree` and fitting controls when supplying it.
+#'   Fit-once draws reuse the fitted covariance. Bootstrap reuses the starting
+#'   fit and refits simulated datasets. Profile uses the saved data and tree
+#'   and evaluates the REML profile across candidate signal values.
+#'   Fit-once and profile are for prediction only.
 #' @param m integer. Number of stochastic completion datasets to generate
 #'   (default `100`). Observed cells are identical across all `M`
 #'   datasets; only originally-missing cells vary.
 #' @param draws_method character. How stochastic draws are generated for
 #'   missing cells. One of:
 #'   \describe{
-#'     \item{`"auto"`}{(default; previously `"conformal"`) Use `"posterior"` when
-#'       the data fit its requirements (every trait continuous, one row per
-#'       species, no `covariates`, no `multi_proportion_groups`); otherwise
-#'       stop with the unsupported-input reason. Diagnostic draws are never
-#'       substituted automatically. The chosen method is stored in
-#'       `result$draws_method`. For prediction diagnostics only, explicitly set
-#'       `draws_method = "conformal"` or `"mc_dropout"`.}
-#'     \item{`"fit_once"`}{Sparse Joint only. Joint draws conditioned on
+#'     \item{`"auto"`}{Requests an explicit method during the transition to a
+#'       validated frequentist default. Use `"posterior"` to opt into MCMC.
+#'       No diagnostic or inferential method is chosen automatically.}
+#'     \item{`"fit_once"`}{Joint draws conditioned on
 #'       a single REML covariance fit. These draws omit covariance parameter
 #'       uncertainty and are for prediction diagnostics only.}
-#'     \item{`"reml_profile"`}{Experimental Sparse Joint prediction only.
+#'     \item{`"reml_profile"`}{Experimental prediction only. Select the engine explicitly.
+#'       Classic profile, fit-once and bootstrap use dense calculations with
+#'       `log_transform = FALSE` and exactly two continuous traits,
+#'       one incomplete and one observed on every tip. It uses the joint
+#'       REML model below, a different estimator from the default Classic
+#'       prediction. Dense work is refused if the workspace estimate exceeds
+#'       1 GiB. Sparse Joint supports the following designs.
 #'       For two traits, supply one incomplete continuous response and one
 #'       continuous or binary predictor observed on every tree tip. Binary
 #'       predictors enter as standardized scores. For three to five traits,
@@ -86,7 +94,7 @@
 #'       `profile` for the mode, weighted mean, boundary indicator and grid
 #'       diagnostics. Use held-out measurements to assess prediction.
 #'       [with_imputations()] refuses profile draws.}
-#'     \item{`"reml_bootstrap"`}{Experimental Sparse Joint only. Fit the
+#'     \item{`"reml_bootstrap"`}{Experimental. Fit the
 #'       shared covariance model used by [impute()]. For each dataset, simulate
 #'       a new tree-wide Gaussian sample with the original pattern of missing
 #'       cells. Refit by restricted maximum likelihood (REML), then draw all
@@ -94,7 +102,7 @@
 #'       the refitted covariance and lambda. A failed refit stops the run.
 #'       Binary observations use standardized Gaussian scores and a noisy
 #'       threshold for missing states. This approximation is for prediction
-#'       only. For continuous traits only, you can try experimental Rubin
+#'       only. For Sparse Joint continuous traits only, you can try experimental Rubin
 #'       pooling. Check the analysis model and its coverage separately.
 #'       `bootstrap$refits` reports lambda and boundary flags for each draw.
 #'       `pooled_point` uses draw means or majority states. `se` gives the
@@ -241,8 +249,9 @@
 #'   All observations still inform the fit. Use either this argument or the
 #'   older `posterior_control$targets` argument, never both.
 #' @param engine Use `"classic"` for the usual workflow. Experimental
-#'   `"sparse_joint"` defaults to four posterior chains for continuous and binary
-#'   traits on a single tree. Use one row per species and include the outcome
+#'   `"sparse_joint"` supports continuous and binary traits on a single tree.
+#'   Explicit `draws_method = "posterior"` runs four chains. Use one row per
+#'   species and include the outcome
 #'   when imputing predictors. Supply at least one continuous trait and at
 #'   least four draws. Set `n_iter` (6000 retained iterations per chain),
 #'   `burnin` (1000) and `thin` (1) in posterior_control. Additional controls
@@ -363,8 +372,7 @@
 #'       describe the spread among the returned datasets. They are
 #'       descriptive, not Rubin's-rules pooled standard errors, and must not
 #'       be used for downstream pooling.}
-#'     \item{`draws_method`}{The method actually used, including the selected
-#'       method when `draws_method = "auto"`.}
+#'     \item{`draws_method`}{The method used to generate completed datasets.}
 #'     \item{Diagnostic prediction outputs}{The `conformal_lower`,
 #'       `conformal_upper`, `probabilities`, and `evaluation` components are
 #'       returned for the conformal and MC-dropout routes, not the posterior
@@ -439,9 +447,8 @@
 #'   }
 #'
 #' @details
-#' With the default \code{draws_method = "auto"}, eligible continuous-trait data
-#' use posterior draws; unsupported inputs produce an error explaining why.
-#' Conformal and MC-dropout diagnostics require explicit selection. Check
+#' Select the draw method explicitly. Posterior MCMC, conformal and
+#' MC-dropout all require explicit selection. Check
 #' \code{result$draws_method} before downstream fitting.
 #'
 #' The conformal and MC-dropout draws do not condition on a declared
@@ -659,7 +666,7 @@
 #' }
 #'
 #' @export
-multi_impute <- function(traits, tree, m = 100L,
+multi_impute <- function(traits = NULL, tree = NULL, m = 100L,
                          draws_method = c("auto", "conformal", "mc_dropout",
                                           "posterior", "reml_bootstrap", "fit_once", "reml_profile"),
                          species_col = NULL,
@@ -673,7 +680,8 @@ multi_impute <- function(traits, tree, m = 100L,
                          lambda_mode = c("estimate", "fixed_1", "cv", "bayes"),
                          posterior_control = list(),
                          ..., ordinal_levels = NULL,
-                         engine = c("classic", "sparse_joint"), targets = NULL) {
+                         engine = c("classic", "sparse_joint"), targets = NULL,
+                         fit = NULL) {
 
   # Recorded before match.arg() reassigns lambda_mode (used only by
   # draws_method = "posterior" to report ignored fitting arguments).
@@ -683,39 +691,53 @@ multi_impute <- function(traits, tree, m = 100L,
                          if (!missing(lambda_mode)) "lambda_mode")
   if (!is.null(seed)) withr::local_preserve_seed()
 
+  if (!is.null(fit)) {
+    given <- names(match.call(expand.dots = FALSE))[-1L]
+    if (length(setdiff(given, c("fit", "draws_method", "m", "seed", "verbose")))) {
+      stop("With fit, supply only draws_method, m, seed and verbose.", call. = FALSE)
+    }
+    return(.multi_impute_reml_fit(fit, if (missing(draws_method)) "auto" else draws_method,
+                                   m, seed, verbose))
+  }
+  if (is.null(traits) || is.null(tree)) stop("Supply traits and tree, or an analytic REML fit.")
+  if (missing(draws_method) || identical(draws_method, "auto")) .mi_choose_method()
+
+  explicit_engine <- !missing(engine)
   engine <- match.arg(engine)
   if (engine == "sparse_joint" && !missing(draws_method) &&
       (!is.character(draws_method) || length(draws_method) != 1L ||
        !draws_method %in% c("auto", "fit_once", "reml_bootstrap", "reml_profile", "posterior"))) {
     stop("Sparse Joint requires auto, fit_once, reml_bootstrap, reml_profile or posterior.")
   }
+  profile_requested <- identical(draws_method, "reml_profile")
   draws_method <- match.arg(draws_method)
-  if (engine == "sparse_joint") {
+  if (draws_method == "auto") .mi_choose_method()
+  if (draws_method == "reml_profile" && !profile_requested) {
+    stop("Use the full method name reml_profile.")
+  }
+  if (draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile") && !explicit_engine) {
+    stop("Choose engine = 'classic' or 'sparse_joint' explicitly for REML profile prediction.")
+  }
+  if (engine == "sparse_joint" || draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile")) {
     if (!identical(gnn,FALSE) ||
         !is.null(covariates) || !is.null(species_col) || !is.null(multi_proportion_groups) ||
         !is.null(ordinal_levels) || length(list(...)) || !missing(lambda_mode) ||
         !missing(epochs) || !missing(missing_frac)) {
+      if (engine == "classic") stop("Classic profile needs one row per species and no GNN, covariates or extra fitting controls.")
       stop("Sparse Joint requires single-row imputation without GNN or Classic controls.")
     }
-    if (draws_method == "auto") draws_method <- "posterior"
+    requested_method <- draws_method
     return(.sparse_mi(traits, tree, trait_types, log_transform, m, seed, posterior_control,
-                      verbose, draws_method, targets))
+                      verbose, draws_method, targets, engine = engine,
+                      requested_method = requested_method))
   }
-  if (!is.null(targets) || draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile")) {
+  if (!is.null(targets) || draws_method %in% c("fit_once", "reml_bootstrap")) {
     stop("targets and REML draws require engine = 'sparse_joint'.")
   }
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
-  if (draws_method == "auto") {
-    draws_method <- .mi_resolve_draws_auto(
-      traits = traits, tree = tree, species_col = species_col,
-      trait_types = trait_types,
-      multi_proportion_groups = multi_proportion_groups,
-      log_transform = log_transform, covariates = covariates,
-      verbose = verbose)
-  }
   m <- as.integer(m)
   if (!is.finite(m) || m < 2L) {
     stop("`m` must be an integer >= 2 (stochastic diagnostics need at least ",
@@ -1115,6 +1137,12 @@ multi_impute <- function(traits, tree, m = 100L,
 #' @return The print method returns `x` invisibly.
 #' @export
 print.pigauto_mi <- function(x, ...) {
+  if (isTRUE(x$mi_workflow %in% c("classic_profile_diagnostic", "classic_reml_profile_diagnostic",
+                                 "classic_fit_once_diagnostic", "classic_reml_bootstrap_diagnostic"))) {
+    cat("Classic joint REML", switch(x$draws_method, reml_profile = "profile,",
+                                    fit_once = "fit-once,", reml_bootstrap = "bootstrap,"), x$m, "completed datasets for prediction only.\n")
+    return(invisible(x))
+  }
   if (identical(x$engine,"sparse_joint")) {
     if (identical(x$draws_method, "reml_profile")) {
       cat("Sparse Joint REML profile,", x$m, "completed datasets for prediction only.\n")
@@ -1212,55 +1240,4 @@ print.pigauto_mi <- function(x, ...) {
     cat("  Downstream inference:     with_imputations(mi, f) then pool_mi()\n")
   }
   invisible(x)
-}
-
-
-# ---- Internal: resolve draws_method = "auto" --------------------------------
-# "posterior" when the data fit the posterior route's input contract
-# (.multi_impute_posterior() in R/mi_posterior.R: continuous traits only, one
-# row per species, no covariates); otherwise stop with a reason.
-# Diagnostic draws require explicit opt-in, never an automatic MI fallback.
-# Missing-cell and tree
-# checks are left to the chosen route so its own error messages apply.
-.mi_resolve_draws_auto <- function(traits, tree, species_col, trait_types,
-                                   multi_proportion_groups, log_transform,
-                                   covariates, verbose = TRUE) {
-  reason <- NULL
-  if (!is.null(covariates)) {
-    reason <- "`covariates` were supplied"
-  } else if (!is.null(species_col)) {
-    reason <- "`species_col` was supplied (multiple observations per species)"
-  } else if (!is.null(multi_proportion_groups)) {
-    reason <- "`multi_proportion_groups` were supplied"
-  } else {
-    data <- suppressMessages(preprocess_traits(
-      traits, tree, trait_types = trait_types,
-      multi_proportion_groups = multi_proportion_groups,
-      log_transform = log_transform))
-    types <- vapply(data$trait_map, `[[`, character(1), "type")
-    names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
-    bad <- types[types != "continuous"]
-    if (length(bad)) {
-      reason <- paste0("some traits are not continuous (",
-                       paste(sprintf("%s: %s", names(bad), bad),
-                             collapse = ", "), ")")
-    }
-  }
-  if (is.null(reason)) {
-    if (verbose) {
-      message("draws_method = \"auto\": all traits are continuous and the ",
-              "supplied options meet the input conditions for ",
-              "\"posterior\" draws. This does not establish downstream ",
-              "inferential validity; see ?multi_impute. The sampler can take ",
-              "several minutes.")
-    }
-    return("posterior")
-  }
-  stop("draws_method = \"auto\" cannot provide posterior multiple imputations because ",
-       reason, ". No diagnostic fallback was used. ",
-       "For prediction diagnostics only, explicitly set draws_method = \"conformal\" ",
-       "or \"mc_dropout\"; those draws cannot be used for downstream inference. ",
-       "For inference, use an imputation model that supports your observation ",
-       "structure and analysis, or see ?multi_impute_analysis for its narrow ",
-       "non-phylogenetic scope.", call. = FALSE)
 }

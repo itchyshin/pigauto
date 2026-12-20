@@ -13,6 +13,11 @@
   joint <- evaluate(pairs)
   sx <- dx - marginal$grad[1, 1]
   G <- dy * diag(2) - (joint$grad + t(joint$grad)) / 2
+  .joint_profile_stats(dx, dy, sx, G, marginal$nll, joint$nll)
+}
+
+# Both backends supply identity-covariance likelihoods and GLS scatter.
+.joint_profile_stats <- function(dx, dy, sx, G, marginal_nll, joint_nll) {
   if (!is.finite(sx) || sx <= 0 || any(!is.finite(G)) ||
       G[1, 1] <= 0 || rcond(G) < 1e-10) {
     stop("REML profile needs identifiable covariance and predictor variation among observed pairs.")
@@ -23,8 +28,8 @@
   if (!is.finite(ve) || ve <= 0) stop("REML profile has singular residual variance.")
 
   # At identity each observed-pair trait has the same determinant term.
-  nll <- marginal$nll + .5 * (dx * (log(vx) + 1) - sx) +
-    .5 * (joint$nll - .5 * sum(diag(G)) + dy * (log(ve) + 1))
+  nll <- marginal_nll + .5 * (dx * (log(vx) + 1) - sx) +
+    .5 * (joint_nll - .5 * sum(diag(G)) + dy * (log(ve) + 1))
   # The conditional information is diagonal at the fitted slope.
   c(nll = nll, log_x = .5 * log(vx), slope = slope, log_error = .5 * log(ve),
     info_x = 2 * dx, info_slope = G[1, 1] / ve, info_error = 2 * dy)
@@ -46,12 +51,16 @@
         weight = (b - a) * e$vectors[1, ]^2)
 }
 
-.sparse_profile_fit <- function(y, top) {
+.sparse_profile_fit <- function(y, top, dense = NULL) {
   # Internal order Y, X. Only the predictor is copied to the full X fit.
   x <- y[, 2, drop = FALSE]
   pairs <- y[, 2:1, drop = FALSE]
   pairs[is.na(y[, 1]), 1] <- NA_real_
-  at <- function(l) .sparse_profile_at(l, x, pairs, top)
+  at <- if (is.null(dense)) {
+    function(l) .sparse_profile_at(l, x, pairs, top)
+  } else {
+    function(l) .profile_dense_at(l, x, pairs, dense)
+  }
   objective <- function(l) unname(at(l)[1])
   grid <- c(.0001, seq(.1, .9, .1), .95, .98, .99, .995, .999, .9999)
   v <- vapply(grid, objective, numeric(1))
@@ -118,8 +127,12 @@
   fine
 }
 
-.sparse_profile_draws <- function(y, binary, top, m, ix) {
+.sparse_profile_draws <- function(y, binary, top, m, ix, classic = FALSE) {
   incomplete <- which(colSums(is.na(y)) > 0)
+  if (classic && (ncol(y) != 2L || any(binary) || length(incomplete) != 1L)) {
+    stop("Classic profile requires two continuous traits, one incomplete response ",
+         "and a predictor observed on every tree tip.")
+  }
   if (ncol(y) %in% 3:5 && !any(binary) && length(incomplete) == ncol(y)) {
     return(.sparse_profile_continuous(y, top, m, ix))
   }
@@ -130,7 +143,8 @@
   order <- c(incomplete, 3L - incomplete)
   z <- y[, order, drop = FALSE]
   if (binary[order[2]]) z[, 2] <- scale(z[, 2])
-  fit <- .sparse_profile_fit(z, top)
+  dense <- if (classic) .profile_dense_R(top)
+  fit <- .sparse_profile_fit(z, top, dense)
   idx <- sample.int(length(fit$lambda), m, replace = TRUE, prob = fit$weight)
   params <- fit$params[2:4, idx, drop = FALSE] +
     matrix(stats::rnorm(3L * m), 3L) / sqrt(fit$params[5:7, idx, drop = FALSE])
@@ -145,7 +159,8 @@
     }
     lambda <- fit$lambda[idx[i]]
     sim <- .sparse_simulate(top, S, lambda)
-    d <- .sparse_adjust(z, top, S, lambda, sim)
+    d <- if (classic) .profile_dense_adjust(z, dense, lambda, b, sim) else
+      .sparse_adjust(z, top, S, lambda, sim)
     if (any(!is.finite(d))) stop("Non-finite REML profile draw ", i, ".")
     draws[[i]] <- d[ix, order, drop = FALSE]
   }

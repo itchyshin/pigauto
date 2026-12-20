@@ -144,5 +144,8 @@ impute_sparse <- function(traits, tree, trait_types, targets = rownames(traits),
   fit$imputed_mask <- matrix(ok, nrow = length(targets), ncol = ncol(traits),
                              dimnames = list(targets, names(traits)))
   fit$engine <- "sparse_joint"
+  fit$reml_fit <- .reml_draw_source(traits, tree, types, targets, log_transform,
+                                    fit$reml_parameters, "sparse_joint")
+  fit$reml_parameters <- NULL
   fit
 }

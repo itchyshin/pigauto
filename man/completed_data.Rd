@@ -10,7 +10,7 @@ completed_data(result)
 \item{result}{A Classic or Sparse Joint point result from \code{\link[=impute]{impute()}}.}
 }
 \value{
-The completed data frame in input order or, for Sparse Joint with
+The completed data frame in input order or, for a profile or Sparse Joint fit with
 explicit targets, in requested species order. Classic retains observed
 trait values and non-trait columns. Predictions fill modeled
 missing trait cells when available; cells that could not be filled remain
