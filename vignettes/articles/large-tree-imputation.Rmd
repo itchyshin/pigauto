@@ -24,26 +24,53 @@ prerelease is a source package, so you need the C++ build tools for
 your operating system. Install the R dependencies from CRAN before
 installing the local archive.
 
+::: {.pa-sparse-install}
+
 ```r
-dependencies <- c("digest", "testthat", "Rcpp", "RcppEigen", "torch",
-                  "ape", "ggplot2", "Matrix", "rlang", "withr")
-missing <- setdiff(dependencies, rownames(installed.packages()))
+dependencies <- c(
+  "digest", "testthat", "Rcpp",
+  "RcppEigen", "torch", "ape",
+  "ggplot2", "Matrix", "rlang", "withr"
+)
+installed <- rownames(installed.packages())
+missing <- setdiff(dependencies, installed)
 if (length(missing)) install.packages(missing)
 ```
 
 Check that your archive matches the published checksum before installing it.
 
 ```r
-archive <- "pigauto_0.11.2.9001-sparse-joint-refresh.tar.gz"
-expected <- "9d8a303ee3ec2c682278269c4610c92641e5e981700dc5fae9a99429eab6f164"
-stopifnot(identical(digest::digest(file = archive, algo = "sha256"), expected))
+archive <- paste0(
+  "pigauto_0.11.2.9001-",
+  "sparse-joint-refresh.tar.gz"
+)
+expected <- paste0(
+  "9d8a303ee3ec2c682278269c4610c9264",
+  "1e5e981700dc5fae9a99429eab6f164"
+)
+actual <- digest::digest(
+  file = archive, algo = "sha256"
+)
+stopifnot(identical(actual, expected))
 install.packages(archive, repos = NULL, type = "source")
-library(pigauto)
-cat("Loaded Pigauto", as.character(packageVersion("pigauto")),
-    "from", getNamespaceInfo(asNamespace("pigauto"), "path"), "\n")
-stopifnot(packageVersion("pigauto") == "0.11.2.9001")
-testthat::test_file("quick-test.R", stop_on_failure = TRUE)
 ```
+
+Load the preview and run the smoke test.
+
+```r
+library(pigauto)
+version <- as.character(packageVersion("pigauto"))
+location <- getNamespaceInfo(
+  asNamespace("pigauto"), "path"
+)
+cat("Loaded Pigauto", version, "from", location, "\n")
+stopifnot(version == "0.11.2.9001")
+testthat::test_file(
+  "quick-test.R", stop_on_failure = TRUE
+)
+```
+
+:::
 
 The synthetic test checks that the opt-in refresh runs and preserves
 measured values. For the plant-data retest, see [issue #321](https://github.com/itchyshin/pigauto/issues/321#issuecomment-7672172228).
@@ -430,16 +457,21 @@ a binary trait with a different phylogenetic signal. The two traits
 shared one Brownian component. We hid both traits for about 10% of
 species and randomly removed 25% of the remaining cells. Each model
 produced 200 completed datasets per mask. The table gives mean coverage
-of the continuous trait's central 95% predictive interval across trees.
+of the continuous trait’s central 95% predictive interval. We used 200
+trees at 1,000 tips and 20 trees at 10,000 tips.
 
-| Tips | Trees | Holdout | Shared coverage (%) | Separate coverage (%) |
-|---:|---:|---|---:|---:|
-| 1,000 | 200 | Scattered | 95.1% | 94.5% |
-| 1,000 | 200 | Clade | 92.7% | 94.8% |
-| 10,000 | 20 | Scattered | 95.2% | 94.7% |
-| 10,000 | 20 | Clade | 91.1% | 93.4% |
+::: {.pa-sparse-coverage-table}
 
-```{r holdout-results-figure, echo=FALSE, dpi=180, fig.width=8, fig.height=3.8, fig.alt="At 1000 tips, the separate covariance model moves whole-clade coverage closer to 95 percent and widens the mean clade interval. Scattered coverage remains close to 95 percent.", eval=FALSE}
+| Tips | Holdout | Shared | Separate |
+|---:|---|---:|---:|
+| 1,000 | Scattered | 95.1% | 94.5% |
+| 1,000 | Clade | 92.7% | 94.8% |
+| 10,000 | Scattered | 95.2% | 94.7% |
+| 10,000 | Clade | 91.1% | 93.4% |
+
+:::
+
+```{r holdout-results-figure, echo=FALSE, dpi=180, fig.width=5.2, fig.height=5.1, fig.alt="At 1000 tips, the separate covariance model moves whole-clade coverage closer to 95 percent and widens the mean clade interval. Scattered coverage remains close to 95 percent.", eval=FALSE}
 scores <- data.frame(
   holdout = rep(c("Scattered cells", "Whole clade"), 4),
   model = rep(rep(c("Shared covariance", "Separate covariance"), each = 2), 2),
@@ -451,12 +483,13 @@ ggplot2::ggplot(scores, ggplot2::aes(holdout, value, colour = model, shape = mod
   ggplot2::geom_hline(data = reference, ggplot2::aes(yintercept = target),
                      linetype = "dashed", colour = "#a34225") +
   ggplot2::geom_point(position = ggplot2::position_dodge(width = .5), size = 3.3) +
-  ggplot2::facet_wrap(~ panel, scales = "free_y") +
+  ggplot2::facet_wrap(~ panel, ncol = 1, scales = "free_y") +
   ggplot2::scale_colour_manual(values = c("Shared covariance" = "#376da0",
                                          "Separate covariance" = "#15614b")) +
-  ggplot2::labs(title = "Coverage and width on 200 simulated trees",
-                subtitle = "Each tree has 1,000 tips. Nominal 95% predictive intervals.",
-                x = NULL, y = NULL, colour = NULL, shape = NULL) + figure_theme
+  ggplot2::labs(title = "Coverage and interval width",
+                subtitle = "200 simulated trees with 1,000 tips each",
+                x = NULL, y = NULL, colour = NULL, shape = NULL) +
+  figure_theme + ggplot2::theme(text = ggplot2::element_text(size = 14))
 ```
 
 ![At 1000 tips, the separate covariance model moves whole-clade coverage closer to 95 percent and widens the mean clade interval. Scattered coverage remains close to 95 percent.](figures/sparse-joint-holdout-results.png)
