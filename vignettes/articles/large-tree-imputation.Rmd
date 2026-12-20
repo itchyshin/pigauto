@@ -153,9 +153,8 @@ c(Classic = rmse(classic$completed[ids, "size"]),
 Lower RMSE means closer predictions on these 15 measurements. All three
 scores are nearly the same here. That is expected: we simulated size
 independently of both the tree and the binary trait, so there is nothing
-to learn from either. With this little data Classic uses its phylogenetic
-baseline alone, without the neural network. This example shows how to
-score predictions. To choose a method for your data, repeat
+to learn from either. Classic uses its phylogenetic baseline here because
+`gnn = FALSE` is the default. This example shows how to score predictions. To choose a method for your data, repeat
 the comparison with holdouts that resemble your missing measurements.
 Both engines used `impute()` here. This comparison tells us nothing about
 whether intervals for a regression slope from Classic or Sparse Joint

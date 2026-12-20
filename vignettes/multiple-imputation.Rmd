@@ -59,10 +59,16 @@ before choosing a workflow for your analysis.
 
 ## `impute()` or `multi_impute()`?
 
-Use `impute()` when you want to look at a filled-in table: one value for each
-gap, with a measure of its uncertainty. Use `multi_impute()` when those values
-will feed a later analysis, such as a regression, because that analysis should
-carry the uncertainty about each gap.
+Use `impute()` for one filled-in table and prediction intervals where
+available. A conformal interval from that fit describes uncertainty about
+one missing measurement.
+
+Use an eligible multiple-imputation model to carry missing-data
+uncertainty into a regression or other analysis. Pigauto’s
+`draws_method = "conformal"` and `"mc_dropout"` are available for
+prediction diagnostics only. Classic’s posterior route cannot generate
+posterior draws for missing binary, categorical, or other non-continuous
+traits.
 
 This applies whether the gaps are in a predictor or in the outcome. Put the
 outcome and the other analysis variables in the imputation model, fit the same
@@ -254,12 +260,17 @@ values for a trait can also cause an error.
 | `"conformal"` (explicit opt-in) | Show spread around point predictions for exploration; not for downstream inference | No; `with_imputations()` rejects these draws |
 | `"mc_dropout"` | Show spread around point predictions for exploration; not for downstream inference | No; `with_imputations()` rejects these draws |
 
-The conformal and MC-dropout draws perturb each missing cell around a point
-prediction independently. For continuous, count, ordinal, and
-proportion traits, the development build uses the latent-scale standard
-error when no finite conformal score is available. For an older
-installation, see its installed `?multi_impute` for the fallback. Pigauto converts these draws back to the
-original units. In a simulation of a
+The `"conformal"` route samples binary and categorical cells from their
+predicted class probabilities. For continuous, count, ordinal, and
+proportion traits, it uses the conformal score to set the sampling scale,
+or the latent-scale standard error if the score is unavailable on the
+development build. Pigauto converts those draws back to the original
+units. See the installed `?multi_impute` for version-specific fallbacks.
+
+The `"mc_dropout"` route perturbs latent predictions and decodes each
+run. With the GNN enabled, it also varies the network output across
+dropout runs. Neither route supplies a fitted joint posterior
+distribution for the missing measurements. In a simulation of a
 phylogenetic regression slope (16 regimes: two traits,
 n = 300 or 1000, Pagel's lambda 1 or 0.5, random or
 clade-structured missingness, 120 replicates each), conformal draws biased
