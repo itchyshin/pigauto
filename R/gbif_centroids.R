@@ -137,7 +137,16 @@
            "' after retries; no partial result was cached.", call. = FALSE)
     }
     if (nrow(ret) == 0L) break
-    records <- rbind(records, ret)
+    # GBIF pages may contain different optional fields. Keep only the
+    # inputs to the filters, applying their defaults per page.
+    n_page <- nrow(ret)
+    page <- data.frame(
+      decimalLatitude = ret[["decimalLatitude"]] %||% rep(NA_real_, n_page),
+      decimalLongitude = ret[["decimalLongitude"]] %||% rep(NA_real_, n_page),
+      hasGeospatialIssues = ret[["hasGeospatialIssues"]] %||% rep(FALSE, n_page),
+      basisOfRecord = ret[["basisOfRecord"]] %||% rep("UNKNOWN", n_page)
+    )
+    records <- rbind(records, page)
     if (sleep_ms > 0L) Sys.sleep(sleep_ms / 1000)
   }
   # Aggregate
