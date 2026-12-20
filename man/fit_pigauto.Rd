@@ -56,7 +56,8 @@ fit_pigauto(
   predict_method = c("auto", "exact", "per_column"),
   joint_refine_iter = 0L,
   verbose = TRUE,
-  seed = NULL
+  seed = NULL,
+  calibrate_probabilities = FALSE
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -392,6 +393,14 @@ cells from the intended data.}
 \item{seed}{optional integer. When supplied, makes stochastic training and
 calibration reproducible; the default \code{NULL} uses the current RNG
 stream.}
+
+\item{calibrate_probabilities}{logical. If \code{TRUE}, rescale binary and
+categorical probabilities with one slope per trait fitted on the
+validation cells. Predicted classes do not change. The default threshold
+baseline gives probabilities that cannot approach 0 or 1; this corrects
+them. Needs at least 10 validation cells for a trait, otherwise that trait
+is left as it is. Default \code{FALSE}. Validation metrics are optimistic
+when this is on, because the slopes are fitted to those cells.}
 
 \item{x}{A fitted pigauto model.}
 

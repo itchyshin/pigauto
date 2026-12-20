@@ -880,6 +880,11 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   # ---- Mixed-type decoding -------------------------------------------------
   row_labels <- if (multi_obs) object$obs_species else object$species_names
+  if (length(object$probability_calibration)) {
+    latent_runs <- lapply(latent_runs, .pigauto_scale_latent,
+                          trait_map = trait_map,
+                          slopes = object$probability_calibration)
+  }
   decode_results <- lapply(latent_runs, function(lat) {
     decode_from_latent(lat, trait_map, row_labels,
                         clamp_outliers = clamp_outliers,

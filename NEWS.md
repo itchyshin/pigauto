@@ -1,5 +1,9 @@
 # pigauto 0.11.2.9000
 
+- New opt-in `calibrate_probabilities = TRUE` (in `impute()` or
+  `fit_pigauto()`) rescales binary and categorical probabilities using the
+  validation cells. Without it they can stay far from 0 and 1. Default off.
+
 - `plot(pred, data = )` now matches observed values to predictions by species
   (row names, or the column named by the new `species_col` argument) instead of by row position. Before, a table
   in any other order than the tree's tips was drawn with mismatched pairs.

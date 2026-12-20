@@ -95,6 +95,7 @@ one <- function(seed, dgp) {
     em5_offdiag = fit_p(d$df, d$tree, seed, em_iterations = 5L, em_offdiag = TRUE)[m],
     label_prop = fit_p(d$df["y"], d$tree, seed)[m],
     recalibrated = recalibrate(d, now[m], seed),
+    built_in = fit_p(d$df, d$tree, seed, calibrate_probabilities = TRUE)[m],
     sampled_threshold = gibbs(d))
   t <- d$y[m]
   do.call(rbind, lapply(names(P), function(k) {
@@ -112,7 +113,7 @@ out <- list()
 for (s in seeds) for (g in dgps) {
   out[[length(out) + 1L]] <- tryCatch(one(s, g), error = function(e) {
     message("FAILED seed ", s, " ", g, ": ", conditionMessage(e)); NULL })
-  utils::write.csv(do.call(rbind, out), "script/probability-cap/results.csv",
+  utils::write.csv(do.call(rbind, out), "script/probability-cap/results-built-in.csv",
                    row.names = FALSE)
 }
 r <- do.call(rbind, out)

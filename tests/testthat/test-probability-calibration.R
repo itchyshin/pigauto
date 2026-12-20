@@ -1,0 +1,77 @@
+# Opt-in recalibration of binary and categorical probabilities.
+
+pc_data <- function(seed, K = 2L, n = 150L) {
+  set.seed(seed)
+  tree <- ape::rcoal(n, tip.label = paste0("s", seq_len(n)))
+  grp <- stats::cutree(stats::as.hclust(tree), k = K)[tree$tip.label]
+  df <- data.frame(
+    y = factor(letters[grp]),
+    x = drop(crossprod(chol(stats::cov2cor(ape::vcv(tree))), stats::rnorm(n))),
+    row.names = tree$tip.label)
+  miss <- sample(n, 30L)
+  truth <- as.character(df$y[miss])
+  df$y[miss] <- NA
+  list(tree = tree, df = df, miss = tree$tip.label[miss], truth = truth)
+}
+
+pc_fit <- function(d, ...) {
+  suppressMessages(suppressWarnings(
+    impute(d$df, d$tree, gnn = FALSE, seed = 1L, verbose = FALSE, ...)))
+}
+
+pc_prob <- function(res, d) {
+  p <- res$prediction$probabilities$y
+  ids <- match(d$miss, rownames(res$prediction$imputed))
+  if (is.matrix(p)) p[ids, , drop = FALSE] else p[ids]
+}
+
+test_that("recalibration is off unless asked for", {
+  d <- pc_data(1)
+  off <- pc_fit(d)
+  expect_null(off$fit$probability_calibration)
+  expect_identical(pc_prob(pc_fit(d, calibrate_probabilities = FALSE), d),
+                   pc_prob(off, d))
+})
+
+test_that("binary probabilities leave the cap without changing classes", {
+  d <- pc_data(1)
+  off <- pc_fit(d)
+  on <- pc_fit(d, calibrate_probabilities = TRUE)
+  p_off <- pc_prob(off, d)
+  p_on <- pc_prob(on, d)
+  expect_lt(max(p_off), 0.85)
+  expect_gt(max(p_on), 0.9)
+  expect_lte(max(p_on), 0.99)
+  expect_gte(min(p_on), 0.01)
+  expect_identical(p_on >= 0.5, p_off >= 0.5)
+  expect_identical(on$completed, off$completed)
+  y <- as.integer(d$truth == "b")
+  expect_lt(mean((p_on - y)^2), mean((p_off - y)^2))
+  expect_gt(on$fit$probability_calibration$y, 1)
+})
+
+test_that("categorical probabilities are sharpened and still sum to one", {
+  d <- pc_data(2, K = 5L)
+  off <- pc_fit(d)
+  on <- pc_fit(d, calibrate_probabilities = TRUE)
+  p_off <- pc_prob(off, d)
+  p_on <- pc_prob(on, d)
+  expect_lt(max(p_off), 0.55)
+  expect_gt(max(p_on), 0.7)
+  expect_equal(unname(rowSums(p_on)), rep(1, 30L), tolerance = 1e-8)
+  expect_identical(max.col(p_on, ties.method = "first"),
+                   max.col(p_off, ties.method = "first"))
+})
+
+test_that("few validation cells leave a trait unchanged", {
+  expect_identical(
+    .pigauto_fit_slope(matrix(c(0.2, 0.8, 0.8, 0.2), 2), c(2L, 1L)), 1)
+})
+
+test_that("a table without discrete traits is unaffected", {
+  d <- pc_data(1)
+  d$df$y <- stats::rnorm(150)
+  d$df[d$miss, "y"] <- NA
+  res <- pc_fit(d, calibrate_probabilities = TRUE)
+  expect_length(res$fit$probability_calibration, 0L)
+})

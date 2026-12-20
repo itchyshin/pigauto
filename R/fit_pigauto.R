@@ -322,6 +322,13 @@
 #'   routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
 #'   cells from the intended data.
 #' @param verbose logical. Print training progress (default \code{TRUE}).
+#' @param calibrate_probabilities logical. If \code{TRUE}, rescale binary and
+#'   categorical probabilities with one slope per trait fitted on the
+#'   validation cells. Predicted classes do not change. The default threshold
+#'   baseline gives probabilities that cannot approach 0 or 1; this corrects
+#'   them. Needs at least 10 validation cells for a trait, otherwise that trait
+#'   is left as it is. Default \code{FALSE}. Validation metrics are optimistic
+#'   when this is on, because the slopes are fitted to those cells.
 #' @param seed optional integer. When supplied, makes stochastic training and
 #'   calibration reproducible; the default \code{NULL} uses the current RNG
 #'   stream.
@@ -405,7 +412,8 @@ fit_pigauto <- function(
     predict_method    = c("auto", "exact", "per_column"),
     joint_refine_iter = 0L,
     verbose           = TRUE,
-    seed = NULL
+    seed = NULL,
+    calibrate_probabilities = FALSE
 ) {
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method
   # (see fit_baseline()'s identical comment for why order matters here but
@@ -829,7 +837,7 @@ fit_pigauto <- function(
       gnn                    = FALSE
     )
 
-    return(build_pigauto_fit(
+    return(.pigauto_add_probability_calibration(build_pigauto_fit(
       model_state    = list(),
       model_config   = model_config,
       graph          = graph,
@@ -872,7 +880,7 @@ fit_pigauto <- function(
       cov_means        = data$cov_means,
       cov_sds          = data$cov_sds,
       cov_names        = data$cov_names
-    ))
+    ), calibrate_probabilities))
   }
 
   if (!is.null(seed)) torch::torch_manual_seed(seed)
@@ -1636,7 +1644,7 @@ fit_pigauto <- function(
   # (graph$D was stripped earlier, right after tensor creation, so the
   # graph stored here is already the slim version without the cophenetic
   # distance matrix.)
-  build_pigauto_fit(
+  .pigauto_add_probability_calibration(build_pigauto_fit(
     model_state    = model_state_cpu,
     model_config   = model_config,
     graph          = graph,
@@ -1689,7 +1697,7 @@ fit_pigauto <- function(
     cov_means        = data$cov_means,
     cov_sds          = data$cov_sds,
     cov_names        = data$cov_names
-  )
+  ), calibrate_probabilities)
 }
 
 # ---------------------------------------------------------------------------
