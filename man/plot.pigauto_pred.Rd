@@ -4,23 +4,35 @@
 \alias{plot.pigauto_pred}
 \title{Plot predictions from a pigauto model}
 \usage{
-\method{plot}{pigauto_pred}(x, data = NULL, splits = NULL, type = "scatter", trait = NULL, ...)
+\method{plot}{pigauto_pred}(
+  x,
+  data = NULL,
+  splits = NULL,
+  type = "scatter",
+  trait = NULL,
+  ...,
+  species_col = NULL
+)
 }
 \arguments{
 \item{x}{An object of class \code{"pigauto_pred"}.}
 
 \item{data}{Optional numeric matrix or data.frame of observed values
-in original scale. Rows are matched to predictions by species, using row
-names or, in a data.frame, a column of species names, so the row order
-does not matter. With repeated observations, pass the species column;
-rows of the same species are matched in the order they appear, so keep
-the order used for fitting. Data with no species identifiers are paired by
-position and must be in the order of \code{x$imputed}; a warning is given
-if identifiers are present but match no species, or if repeated
-observations cannot be identified. Trait columns are selected by name.
-Values are overlaid on scatter and interval plots. For probability plots,
-class labels are used to group predictions; rows with missing or
-unrecognized labels are omitted from these groups.}
+in original scale. Trait columns are selected by name. Values are overlaid
+on scatter and interval plots. For probability plots, class labels are used
+to group predictions; rows with missing or unrecognized labels are omitted
+from these groups.
+
+Rows are matched to predictions by the column named in \code{species_col},
+or otherwise by row names that are species names. Other columns are never
+guessed to be species. A partial match is allowed: predictions with no
+matching row are drawn without an observed value, and rows for species that
+were not predicted are ignored. With repeated observations,
+\code{species_col} is required for matching, rows of one species are matched
+in the order they appear (so keep the order used for fitting), and each
+species in \code{data} needs all of its observations. Without a usable key
+rows are paired by position, in the order of \code{x$imputed}, with a
+warning if \code{data} appears to identify species in some other way.}
 
 \item{splits}{Optional list (output of \code{\link{make_missing_splits}}).
 Currently unused by this plotting method. All finite pairs in
@@ -57,6 +69,10 @@ cells.}
 plotted.}
 
 \item{...}{Additional arguments passed to base plotting functions.}
+
+\item{species_col}{Optional name of the column of \code{data} that holds
+species names. A column that is missing, or that matches no predicted
+species, is an error.}
 }
 \value{
 Invisible \code{NULL}. Called for its side effect (plotting).
@@ -82,10 +98,12 @@ plot(pred, type = "scatter", data = traits) # descriptive all-finite pairs
 plot(pred, type = "intervals", trait = "Mass")
 # These two continuous traits each occupy one latent column.
 evaluation_pred <- predict(result$fit, evaluation = TRUE)
-heldout_truth <- as.matrix(traits)
+# Test indices follow prediction order, so put the truth in that order first.
+truth <- as.matrix(traits)[rownames(evaluation_pred$imputed), ]
+heldout_truth <- truth
 heldout_truth[] <- NA_real_
 idx <- result$fit$splits$test_idx
-heldout_truth[idx] <- as.matrix(traits)[idx]
+heldout_truth[idx] <- truth[idx]
 plot(evaluation_pred, type = "scatter", data = heldout_truth)
 }
 }

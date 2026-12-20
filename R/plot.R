@@ -271,17 +271,21 @@ plot.pigauto_result <- function(x, ...) {
 #'
 #' @param x An object of class \code{"pigauto_pred"}.
 #' @param data Optional numeric matrix or data.frame of observed values
-#'   in original scale. Rows are matched to predictions by species, using row
-#'   names or, in a data.frame, a column of species names, so the row order
-#'   does not matter. With repeated observations, pass the species column;
-#'   rows of the same species are matched in the order they appear, so keep
-#'   the order used for fitting. Data with no species identifiers are paired by
-#'   position and must be in the order of \code{x$imputed}; a warning is given
-#'   if identifiers are present but match no species, or if repeated
-#'   observations cannot be identified. Trait columns are selected by name.
-#'   Values are overlaid on scatter and interval plots. For probability plots,
-#'   class labels are used to group predictions; rows with missing or
-#'   unrecognized labels are omitted from these groups.
+#'   in original scale. Trait columns are selected by name. Values are overlaid
+#'   on scatter and interval plots. For probability plots, class labels are used
+#'   to group predictions; rows with missing or unrecognized labels are omitted
+#'   from these groups.
+#'
+#'   Rows are matched to predictions by the column named in \code{species_col},
+#'   or otherwise by row names that are species names. Other columns are never
+#'   guessed to be species. A partial match is allowed: predictions with no
+#'   matching row are drawn without an observed value, and rows for species that
+#'   were not predicted are ignored. With repeated observations,
+#'   \code{species_col} is required for matching, rows of one species are matched
+#'   in the order they appear (so keep the order used for fitting), and each
+#'   species in \code{data} needs all of its observations. Without a usable key
+#'   rows are paired by position, in the order of \code{x$imputed}, with a
+#'   warning if \code{data} appears to identify species in some other way.
 #' @param splits Optional list (output of \code{\link{make_missing_splits}}).
 #'   Currently unused by this plotting method. All finite pairs in
 #'   \code{data} and \code{x$imputed} are plotted, so the scatter is not a
@@ -313,6 +317,9 @@ plot.pigauto_result <- function(x, ...) {
 #' @param trait Character vector of trait names to plot.  If \code{NULL}
 #'   (default), all traits appropriate for the chosen \code{type} are
 #'   plotted.
+#' @param species_col Optional name of the column of \code{data} that holds
+#'   species names. A column that is missing, or that matches no predicted
+#'   species, is an error.
 #' @param ... Additional arguments passed to base plotting functions.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
 #' @examples
@@ -330,10 +337,12 @@ plot.pigauto_result <- function(x, ...) {
 #' plot(pred, type = "intervals", trait = "Mass")
 #' # These two continuous traits each occupy one latent column.
 #' evaluation_pred <- predict(result$fit, evaluation = TRUE)
-#' heldout_truth <- as.matrix(traits)
+#' # Test indices follow prediction order, so put the truth in that order first.
+#' truth <- as.matrix(traits)[rownames(evaluation_pred$imputed), ]
+#' heldout_truth <- truth
 #' heldout_truth[] <- NA_real_
 #' idx <- result$fit$splits$test_idx
-#' heldout_truth[idx] <- as.matrix(traits)[idx]
+#' heldout_truth[idx] <- truth[idx]
 #' plot(evaluation_pred, type = "scatter", data = heldout_truth)
 #' }
 #' @importFrom graphics par plot points lines abline barplot axis text
@@ -341,9 +350,10 @@ plot.pigauto_result <- function(x, ...) {
 #' @importFrom grDevices adjustcolor
 #' @export
 plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
-                              type = "scatter", trait = NULL, ...) {
+                              type = "scatter", trait = NULL, ...,
+                              species_col = NULL) {
   type <- match.arg(type, c("scatter", "intervals", "probabilities"))
-  data <- .pigauto_align_observed(x, data)
+  data <- .pigauto_align_observed(x, data, species_col)
 
   if (type == "scatter") {
     .plot_scatter(x, data = data, splits = splits, traits = trait, ...)
@@ -360,38 +370,59 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
 # Returns `data` with one row per prediction, in prediction order. Predictions
 # come out in tree-tip order (grouped by species when observations repeat), so
-# pairing by position is wrong for a table in any other order.
-.pigauto_align_observed <- function(x, data) {
+# pairing by position is wrong for a table in any other order. The only keys
+# used are the named `species_col` and row names that are species names.
+.pigauto_align_observed <- function(x, data, species_col = NULL) {
   if (is.null(data)) return(NULL)
   multi <- isTRUE(x$multi_obs)
   pred <- if (multi) x$obs_species else rownames(x$imputed)
-  if (is.null(pred)) return(data)
-
-  # Candidate identifiers: real row names, then character or factor columns.
-  ids <- list()
-  if (!is.data.frame(data) || .row_names_info(data) > 0L) {
-    ids <- list(rownames(data))
-  }
-  if (is.data.frame(data)) {
-    is_label <- vapply(data, function(v) is.character(v) || is.factor(v),
-                       logical(1))
-    ids <- c(ids, lapply(data[is_label], as.character))
-  }
-  ids <- Filter(Negate(is.null), ids)
-  # Row names cannot repeat, so repeated observations need a species column.
-  hit <- Find(function(v) any(v %in% pred) && (!multi || all(v %in% pred)), ids)
-
-  if (is.null(hit)) {
-    if (multi || length(ids) && !is.null(rownames(data))) {
-      warning("`data` could not be matched to predictions by species; rows are ",
-              "paired by position. ",
-              if (multi) "Include the species column." else
-                "Use species names as row names.", call. = FALSE)
-    }
-    return(data)
-  }
   nth <- function(v) paste(v, stats::ave(seq_along(v), v, FUN = seq_along))
-  data[match(nth(pred), nth(hit)), , drop = FALSE]
+
+  if (!is.null(species_col)) {
+    if (!is.data.frame(data) || length(species_col) != 1L ||
+        !species_col %in% names(data)) {
+      stop("`species_col` must name one column of a data.frame `data`.",
+           call. = FALSE)
+    }
+    key <- as.character(data[[species_col]])
+    known <- key[key %in% pred]
+    if (!length(known)) {
+      stop("No value in column '", species_col, "' matches a predicted ",
+           "species.", call. = FALSE)
+    }
+    if (!multi && anyDuplicated(known)) {
+      stop("`data` must have one row per species for these predictions.",
+           call. = FALSE)
+    }
+    if (multi) {
+      have <- table(known)
+      need <- table(pred)[names(have)]
+      if (any(have != need)) {
+        stop("`data` must hold all observations of each species it includes, ",
+             "as used for fitting.", call. = FALSE)
+      }
+    }
+    return(data[match(nth(pred), nth(key)), , drop = FALSE])
+  }
+
+  if (is.null(pred)) return(data)
+  named <- if (is.data.frame(data)) .row_names_info(data) > 0L else
+    !is.null(rownames(data))
+  if (!multi && named && any(rownames(data) %in% pred)) {
+    return(data[match(pred, rownames(data)), , drop = FALSE])
+  }
+
+  # No key: pair by position, and say so if `data` identifies species anyway.
+  has_species <- is.data.frame(data) && any(vapply(data, function(v)
+    (is.character(v) || is.factor(v)) && any(as.character(v) %in% pred),
+    logical(1)))
+  if (multi || has_species || named) {
+    warning("Rows of `data` are paired with predictions by position. ",
+            if (multi || has_species) "Name the species column with `species_col`."
+            else "Use species names as row names, or `species_col`.",
+            call. = FALSE)
+  }
+  data
 }
 
 
