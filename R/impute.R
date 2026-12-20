@@ -739,6 +739,7 @@ impute <- function(traits, tree, species_col = NULL,
 
   # 8. Evaluate on test set (if splits exist)
   evaluation <- NULL
+  scored_routes <- NULL
   if (!is.null(splits) && length(splits$test_idx) > 0) {
     eval_pred <- predict(fit, return_se = TRUE,
                          n_imputations = as.integer(n_imputations),
@@ -752,11 +753,28 @@ impute <- function(traits, tree, species_col = NULL,
       evaluate_imputation(eval_pred, pd$X_scaled, splits),
       error = function(e) NULL
     )
+    scored_traits <- unique(evaluation$trait[evaluation$n > 0L])
+    scored_routes <- eval_pred$ordinal_baseline_routes[
+      names(eval_pred$ordinal_baseline_routes) %in% scored_traits
+    ]
+  }
+
+  ordinal_routes <- NULL
+  prediction_routes <- pred$ordinal_baseline_routes
+  if (length(prediction_routes)) {
+    ordinal_names <- names(prediction_routes)
+    ordinal_routes <- data.frame(
+      trait = ordinal_names,
+      scored_route = as.character((scored_routes %||% character())[ordinal_names]),
+      prediction_route = unname(prediction_routes),
+      stringsAsFactors = FALSE
+    )
   }
 
   structure(
     list(
       completed    = completed,
+      ordinal_routes = ordinal_routes,
       imputed_mask = imputed_mask,
       prediction   = pred,
       fit          = fit,
@@ -903,6 +921,10 @@ build_completed <- function(original, imputed, species_col = NULL,
 #' does not show metrics for proportion, zero-inflated count, or
 #' multi-proportion traits; see \code{result$evaluation} or
 #' \code{evaluate_imputation()} for the available evaluation metrics.
+#' For ordinal traits, \code{result$ordinal_routes} and the printout show the
+#' baseline used to score held-out observations and the baseline used for
+#' completed predictions. The scored route is \code{NA} when no observations
+#' were scored for that trait.
 #' Completed values are stored in \code{result$completed}. Some targeted
 #' cells can remain \code{NA} when a prediction is unavailable.
 #' The method ignores \code{...} and returns \code{x} invisibly.
@@ -975,6 +997,14 @@ print.pigauto_result <- function(x, ...) {
         }
       }
     }
+  }
+
+  if (NROW(x$ordinal_routes) > 0L) {
+    routes <- x$ordinal_routes
+    routes$scored_route[is.na(routes$scored_route)] <- "not scored"
+    routes$prediction_route[is.na(routes$prediction_route)] <- "unavailable"
+    cat("\n  Ordinal baseline routes:\n")
+    print(routes, row.names = FALSE)
   }
 
   roles <- .describe_pigauto_result(x)
