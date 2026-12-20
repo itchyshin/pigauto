@@ -225,7 +225,8 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
                             seed = NULL,
                             latent_names = NULL,
                             verbose = FALSE,
-                            fixed_cal = NULL) {
+                            fixed_cal = NULL,
+                            gnn_trained = TRUE) {
   gate_method <- match.arg(gate_method)
   if (gate_method == "cv_folds") {
     if (
@@ -619,6 +620,15 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       "Calibrated gates: ",
       paste(names(gate_summary), gate_summary, sep = "=", collapse = ", ")
     )
+    if (!gnn_trained) {
+      message("gnn = FALSE: no neural network was trained.")
+    } else if (all(calibrated_gates == 0, na.rm = TRUE)) {
+      message("All gates are 0, so the gated GNN component has zero weight. ",
+              if (!is.null(fixed_cal)) {
+                "The learned linear covariate term can still contribute. "
+              },
+              "This is not an error.")
+    }
   }
 
   # Small-val warning: if any trait had fewer than `min_val_cells`

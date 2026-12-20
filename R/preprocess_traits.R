@@ -329,7 +329,9 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   n_missing_from_data <- sum(!in_data)
   if (n_missing_from_data > 0) {
     message(n_missing_from_data,
-            " tree tip(s) have no trait data and will have all-NA rows.")
+            " tree tip(s) have no row in `traits`. They stay in the tree for ",
+            "fitting but are not added to the completed table. To get values ",
+            "for one, add a row with its tip name and missing traits.")
   }
 
   if (multi_obs) {

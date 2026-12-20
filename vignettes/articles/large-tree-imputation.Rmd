@@ -378,13 +378,22 @@ the refresh improved correlation mixing at 80% continuous missingness,
 with mixed results at 40%. The upper-endpoint extension is experimental
 and is only evaluated in the benchmark scripts.
 
-### Keep the full tree and return just the species of interest
+### Many species, but only some are targets
 
-Supply `posterior_control = list(targets = wanted)` where `wanted` is a
-character vector of tip names. Training still uses every supplied row.
-A tip can have no observations. Returned datasets follow the requested
-order. Include every species needed in the downstream model. For a point
-prediction, pass `targets = wanted` directly to `impute()`.
+You may have measurements for far more species than you need values for.
+`posterior_control = list(targets = wanted)`, where `wanted` is a character
+vector of tip names, chooses which species are returned. Asking for fewer
+output species still fits the full tree and uses every supplied row, so the
+other measurements still inform the targets. A tip can have no observations.
+Returned datasets follow the requested order. Include every species needed in
+the downstream model. For a point prediction, pass `targets = wanted` directly
+to `impute()`.
+
+Targets are part of the Sparse Joint preview and are not in the CRAN release.
+We have not tested very large tables with many traits. To gauge runtime first,
+run a separate pilot on a smaller tree with the traits you need, record time and
+memory, then scale up. A pilot on a smaller tree is not a substitute for the
+full-tree fit.
 
 For four parallel chains use the following call in a Unix Rscript.
 Run with one core in an interactive session. The progress messages
