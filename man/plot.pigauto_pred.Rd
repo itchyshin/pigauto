@@ -10,12 +10,17 @@
 \item{x}{An object of class \code{"pigauto_pred"}.}
 
 \item{data}{Optional numeric matrix or data.frame of observed values
-in original scale. Rows must match the predictions in \code{x} one-for-one
-and in the same order; rows are paired by position, not matched by row
-names or species identifiers. Trait columns are selected by name. Values
-are overlaid on scatter and interval plots. For probability plots, class
-labels are used to group predictions; rows with missing or unrecognized
-labels are omitted from these groups.}
+in original scale. Rows are matched to predictions by species, using row
+names or, in a data.frame, a column of species names, so the row order
+does not matter. With repeated observations, pass the species column;
+rows of the same species are matched in the order they appear, so keep
+the order used for fitting. Data with no species identifiers are paired by
+position and must be in the order of \code{x$imputed}; a warning is given
+if identifiers are present but match no species, or if repeated
+observations cannot be identified. Trait columns are selected by name.
+Values are overlaid on scatter and interval plots. For probability plots,
+class labels are used to group predictions; rows with missing or
+unrecognized labels are omitted from these groups.}
 
 \item{splits}{Optional list (output of \code{\link{make_missing_splits}}).
 Currently unused by this plotting method. All finite pairs in
