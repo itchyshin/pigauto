@@ -66,9 +66,10 @@ set.seed(73)
 tree <- ape::rtree(100)
 x <- data.frame(size = rnorm(100), state = factor(rep(c("no", "yes"), 50)),
                 row.names = tree$tip.label)
-x$size[1:15] <- NA
-x$state[10:25] <- NA
 wanted <- tree$tip.label[1:15]
+truth <- setNames(x[wanted, "size"], wanted)
+x[wanted, "size"] <- NA
+x$state[10:25] <- NA
 fit <- pigauto::impute(x, tree, engine = "sparse_joint",
                       targets = wanted, log_transform = FALSE)
 head(fit$completed)
@@ -83,7 +84,9 @@ Set `log_transform = FALSE` for measurements already on the modeling scale. Each
 needs at least ten observations and some variation. For a binary factor,
 the estimate is the probability of the second level. Its SD describes
 a Bernoulli outcome. Use the probability directly. The completed table
-uses a 0.5 cutoff. Set `targets` to select output rows in a chosen order.
+uses a 0.5 cutoff. In this simulation the binary trait has no relation
+to the tree, so its probabilities sit very close to 0.5. Read those as
+coin flips, whatever class the completed table shows. Set `targets` to select output rows in a chosen order.
 The solver still fits the full tree. Omit `engine` or use `engine = "classic"` for the usual workflow.
 
 The symmetric interval above applies to this identity-scale fit.
@@ -91,8 +94,45 @@ For a model fitted on log measurements, calculate each endpoint on the
 log scale and back-transform it separately. If you generate predictive
 draws, you can take the two quantiles directly from the returned values.
 The point fit reports a median and predictive SD in the original units.
-The next example shows how to obtain a distribution of plausible values
-from an explicit posterior fit.
+
+## How close were the predictions to the measurements? {#check-rmse}
+
+When Classic has an internal test set, printing the result can show a
+root mean squared error (RMSE) for each continuous trait on the
+standardised modelling scale. Sparse Joint does not create that test set.
+Its `predictive_sd` describes uncertainty about one missing measurement.
+To measure prediction error, we need values we know.
+
+We saved 15 measurements in `truth` before hiding them. Compare both
+engines on exactly those species, in the original units. With
+`missing_frac = 0`, Classic keeps all the remaining measurements for
+fitting. We match predictions by species name so the order of the rows
+does not matter.
+
+```{r matched-rmse, eval=FALSE}
+classic <- pigauto::impute(x, tree, engine = "classic",
+                           log_transform = FALSE, missing_frac = 0,
+                           verbose = FALSE, seed = 73)
+rmse <- function(predicted) {
+  stopifnot(length(predicted) == length(truth), all(is.finite(predicted)))
+  sqrt(mean((predicted - truth)^2))
+}
+ids <- names(truth)
+c(Classic = rmse(classic$completed[ids, "size"]),
+  Sparse_Joint = rmse(fit$completed[ids, "size"]),
+  Training_median = rmse(rep(median(x$size, na.rm = TRUE), length(ids))))
+```
+
+Lower RMSE means closer predictions on these 15 measurements. All three
+scores are nearly the same here. That is expected: we simulated size
+independently of both the tree and the binary trait, so there is nothing
+to learn from either. With this little data Classic uses its phylogenetic
+baseline alone, without the neural network. This example shows how to
+score predictions. To choose a method for your data, repeat
+the comparison with holdouts that resemble your missing measurements.
+Both engines used `impute()` here. This comparison tells us nothing about
+whether intervals for a regression slope from Classic or Sparse Joint
+multiple imputation have the intended coverage.
 
 ## Check a 95% interval when we know the truth
 
@@ -173,6 +213,12 @@ the tree. The [point-model validation](#how-well-does-the-point-model-recover-th
 compares the two holdout patterns.
 
 ## Carry a missing predictor into a regression
+
+If you have used **mice**, the steps will be familiar. Generate several
+plausible completed datasets, fit the same regression to each, and combine
+the estimates with Rubin’s rules. The
+[pooling example](multiple-imputation.html#fit-and-pool) shows these steps
+in the main package.
 
 Choose `draws_method = "posterior"` explicitly in `multi_impute()` for
 experimental posterior draws from Sparse Joint. This separate fitting step samples the intercepts, covariance and
@@ -538,31 +584,43 @@ the same shared host.
 
 ## Fill a simulated table for 100,000 species
 
-Run this from the source checkout to save the completed table as well as
-the scores. The simulation generates its own tree and measurements.
+How do we keep the completed table and the uncertainty for each missing
+value? Use the installed preview. Start with 1,000 species to check the
+workflow. Change `n` to `100000L` for the large tree. In this simulation
+size evolves along the tree, the binary state is related to size, and we
+hide both for one species in ten.
 
-```bash
-Rscript --vanilla script/plant_sparse/bench-sparse-options.R \
-  100000 51001 species joint example-scores.csv example-traits.rds
+```{r large-table, eval=FALSE}
+set.seed(51001)
+n <- 1000L
+tree <- ape::rtree(n)
+size <- as.numeric(scale(ape::rTraitCont(tree)[tree$tip.label]))
+observed <- data.frame(size = size, state = size + rnorm(n) > 0,
+                       row.names = tree$tip.label)
+missing <- sample(tree$tip.label, n %/% 10L)
+observed[missing, ] <- NA
+out <- pigauto::impute(observed, tree, engine = "sparse_joint",
+                       log_transform = FALSE)
+saveRDS(out, "example-traits.rds")
 ```
 
 Read back one continuous prediction and its nominal 95% interval.
 
-```r
+```{r read-large-table, eval=FALSE}
 out <- readRDS("example-traits.rds")
-species <- rownames(out$observed)[which(is.na(out$observed$size))[1]]
-estimate <- out$completed[species, "size"]
-predictive_sd <- unname(out$size_predictive_sd[species])
-c(estimate = estimate, predictive_sd = predictive_sd,
-  lower = estimate - qnorm(.975) * predictive_sd,
-  upper = estimate + qnorm(.975) * predictive_sd)
+p <- subset(out$predictions, status == "imputed")
+one <- head(subset(p, trait == "size"), 1)
+transform(one, lower = estimate - qnorm(.975) * predictive_sd,
+               upper = estimate + qnorm(.975) * predictive_sd)
 ```
 
-For a missing binary value, `out$state_probability` gives the probability
-of state one. The completed table uses a 0.5 cutoff for the displayed
-binary class. The original values remain in the completed table wherever
-a measurement was supplied.
+For the same species, compare the probability of `TRUE` with the binary
+prediction in the completed table. Pigauto uses a 0.5 cutoff.
 
+```{r read-large-state, eval=FALSE}
+subset(p, trait == "state" & species == one$species, c(species, estimate))
+out$completed[one$species, , drop = FALSE]
+```
 
 ## Where does the uncertainty come from?
 
@@ -604,22 +662,15 @@ and supplied tree. For binary traits, the engine uses standardized
 scores and converts the predictions to probabilities using observed
 prevalence. This conversion approximates a binary model.
 
-## Reproduce the simulations
+## Which simulations can I reproduce?
 
-Use a development checkout with Rcpp, RcppEigen, a C++ compiler and the
-package dependencies installed. The last four commands use GNU/Linux,
-GNU time and an empty validation directory. They refit Classic from
-this checkout. The historical columns above describe older fits.
+You can run the examples in this article: the point fit, the matched
+error comparison, the coverage check, the regression example and the
+simulated large table. The
+[sampler refresh scripts](https://github.com/itchyshin/pigauto/tree/v0.11.2.9001-sparse-joint-refresh/script/sparse-refresh)
+at the release tag add the synthetic mixing and upper-tail checks.
 
-```bash
-Rscript --vanilla script/plant_sparse/recover-tree-reml.R recovery.csv 4
-bash script/plant_sparse/run-sparse-validation.sh 500 paired
-bash script/plant_sparse/run-sparse-validation.sh 500 joint
-bash script/plant_sparse/run-sparse-validation.sh 10000 joint
-Rscript --vanilla script/plant_sparse/summarize-sparse-validation.R validation joint
-```
-
-For the posterior simulations see
-`script/plant_sparse/tree-mi-validation.md` in the development checkout.
-It gives the simulation commands, the checks for failed fits and the
-distinction between the known-scale experiment and the other holdouts.
+The tree-size, mixed-trait, timing and posterior validation results above
+summarise historical runs on the machines named beside them. The scripts
+for those runs are not in the release, so those numbers cannot currently
+be reproduced from it.
