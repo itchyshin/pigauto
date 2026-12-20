@@ -153,6 +153,8 @@ downstream inference.}
 \item{species_names}{Character vector.}
 \item{trait_names}{Character vector.}
 \item{n_imputations}{Integer, number of imputations performed.}
+\item{ordinal_baseline_routes}{Named baseline paths for ordinal traits
+used in this prediction call.}
 \item{evaluation_safe_idx}{Latent indices excluded from fitting and
 prediction input, used to check held-out scoring.}
 }
