@@ -400,7 +400,7 @@ ggplot2::ggplot(scores, ggplot2::aes(holdout, value, colour = model, shape = mod
   ggplot2::scale_colour_manual(values = c("Shared covariance" = "#376da0",
                                          "Separate covariance" = "#15614b")) +
   ggplot2::labs(title = "Coverage and width on 200 simulated trees",
-                subtitle = "Each tree has 1,000 tips. Intervals contain the central 95%.",
+                subtitle = "Each tree has 1,000 tips. Nominal 95% predictive intervals.",
                 x = NULL, y = NULL, colour = NULL, shape = NULL) + figure_theme
 ```
 

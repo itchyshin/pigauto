@@ -165,7 +165,8 @@ check_pigauto(my_traits, my_tree)
 
 An empty mismatch list means every CSV species is present on the tree.
 Once the input check passes and reports gaps, fill them and save the
-completed table with species IDs.
+completed table with species IDs. Choose a new output filename to avoid
+overwriting an existing file.
 
 ```{r save-own-files, eval=FALSE}
 my_result <- impute(my_traits, my_tree, seed = 42L)
