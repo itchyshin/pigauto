@@ -40,6 +40,11 @@ imputation runs for different column types.
   prediction-sensitivity check; tree-aware downstream inference is not
   supported by this workflow.
 
+The lower-level example uses the development build documented on this
+site. Follow the [GitHub installation instructions](getting-started.html#install-pigauto)
+before running it. This example uses the `discrete_lambda` argument to
+`fit_pigauto()`, added in Pigauto 0.12.0.
+
 The mixed-type example below teaches the lower-level steps. For a first
 analysis with your own data, check the species names and trait declarations
 before fitting; the checklist below shows what to verify.

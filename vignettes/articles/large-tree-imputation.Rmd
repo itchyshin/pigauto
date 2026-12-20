@@ -18,6 +18,10 @@ build the article with the current public package.
 Download the [Sparse Joint source package](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/pigauto_0.11.2.9001-sparse-joint-refresh.tar.gz)
 from the [GitHub prerelease](https://github.com/itchyshin/pigauto/releases/tag/v0.11.2.9001-sparse-joint-refresh).
 The release includes a [SHA-256 checksum](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/SHA256SUMS) for the source archive.
+This downloadable build offers analytic REML point predictions and explicit
+`draws_method = "posterior"` for MCMC. For fit-once draws, REML profile,
+or REML bootstrap, see the [draw methods by build](multiple-imputation.html#draw-methods-by-build).
+
 Save the [synthetic smoke test](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/quick-test.R)
 beside the archive and open a fresh R session in that folder. The
 prerelease is a source package, so you need the C++ build tools for
