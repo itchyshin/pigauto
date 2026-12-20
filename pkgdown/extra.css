@@ -225,6 +225,13 @@ table {
   min-width: 32rem;
 }
 
+/* Keep the two compact results tables visible without sideways scrolling. */
+.section:has(> h3#does-wing-length-help-across-birds) .table-responsive > table,
+main:has(h2#stress-test-the-intervals-on-difficult-gaps) .table-responsive > table:has(th:nth-child(3):last-child[align="right"]) {
+  min-width: 0;
+  width: 100%;
+}
+
 /* Keep the reader-question column legible on phones; the cue still announces
    horizontal scrolling for the remaining columns. */
 .pa-uncertainty-table .table-responsive > table {
@@ -357,4 +364,24 @@ html[data-bs-theme="dark"] footer .pkgdown-footer-right a.external-link:hover {
 /* The generated not-found page exposes its source filename as metadata. */
 .page-header .dont-index:has(a[href$="/.github/404.md"]) {
   display: none;
+}
+
+/* Wrap source code while keeping console tables aligned. */
+main pre.sourceCode,
+main pre.sourceCode code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  hyphens: none;
+}
+
+/* The pkgdown copy control is hidden until hover without this rule. */
+main .hasCopyButton .btn-copy-ex {
+  visibility: visible;
+}
+main .hasCopyButton pre {
+  padding-inline-end: 3rem;
+}
+main .btn-copy-ex:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
 }

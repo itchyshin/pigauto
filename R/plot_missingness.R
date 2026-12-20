@@ -72,7 +72,8 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
                     zlim = c(0, 1), col = c("#eeeeee", "#397a9b"), axes = FALSE,
                     xlab = "", ylab = if (type == "phylo") "Observations in tree order" else "Observation")
     graphics::axis(1, seq_along(labels), labels, las = 2)
-    graphics::legend("topright", legend = c("Observed", "Missing"), fill = c("#eeeeee", "#397a9b"), bty = "n")
+    graphics::legend("topright", legend = c("Observed", "Missing"),
+                     fill = c("#eeeeee", "#397a9b"), horiz = TRUE, bty = "n")
   }
   invisible(miss)
 }

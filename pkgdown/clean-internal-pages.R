@@ -134,10 +134,19 @@ for (relative_path in responsive_table_pages) {
   writeLines(html, path)
 }
 
-# Give the 11 reviewed example plots concise, output-level text alternatives.
+# Give the reviewed example plots concise, output-level text alternatives.
 # These descriptions report what the generated figures show; the axes-only
 # gate rendering is described as rendered, without inferring why it is empty.
 figure_alt <- c(
+  "plot_missingness-1.png" = paste(
+    "Bar chart of 30 birds. Body mass is missing for 3 birds (10%).",
+    "Wing length is available for all 30."
+  ),
+  "plot_missingness-2.png" = paste(
+    "Tile plot of 30 birds in tree order. The first three birds lack",
+    "body mass. All other measurements, including all wing lengths,",
+    "are present."
+  ),
   "plot.pigauto_benchmark-1.png" = paste(
     "BM benchmark RMSE by trait: for trait1, the baseline bar is about 1.0",
     "and the pigauto bar about 0.8."
@@ -204,6 +213,24 @@ for (path in reference_pages) {
     html <- gsub(needle, replacement, html, perl = TRUE)
   }
   if (!identical(html, original)) writeLines(html, path)
+}
+
+# The small reference plots preserve their labels only at full resolution.
+# Add a keyboard-reachable link to each existing image.
+missingness_reference <- file.path(site, "reference", "plot_missingness.html")
+if (file.exists(missingness_reference)) {
+  html <- paste(readLines(missingness_reference, warn = FALSE), collapse = "\n")
+  plots <- c("plot_missingness-1.png" = "the missingness summary",
+             "plot_missingness-2.png" = "the tree-order missingness plot")
+  for (filename in names(plots)) {
+    href <- paste0('href="', filename, '"')
+    if (grepl(href, html, fixed = TRUE)) next
+    image <- paste0('(<img[^>]*src="', filename, '"[^>]*>)')
+    link <- paste0('<a ', href, ' aria-label="View ', plots[[filename]],
+                   ' at full size">View full size</a>')
+    html <- sub(image, paste0("\\1\n", link), html, perl = TRUE)
+  }
+  writeLines(html, missingness_reference)
 }
 
 stems <- c("AGENTS", "CLAUDE", "goodagents", "VALIDATION_LEDGER")

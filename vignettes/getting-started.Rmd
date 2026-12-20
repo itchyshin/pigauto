@@ -13,11 +13,27 @@ bird data and tree bundled with pigauto.
 
 ## Install pigauto
 
-If you need to install the package, run this once in R.
+Use Pigauto 0.11.1 or later. Install or update the package in R,
+then check the installed version.
 
 ```{r install, eval=FALSE, purl=FALSE}
 install.packages("pigauto")
+packageVersion("pigauto")
 ```
+
+<details>
+<summary>If CRAN offers a version older than 0.11.1</summary>
+
+Use the development version from GitHub. A source install needs the
+build tools for your operating system.
+
+```r
+install.packages("pak")
+pak::pak("itchyshin/pigauto")
+packageVersion("pigauto")
+```
+
+</details>
 
 This example uses the default phylogenetic baseline. It runs without setting
 up the separate Torch runtime used by the optional neural network.
@@ -75,30 +91,91 @@ data.frame(
 )
 ```
 
-```{r compare-mass, fig.width=6, fig.height=2.4, fig.alt="Measured and imputed body masses plotted on the same gram scale."}
+The bar shows the model’s nominal 95% prediction interval for the missing
+mass. Its coverage depends on how well the held-out values used for calibration
+represent the gaps you want to fill.
+The measured mass is the value we hid from the model. The axis uses
+logarithmic spacing so both ends of the interval are visible in grams.
+The optional plotting code uses `ggplot2`.
+
+```{r compare-mass, echo=FALSE, fig.width=6, fig.height=2.4, fig.alt="Measured and imputed bird body mass in grams, with a 95 percent prediction interval for the imputed value."}
+prediction <- result$prediction
+interval <- data.frame(
+  lower_g = prediction$conformal_lower[target, "Mass"],
+  upper_g = prediction$conformal_upper[target, "Mass"],
+  value = "Imputed"
+)
 comparison <- data.frame(
   mass_g = c(measured_mass, completed$Mass[target]),
-  value = factor(c("Measured", "Imputed"), levels = c("Imputed", "Measured"))
+  value = c("Measured", "Imputed")
 )
-ggplot2::ggplot(comparison, ggplot2::aes(mass_g, value, colour = value)) +
-  ggplot2::geom_point(size = 3) +
-  ggplot2::scale_colour_manual(values = c(Measured = "#A64B00", Imputed = "#236859"),
-                               guide = "none") +
-  ggplot2::labs(x = "Body mass (g)", y = NULL) +
-  ggplot2::theme_minimal()
+
+ggplot2::ggplot(comparison, ggplot2::aes(mass_g, value)) +
+  ggplot2::geom_errorbar(
+    data = interval,
+    ggplot2::aes(y = value, xmin = lower_g, xmax = upper_g),
+    inherit.aes = FALSE, orientation = "y", width = 0.18
+  ) +
+  ggplot2::geom_point(size = 3, colour = "#236859") +
+  ggplot2::scale_x_log10() +
+  ggplot2::labs(x = "Body mass (g, log scale)", y = NULL) +
+  ggplot2::theme_minimal(base_size = 15)
 ```
 
-The imputed value is what the model predicted without seeing that measurement.
-One hidden value lets you check that the workflow runs. To assess accuracy,
-score several held-out measurements using a holdout design that matches what
-you want to predict. See the [validation examples](validation-results.html).
+The interval extends from **`r round(interval$lower_g)` to
+`r format(round(interval$upper_g), big.mark = ",")` g** in this example.
+
+The hidden measurement falls inside this interval. That is one check of
+the workflow. To estimate coverage, count how often the intervals contain
+known values across repeated holdouts. See the
+[validation examples](validation-results.html).
+
+<details>
+<summary>R code for the body-mass plot</summary>
+
+```{r show-plot-code, ref.label="compare-mass", eval=FALSE, echo=TRUE, purl=FALSE}
+```
+
+</details>
 
 ## Next steps
+
+For your own table, put one species per row, use the tree’s tip labels as
+row names, and mark missing measurements with `NA`. Run
+`check_pigauto()` before fitting. If no names match, compare the row names
+with the tree’s tip labels and correct the identifiers first.
 
 If a species is in your tree but absent from the trait table, add a row
 with its tip label and missing trait values to request predictions for it.
 The completed table follows the rows you supplied.
 
-- [Use your own data](gnn-architecture.html#run-and-check-your-own-data), including repeated measurements per species.
+<details>
+<summary>Read and save your own trait table</summary>
+
+Replace the file names with your CSV and Newick files. The CSV should
+have a `species` column with one row per species, plus the numeric
+trait columns you want to impute.
+
+```{r own-files, eval=FALSE}
+my_traits <- read_traits("traits.csv", species_col = "species")
+my_tree <- ape::read.tree("tree.nwk")
+setdiff(rownames(my_traits), my_tree$tip.label)
+check_pigauto(my_traits, my_tree)
+```
+
+An empty mismatch list means every CSV species is present on the tree.
+Once the input check passes and reports gaps, fill them and save the
+completed table with species IDs.
+
+```{r save-own-files, eval=FALSE}
+my_result <- impute(my_traits, my_tree, seed = 42L)
+my_completed <- completed_data(my_result)
+write.csv(data.frame(species = rownames(my_completed), my_completed),
+          "completed-traits.csv", row.names = FALSE)
+```
+
+</details>
+
+- [Use repeated measurements per species](gnn-architecture.html#run-and-check-your-own-data).
 - [Impute several types of traits](mixed-types.html).
 - [Choose a multiple-imputation workflow](multiple-imputation.html) or [visualise your results](visualisation.html).

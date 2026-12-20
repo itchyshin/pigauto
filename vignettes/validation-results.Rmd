@@ -202,7 +202,9 @@ Those fits used different Pigauto revisions.
 
 The comparison below fits both methods at commit
 `7275f725e4f121f426290768144d2942d7e1ae9a`, with the same six predictors
-and the same holdout rows within each design. We selected 52 species
+and the same holdout rows within each design. The predictors were
+acclimation temperature, measurement medium, endpoint, acclimation
+status, life stage and ecotype. We selected 52 species
 with repeated observations using the seeded fold assignment. The
 within-species design hides the first measurement from each species.
 The whole-species design hides all 339 measurements from those same
@@ -258,11 +260,13 @@ and seeds before fitting. Compare the methods on identical held-out rows.
 This code scores one fold. Here `traits` has columns `species` and
 `CTmax`, `tree` contains the matching species, `covariates` is a complete
 row-aligned data frame, and `hidden` contains the integer row indices of
-observed CTmax values to withhold. Fit both methods on the same package version. The benchmark scripts in
-`script/seed_validation_260/` show how to prepare the data, generate both holdouts, check row alignment,
+observed CTmax values to withhold. Fit both methods on the same package
+version. The [benchmark scripts and saved scores](https://github.com/itchyshin/pigauto/tree/main/script/seed_validation_260)
+show how to prepare the data, generate both holdouts, check row alignment,
 time the fits, and score the shared rows.
 
 ```{r ctmax-workflow, eval=FALSE}
+stopifnot(length(hidden) > 0L)
 observed <- traits$CTmax[hidden]
 training <- traits
 training$CTmax[hidden] <- NA_real_
@@ -277,8 +281,7 @@ fit_once <- function(gnn, seed) {
 }
 
 baseline <- fit_once(FALSE, 51000L)
-gnn_runs <- vapply(51001:51003, function(seed) fit_once(TRUE, seed),
-                   numeric(length(hidden)))
+gnn_runs <- do.call(cbind, lapply(51001:51003, function(seed) fit_once(TRUE, seed)))
 stopifnot(all(is.finite(observed)), all(is.finite(baseline)),
           all(is.finite(gnn_runs)))
 gnn_mean <- rowMeans(gnn_runs)

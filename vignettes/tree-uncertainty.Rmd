@@ -48,10 +48,11 @@ provides sets of trees.
 
 pigauto uses the tree or trees you provide. It does not download tree data
 while imputing. For the 100-tree BirdTree sample available through the optional
-`megatrees` package, install the package and request the sample explicitly:
+`megatrees` package, install `megatrees` and its optional download helper
+`piggyback`, then request the sample explicitly.
 
 ```{r birdtree-download, eval = FALSE}
-install.packages("megatrees")
+install.packages(c("megatrees", "piggyback"))
 bird_trees <- megatrees::get_tree_bird_n100()
 ```
 
@@ -210,6 +211,9 @@ df$Mass[target_rows] <- NA_real_
 
 ### Stage 2: predict across the supplied trees
 
+With GNN disabled and one completion per tree, the default
+`draws_method = "mc_dropout"` gives one deterministic point prediction per tree.
+
 ```{r canonical-predict, eval = FALSE}
 mi <- multi_impute_trees(
   df, trees = trees300, share_gnn = share_gnn, gnn = FALSE,
@@ -274,10 +278,12 @@ within each tree. `mi$tree_index` identifies the tree that produced each
 dataset, so group by this field when summarising repeated draws; do not count
 each draw as a separate tree. The draws' spread depends on `draws_method` and
 its sampling assumptions. Treat it as a method-dependent diagnostic. Its use
-as a posterior uncertainty interval has not been validated. In the conformal route, continuous, count, ordinal, and
-proportion traits use the latent-scale standard error when no finite
-conformal score is available. Pigauto converts these draws back to the
-original units. The function help describes other draw details. These
+as a posterior uncertainty interval has not been validated. In the optional
+conformal route, the fallback for continuous, count, ordinal and proportion
+traits depends on the package version. CRAN 0.11.1 uses the original-scale
+prediction uncertainty when a finite conformal score is unavailable. The
+development version uses latent-scale draws and converts them back to the
+original units. See `?multi_impute_trees` for your installed version. These
 illustrative values, not results
 from `trees300`, show how the summary treats different amounts of available
 predictions:
@@ -300,14 +306,22 @@ partly open, the shared GNN component and tree-specific baseline both
 contribute. See `?multi_impute_trees` under "Share-GNN (tree-sharing) mode"
 for details on how the shared fit is reused across trees.
 
-If you need exact per-tree model independence (e.g. for methodological
-comparison), set `share_gnn = FALSE`:
+Use `share_gnn = FALSE` to fit a separate network on each tree. Try two
+trees and a short training run first to check the inputs and runtime.
+This optional example requires the torch runtime.
 
 ```{r opt_out, eval = FALSE}
-mi_slow <- multi_impute_trees(df, trees300, m_per_tree = 1L,
-                               gnn = TRUE, share_gnn = FALSE)
-# Fits a separate GNN on each tree; runtime depends on tree size and hardware.
+separate_fits <- multi_impute_trees(
+  df, trees = trees300[1:2], m_per_tree = 1L,
+  gnn = TRUE, share_gnn = FALSE, epochs = 30L, seed = 2026L
+)
+length(separate_fits$datasets)
 ```
+
+The result contains two completed tables. Expect a warning that two
+completions give an unstable summary of tree sensitivity. For a performance comparison,
+choose a training budget on held-out data and compare the two sharing
+settings on the same trees and gaps.
 
 ## What tree-to-tree spread does not tell you
 
