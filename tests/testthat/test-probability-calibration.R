@@ -75,3 +75,20 @@ test_that("a table without discrete traits is unaffected", {
   res <- pc_fit(d, calibrate_probabilities = TRUE)
   expect_length(res$fit$probability_calibration, 0L)
 })
+
+test_that("multi_impute draws follow the recalibrated probabilities", {
+  d <- pc_data(1, K = 5L)
+  draw_acc <- function(cal) {
+    mi <- suppressMessages(suppressWarnings(multi_impute(
+      d$df, d$tree, m = 10L, gnn = FALSE, seed = 1L, verbose = FALSE,
+      draws_method = "conformal", calibrate_probabilities = cal)))
+    ids <- match(d$miss, rownames(mi$datasets[[1]]))
+    kept <- vapply(mi$datasets, function(x)
+      identical(as.character(x$y[-ids]), as.character(d$df$y[-ids])),
+      logical(1))
+    expect_true(all(kept))
+    mean(vapply(mi$datasets, function(x) mean(as.character(x$y[ids]) == d$truth),
+                numeric(1)))
+  }
+  expect_gt(draw_acc(TRUE), draw_acc(FALSE) + 0.2)
+})
