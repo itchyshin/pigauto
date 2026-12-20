@@ -13,13 +13,18 @@ skip_if_no_pkg_src <- function(...) {
   path
 }
 
-test_that("getting-started Step 6 uses matrix indexing and evaluate() for coverage", {
-  gs <- readLines(skip_if_no_pkg_src("vignettes", "getting-started.Rmd"))
-  text <- paste(gs, collapse = "\n")
-  expect_false(grepl('conformal_lower\\[\\["Mass"\\]\\]', text))
-  expect_true(grepl('conformal_lower\\[,\\s*"Mass"\\]', text))
-  expect_false(grepl("pred\\$conformal_coverage", text))
-  expect_true(grepl("evaluate\\(\\)", text))
+test_that("visualisation uses matrix indexing and evaluate() for coverage", {
+  text <- paste(readLines(skip_if_no_pkg_src("vignettes", "visualisation.Rmd")),
+                collapse = "\n")
+  gs <- paste(readLines(skip_if_no_pkg_src("vignettes", "getting-started.Rmd")),
+              collapse = "\n")
+  for (page in c(text, gs)) {
+    expect_false(grepl('conformal_lower\\[\\["Mass"\\]\\]', page))
+    expect_false(grepl("pred\\$conformal_coverage", page))
+  }
+  expect_match(text, 'conformal_lower[missing_mass, "Mass"]', fixed = TRUE)
+  expect_match(text, 'conformal_upper[missing_mass, "Mass"]', fixed = TRUE)
+  expect_match(text, "evaluate(result$fit)", fixed = TRUE)
 })
 
 test_that("install text identifies the required version and development fallback", {
@@ -30,8 +35,9 @@ test_that("install text identifies the required version and development fallback
     expect_match(text, "0.11.1", fixed = TRUE)
     expect_match(text, 'packageVersion("pigauto")', fixed = TRUE)
     expect_match(text, "itchyshin/pigauto", fixed = TRUE)
-    expect_match(text, "evaluate(fit)", fixed = TRUE)
   }
+  expect_match(gs, 'install.packages("pigauto")', fixed = TRUE)
+  expect_match(rd, "evaluate(fit)", fixed = TRUE)
 })
 
 test_that("phytools-missing warning names an install step", {
@@ -43,28 +49,45 @@ test_that("phytools-missing warning names an install step", {
 
 test_that("docs state the split-conformal clade assumption", {
   rd <- paste(readLines(skip_if_no_pkg_src("README.md")), collapse = "\n")
-  gs <- paste(readLines(skip_if_no_pkg_src("vignettes", "getting-started.Rmd")),
-              collapse = "\n")
+  vis <- paste(readLines(skip_if_no_pkg_src("vignettes", "visualisation.Rmd")),
+               collapse = "\n")
   expect_true(grepl("clade", rd, ignore.case = TRUE))
-  expect_true(grepl("clade", gs, ignore.case = TRUE))
   expect_match(rd, "represent errors at the predicted cells", fixed = TRUE)
   expect_match(rd, "exchangeability", fixed = TRUE)
-  expect_true(grepl("resemble", gs, ignore.case = TRUE))
+  expect_match(vis, "exchangeable", fixed = TRUE)
+  expect_match(vis, "tree position", fixed = TRUE)
 })
 
 test_that("Wave 2 coverage figures are not quoted as a new measurement", {
-  rd <- paste(readLines(skip_if_no_pkg_src("README.md")), collapse = "\n")
-  gs <- paste(readLines(skip_if_no_pkg_src("vignettes", "getting-started.Rmd")),
-              collapse = "\n")
-  blob <- paste(rd, gs, collapse = "\n")
+  # Prose only: plot code contains numbers such as `width = 0.18`.
+  prose <- function(path) {
+    x <- readLines(path)
+    fence <- grepl("^\\s*```", x)
+    x[!fence & cumsum(fence) %% 2L == 0L]
+  }
+  blob <- paste(c(prose(skip_if_no_pkg_src("README.md")),
+                  prose(skip_if_no_pkg_src("vignettes", "getting-started.Rmd")),
+                  prose(skip_if_no_pkg_src("vignettes", "visualisation.Rmd"))),
+                collapse = "\n")
   isolated <- function(fig) {
     grepl(paste0("(^|[^0-9.])", gsub("\\.", "\\\\.", fig), "([^0-9]|$)"), blob)
   }
+  attributed <- grepl("#215", blob) || grepl("Wave 2", blob) ||
+    grepl("07abad3", blob)
   for (fig in c("0.94", "0.88", "0.79", "0.18")) {
-    if (isolated(fig)) {
-      expect_true(grepl("#215", blob) || grepl("Wave 2", blob) ||
-                    grepl("07abad3", blob))
-    }
+    expect_true(!isolated(fig) || attributed, label = paste("figure", fig))
   }
-  succeed()
+})
+
+test_that("large-tree article keeps its runnable Sparse Joint examples", {
+  x <- paste(readLines(skip_if_no_pkg_src("vignettes", "articles",
+                                          "large-tree-imputation.Rmd")),
+             collapse = "\n")
+  for (label in c("sparse-point", "matched-rmse", "large-table",
+                  "read-large-table", "read-large-state")) {
+    expect_match(x, paste0("```{r ", label, ","), fixed = TRUE)
+  }
+  expect_match(x, 'engine = "sparse_joint"', fixed = TRUE)
+  expect_match(x, "qnorm(.975) * predictive_sd", fixed = TRUE)
+  expect_false(grepl("script/plant_sparse", x, fixed = TRUE))
 })

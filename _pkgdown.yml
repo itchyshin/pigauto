@@ -75,49 +75,62 @@ navbar:
     # docs/dev-log/cran-0.11-audit/retirement-manifest.md.
 
 reference:
-  - title: "Start here"
+  - title: "Fill missing traits"
     desc: >
-      Read traits and a tree, inspect the fit-free input check, run the
-      one-call imputation entry points, and extract completed data or the
-      multiple-imputation datasets.
+      Read and check inputs, fill gaps with impute(), and get one completed
+      table with completed_data().
     contents:
       - read_traits
       - read_tree
       - check_pigauto
-      - trait_signal
-      - print.pigauto_check
       - impute
       - completed_data
-      - get_imputed_datasets
-      - plot_missingness
-      - plot.pigauto_result
-      - summary.pigauto_result
-      - print.summary_pigauto_result
 
-  - title: "Downstream fitting and fixed-effect pooling"
+  - title: "Draw completed datasets and analyse them"
     desc: >
-      Pool posterior imputations from multi_impute() for their documented
-      continuous-trait analyses, or use multi_impute_analysis() for one
-      incomplete continuous covariate under MAR with lm, binomial-logit glm,
-      or one-random-intercept lmer. Fixed effects only.
-    contents:
-      - multi_impute_analysis
-      - with_imputations
-      - pool_mi
-
-  - title: "Multiple imputation and prediction sensitivity"
-    desc: >
-      The default multi_impute() route selects posterior draws for eligible
-      continuous-trait input. Conformal, MC-dropout, PMM, and posterior-tree
-      draws remain prediction diagnostics and cannot enter Rubin pooling.
+      Use multi_impute() to generate completed datasets. For eligible analyses,
+      fit the same model to each with with_imputations() and combine fixed
+      effects with pool_mi(). Check the documented scope for each method.
     contents:
       - multi_impute
+      - get_imputed_datasets
+      - with_imputations
+      - pool_mi
+      - multi_impute_analysis
       - multi_impute_trees
 
-  - title: "Pipeline — fine-grained control"
+  - title: "Inspect and report results"
+    contents:
+      - trait_signal
+      - plot_missingness
+      - plot_uncertainty
+      - pigauto_report
+      - plot.pigauto_result
+      - summary.pigauto_result
+      - print.pigauto_check
+      - print.summary_pigauto_result
+      - plot.pigauto_fit
+      - plot.pigauto_pred
+      - plot.pigauto_benchmark
+      - plot_comparison
+      - plot_history_gg
+      - summary.pigauto_fit
+      - calibration_df
+      - confusion_matrix
+
+  - title: "Validate predictions"
+    contents:
+      - cross_validate
+      - compare_methods
+      - simulate_benchmark
+      - simulate_non_bm
+      - evaluate
+      - evaluate_imputation
+
+  - title: "Advanced pipeline controls"
     desc: >
-      Individual steps of the `impute()` pipeline, exposed for
-      benchmarking and custom workflows.
+      Use these functions when you need to run individual steps outside
+      the one-call impute() workflow.
     contents:
       - preprocess_traits
       - build_phylo_graph
@@ -126,49 +139,12 @@ reference:
       - fit_baseline
       - fit_pigauto
       - predict.pigauto_fit
-      - evaluate
-      - evaluate_imputation
 
-  - title: "Active imputation (model-based ranking)"
-    desc: >
-      Model-based BM/label-propagation proxy rankings under their stated
-      assumptions. They are not a demonstrated field-gain or an optimal
-      sampling guarantee.
+  - title: "Specialised helpers"
     contents:
       - suggest_next_observation
-
-  - title: "Covariate data helpers"
-    desc: >
-      Optional helpers for assembling environmental covariate matrices
-      from public data sources. Both are designed to plug into
-      `impute(..., covariates = X)`.
-    contents:
       - pull_gbif_centroids
       - pull_worldclim_per_species
-
-  - title: "Benchmarks and cross-validation"
-    contents:
-      - simulate_benchmark
-      - simulate_non_bm
-      - cross_validate
-      - compare_methods
-
-  - title: "Reporting and plotting"
-    contents:
-      - pigauto_report
-      - plot.pigauto_fit
-      - plot.pigauto_pred
-      - plot.pigauto_result
-      - plot.pigauto_benchmark
-      - plot_comparison
-      - plot_history_gg
-      - plot_uncertainty
-      - summary.pigauto_fit
-      - calibration_df
-      - confusion_matrix
-
-  - title: "I/O helpers"
-    contents:
       - save_pigauto
       - load_pigauto
 

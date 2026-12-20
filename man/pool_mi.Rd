@@ -18,7 +18,7 @@ pool_mi(
 }
 \arguments{
 \item{fits}{A list of model fits of length \code{M >= 2}. Automatic fixed-effect
-adapters are provided for \code{\link[stats:lm]{stats::lm}}, \code{\link[stats:glm]{stats::glm}}, \code{nlme::gls},
+adapters are provided for \href{https://search.r-project.org/R/refmans/stats/html/lm.html}{\code{stats::lm}}, \href{https://search.r-project.org/R/refmans/stats/html/glm.html}{\code{stats::glm}}, \code{nlme::gls},
 \code{nlme::lme}, \code{lme4::merMod}, \code{glmmTMB::glmmTMB}, \code{drmTMB}, and
 \code{gllvmTMB_multi} fits. Other classes implementing \code{coef()} and \code{vcov()}
 also work. The output of \code{\link[=with_imputations]{with_imputations()}} is accepted directly.

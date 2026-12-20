@@ -1,11 +1,9 @@
 #' Impute missing phylogenetic traits (convenience wrapper)
 #'
-#' One-call interface for preprocessing, phylogenetic baseline fitting, and
-#' prediction. The default \code{gnn = FALSE} uses the baseline alone. Set
-#' \code{gnn = TRUE} to also train a GNN and calibrate its contribution.
-#' For fine-grained control, use the
-#' individual functions (\code{\link{preprocess_traits}},
-#' \code{\link{fit_baseline}}, \code{\link{fit_pigauto}}, etc.) directly.
+#' Fill missing values in a trait table using a phylogenetic tree. Start with
+#' \code{impute(traits, tree)}, then call \code{\link{completed_data}} for the
+#' completed table. The default uses the phylogenetic baseline. Set
+#' \code{gnn = TRUE} to train the optional neural network.
 #'
 #' A single completed data set is useful for point prediction, but analysing
 #' it as if its imputed values were observed ignores imputation uncertainty and
@@ -69,16 +67,15 @@
 #'   validation/test evaluation (default \code{0.25}). Must be in
 #'   \code{[0, 1)}. \code{0} adds no extra missingness (no val/test
 #'   hold-out).
-#' @param n_imputations integer. Number of stochastic prediction-diagnostic
-#'   draws (default \code{1}). Must be a positive integer. With multiple
-#'   draws, prediction adds independent Gaussian perturbations per latent cell
-#'   using the selected baseline SD; GNN dropout also varies across runs when
-#'   \code{gnn = TRUE}. \code{pool_method} combines decoded draws for the
-#'   returned point prediction: `completed` is one data frame, not a list
-#'   of completed datasets. Despite this legacy argument name, these are
-#'   not joint phylogenetic posterior draws or validated imputations for
-#'   downstream inference. See \code{\link{multi_impute}} and the multiple-
-#'   imputation article for the separate workflows and their limits.
+#' @param n_imputations Positive integer giving the number of prediction
+#'   diagnostic draws (default \code{1}). With multiple draws, the Classic
+#'   predictor perturbs each latent cell independently using its baseline SD.
+#'   GNN dropout also varies across runs when \code{gnn = TRUE}. The
+#'   \code{pool_method} combines the decoded draws into one completed table.
+#'   Where available, inspect the diagnostic draws in
+#'   \code{prediction$imputed_datasets}. For several completed datasets,
+#'   use \code{\link{multi_impute}} and set \code{m}. Check whether the
+#'   chosen method supports your downstream analysis.
 #' @param covariates data.frame or matrix of environmental covariates
 #'   (fully observed — no NAs).  Covariates are conditioners: they inform
 #'   imputation but are not themselves imputed.  Numeric/integer columns are

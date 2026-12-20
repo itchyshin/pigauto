@@ -327,7 +327,7 @@ included in the fit, not necessarily a successful fill. A marked
 cell can remain \code{NA} if no prediction was available. When
 \code{species_col} is supplied, its column is excluded.}
 \item{\code{fit}}{The underlying \code{\link[=fit_pigauto]{pigauto_fit}}
-object, retained for diagnostics and calls to \code{\link[=predict]{predict()}} on the
+object, retained for diagnostics and calls to \code{\link[=predict.pigauto_fit]{predict()}} on the
 fitted data. New-species prediction is not implemented.}
 \item{\code{data}}{The \code{\link[=preprocess_traits]{pigauto_data}} object.}
 \item{\code{tree}}{The input phylogeny.}
@@ -366,8 +366,8 @@ Not for downstream inference: it ignores parameter uncertainty.}
 The print method returns \code{x} invisibly.
 }
 \description{
-Run pigauto's full imputation pipeline and return \code{M} stochastic
-completions of the trait matrix instead of a single point estimate.
+Draw several plausible values for each missing measurement and return \code{M} stochastic
+completed trait tables in \code{$datasets}.
 The conformal-width and mc_dropout draws returned here are experimental
 prediction diagnostics. The mc_dropout route uses independent Gaussian
 perturbations per latent cell, scaled by selected baseline SD, and adds GNN

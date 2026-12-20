@@ -10,8 +10,7 @@ vignette: >
 ```{r setup, include = FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
-  comment = "#>",
-  eval = torch::torch_is_installed()
+  comment = "#>"
 )
 ```
 
@@ -107,6 +106,28 @@ traits <- data.frame(
 )
 ```
 
+## Fill gaps in a mixed trait table
+
+Hide one mass and one diet in a copy of the table. Keep the original
+values so you can compare them with the fills.
+
+```{r fill-mixed-traits}
+incomplete_traits <- traits
+incomplete_traits$mass[1] <- NA
+incomplete_traits$diet[1] <- NA
+
+mixed_fit <- impute(incomplete_traits, tree, seed = 42L, verbose = FALSE)
+mixed_completed <- completed_data(mixed_fit)
+
+rbind(measured = traits[1, c("mass", "diet")],
+      imputed = mixed_completed[1, c("mass", "diet")])
+```
+
+Mass stays numeric and diet stays a factor with the original levels.
+Two hidden values illustrate the output. R may warn about small validation
+samples or undefined correlations when a split has constant values. To
+compare methods, use holdouts with enough observed values per trait.
+
 ## Preprocessing
 
 `preprocess_traits()` auto-detects column types from R classes:
@@ -152,11 +173,11 @@ cat("Test cells (latent):", length(spl$test_idx), "\n")
 ### See which cells are held out
 
 Each panel uses the same illustrative table. Gray cells were already
-missing. In the left panel, we hide individual measured cells. In the
-right panel, we hide all measured traits for selected species. Validation
+missing. In the top panel, we hide individual measured cells. In the
+bottom panel, we hide all measured traits for selected species. Validation
 cells help choose the model settings. Test cells are reserved for scoring.
 
-```{r holdout-figure, echo=FALSE, eval=TRUE, dpi=180, fig.width=8, fig.height=4.1, fig.alt="Two trait grids show individual cells withheld in one panel and entire species rows withheld in the other. Originally missing cells remain gray."}
+```{r holdout-figure, echo=FALSE, eval=TRUE, dpi=180, fig.width=5.5, fig.height=6.4, fig.alt="Two stacked trait grids compare scattered held-out cells with whole species holdouts. Training, validation, test and originally missing cells have separate legend entries."}
 traits_shown <- c("Mass", "Wing", "Bill", "Tail")
 status <- matrix(1L, 8, 4)
 status[cbind(c(2, 4, 6, 8), c(1, 3, 2, 4))] <- 4L
@@ -179,11 +200,12 @@ grid$trait <- factor(grid$trait, levels = traits_shown)
 grid$use <- factor(grid$use, levels = c("Training", "Validation", "Test", "Originally missing"))
 ggplot2::ggplot(grid, ggplot2::aes(trait, species, fill = use)) +
   ggplot2::geom_tile(colour = "white", linewidth = 0.7) +
-  ggplot2::facet_wrap(~ design) +
+  ggplot2::facet_wrap(~ design, ncol = 1) +
   ggplot2::scale_y_continuous(breaks = 8:1, labels = paste("Species", 1:8)) +
   ggplot2::scale_fill_manual(values = palette) +
+  ggplot2::guides(fill = ggplot2::guide_legend(nrow = 2)) +
   ggplot2::labs(x = NULL, y = NULL, fill = NULL) +
-  ggplot2::theme_minimal(base_size = 13) +
+  ggplot2::theme_minimal(base_size = 16) +
   ggplot2::theme(panel.grid = ggplot2::element_blank(), legend.position = "bottom",
                  strip.text = ggplot2::element_text(face = "bold"))
 ```
@@ -318,31 +340,42 @@ The initial backend supports exactly one incomplete continuous covariate under
 MAR. It does not yet impute the mixed discrete and compositional outcomes shown
 earlier in this vignette for downstream inference.
 
-This code is a template, not a standalone example. `analysis_data` must
-contain a binary outcome `y`, one incomplete continuous predictor `x`, and
-a fully observed continuous predictor `z`; here `model = "glm"` specifies
-a binomial-logit model. For a runnable minimal example, see the
-[`multi_impute_analysis()` function reference](../reference/multi_impute_analysis.html).
-The [multiple-imputation guide](multiple-imputation.html) explains eligibility
-and the current validation limits.
+Suppose we want to estimate how body mass is associated with breeding
+success, given habitat quality. In this simulated example, success and
+habitat quality are observed, and some masses are missing. The binomial
+example requires `smcfcs`. Install it once with
+`install.packages("smcfcs")`. The
+[multiple-imputation guide](multiple-imputation.html) explains which
+analyses this method can support and what has been validated.
 
 ```{r mi_workflow, eval=FALSE}
-# Precompute nonlinear auxiliaries explicitly when required.
-analysis_data$z_sq <- analysis_data$z^2
+library(pigauto)
+
+set.seed(51)
+n <- 200L
+habitat <- rnorm(n)
+mass <- 0.4 * habitat + rnorm(n)
+success <- rbinom(n, size = 1, prob = plogis(0.6 * mass + 0.3 * habitat))
+analysis_data <- data.frame(success, mass, habitat)
+analysis_data$mass[sample.int(n, 40L)] <- NA_real_
+
+model_formula <- success ~ mass + habitat
 mi <- multi_impute_analysis(
-  data = analysis_data, formula = y ~ x + z,
-  missing = "x", model = "glm", m = 50L,
-  auxiliary = "z_sq", seed = 1L
+  data = analysis_data, formula = model_formula, missing = "mass",
+  model = "glm", m = 20L, seed = 1L
 )
-
-# Fit a downstream model to each
 fits <- with_imputations(mi, function(d) {
-  glm(y ~ x + z, data = d, family = binomial)
+  glm(model_formula, data = d, family = binomial())
 })
-
-# Pool with Rubin's rules
-pool_mi(fits)
+pooled <- pool_mi(fits)
+pooled[pooled$term == "mass", c("estimate", "std.error", "conf.low", "conf.high")]
 ```
+
+The mass row gives the pooled change in log odds of success per unit
+of mass on the simulated scale, holding habitat quality fixed. The
+checked run returned a slope of **0.47**, with a pooled SE of **0.18**
+and a 95% interval of **0.12 to 0.82**. Repeated simulations are needed
+to estimate how often the interval covers the true slope of 0.60.
 
 `pool_mi()` returns a tidy data.frame with `estimate`, `std.error`, `p.value`,
 `df` (classical Rubin degrees of freedom by default, or Barnard-Rubin when

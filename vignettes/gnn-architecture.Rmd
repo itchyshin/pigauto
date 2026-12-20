@@ -21,43 +21,20 @@ knitr::opts_chunk$set(
 ```
 
 
-This article answers a practical question: what happens between
-`impute(traits, tree, covariates = covariates)` and the returned
-`pigauto_result`? It follows the data through the phylogenetic baseline,
-the optional graph neural network (GNN), calibration, and uncertainty
-summaries. It keeps the mathematical detail while explaining which choices
-depend on the input and which claims are supported by current evidence.
+Would a graph neural network (GNN) improve predictions for your traits?
+Start with the phylogenetic baseline, then
+[compare it with the GNN on the same held-out measurements](#run-and-check-your-own-data).
+The GNN is off by default.
 
-Here, calibration means using observed values held out for validation to choose,
-separately for each trait, how much its prediction uses the phylogenetic baseline,
-the optional GNN, and an optional mean prediction. Any direct covariate effect is
-added separately; it is not part of these weights. The weights reflect held-out
-performance; they do not guarantee accuracy for missing values.
+The phylogenetic baseline borrows information from observed relatives.
+When you enable the GNN, it learns how to combine information across
+species. Calibration uses held-out measurements to choose weights for
+the baseline, the GNN and, where used, the mean prediction. A direct
+covariate effect can contribute separately.
 
-The default is `gnn = FALSE`. With the GNN enabled, pigauto selects a Torch
-device automatically. If the Apple Metal backend reports errors, set
+If Torch reports an Apple Metal error, set
 `options(pigauto.device = "cpu")` before fitting or predicting. Set
 `options(pigauto.device = "auto")` to restore automatic selection.
-
-In a bounded study, a fitted model predicted
-held-out values better than a same-fit version with its neural contribution
-removed, in two repeated-observation scenarios with environmental covariates.
-In that comparison, the neural weight moved to the Brownian component; the
-fitted mean weight and covariate effect stayed fixed. This tests the neural
-contribution within those fitted models. It does not compare separately
-refitted `gnn = TRUE` and `gnn = FALSE` models or establish a general
-improvement. See the [validation results and limits](validation-results.html)
-for the tested settings. With
-those limits in mind, you can decide whether to test the optional GNN on
-your data.
-
-A phylogeny represents evolutionary relationships and branch lengths.
-Brownian motion (BM) is a model in which a trait changes gradually and
-randomly along those branches. A graph neural network (GNN) lets each
-species combine information from other species. It learns how much to use
-each species. Before that learned weighting, a starting bias favors
-shorter evolutionary distances. The equations remain available below for
-readers who want the implementation detail.
 
 ## A biologist's route through this article
 
@@ -78,7 +55,8 @@ proper roles.
    for how pigauto handles different measurements.
 2. **Start with a phylogenetic baseline prediction.** pigauto selects a
    method based on the trait types and available methods. For numeric traits,
-   Brownian motion uses observed values and evolutionary relationships.
+   Brownian motion models random changes along the tree branches and
+   uses observed values to predict missing traits.
    For binary and categorical traits, label propagation borrows information
    from observed relatives. When supported, a joint model also uses
    relationships among traits. You usually do not need to choose these routes
@@ -148,8 +126,8 @@ before treating the table as complete. If you inspect
 `result$prediction$se`, remember that this field does not have one meaning
 across all traits and routes: for binary and categorical traits it is
 an uncertainty score, not a standard error for Rubin's rules. See the
-[uncertainty guide below](#uncertainty-quantification). For the full held-out
-comparison and setup, follow [Getting started](getting-started.html).
+[uncertainty guide below](#uncertainty-quantification). The paired
+holdout example below compares Classic and the GNN on the same test folds.
 
 For a paired baseline-versus-GNN comparison, `cross_validate()` divides the
 observed values into groups called *folds*. In each iteration, it reserves one
@@ -168,17 +146,31 @@ Read each metric returned by `cross_validate()` in its own direction: lower
 RMSE, MAE, or Brier score is better; higher accuracy or correlation is better.
 Compositional distance is reported by `evaluate_imputation()` for
 multi-proportion traits, not by this cross-validation summary.
-For `coverage_95`, compare the estimate with the intended coverage level
-rather than simply looking for a larger value. The `sd` columns describe
+In the summary, `coverage_95` measures coverage of the model-based
+intervals on the encoded scale. Coverage for the conformal bounds shown
+in Getting Started is stored separately in `cv_baseline$conformal_coverage`
+and `cv_gnn$conformal_coverage`.
+Read either coverage measure alongside its target, sample size and
+interval width. The `sd` columns describe
 variation across folds and, when multiple seeds are used, across seeds in
 this run. They do not measure uncertainty about a biological effect.
-Compare rows with the same trait and metric:
+Compare rows with the same trait and metric. To try the workflow before
+using your own data, use body mass and wing length from the bundled
+300-bird dataset. To install the separate runtime needed for GNN training, run
+`torch::install_torch()` once in R.
 
 ```r
-pd <- preprocess_traits(traits, tree)
-cv_baseline <- cross_validate(pd, tree, k = 5L, seeds = 1L,
+library(pigauto)
+data(avonet300, tree300)
+
+bird_traits <- avonet300[c("Mass", "Wing.Length")]
+rownames(bird_traits) <- avonet300$Species_Key
+bird_tree <- tree300
+
+pd <- preprocess_traits(bird_traits, bird_tree)
+cv_baseline <- cross_validate(pd, bird_tree, k = 5L, seeds = 1L,
                               epochs = 100L, gnn = FALSE, verbose = FALSE)
-cv_gnn <- cross_validate(pd, tree, k = 5L, seeds = 1L,
+cv_gnn <- cross_validate(pd, bird_tree, k = 5L, seeds = 1L,
                          epochs = 100L, gnn = TRUE, verbose = FALSE)
 
 keys <- c("trait", "type", "metric")
@@ -187,8 +179,18 @@ comparison <- merge(
   cv_gnn$summary[, c(keys, "mean", "sd")],
   by = keys, suffixes = c("_baseline", "_gnn")
 )
-comparison
+comparison[comparison$metric == "rmse",
+           c("trait", "mean_baseline", "mean_gnn")]
 ```
+
+In the checked CPU run, mean body-mass RMSE was 0.405 with either
+method. Mean wing-length RMSE was 0.429 with the baseline and 0.427
+with the GNN. These are scores on the model’s transformed scale.
+The folds hide scattered cells and reuse the trait encoding prepared from
+the full data. This checks isolated gaps. To assess predictions for species
+with no measurements, withhold whole species as in the CTmax comparison.
+The results were close enough that this example gives little reason
+to train the network for these data and this holdout.
 
 This small example fits ten models in total (five folds and two options),
 with a maximum of 100 training epochs to check the workflow; training may stop
@@ -198,7 +200,8 @@ training limit, and will take longer. The same folds make the
 comparison paired; they do not guarantee accuracy for values that are missing. See [`cross_validate()`](https://itchyshin.github.io/pigauto/reference/cross_validate.html) for
 arguments and returned metrics.
 
-If you choose to try the optional GNN on your own data, request it explicitly:
+To try the optional GNN, use your own incomplete `traits` table and matching
+`tree` from the earlier setup:
 
 ```r
 result_gnn <- impute(traits, tree, gnn = TRUE)

@@ -37,19 +37,43 @@
       if (label) anchor.setAttribute("aria-label", "Link to " + label);
     });
 
-    // Keep the type comparison tables in predict.pigauto_fit readable on
-    // narrow screens. The roxygen HTML tables are intentionally semantic
-    // tables; add only the responsive container used by the shared cue code.
-    ["pooling-decoded-draws", "what-se-means-per-trait-type"].forEach(function (id) {
-      var heading = document.getElementById(id);
-      var section = heading && heading.closest(".section");
-      var table = section && section.querySelector("table");
-      if (!table || table.parentElement.classList.contains("table-responsive")) return;
+    // Preserve semantic tables and give wide tables a scrollable container.
+    document.querySelectorAll("main table").forEach(function (table) {
+      if (table.closest(".table-responsive")) return;
       var wrapper = document.createElement("div");
       wrapper.className = "table-responsive";
       table.parentNode.insertBefore(wrapper, table);
       wrapper.appendChild(table);
     });
+
+    // pkgdown reports clipboard feedback through a transient tooltip title.
+    // Announce that same result without moving focus off the copy button.
+    if (main && window.MutationObserver) {
+      var copyStatus = document.createElement("div");
+      copyStatus.className = "visually-hidden";
+      copyStatus.setAttribute("role", "status");
+      main.appendChild(copyStatus);
+      var copyStatusTimer;
+      var copyObserver = new MutationObserver(function (changes) {
+        changes.forEach(function (change) {
+          if (!change.target.matches(".btn-copy-ex")) return;
+          var message = change.oldValue;
+          if (message !== "Copied!" &&
+              message !== "Press Ctrl+C or Command+C to copy") return;
+          copyStatus.textContent = "";
+          window.clearTimeout(copyStatusTimer);
+          copyStatusTimer = window.setTimeout(function () {
+            copyStatus.textContent = message;
+          }, 60);
+        });
+      });
+      copyObserver.observe(main, {
+        subtree: true,
+        attributes: true,
+        attributeOldValue: true,
+        attributeFilter: ["data-bs-original-title"]
+      });
+    }
 
     var cueNumber = 0;
     function updateScrollCues() {

@@ -1,7 +1,7 @@
 #' Generate experimental stochastic completion datasets
 #'
-#' Run pigauto's full imputation pipeline and return `M` stochastic
-#' completions of the trait matrix instead of a single point estimate.
+#' Draw several plausible values for each missing measurement and return `M` stochastic
+#' completed trait tables in `$datasets`.
 #' The conformal-width and mc_dropout draws returned here are experimental
 #' prediction diagnostics. The mc_dropout route uses independent Gaussian
 #' perturbations per latent cell, scaled by selected baseline SD, and adds GNN
@@ -324,7 +324,7 @@
 #'       cell can remain `NA` if no prediction was available. When
 #'       `species_col` is supplied, its column is excluded.}
 #'     \item{`fit`}{The underlying [`pigauto_fit`][fit_pigauto()]
-#'       object, retained for diagnostics and calls to [predict()] on the
+#'       object, retained for diagnostics and calls to [predict()][predict.pigauto_fit] on the
 #'       fitted data. New-species prediction is not implemented.}
 #'     \item{`data`}{The [`pigauto_data`][preprocess_traits()] object.}
 #'     \item{`tree`}{The input phylogeny.}

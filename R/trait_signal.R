@@ -19,10 +19,10 @@
 #'   return an NA estimate. Check warnings and boundary estimates before use.
 #' @details
 #' Install the optional phylolm package to run this diagnostic. For continuous
-#' measurements, [phylolm::phylolm()] estimates Pagel's lambda by maximum
+#' measurements, \href{https://search.r-project.org/CRAN/refmans/phylolm/html/phylolm.html}{\code{phylolm::phylolm()}} estimates Pagel's lambda by maximum
 #' likelihood. Near zero indicates little phylogenetic covariance and one
 #' corresponds to Brownian covariance. For binary traits,
-#' [phylolm::phyloglm()] uses penalized phylogenetic logistic regression.
+#' \href{https://search.r-project.org/CRAN/refmans/phylolm/html/phyloglm.html}{\code{phylolm::phyloglm()}} uses penalized phylogenetic logistic regression.
 #' A smaller alpha means slower loss of resemblance with evolutionary distance.
 #' Alpha depends on the tree's branch-length units. Compare binary estimates
 #' only on a common time scale.

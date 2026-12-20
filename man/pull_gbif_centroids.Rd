@@ -64,8 +64,8 @@ to a writable directory to reuse stored results; the example below uses
 \code{"script/data-cache/gbif"}.
 
 For each species: resolve taxon via
-\code{\link[rgbif]{name_backbone}}, fetch up to
-\code{occurrence_limit} records via \code{\link[rgbif]{occ_search}}
+\href{https://search.r-project.org/CRAN/refmans/rgbif/html/name_backbone.html}{\code{name_backbone}}, fetch up to
+\code{occurrence_limit} records via \href{https://search.r-project.org/CRAN/refmans/rgbif/html/occ_search.html}{\code{occ_search}}
 (paginated at 300 per GBIF call), filter out records with
 \code{hasGeospatialIssues = TRUE} and \code{basisOfRecord} in
 \code{c("FOSSIL_SPECIMEN", "LIVING_SPECIMEN")}, drop

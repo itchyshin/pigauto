@@ -15,21 +15,47 @@ knitr::opts_chunk$set(
 )
 ```
 
-This article shows how to carry imputation uncertainty into a downstream
-model: impute the missing cells `m` times, fit the same model to each
-completed dataset, and combine the fits. The code examples are not run during
-site builds because posterior sampling can take several minutes. A successful
-site build therefore does not verify that these examples run.
+How much do missing measurements matter for the result you want to report?
+Choose the example that answers your question.
 
-> **Read this before using pooled estimates.** The posterior route is
-> implemented for a narrow set of analyses, but the registered validation
-> found no supported result in 44 tested inferential rows: 12 failed and 32
-> were indeterminate (the simulations were too imprecise to decide whether
-> their criteria were met). These rows include complete-data controls and cover
-> only the frozen simulation settings. Within that total, five of eight
-> posterior slope regimes failed and three were indeterminate. Software
-> eligibility is not evidence that an analysis is validated. See the
-> [registered inferential results](validation-results.html#inferential-results).
+- [A missing measurement](#predict-one-missing-bird-body-mass).
+  Draw plausible values for one bird's body mass and summarize their range.
+- [A regression coefficient](#fit-and-pool).
+  Fit the same model to each completed dataset, then combine the coefficient
+  estimates and their uncertainties with Rubin's rules where the method
+  and analysis are eligible.
+
+The Classic posterior examples were checked with Pigauto 0.11.1.
+Follow [Getting Started](getting-started.html#install-pigauto) to install
+Pigauto. Copy the examples into R to run the sampler.
+
+Both functions use Classic by default.
+
+- **One completed table.** `impute(traits, tree)` fills gaps and returns
+  prediction summaries where supported.
+- **Several completed tables.** `multi_impute(traits, tree)` uses
+  `draws_method = "auto"`, which selects posterior MCMC for eligible
+  continuous data. Set `m` to choose how many completed tables to return.
+  See [Choose a route](#choose-a-route) for other inputs.
+
+[Sparse Joint](large-tree-imputation.html) uses a separate GitHub
+prerelease. Choose `engine = "sparse_joint"` explicitly for supported large
+trees. On the linked archive, `impute()` uses analytic REML for point
+predictions, while the posterior example in `multi_impute()` fits a
+separate MCMC model.
+
+<details id="pooling-validation">
+<summary>What has been validated for pooled inference?</summary>
+
+The posterior route accepts a limited set of analyses. None of the 44
+registered inferential rows established support under the tested criteria.
+Twelve failed and 32 were too imprecise to classify. These rows include
+complete-data controls. Among the eight posterior slope regimes, five
+failed and three were too imprecise to classify. Check the
+[registered inferential results](validation-results.html#inferential-results)
+before choosing a workflow for your analysis.
+
+</details>
 
 ## What to score
 
@@ -38,8 +64,7 @@ prediction, hide known values before fitting and compare `pooled_point` with
 the held-out truth using an appropriate metric, such as RMSE or correlation
 for continuous traits. A single completed dataset also contains draw-to-draw
 variation, so its point error combines prediction error and that variation.
-A lower error for `pooled_point` is not cheating; it evaluates a different
-target. For uncertainty, assess the predictive distribution using coverage and
+Use `pooled_point` to evaluate the model’s point prediction. For uncertainty, assess the predictive distribution using coverage and
 width or a proper distributional score on held-out values. For downstream
 inference, assess the estimand and its interval across replicated datasets;
 point accuracy alone cannot establish valid inference.
@@ -76,7 +101,9 @@ bird_traits[bird_row, , drop = FALSE]
 
 Fit the two traits together so the posterior model can use the recorded
 wing length when drawing the missing mass. The model uses log mass and
-log wing length. Check sampler convergence before reading the results.
+log wing length. This call runs four sampler chains and can take several
+minutes. Check sampler convergence before reading the results. If the
+check stops, inspect `bird_mi$posterior$diagnostics` before using the draws.
 
 ```{r bird-mass-fit}
 bird_mi <- multi_impute(
@@ -109,19 +136,26 @@ mean on the log scale. The SD and interval describe variation in grams
 across all retained draws.
 
 Take the same cell from each completed table to see the 500 returned
-draws. The orange line marks the hidden measurement.
+draws. The figure shows the checked run described above. The orange line
+marks the hidden measurement, and the outer ticks bracket the full histogram.
 
 ```{r bird-mass-draws}
 mass_draws_g <- vapply(
   bird_mi$datasets, function(completed) completed$Mass[bird_row], numeric(1)
 )
-hist(mass_draws_g, breaks = 25, col = "lightblue", border = "white",
+mass_hist <- hist(mass_draws_g, breaks = 25, plot = FALSE)
+mass_ticks <- pretty(range(mass_hist$breaks, measured_g), n = 5)
+plot(mass_hist, xlim = range(mass_ticks), xaxt = "n",
+     col = "lightblue", border = "white",
      main = "Predictive draws for Nothoprocta pentlandii",
-     xlab = "Body mass (g)")
+     xlab = "Body mass (g)", ylab = "Number of draws")
+axis(1, at = mass_ticks, labels = format(mass_ticks, big.mark = ",", trim = TRUE))
 abline(v = measured_g, col = "darkorange3", lwd = 2)
 ```
 
 ![Histogram of 500 predictive draws for bird body mass. An orange line marks the hidden measurement of 300.7 grams.](figures/bird-mass-predictive-draws.png)
+
+[Open the full-size body-mass histogram](figures/bird-mass-predictive-draws.png).
 
 To compare with the mass-only fit, rerun the fit and summaries with
 `bird_traits["Mass"]` as the input. At the same commit its interval was
@@ -182,13 +216,13 @@ The registered validation did not establish reliable downstream inference
 for either route in the tested settings. These are different workflows with
 different requirements.
 
-`multi_impute()` offers three ways to draw the missing cells. The default,
-`draws_method = "auto"`, uses `"posterior"` when the trait types and supplied
-arguments fit that method (below). If they do not, it stops with the reason;
-it does not substitute prediction diagnostics for requested MI. Select
-`"conformal"` or `"mc_dropout"` explicitly only for diagnostic work. Inputs
-with no missing cells or fewer than two observed values for a trait also
-produce an error.
+Choose a draw method explicitly in your code. On CRAN Pigauto 0.11.1,
+`"auto"` can fall back to conformal diagnostic draws for inputs that
+cannot use the posterior route. On the development build documented in
+this site's Reference, `"auto"` reports which posterior input condition
+failed and stops. In either case, choose `"posterior"` explicitly for
+the examples below. Inputs with no missing cells or too few observed
+values for a trait can also cause an error.
 
 | `draws_method` | What these draws provide | Can the software fit and combine them? |
 |---|---|---|
@@ -197,10 +231,10 @@ produce an error.
 | `"mc_dropout"` | Show spread around point predictions for exploration; not for downstream inference | No; `with_imputations()` rejects these draws |
 
 The conformal and MC-dropout draws perturb each missing cell around a point
-prediction. They do not draw the cells jointly from their distribution given
-the observed data. In the conformal route, continuous, count, ordinal, and
-proportion traits use the latent-scale standard error when no finite
-conformal score is available. Pigauto converts these draws back to the
+prediction independently. For continuous, count, ordinal, and
+proportion traits, the development build uses the latent-scale standard
+error when no finite conformal score is available. For an older
+installation, see its installed `?multi_impute` for the fallback. Pigauto converts these draws back to the
 original units. In a simulation of a
 phylogenetic regression slope (16 regimes: two traits,
 n = 300 or 1000, Pagel's lambda 1 or 0.5, random or
@@ -214,9 +248,9 @@ draws.
 
 This applies to the draws, not to the per-cell conformal intervals that
 `impute()` reports. Those intervals summarise uncertainty about a single
-imputed value and were close to 95% coverage in simulation (0.954 to 0.971,
-GNN off, random missingness), but coverage can fall below 95% at small n
-(about 100 species) and when missingness is clustered in clades.
+imputed value. Coverage can fall below 95% for small trees or when gaps
+cluster in clades. See [Validation Results](validation-results.html) for
+coverage across the tested scenarios.
 
 `draws_method = "posterior"` fits a Bayesian multivariate phylogenetic mixed
 model and samples each completed dataset from the posterior predictive
@@ -318,22 +352,21 @@ suitable imputation model and analysis; the validation limits above apply.
 
 ### Repeated observations within species
 
-With `species_col`, `impute()` predicts records using species summaries and,
-where enabled, observation-level covariate refinement. The species-summary
-SE does not include within-species variation or uncertainty in the estimated
-species mean. Numeric `prediction$se`, all `prediction$se_latent` entries,
-and baseline `evaluation$coverage_95` are therefore `NA`. This applies even
-to species with no observed value of a trait. Binary and categorical
-probability-based uncertainty scores are retained. Conformal bounds and
-`evaluate(result$fit)` remain prediction diagnostics; good average coverage
-does not establish coverage in each species or research group.
+With repeated records, a species-level predictive SD does not measure
+uncertainty in an individual record. In CRAN 0.11.1, the numeric
+`prediction$se` and `prediction$se_latent` fields can contain species-level
+values repeated across rows. In the development build documented in this
+site’s Reference, those numeric entries and the model-based
+`evaluation$coverage_95` are `NA` for repeated records. Binary and categorical
+probability-based uncertainty scores are retained.
 
-The posterior sampler in `multi_impute()` does **not** support repeated
-observations or user covariates. `draws_method = "auto"` now stops for these
-inputs. Explicit conformal or MC-dropout draws cannot be pooled, and
-increasing their number does not repair the missing uncertainty components.
-Conformal diagnostic draws also stop if a required numeric conformal score
-is unavailable, rather than substituting a zero observation-level scale.
+The Classic posterior sampler does not support repeated observations or
+user covariates. With those inputs, CRAN 0.11.1 can select conformal
+diagnostic draws under `draws_method = "auto"`. The development build
+asks you to choose a diagnostic method explicitly and stops if a required
+conformal score is unavailable for repeated records. These draws are for
+prediction diagnostics. Use a model for record-level uncertainty when
+you need to analyse the completed data.
 
 For inference on record-level data, use a model that represents the
 observation hierarchy, covariates, and phylogenetic dependence required by
@@ -417,10 +450,9 @@ Install either separately before running its example: use
 `remotes::install_github("itchyshin/gllvmTMB")` for the latent-variable model.
 Other external model packages used below also need to be installed separately.
 
-The examples below show how each model class is fitted and how its fixed
-effects are extracted. The registered posterior tests did not establish
-calibrated inference: five of eight slope regimes failed and three were
-indeterminate. The documented software route is limited to analyses linear
+The examples below show how to fit each model and extract its fixed
+effects. Read the [validation limits](#pooling-validation) before using
+these examples for inference. The documented software route is limited to analyses linear
 in the imputed continuous traits on the scale where they were imputed,
 using variables among those traits. Check which traits `log_transform`
 transformed before fitting `log(...)`. The joined diet variable,
@@ -450,10 +482,54 @@ fits <- with_imputations(mi, function(d) {
             correlation = ape::corBrownian(phy = tree300, form = ~species),
             method = "ML")
 })
-pool_mi(fits)
+pooled <- as.data.frame(pool_mi(fits))
+slope <- pooled[pooled$term == "log(Mass)", ]
+slope[c("estimate", "std.error", "conf.low", "conf.high")]
 ```
 
+The pooled slope of log wing length on log body mass is **0.360**.
+Its standard error is **0.011**, and its nominal 95% interval runs from
+**0.338 to 0.382**. The green points below show one slope estimate per
+completed table. The orange point and line show the pooled estimate and
+its interval. Follow the [validation limits](#pooling-validation) before
+using this workflow to draw a biological conclusion.
+
+![Slope estimates from 20 completed tables. The pooled slope and its uncertainty interval appear on a separate bottom row.](figures/bird-mass-pooled-slope.png)
+
+[Open the full-size pooled slope plot](figures/bird-mass-pooled-slope.png).
+
+<details>
+<summary>R code for the pooled slope plot</summary>
+
+```{r gls-slope-figure}
+slopes <- data.frame(
+  completion = seq_along(fits),
+  estimate = vapply(fits, function(fit) coef(fit)[["log(Mass)"]], numeric(1))
+)
+
+ggplot2::ggplot(slopes, ggplot2::aes(estimate, completion)) +
+  ggplot2::geom_point(colour = "#236859", size = 2.5) +
+  ggplot2::geom_pointrange(
+    data = slope, inherit.aes = FALSE,
+    ggplot2::aes(x = estimate, y = -2, xmin = conf.low, xmax = conf.high),
+    orientation = "y", colour = "#9d3826", size = 0.85
+  ) +
+  ggplot2::scale_y_continuous(
+    breaks = c(-2, 1, 5, 10, 15, 20),
+    labels = c("Pooled", "1", "5", "10", "15", "20")
+  ) +
+  ggplot2::labs(x = "Slope of log wing length on log body mass",
+                y = "Completed table") +
+  ggplot2::theme_minimal(base_size = 15) +
+  ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
+```
+
+</details>
+
 ### Compatibility example: mixed models (lme4 and glmmTMB)
+
+Install the optional packages with `install.packages(c("lme4", "glmmTMB"))`
+to run both fits.
 
 These examples add a diet effect after imputation. Diet is not part of the
 posterior imputation model, so these fits are outside its documented
@@ -498,6 +574,8 @@ the random-intercept variance is poorly estimated.)
 
 ### Compatibility example: location-scale model (drmTMB)
 
+See the [drmTMB package site](https://itchyshin.github.io/drmTMB/) for installation.
+
 This model estimates how residual spread changes with body mass, while the
 imputation model assumes constant residual variance. This example demonstrates
 software compatibility and falls outside the documented posterior-inference
@@ -521,14 +599,12 @@ pool_mi(fits_drm)
 
 ### Compatibility example: latent-variable model (gllvmTMB)
 
-This joint latent-variable model demonstrates software compatibility and
-falls outside the documented posterior-inference conditions. `pool_mi()`
-below combines its fixed trait means; it does not pool latent loadings or
-variance components.
+See the [gllvmTMB package site](https://itchyshin.github.io/gllvmTMB/) for installation.
 
-`gllvmTMB` fits all traits jointly in long format. `pool_mi()` pools its
-fixed effects (here the trait means); latent loadings and variance
-components are not pooled.
+This example fits all traits jointly with `gllvmTMB`. The model takes
+long-format data, with one species and trait per row. `pool_mi()` combines
+the fixed trait means. The example checks software compatibility and falls
+outside the documented posterior-inference conditions.
 
 ```{r gllvmtmb}
 to_long <- function(d) {
@@ -567,19 +643,38 @@ eligibility limits for the imputation method still apply. `pool_mi()` refuses
 `brmsfit` and `MCMCglmm` objects because they have posterior draws rather than
 Rubin-pooled coefficient estimates.
 
-With brms, `brm_multiple()` fits every completed dataset and combines the
-draws for you:
+Install the backend you want to try with `install.packages("brms")` or
+`install.packages("MCMCglmm")`. The brms example also needs a working
+Stan toolchain. Keep the fits separate so you can check each completed
+dataset before combining draws.
 
 ```{r brms}
-fit_b <- brms::brm_multiple(log(Wing.Length) ~ log(Mass),
-                            data = mi$datasets, chains = 2, refresh = 0)
+fits_b <- brms::brm_multiple(
+  log(Wing.Length) ~ log(Mass), data = mi$datasets,
+  chains = 2, refresh = 0, combine = FALSE, seed = 7
+)
+
+fit_summaries <- lapply(fits_b, summary)
+fit_summaries[[1]]
+```
+
+Read the R-hat and effective sample sizes for each fit. Check for Stan
+divergences before interpreting the combined result. In the 20 fits
+shown here, the largest R-hat for the regression coefficients and
+residual SD was **1.006**. The smallest bulk and tail effective sample
+sizes were about **1,371** and **1,105**, respectively. There were no
+divergences. After checking all fits, combine their draws. Each fit
+contributes 2,000 draws in this example.
+
+```{r brms-combine}
+fit_b <- brms::combine_models(mlist = fits_b, check_data = FALSE)
 summary(fit_b)
 ```
 
-Check convergence separately for each imputed dataset, following the current
-[`brm_multiple()` diagnostics guidance](https://paulbuerkner.com/brms/reference/brm_multiple.html).
-The combined diagnostics can look poor because the imputed datasets have
-different posterior distributions. Zhou and
+The combined summary can obscure fit-specific diagnostics because
+different completed datasets need not give the same posterior.
+See the [brms diagnostics guide](https://paulbuerkner.com/brms/reference/brm_multiple.html).
+Zhou and
 Reiter (2010) found that posterior interval estimates from stacked draws could
 be too narrow with `m = 5` and, in some settings, `m = 20` compared with
 `m = 100`. Their results motivate checking posterior-draw pooling as `m`
@@ -587,15 +682,50 @@ increases, while recognizing that the suitable number of imputations may
 differ by setting and pooling method. Check whether the posterior summaries
 of interest change as `m` increases.
 
-With MCMCglmm, fit each dataset and bind the fixed-effect samples:
+With MCMCglmm, run two chains for each completed dataset. Check agreement
+between those chains before combining draws across datasets. The example
+checks the fixed effects using the Gelman–Rubin statistic and effective
+sample size.
 
 ```{r mcmcglmm}
-fits_mc <- lapply(mi$datasets, function(d) {
-  MCMCglmm::MCMCglmm(log(Wing.Length) ~ log(Mass), data = d, verbose = FALSE)
+set.seed(7)
+
+fit_chains <- function(data) {
+  fits <- replicate(
+    2,
+    MCMCglmm::MCMCglmm(log(Wing.Length) ~ log(Mass), data = data, verbose = FALSE),
+    simplify = FALSE
+  )
+  coda::mcmc.list(lapply(fits, function(fit) fit$Sol))
+}
+
+chains <- lapply(mi$datasets, fit_chains)
+
+chain_check <- lapply(chains, function(draws) {
+  coda::gelman.diag(draws, autoburnin = FALSE, multivariate = FALSE)$psrf
 })
-sol <- coda::as.mcmc(do.call(rbind, lapply(fits_mc, function(f) f$Sol)))
-summary(sol)
+fit_ess <- lapply(chains, coda::effectiveSize)
+
+chain_check[[1]]
+fit_ess[[1]]
 ```
+
+Inspect the diagnostics for every completion before proceeding. For the
+intercept and slope in these 20 fits, the largest Gelman–Rubin point
+estimate was **1.004** and the smallest effective sample size was about
+**1,863**. Each pair of chains contributed 2,000 draws.
+
+```{r mcmcglmm-combine}
+fixed_draws <- lapply(chains, as.matrix)
+stopifnot(length(unique(vapply(fixed_draws, nrow, integer(1)))) == 1L)
+
+sol <- do.call(rbind, fixed_draws)
+apply(sol, 2, quantile, probs = c(0.025, 0.5, 0.975))
+```
+
+The rows give the lower endpoint, median and upper endpoint for each
+coefficient. Check autocorrelation within the original ordered chains.
+The combined draw order groups different completed datasets.
 
 ## References
 

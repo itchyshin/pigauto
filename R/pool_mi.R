@@ -15,7 +15,7 @@
 #' modes, latent loadings, and other structured parameters are unsupported.
 #'
 #' @param fits A list of model fits of length `M >= 2`. Automatic fixed-effect
-#'   adapters are provided for [`stats::lm`], [`stats::glm`], `nlme::gls`,
+#'   adapters are provided for \href{https://search.r-project.org/R/refmans/stats/html/lm.html}{\code{stats::lm}}, \href{https://search.r-project.org/R/refmans/stats/html/glm.html}{\code{stats::glm}}, `nlme::gls`,
 #'   `nlme::lme`, `lme4::merMod`, `glmmTMB::glmmTMB`, `drmTMB`, and
 #'   `gllvmTMB_multi` fits. Other classes implementing `coef()` and `vcov()`
 #'   also work. The output of [with_imputations()] is accepted directly.
