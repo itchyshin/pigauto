@@ -269,6 +269,10 @@ the same interval width for all rows in a fit. It does not adapt the width to
 how many observations a species has. Transformations and other scoring methods
 can produce a different pattern. Held-out coverage is useful to report, but
 coverage in one dataset does not establish conditional coverage for each species.
+If you need an interval for a regression coefficient, check the
+[multiple imputation requirements](multiple-imputation.html#choose-a-route).
+Keep completed datasets from the conformal and MC-dropout diagnostic
+routes out of pooling.
 
 ## 4. "How do I know if my dataset has enough phylogenetic signal?"
 

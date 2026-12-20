@@ -188,10 +188,12 @@ quietly treating them as equivalent:
   treated as known.
 - BACE gives a **Bayesian posterior predictive** interval, taken as percentiles over its final
   imputed datasets.
-- pigauto gives a **split-conformal** interval, whose distribution-free guarantee holds over cells
-  exchangeable with its calibration split. Under clade-biased missingness the masked cells are not
-  exchangeable with the observed ones, so that guarantee does not transfer; the results below show
-  what happens when it does not.
+- pigauto gives **split-conformal prediction bounds** based on held-out
+  residuals. Standard split-conformal coverage requires exchangeability
+  with the calibration cells and a model fit independently of them.
+  Clade-biased missingness can violate exchangeability. Small calibration
+  sets and validation reuse can also affect
+  [the nominal coverage](gnn-architecture.html#technical-details-conformal-calibration).
 
 Coverage is never reported without the standardised width beside it, and the interval score of
 Gneiting and Raftery is given as the single proper score that trades the two against each other.
@@ -203,12 +205,12 @@ intervals cover 0.95 to 0.96 at n = 300 and n = 1000, across every lambda. BACE'
 predictive intervals reach 0.80 to 0.89 and are furthest from nominal where the signal is weakest.
 The model-based Rphylopars intervals fall between the two, at 0.80 to 0.91.
 
-The pattern has a simple reading. The conformal interval is calibrated on held-out residuals, so it
-absorbs whatever error the model actually makes; the other two are derived from a fitted model and
-inherit its optimism. The exception proves it: at n = 100 pigauto drops to 0.85 to 0.88, because a
-100-tip tree leaves too few validation residuals for the conformal quantile to be stable. Coverage
-is not a free property of being Bayesian or of being frequentist, and on this evidence it is bought
-by calibrating against held-out error.
+The conformal bounds use observed prediction errors on held-out cells.
+At n = 100, their coverage dropped to 0.85 to 0.88. Small calibration
+samples are one possible explanation. The comparison describes
+intervals for missing measurements under these simulation conditions.
+See the [pooling guide](multiple-imputation.html#choose-a-route) for
+uncertainty in a downstream coefficient.
 
 ```{r coverage, eval = exists("have") && have}
 cv <- S[S$evo == "BM" & S$miss == "mcar" & S$frac == 0.3 &

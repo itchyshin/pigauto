@@ -3,7 +3,7 @@
 \name{multi_impute}
 \alias{multi_impute}
 \alias{print.pigauto_mi}
-\title{Generate experimental stochastic completion datasets}
+\title{Draw completed trait datasets}
 \usage{
 multi_impute(
   traits,
@@ -366,18 +366,14 @@ Not for downstream inference: it ignores parameter uncertainty.}
 The print method returns \code{x} invisibly.
 }
 \description{
-Draw several plausible values for each missing measurement and return \code{M} stochastic
-completed trait tables in \code{$datasets}.
-The conformal-width and mc_dropout draws returned here are experimental
-prediction diagnostics. The mc_dropout route uses independent Gaussian
-perturbations per latent cell, scaled by selected baseline SD, and adds GNN
-dropout variation only when the GNN is enabled. Do not use these datasets for
-downstream inference or Rubin pooling.
+Return \code{m} completed tables in \code{$datasets}. Measured values are preserved.
+With \code{draws_method = "auto"}, eligible continuous traits use posterior
+draws. Inputs outside that route's scope raise an error.
 }
 \details{
-For continuous traits, \code{draws_method = "posterior"} instead returns
-posterior predictive draws that the documented software route permits
-analysts to fit and pool under the conditions below.
+The explicit \code{"conformal"} and \code{"mc_dropout"} methods produce
+completed tables for prediction diagnostics only. Do not fit and pool
+downstream estimates from those tables.
 
 \strong{Validation boundary:} the registered validation found five of eight
 tested posterior-slope regimes failed and three were indeterminate; none
@@ -389,7 +385,11 @@ analysis-aware backend,
 
 With the default \code{draws_method = "auto"}, eligible continuous-trait data
 use posterior draws; unsupported inputs produce an error explaining why.
-Conformal and MC-dropout diagnostics require explicit selection. Check
+Conformal and MC-dropout diagnostics require explicit selection.
+These completed datasets are for exploring predictions only.
+\code{with_imputations()} refuses them for downstream analysis.
+Conformal bounds from \code{impute()} instead describe a prediction
+interval for a particular missing measurement. Check
 \code{result$draws_method} before downstream fitting.
 
 The conformal and MC-dropout draws do not condition on a declared

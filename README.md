@@ -81,10 +81,14 @@ The optional neural network adds another source of predictions. In the
    the validation/test cells hidden.
 
 `multi_impute()` adds a choice of how to generate several completed tables.
-Its `"conformal"` and `"mc_dropout"` routes use the fitted prediction workflow
-above. Its `"posterior"` route fits a separate Bayesian phylogenetic model
-for continuous traits and uses no neural network. The function map below
-explains which output to use for each task.
+Use the conformal bounds from `impute()` to report a prediction interval
+for one missing measurement where those bounds are available.
+`multi_impute(draws_method = "conformal")` and `"mc_dropout"` produce
+completed tables for prediction diagnostics only. Do not pool estimates
+from either diagnostic route. The `"posterior"` route fits a separate
+phylogenetic MCMC model for eligible continuous data. Check the
+[analysis requirements and validation results](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#choose-a-route)
+before pooling.
 
 ## Start here
 
@@ -143,7 +147,6 @@ the prediction report in that case.
 | Generate eligible posterior imputations | `multi_impute(m = 20)`, then `get_imputed_datasets(mi)` | A list of 20 tables. Check convergence, analysis compatibility and the restrictions below. |
 | Explore diagnostic completions only | `multi_impute(draws_method = "conformal")` or `"mc_dropout"` | Explicit prediction diagnostics; not accepted for downstream inference. |
 | Check predictions against hidden known values | `evaluate(fit)` or `cross_validate()`; `pigauto_report(fit)` for an HTML report | Held-out metrics. For lower-level scoring, use `predict(fit, evaluation = TRUE)`. |
-
 | Fit an analysis separately to eligible imputations and combine fixed-effect estimates | `with_imputations()` then `pool_mi()` | A pooled analysis under the documented conditions, not certification that the imputation model suits your analysis. |
 | Impute one incomplete continuous predictor while accounting for a specified analysis | `multi_impute_analysis()` | A separate analysis-aware route for its documented `lm`, binomial-logit `glm`, or Gaussian random-intercept `lmer` settings. |
 
