@@ -76,7 +76,10 @@ test_that("a table without discrete traits is unaffected", {
   expect_length(res$fit$probability_calibration, 0L)
 })
 
-test_that("multi_impute draws follow the recalibrated probabilities", {
+# Diagnostic only: conformal draws are not valid for downstream inference
+# (they are the only draw method that accepts discrete traits). This checks
+# that draws follow the recalibrated probabilities, not that they can be pooled.
+test_that("multi_impute conformal draws (diagnostic only) follow recalibrated probabilities", {
   d <- pc_data(1, K = 5L)
   draw_acc <- function(cal) {
     mi <- suppressMessages(suppressWarnings(multi_impute(

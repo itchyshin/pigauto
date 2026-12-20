@@ -1,4 +1,7 @@
 # Does calibrate_probabilities behave inside multi_impute()?
+# DIAGNOSTIC ONLY. Conformal draws are the only draws multi_impute() allows for
+# discrete traits, and they are not valid for downstream inference (see
+# ?multi_impute and D-315). This measures draw accuracy, not inferential validity.
 suppressMessages(devtools::load_all(quiet = TRUE))
 src <- readLines("tests/testthat/test-probability-calibration.R")
 eval(parse(text = src[1:(grep("^test_that", src)[1] - 1)]))
