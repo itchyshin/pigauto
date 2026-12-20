@@ -380,6 +380,15 @@ and is only evaluated in the benchmark scripts.
 
 ### Keep the full tree and return just the species of interest
 
+### Many species, but only some are targets
+
+You may have measurements for far more species than you need values for.
+`targets` chooses which species are returned. It does not remove the others
+from fitting, so their measurements still inform the targets. It is part of
+the Sparse Joint preview and is not in the CRAN release. We have not tested
+very large tables with many traits, so start with the traits you need, run a
+subset of species, record time and memory, then scale up.
+
 Supply `posterior_control = list(targets = wanted)` where `wanted` is a
 character vector of tip names. Training still uses every supplied row.
 A tip can have no observations. Returned datasets follow the requested

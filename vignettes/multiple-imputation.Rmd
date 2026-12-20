@@ -57,6 +57,20 @@ before choosing a workflow for your analysis.
 
 </details>
 
+## `impute()` or `multi_impute()`?
+
+Use `impute()` when you want to look at a filled-in table: one value for each
+gap, with a measure of its uncertainty. Use `multi_impute()` when those values
+will feed a later analysis, such as a regression, because that analysis should
+carry the uncertainty about each gap.
+
+This applies whether the gaps are in a predictor or in the outcome. Put the
+outcome and the other analysis variables in the imputation model, fit the same
+model to each completed table, and combine the fits with `pool_mi()`. The
+checks we have run so far used a missing predictor with a fully observed
+outcome and a known phylogenetic covariance. Read
+[Choose a route](#choose-a-route) for the conditions on your data.
+
 ## What to score
 
 A point prediction and a draw answer different questions. To assess point

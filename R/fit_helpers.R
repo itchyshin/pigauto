@@ -619,6 +619,10 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       "Calibrated gates: ",
       paste(names(gate_summary), gate_summary, sep = "=", collapse = ", ")
     )
+    if (all(calibrated_gates == 0, na.rm = TRUE)) {
+      message("All gates are 0, so the neural network adds nothing to these ",
+              "predictions. This is not an error.")
+    }
   }
 
   # Small-val warning: if any trait had fewer than `min_val_cells`

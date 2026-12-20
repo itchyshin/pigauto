@@ -141,7 +141,9 @@ known values across repeated holdouts. See the
 ## Next steps
 
 For your own table, put one species per row, use the tree’s tip labels as
-row names, and mark missing measurements with `NA`. Run
+row names, and mark missing measurements with `NA`. If you have several
+measurements for some species, keep a species column instead and pass
+`species_col = "species"` to `check_pigauto()` and `impute()`. Run
 `check_pigauto()` before fitting. If no names match, compare the row names
 with the tree’s tip labels and correct the identifiers first.
 

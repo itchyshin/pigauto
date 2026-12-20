@@ -237,7 +237,9 @@ check_pigauto <- function(traits, tree, species_col = NULL,
                   repeated = list(state = length(repeated) > 0L, count = length(repeated), names = repeated,
                                   examples = utils::head(repeated, 8L), max = if (length(ids)) max(tabulate(match(ids, unique(ids)))) else 0L))
   if (!is.null(species_col) && length(repeated)) messages <- .check_pigauto_add(messages, "info", "repeated_species_rows", species_col,
-                                                                                   "Repeated species rows are supported with `species_col`.", "Check that repeated observations are intended.")
+                                                                                   sprintf("%d species have more than one row (%s). `species_col` supports this.",
+                                                                                           length(repeated), paste(utils::head(repeated, 3L), collapse = ", ")),
+                                                                                   "Nothing to fix if the rows are separate measurements. Remove accidental duplicates.")
   branch_status <- if (is.null(edge_length) || length(edge_length) != nrow(edge %||% matrix(, 0, 2)) ||
                        any(!is.finite(edge_length)) || any(edge_length < 0) || all(edge_length == 0)) "error" else if (any(edge_length == 0)) "warning" else "ok"
   tree_summary <- list(tips = length(tips), edges = if (is.null(edge)) 0L else nrow(edge),

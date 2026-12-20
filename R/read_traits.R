@@ -43,7 +43,10 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
 
   species <- as.character(x[[species_col]])
   if (anyDuplicated(species)) {
-    stop("Duplicate species names found in column '", species_col, "'.")
+    stop("Duplicate species names found in column '", species_col, "'. ",
+         "read_traits() needs one row per species. For repeated measurements, ",
+         "read the file with read.csv() and pass species_col = \"", species_col,
+         "\" to check_pigauto() and impute().", call. = FALSE)
   }
 
   if (is.null(trait_cols)) {
