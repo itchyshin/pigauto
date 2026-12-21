@@ -55,7 +55,7 @@
 .pigauto_scale_latent <- function(latent, trait_map, slopes) {
   for (tm in trait_map) {
     b <- slopes[[tm$name]]
-    if (is.null(b)) next
+    if (is.null(b) || b == 1) next
     j <- tm$latent_cols
     latent[, j] <- b * latent[, j]
     if (tm$type == "binary") {

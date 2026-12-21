@@ -64,8 +64,12 @@ test_that("categorical probabilities are sharpened and still sum to one", {
 })
 
 test_that("few validation cells leave a trait unchanged", {
-  expect_identical(
-    .pigauto_fit_slope(matrix(c(0.2, 0.8, 0.8, 0.2), 2), c(2L, 1L)), 1)
+  slope <- .pigauto_fit_slope(matrix(c(0.2, 0.8, 0.8, 0.2), 2), c(2L, 1L))
+  expect_identical(slope, 1)
+  latent <- matrix(c(-8, 8), ncol = 1L)
+  trait_map <- list(y = list(name = "y", type = "binary", latent_cols = 1L))
+  expect_identical(.pigauto_scale_latent(latent, trait_map, slopes = list(y = slope)),
+                   latent)
 })
 
 test_that("a table without discrete traits is unaffected", {
