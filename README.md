@@ -162,11 +162,14 @@ them into a point prediction; it does not select the posterior sampler.
 Use `multi_impute(m = 20)` when you need the separate completed tables and
 an explicit record of how their missing values were drawn.
 
-For `multi_impute()`, the default `draws_method = "auto"` selects
+For Classic in the GitHub release and development build, the default `draws_method = "auto"` selects
 `"posterior"` only for all-continuous traits with one row per species,
 species names in the row names (`species_col = NULL`), and no covariates or
 compositional groups. Otherwise it stops and explains which requirement is
 not met. Prediction-diagnostic draws require explicit selection.
+
+For the downloadable Sparse Joint prerelease and newer experimental REML
+methods, see [draw methods by build](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#draw-methods-by-build).
 
 - **`"conformal"` or `"mc_dropout"`:** use the outputs for prediction
   diagnostics. Do not fit and pool downstream analyses from these draws.
