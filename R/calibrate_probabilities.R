@@ -4,7 +4,8 @@
 # treats it as exact, so its probabilities cannot approach 0 or 1. One slope b
 # per trait is fitted on the validation cells: logit(p) becomes b * logit(p)
 # for binary traits, and p becomes p^b (renormalised) for categorical traits.
-# Predicted classes do not change.
+# Within a draw, this preserves the most probable class. Pooling the
+# rescaled probabilities across stochastic draws can change the final class.
 
 # prob: matrix (cells x classes) of predicted probabilities; truth: class index.
 # Targets are smoothed as in Platt (1999), so a perfectly predicted validation

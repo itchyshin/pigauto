@@ -95,3 +95,25 @@ test_that("multi_impute conformal draws (diagnostic only) follow recalibrated pr
   }
   expect_gt(draw_acc(TRUE), draw_acc(FALSE) + 0.2)
 })
+
+test_that("rescaling can change a class after pooling stochastic probabilities", {
+  ids <- c("s1", "s2")
+  trait_map <- list(y = list(name = "y", type = "binary", latent_cols = 1L,
+                             levels = c("no", "yes")))
+  latent <- lapply(c(0.60, 0.60, 0.15), function(probability) {
+    matrix(rep(qlogis(probability), 2L), ncol = 1L, dimnames = list(ids, "y"))
+  })
+  calibrated <- lapply(latent, .pigauto_scale_latent, trait_map = trait_map,
+                       slopes = list(y = 10))
+  before <- lapply(latent, decode_from_latent, trait_map = trait_map,
+                   species_names = ids)
+  after <- lapply(calibrated, decode_from_latent, trait_map = trait_map,
+                  species_names = ids)
+
+  expect_identical(lapply(before, function(draw) draw$imputed$y),
+                   lapply(after, function(draw) draw$imputed$y))
+  expect_identical(as.character(pool_imputations(before, latent, trait_map)$imputed$y),
+                   rep("no", 2L))
+  expect_identical(as.character(pool_imputations(after, calibrated, trait_map)$imputed$y),
+                   rep("yes", 2L))
+})

@@ -250,6 +250,10 @@
 #' @param ... additional arguments forwarded to [fit_pigauto()] via
 #'   [impute()]. See [fit_pigauto()] for the full list, including the
 #'   optional `safety_floor` control described below.
+#'   With `calibrate_probabilities = TRUE`, the validation cells are used to fit
+#'   the probability calibration slope. Scores on those cells can be optimistic.
+#'   Use separate holdouts to assess probability calibration.
+#'   For discrete traits, this affects diagnostic conformal draws only.
 #'
 #' @return An object of class `"pigauto_mi"` with components:
 #'   \describe{
