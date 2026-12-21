@@ -31,6 +31,13 @@ sampled to represent uncertainty about the evolutionary relationships among
 species. The worked example compares one predicted value per tree; you can
 request multiple draws within each tree with `m_per_tree`.
 
+The trees can come from a Bayesian phylogeny analysis. The worked example
+takes those trees as input and fits Classic trait models without MCMC.
+The single-tree REML profile and bootstrap options belong to
+[`multi_impute()`](multiple-imputation.html#draw-methods-by-build). The tree
+workflow currently supports point comparisons and the two diagnostic draw
+methods documented in [`multi_impute_trees()`](../reference/multi_impute_trees.html).
+
 Treat the spread across trees as a prediction-sensitivity diagnostic. pigauto
 does not pass these results into regression-fitting or pooling tools. The
 spread tells you how predictions change across trees; it does not measure

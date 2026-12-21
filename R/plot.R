@@ -983,15 +983,16 @@ plot_comparison <- function(results, metric = NULL,
   plot_limits <- par("usr")
   legend_y <- plot_limits[3] - 4.8 * par("csi") *
     diff(plot_limits[3:4]) / par("pin")[2]
-  legend_labels <- c(methods, "Better", "Worse")
+  legend_labels <- c(methods, paste(methods[2], c("better", "worse")))
   legend_x <- graphics::grconvertX(mean(par("fig")[1:2]), "ndc", "user")
-  legend_width <- legend(legend_x, legend_y, legend_labels, ncol = 2,
+  position <- list(x = legend_x, y = legend_y)
+  legend_width <- graphics::legend(position, legend = legend_labels, ncol = 2,
                          pch = c(16, 17, NA, NA), lty = c(NA, NA, 1, 2),
                          lwd = c(NA, NA, 2, 2), cex = 1.25, x.intersp = 0.8,
                          plot = FALSE)$rect$w
   available_width <- diff(plot_limits[1:2]) * par("fin")[1] / par("pin")[1]
   legend_cex <- 1.25 * min(1, 0.8 * available_width / legend_width)
-  legend(legend_x, legend_y, xjust = 0.5,
+  legend(position, xjust = 0.5,
          legend = legend_labels,
          pch = c(16, 17, NA, NA),
          lty = c(NA, NA, 1, 2),
