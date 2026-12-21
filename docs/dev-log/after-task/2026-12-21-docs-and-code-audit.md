@@ -47,8 +47,16 @@ code-behaviour findings without changing behaviour.
 - `devtools::test()` on main (`df5547a3`), single-threaded BLAS: exit 0, no
   failures, 9 skips (missing BIEN cache; optional packages present; one test
   that needs the installed package), 177 warnings listed.
-- `rcmdcheck::rcmdcheck(args = c("--as-cran", "--no-manual"))` on main: see
-  section 10 for the result recorded at close.
+- `rcmdcheck::rcmdcheck(args = c("--as-cran", "--no-manual"))` on main, macOS:
+  0 errors, 0 warnings, 1 note (development version number; the Title field
+  is not in title case, "AUTO-encoder" against "AUTO-Encoder"). 24 minutes.
+- `devtools::test()` on main on Totoro (Linux, R 4.6.1, one process,
+  single-threaded): exit 0, no failures, 21 skips (9 because `rgbif` is not
+  installed there, 4 missing BIEN cache, 2 reported as empty tests, the rest
+  optional-package guards), 177 warnings listed. A one-file smoke run
+  (`docs-phytools-warning`, 35 assertions) passed first.
+- `docs/dev-log/audit/2026-12-21/repro/c1b.R` re-run from the repository root
+  by the coordinating session: imputed binary cells held 1 and 2.
 - `gh issue view 321 --json state`: OPEN.
 - Each `AGENTS.md` correction was checked against the tree before the edit
   (commands in `consistency.md`).
@@ -93,7 +101,9 @@ on main only imports `AGENTS.md` and carries no separate facts.
 
 ## 10. Known Residuals
 
-- R CMD check result on main: recorded in the pull request description.
+- Two tests are skipped on Linux as "empty test"; which two was not followed up.
+- The branch and worktree inventory (`lanes.md`) is kept out of this public
+  repository because it lists local machine state; it stays in the scratch lane.
 - Document findings (84 across 13 documents) are unapplied; see section 3a.
 - The code review did not cover `bm_internal.R`, `joint_mvn_solver.R`,
   `ovr_categorical.R`, `liability.R`, the model files, `active_impute.R`,
