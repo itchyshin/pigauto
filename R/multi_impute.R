@@ -57,14 +57,20 @@
 #'   and evaluates the REML profile across candidate signal values.
 #'   Fit-once and profile are for prediction only.
 #' @param m integer. Number of stochastic completion datasets to generate
-#'   (default `100`). Observed cells are identical across all `M`
+#'   (default `200` for automatic Classic profile and `100` for explicit
+#'   methods). Observed cells are identical across all `M`
 #'   datasets; only originally-missing cells vary.
 #' @param draws_method character. How stochastic draws are generated for
 #'   missing cells. One of:
 #'   \describe{
-#'     \item{`"auto"`}{Requests an explicit method during the transition to a
-#'       validated frequentist default. Use `"posterior"` to opt into MCMC.
-#'       No diagnostic or inferential method is chosen automatically.}
+#'     \item{`"auto"`}{Choose Classic REML profile with `log_transform = FALSE`,
+#'       one row for every tip, a complete continuous predictor and a continuous
+#'       response with up to 30% missing. Omit GNN, covariates, species-column and
+#'       additional fitting controls. Use at least 200 completed datasets.
+#'       A compatible stored Classic REML fit can also be used. Other designs
+#'       require an explicit draw method. Use `"posterior"` to opt into MCMC.
+#'       Automatic profile draws are for prediction and the public pooling
+#'       functions reject them.}
 #'     \item{`"fit_once"`}{Joint draws conditioned on
 #'       a single REML covariance fit. These draws omit covariance parameter
 #'       uncertainty and are for prediction diagnostics only.}
@@ -691,6 +697,9 @@ multi_impute <- function(traits = NULL, tree = NULL, m = 100L,
                          if (!missing(lambda_mode)) "lambda_mode")
   if (!is.null(seed)) withr::local_preserve_seed()
 
+  automatic <- missing(draws_method) || identical(draws_method, "auto")
+  if (automatic && missing(m)) m <- 200L
+
   if (!is.null(fit)) {
     given <- names(match.call(expand.dots = FALSE))[-1L]
     if (length(setdiff(given, c("fit", "draws_method", "m", "seed", "verbose")))) {
@@ -700,8 +709,6 @@ multi_impute <- function(traits = NULL, tree = NULL, m = 100L,
                                    m, seed, verbose))
   }
   if (is.null(traits) || is.null(tree)) stop("Supply traits and tree, or an analytic REML fit.")
-  if (missing(draws_method) || identical(draws_method, "auto")) .mi_choose_method()
-
   explicit_engine <- !missing(engine)
   engine <- match.arg(engine)
   if (engine == "sparse_joint" && !missing(draws_method) &&
@@ -711,11 +718,21 @@ multi_impute <- function(traits = NULL, tree = NULL, m = 100L,
   }
   profile_requested <- identical(draws_method, "reml_profile")
   draws_method <- match.arg(draws_method)
-  if (draws_method == "auto") .mi_choose_method()
-  if (draws_method == "reml_profile" && !profile_requested) {
+  requested_method <- draws_method
+  if (draws_method == "auto") {
+    if (!automatic) stop("Use the full method name auto.", call. = FALSE)
+    if (!identical(gnn, FALSE) || !is.null(covariates) || !is.null(species_col) ||
+        !is.null(multi_proportion_groups) || !is.null(ordinal_levels) ||
+        length(list(...)) || !missing(lambda_mode) || !missing(epochs) ||
+        !missing(missing_frac) || !identical(posterior_control, list())) {
+      .mi_choose_method("does not accept GNN, covariates, species columns or extra fitting controls.")
+    }
+    draws_method <- .mi_default_profile(traits, tree, trait_types, log_transform, targets, engine, m)
+  }
+  if (draws_method == "reml_profile" && !profile_requested && !automatic) {
     stop("Use the full method name reml_profile.")
   }
-  if (draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile") && !explicit_engine) {
+  if (draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile") && !explicit_engine && !automatic) {
     stop("Choose engine = 'classic' or 'sparse_joint' explicitly for REML profile prediction.")
   }
   if (engine == "sparse_joint" || draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile")) {
@@ -726,7 +743,6 @@ multi_impute <- function(traits = NULL, tree = NULL, m = 100L,
       if (engine == "classic") stop("Classic profile needs one row per species and no GNN, covariates or extra fitting controls.")
       stop("Sparse Joint requires single-row imputation without GNN or Classic controls.")
     }
-    requested_method <- draws_method
     return(.sparse_mi(traits, tree, trait_types, log_transform, m, seed, posterior_control,
                       verbose, draws_method, targets, engine = engine,
                       requested_method = requested_method))

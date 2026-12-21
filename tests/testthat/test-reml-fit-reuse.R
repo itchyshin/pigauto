@@ -16,13 +16,15 @@ test_that("serialized REML fits yield joint draws without refitting the base mod
       expect_error(with_imputations(reused, identity), "prediction|diagnostic")
     }, .tree_reml = function(...) stop("unexpected sparse refit"),
     .profile_dense_mode = function(...) stop("unexpected dense refit"), .package = "pigauto")
-    expect_error(multi_impute(fit = fit), "Choose draws_method explicitly")
+    if (engine == "sparse_joint") {
+      expect_error(multi_impute(fit = fit), "Choose draws_method explicitly")
+    }
     expect_error(multi_impute(x, tree, fit = fit, draws_method = "fit_once"), "only")
     expect_error(multi_impute(fit = fit, draws_method = "posterior"), "stored REML fit")
   }
 })
 
-test_that("MCMC requires explicit selection with either engine", {
+test_that("unsupported auto inputs explain how to select a method explicitly", {
   x <- data.frame(y = NA_real_)
   for (engine in c("classic", "sparse_joint")) {
     expect_error(multi_impute(x, list(), engine = engine), "Choose draws_method explicitly")

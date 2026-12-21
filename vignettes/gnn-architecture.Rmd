@@ -749,7 +749,7 @@ describe the tested settings, not every possible use. See the
 [registered inferential results](validation-results.html#inferential-results)
 for the regimes and criteria.
 
-Choose an explicit method when calling `multi_impute()`. The posterior
+Choose an explicit method when calling `multi_impute()` with GNN settings. The posterior
 route requires missing cells and enough observations per trait.
 
 Conformal draws are prediction diagnostics, not proper multiple imputations.
