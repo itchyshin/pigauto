@@ -34,9 +34,10 @@ Both functions use Classic by default.
 - **One completed table.** `impute(traits, tree)` fills gaps and returns
   prediction summaries where supported.
 - **Several completed tables.** `multi_impute(traits, tree)` uses
-  `draws_method = "auto"`, which selects posterior MCMC for eligible
-  continuous data. Set `m` to choose how many completed tables to return.
-  See [Choose a route](#choose-a-route) for other inputs.
+  `draws_method = "auto"`. On the regular Classic release this selects
+  posterior MCMC for eligible continuous data. On the Sparse Joint
+  development branch, see [Draw methods by build](#draw-methods-by-build)
+  for when automatic Classic REML profile is available.
 
 [Check which build has each draw method](#draw-methods-by-build) before
 choosing a workflow for a large tree or trying experimental REML draws.
@@ -256,8 +257,10 @@ Check your installed build with `packageVersion("pigauto")` and
   `"posterior"` explicitly to follow the archive's sampler refresh example.
 - **[Sparse Joint development branch](https://github.com/itchyshin/pigauto/tree/codex/sparse-joint-preview).**
   With the default Classic engine, `draws_method = "auto"` selects REML
-  profile for the supported two-continuous-trait design on the original
-  scale. It uses 200 completions by default and requires at least 200
+  profile when you set `log_transform = FALSE` and supply a complete
+  continuous predictor and a continuous response with up to 30% missing.
+  Use one row per tip and omit GNN, covariates, and extra fitting controls.
+  It uses 200 completions by default and requires at least 200
   when you supply `m`. These draws are for prediction. Other designs
   require an explicit draw method. Use `"posterior"` to opt into MCMC.
 

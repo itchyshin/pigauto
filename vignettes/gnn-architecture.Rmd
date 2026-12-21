@@ -767,11 +767,8 @@ the posterior run can proceed: it errors if there are no missing cells or if
 a trait has fewer than two observed values.
 
 See [draw methods by build](multiple-imputation.html#draw-methods-by-build)
-for the downloadable Sparse Joint prerelease and experimental REML methods.
-
-For many completed datasets from a fitted model, see
-[draw methods by build](multiple-imputation.html#draw-methods-by-build).
-The REML routes use the phylogenetic baseline model. Older conformal
+for the downloadable Sparse Joint prerelease and experimental REML draws
+from the phylogenetic baseline model. Older conformal
 and MC-dropout draws are documented in [Older scripts](multiple-imputation.html#older-scripts).
 
 The separate experimental `multi_impute_analysis()` backend declares the
