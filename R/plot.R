@@ -954,7 +954,7 @@ plot_comparison <- function(results, metric = NULL,
 
   plot(NA, xlim = xlim, ylim = c(0.5, n_traits + 0.5),
        xlab = "", ylab = "", yaxt = "n",
-       main = paste0("Method comparison: ", toupper(metric)),
+       main = toupper(metric),
        las = 1, bty = "l", ...)
 
   axis(2, at = yi, labels = comp$trait, las = 1, tick = FALSE,
@@ -983,11 +983,18 @@ plot_comparison <- function(results, metric = NULL,
   plot_limits <- par("usr")
   legend_y <- plot_limits[3] - 4.8 * par("csi") *
     diff(plot_limits[3:4]) / par("pin")[2]
-  legend(mean(plot_limits[1:2]), legend_y, xjust = 0.5,
-         legend = c(methods[1], methods[2], paste(methods[2], c("better", "worse"))),
+  legend_labels <- c(methods, paste(methods[2], c("better", "worse")))
+  legend_x <- graphics::grconvertX(mean(par("fig")[1:2]), "ndc", "user")
+  legend_width <- legend(legend_x, legend_y, legend_labels, ncol = 2,
+                         pch = c(16, 17, NA, NA), lty = c(NA, NA, 1, 2),
+                         cex = 1.25, plot = FALSE)$rect$w
+  available_width <- diff(plot_limits[1:2]) * par("fin")[1] / par("pin")[1]
+  legend_cex <- 1.25 * min(1, 0.9 * available_width / legend_width)
+  legend(legend_x, legend_y, xjust = 0.5,
+         legend = legend_labels,
          pch = c(16, 17, NA, NA),
          lty = c(NA, NA, 1, 2),
          lwd = c(NA, NA, 2, 2),
          col = c(col_base, col_gnn, col_better, col_worse),
-         bty = "n", cex = 1.25, ncol = 2, y.intersp = 1.25, xpd = NA)
+         bty = "n", cex = legend_cex, ncol = 2, y.intersp = 1.65, xpd = NA)
 }
