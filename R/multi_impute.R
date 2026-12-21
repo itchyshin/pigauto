@@ -1,16 +1,12 @@
-#' Generate experimental stochastic completion datasets
+#' Draw completed trait datasets
 #'
-#' Draw several plausible values for each missing measurement and return `M` stochastic
-#' completed trait tables in `$datasets`.
-#' The conformal-width and mc_dropout draws returned here are experimental
-#' prediction diagnostics. The mc_dropout route uses independent Gaussian
-#' perturbations per latent cell, scaled by selected baseline SD, and adds GNN
-#' dropout variation only when the GNN is enabled. Do not use these datasets for
-#' downstream inference or Rubin pooling.
+#' Return `m` completed tables in `$datasets`. Measured values are preserved.
+#' With `draws_method = "auto"`, eligible continuous traits use posterior
+#' draws. Inputs outside that route's scope raise an error.
 #'
-#' For continuous traits, `draws_method = "posterior"` instead returns
-#' posterior predictive draws that the documented software route permits
-#' analysts to fit and pool under the conditions below.
+#' The explicit `"conformal"` and `"mc_dropout"` methods produce
+#' completed tables for prediction diagnostics only. Do not fit and pool
+#' downstream estimates from those tables.
 #'
 #' **Validation boundary:** the registered validation found five of eight
 #' tested posterior-slope regimes failed and three were indeterminate; none
@@ -363,7 +359,11 @@
 #' @details
 #' With the default \code{draws_method = "auto"}, eligible continuous-trait data
 #' use posterior draws; unsupported inputs produce an error explaining why.
-#' Conformal and MC-dropout diagnostics require explicit selection. Check
+#' Conformal and MC-dropout diagnostics require explicit selection.
+#' These completed datasets are for exploring predictions only.
+#' \code{with_imputations()} refuses them for downstream analysis.
+#' Conformal bounds from \code{impute()} instead describe a prediction
+#' interval for a particular missing measurement. Check
 #' \code{result$draws_method} before downstream fitting.
 #'
 #' The conformal and MC-dropout draws do not condition on a declared

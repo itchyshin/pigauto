@@ -30,15 +30,20 @@ imputation runs for different column types.
 - **Inspect preprocessing, fit stages, or validation scores:** follow this
   article's lower-level workflow. Keep validation and test cells separate
   from predictions, and check each metric's scale and sample size.
-- **Carry missing-data uncertainty into a downstream model:** start with the
-  [multiple imputation guide](multiple-imputation.html). Choose a route that
-  matches your data and analysis, then check its eligibility and validation
-  limits. Random variation among completed tables alone does not establish
-  valid inference.
+- **Carry missing-data uncertainty into a downstream model:** check the
+  [multiple imputation requirements](multiple-imputation.html#choose-a-route).
+  Classic’s posterior sampler requires continuous traits. Conformal and
+  MC-dropout completions can help explore predictions for mixed traits;
+  keep these diagnostic draws out of downstream pooling.
 - **Compare predictions across posterior trees:** use the
   [tree sensitivity guide](tree-uncertainty.html). This is a
   prediction-sensitivity check; tree-aware downstream inference is not
   supported by this workflow.
+
+The lower-level example uses the development build documented on this
+site. Follow the [GitHub installation instructions](getting-started.html#install-pigauto)
+before running it. This example uses the `discrete_lambda` argument to
+`fit_pigauto()`, added in Pigauto 0.12.0.
 
 The mixed-type example below teaches the lower-level steps. For a first
 analysis with your own data, check the species names and trait declarations
@@ -288,8 +293,9 @@ columns have scale-specific standard errors; see the
 them:
 
 - **Class probabilities (`pred$probabilities`):** predicted probabilities for
-  binary and categorical classes. Compare classes or report their
-  probabilities.
+  binary and categorical classes. Check probability calibration on held-out
+  observations if you plan to report probabilities. Classification accuracy
+  measures how often the most likely class is correct.
 - **Uncertainty scores (`pred$se` for binary or categorical traits):**
   type-specific scores, not standard errors. Use them to rank predictions by
   uncertainty; do not form a normal interval from them.

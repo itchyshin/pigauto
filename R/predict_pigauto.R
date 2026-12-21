@@ -200,6 +200,8 @@
 #'     \item{species_names}{Character vector.}
 #'     \item{trait_names}{Character vector.}
 #'     \item{n_imputations}{Integer, number of imputations performed.}
+#'     \item{ordinal_baseline_routes}{Named baseline paths for ordinal traits
+#'       used in this prediction call.}
 #'     \item{evaluation_safe_idx}{Latent indices excluded from fitting and
 #'       prediction input, used to check held-out scoring.}
 #'   }
@@ -1099,6 +1101,12 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     lapply(decode_results, "[[", "imputed")
   }
 
+  ordinal_traits <- Filter(function(tm) identical(tm$type, "ordinal"), trait_map)
+  ordinal_names <- vapply(ordinal_traits, "[[", character(1), "name")
+  ordinal_routes <- stats::setNames(
+    as.character((effective_baseline$path %||% character())[ordinal_names]), ordinal_names
+  )
+
   structure(
     list(
       imputed          = imputed,
@@ -1106,6 +1114,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       se               = se_mat,
       se_latent        = se_latent_mat,
       se_note          = se_note,
+      ordinal_baseline_routes = ordinal_routes,
       probabilities    = probs,
       imputed_datasets = imputed_datasets,
       conformal_lower  = conformal_lower,

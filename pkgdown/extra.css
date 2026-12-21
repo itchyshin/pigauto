@@ -225,11 +225,19 @@ table {
   min-width: 32rem;
 }
 
-/* Keep the two compact results tables visible without sideways scrolling. */
+/* Keep compact results tables visible without sideways scrolling. */
+.pa-sparse-coverage-table .table-responsive > table,
 .section:has(> h3#does-wing-length-help-across-birds) .table-responsive > table,
 main:has(h2#stress-test-the-intervals-on-difficult-gaps) .table-responsive > table:has(th:nth-child(3):last-child[align="right"]) {
   min-width: 0;
   width: 100%;
+}
+
+@media (max-width: 575.98px) {
+  .pa-sparse-coverage-table th,
+  .pa-sparse-coverage-table td {
+    padding-inline: 0.3rem;
+  }
 }
 
 /* Keep the reader-question column legible on phones; the cue still announces
@@ -372,6 +380,14 @@ main pre.sourceCode code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   hyphens: none;
+}
+
+/* Leave the installation examples their full line width on phones. */
+@media (max-width: 575.98px) {
+  main .pa-sparse-install .hasCopyButton pre {
+    padding-block-start: 2.75rem;
+    padding-inline-end: 0.75rem;
+  }
 }
 
 /* The pkgdown copy control is hidden until hover without this rule. */

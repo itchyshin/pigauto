@@ -91,9 +91,10 @@ data.frame(
 )
 ```
 
-The bar shows the model’s nominal 95% prediction interval for the missing
+The bar shows a nominal 95% conformal prediction interval for the missing
 mass. Its coverage depends on how well the held-out values used for calibration
-represent the gaps you want to fill.
+represent the gaps you want to fill. For uncertainty in a regression
+coefficient, see the [multiple imputation guide](multiple-imputation.html#fit-and-pool).
 The measured mass is the value we hid from the model. The axis uses
 logarithmic spacing so both ends of the interval are visible in grams.
 The optional plotting code uses `ggplot2`.

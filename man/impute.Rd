@@ -550,6 +550,10 @@ correlation), and binary and categorical traits (accuracy). The printout
 does not show metrics for proportion, zero-inflated count, or
 multi-proportion traits; see \code{result$evaluation} or
 \code{evaluate_imputation()} for the available evaluation metrics.
+For ordinal traits, \code{result$ordinal_routes} and the printout show the
+baseline used to score held-out observations and the baseline used for
+completed predictions. The scored route is \code{NA} when no observations
+were scored for that trait.
 Completed values are stored in \code{result$completed}. Some targeted
 cells can remain \code{NA} when a prediction is unavailable.
 The method ignores \code{...} and returns \code{x} invisibly.
