@@ -321,6 +321,13 @@
 #'   Binary inputs may be logical, two-level factors or declared numeric 0/1.
 #'   No GNN, covariates or conformal calibration are fitted.
 #'   The liability approximation may overpredict rare binary states.
+#'   Opt in to `"auto"` for analytic point prediction. It selects Sparse Joint
+#'   for a rooted tree with 1,000 to 10,000 tips, one named row for every
+#'   tip, two continuous traits, and up to 30% missing values in one trait.
+#'   Set `log_transform = FALSE` and use the baseline without covariates,
+#'   targets or additional fitting controls. Other designs use Classic.
+#'   Use an explicit engine for draw methods. Results from automatic routing
+#'   record `requested_engine` and the selected `engine`.
 #' @param draws_method For Sparse Joint, `"auto"` and `"fit_once"` use
 #'   analytic prediction from one restricted maximum likelihood (REML) fit.
 #'   Use `"reml_bootstrap"`, `"reml_profile"` or `"posterior"` for summaries of the same joint
@@ -543,13 +550,28 @@ impute <- function(traits, tree, species_col = NULL,
                    conformal_split_val = FALSE,
                    gnn = FALSE,
                    ..., ordinal_levels = NULL,
-                   engine = c("classic", "sparse_joint"), targets = NULL,
+                   engine = c("classic", "sparse_joint", "auto"), targets = NULL,
                    draws_method = "auto", m = NULL, posterior_control = list()) {
   explicit_engine <- !missing(engine)
   engine <- match.arg(engine)
   if (!is.character(draws_method) || length(draws_method) != 1L ||
       !draws_method %in% c("auto", "fit_once", "reml_bootstrap", "reml_profile", "posterior")) {
     stop("Choose auto, fit_once, reml_bootstrap, reml_profile or posterior for draws_method.")
+  }
+  auto_engine <- engine == "auto"
+  if (auto_engine) {
+    if (draws_method != "auto" || !is.null(m) || !identical(posterior_control, list())) {
+      stop("Choose an explicit engine for draw methods or draw controls.", call. = FALSE)
+    }
+    given <- names(match.call(expand.dots = FALSE))[-1L]
+    supported <- c("traits", "tree", "engine", "trait_types", "log_transform",
+                   "gnn", "verbose", "seed", "species_col", "covariates",
+                   "targets", "n_imputations", "draws_method", "m", "posterior_control")
+    use_sparse <- all(given %in% supported) && isFALSE(log_transform) &&
+      isFALSE(gnn) && is.null(species_col) && is.null(covariates) &&
+      is.null(targets) && isTRUE(n_imputations == 1) &&
+      .auto_sparse_joint_eligible(traits, tree, trait_types)
+    engine <- if (use_sparse) "sparse_joint" else "classic"
   }
   if (draws_method %in% c("fit_once", "reml_bootstrap", "reml_profile") && !explicit_engine) {
     stop("Choose engine = 'classic' or 'sparse_joint' explicitly for REML profile prediction.")
@@ -581,6 +603,7 @@ impute <- function(traits, tree, species_col = NULL,
     if (is.list(out)) {
       out$requested_draws_method <- draws_method
       out$draws_method <- "fit_once"
+      if (auto_engine) out$requested_engine <- "auto"
     }
     return(out)
   }
@@ -855,7 +878,7 @@ impute <- function(traits, tree, species_col = NULL,
     )
   }
 
-  structure(
+  out <- structure(
     list(
       completed    = completed,
       imputed_mask = imputed_mask,
@@ -870,6 +893,11 @@ impute <- function(traits, tree, species_col = NULL,
     ),
     class = "pigauto_result"
   )
+  if (auto_engine) {
+    out$requested_engine <- "auto"
+    out$engine <- "classic"
+  }
+  out
 }
 
 

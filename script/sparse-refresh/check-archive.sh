@@ -57,4 +57,8 @@ testthat::test_file(
   file.path(args[2], "tests/testthat/test-profile-classic.R"),
   stop_on_failure = TRUE
 )
+testthat::test_file(
+  file.path(args[2], "tests/testthat/test-impute-auto.R"),
+  stop_on_failure = TRUE
+)
 RSCRIPT

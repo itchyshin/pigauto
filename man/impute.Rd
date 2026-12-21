@@ -41,7 +41,7 @@ impute(
   gnn = FALSE,
   ...,
   ordinal_levels = NULL,
-  engine = c("classic", "sparse_joint"),
+  engine = c("classic", "sparse_joint", "auto"),
   targets = NULL,
   draws_method = "auto",
   m = NULL,
@@ -391,7 +391,14 @@ per species. Provide at least two traits, including a continuous trait.
 Each column needs variation and at least ten observed values on the tree.
 Binary inputs may be logical, two-level factors or declared numeric 0/1.
 No GNN, covariates or conformal calibration are fitted.
-The liability approximation may overpredict rare binary states.}
+The liability approximation may overpredict rare binary states.
+Opt in to \code{"auto"} for analytic point prediction. It selects Sparse Joint
+for a rooted tree with 1,000 to 10,000 tips, one named row for every
+tip, two continuous traits, and up to 30\% missing values in one trait.
+Set \code{log_transform = FALSE} and use the baseline without covariates,
+targets or additional fitting controls. Other designs use Classic.
+Use an explicit engine for draw methods. Results from automatic routing
+record \code{requested_engine} and the selected \code{engine}.}
 
 \item{targets}{Optional species in output order for Sparse Joint or Classic profile.
 Supply distinct, nonempty tip names, including tips without input rows.
