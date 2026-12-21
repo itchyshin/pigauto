@@ -40,15 +40,21 @@ numeric, integer, factor, ordered factor, and logical.}
 \item{tree}{object of class \code{phylo} aligned with \code{traits}.}
 
 \item{m}{integer. Number of stochastic completion datasets to generate
-(default \code{100}). Observed cells are identical across all \code{M}
+(default \code{200} for automatic Classic profile and \code{100} for explicit
+methods). Observed cells are identical across all \code{M}
 datasets; only originally-missing cells vary.}
 
 \item{draws_method}{character. How stochastic draws are generated for
 missing cells. One of:
 \describe{
-\item{\code{"auto"}}{Requests an explicit method during the transition to a
-validated frequentist default. Use \code{"posterior"} to opt into MCMC.
-No diagnostic or inferential method is chosen automatically.}
+\item{\code{"auto"}}{Choose Classic REML profile with \code{log_transform = FALSE},
+one row for every tip, a complete continuous predictor and a continuous
+response with up to 30\% missing. Omit GNN, covariates, species-column and
+additional fitting controls. Use at least 200 completed datasets.
+A compatible stored Classic REML fit can also be used. Other designs
+require an explicit draw method. Use \code{"posterior"} to opt into MCMC.
+Automatic profile draws are for prediction and the public pooling
+functions reject them.}
 \item{\code{"fit_once"}}{Joint draws conditioned on
 a single REML covariance fit. These draws omit covariance parameter
 uncertainty and are for prediction diagnostics only.}

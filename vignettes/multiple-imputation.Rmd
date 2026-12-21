@@ -287,12 +287,37 @@ The registered validation did not establish reliable downstream inference
 for either route in the tested settings. These are different workflows with
 different requirements.
 
-The Classic routes below require an explicit draw method. Choose
-`"posterior"` for eligible Bayesian workflows or choose
-`"conformal"` or `"mc_dropout"` for prediction diagnostics.
+On this development branch, Classic chooses REML profile when you set
+`log_transform = FALSE` and supply one row per tree tip, a complete
+continuous predictor and a continuous response with up to 30% missing.
+Omit other fitting controls. The default is 200 completed datasets.
+Set `draws_method = "posterior"` explicitly to use MCMC. Sparse Joint
+requires an explicit engine and draw method.
+
+The automatic profile route returns prediction draws. The matched
+validation covered a two-trait GLS slope, and the public pooling tools
+still refuse these draws because they accept arbitrary analysis models.
+
+To try the automatic route, hide a few measured body masses while keeping
+wing length complete. The predictions stay on the original measurement scale.
+
+```{r classic-profile-auto}
+data(avonet300, tree300)
+profile_traits <- avonet300[c("Mass", "Wing.Length")]
+rownames(profile_traits) <- avonet300$Species_Key
+set.seed(7)
+hidden <- sample(rownames(profile_traits), 30)
+profile_traits[hidden, "Mass"] <- NA_real_
+
+profile_mi <- multi_impute(profile_traits, tree300, log_transform = FALSE,
+                            seed = 7L, verbose = FALSE)
+profile_mi$draws_method
+profile_mi$m
+```
 
 | `draws_method` | What these draws provide | Can the software fit and combine them? |
 |---|---|---|
+| `"auto"` | Classic REML profile for the design above | No |
 | `"posterior"` | Posterior draws for eligible continuous traits; inferential validity is not established | Yes; software does not check whether your analysis formula meets the conditions below |
 | `"conformal"` (explicit opt-in) | Show spread around point predictions for exploration; not for downstream inference | No; `with_imputations()` rejects these draws |
 | `"mc_dropout"` | Show spread around point predictions for exploration; not for downstream inference | No; `with_imputations()` rejects these draws |
