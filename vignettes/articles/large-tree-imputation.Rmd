@@ -7,11 +7,17 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-This article uses the Sparse Joint development preview. The regular package
-release does not include this engine.
+The examples in this article use the downloadable Sparse Joint prerelease.
 The examples and figure-generating R code are in the article source.
 The figures from the prerelease are included as images so pkgdown can
 build the article with the current public package.
+
+**Classic Pigauto** is the default `impute()` workflow. Use it for the
+full range of trait types, GNN training and established package workflows.
+**Sparse Joint Pigauto** is an experimental option for baseline prediction
+when the dense graph would exceed available memory. It accepts one row per
+species and at least two traits, including a continuous measurement.
+The other supported type is binary. All examples use simulated data.
 
 ## Install the GitHub prerelease
 
@@ -78,13 +84,6 @@ testthat::test_file(
 
 The synthetic test checks that the opt-in refresh runs and preserves
 measured values. For the plant-data retest, see [issue #321](https://github.com/itchyshin/pigauto/issues/321#issuecomment-7672172228).
-
-**Classic Pigauto** is the default `impute()` workflow. Use it for the
-full range of trait types, GNN training and established package workflows.
-**Sparse Joint Pigauto** is an experimental option for baseline prediction
-when the dense graph would exceed available memory. It accepts one row per
-species and at least two traits, including a continuous measurement.
-The other supported type is binary. All examples use simulated data.
 
 ## Fit the full tree and return the species you need
 
@@ -247,7 +246,7 @@ compares the two holdout patterns.
 If you have used **mice**, the steps will be familiar. Generate several
 plausible completed datasets, fit the same regression to each, and combine
 the estimates with Rubin’s rules. The
-[pooling example](multiple-imputation.html#fit-and-pool) shows these steps
+[pooling example](multiple-imputation.html#impute) shows these steps
 in the main package.
 
 Choose `draws_method = "posterior"` explicitly in `multi_impute()` for
@@ -317,9 +316,9 @@ ggplot2::ggplot(data.frame(size = draws), ggplot2::aes(size, 0)) +
 
 ![Posterior size draws shown with a central interval, posterior mean and measured value.](figures/sparse-joint-predictive-draws.png)
 
-The mean of the 40 saved draws was **0.47**, their central 95% ran from
-**−0.23 to 1.27**, and the hidden measurement was **0.32**, in simulated
-size units. [Open the full-size predictive draws figure](figures/sparse-joint-predictive-draws.png).
+The 40 draws had a mean of **0.47** and a predictive SD of **0.40**.
+Their central 95% ran from **−0.23 to 1.27**, and the hidden measurement
+was **0.32**. All values are in simulated size units. [Open the full-size predictive draws figure](figures/sparse-joint-predictive-draws.png).
 
 The SD describes the variation among predictions for one missing
 measurement. Forty draws give only a rough estimate of the tails.
@@ -650,6 +649,15 @@ saveRDS(out, "example-traits.rds")
 ```
 
 Read back one continuous prediction and its nominal 95% interval.
+The calculation below uses a Gaussian model on the supplied scale.
+With `log_transform = TRUE` and a logged trait, Sparse Joint returns the
+back-transformed log-scale mean as the point prediction and reports the
+lognormal predictive SD in the original units. The point is the median
+of that predictive distribution. For an interval in the original units,
+log the strictly positive traits yourself and fit with
+`log_transform = FALSE`. This keeps the estimates and predictive SDs on
+the log scale. Apply the calculation below on that scale, then use
+`exp()` on each endpoint.
 
 ```{r read-large-table, eval=FALSE}
 out <- readRDS("example-traits.rds")
@@ -660,7 +668,8 @@ transform(one, lower = estimate - qnorm(.975) * predictive_sd,
 ```
 
 For the same species, compare the probability of `TRUE` with the binary
-prediction in the completed table. Pigauto uses a 0.5 cutoff.
+prediction in the completed table. A probability of 0.5 or more gives
+`TRUE`.
 
 ```{r read-large-state, eval=FALSE}
 subset(p, trait == "state" & species == one$species, c(species, estimate))

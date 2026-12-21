@@ -23,6 +23,8 @@ knitr::opts_chunk$set(
 
 ## Scope
 
+The worked example uses trees bundled with Pigauto. You can run it before downloading or supplying your own trees.
+
 Use this workflow to answer one question: **do predicted missing trait values
 change across plausible trees?** A posterior tree sample is a set of trees
 sampled to represent uncertainty about the evolutionary relationships among
@@ -70,14 +72,11 @@ prediction-sensitivity workflow described below.
 
 Follow these steps:
 
-1. Check species labels before masking. By default,
-   `multi_impute_trees()` uses one reference tree, so the supplied trees should
-   share a tip set. This set may include tips without rows in `df`; pigauto
-   represents them internally with all-missing trait rows. Species in `df`
-   outside the trees are not imputed for those trees. The code below scores
-   only species present in every tree. If your trees have different tip sets,
-   set `share_gnn = FALSE`; the example then still scores only species shared
-   by all trees.
+1. Check species labels before masking. The example fits each tree separately
+   with `share_gnn = FALSE`, so the tip sets may differ. A tree can include tips
+   without rows in `df`. Species absent from a tree keep their original rows
+   and are skipped for imputation on that tree. The example scores only
+   species present in every tree.
 
 2. Choose measured trait values to test. Save their original values, then
    temporarily replace those same cells with missing values before imputation.
@@ -123,10 +122,14 @@ checks. Do not use them for downstream inference or pass them to
 workflow.
 
 The example hides ten measured Mass values and compares predictions only for
-those cells. In a verified run with `seed = 2026`, all ten hidden values
-received predictions. Their RMSE was 35.3 and their MAE was 15.9 in the
-original Mass units. These are example outputs from ten selected species, not
-a precise estimate of prediction accuracy. For an accuracy assessment, use a
+those cells. With `seed = 2026`, all 50 trees contributed a prediction for
+each hidden value in the development build. The RMSE was 61.0 and the MAE
+was 23.1 in the original Mass units. These describe ten selected species.
+One bird, `Gallinula_tenebrosa`, accounts for about 99% of the squared
+prediction error. Its measured mass was 530.1 g and the mean prediction
+was 337.9 g. Its predictions had an across-tree SD of 4.8 g, so the
+difference from the measured value is much larger than the variation
+among trees. For an accuracy assessment, use a
 pre-specified held-out set sized for your question and report how many
 held-out species received predictions. Imputation preserves observed Mass
 values, so unchanged observed values cannot show sensitivity to tree choice.
@@ -179,16 +182,6 @@ df <- avonet300
 rownames(df) <- df$Species_Key
 df$Species_Key <- NULL
 
-# Set FALSE for trees with different tip sets. The default shared-reference
-# route below uses a simple common-tip-set check.
-share_gnn <- TRUE
-if (share_gnn) {
-  tip_names <- trees300[[1L]]$tip.label
-  common_tip_set <- vapply(trees300, function(tree) {
-    setequal(tree$tip.label, tip_names)
-  }, logical(1))
-  stopifnot(all(common_tip_set))
-}
 # Score only species represented in every tree; extra tree-only tips are okay.
 common_species <- Reduce(intersect, lapply(trees300, function(tree) {
   tree$tip.label
@@ -216,7 +209,7 @@ With GNN disabled and one completion per tree, the default
 
 ```{r canonical-predict, eval = FALSE}
 mi <- multi_impute_trees(
-  df, trees = trees300, share_gnn = share_gnn, gnn = FALSE,
+  df, trees = trees300, share_gnn = FALSE, gnn = FALSE,
   m_per_tree = 1L, seed = 2026L
 )
 ```
@@ -296,6 +289,12 @@ predictions:
   species is excluded from the error summaries.
 
 ## When the optional GNN is shared
+
+Use separate fits for trees with different stored tip orders in Pigauto
+0.11.1 and in development builds before the shared-reference tip alignment
+fix. In those builds, the shared-reference path can associate predictions
+with the wrong species even when every tree contains the same species.
+Set `share_gnn = FALSE`, as in the example above.
 
 With `gnn = TRUE, share_gnn = TRUE`, one set of GNN parameters is shared
 across trees, while the baseline is recalculated for each tree and enters

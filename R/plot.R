@@ -793,8 +793,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 #' style figure comparing baseline and GNN performance per trait.
 #' Each trait appears on the y-axis; points mark RMSE (continuous/count)
 #' or accuracy (binary/categorical) for the two methods, connected by
-#' a horizontal line colour-coded by whether the GNN improves over the
-#' baseline.
+#' a line that is solid for an improvement and dashed for a worse result.
 #'
 #' When both RMSE and accuracy metrics are present and \code{metric} is
 #' \code{NULL}, a two-panel figure is produced automatically.
@@ -812,17 +811,38 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 #'   name and the pigauto method name.  Default
 #'   \code{c("baseline", "pigauto")}, matching the labels returned by
 #'   \code{\link{compare_methods}} and \code{\link{evaluate}}.
-#' @param ... Additional arguments passed to \code{plot()}.
+#' @param ... Additional graphical arguments passed to \code{plot()}, such
+#'   as \code{cex.axis}. The function supplies its own \code{xlim},
+#'   \code{ylim}, \code{xlab}, \code{ylab}, \code{yaxt}, \code{main},
+#'   \code{las}, and \code{bty}. Supplying one again causes an error.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
 #' @examples
 #' \donttest{
-#' results <- data.frame(
-#'   trait = rep("Mass", 2L), type = rep("continuous", 2L),
-#'   metric = rep("rmse", 2L), method = c("baseline", "pigauto"),
-#'   value = c(1, 0.8)
+#' # Illustrative holdout scores on a common standardised scale.
+#' # Lower RMSE is better. Pigauto improves body mass and bill depth,
+#' # while the baseline predicts wing length more accurately.
+#' scores <- data.frame(
+#'   trait = rep(c("Body mass", "Wing length", "Bill depth"), each = 2),
+#'   type = "continuous",
+#'   metric = "rmse",
+#'   method = rep(c("baseline", "pigauto"), 3),
+#'   value = c(0.82, 0.63, 0.55, 0.68, 0.74, 0.60)
 #' )
-#' plot_comparison(results)
-#' plot_comparison(results, metric = "rmse")
+#' plot_comparison(scores)
+#'
+#' # Higher accuracy is better. Here 0.76 means 76% correctly classified.
+#' classes <- data.frame(
+#'   trait = rep(c("Diet", "Habitat"), each = 2),
+#'   type = "categorical",
+#'   metric = "accuracy",
+#'   method = rep(c("baseline", "pigauto"), 2),
+#'   value = c(0.70, 0.76, 0.81, 0.75)
+#' )
+#' combined <- rbind(scores, classes)
+#' plot_comparison(combined, metric = "accuracy")
+#'
+#' # Omit metric to see RMSE and accuracy side by side.
+#' plot_comparison(combined)
 #' }
 #' @importFrom graphics par plot points lines abline barplot axis text
 #' @importFrom graphics legend mtext segments arrows rect
@@ -853,7 +873,7 @@ plot_comparison <- function(results, metric = NULL,
 
     if (nrow(d_rmse) > 0L && nrow(d_acc) > 0L) {
       # Two-panel layout: RMSE on the left, accuracy on the right
-      op <- par(mfrow = c(1, 2), mar = c(4, 9, 3, 2), cex.lab = 1.0)
+      op <- par(mfrow = c(1, 2), mar = c(9, 9, 3, 2), cex.lab = 1.0)
       on.exit(par(op), add = TRUE)
       .forest_panel(d_rmse, "rmse", methods, lower_is_better = TRUE, ...)
       .forest_panel(d_acc, "accuracy", methods, lower_is_better = FALSE, ...)
@@ -874,7 +894,7 @@ plot_comparison <- function(results, metric = NULL,
 
   lower_is_better <- metric %in% c("rmse", "mae", "brier")
 
-  op <- par(mar = c(4, 9, 3, 2), cex.lab = 1.0)
+  op <- par(mar = c(9, 9, 3, 2), cex.lab = 1.0)
   on.exit(par(op), add = TRUE)
   .forest_panel(d, metric, methods, lower_is_better, ...)
   invisible(NULL)
@@ -933,8 +953,8 @@ plot_comparison <- function(results, metric = NULL,
   xlim <- xlim + c(-pad, pad)
 
   plot(NA, xlim = xlim, ylim = c(0.5, n_traits + 0.5),
-       xlab = toupper(metric), ylab = "", yaxt = "n",
-       main = paste0("Method comparison: ", metric),
+       xlab = "", ylab = "", yaxt = "n",
+       main = paste0("Method comparison: ", toupper(metric)),
        las = 1, bty = "l", ...)
 
   axis(2, at = yi, labels = comp$trait, las = 1, tick = FALSE,
@@ -950,7 +970,7 @@ plot_comparison <- function(results, metric = NULL,
       col_worse
     }
     segments(comp$baseline[i], i, comp$gnn[i], i,
-             col = seg_col, lwd = 2)
+             col = seg_col, lwd = 2, lty = if (isFALSE(comp$gnn_better[i])) 2 else 1)
   }
 
   # Method points
@@ -960,11 +980,14 @@ plot_comparison <- function(results, metric = NULL,
   # Light horizontal grid
   abline(h = yi, col = adjustcolor("#cccccc", 0.3), lwd = 0.5)
 
-  legend("bottomright",
+  plot_limits <- par("usr")
+  legend_y <- plot_limits[3] - 4.8 * par("csi") *
+    diff(plot_limits[3:4]) / par("pin")[2]
+  legend(mean(plot_limits[1:2]), legend_y, xjust = 0.5,
          legend = c(methods[1], methods[2], paste(methods[2], c("better", "worse"))),
          pch = c(16, 17, NA, NA),
-         lty = c(NA, NA, 1, 1),
+         lty = c(NA, NA, 1, 2),
          lwd = c(NA, NA, 2, 2),
          col = c(col_base, col_gnn, col_better, col_worse),
-         bty = "n", cex = 0.8)
+         bty = "n", cex = 1.25, ncol = 2, y.intersp = 1.25, xpd = NA)
 }

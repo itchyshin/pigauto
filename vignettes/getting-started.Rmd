@@ -22,10 +22,11 @@ packageVersion("pigauto")
 ```
 
 <details>
-<summary>If CRAN offers a version older than 0.11.1</summary>
+<summary id="install-from-github">Install the development build from GitHub</summary>
 
-Use the development version from GitHub. A source install needs the
-build tools for your operating system.
+Use the development build if a tutorial calls for it or CRAN offers a
+version older than 0.11.1. A source install needs the build tools for
+your operating system.
 
 ```r
 install.packages("pak")
@@ -66,10 +67,6 @@ and whether there are missing values to fill. Read its output before fitting.
 ```{r check}
 check <- check_pigauto(traits, tree300)
 print(check)
-data.frame(
-  matched_species = check$species$matched$count,
-  missing_mass = sum(is.na(traits$Mass))
-)
 ```
 
 If all matched values are observed, there is nothing to fill. If the check
@@ -94,7 +91,7 @@ data.frame(
 The bar shows a nominal 95% conformal prediction interval for the missing
 mass. Its coverage depends on how well the held-out values used for calibration
 represent the gaps you want to fill. For uncertainty in a regression
-coefficient, see the [multiple imputation guide](multiple-imputation.html#fit-and-pool).
+coefficient, see the [multiple imputation guide](multiple-imputation.html#impute).
 The measured mass is the value we hid from the model. The axis uses
 logarithmic spacing so both ends of the interval are visible in grams.
 The optional plotting code uses `ggplot2`.
