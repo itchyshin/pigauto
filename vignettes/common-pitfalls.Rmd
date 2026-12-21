@@ -336,10 +336,10 @@ predicted up to ~540 kg.
 range because a modest extrapolation on the transformed latent scale becomes
 large after inverse transformation. Log-transformed continuous traits use
 `exp()`; log1p-transformed count and positive `zi_count` magnitudes use
-`expm1()`. A single `impute()` prediction is not an MC-dropout draw.
-Stochastic tail variation can arise when you request multiple imputations
-with `draws_method = "mc_dropout"`; a small number of draws can then leave
-the pooled value sensitive to a rare tail draw.
+`expm1()`. If you generate predictive draws, inspect their quantiles in
+the original units. A few large draws can dominate the mean. See
+[draw methods by build](multiple-imputation.html#draw-methods-by-build)
+for the fitted-model options available with your installation.
 
 **Diagnose.**
 
