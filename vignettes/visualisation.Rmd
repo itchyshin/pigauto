@@ -228,3 +228,85 @@ distributional score. Scoring each stochastic completion adds its draw
 variation to prediction error; that alone does not establish whether the
 uncertainty is appropriate. `mi$pooled_point` is the selected route's point
 completion, not generally an average of the returned `m` datasets.
+
+
+## Does the phylogeny improve both traits?
+
+Suppose a field survey reports neither body mass nor wing length for some
+birds. Can Classic Pigauto predict those measurements better than the
+median of the birds we measured? To find out, hide both measurements for
+the same 30 species in the bundled bird data. Keep their tips in the tree
+so the model can use their measured relatives.
+
+```{r compare-hide}
+bird_traits <- avonet300[c("Mass", "Wing.Length")]
+rownames(bird_traits) <- avonet300$Species_Key
+
+set.seed(42)
+held_out <- sample(rownames(bird_traits), 30)
+training <- bird_traits
+training[held_out, ] <- NA
+colSums(is.na(training))
+```
+
+Fit Classic with the GNN off. The comparison predicts every hidden value
+with the median of the remaining observations for its trait. Both methods
+see the same training measurements.
+
+```{r compare-fit}
+classic <- impute(training, tree300, gnn = FALSE, verbose = FALSE)
+training_median <- c(
+  Mass = median(training$Mass, na.rm = TRUE),
+  Wing.Length = median(training$Wing.Length, na.rm = TRUE)
+)
+```
+
+Score the predictions against the original measurements. RMSE (root mean
+squared error) gives more weight to large errors. Divide each RMSE by
+that trait's training standard deviation to put grams and millimetres on
+a common scale. The measured values for the 30 held-out birds are used
+only here.
+
+```{r compare-scores}
+truth <- bird_traits[held_out, , drop = FALSE]
+predicted <- classic$completed[held_out, names(truth), drop = FALSE]
+
+scaled_rmse <- function(observed, prediction, training_values) {
+  sqrt(mean((observed - prediction)^2)) / sd(training_values, na.rm = TRUE)
+}
+
+scores <- data.frame(
+  trait = rep(c("Body mass", "Wing length"), each = 2),
+  type = "continuous",
+  metric = "rmse",
+  method = rep(c("Median", "Classic"), 2),
+  value = c(
+    scaled_rmse(truth$Mass, training_median["Mass"], training$Mass),
+    scaled_rmse(truth$Mass, predicted$Mass, training$Mass),
+    scaled_rmse(truth$Wing.Length, training_median["Wing.Length"],
+                training$Wing.Length),
+    scaled_rmse(truth$Wing.Length, predicted$Wing.Length,
+                training$Wing.Length)
+  )
+)
+knitr::kable(scores[c("trait", "method", "value")], digits = 2,
+             col.names = c("Trait", "Method", "Scaled RMSE"))
+```
+
+For each trait, look for the point farther to the left. A solid line means
+Classic made smaller errors than the median. A dashed line means the median
+did better. The table gives the same comparisons as numbers.
+
+```{r bird-method-comparison, fig.alt="Scaled RMSE for body mass and wing length, comparing Classic Pigauto with the training median. Lower values indicate smaller prediction errors."}
+plot_comparison(scores, methods = c("Median", "Classic"))
+```
+
+[Open the full-size bird comparison](visualisation_files/figure-html/bird-method-comparison-1.png).
+
+On these 30 birds, Classic reduced scaled RMSE from 0.65 to 0.45 for
+body mass and from 1.22 to 0.63 for wing length.
+
+This split tests prediction for species with neither trait measured. If your
+gaps tend to affect one trait at a time, mask one trait at a time instead.
+Repeat the comparison across relevant masks before deciding which method
+to use.
