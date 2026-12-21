@@ -21,15 +21,16 @@ test_that("auto routes a large continuous design to analytic Sparse Joint", {
   expect_identical(fit$completed[observed, ], d[observed, ])
   expect_identical(fit$completed[rownames(d), "x"], d$x)
 
-  expect_false(.auto_sparse_joint_eligible(transform(d, x = as.integer(x)), tree, NULL))
-  expect_false(.auto_sparse_joint_eligible(d[-1L, ], tree, NULL))
-  expect_false(.auto_sparse_joint_eligible(d, tree, c(x = "count")))
+  eligible <- getFromNamespace(".auto_sparse_joint_eligible", "pigauto")
+  expect_false(eligible(transform(d, x = as.integer(x)), tree, NULL))
+  expect_false(eligible(d[-1L, ], tree, NULL))
+  expect_false(eligible(d, tree, c(x = "count")))
   two_incomplete <- d
   two_incomplete$x[1L] <- NA_real_
-  expect_false(.auto_sparse_joint_eligible(two_incomplete, tree, NULL))
+  expect_false(eligible(two_incomplete, tree, NULL))
   too_missing <- d
   too_missing$y[which(!is.na(too_missing$y))[1L]] <- NA_real_
-  expect_false(.auto_sparse_joint_eligible(too_missing, tree, NULL))
+  expect_false(eligible(too_missing, tree, NULL))
 })
 
 test_that("auto keeps Classic on small inputs without changing either default", {
