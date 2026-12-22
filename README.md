@@ -44,7 +44,7 @@ If your number is too low, install from GitHub:
 
 ```r
 # install.packages("pak") # once, if needed
-pak::pak("itchyshin/pigauto@v0.12.0") # latest release
+pak::pak("itchyshin/pigauto@v0.12.0") # latest GitHub release
 pak::pak("itchyshin/pigauto")         # or the development version
 ```
 
@@ -224,7 +224,7 @@ result <- impute(traits, tree, multi_proportion_groups = list(
 If a row has some components and not others, the observed ones are kept and the
 missing ones share the remainder. A composition stops the other traits in the same
 call from informing each other, so fill compositions in a separate call
-([details](https://itchyshin.github.io/pigauto/articles/mixed-types.html#compositions)).
+([how compositions affect other traits](https://itchyshin.github.io/pigauto/articles/mixed-types.html#compositions)).
 
 The [mixed-type guide](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
 works through each type.
@@ -281,7 +281,7 @@ same hidden values to choose between prediction methods, which weakens the usual
 guarantee. Across 82 simulated prediction scenarios, the limits held 91% to 92%
 of the hidden values on average, depending on the trait type. In the worst
 scenario, with 100 species and whole groups missing, they held 69.5%
-([interval results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results)).
+([prediction-interval results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results)).
 pigauto warns you when a trait has fewer than 19 hidden values to set the limits
 from, because 95% is then out of reach. To check your own data, hide whole
 species or clades with `cross_validate()`.
@@ -363,7 +363,7 @@ instead of using Rubin's rules.
 hidden values then set its weight (the *gate*) for each trait, and the weight can
 be zero. The network is off by default. In our bird example with one row
 per species it made almost no difference
-([comparison](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#compare-the-baseline-with-the-gnn)),
+([comparison with and without the network](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#compare-the-baseline-with-the-gnn)),
 and it takes longer. It did help in a
 different set of simulations, with repeated observations and informative
 covariates. There, a separately fitted phylogenetic regression did better in one

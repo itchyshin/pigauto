@@ -350,8 +350,8 @@ close relatives.
 ### Check
 
 Compare the filled values with the largest measurement. Run the fix in
-[section 1](#impute-stopped-because-my-input-is-fully-observed) first, because we
-use its `df_obs` and `result`.
+[section 1](#impute-stopped-because-my-input-is-fully-observed) again just before
+this block. We use its `df_obs` and `result`, and other sections replace them.
 
 ```{r section5-diag, eval = FALSE}
 filled_mass <- completed_data(result)$Mass[result$imputed_mask[, "Mass"]]

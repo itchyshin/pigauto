@@ -157,7 +157,7 @@ is better.
 The two are almost the same, so for these birds there is no reason to train the
 network. We used one seed and at most 100 training steps (epochs) to keep the
 example short. For a real decision, use several seeds and leave `epochs` at its
-default of 500 or raise it. Your GNN scores may differ from ours in the last
+default (500 in `cross_validate()`, 2000 in `impute()`) or raise it. Your GNN scores may differ from ours in the last
 digit.
 
 ### Hide what you will really be missing

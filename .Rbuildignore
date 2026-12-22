@@ -42,3 +42,5 @@
 ^LOOP$
 ^vignettes/articles$
 noble_review.md
+^vignettes/[^/]*\.R$
+^vignettes/[^/]*\.json$
