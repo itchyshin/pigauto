@@ -997,6 +997,25 @@ build_trait_map <- function(traits, types, log_set, center, scale,
         }
       }
 
+      # A partly observed row is not used for fitting, but completion keeps
+      # its observed components, so they must be able to belong to a
+      # composition that sums to 1.
+      partial <- !complete_rows & rowSums(!is.na(mat_raw)) > 0L
+      if (any(partial)) {
+        mat_part <- mat_raw[partial, , drop = FALSE]
+        if (any(mat_part < 0, na.rm = TRUE)) {
+          stop("multi_proportion group '", gnm, "' contains negative value(s) ",
+               "in a partly observed row. Compositional components must be ",
+               "non-negative.", call. = FALSE)
+        }
+        if (any(rowSums(mat_part, na.rm = TRUE) > 1.01)) {
+          stop("multi_proportion group '", gnm, "' has partly observed row(s) ",
+               "whose observed components already sum to more than 1 ",
+               "(tolerance 1%). If these are percentages, divide by 100.",
+               call. = FALSE)
+        }
+      }
+
       # Handle zeros: replace with eps, re-normalise so rows still sum to ~1
       if (nrow(mat_fit) > 0L) {
         mat_fit <- pmax(mat_fit, eps)

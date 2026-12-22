@@ -483,6 +483,8 @@ fit_pigauto <- function(
     if (verbose) message("Computing phylogenetic graph...")
     graph <- build_phylo_graph(tree, k_eigen = k_eigen)
   }
+  # The model indexes the graph by position, in the species order of `data`.
+  graph <- .align_graph_to_species(graph, tree, data$species_names)
   # Use the actual k_eigen from the graph (may differ from input if "auto")
   k_eigen <- ncol(graph$coords)
 
@@ -1961,4 +1963,25 @@ compute_safety_floor_means <- function(data, val_mask_mat, splits,
   # no training observations at all -- degenerate but possible).
   mb[is.na(mb)] <- 0
   mb
+}
+
+
+# Put the position-indexed parts of a phylogenetic graph (adj, coords, D_sq)
+# in the species order of the preprocessed data. They follow tree$tip.label,
+# which differs when the tree passed to fit_pigauto() lists the same tips in
+# another order than the tree given to preprocess_traits(). A graph without
+# tip names is taken to follow `tree`. D and R_phy are used by name elsewhere.
+.align_graph_to_species <- function(graph, tree, species_names) {
+  tips <- rownames(graph$adj)
+  if (is.null(tips)) tips <- tree$tip.label
+  if (is.null(species_names) || identical(tips, species_names) ||
+      length(tips) != length(species_names)) {
+    return(graph)
+  }
+  ord <- match(species_names, tips)
+  if (anyNA(ord)) return(graph)
+  graph$adj    <- graph$adj[ord, ord, drop = FALSE]
+  graph$coords <- graph$coords[ord, , drop = FALSE]
+  if (!is.null(graph$D_sq)) graph$D_sq <- graph$D_sq[ord, ord, drop = FALSE]
+  graph
 }
