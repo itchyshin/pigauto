@@ -767,24 +767,9 @@ the posterior run can proceed: it errors if there are no missing cells or if
 a trait has fewer than two observed values.
 
 See [draw methods by build](multiple-imputation.html#draw-methods-by-build)
-for the downloadable Sparse Joint prerelease and experimental REML methods.
-
-Conformal draws are prediction diagnostics, not proper multiple imputations.
-For continuous, count, ordinal, and proportion traits, a finite conformal
-score sets the Normal-draw standard deviation to that score divided by 1.96
-on the trait's transformed latent scale. If the conformal score is unavailable,
-pigauto uses the standard error on that same scale and converts the
-draws back to the original units. Binary and
-categorical traits instead use their predicted class probabilities, while a
-zero-inflated count uses one draw to choose between the zero part and the
-count part. A separate draw sets the count size. After rounding, any negative
-size is set to zero, so the count part can also return zero. These cell-wise
-draws do not establish joint
-phylogenetic posterior uncertainty. `draws_method = "mc_dropout"` also
-returns prediction diagnostics: it perturbs latent cells using the selected
-baseline standard deviation and, when the GNN is enabled, varies network
-outputs across dropout runs. Neither diagnostic route is supported for
-downstream inference.
+for the downloadable Sparse Joint prerelease and experimental REML draws
+from the phylogenetic baseline model. Older conformal
+and MC-dropout draws are documented in [Older scripts](multiple-imputation.html#older-scripts).
 
 The separate experimental `multi_impute_analysis()` backend declares the
 substantive model before imputation. It supports one incomplete continuous

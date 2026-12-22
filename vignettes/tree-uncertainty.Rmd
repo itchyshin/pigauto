@@ -211,8 +211,11 @@ df$Mass[target_rows] <- NA_real_
 
 ### Stage 2: predict across the supplied trees
 
-With GNN disabled and one completion per tree, the default
-`draws_method = "mc_dropout"` gives one deterministic point prediction per tree.
+Use one completion per tree with GNN disabled to compare point predictions
+across trees. The default method retains the historical name `"mc_dropout"`.
+In this one-completion workflow it returns a deterministic prediction for
+each tree. The [newer single-tree REML draw methods](multiple-imputation.html#draw-methods-by-build)
+are available through `multi_impute()`.
 
 ```{r canonical-predict, eval = FALSE}
 mi <- multi_impute_trees(

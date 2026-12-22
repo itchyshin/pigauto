@@ -7,7 +7,10 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-The examples in this article use the downloadable Sparse Joint prerelease.
+This article uses the Sparse Joint development preview. The regular
+package release does not include this engine. The automatic-routing example
+uses the pinned source. The other examples use the downloadable Sparse Joint
+prerelease.
 The examples and figure-generating R code are in the article source.
 The figures from the prerelease are included as images so pkgdown can
 build the article with the current public package.
@@ -18,6 +21,98 @@ full range of trait types, GNN training and established package workflows.
 when the dense graph would exceed available memory. It accepts one row per
 species and at least two traits, including a continuous measurement.
 The other supported type is binary. All examples use simulated data.
+
+Choose the build for your task. For automatic routing, use the
+[pinned source example](#automatic-engine). For the downloadable archive,
+smoke test, and sampler refresh, use the [prerelease](#install-the-github-prerelease).
+Install only the build you need. If you switch builds, restart R before
+loading Pigauto again.
+
+## Let Pigauto choose an engine for point prediction {#automatic-engine}
+
+Use `engine = "auto"` if you sometimes work with large trees and want
+Pigauto to choose the prediction engine. Classic remains the default
+when you omit `engine`.
+
+This example needs the [Sparse Joint preview source with automatic routing](https://github.com/itchyshin/pigauto/tree/c61940ac981e9d28d049acd96d66b7f6bc32df90).
+Install the pinned source in a fresh R session. A source install needs
+C++ build tools and the package dependencies. The downloadable
+prerelease predates automatic routing.
+
+```{r install-auto-preview, eval=FALSE}
+# Run install.packages("remotes") once if needed.
+remotes::install_github(
+  "itchyshin/pigauto",
+  ref = "c61940ac981e9d28d049acd96d66b7f6bc32df90",
+  upgrade = "never"
+)
+```
+
+Suppose you have leaf thickness for every species and leaf area for
+most species. This example uses simulated measurements and hides leaf area
+for 300 tips to illustrate the routing decision.
+
+```{r auto-engine, eval=FALSE}
+set.seed(227)
+tree <- ape::rtree(1000)
+thickness <- ape::rTraitCont(tree)[tree$tip.label]
+noise <- ape::rTraitCont(tree)[tree$tip.label]
+traits <- data.frame(
+  leaf_area = 0.55 * thickness + noise,
+  leaf_thickness = thickness,
+  row.names = tree$tip.label
+)
+missing_species <- sample(tree$tip.label, 300)
+traits[missing_species, "leaf_area"] <- NA_real_
+
+fit <- pigauto::impute(
+  traits, tree,
+  engine = "auto", log_transform = FALSE, verbose = FALSE
+)
+fit$engine
+# [1] "sparse_joint"
+
+predictions <- subset(
+  fit$predictions, trait == "leaf_area" & status == "imputed"
+)
+head(predictions[c("species", "estimate", "predictive_sd")])
+```
+
+The same call on a smaller tree uses Classic. Here we keep 300 species
+and prune the tree to match. The `engine` field tells you which engine ran.
+
+```{r auto-classic, eval=FALSE}
+keep <- tree$tip.label[seq_len(300)]
+small_tree <- ape::keep.tip(tree, keep)
+small_fit <- pigauto::impute(
+  traits[keep, , drop = FALSE], small_tree,
+  engine = "auto", log_transform = FALSE, verbose = FALSE, seed = 227
+)
+small_fit$engine
+# [1] "classic"
+```
+
+Automatic routing selects Sparse Joint only for a rooted tree with
+1,000–10,000 tips and positive branch lengths, one named row per tip,
+and two variable continuous traits stored as ordinary double-precision
+numeric columns. One trait must be complete and the
+other must have some missing values, up to 30%. Use
+`log_transform = FALSE` with the baseline settings. Smaller or larger
+trees, mixed trait types, more missing values, GNN, covariates, and other
+fitting controls use the usual Classic route and its input checks. The
+routing check uses the inputs and settings. Assess predictive coverage
+separately for your missingness pattern.
+
+If you want to return only selected species with `targets`, choose
+`engine = "sparse_joint"` explicitly. Draw methods also require an
+explicit engine. See [multiple imputation](multiple-imputation.html#draw-methods-by-build)
+for supported builds and methods. Automatic routing leaves pooling
+eligibility unchanged.
+
+If you have older code using `draws_method = "conformal"` or
+`"mc_dropout"`, see the [notes for older scripts](multiple-imputation.html#older-scripts).
+Those Classic draws are for exploring predictions. A conformal
+prediction interval from a point fit is a separate output.
 
 ## Install the GitHub prerelease
 

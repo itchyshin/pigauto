@@ -29,14 +29,15 @@ The Classic posterior examples were checked with Pigauto 0.11.1.
 Follow [Getting Started](getting-started.html#install-pigauto) to install
 Pigauto. Copy the examples into R to run the sampler.
 
-On CRAN, GitHub 0.12.0 and the main development build, both functions use Classic by default. The Sparse Joint development branch keeps Classic as its default engine and asks you to choose a draw method.
+On CRAN, GitHub 0.12.0 and the main development build, both functions use Classic by default. The Sparse Joint development branch also keeps Classic as its default engine. There, `draws_method = "auto"` selects Classic REML profile for an eligible design and stops and asks for an explicit method only for an ineligible one.
 
 - **One completed table.** `impute(traits, tree)` fills gaps and returns
   prediction summaries where supported.
 - **Several completed tables.** `multi_impute(traits, tree)` uses
-  `draws_method = "auto"`, which selects posterior MCMC for eligible
-  continuous data. Set `m` to choose how many completed tables to return.
-  See [Choose a route](#choose-a-route) for other inputs.
+  `draws_method = "auto"`. On the regular Classic release this selects
+  posterior MCMC for eligible continuous data. On the Sparse Joint
+  development branch, see [Draw methods by build](#draw-methods-by-build)
+  for when automatic Classic REML profile is available.
 
 [Check which build has each draw method](#draw-methods-by-build) before
 choosing a workflow for a large tree or trying experimental REML draws.
@@ -61,9 +62,8 @@ available. A conformal interval from that fit describes uncertainty about
 one missing measurement.
 
 Use an eligible multiple-imputation model to carry missing-data
-uncertainty into a regression or other analysis. Pigauto’s
-`draws_method = "conformal"` and `"mc_dropout"` are available for
-prediction diagnostics only. Classic’s posterior route cannot generate
+uncertainty into a regression or other analysis. Classic’s posterior route
+cannot generate
 posterior draws for missing binary, categorical, or other non-continuous
 traits.
 
@@ -233,9 +233,10 @@ baseline, see the [amphibian CTmax comparison](validation-results.html#comparing
   separate experimental [`multi_impute_analysis()` route
   documentation](../reference/multi_impute_analysis.html). Its eligibility
   rules differ from those for posterior draws.
-- **You want to explore spread around point predictions.** Conformal or
-  MC-dropout draws are for prediction diagnostics, not downstream inference;
-  `with_imputations()` refuses them for that purpose.
+- **You want to explore spread around point predictions.** Use the fitted
+  model’s predictive summaries, or see [draw methods by build](#draw-methods-by-build)
+  for joint draws from REML on the development branch. The older diagnostic
+  options are described there for readers maintaining existing scripts.
 
 The registered validation did not establish reliable downstream inference
 for either route in the tested settings. These are different workflows with
@@ -246,28 +247,28 @@ different requirements.
 Check your installed build with `packageVersion("pigauto")` and
 `?multi_impute`. The two Sparse Joint builds have different capabilities.
 
-- **Classic on CRAN 0.11.1.** `"auto"` selects posterior MCMC for
-  eligible continuous inputs and can fall back to conformal diagnostic
-  draws. Choose `"posterior"`, `"conformal"`, or `"mc_dropout"` explicitly.
 - **Classic in GitHub 0.12.0 and this site's development Reference.**
-  The same explicit methods are available. `"auto"` selects posterior
-  MCMC for eligible continuous inputs and explains why it stops on
-  ineligible inputs.
+  `"auto"` selects posterior MCMC for eligible continuous inputs.
+  For CRAN 0.11.1 fallback behavior, see [Older scripts](#older-scripts).
 - **[Downloadable Sparse Joint prerelease](large-tree-imputation.html).**
   With `engine = "sparse_joint"`, `"auto"` selects posterior MCMC. Use
   `"posterior"` explicitly to follow the archive's sampler refresh example.
 - **[Sparse Joint development branch](https://github.com/itchyshin/pigauto/tree/codex/sparse-joint-preview).**
-  Omitting the draw method or choosing `"auto"` asks for an explicit choice.
-  Use `"posterior"` for MCMC or choose
-  one of the experimental REML methods below. Classic also accepts its
-  explicit diagnostic options on this branch.
+  With the default Classic engine, `draws_method = "auto"` selects REML
+  profile when you set `log_transform = FALSE` and supply a complete
+  continuous predictor and a continuous response with up to 30% missing.
+  Use one row per tip and omit GNN, covariates, and extra fitting controls.
+  It uses 200 completions by default and requires at least 200
+  when you supply `m`. These draws are for prediction. Other designs
+  require an explicit draw method. Use `"posterior"` to opt into MCMC.
 
 Use `draws_method = "posterior"` explicitly to follow the Classic examples
 on this page. Check convergence and the analysis requirements before
 using posterior draws for pooling.
 
-The development branch offers three **opt-in REML methods**. Choose
-`engine = "classic"` or `engine = "sparse_joint"` explicitly. The Classic
+The development branch offers three REML methods you can request
+explicitly. For these calls, choose `engine = "classic"` or
+`engine = "sparse_joint"` explicitly. The Classic
 experiments require two continuous traits, one fully observed and one
 incomplete, on the original scale. Sparse Joint supports additional
 designs that vary by method. Check the branch's installed help for the
@@ -276,18 +277,14 @@ input requirements.
 On that branch, `impute()` provides one completed table with point
 predictions and predictive SDs where available. To draw several completed
 tables, choose a method in `multi_impute()`. With a compatible analytic
-REML result from `impute()`, you can reuse the fit. For example, with two continuous traits on their original scale, one fully observed and one incomplete, and one row per tree tip:
-
-```r
-fit <- impute(traits, tree, engine = "sparse_joint", log_transform = FALSE)
-mi <- multi_impute(fit = fit, draws_method = "reml_profile", m = 100L)
-```
-
+REML result from `impute()`, you can pass it as `fit` to
+`multi_impute(fit = fit, draws_method = "reml_profile", m = 100L)`.
+For example, use two continuous traits on their original scale, one fully
+observed and one incomplete, with one row per tree tip.
 This profile example is for prediction. To select target species at draw time,
 pass the traits, tree, engine and `targets` directly to `multi_impute()`.
 When reusing a fit, supply only `fit`, `draws_method`, `m`, `seed`, and
-`verbose`. The downloadable prerelease
-does not support this call.
+`verbose`. The downloadable prerelease does not support this call.
 
 - **`"fit_once"`.** Draw missing values jointly using one fitted model.
   Use these draws for prediction diagnostics.
@@ -298,42 +295,6 @@ does not support this call.
   missing values conditional on the original measurements. Sparse Joint
   allows experimental pooling for eligible continuous-only analyses.
   Check coverage for your analysis separately.
-
-<details>
-<summary>Older options for prediction diagnostics</summary>
-
-Classic also offers `"conformal"` and `"mc_dropout"` when you choose
-them explicitly. Use these options to examine variation in predicted
-values. `with_imputations()` rejects these draws for downstream inference.
-
-The `"conformal"` route samples binary and categorical cells from their
-predicted class probabilities. For continuous, count, ordinal, and
-proportion traits, it uses the conformal score to set the sampling scale,
-or the latent-scale standard error if the score is unavailable on the
-development build. Pigauto converts those draws back to the original
-units. See the installed `?multi_impute` for version-specific fallbacks.
-
-The `"mc_dropout"` route perturbs latent predictions and decodes each
-run. With the GNN enabled, it also varies the network output across
-dropout runs. Neither route supplies a fitted joint posterior
-distribution for the missing measurements. In a simulation of a
-phylogenetic regression slope (16 regimes: two traits,
-n = 300 or 1000, Pagel's lambda 1 or 0.5, random or
-clade-structured missingness, 120 replicates each), conformal draws biased
-the pooled slope towards zero by 0.20 to 0.46 and the pooled 95% intervals
-covered the true slope in 0 to 17% of replicates. Other estimands were not
-measured. `with_imputations()` therefore refuses these draws. A list of fits
-built by hand is still pooled by `pool_mi()`, with a warning that its
-provenance cannot be checked; do not do this with conformal or MC-dropout
-draws.
-
-This applies to the draws, not to the per-cell conformal intervals that
-`impute()` reports. Those intervals summarise uncertainty about a single
-imputed value. Coverage can fall below 95% for small trees or when gaps
-cluster in clades. See [Validation Results](validation-results.html) for
-coverage across the tested scenarios.
-
-</details>
 
 `draws_method = "posterior"` fits a Bayesian multivariate phylogenetic mixed
 model and samples each completed dataset from the posterior predictive
@@ -444,12 +405,9 @@ site’s Reference, those numeric entries and the model-based
 probability-based uncertainty scores are retained.
 
 The Classic posterior sampler does not support repeated observations or
-user covariates. With those inputs, CRAN 0.11.1 can select conformal
-diagnostic draws under `draws_method = "auto"`. The development build
-asks you to choose a diagnostic method explicitly and stops if a required
-conformal score is unavailable for repeated records. These draws are for
-prediction diagnostics. Use a model for record-level uncertainty when
-you need to analyse the completed data.
+user covariates. If an older script returned diagnostic draws for these
+inputs, see [Older scripts](#older-scripts). Use a model for record-level
+uncertainty when you need to analyse the completed data.
 
 For inference on record-level data, use a model that represents the
 observation hierarchy, covariates, and phylogenetic dependence required by
@@ -813,6 +771,48 @@ apply(sol, 2, quantile, probs = c(0.025, 0.5, 0.975))
 The rows give the lower endpoint, median and upper endpoint for each
 coefficient. Check autocorrelation within the original ordered chains.
 The combined draw order groups different completed datasets.
+
+## Older scripts {#older-scripts}
+
+In CRAN Pigauto 0.11.1, `draws_method = "auto"` can fall back to
+conformal diagnostic draws when the posterior route cannot run. In the
+current Classic release, unsupported inputs stop with an explanation.
+
+<details>
+<summary>Conformal and MC-dropout diagnostic draws</summary>
+
+Classic also offers `"conformal"` and `"mc_dropout"` when you choose
+them explicitly. Use these options to examine variation in predicted
+values. `with_imputations()` rejects these draws for downstream inference.
+
+The `"conformal"` route samples binary and categorical cells from their
+predicted class probabilities. For continuous, count, ordinal, and
+proportion traits, it uses the conformal score to set the sampling scale,
+or the latent-scale standard error if the score is unavailable on the
+development build. Pigauto converts those draws back to the original
+units. See the installed `?multi_impute` for version-specific fallbacks.
+
+The `"mc_dropout"` route perturbs latent predictions and decodes each
+run. With the GNN enabled, it also varies the network output across
+dropout runs. Neither route supplies a fitted joint posterior
+distribution for the missing measurements. In a simulation of a
+phylogenetic regression slope (16 regimes: two traits,
+n = 300 or 1000, Pagel's lambda 1 or 0.5, random or
+clade-structured missingness, 120 replicates each), conformal draws biased
+the pooled slope towards zero by 0.20 to 0.46 and the pooled 95% intervals
+covered the true slope in 0 to 17% of replicates. Other estimands were not
+measured. `with_imputations()` therefore refuses these draws. A list of fits
+built by hand is still pooled by `pool_mi()`, with a warning that its
+provenance cannot be checked; do not do this with conformal or MC-dropout
+draws.
+
+This applies to the draws, not to the per-cell conformal intervals that
+`impute()` reports. Those intervals summarise uncertainty about a single
+imputed value. Coverage can fall below 95% for small trees or when gaps
+cluster in clades. See [Validation Results](validation-results.html) for
+coverage across the tested scenarios.
+
+</details>
 
 ## References
 
