@@ -593,6 +593,8 @@ completed predictions. The scored route is \code{NA} when no observations
 were scored for that trait.
 Completed values are stored in \code{result$completed}. Some targeted
 cells can remain \code{NA} when a prediction is unavailable.
+When some filled continuous values are far from any measured relative, one
+extra line says how many (trees of up to 2,000 species); see \code{\link{far_from_relatives}}.
 The method ignores \code{...} and returns \code{x} invisibly.
 }
 

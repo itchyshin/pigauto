@@ -7,6 +7,14 @@
   we fitted again. The regression tutorial now recommends estimating
   lambda.
 
+- New `far_from_relatives()` lists the filled values of continuous traits with their
+  distance to the nearest measured relatives, and marks those that are unusually far. The
+  printed result says how many are marked. In simulations with strong phylogenetic signal
+  and whole groups of species missing, about two thirds of the values were marked, and
+  their 95% intervals held the true value 57% of the time (87% for the others). With
+  weaker signal (Pagel's lambda 0.5) the marks were false alarms. A value without a mark
+  is not shown to be safe. Predictions and intervals are unchanged.
+
 - Several messages are clearer. For a tree tip with no row, the message says how to get
   values for it. When a covariate has gaps, the error names the column and says what to do.
   A very small share of filled cells prints as "<0.1%", not "0.0%". Reports and help pages

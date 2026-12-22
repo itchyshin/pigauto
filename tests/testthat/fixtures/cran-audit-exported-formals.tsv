@@ -42,6 +42,8 @@ evaluate_imputation	truth	<required>
 evaluate_imputation	splits	<required>
 evaluate_imputation	pred_se	NULL
 evaluate_imputation	trait_map	NULL
+far_from_relatives	result	<required>
+far_from_relatives	quantile	0.9
 fit_baseline	data	<required>
 fit_baseline	tree	<required>
 fit_baseline	splits	NULL

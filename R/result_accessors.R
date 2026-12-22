@@ -138,3 +138,131 @@ print.summary_pigauto_result <- function(x, ...) {
   if (is.data.frame(x$output_roles)) cat("  roles: completed=filled data; prediction=diagnostic; inference=not authorized\n")
   invisible(x)
 }
+
+#' List filled values that are far from any measured relative
+#'
+#' Lists each filled value of the continuous traits together with how far its species is from the
+#' nearest species that have a measured value for the same trait. Values whose
+#' species is unusually far from measured relatives are marked `far = TRUE`.
+#' Where phylogenetic signal is strong, the 95% intervals of such values can be
+#' too narrow.
+#'
+#' @param result A `pigauto_result` from [impute()] with one row per species.
+#' @param quantile Number in (0, 1). A filled value is marked `far` when its
+#'   `share_closer` is at least this large. Default 0.9. See Details.
+#'
+#' @details
+#' For one trait, the distance of a species is the mean tree distance to its 5
+#' nearest species with a measured value (the species itself excluded). The
+#' same number is computed for every measured species, using the other
+#' measured species, to show what is usual for these data. `share_closer` is
+#' the share of measured species whose distance is smaller than that of the
+#' filled value (equal distances count half). A value with `share_closer >= quantile` is marked
+#' `far`. Distances are in the units of the tree.
+#'
+#' We tested the marks on 960 simulated data sets (300 species, three continuous
+#' traits evolving by Brownian motion, 30% of values missing, `gnn = FALSE`).
+#' One half set the cut-off. This table is from the other half. It shows how
+#' often the 95% intervals held the true value.
+#'
+#' | Missing values | Pagel's lambda | Share marked | Marked | Not marked |
+#' |:--|--:|--:|--:|--:|
+#' | Whole groups of species | 1 | 67% | 57% | 87% |
+#' | Scattered | 1 | 10% | 90% | 98% |
+#' | Whole groups of species | 0.5 | 67% | 95% | 97% |
+#' | Scattered | 0.5 | 10% | 96% | 96% |
+#'
+#' Lambda is 1 when related species resemble each other as much as Brownian
+#' motion predicts, and lower when they resemble each other less. At lambda 0.5
+#' a mark was a false alarm. When whole groups are missing, most filled values
+#' can be marked, so the marks are then a broad warning and not a short list.
+#'
+#' We chose 0.9 because marked values were then covered about 85% of the time,
+#' averaged over the four settings. A higher cut-off marks fewer values, and
+#' more of their intervals fail.
+#'
+#' A value without a mark is not shown to be safe, as the first row of the table
+#' shows. Other trait types are left out because we did not test them. We also
+#' did not test the marks with the GNN on, with covariates, with other trees or
+#' with other kinds of missing values. The marks change no prediction and no
+#' interval.
+#'
+#' @return A data frame with one row per filled value of a continuous trait and
+#'   columns `species`, `trait`, `value` (as stored in `result$completed`),
+#'   `distance`, `share_closer` and `far`. The last three are `NA` when fewer
+#'   than two species have a measured value for the trait. The cut-off is stored in
+#'   `attr(, "quantile")`.
+#' @seealso [impute()], [completed_data()]
+#' @examples
+#' \dontrun{
+#' result <- impute(traits, tree)
+#' fr <- far_from_relatives(result)
+#' fr[which(fr$far), ]
+#' }
+#' @export
+far_from_relatives <- function(result, quantile = 0.9) {
+  if (!inherits(result, "pigauto_result")) {
+    stop("`result` must be a pigauto_result.", call. = FALSE)
+  }
+  if (!is.numeric(quantile) || length(quantile) != 1L || is.na(quantile) ||
+      quantile <= 0 || quantile >= 1) {
+    stop("`quantile` must be a single number between 0 and 1.", call. = FALSE)
+  }
+  if (isTRUE(result$data$multi_obs)) {
+    stop("far_from_relatives() needs one row per species; this result has ",
+         "several rows for some species.", call. = FALSE)
+  }
+  mask <- result$imputed_mask
+  tree <- result$tree
+  completed <- result$completed
+  if (is.null(mask) || is.null(tree) || is.null(completed)) {
+    stop("`result` does not hold the completed data, the filled-cell mask ",
+         "and the tree.", call. = FALSE)
+  }
+  species_col <- result$check$species$species_col
+  ids <- if (is.null(species_col)) rownames(completed) else as.character(completed[[species_col]])
+  tip_idx <- match(ids, tree$tip.label)
+  if (all(is.na(tip_idx))) {
+    stop("No row of the completed data matches a tip of the tree. A result saved ",
+         "by an older version of pigauto may lack the species names; run impute() ",
+         "again.", call. = FALSE)
+  }
+  empty <- data.frame(species = character(), trait = character(),
+                      value = numeric(), distance = numeric(),
+                      share_closer = numeric(), far = logical(),
+                      stringsAsFactors = FALSE)
+  rows <- list()
+  dsq <- NULL
+  continuous <- names(Filter(function(tm) identical(tm$type, "continuous"),
+                             result$data$trait_map))
+  for (nm in intersect(colnames(mask), continuous)) {
+    col <- completed[[nm]]
+    ok <- !is.na(tip_idx) & !is.na(col)
+    filled <- which(mask[, nm] & ok)
+    if (!length(filled)) next
+    measured <- which(!mask[, nm] & ok)
+    n_f <- length(filled)
+    dist <- share <- rep(NA_real_, n_f)
+    if (length(measured) >= 2L) {
+      if (is.null(dsq)) dsq <- ape::cophenetic.phylo(tree)^2
+      dist <- mondrian_locality(dsq, tip_idx[measured], tip_idx[filled], k = 5L)
+      ref <- mondrian_locality(dsq, tip_idx[measured], tip_idx[measured], k = 5L)
+      ref <- ref[!is.na(ref)]
+      if (length(ref)) {
+        # Ties count half, so equal distances (a star tree) are not "far".
+        share <- vapply(dist, function(d) mean(ref < d) + 0.5 * mean(ref == d), 0)
+      }
+    }
+    rows[[nm]] <- data.frame(
+      species = ids[filled], trait = nm,
+      value = col[filled],
+      distance = dist, share_closer = share,
+      far = share >= quantile,
+      stringsAsFactors = FALSE
+    )
+  }
+  out <- if (length(rows)) do.call(rbind, unname(rows)) else empty
+  rownames(out) <- NULL
+  attr(out, "quantile") <- quantile
+  out
+}
