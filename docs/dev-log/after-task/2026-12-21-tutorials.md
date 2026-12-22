@@ -133,3 +133,14 @@ their findings. Of 24, 23 held.
 The matching code and help-page changes are on the user-surface branch. An independent review of that code found
 seven problems, one of which would have stopped `impute()` on accented text, and all were fixed
 before the push. Twelve style records were renewed from the changed passages, not whole pages.
+
+## Addendum, 22 December: a second pass on the voice
+
+Four readers compared all 22 documents with the author's 2018 tutorial and proposed 55 rewrites of the passages
+that sounded least like it. Four others tried to reject them. They accepted 11, amended 36 and
+rejected 8, and the 47 changed 17 documents. Three new readers then read those 17 from start to finish and
+reported 22 problems (one lost phrase that a package test looks for, one false hint about when chains are
+extended, and some question openings used too often). All 22 are repaired.
+
+**The scores did not move.** Every one of the 17 kept its score (2 to 4 of 10, where 1 is natural). The passages are clearer,
+but by this measure the documents are not closer to the author's voice. Only the author can say whether they sound right.

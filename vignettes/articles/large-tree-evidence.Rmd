@@ -22,9 +22,8 @@ exists only in the preview builds (0.11.2.9001). Time: ten minutes to read. Ther
 
 We tested the intervals of Sparse Joint on simulated trees of up to 10,000 species. At that
 size, with one continuous and one binary trait, the 95% intervals for the continuous trait held
-95.0% to 95.9% of the hidden values when gaps were scattered and 89.1% to 94.5% when an ordinary
-clade was missing, **but only 57.0% when the missing clade was twice as
-variable as the rest of the tree.**
+95.0% to 95.9% of the hidden values when gaps were scattered. When an ordinary clade was missing, they held
+89.1% to 94.5%. **When the missing clade was twice as variable as the rest of the tree, they held only 57.0%.**
 
 **Coverage** is the percentage of hidden values that fall inside their 95% intervals, so we want
 95%. In each table, *clade* means that we scored about 10% of species, all close relatives,
@@ -76,10 +75,10 @@ intervals are far too narrow.
 These Classic intervals use its model-based SD. Classic also reports conformal intervals,
 which set the width from errors on held-back measurements; we did not test those here.
 
-With strong signal at 500 species, the two engines were equally accurate for the
-continuous trait (RMSE 0.630 for scattered gaps and about 0.84 for clades). Sparse Joint's intervals covered more because they were wider: its mean
-predictive SD was 0.654 against 0.579 for scattered gaps, and 0.791 against 0.772
-for clades. For the binary trait in missing clades, Classic's probabilities were
+With strong signal at 500 species, the intervals of Sparse Joint covered more than those of Classic. Were the predictions of Sparse Joint
+better too? For the continuous trait, no: the two engines were equally accurate (RMSE 0.630 for scattered gaps and about 0.84 for clades).
+The coverage was higher because the intervals were wider: the mean predictive SD of Sparse Joint was 0.654 for scattered gaps
+(0.579 for Classic) and 0.791 for clades (0.772 for Classic). For the binary trait in missing clades, Classic's probabilities were
 slightly better (Brier score, the mean squared error of a probability, 0.232 against
 0.237).
 
@@ -147,13 +146,13 @@ ggplot2::ggplot(scores, ggplot2::aes(value, y)) +
 *Means over 200 simulated trees. The repository holds only the means, so the figure
 has no error bars.*
 
-Consider the separate model if whole clades are missing. For clades in
-1,000-tip trees it raised coverage from 92.7% to 94.8% by making the intervals wider
-(3.31 to 3.56 units). The predictions themselves did not improve (RMSE 0.880 and
-0.879). For scattered gaps the shared model is enough (the two models ran for
-different numbers of steps, but every fit passed the chain checks). With 1,200
-warm-up and 7,000 kept steps, the separate model covered 94.8% for scattered gaps and
-94.0% for clades on 40 new trees of 10,000 species (Monte Carlo standard errors 0.12 and
+For clades in 1,000-tip trees, the separate model raised coverage from 92.7% to 94.8% by making the
+intervals wider (3.31 to 3.56 units). The predictions themselves did not improve (RMSE 0.880 and
+0.879). So consider the separate model if whole clades are missing. For scattered gaps the shared model is
+enough (the two models ran for different numbers of steps, but every fit passed the chain checks).
+
+We also ran the separate model on 40 new trees of 10,000 species, with 1,200 warm-up and 7,000 kept steps.
+It covered 94.8% for scattered gaps and 94.0% for clades (Monte Carlo standard errors 0.12 and
 0.93 percentage points).
 
 Neither model solves the problem of an unusual clade. When we doubled the spread in

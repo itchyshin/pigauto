@@ -135,7 +135,9 @@ always guessing the commonest class in brackets.
 | 0.7 | 0.71 | 0.88 | 0.74 | 81% (69%) | 67% (54%) | 54% (44%) |
 | 1 (strong) | 0.16 | 0.73 | 0.50 | 97% (75%) | 95% (63%) | 92% (54%) |
 
-**With a weak signal, a filled value is little better than the mean or the commonest
+At $\lambda$ = 1, the error for the continuous trait was only 0.16, and 97% of the binary values were right, against
+75% for always guessing the commonest class. At $\lambda$ = 0.1, the error was 0.92 (filling with the mean gives
+about 1), and 63% were right, against 55% for the commonest class. **With a weak signal, a filled value is little better than the mean or the commonest
 class.** Before you rely on one, [estimate the signal](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal)
 and hide some values of your own. Whole missing groups are harder too: at the strongest
 signal and 100 species, the error for the continuous trait rose from 0.25 with scattered
@@ -227,8 +229,9 @@ have been the missing one). Shared ancestry and clustered gaps can break this.
 
 ## When does the neural component add predictive value?
 
-pigauto can combine its phylogenetic baseline with a graph neural network (GNN). The
-weight on the GNN is called the gate. With one row per species and no covariates, the GNN made
+The accuracy and coverage tables above are for the default fit, which leaves the graph neural network (GNN) off.
+When we turn it on, pigauto combines its phylogenetic baseline with the GNN (the weight on the GNN is called the gate).
+With one row per species and no covariates, the GNN made
 predictions worse, but with several measurements per species and environmental
 covariates for each measurement, it helped.
 
@@ -414,9 +417,9 @@ methods, so do not compare it with the table.
 
 ### Run the comparison on your data
 
-First decide which gap you have. To fill gaps in measured species, hide some rows
-and check that each species keeps at least one value. To predict unmeasured species,
-hide **all** values of some species. Use only predictors that you would have at
+Which kind of gap do you have? If you want to fill gaps in species you have measured, hide some rows
+and check that each species keeps at least one value. If you want to predict species with no measurements,
+hide **all** values of some species. In both cases, use only predictors that you would have at
 prediction time, and fix the hidden rows and the seeds before you fit.
 
 <details>

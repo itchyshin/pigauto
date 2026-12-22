@@ -410,7 +410,7 @@ Each point is one repeat. For scattered gaps the intervals did what they promise
 whole groups the average fell to `r pct(by_pattern["Whole groups", "coverage"])`, and in the
 worst repeat only `r pct(worst_run["Whole groups"])` of the hidden masses were inside.
 
-To make an interval, pigauto sets some measured values aside (the
+The reason lies in how pigauto makes an interval. It sets some measured values aside (the
 **validation set**), predicts them, and turns the size of those errors into the width (a
 **conformal interval**). Its promise holds when your gaps and the set-aside values are
 **exchangeable**, that is, when either could have been the missing one. An unmeasured family
@@ -565,10 +565,10 @@ made yourself. Give it predictions from `predict(fit, evaluation = TRUE)`.
 
 ## Would the neural network help? {#network}
 
-pigauto has an optional neural network, off by default. In our tests with one row per species, no covariates and
-scattered gaps, it made predictions of continuous traits worse in all ten settings
-([network results with one row per species](validation-results.html#gnn-one-row-per-species)). You can ask the
-same question of your own data by hiding the same values twice. The network needs Torch
+With one row per species, no covariates and scattered gaps, the network did not help in our tests: it made
+predictions of continuous traits worse in all ten settings
+([network results with one row per species](validation-results.html#gnn-one-row-per-species)). It is optional, and
+off by default. You can ask the same question of your own data by hiding the same values twice. The network needs Torch
 (`torch::install_torch()`), so we did not run this block when building the page.
 
 ```r

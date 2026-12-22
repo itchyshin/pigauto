@@ -178,12 +178,12 @@ hide many known values, in the same pattern as your real gaps, and compare (see
 
 ## Use your own data
 
-Your table needs one row per species, the tree's tip labels as species names,
-and `NA` for each missing measurement. If the missing cells in your CSV are blank, use
-`read_traits(read.csv("traits.csv", na.strings = c("", "NA")))` in the code below. Otherwise a blank
-in a text column is read as a class of its own and never filled. Then replace the file
-names with your CSV and Newick files (Newick is the usual text format for
-trees). The CSV needs a `species` column.
+Now we fill the gaps in your own table. It needs one row per species, a `species` column with
+the same names as the tree's tip labels, and `NA` for each missing measurement. In the code
+below, replace the file names with your CSV and Newick files (Newick is the usual text format for
+trees). If the missing cells in your CSV are blank, use
+`read_traits(read.csv("traits.csv", na.strings = c("", "NA")))` in that code, because a blank in a
+text column is otherwise read as a class of its own and never filled.
 
 If you have **yes/no traits coded 0/1**, pigauto treats them as numbers unless
 you [declare them](mixed-types.html#declare-each-trait-type).

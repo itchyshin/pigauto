@@ -72,10 +72,10 @@ We ran this test in October 2026 on version 0.11.0.9000, without covariates or r
 A fit took 122 to 496 seconds with the network and 1.4 to 24 seconds without it (Brownian motion data, four processor
 threads). See [the numbers and the design](validation-results.html#gnn-one-row-per-species).
 
-The gains with covariates come from simulations with 500 species, about five rows each and one continuous
-trait. Both errors came from the same fit, so they leave out a cost of the network that we
+The gains of 17% to 25% with several rows per species come from simulations with 500 species, about five rows each
+and one continuous trait. The errors with the network on and off came from the same fit, so they leave out a cost of the network that we
 [explain below](#why-was-it-worse-even-when-the-gate-was-0). A regression with the right covariate terms did better
-still in some of them (error 0.60, against 0.91 for pigauto with the network). See
+still in some of these simulations (error 0.60, against 0.91 for pigauto with the network). See
 [the covariate results](validation-results.html#repeated-measurements-with-covariates-the-simulated-data).
 
 The real dataset is the heat tolerance of amphibians. For species with other measurements, the average of three
@@ -287,8 +287,8 @@ more than the gate.
 
 ## What the uncertainty outputs mean {#uncertainty-quantification}
 
-We read these in the same way with and without the network. Each output answers a different question, so it is
-best to start from yours.
+How sure can we be of the filled values? pigauto gives several outputs, and we read them in the same way
+with and without the network. Each one answers a different question, so it is best to start from yours.
 
 ::: {.pa-uncertainty-table}
 | Your question | Output to inspect | What it tells you |
@@ -306,8 +306,8 @@ the size of those errors sets the width. If the cells you want to fill are like 
 cells set aside, about 95% of the 95% intervals should contain the true value.
 
 Real gaps often break this condition, for example when a whole genus is unmeasured. pigauto also uses the
-same set-aside values to choose its settings. We therefore call the interval a nominal held-out diagnostic: 95% is the
-target, and your own hidden values show how close you are. The
+same set-aside values to choose its settings. So 95% is the target and not a promise, and your own hidden values show how
+close you are (this is why we call the interval a nominal held-out diagnostic). The
 [interval results](validation-results.html#prediction-interval-results) show where it fell short in simulations.
 
 Each interval is for one cell, so it says nothing about a mean, a slope or the table as a whole. For a count
@@ -338,16 +338,16 @@ sources of error, so use the conformal interval as your prediction interval.
 
 If you want to use the filled traits in a regression, one completed table is not enough, because the regression would treat the
 filled values as measured. Multiple imputation fits the regression to several filled tables and pools the results with
-Rubin's rules (Rubin, 1987). Only the posterior draws from `multi_impute()` may be pooled in this way.
-They need continuous traits and one row per species, and they come from a separate phylogenetic model, not from the network.
-This route is still experimental. The other draws (conformal and MC dropout) are diagnostics and must not be pooled. See
+Rubin's rules (Rubin, 1987). Which draws may we pool in this way? From `multi_impute()`, only the posterior draws, and only with continuous traits,
+one row per species and no covariates. These draws come from a separate phylogenetic model, not from the network, and this route is still
+experimental. The other draws (conformal and MC dropout) are diagnostics and must not be pooled. See
 [which imputations can be pooled](multiple-imputation.html#choose-a-route) before you use it. For wider background on
 missing data in ecology, see Nakagawa and Freckleton (2008, 2011).
 
 ### Uncertainty in the tree
 
-`multi_impute_trees()` repeats the imputation over a sample of trees and shows how much the predictions change. It
-describes sensitivity only, and is not a substitute for the pooled analyses discussed by Nakagawa and de Villemereuil
+Up to here we have used a single tree. If you have a sample of trees, `multi_impute_trees()` repeats the imputation over
+them and shows how much the predictions change. It describes sensitivity only, and is not a substitute for the pooled analyses discussed by Nakagawa and de Villemereuil
 (2019). The [tree-sensitivity guide](tree-uncertainty.html) has an example.
 
 ## Technical details
