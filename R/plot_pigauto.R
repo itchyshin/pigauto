@@ -63,7 +63,10 @@ plot_history_gg <- function(x, ...) {
 #'   (output of \code{predict.pigauto_fit}), or a \code{pigauto_result}
 #'   from \code{\link{impute}} (its \code{$prediction} is used).
 #' @param truth matrix or data.frame of true values (same scale as
-#'   \code{pred_result$imputed}), or \code{NULL}.
+#'   \code{pred_result$imputed}), or \code{NULL}. When \code{truth} has
+#'   row names and \code{pred_result$imputed} has species row names, rows
+#'   are matched by name, so the order may differ and species absent from
+#'   \code{truth} are not drawn. Otherwise rows are paired by position.
 #' @param trait_name character. Which trait to plot (must match column name).
 #'   Binary and categorical traits are not supported by this interval plot:
 #'   their uncertainty scores are not Gaussian standard errors. Use
@@ -167,6 +170,18 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
       truth_j <- truth[, trait_name]
     } else {
       truth_j <- NULL
+    }
+    # Pair by species when both sides carry species names; otherwise by
+    # position, as before.
+    truth_names <- if (is.data.frame(truth)) {
+      if (.row_names_info(truth) > 0L) rownames(truth) else NULL
+    } else {
+      rownames(truth)
+    }
+    pred_names <- rownames(pred_result$imputed)
+    if (!is.null(truth_j) && !is.null(truth_names) && !is.null(pred_names) &&
+        any(pred_names %in% truth_names)) {
+      truth_j <- truth_j[match(pred_names, truth_names)]
     }
     if (!is.null(truth_j)) {
       df$truth <- truth_j[idx]
