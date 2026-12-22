@@ -1,6 +1,6 @@
 # Plan: when can you trust a pooled slope?
 
-22 December 2026. Status: PROPOSED. Only the checks in section 1 have been run. Two independent
+22 December 2026. Status: steps 1 to 3 approved by Shinichi on 22 December. Step 4 is NOT approved. Two independent
 reviewers checked the first draft, and this version includes their corrections.
 
 ## Goal
