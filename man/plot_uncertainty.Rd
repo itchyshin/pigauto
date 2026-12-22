@@ -12,7 +12,10 @@ plot_uncertainty(pred_result, truth = NULL, trait_name)
 from \code{\link{impute}} (its \code{$prediction} is used).}
 
 \item{truth}{matrix or data.frame of true values (same scale as
-\code{pred_result$imputed}), or \code{NULL}.}
+\code{pred_result$imputed}), or \code{NULL}. When \code{truth} has
+row names and \code{pred_result$imputed} has species row names, rows
+are matched by name, so the order may differ and species absent from
+\code{truth} are not drawn. Otherwise rows are paired by position.}
 
 \item{trait_name}{character. Which trait to plot (must match column name).
 Binary and categorical traits are not supported by this interval plot:
