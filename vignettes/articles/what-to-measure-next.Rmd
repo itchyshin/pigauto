@@ -206,8 +206,10 @@ sum(scores["one_at_a_time", ] < scores["random", ])        # wins out of 60
 
 ## Several traits, or whole species
 
-In the field you often catch a bird and measure everything. With several traits in
-the table, `by = "species"` adds up the scores over all missing traits of a species.
+In the field you often catch a bird and measure everything. With several traits in the table, `by = "species"` gives each species two totals: one over its
+missing numeric traits, and one over its missing categories and yes/no traits. It ranks a species
+by the first total, and uses the second only if no numeric trait is missing. So a missing category
+adds nothing to the rank of a species that also lacks a number.
 
 ```{r by-species, eval=FALSE, purl=FALSE}
 suggest_next_observation(result, top_n = 10, by = "species")
@@ -229,6 +231,8 @@ wanted.
 ```{r own-data, eval=FALSE, purl=FALSE}
 my_traits <- read_traits("traits.csv", species_col = "species")
 my_tree <- read_tree("tree.nwk")
+# keep only the species in your table, or the loop may pick one twice
+my_tree <- ape::keep.tip(my_tree, intersect(my_tree$tip.label, rownames(my_traits)))
 my_plan <- my_traits["mass"]
 my_picks <- character(0)
 
@@ -246,8 +250,10 @@ go), leave it out by hand and take the next one: raise `top_n` and choose the fi
 bird you can reach. When real measurements come in, enter them and run the loop again
 from there.
 
-pigauto suggests only species that have a row in your table. For a species with no data,
-add a row with its tip label and `NA`.
+This considers only species that have a row in your table, because the code first cuts the
+tree to those species. Without that step, pigauto also suggests species that are in the tree but
+not in the table. To consider a species with no data, add a row to your file with its tip label
+and `NA` before you start.
 
 ## Limits
 

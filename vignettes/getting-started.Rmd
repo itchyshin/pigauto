@@ -74,7 +74,8 @@ many values are missing. Run it before every new analysis.
 check_pigauto(traits, tree300)
 ```
 
-Look for `ready` in the first line and for the number of matched species.
+Look for `ready` in the first line. From version 0.12.0, the report also shows the number of matched
+species and of missing values. (Version 0.11.1 prints only the first line when all is well.)
 If names do not match, the report says how many. Correct them before you go
 on.
 

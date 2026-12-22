@@ -144,9 +144,10 @@ rownames(traits) <- traits$Species_Key
 traits$Species_Key <- NULL
 ```
 
-Keep `species_col` for tables with several rows per species
-([see below](#repeated-species-observations)). It tells pigauto to expect repeated
-measurements, and some functions then stop.
+In `check_pigauto()` and `impute()`, use `species_col` only for tables with several rows
+per species ([see below](#repeated-species-observations)). There it tells pigauto to
+expect repeated measurements, and some functions then stop. In `read_traits()` it only
+names the column that holds the species.
 
 ### When data and tree species names do not match
 
@@ -225,8 +226,9 @@ result <- impute(traits, tree, multi_proportion_groups = list(
 ```
 
 If a row has some components and not others, the observed ones are kept and the
-missing ones share the remainder. A composition stops the other traits in the same
-call from informing each other, so fill compositions in a separate call
+missing ones share the remainder. A composition stops most other traits in the
+same call from informing each other. Only categories without an order can still use the
+numeric traits. So fill compositions in a separate call
 ([how compositions affect other traits](https://itchyshin.github.io/pigauto/articles/mixed-types.html#compositions)).
 
 The [guide to trait types](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
@@ -330,8 +332,8 @@ example, because that table has categories and ordered states. The
 runs the whole route on its four measurements (about ten minutes).
 
 Two other kinds of draw (`draws_method = "conformal"` and `"mc_dropout"`) are
-only for looking at the spread of predictions. In our simulations, slopes pooled
-from conformal draws were pulled towards zero, and their 95% confidence
+only for looking at the spread of predictions. In simulations of a phylogenetic
+regression, slopes pooled from conformal draws were pulled towards zero, and their 95% confidence
 intervals contained the true slope in at most 17% of data sets.
 `with_imputations()` refuses both kinds. Setting `n_imputations` in `impute()`
 does not help either, because you still get one table.

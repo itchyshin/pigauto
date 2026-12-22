@@ -737,8 +737,8 @@ missing predictors each. One fit failed
 the chain checks and gave no interval. Over the other 199, the mean slope was 0.594
 (truth 0.6) and 193 intervals (97%) contained the truth. In these simulations the
 outcome was complete and the regression used the correct species correlation. We
-have not tested harder cases, such as the `gls()` version above, and the
-[registered validation](validation-results.html#inferential-results) of pooling in
+have not tested harder cases, such as the `gls()` version above, and our
+[main simulation test](validation-results.html#inferential-results) of pooling in
 the regular package did not support its slope intervals.
 
 <details id="options-for-the-sampler">

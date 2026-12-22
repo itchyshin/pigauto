@@ -165,7 +165,9 @@ This is a **conformal interval**. pigauto predicts the values in the validation
 set and uses the size of those errors as the width of the interval. The band is wider for
 long wings because the errors were measured on a log scale.
 
-`plot(result$prediction)` without `type` compares observed and predicted values.
+`plot(result$prediction, trait = "Wing_mm", data = hidden_wing)` without `type` compares the hidden
+values with their predictions. Supply only hidden values: a value that pigauto was given comes back
+unchanged, so it always looks like a perfect prediction. Without `data`, the plot only ranks the predictions.
 See [the help page for `plot()`](../reference/plot.pigauto_pred.html) for all
 three plot types.
 
@@ -313,9 +315,10 @@ trait.
 ## Does the phylogeny improve both traits?
 
 It did in our example. We hid both body mass and wing length for 30 of the 300
-bundled birds (one random draw). The error, in standard deviations of each trait, was
-0.65 for the median and 0.45 for pigauto for mass, and 1.22 against 0.63 for wing
-length. See how to
+bundled birds (one random draw), and compared pigauto with a simple guess, the median of the
+measured birds. For body mass the error was 0.65 with the median and 0.45 with pigauto. For wing
+length it was 1.22 with the median and 0.63 with pigauto. (Errors are in standard deviations of
+each trait.) See how to
 [compare several traits with the median](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#does-the-tree-help-each-trait).
 
 ## Where to go next
@@ -332,4 +335,4 @@ Other choices:
   one missing value at a time.
 - [See how often the intervals covered hidden values](validation-results.html#prediction-interval-results)
   in our simulations.
-- [Read how pigauto makes a prediction](gnn-architecture.html).
+- [Read how pigauto makes a prediction](gnn-architecture.html#how-pigauto-fills-one-gap).

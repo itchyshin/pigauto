@@ -82,9 +82,10 @@ slightly better (Brier score, the mean squared error of a probability, 0.232 aga
 
 ## When the traits have different phylogenetic signals
 
-Here a continuous trait (lambda 0.8) and a binary trait had different signals. We
-compared the usual shared lambda with `covariance = "separate"`, which used different
-chain lengths. We hid both traits for about 10% of the species, and another 25% of the
+Here a continuous trait (lambda 0.8) and a binary trait had different signals. We compared the usual model, in which the traits share one lambda, with
+`covariance = "separate"`, which gives each trait its own. Both were fitted by repeated random
+sampling. Each run of the sampler is called a *chain*. Its first steps, the *warm-up*, are thrown
+away, and the rest are kept. The *chain checks* ask whether the chains agree and are long enough. We hid both traits for about 10% of the species, and another 25% of the
 remaining cells at random. We used 200 trees of 1,000 species and 20 trees of 10,000.
 The table shows the coverage of the 95% interval for the continuous trait.
 

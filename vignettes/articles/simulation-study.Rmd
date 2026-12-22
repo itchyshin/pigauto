@@ -361,8 +361,8 @@ failures came from a fault in pigauto that has since been fixed.
 - To see how well today's pigauto does on your own data, use `cross_validate()`. It hides measured
   values, or whole clades, and scores the predictions. See
   [check your own predictions](check-accuracy.html).
-- To check whether your traits carry enough phylogenetic signal, see section 4 of
-  [common pitfalls](common-pitfalls.html).
+- To check whether your traits carry enough phylogenetic signal, see
+  [section 3 of common pitfalls](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal).
 - For later tests of pigauto, see [what we tested and what we found](validation-results.html).
 - To repeat this study, use the scripts and result files in `script/` of the pigauto repository
   (`campaign_sim_cell.R` runs one condition). The full methods are in

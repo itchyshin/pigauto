@@ -490,6 +490,9 @@ show how we prepared the data and scored the shared rows.
 ## Inferential results
 
 Can we fit a regression to the completed datasets and trust its slope and standard error?
+Here *posterior draws* are plausible values for each gap, sampled from a Bayesian
+phylogenetic model. They give several completed tables. We fit the same regression to each
+table, and `pool_mi()` combines the results into one slope and one standard error.
 We tested this in the campaign with version 0.11.0, 500 datasets per setting and 100 to
 1,000 species. A result had to meet three criteria, fixed in advance:
 
@@ -560,7 +563,9 @@ are stored with the documents of the campaign:
 - Most of the evidence is from simulated traits, on the same tree that we gave pigauto. Real traits are
   usually harder.
 - The studies tested versions 0.11.0 to 0.11.2. Later versions changed some results, as noted above.
-- We have not tested intervals from fits with the GNN on.
+- The coverage results on this page are for fits with the GNN off. In the ten settings with one row per
+  species, coverage with the GNN on was 0.2 to 2.8 percentage points lower. We did not check intervals in
+  the simulations with repeated measurements and covariates.
 - Sparse Joint, the engine for very large trees, was not part of these studies. It has
   [its own test results](https://itchyshin.github.io/pigauto/articles/large-tree-evidence.html).
 
