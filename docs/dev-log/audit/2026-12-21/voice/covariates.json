@@ -1,18 +1,18 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "648313f29d4d68cff109e40901d7c1ec81d9dd4598d958407ec4d7879436348d",
+  "draft_sha256": "659c617b348866d5eadcc4af663b6c2041dff5129d62cf19f6e842e4a3c7b64c",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (Opus), a review agent that did not write or revise the prose, apart from any factual repair named in the facts gate (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
-  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Sentence-by-sentence comparison with the committed version, a fresh run of the executed code, then one reading of the whole final page against a voice model built from his pre-2023 tutorials and his voice notes. Earlier scores were not consulted.",
+  "reviewer": "Claude (Opus), a review agent that did not write or revise the prose, apart from any factual repair named in the facts gate (earlier whole-page reading). Reassessed by another Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before, and the changed claims were checked against code, stored results or small runs where the facts reason says so. The earlier whole-page reading used this method: Sentence-by-sentence comparison with the committed version, a fresh run of the executed code, then one reading of the whole final page against a voice model built from his pre-2023 tutorials and his voice notes. Earlier scores were not consulted.",
   "genre": "R package tutorial (documentation page)",
-  "coverage": "Reassessment: every changed passage, with the introduction, the section on what counts as a covariate, the climate helpers, the section on your own data and the limits in full or in part. Earlier reading: whole page: prose, headings, tables and code comments",
+  "coverage": "Reassessment: every changed passage, with the introduction, the section on what counts as a covariate, the own-data code and the limits. The rest of the page was not read again. Earlier reading: whole page: prose, headings, tables and code comments",
   "score": 3,
   "style_status": "assessed",
-  "score_reason": "Direct answer early, a problem that grows one step at a time, and null results kept with their numbers. A little formulaic in the closing Limits and next-page lists. Sounds like him: mostly; the opinions and asides are fewer than in his own tutorial. Reassessment: The added instructions are plain and sit beside the step they affect. They make the page a little more manual-like, but not enough to move the score. Score kept.",
+  "score_reason": "Direct answer early, a problem that grows one step at a time, and null results kept with their numbers. A little formulaic in the closing Limits and next-page lists. Sounds like him: mostly; the opinions and asides are fewer than in his own tutorial. Reassessment: The added warning is specific and names its consequence. The paragraph is now a dense run of instructions, which is more manual than tutorial, but not enough to move the score. Score kept.",
   "confidence": "medium",
-  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. The whole page was read, but this is one reader, the voice evidence is one full tutorial plus fragments, and only the author can confirm his voice. After this reassessment, the reassessor's own replacement for one sentence was applied word for word by the reviser, who also refreshed the hash; the result was not assessed again.",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. The whole page was read, but this is one reader, the voice evidence is one full tutorial plus fragments, and only the author can confirm his voice. Afterwards, the wording problems named in this record were repaired with the reassessor's own replacements, applied word for word by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
   "examples": [
     {
       "location": "When it will not help, first line",
@@ -20,7 +20,7 @@
       "cue": "Question, then a bracketed example",
       "impact": "Turns from simulation to real data in a natural way",
       "repair": "no change needed",
-      "line": 251
+      "line": 254
     },
     {
       "location": "Several traits, after the code",
@@ -28,22 +28,22 @@
       "cue": "Output read at once in plain words",
       "impact": "The reader learns what TRUE means for the analysis",
       "repair": "no change needed",
-      "line": 131
+      "line": 134
     },
     {
-      "location": "Climate helpers, numbered checks",
-      "quote": "you use either table, check four things.",
-      "cue": "Announced count followed by a list",
-      "impact": "Slightly mechanical, and some items are facts more than checks",
-      "repair": "Optional: drop the count",
-      "line": 377
+      "location": "What counts as a covariate",
+      "cue": "A silent failure described by what happens to a species",
+      "impact": "The consequence is concrete, but \"takes the rows in the order of the trait table\" can be misread as pigauto reordering the rows",
+      "repair": "Repaired after this reassessment. The earlier wording was: Without them, pigauto takes the rows in the order of the trait table and gives no warning, so one species",
+      "line": 38,
+      "quote": "pigauto assumes that the rows are in the same order"
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
   "science_gate_reason": "The routes that use or ignore covariates, the simulated effect, and the warning against testing climate in a table filled once are unchanged and keep their limits.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Reassessment of the later corrections: a small example confirmed that a tree species without a covariate row stops the fit, and that cutting the tree fixes it. One imprecision was found and has since been corrected: the message about treating the variable as a trait belongs to a missing value, whereas a species with no covariate row gets a different message about unmatched species. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version, and the executed blocks ran afresh and agree with the prose. The range-size and plumage table and the internet helpers were not re-run.",
+  "facts_gate_reason": "Latest reassessment: A small run confirmed the warning: shuffled covariates with row names gave the same predictions, whereas shuffled covariates without them, and a merged table, gave different ones, and no message mentioned the row order. merge() did drop the row names. Reassessment of the later corrections: a small example confirmed that a tree species without a covariate row stops the fit, and that cutting the tree fixes it. One imprecision was found and has since been corrected: the message about treating the variable as a trait belongs to a missing value, whereas a species with no covariate row gets a different message about unmatched species. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version, and the executed blocks ran afresh and agree with the prose. The range-size and plumage table and the internet helpers were not re-run.",
   "references_gate": "pass",
   "references_gate_reason": "Both DOIs were looked up and resolve to Delhey et al. 2019 and Tobias et al. 2022 in Ecology Letters, matching the text. Only identity was checked, not the source data.",
   "date": "2026-12-22",

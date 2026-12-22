@@ -80,7 +80,7 @@ other 23 were too imprecise to judge (the count includes 12 controls with no val
 
 ### The neural network
 
-The network is off by default because, with one row per species, it made predictions worse in
+The network is off by default because, with one row per species and no covariates, it made predictions worse in
 all ten settings we compared. It did help in simulated data with repeated measurements and
 covariates (i.e., extra variables such as temperature) that affected the trait (see
 [when the network adds value](validation-results.html#when-does-the-neural-component-add-predictive-value)).

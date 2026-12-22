@@ -1,18 +1,18 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "b1be0fa06d1de073d1e5b2e9a18d334ad173233c01f414ccc1b4c5316eb45dd1",
+  "draft_sha256": "0af94f6db894351e2aa4e2915b6d7cab15547e40b80b4baf53b0f449d5abacab",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (claude-opus-5-6), independent of the writer and the reviser of this page",
-  "method": "Whole-page reading against a voice model built from his own tutorials and the general voice guide; sentence-by-sentence comparison of changes with the committed version; checks against package code and results; partial rerun of examples. The reviewer made small factual restorations where the facts reason says so.",
+  "reviewer": "Claude (claude-opus-5-6), independent of the writer and the reviser of this page (earlier whole-page reading). Reassessed by another Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before, and the changed claims were checked against code, stored results or small runs where the facts reason says so. The earlier whole-page reading used this method: Whole-page reading against a voice model built from his own tutorials and the general voice guide; sentence-by-sentence comparison of changes with the committed version; checks against package code and results; partial rerun of examples. The reviewer made small factual restorations where the facts reason says so.",
   "genre": "R package README: installation, first example and function guide",
-  "coverage": "Whole page, including tables, captions and collapsed sections; code read but not style-scored",
+  "coverage": "Reassessment: every changed passage, with the own-data section and the start of the neural network section. The rest of the page was not read again. Earlier reading: whole page, including tables, captions and collapsed sections; code read but not style-scored",
   "score": 3,
   "style_status": "scored",
-  "score_reason": "Plain, specific prose with uneven sentence lengths, asides in brackets and results read as soon as they appear. The two question headings are answered at once. Much of the page is still reference text (bold-lead lists, tables and frequent pointers to other pages), and that gives it a more even, manual-like rhythm. Sounds like him as a tutorial writer: mostly.",
+  "score_reason": "Plain, specific prose with uneven sentence lengths, asides in brackets and results read as soon as they appear. The two question headings are answered at once. Much of the page is still reference text (bold-lead lists, tables and frequent pointers to other pages), and that gives it a more even, manual-like rhythm. Sounds like him as a tutorial writer: mostly. Reassessment: The added instructions are plain and sit beside the step they affect, but they are more look-up text. Score kept.",
   "confidence": "medium",
-  "confidence_reason": "One reader and an editorial scale. The voice model rests on one full tutorial and fragments, and it has no package documentation by him to compare with. After the assessment one line break moved; no word changed, and the hash was refreshed.",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. One reader and an editorial scale. The voice model rests on one full tutorial and fragments, and it has no package documentation by him to compare with.",
   "examples": [
     {
       "location": "First example, reading the output",
@@ -27,26 +27,26 @@
       "cue": "Short verdict, then the numbers",
       "impact": "Limit is stated first and sits beside the output it affects",
       "repair": "Restored in this review from a softer wording; no further change needed",
-      "line": 285,
+      "line": 289,
       "quote": "Not all the way. Across 82 simulated prediction scenarios, the limits held 91% to"
     },
     {
-      "location": "Read the result",
-      "cue": "Bold-lead bullet list of outputs",
-      "impact": "Useful for look-up, but it reads as a manual and not as his tutorial prose",
-      "repair": "Optional: accept as reference text in a README",
-      "line": 277,
-      "quote": "- **`result$prediction$se`** depends on the trait. For measurements, counts and"
+      "location": "Use your own data",
+      "cue": "Consequence of a blank cell stated straight after the fix",
+      "impact": "The reader sees why the longer call is needed; the passage is useful but manual-like",
+      "repair": "no change needed",
+      "line": 128,
+      "quote": "column counts as a class of its own and is not filled."
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
   "science_gate_reason": "Within the changed text, limits, uncertainty and scope match the committed version and the package results, after any restoration named in the facts reason. The underlying simulations were not re-run.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Every changed sentence was compared with the committed version; numbers in the text, links and code are the same. The first example was rerun and gave the printed values. The reason given for the network being off by default is stated in the changelog and the validation results. One softened verdict and one unclear pointer were repaired. Unchanged simulation results were checked against the validation page for coverage only, not recomputed.",
+  "facts_gate_reason": "Latest reassessment: Reading a small file confirmed it: a blank text cell came back as an empty class with the plain call and as a missing value with the new call. That tibbles drop row names is general R knowledge and was not run. The ten-setting comparison was indeed run without covariates. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version; numbers in the text, links and code are the same. The first example was rerun and gave the printed values. The reason given for the network being off by default is stated in the changelog and the validation results. One softened verdict and one unclear pointer were repaired. Unchanged simulation results were checked against the validation page for coverage only, not recomputed.",
   "references_gate": "pass",
   "references_gate_reason": "The two cited papers (Tobias et al. 2022; Jetz et al. 2012) match their DOI records for author, year and journal. They are cited only as data sources.",
   "date": "2026-12-22",
-  "calibration_status": "Calibration set not opened. Voice model and voice guide were read first. Earlier scores were not consulted.",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Calibration set not opened. Voice model and voice guide were read first. Earlier scores were not consulted.",
   "interpretation": "perceived_style_not_authorship"
 }

@@ -166,6 +166,9 @@ long wings because the errors were measured on a log scale.
 `plot(result$prediction, trait = "Wing_mm", data = hidden_wing)` without `type` compares the hidden
 values with their predictions. Supply only hidden values, because a value that pigauto was given
 comes back unchanged and always looks like a perfect prediction. Without `data`, the plot only ranks the predictions.
+Do not read coverage from the shaded band in the plot of hidden values against predictions. It uses one interval width
+(that of a prediction near the middle of the plot) for every point, so
+for logged traits such as mass it can cover values that lie outside their own intervals. Use `type = "intervals"` for that.
 See [the help page for `plot()`](../reference/plot.pigauto_pred.html) for all
 three plot types.
 

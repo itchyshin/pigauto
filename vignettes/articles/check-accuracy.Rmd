@@ -565,7 +565,7 @@ made yourself. Give it predictions from `predict(fit, evaluation = TRUE)`.
 
 ## Would the neural network help? {#network}
 
-pigauto has an optional neural network, off by default. In our tests with one row per species and
+pigauto has an optional neural network, off by default. In our tests with one row per species, no covariates and
 scattered gaps, it made predictions of continuous traits worse in all ten settings
 ([network results with one row per species](validation-results.html#gnn-one-row-per-species)). You can ask the
 same question of your own data by hiding the same values twice. The network needs Torch

@@ -1,18 +1,18 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "a3877f76b26b6ea62f2c4f94c3bbae4620aeb1e677428c1d8dc621362d973712",
+  "draft_sha256": "ba799ceda4174933b858896ac826251cad762ab8903a173c2e7323d588a68c8b",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (Opus), a review agent that did not write or revise the prose, apart from any factual repair named in the facts gate (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
-  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Sentence-by-sentence comparison with the committed version, a fresh run of the executed code, then one reading of the whole final page against a voice model built from his pre-2023 tutorials and his voice notes. Earlier scores were not consulted.",
+  "reviewer": "Claude (Opus), a review agent that did not write or revise the prose, apart from any factual repair named in the facts gate (earlier whole-page reading). Reassessed by another Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before, and the changed claims were checked against code, stored results or small runs where the facts reason says so. The earlier whole-page reading used this method: Sentence-by-sentence comparison with the committed version, a fresh run of the executed code, then one reading of the whole final page against a voice model built from his pre-2023 tutorials and his voice notes. Earlier scores were not consulted.",
   "genre": "R package tutorial (documentation page)",
-  "coverage": "Reassessment: every changed passage, with the plotting, table and class-probability sections, whose code now looks species up by name in full or in part. Earlier reading: whole page: prose, headings, tables and code comments",
+  "coverage": "Reassessment: every changed passage, with the whole section on plotting predictions with their intervals. The rest of the page was not read again. Earlier reading: whole page: prose, headings, tables and code comments",
   "score": 3,
   "style_status": "assessed",
-  "score_reason": "Specific and concrete, with the count inside the band read first and awkward results (no mass covered, hummingbirds called carnivores) left in. Mild regularity comes from numbered lists in sentences and a standard closing list. Sounds like him: mostly; it has more definitions and fewer opinions than his own tutorial. Reassessment: The edits are in code and one short comment, so the style is unchanged. Score kept.",
+  "score_reason": "Specific and concrete, with the count inside the band read first and awkward results (no mass covered, hummingbirds called carnivores) left in. Mild regularity comes from numbered lists in sentences and a standard closing list. Sounds like him: mostly; it has more definitions and fewer opinions than his own tutorial. Reassessment: The added warning is plain and practical, although it is not obvious at first which plot it means. Score kept.",
   "confidence": "medium",
-  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. The whole page was read, but this is one reader, the voice evidence is one full tutorial plus fragments, and only the author can confirm his voice.",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. The whole page was read, but this is one reader, the voice evidence is one full tutorial plus fragments, and only the author can confirm his voice. Afterwards, the wording problems named in this record were repaired with the reassessor's own replacements, applied word for word by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
   "examples": [
     {
       "location": "Stress-test section, first line",
@@ -20,7 +20,7 @@
       "cue": "A real question about a bad result, then numbered reasons",
       "impact": "Explains a failure plainly where it occurs",
       "repair": "no change needed",
-      "line": 257
+      "line": 260
     },
     {
       "location": "Class probabilities, first line",
@@ -28,22 +28,22 @@
       "cue": "Opens a section from the previous result",
       "impact": "Links the sections as his tutorials do",
       "repair": "no change needed",
-      "line": 269
+      "line": 272
     },
     {
-      "location": "Closing section",
-      "quote": "Other choices:",
-      "cue": "Standard closing list shared by the documentation pages",
-      "impact": "Useful for navigation but formulaic",
-      "repair": "Optional: keep only the main recommendation",
-      "line": 329
+      "location": "Plot predictions with their intervals, last paragraph",
+      "cue": "A warning about \"that plot\" after two plots were mentioned",
+      "impact": "The advice matters, but the reader may take it to mean the ranking plot, which has no band; \"one middle value\" is also vague",
+      "repair": "Repaired after this reassessment. The earlier wording was: Do not read coverage from the shaded band in that plot. It uses the interval width of one middle value for every point, so",
+      "line": 169,
+      "quote": "It uses one interval width"
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
   "science_gate_reason": "The interval limits (six validation values, 6/7 coverage ceiling, exchangeability) are intact and agree with the output of a fresh run.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Reassessment of the later corrections: the page was run again with the current source: 6 of 8 wing lengths and none of 8 masses fall inside their intervals, and the class table still matches the prose. The one new code comment is correct. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version. A fresh run gave 6 of 8 wing lengths inside the band and none of 8 masses, as the page reports. The two-trait errors (0.65, 0.45, 1.22, 0.63) match the accuracy page.",
+  "facts_gate_reason": "Latest reassessment: The warning was confirmed by running the page code: for body mass, the band drawn by the plot code would cover 7 of the 8 hidden values, whereas none lies inside its own interval. Reassessment of the later corrections: the page was run again with the current source: 6 of 8 wing lengths and none of 8 masses fall inside their intervals, and the class table still matches the prose. The one new code comment is correct. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version. A fresh run gave 6 of 8 wing lengths inside the band and none of 8 masses, as the page reports. The two-trait errors (0.65, 0.45, 1.22, 0.63) match the accuracy page.",
   "references_gate": "not_applicable",
   "references_gate_reason": "No literature is cited; internal links and anchors were checked and resolve.",
   "date": "2026-12-22",

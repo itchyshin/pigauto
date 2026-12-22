@@ -1,16 +1,16 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "81f49dc7e17bc49f96639f44cccd51801374b8dcc6925dd00a57f3bf21db080b",
+  "draft_sha256": "dd012fc90ca54835ef457dac2d36d26b7c5aca40dd2309dbbde6a3d8b5cefacb",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (did not write or revise the page; restored small faults only) (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
-  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Whole-page reading against a voice model built from his tutorials, his voice notes, the previous version of the page and the package code",
+  "reviewer": "Claude (did not write or revise the page; restored small faults only) (earlier whole-page reading). Reassessed by another Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before, and the changed claims were checked against code, stored results or small runs where the facts reason says so. The earlier whole-page reading used this method: Whole-page reading against a voice model built from his tutorials, his voice notes, the previous version of the page and the package code",
   "genre": "Package vignette: worked sensitivity tutorial",
-  "coverage": "Reassessment: every changed passage, with step 2, the pooling section and the section on using your own trees in full or in part. Earlier reading: whole page, including tables, captions and notes",
+  "coverage": "Reassessment: every changed passage, with the whole section on using your own trees and data. The rest of the page was not read again. Earlier reading: whole page, including tables, captions and notes",
   "score": 2,
   "style_status": "scored",
-  "score_reason": "Opens with the reader's question, asks another before the results, reads each output at once and keeps an awkward result. A few signposting sentences remain. Reassessment: The new sentence is a plain warning with its fix beside the step it affects, which suits the voice model. Score kept.",
+  "score_reason": "Opens with the reader's question, asks another before the results, reads each output at once and keeps an awkward result. A few signposting sentences remain. Reassessment: One short instruction with its reason was added. Score kept.",
   "confidence": "medium",
   "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. Whole page read once by one assessor; the form is close to his main tutorial, but only one full tutorial of his exists for comparison.",
   "examples": [
@@ -31,19 +31,19 @@
       "quote": "nothing about whether the prediction is good (here it is not)."
     },
     {
-      "location": "Step 2",
-      "cue": "The single values matter too, because one of them can go wrong.",
-      "impact": "Slightly flat bridge that hints at the result before showing it.",
-      "repair": "Could go straight to the slope of -0.15; left because it is accurate.",
-      "line": 245,
-      "quote": "The single values matter too, because one of them can go wrong."
+      "location": "Use your own trees and data, step 2",
+      "cue": "Instruction with its reason in the same sentence",
+      "impact": "Plain and practical, in the form of the other steps",
+      "repair": "no change needed",
+      "line": 288,
+      "quote": "`as.data.frame()` on it first, because a tibble does not keep row names. The row order does"
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
   "science_gate_reason": "Limits, uncertainty and the experimental status of each method are kept as in the previous version. Simulations and long model fits were not rerun, so this is not an independent validation of the science. The ban on pooling over trees and the wrong-species warning are intact.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Reassessment of the later corrections: with a tree that lacks some of the species, the step 2 regression stopped with an error, and the added line fixed it (run on one bundled tree with complete data). Earlier assessment, made before those corrections: Every changed sentence was compared with the previous committed version; all numbers, links, anchors, inline code and code blocks match it, apart from the wording edits. The minimum of two trees and the refusal by both pooling functions were checked in the code. The arithmetic on the moorhen was checked from the printed table.",
+  "facts_gate_reason": "Latest reassessment: That tibbles drop row names is general R knowledge and was not run. Reassessment of the later corrections: with a tree that lacks some of the species, the step 2 regression stopped with an error, and the added line fixed it (run on one bundled tree with complete data). Earlier assessment, made before those corrections: Every changed sentence was compared with the previous committed version; all numbers, links, anchors, inline code and code blocks match it, apart from the wording edits. The minimum of two trees and the refusal by both pooling functions were checked in the code. The arithmetic on the moorhen was checked from the printed table.",
   "references_gate": "pass",
   "references_gate_reason": "Ericson, Hackett, Jetz, and Nakagawa and de Villemereuil were matched in Crossref. The title of the last supports the use of Rubin's rules over trees. The backbone counts for the bundled trees were not recounted.",
   "date": "2026-12-22",

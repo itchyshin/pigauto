@@ -284,7 +284,9 @@ You need a list of at least two trees (class `multiPhylo` or a plain list of `ph
 objects). Then change four things in the code above.
 
 1. Load your table and trees in place of `avonet300` and `trees300`.
-2. Move your species column into the row names. The row order does not matter.
+2. Move your species column into the row names. If you read the table with readr or readxl, run
+   `as.data.frame()` on it first, because a tibble does not keep row names. The row order does
+   not matter.
 3. Replace `Mass` with your numeric trait. Categories need a different score, such as the
    proportion of correct classes.
 4. Choose how many measured values to hide.
