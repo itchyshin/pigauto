@@ -114,11 +114,15 @@
     stop("GBIF name lookup failed for '", sp, "': ", conditionMessage(e),
          call. = FALSE)
   })
-  if (is.null(bbone) || is.null(bbone$usageKey)) {
+  # A HIGHERRANK match returns a genus or family key for a name with no
+  # species-level match; using it would average records of the whole group.
+  higher_rank <- !is.null(bbone) && identical(bbone$matchType, "HIGHERRANK")
+  if (is.null(bbone) || is.null(bbone$usageKey) || higher_rank) {
     res <- list(species = sp, centroid_lat = NA_real_, centroid_lon = NA_real_,
                  n_occurrences = 0L)
     if (!is.na(cache_path)) {
-      saveRDS(c(res, list(fetched_at = Sys.time(), match_type = "NO_MATCH")),
+      saveRDS(c(res, list(fetched_at = Sys.time(),
+                          match_type = if (higher_rank) "HIGHERRANK" else "NO_MATCH")),
               cache_path)
     }
     return(res)
@@ -235,7 +239,8 @@
 #' cache. These live-query paths require the optional \code{rgbif} package.
 #'
 #' A cached result can still contain an \code{NA} centroid. That can mean
-#' pigauto could not match the species name, GBIF returned no records, or
+#' pigauto could not match the species name (including names GBIF matches
+#' only to a higher rank, such as a genus), GBIF returned no records, or
 #' all records were excluded by pigauto's filters. Older cache entries may
 #' also reflect failed requests, including incomplete non-\code{NA} centroids
 #' or points when a later occurrence page failed. Set
