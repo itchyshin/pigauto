@@ -206,10 +206,12 @@ sum(scores["one_at_a_time", ] < scores["random", ])        # wins out of 60
 
 ## Several traits, or whole species
 
-In the field you often catch a bird and measure everything. With several traits in the table, `by = "species"` gives each species two totals: one over its
-missing numeric traits, and one over its missing categories and yes/no traits. It ranks a species
-by the first total, and uses the second only if no numeric trait is missing. So a missing category
-adds nothing to the rank of a species that also lacks a number.
+In the field you often catch a bird and measure everything. With several traits in the table,
+`by = "species"` gives each species two totals. The first covers its missing numbers, ordered
+traits and compositions. The second covers its missing yes/no traits and categories without an
+order. (A count with many zeros adds to both.) pigauto ranks a species by the first total, and uses
+the second only if the first is zero. So a missing category without an order adds nothing to the
+rank of a species that also lacks a number.
 
 ```{r by-species, eval=FALSE, purl=FALSE}
 suggest_next_observation(result, top_n = 10, by = "species")

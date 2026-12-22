@@ -227,9 +227,10 @@ result <- impute(traits, tree, multi_proportion_groups = list(
 
 If a row has some components and not others, the observed ones are kept and the
 missing ones share the remainder. A composition stops most other traits in the
-same call from informing each other. Only categories without an order can still use the
-numeric traits. So fill compositions in a separate call
+same call from informing each other, so fill compositions in a separate call
 ([how compositions affect other traits](https://itchyshin.github.io/pigauto/articles/mixed-types.html#compositions)).
+The exception is a category without an order, which can still use the numeric, yes/no
+and ordered traits.
 
 The [guide to trait types](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
 works through each type.
