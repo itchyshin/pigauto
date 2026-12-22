@@ -53,6 +53,12 @@ NULL
       converged <- all(is.finite(score)) && max(abs(score)) <= 1e-7
     }
     if (!converged || !is.finite(fit$value)) {
+      # A failed inward restart is only a search for a better interior mode.
+      # Mark it as never better so the converged first fit is kept.
+      if (refine) {
+        fit$value <- Inf
+        return(fit)
+      }
       stop("Sparse Joint REML did not converge. Inspect trait variation and overlap.")
     }
     fit
