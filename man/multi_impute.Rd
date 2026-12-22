@@ -262,7 +262,9 @@ An object of class \code{"pigauto_mi"} with components:
 \describe{
 \item{\code{datasets}}{A list of length \code{m}. Each element is a
 data.frame with the same shape and column types as the input
-\code{traits}; observed cells are preserved. Missing cells are filled
+\code{traits}; observed cells are preserved, except that a partly
+observed \code{multi_proportion} row is replaced as a whole by a
+predicted composition that sums to 1. Missing cells are filled
 with stochastic draws where available. A cell marked for imputation
 can remain \code{NA} if no prediction is available. These datasets are
 for prediction diagnostics, not downstream inference, except with
@@ -324,10 +326,13 @@ draws remain ineligible for downstream pooling.}
 \item{\code{imputed_mask}}{Logical matrix aligned to the input rows and
 trait columns; \code{TRUE} marks an originally missing target in a row
 included in the fit, not necessarily a successful fill. A marked
-cell can remain \code{NA} if no prediction was available. When
-\code{species_col} is supplied, its column is excluded.}
+cell can remain \code{NA} if no prediction was available. For a partly
+observed \code{multi_proportion} row, every component is marked \code{TRUE},
+including the observed ones, because the whole composition is
+replaced by the predicted one. When \code{species_col} is supplied, its
+column is excluded.}
 \item{\code{fit}}{The underlying \code{\link[=fit_pigauto]{pigauto_fit}}
-object, retained for diagnostics and calls to \code{\link[=predict.pigauto_fit]{predict()}} on the
+object, retained for diagnostics and calls to \link[=predict.pigauto_fit]{predict()} on the
 fitted data. New-species prediction is not implemented.}
 \item{\code{data}}{The \code{\link[=preprocess_traits]{pigauto_data}} object.}
 \item{\code{tree}}{The input phylogeny.}
@@ -366,7 +371,7 @@ Not for downstream inference: it ignores parameter uncertainty.}
 The print method returns \code{x} invisibly.
 }
 \description{
-Return \code{m} completed tables in \code{$datasets}. Measured values are preserved.
+Return \code{m} completed tables in \verb{$datasets}. Measured values are preserved.
 With \code{draws_method = "auto"}, eligible continuous traits use posterior
 draws. Inputs outside that route's scope raise an error.
 }

@@ -39,6 +39,11 @@ test_that("impute() returns a composition that sums to 1 for partly missing rows
   # the mask says which cells came from the model: the whole composition
   expect_true(all(r$imputed_mask[c(inp$partial, 12L), inp$cols]))
   expect_false(any(r$imputed_mask[-c(inp$partial, 12L), inp$cols]))
+  # the replaced rows equal the model's predicted composition
+  pred <- r$prediction$imputed
+  expect_equal(as.matrix(r$completed[inp$partial, inp$cols]),
+               as.matrix(pred[inp$partial, inp$cols]),
+               ignore_attr = TRUE, tolerance = 1e-8)
 })
 
 test_that("multi_impute() datasets sum to 1 for partly missing rows", {

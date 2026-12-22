@@ -310,15 +310,21 @@
 #' @return An object of class \code{"pigauto_result"} with components:
 #'   \describe{
 #'     \item{completed}{The input \code{traits} data.frame. Observed values
-#'       are preserved. Missing cells are filled when the input row is
-#'       included in the fit and a prediction is available; other missing
-#'       cells remain \code{NA}.}
+#'       are preserved, with one exception: a \code{multi_proportion}
+#'       composition row that is only partly observed is treated as missing
+#'       as a whole, so all of its components are replaced by the model's
+#'       predicted composition (which sums to 1). Missing cells are filled
+#'       when the input row is included in the fit and a prediction is
+#'       available; other missing cells remain \code{NA}.}
 #'     \item{imputed_mask}{Logical matrix in original input row order, with
 #'       one column per input trait. The \code{species_col} column, when
 #'       supplied, is excluded. \code{TRUE} marks an originally missing
 #'       target in a row matched to the fitted data; a marked cell can remain
-#'       \code{NA} if no prediction is available. Observed cells and rows
-#'       outside the fitted tree are \code{FALSE}.}
+#'       \code{NA} if no prediction is available. For a partly observed
+#'       \code{multi_proportion} row, every component is marked
+#'       \code{TRUE}, including the observed ones, because the whole
+#'       composition is replaced. Other observed cells and rows outside the
+#'       fitted tree are \code{FALSE}.}
 #'     \item{prediction}{A \code{pigauto_pred} object from
 #'       \code{\link{predict.pigauto_fit}} containing raw model
 #'       predictions for every cell (observed + missing), per-cell

@@ -255,7 +255,9 @@
 #'   \describe{
 #'     \item{`datasets`}{A list of length `m`. Each element is a
 #'       data.frame with the same shape and column types as the input
-#'       `traits`; observed cells are preserved. Missing cells are filled
+#'       `traits`; observed cells are preserved, except that a partly
+#'       observed `multi_proportion` row is replaced as a whole by a
+#'       predicted composition that sums to 1. Missing cells are filled
 #'       with stochastic draws where available. A cell marked for imputation
 #'       can remain `NA` if no prediction is available. These datasets are
 #'       for prediction diagnostics, not downstream inference, except with
@@ -317,8 +319,11 @@
 #'     \item{`imputed_mask`}{Logical matrix aligned to the input rows and
 #'       trait columns; `TRUE` marks an originally missing target in a row
 #'       included in the fit, not necessarily a successful fill. A marked
-#'       cell can remain `NA` if no prediction was available. When
-#'       `species_col` is supplied, its column is excluded.}
+#'       cell can remain `NA` if no prediction was available. For a partly
+#'       observed `multi_proportion` row, every component is marked `TRUE`,
+#'       including the observed ones, because the whole composition is
+#'       replaced by the predicted one. When `species_col` is supplied, its
+#'       column is excluded.}
 #'     \item{`fit`}{The underlying [`pigauto_fit`][fit_pigauto()]
 #'       object, retained for diagnostics and calls to [predict()][predict.pigauto_fit] on the
 #'       fitted data. New-species prediction is not implemented.}

@@ -129,7 +129,9 @@ An object of class \code{"pigauto_mi_trees"}, inheriting from
 \code{"pigauto_mi"}, with components:
 \describe{
 \item{\code{datasets}}{List of \code{T * m_per_tree} data.frames. Observed
-cells are preserved. Missing cells are filled with tree-conditional
+cells are preserved, except that a partly observed
+\code{multi_proportion} row is replaced as a whole by a predicted
+composition that sums to 1. Missing cells are filled with tree-conditional
 predictions or draws where available. A cell marked for imputation
 can remain \code{NA} if no prediction is available. These datasets are
 for sensitivity diagnostics.}
@@ -151,8 +153,11 @@ when unavailable, including the separate-fit path.}
 \item{\code{imputed_mask}}{Logical matrix aligned to the input rows and
 trait columns; \code{TRUE} marks an originally missing target in a row
 included in the fit, not necessarily a successful fill. A marked
-cell can remain \code{NA} if no prediction was available. When
-\code{species_col} is supplied, its column is excluded.}
+cell can remain \code{NA} if no prediction was available. For a partly
+observed \code{multi_proportion} row, every component is marked \code{TRUE},
+including the observed ones, because the whole composition is
+replaced by the predicted one. When \code{species_col} is supplied, its
+column is excluded.}
 \item{\code{share_gnn}}{Logical; \code{TRUE} if the shared-GNN path was used.}
 \item{\code{draws_method}}{Character; \code{"mc_dropout"} or \code{"conformal"},
 echoing the argument this call used.}

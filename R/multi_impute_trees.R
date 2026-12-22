@@ -138,7 +138,9 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   `"pigauto_mi"`, with components:
 #'   \describe{
 #'     \item{`datasets`}{List of `T * m_per_tree` data.frames. Observed
-#'       cells are preserved. Missing cells are filled with tree-conditional
+#'       cells are preserved, except that a partly observed
+#'       `multi_proportion` row is replaced as a whole by a predicted
+#'       composition that sums to 1. Missing cells are filled with tree-conditional
 #'       predictions or draws where available. A cell marked for imputation
 #'       can remain `NA` if no prediction is available. These datasets are
 #'       for sensitivity diagnostics.}
@@ -160,8 +162,11 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'     \item{`imputed_mask`}{Logical matrix aligned to the input rows and
 #'       trait columns; `TRUE` marks an originally missing target in a row
 #'       included in the fit, not necessarily a successful fill. A marked
-#'       cell can remain `NA` if no prediction was available. When
-#'       `species_col` is supplied, its column is excluded.}
+#'       cell can remain `NA` if no prediction was available. For a partly
+#'       observed `multi_proportion` row, every component is marked `TRUE`,
+#'       including the observed ones, because the whole composition is
+#'       replaced by the predicted one. When `species_col` is supplied, its
+#'       column is excluded.}
 #'     \item{`share_gnn`}{Logical; `TRUE` if the shared-GNN path was used.}
 #'     \item{`draws_method`}{Character; `"mc_dropout"` or `"conformal"`,
 #'       echoing the argument this call used.}
