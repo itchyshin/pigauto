@@ -933,6 +933,16 @@ fit_pigauto <- function(
   }
   t_X_loss <- torch::torch_tensor(X_loss, dtype = torch::torch_float(),
                                   device = device)
+  # Same idea for the validation / test truth below: NaN -> 0 must not
+  # turn an undefined zi_count magnitude into a finite target of 0.
+  zi_mag_cols <- integer(0)
+  if (has_trait_map) {
+    for (tm_i in trait_map) {
+      if (identical(tm_i$type, "zi_count")) {
+        zi_mag_cols <- c(zi_mag_cols, tm_i$latent_cols[2L])
+      }
+    }
+  }
   t_MU     <- torch::torch_tensor(MU,        dtype = torch::torch_float(),
                                   device = device)
   t_DELTA  <- torch::torch_tensor(DELTA_tgt, dtype = torch::torch_float(),
@@ -985,6 +995,11 @@ fit_pigauto <- function(
     # Replace NaN in truth with 0 (won't affect masked evaluation)
     t_truth_safe <- t_truth$clone()
     t_truth_safe[t_truth$isnan()] <- 0
+    # Keep the zi_count magnitude undefined (NaN) at observed zero counts so
+    # composite_val_loss() skips those cells.
+    for (mag_j in zi_mag_cols) {
+      t_truth_safe[, mag_j] <- t_truth[, mag_j]
+    }
   }
 
   # ---- Covariates (environmental conditioners) ------------------------------
@@ -1570,6 +1585,11 @@ fit_pigauto <- function(
       t_truth_f <- torch::torch_tensor(X_truth, dtype = torch::torch_float(),
                                        device = device)
       t_truth_f[t_truth_f$isnan()] <- 0
+      for (mag_j in zi_mag_cols) {
+        t_truth_f[, mag_j] <- torch::torch_tensor(
+          X_truth[, mag_j], dtype = torch::torch_float(), device = device
+        )
+      }
     })
     if (has_trait_map) {
       test_loss <- composite_val_loss(pred0, t_truth_f, t_test, trait_map)
