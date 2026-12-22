@@ -85,6 +85,8 @@ order within each species in both frames. Repeated species labels alone
 do not identify individual observations: matching takes the next unused
 covariate row for each species. Align by an explicit observation ID before
 calling if within-species rows were shuffled independently.
+One row per species: a \code{species_col} column in \code{covariates}
+also works.
 Unnamed covariates are assumed to share the input-row order of
 \code{traits} and receive the same drop / reorder.  Matching
 \code{nrow} alone is not enough — unmatched species names are an error.
@@ -131,10 +133,10 @@ Multi-proportion component SDs are vectors stored in the corresponding
 \code{tree$tip.label} order (length = n_species).}
 \item{obs_species}{Character vector of species labels per observation
 (length = n_obs).  When multi-obs, can have duplicates.
-\code{NULL} when \code{species_col} is \code{NULL}.}
+\code{NULL} unless some species has more than one row.}
 \item{obs_to_species}{Integer vector (length = n_obs) mapping each
 observation to its species index in \code{species_names}.
-\code{NULL} when \code{species_col} is \code{NULL}.}
+\code{NULL} unless some species has more than one row.}
 \item{n_species}{Integer, number of unique species.}
 \item{n_obs}{Integer, number of observations (= n_species when
 single-obs).}
@@ -272,8 +274,9 @@ traits$Species_Key <- NULL
 pd <- preprocess_traits(traits, tree300)
 dim(pd$X_scaled)   # 300 x p_latent
 
-# Multi-obs per species (via species_col)
-pd2 <- preprocess_traits(avonet300, tree300, species_col = "Species_Key")
+# Several rows per species (named by species_col)
+data(ctmax_sim)
+pd2 <- preprocess_traits(ctmax_sim, tree300, species_col = "species")
 pd2$n_obs      # number of observations
 pd2$n_species  # number of unique species
 

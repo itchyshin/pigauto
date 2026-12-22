@@ -46,6 +46,49 @@ test_that("impute() is quiet about covariates it does use", {
   expect_false(isTRUE(all.equal(got$value$completed, plain$value$completed)))
 })
 
+test_that("the covariate warning is right about zero-inflated counts", {
+  d <- surface_data(60L)
+  withr::local_seed(5L)
+  z <- data.frame(zi = stats::rpois(60L, exp(1 + d$covs$env)) *
+                    stats::rbinom(60L, 1L, 0.7), row.names = d$tree$tip.label)
+  z$zi[c(3L, 20L, 41L)] <- NA
+  run <- function(covs) catch_warnings(impute(
+    z, d$tree, covariates = covs, trait_types = c(zi = "zi_count"),
+    gnn = FALSE, verbose = FALSE, seed = 1L))
+  got <- run(d$covs)
+  about <- grep("`covariates`", got$warnings, value = TRUE)
+  expect_length(about, 1L)
+  expect_match(about, "used for the size of the count, but not for whether it is zero: zi")
+  expect_no_match(about, "were not used to predict")
+  expect_false(isTRUE(all.equal(got$value$completed, run(NULL)$value$completed)))
+})
+
+test_that("impute() warns when too few values are measured to use covariates", {
+  d <- surface_data(20L)
+  x <- d$traits["a"]
+  x$a[-(1:7)] <- NA
+  got <- catch_warnings(impute(x, d$tree, covariates = d$covs, gnn = FALSE,
+                               missing_frac = 0, verbose = FALSE, seed = 1L))
+  expect_true(any(grepl("not used to predict: a", got$warnings, fixed = TRUE)))
+})
+
+test_that("traits without gaps are not named in the covariate warning", {
+  d <- surface_data()
+  d$traits$b[is.na(d$traits$b)] <- 0
+  got <- catch_warnings(impute(d$traits, d$tree, covariates = d$covs,
+                               gnn = FALSE, verbose = FALSE, seed = 1L))
+  expect_true(any(grepl("not used to predict: a. With", got$warnings, fixed = TRUE)))
+})
+
+test_that("multi_impute_trees() repeats no technical covariate warning", {
+  d <- surface_data(24L)
+  got <- catch_warnings(multi_impute_trees(
+    d$traits, trees = list(d$tree, d$tree), m_per_tree = 2L, gnn = FALSE,
+    share_gnn = TRUE, covariates = d$covs, verbose = FALSE, seed = 1L))
+  expect_length(grep("`covariates` were not used", got$warnings), 1L)
+  expect_false(any(grepl("baseline route", got$warnings)))
+})
+
 # ---- species_col with one row per species --------------------------------------
 
 test_that("species_col with one row per species equals row names", {
@@ -88,6 +131,40 @@ test_that("covariates follow the species column, or the row order", {
   expect_equal(pd2$covariates, want, ignore_attr = TRUE)
 })
 
+test_that("row numbers are never taken for numeric species names", {
+  d <- surface_data()
+  withr::local_seed(8L)
+  d$tree$tip.label <- as.character(sample(40L))
+  x <- data.frame(species = d$tree$tip.label, a = stats::rnorm(40L),
+                  env = d$covs$env)[sample(40L), ]
+  pd <- preprocess_traits(x[c("species", "a")], d$tree, species_col = "species",
+                          covariates = x["env"])
+  expect_equal(as.numeric(pd$covariates[, 1L]),
+               as.numeric(scale(x$env[match(pd$species_names, x$species)])))
+})
+
+test_that("a misspelt covariate species stops with species_col too", {
+  d <- surface_data()
+  by_col <- data.frame(species = rownames(d$traits), d$traits, row.names = NULL)
+  rownames(d$covs)[7L] <- "typo"
+  expect_error(preprocess_traits(by_col, d$tree, species_col = "species",
+                                 covariates = d$covs), "Unmatched species")
+})
+
+test_that("missing names stop, and repeats outside the tree do not matter", {
+  d <- surface_data()
+  by_col <- data.frame(species = rownames(d$traits), d$traits, row.names = NULL)
+  extra <- by_col[c(1L, 1L), ]
+  extra$species <- "elsewhere"
+  pd <- suppressWarnings(preprocess_traits(rbind(by_col, extra), d$tree,
+                                           species_col = "species"))
+  expect_false(pd$multi_obs)
+  expect_equal(pd$n_obs, 40L)
+  by_col$species[3L] <- NA
+  expect_error(preprocess_traits(by_col, d$tree, species_col = "species"),
+               "missing species names")
+})
+
 test_that("posterior draws keep the species column", {
   d <- surface_data()
   by_col <- data.frame(species = rownames(d$traits), d$traits, row.names = NULL)
@@ -118,7 +195,7 @@ test_that("one_at_a_time matches measuring each pick and scoring again", {
   z <- y
   for (i in seq_len(12L)) {
     now <- pigauto:::bm_missing_cov(z, R)
-    score <- stats::setNames(pigauto:::bm_total_reduction(now$D),
+    score <- stats::setNames(pigauto:::bm_total_reduction(now$D, 1),
                              names(z)[now$miss_idx])
     # Sister species can tie, so compare scores and not names.
     expect_equal(score[[got$species[i]]], max(score), tolerance = 1e-3)
@@ -166,4 +243,25 @@ test_that("one_at_a_time says which traits it leaves out", {
     none <- suggest_next_observation(res, method = "one_at_a_time",
                                      types = "binary"), "left out: k")
   expect_equal(nrow(none), 0L)
+})
+
+test_that("the default ranking is the original formula, bit for bit", {
+  original <- function(y, R) {
+    o <- which(!is.na(y)); m <- which(is.na(y))
+    L <- chol(R[o, o] + diag(1e-6, length(o)))
+    cs <- function(b) backsolve(L, forwardsolve(t(L), b))
+    e <- y[o] - sum(cs(y[o])) / sum(cs(rep(1, length(o))))
+    sigma2 <- as.numeric(crossprod(e, cs(e))) / max(length(o) - 1L, 1L)
+    D <- R[m, m] - crossprod(R[o, m], cs(R[o, m]))
+    out <- pmax(as.numeric(sigma2 * colSums(D^2) / diag(D)), 0)
+    stats::setNames(out, names(y)[m])
+  }
+  withr::local_seed(91L)
+  for (i in 1:5) {
+    tree <- ape::rcoal(32L)
+    y <- stats::setNames(stats::rnorm(32L), tree$tip.label)
+    y[sample(32L, 10L)] <- NA
+    R <- pigauto:::phylo_cor_matrix(tree)
+    expect_identical(pigauto:::bm_variance_reduction(y, R), original(y, R))
+  }
 })

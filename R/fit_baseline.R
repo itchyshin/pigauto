@@ -547,6 +547,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # never drift from the branch that actually ran. Reduced to a per-trait
   # `path` vector (first latent column of each trait_map entry) at the end.
   col_path <- rep(NA_character_, p)
+  # Latent columns whose prediction used data$covariates (read by impute()).
+  covariates_used <- if (is.null(data$covariates)) NULL else rep(FALSE, p)
 
   # S5c (rose-review.md, required change 3): per-column "exact"/"per_column"
   # route actually used, tracked at the same sites that set `col_path` to a
@@ -1117,6 +1119,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         res_j <- bm_impute_col(X_sp[, j], R_phy, lambda = lam_j)
       } else {
         res_j <- bm_impute_col_with_cov(X_sp[, j], cov_design, R_phy, lambda = lam_j)
+        # beta_hat is all NA when too few values were observed to fit it.
+        covariates_used[bm_cols[j]] <- !all(is.na(res_j$beta_hat))
       }
       mu[, bm_cols[j]] <- res_j$mu
       se[, bm_cols[j]] <- res_j$se
@@ -1339,6 +1343,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
               discrete_lambda = discrete_lambda,
               predict_method_used = predict_method_used,
               predict_method_by_trait = predict_method_by_trait)
+  out$covariates_used <- covariates_used
   if (exists("ordinal_path_chosen", inherits = FALSE) &&
       length(ordinal_path_chosen) > 0L) {
     out$ordinal_path_chosen <- ordinal_path_chosen
@@ -1631,12 +1636,14 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   se   <- fit_exact$se
   path <- fit_exact$path
   lambda_per_trait <- fit_exact$lambda_per_trait
+  covariates_used <- fit_exact$covariates_used
   for (tm in trait_map) {
     if (identical(route[[tm$name]], "per_column")) {
       mu[, tm$latent_cols]   <- fit_pc$mu[, tm$latent_cols, drop = FALSE]
       se[, tm$latent_cols]   <- fit_pc$se[, tm$latent_cols, drop = FALSE]
       path[tm$name]          <- fit_pc$path[tm$name]
       lambda_per_trait[tm$latent_cols] <- fit_pc$lambda_per_trait[tm$latent_cols]
+      covariates_used[tm$latent_cols] <- fit_pc$covariates_used[tm$latent_cols]
     }
   }
   lb_attr <- attr(fit_exact$lambda_per_trait, "lambda_block")
@@ -1656,6 +1663,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
               score_val_idx = rsplit$score_idx,
               route_val_n = rsplit$n_route,
               score_val_n = rsplit$n_score)
+  out$covariates_used <- covariates_used
   if (!is.null(fit_exact$ordinal_path_chosen)) {
     out$ordinal_path_chosen <- fit_exact$ordinal_path_chosen
   }
@@ -1709,6 +1717,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   se   <- base$se
   path <- base$path
   lambda_per_trait <- base$lambda_per_trait
+  covariates_used <- base$covariates_used
   for (tm in trait_map) {
     r <- resolved[[tm$name]]
     f <- fits[[r]]
@@ -1716,6 +1725,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     se[, tm$latent_cols] <- f$se[, tm$latent_cols, drop = FALSE]
     path[tm$name] <- f$path[tm$name]
     lambda_per_trait[tm$latent_cols] <- f$lambda_per_trait[tm$latent_cols]
+    covariates_used[tm$latent_cols] <- f$covariates_used[tm$latent_cols]
   }
   lb_attr <- attr(base$lambda_per_trait, "lambda_block")
   if (!is.null(lb_attr)) attr(lambda_per_trait, "lambda_block") <- lb_attr
@@ -1728,6 +1738,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
               discrete_lambda = base$discrete_lambda,
               predict_method_used = "auto",
               predict_method_by_trait = resolved)
+  out$covariates_used <- covariates_used
   if (!is.null(base$ordinal_path_chosen)) {
     out$ordinal_path_chosen <- base$ordinal_path_chosen
   }

@@ -47,9 +47,10 @@ Default includes all eight supported types: \code{continuous},
 once, as if it were the only one you measured, so the top rows can be close
 relatives that tell the model much the same thing. \code{"one_at_a_time"}
 takes the best candidate, treats it as measured, scores the rest again, and
-repeats, so rows are in the order to measure them and \code{delta} is the
-extra reduction expected from each. It covers numeric, ordered and
-composition traits. Other traits are left out, with a message, because their
+repeats, so rows are in the order to measure them (not re-sorted) and \code{delta} is the
+extra reduction expected from each. The variance estimate stays at its
+present value. It covers numeric, ordered and composition traits, also in
+the totals of \code{by = "species"}. Other traits are left out, with a message, because their
 next score depends on the class you would find.}
 
 \item{x}{A \code{pigauto_active} object returned by
@@ -154,7 +155,8 @@ five non-zero magnitudes are observed. Traits that do not meet these
 conditions are omitted, so the result can be empty.
 
 \strong{Variance and entropy are not directly comparable.} For
-\code{by = "cell"}, rows are sorted globally by \code{delta} and then
+\code{by = "cell"} and the default \code{method = "ranked"}, rows are
+sorted globally by \code{delta} and then
 truncated to \code{top_n}, including across metrics. Compare candidates
 within the same trait and metric. If you plan to filter the returned rows,
 set \code{top_n} large enough to retain the candidates you want; filtering

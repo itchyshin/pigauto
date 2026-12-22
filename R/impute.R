@@ -675,7 +675,7 @@ impute <- function(traits, tree, species_col = NULL,
                                   predict_method_explicit = predict_method_explicit,
                                   predict_route = baseline$predict_method_by_trait))
     if (!is.null(covariates)) {
-      .warn_unused_covariates(baseline_full$path, isTRUE(pd$multi_obs))
+      .warn_unused_covariates(baseline_full$covariates_used, pd)
     }
     # See the identical relabel comment in fit_pigauto()'s baseline_full
     # construction: a forced predict_route always reports "auto"; restore
@@ -831,18 +831,26 @@ impute <- function(traits, tree, species_col = NULL,
   })
 }
 
-# With gnn = FALSE, only numeric columns predicted one by one use covariates
-# (for zi_count, the size of the count but not whether it is zero).
-.warn_unused_covariates <- function(path, multi_obs = FALSE) {
-  uses <- c("per_column_bm", "multi_proportion_bm", "zi_gate_lp")
-  unused <- names(path)[!path %in% uses]
+# `used` flags the latent columns whose prediction used the covariates
+# (fit_baseline()$covariates_used). Traits without gaps are not mentioned.
+.warn_unused_covariates <- function(used, pd) {
+  gaps <- Filter(function(tm) anyNA(pd$X_scaled[, tm$latent_cols[1L]]), pd$trait_map)
+  any_used <- vapply(gaps, function(tm) any(used[tm$latent_cols]), logical(1))
+  type <- vapply(gaps, `[[`, character(1), "type")
+  name <- vapply(gaps, `[[`, character(1), "name")
+  counts <- name[any_used & type == "zi_count"]
   text <- c(
-    if (length(unused)) paste0(
-      "`covariates` were not used to predict: ", paste(unused, collapse = ", "),
+    if (any(!any_used)) paste0(
+      "`covariates` were not used to predict: ",
+      paste(name[!any_used], collapse = ", "),
       ". With `gnn = FALSE`, they are used only for a numeric trait that is ",
-      "predicted on its own. To use them here, add each covariate to `traits` ",
-      "as a column, or impute one numeric trait at a time."),
-    if (multi_obs && length(unused) < length(path)) paste0(
+      "predicted on its own and has enough measured values (about ten or ",
+      "more). To use them here, add each covariate to `traits` as a column, ",
+      "or impute one numeric trait at a time."),
+    if (length(counts)) paste0(
+      "`covariates` were used for the size of the count, but not for whether ",
+      "it is zero: ", paste(counts, collapse = ", "), "."),
+    if (isTRUE(pd$multi_obs) && any(any_used)) paste0(
       "With `gnn = FALSE`, `covariates` are averaged for each species, so all ",
       "rows of a species get the same prediction."))
   if (length(text)) warning(paste(text, collapse = " "), call. = FALSE)

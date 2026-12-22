@@ -1136,7 +1136,8 @@ print.pigauto_mi <- function(x, ...) {
   if (!is.null(covariates)) {
     reason <- "`covariates` were supplied"
   } else if (!is.null(species_col) &&
-             anyDuplicated(as.character(traits[[species_col]]))) {
+             anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
+                                  as.character(traits[[species_col]])))) {
     reason <- "`species_col` names species with more than one row"
   } else if (!is.null(multi_proportion_groups)) {
     reason <- "`multi_proportion_groups` were supplied"

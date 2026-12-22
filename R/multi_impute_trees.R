@@ -645,7 +645,9 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     } else {
       NULL
     }
-    baseline_t <- fit_baseline(
+    # The reference fit has already said which traits ignore the covariates.
+    quiet_routes <- if (isFALSE(gnn)) .muffle_covariate_routes else identity
+    baseline_t <- quiet_routes(fit_baseline(
       data_ref,
       trees[[t]],
       splits = if (isFALSE(gnn)) NULL else splits_ref,
@@ -667,7 +669,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       joint_refine_iter = baseline_arg("joint_refine_iter", 0L),
       predict_route = predict_route_arg,
       seed = if (is.null(seed)) NULL else as.integer(seed) + t
-    )
+    ))
     # NULL only for baselines built before lambda_per_trait existed.
     lambda_per_trait_by_tree[[t]] <- baseline_t$lambda_per_trait
     # draws_method = "conformal": a single deterministic pass per

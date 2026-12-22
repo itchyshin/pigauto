@@ -163,6 +163,8 @@
 #'   do not identify individual observations: matching takes the next unused
 #'   covariate row for each species. Align by an explicit observation ID before
 #'   calling if within-species rows were shuffled independently.
+#'   One row per species: a \code{species_col} column in \code{covariates}
+#'   also works.
 #'   Unnamed covariates are assumed to share the input-row order of
 #'   \code{traits} and receive the same drop / reorder.  Matching
 #'   \code{nrow} alone is not enough — unmatched species names are an error.
@@ -191,10 +193,10 @@
 #'       \code{tree$tip.label} order (length = n_species).}
 #'     \item{obs_species}{Character vector of species labels per observation
 #'       (length = n_obs).  When multi-obs, can have duplicates.
-#'       \code{NULL} when \code{species_col} is \code{NULL}.}
+#'       \code{NULL} unless some species has more than one row.}
 #'     \item{obs_to_species}{Integer vector (length = n_obs) mapping each
 #'       observation to its species index in \code{species_names}.
-#'       \code{NULL} when \code{species_col} is \code{NULL}.}
+#'       \code{NULL} unless some species has more than one row.}
 #'     \item{n_species}{Integer, number of unique species.}
 #'     \item{n_obs}{Integer, number of observations (= n_species when
 #'       single-obs).}
@@ -216,8 +218,9 @@
 #' pd <- preprocess_traits(traits, tree300)
 #' dim(pd$X_scaled)   # 300 x p_latent
 #'
-#' # Multi-obs per species (via species_col)
-#' pd2 <- preprocess_traits(avonet300, tree300, species_col = "Species_Key")
+#' # Several rows per species (named by species_col)
+#' data(ctmax_sim)
+#' pd2 <- preprocess_traits(ctmax_sim, tree300, species_col = "species")
 #' pd2$n_obs      # number of observations
 #' pd2$n_species  # number of unique species
 #'
@@ -296,13 +299,15 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     }
     obs_species_raw <- as.character(traits[[species_col]])
     traits[[species_col]] <- NULL  # remove from trait columns
-    # One row per species is ordinary data, not repeated measurements: use the
-    # species names as row names and take the single-observation path.
-    if (!anyNA(obs_species_raw) && !anyDuplicated(obs_species_raw)) {
-      multi_obs <- FALSE
-      traits <- as.data.frame(traits)
-      rownames(traits) <- obs_species_raw
+    if (anyNA(obs_species_raw)) {
+      stop("species_col '", species_col, "' has missing species names. ",
+           "Fill them in or drop those rows.", call. = FALSE)
     }
+    # One row per species is ordinary data, not repeated measurements: it takes
+    # the single-observation path, with the species as row names (set below,
+    # once species outside the tree are gone).
+    in_tips <- obs_species_raw[obs_species_raw %in% tree$tip.label]
+    multi_obs <- anyDuplicated(in_tips) > 0L
   } else {
     if (is.null(rownames(traits))) {
       stop("'traits' must have species as row names (or supply species_col).")
@@ -324,6 +329,10 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     obs_species_raw <- obs_species_raw[keep_rows]
     original_row_id <- original_row_id[keep_rows]
     unique_species <- unique(obs_species_raw)
+  }
+  if (!multi_obs && !is.null(species_col)) {
+    traits <- as.data.frame(traits)
+    rownames(traits) <- obs_species_raw
   }
   # If alignment leaves zero species in common, phylogenetic imputation
   # cannot proceed.  Fail loudly here rather than producing an all-NA
@@ -652,11 +661,14 @@ align_covariates_to_obs <- function(covariates,
   }
 
   if (!multi_obs && !trivial_rn && is.null(id_col)) {
+    # With `species_col`, the row names may be plain row numbers or labels
+    # that are not species; those tables follow row order below.
     idx <- match(target_sp, rn)
-    if (!anyNA(idx)) return(covariates[idx, , drop = FALSE])
-    # With `species_col`, row names need not be species: follow row order below.
-    if (is.null(species_col)) {
-      stop_unmatched(target_sp[is.na(idx)], "species")
+    by_row <- !is.null(species_col) &&
+      (is.integer(attr(covariates, "row.names")) || all(is.na(idx)))
+    if (!by_row) {
+      if (anyNA(idx)) stop_unmatched(target_sp[is.na(idx)], "species")
+      return(covariates[idx, , drop = FALSE])
     }
   }
 

@@ -70,15 +70,15 @@
 bm_variance_reduction <- function(y, R, nugget = 1e-6) {
   post <- bm_missing_cov(y, R, nugget)
   if (is.null(post)) return(numeric(0L))
-  total_reduction <- post$sigma2 * bm_total_reduction(post$D)
+  total_reduction <- bm_total_reduction(post$D, post$sigma2)
   names(total_reduction) <- names(y)[post$miss_idx]
   total_reduction
 }
 
-# Total variance reduction for each candidate, in units of sigma2.
-bm_total_reduction <- function(D) {
+# Total variance reduction for each candidate.
+bm_total_reduction <- function(D, sigma2) {
   alpha <- pmax(diag(D), .Machine$double.eps)   # guard against tiny / zero
-  pmax(as.numeric(colSums(D^2) / alpha), 0)     # numerical floor
+  pmax(as.numeric(sigma2 * colSums(D^2) / alpha), 0)     # numerical floor
 }
 
 # Remaining BM correlation of the missing cells given the observed ones (D),
@@ -139,7 +139,7 @@ suggest_one_at_a_time <- function(states, top_n, by) {
       st <- states[[k]]
       if (!length(st$species)) return(NULL)
       data.frame(species = st$species, k = k,
-                 delta = st$sigma2 * bm_total_reduction(st$D))
+                 delta = bm_total_reduction(st$D, st$sigma2))
     }))
     if (is.null(cells)) break
     if (identical(by, "species")) {
@@ -417,7 +417,8 @@ lp_entropy_reduction_categorical <- function(oh, sim) {
 #' conditions are omitted, so the result can be empty.
 #'
 #' \strong{Variance and entropy are not directly comparable.} For
-#' \code{by = "cell"}, rows are sorted globally by \code{delta} and then
+#' \code{by = "cell"} and the default \code{method = "ranked"}, rows are
+#' sorted globally by \code{delta} and then
 #' truncated to \code{top_n}, including across metrics. Compare candidates
 #' within the same trait and metric. If you plan to filter the returned rows,
 #' set \code{top_n} large enough to retain the candidates you want; filtering
@@ -488,9 +489,10 @@ lp_entropy_reduction_categorical <- function(oh, sim) {
 #'   once, as if it were the only one you measured, so the top rows can be close
 #'   relatives that tell the model much the same thing. \code{"one_at_a_time"}
 #'   takes the best candidate, treats it as measured, scores the rest again, and
-#'   repeats, so rows are in the order to measure them and \code{delta} is the
-#'   extra reduction expected from each. It covers numeric, ordered and
-#'   composition traits. Other traits are left out, with a message, because their
+#'   repeats, so rows are in the order to measure them (not re-sorted) and \code{delta} is the
+#'   extra reduction expected from each. The variance estimate stays at its
+#'   present value. It covers numeric, ordered and composition traits, also in
+#'   the totals of \code{by = "species"}. Other traits are left out, with a message, because their
 #'   next score depends on the class you would find.
 #' @return A data.frame of class \code{"pigauto_active"}.  Columns
 #'   when \code{by = "cell"}: \code{species}, \code{trait},
