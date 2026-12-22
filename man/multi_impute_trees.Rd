@@ -179,27 +179,17 @@ an estimated class-specific lambda.}
 The print method returns \code{x} invisibly.
 }
 \description{
-Run pigauto's full imputation pipeline on each of \code{T} posterior
-phylogenies, generating \code{m_per_tree} datasets per tree, either as point
-predictions or stochastic completions. This returns \code{T * m_per_tree}
-datasets. Each completed
-dataset is conditional on a specific posterior tree
-(recorded in \code{mi$tree_index}).
+How much does the predicted value for a missing trait change across
+plausible phylogenies? Start with one Classic point prediction per supplied
+tree (\code{m_per_tree = 1L}, \code{gnn = FALSE}, and \code{draws_method = "mc_dropout"}).
+Compare the predictions for the same species and trait across trees.
 }
 \details{
-\strong{This is an experimental prediction-sensitivity check.} Use it to see
-whether point predictions change across the trees you supply. It does not
-provide inferential uncertainty for downstream model estimates. See
-\code{vignette("tree-uncertainty")} for a step-by-step example.
-
-Each dataset reflects the tree assigned to it. Comparing datasets across
-trees shows prediction sensitivity to the supplied tree sample. When
-multiple draws are requested per tree, they can also vary within a tree,
-depending on the selected draw method. These results are diagnostic, not
-analysis-ready imputations. The downstream
-fitting and pooling helpers reject them, so do not use them for inference.
-This workflow does not combine tree-to-tree variation with imputation
-variation into an inferential estimate.
+The posterior trees come from a separate phylogenetic analysis. Pigauto
+fits the trait model on the supplied trees without MCMC in this workflow.
+This is an experimental prediction-sensitivity check. The spread across
+trees does not quantify uncertainty in a regression coefficient. See
+\code{vignette("tree-uncertainty")} for the worked tutorial.
 
 For each tree the function runs preprocessing, baseline fitting and
 prediction. A GNN is also fitted only when \code{gnn = TRUE}; with
@@ -237,15 +227,19 @@ estimate the intended tree and sample setting before a campaign.
 }
 \section{When to use this}{
 
-
-Choose the prediction-diagnostic function based on how many trees you have:
 \itemize{
-\item \strong{One tree} (single published phylogeny, single time-calibrated tree):
-use \code{\link[=multi_impute]{multi_impute()}} and select a draw method explicitly when needed.
-\item \strong{Multiple posterior trees} (BirdTree samples, BEAST posterior, etc.):
-use \code{\link[=multi_impute_trees]{multi_impute_trees()}} only to examine prediction sensitivity. Its
-results cannot be pooled for downstream inference.
+\item \strong{One tree and one completed table:} use \code{\link[=impute]{impute()}}.
+\item \strong{One tree and multiple completed tables:} use \code{\link[=multi_impute]{multi_impute()}} and
+check the available methods in the installed build.
+\item \strong{Several plausible trees:} use this function to compare point
+predictions across trees. Choose \code{m_per_tree > 1L} only to explore
+within-tree variation with the diagnostic methods below.
 }
+
+This function accepts \code{"mc_dropout"} and \code{"conformal"}. The single-tree
+REML profile, bootstrap and posterior methods are separate workflows.
+Tree-sensitivity results from this function are rejected by the
+downstream fitting and pooling helpers.
 }
 
 \section{Reproducibility}{
@@ -334,19 +328,27 @@ completion per tree. The \code{...} argument is currently unused.
 
 \examples{
 \donttest{
-data(avonet300, tree300)
-tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
-trees <- structure(list(tree, tree), class = "multiPhylo")
-df <- avonet300[match(tree$tip.label, avonet300$Species_Key),
-                c("Mass", "Wing.Length"), drop = FALSE]
-rownames(df) <- tree$tip.label
-df$Mass[seq_len(3L)] <- NA_real_
-mi <- multi_impute_trees(df, trees, m_per_tree = 1L, epochs = 5L,
+# Would the mass prediction change if we used a different tree?
+data(avonet300, trees300)
+tree_sample <- trees300[1:3]
+species <- Reduce(intersect, lapply(tree_sample, function(tree) tree$tip.label))
+bird <- intersect("Nothoprocta_pentlandii", species)
+species <- c(bird, head(setdiff(species, bird), 59L))
+tree_sample <- lapply(tree_sample, ape::keep.tip, tip = species)
+traits <- avonet300[match(species, avonet300$Species_Key), "Mass", drop = FALSE]
+rownames(traits) <- species
+measured_g <- traits[bird, "Mass"]
+traits[bird, "Mass"] <- NA_real_
+
+# One Classic point prediction per tree, with the GNN off.
+mi <- multi_impute_trees(traits, tree_sample, m_per_tree = 1L,
+                         share_gnn = FALSE, gnn = FALSE, seed = 7L,
                          verbose = FALSE)
-print(mi)
-mass_by_tree <- vapply(mi$datasets, function(dat) dat$Mass,
-                       numeric(nrow(df)))
-apply(mass_by_tree, 1L, stats::sd)
+predicted_g <- vapply(mi$datasets, function(d) d[bird, "Mass"], numeric(1))
+data.frame(tree = mi$tree_index, predicted_g = round(predicted_g, 1),
+           measured_g = measured_g)
+# The range describes sensitivity to these three trees.
+range(predicted_g)
 }
 
 }

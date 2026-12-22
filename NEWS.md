@@ -1,8 +1,87 @@
-# pigauto 0.11.2.9000
+# pigauto 0.12.0.9000
+
+- New opt-in `calibrate_probabilities = TRUE` (in `impute()` or
+  `fit_pigauto()`) rescales binary and categorical probabilities using the
+  validation cells. Without it they can stay far from 0 and 1. Default off.
+  `multi_impute()` forwards it, but draws for discrete traits remain
+  diagnostic only and are not valid for downstream inference.
+
+- New `trait_signal()` estimates phylogenetic signal for continuous and binary
+  traits before you impute.
 
 - `plot(pred, data = )` now matches observed values to predictions by species
-  (row names, or the column named by the new `species_col` argument) instead of by row position. Before, a table
-  in any other order than the tree's tips was drawn with mismatched pairs.
+  (row names, or the column named by the new `species_col` argument), not by row
+  position. Before, a table in any other order than the tree's tips was drawn
+  with mismatched pairs.
+
+- `multi_impute_analysis(seed = )` no longer changes the caller's random-number
+  state. Before, a supplied seed replaced it, so later random draws in the same
+  session repeated across runs. Results for a given seed are unchanged.
+
+## Corrected results
+
+- A numeric or integer 0/1 column declared with
+  `trait_types = c(b = "binary")` is now completed as 0/1 and keeps its class.
+  Before, `impute()` and `multi_impute()` returned 1/2 for a numeric column and
+  stopped with an error for an integer one. Factor and logical columns were
+  not affected. If you used a numeric 0/1 column this way, rerun the
+  imputation.
+- A partly observed `multi_proportion` row now sums to 1 after completion. The
+  observed components are kept, and the missing ones share what is left in the
+  proportions the model predicts. If the observed ones already sum to 1 or
+  slightly more (up to 1.01), the missing ones are 0. Before, row sums could miss 1 by more than 10 per cent.
+  A partly observed row with a negative component, or whose observed components
+  sum to more than 1.01, now stops with an error, as complete rows already did.
+- `impute()` no longer stops with "infinite or missing values in 'x'" when an
+  ordered factor has 10 or more levels and the data hold another trait.
+- `fit_baseline()` and `fit_pigauto()` now match species by name when the tree
+  lists its tips in a different order from the tree given to
+  `preprocess_traits()`. Before, two or more joint traits silently got wrong
+  values, and a GNN fit used the wrong neighbours. `impute()` was not affected.
+  `multi_impute_trees()` with the default `share_gnn = TRUE` was affected when
+  the trees list their tips in different orders, as the bundled `trees300` does.
+  Rerun those analyses.
+- `multi_obs_aggregation = "soft"` now keeps the class proportions of the other
+  binary traits when it fits a categorical trait.
+- For `zi_count` traits, the magnitude is no longer scored at observed zero
+  counts, and gate calibration now includes those zeros. This affects fits with
+  `gnn = TRUE` or `safety_floor = TRUE`. With `conformal_split_val = TRUE`, the
+  calibration and conformal rows are now separate, as documented.
+- Diagnostic draws (`draws_method = "conformal"`) for count and ordinal traits
+  are centred on the unrounded prediction, as the help page says. Before, they
+  were centred on the rounded value.
+- `plot_uncertainty()` matches a row-named `truth` table by species, not by row
+  position.
+- `pull_gbif_centroids()` returns `NA` for a name that GBIF matches only to a
+  higher rank. Before, it averaged the records of the whole genus or family.
+  Delete cached results for such names before you rerun.
+- `pull_worldclim_per_species()` no longer stores `NA` permanently for a
+  species whose GBIF file does not exist yet.
+  Run it once with `refresh_cache = TRUE` to replace
+  such entries from older versions.
+
+## Random-number streams
+
+- `multi_impute_trees()`, `multi_impute(draws_method = "posterior")` with
+  `posterior_control$seed`, and `fit_baseline()` no longer change the caller's
+  random-number state when given a seed.
+- Repeated `predict(fit, n_imputations = )` calls on an unseeded
+  `gnn = FALSE` fit now give different draws.
+
+## Smaller fixes
+
+- The effective sample size of long posterior chains is no longer `NA`. An
+  integer overflow caused it.
+- `pull_gbif_centroids()` accepts GBIF result pages that lack some optional
+  columns, and the WorldClim download uses the current address.
+- `plot_comparison()` has clearer titles and legend, and separates better from
+  worse with line type as well as colour.
+- `make_missing_splits()` returns an empty test index, not `NA`, when the
+  holdout is too small to hold out a cell.
+- `fit_baseline()` stops on a `model` other than `"BM"` or `"OU"`, and its help
+  says that `"OU"` is still fitted as Brownian motion.
+
+# pigauto 0.12.0
 
 - Set `options(pigauto.device = "cpu")` to run optional GNN fitting and
   prediction on the CPU on systems with Torch accelerator errors.

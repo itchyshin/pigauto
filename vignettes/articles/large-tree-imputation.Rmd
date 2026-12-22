@@ -7,28 +7,61 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-This article uses the Sparse Joint development preview. The regular package
-release does not include this engine.
-The examples and figure-generating R code are in the article source.
-The figures from the prerelease are included as images so pkgdown can
-build the article with the current public package.
+<!--
+For maintainers: every chunk is eval=FALSE because the site is built with the
+regular package, which has no Sparse Joint. The figures are saved images from
+the prerelease. The code that drew them is in this source file.
+-->
 
-Choose the build for your task. For automatic routing, use the
-[pinned source example](#automatic-engine). For the downloadable archive,
-smoke test, and sampler refresh, use the [prerelease](#install-the-github-prerelease).
-Install only the build you need. If you switch builds, restart R before
-loading Pigauto again.
+Do you have a tree with thousands of species, and traits with many gaps? This
+article shows how to fill those gaps with **Sparse Joint**, an experimental
+pigauto engine that works along the branches of the tree. We have used it to predict two
+simulated traits for 100,000 species on a Linux server. You will fill a table for 1,000 species in
+about a second, check the predictions against values you hid, and then scale up.
 
-## Let Pigauto choose an engine for point prediction {#automatic-engine}
+You need:
 
-Use `engine = "auto"` if you sometimes work with large trees and want
-Pigauto to choose the prediction engine. Classic remains the default
-when you omit `engine`.
+- a tree, and a table with **one row per species** whose row names match the tips,
+- **at least two traits**, one of them continuous (the others can be continuous
+  or binary), each with ten or more measured values,
+- a **preview build** of pigauto. The regular package does not have Sparse Joint.
 
-This example needs the [Sparse Joint preview source with automatic routing](https://github.com/itchyshin/pigauto/tree/c61940ac981e9d28d049acd96d66b7f6bc32df90).
-Install the pinned source in a fresh R session. A source install needs
-C++ build tools and the package dependencies. The downloadable
-prerelease predates automatic routing.
+For anything else (counts, categories, repeated measurements per species,
+covariates, or the neural network), use **Classic**, the engine that `impute()`
+uses by default. Classic is also fast enough for many large trees: it
+[filled 5,000 species in 37 seconds](#classic-times).
+
+All the data below are simulated.
+
+## Which build do you need?
+
+There are two preview builds, and both call themselves version 0.11.2.9001. Ask
+your installed copy which engines it knows:
+
+```r
+engines <- eval(formals(pigauto::impute)$engine)
+"sparse_joint" %in% engines
+"auto" %in% engines
+```
+
+| Build | What it can do | `"sparse_joint"` | `"auto"` | How to install |
+|---|---|---|---|---|
+| Regular pigauto (CRAN, GitHub release 0.12.0, or the development build) | Classic only | `FALSE` | `FALSE` | [Getting started](getting-started.html) |
+| Downloadable prerelease | Adds Sparse Joint when you ask for it | `TRUE` | `FALSE` | [Install the prerelease](#install-the-github-prerelease) |
+| Pinned source | Adds Sparse Joint, and can choose the engine for you | `TRUE` | `TRUE` | [Install the pinned source](#install-the-pinned-source) |
+
+Every example here runs on both preview builds, except
+[letting pigauto choose the engine](#automatic-engine), which needs the pinned
+source. We ran the examples on both and got the same results.
+
+Install one build only. If you switch, restart R before you load pigauto again.
+Both are source packages, so you also need the C++ build tools for your
+operating system.
+
+### Install the pinned source
+
+This installs one fixed commit of the
+[Sparse Joint preview source](https://github.com/itchyshin/pigauto/tree/c61940ac981e9d28d049acd96d66b7f6bc32df90).
 
 ```{r install-auto-preview, eval=FALSE}
 # Run install.packages("remotes") once if needed.
@@ -39,86 +72,15 @@ remotes::install_github(
 )
 ```
 
-Suppose you have leaf thickness for every species and leaf area for
-most species. This example uses simulated measurements and hides leaf area
-for 300 tips to illustrate the routing decision.
+### Install the GitHub prerelease
 
-```{r auto-engine, eval=FALSE}
-set.seed(227)
-tree <- ape::rtree(1000)
-thickness <- ape::rTraitCont(tree)[tree$tip.label]
-noise <- ape::rTraitCont(tree)[tree$tip.label]
-traits <- data.frame(
-  leaf_area = 0.55 * thickness + noise,
-  leaf_thickness = thickness,
-  row.names = tree$tip.label
-)
-missing_species <- sample(tree$tip.label, 300)
-traits[missing_species, "leaf_area"] <- NA_real_
-
-fit <- pigauto::impute(
-  traits, tree,
-  engine = "auto", log_transform = FALSE, verbose = FALSE
-)
-fit$engine
-# [1] "sparse_joint"
-
-predictions <- subset(
-  fit$predictions, trait == "leaf_area" & status == "imputed"
-)
-head(predictions[c("species", "estimate", "predictive_sd")])
-```
-
-The same call on a smaller tree uses Classic. Here we keep 300 species
-and prune the tree to match. The `engine` field tells you which engine ran.
-
-```{r auto-classic, eval=FALSE}
-keep <- tree$tip.label[seq_len(300)]
-small_tree <- ape::keep.tip(tree, keep)
-small_fit <- pigauto::impute(
-  traits[keep, , drop = FALSE], small_tree,
-  engine = "auto", log_transform = FALSE, verbose = FALSE, seed = 227
-)
-small_fit$engine
-# [1] "classic"
-```
-
-Automatic routing selects Sparse Joint only for a rooted tree with
-1,000–10,000 tips and positive branch lengths, one named row per tip,
-and two variable continuous traits stored as ordinary double-precision
-numeric columns. One trait must be complete and the
-other must have some missing values, up to 30%. Use
-`log_transform = FALSE` with the baseline settings. Smaller or larger
-trees, mixed trait types, more missing values, GNN, covariates, and other
-fitting controls use the usual Classic route and its input checks. The
-routing check uses the inputs and settings. Assess predictive coverage
-separately for your missingness pattern.
-
-If you want to return only selected species with `targets`, choose
-`engine = "sparse_joint"` explicitly. Draw methods also require an
-explicit engine. See [multiple imputation](multiple-imputation.html#draw-methods-by-build)
-for supported builds and methods. Automatic routing leaves pooling
-eligibility unchanged.
-
-If you have older code using `draws_method = "conformal"` or
-`"mc_dropout"`, see the [notes for older scripts](multiple-imputation.html#older-scripts).
-Those Classic draws are for exploring predictions. A conformal
-prediction interval from a point fit is a separate output.
-
-## Install the GitHub prerelease
-
-Download the [Sparse Joint source package](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/pigauto_0.11.2.9001-sparse-joint-refresh.tar.gz)
-from the [GitHub prerelease](https://github.com/itchyshin/pigauto/releases/tag/v0.11.2.9001-sparse-joint-refresh).
-The release includes a [SHA-256 checksum](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/SHA256SUMS) for the source archive.
-This downloadable build offers analytic REML point predictions and explicit
-`draws_method = "posterior"` for MCMC. For fit-once draws, REML profile,
-or REML bootstrap, see the [draw methods by build](multiple-imputation.html#draw-methods-by-build).
-
-Save the [synthetic smoke test](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/quick-test.R)
-beside the archive and open a fresh R session in that folder. The
-prerelease is a source package, so you need the C++ build tools for
-your operating system. Install the R dependencies from CRAN before
-installing the local archive.
+Download two files from the
+[Sparse Joint prerelease page](https://github.com/itchyshin/pigauto/releases/tag/v0.11.2.9001-sparse-joint-refresh)
+into one folder: the
+[source package](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/pigauto_0.11.2.9001-sparse-joint-refresh.tar.gz)
+and the
+[quick test script](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/quick-test.R).
+Open a fresh R session in that folder and install the packages pigauto depends on.
 
 ::: {.pa-sparse-install}
 
@@ -133,7 +95,9 @@ missing <- setdiff(dependencies, installed)
 if (length(missing)) install.packages(missing)
 ```
 
-Check that your archive matches the published checksum before installing it.
+Check that the file arrived intact (its checksum should match the published
+[SHA-256 checksum](https://github.com/itchyshin/pigauto/releases/download/v0.11.2.9001-sparse-joint-refresh/SHA256SUMS)),
+then install it.
 
 ```r
 archive <- paste0(
@@ -151,135 +115,190 @@ stopifnot(identical(actual, expected))
 install.packages(archive, repos = NULL, type = "source")
 ```
 
-Load the preview and run the smoke test.
+Load it and run the quick test, which uses simulated data. It should finish
+without a failure.
 
 ```r
 library(pigauto)
-version <- as.character(packageVersion("pigauto"))
-location <- getNamespaceInfo(
-  asNamespace("pigauto"), "path"
-)
-cat("Loaded Pigauto", version, "from", location, "\n")
-stopifnot(version == "0.11.2.9001")
-testthat::test_file(
-  "quick-test.R", stop_on_failure = TRUE
-)
+stopifnot(packageVersion("pigauto") == "0.11.2.9001")
+testthat::test_file("quick-test.R", stop_on_failure = TRUE)
 ```
 
 :::
 
-The synthetic test checks that the opt-in refresh runs and preserves
-measured values. For the plant-data retest, see [issue #321](https://github.com/itchyshin/pigauto/issues/321#issuecomment-7672172228).
+## Fill the gaps in a table of 1,000 species
 
-**Classic Pigauto** is the default `impute()` workflow. Use it for the
-full range of trait types, GNN training and established package workflows.
-**Sparse Joint Pigauto** is an experimental option for baseline prediction
-when the dense graph would exceed available memory. It accepts one row per
-species and at least two traits, including a continuous measurement.
-The other supported type is binary. All examples use simulated data.
+*Works with either preview build.*
 
-## Fit the full tree and return the species you need
-
-Keep measured relatives in the input table. The vector `wanted` gives the
-species to return in the completed table. It can include tips with no
-measurements.
+Suppose we measured leaf thickness on every species and leaf area on 700 of
+1,000. We simulate that here, and keep the 300 hidden leaf areas in `truth` so we
+can check the answers later.
 
 ```{r sparse-point, eval=FALSE}
-set.seed(73)
-tree <- ape::rtree(100)
-x <- data.frame(size = rnorm(100), state = factor(rep(c("no", "yes"), 50)),
-                row.names = tree$tip.label)
-wanted <- tree$tip.label[1:15]
-truth <- setNames(x[wanted, "size"], wanted)
-x[wanted, "size"] <- NA
-x$state[10:25] <- NA
-fit <- pigauto::impute(x, tree, engine = "sparse_joint",
-                      targets = wanted, log_transform = FALSE)
-head(fit$completed)
-p <- subset(fit$predictions, status == "imputed")
-head(transform(subset(p, trait == "size"),
-               lower = estimate - qnorm(.975) * predictive_sd,
-               upper = estimate + qnorm(.975) * predictive_sd))
-head(subset(p, trait == "state", c(species, estimate)))
+stopifnot("Install a preview build first (see 'Which build do you need?')" =
+            "sparse_joint" %in% eval(formals(pigauto::impute)$engine))
+set.seed(227)
+tree <- ape::rtree(1000)
+thickness <- ape::rTraitCont(tree)[tree$tip.label]
+other <- ape::rTraitCont(tree)[tree$tip.label]
+traits <- data.frame(
+  leaf_area = 0.55 * thickness + other,
+  leaf_thickness = thickness,
+  row.names = tree$tip.label
+)
+hidden <- sample(tree$tip.label, 300)
+truth <- setNames(traits[hidden, "leaf_area"], hidden)
+traits[hidden, "leaf_area"] <- NA
+
+fit <- pigauto::impute(traits, tree, engine = "sparse_joint",
+                       log_transform = FALSE)
 ```
 
-Set `log_transform = FALSE` for measurements already on the modeling scale. Each trait
-needs at least ten observations and some variation. For a binary factor,
-the estimate is the probability of the second level. Its SD describes
-a Bernoulli outcome. Use the probability directly. The completed table
-uses a 0.5 cutoff. In this simulation the binary trait has no relation
-to the tree, so its probabilities sit very close to 0.5. Read those as
-coin flips, whatever class the completed table shows. Set `targets` to select output rows in a chosen order.
-The solver still fits the full tree. Omit `engine` or use `engine = "classic"` for the usual workflow.
+`fit$completed` is your table with the gaps filled. `fit$predictions` has one row
+per species and trait, with the uncertainty of each filled value.
 
-The symmetric interval above applies to this identity-scale fit.
-For a model fitted on log measurements, calculate each endpoint on the
-log scale and back-transform it separately. If you generate predictive
-draws, you can take the two quantiles directly from the returned values.
-The point fit reports a median and predictive SD in the original units.
+```{r sparse-point-table, eval=FALSE}
+p <- subset(fit$predictions, trait == "leaf_area" & status == "imputed")
+p$lower <- p$estimate - qnorm(.975) * p$predictive_sd
+p$upper <- p$estimate + qnorm(.975) * p$predictive_sd
+print(head(p[c("species", "estimate", "predictive_sd", "lower", "upper")], 3),
+      digits = 2, row.names = FALSE)
+#  species estimate predictive_sd   lower upper
+#     t646     0.40          0.11  0.1816  0.63
+#     t752     0.26          0.13  0.0006  0.52
+#     t653     0.14          0.08 -0.0124  0.30
+```
+
+Take the first row. Species `t646` had no leaf area. From its relatives and
+its own leaf thickness, the model predicts 0.40, and a value between 0.18 and
+0.63 would not be surprising. (We had hidden 0.33.) The predictive SD is larger
+for a species with few measured relatives nearby, so it shows you which predictions
+are least certain.
+
+### Should you log your measurements first? {#log-scale}
+
+These simulated values need no logs, so we set `log_transform = FALSE`. By
+default (`TRUE`), pigauto takes logs of any continuous trait whose values are all
+positive, such as body mass, and gives the predictions back in the original units.
+The estimate is then the median, and the symmetric interval above is no longer
+right. For an interval, log the trait yourself, fit with `log_transform = FALSE`,
+calculate the two ends on the log scale, and take `exp()` of each.
+
+### Return only the species you need
+
+If you have measurements for 1,000 species but only need 15 of them, name those
+species in `targets`.
+
+```{r sparse-targets, eval=FALSE}
+wanted <- hidden[1:15]
+few <- pigauto::impute(traits, tree, engine = "sparse_joint",
+                       targets = wanted, log_transform = FALSE)
+few$completed
+```
+
+The model still fits the whole tree and uses every measurement, so the 15 answers
+are the same as before. Keep the measured relatives in your table: they are where
+the information comes from. A target can even be a tip with no row in the table.
+
+## Let pigauto choose an engine for point prediction {#automatic-engine}
+
+*Needs the pinned source.*
+
+If you work with trees of different sizes, set `engine = "auto"` and look at
+`fit$engine` to see what ran. We reuse the table from the last section.
+
+```{r auto-engine, eval=FALSE}
+stopifnot("auto" %in% eval(formals(pigauto::impute)$engine))
+auto_fit <- pigauto::impute(traits, tree, engine = "auto",
+                            log_transform = FALSE, verbose = FALSE)
+auto_fit$engine
+# [1] "sparse_joint"
+```
+
+With 300 of those species, the same call uses Classic.
+
+```{r auto-classic, eval=FALSE}
+keep <- tree$tip.label[1:300]
+small_fit <- pigauto::impute(
+  traits[keep, ], ape::keep.tip(tree, keep),
+  engine = "auto", log_transform = FALSE, verbose = FALSE, seed = 227
+)
+small_fit$engine
+# [1] "classic"
+```
+
+`"auto"` picks Sparse Joint only in the situation we tested it for, and uses
+Classic otherwise:
+
+- a rooted tree with 1,000 to 10,000 tips and positive branch lengths, and one
+  row in the table for every tip,
+- exactly two continuous traits (numeric columns, not integers), one complete and
+  one with up to 30% missing,
+- `log_transform = FALSE`, no covariates, no GNN, no `targets` and no other
+  fitting options.
+
+For a larger tree, a binary trait or `targets`, ask for
+`engine = "sparse_joint"` yourself. Draw methods (used
+[further below](#carry-a-missing-predictor-into-a-regression)) also need you to
+name the engine.
 
 ## How close were the predictions to the measurements? {#check-rmse}
 
-When Classic has an internal test set, printing the result can show a
-root mean squared error (RMSE) for each continuous trait on the
-standardised modelling scale. Sparse Joint does not create that test set.
-Its `predictive_sd` describes uncertainty about one missing measurement.
-To measure prediction error, we need values we know.
+*Works with either preview build.*
 
-We saved 15 measurements in `truth` before hiding them. Compare both
-engines on exactly those species, in the original units. With
-`missing_frac = 0`, Classic keeps all the remaining measurements for
-fitting. We match predictions by species name so the order of the rows
-does not matter.
+We hid 300 leaf areas, so we can score the predictions. The root mean squared
+error (RMSE) is the typical size of a miss, in the units of the trait. We also
+score Classic on the same species, and a guess that ignores the tree and leaf
+thickness altogether.
 
 ```{r matched-rmse, eval=FALSE}
-classic <- pigauto::impute(x, tree, engine = "classic",
+classic <- pigauto::impute(traits, tree, engine = "classic",
                            log_transform = FALSE, missing_frac = 0,
-                           verbose = FALSE, seed = 73)
-rmse <- function(predicted) {
-  stopifnot(length(predicted) == length(truth), all(is.finite(predicted)))
-  sqrt(mean((predicted - truth)^2))
-}
-ids <- names(truth)
-c(Classic = rmse(classic$completed[ids, "size"]),
-  Sparse_Joint = rmse(fit$completed[ids, "size"]),
-  Training_median = rmse(rep(median(x$size, na.rm = TRUE), length(ids))))
+                           verbose = FALSE, seed = 227)
+rmse <- function(predicted) sqrt(mean((predicted - truth)^2))
+scores <- c(Classic = rmse(classic$completed[hidden, "leaf_area"]),
+            Sparse_Joint = rmse(fit$completed[hidden, "leaf_area"]),
+            Median_only = rmse(median(traits$leaf_area, na.rm = TRUE)))
+round(scores, 3)
+#      Classic Sparse_Joint  Median_only
+#        0.097        0.095        0.259
 ```
 
-Lower RMSE means closer predictions on these 15 measurements. All three
-scores are nearly the same here. That is expected: we simulated size
-independently of both the tree and the binary trait, so there is nothing
-to learn from either. Classic uses its phylogenetic baseline here because
-`gnn = FALSE` is the default. This example shows how to score predictions. To choose a method for your data, repeat
-the comparison with holdouts that resemble your missing measurements.
-Both engines used `impute()` here. This comparison tells us nothing about
-whether intervals for a regression slope from Classic or Sparse Joint
-multiple imputation have the intended coverage.
+Both engines miss by about 0.1, and the guess misses by 0.26. The tree and leaf
+thickness carry real information about leaf area here, and the two engines use it
+about equally well. (`missing_frac = 0` lets Classic use every measured value. By
+default it holds some back to test itself.)
+
+Do the same with your own data. Hide some measured values, fit, and compare.
+Hide them in the way your real gaps occur: if whole families are unmeasured, hide
+whole families. Scattered gaps are easier, and will make any method look better
+than it will be.
 
 ## Check a 95% interval when we know the truth
 
-A 95% prediction interval aims to contain about 95 of every 100 hidden
-measurements in repeated use. We can check this when we know the true
-values. We simulated 50 independent trees with two continuous traits
-evolving under the model’s Gaussian covariance structure. We hid 60
-values of one trait at random on each tree, fitted the model, and counted
-how many intervals contained the hidden value.
+*Works with either preview build.*
 
-The intervals contained **2,845 of 3,000** hidden values (**94.8%**).
-The 95% Monte Carlo interval for mean coverage across trees was
-**93.9–95.7%**. The mean prediction interval width was **2.66** simulated
-trait units. Coverage and width answer different questions. A very wide
-interval can cover most values while giving little information about
-an individual trait value.
+A 95% prediction interval should contain about 95 of every 100 hidden values. In
+our table it contained 286 of 300 (95.3%).
 
-On each tree, 57 of the 60 hidden values would be exactly 95% coverage.
+```{r one-table-coverage, eval=FALSE}
+mean(truth[p$species] >= p$lower & truth[p$species] <= p$upper)
+# [1] 0.9533333
+```
 
-![Across 50 simulated trees, the number of hidden values covered ranged from 52 to 60. The dashed line marks 57. The most common count was 58, on 11 trees.](figures/sparse-joint-coverage-by-tree.png)
+One table is one throw of the dice, so we repeated the check on 50 simulated trees
+of 300 species. On each we hid 60 values of one trait at random. The intervals
+contained **2,845 of 3,000** hidden values (**94.8%**). The 95% Monte
+Carlo interval for this mean is **93.9% to 95.7%**. The intervals were on average
+**2.66** trait units wide. Look at the width too, because a very wide interval
+covers nearly everything and tells you very little.
+
+![Bar chart of 50 simulated trees by the number of hidden values covered, out of 60. Counts run from 52 to 60 and peak at 57 and 58, with 10 and 11 trees. A dashed line marks 57, which is 95 percent.](figures/sparse-joint-coverage-by-tree.png)
 
 [Open the full-size coverage by tree figure](figures/sparse-joint-coverage-by-tree.png).
 
 <details>
-<summary>R code to repeat the coverage check</summary>
+<summary>R code to repeat the coverage check (a few seconds)</summary>
 
 ```{r coverage-check, eval=FALSE}
 library(pigauto)
@@ -329,34 +348,90 @@ ggplot2::ggplot(coverage_counts, ggplot2::aes(covered)) +
 
 </details>
 
-The Monte Carlo interval treats each tree as one independent replicate.
-Holding out a whole lineage can be harder than scattering gaps across
-the tree. The [point-model validation](#how-well-does-the-point-model-recover-the-truth)
-compares the two holdout patterns.
+These gaps were scattered at random, and the data followed the model's
+assumptions. [Whole missing clades are harder](#how-well-does-it-work).
+
+## Add a binary trait, then scale up to 100,000 species {#fill-a-simulated-table-for-100000-species}
+
+*Works with either preview build.*
+
+Here one trait is continuous and one is binary, and we hide both for one species in
+ten. Run it with 1,000 species first. We save the result so you do not have to fit it
+again.
+
+```{r large-table, eval=FALSE}
+set.seed(51001)
+n <- 1000L
+tree <- ape::rtree(n)
+size <- as.numeric(scale(ape::rTraitCont(tree)[tree$tip.label]))
+observed <- data.frame(size = size, state = size + rnorm(n) > 0,
+                       row.names = tree$tip.label)
+missing <- sample(tree$tip.label, n %/% 10L)
+observed[missing, ] <- NA
+out <- pigauto::impute(observed, tree, engine = "sparse_joint",
+                       log_transform = FALSE)
+saveRDS(out, "example-traits.rds")
+```
+
+Read one continuous prediction with its 95% interval.
+
+```{r read-large-table, eval=FALSE}
+out <- readRDS("example-traits.rds")
+p <- subset(out$predictions, status == "imputed")
+one <- head(subset(p, trait == "size"), 1)
+transform(one, lower = estimate - qnorm(.975) * predictive_sd,
+               upper = estimate + qnorm(.975) * predictive_sd)
+```
+
+With 1,000 species, the first row is `t395`, with a size of 0.09 and an interval from
+-0.87 to 1.06. Now read its binary trait.
+
+```{r read-large-state, eval=FALSE}
+subset(p, trait == "state" & species == one$species, c(species, estimate))
+out$completed[one$species, , drop = FALSE]
+```
+
+For a binary trait, `estimate` is a **probability**: here 0.63 that the state is
+`TRUE` (for a two-level factor, the probability of the second level). The completed
+table shows `TRUE`, because it rounds at 0.5. Use the probability when you can. A
+species at 0.51 and one at 0.99 look the same in the completed table, and 0.51 is
+little more than a coin flip. The `predictive_sd` of a binary trait describes that
+same uncertainty; it is not a standard error, so do not build an interval from it.
+
+If your binary trait is stored as numeric 0 and 1, declare it with
+`trait_types = c(state = "binary")`. Otherwise pigauto treats it as continuous.
+
+Now change `n` to `100000L` and run the same code. The simulated data are new, so the
+answers change: the first row is now `t60908`, with a size of 0.93 and an interval from
+0.13 to 1.74. The whole `impute()` call took about four seconds on a Mac.
 
 ## Carry a missing predictor into a regression
 
-If you have used **mice**, the steps will be familiar. Generate several
-plausible completed datasets, fit the same regression to each, and combine
-the estimates with Rubin’s rules. The
-[pooling example](multiple-imputation.html#fit-and-pool) shows these steps
-in the main package.
+*Works with either preview build. This part is experimental.*
 
-Choose `draws_method = "posterior"` explicitly in `multi_impute()` for
-experimental posterior draws from Sparse Joint. This separate fitting step samples the intercepts, covariance and
-missing values together. A binary observation tells the sampler which
-side of zero its latent value occupies. Each completed dataset keeps
-the measured entries. A single draw preserves dependence across the
-traits and species in that dataset.
+A filled-in value is a guess, and a regression that treats it as a measurement
+will be too confident. **Multiple imputation** deals with this in three steps:
+make many plausible completed tables, fit the same regression to each, and combine
+the slopes with Rubin's rules. If you have used **mice**, you know these steps.
+The [multiple imputation guide](multiple-imputation.html#impute) explains them for
+the regular package.
 
-Here the outcome is observed. Size is a partially measured predictor,
-and a binary trait provides extra information. We know the tree
-correlation in this simulation, so we can use it to fit the downstream
-regression. A real analysis would need to justify or estimate that
-correlation. The example runs a posterior sampler and takes longer than
-the point prediction above. If the convergence check stops, inspect
-`mi$posterior$diagnostics` before using the draws or fitting the regression.
-The figures show results from the saved simulation run.
+The plausible tables must be draws from the *posterior*, that is, the range of
+values that remain credible once the model has seen your data. Ask for them with
+`draws_method = "posterior"`. **Pool only posterior draws, only when the traits you
+fill are continuous, and only with one row per species.** The other draw methods
+are for exploring predictions
+([draw methods by build](multiple-imputation.html#draw-methods-by-build)).
+
+The regular package requires every trait in the table to be continuous. Here a binary
+trait may stay in the table, but only if it has no gaps. The preview does not stop you
+if it has gaps, so check this yourself.
+
+### Make the completed tables
+
+Here `size` is a predictor with 50 gaps in 160 species. The outcome and a binary
+trait are complete, and both help to predict size. Always include the outcome when
+you impute a predictor. The 40 tables take a few seconds.
 
 ```{r missing-predictor, eval=FALSE}
 set.seed(87401)
@@ -376,49 +451,66 @@ mi <- pigauto::multi_impute(dat, tree, m = 40L, seed = 92001,
                            log_transform = FALSE, verbose = FALSE)
 mi$posterior$diagnostics
 stopifnot(mi$posterior$converged)
+```
+
+The draws come from a sampler that runs four chains. The diagnostics table has one row
+per model parameter. Check two columns: `rhat` should be below 1.05 (the chains agree),
+and `ess_bulk`, the effective sample size, above 400 (the chains are long enough). Here
+the worst values are 1.001 and about 2,430, so `converged` is `TRUE`.
+
+If `stopifnot()` stops you, do not use the draws. Run longer chains, for example with
+`posterior_control = list(n_iter = 20000L)`. Sparse Joint keeps
+6,000 steps per chain by default.
+
+### Look at one missing value
+
+```{r one-missing-size, eval=FALSE}
 i <- hidden[1]
 draws <- vapply(mi$datasets, function(d) d$size[i], numeric(1))
 c(mean = mean(draws), predictive_sd = sd(draws),
   quantile(draws, c(.025, .975)), measured = z[i, 1])
 ```
 
-The blue segment spans the central 95% of the saved draws. Each short tick
-along the bottom marks one draw. The orange dashed line marks the hidden
-measurement, and the green dashed line marks the mean of the draws.
-
-```{r predictive-draws-figure, echo=FALSE, dpi=180, fig.width=8, fig.height=3.5, fig.alt="Posterior size draws shown with a central interval, posterior mean and measured value.", eval=FALSE}
+```{r predictive-draws-figure, echo=FALSE, dpi=180, fig.width=8, fig.height=3.5, fig.alt="Forty posterior draws of one missing size, shown as ticks from -0.24 to 1.31. A horizontal bar spans the central 95 percent, from -0.23 to 1.27. Two vertical lines fall inside it, a dashed line for the hidden measurement at 0.32 and a solid line for the mean of the draws at 0.47.", eval=FALSE}
 limits <- quantile(draws, c(.025, .975))
 figure_theme <- ggplot2::theme_minimal(base_size = 13) +
   ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
                  legend.position = "bottom", plot.title.position = "plot")
-marks <- data.frame(value = c(mean(draws), z[i, 1]),
-                    label = c("Posterior mean", "Measured value"))
+marks <- data.frame(value = c(z[i, 1], mean(draws)),
+                    label = c("Measured value", "Posterior mean"),
+                    hjust = c(1.06, -.06))
 ggplot2::ggplot(data.frame(size = draws), ggplot2::aes(size, 0)) +
-  ggplot2::geom_rug(colour = "#376da0", alpha = .65, linewidth = .8) +
+  ggplot2::geom_rug(sides = "b", colour = "#376da0", alpha = .65, linewidth = .8) +
   ggplot2::annotate("segment", x = limits[1], xend = limits[2],
-                    y = .35, yend = .35, colour = "#376da0", linewidth = 2) +
-  ggplot2::geom_vline(data = marks, ggplot2::aes(xintercept = value, colour = label),
-                     linewidth = 1, linetype = "dashed") +
-  ggplot2::scale_colour_manual(values = c("Posterior mean" = "#15614b",
-                                         "Measured value" = "#a34225")) +
+                    y = .3, yend = .3, colour = "#376da0", linewidth = 2) +
+  ggplot2::geom_vline(data = marks, ggplot2::aes(xintercept = value, linetype = label),
+                      linewidth = 1, colour = "#333333") +
+  ggplot2::geom_text(data = marks, ggplot2::aes(x = value, y = .55, label = label,
+                                                hjust = hjust), size = 4.2) +
+  ggplot2::scale_linetype_manual(values = c("Posterior mean" = "solid",
+                                            "Measured value" = "dashed"),
+                                 guide = "none") +
   ggplot2::scale_y_continuous(NULL, breaks = NULL, limits = c(0, .6)) +
   ggplot2::labs(title = "One missing measurement",
-                subtitle = "Rug marks show the draws. The blue segment spans the central 95%.",
-                x = "Size (simulated units)", colour = NULL) + figure_theme
+                subtitle = "Ticks show the draws. The bar spans the central 95%.",
+                x = "Size (simulated units)") + figure_theme
 ```
 
-![Posterior size draws shown with a central interval, posterior mean and measured value.](figures/sparse-joint-predictive-draws.png)
+![Forty posterior draws of one missing size, shown as ticks from -0.24 to 1.31. A horizontal bar spans the central 95 percent, from -0.23 to 1.27. Two vertical lines fall inside it, a dashed line for the hidden measurement at 0.32 and a solid line for the mean of the draws at 0.47.](figures/sparse-joint-predictive-draws.png)
 
-The mean of the 40 saved draws was **0.47**, their central 95% ran from
-**−0.23 to 1.27**, and the hidden measurement was **0.32**, in simulated
-size units. [Open the full-size predictive draws figure](figures/sparse-joint-predictive-draws.png).
+[Open the full-size predictive draws figure](figures/sparse-joint-predictive-draws.png).
 
-The SD describes the variation among predictions for one missing
-measurement. Forty draws give only a rough estimate of the tails.
-For a slope, use all the completed datasets. Multiplication by the
-inverse Cholesky factor below accounts for correlation across species.
-It transforms the intercept too. This small dense calculation is for
-the downstream regression on 160 species only.
+Each tick is the size of this species in one completed table. The dashed line marks
+the value we hid (at **0.32**) and the solid line the mean of the 40 draws (at **0.47**). The draws have
+an SD of **0.40**, and their central 95% run from **-0.23 to 1.27**, so the hidden value is
+well inside. (Forty draws give only a rough idea of where the two ends are.) That spread
+is what the regression needs to know about.
+
+### Fit the regression and pool the slopes
+
+Species are not independent, so we fit a phylogenetic regression. Because we
+simulated the data, we know the correlation among species (`L` above) and can use it
+to turn the problem into an ordinary `lm()`.
 
 ```{r pool-slope, eval=FALSE}
 W <- solve(L)
@@ -432,16 +524,13 @@ pooled <- pigauto::pool_mi(fits, df_fun = stats::df.residual)
 pooled
 ```
 
-Read the `predictor` row for the pooled slope. In this simulation the
-estimate is **0.688**, its standard error is **0.077**, and its 95%
-interval is **0.536 to 0.840**. The true slope is 0.60.
+Read the `predictor` row. The pooled slope is **0.688** with a standard error of
+**0.077** and a 95% interval from **0.536 to 0.840**. The true slope is 0.60, so
+the interval includes it. The `fmi` column is the share of information lost to the gaps,
+about a quarter for this slope. (`df_fun` gives `pool_mi()` the residual degrees of
+freedom of each `lm()` fit.)
 
-The printed table has one pooled result per coefficient. In the figure,
-each thin line is the slope interval from one completed dataset. The green
-line is the pooled interval. It combines uncertainty within each fit and
-variation in the slope across completed datasets.
-
-```{r pooled-slope-figure, echo=FALSE, dpi=180, fig.width=8, fig.height=4.5, fig.alt="Intervals for 40 individual fitted slopes and one pooled slope with a vertical reference at the true slope of 0.6.", eval=FALSE}
+```{r pooled-slope-figure, echo=FALSE, dpi=180, fig.width=8, fig.height=4.5, fig.alt="Forty fitted slopes with their 95 percent intervals, and one pooled slope below them. All but one fitted slope lie above the true value of 0.60, marked by a dashed line. The pooled slope is 0.69 and its interval, 0.54 to 0.84, includes 0.60.", eval=FALSE}
 intervals <- t(vapply(fits, function(f) confint(f)["predictor", ], numeric(2)))
 estimates <- vapply(fits, function(f) unname(coef(f)["predictor"]), numeric(1))
 slope <- pooled[pooled$term == "predictor", ]
@@ -462,25 +551,70 @@ ggplot2::ggplot(series, ggplot2::aes(estimate, index)) +
                 x = "Regression slope") + figure_theme
 ```
 
-![Intervals for 40 individual fitted slopes and one pooled slope with a vertical reference at the true slope of 0.6.](figures/sparse-joint-pooled-slope.png)
+![Forty fitted slopes with their 95 percent intervals, and one pooled slope below them. All but one fitted slope lie above the true value of 0.60, marked by a dashed line. The pooled slope is 0.69 and its interval, 0.54 to 0.84, includes 0.60.](figures/sparse-joint-pooled-slope.png)
 
 [Open the full-size pooled slope figure](figures/sparse-joint-pooled-slope.png).
 
-The true slope is 0.6. Across 200 independently simulated trees with
-50 missing predictors each, 199 fits passed the chain checks. On those
-199 fits the average slope was 0.594. Rubin intervals with the
-Barnard and Rubin degrees of freedom included 0.6 in 193 of the 199 completed analyses.
-We checked the pooled slope, standard error and degrees of freedom
-against independent calculations. The one failed fit contributed no
-interval. These results concern a fully observed outcome and a
-correctly specified regression covariance.
+Each thin line is the slope from one completed table. The thick line at the bottom,
+labelled "Pooled", combines two kinds of uncertainty: how well each regression
+estimates its slope, and how much the slope moves from table to table.
 
-### Try the opt-in sampler refresh
+With your own data you do not know the species correlation, so let the regression
+estimate it. This version uses `nlme::gls()` with Pagel's lambda.
 
-The updated prerelease can refresh missing continuous values every third
-sweep. Use shared covariance and supply exactly two traits, with the
-continuous trait first and the binary trait second. Here we reuse the tree
-and simulated data above and supply only size and state.
+```{r pool-slope-gls, eval=FALSE}
+gls_fits <- pigauto::with_imputations(mi, function(d) {
+  d$species <- rownames(d)
+  nlme::gls(outcome ~ size, data = d, method = "ML",
+            correlation = ape::corPagel(0.5, phy = tree, form = ~species))
+})
+pigauto::pool_mi(gls_fits)
+```
+
+Read the `size` row. The slope is 0.693 (95% interval 0.542 to 0.843), close to the
+first answer.
+
+How often does this work? We repeated it on 200 simulated trees, with 50
+missing predictors each. One fit failed
+the chain checks and gave no interval. Over the other 199, the mean slope was 0.594
+(truth 0.6) and 193 intervals (97%) contained the truth. In these simulations the
+outcome was complete and the regression used the correct species correlation. We
+have not tested harder cases, such as the `gls()` version above, and the
+[registered validation](validation-results.html#inferential-results) of pooling in
+the regular package did not support its slope intervals.
+
+### Options for the sampler
+
+Set these in `posterior_control`.
+
+**Return only some species.** `list(targets = wanted)` works as it does in `impute()`,
+and saves memory when you only want predictions. The completed tables then hold only those
+species: 50 rows in the example below, not 160. Do not use them for the regression above,
+which needs every species.
+
+**Use four cores.** Add `cores = 4L` and run the script with `Rscript` on macOS or
+Linux. In an interactive session or on Windows, more than one core gives an error.
+
+```r
+wanted <- tree$tip.label[hidden]
+targets_only <- pigauto::multi_impute(
+  dat, tree, m = 40L, engine = "sparse_joint", draws_method = "posterior",
+  log_transform = FALSE, seed = 92001,
+  posterior_control = list(targets = wanted, cores = 4L)
+)
+```
+
+**Give two traits different phylogenetic signals.** Sparse Joint normally estimates
+one lambda for all traits. (*Phylogenetic signal* is how strongly relatives resemble
+each other. Pagel's lambda measures it, from 0 to 1.) With exactly two traits,
+`list(covariance = "separate", n_iter = 10000L, burnin = 1200L)` lets them differ.
+It needs longer chains. We show below
+[when it helps](#when-the-traits-have-different-phylogenetic-signals).
+
+**Speed up mixing when a continuous trait is mostly missing.**
+`list(refresh_every = 3L)` redraws the missing continuous values together on every
+third step. It needs the shared model and exactly two traits, the continuous one
+first and the binary one second.
 
 ```{r sampler-refresh, eval=FALSE}
 mi_refresh <- pigauto::multi_impute(
@@ -488,76 +622,84 @@ mi_refresh <- pigauto::multi_impute(
   engine = "sparse_joint", draws_method = "posterior",
   log_transform = FALSE, posterior_control = list(refresh_every = 3L)
 )
-mi_refresh$posterior$diagnostics
 mi_refresh$posterior$converged
 ```
 
-The default is `refresh_every = 0L`. For a matched comparison, repeat the
-same two-trait call with the default and compare the correlation's bulk
-effective sample size per second using `mi_refresh$posterior$wall_s`.
-Check all chain diagnostics before pooling. In the synthetic benchmark,
-the refresh improved correlation mixing at 80% continuous missingness,
-with mixed results at 40%. The upper-endpoint extension is experimental
-and is only evaluated in the benchmark scripts.
+In our tests with 80% of the continuous values missing, it sampled the correlation
+between the traits three to four times more efficiently, but those runs still needed
+longer chains to pass the checks. At 40% missing it helped on some datasets and hurt on
+others, so it is off by default. The
+[refresh benchmark scripts](https://github.com/itchyshin/pigauto/tree/v0.11.2.9001-sparse-joint-refresh/script/sparse-refresh)
+have the details.
 
-### Many species, but only some are targets
+## How well does it work?
 
-You may have measurements for far more species than you need values for.
-`posterior_control = list(targets = wanted)`, where `wanted` is a character
-vector of tip names, chooses which species are returned. Asking for fewer
-output species still fits the full tree and uses every supplied row, so the
-other measurements still inform the targets. A tip can have no observations.
-Returned datasets follow the requested order. Include every species needed in
-the downstream model. For a point prediction, pass `targets = wanted` directly
-to `impute()`.
+We tested the intervals of Sparse Joint on simulated trees of up to 10,000 species. **Its intervals
+did well when gaps were scattered, less well when a whole clade was missing, and badly
+when the missing clade varied more than the rest of the tree.**
 
-Targets are part of the Sparse Joint preview and are not in the CRAN release.
-We have not tested very large tables with many traits. To gauge runtime first,
-run a separate pilot on a smaller tree with the traits you need, record time and
-memory, then scale up. A pilot on a smaller tree is not a substitute for the
-full-tree fit.
+In each table, *clade* means that we scored about 10% of species, all close relatives,
+with no measurements at all. *Scattered* means that the scored species were spread over
+the tree. In the first three simulations another 25% of cells were missing at random.
 
-For four parallel chains use the following call in a Unix Rscript.
-Run with one core in an interactive session. The progress messages
-identify chain starts and the diagnostic step.
+### How well does the point model recover the truth?
 
-```r
-wanted <- tree$tip.label[hidden]
-targets_only <- pigauto::multi_impute(
-  dat, tree, m = 40L, engine = "sparse_joint", draws_method = "posterior",
-  log_transform = FALSE, seed = 92001, posterior_control = list(targets = wanted, cores = 4L)
-)
-```
+We simulated two continuous traits on 200 trees of 10,000 species, with a true
+covariance of 0.60 and a true lambda of 0.80.
 
-On Totoro the installed development package returned 20 tables of
-10,017 requested rows from 100,000 simulated tips in 94.4 seconds using
-four cores. This check used one continuous and one binary trait, one
-tree, 600 warmup sweeps and 3,000 retained iterations per chain. All
-measured entries and row identifiers matched. It measures computation
-and data handling. It cannot establish repeated-sample coverage.
+| Gaps | Fitted covariance | Fitted lambda | Mean squared error | Mean predicted variance | 95% coverage |
+|---|---:|---:|---:|---:|---:|
+| Scattered | 0.599 | 0.800 | 0.336 | 0.335 | 94.94% |
+| Clade | 0.599 | 0.800 | 0.846 | 0.841 | 94.80% |
+
+The Monte Carlo standard error of coverage is 0.05 percentage points for scattered
+gaps and 0.27 for clades. The model recovered the true values, and its own estimate
+of its error (the predicted variance) matched the real error. Predictions for a
+missing clade were much less precise, and the intervals said so. This is the best
+case, because the data came from the model that we fitted.
+
+### One continuous and one binary trait
+
+We simulated 20 trees for each size. With *weak* signal, lambda was 0.15 and the
+traits were unrelated. With *strong* signal, lambda was 0.8 and the traits were
+related. In the third scenario the missing clade was twice as variable as the rest
+of the tree, and one binary state was rare. The table shows coverage for the
+continuous trait.
+
+| Scenario | Gaps | Classic, 500 species | Sparse Joint, 500 species | Sparse Joint, 10,000 species |
+|---|---|---:|---:|---:|
+| Weak signal | Scattered | 94.3% | 94.7% | 95.0% |
+| Weak signal | Clade | 94.3% | 94.9% | 94.5% |
+| Strong signal | Scattered | 90.7% | 94.9% | 95.9% |
+| Strong signal | Clade | 91.8% | 93.6% | 89.1% |
+| Clade twice as variable | Scattered | 91.1% | 95.0% | 95.6% |
+| Clade twice as variable | Clade | 62.5% | 63.8% | 57.0% |
+
+The last row is the warning. If a clade has no measurements, nothing in your data
+can tell the model that this clade is more variable, and its intervals will be far
+too narrow.
+
+These Classic intervals use its model-based SD. Classic also reports conformal intervals,
+which set the width from errors on held-back measurements; we did not test those here.
+
+With strong signal at 500 species, the two engines were equally accurate for the
+continuous trait (RMSE 0.630 for scattered gaps and about 0.84 for clades). Sparse Joint's intervals covered more because they were wider: its mean
+predictive SD was 0.654 against 0.579 for scattered gaps, and 0.791 against 0.772
+for clades. For the binary trait in missing clades, Classic's probabilities were
+slightly better (Brier score, the mean squared error of a probability, 0.232 against
+0.237).
 
 ### When the traits have different phylogenetic signals
 
-The shared model estimates one lambda. With two traits, use
-`posterior_control = list(covariance = "separate", n_iter = 10000L,
-burnin = 1200L)` to estimate separate phylogenetic and residual
-covariance matrices. This allows two species to resemble each other
-more closely for one trait than for the other. The sampler rotates
-both covariance matrices into independent coordinates for tree
-calculations, then transforms sampled values back. The extra parameters
-can require longer chains.
-
-For a comparison we simulated a continuous trait with lambda 0.8 and
-a binary trait with a different phylogenetic signal. The two traits
-shared one Brownian component. We hid both traits for about 10% of
-species and randomly removed 25% of the remaining cells. Each model
-produced 200 completed datasets per mask. The table gives mean coverage
-of the continuous trait’s central 95% predictive interval. We used 200
-trees at 1,000 tips and 20 trees at 10,000 tips.
+Here a continuous trait (lambda 0.8) and a binary trait had different signals. We
+compared the usual shared lambda with `covariance = "separate"`, which used different
+chain lengths. We hid both traits for about 10% of the species, and another 25% of the
+remaining cells at random. We used 200 trees of 1,000 species and 20 trees of 10,000.
+The table shows the coverage of the 95% interval for the continuous trait.
 
 ::: {.pa-sparse-coverage-table}
 
-| Tips | Holdout | Shared | Separate |
+| Tips | Gaps | Shared | Separate |
 |---:|---|---:|---:|
 | 1,000 | Scattered | 95.1% | 94.5% |
 | 1,000 | Clade | 92.7% | 94.8% |
@@ -566,7 +708,7 @@ trees at 1,000 tips and 20 trees at 10,000 tips.
 
 :::
 
-```{r holdout-results-figure, echo=FALSE, dpi=180, fig.width=5.2, fig.height=5.1, fig.alt="At 1000 tips, the separate covariance model moves whole-clade coverage closer to 95 percent and widens the mean clade interval. Scattered coverage remains close to 95 percent.", eval=FALSE}
+```{r holdout-results-figure, echo=FALSE, dpi=180, fig.width=5.2, fig.height=5.1, fig.alt="Two panels comparing shared covariance (triangles) with separate covariance (circles) on 1,000-tip trees. When whole clades are hidden, separate covariance raises coverage from 92.7 to 94.8 percent and widens the mean interval from 3.31 to 3.56. When gaps are scattered, both models cover about 95 percent with intervals near 2.4 to 2.5.", eval=FALSE}
 scores <- data.frame(
   holdout = rep(c("Scattered cells", "Whole clade"), 4),
   model = rep(rep(c("Shared covariance", "Separate covariance"), each = 2), 2),
@@ -587,227 +729,109 @@ ggplot2::ggplot(scores, ggplot2::aes(holdout, value, colour = model, shape = mod
   figure_theme + ggplot2::theme(text = ggplot2::element_text(size = 14))
 ```
 
-![At 1000 tips, the separate covariance model moves whole-clade coverage closer to 95 percent and widens the mean clade interval. Scattered coverage remains close to 95 percent.](figures/sparse-joint-holdout-results.png)
+![Two panels comparing shared covariance (triangles) with separate covariance (circles) on 1,000-tip trees. When whole clades are hidden, separate covariance raises coverage from 92.7 to 94.8 percent and widens the mean interval from 3.31 to 3.56. When gaps are scattered, both models cover about 95 percent with intervals near 2.4 to 2.5.](figures/sparse-joint-holdout-results.png)
 
 [Open the full-size coverage and width figure](figures/sparse-joint-holdout-results.png).
 
-For the 1,000-tip clades, coverage rose from 92.7% to 94.8% and mean
-95% interval width increased from 3.31 to 3.56 simulated trait units and RMSE changed from 0.880 to 0.879. Sharing lambda gave
-coverage closer to 95% for scattered species on these trees.
-The separate model helped most for clades. The comparison used
-different chain lengths. All fits in the table passed the thresholds
-of rank-normalized split R-hat below 1.05 and bulk effective sample
-size above 400 for every monitored parameter.
+Consider the separate model if whole clades are missing. For clades in
+1,000-tip trees it raised coverage from 92.7% to 94.8% by making the intervals wider
+(3.31 to 3.56 units). The predictions themselves did not improve (RMSE 0.880 and
+0.879). For scattered gaps the shared model is enough. (The two models
+ran for different numbers of steps. Every fit passed the chain checks.) With 1,200
+warm-up and 7,000 kept steps, the separate model covered 94.8% for scattered gaps and
+94.0% for clades on 40 new trees of 10,000 species (Monte Carlo standard errors 0.12 and
+0.93 percentage points).
 
-On 40 fresh 10,000-tip trees, all 80 fits of the separate model passed.
-Coverage was 94.8% for scattered species and 94.0% for clades. The
-Monte Carlo standard errors were 0.12 and 0.93 percentage points
-respectively. This follow-up used 1,200 warmup iterations and 7,000
-retained iterations per chain.
+Neither model solves the problem of an unusual clade. When we doubled the spread in
+the missing clade and made one state rare, coverage of the shared model fell to 62.4%
+over 20 trees of 10,000 species. Rescaling by the true multiplier brought it back to
+92.5%, but with real data you would not know that multiplier. Do not tune one on the
+values you held out.
 
-A hidden lineage can have a different scale too. In a separate stress
-test we doubled the spread in the hidden clade and made state one rare.
-Shared-model coverage fell to 62.4% across 20 trees of 10,000 species.
-Dividing by the known scale before fitting and restoring it afterwards
-gave 92.5%. This check used the true simulated multiplier. A wholly
-unobserved clade provides no measurements to estimate that change.
-Do not choose a multiplier using the held-out values.
+### More than two traits
 
-### What if you have more traits?
+We simulated five continuous and two binary traits on 20 trees of 1,000 species, with
+only 20% to 60% of each trait measured. We then hid a further 10% of the species. The chains needed to be very long. None of the
+20 fits passed the chain checks with 6,000 kept steps per chain, 15 passed with 60,000, and
+the last five passed with 160,000 (about six minutes per fit on a Linux server).
+Coverage for the first continuous trait was then 95.3% (Monte Carlo standard error
+0.49 percentage points). This check says nothing about coverage for the other traits.
 
-We simulated five continuous and two binary traits on 20 trees with
-1,000 species each. Each trait had an observation probability of 20%
-to 60% before we hid a further 10% of species. None of the shared-model
-fits passed the chain checks at 6,000 retained iterations per chain.
-At 60,000 iterations, 15 of 20 passed. The five remaining fits
-passed after rerunning with 160,000 retained iterations per chain,
-taking about six minutes per fit on Totoro. Across the 20 qualified
-fits, coverage for the first continuous trait was 95.3% (Monte Carlo
-standard error 0.49 percentage points). We used 100 saved datasets per
-fit. This check does not establish coverage for the other traits or
-computing time for a much larger tree. Correlations with the rarer
-binary trait were slow to stabilize. Increasing the number of saved
-datasets alone cannot fix this. Inspect `mi$posterior$diagnostics`
-and check how much observed information connects the traits before
-fitting a wide panel.
-
-## How well does the point model recover the truth?
-
-We simulated two Gaussian traits on 200 independent trees with 10,000
-species each. The true variances were both 1, the covariance was 0.60
-and lambda was 0.80. We masked 25% of cells at random and then hid both
-traits for about 10% of species. Each tree contributed one scattered
-holdout and one whole clade. We scored the first trait and averaged
-across trees. The Monte Carlo standard error (MCSE) uses trees as the
-independent units.
-
-| Holdout | Fitted covariance | Fitted lambda | Mean squared error | Mean predicted variance | 95% coverage | MCSE in percentage points |
-|---|---:|---:|---:|---:|---:|---:|
-| Scattered | 0.599 | 0.800 | 0.336 | 0.335 | 94.94% | 0.05 |
-| Clade | 0.599 | 0.800 | 0.846 | 0.841 | 94.80% | 0.27 |
-
-Both fitted variances averaged between 0.997 and 1.000. These results
-apply when the Gaussian covariance model holds.
-
-## How do the point fits compare on mixed traits?
-
-We repeated the masking design on 20 trees per size with one continuous
-and one binary trait. The strong scenario shares a tree component,
-with continuous lambda 0.8. In the weak scenario lambda is 0.15 and
-the traits share no component. In the third scenario we doubled the
-continuous scale in the selected clade and made state one rare.
-The table shows continuous coverage using the estimated value plus or
-minus 1.96 predictive SDs. Classic used its baseline SD with the GNN off.
-We reused archived Classic results with matching masks at 500 species.
-No interval used holdout residuals for calibration.
-
-| Scenario | Holdout | Classic 500 | Sparse Joint 500 | Earlier sparse 10,000 | Sparse Joint 10,000 |
-|---|---|---:|---:|---:|---:|
-| Weak | Scattered | 94.3% | 94.7% | 94.7% | 95.0% |
-| Weak | Clade | 94.3% | 94.9% | 94.2% | 94.5% |
-| Strong | Scattered | 90.7% | 94.9% | 93.4% | 95.9% |
-| Strong | Clade | 91.8% | 93.6% | 87.5% | 89.1% |
-| Changing scale | Scattered | 91.1% | 95.0% | 93.9% | 95.6% |
-| Changing scale | Clade | 62.5% | 63.8% | 54.5% | 57.0% |
-
-For strong signal at 500 species, mean predictive SD rose from 0.579
-(Classic) to 0.654 (Sparse Joint) for scattered species. Mean RMSE
-was 0.630 for both. For clades, SD rose from 0.772 to 0.791 while
-RMSE was about 0.84 for both. Classic gave better binary probabilities
-in this clade comparison, with Brier score 0.232 versus 0.237
-(lower is better).
-
-A random holdout can hide poor performance on entire lineages.
-Check the pattern that matches your gaps before using the intervals.
-With no observations from a lineage whose variability has changed,
-the shared covariance can seriously understate prediction error.
+The slowest quantities were the correlations with the rarer binary trait. Making more
+completed tables does not help with this. Longer chains do. Before you fit a wide
+table, check that enough species have been measured for each pair of traits.
 
 ## How long does it take?
 
-On Totoro, six two-trait fits per size used seeds 51001 to 51003 and
-both designs. These are means over three runs per row. Fit time excludes
-compilation and simulation. All requested cells were filled after one
-compilation cache failure was rerun. At 100,000 species the peak process
-memory was below 240 MiB.
+These are point fits with one continuous and one binary trait on a Linux server.
+Each row is the mean of three runs, and the time is for the fit alone.
 
-| Species | Holdout | Seconds | RMSE | Predictive SD | 95% width | Coverage | Brier |
+| Species | Gaps | Seconds | RMSE | Predictive SD | 95% width | Coverage | Brier |
 |---:|---|---:|---:|---:|---:|---:|---:|
 | 10,000 | Scattered | 0.23 | 0.579 | 0.598 | 2.35 | 95.7% | 0.163 |
 | 10,000 | Clade | 0.22 | 0.917 | 0.800 | 3.14 | 90.4% | 0.248 |
 | 100,000 | Scattered | 2.05 | 0.565 | 0.579 | 2.27 | 95.5% | 0.181 |
 | 100,000 | Clade | 1.99 | 0.960 | 0.836 | 3.28 | 91.1% | 0.257 |
 
-Single runs at 100,000 species took 8.86 seconds for seven traits and
-15.61 seconds for ten. Those runs checked completion only.
+Memory stayed below 240 MiB at 100,000 species. More traits take longer: single runs
+at that size took 8.86 seconds with seven traits and 15.61 seconds with ten. We checked
+only that those two runs finished.
 
-All six earlier Classic runs at 10,000 species on Kohaku reached the
-30-minute limit. A 100,000-species probe requested 298 GiB and failed.
-These timings cannot establish a speed ratio for revised Classic.
+Posterior draws take longer too. For 100,000 species, 20 completed tables of 10,017
+target species took 94.4 seconds on four cores (600 warm-up and 3,000 kept steps per
+chain). That was one tree, so it tells you about speed and says nothing about coverage.
+Try a smaller tree first, note the time and memory, and then scale up.
 
-### Classic before and after skipping GNN inputs
+### Is Classic fast enough for you? {#classic-times}
 
-When `gnn = FALSE`, Classic now skips the adjacency matrix, squared
-distances and spectral coordinates. Their entries in `fit$graph` are
-`NULL`. Use `build_phylo_graph(tree)` if you need those objects separately.
+Perhaps you do not need Sparse Joint. With its default settings, the current development
+version of the regular package filled these simulated tables, with 30% of the values
+missing at random, on two threads of a Linux server. Each time is one run of `impute()`
+from start to finish.
 
-On Kohaku we compared the previous Classic implementation (ef8d9ef1)
-with the revised graph preparation. Six runs at 2,000 species used
-seeds 51001 to 51003 and both masks. The revised fits took 14.2 to
-21.4 seconds versus 32.3 to 40.2 seconds previously. The matched speed
-ratios ranged from 1.79 to 2.29. Peak process memory fell from
-887 to 931 MiB to 807 to 862 MiB. Held-out predictions and SDs were
-identical in every pair. The two versions ran at different times on
-the same shared host.
+| Species | Two continuous traits | Two continuous, one count and one three-class trait | Memory at most |
+|--:|--:|--:|--:|
+| 1,000 | 3 s | 8 s | 0.5 GB |
+| 2,000 | 6 s | 19 s | 0.9 GB |
+| 3,000 | 12 s | 41 s | 1.7 GB |
+| 5,000 | 37 s | 82 s | 3.8 GB |
+| 10,000 | 170 s | 389 s | 11.2 GB |
 
-## Fill a simulated table for 100,000 species
+Classic stores a value for every pair of species, so memory grows with the square of the
+number of species. We have not run it beyond 10,000. The neural network and posterior draws
+take much longer than these times.
 
-How do we keep the completed table and the uncertainty for each missing
-value? Use the installed preview. Start with 1,000 species to check the
-workflow. Change `n` to `100000L` for the large tree. In this simulation
-size evolves along the tree, the binary state is related to size, and we
-hide both for one species in ten.
+## How does it work? {#where-does-the-uncertainty-come-from}
 
-```{r large-table, eval=FALSE}
-set.seed(51001)
-n <- 1000L
-tree <- ape::rtree(n)
-size <- as.numeric(scale(ape::rTraitCont(tree)[tree$tip.label]))
-observed <- data.frame(size = size, state = size + rnorm(n) > 0,
-                       row.names = tree$tip.label)
-missing <- sample(tree$tip.label, n %/% 10L)
-observed[missing, ] <- NA
-out <- pigauto::impute(observed, tree, engine = "sparse_joint",
-                       log_transform = FALSE)
-saveRDS(out, "example-traits.rds")
-```
+Suppose a species has no size measurement. Its measured relatives can help, and so can
+another trait measured on the same species. Sparse Joint estimates how much each should
+count: a covariance matrix for the traits, and one lambda for the tree. It fits both by
+restricted maximum likelihood (REML).
 
-Read back one continuous prediction and its nominal 95% interval.
+**Why it is fast.** The usual approach builds a table with an entry for every pair of
+species, which is ten billion entries for 100,000 species. Sparse Joint never builds it.
+It passes information along the branches, from the tips to the root and back again. This
+is the same idea as Henderson's mixed-model equations, and the work for each pass grows
+in step with the number of species.
 
-```{r read-large-table, eval=FALSE}
-out <- readRDS("example-traits.rds")
-p <- subset(out$predictions, status == "imputed")
-one <- head(subset(p, trait == "size"), 1)
-transform(one, lower = estimate - qnorm(.975) * predictive_sd,
-               upper = estimate + qnorm(.975) * predictive_sd)
-```
+**What the predictive SD covers.** It includes the error in the estimated trait means.
+It treats the fitted trait covariance, the fitted lambda and your tree as if they were
+known exactly. For a binary trait, the engine works on standardised scores and converts
+them to probabilities using the observed frequency of each state, which is an
+approximation.
 
-For the same species, compare the probability of `TRUE` with the binary
-prediction in the completed table. Pigauto uses a 0.5 cutoff.
+## Can you repeat these results?
 
-```{r read-large-state, eval=FALSE}
-subset(p, trait == "state" & species == one$species, c(species, estimate))
-out$completed[one$species, , drop = FALSE]
-```
+You can run every example on this page, including the coverage check. The scripts for
+the larger simulations and timings are not in the release, so you cannot repeat those
+yet.
 
-## Where does the uncertainty come from?
+## Where to go next
 
-Suppose a species lacks a size measurement. A close relative with a
-measured size can help, as can a second trait on that same species.
-When an entire clade has no measurements, the model must predict across
-the branch separating it from the nearest observations. Errors within
-that clade can move together.
-
-Sparse Joint estimates a trait covariance matrix and one shared
-phylogenetic signal (Pagel's lambda) by restricted maximum likelihood
-(REML). The model uses the product of trait covariance and species
-correlation. Species correlation is the Brownian correlation scaled by
-lambda off the diagonal, with ones on the diagonal.
-
-### Why the calculation scales to large trees
-
-A dense species covariance matrix has one entry for every pair of
-species. Sparse Joint works along the branches of the tree. A pass
-from the tips to the root combines evidence from descendants. A
-return pass passes that information down the tree to calculate
-predictions and their variances. This uses the same mixed-model
-principle as Henderson’s equations, with small matrices for the
-traits at each node.
-
-For a fixed number of traits, one likelihood evaluation makes a
-fixed number of passes over the branches. More traits make the node
-matrices larger, and fitting can require many likelihood evaluations.
-The shared lambda also assumes the same phylogenetic correlation
-structure for all traits. See the
-[separate-signal simulation](#when-the-traits-have-different-phylogenetic-signals)
-for an example where that assumption matters.
-
-### What the predictive SD includes
-
-Prediction error variance includes uncertainty from estimating trait
-means. It conditions on the fitted trait covariance, fitted lambda
-and supplied tree. For binary traits, the engine uses standardized
-scores and converts the predictions to probabilities using observed
-prevalence. This conversion approximates a binary model.
-
-## Which simulations can I reproduce?
-
-You can run the examples in this article: the point fit, the matched
-error comparison, the coverage check, the regression example and the
-simulated large table. The
-[sampler refresh scripts](https://github.com/itchyshin/pigauto/tree/v0.11.2.9001-sparse-joint-refresh/script/sparse-refresh)
-at the release tag add the synthetic mixing and upper-tail checks.
-
-The tree-size, mixed-trait, timing and posterior validation results above
-summarise historical runs on the machines named beside them. The scripts
-for those runs are not in the release, so those numbers cannot currently
-be reproduced from it.
+- [Multiple imputation and downstream models](multiple-imputation.html): what you may
+  pool, and why.
+- [Getting started with pigauto](getting-started.html): Classic, for all trait types.
+- [Common pitfalls](common-pitfalls.html): what to check when predictions look wrong.
+- [Testing Sparse Joint on plant traits (GitHub issue 321)](https://github.com/itchyshin/pigauto/issues/321#issuecomment-7672172228):
+  the discussion with collaborators who have about 100,000 species. Report your own tests
+  there, without posting private data.

@@ -14,175 +14,306 @@ knitr::opts_chunk$set(
 )
 ```
 
-## Overview
+A trait table rarely holds one kind of measurement. Body mass is a number,
+clutch size is a count, diet is a category, and threat status has an order.
+pigauto fills all of them in one call, and in most tables the traits can help to
+predict each other (compositions are [the exception](#compositions)).
 
-Real comparative datasets contain many kinds of traits: body mass
-(continuous), clutch size (count), migratory status (yes/no), diet type
-(carnivore/herbivore/omnivore), threat status (LC < VU < EN). pigauto
-handles all of them in a single model: you do not need separate
-imputation runs for different column types.
-
-### Choose a workflow
-
-- **Fill missing cells in one trait table:** start with `impute()`. The GNN
-  is off by default. Review the returned predictions and the limits for each
-  trait type.
-- **Inspect preprocessing, fit stages, or validation scores:** follow this
-  article's lower-level workflow. Keep validation and test cells separate
-  from predictions, and check each metric's scale and sample size.
-- **Carry missing-data uncertainty into a downstream model:** check the
-  [multiple imputation requirements](multiple-imputation.html#choose-a-route).
-  Classic’s posterior sampler requires continuous traits. Conformal and
-  MC-dropout completions can help explore predictions for mixed traits;
-  keep these diagnostic draws out of downstream pooling.
-- **Compare predictions across posterior trees:** use the
-  [tree sensitivity guide](tree-uncertainty.html). This is a
-  prediction-sensitivity check; tree-aware downstream inference is not
-  supported by this workflow.
-
-The lower-level example uses the development build documented on this
-site. Follow the [GitHub installation instructions](getting-started.html#install-pigauto)
-before running it. This example uses the `discrete_lambda` argument to
-`fit_pigauto()`, added in Pigauto 0.12.0.
-
-The mixed-type example below teaches the lower-level steps. For a first
-analysis with your own data, check the species names and trait declarations
-before fitting; the checklist below shows what to verify.
-
-| Type | R class | Example | Notes |
-|------|---------|---------|-------|
-| Continuous | `numeric` | Body mass, wing length | Auto-detected |
-| Count | `integer` | Clutch size, litter size | Auto-detected |
-| Binary | `factor` (2 levels) | Migratory yes/no | Auto-detected |
-| Categorical | `factor` (>2 levels) | Diet type, lifestyle | Auto-detected |
-| Ordinal | `ordered` | Threat status (LC < VU < EN) | Auto-detected |
-| Proportion | `numeric` (0–1) | Habitat cover, diet fraction | Requires a named override, e.g. `trait_types = c(cover = "proportion")` |
-| ZI count | `integer` (zero-inflated) | Parasite load, rare behaviour | Requires a named override, e.g. `trait_types = c(parasite_load = "zi_count")`; experimental |
-| Multi-proportion | K `numeric` columns summing to 1 | Diet composition, plumage-colour fractions, microbiome relative abundances | Requires `multi_proportion_groups = list(<name> = c("col1", ..., "colK"))`; encoded via centred log-ratio (CLR) + per-component z-score |
-
-The first five rows in this table are generally inferred from R column
-class, subject to the exceptions below. `proportion`, `zi_count`, and
-`multi_proportion` must be declared explicitly (`trait_types` or
-`multi_proportion_groups`). Two-level ordered factors are detected as binary;
-integer columns with negative observed values are treated as continuous, while
-other integer columns are treated as counts. Use a named `trait_types` override
-when that inference does not match the measurement. All eight types share a
-latent representation, but type also determines baseline eligibility and
-dispatch, masking rules, loss, calibration, uncertainty summaries, and
-back-transformation. For examples, see the [baseline section](#baseline-fitting)
-and [prediction and decoding](#prediction-and-decoding). Names in `trait_types`
-must match the corresponding trait columns.
-
-Before fitting a mixed table, use `check_pigauto(traits, tree)`. Its trait
-table records the detected type, declaration source, usable matched rows, and
-copy-ready corrections; its species report distinguishes matched, data-only,
-and tree-only identities.
-
-For a real dataset, first confirm that row names (or the declared species
-column) match the tree tips. Set factor levels in the intended order, explicitly
-declare proportions and zero-inflated counts, and declare compositional groups
-with `multi_proportion_groups`. Then resolve any issues reported by
-`check_pigauto()` before fitting.
-
-## Synthetic example
-
-This teaching example uses 60 simulated species. Validation evidence is described separately.
-The validation and test splits can contain only a few cells for some traits,
-so their scores and calibration are imprecise. For a real analysis, use enough
-observed values to support the validation split and inspect the reported `n`
-before interpreting a score.
-
-```{r simulate}
-library(pigauto)
-library(ape)
-
-set.seed(42)
-n <- 60
-tree <- rtree(n)
-
-traits <- data.frame(
-  row.names = tree$tip.label,
-  mass      = exp(rnorm(n, 3, 0.5)),
-  clutch    = as.integer(rpois(n, 3) + 1L),
-  migr      = factor(sample(c("no", "yes"), n, replace = TRUE)),
-  diet      = factor(sample(c("herb", "carn", "omni"), n, replace = TRUE)),
-  threat    = ordered(sample(c("LC", "VU", "EN"), n, replace = TRUE),
-                      levels = c("LC", "VU", "EN"))
-)
-```
+In this tutorial you will fill gaps in a mixed table, declare each of the
+eight trait types correctly, and read what comes back for each type. You need
+the development build of pigauto (0.12.0.9000 or later; see the
+[installation instructions](getting-started.html#install-from-github)), because
+0/1 columns, partly measured compositions and `calibrate_probabilities` work
+differently, or not at all, in older versions. If pigauto is new to you, start
+with [Getting started](getting-started.html).
 
 ## Fill gaps in a mixed trait table
 
-Hide one mass and one diet in a copy of the table. Keep the original
-values so you can compare them with the fills.
+We use 300 birds with body mass (g), wing length (mm) and trophic level. We
+hide the mass and trophic level of the Andean tinamou and leave its wing
+length in place.
 
 ```{r fill-mixed-traits}
-incomplete_traits <- traits
-incomplete_traits$mass[1] <- NA
-incomplete_traits$diet[1] <- NA
+library(pigauto)
+data(avonet300, tree300)
 
-mixed_fit <- impute(incomplete_traits, tree, seed = 42L, verbose = FALSE)
-mixed_completed <- completed_data(mixed_fit)
+birds <- avonet300[c("Mass", "Wing.Length", "Trophic.Level")]
+rownames(birds) <- avonet300$Species_Key
 
-rbind(measured = traits[1, c("mass", "diet")],
-      imputed = mixed_completed[1, c("mass", "diet")])
+target <- "Nothoprocta_pentlandii"
+incomplete <- birds
+incomplete[target, c("Mass", "Trophic.Level")] <- NA
+
+bird_fit <- impute(incomplete, tree300, seed = 2L, verbose = FALSE)
+bird_completed <- completed_data(bird_fit)
+
+rbind(measured = birds[target, ], imputed = bird_completed[target, ])
 ```
 
-Mass stays numeric and diet stays a factor with the original levels.
-Two hidden values illustrate the output. R may warn about small validation
-samples or undefined correlations when a split has constant values. To
-compare methods, use holdouts with enough observed values per trait.
+Mass is still a number and trophic level is still a factor with its original
+levels. With wing length to help, the imputed mass is
+`r round(bird_completed[target, "Mass"])` g, against a measured
+`r round(birds[target, "Mass"])` g. When we used the tree and body mass alone
+in [Getting started](getting-started.html#fill-the-missing-value), the same
+bird came out about three times too heavy. A short-winged tinamou is probably
+a light one, and pigauto can use that.
 
-## Preprocessing
+For trophic level, look at the probabilities behind the label.
 
-`preprocess_traits()` auto-detects column types from R classes:
-
-```{r preprocess}
-pd <- preprocess_traits(traits, tree)
-print(pd)
+```{r bird-probs}
+round(bird_fit$prediction$probabilities$Trophic.Level[target, ], 2)
 ```
 
-The `trait_map` records each trait's type, levels, latent column
-indices, and normalisation parameters:
+Herbivore is correct, but its probability is only
+`r round(max(bird_fit$prediction$probabilities$Trophic.Level[target, ]), 2)`.
+Report the probability with the label, so that readers can tell a weak guess
+from a firm one.
 
-```{r trait_map}
-str(pd$trait_map, max.level = 1)
-pd$trait_map$diet
+Try a few values of `seed` as well. The seed decides which measured values
+pigauto sets aside to judge its own errors, so the filled values here hardly
+move while the width of the prediction interval for mass can change a lot.
+
+## Declare each trait type
+
+pigauto guesses the type from the R class of each column. The guess is often
+right, but some types look identical in R and you have to declare them.
+
+| Trait type | Example | Column in R | What you declare |
+|:-----------|:--------|:------------|:-----------------|
+| Continuous | Body mass | `numeric` | Nothing |
+| Count | Clutch size | `integer`, no negative values | Nothing |
+| Binary | Nocturnal, yes or no | `factor` with 2 levels, or `logical` | Nothing |
+| Binary, coded 0/1 | Nocturnal, 0 or 1 | `numeric` or `integer` | `trait_types = c(nocturnal = "binary")` |
+| Categorical | Diet class | `factor` with 3 or more levels, or `character` | Nothing |
+| Ordinal | Threat status, LC < VU < EN | `ordered`, or `character` with declared levels | `ordinal_levels = list(threat = c("LC", "VU", "EN"))` unless already `ordered` |
+| Proportion | Habitat cover, 0 to 1 | `numeric` | `trait_types = c(cover = "proportion")` |
+| Zero-inflated count | Parasite load, mostly zeros | `integer` | `trait_types = c(parasites = "zi_count")` |
+| Composition (multi-proportion) | Share of plants, insects and fish in the diet | Several `numeric` columns that sum to 1 | `multi_proportion_groups = list(eaten = c("plants", "insects", "fish"))` |
+
+The zero-inflated count is experimental. Treat its predictions with extra
+care.
+
+Let us declare all eight in one table. We simulate 120 species whose traits
+follow the tree, so that there is something to learn from relatives.
+
+```{r simulate}
+library(ape)
+
+set.seed(42)
+n <- 120
+tree <- rcoal(n, tip.label = paste0("sp", seq_len(n)))
+
+# One simulated trait that evolves along the tree, with mean 0 and SD 1
+along_tree <- function() as.numeric(scale(rTraitCont(tree)))
+
+plants  <- plogis(along_tree())
+insects <- (1 - plants) * plogis(along_tree())
+
+traits <- data.frame(
+  row.names = tree$tip.label,
+  mass      = exp(3 + 0.5 * along_tree()),
+  clutch    = as.integer(round(exp(1 + 0.4 * along_tree()))),
+  nocturnal = as.numeric(along_tree() > 0),
+  diet      = factor(c("herb", "carn", "omni")[cut(along_tree(), 3, labels = FALSE)]),
+  threat    = c("LC", "VU", "EN")[cut(along_tree(), 3, labels = FALSE)],
+  cover     = plogis(along_tree()),
+  parasites = rbinom(n, 1, plogis(along_tree())) * rpois(n, 5),
+  plants    = plants,
+  insects   = insects,
+  fish      = 1 - plants - insects
+)
 ```
 
-## Creating splits
+Now we make some gaps and write down the declarations once, so that every
+later call uses the same ones.
 
-This example randomly hides 20% of the observed trait entries across the
-table. Roughly one quarter of the hidden entries go to validation and the
-rest go to testing. When the GNN is on, the validation entries help choose
-how much weight to give its predictions. The test entries are held back
-to score predictions after those choices. These scores describe the
-random holdout used here. If your real gaps occur in particular species
-or under particular conditions, use a holdout that reflects those gaps.
+```{r declare}
+gaps <- traits
+gaps[1, c("nocturnal", "threat", "parasites")] <- NA
+gaps[2, c("clutch", "cover")] <- NA
+gaps[3, "fish"] <- NA
+gaps[4, c("insects", "fish")] <- NA
 
-When `trait_map` is supplied, `make_missing_splits()` operates at the
-original-trait level. For categorical traits, all K one-hot columns are held
-out together. A zero-inflated count uses two latent columns: a recorded zero
-has an observed zero/non-zero gate and no magnitude, while a genuinely missing
-count has no observed gate. The split uses the gate to identify observed cells;
-the missing magnitude for a recorded zero does not mean the raw count was
-missing.
+types  <- c(nocturnal = "binary", cover = "proportion", parasites = "zi_count")
+levels_in_order <- list(threat = c("LC", "VU", "EN"))
+groups <- list(eaten = c("plants", "insects", "fish"))
+
+check <- check_pigauto(gaps, tree, trait_types = types,
+                       ordinal_levels = levels_in_order,
+                       multi_proportion_groups = groups)
+check$traits[, c("trait", "input_class", "type", "type_source")]
+```
+
+Read the `type` column before you fit anything. The `type_source` column says
+whether pigauto guessed the type (`auto`) or you declared it (`override` for
+`trait_types`, `group` for a composition). Threat status shows `auto` because
+`ordinal_levels` turned it into an ordered factor before pigauto looked at it.
+
+```{r fill-eight, warning = TRUE, message = FALSE}
+filled <- impute(gaps, tree, trait_types = types,
+                 ordinal_levels = levels_in_order,
+                 multi_proportion_groups = groups,
+                 seed = 42L, verbose = FALSE)
+completed <- completed_data(filled)
+
+gaps[1:4, ]
+completed[1:4, ]
+```
+
+Every gap is filled in the same form as the original column: `nocturnal` is
+still 0 or 1, `clutch` is still a whole number, and `threat` is one of the
+declared levels.
+
+When you run this, pigauto also prints a message that it treats `clutch` as a
+count. That is what we want here. If the column were a measurement stored as whole
+numbers, you would [declare it continuous](#other-cases-to-watch).
+
+The warning is worth reading. pigauto sets aside some measured values of each
+trait for its own checks (validation cells). With fewer than 19 of them, a 95%
+interval cannot reach its nominal level. For a real analysis you want more
+species, or fewer gaps, than we have here.
+
+### The 0/1 trap
+
+A column of zeros and ones looks like a number, so pigauto treats it as one
+unless you say otherwise. A `numeric` 0/1 column becomes continuous, and an
+`integer` one (what `read.csv()` gives you) becomes a count. Here we hide one
+0 and fill it both ways.
+
+```{r zero-one, message = FALSE, warning = FALSE}
+one_gap <- traits[c("mass", "nocturnal")]
+one_gap["sp27", "nocturnal"] <- NA
+
+undeclared <- impute(one_gap, tree, seed = 42L, verbose = FALSE)
+declared <- impute(one_gap, tree, trait_types = c(nocturnal = "binary"),
+                   seed = 42L, verbose = FALSE)
+
+c(undeclared = completed_data(undeclared)["sp27", "nocturnal"],
+  declared   = completed_data(declared)["sp27", "nocturnal"])
+declared$prediction$probabilities$nocturnal["sp27"]
+```
+
+Undeclared, the species gets a fraction, which is neither yes nor no. Declared,
+it gets a 0 or 1, and you also get the probability of a 1. `check_pigauto()`
+may suggest `"proportion"` for an undeclared 0/1 column; choose `"binary"`.
+
+In version 0.12.0 and earlier, a declared `numeric` 0/1 column came back as
+1/2, and an `integer` one stopped with an error. If you have such results,
+rerun them with the development build.
+
+### Compositions
+
+The parts of a composition belong together: they are fractions of one whole
+and each row must sum to 1. Rows 3 and 4 had missing parts, and here is what
+pigauto did with them.
+
+```{r compositions}
+gaps[3:4, groups$eaten]
+completed[3:4, groups$eaten]
+rowSums(completed[3:4, groups$eaten])
+```
+
+The measured parts stay as they were, and the missing parts share what is
+left. In row 3 only `fish` was missing, so it takes the whole remainder. In
+row 4 the remainder is split in the proportions that the model predicts for
+`insects` and `fish`. That prediction comes from relatives alone; neither the
+other traits nor the measured part of the same row informs it.
+
+A composition also changes how the rest of the table is filled. With the default
+settings, every other trait in the same call is then predicted from relatives
+alone too. When we added a composition to the bird table at the start of this page,
+the tinamou went from 295 g back to 924 g, because its wing length no longer
+counted. If you want your other traits to inform each other, fill the composition
+in a separate call. Its own predictions stay the same.
+
+Use fractions rather than percentages, and use `NA` rather than 0 for a part
+you did not measure. pigauto stops if a complete row does not sum to 1 (within
+1%).
+
+### Other cases to watch
+
+- Whole-number measurements, such as a length in mm read from a CSV file,
+  arrive as `integer` and become counts. Declare
+  `trait_types = c(length = "continuous")`.
+- Categories coded as 1, 2, 3 need `factor()` first. Declaring them
+  `"categorical"` while they are still numbers gives an error.
+- An ordered factor with only two levels is treated as binary.
+- Continuous traits with all values above zero are logged by default. Set
+  `log_transform = FALSE` if yours are already on a log scale.
+
+## Read the results for each type
+
+`filled$prediction` holds more than the filled values, and what you can use
+depends on the trait type.
+
+| Trait type | 95% interval (`conformal_lower`, `conformal_upper`) | Uncertainty (`se`) | `probabilities` |
+|:-----------|:-----------------------------|:-------------------|:----------------|
+| Continuous, count, proportion | Yes, on the original scale | Model-based standard deviation, `NA` with several rows per species | None |
+| Ordinal | Yes, as class positions counted from 0 | Can be 0 as a placeholder, which does not mean certainty | None |
+| Zero-inflated count | Yes, for the size of a non-zero count | Combines both parts of the model | Probability that the count is above 0 |
+| Binary | None | Uncertainty score, 0 to 0.5 | Probability of the second level (or of a 1) |
+| Categorical | None | Uncertainty score, 1 minus the largest probability | One column per class |
+| Composition | None | `NA` | Predicted share of each part |
+
+The interval is a conformal one: its width comes from the errors pigauto made
+on measured values it had set aside. It aims to be right 95% of the time on
+average if your gaps resemble those values. In our simulations the average was 91% to
+92%, and lower with few species or whole groups missing
+([interval results](validation-results.html#prediction-interval-results)).
+
+The scores for binary and categorical traits are not standard errors. Use them
+to rank predictions from firm to doubtful, and do not build an interval from
+them.
+
+Class probabilities tend to stay some way from 0 and 1. In the development
+build you can ask pigauto to rescale them, using the values it set aside:
+
+```{r calibrated-probs, warning = FALSE}
+rescaled <- impute(incomplete, tree300, seed = 2L, verbose = FALSE,
+                   calibrate_probabilities = TRUE)
+round(rescaled$prediction$probabilities$Trophic.Level[target, ], 2)
+```
+
+The predicted class stays the same and the probabilities spread out. Whether
+they are closer to the truth is something to check on values you have hidden
+yourself.
+
+## Step through the fit yourself (optional) {#preprocessing}
+
+`impute()` runs several steps in one call. You need this section only if you
+want to inspect a step, or score the predictions on values held back from the
+model. We use the complete simulated table, because hidden values need a known
+answer.
+
+`preprocess_traits()` matches the species to the tree and puts every trait on
+a scale the model can work with (e.g., logs for body mass). These internal
+columns are called latent columns. A trait can need more than one: diet uses
+one column per class.
+
+```{r preprocess, message = FALSE}
+pd <- preprocess_traits(traits, tree, trait_types = types,
+                        ordinal_levels = levels_in_order,
+                        multi_proportion_groups = groups)
+pd$trait_map$diet[c("name", "type", "levels", "latent_cols")]
+```
+
+### Creating splits
+
+`make_missing_splits()` hides 20% of the measured values. About a quarter of
+them become validation cells, which pigauto uses for its settings and
+intervals. The rest are test cells, which we keep for scoring. Traits with
+several latent columns are hidden as a whole.
 
 ```{r splits}
 spl <- make_missing_splits(pd$X_scaled, missing_frac = 0.20,
                            seed = 1, trait_map = pd$trait_map)
-cat("Val cells (latent):", length(spl$val_idx), "\n")
-cat("Test cells (latent):", length(spl$test_idx), "\n")
 ```
 
-### See which cells are held out
+This hides scattered cells. If your real gaps are whole species, or a whole
+clade, scores from scattered cells can look too good. The figure shows
+the difference on a small table of eight species.
 
-Each panel uses the same illustrative table. Gray cells were already
-missing. In the top panel, we hide individual measured cells. In the
-bottom panel, we hide all measured traits for selected species. Validation
-cells help choose the model settings. Test cells are reserved for scoring.
-
-```{r holdout-figure, echo=FALSE, eval=TRUE, dpi=180, fig.width=5.5, fig.height=6.4, fig.alt="Two stacked trait grids compare scattered held-out cells with whole species holdouts. Training, validation, test and originally missing cells have separate legend entries."}
+```{r holdout-figure, echo=FALSE, eval=TRUE, dpi=180, fig.width=5.5, fig.height=6.4, fig.alt="Two grids of eight species by four traits, with each cell labelled train, val, test or gap. In the grid titled Scattered cells, two validation and six test cells are spread over species, so every species keeps some training cells. In the grid titled Whole species, species 3 is all validation, and species 6 and 7 have only test cells or gaps, so nothing measured is left for the model to use."}
 traits_shown <- c("Mass", "Wing", "Bill", "Tail")
 status <- matrix(1L, 8, 4)
 status[cbind(c(2, 4, 6, 8), c(1, 3, 2, 4))] <- 4L
@@ -193,21 +324,25 @@ whole <- status
 whole[3, ] <- 2L
 whole[row(whole) %in% 6:7 & whole == 1L] <- 3L
 
+uses <- c("Training", "Validation", "Test", "Originally missing")
+short <- c("train", "val", "test", "gap")
 palette <- c("#d9ece6", "#e4ac4e", "#376da0", "#b9bdc4")
 grid_data <- function(grid, design) {
   data.frame(species = rep(8:1, 4), trait = rep(traits_shown, each = 8),
-             use = c("Training", "Validation", "Test", "Originally missing")[c(grid)],
-             design = design)
+             use = uses[c(grid)], label = short[c(grid)], design = design)
 }
 grid <- rbind(grid_data(scattered, "Scattered cells"),
               grid_data(whole, "Whole species"))
 grid$trait <- factor(grid$trait, levels = traits_shown)
-grid$use <- factor(grid$use, levels = c("Training", "Validation", "Test", "Originally missing"))
+grid$use <- factor(grid$use, levels = uses)
 ggplot2::ggplot(grid, ggplot2::aes(trait, species, fill = use)) +
   ggplot2::geom_tile(colour = "white", linewidth = 0.7) +
+  ggplot2::geom_text(ggplot2::aes(label = label, colour = use == "Test"),
+                     size = 4, show.legend = FALSE) +
   ggplot2::facet_wrap(~ design, ncol = 1) +
   ggplot2::scale_y_continuous(breaks = 8:1, labels = paste("Species", 1:8)) +
   ggplot2::scale_fill_manual(values = palette) +
+  ggplot2::scale_colour_manual(values = c("FALSE" = "black", "TRUE" = "white")) +
   ggplot2::guides(fill = ggplot2::guide_legend(nrow = 2)) +
   ggplot2::labs(x = NULL, y = NULL, fill = NULL) +
   ggplot2::theme_minimal(base_size = 16) +
@@ -215,144 +350,118 @@ ggplot2::ggplot(grid, ggplot2::aes(trait, species, fill = use)) +
                  strip.text = ggplot2::element_text(face = "bold"))
 ```
 
-## Baseline fitting
+To hold out whole species or clades, use `cross_validate()` with
+`holdout = "species"` or `holdout = "clade"`.
 
-The baseline depends on trait type. Continuous-family latent columns use
-phylogenetic conditional multivariate-normal imputation. Discrete traits
-use phylogenetic label propagation or, for eligible combinations of traits,
-a threshold model. The architecture article describes the dispatch and its
-fallbacks:
+### Baseline fitting
+
+The baseline is the phylogenetic part of the model, and in a default run it is
+the whole model. `fit_pigauto()` fits it for you. Call `fit_baseline()` only if
+you want to look inside.
 
 ```{r baseline}
 bl <- fit_baseline(pd, tree, splits = spl)
-dim(bl$mu)
+dim(bl$mu)   # species by latent columns
 ```
 
-## Fitting
+Which baseline a trait gets depends on its type and on the other traits in the
+table. The [architecture article](gnn-architecture.html) describes the choices.
 
-`fit_pigauto()` calibrates the phylogenetic baseline for each trait type on
-validation cells. It computes conformal scores for continuous, count, ordinal,
-and proportion traits, and for the positive-count magnitude of a zero-inflated
-count. That last score describes magnitude conditional on a non-zero count; it
-does not describe uncertainty about whether the count is zero. Binary,
-categorical, and multi-proportion traits do not receive these conformal scores.
-The lower-level fitter defaults to `gnn = FALSE`, so this example fits the
-baseline without constructing a network. Set `gnn = TRUE` to train the GNN
-as an additional source of predictions. Its calibrated gate is the weight
-given to its prediction for a trait column. A weight of zero means the
-GNN contributes nothing for that column. In a baseline-only fit like
-this one, the GNN is disabled, so zero GNN weights are expected. See the
-[CTmax comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
-for an example where the GNN improved predictions and the gain depended
-on which measurements were hidden.
+### Fitting
 
-The example fixes both continuous and discrete Pagel's
-lambda at 1 to keep this small illustration quick; it does not compare
-lambda settings. The `impute()` convenience function also defaults to the
-baseline-only route.
-
-```{r train, message = FALSE}
-fit <- fit_pigauto(
-  pd, tree,
-  splits = spl,
-  gnn = FALSE,
-  lambda_mode = "fixed_1",
-  discrete_lambda = "fixed_1",
-  verbose = FALSE,
-  seed = 1
-)
-print(fit)
+```{r train, message = FALSE, warning = FALSE}
+fit <- fit_pigauto(pd, tree, splits = spl, verbose = FALSE, seed = 1)
 ```
 
-## Prediction and decoding
+We have hidden the warning about few validation cells, which appears here for
+the same reason as before.
 
-`predict()` decodes latent predictions back to original types:
+You can add a graph neural network (GNN) with `gnn = TRUE`. It makes a second
+full prediction for every cell, and pigauto then decides on the validation
+cells how much weight that prediction gets for each trait. The weight is
+called the gate. A gate of 0 is a normal outcome and leaves the baseline
+prediction as it is (plus a direct covariate effect, if you supplied covariates). See the
+[amphibian CTmax comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
+for a dataset where the network helped. The network needs Torch; if it stops
+with an error on a Mac, see
+[how to run it on the CPU](common-pitfalls.html#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing).
+
+The baseline estimates how strongly each trait follows the tree, using Pagel's
+lambda (near 0 means relatives do not resemble each other, 1 means they do as
+much as expected under Brownian motion). You can fix it at 1 with
+`lambda_mode = "fixed_1"` for numeric traits and `discrete_lambda = "fixed_1"`
+for binary, ordinal and categorical ones.
+
+### Prediction and decoding
+
+`predict()` turns the latent columns back into your original units and labels.
 
 ```{r predict}
-pred <- predict(fit, return_se = TRUE)
-head(pred$imputed)
+pred <- predict(fit)
+head(pred$imputed, 3)
 ```
 
-For binary and categorical traits, class probabilities are available:
+These are predictions for every cell, including the measured ones. To fill
+gaps, use `completed_data()` on an `impute()` result, which keeps your
+measurements.
 
-```{r probs}
-# Binary: probability of "yes"
-head(pred$probabilities$migr)
+### Evaluation
 
-# Categorical: probability of each diet class
-head(pred$probabilities$diet)
-```
-
-The uncertainty matrix is type-dependent. Entries for binary and categorical
-traits are uncertainty scores, not Gaussian standard errors or measurement
-units. In this example, the ordinal `threat` column uses the threshold-joint
-baseline, which currently returns zero in `pred$se`; that zero is a placeholder,
-not evidence of certainty or an ordinal standard error. Continuous-family
-columns have scale-specific standard errors; see the
-[uncertainty guide](gnn-architecture.html#uncertainty-quantification) before using
-them:
-
-- **Class probabilities (`pred$probabilities`):** predicted probabilities for
-  binary and categorical classes. Check probability calibration on held-out
-  observations if you plan to report probabilities. Classification accuracy
-  measures how often the most likely class is correct.
-- **Uncertainty scores (`pred$se` for binary or categorical traits):**
-  type-specific scores, not standard errors. Use them to rank predictions by
-  uncertainty; do not form a normal interval from them.
-- **Model-based standard errors (`pred$se` for supported continuous-family
-  traits):** values on a trait-specific scale. Check the scale and assumptions
-  in the uncertainty guide; these are not conformal intervals.
-- **Conformal bounds (`pred$conformal_lower` and `pred$conformal_upper`):**
-  held-out residual-calibrated prediction bounds for supported traits. They
-  are not Rubin-pooled uncertainty for a downstream model.
-
-```{r se}
-head(pred$se)
-```
-
-## Evaluation
-
-`evaluate_imputation()` dispatches type-specific metrics. Use
-`evaluation = TRUE` to keep validation and test values out of prediction:
-
-
-**CRAN 0.11.0:** use `evaluate(fit)` for held-out scores. That release silently
-ignores `evaluation = TRUE` in `predict()`, so the call below would score
-production predictions and can give misleading results. The GitHub version
-supports the argument. `evaluate(fit)` returns a long table
-(`method`, `trait`, `type`, `metric`, `value`, `n_test`), whereas
-`evaluate_imputation()` returns a wide table. Do not compare production
-`predict(fit)` values with held-out truth as an evaluation shortcut.
+`evaluate()` scores the test cells, which were held back from the fit.
 
 ```{r evaluate}
-pred_eval <- predict(fit, evaluation = TRUE)
-ev <- evaluate_imputation(pred_eval, pd$X_scaled, spl)
-print(ev)
+scores <- evaluate(fit)
+scores[scores$method == "pigauto" &
+         scores$metric %in% c("rmse", "accuracy", "aitchison"),
+       c("trait", "type", "metric", "value", "n_test")]
 ```
 
-Read `split` to distinguish validation from test results and `n` for the number
-of scored cells. For continuous and count traits, RMSE is on a transformed
-latent scale; for zero-inflated counts, RMSE and MAE are on the original count
-scale. Lower error scores and Brier scores indicate closer predictions;
-higher accuracy and correlation indicate better agreement. `coverage_95` here
-uses a symmetric standard-error interval on a latent scale, not the separate
-conformal-bound coverage reported by `evaluate()`. `NA` means that metric is not
-available for that trait and split.
+Lower is better for RMSE and for the Aitchison distance (a distance between
+compositions), and higher is better for accuracy. RMSE for most traits is on a
+standardised scale, where 1 is about what you get by predicting the mean. For
+`parasites` it is in counts. Check `n_test` before you trust a score: with 15
+to 22 cells per trait, these are rough. The very low error for `threat` and the
+perfect score for `diet` come from simulated traits that follow the tree closely,
+so do not expect them from real data. Do not score the output of a plain
+`predict(fit)`, because that prediction uses the test cells.
 
-## Experimental analysis-aware multiple imputation
+For a wide table that also includes the validation cells, use
+`evaluate_imputation(predict(fit, evaluation = TRUE), pd$X_scaled, spl)`.
 
-`multi_impute_analysis()` requires the downstream formula before imputation.
-The initial backend supports exactly one incomplete continuous covariate under
-MAR. It does not yet impute the mixed discrete and compositional outcomes shown
-earlier in this vignette for downstream inference.
+## Use the filled traits in a later analysis
 
-Suppose we want to estimate how body mass is associated with breeding
-success, given habitat quality. In this simulated example, success and
-habitat quality are observed, and some masses are missing. The binomial
-example requires `smcfcs`. Install it once with
-`install.packages("smcfcs")`. The
-[multiple-imputation guide](multiple-imputation.html) explains which
-analyses this method can support and what has been validated.
+If you put one completed table into a regression, the filled values count as
+if you had measured them, and your standard errors are usually too small. Multiple
+imputation is the usual answer: draw several completed tables, fit the model
+to each, and combine the results with Rubin's rules.
+
+For mixed traits, pigauto does not support this yet. `multi_impute()` can draw
+from the posterior (the range of values that remain plausible given the data)
+only for continuous traits with one row per species, and only those draws may
+be pooled. Its other draws are for looking at predictions. The
+[multiple-imputation guide](multiple-imputation.html#choose-a-route) gives the
+requirements and the test results.
+
+### One incomplete predictor in a known model {#experimental-analysis-aware-multiple-imputation}
+
+There is one more route, `multi_impute_analysis()`, for a narrow case: a single
+continuous predictor has gaps, everything else in the model is complete, and
+whether a value is missing depends only on what you did measure (missing at
+random). You give it the model before it fills anything. It does not use the
+tree or the pigauto model.
+
+This route is experimental. In our
+[simulation tests](validation-results.html#inferential-results), none of the 24
+results (12 of them comparisons with complete data) met our criteria for
+support: 23 were too imprecise to call and one, a binomial regression, failed. Use it to explore, and check it on data simulated
+to look like yours.
+
+<details>
+<summary>Example: breeding success, body mass and habitat quality</summary>
+
+We ask how body mass relates to breeding success, given habitat quality. Some
+masses are missing. A binomial model needs one extra package, which you install
+with `install.packages("smcfcs")`.
 
 ```{r mi_workflow, eval=FALSE}
 library(pigauto)
@@ -377,36 +486,26 @@ pooled <- pool_mi(fits)
 pooled[pooled$term == "mass", c("estimate", "std.error", "conf.low", "conf.high")]
 ```
 
-The mass row gives the pooled change in log odds of success per unit
-of mass on the simulated scale, holding habitat quality fixed. The
-checked run returned a slope of **0.47**, with a pooled SE of **0.18**
-and a 95% interval of **0.12 to 0.82**. Repeated simulations are needed
-to estimate how often the interval covers the true slope of 0.60.
+With these seeds, the slope for mass is **0.47** (standard error **0.18**, 95%
+interval **0.12 to 0.82**): heavier animals breed more successfully at the same
+habitat quality. The slope we simulated was 0.60, which lies inside the
+interval. The table from `pool_mi()` also gives `fmi`, the share of information
+lost to the gaps.
 
-`pool_mi()` returns a tidy data.frame with `estimate`, `std.error`, `p.value`,
-`df` (classical Rubin degrees of freedom by default, or Barnard-Rubin when
-`df_fun` supplies complete-data residual degrees of freedom), `fmi` (fraction of missing information),
-and `riv` (relative increase in variance) per coefficient.
+The route accepts `model = "lm"`, `"glm"` (binomial with a logit link) and
+`"lmer"` (one random intercept). It stops at interactions or transformed terms,
+random slopes, more than one incomplete column, and incomplete categorical
+predictors. It pools fixed effects only. See the
+[`multi_impute_analysis()` reference](../reference/multi_impute_analysis.html).
 
-The `"lm"` branch uses proper Bayesian normal-regression MI, `"glm"` uses
-`smcfcs` for a binomial-logit model, and `"lmer"` uses `jomo.smc` for one
-Gaussian random intercept. Fixed effects only: multiple incomplete columns,
-missing discrete covariates, MNAR, interactions/nonlinear terms involving the
-incomplete covariate, random slopes, variance components, correlations,
-BLUPs/conditional modes, and latent loadings are unsupported.
+</details>
 
-For prediction diagnostics, the lower-level
-`predict(fit, n_imputations = 5L)` interface returns stochastic datasets.
-These are not supported for downstream inference. The analysis-aware
-`multi_impute_analysis()` route admits its own narrow class of objects
-to `with_imputations()` and `pool_mi()`; the posterior route from
-`multi_impute()` supports the separately documented continuous-trait
-analyses.
+## Where to go next
 
-The analysis-aware backend is implemented, but implementation alone does not
-establish validated inferential performance. In the registered tests, 23 of
-24 method-by-scenario results were indeterminate and one binomial-logit GLM
-result failed; none was classified as supported, and 12 controls used complete
-data. See the [registered inferential results](validation-results.html#inferential-results)
-and the [multiple-imputation guide](multiple-imputation.html) before choosing
-an inferential route.
+- [Fix common problems](common-pitfalls.html), such as rare classes that are
+  never predicted.
+- [Plot missing data and uncertainty](visualisation.html).
+- [Choose a multiple-imputation workflow](multiple-imputation.html) for
+  continuous traits.
+- [Compare predictions and slopes across several trees](tree-uncertainty.html).
+  Do not pool them.

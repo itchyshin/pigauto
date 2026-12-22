@@ -639,6 +639,30 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
   }
   spp <- rownames(L)
   if (is.null(spp)) stop("fit_mvn_bm_inhouse: L must have rownames.")
+  # The Henderson / exact paths index tips by position in tree$tip.label,
+  # while R is subset by name. For K >= 2 with a tree, put the rows of L in
+  # tree order, solve, and return rows in the caller's order (M1-2).
+  if (!is.null(tree) && ncol(L) >= 2L && isTRUE(use_henderson)) {
+    ord <- match(tree$tip.label, spp)
+    if (anyNA(ord) || length(spp) != length(ord)) {
+      stop("fit_mvn_bm_inhouse: rownames(L) must be exactly the tip labels ",
+           "of `tree` when K >= 2.", call. = FALSE)
+    }
+    if (!identical(ord, seq_along(ord))) {
+      res <- fit_mvn_bm_inhouse(
+        L[ord, , drop = FALSE], tree = tree, R = R,
+        max_iter = max_iter, tol = tol, eps = eps,
+        use_henderson = use_henderson, sigma_method = sigma_method,
+        refine_variance = refine_variance, predict_method = predict_method,
+        lambda = lambda, lambda_cols = lambda_cols,
+        exact_centre = exact_centre,
+        predict_method_explicit = predict_method_explicit)
+      back <- match(spp, tree$tip.label)
+      res$anc_recon <- res$anc_recon[back, , drop = FALSE]
+      res$anc_var   <- res$anc_var[back, , drop = FALSE]
+      return(res)
+    }
+  }
   R <- R[spp, spp]
   n <- nrow(L); K <- ncol(L)
 

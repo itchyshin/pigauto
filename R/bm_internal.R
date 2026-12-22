@@ -288,7 +288,7 @@ ml_lambda_and_mu_for_col <- function(y, R, nugget = 1e-6,
 #' @param ridge numeric scalar. Ridge regulariser added to (X' R^-1 X)
 #'   diagonal of the non-intercept coefficients.  Shrinks unsupported
 #'   covariate coefficients toward zero (e.g. on interactive DGPs where
-#'   the linear projection is genuinely 0).  Default \code{0.05} -- gentle.
+#'   the linear projection is genuinely 0).  Default \code{0.0} (off).
 #' @param lrt_threshold numeric scalar in \eqn{[0, 1]}. Likelihood-ratio gate:
 #'   if the cov-aware fit's residual variance is not at least
 #'   \code{1 - lrt_threshold} fraction of the no-cov fit's residual

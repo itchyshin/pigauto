@@ -142,7 +142,7 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
     miss     <- sample(observed_idx, n_miss, prob = prob_vec)
     n_val    <- floor(val_frac * length(miss))
     val_idx  <- miss[seq_len(n_val)]
-    test_idx <- miss[(n_val + 1L):length(miss)]
+    test_idx <- miss[seq_len(length(miss) - n_val) + n_val]
 
     mask <- matrix(TRUE, nrow = n, ncol = p)
     mask[!is.na(X)] <- TRUE  # observed cells stay TRUE
@@ -198,7 +198,7 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
   miss     <- sample(observed_trait_idx, n_miss, prob = prob_vec)
   n_val    <- floor(val_frac * length(miss))
   val_trait   <- miss[seq_len(n_val)]
-  test_trait  <- miss[(n_val + 1L):length(miss)]
+  test_trait  <- miss[seq_len(length(miss) - n_val) + n_val]
 
   # Expand original-trait indices to latent-column indices
   val_latent  <- expand_trait_idx_to_latent(val_trait, n, trait_map)

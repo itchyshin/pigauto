@@ -84,8 +84,8 @@ coverage of 0.925 to 0.975 in every cell. At lambda = 1 with trait
 correlation 0.5, slope coverage was 0.955, 0.940 and 0.965 at
 n = 100, 300 and 1000 (reference frequentist MI:
 0.955, 0.920, 0.935). At n = 100 with correlated traits the pooled
-slope was biased by about -0.02 towards zero, with coverage still
-0.96. These results concern only the stated simulation regimes and
+slope was biased by about -0.02 at lambda 0.3 and 0.7 (coverage
+0.96) and by -0.037 at lambda 1 (coverage 0.955). These results concern only the stated simulation regimes and
 do not establish inferential performance elsewhere. The registered
 validation found five tested posterior slope regimes failed and
 three indeterminate; see the \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results}{registered inferential results}.
@@ -246,7 +246,11 @@ earlier results.}
 
 \item{...}{additional arguments forwarded to \code{\link[=fit_pigauto]{fit_pigauto()}} via
 \code{\link[=impute]{impute()}}. See \code{\link[=fit_pigauto]{fit_pigauto()}} for the full list, including the
-optional \code{safety_floor} control described below.}
+optional \code{safety_floor} control described below.
+With \code{calibrate_probabilities = TRUE}, the validation cells are used to fit
+the probability calibration slope. Scores on those cells can be optimistic.
+Use separate holdouts to assess probability calibration.
+For discrete traits, this affects diagnostic conformal draws only.}
 
 \item{ordinal_levels}{named list giving the scientific order of ordinal
 levels, e.g. \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}. Each
@@ -416,7 +420,9 @@ latent using the conformal score (or the magnitude latent SE when
 scores are unavailable) — not the reported SE of expected count. For
 \code{multi_proportion} groups it draws the
 K CLR latent columns with their BM latent SEs, projects back to
-sum-zero CLR space, and decodes to the simplex.
+sum-zero CLR space, and decodes to the simplex. In a partly observed
+composition the observed components are kept and the drawn ones share the
+remainder, so a single missing component is the same in every dataset.
 
 \strong{\code{draws_method = "mc_dropout"}}: Add independent Gaussian perturbations
 per latent cell, scaled by selected baseline SD. This returns \code{M} stochastic

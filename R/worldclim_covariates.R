@@ -82,12 +82,11 @@
   # Need to download.
   dir.create(wc_dir, showWarnings = FALSE, recursive = TRUE)
   zip_url <- sprintf(
-    "https://biogeo.ucdavis.edu/data/worldclim/v2.1/base/wc2.1_%s_bio.zip",
+    "https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_%s_bio.zip",
     resolution)
   zip_path <- file.path(wc_dir, sprintf("wc2.1_%s_bio.zip", resolution))
   if (verbose) {
-    message("[worldclim] downloading ", zip_url,
-            " (~130 MB compressed, ~500 MB unzipped) ...")
+    message("[worldclim] downloading ", zip_url, " ...")
   }
   dl_fn <- .download_fn %||% function(url, destfile, mode) {
     utils::download.file(url, destfile, mode = mode, quiet = !verbose)
@@ -145,12 +144,11 @@
   na_med <- setNames(rep(NA_real_, 19L), bio_names)
   na_iqr <- setNames(rep(NA_real_, 19L), bio_names)
   if (!file.exists(gbif_path)) {
-    # No GBIF record at all -- return NA row
+    # No GBIF cache file -- return NA row. Not cached: a missing file can be
+    # a wrong path or a pull that has not run yet, and a later call should
+    # read the GBIF cache once it exists.
     out <- list(species = sp, bio_median = na_med, bio_iqr = na_iqr,
                  n_extracted = 0L)
-    saveRDS(c(out, list(extracted_at = Sys.time(),
-                          reason = "no_gbif_cache")),
-             cache_path)
     return(out)
   }
   gbif_cached <- tryCatch(readRDS(gbif_path), error = function(e) NULL)

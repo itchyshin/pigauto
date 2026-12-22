@@ -1,0 +1,6 @@
+suppressMessages(pkgload::load_all("src", quiet=TRUE))
+scores <- data.frame(trait = rep(c("Body mass", "Wing length", "Bill depth"), each = 2), type = "continuous", metric = "rmse", method = rep(c("baseline", "pigauto"), 3), value = c(0.82, 0.63, 0.55, 0.68, 0.74, 0.60))
+classes <- data.frame(trait = rep(c("Diet", "Habitat"), each = 2), type = "categorical", metric = "accuracy", method = rep(c("baseline", "pigauto"), 2), value = c(0.70, 0.76, 0.81, 0.75))
+combined <- rbind(scores, classes)
+png("c.png", 1000, 600, res=100); plot_comparison(combined); dev.off()
+png("b.png", 390, 500, res=100); plot_comparison(scores, methods=c("baseline","pigauto")); dev.off()

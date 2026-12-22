@@ -1,0 +1,15 @@
+suppressMessages(pkgload::load_all(".", quiet = TRUE))
+set.seed(2); tree <- ape::rtree(30)
+x <- simulate_bm_traits(tree, 1); sp <- rep(tree$tip.label, each = 3)
+d <- data.frame(species = sp, y = x$trait1[match(sp, rownames(x))] + rnorm(90, 0, 0.3), acc = rep(c(10,20,30), 30))
+pd <- preprocess_traits(d[, c("species","y")], tree, species_col = "species")
+spl <- make_missing_splits(pd$X_scaled, missing_frac = 0.3, seed = 3, trait_map = pd$trait_map)
+fit <- suppressWarnings(fit_pigauto(pd, tree, splits = spl, gnn = FALSE, verbose = FALSE, seed = 1))
+ev <- evaluate(fit); print(ev)
+pr <- predict(fit, return_se = TRUE, evaluation = TRUE)
+ei <- evaluate_imputation(pr, pd$X_scaled, spl); print(ei[, 1:8])
+# manual
+ti <- spl$test_idx; print(c(nrow(pd$X_scaled), length(ti)))
+print(sqrt(mean((pr$imputed_latent[ti,1] - pd$X_scaled[ti,1])^2)))
+# conformal coverage manual vs reported
+q <- fit$conformal_scores; print(q)

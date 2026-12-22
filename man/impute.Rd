@@ -364,7 +364,8 @@ baseline settings, GNN-on did not lower imputation error and took
 \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
 for that study). These results do not establish performance on new data.}
 
-\item{...}{Additional arguments passed by \code{impute()} to \code{fit_pigauto()}; ignored by \code{print.pigauto_result()}.}
+\item{...}{Additional arguments passed by \code{impute()} to \code{fit_pigauto()},
+such as \code{calibrate_probabilities = TRUE}; ignored by \code{print.pigauto_result()}.}
 
 \item{ordinal_levels}{named list giving the scientific order of ordinal
 levels, e.g. \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.
@@ -383,7 +384,12 @@ An object of class \code{"pigauto_result"} with components:
 \item{completed}{The input \code{traits} data.frame. Observed values
 are preserved. Missing cells are filled when the input row is
 included in the fit and a prediction is available; other missing
-cells remain \code{NA}.}
+cells remain \code{NA}. In a partly observed
+\code{multi_proportion} row, the missing components share what the
+observed ones leave (1 minus their sum), in the proportions the
+model predicts, so the completed row sums to 1. If the observed
+components already sum to 1 or slightly more (up to the 1 percent
+tolerance), the missing ones are 0.}
 \item{imputed_mask}{Logical matrix in original input row order, with
 one column per input trait. The \code{species_col} column, when
 supplied, is excluded. \code{TRUE} marks an originally missing
@@ -422,6 +428,11 @@ A single completed data set is useful for point prediction, but analysing
 it as if its imputed values were observed ignores imputation uncertainty and
 can also change estimates. See \code{\link{multi_impute}} and the
 multiple-imputation article for downstream workflows and their limitations.
+
+With \code{calibrate_probabilities = TRUE}, the validation cells are used
+to fit the probability calibration slope. Scores on those cells can be
+optimistic. Use separate holdouts to assess calibration. See
+\code{\link{fit_pigauto}} for details.
 }
 \section{Trait type auto-detection}{
 
@@ -533,7 +544,7 @@ assessment. To exercise imputation, supply a real missing target cell.
 (\code{n_imputations = 1L}, \code{pool_method = "median"}), a
 small ordinal / categorical trait whose marginal distribution is
 heavily skewed (e.g. AVONET \code{Migration} is about 78 percent Resident,
-14 percent Partial, and 8 percent Full at n=300) can have its calibrated gate
+11 percent Partial, and 12 percent Full at n=300) can have its calibrated gate
 collapse onto a corner that predicts the majority class
 everywhere. Compare candidate settings, including
 \code{pool_method = "mode"}, with \code{cross_validate()} on the

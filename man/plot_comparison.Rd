@@ -28,7 +28,10 @@ name and the pigauto method name.  Default
 \code{c("baseline", "pigauto")}, matching the labels returned by
 \code{\link{compare_methods}} and \code{\link{evaluate}}.}
 
-\item{...}{Additional arguments passed to \code{plot()}.}
+\item{...}{Additional graphical arguments passed to \code{plot()}, such
+as \code{cex.axis}. The function supplies its own \code{xlim},
+\code{ylim}, \code{xlab}, \code{ylab}, \code{yaxt}, \code{main},
+\code{las}, and \code{bty}. Supplying one again causes an error.}
 }
 \value{
 Invisible \code{NULL}. Called for its side effect (plotting).
@@ -38,8 +41,7 @@ Takes a data.frame of benchmark results and produces a forest-plot
 style figure comparing baseline and GNN performance per trait.
 Each trait appears on the y-axis; points mark RMSE (continuous/count)
 or accuracy (binary/categorical) for the two methods, connected by
-a horizontal line colour-coded by whether the GNN improves over the
-baseline.
+a line that is solid for an improvement and dashed for a worse result.
 }
 \details{
 When both RMSE and accuracy metrics are present and \code{metric} is
@@ -47,12 +49,30 @@ When both RMSE and accuracy metrics are present and \code{metric} is
 }
 \examples{
 \donttest{
-results <- data.frame(
-  trait = rep("Mass", 2L), type = rep("continuous", 2L),
-  metric = rep("rmse", 2L), method = c("baseline", "pigauto"),
-  value = c(1, 0.8)
+# Illustrative holdout scores on a common standardised scale.
+# Lower RMSE is better. Pigauto improves body mass and bill depth,
+# while the baseline predicts wing length more accurately.
+scores <- data.frame(
+  trait = rep(c("Body mass", "Wing length", "Bill depth"), each = 2),
+  type = "continuous",
+  metric = "rmse",
+  method = rep(c("baseline", "pigauto"), 3),
+  value = c(0.82, 0.63, 0.55, 0.68, 0.74, 0.60)
 )
-plot_comparison(results)
-plot_comparison(results, metric = "rmse")
+plot_comparison(scores)
+
+# Higher accuracy is better. Here 0.76 means 76\% correctly classified.
+classes <- data.frame(
+  trait = rep(c("Diet", "Habitat"), each = 2),
+  type = "categorical",
+  metric = "accuracy",
+  method = rep(c("baseline", "pigauto"), 2),
+  value = c(0.70, 0.76, 0.81, 0.75)
+)
+combined <- rbind(scores, classes)
+plot_comparison(combined, metric = "accuracy")
+
+# Omit metric to see RMSE and accuracy side by side.
+plot_comparison(combined)
 }
 }

@@ -9,119 +9,124 @@
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
 
-> **Warning:** pigauto is experimental; use at your own risk. It needs
-> further validation.
+pigauto fills gaps in a species trait table. You give it two things: a table
+with missing values, and a phylogenetic tree of the same species. It predicts
+each gap from the species' relatives and, where it can, from the other traits
+you measured. You get back the same table with the gaps filled, prediction
+intervals for most numeric traits, and a check of how well hidden known values
+were predicted.
 
-pigauto fills missing species trait values using a phylogenetic tree, other
-traits, and optional covariates. It supports continuous, count, binary,
-categorical, ordinal, proportion, zero-inflated-count, and compositional traits.
-Traits are encoded on numeric latent scales. The phylogenetic baseline borrows
-information across relatives and, on eligible joint routes, across traits. An
-optional graph neural network (`gnn = TRUE`) predicts an alternative that is
-blended with the baseline using weights calibrated on held-out cells.
+One call handles measurements, counts, yes/no traits, categories, ordered
+states, proportions, counts with many zeros, and compositions (such as diet
+fractions).
+
+> **pigauto is experimental.** We are still testing it. Use it to fill and
+> explore trait tables, and read
+> [what we have tested so far](https://itchyshin.github.io/pigauto/articles/validation-results.html)
+> before you rely on an interval or a regression built on filled values.
 
 ## Installation
-
-The workflow below requires pigauto 0.11.1 or later. Install the CRAN
-release and check the version:
 
 ```r
 install.packages("pigauto")
 packageVersion("pigauto")
 ```
 
-If CRAN still provides an older version, or you want the development version,
-install from GitHub:
+Compare the number that `packageVersion()` prints with this table:
+
+| Your version | What works |
+|---|---|
+| 0.11.1 or later | The first example, under Start here |
+| 0.12.0 or later | Everything on this page except the four features below |
+| 0.12.0.9000 or later (development version) | Also yes/no traits stored as 0/1 numbers, partly observed compositions, `calibrate_probabilities` and `trait_signal()` |
+
+If your number is too low, install from GitHub:
 
 ```r
 # install.packages("pak") # once, if needed
-pak::pak("itchyshin/pigauto")
+pak::pak("itchyshin/pigauto@v0.12.0") # latest GitHub release
+pak::pak("itchyshin/pigauto")         # or the development version
 ```
-
-The R package `torch` is installed as a dependency. The optional neural network
-also requires the separate runtime, installed once with `torch::install_torch()`.
-Loading pigauto and using the default `gnn = FALSE` do not load torch or require
-that runtime.
-
-### How pigauto works
-
-The default fit uses a statistical model of trait variation across the tree.
-The optional neural network adds another source of predictions. In the
-`impute()` workflow:
-
-1. Traits are converted to numbers the model can work with. Measurements are
-   standardized, sometimes after a log transformation; ordered categories use
-   ranks; unordered categories use one column per category. The package keeps
-   the information needed to convert predictions back to the original units
-   and labels.
-2. Some known values are deliberately hidden. The remaining values are used
-   to fit the phylogenetic model, which predicts from relatives and, where
-   the joint model is used, from other traits. The hidden values supply
-   separate validation and test sets: answers against which predictions can
-   be checked.
-3. With `gnn = TRUE`, a graph neural network also predicts the traits, using
-   connections between species and any supplied covariates. On the validation
-   set, pigauto chooses how much weight to give its predictions for each
-   trait. The neural weight can be zero. With the default `gnn = FALSE`, no
-   network is fitted. If `safety_floor = TRUE`, validation may also choose
-   a mean or class-frequency fallback; this option is off by default.
-4. The differences between predictions and hidden values measure prediction
-   error. For supported traits, validation errors also set the width of
-   *conformal prediction bounds*: lower and upper limits intended to contain
-   a missing value at a nominal rate, usually 95%. This requires those errors
-   to represent the errors at the cells being predicted. Missing values
-   concentrated in a poorly represented clade can violate that condition.
-   Reusing validation data for model selection also limits the usual
-   split-conformal guarantee. Treat the bounds as diagnostics; package-wide
-   95% coverage has not been established.
-5. Production prediction uses a baseline fitted to all available observations
-   and converts predictions back to the original trait scales. `impute()`
-   preserves measured values and fills modeled missing cells in one table.
-   The separate held-out evaluation uses the baseline and inputs that kept
-   the validation/test cells hidden.
-
-`multi_impute()` adds a choice of how to generate several completed tables.
-Use the conformal bounds from `impute()` to report a prediction interval
-for one missing measurement where those bounds are available.
-`multi_impute(draws_method = "conformal")` and `"mc_dropout"` produce
-completed tables for prediction diagnostics only. Do not pool estimates
-from either diagnostic route. The `"posterior"` route fits a separate
-phylogenetic MCMC model for eligible continuous data. Check the
-[analysis requirements and validation results](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#choose-a-route)
-before pooling.
 
 ## Start here
 
-Start with this short workflow on the dataset and tree shipped with pigauto
-(300 bird species from AVONET and a matching BirdTree phylogeny):
+The package comes with traits for 300 bird species (from AVONET) and a matching
+tree. We hide the body mass of one bird, the Andean tinamou, and ask pigauto to
+fill it. This takes a few seconds.
 
 ```r
 library(pigauto)
 
-# Load the data and tree shipped with pigauto and assign to common objects
+# One row per species, with species names as row names
 traits <- avonet300
+rownames(traits) <- traits$Species_Key
+traits$Species_Key <- NULL
 tree   <- tree300
 
-# Check the traits and tree match and are ready to impute
-check_pigauto(traits, tree, species_col = "Species_Key")
+# Hide one known body mass (300.7 g)
+bird <- "Nothoprocta_pentlandii"
+traits[bird, "Mass"] <- NA
 
-# Obtain a point completion and inspect held-out prediction diagnostics
-result <- impute(traits, tree, species_col = "Species_Key")
+# Check that the names match and see what is missing
+check_pigauto(traits, tree)
+
+# Fill the gaps
+result <- impute(traits, tree, seed = 42)
 completed <- completed_data(result)
-pigauto_report(result$fit)
+completed[bird, "Mass"]
+#> [1] 283.5175
+
+# A 95% prediction interval for that value, in grams
+c(result$prediction$conformal_lower[bird, "Mass"],
+  result$prediction$conformal_upper[bird, "Mass"])
+#> [1]   50.44437 1593.48195
 ```
 
-This example handles mixed trait types. The completed table is useful for
-exploration; do not treat its filled values as measured data in a downstream
-analysis. For coefficient SEs and confidence intervals, use eligible posterior
-or analysis-aware imputations, fit each completed dataset, and pool the
-estimates as described in the [MI guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html).
-Repeated-observation data need a suitable multilevel imputation model; the
-current posterior route does not support them.
+pigauto predicts 284 g for a bird that weighs 301 g. The model knew its wing,
+beak and leg lengths and the masses of its relatives. The interval is much less
+certain than the point: it runs from 50 g to about 1.6 kg. So one close
+prediction tells us little about accuracy.
 
-For your own files with one row per species, `read_traits()` moves the
-species column into row names. Check and impute those data without a
-`species_col` argument:
+For accuracy, look at many hidden values. `impute()` sets aside some measured
+values while it fits, then predicts them:
+
+```r
+scores <- evaluate(result$fit) # one row per trait and score
+subset(scores, trait == "Mass" & method == "pigauto")
+#>    method trait       type                metric     value n_test
+#> 1 pigauto  Mass continuous                  rmse 0.2493145     40
+#> 2 pigauto  Mass continuous             pearson_r 0.9759535     40
+#> 3 pigauto  Mass continuous                   mae 0.1883662     40
+#> 4 pigauto  Mass continuous conformal_coverage_95 1.0000000     40
+
+pigauto_report(result$fit)     # the scores and plots as an HTML report
+```
+
+Across 40 hidden birds (`n_test`), predicted and measured body mass had a
+correlation (`pearson_r`) of 0.98. The typical error (`rmse`) was 0.25. It is on
+the scale the model uses (standardised log mass), so it means a quarter of a
+standard deviation, not 0.25 g. All 40 masses fell inside their 95% intervals
+(`conformal_coverage_95`), but 40 birds give only a rough check.
+
+The full table also has rows with the method `baseline`. They score the
+phylogenetic model alone. Here they repeat the `pigauto` scores, because the
+optional neural network is off. The report is saved as `pigauto_report.html` in
+your working folder and opens in a browser.
+
+R also warns that `Migration` may be predicted as its commonest class. The
+warning is not about body mass. Most of these birds are residents, so a model
+can be right most of the time by always saying "resident". If migration matters
+to you, check each class separately, as shown in
+[Common pitfalls](https://itchyshin.github.io/pigauto/articles/common-pitfalls.html).
+
+## Use your own data
+
+Put one species in each row, mark missing values with `NA`, and use the same
+species names as the tree. `read_traits()` moves the species column into the row
+names. `read_tree()` reads Newick and NEXUS files. The tree needs branch lengths.
+Polytomies are fine, and it does not have to be rooted, except for
+`cross_validate(holdout = "clade")` and `trait_signal()`. `check_pigauto()` tells
+you if something is wrong.
 
 ```r
 traits <- read_traits("traits.csv", species_col = "species")
@@ -130,362 +135,291 @@ check_pigauto(traits, tree)
 result <- impute(traits, tree)
 ```
 
-For eligible continuous traits, use `multi_impute(traits, tree, m = 20)` and
-inspect its convergence and model compatibility as described below. Unsupported
-inputs now stop rather than returning diagnostic completions. A posterior result does not
-contain a fitted prediction model in `mi$fit`; use an `impute()` result for
-the prediction report in that case.
+If your table is already in R and the species names sit in a column, you can
+leave them there and name the column. The bundled table works this way too:
 
-### Which function should I use?
+```r
+traits <- avonet300
+tree   <- tree300
+check_pigauto(traits, tree, species_col = "Species_Key")
+result <- impute(traits, tree, species_col = "Species_Key")
+```
 
-| Your task | Function | What you receive or do next |
+### When data and tree species names do not match
+
+pigauto matches names letter for letter, so `Parus major` in the table does not
+match `Parus_major` in the tree. A species that is only in the table keeps its
+row, but its gaps stay empty. Ask the check which names fall where:
+
+```r
+check <- check_pigauto(traits, tree)
+check$species$matched$count    # species in both: their gaps can be filled
+check$species$data_only$names  # only in the table: kept, but not filled
+check$species$tree_only$names  # only in the tree: no row in the output
+```
+
+Correct the `data_only` names and run the check again. To predict a species that
+is only in the tree, add a row for it with `NA` in every trait.
+
+## Tell pigauto what each trait is
+
+pigauto guesses the type of a trait from its column class. Check the guess in
+`check$traits`, and declare the type when the class is not enough.
+
+| Your trait | Column in R | What you declare |
 |---|---|---|
-| Read trait and tree files | `read_traits()`, `read_tree()` | A trait data frame and a phylogenetic tree. |
-| Check species names, trait types and missing values | `check_pigauto(traits, tree)` | An input-check report; no imputation model is fitted. |
-| Inspect where values are missing | `preprocess_traits()`, then `plot_missingness()` | Trait summaries, matrices, tree-ordered rows or co-missingness fractions. |
-| Obtain one point completion for reporting or exploration | `impute()`, then `completed_data(result)` | One table with observed values preserved and modeled missing cells filled. |
-| Generate eligible posterior imputations | `multi_impute(m = 20)`, then `get_imputed_datasets(mi)` | A list of 20 tables. Check convergence, analysis compatibility and the restrictions below. |
-| Explore diagnostic completions only | `multi_impute(draws_method = "conformal")` or `"mc_dropout"` | Explicit prediction diagnostics; not accepted for downstream inference. |
-| Check predictions against hidden known values | `evaluate(fit)` or `cross_validate()`; `pigauto_report(fit)` for an HTML report | Held-out metrics. For lower-level scoring, use `predict(fit, evaluation = TRUE)`. |
-| Fit an analysis separately to eligible imputations and combine fixed-effect estimates | `with_imputations()` then `pool_mi()` | A pooled analysis under the documented conditions, not certification that the imputation model suits your analysis. |
-| Impute one incomplete continuous predictor while accounting for a specified analysis | `multi_impute_analysis()` | A separate analysis-aware route for its documented `lm`, binomial-logit `glm`, or Gaussian random-intercept `lmer` settings. |
+| Measurement, such as body mass | numeric | Nothing |
+| Measurement stored as whole numbers | integer | `trait_types = c(body_length_mm = "continuous")` |
+| Count, such as clutch size | integer | Nothing |
+| Yes/no | logical, or a factor or text with two values | Nothing |
+| Yes/no stored as 0/1 | numeric or integer | `trait_types = c(migratory = "binary")` |
+| Categories without an order | factor or text | Nothing |
+| Ordered states | ordered factor | Nothing, or `ordinal_levels` for a text column |
+| Proportion between 0 and 1 | numeric | `trait_types = c(habitat_cover = "proportion")` |
+| Count where zero is a separate process | integer | `trait_types = c(parasite_load = "zi_count")` |
+| Composition that sums to 1 | several numeric columns | `multi_proportion_groups` |
 
-`cross_validate()` supports `holdout = "cell"` (the default), `"species"`,
-and `"clade"`. The grouped modes hide all traits and observations for the
-held-out species while retaining their tree tips. Use `cv$fold_assignments`
-to inspect the groups; see `?cross_validate` for preprocessing and coverage
-limitations.
-
-`impute(n_imputations = 20)` still returns **one** completed table. That
-legacy argument requests stochastic prediction-diagnostic draws and combines
-them into a point prediction; it does not select the posterior sampler.
-Use `multi_impute(m = 20)` when you need the separate completed tables and
-an explicit record of how their missing values were drawn.
-
-For Classic in the GitHub release and development build, the default `draws_method = "auto"` selects
-`"posterior"` only for all-continuous traits with one row per species,
-species names in the row names (`species_col = NULL`), and no covariates or
-compositional groups. Otherwise it stops and explains which requirement is
-not met. Prediction-diagnostic draws require explicit selection.
-
-For the downloadable Sparse Joint prerelease and newer experimental REML
-methods, see [draw methods by build](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#draw-methods-by-build).
-
-- **`"conformal"` or `"mc_dropout"`:** use the outputs for prediction
-  diagnostics. Do not fit and pool downstream analyses from these draws.
-- **`"posterior"`:** inspect `mi$posterior$converged` and
-  `mi$posterior$diagnostics`, retain parameter uncertainty, and check the
-  analysis conditions in `?multi_impute`. The plug-in setting
-  `posterior_control$param_uncertainty = "none"` is diagnostic only and is
-  refused by the pooling workflow. Even with convergence and full parameter
-  uncertainty, current validation has not established calibrated downstream
-  inference; see the results below.
-
-The [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html)
-explains these routes. The [visualisation guide](https://itchyshin.github.io/pigauto/articles/visualisation.html)
-explains the report's metrics and missingness plots. The
-[function reference](https://itchyshin.github.io/pigauto/reference/index.html)
-lists the remaining controls and plotting functions.
-
-BirdTree distributes its tree files in Newick format. Download one from
-[BirdTree](https://birdtree.org/downloads/) and read it with `read_tree()`;
-`read_tree()` also accepts NEXUS files from other sources. For a downloaded
-BirdTree tree, cite Jetz et al. (2012) and BirdTree.org. pigauto uses
-the tree you provide and
-does not download BirdTree data automatically. The bundled `tree300` is a
-teaching example, not a consensus or recommended analysis tree. It was built
-specifically for this package and documented with the data help. Jetz et al. describe
-the BirdTree source collection; cite BirdTree.org when you use that site.
-
-Users can also run other, tiny installed examples. These are available at
-`system.file("extdata", "novice_traits.csv", package = "pigauto")` and
-`system.file("extdata", "novice_tree.nwk", package = "pigauto")`. The
-matching installed six-expression script is
-`system.file("examples", "novice-workflow.R", package = "pigauto")`.
-
-## Example Imputations with Different Traits
+Measurements that are all positive are logged before fitting and converted back
+afterwards. If yours are already logged, set `log_transform = FALSE`.
 
 ### Ordered ecological states
 
-Declare the scientific order of the states explicitly: alphabetical order
-(CR, EN, LC, NT, VU) would be wrong for this example. For CSV input, declare
-it when reading:
-
-```r
-# traits <- read_traits("traits.csv", ordinal_levels = list(
-#   threat_status = c("LC", "NT", "VU", "EN", "CR")))
-```
-
-For a data frame already in memory, pass the same declaration to `impute()`
-(`multi_impute()` and `check_pigauto()` accept it too):
+Give the order yourself. Alphabetical order (CR, EN, LC, NT, VU) would be wrong
+for threat status.
 
 ```r
 result <- impute(traits, tree, ordinal_levels = list(
   threat_status = c("LC", "NT", "VU", "EN", "CR")))
 ```
 
-Constructing an ordered factor yourself is equivalent:
+`read_traits()`, `check_pigauto()` and `multi_impute()` take the same argument.
+A misspelled level stops with an error, so no value is lost silently
+(`check_pigauto()` lists the error in its report instead of stopping).
+
+### Integer-valued continuous measurements and other declared types
+
+Name every trait that needs a declaration in one vector. Without it, a column of
+whole numbers from a CSV file (including 0/1) is read as a count, and a numeric
+0/1 column already in R is read as a measurement.
 
 ```r
-traits$threat_status <- ordered(
-  traits$threat_status,
-  levels = c("LC", "NT", "VU", "EN", "CR")
-)
-result <- impute(traits, tree)
-```
-
-Two mistakes stop with an error rather than guess:
-
-- Declaring the type without the order. `trait_types = c(threat_status =
-  "ordinal")` on a plain text column errors and asks for `ordinal_levels`,
-  because the type label does not say which state is lowest and which is
-  highest.
-- Declaring levels that miss a value found in the data. A misspelled level
-  errors instead of silently turning that value into missing data.
-
-### Integer-valued continuous measurements
-
-An integer column is otherwise read as a count. Declare a measurement stored
-as whole numbers explicitly.
-
-```r
-result <- impute(
-  traits, tree,
-  trait_types = c(body_length_mm = "continuous")
-)
-```
-
-### Proportions and zero-inflated counts
-
-Declare proportions only when their numeric 0–1 scale is semantically a
-proportion. Declare `zi_count` only when zero is a separate process from the
-positive count magnitude.
-
-```r
-result <- impute(
-  traits, tree,
-  trait_types = c(habitat_cover = "proportion", parasite_load = "zi_count")
-)
+result <- impute(traits, tree, trait_types = c(
+  body_length_mm = "continuous",
+  migratory      = "binary",
+  habitat_cover  = "proportion",
+  parasite_load  = "zi_count"
+))
 ```
 
 ### Compositions
 
-Each declared composition is one trait: every row must have all components or
-all components missing, and observed rows must sum to one.
+Name the columns that together make one trait. Each fully observed row must sum
+to 1.
 
 ```r
-result <- impute(
-  traits, tree,
-  multi_proportion_groups = list(diet = c("diet_insect", "diet_fruit", "diet_seed"))
-)
+result <- impute(traits, tree, multi_proportion_groups = list(
+  diet = c("diet_insect", "diet_fruit", "diet_seed")))
 ```
+
+If a row has some components and not others, the observed ones are kept and the
+missing ones share the remainder. A composition stops the other traits in the same
+call from informing each other, so fill compositions in a separate call
+([how compositions affect other traits](https://itchyshin.github.io/pigauto/articles/mixed-types.html#compositions)).
+
+The [mixed-type guide](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
+works through each type.
 
 ### Repeated species observations
 
-`read_traits()` requires unique species names. If your file has several
-measurements for a species, keep one measurement per row and include a species
-ID column that matches the tree tips. Read the file directly, then give the
-ID column name to both the input check and `impute()`:
+If you have several measurements for a species, keep one measurement per row and
+name the species column. Read the file with `read.csv()`, because
+`read_traits()` needs unique species.
 
 ```r
-# Read repeated measurements, with one observation per row
 traits_obs <- read.csv("traits_repeated.csv", stringsAsFactors = FALSE)
-
-# Check that the data frame is ready for use with pigauto
 check_pigauto(traits_obs, tree, species_col = "species")
-
-# Do single imputation
 result <- impute(traits_obs, tree, species_col = "species")
 ```
 
-Read and resolve input errors or relevant warnings before fitting.
+By default the model works with one summary per species, so every gap for the
+same trait in the same species gets the same value. Numeric `se` is `NA` for
+these data, because a species summary cannot tell us the uncertainty of a single
+record. Prediction intervals are still returned.
 
-Each row is one *observation*: one measurement of that species. The
-phylogenetic baseline combines available observations into species summaries,
-using rules that depend on the trait type and baseline route:
+A bird recorded as migratory in 6 of 10 rows may be treated like one recorded in
+all 10. Set `multi_obs_aggregation = "soft"` to keep the 6 out of 10.
 
-- numeric traits (continuous, count, ordinal, proportion): the mean on the
-  encoded scale, after any log, log1p, rank or logit transformation and
-  standardization; this need not equal the raw-data arithmetic mean;
-- binary and categorical traits: the joint threshold and one-versus-rest
-  routes use the most common class by default. Label-propagation fallback
-  routes instead retain within-species class proportions.
+If the rows differ in something you measured, such as test temperature, supply it
+through `covariates`. You also need `gnn = TRUE` for predictions to differ among
+rows of a species. Without the network, covariates are at best averaged within
+species, and they are left out when traits are modelled together. See
+[how repeated rows and covariates are used](https://itchyshin.github.io/pigauto/articles/common-pitfalls.html#repeated-observations-seeds-and-interval-widths).
 
-In the joint routes, taking the most common class can hide real variation:
-a bird recorded as "migratory" in 6 of 10 rows is treated like one recorded
-as "migratory" in all 10. For these routes, set
-`multi_obs_aggregation = "soft"` to retain the 6-out-of-10 proportion as
-partial evidence instead of rounding it to a single class. Label propagation
-already uses observed proportions in its species summaries.
+## Read the result
 
-With the default baseline fit and a single prediction draw, missing cells
-for the same trait and species receive the same species-level prediction.
-To let point predictions reflect each observation's covariates, supply
-per-row covariates (for example, measurement temperature) and use
-`gnn = TRUE`. The network and a separate learned linear covariate term can
-both affect predictions. The calibrated weight controls the network's
-prediction blend, not every covariate contribution.
+- **`completed_data(result)`** is your table with the gaps filled. Measured
+  values and the order of your rows are unchanged. `result$imputed_mask` marks
+  the cells that were missing, for species that are also in the tree.
+- **`result$prediction`** holds the values below. Its rows follow the tree, not
+  your table, so look a species up by name, as in the first example.
+- **`result$prediction$conformal_lower` and `conformal_upper`** are the 95%
+  prediction limits. You get them for measurements, counts, ordered states and
+  proportions. For `zi_count` traits they describe the count when it is not
+  zero, so read them with the probability that it is not zero. There are none
+  for binary, categorical or compositional traits.
+- **`result$prediction$se`** depends on the trait. For measurements, counts and
+  proportions it is a model-based standard deviation. For binary and categorical
+  traits it is an uncertainty score, where 0 means certain. It is not a standard
+  error, so use `result$prediction$probabilities` for those traits. For ordered
+  states `se` can be a placeholder 0, so use the prediction limits instead.
 
-With `gnn = FALSE`, covariate use depends on the baseline route. A selected
-per-column numeric Brownian-motion fit can use covariates averaged within
-species. This can change a species-level prediction when that species has
-no remaining observations of the trait. Joint MVN, threshold-joint and
-one-versus-rest categorical baselines omit covariates; a numeric fallback
-within the same mixed fit may still use them. These baseline routes do not
-use per-row covariates to distinguish observations within a species. Read
-the route-specific warnings and `?fit_baseline` when supplying covariates.
-Stochastic completion draws can differ between rows even without covariates;
-that draw variation is not an observation-specific covariate effect.
+**How far can you trust the 95%?** The limits are *conformal*: their width comes
+from the errors pigauto made on known values it had hidden. The hidden errors
+must represent errors at the predicted cells (the *exchangeability* condition).
+Gaps that fill a whole clade can break this condition. pigauto also uses the
+same hidden values to choose between prediction methods, which weakens the usual
+guarantee. Across 82 simulated prediction scenarios, the limits held 91% to 92%
+of the hidden values on average, depending on the trait type. The lowest
+value was 69.5%, for one trait in a scenario with 100 species, whole groups
+missing and the strongest phylogenetic signal
+([prediction-interval results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results)).
+pigauto warns you when a trait has fewer than 19 hidden values to set the limits
+from, because 95% is then out of reach. To check your own data, hide whole
+species or clades with `cross_validate()`.
 
-### When data and tree species names do not match
+## Which function should I use?
 
-The trait table and the tree usually come from different sources, so the same
-species can be spelled differently in each: `Parus_major` in the tree but
-`Parus major`, a synonym, or a typo in the data. pigauto matches names
-exactly, letter for letter, and only a species whose name appears in **both**
-can be imputed. If some species match, unmatched data rows are retained
-with a warning and their missing values stay missing. If no species match,
-the input check reports an error and imputation stops.
+| Your task | Function |
+|---|---|
+| Read trait and tree files | `read_traits()`, `read_tree()` |
+| Check names, trait types and gaps before fitting | `check_pigauto()` |
+| See where values are missing | `preprocess_traits()`, then `plot_missingness()` |
+| Fill the gaps once, to report or explore values | `impute()`, then `completed_data()` |
+| Score predictions of hidden known values | `evaluate(fit)`, or `pigauto_report(fit)` for an HTML report |
+| Score predictions for whole species or clades | `preprocess_traits()`, then `cross_validate()` with `holdout = "species"` or `"clade"` |
+| Make several completed tables for a regression | `multi_impute()`, then `with_imputations()` and `pool_mi()` |
+| Allow for one incomplete continuous predictor in an `lm`, logistic `glm` or random-intercept `lmer` (experimental; it uses neither the tree nor the pigauto model, and assumes values are missing at random) | `multi_impute_analysis()` |
 
-So before fixing anything by hand, ask the input check which names fall where:
+The [function reference](https://itchyshin.github.io/pigauto/reference/index.html)
+lists everything else.
 
-```r
-check <- check_pigauto(traits, tree)
-check$species$matched    # in both data and tree: modeled, missing values filled
-check$species$data_only  # in the data only: row kept in the output, nothing filled
-check$species$tree_only  # in the tree only: used while fitting, add no output rows
-```
+## Before you analyse filled values
 
-If `data_only` lists species you expected to be imputed, correct their names
-in the trait table to match the tree's tip labels and run the check again.
+A filled value is a prediction. If you fit a regression to one filled table as
+if every value had been measured, your confidence intervals can be too narrow
+and your estimates biased.
 
-## Defaults, and when to change them
+*Multiple imputation* deals with this by making several completed tables, each
+with different plausible values. You fit the same model to each table, then
+combine the estimates with Rubin's rules. Of the tables `multi_impute()` can
+make, only those from *posterior draws* may be combined this way. These are
+values sampled from a Bayesian phylogenetic model, and they carry the
+uncertainty in its parameters. `multi_impute(traits, tree, m = 20, draws_method = "posterior")`
+makes them when
 
-Choose the function for your intended use, then check its assumptions and
-validation limits.
+- every trait is continuous,
+- there is one row per species, with species names as row names, and
+- there are no covariates or compositions.
 
-> **Planning to analyse the imputed data afterwards? Read this first.**
-> Downstream estimates can be biased or overconfident when the imputation
-> model does not suit the analysis or fails to carry its uncertainty forward.
-> In the registered study of regression slopes after posterior imputation,
-> five of eight settings failed the prespecified criteria and three were
-> indeterminate. None passed. These results do not validate that route for
-> downstream inference. The
-> [registered results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)
-> describe the tested settings and criteria.
+Otherwise it stops and tells you why. It stops on the bundled bird table, for
+example, because that table has categories and ordered states. The
+[multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
+runs the whole route on its four measurements (about ten minutes).
 
-| You want | Use | Default? |
-|---|---|---|
-| Filled-in traits | `impute(traits, tree)` | Yes |
-| A lower and upper bound around one imputed value | the conformal bounds in the prediction output, available for continuous, count, ordinal and proportion traits. For zero-inflated counts the bounds describe how large a *nonzero* count would be, and must be read together with the predicted probability that the count is zero | When scores are available for the trait |
-| To fit a linear-Gaussian model using imputed continuous traits | `multi_impute(traits, tree)`, then `with_imputations()` and `pool_mi()` | Under the documented input restrictions, for variables included in the imputation model and analysed on their imputation scale; `"auto"` then selects posterior draws |
-| To fit `lm`, binomial-logit `glm`, or Gaussian random-intercept `lmer` where one predictor has missing values | `multi_impute_analysis()` | No |
+Two other kinds of draw (`draws_method = "conformal"` and `"mc_dropout"`) are
+only for looking at the spread of predictions. In our simulations, slopes pooled
+from conformal draws were pulled towards zero, and their 95% confidence
+intervals contained the true slope in at most 17% of data sets.
+`with_imputations()` refuses both kinds. Setting `n_imputations` in `impute()`
+does not help either, because you still get one table.
 
-**Why only some draws may be combined.** Rubin's rules combine estimates
-and their uncertainty across analyses of the completed datasets. That
-requires imputations that represent uncertainty under a model suitable for
-the analysis. The posterior route samples missing values and model
-parameters under its specified Bayesian phylogenetic model; that alone does
-not establish calibrated inference for a downstream analysis.
+This part of pigauto needs the most care. We tested regression slopes in eight
+simulated settings. None met our criteria: five failed and three were too
+imprecise to judge
+([inference results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)).
+Treat a pooled estimate as exploratory, and check that the sampler converged
+(`mi$posterior$converged`, where `mi` is what `multi_impute()` returns). Your
+regression must also suit the imputation. For example, a trait that was logged
+for imputation should enter the regression as its log. See
+[which imputations can be pooled](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#choose-a-route)
+for all the conditions. If your regression is itself Bayesian (e.g., brms),
+[stack its posterior draws](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#bayesian-models-concatenate-do-not-pool)
+instead of using Rubin's rules.
 
-The `"conformal"` route converts a residual-error quantile into a sampling
-scale, while `"mc_dropout"` uses baseline perturbations and, when enabled,
-neural dropout. These procedures do not supply the joint model and parameter
-uncertainty required by the documented inferential workflow. In the
-phylogenetic regression simulations described in `?multi_impute`, conformal
-draws biased the pooled slope towards zero. This is evidence from those
-settings, not a universal direction or size of bias. `with_imputations()`
-refuses conformal and MC-dropout draws.
+## How pigauto works
 
-**Combining Bayesian analyses.** For suitable imputations and compatible
-analyses, Bayesian fits such as brms and MCMCglmm can be combined by stacking
-posterior draws from the separately fitted datasets, for example with
-`brms::brm_multiple()`. This does not make diagnostic imputations valid for
-inference. See the [multiple-imputation article](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html)
-for conditions and examples using nlme, lme4, glmmTMB, drmTMB, gllvmTMB and
-brms.
+1. Each trait is converted to numbers on a common scale. We call this the
+   *latent* scale. Predictions are converted back to your units and labels at
+   the end.
+2. Some measured values are hidden, so that predictions can be checked against
+   known answers.
+3. A phylogenetic model predicts the gaps. It relies on *phylogenetic signal*,
+   the tendency of close relatives to have similar trait values. When traits can
+   be modelled together, a bird's wing length also informs its mass.
+4. Intervals are set from the errors on the hidden values. The gaps in your table
+   are then filled using all your data.
 
-**Why the neural network is off by default.** pigauto can add a graph
-neural network on top of the phylogenetic baseline (`gnn = TRUE`), and the
-default is off. In the earlier single-observation benchmarks it did not predict held-out values better
-than the baseline and took longer to fit. One later study with repeated
-observations and covariates did find gains in two prespecified scenarios,
-but none in the no-signal control, and a separately fitted GLS had lower
-error in the interactive scenario. Those two studies used different data and
-different comparisons, so together they do not show the network is generally
-better, and the default stays off. See the
-[validation results and their limits](https://itchyshin.github.io/pigauto/articles/validation-results.html#when-does-the-neural-component-add-predictive-value)
-for the repeated-observation study.
+**Should you turn on the neural network?** Usually not at first. With
+`gnn = TRUE`, a graph neural network makes a second prediction for each gap. The
+hidden values then set its weight (the *gate*) for each trait, and the weight can
+be zero. The network is off by default. With one row per species it made
+predictions worse in all ten simulated and bird settings we compared, by about 1% to 23%
+([one row per species](https://itchyshin.github.io/pigauto/articles/validation-results.html#gnn-one-row-per-species)).
+In our short bird example it made almost no difference
+([comparison with and without the network](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#compare-the-baseline-with-the-gnn)),
+and it takes longer. It did help in a
+different set of simulations, with repeated observations and informative
+covariates. There, a separately fitted phylogenetic regression did better in one
+of the two main scenarios, and the network made predictions very slightly worse
+(by 0.2%) when the covariates carried no signal
+([neural network results](https://itchyshin.github.io/pigauto/articles/validation-results.html#when-does-the-neural-component-add-predictive-value)).
+To try it, run `torch::install_torch()` once, then compare both options on the
+same hidden values. You do not need this step for the default model.
 
-## Prediction outputs and uncertainty
-
-- **`completed` is the filled-in table.** It retains measured values and
-  fills only modeled missing cells. Use it for point summaries and
-  exploration. `result$prediction` contains predictions across cells,
-  including observed ones. For an honest prediction check, use
-  `evaluate(result$fit)` or `predict(result$fit, evaluation = TRUE)`;
-  comparing production predictions with their observed inputs is not a
-  held-out test.
-
-- **`se` depends on the trait type.** For continuous, count, ordinal and
-  proportion traits, it is a model-based uncertainty estimate, with
-  back-transformation approximations where needed. For binary and
-  categorical traits it is an uncertainty score, not a Gaussian standard
-  error. Inspect `result$prediction$probabilities` for these class traits;
-  do not calculate their intervals as estimate plus or minus `1.96 * se`.
-
-- **Conformal bounds describe prediction uncertainty under conditions.**
-  Where scores are available, continuous, count, ordinal and proportion
-  traits have lower and upper prediction bounds. Calibration errors must
-  represent errors at the predicted cells, the exchangeability condition
-  behind split conformal prediction. Missing an entire clade can violate
-  this condition when its errors differ from those in the calibration set.
-  Validation data also inform model selection and gate calibration, so the
-  standard split-conformal guarantee does not automatically apply. Wider
-  intervals are not proof of adequate coverage. For zero-inflated counts,
-  bounds describe positive-count magnitude and must be read with the
-  probability of a nonzero count. Compositional (`multi_proportion`) traits
-  have no conformal bounds. See the [interval limitations](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#uncertainty-quantification).
-
-- **One completion does not carry imputation uncertainty into an analysis.**
-  A model that treats filled values as measured ignores their uncertainty
-  and can give biased estimates or intervals that are too narrow. The
-  inferential workflows begin with eligible posterior imputations or
-  `multi_impute_analysis()` in its documented narrow setting. Generating
-  several tables is not enough: the imputation model must also suit the
-  analysis, and the validation limits above still apply.
+The [architecture article](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html)
+gives the equations.
 
 ## Advanced controls
 
-The default journey above is the supported starting point. These controls are
-for an explicit technical workflow and are kept separate from it.
+Start with the defaults. If you need to change how the model is fitted, look at
+these arguments first:
 
 ```r
-# Solver, EM, and refinement controls
 result <- impute(
   traits, tree,
-  joint_solver = "rphylopars",
-  em_iterations = 2L,
-  joint_refine_iter = 1L,
-  conformal_split_val = TRUE
+  predict_method = "exact",       # use the other traits for every prediction, if possible
+  safety_floor = TRUE,            # allow the trait mean as a fallback
+  conformal_split_val = TRUE,     # separate hidden values for weights and intervals
+  calibrate_probabilities = TRUE  # rescale class probabilities
 )
-
-# Prediction route: the default "auto" chooses per trait between the
-# cross-trait "exact" conditional and "per_column"; force one with
-result <- impute(traits, tree, predict_method = "exact")
 ```
 
-See `?impute`, `?fit_baseline`, and the articles for all calibration,
-refinement, and prediction controls.
+See `?impute`, `?fit_baseline` and `?fit_pigauto` for what each one costs.
 
 ## More help
 
-- [Getting started](https://itchyshin.github.io/pigauto/articles/getting-started.html)
-- [Mixed-type traits](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
-- [Multiple imputation and downstream models](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html)
-- [Common pitfalls](https://itchyshin.github.io/pigauto/articles/common-pitfalls.html)
-- [Tree prediction sensitivity](https://itchyshin.github.io/pigauto/articles/tree-uncertainty.html)
+- [Getting started](https://itchyshin.github.io/pigauto/articles/getting-started.html):
+  one missing value, step by step.
+- [Common pitfalls](https://itchyshin.github.io/pigauto/articles/common-pitfalls.html):
+  when the output looks wrong.
+- [Visualisation and missingness](https://itchyshin.github.io/pigauto/articles/visualisation.html):
+  plots of gaps, intervals and scores.
+- [Tree sensitivity](https://itchyshin.github.io/pigauto/articles/tree-uncertainty.html):
+  how predictions change among posterior trees.
+- [Large phylogenies](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html):
+  the experimental Sparse Joint engine. It is a separate preview build and is not
+  part of the releases above, which use the engine we call Classic.
+- [Report a problem](https://github.com/itchyshin/pigauto/issues) on GitHub.
+
+For a small script you can run from start to finish, open
+`system.file("examples", "novice-workflow.R", package = "pigauto")`.
 
 ## Citation
 
-Use `citation("pigauto")` in R to get the current package citation.
+Run `citation("pigauto")` in R for the current citation.
+
+The bird traits come from AVONET (Tobias et al. 2022, *Ecology Letters*). The
+bundled tree is one posterior sample from BirdTree (Jetz et al. 2012, *Nature*),
+included for teaching. For a real analysis, choose your own tree, for example
+from the [BirdTree downloads page](https://birdtree.org/downloads/), and cite
+Jetz et al. (2012) and BirdTree.org.

@@ -209,6 +209,7 @@ test_that("GPU checkpoint reports formatted results only when enabled", {
 })
 
 test_that("device selection prioritizes available backends (mocked routing)", {
+  withr::local_options(pigauto.device = NULL)
   testthat::local_mocked_bindings(
     cuda_is_available = function() TRUE,
     backends_mps_is_available = function() TRUE,
@@ -217,6 +218,7 @@ test_that("device selection prioritizes available backends (mocked routing)", {
 })
 
 test_that("device selection falls back to MPS or CPU (mocked routing)", {
+  withr::local_options(pigauto.device = NULL)
   testthat::local_mocked_bindings(
     cuda_is_available = function() FALSE,
     backends_mps_is_available = function() TRUE,

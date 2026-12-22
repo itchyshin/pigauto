@@ -797,7 +797,8 @@
 # Biased (Geyer 1992) autocovariance via FFT.
 .mip_autocov <- function(x) {
   N <- length(x)
-  M2 <- 2L * stats::nextn(N)
+  # The FFT length times the number of draws can exceed integer range.
+  M2 <- 2 * stats::nextn(N)
   yc <- c(x - mean(x), rep(0, M2 - N))
   f <- stats::fft(yc)
   Re(stats::fft(Conj(f) * f, inverse = TRUE))[seq_len(N)] / (M2 * N)
@@ -1164,6 +1165,9 @@
   }
   ctl <- .mip_resolve_control(control, m)
   if (is.null(ctl$seed) && !is.null(seed)) ctl$seed <- as.integer(seed)
+  # posterior_control$seed seeds the chains with set.seed(); scope it so the
+  # caller's RNG stream is left as it was.
+  if (!is.null(ctl$seed)) withr::local_preserve_seed()
 
   data <- preprocess_traits(traits, tree, species_col = species_col,
                             trait_types = trait_types,

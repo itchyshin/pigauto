@@ -86,7 +86,8 @@ for that species when \code{store_points = TRUE} and the saved
 cache. These live-query paths require the optional \code{rgbif} package.
 
 A cached result can still contain an \code{NA} centroid. That can mean
-pigauto could not match the species name, GBIF returned no records, or
+pigauto could not match the species name (including names GBIF matches
+only to a higher rank, such as a genus), GBIF returned no records, or
 all records were excluded by pigauto's filters. Older cache entries may
 also reflect failed requests, including incomplete non-\code{NA} centroids
 or points when a later occurrence page failed. Set
