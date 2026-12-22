@@ -80,14 +80,14 @@ Every prediction is
 where `r_cal` is a **per-latent-column gate** (vector of length `p_latent`) that is:
 
 1. **Learned** during training as `sigmoid(res_raw) * gate_cap` with an L2 penalty `lambda_gate` pushing it toward zero.
-2. **Re-calibrated** on the validation set after training via grid search per trait (`fit_pigauto.R`, look for the v4 calibration block). For discrete traits the calibration uses 0-1 loss with an absolute cell floor (min 2 cells on half A, 1 on half B) and a split-validation cross-check to prevent the GNN from degrading baseline accuracy.
+2. **Re-calibrated** on the validation set after training via grid search per trait (`fit_pigauto.R`; see the `gate_method` argument, default `"cv_folds"`). For discrete traits the calibration uses 0-1 loss with an absolute cell floor (min 2 cells on half A, 1 on half B) and a split-validation cross-check to prevent the GNN from degrading baseline accuracy.
 3. Enforced so that `r_cal = 0` is always a valid fallback. When the baseline is already optimal the calibrated gate closes and the GNN becomes a no-op. **Do not remove this safety without understanding why it exists** — without it the GNN degrades discrete accuracy on high-phylo-signal data.
 
 ### The model (`R/model_residual_dae.R`)
 
 `ResidualPhyloDAE` is an internal `torch::nn_module`. The "Residual" in the class name refers to the ResNet-style skip connections inside the GNN layers, not to a statistical residual.
 
-- **Input**: `x` (`n_obs × p_latent` with corrupted cells replaced by a learnable mask token), `coords` (`n_species × k_eigen` spectral features from the Laplacian), `covs` (`n_obs × cov_dim` — currently baseline mean + NA-mask indicator; no user covariates yet), `adj` (`n_species × n_species` symmetric-normalised Gaussian kernel).
+- **Input**: `x` (`n_obs × p_latent` with corrupted cells replaced by a learnable mask token), `coords` (`n_species × k_eigen` spectral features from the Laplacian), `covs` (`n_obs × cov_dim` — baseline mean + NA-mask indicator, plus any user covariates; see the observation-level refinement section below), `adj` (`n_species × n_species` symmetric-normalised Gaussian kernel).
 - **Encoder**: 2 linear layers + ReLU + dropout, concatenating `x`, `coords`, `covs`.
 - **Message passing**: `n_gnn_layers` (default 2) graph layers. `use_attention = TRUE` (default) uses scaled dot-product attention with a learnable log-adjacency bias, so the model starts close to the phylogenetic prior and learns deviations. Each layer has its own learnable alpha gate, LayerNorm, and ResNet-style skip connection.
 - **Decoder**: 2 linear layers → `delta` (`n_obs × p_latent`). Note: `delta` is a full per-cell prediction, not `y - baseline`.
@@ -159,7 +159,7 @@ When `preprocess_traits(traits, tree, species_col = "species")` is used, `data$X
 
 **Observation-level refinement** (v0.6.0+): when `covariates` are supplied in multi-obs mode, the model creates an `obs_refine` MLP (`nn_sequential(linear(hidden + n_user_cov, hidden), relu, linear(hidden, hidden))`) that re-injects user covariates after the species-level broadcast via a residual connection: `h = h + obs_refine(cat(h, user_covs))`. This allows different observations of the same species to receive different predictions based on their covariate context (e.g., CTmax at 20°C vs 30°C acclimation). The refinement is controlled by `n_user_cov` in model_config; when 0, no refinement MLP is created. The bundled `ctmax_sim` dataset + `tree300` exercises this code path. Benchmark: `script/bench_multi_obs.R`.
 
-### Liability encoding (Phase 1 of Level C — unreleased / v0.8.0-alpha)
+### Liability encoding (Phase 1 of Level C — shipped; first written for v0.8.0-alpha)
 
 `R/liability.R` formalises the liability interpretation of each trait type
 as the foundation for a future joint multivariate-BM baseline. Continuous
@@ -175,8 +175,9 @@ of a liability given an observation. One non-obvious detail: for `ordinal`,
 before recovering the integer class index. Do not bypass this step when
 calling `estep_liability_ordinal()` directly.
 
-Nothing in `fit_baseline()` / `fit_pigauto()` consumes this module yet —
-Phase 2 will wire the joint multivariate-BM baseline on top.
+`fit_baseline()` now consumes this module through the threshold-joint and
+OVR categorical paths (`R/joint_threshold_baseline.R`, `R/fit_baseline.R`);
+`R/phylo_signal.R` uses it too.
 
 ### Joint multivariate baseline (Phase 2 of Level C — v0.8.0-alpha)
 
@@ -197,7 +198,7 @@ now closes onto a strictly better floor. Dispatch lives in
 Bench: `script/bench_joint_baseline.R` shows 33.7% RMSE lift on correlated
 simulated BM data.
 
-### Binary via threshold-joint baseline (Phase 3 of Level C — unreleased / v0.8.0-alpha)
+### Binary via threshold-joint baseline (Phase 3 of Level C — shipped; first written for v0.8.0-alpha)
 
 `R/joint_threshold_baseline.R` extends the joint MVN baseline to binary
 traits. Pipeline:
@@ -228,10 +229,11 @@ Nothing in `fit_pigauto()` / GNN changed: the baseline's `mu` for
 binary cols is still logit-scale, so BCE and gate math are transparent.
 
 The plug-in prior `N(0, 1)` is a standard first-iteration choice for
-threshold models; Phase 6 EM will replace this with an iterated,
-Σ-aware prior.
+threshold models and remains the default (`em_iterations = 0L` in
+`impute()`). Setting `em_iterations >= 2L` iterates the liability prior;
+see `?impute` for what the iterated prior uses.
 
-### Categorical via OVR K-fits (Phase 6 of Level C — unreleased / v0.8.0-alpha)
+### Categorical via OVR K-fits (Phase 6 of Level C — shipped; first written for v0.8.0-alpha)
 
 `R/ovr_categorical.R` is the stable categorical path. For each K-class
 categorical trait, pigauto runs K independent `fit_joint_threshold_baseline()`
@@ -267,7 +269,7 @@ this is still fast relative to GNN training. For larger K consider LP.
 The `include_categorical` / `cat_encoding` arguments from Phase 4 are
 retired — OVR K-fits is the one path and there is no knob.
 
-### Multi-obs support in Level-C baselines (Phase 10 — unreleased / v0.9.0-alpha)
+### Multi-obs support in Level-C baselines (Phase 10 — shipped in v0.9.0)
 
 As of Phase 10, the joint MVN (Phase 2), threshold-joint (Phase 3),
 and OVR categorical (Phase 6) paths all accept multi-obs input via
@@ -403,8 +405,8 @@ After the training loop:
 ## Repository layout
 
 - `R/` — package source. Everything with an `@export` tag is user-facing.
-- `tests/testthat/` — testthat 3rd edition, 558 tests total. One test file per broad area: preprocess, graph, masking, fit-predict, mixed-types, multi-impute, multi-proportion, new-features.
-- `BACE/` — a **separate, self-contained R package** (Bayesian phylogenetic imputation via MCMCglmm) kept in-tree as a reference implementation and comparison baseline. It has its own `R/`, `tests/`, `vignettes/`, and `DESCRIPTION`. `Grep` and `Glob` results for generic terms (`impute`, `phylo`, `trait`) will include BACE files — always check the path prefix. BACE is comparator-only: pigauto has no installed bridge, `Suggests` dependency, export, or help page for it. `^BACE$` is in `.Rbuildignore`, and BACE's own tests are not part of pigauto's test suite. Do not modify BACE as part of pigauto work.
+- `tests/testthat/` — testthat 3rd edition. On 21 December 2026 there were 1,224 `test_that()` blocks in 143 `test-*.R` files (count them with `grep -rho 'test_that(' tests/testthat | wc -l` before quoting a number). The oldest files cover one broad area each (preprocess, graph, masking, fit-predict, mixed-types, multi-impute, multi-proportion, new-features); newer files are named after the behaviour or issue they pin.
+- `BACE/` — a **separate, self-contained R package** (Bayesian phylogenetic imputation via MCMCglmm) used as a reference implementation and comparison baseline. It is **not tracked in this repository**: `.gitignore` lists `BACE/`, so it exists only as a local copy in some checkouts (the primary author's) and is absent from a fresh clone or worktree. Where it is present it has its own `R/`, `tests/`, `vignettes/`, and `DESCRIPTION`, and `Grep` and `Glob` results for generic terms (`impute`, `phylo`, `trait`) will include BACE files — always check the path prefix. BACE is comparator-only: pigauto has no installed bridge, `Suggests` dependency, export, or help page for it. `^BACE$` is in `.Rbuildignore`, and BACE's own tests are not part of pigauto's test suite. Do not modify BACE as part of pigauto work.
 - `script/`: benchmark drivers, logs, and HTML/RDS outputs. Ignored by `R CMD build`. Key entries: `validate_avonet_full.{R,log,md,rds}` (full-scale validation), `bench_scaling_v031.{R,log,rds}` (scaling benchmark), `bench_avonet_missingness.{R,rds,md}` + `make_avonet_missingness_html.R` (missingness sweep), and the per-type benchmark suite: `bench_{continuous,binary,ordinal,count,categorical,proportion,zi_count,multi_proportion,missingness_mechanism}.R` (drivers) + `make_bench_*_html.R` (HTML generators). Historical generated pages were removed from `pkgdown/assets/dev/` for 0.11.0 and preserved under `dev/archive/cran-011-public-pages/` with a hash manifest; do not rerun a generator into the public asset directory without a new source and claim review. Anything named `bench_v2.*`, `bench_v3.*`, `bench_v4.*`, or `benchmark_*` is a stale snapshot from earlier phases.
 - `dev/` — scratch experiments. Ignored by `R CMD build`.
 - `avonet/`, `data/`, `data-raw/` — the bundled AVONET 300-species dataset and its build scripts.
@@ -454,7 +456,7 @@ Categorical: `1 - max(p_k)` — margin from certainty (0 = certain, (K-1)/K = ma
 
 ### `.Rbuildignore` is wide
 
-`BACE/`, `script/`, `dev/`, `useful/`, `avonet/`, `checkpoints*`, `data-raw/`, `NEWS.md`, and a few others are excluded from the built package. New files placed in those directories will not ship. If you need something in the installed package, put it in `R/`, `inst/`, `data/`, `man/`, `vignettes/`, or `tests/`.
+`BACE/`, `script/`, `dev/`, `useful/`, `avonet/`, `checkpoints*`, `data-raw/`, and a few others are excluded from the built package. New files placed in those directories will not ship. If you need something in the installed package, put it in `R/`, `inst/`, `data/`, `man/`, `vignettes/`, or `tests/`.
 
 ### `k_eigen = "auto"` scales with tree size
 
