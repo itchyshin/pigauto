@@ -66,3 +66,17 @@ The full test would need about 1,640 processor hours at these speeds, not 910: a
 on 200 cores.
 
 The trial does not tell us whether pooled slopes are reliable. Twenty datasets per setting are far too few.
+
+## Added later the same day: mice on the same datasets
+
+mice 3.19.0 filled the 1,169 datasets of step 2 (50 tables, 10 iterations), and every table got the same
+regression and pooling as pigauto's. No dataset of the full test was used. Numbers: `mice_summary.csv` and
+`mice_results.csv.gz`; script: `script/pooled_slope/compare_mice.R`. With lambda estimated:
+
+- mice without the tree (its default method, or Bayesian regression): slopes 11% to 17% too small, coverage 27%
+  to 70%.
+- mice with the first ten tree eigenvectors: 6% to 12% too small, coverage 41% to 89%.
+- pigauto: at most 1.6% too small, coverage 94% to 97%.
+
+The mean estimated lambda was 0.40 to 0.50 after mice without the tree, and 0.89 to 1.00 after pigauto. The
+data come from pigauto's own model, with only two traits, so this is not a general ranking.

@@ -571,6 +571,38 @@ What should you do? If you fit a phylogenetic regression, estimate lambda (e.g.,
 `ape::corPagel()`) unless you have a good reason to fix it at 1. We checked this with no
 values missing. It does not make a pooled slope safe to rely on.
 
+### What if mice fills the gaps? {#slopes-with-mice}
+
+[mice](https://amices.org/mice/) is the best-known R package for multiple imputation, but it
+treats rows as unrelated unless you tell it otherwise. Does that matter for species? In December
+2026 we filled the same simulated tables with both packages. Each table had two continuous traits
+with 30% gaps in both, at random. We made 50 filled tables per data set, fitted the same regression
+with lambda estimated, and pooled the slopes. The true slope is 0.7.
+
+| Species | True lambda | Data sets | mice, default | mice, with tree variables | pigauto, posterior draws |
+|--:|--:|--:|--:|--:|--:|
+| 300 | 0.9 | 302 | -12.3% (65%) | -6.3% (89%) | -1.2% (97%) |
+| 300 | 1 | 304 | -15.7% (58%) | -9.1% (80%) | -1.6% (95%) |
+| 1,000 | 0.9 | 275 | -12.8% (41%) | -7.8% (64%) | +0.1% (94%) |
+| 1,000 | 1 | 288 | -16.7% (27%) | -11.9% (41%) | -0.5% (95%) |
+
+The first number is the error of the average slope. The number in brackets is how often the 95%
+interval contained the true slope. For comparison,
+[the mice book](https://stefvanbuuren.name/fimd/sec-evaluation.html) asks for an error below 5% and
+calls a coverage below 90% poor. "Tree variables" are the first ten eigenvectors of the tree's
+correlation matrix, which we gave to mice as extra predictors.
+
+mice did what it says it does. We think its slopes were too small because its filled values did
+not resemble those of close relatives. If your rows are species and the signal is strong, use the
+tree when you fill the gaps.
+
+This is not a general ranking. The data suit pigauto, because we simulated them from the model that it
+fits, and mice had only one other trait to learn from. We have not compared the packages with a weak signal,
+with many traits, or with categories, where mice may do better. The data come from
+[the bias study](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-12-22-pooled-slope/results.md),
+and the script is
+[`compare_mice.R`](https://github.com/itchyshin/pigauto/blob/main/script/pooled_slope/compare_mice.R).
+
 ## Records and software checks
 
 <details id="software-checks">

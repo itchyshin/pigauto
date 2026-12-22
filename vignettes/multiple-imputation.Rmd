@@ -186,6 +186,31 @@ the [`multi_impute()` reference](../reference/multi_impute.html)).
 `mi$datasets` now holds 20 completed tables. The measured values are the same in all of
 them; only the gaps differ.
 
+### Look at the filled values {#look-at-the-filled-values}
+
+A sampler can converge and still fill in values that make no sense, so look at them. Here we
+draw the measured masses as a thick line and the filled masses of each table as thin dashed
+lines. (We borrowed this check from **mice**, the best-known R package for multiple imputation.
+[Its book](https://stefvanbuuren.name/fimd/sec-diagnostics.html) shows other plots.)
+
+```{r look}
+gap <- mi$imputed_mask[, "Mass"]
+plot(density(log(traits$Mass[!gap])), lwd = 3, main = "", xlab = "log body mass")
+for (d in mi$datasets) lines(density(log(d$Mass[gap])), lty = 2)
+```
+
+The lines need not match. If mass is missing mostly for small birds, the filled values should be
+smaller. Ask instead: can you explain the difference? Values that no bird could have are a
+warning.
+
+### How many tables? {#how-many-tables}
+
+A simple rule is one table for each per cent of species with a gap
+([White et al. 2011](https://doi.org/10.1002/sim.4067); see also
+[the chapter in the mice book](https://stefvanbuuren.name/fimd/sec-howmany.html)). Here 32% of
+the birds have a gap, so about 30 tables would be better than our 20 for a final analysis. More
+tables cost little, because all of them come from the same fit.
+
 ## Fit and pool {#fit-and-pool}
 
 Now we can ask how wing length scales with body mass. We fit the regression to every
@@ -719,6 +744,17 @@ Nakagawa S, Freckleton RP (2008). Missing inaction: the dangers of ignoring
 missing data. *Trends in Ecology and Evolution* 23: 592-596.
 
 Rubin DB (1987). *Multiple Imputation for Nonresponse in Surveys*. Wiley.
+
+van Buuren S (2018). *Flexible Imputation of Missing Data*, 2nd edition. Chapman and
+Hall/CRC. [Free online](https://stefvanbuuren.name/fimd/).
+
+van Buuren S, Groothuis-Oudshoorn K (2011). mice: Multivariate imputation by chained
+equations in R. *Journal of Statistical Software* 45(3): 1-67.
+[doi:10.18637/jss.v045.i03](https://doi.org/10.18637/jss.v045.i03)
+
+White IR, Royston P, Wood AM (2011). Multiple imputation using chained equations: issues and
+guidance for practice. *Statistics in Medicine* 30: 377-399.
+[doi:10.1002/sim.4067](https://doi.org/10.1002/sim.4067)
 
 Zhou X, Reiter JP (2010). A note on Bayesian inference after multiple
 imputation. *The American Statistician* 64: 159-163.

@@ -348,7 +348,8 @@ Other jobs take longer:
 
 Other R packages also fill gaps, and one of them may suit you better. This table compares
 **features**, taken from the public documents of each package on 21 December 2026. We
-have not compared accuracy.
+have not compared accuracy, except for
+[one test of regression slopes against mice](validation-results.html#slopes-with-mice).
 
 ::: {.table-responsive}
 
@@ -374,7 +375,9 @@ What the others do better:
   ([its README](https://github.com/daniel1noble/BACE#readme)).
 - **mice** is the long-established choice for multiple imputation. It needs no tree and works
   with almost any regression, so start there if your rows are not species
-  ([its paper](https://doi.org/10.18637/jss.v045.i03)).
+  ([its paper](https://doi.org/10.18637/jss.v045.i03), [its website](https://amices.org/mice/)).
+  Its author's free book, [Flexible Imputation of Missing Data](https://stefvanbuuren.name/fimd/),
+  is a good introduction to multiple imputation, whichever package you use.
 
 pigauto fits best when you have a tree and a table of mixed traits, above all if some are
 proportions, compositions or counts with many zeros. (The maintainer of pigauto
