@@ -113,3 +113,23 @@ The same search over all documents found one more case of the first fault.
 
 No R code changed. Eleven style records were renewed by an assessor who did not write the changes. It
 read the changed passages, not the whole pages. The author has still not judged the voice.
+
+## Addendum, 22 December: the parts nobody had run
+
+Four agents then ran what earlier rounds had listed as not checked: the own-data blocks with awkward
+inputs, the neural-network examples, the large-tree pages and the help pages. A fifth tried to refute
+their findings. Of 24, 23 held.
+
+- A blank cell in a text column of a CSV is read as a class of its own, so those gaps were counted as measured
+  and never filled. The pages now say how to read such a file.
+- "The network made predictions worse with one row per species" was too general. It holds without covariates. In
+  the October campaign, with covariates that mattered, the network had the lower error in 17 of 18
+  comparisons, because the default leaves covariates out when it fills several numeric traits together. The figures were recomputed
+  three times from the stored summary. The advice is still to try one trait at a time first.
+- A covariate table without row names is matched by position, without a warning. The page now says so.
+- Tables read with readr or readxl lose their row names, and species missing from the tree make the
+  pooled tree regression fail. Both now have a line of code.
+
+The matching code and help-page changes are on the user-surface branch. An independent review of that code found
+seven problems, one of which would have stopped `impute()` on accented text, and all were fixed
+before the push. Twelve style records were renewed from the changed passages, not whole pages.

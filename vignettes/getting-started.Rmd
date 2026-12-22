@@ -179,7 +179,9 @@ hide many known values, in the same pattern as your real gaps, and compare (see
 ## Use your own data
 
 Your table needs one row per species, the tree's tip labels as species names,
-and `NA` for each missing measurement. In the code below, replace the file
+and `NA` for each missing measurement. If the missing cells in your CSV are blank, use
+`read_traits(read.csv("traits.csv", na.strings = c("", "NA")))` in the code below. Otherwise a blank
+in a text column is read as a class of its own and never filled. Then replace the file
 names with your CSV and Newick files (Newick is the usual text format for
 trees). The CSV needs a `species` column.
 

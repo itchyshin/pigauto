@@ -36,7 +36,7 @@ heat tolerance. For each we give the data, the sample size and the version teste
 <dd class="col-md-8">Not always. Average coverage was about 91% to 92%. It was 96.5% with 1,000 species and gaps scattered at random, but 81.5% with 100 species and whole groups missing. See <a href="#prediction-interval-results">Prediction interval results</a>.</dd>
 
 <dt class="col-md-4">Did the optional GNN improve prediction?</dt>
-<dd class="col-md-8">Not with one row per species: predictions were worse in all ten settings we compared. Yes, when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
+<dd class="col-md-8">Not with one row per species and no covariates: predictions were worse in all ten settings we compared. Yes, when covariates mattered and the default had to leave them out, and when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
 
 <dt class="col-md-4">Can I trust a regression fitted to the filled data?</dt>
 <dd class="col-md-8">We have not been able to show that you can. None of the 44 results met all our criteria: 12 failed and 32 were undecided. See <a href="#inferential-results">Inferential results</a>.</dd>
@@ -228,11 +228,11 @@ have been the missing one). Shared ancestry and clustered gaps can break this.
 ## When does the neural component add predictive value?
 
 pigauto can combine its phylogenetic baseline with a graph neural network (GNN). The
-weight on the GNN is called the gate. With one row per species, the GNN made
+weight on the GNN is called the gate. With one row per species and no covariates, the GNN made
 predictions worse, but with several measurements per species and environmental
 covariates for each measurement, it helped.
 
-### One row per species: the GNN did not help {#gnn-one-row-per-species}
+### One row per species: the GNN did not help without covariates {#gnn-one-row-per-species}
 
 We ran the same analysis with the GNN on and off, on three kinds of simulated trait table
 and on the bundled bird data. We hid 30% of the values at random, and used 20 datasets or
@@ -265,9 +265,17 @@ on version 0.11.0.9000, without covariates or repeated measurements, and the
 [full record](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-10-02-campaign-gnn-rerun.md)
 gives the design and the standard errors.
 
+What about covariates? In the main campaign, we simulated three numeric traits for 300 species, with one row per
+species, in 12 settings (100 datasets each). In nine of them the covariates affected the traits, through straight
+lines or curves, which gives 18 comparisons. The GNN with covariates had a lower error than the
+default in 17 of the 18 (from 3% higher to 20% lower). The default leaves covariates out when it fills several
+numeric traits together, so this comparison does not show that you need a GNN. Try
+[one trait at a time with the covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) first. In the three
+settings where the covariates had no effect, the GNN was about 3% worse.
+
 ### Repeated measurements with covariates: the simulated data
 
-In the test above, each species had one row and there were no covariates. Does the GNN do better
+In the ten-setting test above, each species had one row and there were no covariates. Does the GNN do better
 when it has repeated measurements and covariates to learn from? To find out, we simulated 500
 datasets for each of five scenarios with version 0.11.0. Each had 500 species, about five
 observations per species and ten covariates, with a species effect that evolved by Brownian
@@ -380,7 +388,8 @@ have a measurement and the baseline for species that have none.
 
 Within species, the GNN average cut the error by 0.60 °C. This is worth having for
 heat tolerance, and we would use it when the extra computing time is acceptable. For
-unmeasured species the gain was only 0.07 °C, so start with the baseline.
+unmeasured species the gain was smaller (0.07 °C over all 339 rows, and 0.22 °C on the same 52 rows),
+and one of the three single fits was worse than the baseline, so start with the baseline.
 
 <details id="why-average-three-fits">
 <summary>Why average three fits, and how long did they take?</summary>

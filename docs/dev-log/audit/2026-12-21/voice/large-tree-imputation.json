@@ -1,18 +1,18 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "e46251b8157dba54189562625e1b2f4942f1a9e154a3fcaaee519f753baaff76",
+  "draft_sha256": "74457e4f291801543bbd3b1f5c6e41cc6554066d91fcc730160e03353e40e4c4",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (claude-opus-5-6), who did not write or revise this page",
-  "method": "Whole-page reading against a voice model built from tutorials he wrote and the general voice guide; sentence-by-sentence comparison of changes with the committed version; mechanical comparison of numbers, links, anchors and code; page rebuilt; selected claims checked against package code and stored results. Small factual restorations were made only where the facts reason says so.",
+  "reviewer": "Claude (claude-opus-5-6), who did not write or revise this page (earlier whole-page reading). Reassessed by another Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before, and the changed claims were checked against code, stored results or small runs where the facts reason says so. The earlier whole-page reading used this method: Whole-page reading against a voice model built from tutorials he wrote and the general voice guide; sentence-by-sentence comparison of changes with the committed version; mechanical comparison of numbers, links, anchors and code; page rebuilt; selected claims checked against package code and stored results. Small factual restorations were made only where the facts reason says so.",
   "genre": "Package article: practical tutorial with worked examples and limits",
-  "coverage": "Whole page, including tables, captions and collapsed sections; code was read but not scored for style",
+  "coverage": "Reassessment: every changed passage, with the whole section on adding a binary trait. The rest of the page was not read again. Earlier reading: whole page, including tables, captions and collapsed sections; code was read but not scored for style",
   "score": 2,
   "style_status": "scored",
-  "score_reason": "Mostly natural: each step has a reason, output is read at once in its own units, asides sit in brackets and failure of the intervals is stated in bold. Small marks of documentation remain (bold status lines, a closing menu, many collapsed sections). Sounds like him: mostly.",
+  "score_reason": "Mostly natural: each step has a reason, output is read at once in its own units, asides sit in brackets and failure of the intervals is stated in bold. Small marks of documentation remain (bold status lines, a closing menu, many collapsed sections). Sounds like him: mostly. Reassessment: The new paragraph is correct and beside its step, but its middle sentence is long and reads as reference text. One paragraph does not move the score. Score kept.",
   "confidence": "medium",
-  "confidence_reason": "One reader's editorial judgment. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice.",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. One reader's editorial judgment. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice. Afterwards, the wording problems named in this record were repaired with the reassessor's own replacements, applied word for word by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
   "examples": [
     {
       "location": "Check a 95% interval",
@@ -31,22 +31,22 @@
       "quote": "In our first table both traits were continuous."
     },
     {
-      "location": "When the intervals fail",
-      "cue": "However, it does not solve the problem of an",
-      "impact": "The figure in brackets is for the usual model, so the reader has to infer the link to the second model",
-      "repair": "Optional: say that neither model solved it, as the evidence page does",
-      "line": 482,
-      "quote": "However, it does not solve the problem of an"
+      "location": "Add a binary trait, last paragraph but one",
+      "cue": "Two outcomes and their conditions in one long sentence",
+      "impact": "Accurate, but the reader must hold four conditions at once",
+      "repair": "Repaired after this reassessment. The earlier wording was: Otherwise Sparse Joint treats the column as continuous if R stores it as decimal numbers, and stops with",
+      "line": 545,
+      "quote": "R stores it as decimal numbers. It stops with"
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "unknown",
   "science_gate_reason": "The regular-package example was rerun and gives the stated errors. The preview-build examples and the long timing runs were not rerun in this review. The limit for unmeasured, unusual clades is prominent.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Every changed sentence was compared with the committed version. One wording was restored: the version number fails to tell the two preview builds apart, not every build. No other number, limit, link or anchor changed.",
+  "facts_gate_reason": "Latest reassessment: The three cases (decimal numbers read as continuous, whole numbers refused, either accepted once declared) match the source code of the Sparse Joint preview build linked on the page. The code was read, not run. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version. One wording was restored: the version number fails to tell the two preview builds apart, not every build. No other number, limit, link or anchor changed.",
   "references_gate": "not_applicable",
   "references_gate_reason": "No bibliography; the page links to project records only.",
   "date": "2026-12-22",
-  "calibration_status": "Calibration set not opened. The voice model and voice guide were read first. Earlier scores for this page were not consulted.",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Calibration set not opened. The voice model and voice guide were read first. Earlier scores for this page were not consulted.",
   "interpretation": "perceived_style_not_authorship"
 }

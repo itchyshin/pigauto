@@ -83,6 +83,9 @@ Pool your fits only if all of the following hold.
   declare those as `"continuous"`.
 - There is one row per species, and no `covariates`. You can
   add a complete continuous covariate as another trait column.
+- Every species in the table is in the tree. pigauto does not fill the others, and the tree regression
+  below then fails for every completed table. Take them out before you impute, with
+  `traits <- traits[rownames(traits) %in% tree300$tip.label, ]` (with your own tree in place of `tree300`).
 - Each trait has at least two measured values, and the table has at least one gap.
 - Your analysis uses only traits that were in the imputed table, including the
   outcome, and it is linear in them on the scale used for imputation. Squared

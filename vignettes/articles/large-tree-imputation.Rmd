@@ -541,8 +541,11 @@ there, and it is better to use the probability when you can. The `predictive_sd`
 describes that same uncertainty and is not a standard error, so we should not build an interval
 from it.
 
-If your binary trait is stored as numeric 0 and 1, pigauto treats it as continuous unless you
-declare it with `trait_types = c(state = "binary")`.
+If your binary trait is stored as 0 and 1, declare it with `trait_types = c(state = "binary")`.
+Otherwise Sparse Joint treats the column as continuous if R stores it as decimal numbers. It stops with
+an error if R stores it as whole numbers (integers), as it does for 0 and 1 read from a CSV file. A
+continuous trait recorded only in whole numbers gives the same error, so declare it too, for example
+`trait_types = c(temperature = "continuous")`.
 
 To scale up, we change `n` to `100000L` and run the same code. The simulated data are new, so the
 answers change (the first row is now `t60908`, with a size of 0.93 and an interval from 0.13 to

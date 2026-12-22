@@ -17,7 +17,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 pigauto can add a graph neural network (GNN) to its predictions. Should you turn it on? For a table
-with one row per species, probably not: it made predictions worse in all ten settings we tried. It did help
+with one row per species and no covariates, probably not: it made predictions worse in all ten settings we tried. It did help
 with several rows per species and covariates that mattered, so we show here how to test it on your own data
 and how to read the output.
 
@@ -31,7 +31,8 @@ It depends mainly on how many rows you have for each species and on whether your
 
 | Your table | What we found | Our advice |
 |---|---|---|
-| One row per species | Worse in all ten settings, and much slower | Leave it off |
+| One row per species, no covariates | Worse in all ten settings, and much slower | Leave it off |
+| One row per species, several numeric traits, and covariates that matter | Error was lower than with the default in 17 of 18 simulated comparisons (from 3% higher to 20% lower), because the default leaves covariates out of such tables | First [fill one trait at a time](https://itchyshin.github.io/pigauto/articles/covariates.html) with the covariates and the network off, then compare |
 | Several rows per species, and covariates (e.g., temperature) that matter | Error fell by 17% to 25% in simulations, and by 24% in one real dataset | Try it, and compare it with a regression |
 | Several rows per species, and covariates that do not matter | Error rose slightly (0.2%) | Leave it off |
 
@@ -62,7 +63,7 @@ ggplot2::ggplot(settings, ggplot2::aes(extra, label)) +
                  plot.background = ggplot2::element_rect(fill = "white", colour = NA))
 ```
 
-*Figure 1. With one row per species, every setting was worse with the network on. Error is the root mean
+*Figure 1. With one row per species and no covariates, every setting was worse with the network on. Error is the root mean
 squared error (RMSE) of the continuous traits. We hid 30% of the values at random, 20 times per setting. In the
 Brownian motion data, traits drift freely along the tree. In the Ornstein-Uhlenbeck data, they are also pulled back
 towards an average. "Weak signal" means that relatives resembled each other only a little.*
@@ -78,7 +79,7 @@ still in some of them (error 0.60, against 0.91 for pigauto with the network). S
 [the covariate results](validation-results.html#repeated-measurements-with-covariates-the-simulated-data).
 
 The real dataset is the heat tolerance of amphibians. For species with other measurements, the average of three
-network fits cut the error from 2.50 to 1.91 °C (52 hidden values). For species with no measurements it gained only 0.07 °C. See
+network fits cut the error from 2.50 to 1.91 °C (52 hidden values). For species with no measurements the gain was smaller: 0.07 °C over all 339 hidden values, and 0.22 °C on the same 52. See
 [the amphibian comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax).
 
 ## How pigauto fills one gap

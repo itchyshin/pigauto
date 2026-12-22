@@ -123,7 +123,9 @@ to you, check each class separately, as shown in
 ## Use your own data
 
 Your table needs one species in each row, `NA` for each missing value, and the
-same species names as the tree. `read_traits()` moves the species column into the
+same species names as the tree. If the missing cells in your CSV file are blank, read it with
+`read_traits(read.csv("traits.csv", na.strings = c("", "NA")))`. Otherwise a blank in a text
+column counts as a class of its own and is not filled. `read_traits()` moves the species column into the
 row names, and `read_tree()` reads Newick and NEXUS files. The tree needs branch
 lengths, but polytomies are fine and it does not have to be rooted (except for
 `cross_validate(holdout = "clade")` and `trait_signal()`). `check_pigauto()` tells
@@ -137,7 +139,9 @@ result <- impute(traits, tree)
 ```
 
 If your table is already in R and the species names sit in a column, move them
-into the row names first. The bundled table needs this step too:
+into the row names first. If you read the table with readr or readxl, run
+`traits <- as.data.frame(traits)` before this step, because a tibble does not keep row names.
+The bundled table needs this step too:
 
 ```r
 traits <- avonet300
@@ -372,7 +376,7 @@ instead of using Rubin's rules.
 Usually not at first. With `gnn = TRUE`, a graph neural network makes a second
 prediction for each gap, and the hidden values then set its weight (the *gate*) for
 each trait (the weight can be zero). The network is off by default because, with one
-row per species, it made predictions worse in all ten simulated and bird settings we
+row per species and no covariates, it made predictions worse in all ten simulated and bird settings we
 compared, by about 1% to 23%
 ([one row per species](https://itchyshin.github.io/pigauto/articles/validation-results.html#gnn-one-row-per-species)).
 In our bird example it was also worse, in all five sets of 60 hidden masses

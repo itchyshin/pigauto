@@ -336,7 +336,9 @@ the block above.
 
 ## Use your own data
 
-Keep the species column, one row per measurement, and `NA` for each missing value. Every
+Keep the species column, one row per measurement, and `NA` for each missing value. If the missing
+cells in your file are blank, use `read.csv("measurements.csv", na.strings = c("", "NA"))` in the code
+below. Otherwise a blank in a text column is read as a class of its own and never filled. Every
 covariate must be complete. Replace the file names and the column name `trait` with your own.
 
 ```{r own-data, eval=FALSE, purl=FALSE}
