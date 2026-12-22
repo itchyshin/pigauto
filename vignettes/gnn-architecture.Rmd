@@ -54,9 +54,9 @@ ggplot2::ggplot(settings, ggplot2::aes(extra, label)) +
   ggplot2::geom_text(ggplot2::aes(label = paste0("+", extra, "%")), hjust = -0.3, size = 4.6) +
   ggplot2::annotate("text", x = 0.6, y = 10.75, label = "Same error as without the network",
                     hjust = 0, size = 4.6, colour = "#5F6368") +
-  ggplot2::scale_x_continuous(limits = c(0, 27), breaks = c(0, 10, 20)) +
+  ggplot2::scale_x_continuous(limits = c(0, 30), breaks = c(0, 10, 20)) +
   ggplot2::scale_y_discrete(expand = ggplot2::expansion(add = c(0.6, 1.2))) +
-  ggplot2::labs(x = "Increase in error with the network on (%)", y = NULL) +
+  ggplot2::labs(x = "Extra error with the network (%)", y = NULL) +
   ggplot2::theme_minimal(base_size = 15) +
   ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
                  panel.grid.major.y = ggplot2::element_blank(),
