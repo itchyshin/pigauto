@@ -43,7 +43,7 @@ function.}
 
 \item{seed}{Optional integer random seed. When supplied, makes the
 imputation draws reproducible; the default \code{NULL} uses the current
-RNG stream.}
+RNG stream. An explicit seed preserves the caller's R RNG state.}
 
 \item{control}{Named list of engine controls. The \code{"lm"} route accepts no
 controls. The \code{"glm"} route accepts \code{numit} (default 20) and \code{rjlimit}

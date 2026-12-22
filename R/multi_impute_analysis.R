@@ -28,7 +28,7 @@
 #'   function.
 #' @param seed Optional integer random seed. When supplied, makes the
 #'   imputation draws reproducible; the default \code{NULL} uses the current
-#'   RNG stream.
+#'   RNG stream. An explicit seed preserves the caller's R RNG state.
 #' @param control Named list of engine controls. The `"lm"` route accepts no
 #'   controls. The `"glm"` route accepts `numit` (default 20) and `rjlimit`
 #'   (default 100000). The `"lmer"` route accepts `nburn` (default 1000) and
@@ -80,6 +80,8 @@ multi_impute_analysis <- function(data, formula, missing,
     data = data, formula = formula, missing = missing, model = model,
     m = m, auxiliary = auxiliary, seed = seed, control = control
   )
+  # A supplied seed fixes the imputations without moving the caller's stream.
+  if (!is.null(validated$seed)) withr::local_preserve_seed()
 
   captured <- switch(
     model,

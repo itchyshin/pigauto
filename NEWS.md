@@ -10,6 +10,10 @@
   (row names, or the column named by the new `species_col` argument) instead of by row position. Before, a table
   in any other order than the tree's tips was drawn with mismatched pairs.
 
+- `multi_impute_analysis(seed = )` no longer changes the caller's random-number
+  state. Before, a supplied seed replaced it, so later random draws in the same
+  session repeated across runs. Results for a given seed are unchanged.
+
 - Set `options(pigauto.device = "cpu")` to run optional GNN fitting and
   prediction on the CPU on systems with Torch accelerator errors.
 
