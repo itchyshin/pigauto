@@ -10,6 +10,11 @@
 #' can also change estimates. See \code{\link{multi_impute}} and the
 #' multiple-imputation article for downstream workflows and their limitations.
 #'
+#' With \code{calibrate_probabilities = TRUE}, the validation cells are used
+#' to fit the probability calibration slope. Scores on those cells can be
+#' optimistic. Use separate holdouts to assess calibration. See
+#' \code{\link{fit_pigauto}} for details.
+#'
 #' @param traits data.frame with species as rownames and trait columns,
 #'   or (when \code{species_col} is supplied) a data.frame with a species
 #'   column that may have multiple rows per species.

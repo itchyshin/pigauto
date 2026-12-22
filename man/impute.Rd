@@ -422,6 +422,11 @@ A single completed data set is useful for point prediction, but analysing
 it as if its imputed values were observed ignores imputation uncertainty and
 can also change estimates. See \code{\link{multi_impute}} and the
 multiple-imputation article for downstream workflows and their limitations.
+
+With \code{calibrate_probabilities = TRUE}, the validation cells are used
+to fit the probability calibration slope. Scores on those cells can be
+optimistic. Use separate holdouts to assess calibration. See
+\code{\link{fit_pigauto}} for details.
 }
 \section{Trait type auto-detection}{
 

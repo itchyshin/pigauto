@@ -246,7 +246,11 @@ earlier results.}
 
 \item{...}{additional arguments forwarded to \code{\link[=fit_pigauto]{fit_pigauto()}} via
 \code{\link[=impute]{impute()}}. See \code{\link[=fit_pigauto]{fit_pigauto()}} for the full list, including the
-optional \code{safety_floor} control described below.}
+optional \code{safety_floor} control described below.
+With \code{calibrate_probabilities = TRUE}, the validation cells are used to fit
+the probability calibration slope. Scores on those cells can be optimistic.
+Use separate holdouts to assess probability calibration.
+For discrete traits, this affects diagnostic conformal draws only.}
 
 \item{ordinal_levels}{named list giving the scientific order of ordinal
 levels, e.g. \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}. Each

@@ -56,7 +56,8 @@ fit_pigauto(
   predict_method = c("auto", "exact", "per_column"),
   joint_refine_iter = 0L,
   verbose = TRUE,
-  seed = NULL
+  seed = NULL,
+  calibrate_probabilities = FALSE
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -392,6 +393,18 @@ cells from the intended data.}
 \item{seed}{optional integer. When supplied, makes stochastic training and
 calibration reproducible; the default \code{NULL} uses the current RNG
 stream.}
+
+\item{calibrate_probabilities}{logical. If \code{TRUE}, rescale binary and
+categorical probabilities with one slope per trait fitted on the
+validation cells. Rescaling preserves the most probable class for a single
+prediction. Averaging several stochastic predictions can change the final
+class. Rescaling can improve probability calibration when the baseline
+probabilities are too close to uniform. Needs at least 10 validation cells for a trait, otherwise that trait
+is left as it is. Default \code{FALSE}. In \code{multi_impute()} it changes the
+(diagnostic-only) conformal draws; it does not make discrete-trait draws
+valid for downstream inference. Validation metrics are optimistic
+when this is on, because the slopes are fitted to those cells. Judge
+probability calibration on separate holdouts.}
 
 \item{x}{A fitted pigauto model.}
 
