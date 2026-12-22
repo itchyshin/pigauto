@@ -357,7 +357,7 @@ have not compared accuracy, except for
 |:--|:--|:--|:--|:--|
 | Uses a tree | Yes, required | Yes, required | Yes, in every model | Not by default |
 | Trait types | Continuous, count, yes/no, ordered, categories, proportion, many zeros, composition | One column per trait; its help page names no special types | Continuous, count, yes/no, ordered, categories | Continuous, yes/no, ordered, categories; general methods for other columns |
-| Several rows per species | Yes, but one predicted value per species by default | Yes, and it models the variation within species | Yes, with a separate species effect | Rows are treated as independent by default |
+| Several rows per species | Yes, but one predicted value per species by default | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
 | Several filled tables to pool | Continuous traits only, experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
 | Where to get it | [pigauto on CRAN](https://cran.r-project.org/package=pigauto) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
 
