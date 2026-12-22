@@ -30,7 +30,7 @@ runnable and accessible. The plan is `docs/dev-log/2026-12-21-tutorial-plan.md`.
 ## 4. Files Touched
 
 `vignettes/`, `vignettes/articles/`, `_pkgdown.yml`, `pkgdown/`, `README.md`, `NEWS.md`,
-`script/tutorials_20261221/` and `docs/dev-log/`. No file in `R/` or `tests/`.
+`script/tutorials_20261221/` and `docs/dev-log/`. One line in `tests/testthat/test-community-surface.R`. No file in `R/`.
 
 ## 5. Checks Run
 
