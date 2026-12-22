@@ -512,7 +512,8 @@ share of its labels that were right (`precision`).
 If the probabilities are honest, then among birds that get a 30% chance of migrating, about 30% should migrate.
 
 ```{r calibration}
-p_yes <- class_fit$prediction$probabilities$migrates[hidden_move]
+# look the probabilities up by name, because predictions are in the order of the tree
+p_yes <- class_fit$prediction$probabilities$migrates[rownames(known)[hidden_move]]
 calibration_df(truth = known$migrates[hidden_move] == "yes", prob = p_yes, n_bins = 5)
 ```
 

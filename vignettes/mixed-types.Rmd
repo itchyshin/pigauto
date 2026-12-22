@@ -93,7 +93,9 @@ right, but some types look identical in R and you have to declare them.
 | Zero-inflated count | `trait_types = c(parasites = "zi_count")` | `integer` | Parasite load, mostly zeros |
 | Composition (multi-proportion) | `multi_proportion_groups = list(eaten = c("plants", "insects", "fish"))` | Several `numeric` columns that sum to 1 | Share of plants, insects and fish in the diet |
 
-The zero-inflated count is experimental, so its predictions need extra care.
+We do not yet show valid scores for the final predictions of zero-inflated counts and compositions
+(see [the correction](validation-results.html#what-was-tested)), so check these two on values you
+hide yourself.
 
 Let us declare all eight in one table. We simulate 120 species whose traits
 follow the tree, so that there is something to learn from relatives.

@@ -292,9 +292,9 @@ if (nrow(fc)) wide(fc, c("miss", "frac"), c("Pattern of gaps", "Missing"),
   "Coverage of 95% intervals by pattern of gaps. The target is 0.95.")
 ```
 
-Missing clades were a problem for pigauto's intervals. Coverage with the GNN off fell from 0.92 to 0.93 with
-MCAR gaps to 0.86. The cells pigauto used to set the width had measured relatives nearby; the cells in
-an unsampled clade did not. The frequentist intervals held up better there, at 0.89 to 0.92. If your
+Missing clades were a problem for pigauto's intervals. With the GNN off, coverage was 0.92 to 0.93 with
+MCAR gaps but only 0.86 with missing clades. The cells pigauto used to set the width had measured relatives nearby; the cells in
+an unsampled clade did not. The frequentist intervals held up better there, at 0.89 to 0.91. If your
 gaps are whole clades, treat pigauto's intervals as too narrow.
 
 ## Do covariates help? {#covariates}

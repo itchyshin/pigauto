@@ -433,7 +433,7 @@ hidden <- repeated[!duplicated(traits$species[repeated])]
 ```
 
 Then run the comparison. For a quick look, change `epochs` to `100L`. If Torch stops
-with an error on a Mac, run `options(pigauto.device = "cpu")` first.
+with an error on a Mac, run `options(pigauto.device = "cpu")` first (this needs version 0.12.0 or later).
 
 ```{r ctmax-workflow, eval=FALSE}
 stopifnot(length(hidden) > 0L)

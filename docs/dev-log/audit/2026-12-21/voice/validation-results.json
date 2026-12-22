@@ -1,18 +1,18 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "fca2f4c35d4ad214f899036edf56a25d0bbcf4ee64625a4afae6584a98baa7ff",
+  "draft_sha256": "6efd6f0b58cfa62b22c6a9106041b5e3bcfd3f9dea52c6439712f5fb5dfcb7aa",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (claude-opus-5-6), who did not write or revise this page",
-  "method": "Whole-page reading against a voice model built from tutorials he wrote and the general voice guide; sentence-by-sentence comparison of changes with the committed version; mechanical comparison of numbers, links, anchors and code; page rebuilt; selected claims checked against package code and stored results. Small factual restorations were made only where the facts reason says so.",
+  "reviewer": "Claude (claude-opus-5-6), who did not write or revise this page (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Whole-page reading against a voice model built from tutorials he wrote and the general voice guide; sentence-by-sentence comparison of changes with the committed version; mechanical comparison of numbers, links, anchors and code; page rebuilt; selected claims checked against package code and stored results. Small factual restorations were made only where the facts reason says so.",
   "genre": "Package vignette: evidence report with tables and advice",
-  "coverage": "Whole page, including tables, captions and collapsed sections; code was read but not scored for style",
+  "coverage": "Reassessment: every changed passage, with the introduction, the version table, the correction and the section on running the comparison in full or in part. Earlier reading: whole page, including tables, captions and collapsed sections; code was read but not scored for style",
   "score": 3,
   "style_status": "scored",
-  "score_reason": "Specific and plain, with awkward results kept and limits beside the numbers. The advice section now reads as prose. It is still a report built from similar blocks (table, figures in a sentence, caveat), and few of his tutorial moves can appear because there is no model being built step by step. Sounds like him: mostly.",
+  "score_reason": "Specific and plain, with awkward results kept and limits beside the numbers. The advice section now reads as prose. It is still a report built from similar blocks (table, figures in a sentence, caveat), and few of his tutorial moves can appear because there is no model being built step by step. Sounds like him: mostly. Reassessment: One bracketed version note was added, so the style is unchanged. Score kept.",
   "confidence": "medium",
-  "confidence_reason": "One reader's editorial judgment. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice.",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. One reader's editorial judgment. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice.",
   "examples": [
     {
       "location": "Repeated measurements section, first paragraph",
@@ -43,10 +43,10 @@
   "science_gate": "pass",
   "science_gate_reason": "Within the scope checked: the ten-setting GNN results and the GNN reductions agree with the stored campaign record and paired summary table. Limits on coverage, single sample size and failed inference criteria are all still stated. The large campaign was not rerun.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Every changed sentence was compared with the committed version; no number, limit, link or anchor was lost. The new opening question of the repeated-measurements section matches the stated design of the earlier test. Unchanged figures were checked only for the two GNN studies.",
+  "facts_gate_reason": "Reassessment of the later corrections: the CPU option is listed in the changelog under 0.12.0, which supports the added note. The comparison code was not run. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version; no number, limit, link or anchor was lost. The new opening question of the repeated-measurements section matches the stated design of the earlier test. Unchanged figures were checked only for the two GNN studies.",
   "references_gate": "not_applicable",
   "references_gate_reason": "No bibliography; the page links to project records and issues only.",
   "date": "2026-12-22",
-  "calibration_status": "Calibration set not opened. The voice model and voice guide were read first. Earlier scores for this page were not consulted.",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Calibration set not opened. The voice model and voice guide were read first. Earlier scores for this page were not consulted.",
   "interpretation": "perceived_style_not_authorship"
 }

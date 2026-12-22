@@ -291,7 +291,9 @@ objects). Then change four things in the code above.
 
 With `share_gnn = FALSE`, the trees do not need to have the same species, and a tree may also
 contain species that are not in your table. If one of your species is not in a tree, it keeps
-its original row in that tree's table (gaps included).
+its original row in that tree's table (gaps included). The regression in step 2 then stops with an
+error, so add `dat <- dat[dat$species %in% same_tree$tip.label, ]` after the line that defines
+`same_tree`.
 
 ### Where to find bird trees
 

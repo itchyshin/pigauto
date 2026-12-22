@@ -29,7 +29,8 @@ a fix that you can run.
 7. [I switched on the neural network and nothing changed](#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing)
 
 *Sections 3 and 6 need the development build, 0.12.0.9000
-([how to install it](getting-started.html#install-from-github)). Each section runs in
+([how to install it](getting-started.html#install-from-github)), and section 7 needs version
+0.12.0 or later. Each section runs in
 seconds, except the comparison in section 7 (about 20 seconds).*
 
 The examples use data that come with pigauto. Run the blocks of a section in
@@ -321,7 +322,8 @@ with few close relatives).
 
 This block uses `df_obs` and `result` from
 [section 1](#impute-stopped-because-my-input-is-fully-observed), and other sections
-replace them, so run the fix in that section again just before it.
+replace them. Just before you run it, rerun the block that
+[hides known values and predicts them](#fix-hide-known-values-and-predict-them).
 
 ```{r section4-diag, eval = FALSE}
 filled_mass <- completed_data(result)$Mass[result$imputed_mask[, "Mass"]]

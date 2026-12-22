@@ -96,3 +96,20 @@ A second reader who runs the code finds different faults from one who reads the 
 
 This work does NOT cover: Windows; screen-reader tests with real users; live GBIF or WorldClim downloads; new
 simulations; or an accuracy comparison with other packages.
+
+## Addendum, 22 December: last read of the final text
+
+Four independent readers read the twice-revised documents (changes, code, agreement between pages,
+a new reader), and a fifth tried to refute what they found. Of 19 findings, 17 held and are fixed.
+The same search over all documents found one more case of the first fault.
+
+- Three tables looked predictions up by row number. Predictions are in the order of the tree, so with a table in
+  another order the values went to the wrong species, without a warning. In a shuffled copy
+  of the example, 0 of 8 filled masses were right by row number and 8 of 8 by name. The pages now use names.
+- With covariates, a tree with more species than the table stops the fit. Four places now say so
+  and cut the tree first. Both cases were run before and after.
+- The `pigauto.device` option needs version 0.12.0, and three pages now say so.
+- The rest are corrected wording and two rounded or misplaced numbers in the simulation study and NEWS.
+
+No R code changed. Eleven style records were renewed by an assessor who did not write the changes. It
+read the changed passages, not the whole pages. The author has still not judged the voice.

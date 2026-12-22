@@ -28,8 +28,10 @@ If you have several rows per species, read
 
 A covariate is a variable that you use to predict a trait, but do not need to
 predict itself. Climate, latitude and habitat are common ones. It must be known
-for **every** species in the table, because one missing value stops the fit (the
-message tells you to treat the variable as a trait).
+for **every** species in the table and in the tree. One missing value stops the fit (the message
+tells you to treat the variable as a trait), and so does a species in the tree that has no row in
+the covariate table. If your tree has more species than your table, cut the tree first
+([the code is below](#use-your-own-data)).
 
 Covariates go in their own table, with the species as row names, so that pigauto
 can match them to the traits. Spell the names exactly as in the trait table, underscores
@@ -375,7 +377,8 @@ Here `bio1` is the mean annual temperature and `bio12` the annual rainfall. Befo
 you use either table, check four things.
 
 1. A species without usable records gets `NA`, and one `NA` stops the fit. Drop that
-   species from both tables, or add the variable as a trait column.
+   species from both tables and from the tree (with `ape::drop.tip()`), or add the variable as
+   a trait column.
 2. The row names are the names you sent. If your trait table and tree use
    underscores, change them: `rownames(climate) <- gsub(" ", "_", rownames(climate))`.
 3. Many of the 19 variables are strongly correlated, so choose the few that make
@@ -392,6 +395,8 @@ complete.
 ```{r own-data, eval=FALSE, purl=FALSE}
 my_traits <- read_traits("traits.csv", species_col = "species")
 my_tree <- read_tree("tree.nwk")
+# with covariates, every species in the tree needs a covariate row, so cut the tree to your table
+my_tree <- ape::keep.tip(my_tree, intersect(my_tree$tip.label, rownames(my_traits)))
 my_covariates <- read_traits("climate.csv", species_col = "species")
 colSums(is.na(my_covariates))      # every count must be 0
 
