@@ -75,6 +75,11 @@
       });
     }
 
+    // Every displayed equation gets its own scrolling box and keyboard cue.
+    document.querySelectorAll("main .math.display").forEach(function (equation) {
+      if (!equation.closest(".math-overflow-region")) equation.classList.add("math-overflow-region");
+    });
+
     var cueNumber = 0;
     function updateScrollCues() {
       document.querySelectorAll("main pre, main .table-responsive, main .math-overflow-region").forEach(function (target) {

@@ -7,7 +7,7 @@ measurements, counts, yes/no traits and categories.
 
 You need a trait table and a tree with the same species names. The simplest
 table has one row per species;
-[repeated measurements](articles/common-pitfalls.html#repeated-observations-seeds-and-interval-widths)
+[repeated measurements](articles/repeated-measurements.html)
 also work. Install the package once with `install.packages("pigauto")`, or
 [install a newer version from GitHub](https://github.com/itchyshin/pigauto#installation).
 
@@ -34,21 +34,17 @@ warning.
 **[Get started with one missing bird body mass](articles/getting-started.html)**
 explains each step, checks the inputs and draws the prediction interval.
 
-## Choose the result you need
+## Where to go next
 
-- For one filled value and its uncertainty, use the
-  [prediction interval in Getting started](articles/getting-started.html#fill-the-missing-value).
-  It is reliable only if the known values hidden for checking resemble the gaps
-  you want to fill.
-- For the range of plausible values,
-  [look at a predictive distribution](articles/multiple-imputation.html#predict-one-missing-bird-body-mass)
-  for one missing measurement.
-- For a regression with missing traits, see
-  [how to fit and pool completed tables](articles/multiple-imputation.html#impute).
-  This is experimental, so read the validation limits there first.
-- For a very large tree, try the
-  [experimental Sparse Joint engine](articles/large-tree-imputation.html). It is
-  a separate preview build. The standard package uses the engine we call Classic.
+| What you want | Page |
+|---|---|
+| See everything pigauto can do, and choose a route | [Overview](articles/overview.html) |
+| Know how wrong the filled values may be | [Check your own predictions](articles/check-accuracy.html) |
+| Go from your own files to a Methods paragraph | [From a table with gaps to your Methods](articles/table-to-methods.html) |
+| Fit a regression after filling gaps (experimental) | [Regression with filled traits](articles/multiple-imputation.html) |
+| Decide which species to measure next | [What to measure next](articles/what-to-measure-next.html) |
+| Fill gaps for thousands of species | [Large trees](articles/large-tree-imputation.html) |
+| Find out what does and does not work | [Roadmap](articles/roadmap.html) |
 
 pigauto can also train a neural network and blend its predictions with those of
 the phylogenetic model. It is off by default (`gnn = FALSE`). It helped in our tests

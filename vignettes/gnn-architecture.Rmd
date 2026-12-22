@@ -1,8 +1,8 @@
 ---
-title: "GNN architecture and the math behind pigauto"
+title: "The neural network: should you turn it on?"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{GNN architecture and the math behind pigauto}
+  %\VignetteIndexEntry{The neural network: should you turn it on?}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
   %\VignetteResource{figures/pigauto-workflow-overview.svg}
@@ -13,128 +13,211 @@ resource_files:
 ---
 
 ```{r setup, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>",
-  eval = FALSE
-)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-Would a graph neural network (GNN) improve the predictions for your traits?
-pigauto leaves it off by default, and this page helps you decide. We (1) follow
-one missing value from the tree to a prediction, (2) compare the fit with and
-without the GNN on the same hidden measurements, and (3) explain what each
-uncertainty output means. The equations come last, for readers who want them.
+pigauto can add a graph neural network (GNN) to its predictions. Should you turn it on? For a table
+with one row per species, probably not: it made predictions worse in all ten settings we tried. By the end of
+this page you will know when it did help, how to test it on your own data, and how to read the output.
 
-You need pigauto and a trait table that matches your tree; see
-[Getting started](getting-started.html) if you do not have these yet. Only the
-GNN needs extra software. To install it, run `torch::install_torch()` once.
+*For anyone who has [filled a first gap](getting-started.html). The code needs version 0.11.1 or
+later. The network also needs Torch, a separate library. The comparison on this page trains five
+networks and took us about eight minutes, and we show our results, so you can read without running it.*
+
+## When is the network worth trying? {#when-is-the-gnn-worth-trying}
+
+It depends on your data.
+
+| Your table | What we found | Our advice |
+|---|---|---|
+| One row per species | Worse in all ten settings, and much slower | Leave it off |
+| Several rows per species, and covariates (e.g., temperature) that matter | Error fell by 17% to 25% in simulations, and by 24% in one real dataset | Try it, and compare it with a regression |
+| Several rows per species, and covariates that do not matter | Error rose slightly (0.2%) | Leave it off |
+
+The figure shows the first row of the table. For each setting, we filled the same gaps with the network off and
+on.
+
+```{r ten-settings, echo = FALSE, dpi = 150, fig.width = 7, fig.height = 5, out.width = "100%", fig.alt = "Dot plot of ten settings with one row per species. Each square shows how much the error grew when the network was turned on, and all ten lie to the right of a dashed line at zero. The growth was 23 percent for real birds, 13 to 16 percent for the three Brownian motion simulations, 12 to 17 percent for the three Ornstein-Uhlenbeck simulations, and 1 to 2 percent for the three with weak signal."}
+settings <- data.frame(
+  data = rep(c("Real birds", "Brownian motion", "Ornstein-Uhlenbeck", "Weak signal"),
+             times = c(1, 3, 3, 3)),
+  species = c("300", "100", "300", "1,000", "100", "300", "1,000", "100", "300", "1,000"),
+  extra = c(23, 15, 16, 13, 17, 13, 12, 1, 2, 2)
+)
+settings$label <- factor(paste0(settings$data, ", ", settings$species, " species"))
+settings$label <- factor(settings$label, levels = rev(as.character(settings$label)))
+ggplot2::ggplot(settings, ggplot2::aes(extra, label)) +
+  ggplot2::geom_vline(xintercept = 0, linetype = "dashed", colour = "#5F6368", linewidth = 0.7) +
+  ggplot2::geom_point(shape = 15, size = 3.5, colour = "#376DA0") +
+  ggplot2::geom_text(ggplot2::aes(label = paste0("+", extra, "%")), hjust = -0.3, size = 4.6) +
+  ggplot2::annotate("text", x = 0.6, y = 10.75, label = "Same error as without the network",
+                    hjust = 0, size = 4.6, colour = "#5F6368") +
+  ggplot2::scale_x_continuous(limits = c(0, 27), breaks = c(0, 10, 20)) +
+  ggplot2::scale_y_discrete(expand = ggplot2::expansion(add = c(0.6, 1.2))) +
+  ggplot2::labs(x = "Increase in error with the network on (%)", y = NULL) +
+  ggplot2::theme_minimal(base_size = 15) +
+  ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
+                 panel.grid.major.y = ggplot2::element_blank(),
+                 plot.background = ggplot2::element_rect(fill = "white", colour = NA))
+```
+
+*Figure 1. With one row per species, every setting was worse with the network on. Error is the root mean
+squared error (RMSE) of the continuous traits. We hid 30% of the values at random, 20 times per setting. In the
+Brownian motion data, traits drift freely along the tree. In the Ornstein-Uhlenbeck data, they are also pulled back
+towards an average. "Weak signal" means that relatives resembled each other only a little.*
+
+We ran this test in October 2026, on version 0.11.0.9000. It had no covariates and no repeated rows.
+A fit took 122 to 496 seconds with the network and 1.4 to 24 seconds without it (Brownian motion data, four processor
+threads). See [the numbers and the design](validation-results.html#gnn-one-row-per-species).
+
+The gains with covariates come from simulations with 500 species, about five rows each and one continuous
+trait. Both errors came from the same fit, so they leave out a cost of the network that we
+[explain below](#why-was-it-worse-even-when-the-gate-was-0). A regression with the right covariate terms did better
+still in some of them (error 0.60, against 0.91 for pigauto with the network). See
+[the covariate results](validation-results.html#repeated-measurements-with-covariates-the-simulated-data).
+
+The real dataset is the heat tolerance of amphibians. For species with other measurements, the average of three
+network fits cut the error from 2.50 to 1.91 °C (52 hidden values). For species with no measurements it gained only 0.07 °C. See
+[the amphibian comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax).
 
 ## How pigauto fills one gap
 
-Suppose we know the wing length of most birds in a tree, but not of one species.
-pigauto first looks at its relatives. Close relatives tend to be similar, a
-pattern called **phylogenetic signal**, so their wing lengths tell us
-something about the missing one. This first answer is the **phylogenetic
-baseline**.
+Suppose we know the wing length of most birds in a tree, but not of one species. pigauto first looks at the relatives and, where it can, at the other
+traits of that species. This first answer is the **baseline**. It always runs.
 
-If you turn on the GNN, a neural network makes a second prediction for the same
-gap. The network can learn patterns that the baseline cannot describe, for
-example a curved effect of temperature. We then need to decide how much to
-listen to each prediction. pigauto decides this by testing both on measured
-values that it had set aside, and gives each a weight. The weight on the GNN is
-called the **gate**.
+If you turn on the network, it makes a second prediction for the same gap. A network can learn
+patterns that the baseline cannot describe, for example a curved effect of temperature. How much
+should we listen to each prediction? pigauto tests both on measured values that it had set aside, and
+gives each a weight. The weight on the network is called the **gate**.
 
-An example with invented numbers shows the arithmetic. Say wing length has a mean
-of 100 mm and a standard deviation of 20 mm. On the standardised scale, the
-baseline predicts 0.5 and the GNN predicts 1.0. If the weights are 0.8 and 0.2,
-the combined prediction is
+Here is the arithmetic, with invented numbers. The baseline says 110 mm, the network says 120 mm, and their
+weights are 0.8 and 0.2. The combined prediction is
 
 $$
-0.8 \times 0.5 + 0.2 \times 1.0 = 0.6,
+0.8 \times 110 + 0.2 \times 120 = 112 \text{ mm}.
 $$
 
-and in millimetres this is $100 + 20 \times 0.6 = 112$ mm.
+```{r one-gap, echo = FALSE, dpi = 150, fig.width = 7, fig.height = 2.3, out.width = "100%", fig.alt = "Number line of wing length in millimetres. The baseline is at 110 and the network at 120. The combined prediction is at 112, one fifth of the way from the baseline to the network."}
+gap <- data.frame(x = c(110, 112, 120), shape = c("tree", "both", "network"),
+                  label = c("Baseline\n110 mm", "Combined\n112 mm", "Network\n120 mm"),
+                  y = c(1.42, 0.58, 1.42))
+ggplot2::ggplot(gap, ggplot2::aes(x, 1)) +
+  ggplot2::annotate("segment", x = 110, xend = 120, y = 1, yend = 1, colour = "#5F6368") +
+  ggplot2::geom_point(ggplot2::aes(shape = shape, colour = shape), size = 5, stroke = 1.2,
+                      fill = "white") +
+  ggplot2::geom_text(ggplot2::aes(y = y, label = label), size = 4.8, lineheight = 0.95) +
+  ggplot2::scale_shape_manual(values = c(tree = 21, both = 16, network = 15), guide = "none") +
+  ggplot2::scale_colour_manual(values = c(tree = "#B85400", both = "#B85400", network = "#376DA0"),
+                               guide = "none") +
+  ggplot2::scale_x_continuous(limits = c(108, 122), breaks = seq(108, 122, 2)) +
+  ggplot2::scale_y_continuous(limits = c(0.3, 1.7)) +
+  ggplot2::labs(x = "Wing length (mm)", y = NULL) +
+  ggplot2::theme_minimal(base_size = 15) +
+  ggplot2::theme(panel.grid = ggplot2::element_blank(), axis.text.y = ggplot2::element_blank(),
+                 axis.line.x = ggplot2::element_line(colour = "#5F6368"),
+                 plot.background = ggplot2::element_rect(fill = "white", colour = NA))
+```
 
-The weight on the GNN can also be zero. The gate is then closed, and the
-prediction comes from the baseline (plus a direct covariate effect, if you supplied
-covariates). A closed gate is a normal result: on the
-values set aside, the network did not help.
+*Figure 2. A gate of 0.2 moves the prediction one fifth of the way towards the network.*
+
+By default, pigauto logs traits such as wing length and does this averaging on the log scale. Here the answer is still 112 mm.
+
+The gate can also be zero, and we then say it is closed. The network has no say, and the prediction comes from the baseline
+(plus a direct covariate effect, if you supplied covariates). This is a normal result.
 
 <picture>
   <source srcset="figures/pigauto-workflow-overview-mobile.svg" media="(max-width: 640px)">
-  <img src="figures/pigauto-workflow-overview.svg" alt="Six steps: match the trait table to the tree; prepare each type of trait for modelling; select a suitable phylogenetic baseline; optionally add the GNN, which is off by default; use held-out validation observations to choose weights for the baseline, GNN, and optional mean; a direct covariate effect may also contribute; then return completed data, predictions, and uncertainty summaries." style="max-width: 100%; height: auto;">
+  <img src="figures/pigauto-workflow-overview.svg" alt="Six steps. 1, match the table to the tree: line up species names and find the gaps. 2, prepare each trait: put it on a scale the model can use. 3, make a first prediction, the baseline, from relatives and, where possible, other traits. 4, add the neural network, which is optional and off by default, for a second prediction. 5, test on measured values that were set aside: their errors set the interval widths, and the weights if the network is on. 6, return the results: a filled table, predictions and their uncertainty." style="max-width: 100%; height: auto;">
 </picture>
 
-*Figure 1. The six steps of a pigauto run. The GNN step is optional.*
+*Figure 3. The six steps of a pigauto run. The network is step 4, and it is optional.*
 
-### When is the GNN worth trying?
+## Test it on your own data {#compare-the-baseline-with-the-gnn}
 
-It depends on your data. With one row per species, the GNN made predictions worse in
-all ten settings we compared, and took much longer
-([one row per species](validation-results.html#gnn-one-row-per-species)).
-The GNN helped when species had repeated
-observations and the environmental covariates (e.g., temperature) carried
-signal. When the covariates carried none, it made predictions slightly worse. In
-some of the settings where it helped, a regression with the right covariate terms
-did better still. The [GNN results](validation-results.html#when-does-the-neural-component-add-predictive-value)
-give the numbers and settings.
+[]{#run-and-check-your-own-data}Hide some values you know, fill them twice (once with the network and once without), and see which is closer. We did this with the
+masses of 60 birds, five times.
 
-For your own data, the comparison in the next section answers the question
-directly.
+First install Torch, once:
 
-## Run and check your own data
+```r
+install.packages("torch")
+torch::install_torch()
+```
 
-### Fit the default model
-
-Start with a data frame `traits` with species names as row names, a matching
-tree `tree`, and `NA` for unknown measurements. If a species has several rows,
-keep its name in a `species` column and add `species_col = "species"` to both
-`check_pigauto()` and `impute()`.
+Then run the comparison. The `options()` line makes the network use the processor, which avoids
+[an error on some Macs](common-pitfalls.html#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing).
 
 ```r
 library(pigauto)
-check <- check_pigauto(traits, tree)
-print(check)
-check$messages                    # problems found and what to do
-```
-
-`check_pigauto()` looks at the inputs without fitting anything. If names do not
-match, look at `check$species$data_only` and `check$species$tree_only`, which
-list the names found only in the table or only in the tree. When `check$ready` is
-`TRUE`, fill the gaps.
-
-```r
-result <- impute(traits, tree)    # baseline only
-completed <- completed_data(result)
-colSums(is.na(completed))         # gaps still left, by trait
-```
-
-Your measured values are kept, and the gaps are filled. If a trait still has
-gaps, pigauto had no prediction for those cells. Fix this before you use the
-table.
-
-### Compare the baseline with the GNN
-
-`cross_validate()` hides measured values, predicts them and scores the
-predictions. It divides the values into groups called folds, and each fold takes
-one turn as the test set. If we give both calls the same seed, they hide the same
-values, so the scores can be compared fairly.
-
-Here we try it on body mass and wing length for the 300 birds in the package. The
-code trains five networks and took less than a minute on our computer (on the
-CPU).
-
-If Torch stops with an error on a Mac, run `options(pigauto.device = "cpu")` and
-repeat the call
-([details](common-pitfalls.html#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing)).
-
-```r
+options(pigauto.device = "cpu")
 data(avonet300, tree300)
-bird_traits <- avonet300[c("Mass", "Wing.Length")]
-rownames(bird_traits) <- avonet300$Species_Key
+birds <- avonet300[c("Mass", "Wing.Length")]
+rownames(birds) <- avonet300$Species_Key
 
-pd <- preprocess_traits(bird_traits, tree300)
+# 1 is perfect; 2 means typically wrong by a factor of two
+typical_error <- function(predicted, hidden) {
+  exp(sqrt(mean(log(predicted / hidden)^2)))
+}
+
+compare_once <- function(s) {
+  set.seed(s)
+  hidden <- sample(rownames(birds), 60)
+  gaps <- birds
+  gaps[hidden, "Mass"] <- NA
+  off <- impute(gaps, tree300, seed = s, verbose = FALSE)
+  on  <- impute(gaps, tree300, seed = s, verbose = FALSE, gnn = TRUE)
+  truth <- birds[hidden, "Mass"]
+  c(off  = typical_error(completed_data(off)[hidden, "Mass"], truth),
+    on   = typical_error(completed_data(on)[hidden, "Mass"], truth),
+    gate = on$fit$r_cal_gnn[["Mass"]])
+}
+t(sapply(1:5, compare_once))
+```
+
+We ran this separately, because Torch is not available where these pages are built:
+
+| Set of 60 hidden masses | Typical error, network off | Typical error, network on | Gate for mass |
+|---|--:|--:|--:|
+| 1 | 1.40 | 2.03 | 0 |
+| 2 | 1.52 | 1.91 | 0 |
+| 3 | 1.48 | 1.87 | 0 |
+| 4 | 1.47 | 1.98 | 0.4 |
+| 5 | 1.61 | 1.97 | 0 |
+
+A typical error of 1.40 means that a prediction is typically wrong by a factor of 1.4. The network lost in all
+five sets. It also took 84 to 108 seconds for each fit, against 0.2 to 1.3 seconds.
+
+### Why was it worse even when the gate was 0?
+
+With a gate of 0 the network has no say, so we might expect the same answer. The difference is in which
+measured values are used at the end.
+
+- With the network off, pigauto sets some measured values aside, learns from its errors, and then fills the gaps
+  again from *all* measured values.
+- With the network on, it skips that last step. By default a quarter of your
+  measured values are then never used to fill the gaps.
+
+We checked this without the network. When we filled the same gaps from the baseline that had not seen the set-aside
+values, the errors in sets 1, 2, 3 and 5 were the same as with the network on (2.03, 1.91, 1.87 and 1.97). In our
+larger test, using all measured values removed the loss, but the network was still no better than the baseline.
+
+### Hide what you will really be missing
+
+Our 60 birds were scattered over the tree. If whole species or whole groups are missing in your table, hide those
+instead, because they are harder to predict.
+[Check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html) shows
+how. For repeated rows, hide rows in the same pattern as your gaps and add `species_col` and `covariates` to
+both `impute()` calls. The page on
+[several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html) has code for this,
+and shows why you should run several seeds before you judge the network.
+
+<details>
+<summary>The same comparison with cross_validate(), and why it can mislead</summary>
+
+`cross_validate()` hides each measured value once, in groups called folds. It is shorter to write:
+
+```r
+pd <- preprocess_traits(birds, tree300)
 cv_baseline <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
                               epochs = 100L, gnn = FALSE, verbose = FALSE)
 cv_gnn <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
@@ -150,68 +233,59 @@ comparison[comparison$metric == "rmse",
            c("trait", "mean_baseline", "mean_gnn")]
 ```
 
-This is the root mean squared error (RMSE) on the standardised log scale. Smaller
-is better.
+The error here is the RMSE on the standardised log scale, and lower is better.
 
-| Trait | Baseline | GNN |
-|---|---|---|
+| Trait | Baseline | Network |
+|---|--:|--:|
 | Body mass | 0.405 | 0.407 |
 | Wing length | 0.429 | 0.430 |
 
-The two are almost the same, so for these birds there is no reason to train the
-network. We used one seed and at most 100 training steps (epochs) to keep the
-example short. For a real decision, use several seeds and leave `epochs` at its
-default (500 in `cross_validate()`, 2000 in `impute()`) or raise it. Your GNN scores may differ from ours in the last
-digit.
+This looks like a tie. But `cross_validate()` leaves the set-aside values out of *both* fits, so it does not show what
+`impute()` gains from using them when the network is off. Use it to ask whether the network
+learned something. Use the comparison with `impute()` above to decide what to do with your table.
 
-### Hide what you will really be missing
+We used one seed and at most 100 training steps (epochs) here. The default is 500 in `cross_validate()` and
+2,000 in `impute()`. With whole species hidden (`holdout = "species"`), the error of the baseline rose to 0.508
+for body mass and 0.533 for wing length. See [`cross_validate()`](../reference/cross_validate.html) for
+all arguments and for what each score means.
 
-The folds above hide scattered values, so a bird with a hidden mass usually still
-has its wing length. Predicting a species with no measurements at all is harder.
-To test that, hide whole species:
+</details>
 
-```r
-cv_species <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
-                             gnn = FALSE, holdout = "species",
-                             verbose = FALSE)
-cv_species$summary
-```
+## Turn it on for your table {#turn-on-the-gnn}
 
-The RMSE of the baseline rises from 0.405 to 0.508 for body mass and from 0.429
-to 0.533 for wing length. Use the holdout that looks like your real gaps, and add
-`holdout = "clade"` to the comparison if whole groups are missing.
-
-A few details help when you read the summary:
-
-- Smaller is better for RMSE, mean absolute error and Brier score. Larger is
-  better for accuracy and correlation.
-- The `sd` columns describe variation among folds and seeds.
-- With scattered folds, traits are standardised once, using all measured values.
-  With `holdout = "species"` or `"clade"`, only the training rows are used.
-- `coverage_95` belongs to the model-based intervals, and is not available for
-  numeric traits with several rows per species. For the conformal intervals
-  that `impute()` returns, look at `cv_baseline$conformal_coverage`.
-- For repeated rows or environmental covariates, pass `species_col` or
-  `covariates` to `preprocess_traits()`.
-
-See [`cross_validate()`](../reference/cross_validate.html) for all arguments.
-
-### Turn on the GNN
-
-If the comparison favours the GNN, use it for your table:
+[]{#fit-the-default-model}If the comparison favours the network, add `gnn = TRUE`. This is most likely with several rows per species and covariates, so we show
+that case. Replace the file and column names with your own. The covariates must not have gaps.
 
 ```r
-result_gnn <- impute(traits, tree, gnn = TRUE)
+my_rows <- read.csv("measurements.csv")      # columns: species, heat_tolerance, temperature
+traits <- my_rows[c("species", "heat_tolerance")]
+covariates <- my_rows["temperature"]
+tree <- read_tree("tree.nwk")
+check_pigauto(traits, tree, species_col = "species", covariates = covariates)
+
+result_gnn <- impute(traits, tree, species_col = "species", covariates = covariates,
+                     gnn = TRUE, seed = 1)
 completed_gnn <- completed_data(result_gnn)
+result_gnn$fit$r_cal_gnn          # the gate for each trait
 ```
 
-If Torch stops with an error on a Mac, use the CPU option given
-[before the comparison](#compare-the-baseline-with-the-gnn).
+With one row per species, read the table with `read_traits()` and leave out `species_col`.
 
-## Uncertainty quantification
+While it runs, pigauto prints its progress. For one of our bird tables the last lines included these:
 
-pigauto reports several kinds of uncertainty, and they answer different
-questions. Start from your question.
+```text
+Calibrated gates: Mass=0, Wing.Length=0
+All gates are 0, so the gated GNN component has zero weight. This is not an error.
+```
+
+How do we read this? A gate of 0 means that the network did not help on the values set aside. In that case, use
+`impute()` without `gnn = TRUE`, because it fills the gaps from all your measured values. A gate above 0 means that the
+network did help there. This is encouraging, but set 4 in our table had a gate of 0.4 and still lost, so trust the comparison
+more than the gate.
+
+## What the uncertainty outputs mean {#uncertainty-quantification}
+
+You read these in the same way with and without the network. Start from your question.
 
 ::: {.pa-uncertainty-table}
 | Your question | Output to inspect | What it tells you |
@@ -224,474 +298,83 @@ questions. Start from your question.
 
 ### Conformal intervals
 
-A **conformal interval** is built from past errors. pigauto predicts measured
-values that it set aside, and the size of those errors sets the width of the
-interval. If the cells you want to fill are **exchangeable** with the cells set
-aside (loosely, either could have been the missing one), about 95% of 95%
-intervals should contain the true value.
+A **conformal interval** is built from past errors. pigauto predicts measured values that it set aside, and
+the size of those errors sets the width. If the cells you want to fill are like the
+cells set aside, about 95% of the 95% intervals should contain the true value.
 
-Real gaps often break this condition, for example when a whole genus is
-unmeasured. pigauto also uses the same set-aside values to choose weights. We
-therefore call the interval a nominal held-out diagnostic: 95% is the target, and
-your own holdout shows how close you are. The [interval results](validation-results.html#prediction-interval-results)
-show where coverage fell short in simulations. Each interval is for one cell; it
-says nothing about a mean, a slope or the table as a whole.
+Real gaps often break this condition, for example when a whole genus is unmeasured. pigauto also uses the
+same set-aside values to choose its settings. We therefore call the interval a nominal held-out diagnostic: 95% is the
+target, and your own hidden values show how close you are. The
+[interval results](validation-results.html#prediction-interval-results) show where it fell short in simulations.
 
-For a zero-inflated count (`zi_count`), the interval describes the size of the
-count given that it is not zero. The chance of a non-zero count is in
+Each interval is for one cell. It says nothing about a mean, a slope or the table as a whole. For a count
+with many zeros (`zi_count`), it describes the size of the count given that it is not zero. The chance of a non-zero count is in
 `result$prediction$probabilities`.
 
 ### The `se` column
 
-For numeric traits, `se` is the standard deviation that the baseline model gives
-to the cell. It leaves out other sources of error, so use the conformal interval
-as your prediction interval. Three cases need care:
+For numeric traits, `se` is the standard deviation that the baseline model gives to the cell. It leaves out other
+sources of error, so use the conformal interval as your prediction interval.
 
-- With several rows per species, `se` is `NA` for all traits except binary and
-  categorical ones. The baseline predicts a species, and its standard deviation
-  does not describe a single row. The conformal interval is still given.
-- For binary and categorical traits, `se` is an uncertainty score and not a
-  standard error. It is $\min(p, 1-p)$ for binary traits and $1 - \max_k p_k$ for
-  categorical traits. Use it to rank cells, never in Rubin's rules.
-- For ordinal traits, `se` can be exactly zero because one of the baseline
-  methods does not calculate it. This zero does not mean certainty.
+<details>
+<summary>Four cases where the se column needs care</summary>
 
-With one prediction run (`n_imputations = 1`), log and logit transformations are
-handled by the delta method. With several runs, `se` also includes the variation
-among runs.
+- With several rows per species, `se` is `NA` for all traits except binary and categorical ones. The baseline predicts a species, and
+  its standard deviation does not describe a single row. The conformal interval is still given.
+- For binary and categorical traits, `se` is an uncertainty score and not a standard error. It is
+  $\min(p, 1-p)$ for binary traits and $1 - \max_k p_k$ for categorical traits, where $p$ is a predicted probability and $k$ a
+  class. Use it to rank cells, never in Rubin's rules.
+- For ordinal traits, `se` can be exactly zero because one of the baseline methods does not calculate it.
+  This zero does not mean certainty.
+- With one prediction run (`n_imputations = 1`), log and logit transformations are handled by the delta
+  method (an approximation). With several runs, `se` also includes the variation among runs.
+
+</details>
 
 ### Uncertainty for a later analysis
 
-If you want to use the filled traits in a regression, one completed table is not
-enough, because the regression would treat the filled values as measured. Only the
-posterior draws from `multi_impute()` may be pooled with Rubin's rules (Rubin, 1987).
-They need continuous traits and one row per species, they come from a separate
-phylogenetic model and not from the GNN described here, and this route is still
-experimental. See
-[which imputations can be pooled](multiple-imputation.html#choose-a-route) before you
-use it. For wider background on missing data in ecology, see Nakagawa and Freckleton
-(2008, 2011).
+If you want to use the filled traits in a regression, one completed table is not enough, because the regression would treat the
+filled values as measured. Multiple imputation fits the regression to several filled tables and pools the results with
+Rubin's rules (Rubin, 1987). Only the posterior draws from `multi_impute()` may be pooled in this way.
+They need continuous traits and one row per species, and they come from a separate phylogenetic model, not from the network.
+This route is still experimental. The other draws (conformal and MC dropout) are diagnostics and must not be pooled. See
+[which imputations can be pooled](multiple-imputation.html#choose-a-route) before you use it. For wider background on
+missing data in ecology, see Nakagawa and Freckleton (2008, 2011).
 
 ### Uncertainty in the tree
 
-`multi_impute_trees()` repeats the imputation over a sample of trees and shows how
-much the predictions change. It describes sensitivity only and is not a
-substitute for the pooled analyses discussed by Nakagawa and de Villemereuil
+`multi_impute_trees()` repeats the imputation over a sample of trees and shows how much the predictions change. It
+describes sensitivity only, and is not a substitute for the pooled analyses discussed by Nakagawa and de Villemereuil
 (2019). The [tree-sensitivity guide](tree-uncertainty.html) has an example.
 
 ## Technical details
 
-This section follows the source code. You do not need it to use pigauto, so you
-can go straight to [Where to go next](#where-to-go-next).
-
-### Data flow
-
-We write $n$ for the number of rows, $m$ for the number of species, and $p$ for
-the number of model columns. A model column is a trait after transformation. We
-call this the **latent scale**. A categorical trait with $K$ classes uses $K$
-model columns, so $p$ can be larger than the number of traits.
-
-1. `preprocess_traits()` transforms the table into `X_scaled` ($n \times p$) and
-   records how to reverse this in `trait_map`.
-2. `build_phylo_graph()` describes the tree in three ways: `coords`
-   ($m \times k$, $k$ features that summarise broad and fine groupings of
-   species), `adj` ($m \times m$, stronger links between closer relatives), and
-   `D_sq` (squared distances between species along the tree).
-3. `fit_baseline()` returns the baseline prediction `mu` and its model standard
-   deviation `se`.
-4. `fit_pigauto()` trains the GNN when `gnn = TRUE`.
-5. `calibrate_gates()` chooses the weights from the values set aside.
-6. `predict()` combines the parts and returns to the original scale.
-
-`impute()` runs all six.
-
-### The phylogenetic baseline
-
-`fit_baseline()` picks a method for each trait type. You usually do not need to
-choose.
-
-| Trait type | Transformation | Baseline |
-|---|---|---|
-| Continuous | Standardised, with an optional log | Brownian motion |
-| Count | log(1 + x), standardised | Brownian motion |
-| Proportion | Logit, standardised | Brownian motion |
-| Ordinal | Integer score, standardised | Brownian motion or threshold model |
-| Binary | 0/1 | Label propagation or threshold model |
-| Categorical | One column per class | Label propagation or one-vs-rest threshold models |
-| Zero-inflated count | A 0/1 column and a log(1 + x) column | As for binary and count |
-| Composition | Centred log-ratio, standardised | Brownian motion for each component |
-
-#### Brownian motion for numeric traits
-
-**Brownian motion** (BM) describes a trait that changes at random along the
-branches of the tree (Felsenstein, 1985). Two species that share a long history
-have had little time to diverge, so their values are correlated. For one trait
-$y$,
-
-$$
-y \sim \mathcal{N}(\beta \mathbf{1},\, \sigma^2 \mathbf{R}),
-$$
-
-where $\beta$ is the overall mean, $\sigma^2$ is the variance, and $\mathbf{R}$
-is the correlation between species implied by the tree. Split the species into
-those observed ($O$) and those missing ($M$). The prediction and its variance are
-
-<div class="math-overflow-region" role="region" aria-label="Brownian-motion conditional mean and variance">
-
-$$
-\begin{aligned}
-\hat{\mu}_M &= \beta \mathbf{1} + \mathbf{R}_{MO} \mathbf{R}_{OO}^{-1} (y_O - \beta \mathbf{1}_O), \\
-\widehat{\sigma}^2_{M|O} &= \sigma^2\bigl(1 - \mathrm{diag}(\mathbf{R}_{MO} \mathbf{R}_{OO}^{-1} \mathbf{R}_{OM})\bigr).
-\end{aligned}
-$$
-
-</div>
-
-In words: start from the overall mean, then move towards the relatives. If the
-close relatives of a species are larger than average, its prediction is larger
-than average too. The variance is small when close relatives were measured and
-approaches $\sigma^2$ when none were.
-
-`bm_impute_col()` estimates $\beta$ by generalised least squares and also
-estimates $\sigma^2$. The variance treats both as known, so it leaves out the
-uncertainty in the estimates. A small value is added to the diagonal of
-$\mathbf{R}_{OO}$ to keep the calculation stable. With fewer than five observed
-values, the baseline falls back to the observed mean and standard deviation.
-
-The equations are written for a trait whose similarity follows the tree fully
-(Pagel's $\lambda = 1$; Pagel, 1999). By default pigauto estimates $\lambda$
-(`lambda_mode = "estimate"`) and weakens the correlations between species when it is
-below 1. `lambda_mode = "fixed_1"` keeps it at 1, and `lambda_mode = "bayes"`
-averages over several values.
-
-#### Label propagation for classes
-
-For binary and categorical traits, label propagation lets the relatives vote.
-Closer relatives have more weight:
-
-$$
-\Pr(y_i = k) \propto \sum_{j \ne i} \mathbf{A}_{ij} \, \mathbb{1}(y_j = k),
-$$
-
-where $\mathbf{A}_{ij}$ falls with the distance between species $i$ and $j$, and
-the sum runs over observed species. If most close relatives are carnivores, the
-missing species is probably a carnivore.
-
-#### Several traits at once
-
-When at least two traits can be modelled together, pigauto can also use the
-correlation between traits. A bird with a large mass probably has long wings, even
-if its relatives were not measured. A composition in the same call switches this off
-for every trait (see [Compositions](mixed-types.html#compositions)). For a matrix $\mathbf{Y}$ of $m$ species and
-$p$ columns,
-
-<div class="math-overflow-region" role="region" aria-label="Joint Brownian-motion distribution equation">
-
-$$
-\begin{gathered}
-\boldsymbol{\mu} = \mathrm{vec}(\mathbf{1}_m\beta^{\top}),\\
-\mathrm{vec}(\mathbf{Y}) \sim \mathcal{N}(\boldsymbol{\mu},
-  \mathbf{\Sigma} \otimes \mathbf{R}),
-\end{gathered}
-$$
-
-</div>
-
-where $\mathbf{\Sigma}$ holds the covariances between traits. By default pigauto
-estimates it with its own solver:
-
-$$
-\begin{aligned}
-\widehat{\mathbf{\Sigma}}
-&= \frac{1}{m}\Bigl(
-   \widehat{\mathbf{L}}^\top
-   \mathbf{R}^{-1}\widehat{\mathbf{L}} \\
-&\quad + \operatorname{diag}\bigl(
-   \sum_i v_{i1},\ldots,\sum_i v_{ip}
-   \bigr)\Bigr).
-\end{aligned}
-$$
-
-Here $\widehat{\mathbf{L}}$ is the table with its gaps filled by the
-one-trait-at-a-time model, and $v_{ij}$ is the variance of each filled cell (zero
-where the value was measured). The second term adds back the variation that is lost
-when gaps are filled with predictions.
-
-`joint_solver = "rphylopars"` uses the Rphylopars package instead (Goolsby et
-al., 2017). With the default `predict_method = "auto"`, pigauto compares the
-joint and the one-at-a-time predictions on values set aside and keeps the better
-one for each trait.
-
-#### Classes in the joint model
-
-Yes/no and ordered traits can join the same model through a threshold. We imagine
-a hidden continuous value, the **liability**, and we observe class 1 when it is
-above zero. Each observed class is replaced by the average liability that would
-produce it, and the joint model does the rest. A predicted liability with mean
-$\mu_L$ and variance $\sigma_L^2$ becomes a probability by
-
-$$
-p = \Phi\bigl(\mu_L / \sqrt{1 + \sigma_L^2}\bigr),
-$$
-
-kept between 0.01 and 0.99. An ordinal trait with $K$ levels uses $K-1$
-thresholds.
-
-A categorical trait with $K$ classes is treated as $K$ yes/no questions (class
-$k$ or any other class). The $K$ probabilities are then rescaled to sum to one.
-Fitting all $K$ columns together would be unstable because they carry redundant
-information.
-
-#### Several rows per species
-
-The baseline works on species, so repeated rows are first summarised: the mean for
-numeric and ordered traits, and the most common class for binary and categorical
-traits. A species seen as class 1 in 6 of 10 rows then counts the same as one seen in
-10 of 10. To keep that difference, set `multi_obs_aggregation = "soft"`. With
-$p$ the proportion of rows in class 1, the liability becomes
-
-$$
-p \cdot E[L \mid L > 0] + (1 - p) \cdot E[L \mid L < 0].
-$$
-
-### The optional graph neural network
-
-The network takes a table with some gaps, passes information between related
-species, and returns a prediction for every cell. We call this prediction
-`delta`. It is a full prediction, not a correction to be added to the baseline,
-even though the internal class is named `ResidualPhyloDAE`. "Residual" there
-refers to a wiring pattern inside the network.
-
-#### What goes in
-
-- `x` ($n \times p$): the trait table on the latent scale, with gaps filled by the
-  baseline. During training, some measured cells are replaced by a learned "hidden"
-  marker, and the network has to recover them. A network trained in this way is
-  called a denoising autoencoder.
-- `coords` ($m \times k$): the tree features. With repeated rows, each row takes
-  the features of its species.
-- `covs`: the baseline predictions, a flag for rows with hidden cells, and your
-  covariates.
-
-Two layers turn these into $h$, a list of $h_d = 64$ numbers for each row:
-
-<div class="math-overflow-region" role="region" aria-label="Graph neural network encoder equation">
-
-$$
-\begin{aligned}
-z &= \mathrm{concat}(x, \text{coords}_{\mathrm{obs}}, \text{covs}, \ldots),\\
-h &= \mathrm{ReLU}(\mathbf{W}_2 \, \mathrm{Dropout}(\mathrm{ReLU}(\mathbf{W}_1 z))).
-\end{aligned}
-$$
-
-</div>
-
-With repeated rows, $h$ is averaged within species before the next step and
-copied back to the rows afterwards.
-
-#### How species share information
-
-This is the "graph" part. In each of two blocks (`n_gnn_layers`), each species
-takes a weighted average of the numbers of all species. The network
-learns the weights, a mechanism called attention (Vaswani et al., 2017). The tree
-enters as a penalty on distance, which is added to the attention scores:
-
-$$
-\mathbf{B}_h = -\frac{\mathbf{D}^2}{2\beta_h^2},
-\qquad \beta_h = \mathrm{softplus}(\mathrm{log\_bw}_h).
-$$
-
-$\mathbf{D}^2$ holds squared distances along the tree. Each of the four attention
-heads (`n_heads`) learns its own bandwidth $\beta_h$. A small bandwidth makes a
-head listen to close relatives only, and a large one lets it listen across the
-tree. Adding tree or graph structure to attention is an established idea (Ying et
-al., 2021), but this particular penalty is our own.
-
-Each block also has a small feed-forward network (`ffn_mult = 4`), layer
-normalisation before each part, and skip connections. The output of the
-feed-forward part starts at zero. If you supply covariates, each block sees them
-again through a learned projection. `fit_pigauto(use_transformer_blocks = FALSE)`
-gives a simpler single-head version.
-
-#### What comes out
-
-Two more layers turn $h$ into `delta` ($n \times p$). It is combined with the
-baseline $\mu$ through the gate $r$, one value for each column:
-
-$$
-\begin{aligned}
-r &= \sigma(\rho) \cdot \mathtt{gate\_cap},\\
-\hat{x} &= (1 - r) \cdot \mu + r \cdot \mathrm{delta} + f_{\mathrm{cov}}(u).
-\end{aligned}
-$$
-
-$\rho$ is learned, and `gate_cap = 0.8` keeps the gate below 0.8 during training.
-The gate starts at 0.135 for numeric columns and at 0.10 for discrete columns
-(binary, categorical, ordinal and the zero/non-zero column of a `zi_count`).
-
-$f_{\mathrm{cov}}(u)$ is a straight-line effect of your covariates. It is zero
-without covariates, and it stays active even when the gate is closed.
-
-The baseline does not always use covariates. The one-trait-at-a-time BM fit can
-include them, but the joint and one-vs-rest methods leave them out. pigauto warns
-you about this for the joint methods, but not for the one-vs-rest method.
-
-#### How it learns
-
-Training hides some measured cells and scores how well they are recovered. The
-quantity to minimise has four parts:
-
-$$
-\begin{aligned}
-\mathcal{L} ={}& \mathcal{L}_\text{type}(\mathrm{delta} + f_{\mathrm{cov}}, y_\text{true}) \\
-&+ 0.1\,\mathcal{L}_\text{type}(\hat{x}, y_\text{true}) \\
-&+ \lambda_\text{shrink} \cdot \mathrm{MSE}(\mathrm{delta} - \mu) \\
-&+ \lambda_\text{gate} \cdot \mathrm{MSE}(r).
-\end{aligned}
-$$
-
-1. The GNN prediction should match the hidden values.
-2. The combined prediction should match them too.
-3. The GNN prediction should not move far from the baseline without a reason
-   ($\lambda_\text{shrink} = 0.03$).
-4. The gate should stay small ($\lambda_\text{gate} = 0.01$).
-
-$\mathcal{L}_\text{type}$ is the squared error for numeric traits and compositions,
-and cross-entropy for binary and categorical traits.
-
-#### Attention across traits
-
-`use_trait_attention = TRUE` lets each row weigh its own traits against each other
-before the first layer. Each value becomes a short vector,
-
-$$
-\text{tokens}_{i,j} = \mathbf{W}_v \, x_{i,j} + \mathbf{e}_j,
-\qquad j = 1, \ldots, p,
-$$
-
-where $\mathbf{e}_j$ is a learned label for trait $j$ (`trait_embed_dim = 32`).
-One attention block (`n_trait_heads = 2`) mixes the vectors, and their average joins
-the input.
-
-It is off because it did not help in our tests. In simulations with 2,000 species
-and 60 replicates, standardised RMSE was 1.056 and 1.057 with trait attention and
-1.038 without, and conformal coverage was between 0.884 and 0.887. It also did not
-improve RMSE for plant traits from the BIEN database. We measured both before a
-correction to GNN training in August 2026 and have not repeated them. The design is in
-[issue #106](https://github.com/itchyshin/pigauto/issues/106) and
-[pull request #116](https://github.com/itchyshin/pigauto/pull/116), and the results are
-in the [changelog](https://itchyshin.github.io/pigauto/news/index.html).
-
-### Validation-based calibration
-
-The gate learned in training is not the one used for prediction. After training,
-pigauto tries a grid of weights for each trait on the values set aside, and
-keeps the weights with the smallest error. For one continuous trait, the final
-prediction on the latent scale is
-
-$$
-z_i = w_{\mathrm{BM}}\mu_i + w_{\mathrm{GNN}}\delta_i +
-  w_{\mathrm{mean}}\bar{y} + f_{\mathrm{cov}}(u_i).
-$$
-
-The three weights are zero or positive and sum to one. The overall mean
-$\bar{y}$ is a candidate only with `safety_floor = TRUE`. The error is the
-misclassification rate for binary and categorical traits and the mean squared
-error for the others.
-
-Small sets of values can favour the GNN by chance. pigauto therefore chooses the
-weights on four fifths of the set-aside values and checks them on the remaining
-fifth. It does this five times and takes the median. If the GNN does not reduce the error by
-a clear margin (2% when choosing, 1% when checking), its weight for that round is
-zero.
-
-The weights are in `result$fit$r_cal_bm`, `result$fit$r_cal_gnn` and
-`result$fit$r_cal_mean`. They come from a limited number of cells, so with small
-data they can change from seed to seed.
-
-To return to the original scale, for a trait with mean $a$ and standard deviation
-$b$, pigauto calculates
-
-$$
-\hat{y}_i = g^{-1}(b z_i + a),
-$$
-
-where $g^{-1}$ reverses the log or logit. An interval with half-width $q$ is
-transformed at both ends, which makes it wider for large values of a logged trait:
-
-$$
-\bigl[g^{-1}\{b(z_i-q)+a\},\ g^{-1}\{b(z_i+q)+a\}\bigr].
-$$
-
-For binary and categorical traits, `calibrate_probabilities = TRUE` also rescales
-the probabilities on the set-aside values. It is off by default and needs at least
-10 of them for a trait.
-
-#### Technical details: conformal calibration
-
-Let $n_\mathrm{val}$ be the number of set-aside values with a usable error for one
-trait. The half-width $q$ is a high quantile of the absolute errors, at probability
-
-$$
-\min\left\{\frac{\lceil(1-\alpha)(n_\mathrm{val}+1)\rceil}{n_\mathrm{val}},\ 1\right\},
-$$
-
-calculated with the default (type 7) `stats::quantile()`. For general background,
-see Vovk et al. (2005).
-
-How many set-aside values do you need? At 95%, with 19 or more, this quantile is at
-least as large as the ordered error that split-conformal theory asks for (Lei et
-al., 2018, Theorem 2). With 18 or fewer, theory asks for an infinitely wide interval.
-pigauto uses the largest error instead, so the interval is finite but the 95%
-guarantee is lost.
-
-The theorem has two further conditions: (1) exchangeable cells and (2) one fixed
-model that never saw the set-aside values. pigauto does not fully meet the second.
-The set-aside values help to choose the baseline method and the weights, and they also
-tell the GNN when to stop training. With `gnn = FALSE`, the final baseline is
-refitted to all observed values after the errors are calculated.
-`conformal_split_val = TRUE` keeps the values for weights and for intervals apart, but
-the GNN has still used both to stop training.
-
-### Where to look in the code
-
-| Concept | File |
-|---------|------|
-| Brownian motion for one trait | `R/bm_internal.R` |
-| Joint baseline | `R/joint_mvn_baseline.R`, `R/joint_mvn_solver.R` |
-| Threshold model for binary and ordinal traits | `R/joint_threshold_baseline.R`, `R/liability.R` |
-| One-vs-rest models for categorical traits | `R/ovr_categorical.R` |
-| Attention block | `R/graph_transformer_block.R` |
-| Network and trait attention | `R/model_residual_dae.R` |
-| Training and calibration | `R/fit_pigauto.R`, `R/fit_helpers.R` |
-| Prediction and intervals | `R/predict_pigauto.R` |
-| Multiple imputation and pooling | `R/multi_impute.R`, `R/multi_impute_analysis.R`, `R/pool_mi.R` |
-| Tree sensitivity | `R/multi_impute_trees.R` |
+[]{#technical-details-conformal-calibration}[]{#data-flow}[]{#the-phylogenetic-baseline}[]{#the-optional-graph-neural-network}[]{#validation-based-calibration}[]{#where-to-look-in-the-code}The
+equations are now on a page of their own,
+[How it works: the steps and the mathematics](https://itchyshin.github.io/pigauto/articles/how-it-works.html). It covers
+[the baseline](https://itchyshin.github.io/pigauto/articles/how-it-works.html#the-phylogenetic-baseline),
+[the network and how it learns](https://itchyshin.github.io/pigauto/articles/how-it-works.html#the-optional-graph-neural-network),
+[how the weights are chosen](https://itchyshin.github.io/pigauto/articles/how-it-works.html#validation-based-calibration)
+and [how the interval width is calculated](https://itchyshin.github.io/pigauto/articles/how-it-works.html#technical-details-conformal-calibration).
 
 ## Where to go next
 
-- To see the intervals on real gaps, read
-  [Visualising missingness and imputation](visualisation.html).
-- To see how the methods did in simulations, read
-  [Validation results and limits](validation-results.html).
-- To set up binary, count, proportion or composition traits, read
-  [Mixed trait types](mixed-types.html).
+Next, [check how wrong the filled values are for gaps like yours](https://itchyshin.github.io/pigauto/articles/check-accuracy.html).
+This matters with or without the network.
+
+Or choose what you need:
+
+- [Read what we tested, and the limits](validation-results.html).
+- [Use covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) or
+  [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html), where the network may help.
+- [Declare each trait type](mixed-types.html), if your table holds classes, counts or proportions.
+- [Fix common problems](common-pitfalls.html), such as Torch errors.
+- [See the steps and the mathematics](https://itchyshin.github.io/pigauto/articles/how-it-works.html).
 
 ## References
 
 The papers below describe the general methods. They did not test pigauto.
 
-- Felsenstein, J. (1985). *Phylogenies and the comparative method.*
-  The American Naturalist, 125(1), 1–15.
-  [https://doi.org/10.1086/284325](https://doi.org/10.1086/284325).
-- Goolsby, E. W., Bruggeman, J., & Ané, C. (2017). *Rphylopars: fast
-  multivariate phylogenetic comparative methods for missing data and
-  within-species variation.* Methods in Ecology and Evolution, 8(1), 22–27.
-  [https://doi.org/10.1111/2041-210X.12612](https://doi.org/10.1111/2041-210X.12612).
-- Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R. J., & Wasserman, L.
-  (2018). *Distribution-Free Predictive Inference for Regression.*
-  Journal of the American Statistical Association, 113(523), 1094–1111.
-  [https://doi.org/10.1080/01621459.2017.1307116](https://doi.org/10.1080/01621459.2017.1307116).
 - Nakagawa, S., & de Villemereuil, P. (2019). *A general method for
   simultaneously accounting for phylogenetic and species sampling
   uncertainty via Rubin's rules in comparative analysis.* Systematic
@@ -704,21 +387,6 @@ The papers below describe the general methods. They did not test pigauto.
   and multiple imputation: a case study for behavioural ecology.* Behavioral
   Ecology and Sociobiology, 65(1), 103–116.
   [https://doi.org/10.1007/s00265-010-1044-7](https://doi.org/10.1007/s00265-010-1044-7).
-- Pagel, M. (1999). *Inferring the historical patterns of biological
-  evolution.* Nature, 401, 877–884.
-  [https://doi.org/10.1038/44766](https://doi.org/10.1038/44766).
 - Rubin, D. B. (1987). *Multiple Imputation for Nonresponse in Surveys.*
   John Wiley & Sons.
   [https://doi.org/10.1002/9780470316696](https://doi.org/10.1002/9780470316696).
-- Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez,
-  A. N., Kaiser, Ł., & Polosukhin, I. (2017). *Attention is all you need.*
-  Advances in Neural Information Processing Systems, 30.
-  [Author preprint](https://arxiv.org/abs/1706.03762).
-- Vovk, V., Gammerman, A., & Shafer, G. (2005). *Algorithmic Learning in
-  a Random World.* Springer.
-  [https://doi.org/10.1007/b106715](https://doi.org/10.1007/b106715).
-- Ying, C., Cai, T., Luo, S., Zheng, S., Ke, G., He, D., Shen, Y., & Liu,
-  T.-Y. (2021). *Do Transformers Really Perform Badly for Graph
-  Representation?* Advances in Neural Information Processing Systems, 34,
-  28877–28888.
-  [Author preprint](https://arxiv.org/abs/2106.05234).

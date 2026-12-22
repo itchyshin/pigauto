@@ -1,8 +1,8 @@
 ---
-title: "Pigauto validation results and limits"
+title: "What we tested and what we found"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Pigauto validation results and limits}
+  %\VignetteIndexEntry{What we tested and what we found}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -15,7 +15,13 @@ knitr::opts_chunk$set(
 ```
 
 Before you rely on the filled values, you may want to know how pigauto did when we
-knew the truth. This page reports three studies: a large simulation campaign, a
+knew the truth. By the end of this page you will know what has been tested, where pigauto fell
+short, and what that means for your own analysis.
+
+*For anyone who wants to report a filled value, an interval or a slope. Versions tested: 0.11.0 to
+0.11.2, as listed below. Time: 15 minutes to read. There is nothing you need to run.*
+
+There are three studies: a large simulation campaign, a
 test of the optional graph neural network (GNN), and a comparison on amphibian
 heat tolerance. For each we give the data, the sample size and the version tested.
 
@@ -34,6 +40,20 @@ heat tolerance. For each we give the data, the sample size and the version teste
 <dt class="col-md-4">Can I trust a regression fitted to the filled data?</dt>
 <dd class="col-md-8">We have not been able to show that you can. None of the 44 results met all our criteria: 12 failed and 32 were undecided. <strong>For your analysis:</strong> simulate data like yours first. See <a href="#inferential-results">Inferential results</a>.</dd>
 </dl>
+
+## What to do with these results
+
+1. **Filling gaps for a map, a table or a plot:** use `impute()`, and report how
+   you checked it. [Check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)
+   takes you through it.
+2. **Reporting intervals:** measure coverage on your own data, above all if you have a
+   few hundred species or fewer, or if whole groups are missing.
+3. **Repeated observations with covariates:** compare the baseline, the GNN and a
+   regression. The [GNN guide](gnn-architecture.html#run-and-check-your-own-data) has code for
+   the first two.
+4. **Estimating a slope:** read
+   [which imputations can be pooled](multiple-imputation.html#choose-a-route), then
+   simulate data like yours and check that you recover a slope you know.
 
 ## Which version was tested?
 
@@ -142,6 +162,46 @@ four traits.
 | 100 | 89.8% (22 settings) | 87.3% (8) | 81.5% (8) |
 | 300 | 96.6% (10) | Not tested | Not tested |
 | 1,000 | 96.5% (18) | 96.0% (8) | 89.8% (8) |
+
+```{r coverage-by-gap-pattern, echo=FALSE, fig.width=7.4, fig.height=4.8, out.width="100%", fig.alt="Mean coverage of the 95 percent intervals by kind of gap and number of species. With 1,000 species, coverage was 96.5 percent for scattered gaps, 96.0 percent for gaps that depend on another trait, and 89.8 percent for whole groups missing. With 100 species it was lower in every case: 89.8, 87.3 and 81.5 percent. With 300 species, only scattered gaps were tested, at 96.6 percent. The other two are labelled not tested."}
+pattern <- c("Whole groups missing", "Dependent on\nanother trait", "Scattered at random")
+size <- c("100 species", "300 species", "1,000 species")
+coverage <- data.frame(
+  gaps = rep(pattern, each = 3),
+  species = factor(rep(size, 3), levels = size),
+  value = c(81.5, NA, 89.8, 87.3, NA, 96.0, 89.8, 96.6, 96.5)
+)
+coverage$y <- match(coverage$gaps, pattern) + c(-0.27, 0, 0.27)[coverage$species]
+tested <- coverage[!is.na(coverage$value), ]
+untested <- coverage[is.na(coverage$value), ]
+
+ggplot2::ggplot(tested, ggplot2::aes(value, y, colour = species, shape = species)) +
+  ggplot2::geom_vline(xintercept = 95, linetype = "dashed", colour = "#5F6368") +
+  ggplot2::annotate("text", x = 94.8, y = 3.62, label = "Target: 95%", hjust = 1,
+                    size = 4.5, colour = "#5F6368") +
+  ggplot2::geom_point(size = 3.4) +
+  ggplot2::geom_text(ggplot2::aes(label = sprintf("%.1f%%", value),
+                                  hjust = ifelse(value < 95, 1.25, -0.25)),
+                     size = 4.5, show.legend = FALSE) +
+  ggplot2::geom_text(data = untested, ggplot2::aes(x = 78, label = "300 species: not tested"),
+                     hjust = 0, size = 4.5, show.legend = FALSE) +
+  ggplot2::scale_colour_manual(values = c("100 species" = "#B85400",
+                                          "300 species" = "#376DA0",
+                                          "1,000 species" = "#236859")) +
+  ggplot2::scale_shape_manual(values = c("100 species" = 16, "300 species" = 15,
+                                         "1,000 species" = 17)) +
+  ggplot2::scale_y_continuous(breaks = 1:3, labels = pattern, limits = c(0.6, 3.75)) +
+  ggplot2::scale_x_continuous(limits = c(78, 99), breaks = seq(80, 95, 5)) +
+  ggplot2::labs(x = "Hidden values inside the interval (%)", y = NULL,
+                colour = NULL, shape = NULL) +
+  ggplot2::theme_minimal(base_size = 15) +
+  ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
+                 panel.grid.major.y = ggplot2::element_blank(), legend.position = "bottom")
+```
+
+The axis starts at 78%. The figure shows the same means as the table. Single settings varied around them: with 100 species and
+whole groups missing, the eight settings ranged from 76.1% to 87.8%, and with 1,000 species from 84.8% to
+95.5%.
 
 Two things lowered coverage. The first is a small dataset, because few values can
 then be set aside to work out the width. The second is a whole group with no
@@ -286,7 +346,7 @@ give the rest.
 
 </details>
 
-## Comparing the baseline and GNN on amphibian CTmax
+## Comparing the baseline and GNN on amphibian CTmax {#comparing-the-baseline-and-gnn-on-amphibian-ctmax}
 
 CTmax is the temperature at which an animal loses normal function. The data in
 [issue #260](https://github.com/itchyshin/pigauto/issues/260) hold 2,661
@@ -341,9 +401,12 @@ and check that each species keeps at least one value. To predict unmeasured spec
 hide **all** values of some species. Use only predictors that you would have at
 prediction time, and fix the hidden rows and the seeds before you fit.
 
-The code below scores one set of hidden rows. `traits` has the columns `species` and
+The code scores one set of hidden rows. `traits` has the columns `species` and
 `CTmax`, `tree` holds the same species, `covariates` is a complete data frame in the
 same row order, and `hidden` gives the row numbers to hide.
+
+<details>
+<summary>R code for the comparison, with a small example to try first</summary>
 
 To try it first, make these four objects from the simulated data in the package.
 Here we hide one row from each species that has at least two measurements:
@@ -401,6 +464,8 @@ summary(seed_range)
 The baseline fit warns that the GNN is off. This is expected, because we turned it
 off on purpose.
 
+</details>
+
 The table gives the RMSE of each method, by measurement and by species, and smaller
 is better. With the simulated data and 100 epochs, the baseline had an RMSE of
 3.80 °C and the GNN average 2.65 °C on 199 hidden rows (one run of about 35 seconds
@@ -444,21 +509,10 @@ was 0.750 to 1.039 times the real variation. A ratio below 1 means that the stan
 error is too small, so the regression looks more certain than it is. The one failure of
 `multi_impute_analysis()` was a binomial regression.
 
-## What to do with these results
+## Records and software checks
 
-1. **Filling gaps for a map, a table or a plot:** use `impute()`, and report how
-   you checked it. The [visualisation guide](visualisation.html) shows a check on
-   hidden values.
-2. **Reporting intervals:** measure coverage on your own data, above all if you have a
-   few hundred species or fewer, or if whole groups are missing.
-3. **Repeated observations with covariates:** compare the baseline, the GNN and a
-   regression. The [GNN guide](gnn-architecture.html#run-and-check-your-own-data) has code for
-   the first two.
-4. **Estimating a slope:** read
-   [which imputations can be pooled](multiple-imputation.html#choose-a-route), then
-   simulate data like yours and check that you recover a slope you know.
-
-## Software checks
+<details id="software-checks">
+<summary>Tests of the software itself</summary>
 
 The tests of the package (version 0.11.0) cover encoding and decoding of all trait types,
 keeping observed values, valid ranges, row order, seeds, prediction and saving. We ran
@@ -474,7 +528,10 @@ available to it. It finished with `Status: OK`, but only when suggested packages
 required, because `brms` and `rgbif` were not installed. It covered one operating system
 and was not a CRAN submission check.
 
-## Reproduce the campaign
+</details>
+
+<details id="reproduce-the-campaign">
+<summary>Records of the campaign, and how to reproduce it</summary>
 
 The campaign produced 1,122,060 rows of metrics. It took 6 hours 12 minutes with 48
 single-thread processes on a Linux server. The real-data settings with results used AVONET
@@ -486,3 +543,25 @@ are stored with the documents of the campaign:
 - [Validation ledger](https://github.com/itchyshin/pigauto/blob/da71711cdc6fcb587babaf4d5b323c4468cb4492/docs/dev-log/validation-20261018/validation-ledger.md)
 - [Hashes of the source and the job list](https://github.com/itchyshin/pigauto/blob/da71711cdc6fcb587babaf4d5b323c4468cb4492/docs/dev-log/validation-20261018/production-proposal.json)
 - [Results for every setting](https://github.com/itchyshin/pigauto/blob/da71711cdc6fcb587babaf4d5b323c4468cb4492/docs/dev-log/validation-20261018/receipts/production-summary.csv.gz)
+
+</details>
+
+## Limits
+
+- Most of the evidence is from simulated traits, on the same tree that we gave pigauto. Real traits are
+  usually harder.
+- The studies tested versions 0.11.0 to 0.11.2. Later versions changed some results, as noted above.
+- We have not tested intervals from fits with the GNN on.
+- Sparse Joint, the engine for very large trees, was not part of these studies. It has
+  [its own test results](https://itchyshin.github.io/pigauto/articles/large-tree-evidence.html).
+
+## Where to go next
+
+**Next:** [check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html),
+with gaps like yours.
+
+Or choose what you need:
+
+- [Fit a regression with filled traits](multiple-imputation.html), if you can accept an experimental method.
+- [Decide whether to turn on the neural network](gnn-architecture.html).
+- [See what works, what is experimental and what is open](https://itchyshin.github.io/pigauto/articles/roadmap.html).
