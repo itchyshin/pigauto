@@ -4,7 +4,8 @@
   four of our eight tests of pooled slopes. The test assumed the strongest
   phylogenetic signal (Pagel's lambda of 1) when it was 0.5. With lambda
   estimated, coverage on the complete data was 93% to 96% in the three settings
-  we fitted again. The tutorials now recommend estimating lambda.
+  we fitted again. The regression tutorial now recommends estimating
+  lambda.
 
 - The website has ten new pages: an overview, a roadmap, how to check your own
   predictions, covariates, repeated measurements, a full route from a table with

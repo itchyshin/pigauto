@@ -349,8 +349,8 @@ does not help either, because you still get one table.
 How good are slopes pooled from posterior draws? We tested them in eight simulated settings,
 and none met our criteria (five failed and three were too imprecise to judge; see the
 [inference results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)).
-Part of this came from [our own test](https://itchyshin.github.io/pigauto/articles/validation-results.html#why-the-controls-failed),
-which used the wrong regression in four of the eight.
+In four of the eight, [our test used the wrong regression](https://itchyshin.github.io/pigauto/articles/validation-results.html#why-the-controls-failed),
+which failed even with no values missing.
 This part of pigauto needs the most care. So treat a pooled estimate as exploratory, and
 check that the sampler converged
 (`mi$posterior$converged`, where `mi` is what `multi_impute()` returns). Your

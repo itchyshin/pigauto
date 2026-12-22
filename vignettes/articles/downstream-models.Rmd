@@ -40,9 +40,9 @@ All of these must be true. The [full list](multiple-imputation.html#choose-a-rou
 - Your model is linear in those traits, on the scale used for imputation (here, logs).
 
 Even then, pooling is experimental: none of the eight settings in our main test
-[met our criteria](validation-results.html#inferential-results), partly because
-[the test used the wrong regression](validation-results.html#why-the-controls-failed) in four of
-them. That test used a phylogenetic regression, and none of the packages below.
+[met our criteria](validation-results.html#inferential-results). In four of them,
+[the test used the wrong regression](validation-results.html#why-the-controls-failed). It was a
+phylogenetic regression, and none of the packages below.
 
 Most of our examples go beyond what the imputation assumed.
 

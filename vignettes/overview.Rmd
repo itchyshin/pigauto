@@ -287,9 +287,9 @@ shrink towards zero.
 In pigauto this route is experimental. With the tree, it takes continuous traits only, and one
 row per species. Our main test had eight settings (half with gaps in the predictor and half with
 gaps in both, so none with gaps in the response alone). Five failed our criteria and three were
-too imprecise to judge, partly because
-[the test used the wrong regression](validation-results.html#why-the-controls-failed) in four
-of them. Before you start, read
+too imprecise to judge. In four of the eight,
+[the test used the wrong regression](validation-results.html#why-the-controls-failed), which
+failed even with no gaps. Before you start, read
 [which imputations can be pooled](multiple-imputation.html#choose-a-route). That page also
 covers `multi_impute_analysis()`, an experimental function that fills one continuous predictor
 without the tree.

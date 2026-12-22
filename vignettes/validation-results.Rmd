@@ -508,7 +508,9 @@ Here *posterior draws* are plausible values for each gap, sampled from a Bayesia
 phylogenetic model, so they give several completed tables. We fit the same regression to
 each table, and `pool_mi()` then combines the results into one slope and one standard error.
 We tested this in the campaign with version 0.11.0, 500 datasets per setting and 100 to
-1,000 species. A result had to meet three criteria, fixed in advance:
+1,000 species (300 or 1,000 for posterior draws). A result had to meet three criteria, fixed in
+advance. For each one, the whole 95% range of uncertainty had to lie inside the limits, not only
+the estimate:
 
 1. a 95% confidence interval contains the true slope in 92.5% to 97.5% of datasets,
 2. the reported standard error is 0.9 to 1.1 times the real variation of the estimates,
@@ -552,7 +554,8 @@ lambda of 1. No imputation is involved.
 
 Coverage is how often the 95% interval contained the true slope. The SE ratio is the reported
 standard error divided by the real variation of the estimates, so 0.56 means a standard error
-that is far too small. We did not fit the fourth setting (1,000 species) again.
+that is far too small. The results with lambda estimated are much better, but 500 datasets are too few to
+show that they meet our criteria. We did not fit the fourth setting (1,000 species) again.
 
 Two of the five failures of posterior draws were also at a lambda of 0.5, with standard errors that
 were too small. We think that the wrong regression explains much of this, but we have not yet
@@ -565,8 +568,8 @@ meet all three criteria only about 6% of the time
 So "indeterminate" says little about how good the method is.
 
 What should you do? If you fit a phylogenetic regression, estimate lambda (e.g., with
-`ape::corPagel()`) unless you have a good reason to fix it at 1. This holds with or without
-missing values.
+`ape::corPagel()`) unless you have a good reason to fix it at 1. We checked this with no
+values missing. It does not make a pooled slope safe to rely on.
 
 ## Records and software checks
 

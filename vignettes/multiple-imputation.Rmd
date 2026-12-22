@@ -216,7 +216,8 @@ interval of **0.338 to 0.382**. Both traits are logged, so a bird twice as heavy
 has wings about 28% longer (2^0.360^ = 1.28).
 
 `corBrownian()` assumes that relatives resemble each other as strongly as the tree
-predicts (a lambda of 1), which suits these birds. For your own data, use
+predicts (a lambda of 1). For these birds, estimating lambda gives almost the same slope (0.358,
+against 0.357, with nothing hidden). For your own data, use
 `corPagel()`, which estimates lambda, unless you have a good reason to fix it at 1. The [tree tutorial](tree-uncertainty.html#step-2-refit-your-analysis-on-the-same-tree)
 shows a case where this mattered. Our main test of pooling used `corBrownian()` only, and
 [that was part of the problem](validation-results.html#why-the-controls-failed).
@@ -363,7 +364,7 @@ coverage is 88.6%, as in one of our failed settings, would still pass about 40% 
 time. For a publication, we suggest 500 or more data sets that look like your own study
 (i.e., your tree, the slope you expect, your regression, and the same number and pattern of
 gaps). Both traits here evolve by Brownian motion, exactly as this regression assumes; real
-traits may not.
+traits may not. If you use `corPagel()` in your analysis, use it here too.
 
 The five steps end here. The rest of this page is for looking things up.
 
