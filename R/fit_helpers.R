@@ -291,9 +291,17 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       next
     }
 
-    if (n_val < min_val_cells) {
-      low_val_traits <- c(low_val_traits, sprintf("%s (n=%d)", tm$name, n_val))
-      low_val_n <- c(low_val_n, n_val)
+    # Conformal scores for zi_count use only the non-zero (finite magnitude)
+    # cells, so the warnings below must count those.
+    n_conf <- if (identical(tm$type, "zi_count")) {
+      sum(!is.na(X_truth_r[val_row_idx, lc[2]]))
+    } else {
+      n_val
+    }
+
+    if (n_conf < min_val_cells) {
+      low_val_traits <- c(low_val_traits, sprintf("%s (n=%d)", tm$name, n_conf))
+      low_val_n <- c(low_val_n, n_conf)
     }
     # Independent of min_val_cells: split-conformal's achievable coverage
     # ceiling is n_val / (n_val + 1) (the largest quantile level <= 1
@@ -301,9 +309,9 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     # n_val < 19, so below 19 val cells the 95% target is not merely
     # "noisy" -- it is arithmetically unreachable, regardless of model
     # quality. Conformal scores are only computed for non-discrete types.
-    if (n_val < 19L && !tm$type %in% c("binary", "categorical")) {
+    if (n_conf < 19L && !tm$type %in% c("binary", "categorical")) {
       conf_unreachable_traits <- c(conf_unreachable_traits,
-                                   sprintf("%s (n=%d)", tm$name, n_val))
+                                   sprintf("%s (n=%d)", tm$name, n_conf))
     }
 
     # ------------------------------------------------------------------

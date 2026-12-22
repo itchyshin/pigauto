@@ -394,7 +394,9 @@
 #' scores are unavailable) — not the reported SE of expected count. For
 #' \code{multi_proportion} groups it draws the
 #' K CLR latent columns with their BM latent SEs, projects back to
-#' sum-zero CLR space, and decodes to the simplex.
+#' sum-zero CLR space, and decodes to the simplex. In a partly observed
+#' composition the observed components are kept and the drawn ones share the
+#' remainder, so a single missing component is the same in every dataset.
 #'
 #' **`draws_method = "mc_dropout"`**: Add independent Gaussian perturbations
 #' per latent cell, scaled by selected baseline SD. This returns `M` stochastic

@@ -24,14 +24,16 @@
   imputation.
 - A partly observed `multi_proportion` row now sums to 1 after completion. The
   observed components are kept, and the missing ones share what is left in the
-  proportions the model predicts. Before, row sums could miss 1 by several per
-  cent.
+  proportions the model predicts. If the observed ones already sum to 1, the
+  missing ones are 0. Before, row sums could miss 1 by more than 10 per cent.
+  A partly observed row with a negative component, or whose observed components
+  sum to more than 1.01, now stops with an error, as complete rows already did.
 - `impute()` no longer stops with "infinite or missing values in 'x'" when an
   ordered factor has 10 or more levels and the data hold another trait.
 - `fit_baseline()` and `fit_pigauto()` now match species by name when the tree
   lists its tips in a different order from the tree given to
   `preprocess_traits()`. Before, two or more joint traits silently got wrong
-  values. `impute()` was not affected.
+  values, and a GNN fit used the wrong neighbours. `impute()` was not affected.
 - `multi_obs_aggregation = "soft"` now keeps the class proportions of the other
   binary traits when it fits a categorical trait.
 - For `zi_count` traits, the magnitude is no longer scored at observed zero
@@ -56,6 +58,12 @@
 
 ## Smaller fixes
 
+- The effective sample size of long posterior chains is no longer `NA`. An
+  integer overflow caused it.
+- `pull_gbif_centroids()` accepts GBIF result pages that lack some optional
+  columns, and the WorldClim download uses the current address.
+- `plot_comparison()` has clearer titles and legend, and separates better from
+  worse with line type as well as colour.
 - `make_missing_splits()` returns an empty test index, not `NA`, when the
   holdout is too small to hold out a cell.
 - `fit_baseline()` stops on a `model` other than `"BM"` or `"OU"`, and its help
