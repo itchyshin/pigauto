@@ -61,6 +61,11 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
     data_single$n_obs          <- data$n_species
     data_single$obs_to_species <- NULL
     data_single$obs_species    <- NULL
+    # Keep the soft-proportion flags of every aggregated column so that
+    # build_ovr_pd() can carry them to the reduced data (M2-1).
+    if (isTRUE(soft_aggregate)) {
+      data_single$proportion_cols <- which(agg$is_proportion_col)
+    }
     data   <- data_single
     splits <- agg$splits_species
   }
@@ -215,7 +220,11 @@ build_ovr_pd <- function(data, tm_cat, k, soft_proportion = FALSE) {
   synth_col <- unname(col_map[as.character(k_cols[k])])
   attr(pd_k, "synthetic_bin_col") <- synth_col
   if (soft_proportion) {
-    pd_k$proportion_cols <- synth_col
+    # Other binary / zi gate columns keep their proportion flag, re-indexed
+    # to the reduced column set (M2-1); the synthetic column is always one.
+    prop_old <- intersect(data$proportion_cols, setdiff(kept_cols, k_cols))
+    pd_k$proportion_cols <- union(unname(col_map[as.character(prop_old)]),
+                                  synth_col)
   }
   pd_k
 }

@@ -61,16 +61,47 @@ estep_liability_ordinal <- function(k, thresholds, mu_prior, sd_prior) {
   #   Z = Phi(b) - Phi(a)
   #   E = mu + sigma * (phi(a) - phi(b)) / Z
   #   Var = sigma^2 * (1 + (a*phi(a) - b*phi(b))/Z - ((phi(a)-phi(b))/Z)^2)
+  # An interval wholly below the prior mean is reflected into the upper
+  # tail; the upper tail is evaluated on the log scale (see below).
+  if (is.finite(b) && b < 0) {
+    r <- estep_liability_ordinal_std(-b, -a)
+    return(list(mean = mu_prior - sd_prior * r$m,
+                var  = max(sd_prior^2 * r$var_z, 0)))
+  }
+  r <- estep_liability_ordinal_std(a, b)
+  list(mean = mu_prior + sd_prior * r$m,
+       var  = max(sd_prior^2 * r$var_z, 0))
+}
+
+# Standardised truncated-normal moments on [a, b] (a may be -Inf, b may be
+# Inf). For a > 0 the mass Phi(b) - Phi(a) cancels to 0 in the upper tail
+# (a above about 8), so it is differenced on the log scale instead. Used
+# by estep_liability_ordinal().
+#
+# @keywords internal
+# @noRd
+estep_liability_ordinal_std <- function(a, b) {
   phi_a <- if (is.finite(a)) stats::dnorm(a) else 0
   phi_b <- if (is.finite(b)) stats::dnorm(b) else 0
+  ap    <- if (is.finite(a)) a * phi_a else 0
+  bp    <- if (is.finite(b)) b * phi_b else 0
+  if (is.finite(a) && a > 0) {
+    lq_a  <- stats::pnorm(a, lower.tail = FALSE, log.p = TRUE)
+    lq_b  <- if (is.finite(b)) {
+      stats::pnorm(b, lower.tail = FALSE, log.p = TRUE)
+    } else -Inf
+    log_Z <- lq_a + log1p(-exp(lq_b - lq_a))
+    r_a   <- exp(stats::dnorm(a, log = TRUE) - log_Z)
+    r_b   <- if (is.finite(b)) exp(stats::dnorm(b, log = TRUE) - log_Z) else 0
+    m     <- r_a - r_b
+    var_z <- 1 + (a * r_a - (if (is.finite(b)) b * r_b else 0)) - m^2
+    return(list(m = m, var_z = var_z))
+  }
   Z     <- stats::pnorm(b) - stats::pnorm(a)
   Z     <- max(Z, 1e-300)
   m     <- (phi_a - phi_b) / Z
-  ap    <- if (is.finite(a)) a * phi_a else 0
-  bp    <- if (is.finite(b)) b * phi_b else 0
   var_z <- 1 + (ap - bp) / Z - m^2
-  list(mean = mu_prior + sd_prior * m,
-       var  = max(sd_prior^2 * var_z, 0))
+  list(m = m, var_z = var_z)
 }
 
 
