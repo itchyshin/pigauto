@@ -68,9 +68,13 @@ A regression on one filled table treats every guess as a measurement, which is w
 (i.e., combine the fits to several filled tables into one estimate). The tables hold
 *posterior draws* (plausible values sampled from a model of your traits and tree). We tested
 slopes from `multi_impute(draws_method = "posterior")` in eight simulated settings: five
-failed our criteria and three were too imprecise to judge. Filling the gaps is not the only
-cause, because in four of the eight the regression failed even with no values missing (see the
-[inference results](validation-results.html#inferential-results)).
+failed our criteria and three were too imprecise to judge. In four of the eight the regression
+failed even with no values missing, because our test
+[fitted the wrong regression](validation-results.html#why-the-controls-failed) there. When we
+estimated the strength of the phylogenetic signal instead, coverage was close to 95% in the three we
+fitted again. The test was also too small to give a clear yes. We plan a larger test with the right
+regression. One problem is not explained yet: when the signal is as strong as it can be, pooled slopes
+are about 0.5% to 2.6% too small.
 
 ### A regression with one incomplete predictor and no tree
 

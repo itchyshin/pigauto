@@ -526,7 +526,7 @@ means that 500 datasets were too few to decide.
 | `multi_impute_analysis()` and its complete-data controls | 24 | 0 | 1 | 23 |
 
 A complete-data control fits the same regression before any value is hidden. Four of
-the 12 failures were in these controls, so imputation is not the only cause.
+the 12 failures were in these controls. [The next section](#why-the-controls-failed) explains why.
 
 For posterior draws, coverage was between 86.2% and 95.2%, and the standard error
 was 0.750 to 1.039 times the real variation. A ratio below 1 means that the standard
@@ -534,6 +534,39 @@ error is too small, so the regression looks more certain than it is. Two of the 
 were of this kind. In the other three the slope was biased towards zero, by 0.21 to 0.33 standard
 deviations of the estimates. The one failure of
 `multi_impute_analysis()` was a binomial regression.
+
+### Why did the regression fail with no values missing? {#why-the-controls-failed}
+
+Our test used the wrong regression in those four settings. The traits had a phylogenetic
+signal (Pagel's lambda) of 0.5, but the regression, `corBrownian()`, assumes a lambda of 1. In
+December 2026 we took three of the four settings and fitted the same 500 complete datasets
+again, this time with lambda estimated from the data. We also did this for one setting with a
+lambda of 1. No imputation is involved.
+
+| Species | True lambda | Gaps in the main test (none here) | Coverage, lambda fixed at 1 | Coverage, lambda estimated | SE ratio, fixed | SE ratio, estimated |
+|--:|--:|:--|--:|--:|--:|--:|
+| 300 | 0.5 | Predictor, at random | 80.2% | 93.2% | 0.56 | 0.95 |
+| 300 | 0.5 | Both, at random | 79.4% | 96.2% | 0.58 | 1.01 |
+| 300 | 0.5 | Both, clustered on the tree | 80.8% | 94.4% | 0.64 | 0.95 |
+| 300 | 1 | Predictor, at random | 93.0% | 92.8% | 0.97 | 0.97 |
+
+Coverage is how often the 95% interval contained the true slope. The SE ratio is the reported
+standard error divided by the real variation of the estimates, so 0.56 means a standard error
+that is far too small. We did not fit the fourth setting (1,000 species) again.
+
+Two of the five failures of posterior draws were also at a lambda of 0.5, with standard errors that
+were too small. We think that the wrong regression explains much of this, but we have not yet
+tested pooled slopes with lambda estimated in a large enough study. The other three failures were at a
+lambda of 1, where the regression was right, so this does not explain them.
+
+The test was also too small to give a clear yes. With 500 datasets, even a perfect method would
+meet all three criteria only about 6% of the time
+([calculation](https://github.com/itchyshin/pigauto/blob/main/script/pooled_slope/pass_probability.R)).
+So "indeterminate" says little about how good the method is.
+
+What should you do? If you fit a phylogenetic regression, estimate lambda (e.g., with
+`ape::corPagel()`) unless you have a good reason to fix it at 1. This holds with or without
+missing values.
 
 ## Records and software checks
 

@@ -103,9 +103,11 @@ both, never in the outcome alone.)
 experimental. In our main simulation test of slopes from posterior draws, none of the
 eight settings met our criteria for support: five failed and three were too imprecise to
 call. The 95% intervals contained the true slope in 86.2% to 95.2% of data sets. In four
-of the eight settings the regression failed even with no missing values, so imputation is
-not the only cause (see the [full inferential results](validation-results.html#inferential-results)).
-In all four, relatives resembled each other less than the regression assumed.
+of the eight settings the regression failed even with no missing values. There, relatives
+resembled each other less than our regression assumed. When we estimated this resemblance
+from the data in three of the four, coverage with no missing values rose from about 80% to between 93% and 96%
+([why the regression failed](validation-results.html#why-the-controls-failed)). We have not
+yet tested pooled slopes this way in a large enough study.
 
 :::
 
@@ -214,9 +216,10 @@ interval of **0.338 to 0.382**. Both traits are logged, so a bird twice as heavy
 has wings about 28% longer (2^0.360^ = 1.28).
 
 `corBrownian()` assumes that relatives resemble each other as strongly as the tree
-predicts (a lambda of 1), which suits these birds. If lambda is lower in your data, use
-`corPagel()`, which estimates it. The [tree tutorial](tree-uncertainty.html#step-2-refit-your-analysis-on-the-same-tree)
-shows a case where this mattered. Our tests of pooling used `corBrownian()` only.
+predicts (a lambda of 1), which suits these birds. For your own data, use
+`corPagel()`, which estimates lambda, unless you have a good reason to fix it at 1. The [tree tutorial](tree-uncertainty.html#step-2-refit-your-analysis-on-the-same-tree)
+shows a case where this mattered. Our main test of pooling used `corBrownian()` only, and
+[that was part of the problem](validation-results.html#why-the-controls-failed).
 
 ### Is it better than leaving species out?
 

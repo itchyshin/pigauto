@@ -539,7 +539,12 @@ posterior slope regimes used Brownian GLS, n = 300 or 1000, lambda = 0.5
 or 1, trait correlation 0.7, 30\% missingness under MCAR or phylogenetic MAR,
 and 500 replicates per regime. Five failed and three were indeterminate;
 empirical 95\% coverage ranged from 86.2\% to 95.2\%. No inferential scenario
-met all prespecified support criteria. These campaigns should be compared
+met all prespecified support criteria. In the four regimes with lambda = 0.5,
+Brownian GLS was misspecified, and it also failed on the complete data;
+estimating lambda restored near-nominal complete-data coverage in the three
+regimes that were refitted (see
+\href{https://itchyshin.github.io/pigauto/articles/validation-results.html#why-the-controls-failed}{why the controls failed}).
+These campaigns should be compared
 within their stated models, priors, missingness and acceptance rules.
 Bayesian properness under the stated model does not by itself establish
 that an applied analysis is calibrated.
