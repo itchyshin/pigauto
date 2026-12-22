@@ -430,6 +430,15 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
 # -- Scatter: observed vs predicted -------------------------------------------
 
+# Room, in margin lines, for a y-axis title beside horizontal tick labels, so
+# that long numbers do not run into the title.
+.y_title_line <- function(lim) {
+  labels <- format(pretty(lim), trim = TRUE)
+  width <- max(graphics::strwidth(labels, units = "inches", cex = par("cex.axis")))
+  max(3, 1.6 + width / par("csi"))
+}
+
+
 .plot_scatter <- function(x, data = NULL, splits = NULL, traits = NULL, ...) {
   trait_map <- x$trait_map
 
@@ -505,10 +514,13 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
         hi[hi %in% Inf] <- ylim[2L]
       }
 
+      line <- .y_title_line(ylim)
+      par(mar = c(4, line + 1.5, 2.5, 1))
       plot(obs_vals[ok], pred_vals[ok], type = "n",
            xlim = lim, ylim = ylim,
-           xlab = "Observed", ylab = "Predicted", main = nm,
+           xlab = "Observed", ylab = "", main = nm,
            las = 1, bty = "l", ...)
+      graphics::title(ylab = "Predicted", line = line)
 
       # The conformal interval of each point
       if (has_int) {
@@ -527,9 +539,12 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       }
     } else {
       # No observed data -- show predicted distribution as a ranked curve
+      line <- .y_title_line(range(pred_vals, finite = TRUE))
+      par(mar = c(4, line + 1.5, 2.5, 1))
       plot(seq_along(pred_vals), sort(pred_vals), type = "n",
-           xlab = "Species (rank)", ylab = "Predicted", main = nm,
+           xlab = "Species (rank)", ylab = "", main = nm,
            las = 1, bty = "l", ...)
+      graphics::title(ylab = "Predicted", line = line)
       lines(seq_along(pred_vals), sort(pred_vals),
             col = .pigauto_colours$gnn, lwd = 1.5)
     }
@@ -572,7 +587,6 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
   col_line <- .pigauto_colours$gnn
   col_band <- adjustcolor(col_line, alpha.f = 0.20)
-  col_obs  <- .pigauto_colours$worse
 
   for (nm in avail_names) {
     pred_vals <- if (is.data.frame(imp)) as.numeric(imp[[nm]]) else imp[, nm]
@@ -594,12 +608,17 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     if (pad == 0) pad <- 0.5
     ylim <- ylim + c(-pad, pad)
 
+    line <- .y_title_line(ylim)
+    par(mar = c(4, line + 1.5, 2.5, 1))
     plot(xi, pred_sorted, type = "n",
-         xlab = "Species (sorted by prediction)", ylab = nm,
+         xlab = "Species (sorted by prediction)", ylab = "",
          main = nm, ylim = ylim, las = 1, bty = "l", ...)
+    graphics::title(ylab = nm, line = line)
 
     # Conformal ribbon
-    if (has_conformal && nm %in% colnames(x$conformal_lower)) {
+    has_band <- has_conformal && nm %in% colnames(x$conformal_lower)
+    has_obs <- FALSE
+    if (has_band) {
       polygon(c(xi, rev(xi)), c(lo, rev(hi)),
               col = col_band, border = NA)
     }
@@ -620,10 +639,19 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
         obs_sorted <- obs_vals[ord]
         ok <- is.finite(obs_sorted)
         if (any(ok)) {
-          points(xi[ok], obs_sorted[ok], pch = 16, cex = 0.5, col = col_obs)
+          has_obs <- TRUE
+          points(xi[ok], obs_sorted[ok], pch = 4, cex = 0.9, lwd = 1.5)
         }
       }
     }
+
+    # Predictions rise from left to right, so the top left corner is free.
+    key <- c(TRUE, has_band, has_obs)
+    legend("topleft", bty = "n", cex = 0.9,
+           legend = c("Prediction", "95% conformal interval", "Supplied value")[key],
+           col = c(col_line, col_band, "black")[key],
+           lty = c(1, 1, NA)[key], lwd = c(1.5, 8, 1.5)[key],
+           pch = c(NA, NA, 4)[key])
   }
 }
 

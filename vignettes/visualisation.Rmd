@@ -141,7 +141,7 @@ wing_alt <- sprintf(paste(
   "Wing length in millimetres for 80 birds sorted by prediction. A line",
   "of predictions rises slowly, then steeply for the longest wings,",
   "inside a shaded interval band that widens with wing length.",
-  "Separate points mark eight hidden measurements; %d of them fall",
+  "Crosses mark eight hidden measurements; %d of them fall",
   "inside the band."), sum(wing_inside))
 ```
 
@@ -152,8 +152,8 @@ plot(result$prediction, type = "intervals", trait = "Wing_mm",
 
 [Open the full-size wing-length interval plot](visualisation_files/figure-html/wing-intervals-1.png).
 
-Here `r sum(wing_inside)` of the `r length(wing_inside)` hidden wing lengths (the small
-separate dots) fall inside the band. The line is the prediction, and the shaded band is
+Here `r sum(wing_inside)` of the `r length(wing_inside)` hidden wing lengths (the crosses,
+"Supplied value" in the key) fall inside the band. The line is the prediction, and the shaded band is
 its interval. The birds are sorted from the shortest to the longest predicted wing, in
 millimetres, so two birds next to each other on the line need not be relatives.
 
