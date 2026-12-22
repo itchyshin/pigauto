@@ -678,7 +678,8 @@ multi_impute <- function(traits, tree, m = 100L,
     input_row_order <- res$data$input_row_order
     datasets <- lapply(pred$imputed_datasets, function(imp_df) {
       build_completed(traits, imp_df, species_col,
-                       input_row_order = input_row_order)$completed
+                       input_row_order = input_row_order,
+                       trait_map = res$data$trait_map)$completed
     })
 
   } else {
@@ -807,7 +808,8 @@ multi_impute <- function(traits, tree, m = 100L,
       mondrian_scores = mondrian_scores
     )
     build_completed(traits, imp_df, species_col,
-                    input_row_order = input_row_order)$completed
+                    input_row_order = input_row_order,
+                    trait_map = trait_map)$completed
   })
 }
 

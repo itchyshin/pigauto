@@ -733,7 +733,8 @@ impute <- function(traits, tree, species_col = NULL,
   # preprocess_traits reordered rows (multi-obs always; single-obs when
   # input row order didn't already match tree-tip order).
   completed_info <- build_completed(traits, pred$imputed, species_col,
-                                     input_row_order = pd$input_row_order)
+                                     input_row_order = pd$input_row_order,
+                                     trait_map = pd$trait_map)
   completed      <- completed_info$completed
   imputed_mask   <- completed_info$imputed_mask
 
@@ -807,7 +808,7 @@ impute <- function(traits, tree, species_col = NULL,
 # user's row order; passing NULL falls back to the legacy match-by-rowname /
 # 1-to-1 alignment behaviour for backward compat.
 build_completed <- function(original, imputed, species_col = NULL,
-                             input_row_order = NULL) {
+                             input_row_order = NULL, trait_map = NULL) {
   # Align row order: imputed has rownames = species / obs ids used by the fit
   # Original may have row names OR a species column. We match on the
   # column types.
@@ -850,6 +851,23 @@ build_completed <- function(original, imputed, species_col = NULL,
     imp_row <- seq_len(n_row)
   }
 
+  # 3. Compositions (multi_proportion).  preprocess_traits() uses a
+  #    composition row only when every component is present, so a partly
+  #    missing row was fitted and predicted as missing as a whole.  Replace
+  #    the whole row with the predicted composition (and mark it filled) so
+  #    that it sums to 1; mixing observed and predicted components does not.
+  #    A row is replaced only when its predicted composition is complete.
+  comp_fill <- list()
+  for (tm in trait_map) {
+    if (!identical(tm$type, "multi_proportion")) next
+    cc <- if (!is.null(tm$input_cols)) tm$input_cols else tm$levels
+    if (!all(cc %in% trait_cols) || !all(cc %in% names(imputed))) next
+    part <- rowSums(is.na(original[, cc, drop = FALSE])) > 0
+    pred_ok <- stats::complete.cases(
+      do.call(cbind, lapply(cc, function(k) imputed[[k]][imp_row])))
+    for (k in cc) comp_fill[[k]] <- part & pred_ok & !is.na(imp_row)
+  }
+
   for (nm in trait_cols) {
     if (!(nm %in% names(imputed))) next
     obs_col <- original[[nm]]
@@ -858,6 +876,7 @@ build_completed <- function(original, imputed, species_col = NULL,
     # visible in `$completed`, but are outside the fitted tree and must neither
     # be marked as filled nor receive an indexed prediction.
     missing_i <- is.na(obs_col) & !is.na(imp_row)
+    if (!is.null(comp_fill[[nm]])) missing_i <- missing_i | comp_fill[[nm]]
     imputed_mask[, nm] <- missing_i
 
     if (is.factor(obs_col)) {

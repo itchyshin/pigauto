@@ -496,7 +496,8 @@ run_per_tree <- function(traits, trees, m_per_tree,
       }
       completed_list <- lapply(imp_list, function(imp_df) {
         build_completed(traits, imp_df, species_col,
-                        input_row_order = input_row_order)$completed
+                        input_row_order = input_row_order,
+                        trait_map = res$fit$trait_map)$completed
       })
     }
 
@@ -699,7 +700,8 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
         one <- if (!is.null(pred_t$imputed_datasets)) pred_t$imputed_datasets[[k]]
                else pred_t$imputed
         build_completed(traits, one, species_col,
-                        input_row_order = input_row_order)$completed
+                        input_row_order = input_row_order,
+                        trait_map = fit_ref$trait_map)$completed
       })
     }
 
