@@ -1,0 +1,90 @@
+# After-task report: new and split tutorials
+
+21 December 2026 · Claude · branch `claude/refine-docs`, stacked on `claude/refine-integration`
+
+## 1. Goal
+
+Give every reader question a page: what pigauto does and where to start, how to check predictions, what to
+do with covariates and repeated rows, how to go from a table with gaps to a Methods section, what to measure
+next, and what works or is still open. Shorten the pages that had grown too long. Keep every page accurate,
+runnable and accessible. The plan is `docs/dev-log/2026-12-21-tutorial-plan.md`.
+
+## 2. Implemented
+
+- Ten new pages: Overview, Roadmap, Check your own predictions, Covariates, Repeated measurements, From a
+  table with gaps to your Methods, More models for completed tables, What to measure next, How it works, and
+  Large trees: how well Sparse Joint did.
+- Six older pages lost the sections that moved. Their old anchors still work.
+- The menu and the article index group the pages by task.
+- `script/tutorials_20261221/` holds the code behind numbers that no other file explains.
+- On the website, tables of more than two columns and long equations scroll in their own box on a phone,
+  with a cue and keyboard access.
+
+## 3a. Decisions and Rejected Alternatives
+
+- Overview is a package vignette. The other new pages are website articles, so the package stays small.
+- The roadmap gives no dates and promises no feature.
+- The comparison with other packages lists features only. We have no fair accuracy comparison.
+- The rescored October results are mentioned and not shown. Shinichi asked to see them first.
+
+## 4. Files Touched
+
+`vignettes/`, `vignettes/articles/`, `_pkgdown.yml`, `pkgdown/`, `README.md`, `NEWS.md`,
+`script/tutorials_20261221/` and `docs/dev-log/`. No file in `R/` or `tests/`.
+
+## 5. Checks Run
+
+On the Mac, at `1eda4364`:
+
+- The full test suite passed with no failure. `R CMD check --as-cran` (without the PDF manual) had no error or
+  warning, and 1 note.
+- `check-doc-calls.R`: 210 pigauto calls in 22 files use existing functions and arguments. 18 figure chunks
+  have alt text, headings do not skip a level, and link texts make sense alone. The style check finds nothing.
+- The website built. 4,313 links on 102 pages were checked, and none is broken. Old anchors on the eight
+  older pages work.
+- 21 pages were rendered at 1,280 and 390 pixels. No image is broken, and no page is wider than the screen.
+  Screenshots of most new pages were also read by eye.
+
+## 6. Tests of the Tests
+
+The width check failed on How it works before the equation boxes were added, and passes after. The link check
+found one real broken anchor, which was repaired.
+
+## 7a. Issue Ledger
+
+The roadmap links eight open issues. None was closed or commented on. #321, #318 and #260 stay open.
+
+## 8. Consistency Audit
+
+Each group of pages had one writer and then a fresh reader, who ran the code and repaired what failed. The code
+was run for all pages, except one line that takes about three hours. Network output is saved from separate
+runs. Five readers ended with "ready". The sixth, for the overview and roadmap, was waiting only for a page
+that did not exist yet, and it now exists.
+
+The readers corrected claims as well as code. Examples: brms diagnostics quoted to more digits than
+they are stable to, an accuracy table that did not say it covers Brownian motion traits only, and two counts of
+estimated bird masses (804 and 805; 805 is right).
+
+## 9. What Did Not Go Smoothly
+
+- Three pages are still longer than the target of 2,000 words: Regression with filled traits (about
+  3,200), Large trees (2,800), and What we tested (3,500).
+- The first run of the acceptance checks started in the wrong folder and was restarted.
+
+## 10. Known Residuals
+
+- The run-time table for the regular package (10,000 species in 170 s, 11.2 GB) has no stored log.
+- The Sparse Joint simulation results have no raw scores or scripts in the repository. The page says so.
+- `figures/sparse-joint-holdout-results.png` is no longer used by any page. It was left in place.
+- The pages ask for version 0.12.0.9000, so they must not go live before the merge.
+- No reader outside this work has tried the pages.
+- Prose naturalness: NOTASSESSED. The automated style check found nothing.
+
+## 11. Team Learning
+
+A second reader who runs the code finds different faults from one who reads the text. Give each page both.
+
+## 12. Cross-Product Coverage
+
+This work does NOT cover: Windows; screen-reader tests with real users; live GBIF or WorldClim downloads; new
+simulations; or an accuracy comparison with other packages.
