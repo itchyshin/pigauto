@@ -310,21 +310,18 @@
 #' @return An object of class \code{"pigauto_result"} with components:
 #'   \describe{
 #'     \item{completed}{The input \code{traits} data.frame. Observed values
-#'       are preserved, with one exception: a \code{multi_proportion}
-#'       composition row that is only partly observed is treated as missing
-#'       as a whole, so all of its components are replaced by the model's
-#'       predicted composition (which sums to 1). Missing cells are filled
-#'       when the input row is included in the fit and a prediction is
-#'       available; other missing cells remain \code{NA}.}
+#'       are preserved. Missing cells are filled when the input row is
+#'       included in the fit and a prediction is available; other missing
+#'       cells remain \code{NA}. In a partly observed
+#'       \code{multi_proportion} row, the missing components share what the
+#'       observed ones leave (1 minus their sum), in the proportions the
+#'       model predicts, so the completed row sums to 1.}
 #'     \item{imputed_mask}{Logical matrix in original input row order, with
 #'       one column per input trait. The \code{species_col} column, when
 #'       supplied, is excluded. \code{TRUE} marks an originally missing
 #'       target in a row matched to the fitted data; a marked cell can remain
-#'       \code{NA} if no prediction is available. For a partly observed
-#'       \code{multi_proportion} row, every component is marked
-#'       \code{TRUE}, including the observed ones, because the whole
-#'       composition is replaced. Other observed cells and rows outside the
-#'       fitted tree are \code{FALSE}.}
+#'       \code{NA} if no prediction is available. Observed cells and rows
+#'       outside the fitted tree are \code{FALSE}.}
 #'     \item{prediction}{A \code{pigauto_pred} object from
 #'       \code{\link{predict.pigauto_fit}} containing raw model
 #'       predictions for every cell (observed + missing), per-cell
@@ -859,19 +856,24 @@ build_completed <- function(original, imputed, species_col = NULL,
 
   # 3. Compositions (multi_proportion).  preprocess_traits() uses a
   #    composition row only when every component is present, so a partly
-  #    missing row was fitted and predicted as missing as a whole.  Replace
-  #    the whole row with the predicted composition (and mark it filled) so
-  #    that it sums to 1; mixing observed and predicted components does not.
-  #    A row is replaced only when its predicted composition is complete.
-  comp_fill <- list()
+  #    missing row is predicted as a whole.  Keep the observed components and
+  #    rescale the predicted missing ones to fill the remainder, so that the
+  #    completed row sums to 1.
   for (tm in trait_map) {
     if (!identical(tm$type, "multi_proportion")) next
     cc <- if (!is.null(tm$input_cols)) tm$input_cols else tm$levels
     if (!all(cc %in% trait_cols) || !all(cc %in% names(imputed))) next
-    part <- rowSums(is.na(original[, cc, drop = FALSE])) > 0
-    pred_ok <- stats::complete.cases(
-      do.call(cbind, lapply(cc, function(k) imputed[[k]][imp_row])))
-    for (k in cc) comp_fill[[k]] <- part & pred_ok & !is.na(imp_row)
+    obs <- as.matrix(original[, cc, drop = FALSE])
+    miss <- is.na(obs)
+    n_miss <- rowSums(miss)
+    for (i in which(n_miss > 0 & n_miss < length(cc) & !is.na(imp_row))) {
+      k <- cc[miss[i, ]]
+      p <- vapply(k, function(v) as.numeric(imputed[[v]][imp_row[i]]), numeric(1))
+      if (anyNA(p)) next
+      left <- max(0, 1 - sum(obs[i, ], na.rm = TRUE))
+      share <- if (sum(p) > 0) p / sum(p) else rep(1 / length(p), length(p))
+      for (v in seq_along(k)) imputed[[k[v]]][imp_row[i]] <- left * share[v]
+    }
   }
 
   for (nm in trait_cols) {
@@ -882,7 +884,6 @@ build_completed <- function(original, imputed, species_col = NULL,
     # visible in `$completed`, but are outside the fitted tree and must neither
     # be marked as filled nor receive an indexed prediction.
     missing_i <- is.na(obs_col) & !is.na(imp_row)
-    if (!is.null(comp_fill[[nm]])) missing_i <- missing_i | comp_fill[[nm]]
     imputed_mask[, nm] <- missing_i
 
     if (is.factor(obs_col)) {
