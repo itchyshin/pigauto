@@ -53,7 +53,9 @@
 #' @param splits list (output of \code{\link{make_missing_splits}}) or
 #'   \code{NULL}.
 #' @param model character. Evolutionary model: \code{"BM"} (default) or
-#'   \code{"OU"}.
+#'   \code{"OU"}. Only Brownian motion is implemented. \code{"OU"} is
+#'   accepted, but the baseline is still fitted with BM and a message says
+#'   so. Any other value is an error.
 #' @param graph optional list returned by \code{\link{build_phylo_graph}}.
 #'   When supplied, \code{graph$D} (cophenetic distances) is reused for
 #'   label propagation and \code{graph$R_phy} (phylogenetic correlation
@@ -331,6 +333,11 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # DIFFERENT caller's missing() verdict) call .fit_baseline_dispatch()
   # directly rather than this exported wrapper.
   predict_method_explicit <- !missing(predict_method)
+  if (!is.character(model) || length(model) != 1L || is.na(model) ||
+      !model %in% c("BM", "OU")) {
+    stop("'model' must be \"BM\" or \"OU\" (OU currently falls back to BM).",
+         call. = FALSE)
+  }
   .fit_baseline_dispatch(
     data = data, tree = tree, splits = splits, model = model, graph = graph,
     multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,
@@ -1018,8 +1025,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
 
   # ---- Internal BM imputation on BM-eligible columns -----------------------
   if (model == "OU") {
-    message("OU not yet supported by the internal BM baseline; using BM. ",
-            "Install Rphylopars for OU support.")
+    message("OU is not yet supported; using BM.")
   }
 
   if (length(bm_cols) > 0) {
