@@ -1,12 +1,11 @@
 #!/bin/bash
 #SBATCH --job-name=pig_slope
-#SBATCH --account=def-snakagaw_cpu
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=6G
 #SBATCH --time=01:00:00
 #SBATCH --output=logs/%x-%A_%a.out
 # Submit from the output folder:
-#   sbatch --array=1-40 --time=HH:MM:SS --export=ALL,PS_CODE=<frozen code>,PS_LIST=<cells file> narval.sbatch
+#   sbatch --account=<your account> --array=1-40 --time=HH:MM:SS --export=ALL,PS_CODE=<frozen code>,PS_LIST=<cells file> narval.sbatch
 # <cells file> holds "task setting rep" lines. Existing results are skipped.
 set -euo pipefail
 module load StdEnv/2023 gcc/12.3 r/4.4.0
