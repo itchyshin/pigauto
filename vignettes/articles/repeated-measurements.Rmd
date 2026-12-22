@@ -262,6 +262,35 @@ repeat a run, but the result can still change with the device and the number of 
 So do not judge the network from one fit. We recommend several seeds, compared on the
 same hidden rows.
 
+### Does it help to average the seeds? {#average-seeds}
+
+Often, but not always. This code averages three fits and compares the average with each fit and
+with the default. Three fits take about a minute.
+
+```{r seed-average, eval=FALSE, purl=FALSE}
+by_seed <- sapply(1:3, function(seed) {
+  result <- impute(traits, tree300, species_col = "species",
+                   covariates = temperature, gnn = TRUE, epochs = 200L,
+                   seed = seed, verbose = FALSE)
+  completed_data(result)$CTmax[hidden]
+})
+data.frame(what = c(paste("seed", 1:3), "average", "default"),
+           error = c(apply(by_seed, 2, rmse), rmse(rowMeans(by_seed)),
+                     rmse(filled[hidden])))
+```
+
+We tried this on real data, 2,661 heat tolerances of 524 amphibian species
+([full results](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/seed-validation-260/RESULTS.md)).
+The error was 1.99 °C for the default, 1.63 to 1.71 °C for single fits, and 1.53 and 1.56 °C for
+two averages of three fits. But for the 237 values whose species had no other measurement, the
+default was better (2.29 °C, against 2.38 and 2.41 °C for the averages). We looked at that group only
+after we saw the main results, and in
+[a second test](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
+the average was slightly better for such species.
+
+So try averaging when most of your species have at least one measurement. For species with none,
+start with the default. The average has no interval of its own.
+
 ## Compare the methods for one species
 
 Here is *Bradypterus caudatus* again, with the default, the network and the mixed model.

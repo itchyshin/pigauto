@@ -2,9 +2,9 @@
 #'
 #' Inspect declared inputs without constructing a phylogenetic graph or fitting
 #' a model. The check is intended to make input problems and likely compute
-#' scale visible before calling [impute()]. Its fingerprint identifies the
-#' declared input object for comparison within a workflow; it is not a security
-#' hash.
+#' scale visible before calling [impute()]. The result also holds a short
+#' code (`fingerprint`) that changes when the inputs change. Use it to see
+#' whether two checks were run on the same inputs. It is not a security code.
 #'
 #' @param traits A data.frame of traits, with row names or a species column.
 #' @param tree A `phylo` tree.
@@ -22,9 +22,9 @@
 #'   [preprocess_traits()]. Non-finite values are an error.
 #' @param gnn Whether the planned imputation will use the graph neural network.
 #'   The default `FALSE` skips the torch runtime probe, matching [impute()]'s
-#'   default. Set `TRUE` to include the torch runtime in the preflight.
+#'   default. Set `TRUE` to also check that torch works.
 #' @return A list of class `pigauto_check` containing a schema version, status,
-#'   readiness flag, stable input fingerprint, input summaries, and structured
+#'   readiness flag, a short input code (`fingerprint`), input summaries, and structured
 #'   messages.
 #' @section Reading the result:
 #' Printing the result shows its status and, when present, up to three

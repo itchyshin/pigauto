@@ -371,7 +371,7 @@
 #'       one row per trait and split (or \code{NULL}). Use the rows with
 #'       \code{split == "test"} to judge accuracy: the validation cells were
 #'       also used to choose and calibrate the predictions.}
-#'     \item{check}{A compact \code{pigauto_check} preflight summary.}
+#'     \item{check}{A short summary of the input checks (see \code{\link{check_pigauto}}).}
 #'   }
 #' @section Trait type auto-detection:
 #' pigauto infers each trait's type from its R class — no \code{trait_types}
@@ -1082,8 +1082,8 @@ print.pigauto_result <- function(x, ...) {
     per_trait <- colSums(x$imputed_mask)
     total_imp <- sum(per_trait)
     total_cells <- length(x$imputed_mask)
-    cat(sprintf("  Cells   : %d targeted / %d total (%.1f%%)\n",
-                total_imp, total_cells, 100 * total_imp / total_cells))
+    cat(sprintf("  Cells   : %d targeted / %d total (%s)\n",
+                total_imp, total_cells, .fmt_pct(100 * total_imp / total_cells)))
     if (total_imp > 0) {
       cat("  Per-trait targeted cell counts:\n")
       for (nm in names(per_trait)) {
