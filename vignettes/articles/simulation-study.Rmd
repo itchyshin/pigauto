@@ -21,8 +21,6 @@ if (!nzchar(res_dir)) res_dir <- file.path("..", "..", "script", "campaign_sim_r
 have <- file.exists(file.path(res_dir, "summary.csv"))
 if (have) {
   S <- read.csv(file.path(res_dir, "summary.csv"), stringsAsFactors = FALSE)
-  P <- tryCatch(read.csv(file.path(res_dir, "paired.csv"), stringsAsFactors = FALSE),
-                error = function(e) NULL)
   FL <- tryCatch(read.csv(file.path(res_dir, "failures.csv"), stringsAsFactors = FALSE),
                  error = function(e) NULL)
 }
@@ -31,344 +29,341 @@ ARM <- c(freq = "Frequentist, BM default", freq_lambda = "Frequentist, lambda es
          gnn_off = "pigauto, GNN off", gnn_off_rphylopars = "pigauto, GNN off, Rphylopars solver",
          gnn_on = "pigauto, GNN on", floor = "Mean / mode floor")
 KEEP <- c("freq", "freq_lambda", "bace", "gnn_off", "gnn_off_rphylopars", "gnn_on", "floor")
-fmt <- function(m, s) ifelse(is.finite(m), sprintf("%.3f (%.3f)", m, s), "n/a")
+CONT <- c("c1", "c2", "cnt", "prp")
+DISC <- c("bin", "ord", "cat3")
 ```
 
 ```{r not-yet, eval = !exists("have") || !have, results = "asis"}
-cat("> **This page is a placeholder.** The campaign behind it has not finished, so no numbers are",
-    "shown yet. The design below is fixed and was registered before any result was inspected.\n")
+cat("> **The result tables are not shown.** They are built from result files in the pigauto",
+    "repository, and those files were not found when this page was made.\n")
 ```
 
-> **Scope of the numbers on this page.** The first tables are the *core slice*: Brownian motion,
-> MCAR at 30%, no covariates, lambda in {0.3, 0.7, 1.0}, rho in {0, 0.5}, n in {100, 300, 1000},
-> 200 replicates per cell and 100 for BACE. The factorial extension over the evolutionary model,
-> the missingness mechanism and the missing fraction follows in its own section. The design was
-> fixed before any result was inspected.
+You have a table of species by traits, and some cells are empty. Which method should fill them? We
+simulated data where we knew the true values, hid some of them, and compared four approaches. This
+page shows which one predicted best, whose 95% intervals could be trusted, and when each one failed.
+There is no code to run.
 
-> **Historical source.** This article is excluded from the 0.11.0 package
-> build and public site. Its arm labels and measurements belong to the
-> registered campaign described here; they do not describe the current
-> `impute()` defaults.
+> **This is a record of a finished study.** We ran it in September 2026 with an earlier pigauto. Its
+> defaults have changed since then (see [what has changed](#what-changed)), so do not read these
+> numbers as the performance of today's `impute()`. The page is kept with the package source and is
+> not part of the public site.
 
-## What this compares, and why
+## The short answer
 
-Four ways of filling gaps in a species-by-trait matrix, scored against a known truth.
+- No method won everywhere. The winner depended on *phylogenetic signal*, that is, how strongly
+  close relatives resemble each other. We measure it with Pagel's lambda, from 0 (relatives are no
+  more alike than any two species) to 1 (as alike as Brownian motion along the tree predicts).
+- For continuous traits with strong signal, pigauto without its neural network predicted best.
+- For continuous traits with weak signal, methods that estimated lambda from the data did better
+  than methods that assumed lambda = 1.
+- For discrete traits, BACE was ahead when signal was weak and behind when it was strong.
+- When whole clades were unsampled, pigauto's 95% intervals covered fewer of the hidden values
+  than they should.
 
-1. **The frequentist stack.** `Rphylopars` for a joint fit over the
-   continuous-family traits, `castor`'s Mk model for each discrete trait, and a phylogenetic Poisson
-   GLM for counts. The standard toolkit, with no information passing between trait types. It is
-   reported twice, because the choice of evolutionary model turns out to matter more than the
-   choice of method: once at Rphylopars' documented default `model = "BM"`, and once at
-   `model = "lambda"`, which estimates the phylogenetic signal from the data.
-2. **BACE.** Joint Bayesian imputation through `MCMCglmm`, which models all traits together and
-   returns posterior predictive draws.
-3. **pigauto with the GNN off.** The phylogenetic baseline and pigauto's safety machinery, with no
-   neural network. Reported with both of its joint solvers.
-4. **pigauto with the GNN on.** An explicit comparison arm; `gnn = TRUE`
-   is opt-in under the 0.11.0 defaults.
+## What we compared
 
-A mean or mode floor sits underneath, so that a method doing worse than ignoring the phylogeny
-entirely is visible as such rather than merely looking mediocre.
+1. **The frequentist stack.** `Rphylopars` fits the continuous and proportion traits together, a
+   phylogenetic Poisson regression fits the count, and `castor` fits each discrete trait with an Mk
+   model. The count and the discrete traits share no information with the others. We ran it twice: with
+   Rphylopars' default Brownian motion (`model = "BM"`, which fixes lambda at 1) and with
+   `model = "lambda"`, which estimates it.
+2. **BACE.** A Bayesian method that fits models for all the traits through `MCMCglmm` and returns
+   several completed datasets.
+3. **pigauto with the GNN off.** The phylogenetic baseline, with no graph neural network (GNN). We ran
+   it with both of its solvers for fitting traits jointly, pigauto's own and Rphylopars.
+4. **pigauto with the GNN on.** The same baseline plus the neural network, which is optional
+   (`gnn = TRUE`).
 
-The question is not only which is most accurate. An imputation you plan to analyse afterwards has to
-be honest about its own uncertainty, so accuracy, probability calibration and interval coverage are
-weighed together, with the cost of each fit recorded beside them.
+We also scored a very simple rule: fill every gap with the trait's mean (or its commonest class). We
+call this the *floor*. A method that does worse than the floor would have been better off ignoring
+the tree.
 
-## How the data were made
+## How we made the data
 
-Species evolve on an ultrametric tree from `ape::rcoal`, rescaled to unit height. Latent traits come
-from a multivariate normal whose phylogenetic part is Pagel's lambda applied to the tree correlation,
+Each replicate followed the same four steps.
 
-$$V_\lambda = \lambda V + (1-\lambda) I,$$
+1. **Grow a tree.** We drew a random tree with all species ending at the present (`ape::rcoal`).
+2. **Evolve traits along it.** We set how strong the phylogenetic signal was (lambda) and how strongly
+   traits were correlated with each other (rho). The correlation among species was
 
-with unit diagonal, so the marginal variance of every latent is exactly one at every lambda. A
-second matrix gives every pair of traits a cross-trait correlation rho. Eight traits are built from
-those latents: two continuous, a Poisson count, a proportion, a binary trait, a four-level ordinal, a
-three-level categorical, and one always-observed continuous trait that drives the
-missing-at-random mechanism.
+   $$V_\lambda = \lambda V + (1-\lambda) I,$$
 
-Discrete traits are cut at **fixed population thresholds** rather than sample quantiles, so class
-balance varies between replicates. That is realistic, and it exercises the rare-class regime where
-imputation methods actually fail; sample quantiles would force perfect balance in every replicate.
+   where $V$ is the correlation expected under Brownian motion and $I$ is the identity matrix. In
+   words, lambda scales down the resemblance between relatives and leaves each trait's variance at 1.
+3. **Turn them into the kinds of traits we measure.** We scored seven: two continuous traits, a
+   count, a proportion, a binary trait, a four-level ordinal trait and a three-level category. An
+   eighth trait was always observed. It was correlated (0.35) with all the others, so even at rho = 0
+   the traits carried some information about each other.
+4. **Hide some values.** Cells went missing in one of three ways: completely at random (MCAR); at
+   random given the always-observed trait (MAR, where one standard deviation more of that trait
+   tripled the odds of a gap); or by clade, where whole groups of relatives were unsampled.
 
-Cells then go missing in one of four ways: completely at random at 10% and 30%; at random at 30%,
-driven by the always-observed trait with an odds ratio of 3 per standard deviation; and
-phylogenetically biased at 30%, where whole clades are unsampled. Every arm in a replicate sees the
-same mask, so all comparisons are paired.
+Every method saw the same tree, traits and gaps, so each comparison is like for like. The classes of
+the discrete traits were cut at fixed thresholds, so some datasets had very rare classes, as real
+ones do.
 
 ```{r design-table, eval = exists("have") && have}
 knitr::kable(data.frame(
-  Factor = c("Species", "Phylogenetic signal", "Cross-trait correlation", "Missingness",
+  Factor = c("Species", "Phylogenetic signal", "Cross-trait correlation", "Missing cells",
              "Evolutionary model", "Replicates"),
   Levels = c("100, 300, 1000", "lambda 0.3, 0.7, 1.0", "rho 0, 0.5",
-             "MCAR 10%, MCAR 30%, MAR 30%, clade-biased 30%", "Brownian motion, Ornstein-Uhlenbeck",
-             "200 per cell; BACE on the first 100, nested")),
-  caption = "The design. The core slice is Brownian motion with MCAR 30%.")
+             "MCAR 10%, MCAR 30%, MAR 30%, by clade 30%", "Brownian motion, Ornstein-Uhlenbeck",
+             "200 per condition; BACE on the first 100, or at least 30 for some 1000-species conditions")),
+  caption = "The design. We fixed the conditions before looking at any result.")
 ```
 
-## Accuracy
+We first ran a **core set** of 18 conditions (Brownian motion, 30% of cells missing completely at
+random, every combination of species number, lambda and rho). The next three sections use it. We then
+ran 56 **further conditions** that change the evolutionary model and the pattern of gaps.
+
+If a fit failed, or returned an absurd value, we gave it the floor's score for accuracy and counted
+the failure. Its intervals are left out of the coverage, width and interval-score results.
+
+Three things changed while the study was running:
+
+- We added the second frequentist run, with lambda estimated.
+- We cut BACE from 100 to at least 30 replicates in some 1000-species conditions, because a successful
+  fit there took about three hours.
+- We added the rule for absurd values, because a single one could swamp an average.
+
+## Accuracy for continuous traits
+
+z-RMSE is the typical size of a prediction error, in standard deviations of the trait. Lower is
+better, and about 1 is what you get by filling in the mean.
 
 ```{r accuracy, eval = exists("have") && have}
-core <- S[S$evo == "BM" & S$miss == "mcar" & S$metric == "zRMSE" &
-            S$frac == 0.3 & S$trait %in% c("c1", "c2", "cnt", "prp"), ]
-if (nrow(core)) {
-  agg <- aggregate(cbind(mean, mcse) ~ n + lambda + arm, data = core,
-                   FUN = function(z) mean(z, na.rm = TRUE))
-  agg$cell <- sprintf("n = %s, lambda = %s", agg$n, agg$lambda)
-  w <- reshape(agg[, c("cell", "arm", "mean")], idvar = "cell", timevar = "arm", direction = "wide")
-  names(w) <- sub("^mean\\.", "", names(w))
+wide <- function(d, by, by_label, caption, digits = 3) {
+  # average over traits within a condition first, then give each condition equal weight
+  cell_cols <- c("evo", "lambda", "rho", "n", "miss", "frac", "arm")
+  cm <- aggregate(list(v = d$mean), by = d[cell_cols], FUN = mean, na.rm = TRUE)
+  sm <- aggregate(list(v = cm$v), by = cm[c(by, "arm")], FUN = mean, na.rm = TRUE)
+  w <- reshape(sm, idvar = by, timevar = "arm", direction = "wide")
+  names(w) <- sub("^v\\.", "", names(w))
   keep <- intersect(KEEP, names(w))
-  knitr::kable(w[, c("cell", keep)], digits = 3, row.names = FALSE,
-               col.names = c("Cell", ARM[keep]),
-               caption = "z-RMSE on masked cells, averaged over the continuous-family traits. Lower is better. Monte Carlo standard errors are in the accompanying csv and on every figure.")
+  w <- w[do.call(order, w[by]), c(by, keep)]
+  if ("evo" %in% by) w$evo <- c(BM = "Brownian motion", OU = "Ornstein-Uhlenbeck")[w$evo]
+  if ("miss" %in% by) {
+    w$miss <- c(clade = "By clade", mar = "MAR", mcar = "MCAR")[w$miss]
+    w$frac <- sprintf("%.0f%%", 100 * w$frac)
+  }
+  knitr::kable(w, digits = digits, row.names = FALSE, col.names = c(by_label, ARM[keep]),
+               caption = caption)
 }
+is_core <- S$evo == "BM" & S$miss == "mcar" & S$frac == 0.3
+core <- S[is_core & S$metric == "zRMSE" & S$trait %in% CONT & S$arm %in% KEEP, ]
+if (nrow(core)) wide(core, c("lambda", "n"), c("Lambda", "Species"),
+  "z-RMSE on hidden cells in the core set, averaged over the two continuous traits, the count and the proportion. Lower is better. Monte Carlo standard errors for each trait and condition are in summary.csv.")
 ```
 
-Read this table with the floor column in view. An arm above the floor is doing worse than predicting
-the sample mean, which is the honest description of a phylogenetic method applied where there is
-little phylogenetic signal to exploit.
+With strong signal (lambda = 1), pigauto with the GNN off was the most accurate. At 1000 species
+its error was 0.379, against 0.464 for the better frequentist model and 0.647 for BACE.
+
+With weak signal (lambda = 0.3), what mattered was estimating lambda. The frequentist stack with
+lambda estimated was clearly better than the floor at every sample size, and BACE was at 300 and 1000
+species. The methods that fixed lambda at 1, including pigauto at that time, did about as well as
+filling in the mean, or worse. They borrowed too much from relatives that had little to say.
+
+For the frequentist stack, switching from the default to `model = "lambda"` cut the error by about
+0.24 at lambda = 0.3 and 0.18 at lambda = 0.7. If you use Rphylopars, do not leave the default in
+place without checking the signal.
+
+The two pigauto solvers mostly gave similar accuracy, but the Rphylopars solver was less stable. It
+returned an absurd value on 50 of 3,600 core fits; pigauto's own solver did so on none. At lambda = 1
+the Rphylopars solver's error was also higher by 0.04 to 0.07. This is why pigauto uses its own solver
+by default.
+
+## Accuracy for discrete traits
+
+Here we count the proportion of hidden cells given the right class. Higher is better.
 
 ```{r accuracy-discrete, eval = exists("have") && have}
-cored <- S[S$evo == "BM" & S$miss == "mcar" & S$frac == 0.3 & S$metric == "accuracy" &
-             S$trait %in% c("bin", "ord", "cat3"), ]
-if (nrow(cored)) {
-  agg <- aggregate(mean ~ n + lambda + arm, data = cored, FUN = function(z) mean(z, na.rm = TRUE))
-  agg$cell <- sprintf("n = %s, lambda = %s", agg$n, agg$lambda)
-  w <- reshape(agg[, c("cell", "arm", "mean")], idvar = "cell", timevar = "arm", direction = "wide")
-  names(w) <- sub("^mean\\.", "", names(w))
-  keep <- intersect(KEEP, names(w))
-  knitr::kable(w[, c("cell", keep)], digits = 3, row.names = FALSE,
-               col.names = c("Cell", ARM[keep]),
-               caption = "Accuracy on masked cells, averaged over the binary, ordinal and three-level categorical traits. Higher is better.")
-}
+cored <- S[is_core & S$metric == "accuracy" & S$trait %in% DISC & S$arm %in% KEEP, ]
+if (nrow(cored)) wide(cored, c("lambda", "n"), c("Lambda", "Species"),
+  "Accuracy on hidden cells in the core set, averaged over the binary, ordinal and three-level traits. Higher is better.")
 ```
 
-### What the two tables say
+With weak signal BACE led. At lambda = 0.3 it was 11 to 17 percentage points ahead of the
+frequentist stack and 8 to 12 ahead of pigauto with the GNN off. Every other method was at or below
+the floor.
 
-The ranking is not stable across the design, and that is the main result rather than a complication.
+With strong signal BACE trailed. At lambda = 1 and 1000 species, the frequentist stack and
+pigauto got 96 to 97% of cells right, and BACE 84%.
 
-Phylogenetic signal decides who wins on continuous traits. At lambda = 0.3 every arm that assumes
-maximum signal sits at or above the floor, and the two that estimate the signal, BACE and the
-frequentist stack at `model = "lambda"`, are the only ones clearly below it. At lambda = 1 the order
-inverts: pigauto with the GNN off reaches 0.379 at n = 1000 against BACE's 0.647, and BACE is last.
+### What has changed in pigauto since {#what-changed}
 
-The frequentist stack's evolutionary model matters more here than the choice of method. Moving
-Rphylopars from its `model = "BM"` default to `model = "lambda"` improves z-RMSE by about 0.23 at
-lambda = 0.3 and by about 0.18 at lambda = 0.7, which is larger than the gap between most pairs of
-methods in the same cell. At the default the stack sits above the floor at lambda = 0.3; with the
-signal estimated it never does.
+In this study pigauto fixed lambda at 1 for every trait. Two safety checks were also on. The *safety
+floor* let pigauto fall back towards the trait's mean when that predicted held-back cells better, and
+the *phylogenetic-signal gate* made it do so when a trait's estimated lambda was very low. pigauto now
+estimates lambda for continuous and discrete traits, and both checks are off by default.
 
-Discrete traits run the other way. BACE is ahead by 11 to 17 accuracy points wherever signal is
-low or moderate, and every other arm is at or below the mode floor at lambda = 0.3. At lambda = 1
-that reverses and the Mk and label-propagation paths reach 0.96 against BACE's 0.84.
+We reran the new defaults for discrete traits on the core datasets with 100 and 300 species. At
+lambda = 0.3, accuracy rose from 0.462 to 0.526 with 100 species and from 0.476 to 0.546 with 300.
+BACE had 0.526 and 0.566 on the same datasets. pigauto now matched or beat BACE on the binary and
+three-level traits; BACE was still ahead on ordinal traits when signal was weak. The full comparison
+is in `docs/dev-log/discrete-lambda/README.md` in the repository.
 
-> These results used pigauto's defaults from before October 2026, under which every discrete trait
-> was imputed at lambda = 1 and the phylogenetic-signal gate and safety floor were on. From pigauto
-> 0.11.0.9002, discrete traits get their own Pagel's lambda and the gate and floor
-> are off by default. Re-run on the same core datasets, pigauto's discrete accuracy at lambda = 0.3
-> rises from 0.462 to 0.526 at n = 100 and from 0.476 to 0.546 at n = 300, against BACE's 0.526 and
-> 0.566, and it matches or beats BACE on binary and three-class traits in every cell. Ordinal traits
-> still trail BACE at low signal. Details: `docs/dev-log/discrete-lambda/README.md` in the
-> repository.
+## Can you trust the 95% intervals? {#calibration-and-coverage}
 
-The two pigauto solvers are not interchangeable. The Rphylopars joint solver returned a finite but
-absurd value on 50 of the 3,600 core replicates (28 at n = 100, 10 at n = 300, 12 at n = 1000),
-including a z-RMSE of 8.9 for one trait; under the scoring rule those replicates are floored and
-counted. With them floored it trails the in-house solver by 0.03 to 0.07 z-RMSE at lambda = 1
-(0.558 against 0.487 at n = 100, 0.415 against 0.379 at n = 1000) and matches it elsewhere. The
-in-house solver diverged on no replicate. That, rather than a large accuracy gap, is the reason to
-keep the in-house solver as the default.
-
-## Calibration and coverage
-
-The three arms do not build the same kind of interval, and the comparison says so rather than
-quietly treating them as equivalent:
-
-- `Rphylopars` gives a **model-based** interval for an unobserved tip, with the Brownian parameters
-  treated as known.
-- BACE gives a **Bayesian posterior predictive** interval, taken as percentiles over its final
-  imputed datasets.
-- pigauto gives **split-conformal prediction bounds** based on held-out
-  residuals. Standard split-conformal coverage requires exchangeability
-  with the calibration cells and a model fit independently of them.
-  Clade-biased missingness can violate exchangeability. Small calibration
-  sets and validation reuse can also affect
-  [the nominal coverage](gnn-architecture.html#technical-details-conformal-calibration).
-
-Coverage is never reported without the standardised width beside it, and the interval score of
-Gneiting and Raftery is given as the single proper score that trades the two against each other.
-
-### What the coverage table says
-
-Only one of the three interval constructions reaches its nominal level. pigauto's split-conformal
-intervals cover 0.95 to 0.96 at n = 300 and n = 1000, across every lambda. BACE's posterior
-predictive intervals reach 0.80 to 0.89 and are furthest from nominal where the signal is weakest.
-The model-based Rphylopars intervals fall between the two, at 0.80 to 0.91.
-
-The conformal bounds use observed prediction errors on held-out cells.
-At n = 100, their coverage dropped to 0.85 to 0.88. Small calibration
-samples are one possible explanation. The comparison describes
-intervals for missing measurements under these simulation conditions.
-See the [pooling guide](multiple-imputation.html#choose-a-route) for
-uncertainty in a downstream coefficient.
+*Coverage* is the share of hidden values that fall inside their 95% interval. It should be close to
+0.95. An interval can reach that simply by being very wide, so we show the width beside it, and an
+interval score that rewards narrow intervals and penalises misses (lower is better).
 
 ```{r coverage, eval = exists("have") && have}
-cv <- S[S$evo == "BM" & S$miss == "mcar" & S$frac == 0.3 &
-          S$metric %in% c("coverage", "width", "interval_score") &
-          S$arm %in% KEEP & S$trait %in% c("c1", "c2", "cnt", "prp"), ]
+cv <- S[is_core & S$metric %in% c("coverage", "width", "interval_score") &
+          S$arm %in% setdiff(KEEP, "floor") & S$trait %in% CONT, ]
 if (nrow(cv)) {
   agg <- aggregate(mean ~ arm + metric + n, data = cv, FUN = function(z) mean(z, na.rm = TRUE))
   w <- reshape(agg, idvar = c("arm", "n"), timevar = "metric", direction = "wide")
   names(w) <- sub("^mean\\.", "", names(w))
+  w <- w[order(w$n, match(w$arm, KEEP)), c("n", "arm", "coverage", "width", "interval_score")]
   w$arm <- ARM[w$arm]
   knitr::kable(w, digits = 3, row.names = FALSE,
-               caption = "Nominal 95% coverage, mean standardised width and interval score, by sample size.")
+               col.names = c("Species", "Method", "Coverage", "Width (SD)", "Interval score"),
+               caption = "95% intervals in the core set, for the two continuous traits, the count and the proportion.")
 }
 ```
 
-## The factorial
+pigauto reached 0.95 to 0.96 with 300 or more species. Its intervals are *conformal*: pigauto
+hides some measured cells from itself, sees how wrong it is on them, and uses those errors to set the
+width. With 100 species there are few cells to learn from, and coverage fell to between 0.85 and 0.88.
+This recipe works when the cells you want to fill resemble the cells used for the check (see the
+[conformal calibration details](gnn-architecture.html#technical-details-conformal-calibration)).
 
-The factorial varies what the core slice held fixed: Brownian motion or Ornstein-Uhlenbeck, four
-missingness mechanisms, lambda in {0.3, 1.0}, rho in {0, 0.5} and n in {100, 1000}, minus the
-eight cells already in the core, so 56 cells. Every fast arm ran 200 replicates per cell. BACE ran
-100 at n = 100 and at least 30 at n = 1000 (30 to 100 per cell); its MCSE is correspondingly wider and
-the committed csv carries the replicate count on every row.
+The frequentist intervals covered 0.80 to 0.91. They treat the fitted evolutionary parameters as
+if they were known exactly, which is one likely reason.
 
-One scoring rule was added for this stage. A fit that returns a finite but absurd value is a
-failure that did not throw: an arm is divergent on a replicate if its z-RMSE exceeds three times
-the mean floor or its interval score exceeds 1,000, where the sane range across every arm and cell
-is 2 to 12. Divergent replicates are scored at the floor, like errored ones, their intervals are
-dropped, and the count is reported. It caught 15 `freq_lambda`, 34 Rphylopars-solver and 2 BACE
-replicates out of 11,200. Strata below weight each cell equally and pool over rho.
+**Do not compare BACE's coverage with the others.** It was 0.80 to 0.88, but the shortfall is mostly
+our doing. We built each BACE interval from the 2.5% and 97.5% points of only 20 completed datasets.
+With so few draws, even a perfect model covers about 0.87. A fair test would need many more draws.
+
+These intervals are for missing trait values. For the uncertainty of a regression slope fitted to
+imputed data, see [which imputations you can pool](multiple-imputation.html#choose-a-route).
+
+## Do the results hold in other conditions? {#the-factorial}
+
+The further conditions swap Brownian motion for an Ornstein-Uhlenbeck process (traits are pulled back
+towards an optimum) and change how the gaps arise. They use lambda 0.3 and 1, and 100 and 1000
+species.
+
+### A different evolutionary model
 
 ```{r fact-z, eval = exists("have") && have}
-fz <- S[!(S$evo == "BM" & S$miss == "mcar" & S$frac == 0.3) & S$metric == "zRMSE" &
-          S$trait %in% c("c1", "c2", "cnt", "prp") & S$arm %in% KEEP, ]
-strat <- function(d, by, metric_label, digits = 3) {
-  # one number per cell first (mean over the family's traits), then equal weight per cell
-  cell_cols <- c("evo", "lambda", "rho", "n", "miss", "frac", "arm")
-  cm <- aggregate(d$mean, by = d[cell_cols], FUN = mean); names(cm)[ncol(cm)] <- "v"
-  sm <- aggregate(cm$v, by = cm[c(by, "arm")], FUN = mean); names(sm)[ncol(sm)] <- "v"
-  w <- reshape(sm, idvar = by, timevar = "arm", direction = "wide"); names(w) <- sub("^v\\.", "", names(w))
-  keep <- intersect(KEEP, names(w)); w <- w[do.call(order, w[by]), c(by, keep)]
-  knitr::kable(w, digits = digits, row.names = FALSE, col.names = c(by, ARM[keep]), caption = metric_label)
-}
-if (nrow(fz)) strat(fz, c("evo", "lambda"),
-  "z-RMSE, continuous family, by evolutionary model and lambda, pooled over mechanism, rho and n. Lower is better.")
+fz <- S[!is_core & S$metric == "zRMSE" & S$trait %in% CONT & S$arm %in% KEEP, ]
+if (nrow(fz)) wide(fz, c("evo", "lambda"), c("Evolutionary model", "Lambda"),
+  "z-RMSE for continuous, count and proportion traits, averaged over the pattern of gaps, rho and number of species. Lower is better.")
 ```
-
-```{r fact-z-miss, eval = exists("have") && have}
-if (nrow(fz)) strat(fz, c("miss", "frac"),
-  "z-RMSE by missingness mechanism, pooled over evolutionary model, lambda, rho and n.")
-```
-
-The core ranking replicates in every stratum. At lambda = 0.3 the two arms that estimate the
-signal are the only ones clearly below the floor; at lambda = 1 pigauto with the GNN off leads and
-BACE is last. Ornstein-Uhlenbeck changes the magnitudes and not the signs. The one new result is in
-the mechanism table: BACE falls to within a few hundredths of the floor under MAR and clade-biased
-missingness, and that figure has two causes that must be read separately. At lambda = 0.3 BACE fails
-on no replicate and its clade-biased z-RMSE of 1.15 to 1.18 is a genuine accuracy result, worse than
-predicting the mean. At lambda = 1 it errors with singular mixed-model equations on 53% of Brownian
-clade-biased replicates at n = 100 and 63% at n = 1000, and the floored failures dominate the mean;
-on the replicates where it fits it reaches 0.82 and 0.47, behind pigauto's 0.62 at n = 100 and level
-with its 0.48 at n = 1000. Inaccurate at low signal, fragile at high signal, under the missingness pattern a real
-comparative dataset most often presents.
 
 ```{r fact-acc, eval = exists("have") && have}
-fa <- S[!(S$evo == "BM" & S$miss == "mcar" & S$frac == 0.3) & S$metric == "accuracy" &
-          S$trait %in% c("bin", "ord", "cat3") & S$arm %in% KEEP, ]
-if (nrow(fa)) strat(fa, c("evo", "lambda"),
-  "Accuracy, discrete family, by evolutionary model and lambda. Higher is better.")
+fa <- S[!is_core & S$metric == "accuracy" & S$trait %in% DISC & S$arm %in% KEEP, ]
+if (nrow(fa)) wide(fa, c("evo", "lambda"), c("Evolutionary model", "Lambda"),
+  "Accuracy for discrete traits in the same conditions. Higher is better.")
 ```
 
-BACE's discrete advantage at low signal survives the factorial: 13 to 14 points over the
-frequentist stack and about 10 over pigauto at lambda = 0.3 under both processes. At lambda = 1 it
-is behind by 16 points under Brownian motion and 5 under Ornstein-Uhlenbeck. Across mechanisms the
-lead is 3 to 5 points under MCAR and vanishes under clade-biased missingness, where every arm sits
-at 0.62 to 0.64.
+The story stays the same. At lambda = 1 pigauto with the GNN off had the lowest error for continuous
+traits and BACE the highest. At lambda = 0.3 the frequentist stack with lambda estimated was best.
+For discrete traits BACE led by 13 to 14 points over the frequentist stack and about 10 over pigauto
+at lambda = 0.3. At lambda = 1 it was behind both, by about 15 points under Brownian motion and 4 to
+5 under Ornstein-Uhlenbeck.
+
+### A different pattern of gaps
+
+```{r fact-z-miss, eval = exists("have") && have}
+if (nrow(fz)) wide(fz, c("miss", "frac"), c("Pattern of gaps", "Missing"),
+  "z-RMSE by pattern of gaps, averaged over evolutionary model, lambda, rho and number of species. Lower is better.")
+```
+
+Gaps that are not random are harder for every method, and hardest for BACE. Its error rose from 0.74
+(MCAR 30%) to 0.94 (MAR) and 0.96 (by clade). There were two separate reasons:
+
+- At lambda = 0.3 its predictions were poor. No fit failed. When clades were missing from
+  100-species trees, its error was about 1.13, worse than the floor (1.03).
+- At lambda = 1 its fits often failed. With clades missing under Brownian motion, 53% of fits
+  stopped with an error at 100 species and 63% at 1000. When a fit did finish, its error was 0.82 at
+  100 species (pigauto with the GNN off: 0.62) and 0.47 at 1000 (pigauto: 0.48).
+
+For discrete traits, BACE's average lead of 1 to 5 points over the others with MCAR gaps disappeared
+when clades were missing. There, every method got 62 to 64% of cells right.
 
 ```{r fact-cov, eval = exists("have") && have}
-fc <- S[!(S$evo == "BM" & S$miss == "mcar" & S$frac == 0.3) & S$metric == "coverage" &
-          S$trait %in% c("c1", "c2", "cnt", "prp") & S$arm %in% setdiff(KEEP, "floor"), ]
-if (nrow(fc)) strat(fc, c("miss", "frac"),
-  "95% interval coverage by missingness mechanism. Nominal is 0.95.")
+fc <- S[!is_core & S$metric == "coverage" & S$trait %in% CONT & S$arm %in% setdiff(KEEP, "floor"), ]
+if (nrow(fc)) wide(fc, c("miss", "frac"), c("Pattern of gaps", "Missing"),
+  "Coverage of 95% intervals by pattern of gaps. The target is 0.95.")
 ```
 
-The coverage table is where the design's own warning comes true. Under clade-biased missingness
-the masked cells are not exchangeable with pigauto's calibration split, and the conformal coverage
-drops from 0.92 to 0.93 under MCAR to 0.86. The model-based Rphylopars interval is the one
-construction that improves there, to 0.91 to 0.92, and BACE's posterior predictive interval is at
-its worst, 0.84. No arm reaches 0.95 under any mechanism in the factorial; the conformal intervals
-do so only at n = 1000 under MCAR, at 0.95.
+Missing clades were a problem for pigauto's intervals. Coverage with the GNN off fell from 0.92 to 0.93 with
+MCAR gaps to 0.86. The cells pigauto used to set the width had measured relatives nearby; the cells in
+an unsampled clade did not. The frequentist intervals held up better there, at 0.89 to 0.92. If your
+gaps are whole clades, treat pigauto's intervals as too narrow.
 
-```{r fact-fail, eval = exists("have") && have && exists("FL") && !is.null(FL) && "n_divergent" %in% names(FL)}
-ff <- FL[FL$arm %in% setdiff(KEEP, "floor"), ]
-ff <- aggregate(cbind(n_failed, n_divergent) ~ arm, data = ff, FUN = sum)
-ff$arm <- ARM[ff$arm]
-knitr::kable(ff, row.names = FALSE, col.names = c("Arm", "Errored", "Divergent"),
-             caption = "Fits that errored, and fits that returned a value outside any sane range, across the core slice and the factorial. Both are scored at the floor and counted here, never dropped.")
-```
+## Do covariates help? {#covariates}
 
-## Covariates
+We ran the core conditions again and gave two extra predictors to the frequentist stack and to
+pigauto's GNN. (In this study pigauto with the GNN off ignored them. BACE was not run.) The table
+shows how the error changed.
 
-The 18 core cells were run again with two continuous covariates handed to every arm that accepts
-them: the frequentist stack through `phylolm` and `phyloglm`, pigauto's GNN through its covariate
-input. pigauto with the GNN off does not take covariates, and its change on identical replicates is
-exactly zero, which is the check that the two runs share their seeds.
-
-| lambda | Frequentist, BM default | Frequentist, lambda estimated | pigauto, GNN on |
+| Lambda | Frequentist, BM default | Frequentist, lambda estimated | pigauto, GNN on |
 |---|---|---|---|
 | 0.3 | -0.051 (0.0022) | -0.032 (0.0008) | -0.012 (0.0006) |
 | 0.7 | -0.024 (0.0023) | -0.012 (0.0008) | -0.015 (0.0008) |
 | 1.0 | +0.003 (0.0009) | +0.002 (0.0007) | -0.000 (0.0004) |
 
-Change in z-RMSE with covariates, paired on identical replicates, MCSE in parentheses; 3,599 of 3,600
-replicates. Covariates help where phylogenetic signal is weak and do nothing where it is strong, they
-help the frequentist stack more than the GNN, and they move no ranking. On the discrete traits the GNN
-gains 1.6 accuracy points at lambda = 0.3 and loses 1.4 at lambda = 1; coverage changes by less than
-0.002 for every arm. BACE was not part of this run.
+Table: Change in z-RMSE when covariates were added, on the same datasets (3,599 of 3,600 replicates).
+Negative is better. Monte Carlo standard errors are in brackets.
 
-## Cost
+Covariates helped where the tree had little to say and did nothing where signal was strong. They
+changed no ranking. For discrete traits the GNN gained 1.6 points of accuracy at lambda = 0.3 and lost
+1.4 at lambda = 1. Coverage moved by less than 0.002 for every method.
+
+## Cost and failures {#cost}
 
 ```{r cost, eval = exists("have") && have}
 knitr::kable(data.frame(
-  Arm = c("Frequentist stack", "pigauto, GNN off", "pigauto, GNN off, Rphylopars solver",
+  Method = c("Frequentist stack", "pigauto, GNN off", "pigauto, GNN off, Rphylopars solver",
           "pigauto, GNN on", "BACE"),
-  `n = 100` = c("0.4 s", "0.7 s", "27 s", "134 s", "950 s"),
-  `n = 1000` = c("2 s", "38 s", "260 s", "319 s", "2 h 46 m"),
+  `100 species` = c("0.4 s", "0.7 s", "27 s", "134 s", "950 s"),
+  `1000 species` = c("2 s", "38 s", "260 s", "319 s", "2 h 46 min"),
   check.names = FALSE),
-  caption = "Median wall time for one fit on one core, measured during this campaign.")
+  caption = "Median time for one fit on one core, measured with the versions used in this study.")
 ```
 
-Cost is part of the comparison, not an aside. The Bayesian arm is roughly three orders of magnitude
-more expensive than the frequentist stack at n = 100, and that ratio widens with sample size. Whether
-it buys anything is what the accuracy and coverage tables are for.
+BACE took more than two thousand times as long as the frequentist stack.
 
-## Failures
-
-```{r failures, eval = exists("have") && have && exists("FL") && !is.null(FL) && nrow(FL)}
-knitr::kable(aggregate(n_failed ~ arm, data = FL[FL$arm %in% KEEP, ], FUN = sum),
-             caption = "Fits that failed outright, by arm. A failed fit is scored at the floor and counted here, never dropped.")
+```{r fact-fail, eval = exists("have") && have && exists("FL") && !is.null(FL) && "n_divergent" %in% names(FL)}
+ff <- FL[FL$arm %in% setdiff(KEEP, "floor"), ]
+ff <- aggregate(cbind(n_failed, n_divergent) ~ arm, data = ff, FUN = sum)
+ff <- ff[order(match(ff$arm, KEEP)), ]
+one <- S[S$metric == "zRMSE" & S$trait == "c1", ]   # one row per condition and method
+ff$fits <- tapply(one$reps, one$arm, sum)[ff$arm]
+pct <- function(x) sprintf("%s (%.2f%%)", format(x, big.mark = ",", trim = TRUE), 100 * x / ff$fits)
+ff <- data.frame(ARM[ff$arm], format(ff$fits, big.mark = ","), pct(ff$n_failed), pct(ff$n_divergent))
+knitr::kable(ff, row.names = FALSE, align = "lrrr",
+             col.names = c("Method", "Fits", "Stopped with an error", "Absurd value"),
+             caption = "Failed fits over all 74 conditions. An absurd value is a z-RMSE above three times the floor's, or an interval score above 1,000 (normal scores were 2 to 12).")
 ```
 
-Methods differ in where they break, and that belongs in the comparison. BACE's mixed model equations
-become singular under clade-biased missingness, which is exactly the regime a real phylogenetic
-dataset with unsampled clades presents.
+BACE failed most often, almost always when signal was strong (lambda = 1), because the equations inside
+`MCMCglmm` had no unique solution. The frequentist stack and pigauto's GNN failed far less often,
+mostly on datasets where a discrete trait had only one class left among the measured species. The GNN
+failures came from a fault in pigauto that has since been fixed.
 
-## Reproducing this
+## What this study does not tell you
 
-Runners, the design table and the aggregated results are in the pigauto repository under `script/`.
-Each replicate stores its latent matrix, realised parameters, seeds, random number generator kind and
-the package versions used, and the generator is fixed so that a replicate reproduces across machines.
+- It covers up to 1000 species, one kind of tree and one mix of traits.
+- It leaves out repeated measurements within species, compositions, zero-inflated counts, and gaps
+  that depend on the missing value itself.
+- We ran each method close to its documented settings and did not tune it. BACE's own check judged
+  only 15 to 20% of its fits converged at lambda = 0.3, so longer runs might improve it.
+- We scored single missing values. We did not test regressions fitted to the completed data.
 
-The full methods description, written for the accompanying paper, is in
-`docs/dev-log/arc/2026-09-20-simulation-methods-bace.md`.
+## Where to go next
 
-## What this study does not cover
-
-Multi-observation designs, multi-proportion and zero-inflated traits, and missing-not-at-random
-mechanisms are outside its scope. The Ornstein-Uhlenbeck arm is a sensitivity check on model
-misspecification, not a full treatment. The comparison uses each method as its documentation
-recommends, and does not tune any of them beyond those defaults, with one deliberate exception:
-the frequentist stack is reported both at Rphylopars' `model = "BM"` default and at
-`model = "lambda"`, because the difference between the two turned out to be a finding.
+- To fill gaps in your own data, start with [getting started with pigauto](getting-started.html).
+- To see how well today's pigauto does on your own data, use `cross_validate()`. It hides measured
+  values, or whole clades, and scores the predictions. See
+  [hide what you will really be missing](gnn-architecture.html#hide-what-you-will-really-be-missing).
+- To check whether your traits carry enough phylogenetic signal, see section 4 of
+  [common pitfalls](common-pitfalls.html).
+- For later tests of pigauto, see [validation results and limits](validation-results.html).
+- To repeat this study, use the scripts and result files in `script/` of the pigauto repository
+  (`campaign_sim_cell.R` runs one condition). The full methods are in
+  `docs/dev-log/arc/2026-09-20-simulation-methods-bace.md`.

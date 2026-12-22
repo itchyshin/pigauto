@@ -748,19 +748,23 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     #
     # RNG isolation: seed with cfg$seed + 100000L, the same prediction-seed
     # contract as the torch re-seed above, then restore the caller's RNG
-    # state so predict() has no side effects on unrelated code.
-    old_seed <- if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
-      get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-    } else {
-      NULL
-    }
-    on.exit({
-      if (!is.null(old_seed)) {
-        assign(".Random.seed", old_seed, envir = .GlobalEnv)
-      } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
-        rm(".Random.seed", envir = .GlobalEnv)
+    # state so a seeded predict() has no side effects on unrelated code.
+    # With seed = NULL the draws come from the caller's stream and advance
+    # it, so repeated unseeded calls give different draws.
+    if (!is.null(cfg$seed)) {
+      old_seed <- if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+        get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+      } else {
+        NULL
       }
-    }, add = TRUE)
+      on.exit({
+        if (!is.null(old_seed)) {
+          assign(".Random.seed", old_seed, envir = .GlobalEnv)
+        } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+          rm(".Random.seed", envir = .GlobalEnv)
+        }
+      }, add = TRUE)
+    }
     if (n_imp > 1L && !is.null(cfg$seed)) {
       set.seed(as.integer(cfg$seed) + 100000L)
     }
@@ -882,6 +886,11 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   # ---- Mixed-type decoding -------------------------------------------------
   row_labels <- if (multi_obs) object$obs_species else object$species_names
+  if (length(object$probability_calibration)) {
+    latent_runs <- lapply(latent_runs, .pigauto_scale_latent,
+                          trait_map = trait_map,
+                          slopes = object$probability_calibration)
+  }
   decode_results <- lapply(latent_runs, function(lat) {
     decode_from_latent(lat, trait_map, row_labels,
                         clamp_outliers = clamp_outliers,

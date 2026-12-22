@@ -421,3 +421,36 @@ test_that("GBIF occurrence failures are retried and do not write a cache", {
   expect_equal(attempts, 3L)
   expect_false(file.exists(file.path(tmp, paste0(pigauto:::.gbif_cache_key(sp), ".rds"))))
 })
+
+test_that("GBIF occurrence pages can return different columns", {
+  skip_if_not_installed("rgbif")
+  cache_dir <- tempfile("gbif_page_schema_")
+  species <- "TestSpecies pagination"
+  testthat::local_mocked_bindings(
+    name_backbone = function(...) list(usageKey = 1L, matchType = "EXACT"),
+    .package = "rgbif"
+  )
+  testthat::local_mocked_bindings(
+    .gbif_fetch_page = function(taxon_key, offset, limit) {
+      if (offset == 0L) {
+        return(data.frame(decimalLatitude = 10, decimalLongitude = 20,
+                          extra = "unused"))
+      }
+      data.frame(decimalLatitude = c(12, 40, 50, 60),
+                 decimalLongitude = c(22, 50, 60, 70),
+                 hasGeospatialIssues = c(FALSE, NA, TRUE, FALSE),
+                 basisOfRecord = c("OBSERVATION", "OBSERVATION",
+                                   "OBSERVATION", "FOSSIL_SPECIMEN"))
+    },
+    .package = "pigauto"
+  )
+  result <- pull_gbif_centroids(species, cache_dir = cache_dir,
+                                occurrence_limit = 304L, sleep_ms = 0L,
+                                verbose = FALSE, store_points = TRUE)
+  expect_equal(result$n_occurrences, 2L)
+  expect_equal(result$centroid_lat, 11)
+  expect_equal(result$centroid_lon, 21)
+  cache <- readRDS(file.path(cache_dir, paste0(.gbif_cache_key(species), ".rds")))
+  expect_equal(cache$points$lat, c(10, 12))
+  expect_equal(cache$points$lon, c(20, 22))
+})

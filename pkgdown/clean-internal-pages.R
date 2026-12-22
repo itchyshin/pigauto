@@ -143,9 +143,8 @@ figure_alt <- c(
     "Wing length is available for all 30."
   ),
   "plot_missingness-2.png" = paste(
-    "Tile plot of 30 birds in tree order. The first three birds lack",
-    "body mass. All other measurements, including all wing lengths,",
-    "are present."
+    "Tile plot of 30 birds ordered by tree traversal. Three body masses",
+    "are missing. Wing length is available for all 30 birds."
   ),
   "plot.pigauto_benchmark-1.png" = paste(
     "BM benchmark RMSE by trait: for trait1, the baseline bar is about 1.0",
@@ -194,9 +193,16 @@ figure_alt <- c(
     "to 0.7 at epoch 2 and 0.5 at epoch 3."
   ),
   "plot_comparison-1.png" = paste(
-    "RMSE comparison for Mass: the baseline point is about 1.0 and the",
-    "pigauto triangle about 0.8. The legend marks whether the GNN is better",
-    "or worse than baseline."
+    "Illustrative RMSE scores. Pigauto has lower error for body mass and",
+    "bill depth. The baseline has lower error for wing length."
+  ),
+  "plot_comparison-2.png" = paste(
+    "Illustrative classification accuracy. Pigauto is higher for diet",
+    "at 76% versus 70%. The baseline is higher for habitat at 81% versus 75%."
+  ),
+  "plot_comparison-3.png" = paste(
+    "Two panels show the same illustrative RMSE and accuracy comparisons.",
+    "Lower RMSE and higher accuracy indicate improvement."
   )
 )
 reference_pages <- list.files(
@@ -215,22 +221,23 @@ for (path in reference_pages) {
   if (!identical(html, original)) writeLines(html, path)
 }
 
-# The small reference plots preserve their labels only at full resolution.
-# Add a keyboard-reachable link to each existing image.
-missingness_reference <- file.path(site, "reference", "plot_missingness.html")
-if (file.exists(missingness_reference)) {
-  html <- paste(readLines(missingness_reference, warn = FALSE), collapse = "\n")
-  plots <- c("plot_missingness-1.png" = "the missingness summary",
-             "plot_missingness-2.png" = "the tree-order missingness plot")
-  for (filename in names(plots)) {
+# Keep dense example plots readable on narrow screens.
+for (path in reference_pages) {
+  html <- paste(readLines(path, warn = FALSE), collapse = "\n")
+  original <- html
+  pattern <- '<img[^>]*src="([^"/]+-[0-9]+[.]png)"[^>]*>'
+  images <- regmatches(html, gregexpr(pattern, html, perl = TRUE))[[1]]
+  for (image in images) {
+    filename <- sub(pattern, "\\1", image, perl = TRUE)
     href <- paste0('href="', filename, '"')
     if (grepl(href, html, fixed = TRUE)) next
-    image <- paste0('(<img[^>]*src="', filename, '"[^>]*>)')
-    link <- paste0('<a ', href, ' aria-label="View ', plots[[filename]],
-                   ' at full size">View full size</a>')
-    html <- sub(image, paste0("\\1\n", link), html, perl = TRUE)
+    label <- sub('.*alt="([^"]+)".*', "\\1", image, perl = TRUE)
+    if (identical(label, image)) label <- filename
+    link <- paste0('<p><a ', href, ' aria-label="View full size: ', label,
+                   '">View full size</a></p>')
+    html <- sub(image, paste0(image, "\n", link), html, fixed = TRUE)
   }
-  writeLines(html, missingness_reference)
+  if (!identical(html, original)) writeLines(html, path)
 }
 
 stems <- c("AGENTS", "CLAUDE", "goodagents", "VALIDATION_LEDGER")

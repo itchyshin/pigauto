@@ -50,11 +50,11 @@ navbar:
           href: articles/visualisation.html
         - text: "Mixed-type traits"
           href: articles/mixed-types.html
-        - text: "Sparse Joint on large phylogenies"
+        - text: "Sparse Joint on large phylogenies (preview build)"
           href: articles/large-tree-imputation.html
         - text: "Multiple imputation and downstream models"
           href: articles/multiple-imputation.html
-        - text: "Tree sensitivity (prediction only)"
+        - text: "Sensitivity to the tree (no pooling)"
           href: articles/tree-uncertainty.html
         - text: "GNN architecture and the math behind pigauto"
           href: articles/gnn-architecture.html
@@ -113,10 +113,14 @@ reference:
       - plot.pigauto_pred
       - plot.pigauto_benchmark
       - plot_comparison
-      - plot_history_gg
       - summary.pigauto_fit
       - calibration_df
       - confusion_matrix
+
+  - title: "Deprecated compatibility functions"
+    desc: Existing scripts can still use these functions. For new code, follow the replacement on the help page.
+    contents:
+      - plot_history_gg
 
   - title: "Validate predictions"
     contents:

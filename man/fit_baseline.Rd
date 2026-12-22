@@ -33,7 +33,9 @@ fit_baseline(
 \code{NULL}.}
 
 \item{model}{character. Evolutionary model: \code{"BM"} (default) or
-\code{"OU"}.}
+\code{"OU"}. Only Brownian motion is implemented. \code{"OU"} is
+accepted, but the baseline is still fitted with BM and a message says
+so. Any other value is an error.}
 
 \item{graph}{optional list returned by \code{\link{build_phylo_graph}}.
 When supplied, \code{graph$D} (cophenetic distances) is reused for
