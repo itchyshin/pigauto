@@ -1105,10 +1105,9 @@ print.pigauto_result <- function(x, ...) {
     tryCatch(far_from_relatives(x), error = function(e) NULL)
   }
   if (any(far$far, na.rm = TRUE)) {
-    cat(sprintf(paste0("  Far from relatives: %d of %d filled continuous values. If related ",
-                       "species are very similar in a trait, these intervals can be too ",
-                       "narrow; the others are not shown to be safe. ",
-                       "See far_from_relatives().\n"),
+    cat(sprintf(paste0("  Far from relatives: %d of %d filled continuous values\n",
+                       "    If related species are very similar, these intervals can be too narrow.\n",
+                       "    Other values are not shown to be safe. See far_from_relatives().\n"),
                 sum(far$far, na.rm = TRUE), nrow(far)))
   }
 

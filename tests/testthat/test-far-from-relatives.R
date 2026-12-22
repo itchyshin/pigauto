@@ -63,6 +63,44 @@ test_that("only continuous traits are listed and counted", {
   expect_true(any(grepl("3 of 4 filled continuous values", capture.output(print(res)))))
 })
 
+test_that("species are matched by name, not by row order", {
+  res <- make_far_result()
+  ref <- far_from_relatives(res)
+  ord <- c(16:9, 1:8)
+  mixed <- res
+  mixed$completed <- res$completed[ord, , drop = FALSE]
+  mixed$imputed_mask <- res$imputed_mask[ord, , drop = FALSE]
+  fr <- far_from_relatives(mixed)
+  expect_equal(fr$distance[match(ref$species, fr$species)], ref$distance)
+  expect_equal(fr$share_closer[match(ref$species, fr$species)], ref$share_closer)
+
+  in_column <- mixed
+  in_column$completed$species <- rownames(mixed$completed)
+  rownames(in_column$completed) <- NULL
+  expect_error(far_from_relatives(in_column), "matches a tip of the tree")
+  expect_no_error(capture.output(print(in_column)))
+  in_column$check <- list(species = list(species_col = "species"))
+  expect_equal(far_from_relatives(in_column)$distance, fr$distance)
+})
+
+test_that("species outside the tree and cells without a prediction are not listed", {
+  res <- make_far_result()
+  res$completed["zz", "x"] <- 1
+  res$imputed_mask <- rbind(res$imputed_mask, zz = TRUE)
+  res$completed["b1", "x"] <- NA
+  expect_equal(sort(far_from_relatives(res)$species), c("a12", "b2", "b3"))
+})
+
+test_that("equal distances are not far, and the cut-off itself is", {
+  star <- make_far_result()
+  star$tree <- ape::read.tree(text = paste0("(", paste0(star$tree$tip.label, ":1", collapse = ","), ");"))
+  fr <- far_from_relatives(star)
+  expect_equal(fr$share_closer, rep(0.5, 4))
+  expect_false(any(fr$far))
+  expect_true(all(far_from_relatives(star, quantile = 0.5)$far))
+  expect_false(any(grepl("Far from relatives", capture.output(print(star)))))
+})
+
 test_that("it does not change the completed data or the stored prediction", {
   res <- make_far_result()
   before <- res
@@ -74,7 +112,7 @@ test_that("print shows one note when values are far, and none otherwise", {
   res <- make_far_result()
   out <- capture.output(print(res))
   expect_equal(sum(grepl("Far from relatives: 3 of 4 filled continuous values", out)), 1L)
-  expect_true(any(grepl("the others are not shown to be safe", out)))
+  expect_true(any(grepl("Other values are not shown to be safe", out)))
   res$imputed_mask["b1", "x"] <- FALSE
   res$imputed_mask["b2", "x"] <- FALSE
   res$imputed_mask["b3", "x"] <- FALSE

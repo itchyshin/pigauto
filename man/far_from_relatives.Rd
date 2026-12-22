@@ -10,8 +10,7 @@ far_from_relatives(result, quantile = 0.9)
 \item{result}{A \code{pigauto_result} from \code{\link[=impute]{impute()}} with one row per species.}
 
 \item{quantile}{Number in (0, 1). A filled value is marked \code{far} when its
-distance to measured relatives is at least as large as that of this share
-of the measured species. Default 0.9. See Details.}
+\code{share_closer} is at least this large. Default 0.9. See Details.}
 }
 \value{
 A data frame with one row per filled value of a continuous trait and
@@ -32,29 +31,36 @@ For one trait, the distance of a species is the mean tree distance to its 5
 nearest species with a measured value (the species itself excluded). The
 same number is computed for every measured species, using the other
 measured species, to show what is usual for these data. \code{share_closer} is
-the share of measured species whose distance is no larger than the distance
-of the filled value. A value with \code{share_closer >= quantile} is marked
+the share of measured species whose distance is smaller than that of the
+filled value (equal distances count half). A value with \code{share_closer >= quantile} is marked
 \code{far}. Distances are in the units of the tree.
 
-We set the cut-off at 0.9 so that, in one half of 960 simulated data sets,
-the intervals of marked values held the true value about 85\% of the time on
-average. In the other half the figure was 84\%. A higher cut-off marks fewer
-values, and more of their intervals fail. The data sets had 300 species and
-three continuous traits evolving by Brownian motion, 30\% of values missing,
-and \code{gnn = FALSE}. With whole
-clades missing and strong phylogenetic signal (lambda = 1), 95\% intervals
-held the true value in 57\% of marked values and 87\% of the others.
-With scattered gaps and lambda = 1, the figures were 90\% and 98\%. With
-lambda = 0.5, distance did not separate good from poor intervals, and
-marked values were covered about as often as the rest (95\% to 96\%).
+We tested the marks on 960 simulated data sets (300 species, three continuous
+traits evolving by Brownian motion, 30\% of values missing, \code{gnn = FALSE}).
+One half set the cut-off. This table is from the other half. It shows how
+often the 95\% intervals held the true value.\tabular{lrrrr}{
+   Missing values \tab Pagel's lambda \tab Share marked \tab Marked \tab Not marked \cr
+   Whole groups of species \tab 1 \tab 67\% \tab 57\% \tab 87\% \cr
+   Scattered \tab 1 \tab 10\% \tab 90\% \tab 98\% \cr
+   Whole groups of species \tab 0.5 \tab 67\% \tab 95\% \tab 97\% \cr
+   Scattered \tab 0.5 \tab 10\% \tab 96\% \tab 96\% \cr
+}
 
-The marking is a warning only. A value that is not marked is not shown to
-be safe: in the whole-clade tests with lambda = 1, intervals of unmarked
-values still held the true value in only 87\% of cases. The marking says
-nothing about other trait types, which are left out because we did not test
-them, and it was not tested with the GNN on, with covariates, with
-other trees or with other kinds of missingness. It does not change any
-prediction or interval.
+
+Lambda is 1 when related species resemble each other as much as Brownian
+motion predicts, and lower when they resemble each other less. At lambda 0.5
+a mark was a false alarm. When whole groups are missing, most filled values
+can be marked, so the marks are then a broad warning and not a short list.
+
+We chose 0.9 because marked values were then covered about 85\% of the time,
+averaged over the four settings. A higher cut-off marks fewer values, and
+more of their intervals fail.
+
+A value without a mark is not shown to be safe, as the first row of the table
+shows. Other trait types are left out because we did not test them. We also
+did not test the marks with the GNN on, with covariates, with other trees or
+with other kinds of missing values. The marks change no prediction and no
+interval.
 }
 \examples{
 \dontrun{

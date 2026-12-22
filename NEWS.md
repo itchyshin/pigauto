@@ -1,13 +1,12 @@
 # pigauto 0.12.0.9000
 
-- New `far_from_relatives()` lists each filled continuous value with its distance to the
-  nearest measured relatives and marks values that are unusually far from any.
-  The printed result adds one line when some are marked. Where phylogenetic
-  signal was strong and whole groups were missing, 95% intervals held the true
-  value in 57% of marked values in our tests. Values without a mark
-  are not shown to be safe: their intervals held it in 87%. With weaker signal
-  (Pagel's lambda 0.5), distance did not tell good intervals from poor ones. Predictions
-  and intervals are unchanged.
+- New `far_from_relatives()` lists the filled values of continuous traits with their
+  distance to the nearest measured relatives, and marks those that are unusually far. The
+  printed result says how many are marked. In simulations with strong phylogenetic signal
+  and whole groups of species missing, about two thirds of the values were marked, and
+  their 95% intervals held the true value 57% of the time (87% for the others). With
+  weaker signal (Pagel's lambda 0.5) the marks were false alarms. A value without a mark
+  is not shown to be safe. Predictions and intervals are unchanged.
 
 - The website has ten new pages: an overview, a roadmap, how to check your own
   predictions, covariates, repeated measurements, a full route from a table with
