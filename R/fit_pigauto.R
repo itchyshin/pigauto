@@ -651,7 +651,7 @@ fit_pigauto <- function(
       val_mask_score[.pigauto_calibration_val_idx(splits, baseline, predict_method)] <- TRUE
 
       split_res     <- split_val_cal_conf(val_mask_score, conformal_split_val,
-                                           min_val_cells, seed)
+                                           min_val_cells, seed, trait_map)
       val_mask_cal  <- split_res$val_mask_cal
       val_mask_conf <- split_res$val_mask_conf
 
@@ -931,6 +931,30 @@ fit_pigauto <- function(
                                   device = device)
   t_X_eval <- torch::torch_tensor(X_fill_heldout, dtype = torch::torch_float(),
                                   device = device)
+  # Loss targets: a zi_count magnitude is undefined (NA) where the observed
+  # count is zero. X_fill gave those cells the baseline value, so mark them
+  # non-finite again and compute_mixed_loss() skips them.
+  X_loss <- X_fill
+  if (has_trait_map) {
+    for (tm_i in trait_map) {
+      if (identical(tm_i$type, "zi_count")) {
+        mag_j <- tm_i$latent_cols[2L]
+        X_loss[is.na(X_truth[, mag_j]), mag_j] <- NaN
+      }
+    }
+  }
+  t_X_loss <- torch::torch_tensor(X_loss, dtype = torch::torch_float(),
+                                  device = device)
+  # Same idea for the validation / test truth below: NaN -> 0 must not
+  # turn an undefined zi_count magnitude into a finite target of 0.
+  zi_mag_cols <- integer(0)
+  if (has_trait_map) {
+    for (tm_i in trait_map) {
+      if (identical(tm_i$type, "zi_count")) {
+        zi_mag_cols <- c(zi_mag_cols, tm_i$latent_cols[2L])
+      }
+    }
+  }
   t_MU     <- torch::torch_tensor(MU,        dtype = torch::torch_float(),
                                   device = device)
   t_DELTA  <- torch::torch_tensor(DELTA_tgt, dtype = torch::torch_float(),
@@ -983,6 +1007,11 @@ fit_pigauto <- function(
     # Replace NaN in truth with 0 (won't affect masked evaluation)
     t_truth_safe <- t_truth$clone()
     t_truth_safe[t_truth$isnan()] <- 0
+    # Keep the zi_count magnitude undefined (NaN) at observed zero counts so
+    # composite_val_loss() skips those cells.
+    for (mag_j in zi_mag_cols) {
+      t_truth_safe[, mag_j] <- t_truth[, mag_j]
+    }
   }
 
   # ---- Covariates (environmental conditioners) ------------------------------
@@ -1165,7 +1194,7 @@ fit_pigauto <- function(
     # delta to stay close to the baseline and calibration to fall back
     # to gate = 0.
     if (has_trait_map) {
-      loss_rec <- compute_mixed_loss(delta_pred, t_X, masked_bool, trait_map)
+      loss_rec <- compute_mixed_loss(delta_pred, t_X_loss, masked_bool, trait_map)
     } else {
       loss_rec <- torch::nnf_mse_loss(
         delta_pred[masked_bool], t_X[masked_bool]
@@ -1180,7 +1209,7 @@ fit_pigauto <- function(
     pred_blend <- (1 - rs) * t_MU + rs * delta
     if (!is.null(fixed)) pred_blend <- pred_blend + fixed
     if (has_trait_map) {
-      loss_blend <- compute_mixed_loss(pred_blend, t_X, masked_bool, trait_map)
+      loss_blend <- compute_mixed_loss(pred_blend, t_X_loss, masked_bool, trait_map)
     } else {
       loss_blend <- torch::nnf_mse_loss(
         pred_blend[masked_bool], t_X[masked_bool]
@@ -1360,7 +1389,7 @@ fit_pigauto <- function(
     # Factored into split_val_cal_conf() (S1) so the gnn = FALSE path
     # shares the identical halving logic.
     split_res     <- split_val_cal_conf(val_mask_score, conformal_split_val,
-                                         min_val_cells, seed)
+                                         min_val_cells, seed, trait_map)
     val_mask_cal  <- split_res$val_mask_cal
     val_mask_conf <- split_res$val_mask_conf
 
@@ -1568,6 +1597,11 @@ fit_pigauto <- function(
       t_truth_f <- torch::torch_tensor(X_truth, dtype = torch::torch_float(),
                                        device = device)
       t_truth_f[t_truth_f$isnan()] <- 0
+      for (mag_j in zi_mag_cols) {
+        t_truth_f[, mag_j] <- torch::torch_tensor(
+          X_truth[, mag_j], dtype = torch::torch_float(), device = device
+        )
+      }
     })
     if (has_trait_map) {
       test_loss <- composite_val_loss(pred0, t_truth_f, t_test, trait_map)
@@ -1821,9 +1855,11 @@ build_pigauto_fit <- function(
 #   val set for that column (see fit_pigauto()'s roxygen for why).
 # @param seed optional integer; seeds the random half-A/half-B assignment
 #   (via `seed + 23L`), matching fit_pigauto()'s prior inline behaviour.
+# @param trait_map optional trait map; zi_count's magnitude column reuses the
+#   gate column's split so calibration and conformal rows stay disjoint.
 # @return list(val_mask_cal, val_mask_conf), each an n x p logical matrix.
 split_val_cal_conf <- function(val_mask_mat, conformal_split_val,
-                                min_val_cells, seed) {
+                                min_val_cells, seed, trait_map = NULL) {
   n <- nrow(val_mask_mat)
   p <- ncol(val_mask_mat)
   if (!isTRUE(conformal_split_val)) {
@@ -1851,6 +1887,15 @@ split_val_cal_conf <- function(val_mask_mat, conformal_split_val,
     cal_idx <- sample(idx_j, cal_n)
     val_mask_cal[cal_idx, jcol]                  <- TRUE
     val_mask_conf[setdiff(idx_j, cal_idx), jcol] <- TRUE
+  }
+  # zi_count: calibrate_gates() reads the gate column and
+  # compute_conformal_scores() reads the magnitude column. Give both the
+  # gate column's split so the two halves stay disjoint.
+  for (tm in trait_map) {
+    if (identical(tm$type, "zi_count")) {
+      val_mask_cal[, tm$latent_cols[2L]]  <- val_mask_cal[, tm$latent_cols[1L]]
+      val_mask_conf[, tm$latent_cols[2L]] <- val_mask_conf[, tm$latent_cols[1L]]
+    }
   }
   list(val_mask_cal = val_mask_cal, val_mask_conf = val_mask_conf)
 }

@@ -269,7 +269,12 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
 
     # Restrict to validation rows that have finite truth values
     val_cells <- val_mask_mat[, lc[1]]
-    if (length(lc) > 1L) {
+    if (identical(tm$type, "zi_count")) {
+      # Magnitude is NA at observed zeros; keep those rows (gate observed).
+      gate_t <- X_truth_r[, lc[1]]
+      truth_ok <- !is.na(gate_t) &
+        (gate_t < 0.5 | !is.na(X_truth_r[, lc[2]]))
+    } else if (length(lc) > 1L) {
       truth_ok <- rowSums(is.na(X_truth_r[, lc, drop = FALSE])) == 0L
     } else {
       truth_ok <- !is.na(X_truth_r[, lc[1]])
