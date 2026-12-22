@@ -30,17 +30,17 @@ runnable and accessible. The plan is `docs/dev-log/2026-12-21-tutorial-plan.md`.
 ## 4. Files Touched
 
 `vignettes/`, `vignettes/articles/`, `_pkgdown.yml`, `pkgdown/`, `README.md`, `NEWS.md`,
-`script/tutorials_20261221/` and `docs/dev-log/`. One line in `tests/testthat/test-community-surface.R`. No file in `R/`.
+`script/tutorials_20261221/`, `AGENTS.md`, `VALIDATION_LEDGER.md` and `docs/dev-log/`. One line in `tests/testthat/test-community-surface.R`. No file in `R/`.
 
 ## 5. Checks Run
 
-On the Mac, at `1eda4364`:
+On the Mac, first at `1eda4364` and again after the last repairs:
 
 - The full test suite passed with no failure. `R CMD check --as-cran` (without the PDF manual) had no error or
   warning, and 1 note.
 - `check-doc-calls.R`: 210 pigauto calls in 22 files use existing functions and arguments. 18 figure chunks
   have alt text, headings do not skip a level, and link texts make sense alone. The style check finds nothing.
-- The website built. 4,313 links on 102 pages were checked, and none is broken. Old anchors on the eight
+- The website built. 4,318 links on 102 pages were checked, and none is broken. Old anchors on the eight
   older pages work.
 - 21 pages were rendered at 1,280 and 390 pixels. No image is broken, and no page is wider than the screen.
   Screenshots of most new pages were also read by eye.
@@ -60,6 +60,13 @@ Each group of pages had one writer and then a fresh reader, who ran the code and
 was run for all pages, except one line that takes about three hours. Network output is saved from separate
 runs. Five readers ended with "ready". The sixth, for the overview and roadmap, was waiting only for a page
 that did not exist yet, and it now exists.
+
+After that, four fresh reviewers read all documents as one set: two against the code, one against the evidence
+and across pages, and one as a new reader. A second reviewer tried to refute each of their 29 findings, and 27
+held. They included real errors: the text said that a composition stops all sharing among traits, that intervals
+with the network on were never tested, and that suggestions cover only species in the table. `AGENTS.md` and
+`VALIDATION_LEDGER.md` had stale facts too. A last reviewer checked the repairs and found five that were imprecise.
+All are fixed.
 
 The readers corrected claims as well as code. Examples: brms diagnostics quoted to more digits than
 they are stable to, an accuracy table that did not say it covers Brownian motion traits only, and two counts of

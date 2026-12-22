@@ -349,7 +349,8 @@ Then ask which gaps you have.
 | You only need one average per species | The default |
 | The response has an unknown shape, or many covariates act together | A mixed model, then the network with several seeds |
 
-For one average per species, run the default:
+If one average per species is enough, run the default. The result still has one row per
+measurement. Measured values stay as they were, and every gap in a species gets the same value.
 
 ```{r own-data-fill, eval=FALSE, purl=FALSE}
 my_result <- impute(my_traits, my_tree, species_col = "species", seed = 1)

@@ -190,8 +190,9 @@ cross-trait phylogenetic correlation in the baseline — pigauto's gate
 now closes onto a strictly better floor. Dispatch lives in
 `fit_baseline.R`:
 
-- Requires `length(bm_cols) >= 2L` AND no `multi_proportion` traits. Otherwise
-  falls back to the per-column path unchanged. Multi-obs input is aggregated to
+- Requires `length(bm_cols) >= 2L`, no `multi_proportion` traits, a `lambda_mode`
+  other than `"cv"` / `"bayes"`, and that the threshold-joint route below was not
+  chosen. If neither joint route is chosen, falls back to the per-column path. Multi-obs input is aggregated to
   species first (Phase 10, below).
 - `joint_mvn_available()` is the gate; `fit_joint_mvn_baseline()` is the
   delegate.
@@ -218,9 +219,9 @@ traits. Pipeline:
    `logit(pnorm(mu / sqrt(1 + se^2)))`, clipped to [0.01, 0.99],
    matching the LP path's output convention.
 
-The dispatcher in `fit_baseline()` chooses threshold-joint when binary
-cols coexist with >=1 continuous col;
-otherwise the Phase-2 continuous-only joint or the original per-column
+The dispatcher in `fit_baseline()` chooses threshold-joint when there is at
+least one binary, ordinal or `zi_count` gate column, at least one BM-eligible
+column (an ordinal column counts), and no `multi_proportion` trait; otherwise the Phase-2 continuous-only joint or the original per-column
 paths fire. Unpopulated cols (filtered by the <2-obs guard) fall
 through to the per-column BM / LP paths via `setdiff`, giving per-column
 graceful fallback. B3 adds ordinal to the threshold-joint path via `estep_liability_ordinal`

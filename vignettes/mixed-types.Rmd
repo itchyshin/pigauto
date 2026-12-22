@@ -256,7 +256,8 @@ true_mass <- birds[target, "Mass"]
 
 **Warning: a composition changes how the rest of the table is filled.** With the default
 settings, the numeric, yes/no and ordered traits in the same call are then predicted from relatives
-alone. (Categories without an order can still use the numeric traits.) When we added a composition to the bird table at the start of this page,
+alone. (Categories without an order can still use the numeric,
+yes/no and ordered traits.) When we added a composition to the bird table at the start of this page,
 the tinamou went from `r round(three_calls$mass[2])` g back to
 `r round(three_calls$mass[3])` g, because its wing length no longer
 counted. If you want your other traits to inform each other, fill the composition
