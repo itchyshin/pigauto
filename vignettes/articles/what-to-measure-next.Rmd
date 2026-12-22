@@ -17,9 +17,9 @@ values for you, but its first answer is not the best list to take into the field
 show why, and make a better list of ten birds.
 
 *For planning fieldwork, museum visits or a literature search, with one row per
-species. Version: development build 0.12.0.9000
-([how to install it](getting-started.html#install-from-github)). Time: under a
-minute. No extra download.*
+species. You need the development build, 0.12.0.9000
+([how to install it](getting-started.html#install-from-github)). The code runs in under
+a minute, with no extra download.*
 
 ## A table where whole groups are missing
 
@@ -66,8 +66,8 @@ tells us about all of them. The score does not depend on the value you will find
 genus <- function(x) sub("_.*", "", x)
 ```
 
-Now look at the names: all ten are hummingbirds. Each one is a good choice by itself, but once
-you have measured the first, the second tells you much less. The list ranks each
+All ten are hummingbirds! Each one is a good choice by itself, but once you have
+measured the first, the second tells you much less. The list ranks each
 bird as if it were the only one you will measure.
 
 ## Pick one, then score the rest again {#pick-one-fill-it-in-and-ask-again}
@@ -215,6 +215,8 @@ subset(ranked, trait == "Mass")
 If you ask for only ten rows and then filter, you may lose the birds you wanted.
 
 ## Use your own data
+
+Here is the same loop for one numeric trait in your table.
 
 ```{r own-data, eval=FALSE, purl=FALSE}
 my_traits <- read_traits("traits.csv", species_col = "species")

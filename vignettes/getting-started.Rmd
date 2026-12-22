@@ -97,7 +97,7 @@ data.frame(
 ```
 
 The imputed mass is `r round(completed$Mass[target] / measured_mass, 1)`
-times the measured one. The reason is biological: the tinamou's two closest
+times the measured one. This is because the tinamou's two closest
 relatives in this table are a 773 g tinamou (*Eudromia formosa*) and a
 23 kg rhea (*Rhea americana*), so the tree points to a bird heavier than
 ours.
@@ -108,8 +108,8 @@ do not need it for a first analysis.
 
 ## Read the prediction interval
 
-One number hides how unsure the prediction is, so we also ask for a 95%
-prediction interval.
+How sure is pigauto about this mass? One number does not say, so we also ask for a
+95% prediction interval.
 
 ```{r interval}
 prediction <- result$prediction
@@ -183,7 +183,7 @@ and `NA` for each missing measurement. In the code below, replace the file
 names with your CSV and Newick files (Newick is the usual text format for
 trees). The CSV needs a `species` column.
 
-**Do you have yes/no traits coded 0/1?** pigauto treats them as numbers unless
+If you have **yes/no traits coded 0/1**, pigauto treats them as numbers unless
 you [declare them](mixed-types.html#declare-each-trait-type).
 
 ```{r own-files, eval=FALSE}
@@ -211,14 +211,13 @@ write.csv(data.frame(species = rownames(my_completed), my_completed, filled),
 
 Three kinds of table need one more step:
 
-- **Traits already on a log scale.** By default, pigauto logs every continuous
-  trait whose values are all positive. If you have logged your traits yourself,
-  set `log_transform = FALSE`.
-- **Several rows per species.** Keep the species column, read the file with
+- If your traits are **already logged**, set `log_transform = FALSE`, because by default
+  pigauto logs every continuous trait whose values are all positive.
+- With **several rows per species**, keep the species column, read the file with
   `read.csv()`, and pass `species_col = "species"` to `check_pigauto()` and
   `impute()`.
-- **Species without any data.** Add a row with the tip label and `NA` for every
-  trait. pigauto fills only the rows you supply.
+- pigauto fills only the rows you supply, so a **species without any data** needs its
+  own row (the tip label, and `NA` for every trait).
 
 ## Where to go next
 

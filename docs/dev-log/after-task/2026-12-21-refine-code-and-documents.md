@@ -112,7 +112,7 @@ invalid scores for the final predictions. Those 15 were rerun
 - Some numbers were carried over from main and not rerun: the large-tree
   timings, and some simulation and multiple-imputation figures.
 - The install text for the development version is true only after the merge.
-- Prose naturalness: assessed on 22 December by independent AI reviewers. All 22 documents scored 3 or 4 out
+- Prose naturalness: assessed on 22 December by independent AI reviewers. All 22 documents scored 2 to 4 out
   of 10 and were judged mostly in Shinichi's voice (`docs/dev-log/audit/2026-12-21/voice.md`). He has not read them.
 
 ## 11. Team Learning

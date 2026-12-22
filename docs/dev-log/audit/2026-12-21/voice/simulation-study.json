@@ -1,60 +1,52 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "bbbab06d58ed09c11a6a741150a993adaef2cb0b472b2b13fd011f176b8757a4",
-  "draft_version": "2026-12-22",
+  "draft_sha256": "707824d95e106f1ff0efbacdaa6462e254366012ffdd4a31e13bede62cbbbfd6",
+  "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (independent agent; did not write or repair the pages)",
-  "method": "Read VOICE.md, the shinichi-writing and shinichi-tutorial skills and the naturalness protocol; read the full page; compared the diff with the committed version; surface checkers used only as leads.",
-  "genre": "R package tutorial or documentation page",
-  "coverage": "Whole page: prose, tables, captions and code comments; plots were not viewed",
+  "reviewer": "Claude (claude-opus-5-6), who did not write or revise this page",
+  "method": "Whole-page reading against a voice model built from tutorials he wrote and the general voice guide; sentence-by-sentence comparison of changes with the committed version; mechanical comparison of numbers, links, anchors and code; page rebuilt; selected claims checked against package code and stored results. Small factual restorations were made only where the facts reason says so.",
+  "genre": "Package article: record of a finished simulation study",
+  "coverage": "Whole page, including tables, captions and collapsed sections; code was read but not scored for style",
   "score": 3,
-  "style_status": "known",
-  "score_reason": "Plain comparison, concedes its own faults and explains why a method lost. The summary bullets and some parallel 'With strong signal / With weak signal' openings are slightly mechanical.",
+  "style_status": "scored",
+  "score_reason": "The short answer now reads as connected prose with a question, and the study admits its own faults plainly. The later sections keep a standard report order and dense number sentences. Sounds like him: mostly.",
   "confidence": "medium",
-  "confidence_reason": "Whole page and its rendered tables read; a report-like page is close to his published register.",
+  "confidence_reason": "One reader's editorial judgment. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice.",
   "examples": [
     {
-      "location": "Can you trust the 95% intervals?",
-      "cue": "our doing. We built each BACE interval from the 2.5% and 97.5% points of only 20",
-      "impact": "Takes responsibility for an unfair comparison and gives the cause.",
+      "location": "The short answer, third paragraph",
+      "cue": "What about the 95% intervals?",
+      "impact": "A real question that opens the next result",
+      "repair": "no change needed",
+      "line": 60,
+      "quote": "What about the 95% intervals?"
+    },
+    {
+      "location": "Intervals section, on BACE",
+      "cue": "our doing. We built each BACE interval",
+      "impact": "Owns the weakness of the comparison in plain words",
       "repair": "no change needed",
       "line": 236,
-      "quote": "our doing. We built each BACE interval from the 2.5% and 97.5% points of only 20 completed datasets."
+      "quote": "our doing. We built each BACE interval"
     },
     {
-      "location": "Accuracy for discrete traits",
-      "cue": "The order reversed with strong signal. At lambda = 1 and 1000 species, the frequ",
-      "impact": "Short claim followed by its numbers, linked to the paragraph before.",
-      "repair": "no change needed",
-      "line": 189,
-      "quote": "The order reversed with strong signal. At lambda = 1 and 1000 species, the frequentist stack and"
-    },
-    {
-      "location": "Opening",
-      "cue": "page shows which one predicted best, whose 95% intervals could be trusted, and w",
-      "impact": "Stock three-part promise about the page.",
-      "repair": "State the main finding here, that the winner depended on phylogenetic signal.",
-      "line": 43,
-      "quote": "page shows which one predicted best, whose 95% intervals could be trusted, and when each one failed."
-    },
-    {
-      "location": "Accuracy for continuous traits",
-      "cue": "With weak signal (lambda = 0.3), what mattered was estimating lambda. The freque",
-      "impact": "Paragraph openings repeat the same frame as the preceding one.",
-      "repair": "Open with the reason: relatives had little to say, so fixing lambda at 1 borrowed too much.",
-      "line": 161,
-      "quote": "With weak signal (lambda = 0.3), what mattered was estimating lambda. The frequentist stack with"
+      "location": "Accuracy for continuous traits, weak signal",
+      "cue": "borrowed too much from relatives, and did about as well as filling in the mean, or worse.",
+      "impact": "The reason and the result share one sentence and the verdict is a little buried",
+      "repair": "Optional: end on a short sentence giving the verdict",
+      "line": 164,
+      "quote": "borrowed too much from relatives, and did about as well as filling in the mean, or worse."
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
-  "science_gate_reason": "Checked that conclusions follow the rendered tables, that the BACE coverage comparison is disclaimed, and that the page warns that defaults have changed. The simulation code was not reviewed.",
-  "facts_gate": "unknown",
-  "facts_gate_reason": "Compared every edit with the committed version: code chunks, links, anchors, headings and all earlier numbers are unchanged. Knitted from summary.csv and failures.csv: the edited claims on rankings, reversal, floors and percentages agree with the rendered tables, and 2 h 46 min supports 'close to three hours'. Not checked: failure shares by condition, the later 0.526/0.546 rerun, the covariate table and the 15 to 20% convergence figure.",
+  "science_gate_reason": "Within the scope checked: the core tables for error and accuracy were recomputed from the stored summary file, and the statements about weak and strong signal agree with them. The simulations were not rerun. Limits on tuning, sample size and the interval comparison are stated.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Every changed sentence was compared with the committed version. The finding on weak signal had lost its link to continuous traits, and this was restored. The rest of the numbers, links and anchors are unchanged.",
   "references_gate": "not_applicable",
-  "references_gate_reason": "No bibliographic references; methods are named by software only. Links between pages and their anchors resolve in the source.",
+  "references_gate_reason": "No bibliography; methods and software are named without citations.",
   "date": "2026-12-22",
-  "calibration_status": "No control texts read in this session; quoted corpus phrases in the skills were seen. Uncalibrated judgment.",
+  "calibration_status": "Calibration set not opened. The voice model and voice guide were read first. Earlier scores for this page were not consulted.",
   "interpretation": "perceived_style_not_authorship"
 }

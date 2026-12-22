@@ -35,8 +35,8 @@ migration into a yes/no code (0 = resident, 1 = partial or full migrant) and
 blank it for 17 of the same birds. One more bird has no migration record in
 AVONET.
 
-Run this block first. It writes a CSV file and a tree file, as you would have
-them on your own computer.
+This first block writes a CSV file and a tree file, as you would have them on your
+own computer.
 
 ```{r make-files}
 library(pigauto)
@@ -76,24 +76,26 @@ ape::write.tree(tree300, tree_file)
 
 ## Read the files
 
+We now read both files. `read_traits()` moves the species names into the row
+names, where pigauto looks for them.
+
 ```{r read}
 birds <- read_traits(trait_file, species_col = "species")
 tree <- read_tree(tree_file)
 head(birds, 4)
 ```
 
-`read_traits()` moves the species names into the row names, where pigauto looks
-for them.
-
 ## Check the table before you fill it
+
+Is the table ready for pigauto?
 
 ```{r check-first}
 check <- check_pigauto(birds, tree)
 check
 ```
 
-The check says `ready_with_warnings`, so `impute()` would run. Two things are
-wrong all the same.
+Nearly. The check says `ready_with_warnings`, so `impute()` would run, but two
+things are wrong.
 
 1. Only 299 of the 300 species match the tree. The other bird would keep its
    gaps, and you might not notice.
@@ -103,8 +105,8 @@ wrong all the same.
 
 ## Fix the name
 
-Ask which name has no match in the tree, and which tip of the tree has no row in
-the table.
+We first ask which name has no match in the tree, and which tip of the tree has no
+row in the table.
 
 ```{r find-name}
 check$species$data_only$names
@@ -138,8 +140,8 @@ categories, proportions and the rest.
 
 ## Look at which birds have gaps
 
-We need to know whether the birds with gaps are like the others, because pigauto
-learns from the measured birds. AVONET also lists range size and latitude, so we can
+Are the birds with gaps like the others? This matters, because pigauto learns from
+the measured birds. AVONET also lists range size and latitude, so we can
 compare the birds whose mass was measured with those whose mass is an
 estimate.
 
@@ -283,14 +285,14 @@ found <- sum(truth == 1 & guessed == 1)
 right <- sum(truth == guessed)
 ```
 
-Read the column for 1. pigauto found `r found` of the `r n_migrants` hidden
-migrants. It was right for `r right` of `r n_hidden` birds overall, but calling
+The column for 1 holds the hidden migrants, and pigauto found `r found` of the
+`r n_migrants`. It was right for `r right` of `r n_hidden` birds overall, but calling
 every bird a resident would be right for `r sum(truth == 0)`.
 
 ## Fill the gaps
 
-The real table comes next. We leave `verbose` on, so that you can see what R
-says while it works.
+Now we fill the real table. We leave `verbose` on, so you can see what R says while
+it works.
 
 ```{r fill}
 result <- impute(birds, tree, trait_types = types, seed = 2026L)
@@ -355,8 +357,8 @@ dozen masses are set aside each time, and with fewer than 39 of them the width i
 simply the largest error among them. One badly predicted bird then makes every interval
 wide. With seed 6 it was a macaw, *Ara chloropterus*.
 
-So choose your seed before you see the result, and report this range. Do not
-pick the seed that gives the narrowest interval.
+So choose your seed before you see the result, and report this range. Do not pick
+the seed that gives the narrowest interval, because that hides how much it varies.
 
 ## Decide which gaps to leave empty
 
@@ -374,6 +376,8 @@ depend on what you will do with the values. An error of 1.5 times may be fine fo
 sorting birds into size classes and too large for comparing two similar species.
 
 ## Save the table and mark the filled cells
+
+We mark each filled mass and save its interval beside it.
 
 ```{r save}
 filled <- completed_data(result)

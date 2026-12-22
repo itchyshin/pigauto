@@ -44,18 +44,19 @@ heat tolerance. For each we give the data, the sample size and the version teste
 
 ## What to do with these results
 
-1. **Filling gaps for a map, a table or a plot:** use `impute()`, and report how
-   you checked it. [Check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)
-   takes you through it.
-2. **Reporting intervals:** measure coverage on your own data, with values hidden in the
-   same pattern as your real gaps, above all if you have a few hundred species or fewer,
-   or if whole groups are missing.
-3. **Repeated observations with covariates:** compare the baseline, the GNN and a
-   regression on the same hidden values. The [GNN guide](gnn-architecture.html#run-and-check-your-own-data) has code for
-   the first two.
-4. **Estimating a slope:** read
-   [which imputations can be pooled](multiple-imputation.html#choose-a-route), then
-   simulate data like yours and check that you recover a slope you know.
+If you want to fill gaps for a map, a table or a plot, use `impute()`, and report how you
+checked it ([Check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)
+takes you through it). If you report intervals, measure coverage on your own data, with
+values hidden in the same pattern as your real gaps. This matters above all if you have a few
+hundred species or fewer, or if whole groups are missing.
+
+With repeated observations and covariates, we suggest comparing the baseline, the GNN
+and a regression on the same hidden values (the
+[GNN guide](gnn-architecture.html#run-and-check-your-own-data) has code for the first two).
+
+To estimate a slope, read
+[which imputations can be pooled](multiple-imputation.html#choose-a-route), then
+simulate data like yours and check that you recover a slope you know.
 
 ## Which version was tested?
 
@@ -159,8 +160,8 @@ settings was
 - 92.3% for counts, and
 - 92.1% for proportions.
 
-For one trait in one setting, coverage ranged from 69.5% to 97.7%. The average hides a clear pattern, so we
-split it by the number of species and the kind of gap. Each cell is the mean over the
+These averages hide a lot (for one trait in one setting, coverage ranged from 69.5% to 97.7%), so we
+split them by the number of species and the kind of gap. Each cell is the mean over the
 four traits.
 
 | Species | Scattered at random | Dependent on another trait | Whole groups missing |
@@ -266,10 +267,11 @@ gives the design and the standard errors.
 
 ### Repeated measurements with covariates: the simulated data
 
-We simulated 500 datasets for each of five scenarios with version 0.11.0. Each had 500
-species, about five observations per species and ten covariates, with a species effect
-that evolved by Brownian motion. We hid every observation of half the species, and
-20% of the observations of the rest.
+In the test above, each species had one row and there were no covariates. Does the GNN do better
+when it has repeated measurements and covariates to learn from? To find out, we simulated 500
+datasets for each of five scenarios with version 0.11.0. Each had 500 species, about five
+observations per species and ten covariates, with a species effect that evolved by Brownian
+motion. We hid every observation of half the species, and 20% of the observations of the rest.
 
 The scenarios differ in how the covariates act. "Nonlinear" means curved effects, and
 "interactive" means that the effect of one covariate depends on another. The variance
@@ -329,8 +331,8 @@ against 15.1% for species with no measurements in the nonlinear scenario, and 29
 
 ### What this means for your data
 
-Try the GNN when you have repeated observations and covariates that you expect to
-matter. Compare it with a regression that uses the same covariates, on hidden values
+We suggest trying the GNN when you have repeated observations and covariates that you expect
+to matter. Compare it with a regression that uses the same covariates, on hidden values
 that match your task, and report measured and unmeasured species separately. We have
 tested only one sample size and one continuous trait in this way. We did not test
 whether passing information along the tree is what helps, and we did not check the
@@ -361,12 +363,10 @@ acclimation temperature, measurement medium, endpoint, acclimation status, life 
 and ecotype. We compared the baseline with the average of three GNN fits, all with version
 0.11.2 (commit `7275f725`).
 
-We chose 52 species with repeated observations and hid their values in two ways:
-
-- **Within species:** hide the first measurement of each species. This is like
-  filling gaps in species you have already measured.
-- **Whole species:** hide all 339 measurements of the same species. This is like
-  predicting a species nobody has measured.
+We chose 52 species with repeated observations and hid their values in two ways: (1) *within
+species*, where we hid the first measurement of each species (this is like filling gaps in
+species you have already measured), and (2) *whole species*, where we hid all 339 measurements
+of the same species (this is like predicting a species nobody has measured).
 
 | Hidden values and rows scored | Weighting | Baseline | Average of three GNN fits | Fallback |
 |:--|:--|--:|--:|--:|
@@ -573,7 +573,7 @@ are stored with the documents of the campaign:
 
 ## Where to go next
 
-**Next:** [check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html),
+Next, we recommend [checking your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html),
 with gaps like yours.
 
 Or choose what you need:

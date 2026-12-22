@@ -46,7 +46,7 @@ have two choices outside pigauto:
   in continuous variables ([brms guide to missing values](https://paulbuerkner.com/brms/articles/brms_missings.html)). It takes more work to set up and to check, and we have not
   tested it.
 
-**May I publish the pooled slope?** Not on its own. This route is experimental: none of the eight
+**Do not publish the pooled slope on its own.** This route is experimental: none of the eight
 settings in our main test [met our criteria](#pooling-validation). If you use it, report the
 complete-case slope beside it, say that the method is experimental, and show that you
 [recover a slope you know](#check-a-known-slope) on data like yours.
@@ -144,9 +144,9 @@ mi
 #>   ...
 ```
 
-`lambda` is Pagel's lambda, a measure of how strongly related species resemble each other. It
-runs from 0 (not at all) to 1 (as strongly as the tree predicts), and all four traits here
-are at the top. The next section explains the last line.
+The `lambda` line gives Pagel's lambda, which says how strongly related species resemble each
+other, from 0 (not at all) to 1 (as strongly as the tree predicts). All four traits here are
+at the top. We come to the last line in the next section.
 
 All traits here are positive, so pigauto logs them before fitting and converts the
 filled values back to grams and millimetres. If your columns are already logged, set
@@ -162,8 +162,8 @@ numbers in the rest of your session unchanged.
 
 pigauto runs the simulation four times from different starting points. Each run is
 called a *chain*, and if the chains agree, they have probably settled on the same answer.
-Look for `Converged: yes` in the printed result. You can also get the details for each
-parameter.
+The result above says `Converged: yes`, and yours should too. This code gives the details
+for each parameter.
 
 ```{r diagnostics}
 mi$posterior$diagnostics
@@ -173,19 +173,19 @@ attr(mi$posterior$diagnostics, "converged")
 R-hat compares the chains with each other and should be close to 1. The effective
 sample size (`ess_bulk`) says how many independent draws the chains are worth. pigauto
 asks for R-hat below 1.05 and an effective sample size above 400, and runs the chains
-for longer if they fall short. If the answer is still not `TRUE`, stop here. Fit again with
-longer chains, e.g., `posterior_control = list(n_iter = 20000L)`; the default is 5,000
-(see the [`multi_impute()` reference](../reference/multi_impute.html)).
+for longer if they fall short. If the answer is still not `TRUE`, stop here and fit again with
+longer chains (e.g., `posterior_control = list(n_iter = 20000L)`; the default is 5,000, see
+the [`multi_impute()` reference](../reference/multi_impute.html)).
 
 `mi$datasets` now holds 20 completed tables. The measured values are the same in all of
 them; only the gaps differ.
 
 ## Fit and pool {#fit-and-pool}
 
-How does wing length scale with body mass? `with_imputations()` fits your model to
-every completed table, and `pool_mi()` combines the fits. The regression below uses
-the tree through `nlme`, a package that comes with R. We write `log()` in the formula because pigauto
-filled the gaps on the log scale.
+Now we can ask how wing length scales with body mass. We fit the regression to every
+completed table with `with_imputations()`, and combine the fits with `pool_mi()`. The
+regression uses the tree through `nlme` (a package that comes with R), and we write `log()`
+in the formula because pigauto filled the gaps on the log scale.
 
 ```{r gls}
 fits <- with_imputations(mi, function(d) {
@@ -243,10 +243,10 @@ round(rbind(complete_cases = one_slope(complete),
 #> nothing_hidden 0.357 0.010
 ```
 
-All three slopes agree, and complete cases did as well as pooling here: 205 birds have both
-measurements, and the gaps are random. Pooling can help more when gaps are spread over many
+Not here. All three slopes agree, and complete cases did as well as pooling (205 birds have
+both measurements, and the gaps are random). Pooling can help more when gaps are spread over many
 columns, so that few species are complete, or when the gaps are not random but depend on
-something else that you measured. This is why we suggest that you report both.
+something else that you measured. We therefore suggest that you report both.
 
 The figure shows why we need more than one table. The slope moves from table to table, and
 the pooled interval includes that movement.
@@ -319,7 +319,7 @@ precisely, but a missing bird stays just as unknown.
 None of our tests used your tree or your gaps, so try the method on data where you know the
 answer. The function below simulates two traits on the bird tree with a true slope of
 0.35, hides 60 predictor values, and asks whether the pooled interval contains 0.35. Run
-`one_check(1)` first. It takes about two minutes, and the last line repeats it 100 times, which
+`one_check(1)` first (about two minutes), because the last line repeats it 100 times and
 takes about three hours.
 
 ```{r known-slope}
@@ -360,8 +360,8 @@ The five steps end here. The rest of this page is for looking things up.
 
 ## Choose a draw method {#draw-methods-by-build}
 
-Write `draws_method = "posterior"` in your script. It works in every build of pigauto,
-and only posterior draws are meant for pooling.
+Write `draws_method = "posterior"` in your script, because it works in every build of
+pigauto and only posterior draws are meant for pooling.
 
 | `draws_method` | How the gaps are filled | Use it to |
 |:--|:--|:--|
@@ -456,7 +456,7 @@ bird_mi <- multi_impute(
 stopifnot(isTRUE(bird_mi$posterior$converged))
 ```
 
-Now read the prediction for this bird.
+What does the model say about this bird?
 
 ```{r bird-mass-summary}
 cell_intervals <- bird_mi$posterior$cell_interval

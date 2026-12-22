@@ -28,8 +28,8 @@ is new to you, start with [Getting started](getting-started.html). You need the 
 build, version 0.12.0.9000 or later ([how to install it](getting-started.html#install-from-github)).
 The code runs in under a minute.*
 
-We call a value in your table **measured**, a measured value that we took out on purpose
-**hidden**, and the value that pigauto puts in a gap **predicted**.
+Values in your table are **measured**. Those we take out on purpose are **hidden**, and what
+pigauto puts in a gap is **predicted**.
 
 ## Fill gaps in a mixed trait table
 
@@ -192,8 +192,8 @@ declared levels. The predictions are this close because our simulated traits fol
 tree closely, which you should not expect of real data.
 
 When you run this, pigauto also prints a message that it treats `clutch` as a
-count. That is what we want here. If the column were a measurement stored as whole
-numbers, you would [declare it continuous](#other-cases-to-watch).
+count, which is what we want here (if the column were a measurement stored as whole
+numbers, you would [declare it continuous](#other-cases-to-watch)).
 
 ### The 0/1 trap
 
@@ -219,9 +219,9 @@ Undeclared, the species gets a fraction, which is neither yes nor no. Declared,
 it gets a 0 or 1, and you also get the probability of a 1. `check_pigauto()`
 may suggest `"proportion"` for an undeclared 0/1 column, but choose `"binary"`.
 
-**This needs version 0.12.0.9000.** In version 0.12.0 and earlier, a declared `numeric` 0/1 column came back as
-1/2, and an `integer` one stopped with an error. If you have such results,
-rerun them with the development build.
+In version 0.12.0 and earlier, a declared `numeric` 0/1 column came back as 1/2, and an
+`integer` one stopped with an error, so **declaring a 0/1 trait needs version 0.12.0.9000**. If you
+have such results, rerun them with the development build.
 
 ### Compositions
 
@@ -316,9 +316,9 @@ the second, the remainder is split in the proportions that the model predicts fo
 `insects` and `fish`. That prediction comes from relatives alone (neither the
 other traits nor the measured part of the same row informs it).
 
-Use fractions rather than percentages, and use `NA` rather than 0 for a part
-you did not measure. pigauto stops if a complete row does not sum to 1 (within
-1%).
+A 0 says that a part was absent, so one you did not measure needs `NA`.
+Use fractions rather than percentages, because pigauto stops if a complete row does not
+sum to 1 (within 1%).
 
 ### Other cases to watch
 

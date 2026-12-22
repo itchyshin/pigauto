@@ -1,60 +1,52 @@
 {
- "assessment_performed": true,
- "draft_version": "2026-12-22",
- "requested_mode": "shinichi-writing",
- "assessor_type": "independent_ai",
- "reviewer": "Claude (claude-opus-5-6), workflow subagent; did not draft or voice-edit the page (one factual clause was restored in pkgdown/index.md only)",
- "style_status": "known",
- "date": "2026-12-22",
- "evidence_none_reason": null,
- "interpretation": "perceived_style_not_authorship",
- "calibration_status": "Read VOICE.md, the shinichi-writing, shinichi-compose (part) and provisional shinichi-tutorial guides, which quote his papers. No blinded controls were used and no human calibration exists for tutorials.",
- "method": "Read the whole file and its git diff against HEAD; ran voice_check.py and slop_check.py --science as prompts only; compared with the tutorial guide; judged the prose as a whole. Code, figure code and badges were not rated.",
- "score": 4,
- "genre": "Tutorial vignette on trait types",
- "coverage": "Whole file, with rendered output. Figure code was not rated.",
- "confidence": "medium",
- "confidence_reason": "Fully read and rendered; the later sections are reference material, where voice is hard to judge.",
- "score_reason": "The biology leads at the start and outputs are read honestly. The middle becomes a series of rules and warnings in short sentences, often without the reason he would give.",
- "examples": [
-  {
-   "quote": "bird came out about three times too heavy. A short-winged tinamou is probably",
-   "location": "Fill gaps in a mixed trait table",
-   "cue": "Compares two fits and gives the biological reason",
-   "impact": "Shows why another trait helps, which a rule could not",
-   "repair": "no change needed",
-   "line": 64
-  },
-  {
-   "quote": "We call a value in your table **measured**, a measured value that we took out on purpose",
-   "location": "Definitions before the first section",
-   "cue": "Three definitions packed into one elliptical sentence",
-   "impact": "Harder to parse than it needs to be, at the point where terms are fixed",
-   "repair": "Split it: values in your table are measured; those we take out on purpose are hidden; what pigauto puts in a gap is predicted",
-   "line": 31
-  },
-  {
-   "quote": "Use fractions rather than percentages, and use `NA` rather than 0 for a part",
-   "location": "Compositions",
-   "cue": "Verb-first rule without its reason",
-   "impact": "Reads as a manual",
-   "repair": "Give the reason: a 0 says that the part was absent, so a part you did not measure needs NA",
-   "line": 319
-  },
-  {
-   "quote": "count. That is what we want here. If the column were a measurement stored as whole",
-   "location": "After the filled table",
-   "cue": "Clipped confirming sentence",
-   "impact": "Breaks the flow into staccato",
-   "repair": "Join: this is right for clutch size, but a measurement stored as whole numbers needs a declaration",
-   "line": 195
-  }
- ],
- "science_gate": "pass",
- "science_gate_reason": "Trait-type, interval, composition and pooling statements are consistent with the output and with the validation page, and the page says that mixed traits cannot yet be pooled.",
- "facts_gate": "unknown",
- "facts_gate_reason": "Rendered the page: 295 g and 924 g, probabilities 0.37 and 0.66, the 19-value warning, the 0/1 example (0.15 against 0), and the ordinal interval agree with the prose. The hidden regression example gave 0.47 (0.18; 0.12 to 0.82), and 23 undecided and 1 failed match validation-results.Rmd. Not checked: behaviour of older versions, the errors for numeric categories and incomplete sums, and the se column for every type.",
- "references_gate": "not_applicable",
- "references_gate_reason": "No literature is cited (Rubin's rules are named without a reference). Internal pages and anchors exist in the source; check-accuracy and how-it-works are not yet on the live site.",
- "draft_sha256": "1be51025f0d9b82aeb07d1992c928f1551a468888520d5e77604b39a4e713a8a"
+  "assessment_performed": true,
+  "draft_sha256": "cf24cf744e226f4dc428c0ac2053408e9e2de9639528654226c7efa8d6975325",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), independent of the writer and the reviser of this page",
+  "method": "Whole-page reading against a voice model built from his own tutorials and the general voice guide; sentence-by-sentence comparison of changes with the committed version; checks against package code and results; partial rerun of examples. The reviewer made small factual restorations where the facts reason says so.",
+  "genre": "Tutorial vignette on trait types with executed R code",
+  "coverage": "Whole page, including tables, captions and collapsed sections; code read but not style-scored",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "The bird example and the composition warning are specific, and most outputs are read straight after the code. The page has 15 uses of we and 45 brackets in about 2,000 words, which suits his teaching style. It also opens by listing its parts, and its later sections (several short link-only sections and a table of outputs) read as reference. Sounds like him as a tutorial writer: mostly.",
+  "confidence": "medium",
+  "confidence_reason": "One reader and an editorial scale. The voice model rests on one full tutorial and fragments, and it has no package documentation by him to compare with.",
+  "examples": [
+    {
+      "location": "First example",
+      "cue": "Compares with the last page and offers a biological reason",
+      "impact": "Shows why another trait helps, in terms of the animal",
+      "repair": "No change needed",
+      "line": 64,
+      "quote": "bird came out about three times too heavy. A short-winged tinamou is probably"
+    },
+    {
+      "location": "Introduction",
+      "cue": "Roadmap sentence listing the parts",
+      "impact": "Common in documentation; his own tutorial sections do not open this way",
+      "repair": "Optional: delete the roadmap, since the headings already show the order",
+      "line": 23,
+      "quote": "We first fill two gaps in a real bird table, then declare all eight trait types in"
+    },
+    {
+      "location": "The 0/1 trap",
+      "cue": "Reason first, then the version needed",
+      "impact": "The reader knows why the version matters",
+      "repair": "Scope narrowed back to declared traits in this review; no further change needed",
+      "line": 223,
+      "quote": "`integer` one stopped with an error, so **declaring a 0/1 trait needs version 0.12.0.9000**. If you"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within the changed text, limits, uncertainty and scope match the committed version and the package results, after any restoration named in the facts reason. The underlying simulations were not re-run.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Every changed sentence was compared with the committed version; numbers, links and code are the same. One widened version claim was narrowed back to declared 0/1 traits. The 1% rule for compositions and the treatment of a 0 as an observed value were checked in the preprocessing code. The first bird example was rerun (about 295 g; Herbivore, probability 0.37). The other chunks were not rerun here.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "The page cites no publications.",
+  "date": "2026-12-22",
+  "calibration_status": "Calibration set not opened. Voice model and voice guide were read first. Earlier scores were not consulted.",
+  "interpretation": "perceived_style_not_authorship"
 }

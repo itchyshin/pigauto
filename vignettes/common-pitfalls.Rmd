@@ -16,9 +16,9 @@ knitr::opts_chunk$set(
 )
 ```
 
-This page covers seven questions that come up when people first run pigauto on
-their own data. In each section we explain the reason first, and then give a quick
-check and a fix that you can run.
+Does your pigauto result look odd? Here are seven questions that come up when
+people first run pigauto on their own data, each with the reason, a quick check and
+a fix that you can run.
 
 1. [`impute()` stopped because my input is fully observed](#impute-stopped-because-my-input-is-fully-observed)
 2. [My ordered trait came back as one class](#my-ordinal-trait-predicted-100-majority-class)
@@ -28,9 +28,9 @@ check and a fix that you can run.
 6. [My yes/no trait came back as 0.16](#my-yesno-trait-came-back-as-0-16)
 7. [I switched on the neural network and nothing changed](#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing)
 
-*For anyone with a pigauto result that looks odd. Version: sections 3 and 6 need the development
-build, 0.12.0.9000 ([how to install it](getting-started.html#install-from-github)). Time: each
-section runs in seconds, except the comparison in section 7 (about 20 seconds).*
+*Sections 3 and 6 need the development build, 0.12.0.9000
+([how to install it](getting-started.html#install-from-github)). Each section runs in
+seconds, except the comparison in section 7 (about 20 seconds).*
 
 The examples use data that come with pigauto. Run the blocks of a section in
 order, because the fix often reuses objects from the check. The output below the
@@ -51,6 +51,8 @@ target cells are observed; fitting is not needed".
 that match the tree have no missing cell in any trait.
 
 ### Count the missing values {#check-count-the-missing-values}
+
+We count the `NA` cells in the bundled body masses.
 
 ```{r section1-diag, eval = FALSE}
 library(pigauto)
@@ -169,13 +171,13 @@ by_class(default)
 #>   Full            0       0    0
 ```
 
-Read each column from top to bottom. In our run, 73 of the 90 birds were right, but
-none of the 6 full migrants was (pigauto also warns you about this trait).
+Here 73 of the 90 birds were right, but none of the 6 full migrants was (read down
+the last column; pigauto also warns you about this trait).
 
 ### Compare two alternatives, or report probabilities {#fix-compare-two-alternatives-or-report-probabilities}
 
-The best choice depends on the class you care about, so we try two alternatives
-on the same hidden values.
+Can we do better? That depends on the class you care about, so we try two
+alternatives on the same hidden values.
 
 ```{r section2-fix, eval = FALSE}
 # Alternative 1: take the most frequent class over 20 draws
@@ -254,17 +256,17 @@ trait_signal(bird_mass, tree300, log_transform = TRUE)
 #> 1  Mass   300   log    lambda   0.9982     ok        
 ```
 
-For a continuous trait, `estimate` is Pagel's lambda: near 0, relatives are no
-more alike than any two species, and at 1 they are as alike as the tree predicts
-under Brownian motion (a random walk along the branches). Body mass here gives
-0.998 (check that `status` is `ok`). Binary traits get a different measure, alpha,
+The `estimate` for body mass is 0.998 (check that `status` is `ok`). For a
+continuous trait this is Pagel's lambda: near 0, relatives are no more alike than
+any two species, and at 1 they are as alike as the tree predicts under Brownian
+motion (a random walk along the branches). Binary traits get a different measure, alpha,
 which is read the other way round (see the
 [`trait_signal()` reference](../reference/trait_signal.html)).
 
 ### Measure the prediction error itself {#fix-measure-the-prediction-error-itself}
 
-There is no lambda above which prediction is safe, so we also measure the
-prediction itself. `cross_validate()` hides each value once and reports the error in
+How high should lambda be? There is no value above which prediction is safe, so we
+also measure the prediction itself. `cross_validate()` hides each value once and reports the error in
 standard deviations of the (transformed) trait, where an error of 1 is what you
 get by always predicting the mean.
 
@@ -292,8 +294,7 @@ cv_shuffled$summary[cv_shuffled$summary$metric == "rmse", ]
 #> 1  Mass continuous   rmse 0.9991 0.04243       5
 ```
 
-In our run the error was 0.51 for the real masses and 1.00 for the shuffled
-ones. If your trait comes out near 1, the tree is not helping, and we would add a
+The error was 0.51 for the real masses and 1.00 for the shuffled ones. If your trait comes out near 1, the tree is not helping, and we would add a
 trait or covariate that is related to it, or consider leaving those gaps unfilled.
 The test should also match your gaps: if whole clades are unmeasured, use
 `holdout = "clade"`, which is much harder because no close relative is left to
@@ -333,10 +334,9 @@ sort(filled_mass / largest_measured, decreasing = TRUE)[1:5]
 #> [1] 0.05639 0.04171 0.02560 0.02534 0.02450
 ```
 
-A value above 1 is larger than anything you measured, and you have the problem
-described here. In this example the largest value is 0.06, which is a good result.
-If you do see values above 1, first check the units and the species names in your
-table, because a few masses in the wrong unit can distort the predictions for
+The largest value is 0.06, which is a good result. A value above 1 is larger than
+anything you measured, and then you have the problem described here. If so, first
+check the units and the species names in your table, because a few masses in the wrong unit can distort the predictions for
 their relatives.
 
 ### Cap the predictions {#fix-cap-the-predictions}
@@ -434,6 +434,8 @@ you see `continuous` or `count` for a yes/no trait, declare it.
 
 ### Declare the trait as binary {#fix-declare-the-trait-as-binary}
 
+This takes one more argument.
+
 ```{r section6-fix, eval = FALSE}
 result <- impute(df, tree300, trait_types = c(herbivore = "binary"),
                  seed = 1L, verbose = FALSE)
@@ -448,8 +450,8 @@ round(result$prediction$probabilities$herbivore[hide], 2)        # probability o
 ```
 
 Now the filled values are 1, 0 and 0, all correct, with probabilities of 0.77, 0.30
-and 0.24. A 0 means that the probability of a 1 is below one half (i.e., it does not mean
-"certainly no"), so report the probability too.
+and 0.24. A 0 means that the probability of a 1 is below one half. It does not mean
+"certainly no", so report the probability too.
 
 You need the development build for this, because versions up to 0.12.0 returned 1 and 2
 for a numeric column and stopped for an integer one; there, use
@@ -510,9 +512,9 @@ data.frame(
 #> 2 Wing.Length      1.0 0.0    0
 ```
 
-Each row is one internal column, and a categorical trait has one column per class.
-In our run the network got a weight of 0.2 for mass and 0 for wing length
-(a 0 under `gnn` is a closed gate). The `mean` column is 0 unless you set
+The network got a weight of 0.2 for mass and 0 for wing length (a 0 under `gnn` is a
+closed gate). Each row is one internal column, and a categorical trait has one column
+per class. The `mean` column is 0 unless you set
 `safety_floor = TRUE`, which lets pigauto mix in the trait's overall mean.
 
 ### Score both versions on the same hidden values {#fix-score-both-versions-on-the-same-hidden-values}
@@ -540,9 +542,9 @@ both[both$metric == "rmse",
 #> 6 Wing.Length        0.4287     0.08937   0.4301 0.06993
 ```
 
-Lower is better. In our run (about 20 seconds), both versions had an error of
-0.40 for mass and 0.43 for wing length, so the network is not worth its time for
-these two traits. With `impute()` it does worse than this, because the values set
+Both versions had an error of 0.40 for mass and 0.43 for wing length (lower is
+better; this took about 20 seconds). The network is not worth its time for these two
+traits. With `impute()` it does worse than this, because the values set
 aside for checking are not used again when `gnn = TRUE`
 ([why](gnn-architecture.html#why-was-it-worse-even-when-the-gate-was-0)).
 

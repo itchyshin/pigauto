@@ -55,6 +55,7 @@ predictions worse with one row per species. To decide for
 your own data, see
 [when the network is worth trying](articles/gnn-architecture.html#when-is-the-gnn-worth-trying).
 
-pigauto is experimental. The [validation results](articles/validation-results.html)
-show what we have tested and what did not work. If something looks wrong in your
-own output, start with [Common pitfalls](articles/common-pitfalls.html).
+If something looks wrong in your output, start with
+[Common pitfalls](articles/common-pitfalls.html). pigauto is experimental, and the
+[validation results](articles/validation-results.html) show what we have tested and
+what did not work.

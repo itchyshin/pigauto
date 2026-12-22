@@ -91,8 +91,8 @@ patterns that the baseline cannot describe, for example a curved effect of tempe
 much to listen to each prediction, pigauto tests both on measured values that it had set aside, and gives
 each a weight (the weight on the network is called the **gate**).
 
-Here is the arithmetic, with invented numbers. The baseline says 110 mm, the network says 120 mm, and their
-weights are 0.8 and 0.2. The combined prediction is
+For example (these numbers are invented), if the baseline says 110 mm, the network says 120 mm, and their
+weights are 0.8 and 0.2, the combined prediction is
 
 $$
 0.8 \times 110 + 0.2 \times 120 = 112 \text{ mm}.
@@ -135,17 +135,17 @@ prediction comes from the baseline (plus a direct covariate effect, if you suppl
 
 ## Test it on your own data {#compare-the-baseline-with-the-gnn}
 
-[]{#run-and-check-your-own-data}Hide some values you know, fill them twice (once with the network and once without), and see which is closer. We did this with the
-masses of 60 birds, five times.
+[]{#run-and-check-your-own-data}Will the network help with your table? To find out, we can hide some values that we know, fill them twice
+(once with the network and once without), and see which is closer. We did this with the masses of 60 birds, five times.
 
-First install Torch, once:
+We first need Torch (you install it only once):
 
 ```r
 install.packages("torch")
 torch::install_torch()
 ```
 
-Then run the comparison. The `options()` line makes the network use the processor, which avoids
+Now we can run the comparison. The `options()` line makes the network use the processor, which avoids
 [an error on some Macs](common-pitfalls.html#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing).
 
 ```r
@@ -185,19 +185,16 @@ We ran this separately, because Torch is not available where these pages are bui
 | 4 | 1.47 | 1.98 | 0.4 |
 | 5 | 1.61 | 1.97 | 0 |
 
-A typical error of 1.40 means that a prediction is typically wrong by a factor of 1.4 (e.g., about
-140 g or 71 g for a bird of 100 g). The network lost in all five sets, and each fit took 84 to 108 seconds,
-against 0.2 to 1.3 seconds without it.
+The network lost in all five sets. A typical error of 1.40 means that a prediction is typically wrong by a
+factor of 1.4 (e.g., about 140 g or 71 g for a bird of 100 g). The network was also slow: each fit took 84 to
+108 seconds, against 0.2 to 1.3 seconds without it.
 
 ### Why was it worse even when the gate was 0?
 
 With a gate of 0 the network has no say, so we might expect the same answer. The difference is in which
-measured values are used at the end.
-
-- With the network off, pigauto sets some measured values aside, learns from its errors, and then fills the gaps
-  again from *all* measured values.
-- With the network on, it skips that last step. By default a quarter of your
-  measured values are then never used to fill the gaps.
+measured values are used at the end. With the network off, pigauto sets some measured values aside, learns from
+its errors, and then fills the gaps again from *all* measured values. With the network on, it skips that last
+step (by default a quarter of your measured values are then never used to fill the gaps).
 
 We checked this without the network. When we filled the same gaps from the baseline that had not seen the set-aside
 values, the errors in sets 1, 2, 3 and 5 were the same as with the network on (2.03, 1.91, 1.87 and 1.97). In our
@@ -255,8 +252,8 @@ all arguments and for what each score means.
 
 ## Turn it on for your table {#turn-on-the-gnn}
 
-[]{#fit-the-default-model}If the comparison favours the network, add `gnn = TRUE`. This is most likely with several rows per species and covariates, so we show
-that case. Replace the file and column names with your own, and make sure that the covariates have no gaps.
+[]{#fit-the-default-model}If the comparison favours the network, we add `gnn = TRUE`. This is most likely with several rows per species and covariates, so we show
+that case (replace the file and column names with your own, and make sure that the covariates have no gaps).
 
 ```r
 my_rows <- read.csv("measurements.csv")      # columns: species, heat_tolerance, temperature
@@ -287,8 +284,8 @@ more than the gate.
 
 ## What the uncertainty outputs mean {#uncertainty-quantification}
 
-You read these in the same way with and without the network. The table starts from your question, because each
-output answers a different one.
+We read these in the same way with and without the network. Each output answers a different question, so it is
+best to start from yours.
 
 ::: {.pa-uncertainty-table}
 | Your question | Output to inspect | What it tells you |

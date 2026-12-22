@@ -141,6 +141,8 @@ for binary, ordinal and categorical ones.
 
 ### Fit the full model {#fitting}
 
+We now fit the whole model with the same splits.
+
 ```{r train, message = FALSE, warning = FALSE}
 fit <- fit_pigauto(pd, tree300, splits = spl, verbose = FALSE, seed = 1)
 ```
@@ -148,8 +150,8 @@ fit <- fit_pigauto(pd, tree300, splits = spl, verbose = FALSE, seed = 1)
 We have silenced one warning. It says that some traits have few validation cells, so a 95%
 interval cannot reach its nominal level for them (you need at least 19).
 
-You can add a graph neural network (GNN) with `gnn = TRUE`. It makes a second
-full prediction for every cell, and pigauto then decides on the validation
+This fit uses only the baseline. What if we also want the graph neural network (GNN)? We add
+`gnn = TRUE`, the network makes a second full prediction for every cell, and pigauto then decides on the validation
 cells how much weight that prediction gets for each trait (this weight is
 called the gate). A gate of 0 is a normal outcome and leaves the baseline
 prediction as it is (plus a direct covariate effect, if you supplied covariates). The network needs
@@ -184,18 +186,18 @@ knitr::kable(main[c("trait", "type", "metric", "value", "n_test")], digits = 2,
 value_of <- function(trait, metric) main$value[main$trait == trait & main$metric == metric]
 ```
 
-How do we read this?
+Body mass has an RMSE (root mean squared error, lower is better) of
+`r round(value_of("Mass", "rmse"), 2)`, and migration, with
+`r round(value_of("Migration", "rmse"), 2)`, is much harder to predict. The scale is standardised
+(logged first for mass and wing length), so 1 is about what you get by predicting the mean.
 
-- RMSE is the root mean squared error, and lower is better. It is on a standardised
-  scale (logged first for mass and wing length), where 1 is about what you get by predicting the mean. Body mass has
-  `r round(value_of("Mass", "rmse"), 2)`, and migration, with
-  `r round(value_of("Migration", "rmse"), 2)`, is much harder to predict.
-- Accuracy is the share of correct classes, and higher is better. pigauto got
-  `r round(100 * value_of("Trophic.Level", "accuracy"))`% of the hidden trophic levels right. For comparison,
-  `r round(100 * max(table(birds$Trophic.Level)) / nrow(birds))`% of these birds are in the commonest class
-  (`r tolower(names(which.max(table(birds$Trophic.Level))))`).
-- Check the number of test cells before you trust a score. With
-  `r min(main$n_test)` to `r max(main$n_test)` cells per trait and one split, these are rough.
+For trophic level we use accuracy (the share of correct classes, higher is better). pigauto got
+`r round(100 * value_of("Trophic.Level", "accuracy"))`% of the hidden trophic levels right. For comparison,
+`r round(100 * max(table(birds$Trophic.Level)) / nrow(birds))`% of these birds are in the commonest class
+(`r tolower(names(which.max(table(birds$Trophic.Level))))`).
+
+Check the number of test cells before you trust a score. With
+`r min(main$n_test)` to `r max(main$n_test)` cells per trait and one split, these are rough.
 
 Zero-inflated counts are scored in counts. Compositions get an Aitchison distance (a distance between
 compositions, lower is better). For a table with more metrics that also includes the validation cells, use

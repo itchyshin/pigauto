@@ -43,7 +43,7 @@ Even then, pooling is experimental: none of the eight settings in our main test
 [met our criteria](validation-results.html#inferential-results). That test used a
 phylogenetic regression, and none of the packages below.
 
-Here is how each example compares.
+Most of our examples go beyond what the imputation assumed.
 
 | Example | What it adds | Do the tables suit the model? |
 |:--|:--|:--|
@@ -186,8 +186,8 @@ Each row is a trait, with its mean on the log scale.
 
 For other model classes, give `pool_mi()` a function that extracts the coefficients
 (`coef_fun`) and one for their covariance matrix (`vcov_fun`), or one that returns
-`term`, `estimate` and `std.error` (`tidy_fun`). Extract fixed effects only. Rubin's
-rules as used here do not suit variance components, correlations, predicted
+`term`, `estimate` and `std.error` (`tidy_fun`). Extract fixed effects only, because
+Rubin's rules as used here do not suit variance components, correlations, predicted
 species effects or latent loadings. The [`pool_mi()` reference](../reference/pool_mi.html) has
 the details.
 
@@ -216,8 +216,9 @@ fit_summaries[[1]]
 For every fit, look at R-hat (whether the chains agree), the effective sample sizes (how many
 independent draws they are worth) and any divergence warnings. We ran this block four times on the
 same tables. In every run the largest R-hat was below **1.01**, the smallest effective sample size
-was above **1,000**, and there were no divergences. Your values will differ slightly from run to
-run, even with the same seed. Then combine the fits.
+was above **1,000**, and there were no divergences. (Your values will differ slightly from run
+to run, even with the same seed.) The checks look fine, so we
+combine the fits.
 
 ```{r brms-combine}
 fit_b <- brms::combine_models(mlist = fits_b, check_data = FALSE)

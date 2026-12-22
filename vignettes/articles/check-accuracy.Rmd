@@ -28,8 +28,8 @@ table. A **hidden** value is a measured one that we took out on purpose. A
 
 ## Why are your values missing?
 
-Start here, because the check has to copy your real gaps. A score applies only
-to gaps like the ones you hid.
+We start here, because the check has to copy your real gaps (a score applies only
+to gaps like the ones you hid).
 
 | Why the values are missing | Example | How to check it |
 |---|---|---|
@@ -45,7 +45,7 @@ measured mass, its closest relative lacks one 16% of the time, twice the overall
 rate of 8%. To see the pattern in your own table,
 [plot the gaps](visualisation.html#see-where-the-gaps-are).
 
-## What the model knows decides what it says {#what-the-model-knew}
+## One bird, five predictions {#what-the-model-knew}
 
 Before we score many birds, we look at one. The Andean tinamou weighs 301 g. We hide
 that mass and predict it five times, and each time the model knows
@@ -94,8 +94,8 @@ a 773 g tinamou and a 23 kg rhea. Without these two it is
 very wide. If we put them back and add the wing lengths (including the bird's own), it is
 `r grams(said[3, 1])` g.
 
-The same method can therefore be poor or good for the same bird, depending on what is left in
-the table, and this is why we now hide gaps of different kinds.
+The same method can be poor or good for the same bird, depending on what is left in
+the table, so we now hide gaps of different kinds.
 
 <details>
 <summary>R code for the tinamou table</summary>
@@ -107,8 +107,8 @@ the table, and this is why we now hide gaps of different kinds.
 
 ## Hide scattered values and score them
 
-This function hides the species you name, fits pigauto, and puts each hidden value
-beside its prediction. The last column is the simplest rival we can think of: the
+Now we do this for many birds. The function hides the species you name, fits pigauto,
+and puts each hidden value beside its prediction. The last column is a simple rival: the
 median of the species that are still measured. The `...` passes any other argument on to `impute()`.
 
 ```{r helper}
@@ -127,7 +127,7 @@ check_gaps <- function(traits, tree, trait, hidden, seed = 1L, ...) {
 }
 ```
 
-We use body mass alone, so that only the tree can help. We hide 60 of the 300
+We use body mass alone, so only the tree can help. We hide 60 of the 300
 masses at random.
 
 ```{r one-check, message=FALSE}
@@ -138,6 +138,8 @@ knitr::kable(head(one), digits = 1, row.names = FALSE)
 ```
 
 ### Read the error in real units
+
+How large are the errors in grams?
 
 ```{r errors}
 ratio <- one$predicted / one$hidden
@@ -166,8 +168,8 @@ trait that does not span such a range, use the RMSE in its own units.
 
 ### Compare with a simple guess
 
-A score means little until you know what a guess would do (i.e., the median for a
-number, or the commonest class for a category).
+Is this good? We cannot tell until we know what a guess would do (i.e., the median
+for a number, or the commonest class for a category).
 
 ```{r against-median}
 typical_error <- function(predicted, hidden) {
@@ -183,7 +185,7 @@ to use it for this trait.
 <details id="does-the-tree-help-each-trait">
 <summary>Compare several traits with the median</summary>
 
-Does the tree help every trait you have? We hide both body mass and wing length for the same 30 birds,
+Does the tree help every trait? We hide both body mass and wing length for the same 30 birds,
 as if a survey had missed them, and compare Classic (the default engine in pigauto) with the median. Grams
 and millimetres cannot be compared directly, so we divide each RMSE by the standard deviation of that
 trait in the birds left.
@@ -355,7 +357,7 @@ The check looks fine: predictions were too heavy about as often as too light, wi
 error of `r f1(by_pattern["Mostly light", "pigauto"])`-fold, and the predictions were too heavy. A check can only use
 values you have, so it cannot see this problem.
 
-What you can do is ask what you know about the species that were never measured. If
+What can you do? Ask what you know about the species that were never measured. If
 they are small, rare or hard to catch, say so in your paper, repeat your analysis with the
 filled values made smaller (e.g., halved, because ours were about twice too heavy), and see whether your
 conclusion survives.
@@ -540,7 +542,7 @@ knitr::kable(scores[keep, c("trait", "metric", "value", "n_test")],
 ```
 
 These are scattered values, and `n_test` tells you how few they are. Never score the values that
-come with an ordinary `predict(fit)`: it has seen the answers.
+come with an ordinary `predict(fit)`, because the model has already seen them.
 
 <details id="read-the-metrics">
 <summary>What each metric means</summary>
@@ -562,7 +564,7 @@ made yourself. Give it predictions from `predict(fit, evaluation = TRUE)`.
 
 ## Would the neural network help? {#network}
 
-pigauto has an optional neural network, and it is off by default. In our tests with one row per species and
+pigauto has an optional neural network, off by default. In our tests with one row per species and
 scattered gaps, it made predictions of continuous traits worse in all ten settings
 ([network results with one row per species](validation-results.html#gnn-one-row-per-species)). You can ask the
 same question of your own data by hiding the same values twice. The network needs Torch
@@ -629,14 +631,14 @@ Twenty repeats take 20 times as long as one fit, and pigauto prints its messages
 
 Try these in order.
 
-1. **Look for mistakes first.** Mixed units and wrong names give large errors. List the worst species with
+1. Look for mistakes first, because mixed units and wrong names give large errors. List the worst species with
    `my_runs[order(-abs(log(my_runs$predicted / my_runs$hidden))), ]`.
-2. **Add a trait that travels with the missing one.** The tinamou went from `r grams(said[1, 1])` g to
+2. Add a trait that is related to the missing one. The tinamou went from `r grams(said[1, 1])` g to
    `r grams(said[3, 1])` g once its wing length was in the table.
-3. **Ask whether relatives resemble each other.** `trait_signal()` tells you
+3. Ask whether relatives resemble each other. `trait_signal()` tells you
    ([how to read it](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal)). If they do not, the tree cannot help.
-4. **Measure a few species.** One measured species in an empty group gives its relatives something to lean on.
-   See [what to measure next](what-to-measure-next.html).
+4. Measure a few species (see [what to measure next](what-to-measure-next.html)). One measured species in an
+   empty group gives its relatives something to lean on.
 
 Leave the gap empty when:
 
