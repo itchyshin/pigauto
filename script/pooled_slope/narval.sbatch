@@ -2,7 +2,7 @@
 #SBATCH --job-name=pig_slope
 #SBATCH --account=def-snakagaw_cpu
 #SBATCH --cpus-per-task=1
-#SBATCH --mem=4G
+#SBATCH --mem=6G
 #SBATCH --time=01:00:00
 #SBATCH --output=logs/%x-%A_%a.out
 # Submit from the output folder:
@@ -14,7 +14,7 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 export R_LIBS="$PS_CODE/../rlib" PS_SHA="$(cat "$PS_CODE/SHA")"
 OUT="$SLURM_SUBMIT_DIR"; bad=0
 cd "$PS_CODE"
-while read -r task setting rep; do
+while read -r task setting rep || [[ -n "${task:-}" ]]; do
   [[ "$task" == "$SLURM_ARRAY_TASK_ID" ]] || continue
   Rscript script/pooled_slope/run_cell.R "$setting" "$rep" "$OUT" || { echo "CELL_FAILED $setting $rep"; bad=1; }
 done < "$PS_LIST"

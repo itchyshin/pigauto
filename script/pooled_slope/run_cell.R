@@ -8,7 +8,8 @@
 # Data: vec(Y) ~ N(0, Sig %x% (lambda R + (1 - lambda) I)), R = cov2cor(vcv(tree)),
 # Sig = [1 0.7; 0.7 1], so the true slope of y on x is 0.7. This is the October
 # campaign's in-model simulator (script/mi_gls/dgp_v2.R, regimes 25 to 40): the
-# same seed formula, tree, draws and masks. Repetitions above 500 are new data.
+# same seed formula, tree, draws and masks (checked: same gaps, values equal to
+# 3e-7). Repetitions above 500 are new data.
 #
 # Every table is analysed twice: lambda fixed at 1 (as in October) and lambda
 # estimated by REML between 0 and 1. Tables:
@@ -147,13 +148,20 @@ if (!interactive() && !identical(Sys.getenv("PS_SOURCE_ONLY"), "1")) {
       d <- if (nm == "complete") cell$truth else tab(mi$datasets[[1L]])
       d$species <- rownames(d)
       fast <- fitter(d)
-      g <- tryCatch(nlme::gls(y ~ x, data = d, method = "REML",
-        correlation = ape::corPagel(fast$lambda, cell$tree, form = ~species)), error = identity)
-      check <- rbind(check, if (inherits(g, "error"))
-        data.frame(table = nm, d_slope = NA, d_se = NA, lambda_gls = NA, error = conditionMessage(g))
-        else data.frame(table = nm, d_slope = coef(g)[["x"]] - fast$coef[["x"]],
-          d_se = sqrt(vcov(g)["x", "x"]) - sqrt(fast$vcov["x", "x"]),
-          lambda_gls = as.numeric(coef(g$modelStruct$corStruct, unconstrained = FALSE)), error = NA))
+      # Same lambda: slope and SE must agree. Free lambda: corPagel has no upper
+      # limit, so it can pass 1 where the fast regression stops at 1.
+      pagel <- function(fixed) tryCatch(nlme::gls(y ~ x, data = d, method = "REML",
+        correlation = ape::corPagel(fast$lambda, cell$tree, form = ~species, fixed = fixed)),
+        error = identity)
+      g <- pagel(TRUE); free <- pagel(FALSE)
+      ok <- !inherits(g, "error"); ok2 <- !inherits(free, "error")
+      check <- rbind(check, data.frame(table = nm,
+        d_slope = if (ok) coef(g)[["x"]] - fast$coef[["x"]] else NA,
+        d_se = if (ok) sqrt(vcov(g)["x", "x"]) - sqrt(fast$vcov["x", "x"]) else NA,
+        lambda_fast = fast$lambda,
+        lambda_gls = if (ok2) as.numeric(coef(free$modelStruct$corStruct, unconstrained = FALSE)) else NA,
+        d_slope_free = if (ok2) coef(free)[["x"]] - fast$coef[["x"]] else NA,
+        error = if (!ok) conditionMessage(g) else if (!ok2) conditionMessage(free) else NA))
     }
   }
 
@@ -165,7 +173,8 @@ if (!interactive() && !identical(Sys.getenv("PS_SOURCE_ONLY"), "1")) {
     sd_obs = vapply(cell$df, stats::sd, 0, na.rm = TRUE),
     check = check, t_impute = t_impute, t_total = proc.time()[["elapsed"]] - t0,
     sha = Sys.getenv("PS_SHA"), pigauto = as.character(utils::packageVersion("pigauto")),
-    host = Sys.info()[["nodename"]]), out_f)
+    host = Sys.info()[["nodename"]]), paste0(out_f, ".tmp"))
+  file.rename(paste0(out_f, ".tmp"), out_f)
   cat(sprintf("OK %s rep %d: impute %.0fs total %.0fs converged %s\n", setting_id, rep_i,
               t_impute, proc.time()[["elapsed"]] - t0, isTRUE(mi$posterior$converged)))
 }

@@ -53,4 +53,7 @@ if (!is.null(chk)) {
   write.csv(chk, paste0(a[[3L]], "check.csv"), row.names = FALSE)
   cat(sprintf("corPagel check: %d tables, %d gls errors, largest slope gap %.2g, largest SE gap %.2g\n",
     nrow(chk), sum(is.na(chk$d_slope)), max(abs(chk$d_slope), na.rm = TRUE), max(abs(chk$d_se), na.rm = TRUE)))
+  cat(sprintf("free lambda: largest lambda gap %.2g, largest slope gap %.2g, gls lambda above 1 in %d\n",
+    max(abs(chk$lambda_gls - chk$lambda_fast), na.rm = TRUE), max(abs(chk$d_slope_free), na.rm = TRUE),
+    sum(chk$lambda_gls > 1, na.rm = TRUE)))
 }
