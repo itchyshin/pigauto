@@ -402,7 +402,8 @@ If your binary trait is stored as numeric 0 and 1, declare it with
 
 Now change `n` to `100000L` and run the same code. The simulated data are new, so the
 answers change: the first row is now `t60908`, with a size of 0.93 and an interval from
-0.13 to 1.74. The whole `impute()` call took about four seconds on a Mac.
+0.13 to 1.74. On a Mac, the whole `impute()` call took from about
+four seconds to three minutes, depending on what else was running.
 
 ## Carry a missing predictor into a regression
 
@@ -430,7 +431,8 @@ if it has gaps, so check this yourself.
 
 Here `size` is a predictor with 50 gaps in 160 species. The outcome and a binary
 trait are complete, and both help to predict size. Always include the outcome when
-you impute a predictor. The 40 tables take a few seconds.
+you impute a predictor. The 40 tables took from a few
+seconds to about four minutes in our runs.
 
 ```{r missing-predictor, eval=FALSE}
 set.seed(87401)
@@ -458,7 +460,8 @@ and `ess_bulk`, the effective sample size, above 400 (the chains are long enough
 the worst values are 1.001 and about 2,430, so `converged` is `TRUE`.
 
 If `stopifnot()` stops you, do not use the draws. Run longer chains, for example with
-`posterior_control = list(n_iter = 20000L)`. The default is 6,000.
+`posterior_control = list(n_iter = 20000L)`. Sparse Joint keeps
+6,000 steps per chain by default.
 
 ### Look at one missing value
 
@@ -572,7 +575,8 @@ pigauto::pool_mi(gls_fits)
 Read the `size` row. The slope is 0.693 (95% interval 0.542 to 0.843), close to the
 first answer.
 
-How often does this work? We repeated it on 200 simulated trees. One fit failed
+How often does this work? We repeated it on 200 simulated trees, with 50
+missing predictors each. One fit failed
 the chain checks and gave no interval. Over the other 199, the mean slope was 0.594
 (truth 0.6) and 193 intervals (97%) contained the truth. In these simulations the
 outcome was complete and the regression used the correct species correlation. We
@@ -688,9 +692,11 @@ slightly better (Brier score, the mean squared error of a probability, 0.232 aga
 
 ### When the traits have different phylogenetic signals
 
-Here the two traits had different signals, and we compared the usual shared lambda
-with `covariance = "separate"`. We used 200 trees of 1,000 species and 20 trees of
-10,000.
+Here a continuous trait (lambda 0.8) and a binary trait had different signals. We
+compared the usual shared lambda with `covariance = "separate"`, which used different
+chain lengths. We hid both traits for about 10% of the species, and another 25% of the
+remaining cells at random. We used 200 trees of 1,000 species and 20 trees of 10,000.
+The table shows the coverage of the 95% interval for the continuous trait.
 
 ::: {.pa-sparse-coverage-table}
 
@@ -746,8 +752,8 @@ values you held out.
 ### More than two traits
 
 We simulated five continuous and two binary traits on 20 trees of 1,000 species, with
-only 20% to 60% of each trait measured. The chains needed to be very long. None of the
-20 fits passed the chain checks with 6,000 steps per chain, 15 passed with 60,000, and
+only 20% to 60% of each trait measured. We then hid a further 10% of the species. The chains needed to be very long. None of the
+20 fits passed the chain checks with 6,000 kept steps per chain, 15 passed with 60,000, and
 the last five passed with 160,000 (about six minutes per fit on a Linux server).
 Coverage for the first continuous trait was then 95.3% (Monte Carlo standard error
 0.49 percentage points). This check says nothing about coverage for the other traits.

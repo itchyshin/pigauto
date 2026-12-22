@@ -279,8 +279,9 @@ must represent errors at the predicted cells (the *exchangeability* condition).
 Gaps that fill a whole clade can break this condition. pigauto also uses the
 same hidden values to choose between prediction methods, which weakens the usual
 guarantee. Across 82 simulated prediction scenarios, the limits held 91% to 92%
-of the hidden values on average, depending on the trait type. In the worst
-scenario, with 100 species and whole groups missing, they held 69.5%
+of the hidden values on average, depending on the trait type. The lowest
+value was 69.5%, for one trait in a scenario with 100 species, whole groups
+missing and the strongest phylogenetic signal
 ([prediction-interval results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results)).
 pigauto warns you when a trait has fewer than 19 hidden values to set the limits
 from, because 95% is then out of reach. To check your own data, hide whole

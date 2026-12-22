@@ -375,8 +375,8 @@ abline(v = measured_g, col = "#9a3412", lwd = 4)
 ### Does wing length help across birds?
 
 For this tinamou, wing length matters a great deal. If you fit mass alone
-(`bird_traits["Mass"]`), the interval runs from 56.6 g to 14.2 kg, and one draw reaches
-130.8 kg.
+(`bird_traits["Mass"]`), the interval runs from 56.6 g to 14.2 kg. In an earlier run
+of that fit, one draw reached 130.8 kg.
 
 We repeated the comparison for all 300 birds, hiding one mass at a time
 ([original comparison](https://github.com/itchyshin/pigauto/pull/322)).

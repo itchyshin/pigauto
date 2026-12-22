@@ -95,7 +95,7 @@ settings was
 - 92.3% for counts, and
 - 92.1% for proportions.
 
-Single settings ranged from 69.5% to 97.7%. The average hides a clear pattern, so we
+For one trait in one setting, coverage ranged from 69.5% to 97.7%. The average hides a clear pattern, so we
 split it by the number of species and the kind of gap. Each cell is the mean over the
 four traits.
 
