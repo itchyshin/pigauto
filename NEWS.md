@@ -297,8 +297,9 @@ Over all 18 cells (n 100 to 1000, lambda 0.3 to 1, correlation 0 or 0.5)
 and 107), downstream coverage 0.925 to 0.975 and per-cell coverage 0.942 to
 0.959. The #189 acceptance simulation (8,000 cells) passes both gates under
 `"sep"` (`docs/dev-log/mi-posterior/sep_validation/`). Costs: at n = 100
-with correlated traits the pooled slope is biased by about -0.02 (coverage
-0.96), and fits take about 5% more compute. These results come from this
+with correlated traits the pooled slope is biased by about -0.02 at lambda 0.3
+and 0.7 (coverage 0.96) and by -0.037 at lambda 1 (coverage 0.955), and fits
+take about 5% more compute. These results come from this
 campaign's design. A later registered assessment used eight different
 Brownian-GLS slope regimes (n = 300 or 1,000; lambda = 0.5 or 1; trait
 correlation 0.7; 30% MCAR or phylogenetic MAR; 500 replicates per regime).

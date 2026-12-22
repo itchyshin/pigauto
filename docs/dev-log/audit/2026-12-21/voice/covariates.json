@@ -1,18 +1,18 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "2e743be5548d952a18a9332ee54e628b72af4e3be3ba1303dd1974277fa7c3be",
+  "draft_sha256": "648313f29d4d68cff109e40901d7c1ec81d9dd4598d958407ec4d7879436348d",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (Opus), a review agent that did not write or revise the prose, apart from any factual repair named in the facts gate",
-  "method": "Sentence-by-sentence comparison with the committed version, a fresh run of the executed code, then one reading of the whole final page against a voice model built from his pre-2023 tutorials and his voice notes. Earlier scores were not consulted.",
+  "reviewer": "Claude (Opus), a review agent that did not write or revise the prose, apart from any factual repair named in the facts gate (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Sentence-by-sentence comparison with the committed version, a fresh run of the executed code, then one reading of the whole final page against a voice model built from his pre-2023 tutorials and his voice notes. Earlier scores were not consulted.",
   "genre": "R package tutorial (documentation page)",
-  "coverage": "Whole page: prose, headings, tables and code comments",
+  "coverage": "Reassessment: every changed passage, with the introduction, the section on what counts as a covariate, the climate helpers, the section on your own data and the limits in full or in part. Earlier reading: whole page: prose, headings, tables and code comments",
   "score": 3,
   "style_status": "assessed",
-  "score_reason": "Direct answer early, a problem that grows one step at a time, and null results kept with their numbers. A little formulaic in the closing Limits and next-page lists. Sounds like him: mostly; the opinions and asides are fewer than in his own tutorial.",
+  "score_reason": "Direct answer early, a problem that grows one step at a time, and null results kept with their numbers. A little formulaic in the closing Limits and next-page lists. Sounds like him: mostly; the opinions and asides are fewer than in his own tutorial. Reassessment: The added instructions are plain and sit beside the step they affect. They make the page a little more manual-like, but not enough to move the score. Score kept.",
   "confidence": "medium",
-  "confidence_reason": "The whole page was read, but this is one reader, the voice evidence is one full tutorial plus fragments, and only the author can confirm his voice.",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. The whole page was read, but this is one reader, the voice evidence is one full tutorial plus fragments, and only the author can confirm his voice. After this reassessment, the reassessor's own replacement for one sentence was applied word for word by the reviser, who also refreshed the hash; the result was not assessed again.",
   "examples": [
     {
       "location": "When it will not help, first line",
@@ -20,7 +20,7 @@
       "cue": "Question, then a bracketed example",
       "impact": "Turns from simulation to real data in a natural way",
       "repair": "no change needed",
-      "line": 249
+      "line": 251
     },
     {
       "location": "Several traits, after the code",
@@ -28,7 +28,7 @@
       "cue": "Output read at once in plain words",
       "impact": "The reader learns what TRUE means for the analysis",
       "repair": "no change needed",
-      "line": 129
+      "line": 131
     },
     {
       "location": "Climate helpers, numbered checks",
@@ -36,17 +36,17 @@
       "cue": "Announced count followed by a list",
       "impact": "Slightly mechanical, and some items are facts more than checks",
       "repair": "Optional: drop the count",
-      "line": 375
+      "line": 377
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
   "science_gate_reason": "The routes that use or ignore covariates, the simulated effect, and the warning against testing climate in a table filled once are unchanged and keep their limits.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Every changed sentence was compared with the committed version, and the executed blocks ran afresh and agree with the prose. The range-size and plumage table and the internet helpers were not re-run.",
+  "facts_gate_reason": "Reassessment of the later corrections: a small example confirmed that a tree species without a covariate row stops the fit, and that cutting the tree fixes it. One imprecision was found and has since been corrected: the message about treating the variable as a trait belongs to a missing value, whereas a species with no covariate row gets a different message about unmatched species. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version, and the executed blocks ran afresh and agree with the prose. The range-size and plumage table and the internet helpers were not re-run.",
   "references_gate": "pass",
   "references_gate_reason": "Both DOIs were looked up and resolve to Delhey et al. 2019 and Tobias et al. 2022 in Ecology Letters, matching the text. Only identity was checked, not the source data.",
   "date": "2026-12-22",
-  "calibration_status": "Voice model and short quotations from his tutorials were seen before scoring; no scored control texts were used.",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Voice model and short quotations from his tutorials were seen before scoring; no scored control texts were used.",
   "interpretation": "perceived_style_not_authorship"
 }

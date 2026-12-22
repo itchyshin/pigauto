@@ -1,18 +1,18 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "7323dce563624754959b9f19f104df06c9231209501d4e1ca83af69ad50e70e5",
+  "draft_sha256": "81f49dc7e17bc49f96639f44cccd51801374b8dcc6925dd00a57f3bf21db080b",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (did not write or revise the page; restored small faults only)",
-  "method": "Whole-page reading against a voice model built from his tutorials, his voice notes, the previous version of the page and the package code",
+  "reviewer": "Claude (did not write or revise the page; restored small faults only) (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Whole-page reading against a voice model built from his tutorials, his voice notes, the previous version of the page and the package code",
   "genre": "Package vignette: worked sensitivity tutorial",
-  "coverage": "Whole page, including tables, captions and notes",
+  "coverage": "Reassessment: every changed passage, with step 2, the pooling section and the section on using your own trees in full or in part. Earlier reading: whole page, including tables, captions and notes",
   "score": 2,
   "style_status": "scored",
-  "score_reason": "Opens with the reader's question, asks another before the results, reads each output at once and keeps an awkward result. A few signposting sentences remain.",
+  "score_reason": "Opens with the reader's question, asks another before the results, reads each output at once and keeps an awkward result. A few signposting sentences remain. Reassessment: The new sentence is a plain warning with its fix beside the step it affects, which suits the voice model. Score kept.",
   "confidence": "medium",
-  "confidence_reason": "Whole page read once by one assessor; the form is close to his main tutorial, but only one full tutorial of his exists for comparison.",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. Whole page read once by one assessor; the form is close to his main tutorial, but only one full tutorial of his exists for comparison.",
   "examples": [
     {
       "location": "Opening",
@@ -43,10 +43,10 @@
   "science_gate": "pass",
   "science_gate_reason": "Limits, uncertainty and the experimental status of each method are kept as in the previous version. Simulations and long model fits were not rerun, so this is not an independent validation of the science. The ban on pooling over trees and the wrong-species warning are intact.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Every changed sentence was compared with the previous committed version; all numbers, links, anchors, inline code and code blocks match it, apart from the wording edits. The minimum of two trees and the refusal by both pooling functions were checked in the code. The arithmetic on the moorhen was checked from the printed table.",
+  "facts_gate_reason": "Reassessment of the later corrections: with a tree that lacks some of the species, the step 2 regression stopped with an error, and the added line fixed it (run on one bundled tree with complete data). Earlier assessment, made before those corrections: Every changed sentence was compared with the previous committed version; all numbers, links, anchors, inline code and code blocks match it, apart from the wording edits. The minimum of two trees and the refusal by both pooling functions were checked in the code. The arithmetic on the moorhen was checked from the printed table.",
   "references_gate": "pass",
   "references_gate_reason": "Ericson, Hackett, Jetz, and Nakagawa and de Villemereuil were matched in Crossref. The title of the last supports the use of Rubin's rules over trees. The backbone counts for the bundled trees were not recounted.",
   "date": "2026-12-22",
-  "calibration_status": "Voice model and voice notes seen before the assessment; earlier scores for these pages not seen; only he can confirm his voice",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Voice model and voice notes seen before the assessment; earlier scores for these pages not seen; only he can confirm his voice",
   "interpretation": "perceived_style_not_authorship"
 }

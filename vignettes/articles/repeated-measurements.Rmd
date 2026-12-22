@@ -44,7 +44,9 @@ c(rows = nrow(ctmax_sim), species = length(rows_measured),
 Keep the species in a column, and name that column in `species_col`. The tree has one
 tip per species but the table has several rows, and row names cannot do this job
 because R does not allow the same row name twice. Covariates are matched by position here,
-so their rows must be in the same order as the rows of the trait table.
+so their rows must be in the same order as the rows of the trait table. With covariates, every
+species in the tree must also have a row in the table. If your tree has more species, cut it first:
+`my_tree <- ape::keep.tip(my_tree, intersect(my_tree$tip.label, my_traits$species))`.
 
 As soon as one species has more than one row, pigauto switches to its repeated-rows mode, and
 some functions, such as [`suggest_next_observation()`](what-to-measure-next.html), then stop. If
@@ -80,7 +82,7 @@ data.frame(temperature = temperature$acclim_temp, measured = traits$CTmax,
 ```
 
 Every gap in this species gets the same value, `r sprintf("%.1f", filled[warbler[2]])` °C.
-(In the first gap, `hidden` is also `NA`, because the value is missing in the data themselves.) The
+(In the second gap, `hidden` is also `NA`, because the value is missing in the data themselves.) The
 default averages the rows of a species, and their temperatures, and predicts one value
 for the whole species. It cannot tell a measurement at 15 °C from one at 33 °C, even
 though we gave it the temperatures. The warning says the same.

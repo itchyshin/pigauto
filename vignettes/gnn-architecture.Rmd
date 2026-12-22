@@ -21,7 +21,7 @@ with one row per species, probably not: it made predictions worse in all ten set
 with several rows per species and covariates that mattered, so we show here how to test it on your own data
 and how to read the output.
 
-*For anyone who has [filled a first gap](getting-started.html). The code needs version 0.11.1 or
+*For anyone who has [filled a first gap](getting-started.html). The code needs version 0.12.0 or
 later. The network also needs Torch, a separate library. The comparison on this page trains five
 networks and took us about eight minutes, and we show our results, so you can read without running it.*
 
@@ -260,6 +260,8 @@ my_rows <- read.csv("measurements.csv")      # columns: species, heat_tolerance,
 traits <- my_rows[c("species", "heat_tolerance")]
 covariates <- my_rows["temperature"]
 tree <- read_tree("tree.nwk")
+# with covariates, every species in the tree needs a row, so cut the tree to your table
+tree <- ape::keep.tip(tree, intersect(tree$tip.label, traits$species))
 check_pigauto(traits, tree, species_col = "species", covariates = covariates)
 
 result_gnn <- impute(traits, tree, species_col = "species", covariates = covariates,

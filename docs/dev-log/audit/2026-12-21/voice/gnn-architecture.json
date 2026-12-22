@@ -1,18 +1,18 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "30085752254511cc8ed357e62a61f1caaae7ede0e38739b89c50baf148c55eb6",
+  "draft_sha256": "0be1eb8941f04a66062ed5fa754f779204f6cb0fed96a0dc6619f7400f66e8d5",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (claude-opus-5-6), who did not write or revise this page",
-  "method": "Whole-page reading against a voice model built from tutorials he wrote and the general voice guide; sentence-by-sentence comparison of changes with the committed version; mechanical comparison of numbers, links, anchors and code; page rebuilt; selected claims checked against package code and stored results. Small factual restorations were made only where the facts reason says so.",
+  "reviewer": "Claude (claude-opus-5-6), who did not write or revise this page (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Whole-page reading against a voice model built from tutorials he wrote and the general voice guide; sentence-by-sentence comparison of changes with the committed version; mechanical comparison of numbers, links, anchors and code; page rebuilt; selected claims checked against package code and stored results. Small factual restorations were made only where the facts reason says so.",
   "genre": "Package vignette: decision guide with a worked comparison and an output reference",
-  "coverage": "Whole page, including tables, captions and collapsed sections; code was read but not scored for style",
+  "coverage": "Reassessment: every changed passage, with the opening note and the section on turning the network on in full or in part. Earlier reading: whole page, including tables, captions and collapsed sections; code was read but not scored for style",
   "score": 3,
   "style_status": "scored",
-  "score_reason": "The first half is question-led, gives the unfavourable result first and explains it. The second half is reference text with evenly sized paragraphs, and the three-column advice table is a familiar documentation form. Sounds like him: mostly.",
+  "score_reason": "The first half is question-led, gives the unfavourable result first and explains it. The second half is reference text with evenly sized paragraphs, and the three-column advice table is a familiar documentation form. Sounds like him: mostly. Reassessment: The version number and one code comment changed, so the style is unchanged. Score kept.",
   "confidence": "medium",
-  "confidence_reason": "One reader's editorial judgment. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice.",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. One reader's editorial judgment. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice.",
   "examples": [
     {
       "location": "Test it on your own data, first paragraph",
@@ -35,7 +35,7 @@
       "cue": "best to start from yours.",
       "impact": "Correct but slightly abstract signposting before a table",
       "repair": "Optional: name one example question instead",
-      "line": 288,
+      "line": 290,
       "quote": "best to start from yours."
     }
   ],
@@ -43,10 +43,10 @@
   "science_gate": "pass",
   "science_gate_reason": "Within the scope checked: the ten-setting increases and the covariate gains agree with the stored records, and the explanation of the loss at a gate of zero agrees with that record. The five-set comparison needs Torch and was not rerun.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Every changed sentence was compared with the committed version. All numbers, links, anchors and code are unchanged, and no limit was dropped.",
+  "facts_gate_reason": "Reassessment of the later corrections: the CPU option is listed in the changelog under 0.12.0. The rule that every species in the tree needs a row when covariates are used was confirmed by running small examples without the network; cutting the tree fixed the error. The network code was not run. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version. All numbers, links, anchors and code are unchanged, and no limit was dropped.",
   "references_gate": "unknown",
   "references_gate_reason": "The three papers and the book agree with Crossref in title, authors and (for the papers) journal, volume and pages. The papers were not opened, so support for each claim was not checked.",
   "date": "2026-12-22",
-  "calibration_status": "Calibration set not opened. The voice model and voice guide were read first. Earlier scores for this page were not consulted.",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Calibration set not opened. The voice model and voice guide were read first. Earlier scores for this page were not consulted.",
   "interpretation": "perceived_style_not_authorship"
 }

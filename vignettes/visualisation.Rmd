@@ -127,7 +127,7 @@ intervals can be too narrow.
 ```{r fit-plots, message=FALSE}
 result <- impute(traits, tree, gnn = FALSE, verbose = FALSE, seed = 7)
 
-missing_wing <- which(is.na(traits$Wing_mm))
+missing_wing <- rownames(traits)[is.na(traits$Wing_mm)]
 hidden_wing <- measured[missing_wing, "Wing_mm", drop = FALSE]
 ```
 
@@ -175,13 +175,14 @@ The band shows every bird, but you probably care most about the filled ones, so 
 first make a table of them (all values are in grams).
 
 ```{r mass-table}
-missing_mass <- which(is.na(traits$Mass))
+# predictions are in the order of the tree, so look species up by name
+missing_mass <- rownames(traits)[is.na(traits$Mass)]
 mass_predictions <- data.frame(
-  species = rownames(traits)[missing_mass],
+  species = missing_mass,
   predicted_mass_g = result$prediction$imputed[missing_mass, "Mass"],
   lower_g = result$prediction$conformal_lower[missing_mass, "Mass"],
   upper_g = result$prediction$conformal_upper[missing_mass, "Mass"],
-  hidden_mass_g = measured$Mass[missing_mass],
+  hidden_mass_g = measured[missing_mass, "Mass"],
   row.names = NULL
 )
 knitr::kable(mass_predictions, digits = 1)
@@ -271,13 +272,13 @@ type = "probabilities")` draws these probabilities for all birds, but a table is
 to read for a few filled ones.
 
 ```{r categorical-predictions}
-missing_diet <- which(is.na(traits$Trophic.Level))
+missing_diet <- rownames(traits)[is.na(traits$Trophic.Level)]
 probability <- result$prediction$probabilities$Trophic.Level[missing_diet, ]
 diet_predictions <- data.frame(
-  species = rownames(traits)[missing_diet],
+  species = missing_diet,
   predicted = result$prediction$imputed[missing_diet, "Trophic.Level"],
   probability = apply(probability, 1, max),
-  hidden = measured$Trophic.Level[missing_diet],
+  hidden = measured[missing_diet, "Trophic.Level"],
   row.names = NULL
 )
 knitr::kable(diet_predictions, digits = 2)

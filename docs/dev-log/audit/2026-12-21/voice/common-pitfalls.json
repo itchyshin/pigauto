@@ -1,18 +1,18 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "99dc7726c1619c6d2de79d68d77462d4b502cc6c8572005822163199cf4a75af",
+  "draft_sha256": "1d593f63dcb7af39db46525f2245853f69fea0aa883b5ab60feebe764e3a4f45",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (Opus), a review agent that did not write or revise the prose, apart from any factual repair named in the facts gate",
-  "method": "Sentence-by-sentence comparison with the committed version, a fresh run of the executed code, then one reading of the whole final page against a voice model built from his pre-2023 tutorials and his voice notes. Earlier scores were not consulted.",
+  "reviewer": "Claude (Opus), a review agent that did not write or revise the prose, apart from any factual repair named in the facts gate (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Sentence-by-sentence comparison with the committed version, a fresh run of the executed code, then one reading of the whole final page against a voice model built from his pre-2023 tutorials and his voice notes. Earlier scores were not consulted.",
   "genre": "R package tutorial (documentation page)",
-  "coverage": "Whole page: prose, headings, tables and code comments",
+  "coverage": "Reassessment: every changed passage, with the introduction, section 1, section 4 and section 7 in full or in part. Earlier reading: whole page: prose, headings, tables and code comments",
   "score": 4,
   "style_status": "assessed",
-  "score_reason": "Plain, specific and driven by real numbers, with readings straight after the output. It stays noticeably templated: seven sections share one reason, check and fix frame with paired headings, and several bridges use the same device of a question answered at once. Sounds like him as a tutorial writer: mostly; the fixed frame is not how his long tutorial moves.",
+  "score_reason": "Plain, specific and driven by real numbers, with readings straight after the output. It stays noticeably templated: seven sections share one reason, check and fix frame with paired headings, and several bridges use the same device of a question answered at once. Sounds like him as a tutorial writer: mostly; the fixed frame is not how his long tutorial moves. Reassessment: The added version note and the longer link to section 1 are functional. The link sentence in section 4 was slightly awkward and has since been replaced. Score kept.",
   "confidence": "medium",
-  "confidence_reason": "The whole page was read, but this is one reader, the voice evidence is one full tutorial plus fragments, and only the author can confirm his voice.",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. The whole page was read, but this is one reader, the voice evidence is one full tutorial plus fragments, and only the author can confirm his voice. After this reassessment, the reassessor's own replacement for one sentence was applied word for word by the reviser, who also refreshed the hash; the result was not assessed again.",
   "examples": [
     {
       "location": "Section 2, after the class table",
@@ -20,7 +20,7 @@
       "cue": "A doubt raised and answered in the next breath",
       "impact": "Moves the reader from the awkward result to the next step, as his tutorials do",
       "repair": "no change needed",
-      "line": 179
+      "line": 180
     },
     {
       "location": "Section 6, before the fix",
@@ -28,7 +28,7 @@
       "cue": "Short generic lead-in to a code block",
       "impact": "Reads as a filler bridge; it does not name the argument",
       "repair": "Optional: name trait_types in the sentence",
-      "line": 438
+      "line": 440
     },
     {
       "location": "Section 5 heading",
@@ -36,17 +36,17 @@
       "cue": "Repeated reason, check and fix headings across sections",
       "impact": "Makes navigation easy but gives an even, templated rhythm",
       "repair": "Keep for a troubleshooting page; the author may prefer fewer subheadings",
-      "line": 383
+      "line": 385
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
   "science_gate_reason": "No statistical claim changed from the committed version: Pagel's lambda, the scaled error, the gate and the cap keep their meaning and limits.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Every changed sentence was compared with the committed version, and code, numbers, links and anchors are unchanged. The saved output blocks were not re-run in this review.",
+  "facts_gate_reason": "Reassessment of the later corrections: the CPU option that section 7 uses is listed in the changelog under 0.12.0, which supports the added version note, and the new link points to an existing heading. The saved output blocks were not re-run. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version, and code, numbers, links and anchors are unchanged. The saved output blocks were not re-run in this review.",
   "references_gate": "pass",
   "references_gate_reason": "No literature is cited. The linked user report (issue 68) was opened and supports the claim of 300 birds returned as Resident.",
   "date": "2026-12-22",
-  "calibration_status": "Voice model and short quotations from his tutorials were seen before scoring; no scored control texts were used.",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Voice model and short quotations from his tutorials were seen before scoring; no scored control texts were used.",
   "interpretation": "perceived_style_not_authorship"
 }

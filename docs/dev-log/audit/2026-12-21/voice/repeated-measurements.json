@@ -1,18 +1,18 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "4e9946dc4a4ee5c3d2255b8b9f7d8af93bbb59e38230bd3fbc530e8a3cc8d7ea",
+  "draft_sha256": "ec9ca1c89bc94084caf051eec37f2957ea2b9ac1b5a9dc398a52b31a1c057e91",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (Opus), a review agent that did not write or revise the prose, apart from any factual repair named in the facts gate",
-  "method": "Sentence-by-sentence comparison with the committed version, a fresh run of the executed code, then one reading of the whole final page against a voice model built from his pre-2023 tutorials and his voice notes. Earlier scores were not consulted.",
+  "reviewer": "Claude (Opus), a review agent that did not write or revise the prose, apart from any factual repair named in the facts gate (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Sentence-by-sentence comparison with the committed version, a fresh run of the executed code, then one reading of the whole final page against a voice model built from his pre-2023 tutorials and his voice notes. Earlier scores were not consulted.",
   "genre": "R package tutorial (documentation page)",
-  "coverage": "Whole page: prose, headings, tables and code comments",
+  "coverage": "Reassessment: every changed passage, with the set-up, default, standard-error and mixed-model sections in full or in part. Earlier reading: whole page: prose, headings, tables and code comments",
   "score": 3,
   "style_status": "assessed",
-  "score_reason": "Each method follows from a fault in the one before, results are read at once, and the page says when to stop and use a mixed model. Some rhythm is even and the decision table and closing list are standard forms. Sounds like him: mostly, and the structure is close to his long tutorial.",
+  "score_reason": "Each method follows from a fault in the one before, results are read at once, and the page says when to stop and use a mixed model. Some rhythm is even and the decision table and closing list are standard forms. Sounds like him: mostly, and the structure is close to his long tutorial. Reassessment: The new instruction on cutting the tree is clear but adds a long paragraph of rules. It does not move the score. Score kept.",
   "confidence": "medium",
-  "confidence_reason": "The whole page was read, but this is one reader, the voice evidence is one full tutorial plus fragments, and only the author can confirm his voice.",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. The whole page was read, but this is one reader, the voice evidence is one full tutorial plus fragments, and only the author can confirm his voice.",
   "examples": [
     {
       "location": "Standard errors subsection",
@@ -20,7 +20,7 @@
       "cue": "Short answer to the question before the code",
       "impact": "Gives the uneven sentence lengths typical of his tutorials",
       "repair": "no change needed",
-      "line": 101
+      "line": 103
     },
     {
       "location": "Mixed model section, last lines",
@@ -28,7 +28,7 @@
       "cue": "A recommendation with its condition",
       "impact": "Honest advice against using the package where it is not needed",
       "repair": "no change needed",
-      "line": 128
+      "line": 130
     },
     {
       "location": "Default section, first line",
@@ -36,17 +36,17 @@
       "cue": "Plain lead-in to code",
       "impact": "Functional and clear, if a little routine",
       "repair": "no change needed",
-      "line": 71
+      "line": 73
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
   "science_gate_reason": "The reason added for unseen species (the mixed model does not use the tree) matches the fitted model, which has only a species intercept. The common-slope limit and the untreated slope uncertainty remain.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Every changed sentence was compared with the committed version, and the executed blocks ran afresh and agree with the prose (3.9, 1.7 and 0 standard errors). The network results are saved output and were not re-run.",
+  "facts_gate_reason": "Reassessment of the later corrections: the example was run again. The value missing in the data themselves is in the second gap, as the corrected sentence says. A small example confirmed that extra species in the tree stop a fit with covariates, and that cutting the tree fixes it. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version, and the executed blocks ran afresh and agree with the prose (3.9, 1.7 and 0 standard errors). The network results are saved output and were not re-run.",
   "references_gate": "not_applicable",
   "references_gate_reason": "No literature is cited; internal links and anchors were checked and resolve.",
   "date": "2026-12-22",
-  "calibration_status": "Voice model and short quotations from his tutorials were seen before scoring; no scored control texts were used.",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Voice model and short quotations from his tutorials were seen before scoring; no scored control texts were used.",
   "interpretation": "perceived_style_not_authorship"
 }
