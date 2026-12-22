@@ -349,9 +349,10 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   n_missing_from_data <- sum(!in_data)
   if (n_missing_from_data > 0) {
     message(n_missing_from_data,
-            " tree tip(s) have no row in `traits`. They stay in the tree for ",
-            "fitting but are not added to the completed table. To get values ",
-            "for one, add a row with its tip name and missing traits.")
+            " tree tip(s) have no row in `traits`, so they are not in the ",
+            "completed table. pigauto can still predict a species with no ",
+            "data from its relatives. To get values for one, add a row with ",
+            "its tip name and missing traits.")
   }
 
   if (multi_obs) {
@@ -513,10 +514,14 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
       stop("`covariates` has ", nrow(covariates), " rows but traits has ",
            n_obs, " rows after alignment. They must match.", call. = FALSE)
     }
-    if (any(vapply(covariates, anyNA, logical(1)))) {
-      stop("`covariates` must be fully observed (no NAs). ",
-           "If a covariate has missing values, include it in `traits` ",
-           "instead so pigauto can impute it jointly.",
+    na_cov <- vapply(covariates, anyNA, logical(1))
+    if (any(na_cov)) {
+      na_names <- names(covariates)[na_cov]
+      na_names[is.na(na_names) | !nzchar(na_names)] <- "(unnamed)"
+      stop("`covariates` must be fully observed (no NAs). Column(s) with ",
+           "gaps: ", paste(na_names, collapse = ", "), ". ",
+           "To have pigauto fill a gap, move that column from `covariates` ",
+           "into `traits`. Otherwise fill it yourself or drop it.",
            call. = FALSE)
     }
     for (j in seq_along(covariates)) {

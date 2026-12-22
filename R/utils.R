@@ -221,3 +221,11 @@ calibration_df <- function(truth, prob, n_bins = 10L) {
 
   result[result$n > 0, ]
 }
+
+# Percentage for console output. A small non-zero share is shown as "<0.1%"
+# instead of a rounded "0.0%", so that 1 cell of 2,700 is not read as none.
+.fmt_pct <- function(pct) {
+  if (!is.finite(pct)) return("NA%")
+  if (pct > 0 && pct < 0.1) return("<0.1%")
+  sprintf("%.1f%%", pct)
+}
