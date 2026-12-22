@@ -1,6 +1,8 @@
 # Plan: when can you trust a pooled slope?
 
-22 December 2026. Status: steps 1 to 3 approved by Shinichi on 22 December. Step 4 is NOT approved. Two independent
+22 December 2026. Status: steps 1 to 3 approved by Shinichi on 22 December. Step 4 is NOT approved.
+Steps 1 to 3 are done ([results](2026-12-22-pooled-slope/results.md)). They showed that step 4 needs about
+1,640 processor hours, not the 910 given below. Two independent
 reviewers checked the first draft, and this version includes their corrections.
 
 ## Goal

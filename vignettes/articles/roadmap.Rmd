@@ -73,8 +73,10 @@ failed even with no values missing, because our test
 [fitted the wrong regression](validation-results.html#why-the-controls-failed) there. When we
 estimated the strength of the phylogenetic signal instead, coverage was 93% to 96% in the three we
 fitted again. The test was also too small to give a clear yes. We plan a larger test with the right
-regression. One problem is not explained yet: when the signal is as strong as it can be, pooled slopes
-are about 0.5% to 2.6% too small.
+regression. One problem remains: when the signal is as strong as it can be, pooled slopes
+are slightly too small (0.5% to 2.6% in our main test). A smaller study in December 2026 suggests that most of this comes from how pigauto
+estimates the parameters of its model
+([results](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-12-22-pooled-slope/results.md)).
 
 ### A regression with one incomplete predictor and no tree
 

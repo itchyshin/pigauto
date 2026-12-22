@@ -4,7 +4,8 @@
 a <- commandArgs(TRUE)
 want <- read.table(a[[2L]], col.names = c("task", "setting", "rep"), stringsAsFactors = FALSE)
 f <- file.path(a[[1L]], sprintf("%s_rep_%05d.rds", want$setting, want$rep))
-have <- file.exists(f)
+have <- file.exists(f) & !is.na(file.size(f)) & file.size(f) > 0
+cat("empty result files:", sum(file.exists(f) & !have), "\n")
 cells <- lapply(f[have], readRDS)
 cat(sprintf("datasets expected %d, present %d; sampler not converged %d\n", nrow(want), sum(have),
             sum(!vapply(cells, `[[`, TRUE, "converged"))))

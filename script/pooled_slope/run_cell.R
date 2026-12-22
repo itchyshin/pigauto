@@ -174,6 +174,11 @@ if (!interactive() && !identical(Sys.getenv("PS_SOURCE_ONLY"), "1")) {
     check = check, t_impute = t_impute, t_total = proc.time()[["elapsed"]] - t0,
     sha = Sys.getenv("PS_SHA"), pigauto = as.character(utils::packageVersion("pigauto")),
     host = Sys.info()[["nodename"]]), paste0(out_f, ".tmp"))
+  # A full disk can leave an empty file without an error, so read it back.
+  saved <- tryCatch(readRDS(paste0(out_f, ".tmp")), error = identity)
+  if (inherits(saved, "error") || !identical(saved$seed, cell$seed)) {
+    stop("the result was not saved: ", out_f, call. = FALSE)
+  }
   file.rename(paste0(out_f, ".tmp"), out_f)
   cat(sprintf("OK %s rep %d: impute %.0fs total %.0fs converged %s\n", setting_id, rep_i,
               t_impute, proc.time()[["elapsed"]] - t0, isTRUE(mi$posterior$converged)))
