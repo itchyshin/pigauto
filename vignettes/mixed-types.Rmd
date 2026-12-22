@@ -256,8 +256,10 @@ depends on the trait type.
 | Composition | None | `NA` | Predicted share of each part |
 
 The interval is a conformal one: its width comes from the errors pigauto made
-on measured values it had set aside. It is right about 95% of the time on
-average if your gaps resemble those values.
+on measured values it had set aside. It aims to be right 95% of the time on
+average if your gaps resemble those values. In our simulations the average was 91% to
+92%, and lower with few species or whole groups missing
+([interval results](validation-results.html#prediction-interval-results)).
 
 The scores for binary and categorical traits are not standard errors. Use them
 to rank predictions from firm to doubtful, and do not build an interval from
@@ -378,7 +380,7 @@ You can add a graph neural network (GNN) with `gnn = TRUE`. It makes a second
 full prediction for every cell, and pigauto then decides on the validation
 cells how much weight that prediction gets for each trait. The weight is
 called the gate. A gate of 0 is a normal outcome and leaves the baseline
-prediction as it is. See the
+prediction as it is (plus a direct covariate effect, if you supplied covariates). See the
 [amphibian CTmax comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
 for a dataset where the network helped. The network needs Torch; if it stops
 with an error on a Mac, see

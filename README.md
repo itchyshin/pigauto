@@ -298,7 +298,7 @@ species or clades with `cross_validate()`.
 | Score predictions of hidden known values | `evaluate(fit)`, or `pigauto_report(fit)` for an HTML report |
 | Score predictions for whole species or clades | `preprocess_traits()`, then `cross_validate()` with `holdout = "species"` or `"clade"` |
 | Make several completed tables for a regression | `multi_impute()`, then `with_imputations()` and `pool_mi()` |
-| Allow for one incomplete continuous predictor in an `lm`, logistic `glm` or random-intercept `lmer` (experimental) | `multi_impute_analysis()` |
+| Allow for one incomplete continuous predictor in an `lm`, logistic `glm` or random-intercept `lmer` (experimental; it uses neither the tree nor the pigauto model, and assumes values are missing at random) | `multi_impute_analysis()` |
 
 The [function reference](https://itchyshin.github.io/pigauto/reference/index.html)
 lists everything else.
@@ -362,8 +362,10 @@ instead of using Rubin's rules.
 **Should you turn on the neural network?** Usually not at first. With
 `gnn = TRUE`, a graph neural network makes a second prediction for each gap. The
 hidden values then set its weight (the *gate*) for each trait, and the weight can
-be zero. The network is off by default. In our bird example with one row
-per species it made almost no difference
+be zero. The network is off by default. With one row per species it made
+predictions worse in all ten simulated and bird settings we compared, by about 1% to 23%
+([one row per species](https://itchyshin.github.io/pigauto/articles/validation-results.html#gnn-one-row-per-species)).
+In our short bird example it made almost no difference
 ([comparison with and without the network](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#compare-the-baseline-with-the-gnn)),
 and it takes longer. It did help in a
 different set of simulations, with repeated observations and informative

@@ -440,9 +440,10 @@ print(compare[compare$species == "Bradypterus_caudatus", ], row.names = FALSE)
 sqrt(colMeans((compare[c("baseline", "gnn")] - compare$measured)^2))
 ```
 
-*Bradypterus caudatus* has three hidden rows, at 15.2, 23.8 and 32.7 °C. The
+These values are simulated, although the species names are real. *Bradypterus caudatus*
+has three hidden rows, at 15.2, 23.8 and 32.7 °C. The
 baseline gave 51.2 °C for all three. The network gave 49.0, 52.1 and 55.8 °C, rising
-with temperature as the measured values do (43.5, 51.6 and 55.0 °C). Over the 100
+with temperature as the hidden values do (43.5, 51.6 and 55.0 °C). Over the 100
 hidden rows, the typical error fell from 3.9 to 3.1 °C.
 
 Do not trust one such run. We fitted the network with seeds 1 to 5, on one and on

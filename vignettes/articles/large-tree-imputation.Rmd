@@ -15,8 +15,8 @@ the prerelease. The code that drew them is in this source file.
 
 Do you have a tree with thousands of species, and traits with many gaps? This
 article shows how to fill those gaps with **Sparse Joint**, an experimental
-pigauto engine that works along the branches of the tree. It can handle 100,000
-species on an ordinary computer. You will fill a table for 1,000 species in
+pigauto engine that works along the branches of the tree. We have used it to predict two
+simulated traits for 100,000 species on a Linux server. You will fill a table for 1,000 species in
 about a second, check the predictions against values you hid, and then scale up.
 
 You need:
@@ -28,7 +28,8 @@ You need:
 
 For anything else (counts, categories, repeated measurements per species,
 covariates, or the neural network), use **Classic**, the engine that `impute()`
-uses by default.
+uses by default. Classic is also fast enough for many large trees: it
+[filled 5,000 species in 37 seconds](#classic-times).
 
 All the data below are simulated.
 
@@ -171,8 +172,8 @@ print(head(p[c("species", "estimate", "predictive_sd", "lower", "upper")], 3),
 Take the first row. Species `t646` had no leaf area. From its relatives and
 its own leaf thickness, the model predicts 0.40, and a value between 0.18 and
 0.63 would not be surprising. (We had hidden 0.33.) The predictive SD is larger
-for a species with few measured relatives nearby, so it tells you which gaps are
-worth measuring in the field.
+for a species with few measured relatives nearby, so it shows you which predictions
+are least certain.
 
 ### Should you log your measurements first? {#log-scale}
 
@@ -633,7 +634,7 @@ have the details.
 
 ## How well does it work?
 
-We tested Sparse Joint on simulated trees of up to 10,000 species. **Its intervals
+We tested the intervals of Sparse Joint on simulated trees of up to 10,000 species. **Its intervals
 did well when gaps were scattered, less well when a whole clade was missing, and badly
 when the missing clade varied more than the rest of the tree.**
 
@@ -781,12 +782,24 @@ target species took 94.4 seconds on four cores (600 warm-up and 3,000 kept steps
 chain). That was one tree, so it tells you about speed and says nothing about coverage.
 Try a smaller tree first, note the time and memory, and then scale up.
 
-Classic is not built for trees of this size. An older version had not finished
-10,000 species after 30 minutes, and at 100,000 it asked for 298 GiB of memory. We have
-no timings at these sizes for the faster Classic in the preview builds, which with
-`gnn = FALSE` no longer prepares inputs for the neural network. At 2,000 species, its fits
-took 14.2 to 21.4 seconds instead of 32.3 to 40.2 (1.79 to 2.29 times faster in matched
-runs), with the same predictions. Peak memory fell from 887 to 931 MiB to 807 to 862 MiB.
+### Is Classic fast enough for you? {#classic-times}
+
+Perhaps you do not need Sparse Joint. With its default settings, the current development
+version of the regular package filled these simulated tables, with 30% of the values
+missing at random, on two threads of a Linux server. Each time is one run of `impute()`
+from start to finish.
+
+| Species | Two continuous traits | Two continuous, one count and one three-class trait | Memory at most |
+|--:|--:|--:|--:|
+| 1,000 | 3 s | 8 s | 0.5 GB |
+| 2,000 | 6 s | 19 s | 0.9 GB |
+| 3,000 | 12 s | 41 s | 1.7 GB |
+| 5,000 | 37 s | 82 s | 3.8 GB |
+| 10,000 | 170 s | 389 s | 11.2 GB |
+
+Classic stores a value for every pair of species, so memory grows with the square of the
+number of species. We have not run it beyond 10,000. The neural network and posterior draws
+take much longer than these times.
 
 ## How does it work? {#where-does-the-uncertainty-come-from}
 

@@ -31,6 +31,11 @@ the filled values, and then a regression slope, change. All the data and trees c
 pigauto. You need pigauto and the package `nlme`, and the main example takes
 one to two minutes.
 
+**If you use release 0.12.0 or earlier, always set `share_gnn = FALSE`, as we do here.** In
+those versions the default could give predictions to the wrong species when the trees list
+their tips in different orders, as the bundled trees do. It happened even with the network
+off. Version 0.12.0.9000 matches species by name.
+
 ## The two steps
 
 The work has two steps, and it helps to keep them apart.
@@ -297,10 +302,8 @@ With `share_gnn = TRUE` (the default), pigauto trains one network on a reference
 reuses it, while the part of the prediction that comes from the phylogeny is computed again for
 each tree. All trees then need the same species.
 
-**Set `share_gnn = FALSE` in release 0.12.0 and earlier, even with the network off.** In those
-versions the shared route could give predictions to the wrong species when the trees
-listed their tips in different orders, as the bundled trees do. This development build matches
-species by name on both routes.
+In release 0.12.0 and earlier, set `share_gnn = FALSE`: the shared route could give
+predictions to the wrong species (see the note at the top of this page).
 
 ## Where to go next
 

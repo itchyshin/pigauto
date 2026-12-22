@@ -89,8 +89,8 @@
 #'       correlation 0.5, slope coverage was 0.955, 0.940 and 0.965 at
 #'       n = 100, 300 and 1000 (reference frequentist MI:
 #'       0.955, 0.920, 0.935). At n = 100 with correlated traits the pooled
-#'       slope was biased by about -0.02 towards zero, with coverage still
-#'       0.96. These results concern only the stated simulation regimes and
+#'       slope was biased by about -0.02 at lambda 0.3 and 0.7 (coverage
+#'       0.96) and by -0.037 at lambda 1 (coverage 0.955). These results concern only the stated simulation regimes and
 #'       do not establish inferential performance elsewhere. The registered
 #'       validation found five tested posterior slope regimes failed and
 #'       three indeterminate; see the [registered inferential

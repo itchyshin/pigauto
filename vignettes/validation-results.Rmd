@@ -22,11 +22,14 @@ heat tolerance. For each we give the data, the sample size and the version teste
 ## Quick guide to the results
 
 <dl class="row gy-3">
+<dt class="col-md-4">How close are the filled values to the truth?</dt>
+<dd class="col-md-8">Close when a trait follows the tree strongly, and little better than the mean when it does not. <strong>For your analysis:</strong> hide some measured values and compare. See <a href="#accuracy-results">How good are the filled values?</a></dd>
+
 <dt class="col-md-4">Do the 95% prediction intervals cover 95% of missing values?</dt>
 <dd class="col-md-8">Not always. Average coverage was about 91% to 92%. It was 96.5% with 1,000 species and gaps scattered at random, but 81.5% with 100 species and whole groups missing. <strong>For your analysis:</strong> hide some measured values in the same pattern as your real gaps and count how many the intervals cover. See <a href="#prediction-interval-results">Prediction interval results</a>.</dd>
 
 <dt class="col-md-4">Did the optional GNN improve prediction?</dt>
-<dd class="col-md-8">Yes, when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. <strong>For your analysis:</strong> compare both on the same hidden values. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
+<dd class="col-md-8">Not with one row per species: predictions were worse in all ten settings we compared. Yes, when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. <strong>For your analysis:</strong> compare both on the same hidden values. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
 
 <dt class="col-md-4">Can I trust a regression fitted to the filled data?</dt>
 <dd class="col-md-8">We have not been able to show that you can. None of the 44 results met all our criteria: 12 failed and 32 were undecided. <strong>For your analysis:</strong> simulate data like yours first. See <a href="#inferential-results">Inferential results</a>.</dd>
@@ -37,7 +40,8 @@ heat tolerance. For each we give the data, the sample size and the version teste
 | Study | Version | Data | Replicates |
 |---|---|---|---|
 | Simulation campaign, October 2026 | 0.11.0 | Simulated traits of all eight types, 100 to 1,000 species, plus real bird and plant traits | 20 to 500 per setting |
-| GNN test, October 2026 | 0.11.0 | One simulated continuous trait, 500 species, ten covariates | 500 per setting |
+| GNN test with one row per species, October 2026 | 0.11.0.9000 | Three simulated trait tables, 100 to 1,000 species, plus 300 real birds | 20 per setting |
+| GNN test with repeated measurements, October 2026 | 0.11.0 | One simulated continuous trait, 500 species, ten covariates | 500 per setting |
 | Amphibian heat tolerance, November 2026 | 0.11.2 | 2,661 measurements from 524 species | One split, three GNN seeds |
 
 Later versions changed some results. In particular, version 0.12.0.9000 corrected
@@ -63,6 +67,11 @@ We hid known values, asked pigauto to predict them, and compared the two.
 | Regression after `multi_impute_analysis()` | 12 | 500 | 100 or 300 |
 | Real data | 4 | 20 | Varies |
 
+**A correction.** The scores of the final pigauto predictions for zero-inflated counts and compositions (15
+settings) are not valid. The test script let the model see the hidden values again before
+it was scored, so those scores look perfect. Do not use them. We have not yet rerun
+these settings. The other results on this page are not affected.
+
 The prediction part is the one most readers need. Each dataset had seven traits:
 two continuous traits, a count, a proportion, a binary trait, an ordinal trait and
 a categorical trait with three classes. We varied four things:
@@ -81,6 +90,35 @@ Of the 32,240 datasets, 32,199 ran to the end. Forty could not run because two r
 data sources (PanTHERIA and FishBase) were not installed. One failed: some of its
 intervals were not finite. It had 100 species, OU evolution, $\lambda$ = 0.3, trait
 correlation 0.5 and 30% of values missing by MAR. We keep it in the counts.
+
+## How good are the filled values? {#accuracy-results}
+
+It depends most on how closely the trait follows the tree. This table is for the default
+fit (`gnn = FALSE`, version 0.11.0) with 30% of the values missing at random. Each number
+is a mean over 100, 300 and 1,000 species and two levels of trait correlation. The first
+two rows are for the weakest signals, and we ran them with 100 and 300 species only.
+
+For the continuous trait, count and proportion we give the error (RMSE) in standard
+deviations. Filling every gap with the mean gives an error of about 1, so smaller is
+better. For the others we give the percentage of classes that were right, with the result of
+always guessing the commonest class in brackets.
+
+| Phylogenetic signal ($\lambda$) | Continuous | Count | Proportion | Binary | Three classes | Ordinal |
+|:--|--:|--:|--:|--:|--:|--:|
+| 0 (none) | 0.93 | 1.01 | 0.93 | 59% (50%) | 41% (33%) | 28% (25%) |
+| 0.1 | 0.92 | 1.01 | 0.92 | 63% (55%) | 45% (39%) | 30% (29%) |
+| 0.3 | 0.86 | 0.97 | 0.88 | 70% (62%) | 53% (45%) | 36% (35%) |
+| 0.7 | 0.71 | 0.88 | 0.74 | 81% (69%) | 67% (54%) | 54% (44%) |
+| 1 (strong) | 0.16 | 0.73 | 0.50 | 97% (75%) | 95% (63%) | 92% (54%) |
+
+**With a weak signal, a filled value is little better than the mean or the commonest
+class.** Before you rely on one, [estimate the signal](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal)
+and hide some values of your own. Whole missing groups are harder too. At the strongest
+signal and 100 species, the error for the continuous trait rose from 0.25 with scattered
+gaps to 0.47 with whole groups missing.
+
+These traits are simulated on the same tree that we gave pigauto. Real traits
+are usually harder to predict.
 
 ## Prediction interval results
 
@@ -123,11 +161,44 @@ have been the missing one). Shared ancestry and clustered gaps can break this.
 ## When does the neural component add predictive value?
 
 pigauto can combine its phylogenetic baseline with a graph neural network (GNN). The
-weight on the GNN is called the gate. We tested one situation where the GNN might
-help: a continuous trait measured several times per species, with environmental
-covariates for each measurement.
+weight on the GNN is called the gate. We tested two situations. With one row per
+species, the GNN made predictions worse. With several measurements per species and
+environmental covariates for each measurement, it helped.
 
-### The simulated data
+### One row per species: the GNN did not help {#gnn-one-row-per-species}
+
+We ran the same analysis with the GNN on and off, on three kinds of simulated trait table
+and on the bundled bird data. We hid 30% of the values at random, and used 20 datasets or
+20 random sets of gaps in each of ten settings. The error is the RMSE for the continuous
+traits, in standard deviations.
+
+| Data | Species | Error, GNN off | Extra error, GNN on |
+|:--|--:|--:|--:|
+| Real birds (AVONET 300) | 300 | 0.539 | +23% |
+| Simulated, Brownian motion | 100 | 0.274 | +15% |
+| Simulated, Brownian motion | 300 | 0.156 | +16% |
+| Simulated, Brownian motion | 1,000 | 0.097 | +13% |
+| Simulated, Ornstein-Uhlenbeck | 100 | 0.424 | +17% |
+| Simulated, Ornstein-Uhlenbeck | 300 | 0.225 | +13% |
+| Simulated, Ornstein-Uhlenbeck | 1,000 | 0.143 | +12% |
+| Simulated, weak signal | 100 | 0.985 | +1% |
+| Simulated, weak signal | 300 | 0.927 | +2% |
+| Simulated, weak signal | 1,000 | 0.898 | +2% |
+
+*Smaller errors are better. Every setting was worse with the GNN on.*
+
+It was also slow: 122 to 496 seconds per fit on four processor threads for the Brownian
+motion data, against 1.4 to 24 seconds without it.
+
+Why was it worse? With the GNN on, the values set aside for choosing its weight were not
+used again when the gaps were filled. When we filled the gaps from all the measured
+values instead, the loss disappeared, but the GNN still did not do better than the
+baseline. This is why the GNN is off by default. We ran the test in October 2026, on
+version 0.11.0.9000. It did not include covariates or repeated measurements. The
+[full record](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-10-02-campaign-gnn-rerun.md)
+gives the design and the standard errors.
+
+### Repeated measurements with covariates: the simulated data
 
 We simulated 500 datasets for each of five scenarios with version 0.11.0. Each had 500
 species, about five observations per species and ten covariates, with a species effect

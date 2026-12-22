@@ -52,7 +52,8 @@ explains each step, checks the inputs and draws the prediction interval.
 
 pigauto can also train a neural network and blend its predictions with those of
 the phylogenetic model. It is off by default (`gnn = FALSE`). It helped in our tests
-when species had repeated measurements and informative covariates. To decide for
+when species had repeated measurements and informative covariates, and made
+predictions worse with one row per species. To decide for
 your own data, see
 [when the network is worth trying](articles/gnn-architecture.html#when-is-the-gnn-worth-trying).
 

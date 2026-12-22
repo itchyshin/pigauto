@@ -57,7 +57,8 @@ $$
 and in millimetres this is $100 + 20 \times 0.6 = 112$ mm.
 
 The weight on the GNN can also be zero. The gate is then closed, and the
-prediction comes from the baseline. A closed gate is a normal result: on the
+prediction comes from the baseline (plus a direct covariate effect, if you supplied
+covariates). A closed gate is a normal result: on the
 values set aside, the network did not help.
 
 <picture>
@@ -69,7 +70,10 @@ values set aside, the network did not help.
 
 ### When is the GNN worth trying?
 
-Our simulations give one answer so far. The GNN helped when species had repeated
+It depends on your data. With one row per species, the GNN made predictions worse in
+all ten settings we compared, and took much longer
+([one row per species](validation-results.html#gnn-one-row-per-species)).
+The GNN helped when species had repeated
 observations and the environmental covariates (e.g., temperature) carried
 signal. When the covariates carried none, it made predictions slightly worse. In
 some of the settings where it helped, a regression with the right covariate terms

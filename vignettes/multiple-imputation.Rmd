@@ -643,7 +643,7 @@ missing completely at random, 100 to 1,000 species, trait correlations of 0 or 0
 phylogenetic signal (Pagel's lambda) from 0.3 to 1. The 95% intervals for slopes and
 phylogenetic correlations contained the true value in 92.5% to 97.5% of data sets.
 With the strongest signal and correlated traits, the figures for slopes were 95.5%, 94.0% and
-96.5% with 100, 300 and 1,000 species. With 100 species, the slope was too small by about
+96.5% with 100, 300 and 1,000 species. With the same signal and 100 species, the slope was too small by about
 0.037 relative to the complete data; a matching frequentist method was off by about 0.021.
 
 The later one gave the results in
@@ -686,7 +686,11 @@ mean(vapply(1:100, one_check, logical(1)))
 ```
 
 One data set took under two minutes on a desktop computer, so 100 need about three hours.
-If the intervals work, the proportion should fall between about 0.90 and 0.99. Then make it look like your study: use your tree, the slope you expect, your
+If the intervals work, the proportion should fall between about 0.90 and 0.99. A
+proportion outside that range is a warning. One inside it does not show that the method
+works, because 100 data sets cannot detect a modest shortfall: a method whose true
+coverage is 88.6%, as in one of our failed settings, would still pass about 40% of the
+time. For a publication, run 500 or more. Then make it look like your study: use your tree, the slope you expect, your
 regression, and the same number and pattern of gaps. Both traits here evolve by Brownian
 motion, exactly as this regression assumes; real traits may not.
 

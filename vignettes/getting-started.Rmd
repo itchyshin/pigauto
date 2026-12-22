@@ -120,8 +120,9 @@ interval
 This is a conformal interval: pigauto sets some measured values aside,
 predicts them, and uses the size of those errors to set the width. If your
 gaps resemble the values set aside, about 95% of such intervals should
-contain the true value on average. They can do worse in one particular clade,
-or when gaps are concentrated in certain kinds of species.
+contain the true value on average. In our simulations the average was a little lower,
+91% to 92%, and it fell to 81.5% with 100 species and whole groups missing
+([interval results](validation-results.html#prediction-interval-results)).
 
 ```{r compare-mass, echo=FALSE, fig.width=6, fig.height=2.6, fig.alt=paste0("Two labelled rows on a log scale of body mass in grams. The measured mass, ", round(measured_mass), " g, is a triangle. The imputed mass, ", round(completed$Mass[target]), " g, is a circle with a 95 percent interval from ", round(interval$lower_g), " to ", round(interval$upper_g), " g. The measured mass is ", if (measured_mass >= interval$lower_g && measured_mass <= interval$upper_g) "inside" else "outside", " that interval.")}
 comparison <- data.frame(
