@@ -74,7 +74,7 @@ regression and pooling as pigauto's. No dataset of the full test was used. Numbe
 `mice_results.csv.gz`; script: `script/pooled_slope/compare_mice.R`. With lambda estimated:
 
 - mice without the tree (its default method, or Bayesian regression): slopes 11% to 17% too small, coverage 27%
-  to 70%.
+  to 71%.
 - mice with the first ten tree eigenvectors: 6% to 12% too small, coverage 41% to 89%.
 - pigauto: at most 1.6% too small, coverage 94% to 97%.
 
