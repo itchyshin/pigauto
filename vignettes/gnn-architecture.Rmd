@@ -576,7 +576,7 @@ improve RMSE for plant traits from the BIEN database. We measured both before a
 correction to GNN training in August 2026 and have not repeated them. The design is in
 [issue #106](https://github.com/itchyshin/pigauto/issues/106) and
 [pull request #116](https://github.com/itchyshin/pigauto/pull/116), and the results are
-in the [changelog](../news/index.html).
+in the [changelog](https://itchyshin.github.io/pigauto/news/index.html).
 
 ### Validation-based calibration
 

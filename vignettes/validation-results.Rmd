@@ -43,7 +43,7 @@ heat tolerance. For each we give the data, the sample size and the version teste
 Later versions changed some results. In particular, version 0.12.0.9000 corrected
 how zero-inflated counts (`zi_count`) are calibrated in fits with `gnn = TRUE` or
 `safety_floor = TRUE`. The `zi_count` rows in the campaign's full table were
-measured before that change. The [changelog](../news/index.html) lists the others.
+measured before that change. The [changelog](https://itchyshin.github.io/pigauto/news/index.html) lists the others.
 
 ## What was tested
 
