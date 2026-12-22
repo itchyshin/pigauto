@@ -28,7 +28,8 @@
 #'   scales the dimension to tree size; an integer overrides that choice.
 #' @param species_col character. Name of the column in \code{traits} that
 #'   identifies species.  When supplied, multiple observations per species
-#'   are supported. Default \code{NULL} uses row names (one row per species).
+#'   are supported. A column with one row per species works exactly like row
+#'   names. Default \code{NULL} uses row names (one row per species).
 #'   When species have repeated rows, numeric observation-level SEs are unavailable: prediction
 #'   \code{se}, \code{se_latent}, and baseline \code{coverage_95} are
 #'   \code{NA}; binary/categorical uncertainty scores are retained.
@@ -86,17 +87,31 @@
 #'   imputation but are not themselves imputed.  Numeric/integer columns are
 #'   z-scored; factor/ordered columns are one-hot encoded automatically.
 #'   If a variable has missing values, include it in \code{traits} instead.
-#'   Rows are aligned to the same species / observation order as
-#'   \code{traits} after tree matching (single-obs: rownames vs tip labels;
-#'   multi-obs: \code{species_col} if present, otherwise input-row order).
-#'   Matching \code{nrow} alone does not pair species to environment.
+#'   With one row per species, put the species names in the row names of
+#'   \code{covariates}; rows are then matched by name. If you pass
+#'   \code{species_col}, include that column in \code{covariates} too, and rows
+#'   are matched by species, in order within each species. If
+#'   \code{covariates} has only default row numbers and cannot be matched by
+#'   \code{species_col}, its rows are paired with the rows of \code{traits} by
+#'   position, without a warning, so a table in another order gives species the
+#'   wrong values. Every species in the tree needs a covariate row, including
+#'   tips that are not in \code{traits}; if the tree has more species, cut it
+#'   first with \code{ape::keep.tip()}.
+#'   Leave out columns that identify species. A text column becomes one column
+#'   per level. With \code{gnn = FALSE} and a numeric trait predicted on its own,
+#'   too few measured values for the number of columns means that every species
+#'   without a measured value gets the same average, without using the tree. A
+#'   warning says so.
 #'   Covariate use depends on the selected route: a covariate-aware
 #'   per-column BM path may use them. Joint MVN and threshold-joint baselines
 #'   omit them and emit a separate baseline warning. One-versus-rest categorical
 #'   baselines also omit them but do not trigger the separate baseline warning
 #'   themselves. In a mixed fit, another selected joint route can still trigger
 #'   it. With \code{gnn = TRUE}, covariates also
-#'   enter the GNN and its additive linear component. \code{predict_method = "per_column"}
+#'   enter the GNN and its additive linear component. With \code{gnn = FALSE},
+#'   \code{impute()} replaces these route warnings with one that names the
+#'   traits that did not use the covariates and says how to use them.
+#'   \code{predict_method = "per_column"}
 #'   selects predictions within a joint fit; it does not activate
 #'   covariate regression. In multi-observation data the baseline aggregates
 #'   observations and covariates to species level; with \code{gnn = FALSE}
@@ -338,13 +353,24 @@
 #'       conformal intervals. For an untransformed continuous trait, the
 #'       usual global per-trait score yields the same interval width across
 #'       rows; it does not adapt to each species' number of observations.
-#'       Other scoring methods or transformations can change this pattern.}
+#'       Other scoring methods or transformations can change this pattern.
+#'       Its rows are in the order of the tree, not of \code{traits}, so do not
+#'       combine them with your table or with \code{imputed_mask} by row
+#'       position. With species names as the row names of \code{traits}, look
+#'       them up by name:
+#'       \code{result$prediction$imputed[rownames(traits), ]} (the same works
+#'       for \code{$se}, \code{$conformal_lower} and \code{$conformal_upper}).
+#'       With \code{species_col}, use
+#'       \code{result$prediction$imputed[match(seq_len(nrow(traits)), result$data$input_row_order), ]}.}
 #'     \item{fit}{The trained \code{pigauto_fit} object.}
 #'     \item{baseline}{The phylogenetic baseline.}
 #'     \item{data}{The preprocessed \code{pigauto_data} object.}
 #'     \item{splits}{The val/test splits (or \code{NULL} if
 #'       \code{missing_frac = 0}).}
-#'     \item{evaluation}{Evaluation metrics on test set (or \code{NULL}).}
+#'     \item{evaluation}{Evaluation metrics for the validation and test cells,
+#'       one row per trait and split (or \code{NULL}). Use the rows with
+#'       \code{split == "test"} to judge accuracy: the validation cells were
+#'       also used to choose and calibrate the predictions.}
 #'     \item{check}{A compact \code{pigauto_check} preflight summary.}
 #'   }
 #' @section Trait type auto-detection:
@@ -602,12 +628,12 @@ impute <- function(traits, tree, species_col = NULL,
     stop("pigauto input check failed: ", paste(problems$text, collapse = " "),
          " Action: ", paste(unique(problems$action), collapse = " "), call. = FALSE)
   }
+  check_warnings <- check$messages[check$messages$severity == "warning", , drop = FALSE]
+  for (i in seq_len(nrow(check_warnings))) warning(check_warnings$text[[i]], call. = FALSE)
   if (identical(check$status, "not_needed")) {
     stop("All matched target cells are observed; fitting is not needed. Use ",
          "`cross_validate()` to assess predictive performance.", call. = FALSE)
   }
-  check_warnings <- check$messages[check$messages$severity == "warning", , drop = FALSE]
-  for (i in seq_len(nrow(check_warnings))) warning(check_warnings$text[[i]], call. = FALSE)
   prep_messages <- check$messages[check$messages$code == "preprocess_message", , drop = FALSE]
   for (i in seq_len(nrow(prep_messages))) message(prep_messages$text[[i]])
   pd <- preflight$prepared
@@ -630,8 +656,11 @@ impute <- function(traits, tree, species_col = NULL,
   #    computed exactly once for the whole pipeline.
   graph <- build_phylo_graph(tree, k_eigen = k_eigen)
 
-  # 4. Fit phylogenetic baseline (reuses graph$D for label propagation)
-  baseline <- .fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
+  # 4. Fit phylogenetic baseline (reuses graph$D for label propagation).
+  #    With gnn = FALSE, .warn_unused_covariates() below replaces the route
+  #    warnings of fit_baseline() and fit_pigauto() with one plain warning.
+  quiet_routes <- if (isFALSE(gnn)) .muffle_covariate_routes else identity
+  baseline <- quiet_routes(.fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
                            multi_obs_aggregation = multi_obs_aggregation,
                            em_iterations = em_iterations,
                            em_tol = em_tol,
@@ -641,7 +670,7 @@ impute <- function(traits, tree, species_col = NULL,
                            joint_solver = joint_solver, predict_method = predict_method,
                            joint_refine_iter = joint_refine_iter,
                            predict_method_explicit = predict_method_explicit,
-                           seed = seed)
+                           seed = seed))
 
   # gnn = FALSE (S3, docs/dev-log/arc/2026-09-18-gnn-off-contract.md): also
   # fit the tax-free PRODUCTION baseline here (splits = NULL, so every
@@ -656,7 +685,7 @@ impute <- function(traits, tree, species_col = NULL,
     # own to re-decide with. predict_route overrides predict_method inside
     # fit_baseline(); falls back to predict_method unchanged when
     # `baseline` predates this field.
-    baseline_full <- .fit_baseline_dispatch(pd, tree, splits = NULL, graph = graph,
+    baseline_full <- quiet_routes(.fit_baseline_dispatch(pd, tree, splits = NULL, graph = graph,
                                   multi_obs_aggregation = multi_obs_aggregation,
                                   em_iterations = em_iterations,
                                   em_tol = em_tol,
@@ -666,7 +695,10 @@ impute <- function(traits, tree, species_col = NULL,
                                   joint_solver = joint_solver, predict_method = predict_method,
                                   joint_refine_iter = joint_refine_iter,
                                   predict_method_explicit = predict_method_explicit,
-                                  predict_route = baseline$predict_method_by_trait)
+                                  predict_route = baseline$predict_method_by_trait))
+    if (!is.null(covariates)) {
+      .warn_unused_covariates(baseline_full$covariates_used, pd)
+    }
     # See the identical relabel comment in fit_pigauto()'s baseline_full
     # construction: a forced predict_route always reports "auto"; restore
     # `baseline`'s own verdict so an explicit predict_method request is not
@@ -687,7 +719,7 @@ impute <- function(traits, tree, species_col = NULL,
 
   # 5. Train GNN (or, when gnn = FALSE, fit the baseline-only pigauto_fit --
   # see fit_pigauto()'s gnn = FALSE branch, which makes zero torch:: calls)
-  fit <- fit_pigauto(
+  fit <- quiet_routes(fit_pigauto(
     data                   = pd,
     tree                   = tree,
     splits                 = splits,
@@ -709,7 +741,7 @@ impute <- function(traits, tree, species_col = NULL,
     joint_refine_iter      = joint_refine_iter,
     conformal_split_val    = conformal_split_val,
     ...
-  )
+  ))
 
   # Belt-and-braces GPU memory reclaim before predict().  fit_pigauto()
   # already moves its state_dict to CPU and calls cuda_empty_cache()
@@ -806,6 +838,62 @@ impute <- function(traits, tree, species_col = NULL,
 # level labels; as.numeric() on the factor would return the codes 1/2.
 .imp_as_numeric <- function(x) {
   if (is.factor(x)) as.numeric(as.character(x)) else as.numeric(x)
+}
+
+# Route warnings about covariates carry a class so that impute() can replace
+# them with one warning that names the traits and says what to do.
+.covariate_route_warning <- function(...) {
+  structure(class = c("pigauto_covariate_route", "simpleWarning", "warning", "condition"),
+            list(message = paste0(...), call = NULL))
+}
+
+.muffle_covariate_routes <- function(expr) {
+  withCallingHandlers(expr, pigauto_covariate_route = function(w) {
+    invokeRestart("muffleWarning")
+  })
+}
+
+# `used` flags the latent columns whose prediction used the covariates
+# (fit_baseline()$covariates_used); NA marks a trait whose gaps got the average
+# because of the covariates. Traits without gaps are not mentioned.
+.warn_unused_covariates <- function(used, pd) {
+  gaps <- Filter(function(tm) anyNA(pd$X_scaled[, tm$latent_cols[1L]]), pd$trait_map)
+  type <- vapply(gaps, `[[`, character(1), "type")
+  name <- vapply(gaps, `[[`, character(1), "name")
+  any_used <- vapply(gaps, function(tm) any(used[tm$latent_cols] %in% TRUE), logical(1))
+  averaged <- vapply(gaps, function(tm) anyNA(used[tm$latent_cols]), logical(1)) & !any_used
+  sizes <- name[averaged & type == "zi_count"]
+  unused <- !any_used & !averaged
+  counts <- name[any_used & type == "zi_count"]
+  text <- c(
+    if (any(averaged)) paste0(
+      "`covariates` could not be used to predict: ",
+      paste(name[averaged], collapse = ", "),
+      ". There are too few measured values for the number of covariate columns ",
+      "(each level of a text or factor column counts as one). Every species ",
+      "without a measured value was therefore predicted with the same average ",
+      "of the measured values (on the log scale for log-transformed traits), ",
+      "without using the tree. ",
+      if (length(sizes)) paste0(
+        "For ", paste(sizes, collapse = ", "), ", this applies only to the ",
+        "size of the count, not to whether it is zero. "),
+      "Remove columns that identify species, use fewer covariates, or leave ",
+      "`covariates` out."),
+    if (any(unused)) paste0(
+      "`covariates` were not used to predict: ",
+      paste(name[unused], collapse = ", "),
+      ". With `gnn = FALSE`, they are used only for a numeric trait that is ",
+      "predicted on its own and has enough measured values (about ten or ",
+      "more). To use them here, add each covariate to `traits` as a column, ",
+      "or impute one numeric trait at a time."),
+    if (length(counts)) paste0(
+      "`covariates` were used for the size of the count, but not for whether ",
+      "it is zero: ", paste(counts, collapse = ", "), "."),
+    if (isTRUE(pd$multi_obs) && any(any_used)) paste0(
+      "With `gnn = FALSE`, `covariates` are averaged for each species, so all ",
+      "rows of a species get the same prediction."))
+  if (length(text)) warning(paste(text, collapse = " "), call. = FALSE)
+  invisible(NULL)
 }
 
 # ---- Internal: merge observed values with model predictions ---------------

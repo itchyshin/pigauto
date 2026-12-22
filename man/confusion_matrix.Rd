@@ -7,7 +7,11 @@
 confusion_matrix(truth, predicted, levels = NULL)
 }
 \arguments{
-\item{truth}{factor or character vector of true classes.}
+\item{truth}{factor or character vector of true classes. Element \code{i} is
+compared with element \code{i} of \code{predicted}; names are ignored.
+Predictions from \code{\link{impute}} are in the order of the tree, so put
+them in the order of your table first. If the species are its row names:
+\code{result$prediction$imputed[rownames(traits), "Diet"]}.}
 
 \item{predicted}{factor or character vector of predicted classes.}
 

@@ -19,7 +19,7 @@
 #'   \item{Primary.Lifestyle}{Factor. Lifestyle category: Aerial, Aquatic,
 #'     Generalist, Insessorial, or Terrestrial.}
 #'   \item{Migration}{Ordered factor. Migration strategy: Resident < Partial
-#'     < Full.}
+#'     < Full. One value is missing.}
 #' }
 #' @source Tobias et al. (2022) AVONET: morphological, ecological and
 #'   geographical data for all birds. \emph{Ecology Letters}, 25, 581-597.
@@ -62,9 +62,9 @@
 #' code that runs on \code{avonet300} runs on \code{avonet_full} with no
 #' modification.
 #'
-#' Unlike the 300-species subset, native AVONET missingness is PRESERVED in
-#' the two ecological columns: 4 NAs in \code{Trophic.Level} and 20 NAs in
-#' \code{Migration}. The four continuous columns are complete by construction.
+#' Native AVONET missingness is kept in the two ecological columns: 4 NAs in
+#' \code{Trophic.Level} and 20 NAs in \code{Migration} (\code{avonet300} has one
+#' NA, in \code{Migration}). The four continuous columns are complete by construction.
 #'
 #' Use \code{avonet_full} + \code{\link{tree_full}} to exercise pigauto at
 #' real-world scale (the AVONET missingness sweep benchmark uses this
@@ -169,9 +169,14 @@
 #' unobserved (all CTmax values are NA), and an additional 15% of remaining
 #' observations are missing at random.
 #'
-#' This dataset demonstrates pigauto's multi-observation and observation-level
-#' covariate support.  Use with \code{\link{tree300}} and set
-#' \code{species_col = "species"} in \code{\link{impute}}.
+#' Use this dataset with \code{\link{tree300}} to try tables with several rows
+#' per species. Pass the trait and the covariate separately:
+#' \code{impute(ctmax_sim[c("species", "CTmax")], tree300, species_col = "species", covariates = ctmax_sim["acclim_temp"])}.
+#' With the default \code{gnn = FALSE}, the covariate is averaged for each
+#' species, so every row of a species gets the same prediction and the
+#' within-species effect of temperature is not used. Predictions can differ among
+#' the rows of a species only with \code{gnn = TRUE}. The repeated-measurements
+#' article shows how to add the effect with a mixed model.
 #'
 #' @format A data frame with 1,464 rows and 3 variables:
 #' \describe{

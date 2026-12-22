@@ -116,7 +116,9 @@ splits (\code{splits = NULL}), matching the production
 \code{baseline_full} semantics \code{\link[=fit_pigauto]{fit_pigauto()}} uses.}
 
 \item{...}{additional arguments forwarded to \code{\link[=fit_pigauto]{fit_pigauto()}} via
-\code{\link[=impute]{impute()}}.}
+\code{\link[=impute]{impute()}}. With \code{share_gnn = TRUE} (the default), \code{clamp_outliers},
+\code{clamp_factor}, \code{match_observed} and \code{pmm_K} do not change the returned
+datasets; set \code{share_gnn = FALSE} to use them.}
 
 \item{ordinal_levels}{named list giving the scientific order of ordinal
 levels, coerced to ordered factors before fitting. See \code{\link[=impute]{impute()}} /
@@ -152,7 +154,11 @@ when unavailable, including the separate-fit path.}
 trait columns; \code{TRUE} marks an originally missing target in a row
 included in the fit, not necessarily a successful fill. A marked
 cell can remain \code{NA} if no prediction was available. When
-\code{species_col} is supplied, its column is excluded.}
+\code{species_col} is supplied, its column is excluded. With
+\code{share_gnn = FALSE} and trees that have different tips, the mask
+describes the first tree only. A species missing from that tree is
+\code{FALSE} even where later trees imputed it, so use \code{is.na(traits)} to
+find the originally missing cells.}
 \item{\code{share_gnn}}{Logical; \code{TRUE} if the shared-GNN path was used.}
 \item{\code{draws_method}}{Character; \code{"mc_dropout"} or \code{"conformal"},
 echoing the argument this call used.}

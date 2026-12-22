@@ -70,29 +70,20 @@ All ten are hummingbirds! Each one is a good choice by itself, but once you have
 measured the first, the second tells you much less. The list ranks each
 bird as if it were the only one you will measure.
 
-## Pick one, fill it in, and ask again
+## Pick one, then score the rest again {#pick-one-fill-it-in-and-ask-again}
 
-To avoid this, we take the first suggestion, treat it as measured, and ask
-again. We do not know its mass yet, so we put in the predicted one, which is enough for planning
-because the score depends on which species are measured. Never keep these placeholder
-values in your data.
+To avoid this, we treat the first suggestion as measured and score the other birds again.
+`method = "one_at_a_time"` does this for you, ten times over. It needs no real values,
+because the score depends on which species are measured and not on what you find.
 
-```{r one-at-a-time, warning=FALSE}
-plan <- traits
-picks <- character(0)
-for (i in 1:10) {
-  filled <- impute(plan, tree300, seed = 1, verbose = FALSE)
-  pick <- suggest_next_observation(filled, top_n = 1)$species
-  picks <- c(picks, pick)
-  plan[pick, "Mass"] <- completed_data(filled)[pick, "Mass"]
-}
+```{r one-at-a-time}
+plan <- suggest_next_observation(result, top_n = 10, method = "one_at_a_time")
+picks <- plan$species
 picks
 ```
 
 The first pick is the same bird. After that the plan moves around the tree, and
-the ten birds belong to `r length(unique(genus(picks)))` genera, from a hummingbird to a
-New Zealand pigeon. (The warnings we hid say that few values were set
-aside for the intervals, which we do not use.)
+the ten birds belong to `r length(unique(genus(picks)))` genera.
 
 ```{r picks-figure, echo=FALSE, fig.width=8, fig.height=3.4, out.width="100%", fig.alt=picks_alt}
 position <- function(x) match(x, tree300$tip.label)
@@ -134,8 +125,8 @@ one block of unmeasured birds, so close that they look like a bar, whereas the c
 We know the hidden masses, so we can measure the ten birds for real and see how much better
 the filled values become. We did this for two kinds of gap (120 birds scattered at random, or
 whole groups as above), with 60 different sets of gaps for each. The rival was a random
-choice of ten unmeasured birds, averaged over six draws. The full run took about seven
-minutes, so the numbers below are saved.
+choice of ten unmeasured birds, averaged over six draws. The full run took one
+to two minutes for each kind of gap, so the numbers below are saved.
 
 The error is the typical ratio between the filled and the true mass, over all the birds that
 were missing at the start. It is a root mean square on the log scale, so large misses count most. A bird that has since been measured counts as no error.
@@ -163,13 +154,9 @@ measurements). We do not know yet how well it works for a trait where relatives 
 This uses `measured` and `groups` from the first block.
 
 ```{r comparison, eval=FALSE, purl=FALSE}
-squared_error <- function(traits, hidden) {
-  filled <- completed_data(impute(traits, tree300, seed = 1, verbose = FALSE))
+squared_error <- function(result, hidden) {
+  filled <- completed_data(result)
   mean((log(filled[hidden, "Mass"]) - log(measured[hidden, "Mass"]))^2)
-}
-after_measuring <- function(birds, traits, hidden) {
-  traits[birds, "Mass"] <- measured[birds, "Mass"]
-  squared_error(traits, hidden)
 }
 
 compare_once <- function(i, pattern) {
@@ -181,20 +168,19 @@ compare_once <- function(i, pattern) {
   }
   traits <- measured
   traits[hidden, "Mass"] <- NA
-
-  plan <- traits
-  picks <- character(0)
-  for (j in 1:10) {
-    filled <- impute(plan, tree300, seed = 1, verbose = FALSE)
-    if (j == 1) list_of_ten <- suggest_next_observation(filled, top_n = 10)$species
-    pick <- suggest_next_observation(filled, top_n = 1)$species
-    picks <- c(picks, pick)
-    plan[pick, "Mass"] <- completed_data(filled)[pick, "Mass"]
+  fit <- function(x) impute(x, tree300, seed = 1, verbose = FALSE)
+  after_measuring <- function(birds) {
+    traits[birds, "Mass"] <- measured[birds, "Mass"]
+    squared_error(fit(traits), hidden)
   }
-  random <- replicate(6, after_measuring(sample(hidden, 10), traits, hidden))
-  c(before = squared_error(traits, hidden), random = mean(random),
-    top_ten = after_measuring(list_of_ten, traits, hidden),
-    one_at_a_time = after_measuring(picks, traits, hidden))
+
+  result <- fit(traits)
+  random <- replicate(6, after_measuring(sample(hidden, 10)))
+  top_ten <- suggest_next_observation(result, top_n = 10)
+  plan <- suggest_next_observation(result, top_n = 10, method = "one_at_a_time")
+  c(before = squared_error(result, hidden), random = mean(random),
+    top_ten = after_measuring(top_ten$species),
+    one_at_a_time = after_measuring(plan$species))
 }
 
 scores <- suppressWarnings(
@@ -236,23 +222,16 @@ Here is the same loop for one numeric trait in your table.
 ```{r own-data, eval=FALSE, purl=FALSE}
 my_traits <- read_traits("traits.csv", species_col = "species")
 my_tree <- read_tree("tree.nwk")
-# keep only the species in your table, or the loop may pick one twice
+# consider only the species in your table
 my_tree <- ape::keep.tip(my_tree, intersect(my_tree$tip.label, rownames(my_traits)))
-my_plan <- my_traits["mass"]
-my_picks <- character(0)
 
-for (i in 1:10) {
-  filled <- impute(my_plan, my_tree, seed = 1, verbose = FALSE)
-  pick <- suggest_next_observation(filled, top_n = 1)$species
-  my_picks <- c(my_picks, pick)
-  my_plan[pick, "mass"] <- completed_data(filled)[pick, "mass"]
-}
-my_picks
+my_result <- impute(my_traits["mass"], my_tree, seed = 1, verbose = FALSE)
+suggest_next_observation(my_result, top_n = 10, method = "one_at_a_time")
 ```
 
 If a pick is impossible (e.g., it is protected, extinct, or lives where you cannot
-go), leave it out by hand and take the next one: raise `top_n` and choose the first
-bird you can reach. When real measurements come in, enter them and run the loop again.
+go), leave it out by hand. Ask for a few more than you need with `top_n`, and work down the
+list. When real measurements come in, enter them, run `impute()` again, and ask again.
 
 What about a species that is not in your table? The loop considers only species that have a row there,
 because the code first cuts the tree to those species. To include one with no data, add a row to
@@ -276,7 +255,8 @@ that are in the tree but not in the table.)
 - Do not rely on it for **categories**. We hid 120 or more values of diet (trophic level) or lifestyle, and
   picked ten birds one at a time. With whole groups missing, the predictions were better than after a
   random choice in only 10 of 30 sets for diet and 16 of 30 for lifestyle. With scattered gaps it did
-  help (20 and 26 of 30).
+  help (20 and 26 of 30). `method = "one_at_a_time"` leaves these traits out, so we filled each pick with
+  its predicted class and asked again.
 - It needs one row per species. With [repeated rows](repeated-measurements.html), it stops.
 
 ## Where to go next

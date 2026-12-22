@@ -31,7 +31,8 @@ integer, factor, ordered, character, or logical.}
 
 \item{species_col}{character.  Name of the column in \code{traits} that
 identifies species.  When supplied, \code{traits} may have multiple
-rows per species.  The column is removed from trait columns before
+rows per species; one row per species works exactly like row names.
+The column is removed from trait columns before
 encoding.  Default \code{NULL} uses row names (one row per species).}
 
 \item{trait_types}{named character vector overriding auto-detection,
@@ -84,9 +85,13 @@ order within each species in both frames. Repeated species labels alone
 do not identify individual observations: matching takes the next unused
 covariate row for each species. Align by an explicit observation ID before
 calling if within-species rows were shuffled independently.
+One row per species: a \code{species_col} column in \code{covariates}
+also works.
 Unnamed covariates are assumed to share the input-row order of
 \code{traits} and receive the same drop / reorder.  Matching
 \code{nrow} alone is not enough — unmatched species names are an error.
+Every species in the tree needs a covariate row; if the tree has more
+species, cut it first with \code{ape::keep.tip()}.
 \describe{
 \item{Numeric / integer columns}{z-scored automatically.}
 \item{Factor / ordered columns}{one-hot encoded (K binary columns per
@@ -130,15 +135,15 @@ Multi-proportion component SDs are vectors stored in the corresponding
 \code{tree$tip.label} order (length = n_species).}
 \item{obs_species}{Character vector of species labels per observation
 (length = n_obs).  When multi-obs, can have duplicates.
-\code{NULL} when \code{species_col} is \code{NULL}.}
+\code{NULL} unless some species has more than one row.}
 \item{obs_to_species}{Integer vector (length = n_obs) mapping each
 observation to its species index in \code{species_names}.
-\code{NULL} when \code{species_col} is \code{NULL}.}
+\code{NULL} unless some species has more than one row.}
 \item{n_species}{Integer, number of unique species.}
 \item{n_obs}{Integer, number of observations (= n_species when
 single-obs).}
-\item{multi_obs}{Logical, \code{TRUE} whenever \code{species_col}
-is supplied, including with exactly one observation per species.}
+\item{multi_obs}{Logical, \code{TRUE} when \code{species_col} is
+supplied and at least one species has more than one row.}
 \item{trait_names}{Character vector of original trait names.}
 \item{latent_names}{Character vector of latent column names.}
 \item{trait_map}{List of trait descriptors (see Details).}
@@ -271,8 +276,9 @@ traits$Species_Key <- NULL
 pd <- preprocess_traits(traits, tree300)
 dim(pd$X_scaled)   # 300 x p_latent
 
-# Multi-obs per species (via species_col)
-pd2 <- preprocess_traits(avonet300, tree300, species_col = "Species_Key")
+# Several rows per species (named by species_col)
+data(ctmax_sim)
+pd2 <- preprocess_traits(ctmax_sim, tree300, species_col = "species")
 pd2$n_obs      # number of observations
 pd2$n_species  # number of unique species
 

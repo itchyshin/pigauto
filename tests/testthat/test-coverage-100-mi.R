@@ -127,7 +127,6 @@ test_that("automatic and explicit posterior admission respect trait and covariat
     .mi_resolve_draws_auto(data, tr, species_col, types, groups, FALSE, covs, verbose = FALSE)
   expect_identical(auto(), "posterior")
   expect_error(auto(covs = data.frame(v = 1:8)), "covariates")
-  expect_error(auto(species_col = "species"), "species_col")
   expect_error(auto(groups = list(col = c("x", "y"))), "multi_proportion_groups")
   mixed <- d; mixed$y <- factor(rep(c("a", "b"), 4))
   expect_error(auto(mixed), "not continuous")
@@ -135,8 +134,10 @@ test_that("automatic and explicit posterior admission respect trait and covariat
   expect_error(multi_impute(d, tr, m = 2, draws_method = "posterior", covariates = data.frame(v = 1:8)), "does not support `covariates`")
   expect_error(multi_impute(mixed, tr, m = 2, draws_method = "posterior", log_transform = FALSE), "continuous traits only")
   species <- cbind(species = rownames(d), d)
-  expect_error(multi_impute(species, tr, m = 2, draws_method = "posterior", species_col = "species", log_transform = FALSE), "does not support `species_col`")
+  # One row per species is ordinary data, with or without species_col.
+  expect_identical(auto(species, species_col = "species"), "posterior")
   species <- rbind(species, species[1, ])
+  expect_error(auto(species, species_col = "species"), "species_col")
   expect_error(multi_impute(species, tr, m = 2, draws_method = "posterior", species_col = "species", log_transform = FALSE), "multiple rows")
 })
 

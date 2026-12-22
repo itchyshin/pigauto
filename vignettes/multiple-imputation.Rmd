@@ -81,7 +81,7 @@ Pool your fits only if all of the following hold.
   so check your yes/no columns: this route would fill them with decimals. The
   opposite happens to whole numbers stored as integers, which are read as counts;
   declare those as `"continuous"`.
-- There is one row per species, with no `species_col` and no `covariates`. You can
+- There is one row per species, and no `covariates`. You can
   add a complete continuous covariate as another trait column.
 - Every species in the table is in the tree. pigauto does not fill the others, and the tree regression
   below then fails for every completed table. Take them out before you impute, with

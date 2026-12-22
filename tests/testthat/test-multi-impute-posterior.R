@@ -116,12 +116,6 @@ test_that("non-continuous traits, multi-obs data and covariates are clear errors
   rownames(multi) <- NULL
   expect_error(run_post(multi, pd$tree, species_col = "species"),
                "one observation per species")
-  # species_col with one row per species: no false claim of duplicates.
-  single <- pd$df
-  single$species <- rownames(single)
-  rownames(single) <- NULL
-  expect_error(run_post(single, pd$tree, species_col = "species"),
-               "does not support `species_col`.*one row here")
   cov <- data.frame(temp = stats::rnorm(nrow(pd$df)))
   expect_error(run_post(pd$df, pd$tree, covariates = cov),
                "does not support `covariates`")

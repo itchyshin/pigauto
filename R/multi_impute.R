@@ -118,8 +118,9 @@
 #'   data, and missingness process; see the [registered inferential
 #'   results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
 #' @param species_col character or `NULL`. If set, marks the column
-#'   in `traits` containing species identifiers and enables multiple
-#'   observations per species. See [impute()] for details.
+#'   in `traits` containing species identifiers and allows multiple
+#'   observations per species. One row per species works exactly like row
+#'   names. See [impute()] for details.
 #' @param trait_types named character vector overriding auto-detected
 #'   trait types for specific columns. Required for `"proportion"` and
 #'   `"zi_count"`. See [impute()] and [preprocess_traits()]. Default
@@ -250,6 +251,9 @@
 #' @param ... additional arguments forwarded to [fit_pigauto()] via
 #'   [impute()]. See [fit_pigauto()] for the full list, including the
 #'   optional `safety_floor` control described below.
+#'   With `draws_method = "conformal"`, `clamp_outliers` and `match_observed`
+#'   move the centre of each draw, but the draws themselves are not capped or
+#'   matched to measured values.
 #'   With `calibrate_probabilities = TRUE`, the validation cells are used to fit
 #'   the probability calibration slope. Scores on those cells can be optimistic.
 #'   Use separate holdouts to assess probability calibration.
@@ -550,8 +554,7 @@
 #' trait on its raw scale. The GNN is not used,
 #' and `gnn`, `epochs`, `missing_frac`, `lambda_mode` and other fitting
 #' arguments are ignored (a message lists any that were supplied).
-#' Non-continuous traits, multiple observations per species (or any
-#' `species_col`), `covariates`, and input with no missing cells in the rows
+#' Non-continuous traits, multiple observations per species, `covariates`, and input with no missing cells in the rows
 #' of `traits` (tree tips absent from `traits` do not count) are errors.
 #'
 #' @section Optional safety floor:
@@ -1135,13 +1138,15 @@ print.pigauto_mi <- function(x, ...) {
   reason <- NULL
   if (!is.null(covariates)) {
     reason <- "`covariates` were supplied"
-  } else if (!is.null(species_col)) {
-    reason <- "`species_col` was supplied (multiple observations per species)"
+  } else if (!is.null(species_col) &&
+             anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
+                                  as.character(traits[[species_col]])))) {
+    reason <- "`species_col` names species with more than one row"
   } else if (!is.null(multi_proportion_groups)) {
     reason <- "`multi_proportion_groups` were supplied"
   } else {
     data <- suppressMessages(preprocess_traits(
-      traits, tree, trait_types = trait_types,
+      traits, tree, species_col = species_col, trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform))
     types <- vapply(data$trait_map, `[[`, character(1), "type")

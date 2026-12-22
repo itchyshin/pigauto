@@ -295,7 +295,9 @@ plot.pigauto_result <- function(x, ...) {
 #' @param type Character.
 #'   \code{"scatter"} (default): grid of observed-vs-predicted scatter
 #'     plots for continuous, count, and proportion traits, with 1:1 line and
-#'     conformal interval bands where available.
+#'     a vertical line for the conformal interval of each point where
+#'     available. An interval covers the observed value when its line crosses
+#'     the 1:1 line.
 #'   \code{"intervals"}: for each trait, species sorted by predicted
 #'     value with conformal-interval ribbon; observed values shown in
 #'     red where available.
@@ -464,7 +466,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
   on.exit(par(op), add = TRUE)
 
   col_pt   <- adjustcolor(.pigauto_colours$gnn, alpha.f = 0.4)
-  col_band <- adjustcolor(.pigauto_colours$gnn, alpha.f = 0.10)
+  col_int  <- adjustcolor(.pigauto_colours$gnn, alpha.f = 0.30)
 
   for (nm in trait_names) {
     pred_vals <- if (is.data.frame(imp)) as.numeric(imp[[nm]]) else imp[, nm]
@@ -491,25 +493,27 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       pad <- diff(lim) * 0.05
       lim <- lim + c(-pad, pad)
 
+      has_int <- !is.null(x$conformal_lower) && !is.null(x$conformal_upper) &&
+        nm %in% colnames(x$conformal_lower)
+      ylim <- lim
+      if (has_int) {
+        lo <- x$conformal_lower[, nm]
+        hi <- x$conformal_upper[, nm]
+        ylim <- range(c(lim, lo[ok], hi[ok]), finite = TRUE)
+        # An unbounded interval runs to the edge of the plot.
+        lo[lo %in% -Inf] <- ylim[1L]
+        hi[hi %in% Inf] <- ylim[2L]
+      }
+
       plot(obs_vals[ok], pred_vals[ok], type = "n",
-           xlim = lim, ylim = lim,
+           xlim = lim, ylim = ylim,
            xlab = "Observed", ylab = "Predicted", main = nm,
            las = 1, bty = "l", ...)
 
-      # Conformal interval band around 1:1 line
-      if (!is.null(x$conformal_lower) && !is.null(x$conformal_upper) &&
-          nm %in% colnames(x$conformal_lower)) {
-        # Approximate band half-width from conformal bounds
-        mid_idx <- which.min(abs(pred_vals - mean(lim)))
-        if (length(mid_idx) > 0L) {
-          half_w <- (x$conformal_upper[mid_idx, nm] -
-                       x$conformal_lower[mid_idx, nm]) / 2
-          usr <- par("usr")
-          xs <- seq(usr[1], usr[2], length.out = 200)
-          polygon(c(xs, rev(xs)),
-                  c(xs - half_w, rev(xs + half_w)),
-                  col = col_band, border = NA)
-        }
+      # The conformal interval of each point
+      if (has_int) {
+        segments(obs_vals[ok], lo[ok], obs_vals[ok], hi[ok],
+                 col = col_int, lwd = 1)
       }
 
       abline(0, 1, lty = 2, col = "#636363", lwd = 0.8)

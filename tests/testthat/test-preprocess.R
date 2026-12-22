@@ -96,12 +96,12 @@ test_that("preprocess_traits with species_col single-obs", {
     mass = abs(rnorm(10)) + 0.1
   )
   pd <- preprocess_traits(df, tree, species_col = "sp")
-  expect_true(pd$multi_obs)
+  # One row per species is ordinary data, not repeated measurements.
+  expect_false(pd$multi_obs)
   expect_equal(pd$n_obs, 10L)
   expect_equal(pd$n_species, 10L)
-  expect_equal(nrow(pd$X_scaled), 10)
-  expect_equal(length(pd$obs_to_species), 10)
-  expect_equal(range(pd$obs_to_species), c(1L, 10L))
+  expect_equal(rownames(pd$X_scaled), tree$tip.label)
+  expect_null(pd$obs_to_species)
 })
 
 test_that("preprocess_traits with species_col multi-obs", {

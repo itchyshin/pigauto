@@ -373,9 +373,8 @@ conditions, every gap in a species is filled with the same value.
 
 The default model, which we call the baseline, averages the rows of a species and
 their covariates, so with the default `gnn = FALSE` it cannot tell a measurement at
-15 °C from one at 33 °C. Only the optional network reads covariates row by row, and
-pigauto warns you when you supply covariates without it. With two or more numeric
-traits in the table, the baseline leaves covariates out completely.
+15 °C from one at 33 °C. Only the optional network reads covariates row by row. With two
+or more numeric traits in the table, the baseline leaves covariates out completely.
 
 The intervals of a trait also have the same width in every row (on the log scale, for a
 logged trait), because pigauto sets one width per trait from its errors on the values it

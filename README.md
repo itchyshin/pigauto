@@ -150,10 +150,9 @@ rownames(traits) <- traits$Species_Key
 traits$Species_Key <- NULL
 ```
 
-In `check_pigauto()` and `impute()`, use `species_col` only for tables with several rows
-per species ([see below](#repeated-species-observations)). There it tells pigauto to
-expect repeated measurements, and some functions then stop. In `read_traits()` it only
-names the column that holds the species.
+Or leave them there, and pass the name of the column as `species_col`. You need this
+when a species has several rows ([see below](#repeated-species-observations)). pigauto then
+expects repeated measurements, and some functions stop.
 
 ### When data and tree species names do not match
 

@@ -1,7 +1,9 @@
 #' Read trait data from a CSV file or data frame
 #'
 #' Loads trait data and sets species names as row names. If a CSV path is
-#' supplied, it is read with \code{read.csv}. All species identifiers must be
+#' supplied, it is read with \code{read.csv}. A blank cell in a text column is
+#' then read as a class of its own, not as missing; if your file has such cells,
+#' use \code{read_traits(read.csv(path, na.strings = c("", "NA")))}. All species identifiers must be
 #' present and unique because row names identify one trait row per species. For
 #' repeated observations, use \code{read.csv()} and pass the resulting data
 #' frame with \code{species_col} to \code{check_pigauto()} and \code{impute()}.
@@ -36,6 +38,7 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
   if (!is.data.frame(x)) {
     stop("'x' must be a data.frame or a path to a CSV file.")
   }
+  x <- as.data.frame(x)   # a tibble would drop the species row names later
   if (!(species_col %in% names(x))) {
     stop("Column '", species_col, "' not found. Available columns: ",
          paste(names(x), collapse = ", "))
@@ -107,7 +110,8 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
     }
     unknown <- setdiff(as.character(traits[[nm]][!is.na(traits[[nm]])]), lev)
     if (length(unknown)) stop("Values in '", nm, "' not included in ordinal_levels: ",
-                              paste(unknown, collapse = ", "), call. = FALSE)
+                              paste(ifelse(.is_blank_text(unknown), "(blank)", unknown),
+                                    collapse = ", "), call. = FALSE)
     traits[[nm]] <- ordered(as.character(traits[[nm]]), levels = lev)
   }
   traits

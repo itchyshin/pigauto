@@ -18,7 +18,7 @@ Omnivore, or Scavenger.}
 \item{Primary.Lifestyle}{Factor. Lifestyle category: Aerial, Aquatic,
 Generalist, Insessorial, or Terrestrial.}
 \item{Migration}{Ordered factor. Migration strategy: Resident < Partial
-< Full.}
+< Full. One value is missing.}
 }
 }
 \source{

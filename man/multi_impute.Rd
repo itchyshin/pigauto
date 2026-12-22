@@ -111,8 +111,9 @@ to those tested regimes. Other analyses need evidence for their model,
 data, and missingness process; see the \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results}{registered inferential results}.}
 
 \item{species_col}{character or \code{NULL}. If set, marks the column
-in \code{traits} containing species identifiers and enables multiple
-observations per species. See \code{\link[=impute]{impute()}} for details.}
+in \code{traits} containing species identifiers and allows multiple
+observations per species. One row per species works exactly like row
+names. See \code{\link[=impute]{impute()}} for details.}
 
 \item{trait_types}{named character vector overriding auto-detected
 trait types for specific columns. Required for \code{"proportion"} and
@@ -247,6 +248,9 @@ earlier results.}
 \item{...}{additional arguments forwarded to \code{\link[=fit_pigauto]{fit_pigauto()}} via
 \code{\link[=impute]{impute()}}. See \code{\link[=fit_pigauto]{fit_pigauto()}} for the full list, including the
 optional \code{safety_floor} control described below.
+With \code{draws_method = "conformal"}, \code{clamp_outliers} and \code{match_observed}
+move the centre of each draw, but the draws themselves are not capped or
+matched to measured values.
 With \code{calibrate_probabilities = TRUE}, the validation cells are used to fit
 the probability calibration slope. Scores on those cells can be optimistic.
 Use separate holdouts to assess probability calibration.
@@ -331,7 +335,7 @@ included in the fit, not necessarily a successful fill. A marked
 cell can remain \code{NA} if no prediction was available. When
 \code{species_col} is supplied, its column is excluded.}
 \item{\code{fit}}{The underlying \code{\link[=fit_pigauto]{pigauto_fit}}
-object, retained for diagnostics and calls to \code{\link[=predict.pigauto_fit]{predict()}} on the
+object, retained for diagnostics and calls to \link[=predict.pigauto_fit]{predict()} on the
 fitted data. New-species prediction is not implemented.}
 \item{\code{data}}{The \code{\link[=preprocess_traits]{pigauto_data}} object.}
 \item{\code{tree}}{The input phylogeny.}
@@ -370,7 +374,7 @@ Not for downstream inference: it ignores parameter uncertainty.}
 The print method returns \code{x} invisibly.
 }
 \description{
-Return \code{m} completed tables in \code{$datasets}. Measured values are preserved.
+Return \code{m} completed tables in \verb{$datasets}. Measured values are preserved.
 With \code{draws_method = "auto"}, eligible continuous traits use posterior
 draws. Inputs outside that route's scope raise an error.
 }
@@ -565,8 +569,7 @@ or interactions among imputed traits; and analysing a log-transformed
 trait on its raw scale. The GNN is not used,
 and \code{gnn}, \code{epochs}, \code{missing_frac}, \code{lambda_mode} and other fitting
 arguments are ignored (a message lists any that were supplied).
-Non-continuous traits, multiple observations per species (or any
-\code{species_col}), \code{covariates}, and input with no missing cells in the rows
+Non-continuous traits, multiple observations per species, \code{covariates}, and input with no missing cells in the rows
 of \code{traits} (tree tips absent from \code{traits} do not count) are errors.
 }
 

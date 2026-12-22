@@ -52,7 +52,7 @@ the predictions.
 | One number and one composition (shares that sum to 1) | Yes, for both |
 | Two or more numbers | No, with a warning |
 | A number with a yes/no trait or an ordered category | No, with a warning |
-| Only yes/no traits or categories | No, and the warning may not say so clearly |
+| Only yes/no traits or categories | No, with a warning |
 
 The reason is that pigauto predicts several numeric traits together, in one joint
 model that learns from their correlations. That model has no place for covariates.
@@ -106,14 +106,11 @@ c(without = rmse(without), with_climate = rmse(with_climate))
 ```
 
 With the temperature, the typical error fell from `r sprintf("%.1f", rmse(without))` to
-`r sprintf("%.1f", rmse(with_climate))` °C.
+`r sprintf("%.1f", rmse(with_climate))` °C. pigauto gives no warning about the covariates
+here, because it used them.
 
-We silenced a general warning here. It says that the optional neural network is off, and lists
-the cases where covariates are not used. It appears whenever you supply covariates without the
-network, even when they are used, as they are here.
-
-The other warning, about a small validation set, concerns the prediction intervals,
-whose width is uncertain with so few measured values (we do not use them on this page).
+The warning about a small validation set concerns the prediction intervals, whose width is
+uncertain with so few measured values (we do not use them on this page).
 
 ## Several traits: the covariates are ignored
 
@@ -137,10 +134,10 @@ temperature made no difference. If you do not silence the warnings, one of them
 begins like this:
 
 ```
-'covariates' are omitted from the selected joint MVN baseline route
+`covariates` were not used to predict: CTmax, Mass.
 ```
 
-When you see it, you have two ways to get the variable used.
+It names every trait with gaps that the covariates did not help. When you see it, you have two ways to get the variable used.
 
 1. **Fill one trait at a time.** Give `impute()` a table with only that trait, and
    use `covariates` as above. You lose what the other traits could tell you.
