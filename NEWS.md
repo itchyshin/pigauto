@@ -8,6 +8,11 @@
   weaker signal (Pagel's lambda 0.5) the marks were false alarms. A value without a mark
   is not shown to be safe. Predictions and intervals are unchanged.
 
+- Several messages are clearer. For a tree tip with no row, the message says how to get
+  values for it. When a covariate has gaps, the error names the column and says what to do.
+  A very small share of filled cells prints as "<0.1%", not "0.0%". Reports and help pages
+  say "input check" in place of "preflight".
+
 - The website has ten new pages: an overview, a roadmap, how to check your own
   predictions, covariates, repeated measurements, a full route from a table with
   gaps to a Methods paragraph, more models for completed tables, what to measure

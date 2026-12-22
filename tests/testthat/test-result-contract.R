@@ -125,7 +125,7 @@ test_that("report contract handles legacy checks and escapes input messages", {
   expect_match(html, "A pigauto_result does not authorize inference", fixed = TRUE)
   expect_match(html, "multi_impute_analysis() only in its documented narrow route", fixed = TRUE)
   legacy <- .report_contract_html(NULL, NULL)
-  expect_match(legacy, "Preflight check unavailable", fixed = TRUE)
+  expect_match(legacy, "Input check unavailable", fixed = TRUE)
 })
 
 test_that("get_imputed_datasets returns the stored datasets exactly", {

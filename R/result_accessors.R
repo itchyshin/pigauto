@@ -111,7 +111,7 @@ summary.pigauto_result <- function(object, ...) {
   target_cells <- if (length(trait_cols)) sum(target_rows) * length(trait_cols) else NA_integer_
   filled <- if (length(per_trait)) sum(successful_fills[target_rows, , drop = FALSE]) else 0L
   observed <- if (is.na(target_cells)) NA_integer_ else target_cells - filled - unresolved
-  structure(list(check = object$check %||% "Preflight check unavailable",
+  structure(list(check = object$check %||% "Input check unavailable",
                  counts = list(filled = filled, observed = observed,
                                unresolved = unresolved, not_modeled = not_modeled),
                  per_trait = data.frame(trait = names(per_trait), filled = unname(per_trait), stringsAsFactors = FALSE),

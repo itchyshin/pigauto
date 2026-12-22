@@ -438,7 +438,7 @@ With \code{species_col}, use
 one row per trait and split (or \code{NULL}). Use the rows with
 \code{split == "test"} to judge accuracy: the validation cells were
 also used to choose and calibrate the predictions.}
-\item{check}{A compact \code{pigauto_check} preflight summary.}
+\item{check}{A short summary of the input checks (see \code{\link{check_pigauto}}).}
 }
 
 Invisibly returns \code{x}.
