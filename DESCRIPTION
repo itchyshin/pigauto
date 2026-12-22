@@ -1,6 +1,6 @@
 Package: pigauto
 Title: Phylogenetic Imputation by Graph AUTO-encoder
-Version: 0.11.2.9000
+Version: 0.12.0.9000
 Authors@R:
     c(person("Shinichi", "Nakagawa", role = c("aut", "cre", "cph"),
              email = "itchyshin@gmail.com",
