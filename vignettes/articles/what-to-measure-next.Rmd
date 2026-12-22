@@ -13,8 +13,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 You have money or time to measure ten more species. Which ten would help most to
 fill the other gaps in your table? `suggest_next_observation()` ranks the missing
-values for you. By the end of this page you will have a list of ten birds, and you will know
-why its first answer is not the best list to take into the field.
+values for you, but its first answer is not the best list to take into the field. Below we
+show why, and make a better list of ten birds.
 
 *For planning fieldwork, museum visits or a literature search, with one row per
 species. Version: development build 0.12.0.9000
@@ -24,8 +24,8 @@ minute. No extra download.*
 ## A table where whole groups are missing
 
 We use the body masses of the 300 bundled birds, and hide the values of whole groups
-of relatives until at least 120 are gone. Real gaps often look like this, because some
-groups are studied less than others.
+of relatives until at least 120 are gone. We hide whole groups because real gaps
+often fall on the groups that few people study.
 
 ```{r data, message=FALSE}
 library(pigauto)
@@ -57,7 +57,7 @@ top_ten <- suggest_next_observation(result, top_n = 10)
 top_ten[c("species", "trait", "delta")]
 ```
 
-`delta` is a score. It tells you how much the total uncertainty (the variance) of all the
+`delta` is a score for how much the total uncertainty (the variance) of all the
 missing body masses should fall if you measured that bird. A species scores high when
 it has many unmeasured relatives and few measured ones, because one measurement then
 tells us about all of them. The score does not depend on the value you will find.
@@ -66,14 +66,14 @@ tells us about all of them. The score does not depend on the value you will find
 genus <- function(x) sub("_.*", "", x)
 ```
 
-Now look at the names. All ten are hummingbirds. Each one is a good choice by itself, but once
+Now look at the names: all ten are hummingbirds. Each one is a good choice by itself, but once
 you have measured the first, the second tells you much less. The list ranks each
 bird as if it were the only one you will measure.
 
 ## Pick one, fill it in, and ask again
 
-The remedy is simple. Take the first suggestion, treat it as measured, and ask
-again. We do not know its mass yet, so we put in the predicted one. That is enough for planning,
+To avoid this, we take the first suggestion, treat it as measured, and ask
+again. We do not know its mass yet, so we put in the predicted one, which is enough for planning
 because the score depends on which species are measured. Never keep these placeholder
 values in your data.
 
@@ -89,10 +89,10 @@ for (i in 1:10) {
 picks
 ```
 
-We hid the repeated warnings here. They say that few values were set aside for
-the intervals, which we do not use. The first pick is the same bird. After that the plan moves around the tree, and
+The first pick is the same bird. After that the plan moves around the tree, and
 the ten birds belong to `r length(unique(genus(picks)))` genera, from a hummingbird to a
-New Zealand pigeon.
+New Zealand pigeon. (We hid the repeated warnings here. They say that few values were set
+aside for the intervals, which we do not use.)
 
 ```{r picks-figure, echo=FALSE, fig.width=8, fig.height=3.4, out.width="100%", fig.alt=picks_alt}
 position <- function(x) match(x, tree300$tip.label)
@@ -125,8 +125,9 @@ ggplot2::ggplot(chosen, ggplot2::aes(x, how)) +
   ggplot2::theme(plot.background = ggplot2::element_rect(fill = "white", colour = NA))
 ```
 
-Neighbours in this figure are relatives. The squares crowd into one block of unmeasured
-birds, so close that they look like a bar. The circles reach every block.
+Neighbours in this figure are relatives. The squares (the top ten at once) crowd into
+one block of unmeasured birds, so close that they look like a bar, whereas the circles
+(one at a time) reach every block.
 
 ## Did it beat choosing at random?
 
@@ -225,8 +226,7 @@ ranked <- suggest_next_observation(result, top_n = 1000)
 subset(ranked, trait == "Mass")
 ```
 
-The order matters here. If you ask for ten rows and then filter, you may lose the birds you
-wanted.
+If you ask for only ten rows and then filter, you may lose the birds you wanted.
 
 ## Use your own data
 
@@ -261,15 +261,15 @@ and `NA` before you start.
 
 - The scores have **not been checked against fieldwork**. We tested them on
   birds whose masses we already knew.
-- They use simple formulas for evolution along the tree. They ignore the
-  other traits, the covariates and the optional neural network, and they assume that
+- They use simple formulas for evolution along the tree, ignore the
+  other traits, the covariates and the optional neural network, and assume that
   relatives resemble each other as strongly as the tree says. If your trait has weak
   [phylogenetic signal](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal),
   the plan means little.
-- They know nothing about cost, permits or danger. They also do not know your question. For a
-  regression, the best species to measure may be others.
+- They know nothing about cost, permits or danger, nor about your question (e.g., for a
+  regression, the best species to measure may be others).
 - Do not compare scores between traits or between types of trait. Numeric traits get a
-  variance score. Categories and yes/no traits get a different one (entropy), which measures how
+  variance score, whereas categories and yes/no traits get a different one (entropy), which measures how
   unsure the prediction of the class is.
 - Do not rely on it for **categories**. We hid 120 or more values of diet (trophic level) or lifestyle, and
   picked ten birds one at a time. With whole groups missing, the predictions were better than after a

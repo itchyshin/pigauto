@@ -9,19 +9,20 @@
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
 
-pigauto fills gaps in a species trait table. You give it two things: a table
-with missing values, and a phylogenetic tree of the same species. It predicts
-each gap from the species' relatives and, where it can, from the other traits
-you measured. You get back the same table with the gaps filled, prediction
-intervals for most numeric traits, and a check of how well hidden known values
-were predicted.
+If you compare species, gaps in your trait table soon become a problem: leaving
+out the incomplete species loses data, and it can bias a slope. pigauto fills
+those gaps with predictions. You give it a table with missing values and a
+phylogenetic tree of the same species, and it predicts each gap from the
+species' relatives and, where it can, from the other traits you measured. You
+get back the same table with the gaps filled, prediction intervals for most
+numeric traits, and a check of how well hidden known values were predicted.
 
 One call handles measurements, counts, yes/no traits, categories, ordered
 states, proportions, counts with many zeros, and compositions (such as diet
 fractions).
 
-> **pigauto is experimental.** We are still testing it. Use it to fill and
-> explore trait tables, and read
+> **pigauto is experimental**, and we are still testing it. Use it to fill and
+> explore trait tables, but read
 > [what we have tested so far](https://itchyshin.github.io/pigauto/articles/validation-results.html)
 > before you rely on an interval or a regression built on filled values.
 
@@ -52,7 +53,7 @@ pak::pak("itchyshin/pigauto")         # or the development version
 
 The package comes with traits for 300 bird species (from AVONET) and a matching
 tree. We hide the body mass of one bird, the Andean tinamou, and ask pigauto to
-fill it. This takes a few seconds.
+fill it (this takes a few seconds).
 
 ```r
 library(pigauto)
@@ -82,13 +83,13 @@ c(result$prediction$conformal_lower[bird, "Mass"],
 #> [1]   50.44437 1593.48195
 ```
 
-pigauto predicts 284 g for a bird that weighs 301 g. The model knew its wing,
-beak and leg lengths and the masses of its relatives. The interval is much less
-certain than the point: it runs from 50 g to about 1.6 kg. So one close
-prediction tells us little about accuracy.
+pigauto predicts 284 g for a bird that weighs 301 g, using its wing, beak and leg
+lengths and the masses of its relatives. The interval is far less reassuring than
+the point (it runs from 50 g to about 1.6 kg), so one close prediction tells us
+little about accuracy.
 
-For accuracy, look at many hidden values. `impute()` sets aside some measured
-values while it fits, then predicts them:
+To judge accuracy we need many hidden values. `impute()` already sets aside some
+measured values while it fits, and then predicts them:
 
 ```r
 scores <- evaluate(result$fit) # one row per trait and score
@@ -103,29 +104,29 @@ pigauto_report(result$fit)     # the scores and plots as an HTML report
 ```
 
 Across 40 hidden birds (`n_test`), predicted and measured body mass had a
-correlation (`pearson_r`) of 0.98. The typical error (`rmse`) was 0.25. It is on
-the scale the model uses (standardised log mass), so it means a quarter of a
-standard deviation, not 0.25 g. All 40 masses fell inside their 95% intervals
+correlation (`pearson_r`) of 0.98. The typical error (`rmse`) was 0.25 on the
+scale the model uses (standardised log mass), which is a quarter of a standard
+deviation and not 0.25 g. All 40 masses fell inside their 95% intervals
 (`conformal_coverage_95`), but 40 birds give only a rough check.
 
-The full table also has rows with the method `baseline`. They score the
+The full table also has rows with the method `baseline`, which score the
 phylogenetic model alone. Here they repeat the `pigauto` scores, because the
 optional neural network is off. The report is saved as `pigauto_report.html` in
 your working folder and opens in a browser.
 
-R also warns that `Migration` may be predicted as its commonest class. The
-warning is not about body mass. Most of these birds are residents, so a model
-can be right most of the time by always saying "resident". If migration matters
+R also warns that another trait, `Migration`, may be predicted as its commonest
+class. This is because most of these birds are residents, so a model can be right
+most of the time by always saying "resident". If migration matters
 to you, check each class separately, as shown in
 [Common pitfalls](https://itchyshin.github.io/pigauto/articles/common-pitfalls.html).
 
 ## Use your own data
 
-Put one species in each row, mark missing values with `NA`, and use the same
-species names as the tree. `read_traits()` moves the species column into the row
-names. `read_tree()` reads Newick and NEXUS files. The tree needs branch lengths.
-Polytomies are fine, and it does not have to be rooted, except for
-`cross_validate(holdout = "clade")` and `trait_signal()`. `check_pigauto()` tells
+Your table needs one species in each row, `NA` for each missing value, and the
+same species names as the tree. `read_traits()` moves the species column into the
+row names, and `read_tree()` reads Newick and NEXUS files. The tree needs branch
+lengths, but polytomies are fine and it does not have to be rooted (except for
+`cross_validate(holdout = "clade")` and `trait_signal()`). `check_pigauto()` tells
 you if something is wrong.
 
 ```r
@@ -167,8 +168,8 @@ is only in the tree, add a row for it with `NA` in every trait.
 
 ## Tell pigauto what each trait is
 
-pigauto guesses the type of a trait from its column class. Check the guess in
-`check$traits`, and declare the type when the class is not enough.
+pigauto guesses the type of a trait from its column class. You can see each guess
+in `check$traits`, and you declare the type when the class is not enough.
 
 | Your trait | Column in R | What you declare |
 |---|---|---|
@@ -188,8 +189,8 @@ afterwards. If yours are already logged, set `log_transform = FALSE`.
 
 ### Ordered ecological states
 
-Give the order yourself. Alphabetical order (CR, EN, LC, NT, VU) would be wrong
-for threat status.
+You need to give the order yourself, because alphabetical order (CR, EN, LC, NT,
+VU) would be wrong for threat status.
 
 ```r
 result <- impute(traits, tree, ordinal_levels = list(
@@ -217,8 +218,8 @@ result <- impute(traits, tree, trait_types = c(
 
 ### Compositions
 
-Name the columns that together make one trait. Each fully observed row must sum
-to 1.
+Here you name the columns that together make one trait (each fully observed row
+must sum to 1).
 
 ```r
 result <- impute(traits, tree, multi_proportion_groups = list(
@@ -275,15 +276,15 @@ species, and they are left out when traits are modelled together. See
   for binary, categorical or compositional traits.
 - **`result$prediction$se`** depends on the trait. For measurements, counts and
   proportions it is a model-based standard deviation. For binary and categorical
-  traits it is an uncertainty score, where 0 means certain. It is not a standard
-  error, so use `result$prediction$probabilities` for those traits. For ordered
+  traits it is an uncertainty score (0 means certain) and not a standard error,
+  so use `result$prediction$probabilities` for those traits. For ordered
   states `se` can be a placeholder 0, so use the prediction limits instead.
 
-**How far can you trust the 95%?** The limits are *conformal*: their width comes
-from the errors pigauto made on known values it had hidden. The hidden errors
-must represent errors at the predicted cells (the *exchangeability* condition).
-Gaps that fill a whole clade can break this condition. pigauto also uses the
-same hidden values to choose between prediction methods, which weakens the usual
+**How far can you trust the 95%?** The limits are *conformal* (i.e., their
+width comes from the errors pigauto made on known values it had hidden), so those
+errors must represent errors at the predicted cells (the *exchangeability*
+condition). Gaps that fill a whole clade can break this condition. pigauto also
+uses the same hidden values to choose between prediction methods, which weakens the usual
 guarantee. Across 82 simulated prediction scenarios, the limits held 91% to 92%
 of the hidden values on average, depending on the trait type. The lowest
 value was 69.5%, for one trait in a scenario with 100 species, whole groups
@@ -339,10 +340,10 @@ intervals contained the true slope in at most 17% of data sets.
 `with_imputations()` refuses both kinds. Setting `n_imputations` in `impute()`
 does not help either, because you still get one table.
 
-This part of pigauto needs the most care. We tested regression slopes in eight
-simulated settings. None met our criteria: five failed and three were too
-imprecise to judge
-([inference results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)).
+This is the part of pigauto that needs the most care. When we tested regression
+slopes in eight simulated settings, none met our criteria (five failed and three
+were too imprecise to judge; see the
+[inference results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)).
 Treat a pooled estimate as exploratory, and check that the sampler converged
 (`mi$posterior$converged`, where `mi` is what `multi_impute()` returns). Your
 regression must also suit the imputation. For example, a trait that was logged
@@ -373,9 +374,10 @@ predictions worse in all ten simulated and bird settings we compared, by about 1
 ([one row per species](https://itchyshin.github.io/pigauto/articles/validation-results.html#gnn-one-row-per-species)).
 In our bird example it was also worse, in all five sets of 60 hidden masses
 ([comparison with and without the network](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#compare-the-baseline-with-the-gnn)),
-and it takes longer. It did help in a
-different set of simulations, with repeated observations and informative
-covariates. There, a separately fitted phylogenetic regression did better in one
+and it takes longer.
+
+The network did help in a different set of simulations, with repeated observations and
+informative covariates. There, a separately fitted phylogenetic regression did better in one
 of the two main scenarios, and the network made predictions very slightly worse
 (by 0.2%) when the covariates carried no signal
 ([neural network results](https://itchyshin.github.io/pigauto/articles/validation-results.html#when-does-the-neural-component-add-predictive-value)).

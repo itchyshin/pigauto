@@ -1,0 +1,60 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "bbbab06d58ed09c11a6a741150a993adaef2cb0b472b2b13fd011f176b8757a4",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (independent agent; did not write or repair the pages)",
+  "method": "Read VOICE.md, the shinichi-writing and shinichi-tutorial skills and the naturalness protocol; read the full page; compared the diff with the committed version; surface checkers used only as leads.",
+  "genre": "R package tutorial or documentation page",
+  "coverage": "Whole page: prose, tables, captions and code comments; plots were not viewed",
+  "score": 3,
+  "style_status": "known",
+  "score_reason": "Plain comparison, concedes its own faults and explains why a method lost. The summary bullets and some parallel 'With strong signal / With weak signal' openings are slightly mechanical.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page and its rendered tables read; a report-like page is close to his published register.",
+  "examples": [
+    {
+      "location": "Can you trust the 95% intervals?",
+      "cue": "our doing. We built each BACE interval from the 2.5% and 97.5% points of only 20",
+      "impact": "Takes responsibility for an unfair comparison and gives the cause.",
+      "repair": "no change needed",
+      "line": 236,
+      "quote": "our doing. We built each BACE interval from the 2.5% and 97.5% points of only 20 completed datasets."
+    },
+    {
+      "location": "Accuracy for discrete traits",
+      "cue": "The order reversed with strong signal. At lambda = 1 and 1000 species, the frequ",
+      "impact": "Short claim followed by its numbers, linked to the paragraph before.",
+      "repair": "no change needed",
+      "line": 189,
+      "quote": "The order reversed with strong signal. At lambda = 1 and 1000 species, the frequentist stack and"
+    },
+    {
+      "location": "Opening",
+      "cue": "page shows which one predicted best, whose 95% intervals could be trusted, and w",
+      "impact": "Stock three-part promise about the page.",
+      "repair": "State the main finding here, that the winner depended on phylogenetic signal.",
+      "line": 43,
+      "quote": "page shows which one predicted best, whose 95% intervals could be trusted, and when each one failed."
+    },
+    {
+      "location": "Accuracy for continuous traits",
+      "cue": "With weak signal (lambda = 0.3), what mattered was estimating lambda. The freque",
+      "impact": "Paragraph openings repeat the same frame as the preceding one.",
+      "repair": "Open with the reason: relatives had little to say, so fixing lambda at 1 borrowed too much.",
+      "line": 161,
+      "quote": "With weak signal (lambda = 0.3), what mattered was estimating lambda. The frequentist stack with"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Checked that conclusions follow the rendered tables, that the BACE coverage comparison is disclaimed, and that the page warns that defaults have changed. The simulation code was not reviewed.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "Compared every edit with the committed version: code chunks, links, anchors, headings and all earlier numbers are unchanged. Knitted from summary.csv and failures.csv: the edited claims on rankings, reversal, floors and percentages agree with the rendered tables, and 2 h 46 min supports 'close to three hours'. Not checked: failure shares by condition, the later 0.526/0.546 rerun, the covariate table and the 15 to 20% convergence figure.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No bibliographic references; methods are named by software only. Links between pages and their anchors resolve in the source.",
+  "date": "2026-12-22",
+  "calibration_status": "No control texts read in this session; quoted corpus phrases in the skills were seen. Uncalibrated judgment.",
+  "interpretation": "perceived_style_not_authorship"
+}

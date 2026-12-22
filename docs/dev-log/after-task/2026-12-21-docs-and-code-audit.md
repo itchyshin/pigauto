@@ -110,7 +110,8 @@ on main only imports `AGENTS.md` and carries no separate facts.
   `with_imputations.R`, or the evaluate, plot and report code. The gate
   calibration block in `fit_pigauto.R` was skimmed only.
 - The pull-request lookup behind `lanes.md` covered #247 to #362 only.
-- The writing-naturalness assessment of this branch's prose: NOTASSESSED.
+- Prose naturalness: assessed on 22 December by independent AI reviewers. All 22 documents scored 3 or 4 out
+  of 10 and were judged mostly in Shinichi's voice (`docs/dev-log/audit/2026-12-21/voice.md`). He has not read them.
 - `pkgdown::build_site()` was not run: no page source changed.
 
 ## 11. Team Learning

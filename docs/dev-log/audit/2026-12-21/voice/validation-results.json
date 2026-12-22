@@ -1,0 +1,60 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "232847c2e569377712ecfeab89b0570d25b5a8450465bc4e45daecd27e17bb60",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (independent agent; did not write or repair the pages)",
+  "method": "Read VOICE.md, the shinichi-writing and shinichi-tutorial skills and the naturalness protocol; read the full page; compared the diff with the committed version; surface checkers used only as leads.",
+  "genre": "R package tutorial or documentation page",
+  "coverage": "Whole page: prose, tables, captions and code comments; plots were not viewed",
+  "score": 3,
+  "style_status": "known",
+  "score_reason": "Specific counts, stated limits and a disclosed scoring error carry the page. What still reads as formula is structure: a question-and-answer panel, a numbered list of commands and bold run-in labels.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read; one AI reader with no blind human control beside it.",
+  "examples": [
+    {
+      "location": "Opening",
+      "cue": "We therefore hid values that we knew, asked pigauto to fill",
+      "impact": "Gives the reason for the study before its results, in the first person plural.",
+      "repair": "no change needed",
+      "line": 18,
+      "quote": "We therefore hid values that we knew, asked pigauto to fill"
+    },
+    {
+      "location": "What to do with these results, item 1",
+      "cue": "1. **Filling gaps for a map, a table or a plot:** use `impute()`, and report how",
+      "impact": "A run of four bold labels and commands reads as a checklist and not as his connected prose.",
+      "repair": "Turn the four items into one or two linked paragraphs with 'we suggest'.",
+      "line": 47,
+      "quote": "1. **Filling gaps for a map, a table or a plot:** use `impute()`, and report how"
+    },
+    {
+      "location": "Prediction intervals, after Figure",
+      "cue": "Coverage was lower (1) in small datasets, because few values can then be set asi",
+      "impact": "Numbered points inside a sentence with a reason for each, a measured habit of his.",
+      "repair": "no change needed",
+      "line": 212,
+      "quote": "Coverage was lower (1) in small datasets, because few values can then be set aside to"
+    },
+    {
+      "location": "Repeated measurements with covariates",
+      "cue": "We simulated 500 datasets for each of five scenarios with version 0.11.0. Each h",
+      "impact": "The design comes before the biological question that it answers.",
+      "repair": "Open with why covariates could help when species are measured repeatedly.",
+      "line": 269,
+      "quote": "We simulated 500 datasets for each of five scenarios with version 0.11.0. Each had 500"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Checked that claims stay inside the regimes tested: prediction, coverage and slopes are kept apart, undecided results are not called failures, and exchangeability is stated. Study designs themselves were not re-derived.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "Compared every edit with the committed version: code chunks, links, anchors, headings and all earlier numbers are unchanged. Recomputed from production-summary.csv.gz: the accuracy table, trait coverages, the coverage table with its setting counts and ranges, and the 0.25/0.47 and 0.36/0.65 errors to rounding or two-trait mean. Compared with repository records: the GNN rerun table, the repeated-measurement table, CTmax scores and seed spreads, run accounting and test counts. Not checked: slope bias of 0.21 to 0.33, coverage loss of 0.2 to 2.8 points, the earlier Pottier figures and the 3.80/2.65 example.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No bibliographic references. Links between pages and their anchors resolve in the source; GitHub links were not opened.",
+  "date": "2026-12-22",
+  "calibration_status": "No control texts read in this session; quoted corpus phrases in the skills were seen. Uncalibrated judgment.",
+  "interpretation": "perceived_style_not_authorship"
+}

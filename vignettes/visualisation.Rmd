@@ -7,18 +7,17 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-Where are the gaps in your trait table, and which filled values are shaky? On
-this page we (1) plot the gaps, (2) plot predictions with their intervals, and
-(3) read class probabilities. By the end you will have a picture of each for
-your own table.
+Where are the gaps in your trait table, and which filled values are shaky? The
+filled table will not tell you, because a filled value looks the same whether the
+model was sure of it or not. On this page we (1) plot the gaps, (2) plot
+predictions with their intervals, and (3) read class probabilities.
 
 *For anyone who has [filled a first gap](getting-started.html). You need the
 development build of pigauto (0.12.0.9000 or later; see
-[how to install it](getting-started.html#install-from-github)) and the `knitr`
-package for the tables. The code runs in a few seconds.*
-
-In older versions the hidden values do not appear on the interval plot. The
-optional neural network stays off, so you do not need Torch.
+[how to install it](getting-started.html#install-from-github)), because in older
+versions the hidden values do not appear on the interval plot. You also need the
+`knitr` package for the tables. The code runs in a few seconds. The optional
+neural network stays off, so you do not need Torch.*
 
 ## Set up a small example
 
@@ -48,14 +47,14 @@ traits$Primary.Lifestyle[10:17] <- NA
 x <- preprocess_traits(traits, tree)
 ```
 
-We renamed the wing column so that it carries its unit. pigauto labels its plots
-with your column names.
+We renamed the wing column so that it carries its unit, because pigauto labels
+its plots with your column names.
 
 ## See where the gaps are
 
-`plot_missingness()` draws the table. Each row is a bird and each column a trait.
-The dark cells are missing and the pale cells are measured ("Observed" in the
-legend). With `"phylo"`, the rows follow the tree.
+`plot_missingness()` draws the table, with one row for each bird and one column for
+each trait. Dark cells are missing and pale cells are measured ("Observed" in the
+legend), and with `"phylo"` the rows follow the tree.
 
 ### Do relatives share gaps?
 
@@ -65,7 +64,7 @@ missing_cells <- plot_missingness(x, "phylo", tree)
 
 [Open the full-size tree-ordered plot](visualisation_files/figure-html/missingness-phylo-1.png).
 
-In tree order, close relatives sit side by side. An unbroken dark block is then a
+In tree order, close relatives sit side by side, so an unbroken dark block is a
 group of relatives with no measurements. This matters because pigauto predicts a
 missing value largely from close relatives, so a gap that covers a whole group is
 harder to fill than scattered gaps. If your plot looks like this one, test your
@@ -94,7 +93,7 @@ many traits, `plot_missingness(x, "summary")` draws these percentages as bars.
 
 If wing length is also missing wherever body mass is missing, wing length
 cannot help to predict mass there. This table counts the birds that lack both
-traits. The diagonal counts the birds that lack one.
+traits (the diagonal counts the birds that lack one).
 
 ```{r missingness-co-missing}
 knitr::kable(crossprod(missing_cells))
@@ -111,12 +110,12 @@ help. `plot_missingness(x, "co_missing")` prints the same table as fractions on 
 shaded grid. The shading runs from 0 to 1, so it is easy to see only when many
 values are missing.
 
-The plot and the tables show a pattern. They cannot tell you
+The plot and the tables show a pattern, but they cannot tell you
 [why the values are missing](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#why-are-your-values-missing).
 
 ## Plot predictions with their intervals
 
-Now fill the gaps, and ask `plot()` for the predictions and their intervals.
+We now fill the gaps, and ask `plot()` for the predictions and their intervals.
 For the points we supply the eight wing lengths that we hid, so we can see how
 close each prediction came. With your own gaps, leave out `data`.
 
@@ -161,7 +160,7 @@ two birds next to each other on it need not be relatives. Here `r sum(wing_insid
 `plot()` matches `data` to the predictions by row name (new in version 0.12.0.9000;
 earlier versions matched by row position).
 
-This is a **conformal interval**. pigauto predicts the values in the validation
+The shaded band is a **conformal interval**: pigauto predicts the values in the validation
 set and uses the size of those errors as the width of the interval. The band is wider for
 long wings because the errors were measured on a log scale.
 
@@ -173,8 +172,8 @@ three plot types.
 
 ### Plot only the values that were filled
 
-The band shows every bird, but you probably care most about the filled ones. First
-make a table of them. All values are in grams.
+The band shows every bird, but you probably care most about the filled ones, so we
+first make a table of them (all values are in grams).
 
 ```{r mass-table}
 missing_mass <- which(is.na(traits$Mass))
@@ -205,8 +204,8 @@ mass_alt <- sprintf(paste(
   format(rhea$hidden_mass_g, big.mark = ","))
 ```
 
-Then draw one row per bird. We use a log scale because bird masses span several
-orders of magnitude. With your own gaps, leave out the crosses.
+We then draw one row per bird, on a log scale because bird masses span several
+orders of magnitude. (With your own gaps, leave out the crosses.)
 
 ```{r mass-intervals, echo=FALSE, fig.width=6.2, fig.height=5.8, fig.alt=mass_alt}
 ggplot2::ggplot(mass_predictions, ggplot2::aes(y = species)) +
@@ -269,8 +268,8 @@ To see how often the intervals hold for gaps like yours, follow
 
 A predicted class is a label without an interval. The probability behind the
 label tells you how sure the model was. `plot(result$prediction,
-type = "probabilities")` draws them for all birds. A table is easier to read for a
-few filled ones.
+type = "probabilities")` draws these probabilities for all birds, but a table is easier
+to read for a few filled ones.
 
 ```{r categorical-predictions}
 missing_diet <- which(is.na(traits$Trophic.Level))
@@ -306,11 +305,10 @@ trait.
 `evaluate(result$fit)` scores the predictions for them
 ([how to score a finished fit](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#evaluate)).
 
-[]{#read-the-metrics}To read each metric, see
-[what each metric means](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#read-the-metrics).
-
-[]{#report-an-error-in-measurement-units}To give an error in grams, see
-[how to read the error in real units](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#read-the-error-in-real-units).
+[]{#read-the-metrics}[]{#report-an-error-in-measurement-units}The same page explains
+[what each metric means](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#read-the-metrics) and
+[how to read the error in real units](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#read-the-error-in-real-units)
+(e.g., in grams).
 
 ## Does the phylogeny improve both traits?
 

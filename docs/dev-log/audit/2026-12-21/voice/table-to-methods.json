@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "d7ee74a35df682490ec4f5a8f8b4ab6d047c3d5db88d89e4989120a9f3979a02",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), a separate agent that did not write or repair the page; it restored a few words where an edit had changed a fact",
+  "method": "Read the page in full against VOICE.md, shinichi-writing, shinichi-tutorial and writing-naturalness.md; compared edits with HEAD; ran voice_check.py and slop_check.py as surface counts only; reran page code where stated",
+  "genre": "R package tutorial",
+  "coverage": "whole page, including tables and captions",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "One real table followed from file to Methods paragraph, with real complications (a renamed bird, a macaw that widens the interval). Clipped commands and an even rhythm remain.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read, and the page was knitted so the inline numbers could be read in place. One AI judgement only.",
+  "examples": [
+    {
+      "location": "Make the example files",
+      "line": 30,
+      "quote": "Our gaps are real in one sense. AVONET, the source of our bird data, gives a body",
+      "cue": "specific strength",
+      "impact": "A specific and slightly wry admission about the data. This could not come from a template.",
+      "repair": "no change needed"
+    },
+    {
+      "location": "Seeds",
+      "line": 358,
+      "quote": "So choose your seed before you see the result, and report this range. Do not",
+      "cue": "formulaic or register cue",
+      "impact": "Two commands close the section; he would give the reason beside the advice.",
+      "repair": "'We therefore choose the seed before we see the result and report this range, because ...'"
+    },
+    {
+      "location": "Score migration",
+      "line": 286,
+      "quote": "Read the column for 1. pigauto found `r found` of the `r n_migrants` hidden",
+      "cue": "formulaic or register cue",
+      "impact": "A clipped instruction followed by a short result.",
+      "repair": "'The column for 1 holds the migrants, and pigauto found ... of ... of them.'"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within this coverage: the test birds follow the real gaps, a baseline guess is shown, the wide intervals and the non-random gaps are admitted, and the single filled table is kept out of regression.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "The code, numbers, links, anchors and headings outside prose were compared with HEAD by script: none was lost. I knitted the page: 1.17 and 1.94 times, 33 of 33 inside, 2 of 7 migrants, 28 of 33 right, seed ratios 4 to 109 all agree with the prose. An edit that gave the test error to the real filled masses was put back. Not checked: the range-size and latitude medians, the AVONET labels, the bird's synonymy and the macaw at seed 6.",
+  "references_gate": "unknown",
+  "references_gate_reason": "Identity of Tobias et al. (2022) and Jetz et al. (2012) checked in Crossref. The CC BY licence statement and the origin of tree300 were not checked.",
+  "date": "2026-12-22",
+  "calibration_status": "Seen: quoted excerpts and measured bands of his papers in the voice and tutorial guides. No held-out control was used, and no confirmed tutorial of his exists to compare with.",
+  "interpretation": "perceived_style_not_authorship"
+}

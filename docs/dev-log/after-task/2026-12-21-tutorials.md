@@ -85,7 +85,8 @@ estimated bird masses (804 and 805; 805 is right).
 - `figures/sparse-joint-holdout-results.png` is no longer used by any page. It was left in place.
 - The pages ask for version 0.12.0.9000, so they must not go live before the merge.
 - No reader outside this work has tried the pages.
-- Prose naturalness: NOTASSESSED. The automated style check found nothing.
+- Prose naturalness: assessed on 22 December by independent AI reviewers. All 22 documents scored 3 or 4 out
+  of 10 and were judged mostly in Shinichi's voice (`docs/dev-log/audit/2026-12-21/voice.md`). He has not read them.
 
 ## 11. Team Learning
 

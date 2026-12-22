@@ -1,0 +1,52 @@
+{
+ "assessment_performed": true,
+ "draft_version": "2026-12-22",
+ "requested_mode": "shinichi-writing",
+ "assessor_type": "independent_ai",
+ "reviewer": "Claude (claude-opus-5-6), workflow subagent; did not draft or voice-edit the page (one factual clause was restored in pkgdown/index.md only)",
+ "style_status": "known",
+ "date": "2026-12-22",
+ "evidence_none_reason": null,
+ "interpretation": "perceived_style_not_authorship",
+ "calibration_status": "Read VOICE.md, the shinichi-writing, shinichi-compose (part) and provisional shinichi-tutorial guides, which quote his papers. No blinded controls were used and no human calibration exists for tutorials.",
+ "method": "Read the whole file and its git diff against HEAD; ran voice_check.py and slop_check.py --science as prompts only; compared with the tutorial guide; judged the prose as a whole. Code, figure code and badges were not rated.",
+ "score": 3,
+ "genre": "Package website home page",
+ "coverage": "Whole file",
+ "confidence": "medium",
+ "confidence_reason": "Only about 380 words, so the judgement rests on few paragraphs.",
+ "score_reason": "Opens with the scientific reason, gives one concrete bird and concedes at once what one bird cannot show. The later part returns to a neutral feature-and-link register.",
+ "examples": [
+  {
+   "quote": "Leaving out species with missing traits loses data, and it can bias a comparison.",
+   "location": "Opening paragraph",
+   "cue": "Plain general opening that names the cost of a common practice",
+   "impact": "The reader sees why the package exists before what it does; matches his openings",
+   "repair": "no change needed",
+   "line": 3
+  },
+  {
+   "quote": "The prediction (284 g) is close to the measured mass, but one bird cannot tell us",
+   "location": "After the example",
+   "cue": "Result followed by its limit in one sentence",
+   "impact": "Honest reading of the output beside the code",
+   "repair": "no change needed",
+   "line": 31
+  },
+  {
+   "quote": "show what we have tested and what did not work. If something looks wrong in your",
+   "location": "Last paragraph",
+   "cue": "Closes on a link instruction",
+   "impact": "Ends like a menu, not like an author",
+   "repair": "End on what the reader can and cannot yet rely on (filled values with checks; not yet a pooled regression)",
+   "line": 59
+  }
+ ],
+ "science_gate": "pass",
+ "science_gate_reason": "The few claims (one prediction, its wide interval, where the network helped or hurt) are limited correctly and agree with the validation page.",
+ "facts_gate": "pass",
+ "facts_gate_reason": "Ran the example with version 0.12.0.9000: 283.5175, 50 g to about 1.6 kg, progress output and the Migration warning all appear, and 300.7 g is the value in the data. The network statement matches validation-results.Rmd. I tested that repeated measurements run and that the CRAN page responds; the diff had dropped the progress statement and I restored it.",
+ "references_gate": "not_applicable",
+ "references_gate_reason": "No literature is cited. Every internal page and anchor exists in the source.",
+ "draft_sha256": "7824f8fb443bf3ea705161fd8ce3cf81917964b8fe57a3226d7efdcc35edf5d3"
+}

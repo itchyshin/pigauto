@@ -15,8 +15,9 @@ knitr::opts_chunk$set(
 ```
 
 Before you rely on the filled values, you may want to know how pigauto did when we
-knew the truth. By the end of this page you will know what has been tested, where pigauto fell
-short, and what that means for your own analysis.
+knew the truth. We therefore hid values that we knew, asked pigauto to fill
+them, and report here what we found, including where pigauto fell short and what that
+means for your own analysis.
 
 *For anyone who wants to report a filled value, an interval or a slope. Versions tested: 0.11.0 to
 0.11.2, as listed below. Time: 15 minutes to read. There is nothing you need to run.*
@@ -29,16 +30,16 @@ heat tolerance. For each we give the data, the sample size and the version teste
 
 <dl class="row gy-3">
 <dt class="col-md-4">How close are the filled values to the truth?</dt>
-<dd class="col-md-8">Close when a continuous trait or a class follows the tree strongly, less close for counts and proportions, and little better than the mean when a trait does not follow the tree. <strong>For your analysis:</strong> hide some measured values and compare. See <a href="#accuracy-results">How good are the filled values?</a></dd>
+<dd class="col-md-8">Close when a continuous trait or a class follows the tree strongly, less close for counts and proportions, and little better than the mean when a trait does not follow the tree. See <a href="#accuracy-results">How good are the filled values?</a></dd>
 
 <dt class="col-md-4">Do the 95% prediction intervals cover 95% of missing values?</dt>
-<dd class="col-md-8">Not always. Average coverage was about 91% to 92%. It was 96.5% with 1,000 species and gaps scattered at random, but 81.5% with 100 species and whole groups missing. <strong>For your analysis:</strong> hide some measured values in the same pattern as your real gaps and count how many the intervals cover. See <a href="#prediction-interval-results">Prediction interval results</a>.</dd>
+<dd class="col-md-8">Not always. Average coverage was about 91% to 92%. It was 96.5% with 1,000 species and gaps scattered at random, but 81.5% with 100 species and whole groups missing. See <a href="#prediction-interval-results">Prediction interval results</a>.</dd>
 
 <dt class="col-md-4">Did the optional GNN improve prediction?</dt>
-<dd class="col-md-8">Not with one row per species: predictions were worse in all ten settings we compared. Yes, when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. <strong>For your analysis:</strong> compare both on the same hidden values. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
+<dd class="col-md-8">Not with one row per species: predictions were worse in all ten settings we compared. Yes, when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
 
 <dt class="col-md-4">Can I trust a regression fitted to the filled data?</dt>
-<dd class="col-md-8">We have not been able to show that you can. None of the 44 results met all our criteria: 12 failed and 32 were undecided. <strong>For your analysis:</strong> simulate data like yours first. See <a href="#inferential-results">Inferential results</a>.</dd>
+<dd class="col-md-8">We have not been able to show that you can. None of the 44 results met all our criteria: 12 failed and 32 were undecided. See <a href="#inferential-results">Inferential results</a>.</dd>
 </dl>
 
 ## What to do with these results
@@ -46,10 +47,11 @@ heat tolerance. For each we give the data, the sample size and the version teste
 1. **Filling gaps for a map, a table or a plot:** use `impute()`, and report how
    you checked it. [Check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)
    takes you through it.
-2. **Reporting intervals:** measure coverage on your own data, above all if you have a
-   few hundred species or fewer, or if whole groups are missing.
+2. **Reporting intervals:** measure coverage on your own data, with values hidden in the
+   same pattern as your real gaps, above all if you have a few hundred species or fewer,
+   or if whole groups are missing.
 3. **Repeated observations with covariates:** compare the baseline, the GNN and a
-   regression. The [GNN guide](gnn-architecture.html#run-and-check-your-own-data) has code for
+   regression on the same hidden values. The [GNN guide](gnn-architecture.html#run-and-check-your-own-data) has code for
    the first two.
 4. **Estimating a slope:** read
    [which imputations can be pooled](multiple-imputation.html#choose-a-route), then
@@ -107,9 +109,9 @@ a categorical trait with three classes. We varied four things:
   relatives.
 
 Of the 32,240 datasets, 32,199 ran to the end. Forty could not run because two real
-data sources (PanTHERIA and FishBase) were not installed. One failed: some of its
-intervals were not finite. It had 100 species, OU evolution, $\lambda$ = 0.3, trait
-correlation 0.5 and 30% of values missing by MAR. We keep it in the counts.
+data sources (PanTHERIA and FishBase) were not installed. One failed because some of its
+intervals were not finite (100 species, OU evolution, $\lambda$ = 0.3, trait correlation 0.5
+and 30% of values missing by MAR), and we keep it in the counts.
 
 ## How good are the filled values? {#accuracy-results}
 
@@ -134,15 +136,15 @@ always guessing the commonest class in brackets.
 
 **With a weak signal, a filled value is little better than the mean or the commonest
 class.** Before you rely on one, [estimate the signal](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal)
-and hide some values of your own. Whole missing groups are harder too. At the strongest
+and hide some values of your own. Whole missing groups are harder too: at the strongest
 signal and 100 species, the error for the continuous trait rose from 0.25 with scattered
 gaps to 0.47 with whole groups missing. With OU evolution both errors were larger, 0.36 and 0.65.
 
-Counts and proportions were harder than the other traits. Even at the strongest signal, their
-errors were 0.73 and 0.50.
+Counts and proportions were harder than the other traits, with errors of 0.73 and 0.50 even at
+the strongest signal.
 
-These traits are simulated on the same tree that we gave pigauto. Real traits
-are usually harder to predict.
+These traits were simulated on the same tree that we gave pigauto, and real traits are
+usually harder to predict.
 
 ## Prediction interval results
 
@@ -203,19 +205,19 @@ ggplot2::ggplot(tested, ggplot2::aes(value, y, colour = species, shape = species
                  panel.grid.major.y = ggplot2::element_blank(), legend.position = "bottom")
 ```
 
-The axis starts at 78%. The figure shows the same means as the table. Single settings varied around them: with 100 species and
+The figure shows the same means as the table (note that the axis starts at 78%). Single settings varied around them: with 100 species and
 whole groups missing, the eight settings ranged from 76.1% to 87.8%, and with 1,000 species from 84.8% to
 95.5%.
 
-Two things lowered coverage. The first is a small dataset, because few values can
-then be set aside to work out the width. The second is a whole group with no
-measurements. Its species have no close relatives with data, so their errors are
-larger than those pigauto saw when it set the width. All the lowest values (69.5% to
+Coverage was lower (1) in small datasets, because few values can then be set aside to
+work out the width, and (2) when a whole group had no measurements, because its species
+have no close relatives with data and their errors are larger than those pigauto saw
+when it set the width. All the lowest values (69.5% to
 72.1%) came from whole groups missing among 100 species with the strongest signal
 ($\lambda$ = 1).
 
 With 1,000 species and scattered gaps, mean coverage was above 95% in all 18
-settings. With small trees or whole groups missing, the intervals were often too
+settings, but with small trees or whole groups missing the intervals were often too
 narrow.
 
 These averages do not guarantee 95% for your data. The target holds only when the
@@ -225,9 +227,9 @@ have been the missing one). Shared ancestry and clustered gaps can break this.
 ## When does the neural component add predictive value?
 
 pigauto can combine its phylogenetic baseline with a graph neural network (GNN). The
-weight on the GNN is called the gate. We tested two situations. With one row per
-species, the GNN made predictions worse. With several measurements per species and
-environmental covariates for each measurement, it helped.
+weight on the GNN is called the gate. With one row per species, the GNN made
+predictions worse, but with several measurements per species and environmental
+covariates for each measurement, it helped.
 
 ### One row per species: the GNN did not help {#gnn-one-row-per-species}
 
@@ -254,11 +256,11 @@ traits, in standard deviations.
 It was also slow: 122 to 496 seconds per fit on four processor threads for the Brownian
 motion data, against 1.4 to 24 seconds without it.
 
-Why was it worse? With the GNN on, the values set aside for choosing its weight were not
-used again when the gaps were filled. When we filled the gaps from all the measured
+The predictions were worse because, with the GNN on, the values set aside for choosing
+its weight were not used again when the gaps were filled. When we filled the gaps from all the measured
 values instead, the loss disappeared, but the GNN still did not do better than the
-baseline. This is why the GNN is off by default. We ran the test in October 2026, on
-version 0.11.0.9000. It did not include covariates or repeated measurements. The
+baseline. This is why the GNN is off by default. We ran this test in October 2026
+on version 0.11.0.9000, without covariates or repeated measurements, and the
 [full record](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-10-02-campaign-gnn-rerun.md)
 gives the design and the standard errors.
 
@@ -271,7 +273,7 @@ that evolved by Brownian motion. We hid every observation of half the species, a
 
 The scenarios differ in how the covariates act. "Nonlinear" means curved effects, and
 "interactive" means that the effect of one covariate depends on another. The variance
-multiplier sets the size of the species effect. It is not Pagel's $\lambda$.
+multiplier sets the size of the species effect (note that it is not Pagel's $\lambda$).
 
 ### Same fit, GNN on and off
 
@@ -491,8 +493,8 @@ show how we prepared the data and scored the shared rows.
 
 Can we fit a regression to the completed datasets and trust its slope and standard error?
 Here *posterior draws* are plausible values for each gap, sampled from a Bayesian
-phylogenetic model. They give several completed tables. We fit the same regression to each
-table, and `pool_mi()` combines the results into one slope and one standard error.
+phylogenetic model, so they give several completed tables. We fit the same regression to
+each table, and `pool_mi()` then combines the results into one slope and one standard error.
 We tested this in the campaign with version 0.11.0, 500 datasets per setting and 100 to
 1,000 species. A result had to meet three criteria, fixed in advance:
 
@@ -560,8 +562,8 @@ are stored with the documents of the campaign:
 
 ## Limits
 
-- Most of the evidence is from simulated traits, on the same tree that we gave pigauto. Real traits are
-  usually harder.
+- Most of the evidence is from simulated traits, on the same tree that we gave pigauto, and real
+  traits are usually harder.
 - The studies tested versions 0.11.0 to 0.11.2. Later versions changed some results, as noted above.
 - The coverage results on this page are for fits with the GNN off. In the ten settings with one row per
   species, coverage with the GNN on was 0.2 to 2.8 percentage points lower. We did not check intervals in

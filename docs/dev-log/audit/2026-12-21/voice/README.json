@@ -1,0 +1,60 @@
+{
+ "assessment_performed": true,
+ "draft_version": "2026-12-22",
+ "requested_mode": "shinichi-writing",
+ "assessor_type": "independent_ai",
+ "reviewer": "Claude (claude-opus-5-6), workflow subagent; did not draft or voice-edit the page (one factual clause was restored in pkgdown/index.md only)",
+ "style_status": "known",
+ "date": "2026-12-22",
+ "evidence_none_reason": null,
+ "interpretation": "perceived_style_not_authorship",
+ "calibration_status": "Read VOICE.md, the shinichi-writing, shinichi-compose (part) and provisional shinichi-tutorial guides, which quote his papers. No blinded controls were used and no human calibration exists for tutorials.",
+ "method": "Read the whole file and its git diff against HEAD; ran voice_check.py and slop_check.py --science as prompts only; compared with the tutorial guide; judged the prose as a whole. Code, figure code and badges were not rated.",
+ "score": 4,
+ "genre": "R package README with a short worked example",
+ "coverage": "Whole file, including tables and the citation section",
+ "confidence": "medium",
+ "confidence_reason": "The whole text was read, but no confirmed tutorial prose of his exists to compare with, and a README is partly a reference format.",
+ "score_reason": "Specific, honest and plain, with real numbers and limits. It still reads as edited software documentation: runs of short sentences, repeated bold question labels, many verb-first instructions, and few asides or reasons in his manner.",
+ "examples": [
+  {
+   "quote": "class. This is because most of these birds are residents, so a model can be right",
+   "location": "Start here, Migration paragraph",
+   "cue": "Reason given in plain words straight after the claim",
+   "impact": "The reader understands the warning and need not look it up; close to his reasoning",
+   "repair": "no change needed",
+   "line": 118
+  },
+  {
+   "quote": "**How far can you trust the 95%?** The limits are *conformal* (i.e., their",
+   "location": "Read the result, last paragraph",
+   "cue": "Bold question used as a run-in label (again under How pigauto works)",
+   "impact": "Reads as a stock documentation device when repeated",
+   "repair": "Make the question a real heading, as he does in his guides, and open the paragraph with the statement",
+   "line": 283
+  },
+  {
+   "quote": "be zero. The network is off by default. With one row per species it made",
+   "location": "How pigauto works, neural network paragraph",
+   "cue": "Short declaratives in a row without connectives",
+   "impact": "Even, clipped rhythm that is unlike his longer linked sentences",
+   "repair": "Join them: the network is off by default because, with one row per species, it made predictions worse",
+   "line": 372
+  },
+  {
+   "quote": "This is the part of pigauto that needs the most care. When we tested regression",
+   "location": "Before you analyse filled values",
+   "cue": "Signpost sentence before the finding",
+   "impact": "Delays the result, which is strong enough alone",
+   "repair": "Open with the eight settings and the finding that none met our criteria",
+   "line": 343
+  }
+ ],
+ "science_gate": "pass",
+ "science_gate_reason": "Read every inferential statement. Intervals, exchangeability, pooling and the network claims carry their limits, and agree with the validation page. This covers agreement within the package documents, not a re-analysis of the simulations.",
+ "facts_gate": "unknown",
+ "facts_gate_reason": "I ran the first example with version 0.12.0.9000 and got every printed number (283.5175; 50.44 to 1593.48; the four scores), confirmed baseline rows repeat the RMSE, r and MAE, 232 of 299 birds with a Migration value are residents, and tested the posterior, conformal, misspelt-level and repeated-row statements. Simulation numbers match validation-results.Rmd. Not checked: version table, file readers, the zi_count and soft-aggregation statements, all function table rows and advanced arguments.",
+ "references_gate": "pass",
+ "references_gate_reason": "Tobias et al. 2022 and Jetz et al. 2012 were confirmed in Crossref, and the tree statement agrees with the tree300 help page. All page anchors exist in the source. Several linked site pages (such as check-accuracy, roadmap and overview) return 404 on the live site today, so they need the next deployment.",
+ "draft_sha256": "bf276788df44b8a5aeb49fe8ab4ded503c0078d468d3c39321a72f0cfbf4ac6f"
+}

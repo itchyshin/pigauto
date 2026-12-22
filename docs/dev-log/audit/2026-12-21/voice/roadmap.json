@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "c3b9040ca0f00501e0c99534bfb971a0797dce34c75e6da8a3fc3d596153924a",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), verifier subagent; did not write the page, restored one word in it",
+  "method": "Read the whole page and git HEAD version in full; compared prose sentence by sentence and compared links, anchors, inline code, numbers, headings and table rows by script; checked restated claims against sibling pages and R/multi_impute_analysis.R; ran voice_check.py, slop_check.py --science and measure_teaching_set.py; then judged the prose by writing-naturalness.md. Earlier scores were not opened.",
+  "genre": "R package documentation: scan-first status and roadmap page",
+  "coverage": "Whole page: introduction, both tables, all lists, all sections and closing links",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "Plain, specific prose with real numbers, stated failures and few stock phrases; the reasons are joined to the claims. What keeps it from 1 or 2 is regularity: ten \"(see ...)\" closers, eight uses of \"because\" often in the same claim-because-reason shape, and three \"we suggest\" endings. Some of that regularity suits a page people scan.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read, but this is one model judgment, and no tutorial or vignette text of confirmed authorship exists to compare it with (shinichi-tutorial is provisional).",
+  "examples": [
+    {
+      "location": "A regression pooled over several filled tables",
+      "line": 67,
+      "quote": "A regression on one filled table treats every guess as a measurement, which is why we pool",
+      "cue": "Reason given before the term, then a bracketed gloss",
+      "impact": "The reader learns why pooling exists before meeting the results; close to his teaching habit",
+      "repair": "no change needed"
+    },
+    {
+      "location": "Sparse Joint",
+      "line": 97,
+      "quote": "tables for pooling, which is just as experimental (see",
+      "cue": "One of ten \"(see ...)\" closers, most at the end of a bullet or section",
+      "impact": "Easy to scan, but the entries start to sound alike when read in order",
+      "repair": "Optional: work two or three of these links into the sentence"
+    },
+    {
+      "location": "Open questions, item 4",
+      "line": 136,
+      "quote": "4. We cannot tell you how accurate pigauto is beside other packages, because a wide comparison",
+      "cue": "Claim, comma, because, reason; the same shape recurs in the regression, tree and interval passages",
+      "impact": "Honest and clear alone, slightly mechanical in repetition",
+      "repair": "Optional: put the reason first in one or two of them"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within coverage: direction, uncertainty, regime and limits match the HEAD version and validation-results.Rmd (coverage by setting, 44 results, five failed and three undecided, network worse in ten settings, spread across trees is not a standard error). The underlying campaigns were not rerun.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Every number, link, anchor, inline code item, heading and table row of HEAD is present, and each prose assertion was compared with HEAD. A new sentence had dropped the limit \"continuous\" for multi_impute_analysis(); it was restored and agrees with R/multi_impute_analysis.R. Added reasons (why pool, why the network is off) are supported by multiple-imputation.Rmd and validation-results.Rmd.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No literature citations. Internal links and GitHub issue links are unchanged from HEAD; the issues were not opened.",
+  "date": "2026-12-22",
+  "calibration_status": "No calibration controls were viewed for this assessment; quoted phrases in VOICE.md and the tutorial skill were read. Provisional rubric.",
+  "interpretation": "perceived_style_not_authorship"
+}

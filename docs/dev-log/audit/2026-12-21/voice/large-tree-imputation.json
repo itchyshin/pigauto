@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "a9d981cdd919587c8ac64b47cef6cb866be184970b3923edef44d998839f2e1e",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (independent reviewer agent; did not write this page; restored one word in it)",
+  "method": "Full read of the page; paragraph-by-paragraph diff against git HEAD; scripted comparison of chunks, links, anchors, headings, inline code and numbers; voice_check.py, slop_check.py --science and measure_teaching_set.py --draft; then one editorial judgement by writing-naturalness.md. Earlier scores were not opened.",
+  "genre": "Package documentation article: a how-to and reference page that people scan",
+  "coverage": "Whole page: prose, tables, captions and alt text, and the hidden-by-default details sections. Code was compared with HEAD and not run.",
+  "score": 3,
+  "style_status": "known",
+  "score_reason": "Specific, plain and honest about failure, with real numbers in almost every paragraph and a consistent 'we'. It is not lower because the page leans on one sentence shape (two short facts joined by 'so', 'and' or 'whereas', or a fact with its number in brackets), and because the many short paragraphs between chunks have a similar length and rhythm.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read and the cues are easy to locate, but this is one AI reader, and no tutorial with confirmed sole authorship by Shinichi exists to compare it with (shinichi-tutorial is marked provisional).",
+  "examples": [
+    {
+      "location": "Check a 95% interval when we know the truth",
+      "line": 366,
+      "quote": "One table is one throw of the dice, so we repeated the check on 50 simulated trees of 300 species,",
+      "cue": "A plain image followed at once by what was done",
+      "impact": "The reader sees why one table is not enough before the numbers come; this sounds like a person teaching",
+      "repair": "no change needed"
+    },
+    {
+      "location": "When the intervals fail",
+      "line": 482,
+      "quote": "missing clades (from 92.7% to 94.8% with 1,000 species). It is not a cure, however: in a separate",
+      "cue": "Short verdict plus colon reveal, a stock pivot",
+      "impact": "Slightly staged, although the number that follows does support it",
+      "repair": "Optional: 'However, it did not solve the problem of an unusual clade; in a separate test ...'"
+    },
+    {
+      "location": "Which build do you need?",
+      "line": 126,
+      "quote": "There are two preview builds, and both call themselves version 0.11.2.9001, so we ask the installed",
+      "cue": "Two facts chained by 'and' and 'so'; the same shape returns in many paragraphs (e.g., the next section and the memory section)",
+      "impact": "Each sentence is clear, but over a whole page the joins become regular",
+      "repair": "Optional: let a few of these stand as two sentences, or open with the reason"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within the text: failure for a missing, more variable clade is stated before and beside the results; Classic is said to do no better; simulated-only evidence, the untested gls() version and the unsupported slope intervals in the regular package are all kept. The limit that a binary trait may stay in the table only if it has no gaps had been softened, and 'only' was restored. No simulation was re-run.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "All 37 code chunks, 38 links, 19 anchors, 20 headings and 7 summaries are identical to HEAD, and no number was lost. The only added numbers (0.097, 0.095, 0.259, 40 tables) are in the page's own output or code. Coverage figures (57.0, 62.5, 63.8, 89.1, 92.7, 94.8, 62.4) agree with large-tree-evidence.Rmd, the 10,000-species times agree with overview.Rmd, and the percentages and memory ratios were recalculated. Pasted preview-build output and the 200-tree regression results were compared with HEAD only, not reproduced.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "The page has no scholarly citations (Rubin's rules, Pagel's lambda, REML and Henderson's equations are named without references). Internal link targets that were checked exist in the lane; external GitHub links are unchanged from HEAD and were not opened.",
+  "date": "2026-12-22",
+  "calibration_status": "VOICE.md, shinichi-writing, shinichi-tutorial and the writing-naturalness calibration note were read before scoring; no held-out controls were used and earlier scores of this page were not seen.",
+  "interpretation": "perceived_style_not_authorship"
+}

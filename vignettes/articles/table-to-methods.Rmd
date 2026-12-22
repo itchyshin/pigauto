@@ -16,9 +16,9 @@ options(pigauto.device = "cpu")
 ```
 
 You have a trait table with gaps, a tree, and a paper to write. What do you do
-between opening the files and writing the Methods? On this page we go the whole
-way with one table of 300 birds. At the end you will have a filled table that marks
-every filled cell, and a Methods paragraph to adapt.
+between opening the files and writing the Methods? Here we go the whole way with
+one table of 300 birds, and finish with a filled table that marks every filled cell
+and a Methods paragraph to adapt.
 
 *For readers who have [filled a first gap](getting-started.html). You need the
 development build of pigauto (0.12.0.9000 or later;
@@ -120,8 +120,8 @@ rownames(birds)[rownames(birds) == "Symposiachrus_loricatus"] <-
   "Monarcha_loricatus"
 ```
 
-Look up each unmatched name in a taxonomic source. Two names that look alike can
-be two species.
+We suggest looking up each unmatched name in a taxonomic source before you change
+it, because two names that look alike can be two species.
 
 ## Declare the yes/no trait
 
@@ -138,8 +138,8 @@ categories, proportions and the rest.
 
 ## Look at which birds have gaps
 
-Are the birds with gaps like the others? This matters, because pigauto learns
-from the measured birds. AVONET also lists range size and latitude, so we can
+We need to know whether the birds with gaps are like the others, because pigauto
+learns from the measured birds. AVONET also lists range size and latitude, so we can
 compare the birds whose mass was measured with those whose mass is an
 estimate.
 
@@ -266,9 +266,9 @@ The 95% intervals contain `r inside` of the `r n_hidden` hidden masses, but they
 much wider than the errors. We return to this when we
 [check how steady the intervals are](#check-how-steady-the-intervals-are).
 
-Now migration. We look at migrants and residents separately, because
-most birds are residents and a model can score well by always saying
-"resident".
+Migration needs a different check. Most birds are residents, so a model can score
+well by always saying "resident", and we therefore look at migrants and residents
+separately.
 
 ```{r score-migration}
 table(predicted = practice_filled[hidden_birds, "migratory"],
@@ -348,8 +348,9 @@ ratio_low <- sprintf("%.0f", min(ratio))
 ratio_high <- sprintf("%.0f", max(ratio))
 ```
 
-The prediction for this pigeon does not move. The interval does: its upper limit
-is between `r ratio_low` and `r ratio_high` times its lower limit. Only a few
+The prediction for this pigeon stays the same across seeds, but the width of its
+interval does not (the upper limit is between `r ratio_low` and `r ratio_high` times
+the lower limit). Only a few
 dozen masses are set aside each time, and with fewer than 39 of them the width is
 simply the largest error among them. One badly predicted bird then makes every interval
 wide. With seed 6 it was a macaw, *Ara chloropterus*.
@@ -359,15 +360,16 @@ pick the seed that gives the narrowest interval.
 
 ## Decide which gaps to leave empty
 
-pigauto fills every gap it can. Whether you keep each value is up to you. Write
+pigauto fills every gap it can, but whether you keep each value is up to you. Write
 your rule down before you see the scores. We set the one below after our test,
 only to show the step:
 
 - keep a measurement if half of the predictions are within 1.5 times the hidden value,
 - keep a yes/no trait if the model finds at least half of the rarer class.
 
-Mass passes (`r typical` times). Migration fails (`r found` of
-`r n_migrants` migrants), so we leave those 18 gaps empty. Your limits should
+By this rule mass passes (`r typical` times in our test), but we leave the 18 migration
+gaps empty, because the model found only `r found` of the `r n_migrants` hidden
+migrants. Your limits should
 depend on what you will do with the values. An error of 1.5 times may be fine for
 sorting birds into size classes and too large for comparing two similar species.
 
@@ -401,8 +403,8 @@ you included, can tell a measurement from a prediction.
 
 ## Write it up
 
-Reporting the items below makes your analysis checkable. It does not make it
-valid.
+We suggest reporting the items below, so that a reader can check what you did (a
+complete list does not make the analysis valid).
 
 | Report | In our example |
 |:--|:--|
@@ -457,8 +459,8 @@ your own file names. Then change four things.
 
 ## Limits of this example
 
-- One data set shows the steps. It does not tell you how accurate pigauto is in
-  general, or for your traits.
+- We used one data set to show the steps, so this page cannot tell you how accurate
+  pigauto is in general, or for your traits.
 - Our test birds match the real gaps by position in the tree, not by range size.
   Their median range is 208,000 km², against 37,000 km² for the birds with gaps,
   so the real errors could be larger.
@@ -466,7 +468,7 @@ your own file names. Then change four things.
   values set aside. That is doubtful here, since our gaps are not random. In
   [our simulations](validation-results.html#prediction-interval-results), the
   intervals held fewer of the true values when whole groups were missing.
-- Interval limits describe one bird at a time. They do not carry the uncertainty
+- Interval limits describe one bird at a time, so they do not carry the uncertainty
   of the filled values into a regression.
 
 ## Where to go next

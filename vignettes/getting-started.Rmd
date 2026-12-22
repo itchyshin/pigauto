@@ -9,9 +9,8 @@ vignette: >
 
 How would you fill in a missing body mass for a bird, using measurements
 from other species and a phylogenetic tree? In this tutorial we hide one
-known body mass, fill it in, and compare the two values. By the end you
-will be able to check your own trait table, fill its gaps and read the
-interval around a filled value.
+known body mass, fill it in, and compare the two values. We then do the same
+with your own table: check it, fill its gaps and save the result.
 
 You need R, pigauto and basic familiarity with data frames. The bird data and the tree come with the package, and each fit
 here takes seconds.
@@ -68,22 +67,22 @@ The hidden species is the Andean tinamou, a ground bird from South America.
 ## Check the inputs
 
 `check_pigauto()` tells you whether the species names match the tree and how
-many values are missing. Run it before every new analysis.
+many values are missing, so it is worth running before every new analysis.
 
 ```{r check}
 check_pigauto(traits, tree300)
 ```
 
-Look for `ready` in the first line. From version 0.12.0, the report also shows the number of matched
-species and of missing values. (Version 0.11.1 prints only the first line when all is well.)
-If names do not match, the report says how many. Correct them before you go
-on.
+The first line should say `ready`. From version 0.12.0, the report also shows the
+number of matched species and of missing values (version 0.11.1 prints only the
+first line when all is well). If names do not match, the report says how many, and
+you should correct them before you go on.
 
 ## Fill the missing value
 
 `impute()` estimates the missing mass from the masses of the other species,
-giving more weight to close relatives. This works when relatives resemble
-each other, which is called phylogenetic signal. `completed_data()` returns
+giving more weight to close relatives. This works when close relatives have
+similar masses (i.e., when body mass has phylogenetic signal). `completed_data()` returns
 your table with the gap filled.
 
 ```{r impute}
@@ -103,6 +102,10 @@ relatives in this table are a 773 g tinamou (*Eudromia formosa*) and a
 23 kg rhea (*Rhea americana*), so the tree points to a bird heavier than
 ours.
 
+We set `gnn = FALSE` (also the default), which leaves out an optional neural
+network. The network needs one more download (`torch::install_torch()`), and you
+do not need it for a first analysis.
+
 ## Read the prediction interval
 
 One number hides how unsure the prediction is, so we also ask for a 95%
@@ -118,8 +121,8 @@ interval <- data.frame(
 interval
 ```
 
-This is a conformal interval: pigauto sets some measured values aside,
-predicts them, and uses the size of those errors to set the width. If your
+This is a conformal interval (i.e., pigauto sets some measured values aside,
+predicts them, and uses the size of those errors to set the width). If your
 gaps resemble the values set aside, about 95% of such intervals should
 contain the true value on average. In our simulations the average was a little lower,
 91% to 92%, and it fell to 81.5% with 100 species and whole groups missing
@@ -169,10 +172,9 @@ The plot uses `ggplot2`, which is installed with pigauto.
 
 ### Check more than one bird
 
-One hidden value cannot tell you how accurate the predictions are. Hide many
-known values, in the same pattern as your real gaps, and compare:
-[check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)
-takes you through it.
+One hidden value cannot tell you how accurate the predictions are. For that you
+hide many known values, in the same pattern as your real gaps, and compare (see
+[check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)).
 
 ## Use your own data
 
@@ -195,8 +197,8 @@ check$species$data_only$names
 The last line lists species that are in the CSV but not on the tree. If it is
 empty, every species matches. The tree needs branch lengths, but it does not have
 to be rooted or fully resolved, and the check tells you if something is wrong.
-Once the check says `ready`, fill the gaps. Save the table under a new file name,
-with columns that mark the filled cells.
+Once the check says `ready`, we fill the gaps and save the table under a new file
+name, with columns that mark the filled cells.
 
 ```{r save-own-files, eval=FALSE}
 my_result <- impute(my_traits, my_tree, seed = 42L)
@@ -207,7 +209,7 @@ write.csv(data.frame(species = rownames(my_completed), my_completed, filled),
           "completed-traits.csv", row.names = FALSE)
 ```
 
-Three things to know before you start:
+Three kinds of table need one more step:
 
 - **Traits already on a log scale.** By default, pigauto logs every continuous
   trait whose values are all positive. If you have logged your traits yourself,
@@ -217,10 +219,6 @@ Three things to know before you start:
   `impute()`.
 - **Species without any data.** Add a row with the tip label and `NA` for every
   trait. pigauto fills only the rows you supply.
-
-We set `gnn = FALSE`, which is also the default. It leaves out an optional neural
-network that needs one more download (`torch::install_torch()`). You do not need
-it for a first analysis.
 
 ## Where to go next
 

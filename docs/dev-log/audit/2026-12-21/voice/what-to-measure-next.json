@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "aca2835a3050d30471db8ad5596d13af7e7542cf54cc75c31698cae56b9b92fa",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), verification subagent; did not write or repair this page. Its only edit in the group was restoring one sentence in covariates.Rmd.",
+  "method": "Whole-page reading against VOICE.md, shinichi-writing, shinichi-tutorial (provisional) and writing-naturalness.md; git diff review; voice_check.py and slop_check.py --science; rendered and saved-output checks.",
+  "genre": "R package tutorial (vignette)",
+  "coverage": "Whole page, including prose, tables, captions and code comments",
+  "score": 3,
+  "style_status": "known",
+  "score_reason": "A real question, a first answer that fails for a visible reason, then a better plan tested 60 times, with the limits given openly. A few verdict-like short sentences and commands remain.",
+  "confidence": "medium",
+  "confidence_reason": "The style evidence is located and consistent across the page, but no tutorial of confirmed authorship by him exists for comparison, and the reviewer is a model from the same family as the likely drafter.",
+  "examples": [
+    {
+      "location": "Opening paragraph",
+      "cue": "values for you, but its first answer is not the best list to",
+      "impact": "States the problem with the tool's own first answer at once, which is honest and specific.",
+      "repair": "no change needed",
+      "line": 16,
+      "quote": "values for you, but its first answer is not the best list to take into the field. Below we"
+    },
+    {
+      "location": "Ask for ten suggestions",
+      "cue": "Now look at the names: all ten are hummingbirds. Each one is",
+      "impact": "Command plus colon reveal.",
+      "repair": "'All ten names are hummingbirds. Each one is a good choice by itself, but ...'",
+      "line": 69,
+      "quote": "Now look at the names: all ten are hummingbirds. Each one is a good choice by itself, but once"
+    },
+    {
+      "location": "Limits, categories",
+      "cue": "- Do not rely on it for **categories**. We hid 120 or more v",
+      "impact": "A flat command opens a limit that the numbers already support.",
+      "repair": "'We would not rely on it for **categories**, because ...'",
+      "line": 274,
+      "quote": "- Do not rely on it for **categories**. We hid 120 or more values of diet (trophic level) or lifestyle, and"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Checked: the ranking is variance based and ignores the value found, results are confined to body mass in 300 birds, and scores are not compared across traits. The text claims no optimal design.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "I rendered an unedited-code copy of this page with pigauto 0.12.0.9000 built from the lane's HEAD (e11bb5ef) and compared the prose with the output. The first list, the ten genera, the figure and the whole 60-set table for both gap patterns reproduced (4.03, 3.10, 2.99, 2.59; 2.58, 2.46, 2.22, 2.13; wins 54, 59, 34, 58). Not checked: the diet and lifestyle results (10, 16, 20 and 26 of 30), the two totals of by = 'species', and the statement that species outside the table are suggested without keep.tip.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No literature is cited. Internal links and anchors resolve.",
+  "date": "2026-12-22",
+  "calibration_status": "Not calibrated by Shinichi. Voice guidance and its quoted examples were read before scoring; no held-out control was used.",
+  "interpretation": "perceived_style_not_authorship"
+}
