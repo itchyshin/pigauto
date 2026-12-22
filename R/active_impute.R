@@ -68,11 +68,27 @@
 #   length(miss_idx) == 0.
 # @keywords internal
 bm_variance_reduction <- function(y, R, nugget = 1e-6) {
+  post <- bm_missing_cov(y, R, nugget)
+  if (is.null(post)) return(numeric(0L))
+  total_reduction <- post$sigma2 * bm_total_reduction(post$D)
+  names(total_reduction) <- names(y)[post$miss_idx]
+  total_reduction
+}
+
+# Total variance reduction for each candidate, in units of sigma2.
+bm_total_reduction <- function(D) {
+  alpha <- pmax(diag(D), .Machine$double.eps)   # guard against tiny / zero
+  pmax(as.numeric(colSums(D^2) / alpha), 0)     # numerical floor
+}
+
+# Remaining BM correlation of the missing cells given the observed ones (D),
+# and the REML variance (sigma2). NULL if n_obs < 5 or nothing is missing.
+bm_missing_cov <- function(y, R, nugget = 1e-6) {
   obs_idx  <- which(!is.na(y))
   miss_idx <- which(is.na(y))
   n_o <- length(obs_idx)
   n_m <- length(miss_idx)
-  if (n_o < 5L || n_m == 0L) return(numeric(0L))
+  if (n_o < 5L || n_m == 0L) return(NULL)
 
   R_oo  <- R[obs_idx, obs_idx, drop = FALSE]
   R_om  <- R[obs_idx, miss_idx, drop = FALSE]
@@ -90,8 +106,7 @@ bm_variance_reduction <- function(y, R, nugget = 1e-6) {
   if (is.null(L)) {
     warning("bm_variance_reduction: Cholesky failed after nugget back-off; ",
             "returning zeros", call. = FALSE)
-    out <- rep(0, n_m); names(out) <- names(y)[miss_idx]
-    return(out)
+    return(list(D = R_mm, sigma2 = 0, miss_idx = miss_idx))
   }
   chol_solve <- function(b) backsolve(L, forwardsolve(t(L), b))
 
@@ -108,17 +123,50 @@ bm_variance_reduction <- function(y, R, nugget = 1e-6) {
   # Closed-form variance update
   U        <- chol_solve(R_om)              # n_o x n_m, U = R_oo^{-1} R_om
   h_full   <- crossprod(R_om, U)            # n_m x n_m, t(U) R_om = R_mo R_oo^{-1} R_om
-  D        <- R_mm - h_full                 # residual matrix
-  alpha    <- diag(D)                       # = 1 - h_self for each miss cell
-  alpha    <- pmax(alpha, .Machine$double.eps)  # guard against tiny / zero
+  list(D = R_mm - h_full, sigma2 = sigma2, miss_idx = miss_idx)
+}
 
-  total_reduction <- as.numeric(sigma2 * colSums(D^2) / alpha)
-  total_reduction <- pmax(total_reduction, 0)   # numerical floor
-
-  if (!is.null(names(y))) {
-    names(total_reduction) <- names(y)[miss_idx]
+# One species at a time: take the best candidate, treat it as measured, update
+# the remaining variance, and choose again. The update needs only the tree and
+# the pattern of gaps, because under BM the variance does not depend on the
+# value measured. sigma2 stays at its present estimate.
+#
+# `states`: one list(trait, type, species, D, sigma2) per trait.
+suggest_one_at_a_time <- function(states, top_n, by) {
+  picks <- list()
+  while (length(picks) < top_n) {
+    cells <- do.call(rbind, lapply(seq_along(states), function(k) {
+      st <- states[[k]]
+      if (!length(st$species)) return(NULL)
+      data.frame(species = st$species, k = k,
+                 delta = st$sigma2 * bm_total_reduction(st$D))
+    }))
+    if (is.null(cells)) break
+    if (identical(by, "species")) {
+      total <- tapply(cells$delta, cells$species, sum)
+      sp <- names(total)[which.max(total)]
+      hit <- cells[cells$species == sp, , drop = FALSE]
+      picks[[length(picks) + 1L]] <- data.frame(
+        species = sp, delta_var_total = sum(hit$delta),
+        delta_entropy_total = 0, n_traits_missing = nrow(hit))
+    } else {
+      hit <- cells[which.max(cells$delta), , drop = FALSE]
+      st <- states[[hit$k]]
+      picks[[length(picks) + 1L]] <- data.frame(
+        species = hit$species, trait = st$trait, type = st$type,
+        metric = "variance", delta = hit$delta, delta_var_total = hit$delta,
+        delta_entropy_total = NA_real_)
+    }
+    for (k in hit$k) {
+      st <- states[[k]]
+      j <- match(hit$species[1L], st$species)
+      st$D <- (st$D - tcrossprod(st$D[, j]) /
+                 max(st$D[j, j], .Machine$double.eps))[-j, -j, drop = FALSE]
+      st$species <- st$species[-j]
+      states[[k]] <- st
+    }
   }
-  total_reduction
+  do.call(rbind, picks)
 }
 
 # ---- lp_entropy_reduction_binary --------------------------------------------
@@ -436,6 +484,14 @@ lp_entropy_reduction_categorical <- function(oh, sim) {
 #'   Default includes all eight supported types: \code{continuous},
 #'   \code{count}, \code{ordinal}, \code{proportion}, \code{binary},
 #'   \code{categorical}, \code{zi_count}, and \code{multi_proportion}.
+#' @param method character. \code{"ranked"} (default) scores every candidate
+#'   once, as if it were the only one you measured, so the top rows can be close
+#'   relatives that tell the model much the same thing. \code{"one_at_a_time"}
+#'   takes the best candidate, treats it as measured, scores the rest again, and
+#'   repeats, so rows are in the order to measure them and \code{delta} is the
+#'   extra reduction expected from each. It covers numeric, ordered and
+#'   composition traits. Other traits are left out, with a message, because their
+#'   next score depends on the class you would find.
 #' @return A data.frame of class \code{"pigauto_active"}.  Columns
 #'   when \code{by = "cell"}: \code{species}, \code{trait},
 #'   \code{type}, \code{metric} (\code{"variance"} or \code{"entropy"}),
@@ -471,8 +527,11 @@ suggest_next_observation <- function(result, top_n = 10L,
                                                  "ordinal", "proportion",
                                                  "binary", "categorical",
                                                  "zi_count",
-                                                 "multi_proportion")) {
+                                                 "multi_proportion"),
+                                       method = c("ranked",
+                                                  "one_at_a_time")) {
   by <- match.arg(by)
+  method <- match.arg(method)
   if (!inherits(result, "pigauto_result")) {
     stop("'result' must be a pigauto_result object (from impute()).",
          call. = FALSE)
@@ -514,6 +573,20 @@ suggest_next_observation <- function(result, top_n = 10L,
               any(vapply(trait_map,
                           function(tm) identical(tm$type, "multi_proportion"),
                           logical(1)))
+  if (method == "one_at_a_time") {
+    skipped <- vapply(trait_map, function(tm) {
+      tm$type %in% intersect(types, c(disc_types, "zi_count")) &&
+        anyNA(X[, tm$latent_cols[1L]])
+    }, logical(1))
+    if (any(skipped)) {
+      message("method = \"one_at_a_time\" left out: ",
+              paste(vapply(trait_map[skipped], `[[`, character(1), "name"),
+                    collapse = ", "),
+              ". It works only for numeric, ordered and composition traits.")
+    }
+    types <- setdiff(types, c(disc_types, "zi_count"))
+    has_disc <- has_zi <- FALSE
+  }
   needs_R_phy    <- has_cont || has_zi || has_mp
   needs_sim_phylo <- has_disc || has_zi
 
@@ -550,6 +623,25 @@ suggest_next_observation <- function(result, top_n = 10L,
     sigma_lp <- stats::median(D_phylo) * 0.5
     sim_phylo <- exp(-(D_phylo^2) / (2 * sigma_lp^2))
     diag(sim_phylo) <- 0   # LP convention: exclude self
+  }
+
+  if (method == "one_at_a_time") {
+    states <- list()
+    for (tm in trait_map) {
+      if (!(tm$type %in% types)) next
+      # Every component of a composition is missing in the same rows, so the
+      # components share D and their variances add up.
+      posts <- lapply(tm$latent_cols, function(j) bm_missing_cov(X[, j], R_phy))
+      if (is.null(posts[[1L]])) next
+      states[[length(states) + 1L]] <- list(
+        trait = tm$name, type = tm$type, species = spp[posts[[1L]]$miss_idx],
+        D = posts[[1L]]$D, sigma2 = sum(vapply(posts, `[[`, numeric(1), "sigma2")))
+    }
+    out <- suggest_one_at_a_time(states, top_n, by)
+    if (!is.null(out)) {
+      return(structure(out, class = c("pigauto_active", "data.frame"), by = by))
+    }
+    trait_map <- list()   # no candidates: return the empty table below
   }
 
   # Per-trait loop: dispatch by type

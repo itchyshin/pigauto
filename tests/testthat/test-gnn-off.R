@@ -376,12 +376,12 @@ test_that("gnn = FALSE explains route-dependent covariate use", {
       impute(fx$df, fx$tree, gnn = FALSE, covariates = covs,
              verbose = FALSE, seed = 5L),
       warning = function(w) {
-        if (!grepl("the GNN is off", conditionMessage(w))) {
+        if (!grepl("were not used to predict", conditionMessage(w))) {
           invokeRestart("muffleWarning")
         }
       }
     ),
-    "A selected per-column numeric BM baseline may still use supplied covariates"
+    "used only for a numeric trait that is predicted on its own"
   )
 })
 
@@ -411,8 +411,7 @@ test_that("gnn-off single-trait numeric BM still uses covariates", {
   )
   expect_identical(unname(res$fit$baseline_full$path[["x"]]), "per_column_bm")
   expect_gt(cov_fit_calls, 0L)
-  expect_true(any(grepl("per-column numeric BM baseline may still use supplied covariates", warnings)))
-  expect_false(any(grepl("ignored for this fit", warnings)))
+  expect_false(any(grepl("covariate", warnings)))
 })
 
 test_that("gnn must be TRUE or FALSE", {
@@ -493,12 +492,12 @@ test_that("covariates under the default gnn = FALSE warning gives route guidance
     withCallingHandlers(
       impute(fx$df, fx$tree, covariates = covs, verbose = FALSE, seed = 5L),
       warning = function(w) {
-        if (!grepl("the GNN is off", conditionMessage(w))) {
+        if (!grepl("were not used to predict", conditionMessage(w))) {
           invokeRestart("muffleWarning")
         }
       }
     ),
-    "fit_baseline.*help for route details"
+    "add each covariate to `traits` as a column"
   )
 })
 

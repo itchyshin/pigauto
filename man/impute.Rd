@@ -58,7 +58,8 @@ See the \strong{Trait type auto-detection} section below.}
 
 \item{species_col}{character. Name of the column in \code{traits} that
 identifies species.  When supplied, multiple observations per species
-are supported. Default \code{NULL} uses row names (one row per species).
+are supported. A column with one row per species works exactly like row
+names. Default \code{NULL} uses row names (one row per species).
 When species have repeated rows, numeric observation-level SEs are unavailable: prediction
 \code{se}, \code{se_latent}, and baseline \code{coverage_95} are
 \code{NA}; binary/categorical uncertainty scores are retained.
@@ -127,7 +128,10 @@ omit them and emit a separate baseline warning. One-versus-rest categorical
 baselines also omit them but do not trigger the separate baseline warning
 themselves. In a mixed fit, another selected joint route can still trigger
 it. With \code{gnn = TRUE}, covariates also
-enter the GNN and its additive linear component. \code{predict_method = "per_column"}
+enter the GNN and its additive linear component. With \code{gnn = FALSE},
+\code{impute()} replaces these route warnings with one that names the
+traits that did not use the covariates and says how to use them.
+\code{predict_method = "per_column"}
 selects predictions within a joint fit; it does not activate
 covariate regression. In multi-observation data the baseline aggregates
 observations and covariates to species level; with \code{gnn = FALSE}

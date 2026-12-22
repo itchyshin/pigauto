@@ -286,9 +286,9 @@ test_that("sparse covariate baseline stores a replayable fallback lambda", {
   replay <- fit_baseline(data, tree, predict_method = "per_column", lambda_fixed = baseline$lambda_per_trait)
   expect_equal(replay$mu, baseline$mu)
   expect_equal(replay$se, baseline$se)
-  expect_warning(result <- impute(traits, tree, covariates = covs, missing_frac = 0,
-                   predict_method = "per_column", verbose = FALSE, gnn = FALSE),
-                 "GNN is off")
+  # The covariate is used here, so impute() does not warn about it.
+  result <- impute(traits, tree, covariates = covs, missing_frac = 0,
+                   predict_method = "per_column", verbose = FALSE, gnn = FALSE)
   pred <- predict(result$fit)
   expect_true(all(is.finite(pred$imputed$y)))
   expect_error(fit_baseline(data, tree, lambda_fixed = c(y = NA_real_)), "finite")

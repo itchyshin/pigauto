@@ -31,7 +31,8 @@ integer, factor, ordered, character, or logical.}
 
 \item{species_col}{character.  Name of the column in \code{traits} that
 identifies species.  When supplied, \code{traits} may have multiple
-rows per species.  The column is removed from trait columns before
+rows per species; one row per species works exactly like row names.
+The column is removed from trait columns before
 encoding.  Default \code{NULL} uses row names (one row per species).}
 
 \item{trait_types}{named character vector overriding auto-detection,
@@ -137,8 +138,8 @@ observation to its species index in \code{species_names}.
 \item{n_species}{Integer, number of unique species.}
 \item{n_obs}{Integer, number of observations (= n_species when
 single-obs).}
-\item{multi_obs}{Logical, \code{TRUE} whenever \code{species_col}
-is supplied, including with exactly one observation per species.}
+\item{multi_obs}{Logical, \code{TRUE} when \code{species_col} is
+supplied and at least one species has more than one row.}
 \item{trait_names}{Character vector of original trait names.}
 \item{latent_names}{Character vector of latent column names.}
 \item{trait_map}{List of trait descriptors (see Details).}

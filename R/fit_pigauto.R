@@ -580,15 +580,14 @@ fit_pigauto <- function(
     # them and emit a separate baseline warning; one-versus-rest categorical
     # also omits them but does not itself trigger that baseline warning.
     if (!is.null(data$covariates) && ncol(data$covariates) > 0L) {
-      warning(
+      warning(.covariate_route_warning(
         "gnn = FALSE: the GNN is off. A selected per-column numeric BM ",
         "baseline may still use supplied covariates. Joint MVN and ",
         "threshold-joint baselines omit them and emit a separate baseline ",
         "warning. One-versus-rest categorical baselines also omit them but ",
         "do not themselves trigger that baseline warning. See fit_baseline() ",
-        "help for route details.",
-        call. = FALSE
-      )
+        "help for route details."
+      ))
     }
     if (is.null(baseline_full)) {
       if (verbose) message("Fitting production baseline (splits = NULL)...")

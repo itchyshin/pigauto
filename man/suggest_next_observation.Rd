@@ -10,7 +10,8 @@ suggest_next_observation(
   top_n = 10L,
   by = c("cell", "species"),
   types = c("continuous", "count", "ordinal", "proportion", "binary", "categorical",
-    "zi_count", "multi_proportion")
+    "zi_count", "multi_proportion"),
+  method = c("ranked", "one_at_a_time")
 )
 
 \method{print}{pigauto_active}(x, ...)
@@ -41,6 +42,15 @@ two reductions summed separately across currently missing traits.}
 Default includes all eight supported types: \code{continuous},
 \code{count}, \code{ordinal}, \code{proportion}, \code{binary},
 \code{categorical}, \code{zi_count}, and \code{multi_proportion}.}
+
+\item{method}{character. \code{"ranked"} (default) scores every candidate
+once, as if it were the only one you measured, so the top rows can be close
+relatives that tell the model much the same thing. \code{"one_at_a_time"}
+takes the best candidate, treats it as measured, scores the rest again, and
+repeats, so rows are in the order to measure them and \code{delta} is the
+extra reduction expected from each. It covers numeric, ordered and
+composition traits. Other traits are left out, with a message, because their
+next score depends on the class you would find.}
 
 \item{x}{A \code{pigauto_active} object returned by
 \code{suggest_next_observation()}.}

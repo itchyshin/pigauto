@@ -1174,17 +1174,9 @@
                             multi_proportion_groups = multi_proportion_groups,
                             log_transform = log_transform)
   if (isTRUE(data$multi_obs)) {
-    # preprocess_traits() sets multi_obs whenever species_col is given, so
-    # check for repeated species before saying there are any.
-    if (anyDuplicated(as.character(traits[[species_col]]))) {
-      stop("draws_method = \"posterior\" supports one observation per ",
-           "species only; `traits` has multiple rows for some species. ",
-           "Summarise to one row per species first.", call. = FALSE)
-    }
-    stop("draws_method = \"posterior\" does not support `species_col` ",
-         "(multi-observation input). Each species has one row here, so drop ",
-         "`species_col` and give the species names as rownames(traits).",
-         call. = FALSE)
+    stop("draws_method = \"posterior\" supports one observation per ",
+         "species only; `traits` has multiple rows for some species. ",
+         "Summarise to one row per species first.", call. = FALSE)
   }
   trait_map <- data$trait_map
   types <- vapply(trait_map, `[[`, character(1), "type")
@@ -1247,7 +1239,7 @@
       Xk <- X
       Xk[miss] <- ymis[, d]
       dec <- .dcb_decode_latent(Xk, trait_map)
-      build_completed(traits, dec, species_col = NULL,
+      build_completed(traits, dec, species_col = species_col,
                       input_row_order = input_row_order)$completed
     })
     q <- t(apply(decoded, 1L, stats::quantile, probs = c(0.025, 0.5, 0.975),
@@ -1270,7 +1262,7 @@
   Xbar <- X
   Xbar[miss] <- rowMeans(fit$ymis)
   pooled <- build_completed(traits, .dcb_decode_latent(Xbar, trait_map),
-                            species_col = NULL,
+                            species_col = species_col,
                             input_row_order = input_row_order)
   imputed_mask <- pooled$imputed_mask
 

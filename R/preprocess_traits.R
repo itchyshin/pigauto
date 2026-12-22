@@ -106,7 +106,8 @@
 #' @param tree object of class \code{"phylo"}.
 #' @param species_col character.  Name of the column in \code{traits} that
 #'   identifies species.  When supplied, \code{traits} may have multiple
-#'   rows per species.  The column is removed from trait columns before
+#'   rows per species; one row per species works exactly like row names.
+#'   The column is removed from trait columns before
 #'   encoding.  Default \code{NULL} uses row names (one row per species).
 #' @param trait_types named character vector overriding auto-detection,
 #'   e.g. \code{c(Mass = "continuous", Diet = "categorical")}.
@@ -197,8 +198,8 @@
 #'     \item{n_species}{Integer, number of unique species.}
 #'     \item{n_obs}{Integer, number of observations (= n_species when
 #'       single-obs).}
-#'     \item{multi_obs}{Logical, \code{TRUE} whenever \code{species_col}
-#'       is supplied, including with exactly one observation per species.}
+#'     \item{multi_obs}{Logical, \code{TRUE} when \code{species_col} is
+#'       supplied and at least one species has more than one row.}
 #'     \item{trait_names}{Character vector of original trait names.}
 #'     \item{latent_names}{Character vector of latent column names.}
 #'     \item{trait_map}{List of trait descriptors (see Details).}
@@ -295,6 +296,13 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     }
     obs_species_raw <- as.character(traits[[species_col]])
     traits[[species_col]] <- NULL  # remove from trait columns
+    # One row per species is ordinary data, not repeated measurements: use the
+    # species names as row names and take the single-observation path.
+    if (!anyNA(obs_species_raw) && !anyDuplicated(obs_species_raw)) {
+      multi_obs <- FALSE
+      traits <- as.data.frame(traits)
+      rownames(traits) <- obs_species_raw
+    }
   } else {
     if (is.null(rownames(traits))) {
       stop("'traits' must have species as row names (or supply species_col).")
@@ -643,12 +651,13 @@ align_covariates_to_obs <- function(covariates,
          call. = FALSE)
   }
 
-  if (!multi_obs && !trivial_rn) {
+  if (!multi_obs && !trivial_rn && is.null(id_col)) {
     idx <- match(target_sp, rn)
-    if (anyNA(idx)) {
+    if (!anyNA(idx)) return(covariates[idx, , drop = FALSE])
+    # With `species_col`, row names need not be species: follow row order below.
+    if (is.null(species_col)) {
       stop_unmatched(target_sp[is.na(idx)], "species")
     }
-    return(drop_id_col(covariates[idx, , drop = FALSE], id_col))
   }
 
   if (!is.null(id_col)) {

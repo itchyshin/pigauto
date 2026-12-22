@@ -1,5 +1,19 @@
 # pigauto 0.12.0.9000
 
+- `impute()` now gives one plain warning when `covariates` are not used with
+  `gnn = FALSE`. It names the traits and says what to do. Predictions are
+  unchanged.
+
+- `species_col` with one row per species now works exactly like row names.
+  Before, it switched on repeated-measurement mode, so
+  `suggest_next_observation()` and `multi_impute(draws_method = "posterior")`
+  stopped with an error. Tables with repeated
+  species are treated as before.
+
+- `suggest_next_observation(method = "one_at_a_time")` picks the best species to
+  measure, treats it as measured, and scores the rest again, so the list does
+  not fill up with close relatives. The default, `"ranked"`, is unchanged.
+
 - New opt-in `calibrate_probabilities = TRUE` (in `impute()` or
   `fit_pigauto()`) rescales binary and categorical probabilities using the
   validation cells. Without it they can stay far from 0 and 1. Default off.

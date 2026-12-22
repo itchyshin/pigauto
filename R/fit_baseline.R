@@ -696,15 +696,14 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # fit. Warn about the selected joint baseline route; GNN covariate use is
   # handled separately by fit_pigauto() when that correction is enabled.
   if (!is.null(data$covariates) && (use_threshold_joint || use_continuous_joint)) {
-    warning(
+    warning(.covariate_route_warning(
       "'covariates' are omitted from the selected joint ",
       if (use_threshold_joint) "threshold-joint" else "MVN",
       " baseline route; the selected joint solver has no covariate design. ",
       "Any remaining per-column numeric BM fallback may still use them. ",
       "GNN covariate use is separate and applies only when enabled through ",
-      "fit_pigauto().",
-      call. = FALSE
-    )
+      "fit_pigauto()."
+    ))
   }
 
   # Aggregated across whichever joint dispatcher(s) run below, into the

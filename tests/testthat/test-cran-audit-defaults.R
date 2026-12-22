@@ -202,7 +202,7 @@ test_that("multi-observation covariates warn under the default GNN-off path", {
       warnings <<- c(warnings, conditionMessage(w))
       invokeRestart("muffleWarning")
     })
-  expect_true(any(grepl("the GNN is off", warnings)))
+  expect_true(any(grepl("averaged for each species", warnings)))
   expect_false(isTRUE(res$fit$model_config$gnn))
   expect_true(res$data$multi_obs)
 })

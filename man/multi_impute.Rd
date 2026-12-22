@@ -111,8 +111,9 @@ to those tested regimes. Other analyses need evidence for their model,
 data, and missingness process; see the \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results}{registered inferential results}.}
 
 \item{species_col}{character or \code{NULL}. If set, marks the column
-in \code{traits} containing species identifiers and enables multiple
-observations per species. See \code{\link[=impute]{impute()}} for details.}
+in \code{traits} containing species identifiers and allows multiple
+observations per species. One row per species works exactly like row
+names. See \code{\link[=impute]{impute()}} for details.}
 
 \item{trait_types}{named character vector overriding auto-detected
 trait types for specific columns. Required for \code{"proportion"} and
@@ -565,8 +566,7 @@ or interactions among imputed traits; and analysing a log-transformed
 trait on its raw scale. The GNN is not used,
 and \code{gnn}, \code{epochs}, \code{missing_frac}, \code{lambda_mode} and other fitting
 arguments are ignored (a message lists any that were supplied).
-Non-continuous traits, multiple observations per species (or any
-\code{species_col}), \code{covariates}, and input with no missing cells in the rows
+Non-continuous traits, multiple observations per species, \code{covariates}, and input with no missing cells in the rows
 of \code{traits} (tree tips absent from \code{traits} do not count) are errors.
 }
 

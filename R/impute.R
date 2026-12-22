@@ -28,7 +28,8 @@
 #'   scales the dimension to tree size; an integer overrides that choice.
 #' @param species_col character. Name of the column in \code{traits} that
 #'   identifies species.  When supplied, multiple observations per species
-#'   are supported. Default \code{NULL} uses row names (one row per species).
+#'   are supported. A column with one row per species works exactly like row
+#'   names. Default \code{NULL} uses row names (one row per species).
 #'   When species have repeated rows, numeric observation-level SEs are unavailable: prediction
 #'   \code{se}, \code{se_latent}, and baseline \code{coverage_95} are
 #'   \code{NA}; binary/categorical uncertainty scores are retained.
@@ -96,7 +97,10 @@
 #'   baselines also omit them but do not trigger the separate baseline warning
 #'   themselves. In a mixed fit, another selected joint route can still trigger
 #'   it. With \code{gnn = TRUE}, covariates also
-#'   enter the GNN and its additive linear component. \code{predict_method = "per_column"}
+#'   enter the GNN and its additive linear component. With \code{gnn = FALSE},
+#'   \code{impute()} replaces these route warnings with one that names the
+#'   traits that did not use the covariates and says how to use them.
+#'   \code{predict_method = "per_column"}
 #'   selects predictions within a joint fit; it does not activate
 #'   covariate regression. In multi-observation data the baseline aggregates
 #'   observations and covariates to species level; with \code{gnn = FALSE}
@@ -630,8 +634,11 @@ impute <- function(traits, tree, species_col = NULL,
   #    computed exactly once for the whole pipeline.
   graph <- build_phylo_graph(tree, k_eigen = k_eigen)
 
-  # 4. Fit phylogenetic baseline (reuses graph$D for label propagation)
-  baseline <- .fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
+  # 4. Fit phylogenetic baseline (reuses graph$D for label propagation).
+  #    With gnn = FALSE, .warn_unused_covariates() below replaces the route
+  #    warnings of fit_baseline() and fit_pigauto() with one plain warning.
+  quiet_routes <- if (isFALSE(gnn)) .muffle_covariate_routes else identity
+  baseline <- quiet_routes(.fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
                            multi_obs_aggregation = multi_obs_aggregation,
                            em_iterations = em_iterations,
                            em_tol = em_tol,
@@ -641,7 +648,7 @@ impute <- function(traits, tree, species_col = NULL,
                            joint_solver = joint_solver, predict_method = predict_method,
                            joint_refine_iter = joint_refine_iter,
                            predict_method_explicit = predict_method_explicit,
-                           seed = seed)
+                           seed = seed))
 
   # gnn = FALSE (S3, docs/dev-log/arc/2026-09-18-gnn-off-contract.md): also
   # fit the tax-free PRODUCTION baseline here (splits = NULL, so every
@@ -656,7 +663,7 @@ impute <- function(traits, tree, species_col = NULL,
     # own to re-decide with. predict_route overrides predict_method inside
     # fit_baseline(); falls back to predict_method unchanged when
     # `baseline` predates this field.
-    baseline_full <- .fit_baseline_dispatch(pd, tree, splits = NULL, graph = graph,
+    baseline_full <- quiet_routes(.fit_baseline_dispatch(pd, tree, splits = NULL, graph = graph,
                                   multi_obs_aggregation = multi_obs_aggregation,
                                   em_iterations = em_iterations,
                                   em_tol = em_tol,
@@ -666,7 +673,10 @@ impute <- function(traits, tree, species_col = NULL,
                                   joint_solver = joint_solver, predict_method = predict_method,
                                   joint_refine_iter = joint_refine_iter,
                                   predict_method_explicit = predict_method_explicit,
-                                  predict_route = baseline$predict_method_by_trait)
+                                  predict_route = baseline$predict_method_by_trait))
+    if (!is.null(covariates)) {
+      .warn_unused_covariates(baseline_full$path, isTRUE(pd$multi_obs))
+    }
     # See the identical relabel comment in fit_pigauto()'s baseline_full
     # construction: a forced predict_route always reports "auto"; restore
     # `baseline`'s own verdict so an explicit predict_method request is not
@@ -687,7 +697,7 @@ impute <- function(traits, tree, species_col = NULL,
 
   # 5. Train GNN (or, when gnn = FALSE, fit the baseline-only pigauto_fit --
   # see fit_pigauto()'s gnn = FALSE branch, which makes zero torch:: calls)
-  fit <- fit_pigauto(
+  fit <- quiet_routes(fit_pigauto(
     data                   = pd,
     tree                   = tree,
     splits                 = splits,
@@ -709,7 +719,7 @@ impute <- function(traits, tree, species_col = NULL,
     joint_refine_iter      = joint_refine_iter,
     conformal_split_val    = conformal_split_val,
     ...
-  )
+  ))
 
   # Belt-and-braces GPU memory reclaim before predict().  fit_pigauto()
   # already moves its state_dict to CPU and calls cuda_empty_cache()
@@ -806,6 +816,37 @@ impute <- function(traits, tree, species_col = NULL,
 # level labels; as.numeric() on the factor would return the codes 1/2.
 .imp_as_numeric <- function(x) {
   if (is.factor(x)) as.numeric(as.character(x)) else as.numeric(x)
+}
+
+# Route warnings about covariates carry a class so that impute() can replace
+# them with one warning that names the traits and says what to do.
+.covariate_route_warning <- function(...) {
+  structure(class = c("pigauto_covariate_route", "simpleWarning", "warning", "condition"),
+            list(message = paste0(...), call = NULL))
+}
+
+.muffle_covariate_routes <- function(expr) {
+  withCallingHandlers(expr, pigauto_covariate_route = function(w) {
+    invokeRestart("muffleWarning")
+  })
+}
+
+# With gnn = FALSE, only numeric columns predicted one by one use covariates
+# (for zi_count, the size of the count but not whether it is zero).
+.warn_unused_covariates <- function(path, multi_obs = FALSE) {
+  uses <- c("per_column_bm", "multi_proportion_bm", "zi_gate_lp")
+  unused <- names(path)[!path %in% uses]
+  text <- c(
+    if (length(unused)) paste0(
+      "`covariates` were not used to predict: ", paste(unused, collapse = ", "),
+      ". With `gnn = FALSE`, they are used only for a numeric trait that is ",
+      "predicted on its own. To use them here, add each covariate to `traits` ",
+      "as a column, or impute one numeric trait at a time."),
+    if (multi_obs && length(unused) < length(path)) paste0(
+      "With `gnn = FALSE`, `covariates` are averaged for each species, so all ",
+      "rows of a species get the same prediction."))
+  if (length(text)) warning(paste(text, collapse = " "), call. = FALSE)
+  invisible(NULL)
 }
 
 # ---- Internal: merge observed values with model predictions ---------------
