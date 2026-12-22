@@ -311,8 +311,7 @@
 #'   on. Costs interval width at small validation sizes; see
 #'   \code{\link{fit_pigauto}} for details. Previously reachable only via
 #'   \code{...}; exposed here for discoverability.
-#' @param ... additional arguments passed to \code{\link{fit_pigauto}},
-#'   such as \code{calibrate_probabilities = TRUE}.
+#' @param ... additional arguments passed to \code{\link{fit_pigauto}}.
 #' @return An object of class \code{"pigauto_result"} with components:
 #'   \describe{
 #'     \item{completed}{The input \code{traits} data.frame. Observed values
@@ -951,7 +950,8 @@ build_completed <- function(original, imputed, species_col = NULL,
 #' @aliases print.pigauto_result
 #' @usage \method{print}{pigauto_result}(x, ...)
 #' @param x A \code{pigauto_result} object returned by \code{impute()}.
-#' @param ... Additional arguments passed by \code{impute()} to \code{fit_pigauto()}; ignored by \code{print.pigauto_result()}.
+#' @param ... Additional arguments passed by \code{impute()} to \code{fit_pigauto()},
+#'   such as \code{calibrate_probabilities = TRUE}; ignored by \code{print.pigauto_result()}.
 #' @return Invisibly returns \code{x}.
 #' @section Printing:
 #' \code{print.pigauto_result()} reports species, traits and types, the
