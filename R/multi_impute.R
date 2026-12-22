@@ -251,6 +251,9 @@
 #' @param ... additional arguments forwarded to [fit_pigauto()] via
 #'   [impute()]. See [fit_pigauto()] for the full list, including the
 #'   optional `safety_floor` control described below.
+#'   With `draws_method = "conformal"`, `clamp_outliers` and `match_observed`
+#'   move the centre of each draw, but the draws themselves are not capped or
+#'   matched to measured values.
 #'   With `calibrate_probabilities = TRUE`, the validation cells are used to fit
 #'   the probability calibration slope. Scores on those cells can be optimistic.
 #'   Use separate holdouts to assess probability calibration.

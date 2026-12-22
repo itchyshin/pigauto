@@ -371,7 +371,8 @@ bm_impute_col_with_cov <- function(y, X, R, nugget = 1e-6,
     mu_out[obs_idx]  <- y_obs
     mu_out[miss_idx] <- global_mu
     se_out[miss_idx] <- global_sd
-    out <- list(mu = mu_out, se = se_out, beta_hat = rep(NA_real_, p_x))
+    out <- list(mu = mu_out, se = se_out, beta_hat = rep(NA_real_, p_x),
+                mean_fallback = TRUE)
     if (!is.null(lambda_hat)) out$lambda_hat <- lambda_hat
     return(out)
   }

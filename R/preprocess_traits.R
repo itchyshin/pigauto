@@ -168,6 +168,8 @@
 #'   Unnamed covariates are assumed to share the input-row order of
 #'   \code{traits} and receive the same drop / reorder.  Matching
 #'   \code{nrow} alone is not enough — unmatched species names are an error.
+#'   Every species in the tree needs a covariate row; if the tree has more
+#'   species, cut it first with \code{ape::keep.tip()}.
 #'   \describe{
 #'     \item{Numeric / integer columns}{z-scored automatically.}
 #'     \item{Factor / ordered columns}{one-hot encoded (K binary columns per
@@ -330,6 +332,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     original_row_id <- original_row_id[keep_rows]
     unique_species <- unique(obs_species_raw)
   }
+  .warn_blank_text(traits)
   if (!multi_obs && !is.null(species_col)) {
     traits <- as.data.frame(traits)
     rownames(traits) <- obs_species_raw
@@ -1245,4 +1248,29 @@ print.pigauto_data <- function(x, ...) {
                 nrow(x$X_scaled)), sep = "")
   }
   invisible(x)
+}
+
+
+# Bytes, not characters, so that text in another encoding is not an error.
+.is_blank_text <- function(v) {
+  !is.na(v) & grepl("^[ \t\r\n]*$", as.character(v), useBytes = TRUE)
+}
+
+# A blank cell in a text column of a CSV file is read as "", which would become
+# a class of its own: counted as measured and never filled.
+.warn_blank_text <- function(traits) {
+  blank <- vapply(traits, function(v) {
+    if (is.character(v) || is.factor(v)) {
+      sum(.is_blank_text(v))
+    } else 0L
+  }, integer(1))
+  blank <- blank[blank > 0L]
+  if (length(blank)) {
+    warning("Blank text cells are treated as a class of their own, not as ",
+            "missing: ", paste0(names(blank), " (", blank, ")", collapse = ", "),
+            ". If they are missing values, set them to NA, for example by reading ",
+            "the file with read.csv(file, na.strings = c(\"\", \"NA\")).",
+            call. = FALSE)
+  }
+  invisible(NULL)
 }

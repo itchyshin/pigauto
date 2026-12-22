@@ -118,10 +118,21 @@ chosen method supports your downstream analysis.}
 imputation but are not themselves imputed.  Numeric/integer columns are
 z-scored; factor/ordered columns are one-hot encoded automatically.
 If a variable has missing values, include it in \code{traits} instead.
-Rows are aligned to the same species / observation order as
-\code{traits} after tree matching (single-obs: rownames vs tip labels;
-multi-obs: \code{species_col} if present, otherwise input-row order).
-Matching \code{nrow} alone does not pair species to environment.
+With one row per species, put the species names in the row names of
+\code{covariates}; rows are then matched by name. If you pass
+\code{species_col}, include that column in \code{covariates} too, and rows
+are matched by species, in order within each species. If
+\code{covariates} has only default row numbers and cannot be matched by
+\code{species_col}, its rows are paired with the rows of \code{traits} by
+position, without a warning, so a table in another order gives species the
+wrong values. Every species in the tree needs a covariate row, including
+tips that are not in \code{traits}; if the tree has more species, cut it
+first with \code{ape::keep.tip()}.
+Leave out columns that identify species. A text column becomes one column
+per level. With \code{gnn = FALSE} and a numeric trait predicted on its own,
+too few measured values for the number of columns means that every species
+without a measured value gets the same average, without using the tree. A
+warning says so.
 Covariate use depends on the selected route: a covariate-aware
 per-column BM path may use them. Joint MVN and threshold-joint baselines
 omit them and emit a separate baseline warning. One-versus-rest categorical
@@ -409,13 +420,24 @@ uncertainty (\code{$se} -- see \code{\link{predict.pigauto_fit}}'s
 conformal intervals. For an untransformed continuous trait, the
 usual global per-trait score yields the same interval width across
 rows; it does not adapt to each species' number of observations.
-Other scoring methods or transformations can change this pattern.}
+Other scoring methods or transformations can change this pattern.
+Its rows are in the order of the tree, not of \code{traits}, so do not
+combine them with your table or with \code{imputed_mask} by row
+position. With species names as the row names of \code{traits}, look
+them up by name:
+\code{result$prediction$imputed[rownames(traits), ]} (the same works
+for \code{$se}, \code{$conformal_lower} and \code{$conformal_upper}).
+With \code{species_col}, use
+\code{result$prediction$imputed[match(seq_len(nrow(traits)), result$data$input_row_order), ]}.}
 \item{fit}{The trained \code{pigauto_fit} object.}
 \item{baseline}{The phylogenetic baseline.}
 \item{data}{The preprocessed \code{pigauto_data} object.}
 \item{splits}{The val/test splits (or \code{NULL} if
 \code{missing_frac = 0}).}
-\item{evaluation}{Evaluation metrics on test set (or \code{NULL}).}
+\item{evaluation}{Evaluation metrics for the validation and test cells,
+one row per trait and split (or \code{NULL}). Use the rows with
+\code{split == "test"} to judge accuracy: the validation cells were
+also used to choose and calibrate the predictions.}
 \item{check}{A compact \code{pigauto_check} preflight summary.}
 }
 

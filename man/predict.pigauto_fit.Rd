@@ -109,7 +109,14 @@ A list of class \code{"pigauto_pred"} with:
 \describe{
 \item{imputed}{data.frame of model predictions for every fitted row
 (observed and missing cells), on the original scale with proper R
-types (numeric, integer, factor, ordered). Observed values are not
+types (numeric, integer, factor, ordered).
+Rows here, and in \code{se}, \code{probabilities} and the conformal
+limits, follow the order of the tree, not of your input table. Match
+them by row name (or by name, for a probability vector) if the species
+are the row names of your table. With \code{species_col}, use
+\code{input_row_order} from the
+\code{pigauto_data} object, which gives the input row of each
+prediction. Observed values are not
 retained in this component. Use \code{impute()} and its
 \code{$completed} component for a data.frame that preserves observed
 values and fills missing cells when predictions are available.}

@@ -7,7 +7,9 @@
 calibration_df(truth, prob, n_bins = 10L)
 }
 \arguments{
-\item{truth}{numeric vector (0/1 or TRUE/FALSE).}
+\item{truth}{numeric vector (0/1 or TRUE/FALSE), in the same order as
+\code{prob}; names are ignored. Probabilities from \code{\link{impute}} are
+in the order of the tree, so look them up by name first.}
 
 \item{prob}{numeric vector of predicted probabilities in \code{[0, 1]}.
 Pairs with an \code{NA} in either vector are dropped with a warning;

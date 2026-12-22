@@ -126,7 +126,9 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   splits (`splits = NULL`), matching the production
 #'   `baseline_full` semantics [fit_pigauto()] uses.
 #' @param ... additional arguments forwarded to [fit_pigauto()] via
-#'   [impute()].
+#'   [impute()]. With `share_gnn = TRUE` (the default), `clamp_outliers`,
+#'   `clamp_factor`, `match_observed` and `pmm_K` do not change the returned
+#'   datasets; set `share_gnn = FALSE` to use them.
 #'
 #' @return An object of class `"pigauto_mi_trees"`, inheriting from
 #'   `"pigauto_mi"`, with components:
@@ -155,7 +157,11 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'       trait columns; `TRUE` marks an originally missing target in a row
 #'       included in the fit, not necessarily a successful fill. A marked
 #'       cell can remain `NA` if no prediction was available. When
-#'       `species_col` is supplied, its column is excluded.}
+#'       `species_col` is supplied, its column is excluded. With
+#'       `share_gnn = FALSE` and trees that have different tips, the mask
+#'       describes the first tree only. A species missing from that tree is
+#'       `FALSE` even where later trees imputed it, so use `is.na(traits)` to
+#'       find the originally missing cells.}
 #'     \item{`share_gnn`}{Logical; `TRUE` if the shared-GNN path was used.}
 #'     \item{`draws_method`}{Character; `"mc_dropout"` or `"conformal"`,
 #'       echoing the argument this call used.}

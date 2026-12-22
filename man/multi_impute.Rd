@@ -248,6 +248,9 @@ earlier results.}
 \item{...}{additional arguments forwarded to \code{\link[=fit_pigauto]{fit_pigauto()}} via
 \code{\link[=impute]{impute()}}. See \code{\link[=fit_pigauto]{fit_pigauto()}} for the full list, including the
 optional \code{safety_floor} control described below.
+With \code{draws_method = "conformal"}, \code{clamp_outliers} and \code{match_observed}
+move the centre of each draw, but the draws themselves are not capped or
+matched to measured values.
 With \code{calibrate_probabilities = TRUE}, the validation cells are used to fit
 the probability calibration slope. Scores on those cells can be optimistic.
 Use separate holdouts to assess probability calibration.
@@ -332,7 +335,7 @@ included in the fit, not necessarily a successful fill. A marked
 cell can remain \code{NA} if no prediction was available. When
 \code{species_col} is supplied, its column is excluded.}
 \item{\code{fit}}{The underlying \code{\link[=fit_pigauto]{pigauto_fit}}
-object, retained for diagnostics and calls to \code{\link[=predict.pigauto_fit]{predict()}} on the
+object, retained for diagnostics and calls to \link[=predict.pigauto_fit]{predict()} on the
 fitted data. New-species prediction is not implemented.}
 \item{\code{data}}{The \code{\link[=preprocess_traits]{pigauto_data}} object.}
 \item{\code{tree}}{The input phylogeny.}
@@ -371,7 +374,7 @@ Not for downstream inference: it ignores parameter uncertainty.}
 The print method returns \code{x} invisibly.
 }
 \description{
-Return \code{m} completed tables in \code{$datasets}. Measured values are preserved.
+Return \code{m} completed tables in \verb{$datasets}. Measured values are preserved.
 With \code{draws_method = "auto"}, eligible continuous traits use posterior
 draws. Inputs outside that route's scope raise an error.
 }

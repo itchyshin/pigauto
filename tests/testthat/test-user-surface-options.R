@@ -69,7 +69,10 @@ test_that("impute() warns when too few values are measured to use covariates", {
   x$a[-(1:7)] <- NA
   got <- catch_warnings(impute(x, d$tree, covariates = d$covs, gnn = FALSE,
                                missing_frac = 0, verbose = FALSE, seed = 1L))
-  expect_true(any(grepl("not used to predict: a", got$warnings, fixed = TRUE)))
+  # The gaps then get the average, so the warning must say that, not only that
+  # the covariates were left out.
+  expect_true(any(grepl("could not be used to predict: a.", got$warnings, fixed = TRUE)))
+  expect_true(any(grepl("average of the measured values", got$warnings, fixed = TRUE)))
 })
 
 test_that("traits without gaps are not named in the covariate warning", {

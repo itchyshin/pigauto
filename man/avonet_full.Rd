@@ -28,9 +28,9 @@ code that runs on \code{avonet300} runs on \code{avonet_full} with no
 modification.
 }
 \details{
-Unlike the 300-species subset, native AVONET missingness is PRESERVED in
-the two ecological columns: 4 NAs in \code{Trophic.Level} and 20 NAs in
-\code{Migration}. The four continuous columns are complete by construction.
+Native AVONET missingness is kept in the two ecological columns: 4 NAs in
+\code{Trophic.Level} and 20 NAs in \code{Migration} (\code{avonet300} has one
+NA, in \code{Migration}). The four continuous columns are complete by construction.
 
 Use \code{avonet_full} + \code{\link{tree_full}} to exercise pigauto at
 real-world scale (the AVONET missingness sweep benchmark uses this

@@ -40,9 +40,14 @@ deviation is 1.5 degrees Celsius. Thirty percent of species are entirely
 unobserved (all CTmax values are NA), and an additional 15\% of remaining
 observations are missing at random.
 
-This dataset demonstrates pigauto's multi-observation and observation-level
-covariate support.  Use with \code{\link{tree300}} and set
-\code{species_col = "species"} in \code{\link{impute}}.
+Use this dataset with \code{\link{tree300}} to try tables with several rows
+per species. Pass the trait and the covariate separately:
+\code{impute(ctmax_sim[c("species", "CTmax")], tree300, species_col = "species", covariates = ctmax_sim["acclim_temp"])}.
+With the default \code{gnn = FALSE}, the covariate is averaged for each
+species, so every row of a species gets the same prediction and the
+within-species effect of temperature is not used. Predictions can differ among
+the rows of a species only with \code{gnn = TRUE}. The repeated-measurements
+article shows how to add the effect with a mixed model.
 }
 \seealso{
 \code{\link{tree300}}, \code{\link{impute}}

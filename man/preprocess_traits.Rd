@@ -90,6 +90,8 @@ also works.
 Unnamed covariates are assumed to share the input-row order of
 \code{traits} and receive the same drop / reorder.  Matching
 \code{nrow} alone is not enough — unmatched species names are an error.
+Every species in the tree needs a covariate row; if the tree has more
+species, cut it first with \code{ape::keep.tip()}.
 \describe{
 \item{Numeric / integer columns}{z-scored automatically.}
 \item{Factor / ordered columns}{one-hot encoded (K binary columns per

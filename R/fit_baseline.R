@@ -1119,8 +1119,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         res_j <- bm_impute_col(X_sp[, j], R_phy, lambda = lam_j)
       } else {
         res_j <- bm_impute_col_with_cov(X_sp[, j], cov_design, R_phy, lambda = lam_j)
-        # beta_hat is all NA when too few values were observed to fit it.
-        covariates_used[bm_cols[j]] <- !all(is.na(res_j$beta_hat))
+        # beta_hat is all NA when too few values were observed to fit it. NA
+        # marks a trait whose gaps then got the average of its measured values.
+        covariates_used[bm_cols[j]] <-
+          if (isTRUE(res_j$mean_fallback)) NA else !all(is.na(res_j$beta_hat))
       }
       mu[, bm_cols[j]] <- res_j$mu
       se[, bm_cols[j]] <- res_j$se

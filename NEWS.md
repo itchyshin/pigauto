@@ -6,6 +6,22 @@
   next, how pigauto works, and test results for large trees. Several long pages
   are now shorter, and the menu groups them by task.
 
+- Blank text cells now give a warning. R reads a blank in a text column of a CSV
+  file as a class of its own, so such gaps were counted as measured and never
+  filled. The warning names the columns and says how to read the file.
+  Predictions are unchanged.
+
+- `read_traits()` now always returns a plain data frame. Given a tibble, it
+  returned one, and the species names were lost as soon as columns were selected.
+
+- `plot(pred, type = "scatter")` now draws the conformal interval of each point.
+  Before, one shaded band used the interval width of a single middle point for
+  all of them, so a value outside its own interval could look covered.
+
+- When there are too few measured values for the number of covariate columns, the
+  warning now says that every species without a measured value got the same
+  average of the measured values, without using the tree. Before, it only said that the covariates were not used.
+
 - `impute()` now gives one plain warning when `covariates` are not used with
   `gnn = FALSE`. It names the traits and says what to do. Predictions are
   unchanged.

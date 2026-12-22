@@ -87,10 +87,21 @@
 #'   imputation but are not themselves imputed.  Numeric/integer columns are
 #'   z-scored; factor/ordered columns are one-hot encoded automatically.
 #'   If a variable has missing values, include it in \code{traits} instead.
-#'   Rows are aligned to the same species / observation order as
-#'   \code{traits} after tree matching (single-obs: rownames vs tip labels;
-#'   multi-obs: \code{species_col} if present, otherwise input-row order).
-#'   Matching \code{nrow} alone does not pair species to environment.
+#'   With one row per species, put the species names in the row names of
+#'   \code{covariates}; rows are then matched by name. If you pass
+#'   \code{species_col}, include that column in \code{covariates} too, and rows
+#'   are matched by species, in order within each species. If
+#'   \code{covariates} has only default row numbers and cannot be matched by
+#'   \code{species_col}, its rows are paired with the rows of \code{traits} by
+#'   position, without a warning, so a table in another order gives species the
+#'   wrong values. Every species in the tree needs a covariate row, including
+#'   tips that are not in \code{traits}; if the tree has more species, cut it
+#'   first with \code{ape::keep.tip()}.
+#'   Leave out columns that identify species. A text column becomes one column
+#'   per level. With \code{gnn = FALSE} and a numeric trait predicted on its own,
+#'   too few measured values for the number of columns means that every species
+#'   without a measured value gets the same average, without using the tree. A
+#'   warning says so.
 #'   Covariate use depends on the selected route: a covariate-aware
 #'   per-column BM path may use them. Joint MVN and threshold-joint baselines
 #'   omit them and emit a separate baseline warning. One-versus-rest categorical
@@ -342,13 +353,24 @@
 #'       conformal intervals. For an untransformed continuous trait, the
 #'       usual global per-trait score yields the same interval width across
 #'       rows; it does not adapt to each species' number of observations.
-#'       Other scoring methods or transformations can change this pattern.}
+#'       Other scoring methods or transformations can change this pattern.
+#'       Its rows are in the order of the tree, not of \code{traits}, so do not
+#'       combine them with your table or with \code{imputed_mask} by row
+#'       position. With species names as the row names of \code{traits}, look
+#'       them up by name:
+#'       \code{result$prediction$imputed[rownames(traits), ]} (the same works
+#'       for \code{$se}, \code{$conformal_lower} and \code{$conformal_upper}).
+#'       With \code{species_col}, use
+#'       \code{result$prediction$imputed[match(seq_len(nrow(traits)), result$data$input_row_order), ]}.}
 #'     \item{fit}{The trained \code{pigauto_fit} object.}
 #'     \item{baseline}{The phylogenetic baseline.}
 #'     \item{data}{The preprocessed \code{pigauto_data} object.}
 #'     \item{splits}{The val/test splits (or \code{NULL} if
 #'       \code{missing_frac = 0}).}
-#'     \item{evaluation}{Evaluation metrics on test set (or \code{NULL}).}
+#'     \item{evaluation}{Evaluation metrics for the validation and test cells,
+#'       one row per trait and split (or \code{NULL}). Use the rows with
+#'       \code{split == "test"} to judge accuracy: the validation cells were
+#'       also used to choose and calibrate the predictions.}
 #'     \item{check}{A compact \code{pigauto_check} preflight summary.}
 #'   }
 #' @section Trait type auto-detection:
@@ -606,12 +628,12 @@ impute <- function(traits, tree, species_col = NULL,
     stop("pigauto input check failed: ", paste(problems$text, collapse = " "),
          " Action: ", paste(unique(problems$action), collapse = " "), call. = FALSE)
   }
+  check_warnings <- check$messages[check$messages$severity == "warning", , drop = FALSE]
+  for (i in seq_len(nrow(check_warnings))) warning(check_warnings$text[[i]], call. = FALSE)
   if (identical(check$status, "not_needed")) {
     stop("All matched target cells are observed; fitting is not needed. Use ",
          "`cross_validate()` to assess predictive performance.", call. = FALSE)
   }
-  check_warnings <- check$messages[check$messages$severity == "warning", , drop = FALSE]
-  for (i in seq_len(nrow(check_warnings))) warning(check_warnings$text[[i]], call. = FALSE)
   prep_messages <- check$messages[check$messages$code == "preprocess_message", , drop = FALSE]
   for (i in seq_len(nrow(prep_messages))) message(prep_messages$text[[i]])
   pd <- preflight$prepared
@@ -832,17 +854,34 @@ impute <- function(traits, tree, species_col = NULL,
 }
 
 # `used` flags the latent columns whose prediction used the covariates
-# (fit_baseline()$covariates_used). Traits without gaps are not mentioned.
+# (fit_baseline()$covariates_used); NA marks a trait whose gaps got the average
+# because of the covariates. Traits without gaps are not mentioned.
 .warn_unused_covariates <- function(used, pd) {
   gaps <- Filter(function(tm) anyNA(pd$X_scaled[, tm$latent_cols[1L]]), pd$trait_map)
-  any_used <- vapply(gaps, function(tm) any(used[tm$latent_cols]), logical(1))
   type <- vapply(gaps, `[[`, character(1), "type")
   name <- vapply(gaps, `[[`, character(1), "name")
+  any_used <- vapply(gaps, function(tm) any(used[tm$latent_cols] %in% TRUE), logical(1))
+  averaged <- vapply(gaps, function(tm) anyNA(used[tm$latent_cols]), logical(1)) & !any_used
+  sizes <- name[averaged & type == "zi_count"]
+  unused <- !any_used & !averaged
   counts <- name[any_used & type == "zi_count"]
   text <- c(
-    if (any(!any_used)) paste0(
+    if (any(averaged)) paste0(
+      "`covariates` could not be used to predict: ",
+      paste(name[averaged], collapse = ", "),
+      ". There are too few measured values for the number of covariate columns ",
+      "(each level of a text or factor column counts as one). Every species ",
+      "without a measured value was therefore predicted with the same average ",
+      "of the measured values (on the log scale for log-transformed traits), ",
+      "without using the tree. ",
+      if (length(sizes)) paste0(
+        "For ", paste(sizes, collapse = ", "), ", this applies only to the ",
+        "size of the count, not to whether it is zero. "),
+      "Remove columns that identify species, use fewer covariates, or leave ",
+      "`covariates` out."),
+    if (any(unused)) paste0(
       "`covariates` were not used to predict: ",
-      paste(name[!any_used], collapse = ", "),
+      paste(name[unused], collapse = ", "),
       ". With `gnn = FALSE`, they are used only for a numeric trait that is ",
       "predicted on its own and has enough measured values (about ten or ",
       "more). To use them here, add each covariate to `traits` as a column, ",
