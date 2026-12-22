@@ -50,11 +50,11 @@ navbar:
           href: articles/visualisation.html
         - text: "Mixed-type traits"
           href: articles/mixed-types.html
-        - text: "Sparse Joint on large phylogenies"
+        - text: "Sparse Joint on large phylogenies (preview build)"
           href: articles/large-tree-imputation.html
         - text: "Multiple imputation and downstream models"
           href: articles/multiple-imputation.html
-        - text: "Tree sensitivity (prediction only)"
+        - text: "Sensitivity to the tree (no pooling)"
           href: articles/tree-uncertainty.html
         - text: "GNN architecture and the math behind pigauto"
           href: articles/gnn-architecture.html

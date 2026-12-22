@@ -6,9 +6,13 @@
   `multi_impute()` forwards it, but draws for discrete traits remain
   diagnostic only and are not valid for downstream inference.
 
+- New `trait_signal()` estimates phylogenetic signal for continuous and binary
+  traits before you impute.
+
 - `plot(pred, data = )` now matches observed values to predictions by species
-  (row names, or the column named by the new `species_col` argument) instead of by row position. Before, a table
-  in any other order than the tree's tips was drawn with mismatched pairs.
+  (row names, or the column named by the new `species_col` argument), not by row
+  position. Before, a table in any other order than the tree's tips was drawn
+  with mismatched pairs.
 
 - `multi_impute_analysis(seed = )` no longer changes the caller's random-number
   state. Before, a supplied seed replaced it, so later random draws in the same
@@ -34,6 +38,9 @@
   lists its tips in a different order from the tree given to
   `preprocess_traits()`. Before, two or more joint traits silently got wrong
   values, and a GNN fit used the wrong neighbours. `impute()` was not affected.
+  `multi_impute_trees()` with the default `share_gnn = TRUE` was affected when
+  the trees list their tips in different orders, as the bundled `trees300` does.
+  Rerun those analyses.
 - `multi_obs_aggregation = "soft"` now keeps the class proportions of the other
   binary traits when it fits a categorical trait.
 - For `zi_count` traits, the magnitude is no longer scored at observed zero

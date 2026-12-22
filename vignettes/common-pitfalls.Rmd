@@ -16,46 +16,47 @@ knitr::opts_chunk$set(
 )
 ```
 
-This vignette collects the questions early users most often hit when running
-pigauto on their own data. Each section follows the same template:
+Something in your pigauto result looks wrong, or `impute()` stopped. This page
+covers seven questions that come up when people first run pigauto on their own
+data. Each section starts with what you see, then gives the reason, a quick
+check and a fix that you can run.
 
-- **Symptom**: the surprising output, in user voice.
-- **Why this happens**: the mechanism in 2–3 sentences.
-- **Diagnose**: 1–3 R commands that confirm the pattern.
-- **Fix**: concrete code change with a short explanation.
-- **See also**: links to the relevant help topic, article, or public
-  validation results.
+Sections 4 and 7 need the development build of pigauto
+([how to install it](getting-started.html#install-from-github)).
 
-If you hit something that isn't here and feels surprising, please
-[open an issue](https://github.com/itchyshin/pigauto/issues/new): most
-of the items below were added because real users tripped on them.
+The examples use data that come with pigauto. Run the blocks of a section in
+order, because the fix often reuses objects from the check. We quote some results
+from our own runs with the development build (0.12.0.9000); other versions can
+give slightly different numbers.
 
-<!-- slop-ok: Repeated Symptom/Why/Diagnose/Fix headings support scanning this FAQ. -->
+If your problem is not here, please
+[open an issue on GitHub](https://github.com/itchyshin/pigauto/issues/new).
+Several sections below began as questions from users.
 
 ## 1. "`impute()` stopped because my input is fully observed"
 
-**Symptom.** You call `impute(df, tree)` on a fully-observed dataset and
-it stops before training.
+You call `impute()` on a complete table and get "All matched target cells are
+observed; fitting is not needed".
 
-**Why this happens.** `impute()` fills `NA` cells in rows matched to the
-tree. It stops before fitting only when the entire matched target table has
-no missing cells; one complete column is not enough to trigger the stop if
-another matched target cell is missing. For predictive assessment, hide
-known values before fitting and compare predictions with the held-out truth,
-or use `cross_validate()`.
+### Why it happens
 
-**Diagnose.** Use the complete body-mass column from the bundled data.
+`impute()` fills cells that are `NA`. If the species that match the tree have
+no missing cell in any trait, there is nothing to do, so it stops.
+
+### Check
 
 ```{r section1-diag, eval = FALSE}
 library(pigauto)
 data(avonet300, tree300)
 df <- avonet300["Mass"]
 rownames(df) <- avonet300$Species_Key
-sum(is.na(df))                  # if 0, there's nothing for impute() to do
+colSums(is.na(df))   # all zeros: nothing to fill
 ```
 
-**Fix.** Mask some cells before calling `impute()`, then evaluate
-predictions only on the held-out cells:
+### Fix
+
+If you want to know how well pigauto predicts your data, hide some known
+values, fill them and compare.
 
 ```{r section1-fix, eval = FALSE}
 library(pigauto)
@@ -64,231 +65,224 @@ df <- avonet300["Mass"]
 rownames(df) <- avonet300$Species_Key
 
 set.seed(1L)
-n_hide <- min(30L, sum(!is.na(df$Mass)))
-if (n_hide == 0L) stop("No observed Mass values are available to hide.")
-hide   <- sample(which(!is.na(df$Mass)), n_hide)
+hide <- sample(which(!is.na(df$Mass)), 30L)
 df_obs <- df
-df_obs$Mass[hide] <- NA          # hide up to 30 mass values
+df_obs$Mass[hide] <- NA
 
 result <- impute(df_obs, tree300, seed = 1L, verbose = FALSE)
 
-predicted_g <- result$completed$Mass[hide]
+predicted_g <- completed_data(result)$Mass[hide]
 observed_g <- df$Mass[hide]
 head(data.frame(observed_g, predicted_g))
-mean(abs(predicted_g - observed_g))  # mean absolute error in grams
-sum(result$imputed_mask[, "Mass"])  # number of values hidden above
+exp(median(abs(log(predicted_g / observed_g))))   # typical ratio, either way
 ```
 
-The mean absolute error is the average distance between a prediction and
-its held-out measurement. A single split gives a rough check. If any
-prediction is unavailable, the calculation returns `NA`.
+The typical ratio was 1.4 in our run: half of the predictions were within 1.4
+times the measured mass, up or down. We use a ratio because an error of 20 g is
+trivial for a goose and enormous for a wren. One set of 30 birds gives a rough
+answer; `cross_validate()` hides every value once (see
+[section 4](#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal)).
 
-For your own data with real `NA`s, the mask marks cells targeted for
-imputation; a marked cell can still be `NA` if no prediction was available.
-Extract by trait to preserve mixed column types:
+If your table does have gaps and you want only the filled values, use the mask
+that comes with the result.
 
-```{r, eval=FALSE}
+```{r section1-mask, eval = FALSE}
 mask <- result$imputed_mask
-imputed_values <- lapply(colnames(mask), function(nm) {
-  result$completed[[nm]][mask[, nm]]
+filled <- lapply(colnames(mask), function(nm) {
+  completed_data(result)[[nm]][mask[, nm]]
 })
-names(imputed_values) <- colnames(mask)
+names(filled) <- colnames(mask)
 ```
 
-Check the selected values for remaining `NA`s. To keep only successful fills
-for one trait, add `!is.na(result$completed[[nm]])` to that trait's mask.
-The full-cell prediction in `result$prediction$imputed` is for diagnostics,
-not a replacement for the completed data.
+A cell stays `NA` if pigauto could not predict it, so look for those too.
 
-**See also.** `?impute` ("What gets imputed (read this first)"),
-[issue #67](https://github.com/itchyshin/pigauto/issues/67).
+See also `?impute`, "Common pitfall".
 
 ## 2. "My ordinal trait predicted 100 % majority class"
 
-**Symptom.** You impute an ordinal trait and the prediction is the
-majority class for every species. For example, on `avonet300$Migration`
-(K = 3 ordinal: Resident / Partial / Full), 300/0/0.
+You impute a trait such as migration (Resident, Partial, Full), and every
+species comes back as Resident, or one rare class never appears. A user
+[reported this](https://github.com/itchyshin/pigauto/issues/68) for all 300
+birds in an older version.
 
-**Why this happens.** Two things compound:
+### Why it happens
 
-1. If the whole matched target table has no `NA`s, `impute()` stops before
-   fitting; use `cross_validate()` or mask known values for assessment (see
-   Pitfall 1). A complete `Migration` column alone does not cause the stop.
-2. At default settings (`n_imputations = 1L`, `pool_method = "median"`),
-   a small ordinal trait whose marginal distribution is heavily skewed
-   (AVONET `Migration` is ~78 % Resident / 14 % Partial / 8 % Full at
-   n = 300) can have its calibrated gate snap to a corner that returns
-   the majority class for every species.
+pigauto returns the single most likely class. In these birds, about 78% are
+residents, 11% partial and 12% full migrants. Unless close relatives point
+clearly to another class, Resident is the safest guess, and the rare classes
+lose out. With several draws (`n_imputations` above 1), the default also
+averages the class positions and rounds, which pulls predictions towards the
+middle class.
 
-**Diagnose.**
+### Check
+
+Hide known values and cross-tabulate. Overall accuracy will not show you the
+problem: calling every bird a resident is right 78% of the time.
 
 ```{r section2-diag, eval = FALSE}
 library(pigauto)
 data(avonet300, tree300)
-df <- avonet300; rownames(df) <- df$Species_Key; df$Species_Key <- NULL
-
-table(df$Migration)              # check the marginal distribution
-hide <- sample(which(!is.na(df$Migration)), 30L)
-df$Migration[hide] <- NA
-result <- impute(df, tree300, verbose = FALSE)
-table(result$completed$Migration[hide])
-```
-
-**Fix.** Use `cross_validate()` to assess model-level fit settings on your own
-preprocessed trait table. It does not compare the number of imputations or
-pooling rule. To compare those `impute()` choices, score each result against
-the same prespecified, hidden measurements, as in the example below. First
-prepare the input for the model-level cross-validation check:
-
-```r
-pd <- preprocess_traits(df, tree300)
-cv <- cross_validate(pd, tree300)
-```
-
-For an imbalanced ordinal trait, compare the default with more draws and
-`pool_method = "mode"`. Read each column of the table by measured class.
-A method can score well overall by correctly predicting the common class
-while missing the rare classes.
-
-```{r section2-fix, eval = FALSE}
-library(pigauto)
-data(avonet300, tree300)
-df <- avonet300; rownames(df) <- df$Species_Key; df$Species_Key <- NULL
+df <- avonet300
+rownames(df) <- df$Species_Key
+df$Species_Key <- NULL
 
 set.seed(1L)
-n_hide <- min(30L, sum(!is.na(df$Migration)))
-if (n_hide == 0L) stop("No observed Migration values are available to hide.")
-hide   <- sample(which(!is.na(df$Migration)), n_hide)
+hide <- sample(which(!is.na(df$Migration)), 90L)
 df_obs <- df
 df_obs$Migration[hide] <- NA
 
-# Default settings: prone to majority-class collapse on imbalanced K = 3
-result <- impute(df_obs, tree300, verbose = FALSE)
-table(predicted = result$completed$Migration[hide], measured = df$Migration[hide])
+by_class <- function(result) {
+  table(predicted = completed_data(result)$Migration[hide],
+        measured = df$Migration[hide])
+}
 
-# Candidate for K = 3 ordinal: more draws + mode pooling
-result_mode <- impute(df_obs, tree300, n_imputations = 20L,
-                      pool_method = "mode", verbose = FALSE)
-table(predicted = result_mode$completed$Migration[hide], measured = df$Migration[hide])
+default <- impute(df_obs, tree300, seed = 1L, verbose = FALSE)
+by_class(default)
 ```
 
-**See also.** `?impute` ("Imbalanced K-class traits") and
-[issue #68](https://github.com/itchyshin/pigauto/issues/68). The mode-pooling
-comparison was a three-seed study on an AVONET subset; its result is specific
-to that design.
+Read each column from top to bottom. In our run, 73 of the 90 birds were right,
+and none of the 6 full migrants was. pigauto also warns you about this trait.
+
+### Fix
+
+Try the two alternatives below on the same hidden values, and choose by the
+class you care about.
+
+```{r section2-fix, eval = FALSE}
+# Alternative 1: take the most frequent class over 20 draws
+by_mode <- impute(df_obs, tree300, seed = 1L, n_imputations = 20L,
+                  pool_method = "mode", verbose = FALSE)
+by_class(by_mode)
+
+# Alternative 2: drop the order, which gives you a probability for each class
+df_unordered <- df_obs
+df_unordered$Migration <- factor(df_unordered$Migration, ordered = FALSE)
+unordered <- impute(df_unordered, tree300, seed = 1L, verbose = FALSE)
+by_class(unordered)
+probs <- unordered$prediction$probabilities$Migration
+round(head(probs[rownames(df)[hide], ]), 2)
+```
+
+Here the first alternative changed nothing. The second found 2 of the 6 full
+migrants, but it wrongly called 5 other birds full migrants and missed all 13
+partial migrants (the default found 6). The probabilities tell
+you why: relatives say little about migration in these birds, and no setting
+can add that information. If a rare class matters to your question, report its
+probability instead of the label, or add a trait that predicts it.
+
+In earlier tests, taking the most frequent class helped for migration in a
+larger set of birds and did worse on average for simulated traits with five
+classes, so it is not the default.
+
+See also `?impute`, "Imbalanced K-class traits".
 
 ## 3. "The gate stays closed and the GNN seems to do nothing"
 
-This section applies when you fit with `gnn = TRUE`. With the default
-`gnn = FALSE` no GNN is trained, so `r_cal_gnn` is 0 by construction and
-predictions come from the calibrated baseline.
+You switched on the graph neural network (GNN) with `gnn = TRUE`, and the
+predictions are the same as without it.
 
-**Symptom.** You expected the GNN to improve predictions, but inspecting the
-fitted model shows the calibrated gate is fully or near-fully closed
-(`r_cal_gnn` ≈ 0): the GNN contributes little or nothing to the calibrated
-prediction.
+### Why it happens
 
-**Why this happens.** This is a possible calibration outcome, not by itself
-a sign of high phylogenetic signal. With `safety_floor = FALSE`, the mean
-candidate is absent; with `safety_floor = TRUE`, calibration can also choose
-the grand mean. After training, pigauto compares the baseline and GNN
-predictions on held-out validation cells. When `safety_floor = TRUE`, it also
-compares a grand-mean prediction. These candidates receive nonnegative weights
-that add to one. If adding the GNN does not improve the best available
-combination of the baseline and, when enabled, the grand mean, its weight can
-be `r_cal_gnn = 0`. The grand mean is not a candidate when
-`safety_floor = FALSE`.
-The result depends on the validation data and metric; inspect validation size
-and compare the baseline, GNN, and any mean candidate before interpreting it.
+The network makes its own full prediction for every cell. pigauto then compares
+it with the phylogenetic baseline on measured values it has set aside
+(validation cells), and gives each a weight. The weight of the network is
+called the gate. If the network does not improve those predictions, its weight
+is 0 and you get the baseline (plus a direct covariate effect, if you supplied
+covariates). This protects you from a network that has learned
+noise, and it is a common result. It says nothing by itself about phylogenetic
+signal.
 
-**Diagnose.**
+With the default `gnn = FALSE`, no network is trained and its weight is always
+0.
 
-This diagnostic needs the optional torch runtime. It uses a short
-30-epoch fit to demonstrate where to find the weights. For your own
-analysis, inspect the weights from the fit you plan to use.
+### Check
+
+Look at the weights. This needs Torch, which you install once with
+`torch::install_torch()`. We use only 30 training rounds (epochs) to keep it
+quick; look at your own fit for a real analysis.
+
+The first line runs Torch on the CPU. On a Mac with Apple silicon, Torch can
+otherwise stop with an error about a "command buffer", a "shape mismatch" or
+"non-finite output". That last message suggests a lower learning rate, but try the
+CPU first. Set the option to `"auto"` to let pigauto choose again.
 
 ```{r section3-diag, eval = FALSE}
+options(pigauto.device = "cpu")
 library(pigauto)
 data(avonet300, tree300)
-df <- avonet300; rownames(df) <- df$Species_Key; df$Species_Key <- NULL
+bird_traits <- avonet300[c("Mass", "Wing.Length")]
+rownames(bird_traits) <- avonet300$Species_Key
+
 set.seed(1L)
-hide <- sample(which(!is.na(df$Migration)), 30L)
-df_obs <- df
-df_obs$Migration[hide] <- NA
+df_obs <- bird_traits
+df_obs$Mass[sample(nrow(df_obs), 30L)] <- NA
 fit <- impute(df_obs, tree300, gnn = TRUE, epochs = 30L,
               seed = 1L, verbose = FALSE)$fit
 
 data.frame(
   column = fit$latent_names,
-  phylogeny = as.numeric(fit$r_cal_bm),
+  baseline = as.numeric(fit$r_cal_bm),
   gnn = as.numeric(fit$r_cal_gnn),
   mean = as.numeric(fit$r_cal_mean)
 )
 ```
 
-Each row is one encoded column. A categorical trait can occupy several
-columns. A GNN weight of zero means that column's prediction uses the
-baseline and any mean component selected during calibration.
+There is one row per internal column, and a categorical trait has one column
+per class. A 0 under `gnn` is a closed gate. In our run the network got a weight
+of 0.2 for mass and 0 for wing length. The `mean` column is 0 unless you
+set `safety_floor = TRUE`, which lets pigauto mix in the trait's overall mean.
 
-**Fix.** First treat the closed gate as the calibration result for this
-validation split, not as evidence about signal strength. Compare held-out
-predictions from the baseline and GNN under the same data split; check that
-the validation set is large enough for the comparison. If you suspect the GNN
-should help (for example, you added covariates or expect cross-trait
-structure), also check that those inputs vary and are available:
+### Fix
 
-For the paired comparison, run `cross_validate()` twice on the same prepared
-data, with the same `seeds` value and `gnn = FALSE` and `gnn = TRUE`. This
-reuses the same held-out folds for both fits. The [GNN guide's comparison
-example](gnn-architecture.html#run-and-check-your-own-data) shows the setup,
-code, and how to compare the returned metrics.
+Ask whether the network helps, by scoring both versions on the same hidden
+values. Using the same `seeds` gives both the same folds.
 
-- Check the validation set is not pathologically small (the
-  "small validation set" warning during fitting is a red flag: see
-  `?fit_pigauto` "Calibration at small n").
-- Verify covariates are not all-NA or constant after preprocessing.
-- For ordinal / categorical traits, see Pitfall 2. Mode pooling is a
-  candidate to compare on held-out data, not a guaranteed remedy.
+```{r section3-fix, eval = FALSE}
+pd <- preprocess_traits(bird_traits, tree300)
+cv_baseline <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
+                              gnn = FALSE, verbose = FALSE)
+cv_gnn <- cross_validate(pd, tree300, k = 5L, seeds = 1L, epochs = 50L,
+                         gnn = TRUE, verbose = FALSE)
 
-**See also.** `?fit_pigauto` (`phylo_signal_gate`, "Safety floor") and
-[the validation results](validation-results.html), which report tested
-settings and their limits.
+both <- merge(cv_baseline$summary, cv_gnn$summary,
+              by = c("trait", "type", "metric"),
+              suffixes = c("_baseline", "_gnn"))
+both[both$metric == "rmse",
+     c("trait", "mean_baseline", "sd_baseline", "mean_gnn", "sd_gnn")]
+```
 
-### Repeated observations, seeds and interval widths
+Lower is better. In our run (about 20 seconds), both versions had an error of
+0.40 for mass and 0.43 for wing length. The network is not worth its time for
+these two traits.
 
-With multiple rows per species, the baseline aggregates observations and
-covariates to species level. With `gnn = FALSE`, it cannot use row-specific
-covariate differences to refine predictions within a species. Joint baseline
-routes can omit covariates altogether; check the selected route and warnings.
-The GNN can use row-level covariates, but fitted predictions can vary with the
-seed. Compare several seeds on the same held-out cells to assess stability;
-a fixed seed makes a run repeatable, not necessarily representative.
+If you expect the network to help, for example because you supplied
+environmental covariates, check two things before you give up on it:
 
-For an untransformed continuous trait, a global per-trait conformal score gives
-the same interval width for all rows in a fit. It does not adapt the width to
-how many observations a species has. Transformations and other scoring methods
-can produce a different pattern. Held-out coverage is useful to report, but
-coverage in one dataset does not establish conditional coverage for each species.
-If you need an interval for a regression coefficient, check the
-[multiple imputation requirements](multiple-imputation.html#choose-a-route).
-Keep completed datasets from the conformal and MC-dropout diagnostic
-routes out of pooling.
+- **Enough validation cells.** A warning about a "small validation set" means
+  the gate was chosen from few values and could change with another seed. Raise
+  `missing_frac` or add species.
+- **Covariates that vary.** `sapply(covariates, function(x) length(unique(x)))`
+  should be above 1 for every column.
+
+See also the
+[amphibian CTmax comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax),
+where the network did help, and the
+[full comparison code in the GNN guide](gnn-architecture.html#run-and-check-your-own-data).
 
 ## 4. "How do I know if my dataset has enough phylogenetic signal?"
 
-**Symptom.** You aren't sure whether phylogenetic information is useful for
-your dataset.
+You are not sure whether the tree can tell you anything about your traits.
 
-**Why this matters.** A lambda estimate describes fitted phylogenetic
-structure; it does not determine predictive performance on a new dataset.
-Use held-out evaluation rather than a generic threshold to compare a
-phylogenetic workflow with an appropriate alternative.
+### Why it matters
 
-**Diagnose.** Use [`trait_signal()`](../reference/trait_signal.html) to
-estimate signal from the measured values before imputing. This example
-uses continuous body mass and requires the optional `phylolm` package.
-If your Pigauto install does not export `trait_signal()`, see the
-development install instructions on the [GitHub README](https://github.com/itchyshin/pigauto#installation).
+pigauto borrows from relatives. If relatives do not resemble each other (no
+phylogenetic signal) and the other traits do not help either, the best it can do
+is to predict something close to the mean.
+
+### Check
+
+`trait_signal()` estimates the signal for each trait from the measured values.
+It is new in the development build and needs the `phylolm` package.
 
 ```{r section4-diag, eval = FALSE}
 library(pigauto)
@@ -296,97 +290,230 @@ data(avonet300, tree300)
 bird_mass <- avonet300["Mass"]
 rownames(bird_mass) <- avonet300$Species_Key
 
-signal <- trait_signal(bird_mass, tree300, log_transform = TRUE)
-signal
+trait_signal(bird_mass, tree300, log_transform = TRUE)
 ```
 
-Read `estimate` together with `parameter`, `scale`, and `status`. Here
-the estimate is Pagel’s λ for log body mass. A binary trait uses a
-different model and reports α. See the reference for interpretation.
+For a continuous trait, `estimate` is Pagel's lambda: near 0, relatives are no
+more alike than any two species, and at 1 they are as alike as the tree predicts
+under Brownian motion (a random walk along the branches). Body mass here gives
+0.998. Check that `status` is `ok`. Binary traits get a different measure,
+alpha, which you read the other way round (see the
+[`trait_signal()` reference](../reference/trait_signal.html)).
 
-**Fix.** Use the lambda estimate as a diagnostic, then run
-`cross_validate()` on a preprocessed input and compare candidate workflows
-under the same held-out design. If phylogenetic structure is weak, consider
-whether a non-phylogenetic analysis is more appropriate for your scientific
-question:
+### Fix
 
-```r
-library(pigauto)
-data(avonet300, tree300)
-df <- avonet300; rownames(df) <- df$Species_Key; df$Species_Key <- NULL
+There is no lambda above which prediction is safe, so measure the prediction
+itself. `cross_validate()` hides each value once and reports the error in
+standard deviations of the (transformed) trait. An error of 1 is what you get by
+always predicting the mean.
 
-pd <- preprocess_traits(df, tree300)
-cv <- cross_validate(pd, tree300)
+```{r section4-fix, eval = FALSE}
+pd <- preprocess_traits(bird_mass, tree300)
+cv <- cross_validate(pd, tree300, k = 5L, seeds = 1L, verbose = FALSE)
+cv$summary[cv$summary$metric == "rmse", ]
+
+# The same masses shuffled among species: no signal left
+set.seed(1L)
+shuffled <- bird_mass
+shuffled$Mass <- sample(shuffled$Mass)
+pd_shuffled <- preprocess_traits(shuffled, tree300)
+cv_shuffled <- cross_validate(pd_shuffled, tree300, k = 5L, seeds = 1L,
+                              verbose = FALSE)
+cv_shuffled$summary[cv_shuffled$summary$metric == "rmse", ]
 ```
 
-**See also.** The [trait signal reference](../reference/trait_signal.html)
-and [validation results](validation-results.html) for tested settings and
-limitations. The [historical Pagel’s λ signal-sweep results](https://github.com/itchyshin/pigauto/blob/main/script/bench_signal_sweep.md)
-report one design with 300 species, 30% missingness, and three replicates;
-they do not establish general expected performance.
+In our run the error was 0.51 for the real masses and 1.00 for the shuffled
+ones. If your trait comes out near 1, the tree is not helping. Add a trait or
+covariate that is related to it, or consider leaving those gaps unfilled.
+
+Match the test to your gaps. If whole clades are unmeasured, use
+`holdout = "clade"`, which is much harder because no close relative is left to
+borrow from.
+
+See also the [validation results](validation-results.html), and an
+[older simulation across levels of signal](https://github.com/itchyshin/pigauto/blob/main/script/bench_signal_sweep.md)
+(300 species, 30% missing, three replicates).
 
 ## 5. "Predictions are way bigger than anything I observed"
 
-**Symptom.** A masked log-transformed continuous trait (body mass,
-seed mass, fish weight) predicts a value 50–100× larger than anything
-observed. On AVONET, the canonical case is the cassowary: truth ≈ 35 kg,
-predicted up to ~540 kg.
+A filled body mass, seed mass or count is many times larger than your largest
+measurement. In a test of an older version, a cassowary weighing 35 kg was
+predicted at 538 kg.
 
-**Why this happens.** A single prediction can be far beyond the observed
-range because a modest extrapolation on the transformed latent scale becomes
-large after inverse transformation. Log-transformed continuous traits use
-`exp()`; log1p-transformed count and positive `zi_count` magnitudes use
-`expm1()`. If you generate predictive draws, inspect their quantiles in
-the original units. A few large draws can dominate the mean. See
-[draw methods by build](multiple-imputation.html#draw-methods-by-build)
-for the fitted-model options available with your installation.
+### Why it happens
 
-**Diagnose.**
+pigauto logs traits that are always positive, predicts on the log scale and
+converts back. A modest overshoot on the log scale becomes a very large one in
+grams. It happens most for species at the edge of the data: large, and with few
+close relatives.
 
-Use the masked input `df_obs` and the fitted `result` from the
-[body-mass example](#impute-stopped-because-my-input-is-fully-observed).
-Compare the predicted values with the largest mass that was available
-when fitting.
+### Check
+
+Compare the filled values with the largest measurement. Run the fix in
+[section 1](#impute-stopped-because-my-input-is-fully-observed) first, because we
+use its `df_obs` and `result`.
 
 ```{r section5-diag, eval = FALSE}
-predicted_mass <- result$completed$Mass[result$imputed_mask[, "Mass"]]
-observed_mass <- df_obs$Mass[is.finite(df_obs$Mass)]
-stopifnot(length(observed_mass) > 0L)
-obs_max <- max(observed_mass)
+filled_mass <- completed_data(result)$Mass[result$imputed_mask[, "Mass"]]
+largest_measured <- max(df_obs$Mass, na.rm = TRUE)
 
-c(available = sum(is.finite(predicted_mass)),
-  above_five_times_max = sum(is.finite(predicted_mass) & predicted_mass > 5 * obs_max))
+sort(filled_mass / largest_measured, decreasing = TRUE)[1:5]
 ```
 
-Check how many predictions were available before interpreting the count.
-A non-zero count flags values for inspection.
+A value above 1 is larger than anything you measured, and you have the problem
+described here. In this example the largest value is 0.06, which is a good result.
+If you do see values above 1, first check the units and the species names in your
+table. A few masses in the wrong unit can distort the predictions for their
+relatives.
 
-**Fix.** `clamp_outliers = TRUE` caps post-back-transform
-predictions for log-transformed continuous, count, and `zi_count`
-magnitude traits at `obs_max * clamp_factor` (default 5). This is
-opt-in because a cap changes imputed values and can hide genuinely extreme
-species. Check units and species-name matching first. Assess the prediction
-rule by hiding known values and comparing predictions with their truth. Use a
-cap only when the chosen limit is defensible for the trait and study system,
-and report the selected multiplier.
+### Fix
+
+If the data are right and a prediction is still implausible, you can cap it.
+With `clamp_outliers = TRUE`, no filled value can exceed `clamp_factor` times
+the largest measured value.
 
 ```{r section5-fix, eval = FALSE}
-library(pigauto)
-data(avonet300, tree300)
-df <- avonet300; rownames(df) <- df$Species_Key; df$Species_Key <- NULL
-set.seed(1L)
-n_hide <- min(30L, sum(!is.na(df$Mass)))
-if (n_hide == 0L) stop("No observed Mass values are available to hide.")
-hide <- sample(which(!is.na(df$Mass)), n_hide)
-df_obs <- df
-df_obs$Mass[hide] <- NA
-
-result <- impute(df_obs, tree300,
-                 clamp_outliers = TRUE,
-                 clamp_factor   = 5,
-                 verbose = FALSE)
+capped <- impute(df_obs, tree300, seed = 1L, verbose = FALSE,
+                 clamp_outliers = TRUE, clamp_factor = 2)
+sum(completed_data(capped)$Mass != completed_data(result)$Mass)   # values capped
 ```
 
-**See also.** `?impute` (`clamp_outliers`, `clamp_factor` arguments). The
-Mass diagnosis and clamp comparison were historical analyses on specific
-data and settings; they do not establish a general prediction rule.
+The count is 0 here, because no filled value was more than twice the largest
+measurement. In your own data it tells you how many values the cap changed. The
+factor is 5 unless you set it. The cap covers logged continuous traits, counts
+and zero-inflated counts. It is off by default because it can hide a species that
+really is extreme, so choose a factor you can defend for your organisms and
+report it.
+
+See also `?impute`, `clamp_outliers`.
+
+## 6. "All rows of a species get the same prediction" {#repeated-observations-seeds-and-interval-widths}
+
+You have several measurements per species, taken under different conditions,
+and every gap in a species is filled with the same value.
+
+### Why it happens
+
+The baseline works with one value per species. It averages the rows of a species
+and their covariates, so with the default `gnn = FALSE` it cannot tell a
+measurement at 15 °C from one at 33 °C. Only the network reads covariates row by
+row. pigauto warns you when you supply covariates without it. With two or more
+traits in the table, the baseline usually leaves covariates out completely.
+
+### Check and fix
+
+`ctmax_sim` is a simulated dataset of heat tolerance (CTmax, in °C) with several
+rows per species, each at its own acclimation temperature. We hide 100 values
+and fill them both ways. The second fit needs Torch and took about 20 seconds
+for us. The first two lines run Torch on one CPU thread, so that you can repeat our
+numbers and avoid the Mac errors described in
+[section 3](#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing).
+
+```{r section6-fix, eval = FALSE}
+options(pigauto.device = "cpu")
+torch::torch_set_num_threads(1L)
+library(pigauto)
+data(ctmax_sim, tree300)
+traits <- ctmax_sim[c("species", "CTmax")]
+temperature <- ctmax_sim["acclim_temp"]
+
+set.seed(1L)
+hide <- sample(which(!is.na(traits$CTmax)), 100L)
+measured <- traits$CTmax[hide]
+traits$CTmax[hide] <- NA
+
+without <- impute(traits, tree300, species_col = "species",
+                  covariates = temperature, seed = 1L, verbose = FALSE)
+with_gnn <- impute(traits, tree300, species_col = "species",
+                   covariates = temperature, gnn = TRUE, epochs = 200L,
+                   seed = 1L, verbose = FALSE)
+
+compare <- data.frame(
+  species = traits$species[hide],
+  temperature = temperature$acclim_temp[hide],
+  measured = measured,
+  baseline = completed_data(without)$CTmax[hide],
+  gnn = completed_data(with_gnn)$CTmax[hide]
+)
+compare <- compare[order(compare$species, compare$temperature), ]
+print(compare[compare$species == "Bradypterus_caudatus", ], row.names = FALSE)
+sqrt(colMeans((compare[c("baseline", "gnn")] - compare$measured)^2))
+```
+
+*Bradypterus caudatus* has three hidden rows, at 15.2, 23.8 and 32.7 °C. The
+baseline gave 51.2 °C for all three. The network gave 49.0, 52.1 and 55.8 °C, rising
+with temperature as the measured values do (43.5, 51.6 and 55.0 °C). Over the 100
+hidden rows, the typical error fell from 3.9 to 3.1 °C.
+
+Do not trust one such run. We fitted the network with seeds 1 to 5, on one and on
+four CPU threads. The error was between 2.9 and 3.8 °C, against 3.9 °C for the
+baseline. In 3 of the 10 fits, including seed 1 on four threads, the gate closed
+and there was little gain. On a Mac's graphics processor, one of our fits was
+slightly worse than the baseline (4.05 °C). So fit the network with several seeds and
+compare them on the same hidden rows. A fixed seed helps you to repeat a run, but
+the result can still change with the device and the number of threads.
+
+You may also notice that the intervals of a trait all have the same width (on
+the log scale, for a logged trait). pigauto sets one width per trait from its
+errors on the values it set aside, so a species with ten measurements gets the
+same width as one with two. Read these intervals as an average for the trait. For
+an interval around a regression coefficient, see
+[which imputations can be pooled](multiple-imputation.html#choose-a-route).
+
+## 7. "My yes/no trait came back as 0.16"
+
+You coded a trait as 0 and 1, and the filled values are fractions.
+
+### Why it happens
+
+R stores the column as numbers, so pigauto treats it as a measurement. (If it
+came from a CSV file it is an integer, and pigauto treats it as a count.)
+
+### Check
+
+```{r section7-diag, eval = FALSE}
+library(pigauto)
+data(avonet300, tree300)
+df <- data.frame(
+  mass = avonet300$Mass,
+  herbivore = as.numeric(avonet300$Trophic.Level == "Herbivore"),
+  row.names = avonet300$Species_Key
+)
+# a parrot classed as a herbivore, and a warbler and a swallow that are not
+hide <- c("Vini_ultramarina", "Parula_americana", "Hirundo_albigularis")
+df[hide, "herbivore"] <- NA
+
+check_pigauto(df, tree300)$traits[, c("trait", "type")]
+undeclared <- impute(df, tree300, seed = 1L, verbose = FALSE)
+round(completed_data(undeclared)[hide, "herbivore"], 2)
+```
+
+`type` says `continuous`, and the three filled values are 0.99, 0.16 and 0.02. If
+you see `continuous` or `count` for a yes/no trait, declare it.
+
+### Fix
+
+```{r section7-fix, eval = FALSE}
+result <- impute(df, tree300, trait_types = c(herbivore = "binary"),
+                 seed = 1L, verbose = FALSE)
+completed_data(result)[hide, "herbivore"]                        # 0 or 1
+round(result$prediction$probabilities$herbivore[hide], 2)        # probability of a 1
+```
+
+Now the filled values are 1, 0 and 0, all correct, with probabilities of 0.77, 0.30
+and 0.24. A 0 means that the probability of a 1 is below one half. It does not mean
+"certainly no", so report the probability too.
+
+You need the development build for this. Versions up to 0.12.0 returned 1 and 2
+for a numeric column and stopped for an integer one; there, use
+`factor(herbivore)` instead.
+
+See also [how to declare each trait type](mixed-types.html#declare-each-trait-type).
+
+## Where to go next
+
+- [Impute several types of traits in one table](mixed-types.html).
+- [Plot missing data and uncertainty](visualisation.html), to see which filled
+  values are least certain.
+- [Choose a multiple-imputation workflow](multiple-imputation.html) before you
+  use filled values in a regression.

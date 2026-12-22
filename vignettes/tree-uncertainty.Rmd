@@ -21,201 +21,66 @@ knitr::opts_chunk$set(
 )
 ```
 
-## Scope
+We never know a phylogeny exactly. A Bayesian tree analysis (e.g., in BEAST or
+MrBayes) gives you a *posterior sample*, that is, a set of trees that all remain
+plausible given the data. If you fill gaps in your traits with one of these trees,
+would another tree have given a different answer?
 
-The worked example uses trees bundled with Pigauto. You can run it before downloading or supplying your own trees.
+In this tutorial we fill the same gaps with 50 plausible bird trees and look at how much
+the filled values, and then a regression slope, change. All the data and trees come with
+pigauto. You need pigauto and the package `nlme`, and the main example takes
+one to two minutes.
 
-Use this workflow to answer one question: **do predicted missing trait values
-change across plausible trees?** A posterior tree sample is a set of trees
-sampled to represent uncertainty about the evolutionary relationships among
-species. The worked example compares one predicted value per tree; you can
-request multiple draws within each tree with `m_per_tree`.
+## The two steps
 
-The trees can come from a Bayesian phylogeny analysis. The worked example
-takes those trees as input and fits Classic trait models without MCMC.
-The single-tree REML profile and bootstrap options belong to
-[`multi_impute()`](multiple-imputation.html#draw-methods-by-build). The tree
-workflow currently supports point comparisons and the two diagnostic draw
-methods documented in [`multi_impute_trees()`](../reference/multi_impute_trees.html).
+The work has two steps, and it helps to keep them apart.
 
-Treat the spread across trees as a prediction-sensitivity diagnostic. pigauto
-does not pass these results into regression-fitting or pooling tools. The
-spread tells you how predictions change across trees; it does not measure
-uncertainty in a downstream effect estimate, standard error, confidence
-interval, or p-value. Do not report it as any of those quantities.
+| Step | What you do | What the spread across trees tells you |
+|:--|:--|:--|
+| 1. Impute | Fill the gaps once on each tree, with `multi_impute_trees()` | How much a filled value depends on the tree |
+| 2. Analyse | Refit your model to each completed table, with the *same* tree that filled it | How much your estimate depends on the tree |
 
-These tree comparisons have not been tested as a way to quantify uncertainty
-in downstream effects. The separate [validation results](validation-results.html#inferential-results)
-describe other inferential settings and their limits.
+In step 2, always use the tree that filled the table. Otherwise the filled values
+assume one history and the regression assumes another. pigauto records the tree
+behind each table in `mi$tree_index`.
 
-Use this article if you already have several plausible trees from your
-phylogenetic analysis (for example, from BEAST or MrBayes) and want to see
-whether predictions for missing values change across them. BirdTree.org also
-provides sets of trees.
+Both spreads measure **sensitivity to the tree**. Neither is a standard error or a
+confidence interval, and pigauto does not pool results across trees (see
+[what you can and cannot pool](#what-you-can-and-cannot-pool)).
 
-## Supplying posterior trees
+## Step 1: impute on each tree
 
-pigauto uses the tree or trees you provide. It does not download tree data
-while imputing. For the 100-tree BirdTree sample available through the optional
-`megatrees` package, install `megatrees` and its optional download helper
-`piggyback`, then request the sample explicitly.
+We hide ten body masses that we know, fill them on each of the 50 trees, and ask two
+questions. How far is the average prediction from the truth (prediction error)? And how much
+do the 50 predictions differ from each other (tree sensitivity)?
 
-```{r birdtree-download, eval = FALSE}
-install.packages(c("megatrees", "piggyback"))
-bird_trees <- megatrees::get_tree_bird_n100()
-```
+### Hide some measured values
 
-An uncached request downloads the release asset through `megatrees` and needs
-internet access. For a species-specific sample, use the
-[BirdTree subset tool](https://birdtree.org/subsets/), then read the downloaded
-Newick file with `read_tree()`. The subset tool asks for an email address and
-job ID to check when the request is ready. Cite Jetz et al. (2012) for the tree
-and BirdTree.org when you use its website. Record the `megatrees` version and
-preserve the tree object with your analysis. For a single tree, pass the object
-to `impute()`; pass a posterior sample to `multi_impute_trees()` for the
-prediction-sensitivity workflow described below.
-
-## Prediction-sensitivity workflow
-
-Follow these steps:
-
-1. Check species labels before masking. The example fits each tree separately
-   with `share_gnn = FALSE`, so the tip sets may differ. A tree can include tips
-   without rows in `df`. Species absent from a tree keep their original rows
-   and are skipped for imputation on that tree. The example scores only
-   species present in every tree.
-
-2. Choose measured trait values to test. Save their original values, then
-   temporarily replace those same cells with missing values before imputation.
-   Keep the saved values separate and score predictions only for the cells you
-   deliberately hid.
-3. Run `multi_impute_trees()` with your posterior tree sample. Here,
-   `gnn = FALSE` turns off the optional neural network, so predictions use the
-   phylogeny-based baseline. `m_per_tree = 1` returns one completed dataset per
-   tree. This lets you compare predictions across trees, but it does not measure
-   variation among repeated predictions within one tree. See the
-   [function help](../reference/multi_impute_trees.html) to request multiple
-   draws per tree.
-4. Compare predictions for the hidden cells with their saved measurements.
-   Report prediction error against those known values separately from the
-   spread of predictions across trees.
-
-The two summaries answer different questions:
-
-<figure style="max-width: 46rem; margin: 1.5rem auto;">
-<picture>
-<source media="(max-width: 640px)" srcset="figures/tree-sensitivity-mobile.svg">
-<img src="figures/tree-sensitivity-overview.svg" alt="A two-part diagram compares error against a hidden measurement with the spread of predictions across trees." style="display: block; width: 100%; height: auto;">
-</picture>
-<figcaption>Prediction error compares the average of available tree predictions with the hidden measurement. RMSE means root mean square error; MAE means mean absolute error. Tree sensitivity is the spread across the supplied trees, summarised here by the standard deviation (SD). Neither establishes uncertainty or coverage for downstream effects.</figcaption>
-</figure>
-
-### About the bundled tree example
-
-The bundled `trees300` object contains 50 trees sampled from the 100-tree
-BirdTree collection retrieved by `megatrees::get_tree_bird_n100()` and pruned
-to the 300 AVONET species. That collection includes trees built with either
-the Ericson or Hackett backbone; the original studies are Ericson et al. (2006)
-and Hackett et al. (2008). Jetz et al. (2012) describes the BirdTree
-distributions. Each of the 50 trees is an individual sample from the
-collection. A maximum-clade-credibility tree is one summary of that collection.
-
-The default `gnn = FALSE` fits no network and recomputes the baseline
-across posterior trees. If you explicitly set `gnn = TRUE`,
-`share_gnn = TRUE` (the default) trains one GNN on a reference tree and
-shares it across trees. The returned datasets are for prediction-sensitivity
-checks. Do not use them for downstream inference or pass them to
-`with_imputations()` or `pool_mi()`; those functions reject this diagnostic
-workflow.
-
-The example hides ten measured Mass values and compares predictions only for
-those cells. With `seed = 2026`, all 50 trees contributed a prediction for
-each hidden value in the development build. The RMSE was 61.0 and the MAE
-was 23.1 in the original Mass units. These describe ten selected species.
-One bird, `Gallinula_tenebrosa`, accounts for about 99% of the squared
-prediction error. Its measured mass was 530.1 g and the mean prediction
-was 337.9 g. Its predictions had an across-tree SD of 4.8 g, so the
-difference from the measured value is much larger than the variation
-among trees. For an accuracy assessment, use a
-pre-specified held-out set sized for your question and report how many
-held-out species received predictions. Imputation preserves observed Mass
-values, so unchanged observed values cannot show sensitivity to tree choice.
-
-The two summaries can differ for the same species. For example, one species in
-this run had a large prediction error (about 109 Mass units) and a tree-to-tree
-SD of 85 units. The first number compares the mean prediction with the hidden
-measurement; the second describes how much its predictions varied across the
-50 supplied trees. Neither number measures uncertainty in a downstream
-regression result.
-
-To adapt the example, make a copy of your data and follow these steps. This
-worked example uses one row per species:
-
-1. Start with one row per species. Replace `data(avonet300, trees300)` with
-   code that loads your data and tree list, or remove the line if those objects
-   are already loaded. Change `df <- avonet300` to name your data frame, and
-   replace `trees300` in the later stages with the name of your tree list.
-2. If the species names are in a column, replace both uses of `Species_Key`
-   with your column name. These lines move the species names to row names and
-   remove that ID column from the traits. If species names are already row
-   names, skip those two lines. Data and tree tip sets do not have to be
-   identical. Pigauto aligns rows by species name, not by row order.
-3. This scoring code is for a numeric trait like `Mass`. For another numeric
-   trait, replace every `Mass` reference in Stages 1 and 3 with its column name
-   and update the displayed trait label when interpreting results. Binary and
-   categorical traits need different prediction scores.
-4. Choose measured values to test. The code saves them as `mass_truth` before
-   replacing those cells with `NA`. The example selects 10 values; change
-   `n_test` to the number you want to test, up to the number of observed
-   values for species present in every tree. The code stops if too few values
-   are available.
-   Other missing values stay missing and are not included in the error
-   calculation.
-
-The complete example was run with all 50 bundled trees; it took about 67
-seconds in the recorded environment. Run the stages in order so later stages
-can use the objects created earlier. Your run time will vary with hardware and
-package versions.
-
-### Stage 1: align the species labels and hide measured values
+Species names go into the row names, because pigauto matches rows to tree tips by name.
+We choose only species that occur in every tree.
 
 ```{r canonical-align, eval = FALSE}
 library(pigauto)
 data(avonet300, trees300)
-# Work on a copy; keep the original measurements unchanged.
+
 df <- avonet300
-# Move the species-name column to row names. Skip these two lines if your
-# species names are already the row names of your data frame.
 rownames(df) <- df$Species_Key
 df$Species_Key <- NULL
 
-# Score only species represented in every tree; extra tree-only tips are okay.
-common_species <- Reduce(intersect, lapply(trees300, function(tree) {
-  tree$tip.label
-}))
+# Species that occur in every tree and have a measured mass
+common_species <- Reduce(intersect, lapply(trees300, function(tree) tree$tip.label))
 scoreable_rows <- which(!is.na(df$Mass) & rownames(df) %in% common_species)
-n_test <- 10L
-if (length(scoreable_rows) < n_test) {
-  stop("Choose n_test no larger than the number of observed values for ",
-       "species present in every tree.")
-}
 
+# Save ten masses, then hide them
 set.seed(2026L)
-# Select measured values so predictions can be checked against their truth.
-target_rows <- scoreable_rows[sample.int(length(scoreable_rows), n_test)]
+target_rows <- sample(scoreable_rows, 10)
 mass_truth <- df$Mass[target_rows]
-# Hide only these selected cells. Naturally missing values stay missing and
-# cannot be scored because their true values are unknown.
 df$Mass[target_rows] <- NA_real_
 ```
 
-### Stage 2: predict across the supplied trees
+### Predict them on every tree
 
-Use one completion per tree with GNN disabled to compare point predictions
-across trees. The default method retains the historical name `"mc_dropout"`.
-In this one-completion workflow it returns a deterministic prediction for
-each tree. The [newer single-tree REML draw methods](multiple-imputation.html#draw-methods-by-build)
-are available through `multi_impute()`.
+This makes one completed table per tree. To try it quickly, use `trees300[1:5]`.
 
 ```{r canonical-predict, eval = FALSE}
 mi <- multi_impute_trees(
@@ -224,100 +89,198 @@ mi <- multi_impute_trees(
 )
 ```
 
-### Stage 3: compare predictions with the hidden measurements
+With `gnn = FALSE`, pigauto's optional neural network stays off, and each prediction comes
+from the tree and the other traits. Start with this setting, which needs no extra software.
+`share_gnn = FALSE` fits every tree separately (see
+[the options](#a-neural-network-on-each-tree)). With `m_per_tree = 1L`, each missing mass
+gets one fixed prediction per tree, so any difference in mass between tables comes from the
+trees. (Predicted categories can also change with the random seed.)
+
+R gives 50 or more warnings here, of two kinds. One says that `Migration`, another trait in the
+table, has very uneven classes. The other says "Small validation set", sometimes for
+`Mass`: few values were set aside to calibrate the conformal intervals (a kind of
+prediction interval), which we do not use here. Neither changes the predicted masses below.
+
+### Compare the predictions with the measurements
 
 ```{r canonical-summarise, eval = FALSE}
-mass_by_tree <- vapply(mi$datasets, function(dat) dat$Mass, numeric(nrow(df)))
-heldout_predictions <- mass_by_tree[target_rows, , drop = FALSE]
-finite_predictions <- is.finite(heldout_predictions)
-trees_with_prediction <- rowSums(finite_predictions)
-heldout_predictions[!finite_predictions] <- NA_real_
-mean_prediction <- rowMeans(heldout_predictions, na.rm = TRUE)
-mean_prediction[trees_with_prediction == 0L] <- NA_real_
-prediction_error <- mean_prediction - mass_truth
-tree_sensitivity_sd <- apply(heldout_predictions, 1L, function(x) {
-  x <- x[is.finite(x)]
-  if (length(x) < 2L) NA_real_ else stats::sd(x)
-})
-usable <- is.finite(prediction_error)
-data.frame(
-  species = rownames(df)[target_rows],
-  observed_truth = mass_truth,
-  trees_with_prediction = trees_with_prediction,
-  mean_prediction = mean_prediction,
-  absolute_error = abs(prediction_error),
-  tree_sensitivity_sd = tree_sensitivity_sd
+mass_by_tree <- sapply(mi$datasets, function(dat) dat$Mass[target_rows])
+
+results <- data.frame(
+  species     = rownames(df)[target_rows],
+  measured_g  = mass_truth,
+  predicted_g = rowMeans(mass_by_tree, na.rm = TRUE),
+  sd_g        = apply(mass_by_tree, 1, sd, na.rm = TRUE),
+  n_trees     = rowSums(!is.na(mass_by_tree))
 )
-if (any(usable)) {
-  c(
-    usable_species = sum(usable),
-    excluded_species = sum(!usable),
-    RMSE = sqrt(mean(prediction_error[usable]^2)),
-    MAE = mean(abs(prediction_error[usable]))
-  )
-} else {
-  message("No held-out predictions were available; RMSE and MAE are not computed.")
-}
+results$error_g <- abs(results$predicted_g - results$measured_g)
+print(results, digits = 3)
+
+c(RMSE = sqrt(mean(results$error_g^2, na.rm = TRUE)),
+  MAE  = mean(results$error_g, na.rm = TRUE))
 ```
 
-Read each row as one species whose measured Mass value was temporarily hidden:
+```
+#>                         species measured_g predicted_g   sd_g n_trees error_g
+#> 1    Phoenicurus_erythrogastrus       24.5       26.84 1.5348      50   2.343
+#> 2            Upucerthia_jelskii       40.1       35.33 0.3463      50   4.770
+#> 3        Campethera_cailliautii       41.1       34.88 0.3508      50   6.222
+#> 4           Gallinula_tenebrosa      530.1      337.91 4.7661      50 192.186
+#> 5  Epinecrophylla_leucophthalma        9.4        9.59 0.1466      50   0.187
+#> 6        Thamnophilus_atrinucha       23.6       20.43 0.0417      50   3.174
+#> 7            Zosterops_rotensis       10.0        9.01 0.4096      50   0.992
+#> 8        Stachyris_erythroptera       12.6       16.04 0.1026      50   3.443
+#> 9         Megalaima_pulcherrima       65.4       62.78 0.8086      50   2.619
+#> 10         Scolopax_rosenbergii      205.0      190.07 5.9909      50  14.928
+#>     RMSE      MAE
+#> 61.03682 23.08626
+```
 
-- `observed_truth` is the measured value saved before hiding it.
-- `mean_prediction` is the average prediction across trees that returned a
-  finite value; `trees_with_prediction` tells you how many trees contributed.
-- `absolute_error` is the distance between that average prediction and the
-  saved measurement.
-- `tree_sensitivity_sd` is the spread in predictions across the trees. It is
-  not an estimate of within-tree imputation uncertainty.
+Each row is one bird. `predicted_g` is the average over the trees, `error_g` is its
+distance from the measured mass, and `sd_g` is the standard deviation of the predictions
+across trees.
 
-The final `RMSE` and `MAE` summarize prediction errors for held-out species
-with at least one finite prediction. RMSE gives more weight to large errors;
-MAE is the average absolute error. Neither measures uncertainty in a
-downstream effect estimate.
+Look at the dusky moorhen, *Gallinula tenebrosa*. The 50 trees agree with each other: its
+predictions vary by a standard deviation of only 4.8 g. Yet they are all far off, because
+the bird weighs 530 g and the mean prediction is 338 g. A small spread across trees
+therefore tells you that the tree does not matter much here. It does not tell you that
+the prediction is good.
 
-These tree-level spreads do not show whether tree topology alone explains
-differences between fits. Use `m_per_tree > 1` to request repeated draws
-within each tree. `mi$tree_index` identifies the tree that produced each
-dataset, so group by this field when summarising repeated draws; do not count
-each draw as a separate tree. The draws' spread depends on `draws_method` and
-its sampling assumptions. Treat it as a method-dependent diagnostic. Its use
-as a posterior uncertainty interval has not been validated. In the optional
-conformal route, the fallback for continuous, count, ordinal and proportion
-traits depends on the package version. CRAN 0.11.1 uses the original-scale
-prediction uncertainty when a finite conformal score is unavailable. The
-development version uses latent-scale draws and converts them back to the
-original units. See `?multi_impute_trees` for your installed version. These
-illustrative values, not results
-from `trees300`, show how the summary treats different amounts of available
-predictions:
+The two summary errors are in grams. RMSE (61.0) gives large misses more weight than MAE,
+the mean absolute error (23.1), and here the moorhen causes about 99% of the squared
+error. Ten birds are enough to show the method. To judge accuracy on your own data, decide
+beforehand which values to hide, and hide more of them.
 
-- If predictions are `1.2`, `1.6`, and missing, two trees contribute. The mean
-  is `1.4` and the across-tree SD is about `0.28`.
-- If only `0.8` is available, one tree contributes. The mean is `0.8`; the SD
-  is not estimated because there is only one value.
-- If all three predictions are missing, no mean or SD is available. That
-  species is excluded from the error summaries.
+If a species is missing from a tree, `n_trees` drops below 50 and the summaries use the
+trees that remain.
 
-## When the optional GNN is shared
+The diagram sums up the two measures.
 
-Use separate fits for trees with different stored tip orders in Pigauto
-0.11.1 and in development builds before the shared-reference tip alignment
-fix. In those builds, the shared-reference path can associate predictions
-with the wrong species even when every tree contains the same species.
-Set `share_gnn = FALSE`, as in the example above.
+<figure style="max-width: 46rem; margin: 1.5rem auto;">
+<picture>
+<source media="(max-width: 640px)" srcset="figures/tree-sensitivity-mobile.svg">
+<img src="figures/tree-sensitivity-overview.svg" alt="Diagram with three boxes. Prediction error compares the average prediction over trees with the hidden measurement, using RMSE or MAE. Tree sensitivity is the spread of the predictions for one hidden value over trees, using the standard deviation. The third box notes that neither estimates the uncertainty of a downstream model effect." style="display: block; width: 100%; height: auto;">
+</picture>
+<figcaption>The same predictions give two summaries: how wrong they are (prediction error) and how much they depend on the tree (tree sensitivity).</figcaption>
+</figure>
 
-With `gnn = TRUE, share_gnn = TRUE`, one set of GNN parameters is shared
-across trees, while the baseline is recalculated for each tree and enters
-each tree's blended prediction. A zero neural weight removes the GNN
-contribution only; other prediction components, such as a mean baseline or
-direct covariate term when enabled, may remain. When the neural weight is
-partly open, the shared GNN component and tree-specific baseline both
-contribute. See `?multi_impute_trees` under "Share-GNN (tree-sharing) mode"
-for details on how the shared fit is reused across trees.
+## Step 2: refit your analysis on the same tree
 
-Use `share_gnn = FALSE` to fit a separate network on each tree. Try two
-trees and a short training run first to check the inputs and runtime.
-This optional example requires the torch runtime.
+Now we ask the question you probably care about: does the slope of wing length on body
+mass depend on the tree? For each completed table, we pick the tree that filled it and use
+that tree in the regression.
+
+```{r refit-same-tree, eval = FALSE}
+slope_by_tree <- sapply(seq_along(mi$datasets), function(i) {
+  dat <- mi$datasets[[i]]
+  dat$species <- rownames(dat)
+  same_tree <- trees300[[mi$tree_index[i]]]
+  fit <- nlme::gls(
+    log(Wing.Length) ~ log(Mass), data = dat, method = "ML",
+    correlation = ape::corPagel(0.9, phy = same_tree, form = ~species)
+  )
+  coef(fit)[["log(Mass)"]]
+})
+
+range(slope_by_tree)
+sd(slope_by_tree)
+```
+
+`corPagel()` estimates Pagel's lambda, a number that says how strongly relatives resemble
+each other: 0 means not at all, and 1 means as much as Brownian motion (random change along
+the branches) predicts. The 0.9 is only the starting value.
+
+The slopes ran from **0.354 to 0.362**, with a standard deviation of **0.002**. For
+comparison, the standard error of the slope on any one tree was about 0.010 (add
+`print(summary(fit))` inside the function to see it). Our
+conclusion about scaling would be the same on any of these trees. Report such
+a result as a range, for example "the slope was between 0.354 and 0.362 across 50 trees".
+
+Look at the single values as well as the range. When we used pure Brownian motion
+(`ape::corBrownian(phy = same_tree, form = ~species)`) in place of `corPagel()`, 49 slopes
+lay between 0.32 and 0.36, but one was -0.15. In that tree, two *Eumyias* flycatchers sit on
+branches of almost zero length, and Brownian motion then expects them to be nearly
+identical. The slope was the same with no missing values, so the imputation was not to
+blame. With `corPagel()`, which does not fix lambda at 1, the problem went away.
+
+## What you can and cannot pool
+
+This workflow is a prediction-sensitivity diagnostic. The spread across trees
+does not measure uncertainty in a downstream effect estimate. The completed tables show how
+much the tree matters. Do not use them for downstream inference (e.g., a pooled standard
+error or a P value), and do not pass them to `pool_mi()`.
+
+Do not combine these fits with Rubin's rules. `with_imputations()` and `pool_mi()` both
+refuse the result of `multi_impute_trees()`. If you keep the fits from your own loop,
+`pool_mi()` cannot tell where the fits came from: it warns you and pools them anyway.
+Leave them unpooled.
+
+The reason is that each table above holds one fixed prediction per gap. The filled values vary
+with the tree, but not with what we do not know about each missing value on a given tree, so
+a pooled standard error could be too small. We have not tested any downstream standard error or
+interval from this workflow.
+
+| Your question | Use | Can you pool? |
+|:--|:--|:--|
+| How much does a filled value or a slope depend on the tree? | `multi_impute_trees()`, then a range across trees | No |
+| How uncertain is a slope, given missing values and one tree? | `multi_impute()` with posterior draws | Yes, for [eligible analyses](multiple-imputation.html#choose-a-route), and still experimental |
+| How uncertain is a slope, given missing values and many trees? | Not available in this build | No |
+
+Nakagawa and de Villemereuil (2019) explain how Rubin's rules can combine results over trees
+in general. pigauto does not yet provide the draws within each tree that the last row needs.
+Until then, you can report two results side by side: the pooled slope and interval from
+`multi_impute()` on your best tree, and the range of slopes across trees from step 2. Say that the
+first covers the missing values only and the second the choice of tree only.
+
+## Use your own trees and data
+
+Supply a list of trees (class `multiPhylo` or a plain list of `phylo` objects) and at least
+two of them. Then change four things in the code above.
+
+1. Load your table and trees in place of `avonet300` and `trees300`.
+2. Move your species column into the row names. The row order does not matter.
+3. Replace `Mass` with your numeric trait. Categories need a different score, such as the
+   proportion of correct classes.
+4. Choose how many measured values to hide.
+
+With `share_gnn = FALSE`, the trees may have different species. A tree may contain species that
+are not in your table. A species that is not in a tree keeps its original row, gaps
+included, in that tree's table.
+
+### Where to find bird trees
+
+You can request a sample for your species with the
+[BirdTree subset tool](https://birdtree.org/subsets/), which asks for an email address, and
+then read the downloaded file with `read_tree()`. Alternatively, the `megatrees` package
+downloads a sample of 100 bird trees.
+
+```{r birdtree-download, eval = FALSE}
+install.packages(c("megatrees", "piggyback"))
+bird_trees <- megatrees::get_tree_bird_n100()
+```
+
+Cite Jetz et al. (2012) for the trees, and BirdTree.org if you use the website. Save the trees
+with your analysis and note the version of `megatrees`.
+
+The bundled `trees300` holds 50 trees from this set of 100, cut down to the 300 species in
+`avonet300`. Of these, 28 use the backbone of Ericson et al. (2006) and 22 that of Hackett et al. (2008).
+
+## Options
+
+### Several tables per tree
+
+`m_per_tree` asks for more than one table per tree, and `draws_method` sets how they differ:
+`"mc_dropout"` (the default) or `"conformal"`. Both add random noise to the
+predictions. Use them to look at variation within a tree, but not for inference. Group the
+tables by `mi$tree_index`, so that five tables from one tree do not count as five trees. The
+[`multi_impute_trees()` reference](../reference/multi_impute_trees.html) describes both
+methods.
+
+### A neural network on each tree
+
+The optional graph neural network (`gnn = TRUE`) needs extra software
+(run `torch::install_torch()` once; see [how the network works](gnn-architecture.html)). You can fit it separately on each tree, which
+takes longer, or fit it once and share it.
 
 ```{r opt_out, eval = FALSE}
 separate_fits <- multi_impute_trees(
@@ -327,33 +290,23 @@ separate_fits <- multi_impute_trees(
 length(separate_fits$datasets)
 ```
 
-The result contains two completed tables. Expect a warning that two
-completions give an unstable summary of tree sensitivity. For a performance comparison,
-choose a training budget on held-out data and compare the two sharing
-settings on the same trees and gaps.
+This short run only checks that everything works. It returns two tables, and warns that two
+are too few to describe sensitivity.
 
-## What tree-to-tree spread does not tell you
+With `share_gnn = TRUE` (the default), pigauto trains one network on a reference tree and
+reuses it, while the part of the prediction that comes from the phylogeny is computed again for
+each tree. All trees then need the same species.
 
-The spread across trees does not tell you how uncertain a later statistical
-result is. It is not a standard error or confidence interval for a regression
-effect, variance component, correlation, predicted species effect (BLUP or
-conditional mode), or latent loading. Applying Rubin's rules to these completed
-datasets does not establish valid uncertainty for those results. Assessing bias
-or confidence-interval coverage in a downstream workflow requires tests on
-simulated data with known answers.
+**Set `share_gnn = FALSE` in release 0.12.0 and earlier, even with the network off.** In those
+versions the shared route could give predictions to the wrong species when the trees
+listed their tips in different orders, as the bundled trees do. This development build matches
+species by name on both routes.
 
-Across 44 registered downstream-inference results, none met the support
-criteria: 12 failed and 32 were too imprecise to classify. Some complete-data
-controls also failed. These results describe the tested settings; they do not
-show that every future analysis will fail.
+## Where to go next
 
-The separate tree checks compared predictions with trait values held out of
-fitting, using root mean square error (RMSE). They did not test bias or
-whether confidence intervals for downstream effects achieved their stated
-coverage. See the [validation results](validation-results.html#inferential-results)
-for the tested regimes and their limits.
-Do not use the spread to claim that a downstream analysis accounts reliably
-for tree uncertainty.
+- [Carry missing-data uncertainty into a regression](multiple-imputation.html) on a single tree.
+- [Read how pigauto performed in simulations](validation-results.html).
+- [Plot missing data and uncertainty](visualisation.html).
 
 ## References
 
@@ -365,3 +318,6 @@ for tree uncertainty.
   doi:10.1126/science.1157704.
 - Jetz W et al. (2012). The global diversity of birds in space and
   time. *Nature* 491:444-448. doi:10.1038/nature11631.
+- Nakagawa S, de Villemereuil P (2019). A general method for simultaneously
+  accounting for phylogenetic and species sampling uncertainty via Rubin's
+  rules in comparative analysis. *Systematic Biology* 68(4):632-641.

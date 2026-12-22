@@ -7,26 +7,33 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-How would you fill in a missing body-mass measurement for a bird using
-measurements from other species and a phylogenetic tree? Try it with the
-bird data and tree bundled with pigauto.
+How would you fill in a missing body mass for a bird, using measurements
+from other species and a phylogenetic tree? In this tutorial we hide one
+known body mass, fill it in, and compare the two values. By the end you
+will be able to check your own trait table, fill its gaps and read the
+interval around a filled value.
+
+You need R, pigauto and basic familiarity with data frames. The bird data and the tree come with the package, and each fit
+here takes seconds.
 
 ## Install pigauto
 
-Use Pigauto 0.11.1 or later. Install or update the package in R,
-then check the installed version.
+This page works with pigauto 0.11.1 or later. Install the package from CRAN,
+then check which version you have.
 
 ```{r install, eval=FALSE, purl=FALSE}
 install.packages("pigauto")
 packageVersion("pigauto")
 ```
 
-<details>
-<summary id="install-from-github">Install the development build from GitHub</summary>
+### Development build from GitHub {#install-from-github}
 
-Use the development build if a tutorial calls for it or CRAN offers a
-version older than 0.11.1. A source install needs the build tools for
-your operating system.
+The [mixed-type tutorial](mixed-types.html), the
+[common problems page](common-pitfalls.html) and the
+[visualisation page](visualisation.html) also use features that so far exist
+only in the development build (0.12.0.9000 or later). Install it from GitHub if
+you plan to follow them, or if CRAN gives you a version older than 0.11.1. You
+need the build tools for your operating system (e.g., Rtools on Windows).
 
 ```r
 install.packages("pak")
@@ -34,15 +41,12 @@ pak::pak("itchyshin/pigauto")
 packageVersion("pigauto")
 ```
 
-</details>
-
-This example uses the default phylogenetic baseline. It runs without setting
-up the separate Torch runtime used by the optional neural network.
-
 ## Prepare one trait
 
-The table has one row per species. Keep only body mass (`Mass`, in grams).
-Use the species names as row names so pigauto can match them to the tree.
+Our table has one row per species and one column, body mass in grams
+(`Mass`). The row names are the species names, spelled as they are on the
+tree, so that pigauto can match the two. We save one measured value and
+then hide it.
 
 ```{r prepare}
 library(pigauto)
@@ -51,58 +55,75 @@ data(avonet300, tree300)
 traits <- avonet300["Mass"]
 rownames(traits) <- avonet300$Species_Key
 
-# Save one measured value so we can compare it with the imputed value.
-target <- which(!is.na(traits$Mass))[1]
+bird <- "Nothoprocta_pentlandii"
+target <- which(rownames(traits) == bird)
 measured_mass <- traits$Mass[target]
 traits$Mass[target] <- NA_real_
 
 head(traits, 3)
 ```
 
+The hidden species is the Andean tinamou, a ground bird from South America.
+
 ## Check the inputs
 
-`check_pigauto()` reports whether pigauto can match the species to the tree
-and whether there are missing values to fill. Read its output before fitting.
+`check_pigauto()` tells you whether the species names match the tree and how
+many values are missing. Run it before every new analysis.
 
 ```{r check}
-check <- check_pigauto(traits, tree300)
-print(check)
+check_pigauto(traits, tree300)
 ```
 
-If all matched values are observed, there is nothing to fill. If the check
-reports input errors, address them before calling `impute()`.
+Look for `ready` in the first line and for the number of matched species.
+If names do not match, the report says how many. Correct them before you go
+on.
 
 ## Fill the missing value
 
-`impute()` uses observed body masses and relationships in the tree to estimate
-the missing value. `completed_data()` returns the filled-in table.
+`impute()` estimates the missing mass from the masses of the other species,
+giving more weight to close relatives. This works when relatives resemble
+each other, which is called phylogenetic signal. `completed_data()` returns
+your table with the gap filled.
 
 ```{r impute}
 result <- impute(traits, tree300, gnn = FALSE, seed = 42L, verbose = FALSE)
 completed <- completed_data(result)
 
 data.frame(
-  species = rownames(traits)[target],
+  species = bird,
   measured_g = measured_mass,
   imputed_g = completed$Mass[target]
 )
 ```
 
-The bar shows a nominal 95% conformal prediction interval for the missing
-mass. Its coverage depends on how well the held-out values used for calibration
-represent the gaps you want to fill. For uncertainty in a regression
-coefficient, see the [multiple imputation guide](multiple-imputation.html#impute).
-The measured mass is the value we hid from the model. The axis uses
-logarithmic spacing so both ends of the interval are visible in grams.
-The optional plotting code uses `ggplot2`.
+The imputed mass is `r round(completed$Mass[target] / measured_mass, 1)`
+times the measured one. The reason is biological: the tinamou's two closest
+relatives in this table are a 773 g tinamou (*Eudromia formosa*) and a
+23 kg rhea (*Rhea americana*), so the tree points to a bird heavier than
+ours.
 
-```{r compare-mass, echo=FALSE, fig.width=6, fig.height=2.4, fig.alt="Measured and imputed bird body mass in grams, with a 95 percent prediction interval for the imputed value."}
+## Read the prediction interval
+
+One number hides how unsure the prediction is, so we also ask for a 95%
+prediction interval.
+
+```{r interval}
 prediction <- result$prediction
 interval <- data.frame(
-  lower_g = prediction$conformal_lower[target, "Mass"],
-  upper_g = prediction$conformal_upper[target, "Mass"],
-  value = "Imputed"
+  value = "Imputed",
+  lower_g = prediction$conformal_lower[bird, "Mass"],
+  upper_g = prediction$conformal_upper[bird, "Mass"]
 )
+interval
+```
+
+This is a conformal interval: pigauto sets some measured values aside,
+predicts them, and uses the size of those errors to set the width. If your
+gaps resemble the values set aside, about 95% of such intervals should
+contain the true value on average. They can do worse in one particular clade,
+or when gaps are concentrated in certain kinds of species.
+
+```{r compare-mass, echo=FALSE, fig.width=6, fig.height=2.6, fig.alt=paste0("Two labelled rows on a log scale of body mass in grams. The measured mass, ", round(measured_mass), " g, is a triangle. The imputed mass, ", round(completed$Mass[target]), " g, is a circle with a 95 percent interval from ", round(interval$lower_g), " to ", round(interval$upper_g), " g. The measured mass is ", if (measured_mass >= interval$lower_g && measured_mass <= interval$upper_g) "inside" else "outside", " that interval.")}
 comparison <- data.frame(
   mass_g = c(measured_mass, completed$Mass[target]),
   value = c("Measured", "Imputed")
@@ -114,59 +135,55 @@ ggplot2::ggplot(comparison, ggplot2::aes(mass_g, value)) +
     ggplot2::aes(y = value, xmin = lower_g, xmax = upper_g),
     inherit.aes = FALSE, orientation = "y", width = 0.18
   ) +
-  ggplot2::geom_point(size = 3, colour = "#236859") +
+  ggplot2::geom_point(ggplot2::aes(shape = value), size = 3,
+                      colour = "#236859", show.legend = FALSE) +
+  ggplot2::geom_text(ggplot2::aes(label = paste(round(mass_g), "g")),
+                     vjust = -1.1, size = 4.5) +
   ggplot2::scale_x_log10() +
   ggplot2::labs(x = "Body mass (g, log scale)", y = NULL) +
   ggplot2::theme_minimal(base_size = 15)
 ```
 
-The interval extends from **`r round(interval$lower_g)` to
-`r format(round(interval$upper_g), big.mark = ",")` g** in this example.
+The interval runs from **`r round(interval$lower_g)` to
+`r format(round(interval$upper_g), big.mark = ",")` g**, and the measured
+mass falls `r if (measured_mass >= interval$lower_g && measured_mass <= interval$upper_g) "inside" else "outside"`
+it. It is a wide interval: from the tree and body mass alone, we can say little
+more than "neither a wren nor an ostrich". Other traits can narrow this down.
+In the [mixed-type tutorial](mixed-types.html), we predict the same bird again
+with its wing length included.
 
-The hidden measurement falls inside this interval. That is one check of
-the workflow. To estimate coverage, count how often the intervals contain
-known values across repeated holdouts. See the
-[validation examples](validation-results.html).
+One hidden value shows how the workflow runs. To learn how accurate it is for
+your data, hide many known values. The
+[validation results](validation-results.html) show how we did this.
 
 <details>
 <summary>R code for the body-mass plot</summary>
+
+The plot uses `ggplot2`, which is installed with pigauto.
 
 ```{r show-plot-code, ref.label="compare-mass", eval=FALSE, echo=TRUE, purl=FALSE}
 ```
 
 </details>
 
-## Next steps
+## Use your own data
 
-For your own table, put one species per row, use the tree’s tip labels as
-row names, and mark missing measurements with `NA`. If you have several
-measurements for some species, keep a species column instead and pass
-`species_col = "species"` to `check_pigauto()` and `impute()`. Run
-`check_pigauto()` before fitting. If no names match, compare the row names
-with the tree’s tip labels and correct the identifiers first.
-
-If a species is in your tree but absent from the trait table, add a row
-with its tip label and missing trait values to request predictions for it.
-The completed table follows the rows you supplied.
-
-<details>
-<summary>Read and save your own trait table</summary>
-
-Replace the file names with your CSV and Newick files. The CSV should
-have a `species` column with one row per species, plus the numeric
-trait columns you want to impute.
+Your table needs one row per species, the tree's tip labels as species names,
+and `NA` for each missing measurement. In the code below, replace the file
+names with your CSV and Newick files. The CSV needs a `species` column.
 
 ```{r own-files, eval=FALSE}
 my_traits <- read_traits("traits.csv", species_col = "species")
-my_tree <- ape::read.tree("tree.nwk")
-setdiff(rownames(my_traits), my_tree$tip.label)
-check_pigauto(my_traits, my_tree)
+my_tree <- read_tree("tree.nwk")
+check <- check_pigauto(my_traits, my_tree)
+check
+check$species$data_only$names
 ```
 
-An empty mismatch list means every CSV species is present on the tree.
-Once the input check passes and reports gaps, fill them and save the
-completed table with species IDs. Choose a new output filename to avoid
-overwriting an existing file.
+The last line lists species that are in the CSV but not on the tree. If it is
+empty, every species matches. The tree needs branch lengths, but it does not have
+to be rooted or fully resolved, and the check tells you if something is wrong. Once the check says `ready`, fill the gaps and save the table under a
+new file name.
 
 ```{r save-own-files, eval=FALSE}
 my_result <- impute(my_traits, my_tree, seed = 42L)
@@ -175,8 +192,29 @@ write.csv(data.frame(species = rownames(my_completed), my_completed),
           "completed-traits.csv", row.names = FALSE)
 ```
 
-</details>
+Four things to know before you start:
 
-- [Use repeated measurements per species](gnn-architecture.html#run-and-check-your-own-data).
-- [Impute several types of traits](mixed-types.html).
-- [Choose a multiple-imputation workflow](multiple-imputation.html) or [visualise your results](visualisation.html).
+- **Traits already on a log scale.** By default, pigauto logs every continuous
+  trait whose values are all positive. If you have logged your traits yourself,
+  set `log_transform = FALSE`.
+- **Traits coded 0/1.** pigauto treats a 0/1 column as a number unless you
+  declare it. See [how to declare trait types](mixed-types.html#declare-each-trait-type).
+- **Several rows per species.** Keep the species column, read the file with
+  `read.csv()`, and pass `species_col = "species"` to `check_pigauto()` and
+  `impute()`.
+- **Species without any data.** Add a row with the tip label and `NA` for every
+  trait. pigauto fills only the rows you supply.
+
+We set `gnn = FALSE`, which is also the default. It leaves out an optional neural
+network that needs one more download (`torch::install_torch()`). You do not need
+it for a first analysis.
+
+## Where to go next
+
+- [Impute several types of traits in one table](mixed-types.html), such as
+  counts, categories and proportions.
+- [Fix common problems](common-pitfalls.html) when a result looks wrong.
+- [Plot missing data and uncertainty](visualisation.html).
+- [Choose a multiple-imputation workflow](multiple-imputation.html) before you
+  use filled values in a regression. A single completed table treats guesses as
+  if they were measurements.

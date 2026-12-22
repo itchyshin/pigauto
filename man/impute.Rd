@@ -543,7 +543,7 @@ assessment. To exercise imputation, supply a real missing target cell.
 (\code{n_imputations = 1L}, \code{pool_method = "median"}), a
 small ordinal / categorical trait whose marginal distribution is
 heavily skewed (e.g. AVONET \code{Migration} is about 78 percent Resident,
-14 percent Partial, and 8 percent Full at n=300) can have its calibrated gate
+11 percent Partial, and 12 percent Full at n=300) can have its calibrated gate
 collapse onto a corner that predicts the majority class
 everywhere. Compare candidate settings, including
 \code{pool_method = "mode"}, with \code{cross_validate()} on the

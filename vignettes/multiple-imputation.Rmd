@@ -15,420 +15,71 @@ knitr::opts_chunk$set(
 )
 ```
 
-How much do missing measurements matter for the result you want to report?
-Choose the example that answers your question.
-
-- [A missing measurement](#predict-one-missing-bird-body-mass).
-  Draw plausible values for one bird's body mass and summarize their range.
-- [A regression coefficient](#impute).
-  Fit the same model to each completed dataset, then combine the coefficient
-  estimates and their uncertainties with Rubin's rules where the method
-  and analysis are eligible.
-
-The Classic posterior examples were checked with Pigauto 0.11.1.
-Follow [Getting Started](getting-started.html#install-pigauto) to install
-Pigauto. Copy the examples into R to run the sampler.
-
-On CRAN, GitHub 0.12.0 and the main development build, both functions use Classic by default. The Sparse Joint development branch also keeps Classic as its default engine. There, `draws_method = "auto"` selects Classic REML profile for an eligible design and stops and asks for an explicit method only for an ineligible one.
-
-- **One completed table.** `impute(traits, tree)` fills gaps and returns
-  prediction summaries where supported.
-- **Several completed tables.** `multi_impute(traits, tree)` uses
-  `draws_method = "auto"`. On the regular Classic release this selects
-  posterior MCMC for eligible continuous data. On the Sparse Joint
-  development branch, see [Draw methods by build](#draw-methods-by-build)
-  for when automatic Classic REML profile is available.
-
-[Check which build has each draw method](#draw-methods-by-build) before
-choosing a workflow for a large tree or trying experimental REML draws.
-
-<details id="pooling-validation">
-<summary>What has been validated for pooled inference?</summary>
-
-The posterior route accepts a limited set of analyses. None of the 44
-registered inferential rows established support under the tested criteria.
-Twelve failed and 32 were too imprecise to classify. These rows include
-complete-data controls. Among the eight posterior slope regimes, five
-failed and three were too imprecise to classify. Check the
-[registered inferential results](validation-results.html#inferential-results)
-before choosing a workflow for your analysis.
-
-</details>
-
-## `impute()` or `multi_impute()`?
-
-Use `impute()` for one filled-in table and prediction intervals where
-available. A conformal interval from that fit describes uncertainty about
-one missing measurement.
-
-Use an eligible multiple-imputation model to carry missing-data
-uncertainty into a regression or other analysis. Classic’s posterior route
-cannot generate
-posterior draws for missing binary, categorical, or other non-continuous
-traits.
-
-This applies whether the gaps are in a predictor or in the outcome. Put the
-outcome and the other analysis variables in the imputation model, fit the same
-model to each completed table, and combine the fits with `pool_mi()`, where the
-draw method and your study design are eligible. The posterior route needs
-continuous traits, one row per species, no covariates, and a linear analysis
-model that uses only the imputed traits. See [Choose a route](#choose-a-route).
-
-Review the [registered validation](#pooling-validation) before relying on a pooled estimate.
-
-## What to score
-
-A point prediction and a draw answer different questions. To assess point
-prediction, hide known values before fitting and compare `pooled_point` with
-the held-out truth using an appropriate metric, such as RMSE or correlation
-for continuous traits. A single completed dataset also contains draw-to-draw
-variation, so its point error combines prediction error and that variation.
-Use `pooled_point` to evaluate the model’s point prediction. For uncertainty, assess the predictive distribution using coverage and
-width or a proper distributional score on held-out values. For downstream
-inference, assess the estimand and its interval across replicated datasets;
-point accuracy alone cannot establish valid inference.
-
-A single `impute()` completion is useful for point prediction but treating its
-filled values as observed in a subsequent analysis ignores imputation
-uncertainty and can also change estimates. The posterior route provides
-`pooled_point` by decoding the mean latent draw, and `se` from decoded
-retained posterior predictive draws. `posterior$cell_interval` gives per-cell intervals and medians from those draws;
-these summaries need not be calculated from only the `m` returned datasets.
-The posterior parameters are in `posterior$params`. Model assumptions and
-convergence remain relevant, and software eligibility does not establish
-inferential validity.
-
-## Predict one missing bird body mass
-
-How much does wing length tell us about a bird's missing body mass? The
-bundled AVONET data and phylogeny contain 300 species. Hide the measured
-mass of *Nothoprocta pentlandii* and keep its 148.2 mm wing length observed.
-
-```{r bird-mass-prepare}
-library(pigauto)
-data(avonet300, tree300)
-
-bird_traits <- avonet300[c("Mass", "Wing.Length")]
-rownames(bird_traits) <- avonet300$Species_Key
-
-bird <- "Nothoprocta_pentlandii"
-bird_row <- match(bird, rownames(bird_traits))
-measured_g <- bird_traits$Mass[bird_row]
-bird_traits$Mass[bird_row] <- NA_real_
-bird_traits[bird_row, , drop = FALSE]
-```
-
-Fit the two traits together so the posterior model can use the recorded
-wing length when drawing the missing mass. The model uses log mass and
-log wing length. This call runs four sampler chains and can take several
-minutes. Check sampler convergence before reading the results. If the
-check stops, inspect `bird_mi$posterior$diagnostics` before using the draws.
-
-```{r bird-mass-fit}
-bird_mi <- multi_impute(
-  bird_traits, tree300, m = 500L, draws_method = "posterior",
-  log_transform = TRUE, seed = 42L
-)
-stopifnot(isTRUE(bird_mi$posterior$converged))
-```
-
-Read the point prediction from `pooled_point`, the predictive standard
-deviation from `se`, and the 95% predictive interval from `cell_interval`.
-
-```{r bird-mass-summary}
-cell_intervals <- bird_mi$posterior$cell_interval
-mass_interval <- cell_intervals[
-  cell_intervals$row == bird_row & cell_intervals$trait == "Mass", ]
-data.frame(
-  measured_g = measured_g,
-  point_g = bird_mi$pooled_point$Mass[bird_row],
-  predictive_sd_g = bird_mi$se[bird_row, "Mass"],
-  lower_g = mass_interval$lower,
-  upper_g = mass_interval$upper
-)
-```
-
-The hidden measurement was **300.7 g**. Running the same package archive
-with the same seed gave a point estimate of **286.7 g** on macOS and
-**286.6 g** on Linux. Predictive SDs were **194.9 g** and **205.2 g**, respectively. The corresponding 95% intervals were **102.6 to
-861.9 g** and **90.7 to 893.3 g**. The sampler passed its diagnostics on
-both platforms. Individual draws and interval endpoints can change across
-platforms even with the same seed.
-
-The point estimate is the back-transformed mean on the log scale. The SD and interval describe variation in grams
-across all retained draws.
-
-Take the same cell from each completed table to see the 500 returned
-draws. The orange line
-marks the hidden measurement, and the outer ticks bracket the full histogram.
-
-```{r bird-mass-draws}
-mass_draws_g <- vapply(
-  bird_mi$datasets, function(completed) completed$Mass[bird_row], numeric(1)
-)
-mass_hist <- hist(mass_draws_g, breaks = 25, plot = FALSE)
-mass_ticks <- pretty(range(mass_hist$breaks, measured_g), n = 5)
-plot(mass_hist, xlim = range(mass_ticks), xaxt = "n",
-     col = "lightblue", border = "white",
-     main = "Predictive draws for Nothoprocta pentlandii",
-     xlab = "Body mass (g)", ylab = "Number of draws")
-axis(1, at = mass_ticks, labels = format(mass_ticks, big.mark = ",", trim = TRUE))
-abline(v = measured_g, col = "#9a3412", lwd = 4)
-```
-
-![Histogram of 500 predictive draws for bird body mass. An orange line marks the hidden measurement of 300.7 grams.](figures/bird-mass-predictive-draws.png)
-
-[Open the full-size body-mass histogram](figures/bird-mass-predictive-draws.png).
-
-To compare with the mass-only fit, rerun the fit and summaries with
-`bird_traits["Mass"]` as the input. At the same commit its interval was
-56.6 to 14,184.2 g. An earlier run of the mass-only fit returned a draw of
-130.8 kg.
-
-### Does wing length help across birds?
-
-We repeated the comparison for all 300 species at Pigauto commit
-`1b6dc3ff`. Each pair withheld only one species' mass. The two-trait fit
-kept wing length available for all birds, including the held-out bird.
-All 600 fits passed the sampler's convergence checks.
-The [original comparison and verification notes](https://github.com/itchyshin/pigauto/pull/322)
-record the run and review.
-
-| Measure | Mass only | Mass and wing length |
-|:--|--:|--:|
-| Median 95% interval width | 131.0 g | 44.8 g |
-| Measured masses inside the interval | 285/300 | 285/300 |
-| Point prediction RMSE | 1,634.6 g | 1,127.3 g |
-| Largest predictive draw | 212.4 kg | 40.4 kg |
-| Draws above 100 kg | 4 | 0 |
-| Birds with any draw above ten times their measured mass | 165 | 4 |
-
-Wing length narrowed the interval for 286 birds, with a median paired
-reduction of 66%. Overall coverage stayed at 95%. The joint model covered
-10 birds that the mass-only model missed and missed 10 birds that the
-mass-only model covered. Point RMSE fell by 31%, with the largest birds
-accounting for most of the squared error.
-
-Wing length still left large errors for some birds. The held-out greater
-rhea (*Rhea americana*) weighed 23 kg. With wing length, its point estimate
-was 5.6 kg and its 95% interval ended at 17.7 kg. Its largest draw was
-40.4 kg. This comparison describes the 300 bundled species with wing
-length observed for every target bird. It measures prediction of missing
-mass and does not evaluate downstream regression inference.
-
-This example uses a joint phylogenetic model. To see when the optional
-graph neural network improves point prediction over the phylogenetic
-baseline, see the [amphibian CTmax comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax).
-
-## Which imputations can be pooled
-
-### Choose a route
-
-- **You want to fit a downstream model to several completed datasets.** If
-  continuous traits are missing, the posterior route may be eligible only
-  with one row per species, no covariates, and an analysis meeting the
-  conditions below. Its inferential validity has not been established.
-- **One continuous predictor is missing, while the outcome and other model
-  variables are complete.** If missingness is at random (MAR), see the
-  separate experimental [`multi_impute_analysis()` route
-  documentation](../reference/multi_impute_analysis.html). Its eligibility
-  rules differ from those for posterior draws.
-- **You want to explore spread around point predictions.** Use the fitted
-  model’s predictive summaries, or see [draw methods by build](#draw-methods-by-build)
-  for joint draws from REML on the development branch. The older diagnostic
-  options are described there for readers maintaining existing scripts.
-
-The registered validation did not establish reliable downstream inference
-for either route in the tested settings. These are different workflows with
-different requirements.
-
-### Draw methods by build
-
-Check your installed build with `packageVersion("pigauto")` and
-`?multi_impute`. The two Sparse Joint builds have different capabilities.
-
-- **Classic in GitHub 0.12.0 and this site's development Reference.**
-  `"auto"` selects posterior MCMC for eligible continuous inputs.
-  For CRAN 0.11.1 fallback behavior, see [Older scripts](#older-scripts).
-- **[Downloadable Sparse Joint prerelease](large-tree-imputation.html).**
-  With `engine = "sparse_joint"`, `"auto"` selects posterior MCMC. Use
-  `"posterior"` explicitly to follow the archive's sampler refresh example.
-- **[Sparse Joint development branch](https://github.com/itchyshin/pigauto/tree/codex/sparse-joint-preview).**
-  With the default Classic engine, `draws_method = "auto"` selects REML
-  profile when you set `log_transform = FALSE` and supply a complete
-  continuous predictor and a continuous response with up to 30% missing.
-  Use one row per tip and omit GNN, covariates, and extra fitting controls.
-  It uses 200 completions by default and requires at least 200
-  when you supply `m`. These draws are for prediction. Other designs
-  require an explicit draw method. Use `"posterior"` to opt into MCMC.
-
-Use `draws_method = "posterior"` explicitly to follow the Classic examples
-on this page. Check convergence and the analysis requirements before
-using posterior draws for pooling.
-
-The development branch offers three REML methods you can request
-explicitly. For these calls, choose `engine = "classic"` or
-`engine = "sparse_joint"` explicitly. The Classic
-experiments require two continuous traits, one fully observed and one
-incomplete, on the original scale. Sparse Joint supports additional
-designs that vary by method. Check the branch's installed help for the
-input requirements.
-
-On that branch, `impute()` provides one completed table with point
-predictions and predictive SDs where available. To draw several completed
-tables, choose a method in `multi_impute()`. With a compatible analytic
-REML result from `impute()`, you can pass it as `fit` to
-`multi_impute(fit = fit, draws_method = "reml_profile", m = 100L)`.
-For example, use two continuous traits on their original scale, one fully
-observed and one incomplete, with one row per tree tip.
-This profile example is for prediction. To select target species at draw time,
-pass the traits, tree, engine and `targets` directly to `multi_impute()`.
-When reusing a fit, supply only `fit`, `draws_method`, `m`, `seed`, and
-`verbose`. The downloadable prerelease does not support this call.
-
-- **`"fit_once"`.** Draw missing values jointly using one fitted model.
-  Use these draws for prediction diagnostics.
-- **`"reml_profile"`.** Vary phylogenetic signal and trait covariance
-  using the REML profile and an observed-information approximation.
-  Use these draws for prediction.
-- **`"reml_bootstrap"`.** Refit the model to simulated data, then draw
-  missing values conditional on the original measurements. Sparse Joint
-  allows experimental pooling for eligible continuous-only analyses.
-  Check coverage for your analysis separately.
-
-`draws_method = "posterior"` fits a Bayesian multivariate phylogenetic mixed
-model and samples each completed dataset from the posterior predictive
-distribution of the missing cells. It currently requires:
-
-- continuous traits only,
-- one row per species (no `species_col`),
-- no `covariates`,
-- at least one missing cell and at least two observed values for each trait.
-
-For the documented downstream route, the model must be linear in the imputed
-traits on the scale used for imputation, and it must use only those traits.
-For example, do not add an external covariate, a squared trait, or an
-interaction. `with_imputations()` runs your fitting function on each completed
-dataset and returns the fits. `pool_mi()` combines fixed-effect estimates and
-their uncertainty across successful fits. Neither function checks whether the
-model formula meets these conditions. Passing the software checks does not
-establish that the analysis meets them or that its inference is validated.
-
-### Evidence and limits
-
-These results come from separate simulation campaigns and answer related,
-distinct questions. The earlier campaign estimates coverage under its listed
-conditions. The later registered campaign applies prespecified support
-criteria across a broader, frozen set of scenarios. Read each result within
-its own scope; for the current inferential evidence, see the
-[registered results](validation-results.html#inferential-results).
-
-**Later rerun of the earlier simulation campaign.** With pigauto's
-separation prior, continuous traits, 30% missing completely at random, 200
-datasets per condition, n = 100 to 1000, Pagel's lambda 0.3 to 1, and trait
-correlation 0 or 0.5, Rubin-pooled downstream PGLS slopes and phylogenetic
-correlations had 95% interval coverage from 0.925 to 0.975 across the tested
-conditions. At lambda = 1 and trait correlation = 0.5, pigauto slope coverage
-was 0.955, 0.940, and 0.965 at n = 100, 300, and 1000. At n = 100, pigauto's
-slope bias relative to the complete-data estimate was about -0.037; the
-matched frequentist multiple-imputation comparator had bias about -0.021.
-These results describe this simulation, not general calibration.
-
-**Later registered validation.** Across 44 tested inferential rows, none was
-supported: 12 failed and 32 were indeterminate. This includes complete-data
-controls and is limited to the frozen simulation settings. Within those
-results, five of eight posterior slope regimes failed and three were
-indeterminate, with empirical 95% coverage from 86.2% to 95.2%. See the
-[registered inferential results](validation-results.html#inferential-results)
-for scope and criteria.
-
-**Sampler details.** The current separation prior uses half-Cauchy priors for
-residual standard deviations, scaled to the observed latent traits, and an
-LKJ(1) prior for the full residual-correlation matrix. Before applying the
-numerical cutoff, the LKJ(1) prior does not give each pairwise correlation a
-uniform distribution when there are more than two traits. For numerical
-stability, the sampler gives zero prior density if the smallest eigenvalue of
-the residual covariance matrix, standardized by observed latent-trait
-standard deviations, is below 0.000001. In plain language, on this
-standardized scale, variance along every unit-length direction must be at
-least 0.000001. This cutoff narrows the prior support. Before pigauto 0.11.0.9002,
-the
-sampler used an inverse-Wishart residual prior. In the earlier campaign, that
-legacy prior attenuated the relationship between correlated traits at lambda
-near 1 (coverage 0.75 at n = 1000). It remains selectable only when
-reproducing that analysis: set
-`posterior_control = list(residual_prior = "iw")`. New posterior fits use the
-separation prior described above by default.
-
-As a separate, experimental option, `multi_impute_analysis()` declares the
-substantive analysis model and supports one incomplete double-precision
-continuous covariate under missing at random (MAR); the outcome and all other
-analysis variables must be fully observed. Current supported models are a
-Gaussian `lm`, binomial-logit `glm`, or Gaussian `lmer` with one random
-intercept. Validity also depends on a correctly specified conditional
-imputation model. For the binomial-logit `glm` (SMCFCS) and Gaussian `lmer`
-(`jomo`) routes, inspect the engine's convergence diagnostics yourself:
-pigauto captures engine warnings and stops if either route emits them, but it
-does not calculate or certify sampler convergence. The Gaussian `lm` route
-uses a separate Bayesian Normal-regression sampler. This route does not use
-pigauto's phylogenetic baseline or GNN and does not propagate posterior-tree
-uncertainty. See the [documented conditions for
-`multi_impute_analysis()`](../reference/multi_impute_analysis.html). This
-experimental route does not validate the posterior-draw route described
-above.
-
-## Which SE or interval do you need?
-
-There are two different targets. For a missing trait value, eligible posterior
-imputation returns `mi$se` (posterior predictive SD) and
-`mi$posterior$cell_interval` (posterior predictive quantiles). These describe
-uncertainty in that missing value; they are not SEs or confidence intervals
-for a regression coefficient. Do not divide the predictive SD by `sqrt(m)`:
-more imputations reduce Monte Carlo error, not the uncertainty in the missing
-measurement.
-
-For a downstream fixed-effect coefficient, fit the same analysis to every
-eligible completed dataset using `with_imputations()`, then use `pool_mi()`.
-Its `std.error`, `conf.low`, and `conf.high` combine the within-analysis
-sampling variance with the between-imputation variance. Conformal prediction
-bounds do not enter this calculation. Correct pooling still requires a
-suitable imputation model and analysis; the validation limits above apply.
-
-### Repeated observations within species
-
-With repeated records, a species-level predictive SD does not measure
-uncertainty in an individual record. In CRAN 0.11.1, the numeric
-`prediction$se` and `prediction$se_latent` fields can contain species-level
-values repeated across rows. In the development build documented in this
-site’s Reference, those numeric entries and the model-based
-`evaluation$coverage_95` are `NA` for repeated records. Binary and categorical
-probability-based uncertainty scores are retained.
-
-The Classic posterior sampler does not support repeated observations or
-user covariates. If an older script returned diagnostic draws for these
-inputs, see [Older scripts](#older-scripts). Use a model for record-level
-uncertainty when you need to analyse the completed data.
-
-For inference on record-level data, use a model that represents the
-observation hierarchy, covariates, and phylogenetic dependence required by
-your analysis. If missing traits are outcomes only, a suitable model can
-often be fitted to the observed outcomes under an ignorable missingness
-assumption, with predictions for missing records drawn afterwards. Missing
-predictors require a compatible joint model or a suitable multilevel MI
-method. Each completed dataset must retain within-species variation as
-well as uncertainty in species effects and model parameters. Simply adding
-independent noise around species means is insufficient.
-
-`multi_impute_analysis(model = "lmer")` is an existing **non-phylogenetic**
-option only for its narrow contract: one incomplete continuous predictor,
-fully observed outcome and other variables, and an additive Gaussian model
-with one random intercept. It is not a general replacement for a
-multivariate phylogenetic model of the six incomplete traits in issue #315.
+You want to fit a regression, but some species lack a measurement. If you fill
+each gap with one predicted value and carry on, the model treats a guess as a
+measurement, and your standard errors come out too small.
+
+Multiple imputation deals with this in three steps: (1) make several completed
+tables, each with a different plausible value in every gap; (2) fit the same
+model to each table; and (3) combine the estimates with Rubin's rules, which add
+the variation among tables to the usual standard error. In this tutorial we do
+all three for a phylogenetic regression of wing length on body mass in 300
+birds.
+
+You need a trait table, a matching tree, and pigauto
+([installation instructions](getting-started.html#install-pigauto)). If you only
+want one filled table, use `impute()` and read
+[Getting started](getting-started.html) instead.
+
+## Which imputations can be pooled {#choose-a-route}
+
+To combine results in this way, each filled value must be a draw from the
+*posterior*, that is, the range of values that remain plausible given your data,
+the tree and the model. In pigauto you ask for these with
+`multi_impute(draws_method = "posterior")`.
+
+If all your traits are continuous, you have one row per species, and your model is a
+straight-line regression on those traits, you can probably carry on. Pool your fits only
+if all of the following hold.
+
+- Every trait in the table is continuous. pigauto reads a numeric 0/1 column as
+  continuous unless you declare it (e.g., `trait_types = c(migratory = "binary")`),
+  so check your yes/no columns: this route would fill them with decimals. The
+  opposite happens to whole numbers stored as integers, which are read as counts;
+  declare those as `"continuous"`.
+- There is one row per species, with no `species_col` and no `covariates`. You can
+  add a complete continuous covariate as another trait column.
+- Each trait has at least two measured values, and the table has at least one gap.
+- Your analysis uses only traits that were in the imputed table, including the
+  outcome, and it is linear in them on the scale used for imputation. Squared
+  terms, interactions and variables added later fall outside this route.
+
+pigauto stops with a reason if your table has a trait that it knows is not
+continuous, repeated rows, covariates, or too few values. It cannot check the last
+condition, because it never sees your formula. The rules are the same whether the
+gaps are in a predictor or in the outcome.
+
+::: {#pooling-validation}
+
+**How far can you trust a pooled result?** We do not know yet, so treat it as
+experimental. In our main simulation test of slopes from posterior draws, none of the
+eight settings met our criteria for support: five failed and three were too imprecise to
+call. The 95% intervals contained the true slope in 86.2% to 95.2% of data sets. In four
+of the eight settings the regression failed even with no missing values, so imputation is
+not the only cause (see the [full inferential results](validation-results.html#inferential-results)).
+Before you publish a pooled slope, [check that you recover a slope you
+know](#check-a-known-slope).
+
+:::
 
 ## Create the completed datasets {#impute}
 
-The bundled AVONET300 data are complete for the four continuous traits, so
-we delete some values to have something to impute.
+The bundled bird data have no gaps in these four traits, so we delete 60 body
+masses and 45 wing lengths. Then we ask for 20 completed tables.
+
+This model takes about ten minutes to fit. For a quick try, use two traits,
+`traits[c("Mass", "Wing.Length")]`, which took under two minutes on a desktop computer.
+Asking for fewer tables does not save time, because all of them come from the same fit.
 
 ```{r impute}
 library(pigauto)
@@ -447,77 +98,52 @@ mi <- multi_impute(traits, tree300, m = 20L,
 mi
 ```
 
-With the default sampler settings, one sampler run for a simulated
-four-trait dataset of 300 species took about ten minutes on one core (median
-616 s, Totoro server). That run produces all `m` completed datasets; the time
-is not ten minutes for each dataset. Fits that need automatic chain extensions
-take longer. Check
-convergence before using the draws: `mi$posterior$diagnostics`
-holds split R-hat and bulk effective sample size for the monitored covariance
-and lambda parameters. `multi_impute()` warns if the chains have not converged
-after its automatic extensions. If the convergence flag is `FALSE` or
-unavailable, stop before
-interpreting or pooling these draws. Inspect the reported diagnostics and the
-sampler controls in the [`multi_impute()` reference](../reference/multi_impute.html),
-then refit and check again. Passing the sampler's convergence rule does not
-establish calibrated downstream inference.
+All traits here are positive, so pigauto logs them before fitting and converts the
+filled values back to grams and millimetres. If your columns are already logged, set
+`log_transform = FALSE`; otherwise they are logged twice.
+
+The four traits share one model, so a bird's measured wing length helps to fill its
+missing mass. The model is fitted by simulation (Markov chain Monte Carlo, MCMC), which
+is why it is slow: the median was 616 s on one core of a Linux server for simulated data
+with 300 species and four traits. A `seed` makes the run repeatable and leaves the random
+numbers in the rest of your session unchanged.
+
+### Check that the sampler converged
+
+pigauto runs the simulation four times from different starting points. Each run is
+called a *chain*, and if the chains agree, they have probably settled on the same answer.
+Print `mi` and look for a line like this one, which comes from the
+[single-bird example](#predict-one-missing-bird-body-mass) below.
+
+```
+#>   Converged: yes (max R-hat 1.008, needs < 1.05; min bulk ESS 454, needs > 400)
+```
+
+You can also get the details for each parameter.
 
 ```{r diagnostics}
 mi$posterior$diagnostics
 attr(mi$posterior$diagnostics, "converged")
 ```
 
-`mi$datasets` is a list of `m` completed data frames with species as row
-names. Observed values are unchanged in every dataset; only the missing
-cells differ.
+R-hat compares the chains with each other and should be close to 1. The effective
+sample size (`ess_bulk`) says how many independent draws the chains are worth. pigauto
+asks for R-hat below 1.05 and an effective sample size above 400, and runs the chains
+for longer if they fall short. If the answer is still not `TRUE`, stop here. Fit again with
+longer chains, e.g., `posterior_control = list(n_iter = 20000L)`; the default is 5,000
+(see the [`multi_impute()` reference](../reference/multi_impute.html)).
 
-## Fit and pool
+`mi$datasets` now holds 20 completed tables. The measured values are the same in all of
+them; only the gaps differ.
 
-First [create the completed datasets and check convergence](#impute).
-The code below uses the resulting `mi` object.
+## Fit and pool {#fit-and-pool}
 
-`with_imputations()` applies a model-fitting function to every completed
-dataset and attaches a workflow tag so pigauto can distinguish known
-imputation routes. The tag does not check your model formula or independently
-verify where the data came from. By default, a failed model fit is recorded
-and reported while fitting continues; `pool_mi()` drops failed fits. Check the
-failed dataset indices and the number of fits left before interpreting pooled
-results. At least two successful fits are required. `pool_mi()` combines the
-fixed-effect estimates with Rubin's rules (Rubin 1987; Barnard and Rubin 1999)
-and returns one row per coefficient with the pooled estimate, standard error,
-degrees of freedom, confidence interval and the fraction of missing
-information (`fmi`).
-
-`drmTMB` and `gllvmTMB` are optional model packages, not pigauto dependencies.
-Install either separately before running its example: use
-`install.packages("drmTMB")` for the location-scale model, or
-`remotes::install_github("itchyshin/gllvmTMB")` for the latent-variable model.
-Other external model packages used below also need to be installed separately.
-
-The examples below show how to fit each model and extract its fixed
-effects. Read the [validation limits](#pooling-validation) before using
-these examples for inference. The documented software route is limited to analyses linear
-in the imputed continuous traits on the scale where they were imputed,
-using variables among those traits. Check which traits `log_transform`
-transformed before fitting `log(...)`. The joined diet variable,
-distributional model, and latent-model structure in later examples are
-compatibility demonstrations only. They are outside the documented posterior
-inference eligibility conditions as well as the tested slope scenarios. Do
-not treat those examples as supported downstream inference workflows.
-
-
-The regression examples ask how wing length scales with body mass. The
-latent-variable example is separate: it demonstrates pooling trait means
-from a joint multivariate model.
-
-### Phylogenetic regression (nlme)
-
-By default, `multi_impute()` logs each continuous trait whose observed values
-are all positive, then returns completed data on the original scale. In this
-example, the `log(...)` formula uses the scale on which those traits were
-imputed. If your input columns already contain logged values, set
-`log_transform = FALSE` and use those columns directly in the model, for
-example `Wing.Length ~ Mass`; wrapping them in `log()` would log them again.
+How does wing length scale with body mass? `with_imputations()` fits your model to
+every completed table, and `pool_mi()` combines the fits. The regression below uses
+the tree through `nlme`. We write `log()` in the formula because pigauto filled the
+gaps on the log scale. `corBrownian()` assumes that traits evolved by Brownian motion; the
+[tree tutorial](tree-uncertainty.html#step-2-refit-your-analysis-on-the-same-tree)
+shows a case where `corPagel()` is safer.
 
 ```{r gls}
 fits <- with_imputations(mi, function(d) {
@@ -531,14 +157,16 @@ slope <- pooled[pooled$term == "log(Mass)", ]
 slope[c("estimate", "std.error", "conf.low", "conf.high")]
 ```
 
-In one run of this example, the pooled slope of log wing length on log body
-mass was **0.357**, with a standard error of **0.010** and a nominal 95%
-interval of **0.338 to 0.377**. The figure shows a separate run. Each green
-point shows one completed table's slope. The orange point and line show the
-pooled estimate and its interval. Follow the [validation limits](#pooling-validation)
-before using this workflow to draw a biological conclusion.
+In one run, the pooled slope (`estimate`) was **0.357**, with a standard error of
+**0.010** and a 95% interval of **0.338 to 0.377**. With only the two traits of the quick
+try, we got 0.353, 0.012 and 0.329 to 0.377. Both traits are logged, so a bird twice as heavy
+has wings about 28% longer (2^0.357^ = 1.28).
 
-![Slope estimates from 20 completed tables. The pooled slope and its uncertainty interval appear on a separate bottom row.](figures/bird-mass-pooled-slope.png)
+The figure comes from another four-trait run, so its values differ slightly. It shows why we need
+more than one table: the slope moves from table to table, and the pooled interval
+includes that movement.
+
+![Dot plot of the slope in each of 20 completed tables, one row per table. The slopes range from about 0.343 to 0.370. The pooled slope has its own row, labelled Pooled, below the tables. It is about 0.360, with an interval from about 0.338 to 0.382.](figures/bird-mass-pooled-slope.png){width=100%}
 
 [Open the full-size pooled slope plot](figures/bird-mass-pooled-slope.png).
 
@@ -570,18 +198,225 @@ ggplot2::ggplot(slopes, ggplot2::aes(estimate, completion)) +
 
 </details>
 
-### Compatibility example: mixed models (lme4 and glmmTMB)
+The full table from `pool_mi()` also has `fmi`, the fraction of information about each
+coefficient that was lost to the gaps. Near 0, the gaps hardly mattered. If it is above
+0.5, printing the result of `pool_mi()` suggests more tables. If a model fails on some tables,
+`with_imputations()` tells you which, and `pool_mi()` leaves them out. Find out why
+before you read the result, because the tables that failed may not be random ones.
 
-Install the optional packages with `install.packages(c("lme4", "glmmTMB"))`
-to run both fits.
+How many tables are enough? The default is 100. Choose `m` so that the pooled estimate
+and its standard error hardly change when you raise it.
 
-These examples add a diet effect after imputation. Diet is not part of the
-posterior imputation model, so these fits are outside its documented
-downstream-inference conditions.
+### Which SE or interval do you need?
 
-Variables that were not imputed can be joined to each completed dataset
-inside the fitting function. Here diet category (`Trophic.Level`) becomes a
-random intercept.
+pigauto reports several kinds of uncertainty. Pick the row that matches your question.
+
+| What are you unsure about? | Where to look | What it is |
+|:--|:--|:--|
+| A regression coefficient | `std.error`, `conf.low` and `conf.high` from `pool_mi()` | Pooled standard error and confidence interval |
+| One missing measurement, from posterior draws | `mi$se` and `mi$posterior$cell_interval` | Standard deviation of the draws, and their 95% interval |
+| One missing measurement, from `impute()` | `conformal_lower` and `conformal_upper` in the `prediction` part of its result | Conformal interval, set by the errors on measured values hidden during the fit |
+
+The last two describe a single missing value and do not enter the pooling. Do not divide
+`mi$se` by the square root of `m`: more tables describe the same uncertainty more
+precisely, but a missing bird stays just as unknown.
+
+## Choose a draw method {#draw-methods-by-build}
+
+Write `draws_method = "posterior"` in your script. It works in every build of pigauto,
+and only posterior draws are meant for pooling.
+
+| `draws_method` | How the gaps are filled | Use it to |
+|:--|:--|:--|
+| `"posterior"` | Draws from a Bayesian phylogenetic model, fitted by MCMC | Predict missing values, and pool if the [conditions](#choose-a-route) hold |
+| `"conformal"` | Random noise around each prediction, sized by errors on hidden values | Look at predictions only |
+| `"mc_dropout"` | Random noise around each prediction, sized by the baseline standard deviation | Look at predictions only |
+
+The default, `"auto"`, uses posterior draws in release 0.12.0 and in this development
+build, or stops and says why it cannot. In other builds it can give draws that you
+cannot pool, which is why we name the method.
+
+<details>
+<summary>Other builds: release 0.11.1 and the two Sparse Joint previews</summary>
+
+What `"auto"` does depends on the build.
+
+| Build | How to recognise it | What `"auto"` does |
+|:--|:--|:--|
+| Release 0.12.0 and this development build | `packageVersion("pigauto")` is 0.12.0 or later | Uses posterior draws, or stops and says why it cannot |
+| Release 0.11.1 | `packageVersion("pigauto")` is 0.11.1 | Uses posterior draws, or switches to conformal draws with a message |
+| Sparse Joint prerelease (download) | Version 0.11.2.9001, and the check below gives `FALSE` | Uses posterior draws, or stops and says why it cannot |
+| Sparse Joint preview (pinned source) | Version 0.11.2.9001, and the check below gives `TRUE` | Uses `"reml_profile"` for a suitable pair of traits, and otherwise stops and asks you to choose |
+
+The two previews report the same version number, and this check tells them apart. On
+every other build, `FALSE` is the normal answer.
+
+```{r which-build}
+"auto" %in% eval(formals(pigauto::impute)$engine)
+```
+
+In a Sparse Joint preview a binary trait may stay in the table when you pool, but only
+if it has no gaps. The preview does not stop you if it has gaps, so check this yourself.
+
+The pinned source has three more methods. They estimate the *phylogenetic signal* (how
+strongly related species resemble each other) by restricted maximum likelihood (REML)
+and need no MCMC. Use them to look at predictions only.
+
+| `draws_method` | How the gaps are filled |
+|:--|:--|
+| `"fit_once"` | Joint draws from one fitted model |
+| `"reml_profile"` | Joint draws that also vary the phylogenetic signal and the trait covariance |
+| `"reml_bootstrap"` | Joint draws after refitting the model to simulated data |
+
+- Name the engine in each call: `engine = "classic"` or `engine = "sparse_joint"`.
+- Classic needs exactly two continuous traits on their original scale
+  (`log_transform = FALSE`), one of them complete, and one row per species. Sparse Joint
+  accepts more designs, and these differ by method; see `?multi_impute` in that build.
+- `"auto"` picks `"reml_profile"` only for the default Classic engine, two continuous
+  traits, `log_transform = FALSE`, one row for every tip of the tree, and gaps in one
+  trait only, in at most 30% of species. It makes 200 tables, and stops if you ask for
+  fewer.
+- You can reuse a REML fit from `impute()`:
+  `multi_impute(fit = fit, draws_method = "reml_profile", m = 100L)`. With `fit`, you
+  may add only `draws_method`, `m`, `seed` and `verbose`.
+- The preview lets you try pooling `"reml_bootstrap"` draws from Sparse Joint
+  when all traits are continuous. Treat that as an experiment, and use posterior draws
+  for an analysis.
+
+The [large-tree tutorial](large-tree-imputation.html) explains how to install the
+previews.
+
+</details>
+
+## Predict one missing bird body mass {#predict-one-missing-bird-body-mass}
+
+Posterior draws also answer a simpler question: what could one missing value be? The
+Andean tinamou (*Nothoprocta pentlandii*) weighs 300.7 g in the bundled data. We hide
+that value and keep the bird's wing length, 148.2 mm.
+
+```{r bird-mass-prepare}
+library(pigauto)
+data(avonet300, tree300)
+
+bird_traits <- avonet300[c("Mass", "Wing.Length")]
+rownames(bird_traits) <- avonet300$Species_Key
+
+bird <- "Nothoprocta_pentlandii"
+bird_row <- match(bird, rownames(bird_traits))
+measured_g <- bird_traits$Mass[bird_row]
+bird_traits$Mass[bird_row] <- NA_real_
+bird_traits[bird_row, , drop = FALSE]
+```
+
+We fit both traits together, so that wing length can inform mass. This took under
+two minutes on a desktop computer.
+
+```{r bird-mass-fit}
+bird_mi <- multi_impute(
+  bird_traits, tree300, m = 500L, draws_method = "posterior",
+  log_transform = TRUE, seed = 42L
+)
+stopifnot(isTRUE(bird_mi$posterior$converged))
+```
+
+Now read the prediction for this bird.
+
+```{r bird-mass-summary}
+cell_intervals <- bird_mi$posterior$cell_interval
+mass_interval <- cell_intervals[
+  cell_intervals$row == bird_row & cell_intervals$trait == "Mass", ]
+data.frame(
+  measured_g = measured_g,
+  point_g = bird_mi$pooled_point$Mass[bird_row],
+  predictive_sd_g = bird_mi$se[bird_row, "Mass"],
+  lower_g = mass_interval$lower,
+  upper_g = mass_interval$upper
+)
+```
+
+```
+#>   measured_g  point_g predictive_sd_g  lower_g  upper_g
+#> 1      300.7 286.6849        194.9022 102.6229 861.9484
+```
+
+The prediction, 287 g, is close to the measured 301 g. The interval is much less
+certain: this bird could plausibly weigh anything from about 100 to 860 g. One close
+prediction does not tell you that the method is accurate.
+
+Why is the interval so lopsided? pigauto works on the log scale here, where a bird three
+times lighter than predicted is about as plausible as one three times heavier. In
+grams, the second is a much bigger step. (The point is the average on the log scale,
+converted back to grams; the standard deviation and the interval use all the draws in
+grams.)
+
+The same code and seed gave slightly different draws on a Linux server (286.6 g, with
+an interval of 90.7 to 893.3 g), so do not expect to match every digit.
+
+To see the draws themselves, take this bird's mass from each completed table.
+
+```{r bird-mass-draws}
+mass_draws_g <- vapply(
+  bird_mi$datasets, function(completed) completed$Mass[bird_row], numeric(1)
+)
+mass_hist <- hist(mass_draws_g, breaks = 25, plot = FALSE)
+mass_ticks <- pretty(range(mass_hist$breaks, measured_g), n = 5)
+plot(mass_hist, xlim = range(mass_ticks), xaxt = "n",
+     col = "lightblue", border = "white",
+     main = "Predictive draws for Nothoprocta pentlandii",
+     xlab = "Body mass (g)", ylab = "Number of draws")
+axis(1, at = mass_ticks, labels = format(mass_ticks, big.mark = ",", trim = TRUE))
+abline(v = measured_g, col = "#9a3412", lwd = 4)
+```
+
+![Histogram of 500 draws of body mass for one bird. Most draws lie between 100 and 600 grams, with a long thin tail to about 1,750 grams. A vertical line at the hidden measurement, 300.7 grams, falls near the middle of the draws.](figures/bird-mass-predictive-draws.png){width=100%}
+
+[Open the full-size body-mass histogram](figures/bird-mass-predictive-draws.png).
+
+### Does wing length help across birds?
+
+For this tinamou, wing length matters a great deal. If you fit mass alone
+(`bird_traits["Mass"]`), the interval runs from 56.6 g to 14.2 kg, and one draw reaches
+130.8 kg.
+
+We repeated the comparison for all 300 birds, hiding one mass at a time
+([original comparison](https://github.com/itchyshin/pigauto/pull/322)).
+
+| Measure | Mass only | Mass and wing length |
+|:--|--:|--:|
+| Median 95% interval width | 131.0 g | 44.8 g |
+| Measured masses inside the interval | 285/300 | 285/300 |
+| Root mean square error (RMSE) of the prediction | 1,634.6 g | 1,127.3 g |
+| Largest draw | 212.4 kg | 40.4 kg |
+| Draws above 100 kg | 4 | 0 |
+| Birds with any draw above ten times their measured mass | 165 | 4 |
+
+Wing length narrowed the interval for 286 birds, by a median of 66%, and the intervals
+still contained 95% of the measured masses. Every bird had a measured wing length, so this
+is a favourable case, and the largest birds account for most of the squared error. Large errors remain for unusual birds. The
+greater rhea (*Rhea americana*) weighs 23 kg, but the model predicted 5.6 kg, with an
+interval that ended at 17.7 kg. Rheas do not fly, so a rule learned mostly from flying
+birds may fit them poorly.
+
+### What to score {#what-to-score}
+
+To judge predictions on your own data, hide some known values and compare them with
+`mi$pooled_point`, the best single prediction. Do not score one of the completed tables,
+because each contains random variation on purpose. To judge the uncertainty, count how
+often the intervals contain the hidden values, and look at their width. Neither check
+tells you whether a pooled slope is right; for that, [simulate data with a known
+slope](#check-a-known-slope).
+
+## Try other models
+
+`pool_mi()` recognises fits from several other packages. The examples below show that
+the software works together. They add diet, a changing residual spread or a latent
+variable, none of which the imputation model knows about, so they do not meet the
+[conditions for pooling](#choose-a-route). Use them to set up your code.
+
+### Mixed models (lme4 and glmmTMB)
+
+You need `install.packages(c("lme4", "glmmTMB"))`. Here we add diet (`Trophic.Level`)
+to each completed table and use it as a random intercept.
 
 ```{r mixed}
 add_diet <- function(d) {
@@ -603,34 +438,20 @@ fits_tmb <- with_imputations(mi, function(d) {
 pool_mi(fits_tmb)
 ```
 
-For `glmmTMB` fits, `pool_mi()` pools the conditional (mean) model only;
-zero-inflation and dispersion coefficients are not included.
+What goes wrong if you use this for real? The imputation did not know about diet, so
+the filled values can blur the link between diet and the traits. Diet is a category, and
+the posterior route takes only continuous traits, so we cannot add it yet. There are
+also only four diet levels, and one has a single species, so the variance among diets
+is poorly estimated.
 
-A caveat on joined variables: the posterior imputation model conditions on
-the imputed traits and the tree, not on `Trophic.Level`. When a variable
-that matters for the analysis is left out of the imputation model, the
-completed data can misrepresent its association with the imputed traits.
-Because the posterior route accepts continuous traits only, a categorical
-variable such as diet cannot currently be added to the imputation model;
-treat its estimated effects with this in mind. (Diet is also a small
-grouping factor here, four levels, one of them with a single species, so
-the random-intercept variance is poorly estimated.)
+For `glmmTMB`, `pool_mi()` combines the coefficients of the mean only. It leaves out
+the zero-inflation and dispersion parts.
 
-### Compatibility example: location-scale model (drmTMB)
+### Location-scale model (drmTMB)
 
-See the [drmTMB package site](https://itchyshin.github.io/drmTMB/) for installation.
-
-This model estimates how residual spread changes with body mass, while the
-imputation model assumes constant residual variance. This example demonstrates
-software compatibility and falls outside the documented posterior-inference
-conditions.
-
-`drmTMB` models the mean and the residual standard deviation together.
-`pool_mi()` pools both sets of fixed effects, labelled `mu:` and `sigma:`.
-The posterior imputation model assumes constant residual variance.
-A pooled `sigma:` slope can therefore be sensitive to how much data were
-imputed. The direction and size of that effect have not been measured
-for this example.
+Does the spread of wing length around the regression line change with body mass? The
+[`drmTMB` package](https://itchyshin.github.io/drmTMB/) models the mean and the spread
+together, and `pool_mi()` labels their coefficients `mu:` and `sigma:`.
 
 ```{r drmtmb}
 fits_drm <- with_imputations(mi, function(d) {
@@ -641,15 +462,14 @@ fits_drm <- with_imputations(mi, function(d) {
 pool_mi(fits_drm)
 ```
 
-### Compatibility example: latent-variable model (gllvmTMB)
+The imputation assumes that the spread is constant, so the filled values can distort
+the `sigma:` slope. We have not measured by how much.
 
-See the [gllvmTMB package site](https://itchyshin.github.io/gllvmTMB/) for installation.
+### Latent-variable model (gllvmTMB)
 
-Call `gllvmTMB::gllvmTMB()` to fit the traits jointly. The function returns
-a fit with class `gllvmTMB_multi` for this model. Pigauto uses that class
-to recognise the fit. The model takes long-format data, with one species
-and trait per row. `pool_mi()` combines the fixed trait means. This checks
-software compatibility outside the documented posterior-inference conditions.
+The [`gllvmTMB` package](https://itchyshin.github.io/gllvmTMB/) fits all traits
+together, with a shared hidden (latent) variable. It needs one row per species and
+trait, so we reshape each table first. `pool_mi()` combines the trait means.
 
 ```{r gllvmtmb}
 to_long <- function(d) {
@@ -669,29 +489,24 @@ fits_gllvm <- with_imputations(mi, function(d) {
 pool_mi(fits_gllvm)
 ```
 
-### Other models
+### Any other model
 
-For other model classes, pass extractor functions to `pool_mi()` through
-`coef_fun` and `vcov_fun`, or a `tidy_fun` returning `term`, `estimate`
-and `std.error`. The same named, finite fixed-effect terms must be
-available across the retained fits; inspect reported fit failures before
-using pooled estimates.
+For other model classes, give `pool_mi()` a function that extracts the coefficients
+(`coef_fun`) and one for their covariance matrix (`vcov_fun`), or one that returns
+`term`, `estimate` and `std.error` (`tidy_fun`). Extract fixed effects only. Rubin's
+rules as used here do not suit variance components, correlations, predicted
+species effects or latent loadings.
 
 ## Bayesian models: concatenate, do not pool
 
-For eligible posterior imputations and a compatible Bayesian analysis,
-combine the fits by giving posterior draws from each imputed dataset equal
-representation in the combined sample. Check convergence for every fit before
-combining. Concatenating draws describes the combining procedure; it does not
-establish calibrated inference beyond the regimes reported above. The
-eligibility limits for the imputation method still apply. `pool_mi()` refuses
-`brmsfit` and `MCMCglmm` objects because they have posterior draws rather than
-Rubin-pooled coefficient estimates.
+A Bayesian model already returns draws, so we stack the draws from all the completed
+tables, with the same number from each. `pool_mi()` refuses `brms` and `MCMCglmm` fits for
+this reason. The conditions for pooling still apply to the imputations. Check each fit
+before you stack.
 
-Install the backend you want to try with `install.packages("brms")` or
-`install.packages("MCMCglmm")`. The brms example also needs a working
-Stan toolchain. Keep the fits separate so you can check each completed
-dataset before combining draws.
+### brms
+
+You need `install.packages("brms")` and a working Stan toolchain.
 
 ```{r brms}
 fits_b <- brms::brm_multiple(
@@ -703,34 +518,25 @@ fit_summaries <- lapply(fits_b, summary)
 fit_summaries[[1]]
 ```
 
-Read the R-hat and effective sample sizes for each fit. Check for Stan
-divergences before interpreting the combined result. In the 20 fits
-shown here, the largest R-hat for the regression coefficients and
-residual SD was **1.006**. The smallest bulk and tail effective sample
-sizes were about **1,371** and **1,105**, respectively. There were no
-divergences. After checking all fits, combine their draws. Each fit
-contributes 2,000 draws in this example.
+Look at R-hat, the effective sample sizes and any divergence warnings for every fit. In
+our 20 fits, the largest R-hat was **1.006**, the smallest bulk and tail effective sample
+sizes were about **1,371** and **1,105**, and there were no divergences. Then combine
+them.
 
 ```{r brms-combine}
 fit_b <- brms::combine_models(mlist = fits_b, check_data = FALSE)
 summary(fit_b)
 ```
 
-The combined summary can obscure fit-specific diagnostics because
-different completed datasets need not give the same posterior.
-See the [brms diagnostics guide](https://paulbuerkner.com/brms/reference/brm_multiple.html).
-Zhou and
-Reiter (2010) found that posterior interval estimates from stacked draws could
-be too narrow with `m = 5` and, in some settings, `m = 20` compared with
-`m = 100`. Their results motivate checking posterior-draw pooling as `m`
-increases, while recognizing that the suitable number of imputations may
-differ by setting and pooling method. Check whether the posterior summaries
-of interest change as `m` increases.
+The combined summary may warn that R-hat is too high even if every single fit was
+fine. The tables differ on purpose, so their chains do not agree with each other. Judge
+convergence from the separate fits (see the
+[brms guide to multiple imputation](https://paulbuerkner.com/brms/reference/brm_multiple.html)).
 
-With MCMCglmm, run two chains for each completed dataset. Check agreement
-between those chains before combining draws across datasets. The example
-checks the fixed effects using the Gelman–Rubin statistic and effective
-sample size.
+### MCMCglmm
+
+You need `install.packages("MCMCglmm")`. We run two chains for each completed table and
+compare them.
 
 ```{r mcmcglmm}
 set.seed(7)
@@ -755,10 +561,8 @@ chain_check[[1]]
 fit_ess[[1]]
 ```
 
-Inspect the diagnostics for every completion before proceeding. For the
-intercept and slope in these 20 fits, the largest Gelman–Rubin point
-estimate was **1.004** and the smallest effective sample size was about
-**1,863**. Each pair of chains contributed 2,000 draws.
+In our 20 pairs of chains, the largest Gelman-Rubin value was **1.004** and the smallest
+effective sample size was about **1,863**. Each table contributes 2,000 draws.
 
 ```{r mcmcglmm-combine}
 fixed_draws <- lapply(chains, as.matrix)
@@ -768,51 +572,146 @@ sol <- do.call(rbind, fixed_draws)
 apply(sol, 2, quantile, probs = c(0.025, 0.5, 0.975))
 ```
 
-The rows give the lower endpoint, median and upper endpoint for each
-coefficient. Check autocorrelation within the original ordered chains.
-The combined draw order groups different completed datasets.
+The rows are the lower end, median and upper end of the 95% interval for each
+coefficient.
 
-## Older scripts {#older-scripts}
+Stacked draws can give intervals that are too narrow if you use few tables. Zhou and
+Reiter (2010) saw this with 5 tables and sometimes with 20, compared with 100. Raise `m`
+and check that your intervals stay put.
 
-In CRAN Pigauto 0.11.1, `draws_method = "auto"` can fall back to
-conformal diagnostic draws when the posterior route cannot run. In the
-current Classic release, unsupported inputs stop with an explanation.
+## When this route does not fit your data
+
+### Repeated observations within species
+
+If you have several rows per species, posterior draws are not available, and
+`multi_impute()` stops. You could average to one row per species and lose the variation
+within species. If you need that variation, use a model that includes the repeated
+measurements, the covariates and the phylogeny. If only the outcome has gaps, and
+missingness depends only on what you measured, you can often fit such a model to the
+observed rows alone. If a predictor has gaps, you
+need an imputation method that keeps the variation within species. Random noise
+around species means is not enough, because it ignores the uncertainty in the means
+themselves.
+
+Since version 0.12.0, `impute()` returns `NA` as the standard deviation of numeric traits
+with repeated rows. Version 0.11.1 could copy a species-level value onto each row,
+which does not describe a single record.
+
+### One incomplete predictor and no phylogeny
+
+`multi_impute_analysis()` is a separate, experimental route. One continuous predictor
+may have gaps, and everything else must be complete. If that predictor holds whole
+numbers stored as integers, convert it first with `as.numeric()`. The function handles `lm`,
+logistic `glm`, and `lmer` with one random intercept, and uses neither the tree nor the
+pigauto model. It assumes that missingness depends only on what you measured (*missing at
+random*) and that its own model for the missing values is right. None of its results in our
+simulations met our criteria for support (one failed and the rest were too imprecise to call).
+For `glm` and `lmer`, it calls the packages `smcfcs` and `jomo` and stops if they
+warn, but you must check their convergence yourself. See the
+[worked example with breeding success](mixed-types.html#experimental-analysis-aware-multiple-imputation)
+and the [`multi_impute_analysis()` reference](../reference/multi_impute_analysis.html).
+
+### Conformal and MC-dropout draws {#older-scripts}
+
+Older scripts may use `draws_method = "conformal"` or `"mc_dropout"`, or may have
+received conformal draws from `"auto"` in version 0.11.1. These draws add random noise
+to each prediction separately. They do not keep the relationships among traits, so a
+slope fitted to them shrinks towards zero.
+
+How bad is it? In simulations of a phylogenetic regression (16 settings, 120 data sets
+each), conformal draws pulled the slope towards zero by 0.20 to 0.46, and the pooled 95%
+intervals contained the true slope in only 0 to 17% of data sets. MC-dropout draws
+pulled it by 0.03 to 0.38.
+
+`with_imputations()` therefore refuses both. `pool_mi()` cannot recognise them if you
+fit the models in your own loop: it warns that it cannot check where the fits came
+from, and pools them anyway. If you see that warning, stop. To replace an older
+analysis, use `draws_method = "posterior"` and run it again.
+
+The conformal *intervals* from `impute()` are a different output, and you can still use
+them for single missing values. Their coverage can fall below 95%, for example in small
+trees or when whole clades lack data (see the
+[interval results](validation-results.html#prediction-interval-results)).
+
+## How we tested posterior draws
+
+Two sets of simulations looked at slopes from posterior draws. They used different
+settings and criteria, so their numbers are not directly comparable.
+
+The earlier one was encouraging. We used 200 data sets per setting, with 30% of values
+missing completely at random, 100 to 1,000 species, trait correlations of 0 or 0.5, and
+phylogenetic signal (Pagel's lambda) from 0.3 to 1. The 95% intervals for slopes and
+phylogenetic correlations contained the true value in 92.5% to 97.5% of data sets.
+With the strongest signal and correlated traits, the figures for slopes were 95.5%, 94.0% and
+96.5% with 100, 300 and 1,000 species. With 100 species, the slope was too small by about
+0.037 relative to the complete data; a matching frequentist method was off by about 0.021.
+
+The later one gave the results in
+[How far can you trust a pooled result?](#pooling-validation). It used 300 or 1,000
+species, phylogenetic signal of 0.5 or 1, a trait correlation of 0.7, a Brownian motion
+regression, and 30% missing values, with 500 data sets per setting. The gaps were random in
+seven settings and clustered on the phylogeny in one. The two lowest coverages, 86.2% and
+88.6%, were both at a signal of 0.5, and the standard errors there were too small. We
+fixed the criteria in advance, so we rely on this test.
+
+### Check that you recover a slope you know {#check-a-known-slope}
+
+Neither test used your tree or your gaps, so try the method on data where you know the
+answer. The function below simulates two traits on the bird tree with a true slope of
+0.35, hides 60 predictor values, and asks whether the pooled interval contains 0.35.
+
+```{r known-slope}
+true_slope <- 0.35
+
+one_check <- function(i) {
+  set.seed(i)
+  x <- ape::rTraitCont(tree300)
+  sim <- data.frame(x = x, y = true_slope * x + ape::rTraitCont(tree300))
+  sim$x[sample(nrow(sim), 60)] <- NA
+
+  mi <- multi_impute(sim, tree300, m = 20L, draws_method = "posterior",
+                     log_transform = FALSE, seed = i)
+  fits <- with_imputations(mi, function(d) {
+    d$species <- rownames(d)
+    nlme::gls(y ~ x, data = d, method = "ML",
+              correlation = ape::corBrownian(phy = tree300, form = ~species))
+  })
+  pooled <- as.data.frame(pool_mi(fits))
+  pooled <- pooled[pooled$term == "x", ]
+  pooled$conf.low <= true_slope && true_slope <= pooled$conf.high
+}
+
+one_check(1)
+mean(vapply(1:100, one_check, logical(1)))
+```
+
+One data set took under two minutes on a desktop computer, so 100 need about three hours.
+If the intervals work, the proportion should fall between about 0.90 and 0.99. Then make it look like your study: use your tree, the slope you expect, your
+regression, and the same number and pattern of gaps. Both traits here evolve by Brownian
+motion, exactly as this regression assumes; real traits may not.
 
 <details>
-<summary>Conformal and MC-dropout diagnostic draws</summary>
+<summary>Priors used by the sampler</summary>
 
-Classic also offers `"conformal"` and `"mc_dropout"` when you choose
-them explicitly. Use these options to examine variation in predicted
-values. `with_imputations()` rejects these draws for downstream inference.
-
-The `"conformal"` route samples binary and categorical cells from their
-predicted class probabilities. For continuous, count, ordinal, and
-proportion traits, it uses the conformal score to set the sampling scale,
-or the latent-scale standard error if the score is unavailable on the
-development build. Pigauto converts those draws back to the original
-units. See the installed `?multi_impute` for version-specific fallbacks.
-
-The `"mc_dropout"` route perturbs latent predictions and decodes each
-run. With the GNN enabled, it also varies the network output across
-dropout runs. Neither route supplies a fitted joint posterior
-distribution for the missing measurements. In a simulation of a
-phylogenetic regression slope (16 regimes: two traits,
-n = 300 or 1000, Pagel's lambda 1 or 0.5, random or
-clade-structured missingness, 120 replicates each), conformal draws biased
-the pooled slope towards zero by 0.20 to 0.46 and the pooled 95% intervals
-covered the true slope in 0 to 17% of replicates. Other estimands were not
-measured. `with_imputations()` therefore refuses these draws. A list of fits
-built by hand is still pooled by `pool_mi()`, with a warning that its
-provenance cannot be checked; do not do this with conformal or MC-dropout
-draws.
-
-This applies to the draws, not to the per-cell conformal intervals that
-`impute()` reports. Those intervals summarise uncertainty about a single
-imputed value. Coverage can fall below 95% for small trees or when gaps
-cluster in clades. See [Validation Results](validation-results.html) for
-coverage across the tested scenarios.
+Each trait has a residual standard deviation with a half-Cauchy prior, scaled to the
+observed trait. The residual correlations have an LKJ(1) prior, which favours no
+particular correlation matrix. Versions before 0.11.0.9002 used an inverse-Wishart prior,
+which weakened the relationship between correlated traits when phylogenetic signal was
+close to 1 (coverage was 0.75 with 1,000 species). To reproduce an old analysis, set
+`posterior_control = list(residual_prior = "iw")`. The
+[`multi_impute()` reference](../reference/multi_impute.html) gives the full
+model.
 
 </details>
+
+## Where to go next
+
+- [Compare predictions across several trees](tree-uncertainty.html) if you are unsure
+  about the phylogeny.
+- [Read what we have tested](validation-results.html) before you report an interval.
+- [Impute several types of traits in one table](mixed-types.html), for counts,
+  categories and proportions.
+- [Work with large trees](large-tree-imputation.html) in the preview builds.
 
 ## References
 

@@ -1,31 +1,61 @@
 # pigauto: Phylogenetic Imputation by Graph AUTO-encoder
 
-Pigauto fills missing species trait values using a phylogenetic tree.
-It can also use information from other traits and, where supported,
-covariates. It supports [mixed trait types](articles/mixed-types.html),
-including continuous measurements, counts and categories. By default,
-`impute()` uses the Classic phylogenetic baseline. Set `gnn = TRUE` to
-include a graph neural network.
+pigauto fills gaps in a species trait table using a phylogenetic tree and,
+where it can, the other traits you measured. It handles
+[many trait types in one call](articles/mixed-types.html), including
+measurements, counts, yes/no traits and categories.
 
-**[Get started with one missing bird body mass](articles/getting-started.html).**
-The tutorial uses bundled data and shows how to check the inputs, fill a
-missing value and inspect the result.
+You need a trait table and a tree with the same species names. The simplest
+table has one row per species;
+[repeated measurements](articles/common-pitfalls.html#repeated-observations-seeds-and-interval-widths)
+also work. Install the package once with `install.packages("pigauto")`, or
+[install a newer version from GitHub](https://github.com/itchyshin/pigauto#installation).
+
+This example hides one bird's body mass (300.7 g) and fills it from its
+relatives and its other traits:
+
+```r
+library(pigauto)
+
+traits <- avonet300
+rownames(traits) <- traits$Species_Key
+traits$Species_Key <- NULL
+traits["Nothoprocta_pentlandii", "Mass"] <- NA
+
+result <- impute(traits, tree300, seed = 42)
+completed_data(result)["Nothoprocta_pentlandii", "Mass"]
+#> [1] 283.5175
+```
+
+`impute()` also prints its progress and a warning about another trait,
+`Migration`. [Common pitfalls](articles/common-pitfalls.html) explains that
+warning.
+
+**[Get started with one missing bird body mass](articles/getting-started.html)**
+explains each step, checks the inputs and draws the prediction interval.
 
 ## Choose the result you need
 
-- Use the [prediction interval in Getting Started](articles/getting-started.html#fill-the-missing-value)
-  to report uncertainty for one missing measurement. Coverage depends on how
-  well the calibration holdouts represent the gaps you want to fill.
-- [Inspect a predictive distribution](articles/multiple-imputation.html#predict-one-missing-bird-body-mass)
-  when you need draws as well as an interval.
-- Explore [experimental model fitting and pooling](articles/multiple-imputation.html#impute).
-  Check the validation limits before using a pooled estimate.
-- Work with a large tree using the [experimental Sparse Joint workflow](articles/large-tree-imputation.html)
-  and its installation requirements.
+- For one filled value and its uncertainty, use the
+  [prediction interval in Getting started](articles/getting-started.html#fill-the-missing-value).
+  It is reliable only if the known values hidden for checking resemble the gaps
+  you want to fill.
+- For the range of plausible values,
+  [look at a predictive distribution](articles/multiple-imputation.html#predict-one-missing-bird-body-mass)
+  for one missing measurement.
+- For a regression with missing traits, see
+  [how to fit and pool completed tables](articles/multiple-imputation.html#impute).
+  This is experimental, so read the validation limits there first.
+- For a very large tree, try the
+  [experimental Sparse Joint engine](articles/large-tree-imputation.html). It is
+  a separate preview build. The standard package uses the engine we call Classic.
 
-To decide whether the optional neural network is worth training, see the
-[amphibian CTmax comparison](articles/validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax).
-For input or output problems, start with [Common pitfalls](articles/common-pitfalls.html).
+pigauto can also train a neural network and blend its predictions with those of
+the phylogenetic model. It is off by default (`gnn = FALSE`). It helped in our tests
+when species had repeated measurements and informative covariates. To decide for
+your own data, see
+[when the network is worth trying](articles/gnn-architecture.html#when-is-the-gnn-worth-trying).
 
-Pigauto is experimental. See the [validation results](articles/validation-results.html)
-for what has been tested and where the evidence is limited.
+pigauto is experimental. The [validation results](articles/validation-results.html)
+show what we have tested and what did not work. If something looks wrong in your
+own output, start with [Common pitfalls](articles/common-pitfalls.html).
