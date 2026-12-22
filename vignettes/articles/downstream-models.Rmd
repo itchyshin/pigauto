@@ -50,7 +50,7 @@ Here is how each example compares.
 | [lme4 and glmmTMB](#mixed-models-lme4-and-glmmtmb) | Diet, as a random intercept | No, the imputation did not know about diet |
 | [drmTMB](#location-scale-model-drmtmb) | A spread that changes with body mass | No, the imputation assumes a constant spread |
 | [gllvmTMB](#latent-variable-model-gllvmtmb) | A hidden variable shared by the traits | No, the imputation did not include it |
-| [brms](#brms) and [MCMCglmm](#mcmcglmm) | Nothing, it is the same straight line | Yes, but stack the draws and do not pool |
+| [brms](#brms) and [MCMCglmm](#mcmcglmm) | Nothing, it is the same straight line | For the line, yes. But the model leaves out the tree. Stack the draws, and do not pool |
 
 **None of these examples uses the tree in the regression.** Related species then count as
 independent, so the standard errors tend to be too small. For the slope of wing length on
@@ -137,7 +137,8 @@ the zero-inflation and dispersion parts.
 
 ### Location-scale model (drmTMB)
 
-Does the spread of wing length around the regression line change with body mass? The
+You need `install.packages("drmTMB")`. Does the spread of wing length around the regression
+line change with body mass? The
 [`drmTMB` package](https://itchyshin.github.io/drmTMB/) models the mean and the spread
 together, and `pool_mi()` labels their coefficients `mu:` and `sigma:`.
 
@@ -156,7 +157,8 @@ the `sigma:` slope. We have not measured by how much.
 
 ### Latent-variable model (gllvmTMB)
 
-The [`gllvmTMB` package](https://itchyshin.github.io/gllvmTMB/) fits all traits
+You need `install.packages("gllvmTMB")`. The
+[`gllvmTMB` package](https://itchyshin.github.io/gllvmTMB/) fits all traits
 together, with a shared hidden (latent) variable. It needs one row per species and
 trait, so we reshape each table first. `pool_mi()` combines the trait means.
 
@@ -211,18 +213,18 @@ fit_summaries[[1]]
 ```
 
 Look at R-hat (do the chains agree?), the effective sample sizes (how many independent draws
-are they worth?) and any divergence warnings for every fit. In
-our 20 fits, the largest R-hat was **1.004**, the smallest bulk and tail effective sample
-sizes were about **1,402** and **1,023**, and there were no divergences. Then combine
-them.
+are they worth?) and any divergence warnings for every fit. We ran this block four times on the
+same tables. In every run the largest R-hat was below **1.01**, the smallest effective sample size
+was above **1,000**, and there were no divergences. Your values will differ slightly from run to
+run, even with the same seed. Then combine the fits.
 
 ```{r brms-combine}
 fit_b <- brms::combine_models(mlist = fits_b, check_data = FALSE)
 summary(fit_b)
 ```
 
-The combined summary warned that some R-hat values were above 1.05 (the largest was 1.10), although every
-single fit was fine. The tables differ on purpose, so their chains do not agree with each
+The combined summary warned that some R-hat values were above 1.05 (the largest was about 1.1),
+although every single fit was fine. The tables differ on purpose, so their chains do not agree with each
 other. Judge convergence from the separate fits (see the
 [brms guide to multiple imputation](https://paulbuerkner.com/brms/reference/brm_multiple.html)).
 

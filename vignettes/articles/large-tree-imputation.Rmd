@@ -160,7 +160,8 @@ remotes::install_github(
 )
 ```
 
-### Install the GitHub prerelease
+<details id="install-the-github-prerelease">
+<summary>Install the GitHub prerelease instead</summary>
 
 Download two files from the
 [Sparse Joint prerelease page](https://github.com/itchyshin/pigauto/releases/tag/v0.11.2.9001-sparse-joint-refresh)
@@ -213,6 +214,8 @@ testthat::test_file("quick-test.R", stop_on_failure = TRUE)
 ```
 
 :::
+
+</details>
 
 ## Fill the same table with Sparse Joint {#fill-the-gaps-in-a-table-of-1000-species}
 
@@ -479,7 +482,7 @@ The lowest point is the warning. When the missing clade was twice as variable as
 tree, the 95% intervals held only **57.0%** of its hidden values. If a clade has no measurements, nothing in your data
 can tell the model that this clade is more variable, so its intervals will be far
 too narrow. Classic, tested on 500 species with intervals from its model-based SD, did no better: 62.5%, against
-63.8% for Sparse Joint on the same trees.
+63.8% for Sparse Joint at that size.
 
 A second model, which gives each trait its own phylogenetic signal, helped a little for ordinary
 missing clades (from 92.7% to 94.8% with 1,000 species). It is not a cure. In a separate test with an unusual

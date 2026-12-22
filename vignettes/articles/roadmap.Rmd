@@ -138,7 +138,7 @@ the place to say so.
    [overview](overview.html#other-packages) compares features only.
 5. How good are the final predictions for counts with many zeros and for compositions? In 15 of our
    151 simulated settings the test script let the model see the answers, so those scores are
-   not valid. See the
+   not valid. We have since rerun them, and will add the results. See the
    [correction](validation-results.html#what-was-tested).
 6. How should you fit a regression when the gaps are in repeated measurements? The filled
    values would have to keep the variation within species and any covariate effects

@@ -29,7 +29,7 @@ heat tolerance. For each we give the data, the sample size and the version teste
 
 <dl class="row gy-3">
 <dt class="col-md-4">How close are the filled values to the truth?</dt>
-<dd class="col-md-8">Close when a trait follows the tree strongly, and little better than the mean when it does not. <strong>For your analysis:</strong> hide some measured values and compare. See <a href="#accuracy-results">How good are the filled values?</a></dd>
+<dd class="col-md-8">Close when a continuous trait or a class follows the tree strongly, less close for counts and proportions, and little better than the mean when a trait does not follow the tree. <strong>For your analysis:</strong> hide some measured values and compare. See <a href="#accuracy-results">How good are the filled values?</a></dd>
 
 <dt class="col-md-4">Do the 95% prediction intervals cover 95% of missing values?</dt>
 <dd class="col-md-8">Not always. Average coverage was about 91% to 92%. It was 96.5% with 1,000 species and gaps scattered at random, but 81.5% with 100 species and whole groups missing. <strong>For your analysis:</strong> hide some measured values in the same pattern as your real gaps and count how many the intervals cover. See <a href="#prediction-interval-results">Prediction interval results</a>.</dd>
@@ -89,8 +89,8 @@ We hid known values, asked pigauto to predict them, and compared the two.
 
 **A correction.** The scores of the final pigauto predictions for zero-inflated counts and compositions (15
 settings) are not valid. The test script let the model see the hidden values again before
-it was scored, so those scores look perfect. Do not use them. We have not yet rerun
-these settings. The other results on this page are not affected.
+it was scored, so those scores look perfect. Do not use them. We have since rerun these settings
+with correct scoring, but the results are not on this page yet. The other results on this page are not affected.
 
 The prediction part is the one most readers need. Each dataset had seven traits:
 two continuous traits, a count, a proportion, a binary trait, an ordinal trait and
@@ -114,7 +114,8 @@ correlation 0.5 and 30% of values missing by MAR. We keep it in the counts.
 ## How good are the filled values? {#accuracy-results}
 
 It depends most on how closely the trait follows the tree. This table is for the default
-fit (`gnn = FALSE`, version 0.11.0) with 30% of the values missing at random. Each number
+fit (`gnn = FALSE`, version 0.11.0) on traits that evolved by Brownian motion, with 30% of the
+values missing at random. Each number
 is a mean over 100, 300 and 1,000 species and two levels of trait correlation. The first
 two rows are for the weakest signals, and we ran them with 100 and 300 species only.
 
@@ -135,7 +136,10 @@ always guessing the commonest class in brackets.
 class.** Before you rely on one, [estimate the signal](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal)
 and hide some values of your own. Whole missing groups are harder too. At the strongest
 signal and 100 species, the error for the continuous trait rose from 0.25 with scattered
-gaps to 0.47 with whole groups missing.
+gaps to 0.47 with whole groups missing. With OU evolution both errors were larger, 0.36 and 0.65.
+
+Counts and proportions were harder than the other traits. Even at the strongest signal, their
+errors were 0.73 and 0.50.
 
 These traits are simulated on the same tree that we gave pigauto. Real traits
 are usually harder to predict.
@@ -376,7 +380,8 @@ Within species, the GNN average cut the error by 0.60 °C. This is worth having 
 heat tolerance, and we would use it when the extra computing time is acceptable. For
 unmeasured species the gain was only 0.07 °C, so start with the baseline.
 
-### Why average three fits?
+<details id="why-average-three-fits">
+<summary>Why average three fits, and how long did they take?</summary>
 
 One GNN fit depends on its random seed. Within species, single fits had an RMSE of 1.81
 to 2.47 °C, all below the baseline. For whole species they ranged from 2.12 to
@@ -394,6 +399,8 @@ Pottier in the same issue gave 2.16 °C for the baseline and 1.58 °C for the GN
 average on 375 standard-condition measurements. It used different versions for the two
 methods, so do not compare it with the table.
 
+</details>
+
 ### Run the comparison on your data
 
 First decide which gap you have. To fill gaps in measured species, hide some rows
@@ -401,12 +408,12 @@ and check that each species keeps at least one value. To predict unmeasured spec
 hide **all** values of some species. Use only predictors that you would have at
 prediction time, and fix the hidden rows and the seeds before you fit.
 
+<details>
+<summary>R code for the comparison, with a small example to try first</summary>
+
 The code scores one set of hidden rows. `traits` has the columns `species` and
 `CTmax`, `tree` holds the same species, `covariates` is a complete data frame in the
 same row order, and `hidden` gives the row numbers to hide.
-
-<details>
-<summary>R code for the comparison, with a small example to try first</summary>
 
 To try it first, make these four objects from the simulated data in the package.
 Here we hide one row from each species that has at least two measurements:
@@ -464,8 +471,6 @@ summary(seed_range)
 The baseline fit warns that the GNN is off. This is expected, because we turned it
 off on purpose.
 
-</details>
-
 The table gives the RMSE of each method, by measurement and by species, and smaller
 is better. With the simulated data and 100 epochs, the baseline had an RMSE of
 3.80 °C and the GNN average 2.65 °C on 199 hidden rows (one run of about 35 seconds
@@ -476,6 +481,8 @@ method, score the winner on other hidden values.
 The summary of `seed_range` shows how much the three GNN predictions differ. This
 spread is not a prediction interval, and the three sets of predictions are not
 multiple imputations.
+
+</details>
 
 The [benchmark scripts and saved scores](https://github.com/itchyshin/pigauto/tree/main/script/seed_validation_260)
 show how we prepared the data and scored the shared rows.
@@ -506,7 +513,9 @@ the 12 failures were in these controls, so imputation is not the only cause.
 
 For posterior draws, coverage was between 86.2% and 95.2%, and the standard error
 was 0.750 to 1.039 times the real variation. A ratio below 1 means that the standard
-error is too small, so the regression looks more certain than it is. The one failure of
+error is too small, so the regression looks more certain than it is. Two of the five failures
+were of this kind. In the other three the slope was biased towards zero, by 0.21 to 0.33 standard
+deviations of the estimates. The one failure of
 `multi_impute_analysis()` was a binomial regression.
 
 ## Records and software checks

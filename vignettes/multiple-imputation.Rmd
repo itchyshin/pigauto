@@ -316,7 +316,9 @@ precisely, but a missing bird stays just as unknown.
 
 None of our tests used your tree or your gaps, so try the method on data where you know the
 answer. The function below simulates two traits on the bird tree with a true slope of
-0.35, hides 60 predictor values, and asks whether the pooled interval contains 0.35.
+0.35, hides 60 predictor values, and asks whether the pooled interval contains 0.35. Run
+`one_check(1)` first. It takes about two minutes, and the last line repeats it 100 times, which
+takes about three hours.
 
 ```{r known-slope}
 true_slope <- 0.35
@@ -343,7 +345,6 @@ one_check(1)
 mean(vapply(1:100, one_check, logical(1)))
 ```
 
-One data set takes about two minutes, so 100 need about three hours.
 If the intervals work, the proportion should fall between about 0.90 and 0.99. A
 proportion outside that range is a warning. One inside it does not show that the method
 works, because 100 data sets cannot detect a modest shortfall: a method whose true
@@ -602,7 +603,8 @@ Since version 0.12.0, `impute()` returns `NA` as the standard deviation of numer
 with repeated rows. Version 0.11.1 could copy a species-level value onto each row,
 which does not describe a single record.
 
-### One incomplete predictor and no phylogeny
+<details id="one-incomplete-predictor-and-no-phylogeny">
+<summary>One incomplete predictor and no phylogeny</summary>
 
 `multi_impute_analysis()` is a separate, experimental route. One continuous predictor
 may have gaps, and everything else must be complete. If that predictor holds whole
@@ -615,6 +617,8 @@ For `glm` and `lmer`, it calls the packages `smcfcs` and `jomo` and stops if the
 warn, but you must check their convergence yourself. See the
 [worked example with breeding success](mixed-types.html#experimental-analysis-aware-multiple-imputation)
 and the [`multi_impute_analysis()` reference](../reference/multi_impute_analysis.html).
+
+</details>
 
 ### Conformal and MC-dropout draws {#older-scripts}
 
@@ -659,7 +663,9 @@ The later one gave the results in
 species, phylogenetic signal of 0.5 or 1, a trait correlation of 0.7, a Brownian motion
 regression, and 30% missing values, with 500 data sets per setting. The gaps were random in
 seven settings and clustered on the phylogeny in one. The two lowest coverages, 86.2% and
-88.6%, were both at a signal of 0.5, and the standard errors there were too small. We
+88.6%, were both at a signal of 0.5, and the standard errors there were too small. The other
+three failures were at a signal of 1. There the slopes were too close to zero, by 0.21 to 0.33
+standard deviations of the estimates, and our limit was 0.1. We
 fixed the criteria in advance, so we rely on this test.
 
 </details>
