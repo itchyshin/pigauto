@@ -135,15 +135,18 @@ check_pigauto(traits, tree)
 result <- impute(traits, tree)
 ```
 
-If your table is already in R and the species names sit in a column, you can
-leave them there and name the column. The bundled table works this way too:
+If your table is already in R and the species names sit in a column, move them
+into the row names first. The bundled table needs this step too:
 
 ```r
 traits <- avonet300
-tree   <- tree300
-check_pigauto(traits, tree, species_col = "Species_Key")
-result <- impute(traits, tree, species_col = "Species_Key")
+rownames(traits) <- traits$Species_Key
+traits$Species_Key <- NULL
 ```
+
+Keep `species_col` for tables with several rows per species
+([see below](#repeated-species-observations)). It tells pigauto to expect repeated
+measurements, and some functions then stop.
 
 ### When data and tree species names do not match
 
@@ -226,7 +229,7 @@ missing ones share the remainder. A composition stops the other traits in the sa
 call from informing each other, so fill compositions in a separate call
 ([how compositions affect other traits](https://itchyshin.github.io/pigauto/articles/mixed-types.html#compositions)).
 
-The [mixed-type guide](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
+The [guide to trait types](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
 works through each type.
 
 ### Repeated species observations
@@ -253,7 +256,7 @@ If the rows differ in something you measured, such as test temperature, supply i
 through `covariates`. You also need `gnn = TRUE` for predictions to differ among
 rows of a species. Without the network, covariates are at best averaged within
 species, and they are left out when traits are modelled together. See
-[how repeated rows and covariates are used](https://itchyshin.github.io/pigauto/articles/common-pitfalls.html#repeated-observations-seeds-and-interval-widths).
+[the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
 
 ## Read the result
 
@@ -365,7 +368,7 @@ hidden values then set its weight (the *gate*) for each trait, and the weight ca
 be zero. The network is off by default. With one row per species it made
 predictions worse in all ten simulated and bird settings we compared, by about 1% to 23%
 ([one row per species](https://itchyshin.github.io/pigauto/articles/validation-results.html#gnn-one-row-per-species)).
-In our short bird example it made almost no difference
+In our bird example it was also worse, in all five sets of 60 hidden masses
 ([comparison with and without the network](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#compare-the-baseline-with-the-gnn)),
 and it takes longer. It did help in a
 different set of simulations, with repeated observations and informative
@@ -376,7 +379,7 @@ of the two main scenarios, and the network made predictions very slightly worse
 To try it, run `torch::install_torch()` once, then compare both options on the
 same hidden values. You do not need this step for the default model.
 
-The [architecture article](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html)
+The page [How it works](https://itchyshin.github.io/pigauto/articles/how-it-works.html)
 gives the equations.
 
 ## Advanced controls
@@ -398,17 +401,19 @@ See `?impute`, `?fit_baseline` and `?fit_pigauto` for what each one costs.
 
 ## More help
 
+The [overview](https://itchyshin.github.io/pigauto/articles/overview.html) shows which page answers your question.
+The pages most people need are:
+
 - [Getting started](https://itchyshin.github.io/pigauto/articles/getting-started.html):
   one missing value, step by step.
+- [Check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html):
+  how wrong the filled values may be in your data.
+- [From a table with gaps to your Methods](https://itchyshin.github.io/pigauto/articles/table-to-methods.html):
+  the whole route, from files to what to report.
 - [Common pitfalls](https://itchyshin.github.io/pigauto/articles/common-pitfalls.html):
   when the output looks wrong.
-- [Visualisation and missingness](https://itchyshin.github.io/pigauto/articles/visualisation.html):
-  plots of gaps, intervals and scores.
-- [Tree sensitivity](https://itchyshin.github.io/pigauto/articles/tree-uncertainty.html):
-  how predictions change among posterior trees.
-- [Large phylogenies](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html):
-  the experimental Sparse Joint engine. It is a separate preview build and is not
-  part of the releases above, which use the engine we call Classic.
+- [Roadmap](https://itchyshin.github.io/pigauto/articles/roadmap.html):
+  what works, what is experimental and what is not available.
 - [Report a problem](https://github.com/itchyshin/pigauto/issues) on GitHub.
 
 For a small script you can run from start to finish, open

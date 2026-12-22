@@ -1,0 +1,198 @@
+---
+title: "Roadmap: what works, what is experimental, what is open"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Roadmap: what works, what is experimental, what is open}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+This page gives no dates and promises no feature. It describes pigauto as it is.
+
+You may be deciding whether to use pigauto for a real project. Which parts can you lean on, which
+parts are still being tested, and what can it not do? By the end you will know which list
+your task falls in, and where to read or join the discussion.
+
+*For anyone planning an analysis with pigauto. It describes version 0.12.0.9000, the
+development version, on 21 December 2026. Five minutes to read, nothing to run.*
+
+| Your task | Which list | Where to go |
+|:--|:--|:--|
+| Fill a table, plot it, or make a map | [Works now](#works-now) | [Getting started](getting-started.html) |
+| Report a prediction interval | Works now, with limits | [Check your own predictions](check-accuracy.html) |
+| Fit a regression to filled traits | [Experimental](#experimental) | [Regression with filled traits](multiple-imputation.html) |
+| Predict single records from many rows per species | Experimental | [Repeated measurements](repeated-measurements.html) |
+| Fit a regression that allows for gaps and for many possible trees at once | [Not available](#not-available) | [Does my tree matter?](tree-uncertainty.html) |
+
+The whole package carries the label *experimental*. The lists below say which parts have been
+tested most. Some items need a version newer than the one on CRAN, and we say so.
+
+## Works now {#works-now}
+
+These parts do what their help pages say, and the package tests cover them. "Works" does not
+mean that every prediction is accurate. That depends on your data.
+
+- Fill gaps in eight types of trait with one call. They are measurements, counts, yes/no
+  traits, categories, ordered states, proportions, counts with many zeros, and compositions
+  (parts that sum to 1). Measured values are kept. See [Trait types](mixed-types.html).
+- Get a prediction interval for measurements, counts, ordered states and proportions. In
+  82 simulated settings the 95% intervals held 91% to 92% of the hidden values on average. This fell
+  to 81.5% with 100 species and whole groups missing. We did not score the intervals for ordered
+  states. See the
+  [interval results](validation-results.html#prediction-interval-results).
+- Get a probability for each class of a yes/no trait or a category.
+- Check the predictions on your own data. You can hide single values, whole species or
+  whole groups of relatives (species and groups need version 0.12.0 or later). See
+  [Check your own predictions](check-accuracy.html).
+- Plot where the gaps are, in four views, one of them ordered by the tree. We are
+  still asking what other views would help
+  ([issue 257 on plots of missing data](https://github.com/itchyshin/pigauto/issues/257)).
+- Estimate how much relatives resemble each other with `trait_signal()`, for continuous
+  and yes/no traits (development version; needs the `phylolm` package).
+- Use one row or many rows per species. With many rows, you get one predicted value per species
+  and trait by default.
+- Fill up to 10,000 species. With two continuous traits this took about three minutes in
+  one run on a Linux server. Memory reached 11 GB at that size. See the
+  [table of times](large-tree-imputation.html#classic-times).
+- Repeat a run exactly. From version 0.12.0, `impute(seed = )` leaves the random numbers in the rest
+  of your session alone
+  ([issue 316 on random numbers](https://github.com/itchyshin/pigauto/issues/316)).
+
+## Experimental, and why {#experimental}
+
+You can use these parts, but the evidence is thin, mixed or negative. Treat
+the results as exploratory.
+
+### A regression pooled over several filled tables
+
+Pooling means combining the fits to
+several filled tables into one estimate. The tables hold *posterior draws*, plausible values
+sampled from a model of your traits and tree. We tested slopes from
+`multi_impute(draws_method = "posterior")` in eight simulated settings. Five failed our
+criteria and three were too imprecise to judge. In four of the eight the regression failed
+even with no values missing, so filling the gaps is not the only cause. See the
+[inference results](validation-results.html#inferential-results).
+
+### A regression with one incomplete predictor and no tree
+
+`multi_impute_analysis()` had one
+failure in 24 results, and the other 23 were too imprecise to judge. That count includes 12 controls
+with no values missing.
+
+### The neural network
+
+It is off by default. With one row per species it made predictions
+worse in all ten settings we compared. It helped in simulated data with repeated
+measurements and covariates (extra variables such as temperature) that affected the trait. Its predictions also change with the random seed. In one amphibian data set, the
+highest and lowest predictions from three seeds typically differed by 0.89 to 1.16 °C
+([issue 260 on the network and heat tolerance](https://github.com/itchyshin/pigauto/issues/260)).
+See [when the network adds value](validation-results.html#when-does-the-neural-component-add-predictive-value).
+
+### Sparse Joint, a method for very large trees
+
+It exists only in the preview
+build. It has filled simulated tables of 100,000 species in seconds, for two traits. It takes
+continuous and yes/no traits only. In tests where a missing group was twice as variable as
+the rest of the tree, its 95% intervals held only 57% to 64% of the true values in that group. It
+can also draw tables for pooling, and that part is just as experimental. See
+[Large trees](large-tree-imputation.html) and
+[issue 321 on 100,000 plant species](https://github.com/itchyshin/pigauto/issues/321).
+
+### Filling on several trees
+
+`multi_impute_trees()` shows how much a filled value or a slope
+moves from tree to tree. That spread is not a standard error, and you cannot pool it. In
+version 0.12.0 and earlier, set `share_gnn = FALSE`, because the default could give values to
+the wrong species. See [Does my tree matter?](tree-uncertainty.html).
+
+### Suggestions for what to measure next
+
+`suggest_next_observation()` ranks the gaps by how
+much a new measurement should reduce uncertainty under the model. We have not checked its
+advice against real fieldwork. Its top ten can all be close relatives, so ask for one at a time. See [What to measure next](what-to-measure-next.html).
+
+### Rescaled class probabilities
+
+`calibrate_probabilities = TRUE` can move probabilities
+that sit too close to even. It is new in the development version and off by default. Compare
+both settings on values you hide yourself.
+
+## Open questions {#open-questions}
+
+We do not know the answers to these. If you have data that could help, the linked issues are
+the place to say so.
+
+1. When can you trust a pooled slope? None of our 44 results met all our criteria: 12
+   failed and 32 were undecided. We do not know which kinds of data, if any, would pass.
+2. How should the intervals widen for a whole group with no data? They are too narrow in
+   small trees and when a group of relatives is missing. Nothing in the measured data tells the model that an
+   unmeasured group is unusual.
+3. When is the neural network worth its time, and how do we handle its dependence on the
+   seed? Averaging three fits helped in the amphibian data. For species with no
+   measurement of their own it was worse than the default model in one design and better in two others
+   ([issue 260](https://github.com/itchyshin/pigauto/issues/260),
+   [issue 135 on evidence for the network](https://github.com/itchyshin/pigauto/issues/135)).
+4. How accurate is pigauto beside other packages? A wide comparison over trait types,
+   gap patterns and many repeats has not been done
+   ([issue 135](https://github.com/itchyshin/pigauto/issues/135)). The
+   [overview](overview.html#other-packages) compares features only.
+5. How good are the final predictions for counts with many zeros and for compositions? In 15 of our
+   151 simulated settings the test script let the model see the answers, so those scores are
+   not valid. See the
+   [correction](validation-results.html#what-was-tested).
+6. How should you fit a regression when the gaps are in repeated measurements? The filled
+   values would have to keep the variation within species and any covariate effects
+   ([issue 315 on repeated records](https://github.com/itchyshin/pigauto/issues/315)).
+7. How do you fill a few traits for a few thousand species when the tree is far larger?
+   One reader ran out of memory with this design in the regular package
+   ([issue 320 on first use](https://github.com/itchyshin/pigauto/issues/320)). Sparse Joint can return only the
+   species you ask for. With seven traits its sampler needed very long runs.
+8. Do these pages and the messages in R make sense to a new reader?
+   Two readers told us where they got lost
+   ([issue 318 on the website](https://github.com/itchyshin/pigauto/issues/318),
+   [issue 320](https://github.com/itchyshin/pigauto/issues/320)).
+
+## Not available {#not-available}
+
+pigauto does not do these things. Where we know another way, we give it.
+
+| Not available | What you can do |
+|:--|:--|
+| Pooling a regression after filling with the tree, in the regular package, when the table has counts, yes/no traits, categories, ordered states, proportions or compositions | Drop them from the table if your analysis does not need them, or use [a package that pools counts and categories](overview.html#other-packages) |
+| Pooling a regression after filling with the tree, when species have repeated rows or you use `covariates` | [See the choices for repeated rows](repeated-measurements.html). A complete continuous covariate can go in as another trait column |
+| Pooling over several trees | Report the pooled slope on one tree, and beside it the range of slopes across trees. See [what you can and cannot pool](tree-uncertainty.html#what-you-can-and-cannot-pool) |
+| Pooling the other kinds of draw, `"conformal"` and `"mc_dropout"` | These draws show the spread of predictions. They are diagnostics and [must not be pooled](multiple-imputation.html#older-scripts) |
+| Use of `covariates` by the default model when continuous traits are modelled together | [Add the variable as a trait column](covariates.html) |
+| Covariates with gaps | Put the variable in the trait table |
+| Different predictions for rows of one species without the neural network | [Use a mixed model, or turn the network on](repeated-measurements.html) |
+| A standard error for a single record when species have repeated rows | Use the prediction interval |
+| An interval for a yes/no trait, a category or a composition | For a yes/no trait or a category, use the class probabilities |
+| An Ornstein-Uhlenbeck model (`model = "OU"` is accepted, but it is fitted as Brownian motion) | [Rphylopars lets you choose the model](overview.html#other-packages) |
+| Hiding groups that you define yourself, such as one laboratory, in `cross_validate()` | Set those values to `NA`, run `impute()`, and compare |
+| Several cores for one run of posterior draws in the regular package | Run separate analyses side by side |
+| Sparse Joint in the regular package | [Install a preview build](large-tree-imputation.html#which-build-do-you-need) |
+
+The first two rows are about filling with the tree. If one continuous predictor is the only
+column with gaps, `multi_impute_analysis()` fills it without the tree. It accepts a yes/no
+response, or repeated rows with a random effect for each group, and its results can be pooled. It is
+[experimental](#experimental) too.
+
+An interval that is guaranteed to hold 95% of the true values for your data is not
+available either. The 95% holds only when your gaps resemble the values pigauto hid to set the width.
+
+## How to tell us what you need
+
+Open an [issue on GitHub](https://github.com/itchyshin/pigauto/issues). Say what you tried,
+which version you have (`packageVersion("pigauto")`) and the first message that puzzled you. A small
+example with simulated data helps most. Please do not post private data.
+
+## Where to go next
+
+Read [What we tested](validation-results.html) next. It has the numbers behind the first
+three lists.
+
+Other choices:
+
+- [Find the page for your task](overview.html) in the overview.
+- [Check how wrong the predictions are for your data](check-accuracy.html).
+- [See what changed in each version](../news/index.html).

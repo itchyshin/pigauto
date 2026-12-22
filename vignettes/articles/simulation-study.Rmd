@@ -227,7 +227,7 @@ pigauto reached 0.95 to 0.96 with 300 or more species. Its intervals are *confor
 hides some measured cells from itself, sees how wrong it is on them, and uses those errors to set the
 width. With 100 species there are few cells to learn from, and coverage fell to between 0.85 and 0.88.
 This recipe works when the cells you want to fill resemble the cells used for the check (see the
-[conformal calibration details](gnn-architecture.html#technical-details-conformal-calibration)).
+[conformal calibration details](how-it-works.html#technical-details-conformal-calibration)).
 
 The frequentist intervals covered 0.80 to 0.91. They treat the fitted evolutionary parameters as
 if they were known exactly, which is one likely reason.
@@ -360,10 +360,10 @@ failures came from a fault in pigauto that has since been fixed.
 - To fill gaps in your own data, start with [getting started with pigauto](getting-started.html).
 - To see how well today's pigauto does on your own data, use `cross_validate()`. It hides measured
   values, or whole clades, and scores the predictions. See
-  [hide what you will really be missing](gnn-architecture.html#hide-what-you-will-really-be-missing).
+  [check your own predictions](check-accuracy.html).
 - To check whether your traits carry enough phylogenetic signal, see section 4 of
   [common pitfalls](common-pitfalls.html).
-- For later tests of pigauto, see [validation results and limits](validation-results.html).
+- For later tests of pigauto, see [what we tested and what we found](validation-results.html).
 - To repeat this study, use the scripts and result files in `script/` of the pigauto repository
   (`campaign_sim_cell.R` runs one condition). The full methods are in
   `docs/dev-log/arc/2026-09-20-simulation-methods-bace.md`.

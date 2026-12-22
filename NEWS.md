@@ -1,5 +1,11 @@
 # pigauto 0.12.0.9000
 
+- The website has ten new pages: an overview, a roadmap, how to check your own
+  predictions, covariates, repeated measurements, a full route from a table with
+  gaps to a Methods paragraph, more models for completed tables, what to measure
+  next, how pigauto works, and test results for large trees. Several long pages
+  are now shorter, and the menu groups them by task.
+
 - New opt-in `calibrate_probabilities = TRUE` (in `impute()` or
   `fit_pigauto()`) rescales binary and categorical probabilities using the
   validation cells. Without it they can stay far from 0 and 1. Default off.

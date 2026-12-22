@@ -1,0 +1,492 @@
+---
+title: "From a table with gaps to your Methods"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{From a table with gaps to your Methods}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+options(pigauto.device = "cpu")
+```
+
+You have a trait table with gaps, a tree, and a paper to write. What do you do
+between opening the files and writing the Methods? On this page we go the whole
+way with one table of 300 birds. At the end you will have a filled table that marks
+every filled cell, and a Methods paragraph to adapt.
+
+*For readers who have [filled a first gap](getting-started.html). You need the
+development build of pigauto (0.12.0.9000 or later;
+[how to install it](getting-started.html#install-from-github)). All the code
+runs in under a minute.*
+
+## Make the example files
+
+Our gaps are real in one sense. AVONET, the source of our bird data, gives a body
+mass for all 300 birds, but by its own labels 33 of these masses are estimates:
+13 are averages for the genus, 9 come from a model and 11 are inferred. We put
+those 33 back to `NA`, so that estimates do not pass for measurements. We also turn
+migration into a yes/no code (0 = resident, 1 = partial or full migrant) and
+blank it for 17 of the same birds. One more bird has no migration record in
+AVONET.
+
+Run this block first. It writes a CSV file and a tree file, as you would have
+them on your own computer.
+
+```{r make-files}
+library(pigauto)
+data(avonet300, tree300)
+
+estimated <- c(
+  "Eudromia_formosa", "Campylopterus_phainopeplus", "Columba_bollii",
+  "Henicophaps_foersteri", "Treron_floris", "Metriopelia_morenoi",
+  "Laterallus_levraudi", "Puffinus_heinrothi", "Vini_ultramarina",
+  "Loriculus_amabilis", "Loriculus_stigmatus", "Corvus_palmarum",
+  "Monarcha_loricatus", "Malaconotus_monteiri", "Iole_virescens",
+  "Lophozosterops_javanicus", "Zosterops_murphyi", "Zosterops_uropygialis",
+  "Sylvia_boehmi", "Apalis_argentea", "Cinnyricinclus_femoralis",
+  "Zoothera_dohertyi", "Eumyias_indigo", "Myiomela_major",
+  "Phoenicurus_alaschanicus", "Saxicola_leucurus", "Oenanthe_lugentoides",
+  "Myophonus_castaneus", "Dicaeum_maugei", "Vermivora_bachmanii",
+  "Myioborus_cardonai", "Tangara_johannae", "Campethera_scriptoricauda"
+)
+
+field <- data.frame(
+  species   = avonet300$Species_Key,
+  mass_g    = avonet300$Mass,
+  wing_mm   = avonet300$Wing.Length,
+  tarsus_mm = avonet300$Tarsus.Length,
+  migratory = as.integer(avonet300$Migration != "Resident")
+)
+field$mass_g[field$species %in% estimated] <- NA
+field$migratory[field$species %in% estimated[c(TRUE, FALSE)]] <- NA
+# The table uses a newer genus name for one bird than the tree does
+field$species[field$species == "Monarcha_loricatus"] <- "Symposiachrus_loricatus"
+
+trait_file <- tempfile(fileext = ".csv")
+tree_file <- tempfile(fileext = ".nwk")
+write.csv(field, trait_file, row.names = FALSE)
+ape::write.tree(tree300, tree_file)
+```
+
+## Read the files
+
+```{r read}
+birds <- read_traits(trait_file, species_col = "species")
+tree <- read_tree(tree_file)
+head(birds, 4)
+```
+
+`read_traits()` moves the species names into the row names, where pigauto looks
+for them.
+
+## Check the table before you fill it
+
+```{r check-first}
+check <- check_pigauto(birds, tree)
+check
+```
+
+The check says `ready_with_warnings`, so `impute()` would run. Two things are
+wrong all the same.
+
+1. Only 299 of the 300 species match the tree. The other bird would keep its
+   gaps, and you might not notice.
+2. R read `migratory` as a count, because its values are whole numbers. The hint
+   offers `"continuous"`, but for a yes/no trait the right answer is
+   `"binary"`.
+
+## Fix the name
+
+Ask which name has no match in the tree, and which tip of the tree has no row in
+the table.
+
+```{r find-name}
+check$species$data_only$names
+check$species$tree_only$names
+```
+
+These are two names for one bird, the Buru monarch (or black-tipped monarch) of
+Indonesia. We change the name in the table to match the tree, and write down the
+change for the Methods.
+
+```{r fix-name}
+rownames(birds)[rownames(birds) == "Symposiachrus_loricatus"] <-
+  "Monarcha_loricatus"
+```
+
+Look up each unmatched name in a taxonomic source. Two names that look alike can
+be two species.
+
+## Declare the yes/no trait
+
+We store the declaration once, use it in every call, and check again.
+
+```{r declare}
+types <- c(migratory = "binary")
+check_pigauto(birds, tree, trait_types = types)
+```
+
+Now it says `ready`, with 300 of 300 species. The
+[guide to trait types](mixed-types.html#declare-each-trait-type) covers counts,
+categories, proportions and the rest.
+
+## Look at which birds have gaps
+
+Are the birds with gaps like the others? This matters, because pigauto learns
+from the measured birds. AVONET also lists range size and latitude, so we can
+compare the birds whose mass was measured with those whose mass is an
+estimate.
+
+| Median | Mass measured | Mass estimated |
+|:--|--:|--:|
+| Range size, our 300 birds | 577,000 km² (267 birds) | 37,000 km² (33 birds) |
+| Range size, all 9,993 birds | 624,000 km² (9,188 birds) | 28,000 km² (805 birds) |
+| Distance of range centre from the equator, our 300 birds | 12.8° | 8.3° |
+
+<details>
+<summary>Where these numbers come from</summary>
+
+They come from the AVONET file in BirdTree taxonomy (Tobias et al. 2022, CC BY
+licence), which pigauto does not ship. We called a mass an estimate if its
+`Mass.Source` was `Inferred`, `EltonTraits_Model` or `EltonTraits_GenAvg`. A few
+birds have no range data (7 of the 300, and 138 of the 9,993).
+
+</details>
+
+The gaps are not random. They belong to birds with smaller ranges, closer to the
+equator. A score from a random set of birds could therefore mislead us, so we
+test on birds that are close to these.
+
+## Hide measured values near the real gaps
+
+For each bird with a missing mass, we take the closest relative that has a
+measured mass and is not yet used, and hide that value. This puts the test birds
+in the same parts of the tree as the real gaps. We hide their migration code
+too.
+
+```{r hide}
+gap_birds <- rownames(birds)[is.na(birds$mass_g)]
+measured_birds <- setdiff(rownames(birds), gap_birds)
+distance <- ape::cophenetic.phylo(tree)
+
+hidden_birds <- character()
+for (bird in gap_birds) {
+  free <- setdiff(measured_birds, hidden_birds)
+  nearest <- free[which.min(distance[bird, free])]
+  hidden_birds <- c(hidden_birds, nearest)
+}
+
+practice <- birds
+practice[hidden_birds, c("mass_g", "migratory")] <- NA
+```
+
+Then we fill the practice table and compare.
+
+```{r score, warning = FALSE}
+practice_fit <- impute(practice, tree, trait_types = types,
+                       seed = 2026L, verbose = FALSE)
+practice_filled <- completed_data(practice_fit)
+limits <- practice_fit$prediction
+
+scores <- data.frame(
+  species     = hidden_birds,
+  hidden_g    = birds[hidden_birds, "mass_g"],
+  predicted_g = practice_filled[hidden_birds, "mass_g"],
+  # The two ends of the 95% prediction interval
+  lower_g     = limits$conformal_lower[hidden_birds, "mass_g"],
+  upper_g     = limits$conformal_upper[hidden_birds, "mass_g"]
+)
+
+# How many times too heavy or too light is each prediction?
+times_off <- function(predicted, truth) exp(abs(log(predicted / truth)))
+error <- times_off(scores$predicted_g, scores$hidden_g)
+middle_bird <- median(practice$mass_g, na.rm = TRUE)
+
+c(typical = median(error), worst = max(error),
+  typical_if_we_guess_the_median = median(times_off(middle_bird, scores$hidden_g)),
+  inside_interval = sum(scores$hidden_g >= scores$lower_g &
+                        scores$hidden_g <= scores$upper_g))
+```
+
+```{r score-values, include = FALSE}
+typical <- sprintf("%.2f", median(error))
+worst <- sprintf("%.2f", max(error))
+guess <- sprintf("%.1f", median(times_off(middle_bird, scores$hidden_g)))
+inside <- sum(scores$hidden_g >= scores$lower_g & scores$hidden_g <= scores$upper_g)
+n_hidden <- nrow(scores)
+```
+
+Half of the predictions are within `r typical` times the hidden mass, up or
+down, and the worst is `r worst` times off. If we gave every bird the median
+mass, the typical error would be `r guess` times. So the tree and the other
+traits tell us a good deal about mass.
+
+```{r mass-figure, echo = FALSE, fig.width = 7.5, fig.height = 9.5, fig.alt = paste0("One row for each of ", n_hidden, " birds, on a log scale of body mass in grams. A filled circle with an interval line marks the predicted mass and a cross marks the hidden mass. Most crosses lie on or close to their circle, and the largest error is ", worst, "-fold. All intervals are far wider than the errors, and ", inside, " of ", n_hidden, " crosses lie inside them.")}
+library(ggplot2)
+scores$label <- gsub("_", " ", scores$species)
+scores$label <- factor(scores$label, levels = scores$label[order(scores$hidden_g)])
+
+ggplot(scores, aes(y = label)) +
+  geom_errorbar(aes(xmin = lower_g, xmax = upper_g), orientation = "y",
+                width = 0.4, colour = "#B85400") +
+  geom_point(aes(x = predicted_g, shape = "Predicted (with 95% interval)",
+                 colour = "Predicted (with 95% interval)"), size = 2.8) +
+  geom_point(aes(x = hidden_g, shape = "Hidden value", colour = "Hidden value"),
+             size = 2.8, stroke = 1.2) +
+  scale_shape_manual(values = c("Hidden value" = 4,
+                                "Predicted (with 95% interval)" = 16), name = NULL) +
+  scale_colour_manual(values = c("Hidden value" = "#1A1A1A",
+                                 "Predicted (with 95% interval)" = "#B85400"),
+                      name = NULL) +
+  scale_x_log10(labels = function(x) format(x, big.mark = ",", trim = TRUE,
+                                            drop0trailing = TRUE,
+                                            scientific = FALSE)) +
+  labs(x = "Body mass (g, log scale)", y = NULL) +
+  theme_minimal(base_size = 15) +
+  theme(legend.position = "top", axis.text.y = element_text(size = 11))
+```
+
+<details>
+<summary>R code for the figure</summary>
+
+```{r show-mass-figure, ref.label = "mass-figure", eval = FALSE, echo = TRUE, purl = FALSE}
+```
+
+</details>
+
+The 95% intervals contain `r inside` of the `r n_hidden` hidden masses, but they are
+much wider than the errors. We return to this when we
+[check how steady the intervals are](#check-how-steady-the-intervals-are).
+
+Now migration. We look at migrants and residents separately, because
+most birds are residents and a model can score well by always saying
+"resident".
+
+```{r score-migration}
+table(predicted = practice_filled[hidden_birds, "migratory"],
+      hidden = birds[hidden_birds, "migratory"])
+```
+
+```{r migration-values, include = FALSE}
+truth <- birds[hidden_birds, "migratory"]
+guessed <- practice_filled[hidden_birds, "migratory"]
+n_migrants <- sum(truth == 1)
+found <- sum(truth == 1 & guessed == 1)
+right <- sum(truth == guessed)
+```
+
+Read the column for 1. pigauto found `r found` of the `r n_migrants` hidden
+migrants. It was right for `r right` of `r n_hidden` birds overall, but calling
+every bird a resident would be right for `r sum(truth == 0)`.
+
+## Fill the gaps
+
+The real table comes next. We leave `verbose` on, so that you can see what R
+says while it works.
+
+```{r fill}
+result <- impute(birds, tree, trait_types = types, seed = 2026L)
+result
+```
+
+## Read what R printed, line by line
+
+```{r print-values, include = FALSE}
+score_mass <- result$fit$conformal_scores[["mass_g"]]
+sd_mass <- Filter(function(tm) tm$name == "mass_g", result$data$trait_map)[[1]]$sd
+stopifnot(length(sd_mass) == 1L)
+times_wide <- exp(score_mass * sd_mass)
+```
+
+- **`Calibrated gates: mass_g=0, ...`**: the gate is the weight of the optional
+  neural network. The network is off by default, so every gate is 0. Nothing has
+  failed.
+- **`Conformal scores: mass_g=`** is the half-width of the 95% prediction
+  interval, in standard deviations of the logged trait. For mass it is
+  `r sprintf("%.2f", score_mass)`. Back in grams, the interval runs from the
+  prediction divided by `r sprintf("%.1f", times_wide)` to the prediction times
+  `r sprintf("%.1f", times_wide)`. Yes/no traits have no such interval.
+- **`Cells: 51 targeted`** is the number of gaps in matched species. They are
+  our 33 masses and 18 migration codes.
+- **`Held-out test-set metrics`** are scores on measured values that pigauto hid
+  at random. The RMSE (a typical error) is in standard deviations of the logged
+  trait, *r* is the correlation between predicted and hidden values, and the
+  accuracy is the share of birds given the right code. We trust our own test more here, because it follows the pattern of the
+  real gaps.
+- **`does not authorize inference`** means that you should not fit a regression
+  to this one table as if every value had been measured. The model would treat 33
+  guesses as facts.
+
+## Check how steady the intervals are
+
+The `seed` decides which measured birds pigauto sets aside to work out the
+interval width. Let us try eight seeds.
+
+```{r seeds, warning = FALSE}
+by_seed <- sapply(1:8, function(s) {
+  p <- impute(birds, tree, trait_types = types, seed = s,
+              verbose = FALSE)$prediction
+  c(predicted_g = p$imputed["Columba_bollii", "mass_g"],
+    lower_g = p$conformal_lower["Columba_bollii", "mass_g"],
+    upper_g = p$conformal_upper["Columba_bollii", "mass_g"])
+})
+colnames(by_seed) <- paste("seed", 1:8)
+round(by_seed)
+```
+
+```{r seed-values, include = FALSE}
+ratio <- by_seed["upper_g", ] / by_seed["lower_g", ]
+ratio_low <- sprintf("%.0f", min(ratio))
+ratio_high <- sprintf("%.0f", max(ratio))
+```
+
+The prediction for this pigeon does not move. The interval does: its upper limit
+is between `r ratio_low` and `r ratio_high` times its lower limit. Only a few
+dozen masses are set aside each time, and with fewer than 39 of them the width is
+simply the largest error among them. One badly predicted bird then makes every interval
+wide. With seed 6 it was a macaw, *Ara chloropterus*.
+
+So choose your seed before you see the result, and report this range. Do not
+pick the seed that gives the narrowest interval.
+
+## Decide which gaps to leave empty
+
+pigauto fills every gap it can. Whether you keep each value is up to you. Write
+your rule down before you see the scores. We set the one below after our test,
+only to show the step:
+
+- keep a measurement if the typical error on hidden values is below 1.5 times,
+- keep a yes/no trait if the model finds at least half of the rarer class.
+
+Mass passes (`r typical` times). Migration fails (`r found` of
+`r n_migrants` migrants), so we leave those 18 gaps empty. Your limits should
+depend on what you will do with the values. An error of 1.5 times may be fine for
+sorting birds into size classes and too large for comparing two similar species.
+
+## Save the table and mark the filled cells
+
+```{r save}
+filled <- completed_data(result)
+filled$migratory <- birds$migratory          # leave these gaps empty
+
+is_filled <- result$imputed_mask[, "mass_g"]
+intervals <- result$prediction
+species <- rownames(filled)
+
+final <- data.frame(
+  species      = species,
+  filled,
+  mass_filled  = is_filled,
+  mass_lower_g = ifelse(is_filled, intervals$conformal_lower[species, "mass_g"], NA),
+  mass_upper_g = ifelse(is_filled, intervals$conformal_upper[species, "mass_g"], NA),
+  row.names    = NULL
+)
+filled_file <- tempfile(fileext = ".csv")   # use your own file name here
+write.csv(final, filled_file, row.names = FALSE)
+
+head(read.csv(filled_file), 4)
+colSums(is.na(final[c("mass_g", "migratory")]))
+```
+
+Keep `mass_filled` with the table. Without it, nobody who opens the file later,
+you included, can tell a measurement from a prediction.
+
+## Write it up
+
+Reporting the items below makes your analysis checkable. It does not make it
+valid.
+
+| Report | In our example |
+|:--|:--|
+| Software, version and settings | pigauto `r packageVersion("pigauto")`, neural network off, seed 2026 |
+| Tree, and names you changed | `tree300`; one name changed |
+| How many gaps, in which traits | 33 of 300 masses, 18 of 300 migration codes |
+| Which species have the gaps | Birds with smaller ranges, closer to the equator |
+| Which traits were used, and how | Mass, wing and tarsus (logged), migration (yes/no) |
+| How you tested, and the error | `r n_hidden` hidden masses near the gaps; typical error `r typical` times |
+| Hidden values inside the 95% intervals, and their width | `r inside` of `r n_hidden`; width depends on the seed |
+| Gaps you left empty | Migration |
+| Where the filled cells are marked | Column `mass_filled` |
+
+Here is a paragraph to adapt. The numbers come from the run above.
+
+> We treated body mass as missing for 33 of 300 species (11%), because AVONET
+> labels these values as estimates. These species had smaller ranges than the
+> others (median 37,000 against 577,000 km²). We predicted their mass from the
+> phylogeny, wing length, tarsus length and migration (resident or migrant) with
+> the R package pigauto (version `r packageVersion("pigauto")`; neural network
+> off; seed 2026). The model was multivariate Brownian motion on the tree, with
+> Pagel's lambda estimated from the data. The three measurements were logged, and
+> migration entered through a threshold. We matched one species name
+> to the tree by hand (*Symposiachrus loricatus*, listed in the tree as
+> *Monarcha loricatus*). To test the predictions, we hid the mass and
+> migration code of `r n_hidden` measured species, each the closest available
+> relative of a species with a gap. Half of the predicted masses were within
+> `r typical` times the measured mass, and the largest error was `r worst` times.
+> The nominal 95% conformal prediction intervals held `r inside` of the
+> `r n_hidden` hidden masses, but they were wide, and their width depended on
+> the random seed (the upper limit was `r ratio_low` to `r ratio_high` times the
+> lower limit across eight seeds). We did not fill the 18 missing migration codes,
+> because the model identified only `r found` of `r n_migrants` hidden migrants.
+> Predicted masses are marked in the data file.
+
+Add citations for the software (`citation("pigauto")`), the traits and the tree.
+[How pigauto works](how-it-works.html) explains the model terms. Your model can
+differ, because it depends on your trait types (see `result$baseline$path`).
+
+## Use your own data
+
+Skip the block that makes the files, and give `read_traits()` and `read_tree()`
+your own file names. Then change four things.
+
+1. **Names.** If your table has `Parus major` and the tree has `Parus_major`, run
+   `rownames(birds) <- gsub(" ", "_", rownames(birds))` before you look for
+   other mismatches.
+2. **Types.** List every trait that needs a declaration in `types`.
+3. **The hiding pattern.** Use your own gaps. If whole groups are missing,
+   hide whole groups ([check your own predictions](check-accuracy.html) shows how).
+4. **The rule for empty gaps.** Set limits that suit your question.
+
+## Limits of this example
+
+- One data set shows the steps. It does not tell you how accurate pigauto is in
+  general, or for your traits.
+- Our test birds match the real gaps by position in the tree, not by range size.
+  Their median range is 208,000 km², against 37,000 km² for the birds with gaps,
+  so the real errors could be larger.
+- Conformal intervals reach 95% on average only when the gaps resemble the
+  values set aside. That is doubtful here, since our gaps are not random. In
+  [our simulations](validation-results.html#prediction-interval-results), the
+  intervals held fewer of the true values when whole groups were missing.
+- Interval limits describe one bird at a time. They do not carry the uncertainty
+  of the filled values into a regression.
+
+## Where to go next
+
+**Next:** if you will use the filled trait in a regression, read
+[how to fit a regression with filled traits](multiple-imputation.html). It
+makes several completed tables in place of one, and says when you may combine the
+results.
+
+Or choose another page:
+
+- [Check your own predictions](check-accuracy.html) with scattered gaps and with
+  whole groups missing.
+- [Declare counts, categories and proportions](mixed-types.html).
+- [Ask whether another tree would change the answer](tree-uncertainty.html).
+- [Find out why a result looks wrong](common-pitfalls.html).
+
+## References
+
+- Tobias JA et al. (2022). AVONET: morphological, ecological and geographical
+  data for all birds. *Ecology Letters* 25:581-597. doi:10.1111/ele.13898. The
+  data are released under a Creative Commons Attribution (CC BY) licence.
+- Jetz W et al. (2012). The global diversity of birds in space and time. *Nature*
+  491:444-448. doi:10.1038/nature11631. The bundled `tree300` comes from this
+  collection.

@@ -134,10 +134,12 @@ ggplot2::ggplot(comparison, ggplot2::aes(mass_g, value)) +
   ggplot2::geom_errorbar(
     data = interval,
     ggplot2::aes(y = value, xmin = lower_g, xmax = upper_g),
-    inherit.aes = FALSE, orientation = "y", width = 0.18
+    inherit.aes = FALSE, orientation = "y", width = 0.18, colour = "#B85400"
   ) +
-  ggplot2::geom_point(ggplot2::aes(shape = value), size = 3,
-                      colour = "#236859", show.legend = FALSE) +
+  ggplot2::geom_point(ggplot2::aes(shape = value, colour = value), size = 3,
+                      show.legend = FALSE) +
+  ggplot2::scale_colour_manual(values = c(Measured = "#236859",
+                                          Imputed = "#B85400")) +
   ggplot2::geom_text(ggplot2::aes(label = paste(round(mass_g), "g")),
                      vjust = -1.1, size = 4.5) +
   ggplot2::scale_x_log10() +
@@ -150,12 +152,9 @@ The interval runs from **`r round(interval$lower_g)` to
 mass falls `r if (measured_mass >= interval$lower_g && measured_mass <= interval$upper_g) "inside" else "outside"`
 it. It is a wide interval: from the tree and body mass alone, we can say little
 more than "neither a wren nor an ostrich". Other traits can narrow this down.
-In the [mixed-type tutorial](mixed-types.html), we predict the same bird again
-with its wing length included.
-
-One hidden value shows how the workflow runs. To learn how accurate it is for
-your data, hide many known values. The
-[validation results](validation-results.html) show how we did this.
+The [home page](https://itchyshin.github.io/pigauto/) gets 284 g for the same
+bird because it uses all seven traits in the data, and the
+[mixed-type tutorial](mixed-types.html) adds wing length.
 
 <details>
 <summary>R code for the body-mass plot</summary>
@@ -167,11 +166,22 @@ The plot uses `ggplot2`, which is installed with pigauto.
 
 </details>
 
+### Check more than one bird
+
+One hidden value cannot tell you how accurate the predictions are. Hide many
+known values, in the same pattern as your real gaps, and compare:
+[check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)
+takes you through it.
+
 ## Use your own data
 
 Your table needs one row per species, the tree's tip labels as species names,
 and `NA` for each missing measurement. In the code below, replace the file
-names with your CSV and Newick files. The CSV needs a `species` column.
+names with your CSV and Newick files (Newick is the usual text format for
+trees). The CSV needs a `species` column.
+
+**Do you have yes/no traits coded 0/1?** pigauto treats them as numbers unless
+you [declare them](mixed-types.html#declare-each-trait-type).
 
 ```{r own-files, eval=FALSE}
 my_traits <- read_traits("traits.csv", species_col = "species")
@@ -183,23 +193,24 @@ check$species$data_only$names
 
 The last line lists species that are in the CSV but not on the tree. If it is
 empty, every species matches. The tree needs branch lengths, but it does not have
-to be rooted or fully resolved, and the check tells you if something is wrong. Once the check says `ready`, fill the gaps and save the table under a
-new file name.
+to be rooted or fully resolved, and the check tells you if something is wrong.
+Once the check says `ready`, fill the gaps. Save the table under a new file name,
+with columns that mark the filled cells.
 
 ```{r save-own-files, eval=FALSE}
 my_result <- impute(my_traits, my_tree, seed = 42L)
 my_completed <- completed_data(my_result)
-write.csv(data.frame(species = rownames(my_completed), my_completed),
+filled <- my_result$imputed_mask    # TRUE where pigauto filled a gap
+colnames(filled) <- paste0(colnames(filled), "_filled")
+write.csv(data.frame(species = rownames(my_completed), my_completed, filled),
           "completed-traits.csv", row.names = FALSE)
 ```
 
-Four things to know before you start:
+Three things to know before you start:
 
 - **Traits already on a log scale.** By default, pigauto logs every continuous
   trait whose values are all positive. If you have logged your traits yourself,
   set `log_transform = FALSE`.
-- **Traits coded 0/1.** pigauto treats a 0/1 column as a number unless you
-  declare it. See [how to declare trait types](mixed-types.html#declare-each-trait-type).
 - **Several rows per species.** Keep the species column, read the file with
   `read.csv()`, and pass `species_col = "species"` to `check_pigauto()` and
   `impute()`.
@@ -212,8 +223,11 @@ it for a first analysis.
 
 ## Where to go next
 
-- [Impute several types of traits in one table](mixed-types.html), such as
-  counts, categories and proportions.
+**Next:** [impute several types of traits in one table](mixed-types.html), such as
+counts, categories and proportions.
+
+Or choose another page:
+
 - [Fix common problems](common-pitfalls.html) when a result looks wrong.
 - [Plot missing data and uncertainty](visualisation.html).
 - [Choose a multiple-imputation workflow](multiple-imputation.html) before you

@@ -1,0 +1,369 @@
+---
+title: "Repeated measurements: many rows per species"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Repeated measurements: many rows per species}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+You measured each species several times, under different conditions, and some
+measurements are missing. How should you fill them? By the end of this page you
+will have filled such a table in three ways, compared them on values we hid, and
+know when pigauto adds something to an ordinary mixed model.
+
+*For tables with several rows per species. Version: development build 0.12.0.9000
+([how to install it](getting-started.html#install-from-github)), and the `lme4`
+package. Time: about a minute. The neural network section is optional and needs one more
+download.*
+
+All measurements on this page are **simulated**. The species names and the tree
+are those of real birds, but no bird was heated.
+
+## Set up the rows
+
+`ctmax_sim` comes with the package. It holds heat tolerance (CTmax, the temperature
+in °C at which an animal loses normal function), with up to 11 rows per species. Each
+row has its own acclimation temperature, the temperature the animal was kept at
+beforehand.
+
+```{r data, message=FALSE}
+library(pigauto)
+data(ctmax_sim, tree300)
+head(ctmax_sim, 4)
+
+rows_measured <- tapply(!is.na(ctmax_sim$CTmax), ctmax_sim$species, sum)
+c(rows = nrow(ctmax_sim), species = length(rows_measured),
+  species_never_measured = sum(rows_measured == 0))
+```
+
+Keep the species in a column, and name that column in `species_col`. The tree has one
+tip per species, so row names cannot do this job. Covariates are matched by position here,
+so their rows must be in the same order as the rows of the trait table.
+
+Use `species_col` only when some species really have more than one row. It switches
+pigauto to its repeated-rows mode, and some functions, such as
+[`suggest_next_observation()`](what-to-measure-next.html), then stop, even if each species has a
+single row.
+
+We hide 100 measured values, and score each method by the root mean squared error
+(RMSE), the typical size of an error in °C.
+
+```{r hide}
+traits <- ctmax_sim[c("species", "CTmax")]
+temperature <- ctmax_sim["acclim_temp"]
+
+set.seed(1)
+hidden <- sample(which(!is.na(traits$CTmax)), 100)
+hidden_values <- traits$CTmax[hidden]
+traits$CTmax[hidden] <- NA
+
+rmse <- function(predicted) sqrt(mean((predicted - hidden_values)^2))
+```
+
+## What the default does: one value per species
+
+```{r default}
+default <- impute(traits, tree300, species_col = "species",
+                  covariates = temperature, seed = 1, verbose = FALSE)
+filled <- completed_data(default)$CTmax
+
+warbler <- which(traits$species == "Bradypterus_caudatus")
+data.frame(temperature = temperature$acclim_temp, measured = traits$CTmax,
+           hidden = ctmax_sim$CTmax, default = filled)[warbler, ]
+```
+
+Every gap in this species gets the same value, `r sprintf("%.1f", filled[warbler[2]])` °C.
+(In the first gap, `hidden` is also `NA`, because the value is missing in the data themselves.) The
+default averages the rows of a species, and their temperatures, and predicts one value
+for the whole species. It cannot tell a measurement at 15 °C from one at 33 °C, even
+though we gave it the temperatures. The warning says that the optional neural network
+is off.
+
+That is fine if you want a species average. If the rows differ for a reason you know,
+it is not. Over the 100 hidden values, the error is
+`r sprintf("%.1f", rmse(filled[hidden]))` °C.
+
+### No standard errors for repeated rows
+
+```{r no-se}
+sum(!is.na(default$prediction$se))
+```
+
+None of the rows has a standard error. A species average says nothing about how much single
+measurements scatter around it, so since version 0.12.0 pigauto returns `NA` and does not guess.
+
+You still get a prediction interval. pigauto logs traits that are always positive, as here,
+and on that log scale the interval has the same width for every row. So a species with nine
+measurements gets no narrower an interval than one with two. Read it as an average for the trait.
+
+## Start with a mixed model
+
+An ordinary mixed model can use the temperature of each row. It fits one slope for
+temperature and gives each species its own level.
+
+```{r mixed}
+rows <- cbind(traits, temperature)
+mixed <- lme4::lmer(CTmax ~ acclim_temp + (1 | species), data = rows)
+slope <- lme4::fixef(mixed)[["acclim_temp"]]
+from_mixed <- predict(mixed, newdata = rows, allow.new.levels = TRUE)
+
+c(slope = slope, default = rmse(filled[hidden]),
+  mixed_model = rmse(from_mixed[hidden]))
+```
+
+The error falls from `r sprintf("%.1f", rmse(filled[hidden]))` to
+`r sprintf("%.1f", rmse(from_mixed[hidden]))` °C. We added scatter with a standard
+deviation of 1.5 °C to every measurement, so no method can do much better than that.
+
+If your gaps are all in species that you have measured under other conditions, and you know
+which condition matters, you can stop here. The mixed model is the better tool.
+
+## Species with no measurements at all
+
+The mixed model knows nothing about relatives. For a species it has never seen, it
+can only use the average level of all species. Here the tree can help, and the two methods
+work well together.
+
+1. Take the effect of temperature out of every measurement, using the slope from the
+   mixed model. Each value is then what we expect at 20 °C.
+2. Let pigauto fill the species values at 20 °C, using the tree.
+3. Put the effect of temperature back.
+
+```{r combine}
+shift <- slope * (temperature$acclim_temp - 20)
+at_20 <- traits
+at_20$CTmax <- traits$CTmax - shift
+
+filled_20 <- impute(at_20, tree300, species_col = "species",
+                    seed = 1, verbose = FALSE)
+combined <- completed_data(filled_20)$CTmax + shift
+c(mixed_model = rmse(from_mixed[hidden]), combined = rmse(combined[hidden]))
+```
+
+For these scattered gaps the two are close. To see the difference, we compare the
+methods in both situations: 100 scattered values, or every value of 30 species. We
+repeat each ten times.
+
+```{r repeat-check}
+measured_rows <- which(!is.na(ctmax_sim$CTmax))
+measured_species <- unique(ctmax_sim$species[measured_rows])
+
+score_once <- function(hide) {
+  d <- ctmax_sim
+  truth <- d$CTmax[hide]
+  d$CTmax[hide] <- NA
+  model <- lme4::lmer(CTmax ~ acclim_temp + (1 | species), data = d)
+  b <- lme4::fixef(model)[["acclim_temp"]]
+  shift <- b * (d$acclim_temp - 20)
+  fill <- function(y, ...) {
+    result <- suppressWarnings(
+      impute(data.frame(species = d$species, CTmax = y), tree300,
+             species_col = "species", seed = 1, verbose = FALSE, ...)
+    )
+    completed_data(result)$CTmax
+  }
+  predictions <- cbind(
+    default = fill(d$CTmax, covariates = d["acclim_temp"])[hide],
+    mixed_model = predict(model, newdata = d[hide, ], allow.new.levels = TRUE),
+    combined = (fill(d$CTmax - shift) + shift)[hide]
+  )
+  sqrt(colMeans((predictions - truth)^2))
+}
+
+scattered <- t(vapply(1:10, function(i) {
+  set.seed(i)
+  score_once(sample(measured_rows, 100))
+}, numeric(3)))
+whole_species <- t(vapply(1:10, function(i) {
+  set.seed(i)
+  gone <- sample(measured_species, 30)
+  score_once(measured_rows[ctmax_sim$species[measured_rows] %in% gone])
+}, numeric(3)))
+
+knitr::kable(
+  data.frame(gaps = c("Scattered values", "Whole species"),
+             rbind(colMeans(scattered), colMeans(whole_species))),
+  digits = 2,
+  col.names = c("Hidden values", "Default", "Mixed model", "Combined"),
+  caption = "Mean error (RMSE in °C) over ten sets of hidden values"
+)
+```
+
+For scattered values, the mixed model and the combination are almost equally good. For whole
+species, the combination was better than the mixed model in
+`r sum(whole_species[, "combined"] < whole_species[, "mixed_model"])` of 10 sets. On average, the default was
+the worst of the three in both.
+
+This recipe suits our simulation, where all species share one slope and relatives have
+similar heat tolerance. If the slope differs between species, taking out one common
+slope will mislead you. The slope is also treated as known, so the intervals from step 2
+leave out its uncertainty. A phylogenetic mixed model (e.g., in `brms` or `MCMCglmm`)
+estimates the slope, the species and the tree together, and is the more complete answer
+if you are happy to fit one.
+
+## Try the neural network, with several seeds
+
+pigauto has an optional neural network that reads the covariates row by row. You do not
+tell it that temperature acts as a straight line, so it may suit
+a response with an unknown shape. It needs Torch, which you install once with
+`torch::install_torch()`. We did not run this block when building the page; the output
+below is saved from our own run.
+
+```{r network, eval=FALSE, purl=FALSE}
+options(pigauto.device = "cpu")   # avoids errors on Macs with Apple silicon
+torch::torch_set_num_threads(1L)
+
+network <- lapply(1:5, function(seed) {
+  result <- impute(traits, tree300, species_col = "species",
+                   covariates = temperature, gnn = TRUE, epochs = 200L,
+                   seed = seed, verbose = FALSE)
+  list(error = rmse(completed_data(result)$CTmax[hidden]),
+       weight = as.numeric(result$fit$r_cal_gnn))
+})
+data.frame(seed = 1:5,
+           error = sapply(network, `[[`, "error"),
+           weight = sapply(network, `[[`, "weight"))
+```
+
+```
+#>   seed error weight
+#> 1    1 3.093    0.8
+#> 2    2 3.305    0.8
+#> 3    3 2.900    0.8
+#> 4    4 3.744    0.0
+#> 5    5 3.004    0.8
+```
+
+The `weight` is the share of the prediction that comes from the network. pigauto chooses it on
+measured values that it set aside. A weight of 0 means that it did not trust the network,
+and only a small direct effect of temperature was left.
+
+Each fit took about 20 seconds. We then ran the same five seeds on four processor threads
+in place of one, and some results changed. Over the ten fits, the error was between 2.9 and
+3.8 °C, against 3.9 °C for the default. In 3 of the 10, the weight was 0 and we gained
+little: the error was 3.7 to 3.8 °C. No fit came close to the mixed model.
+In an earlier run on a Mac's graphics processor, one fit was slightly worse than the default
+(4.05 °C). A fixed seed helps you to repeat a run, but the result can still change with the device
+and the number of threads.
+
+So never judge the network from one fit. Run several seeds, and compare them on the same
+hidden rows.
+
+## Compare the methods for one species
+
+Here is *Bradypterus caudatus* again, with all three methods.
+
+```{r one-species, echo=FALSE, fig.width=8, fig.height=5.2, out.width="100%", fig.alt=one_alt}
+rows_bird <- warbler[order(temperature$acclim_temp[warbler])]
+bird <- data.frame(temperature = temperature$acclim_temp[rows_bird],
+                   measured = traits$CTmax[rows_bird],
+                   hidden = ifelse(rows_bird %in% hidden, ctmax_sim$CTmax[rows_bird], NA),
+                   default = filled[rows_bird], mixed = from_mixed[rows_bird])
+gaps <- bird[is.na(bird$measured), ]
+# Saved from the network block above: seed 1, one thread
+gaps$network <- c(48.69, 49.00, 52.07, 55.79)
+stopifnot(identical(gaps$temperature, c(14.0, 15.2, 23.8, 32.7)))
+
+one_alt <- sprintf(paste(
+  "Heat tolerance against acclimation temperature for one simulated species.",
+  "Two measured and three hidden values rise with temperature, from %.1f to",
+  "%.1f degrees Celsius. The default predicts %.1f for every gap. The network",
+  "rises from %.1f to %.1f and the mixed model from %.1f to %.1f. All three are",
+  "several degrees too high for the coldest hidden value."),
+  min(bird$hidden, na.rm = TRUE), max(bird$hidden, na.rm = TRUE), gaps$default[1],
+  gaps$network[1], gaps$network[4], gaps$mixed[1], gaps$mixed[4])
+
+shapes <- c("Measured" = 17, "Hidden value" = 4, "Default" = 16, "Network" = 15)
+colours <- c("Measured" = "#236859", "Hidden value" = "#1A1A1A",
+             "Default" = "#B85400", "Network" = "#376DA0")
+points <- rbind(
+  data.frame(temperature = bird$temperature, y = bird$measured, what = "Measured"),
+  data.frame(temperature = bird$temperature, y = bird$hidden, what = "Hidden value"),
+  data.frame(temperature = gaps$temperature, y = gaps$default, what = "Default"),
+  data.frame(temperature = gaps$temperature, y = gaps$network, what = "Network")
+)
+points <- points[!is.na(points$y), ]
+points$what <- factor(points$what, levels = names(shapes))
+lines <- points[points$what %in% c("Default", "Network"), ]
+labels <- data.frame(temperature = 33.2,
+                     y = c(gaps$default[4], gaps$network[4], gaps$mixed[4]),
+                     label = c("Default", "Network", "Mixed model"))
+ggplot2::ggplot(points, ggplot2::aes(temperature, y)) +
+  ggplot2::geom_line(data = bird, ggplot2::aes(y = mixed), linetype = "dashed",
+                     colour = "#5F6368", linewidth = 0.8) +
+  ggplot2::geom_line(data = lines, ggplot2::aes(colour = what), linewidth = 0.8,
+                     show.legend = FALSE) +
+  ggplot2::geom_point(ggplot2::aes(colour = what, shape = what), size = 3.6, stroke = 1.2) +
+  ggplot2::geom_text(data = labels, ggplot2::aes(label = label), hjust = 0, size = 4.6) +
+  ggplot2::scale_shape_manual(values = shapes, breaks = names(shapes), name = NULL) +
+  ggplot2::scale_colour_manual(values = colours, breaks = names(shapes), name = NULL) +
+  ggplot2::scale_x_continuous(limits = c(14, 38), breaks = seq(15, 30, 5)) +
+  ggplot2::labs(x = "Acclimation temperature (°C)", y = "Heat tolerance, CTmax (°C)") +
+  ggplot2::theme_minimal(base_size = 15) +
+  ggplot2::theme(legend.position = "bottom",
+                 plot.background = ggplot2::element_rect(fill = "white", colour = NA))
+```
+
+The triangles are the values we left in, and the crosses are the values we hid. The
+default (circles) is a flat line. The network (squares) and the mixed model (dashed line)
+both rise with temperature, as the crosses do. None of the three gets close to the cross at 15 °C,
+which is unusually low even for this species. The network values are saved from seed 1 in
+the block above.
+
+## What is not available for repeated rows
+
+- **Standard errors** for single rows, as shown above.
+- **A pooled regression with the tree.** Posterior draws, the route described for
+  [regression with filled traits](multiple-imputation.html#choose-a-route), need one row
+  per species, and by default `multi_impute()` stops otherwise. You can still ask for its
+  conformal or MC-dropout draws, but they are only for checking predictions. Do not pool
+  them. The page explains
+  [what you can do instead](multiple-imputation.html#repeated-observations-within-species).
+- **Hiding whole studies.** `cross_validate()` can hide single cells, whole species or
+  whole groups of relatives. It cannot hide all rows of one study or laboratory. If your
+  rows come from several studies, hide them yourself by row number, as we did here.
+
+## Use your own data
+
+Keep the species column, one row per measurement, and `NA` for each missing value. Every
+covariate must be complete.
+
+```{r own-data, eval=FALSE, purl=FALSE}
+my_rows <- read.csv("measurements.csv")
+my_tree <- read_tree("tree.nwk")
+my_traits <- my_rows[c("species", "trait")]
+
+check_pigauto(my_traits, my_tree, species_col = "species")
+colSums(is.na(my_rows))
+```
+
+Then ask which gaps you have.
+
+| Your gaps | Start with |
+|---|---|
+| In species you measured under other conditions | A mixed model |
+| In species you never measured, and the slope is similar across species | The combination above |
+| You only need one average per species | The default |
+| The response has an unknown shape, or many covariates act together | A mixed model, then the network with several seeds |
+
+Whatever you choose, hide some of your own values in the same pattern as your real gaps, and
+compare. On real heat tolerance data from 524 amphibian species, the average of three network fits was
+[better than the default](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
+for hidden rows of measured species (an error of 1.9 against 2.5 °C on 52 rows), so our simulated
+example is only one case.
+
+## Where to go next
+
+Read [check your own predictions](check-accuracy.html) next, to
+choose hidden values that look like your real gaps.
+
+Other choices:
+
+- [Use climate or habitat with one row per species](covariates.html).
+- [Fit a regression with filled traits](multiple-imputation.html).
+- [See how the neural network works](gnn-architecture.html).

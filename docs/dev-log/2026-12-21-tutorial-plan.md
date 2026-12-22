@@ -77,7 +77,7 @@ All old links keep working: a heading that others link to keeps its address or a
 ## The new pages, in order of value
 
 1. **Check your own predictions.** Hide scattered values, then whole groups, and score both. On bird
-   body mass alone the typical error was about 2.6-fold for scattered gaps and 4.2-fold for whole
+   body mass alone the typical error was about 2.6-fold for scattered gaps and 4.0-fold for whole
    groups (120 of 300 birds hidden, 60 repeats). Includes gaps that depend on the missing value.
 2. **Overview.** A picture from table and tree to filled table, a "what do you want at the end?"
    table, one version table, one table of run times, twelve key words, and a fair comparison with
@@ -89,11 +89,11 @@ All old links keep working: a heading that others link to keeps its address or a
 4. **Covariates.** With two or more traits and the default settings, `covariates` is ignored. Adding
    the variable as a trait column works. No page says so for one row per species.
 5. **Repeated measurements.** The default gives one value per species. On our simulated heat
-   tolerance data a plain mixed model did much better (error 1.75 against 3.93), so the page
+   tolerance data a plain mixed model did much better (mean error 1.72 against 3.93), so the page
    starts there.
 6. **What to measure next.** `suggest_next_observation()` is on no page. Taking its top ten picks
-   gave ten hummingbirds. Picking one, filling it and asking again beat random choice in 57 of 60 repeats
-   with whole groups missing, against 27 of 60 for the top ten.
+   gave ten hummingbirds. Picking one, filling it and asking again beat random choice in 58 of 60 repeats
+   with whole groups missing, against 34 of 60 for the top ten.
 7. **Roadmap.** Four lists: works now, experimental, open questions, not available. No dates and no
    promises.
 

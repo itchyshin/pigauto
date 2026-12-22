@@ -113,9 +113,7 @@ for (path in redirect_pages) {
 # keyboard stop only when a table actually overflows.
 responsive_table_pages <- c(
   "index.html",
-  "articles/mixed-types.html",
-  "articles/gnn-architecture.html",
-  "articles/multiple-imputation.html",
+  file.path("articles", list.files(file.path(site, "articles"), "\\.html$")),
   "reference/multi_impute_trees.html"
 )
 for (relative_path in responsive_table_pages) {
@@ -123,14 +121,11 @@ for (relative_path in responsive_table_pages) {
   if (!file.exists(path)) next
   html <- paste(readLines(path, warn = FALSE), collapse = "\n")
   html <- gsub("<th>", "<th scope=\"col\">", html, fixed = TRUE)
-  if (!grepl("class=\"table-responsive\"", html, fixed = TRUE)) {
-    html <- gsub(
-      "<table class=\"table\">",
-      "<div class=\"table-responsive\">\n<table class=\"table\">",
-      html, fixed = TRUE
-    )
-    html <- gsub("</table>", "</table>\n</div>", html, fixed = TRUE)
-  }
+  # Wrap each table that is not already in a scrolling box.
+  html <- gsub(
+    "(?s)(?<!table-responsive\">\n)(<table\\b.*?</table>)",
+    "<div class=\"table-responsive\">\n\\1\n</div>", html, perl = TRUE
+  )
   writeLines(html, path)
 }
 

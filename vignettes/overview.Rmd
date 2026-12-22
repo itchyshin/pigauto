@@ -1,0 +1,442 @@
+---
+title: "Overview: what pigauto does and where to start"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Overview: what pigauto does and where to start}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+You have a table of species traits with gaps in it, and a tree of the same species. Can
+pigauto help you, and which page should you read first? By the end of this page you will
+know what goes in, what comes out, which version to install and where to go next.
+
+*For anyone new to pigauto. Any version from 0.11.1 runs the example. Ten minutes to read,
+a few seconds to run.*
+
+pigauto fills gaps with **predictions**. Its prediction intervals were tested mainly in
+simulations, and no regression pooled over filled tables has yet met our criteria
+([what we tested](validation-results.html)). So treat a filled value as a good guess with an error,
+and check that error on your own data.
+
+## What goes in and what comes out
+
+```{r fit, include=FALSE}
+library(pigauto)
+data(avonet300, tree300)
+
+# One row per species, with species names as row names
+measured <- avonet300
+rownames(measured) <- measured$Species_Key
+measured$Species_Key <- NULL
+
+# Hide two values that we know
+traits <- measured
+traits["Nothoprocta_pentlandii", "Mass"] <- NA
+traits["Hylocharis_chrysura", "Trophic.Level"] <- NA
+
+result <- impute(traits, tree300, seed = 42, verbose = FALSE)
+completed <- completed_data(result)
+```
+
+```{r check-unchanged, include=FALSE}
+same <- vapply(names(traits), function(v) {
+  known <- !is.na(traits[[v]])
+  identical(completed[[v]][known], traits[[v]][known])
+}, logical(1))
+stopifnot(all(same))
+
+tinamou <- "Nothoprocta_pentlandii"
+hummer <- "Hylocharis_chrysura"
+mass_hat <- completed[tinamou, "Mass"]
+mass_lim <- c(result$prediction$conformal_lower[tinamou, "Mass"],
+              result$prediction$conformal_upper[tinamou, "Mass"])
+mass_true <- measured[tinamou, "Mass"]
+diet_prob <- result$prediction$probabilities$Trophic.Level[hummer, ]
+diet_hat <- as.character(completed[hummer, "Trophic.Level"])
+diet_true <- as.character(measured[hummer, "Trophic.Level"])
+stopifnot(mass_true > mass_lim[1], mass_true < mass_lim[2], diet_hat == diet_true)
+big <- function(x) vapply(x, function(v) format(round(v), big.mark = ",", trim = TRUE),
+                         character(1))
+```
+
+The bird data that come with pigauto have 300 species, with body sizes, diet class and
+lifestyle. We hid one body mass and one diet class, then asked pigauto to fill both. The
+picture shows six of the 300 birds.
+
+```{r overview-picture, echo=FALSE, fig.width=5, fig.height=9.6, dpi=150, out.width="100%", out.extra='style="max-width: 480px;"', fig.alt=paste0("Three numbered steps. Step 1, you give a tree and a table: a tree of six birds is joined to a table of body mass, wing length and diet, where the body mass of N. pentlandii and the diet of H. chrysura are missing. Step 2, pigauto predicts each gap from two sources: relatives on the tree, and the other traits of the same bird. Step 3, you get the same table with both gaps filled: body mass ", big(mass_hat), " grams and diet ", diet_hat, ". Measured values never change. Below the table, the predicted mass has a 95 percent interval from ", big(mass_lim[1]), " to ", big(mass_lim[2]), " grams on a log scale, and the hidden mass, ", big(mass_true), " grams, lies inside it. The predicted diet, ", diet_hat, ", has a probability of ", round(100 * max(diet_prob)), " percent; the other three classes have ", paste(sort(round(100 * diet_prob[names(diet_prob) != diet_hat])), collapse = ", "), " percent.")}
+green <- "#236859"; orange <- "#B85400"; ink <- "#1A1A1A"; grey <- "#5F6368"
+txt <- 4.3
+shown <- c("Nothoprocta_pentlandii", "Eudromia_formosa", "Rhea_americana",
+           "Hylocharis_chrysura", "Hylocharis_sapphirina", "Lampornis_clemenciae")
+small <- ape::ladderize(ape::keep.tip(tree300, shown))
+small <- ape::read.tree(text = ape::write.tree(small))   # tips in drawing order
+sp <- small$tip.label
+n <- length(sp)
+row_h <- 21
+
+# Tree coordinates: depth on x, tip order on y
+depth <- ape::node.depth.edgelength(small)
+height <- ape::node.height(small)
+tree_x <- 4 + 52 * depth / max(depth)
+top1 <- 640                                   # y of the first row in table 1
+tree_y <- top1 - (height - 1) * row_h
+e <- small$edge
+edges <- rbind(
+  data.frame(x = tree_x[e[, 1]], xend = tree_x[e[, 2]],
+             y = tree_y[e[, 2]], yend = tree_y[e[, 2]]),
+  data.frame(x = tree_x[e[, 1]], xend = tree_x[e[, 1]],
+             y = tree_y[e[, 1]], yend = tree_y[e[, 2]])
+)
+
+# The two tables
+short <- sub("^(.).*_(.*)$", "\\1. \\2", sp)
+col_x <- c(name = 62, mass = 196, wing = 264, diet = 278)
+mass_label <- function(x) ifelse(is.na(x), NA, ifelse(x < 10, sprintf("%.1f", x), big(x)))
+cells <- function(tab, y0) {
+  y <- y0 - (seq_len(n) - 1) * row_h
+  rbind(
+    data.frame(x = col_x[["name"]], y = y, label = short, hjust = 0, face = "italic"),
+    data.frame(x = col_x[["mass"]], y = y, label = mass_label(tab[sp, "Mass"]), hjust = 1, face = "plain"),
+    data.frame(x = col_x[["wing"]], y = y, label = big(tab[sp, "Wing.Length"]), hjust = 1, face = "plain"),
+    data.frame(x = col_x[["diet"]], y = y, label = as.character(tab[sp, "Trophic.Level"]), hjust = 0, face = "plain")
+  )
+}
+head_at <- function(y) data.frame(
+  x = unname(col_x), y = y, hjust = c(0, 1, 1, 0),
+  label = c("Bird", "Mass (g)", "Wing (mm)", "Diet"))
+top2 <- 360
+t1 <- cells(traits, top1)
+t1 <- t1[!is.na(t1$label), ]
+t2 <- cells(completed, top2)
+row_of <- function(s) match(s, sp) - 1
+gap <- function(y0) data.frame(
+  xmin = c(154, 273), xmax = c(201, 354),
+  y = y0 - c(row_of(tinamou), row_of(hummer)) * row_h)
+g1 <- gap(top1); g2 <- gap(top2)
+filled <- (t2$x == col_x[["mass"]] & t2$y == g2$y[1]) |
+  (t2$x == col_x[["diet"]] & t2$y == g2$y[2])
+heads <- data.frame(
+  x = 2, y = c(690, 502, 408),
+  label = c("1. You give a tree and a table",
+            "2. pigauto predicts each gap from",
+            "3. You get the same table, filled"))
+
+# Uncertainty: one interval on a log scale, one set of class probabilities
+lx <- function(g) 20 + 308 * (log10(g) - 1) / 3
+iy <- 158
+ticks <- data.frame(g = c(10, 100, 1000, 10000))
+ticks$x <- lx(ticks$g)
+p <- sort(diet_prob, decreasing = TRUE)
+bars <- data.frame(class = names(p), p = as.numeric(p),
+                   y = 64 - (seq_along(p) - 1) * 18)
+bars$best <- bars$class == diet_hat
+
+ggplot2::ggplot() +
+  ggplot2::geom_text(data = heads, ggplot2::aes(x, y, label = label),
+                     hjust = 0, size = 5.2, fontface = "bold", colour = ink) +
+  # step 1
+  ggplot2::geom_segment(data = edges, ggplot2::aes(x, y, xend = xend, yend = yend),
+                        linewidth = 0.8, colour = green, lineend = "round") +
+  ggplot2::geom_text(data = head_at(top1 + 24), ggplot2::aes(x, y, label = label, hjust = hjust),
+                     size = txt, fontface = "bold", colour = ink) +
+  ggplot2::geom_text(data = t1, ggplot2::aes(x, y, label = label, hjust = hjust, fontface = face),
+                     size = txt, colour = ink) +
+  ggplot2::geom_rect(data = g1, ggplot2::aes(xmin = xmin, xmax = xmax, ymin = y - 9, ymax = y + 9),
+                     fill = "white", colour = ink, linetype = "dashed", linewidth = 0.5) +
+  ggplot2::geom_text(data = g1, ggplot2::aes((xmin + xmax) / 2, y, label = "missing"),
+                     size = 3.7, colour = ink) +
+  # step 2
+  ggplot2::annotate("segment", x = c(90, 270), xend = c(90, 270), y = 438, yend = 424,
+                    colour = green, linewidth = 0.8,
+                    arrow = ggplot2::arrow(length = ggplot2::unit(5, "pt"), type = "closed")) +
+  ggplot2::annotate("rect", xmin = c(4, 184), xmax = c(176, 356), ymin = 444, ymax = 486,
+                    fill = "white", colour = green, linewidth = 0.8) +
+  ggplot2::annotate("text", x = c(90, 270), y = 465, size = txt, lineheight = 0.95, colour = ink,
+                    label = c("its relatives\non the tree", "the other traits\nof the same bird")) +
+  # step 3
+  ggplot2::geom_text(data = head_at(top2 + 24), ggplot2::aes(x, y, label = label, hjust = hjust),
+                     size = txt, fontface = "bold", colour = ink) +
+  ggplot2::geom_rect(data = g2, ggplot2::aes(xmin = xmin, xmax = xmax, ymin = y - 9, ymax = y + 9),
+                     fill = "white", colour = orange, linewidth = 1) +
+  ggplot2::geom_text(data = t2[!filled, ], ggplot2::aes(x, y, label = label, hjust = hjust, fontface = face),
+                     size = txt, colour = ink) +
+  ggplot2::geom_text(data = t2[filled, ], ggplot2::aes(x, y, label = label, hjust = hjust),
+                     size = txt, colour = orange, fontface = "bold") +
+  ggplot2::annotate("text", x = col_x[["name"]], y = top2 - n * row_h - 2, hjust = 0, size = txt,
+                    colour = ink, label = "Boxed = predicted.\nMeasured values never change.",
+                    lineheight = 0.95, vjust = 0.7) +
+  # interval
+  ggplot2::annotate("text", x = 2, y = iy + 34, hjust = 0, size = txt, fontface = "bold", colour = ink,
+                    label = "How sure is the mass? (95% interval)") +
+  ggplot2::annotate("errorbar", y = iy, xmin = lx(mass_lim[1]), xmax = lx(mass_lim[2]),
+                    width = 10, linewidth = 1, colour = orange, orientation = "y") +
+  ggplot2::annotate("point", x = lx(mass_hat), y = iy, size = 3.6, colour = orange) +
+  ggplot2::annotate("text", x = lx(mass_lim[1]) - 5, y = iy, hjust = 1, size = txt, colour = ink,
+                    label = big(mass_lim[1])) +
+  ggplot2::annotate("text", x = lx(mass_lim[2]) + 5, y = iy, hjust = 0, size = txt, colour = ink,
+                    label = big(mass_lim[2])) +
+  ggplot2::annotate("text", x = lx(mass_hat), y = iy + 15, size = txt, colour = ink,
+                    label = paste("predicted", big(mass_hat))) +
+  ggplot2::annotate("point", x = lx(mass_true), y = iy - 13, shape = 4, size = 3, stroke = 1.2,
+                    colour = ink) +
+  ggplot2::annotate("text", x = lx(mass_true) + 8, y = iy - 13, hjust = 0, size = txt, colour = ink,
+                    label = paste("hidden", big(mass_true))) +
+  ggplot2::annotate("segment", x = lx(10), xend = lx(10000), y = iy - 25, yend = iy - 25,
+                    colour = grey) +
+  ggplot2::geom_segment(data = ticks, ggplot2::aes(x, iy - 25, xend = x, yend = iy - 29), colour = grey) +
+  ggplot2::geom_text(data = ticks, ggplot2::aes(x, iy - 37, label = paste(big(g), "g")),
+                     size = 3.9, colour = ink) +
+  # class probabilities
+  ggplot2::annotate("text", x = 2, y = 87, hjust = 0, size = txt, fontface = "bold", colour = ink,
+                    label = "How sure is the diet? (probability)") +
+  ggplot2::geom_rect(data = bars, ggplot2::aes(xmin = 88, xmax = 88 + 230 * p, ymin = y - 6, ymax = y + 6,
+                                               fill = best), colour = orange, linewidth = 0.6,
+                     show.legend = FALSE) +
+  ggplot2::scale_fill_manual(values = c("TRUE" = orange, "FALSE" = "white")) +
+  ggplot2::geom_text(data = bars, ggplot2::aes(83, y, label = class), hjust = 1, size = txt, colour = ink) +
+  ggplot2::geom_text(data = bars, ggplot2::aes(
+    88 + 230 * p + 5, y,
+    label = paste0(round(100 * p), "%", ifelse(best, " (predicted)", ""))),
+    hjust = 0, size = txt, colour = ink) +
+  ggplot2::scale_x_continuous(limits = c(0, 360), expand = c(0, 0)) +
+  ggplot2::scale_y_continuous(limits = c(0, 700), expand = c(0, 0)) +
+  ggplot2::theme_void(base_size = 15) +
+  ggplot2::theme(plot.background = ggplot2::element_rect(fill = "white", colour = NA))
+```
+
+Read it from top to bottom.
+
+1. **You give** a tree and a table. Each row is a species and each column a trait. A gap is
+   an `NA`.
+2. **pigauto predicts** each gap from the bird's relatives and from its other traits. This
+   works when relatives resemble each other, which is called *phylogenetic signal*.
+3. **You get** the same table with the gaps filled. Every measured value stays as it was.
+
+The predicted mass is `r big(mass_hat)` g and the hidden mass was `r big(mass_true)` g. That is
+close, but look at the *95% prediction interval*, the range that should hold the true value
+about 95 times in 100. It runs from `r big(mass_lim[1])` g to
+`r big(mass_lim[2])` g, so pigauto is far less sure than the single number suggests. In our
+simulations such intervals held 91% to 92% of the hidden values on average, and fewer when whole
+groups of relatives were missing
+([interval results](validation-results.html#prediction-interval-results)).
+
+The diet class has no interval. You get a probability for each class instead, here
+`r round(100 * max(diet_prob))`% for `r tolower(diet_hat)`. It was right, but it was not
+certain. Two hits do not show that pigauto is accurate. For that you need many hidden
+values ([check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)).
+
+<details>
+<summary>R code for this example</summary>
+
+R warns that `Migration`, another trait in the table, may be predicted as its commonest
+class. [Common pitfalls](common-pitfalls.html) explains the warning.
+
+```{r show-fit, ref.label="fit", eval=FALSE, echo=TRUE, purl=FALSE}
+```
+
+The interval and the probabilities are in `result$prediction`:
+
+```{r show-output, collapse=TRUE}
+result$prediction$conformal_lower["Nothoprocta_pentlandii", "Mass"]
+result$prediction$conformal_upper["Nothoprocta_pentlandii", "Mass"]
+round(result$prediction$probabilities$Trophic.Level["Hylocharis_chrysura", ], 2)
+```
+
+</details>
+
+pigauto can also train a neural network and mix in its predictions. It is **off by
+default**, and you do not need it to start.
+
+## What do you want at the end?
+
+Find your task, then open that page.
+
+| I want to... | Page | Main functions |
+|:--|:--|:--|
+| just fill my table | [Getting started](getting-started.html) | `impute()`, `completed_data()` |
+| fill diet, counts or yes/no traits | [Trait types](mixed-types.html) | `impute()` with `trait_types` |
+| know how wrong the filled values might be | [Check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html) | `evaluate()`, `cross_validate()` |
+| see where my gaps are | [Plots of gaps and predictions](visualisation.html) | `plot_missingness()` |
+| use climate or habitat data | [Covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) | `impute()` |
+| use many rows per species | [Repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html) | `impute()` with `species_col` |
+| go from a file to a Methods paragraph | [From a table with gaps to your Methods](https://itchyshin.github.io/pigauto/articles/table-to-methods.html) | `read_traits()`, `check_pigauto()` |
+| fit a regression | [Regression with filled traits](multiple-imputation.html) | `multi_impute()`, `with_imputations()`, `pool_mi()` |
+| know if my tree matters | [Does my tree matter?](tree-uncertainty.html) | `multi_impute_trees()` |
+| plan which species to measure | [What to measure next](https://itchyshin.github.io/pigauto/articles/what-to-measure-next.html) | `suggest_next_observation()` |
+| fill a table with thousands of species | [Large trees](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html) | `impute()` |
+
+If you only want a table, a map or a plot, one filled table is enough. A regression needs
+more care, as the next section explains.
+
+## Are the gaps in your response, a predictor or both? {#where-are-the-gaps}
+
+If you plan a regression, look at which column has the gaps. A regression that takes filled values as
+measured is too sure of itself, wherever the gaps are.
+
+| Gaps are in... | What to think about first |
+|:--|:--|
+| the response only | You may not need to fill them. If the gaps depend only on the predictors in your model, you can often fit it to the species that have a response. |
+| a predictor only | Leaving out those species loses data, and it can bias the slope. *Multiple imputation* makes several filled tables, fits your model to each and combines the results. |
+| both | Put the response and all predictors in the same table, and fill them together. |
+
+For multiple imputation, always keep the response in the table that you fill. Without it, the filled
+predictors know nothing about the relationship you want to estimate, and the slope tends to
+shrink towards zero.
+
+In pigauto this route is experimental. With the tree, it takes continuous traits only, and one
+row per species. In our main test of it, half of the eight settings had gaps in the predictor and
+half in both. Five failed our criteria and three were too imprecise to judge. The test did not
+include gaps in the response alone. Read
+[which imputations can be pooled](multiple-imputation.html#choose-a-route) before you
+start. That page also covers `multi_impute_analysis()`, an experimental function that fills
+one continuous predictor without the tree.
+
+## Which version do you need? {#which-version}
+
+Type `packageVersion("pigauto")` to see what you have.
+
+| Version | What it has |
+|:--|:--|
+| 0.11.1, on CRAN | Enough for Getting started |
+| 0.12.0, GitHub release | Also accuracy checks on whole species or groups, a `seed` that leaves your other random numbers alone, and `NA` in place of a misleading standard error for repeated rows |
+| 0.12.0.9000, development version | Also yes/no traits stored as 0/1, partly measured compositions (parts that sum to 1), `trait_signal()`, `calibrate_probabilities`, and a correction for several trees |
+| 0.11.2.9001, preview build | Sparse Joint, a separate and experimental method for very large trees, without the additions of the development version. [Install a preview build](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#which-build-do-you-need) |
+
+Run one of these lines. The last two need the `pak` package (`install.packages("pak")`, once).
+
+```r
+install.packages("pigauto")            # CRAN
+pak::pak("itchyshin/pigauto@v0.12.0")  # GitHub release
+pak::pak("itchyshin/pigauto")          # development version
+```
+
+**For these tutorials, take the development version.** In older versions a yes/no trait
+stored as 0/1 and declared `"binary"` came back as 1/2 or stopped with an error, and
+`multi_impute_trees()` could give values to the wrong species. The
+[changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list.
+
+## How long will it take, and how much memory? {#time-and-memory}
+
+One call to `impute()` with the default settings took this long on simulated tables. We
+hid 30% of the values at random and used two threads of a Linux server. Each time is one
+run.
+
+| Species | Two continuous traits | Two continuous, one count, one three-class trait | Memory at most |
+|--:|--:|--:|--:|
+| 1,000 | 3 s | 8 s | 0.5 GB |
+| 5,000 | 37 s | 82 s | 3.8 GB |
+| 10,000 | 170 s | 389 s | 11.2 GB |
+
+Memory grows with the square of the number of species, so check it before you go above
+5,000. We have not run the regular package beyond 10,000 species. The
+[full table of times](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#classic-times)
+has two more sizes.
+
+Other jobs take longer:
+
+- **Several filled tables for a regression:** about ten minutes for 300 species and four
+  traits. The number of tables hardly changes this.
+- **The neural network:** 2 to 8 minutes per fit for 100 to 1,000 species on four threads,
+  against 1 to 24 seconds without it.
+- **Several trees:** pigauto repeats the fit for every tree, so the time grows with the number
+  of trees.
+
+## pigauto or another package? {#other-packages}
+
+Other R packages also fill gaps, and one of them may suit you better. This table compares
+**features**, taken from the public documents of each package on 21 December 2026. We
+have not compared accuracy.
+
+::: {.table-responsive}
+
+| Feature | pigauto | Rphylopars | BACE | mice |
+|:--|:--|:--|:--|:--|
+| Uses a tree | Yes, required | Yes, required | Yes, in every model | Not by default |
+| Trait types | Continuous, count, yes/no, ordered, categories, proportion, many zeros, composition | One column per trait; its help page names no special types | Continuous, count, yes/no, ordered, categories | Continuous, yes/no, ordered, categories; general methods for other columns |
+| Several rows per species | Yes, but one predicted value per species by default | Yes, and it models the variation within species | Yes, with a separate species effect | Rows are treated as independent by default |
+| Several filled tables to pool | Continuous traits only, experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
+| Where to get it | [pigauto on CRAN](https://cran.r-project.org/package=pigauto) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
+
+:::
+
+What the others do better:
+
+- **Rphylopars** lets you choose among several models of evolution, such as Brownian motion
+  (random change along the tree) and Ornstein-Uhlenbeck (change pulled towards an optimum). pigauto uses Brownian motion with an estimated signal. Rphylopars
+  also estimates variation within species directly
+  ([its help page](https://github.com/cran/Rphylopars/blob/master/man/phylopars.Rd)).
+- **BACE** draws every filled value from a Bayesian phylogenetic model, so you can pool a
+  regression with counts and categories too. It accepts covariates and can use a different
+  tree for each filled table. Its authors say that it is still under active development
+  ([its README](https://github.com/daniel1noble/BACE#readme)).
+- **mice** is the long-established choice for multiple imputation. It needs no tree and works
+  with almost any regression, so start there if your rows are not species
+  ([its paper](https://doi.org/10.18637/jss.v045.i03)).
+
+pigauto fits best when you have a tree and a table of mixed traits, above all if some are
+proportions, compositions or counts with many zeros. (The maintainer of pigauto
+is also an author of BACE.)
+
+## Twelve key words {#key-words}
+
+Measured value
+:   A number or class that is in your table.
+
+Hidden value
+:   A measured value that we remove on purpose, so that we can compare a prediction with it.
+
+Predicted value
+:   What pigauto puts in a gap. Filling gaps is also called *imputation*.
+
+Phylogenetic signal
+:   How strongly relatives resemble each other. *Pagel's lambda* measures it, from about 0
+    (no more alike than strangers) to 1 (similarity follows the tree).
+
+Prediction interval
+:   A range that should hold the true value of one gap, for example 95 times in 100.
+
+Conformal interval
+:   A prediction interval whose width comes from the errors made on hidden values. It works
+    when your gaps resemble those hidden values. It is not guaranteed for a whole group of relatives with no
+    data.
+
+Coverage
+:   The share of hidden values that fall inside their intervals. For a 95% interval you hope
+    for 95%.
+
+Covariate
+:   Extra information that helps the prediction but is not filled itself, such as climate.
+
+Baseline
+:   The phylogenetic model that makes the default predictions, without the neural network.
+
+Multiple imputation
+:   Making several filled tables that differ in the gaps, so that a regression can allow for what
+    you do not know.
+
+Posterior draw
+:   One plausible value for a gap, sampled from a Bayesian model. In pigauto only these draws may be
+    pooled.
+
+Pooling
+:   Combining the results from several filled tables into one estimate with one standard
+    error. The usual recipe is called *Rubin's rules*.
+
+## Where to go next
+
+**Start with [Getting started](getting-started.html).** You hide one bird's body mass, fill it and read the
+interval, and then do the same with your own files.
+
+Other choices:
+
+- [Fix a result that looks wrong](common-pitfalls.html).
+- [Connect lme4, brms and other models to filled tables](https://itchyshin.github.io/pigauto/articles/downstream-models.html).
+- [Read what we tested and what failed](validation-results.html).
+- [See what works, what is experimental and what is open](https://itchyshin.github.io/pigauto/articles/roadmap.html).
+- [Follow the steps and the mathematics](https://itchyshin.github.io/pigauto/articles/how-it-works.html).
+- [Decide whether to turn on the neural network](gnn-architecture.html).
