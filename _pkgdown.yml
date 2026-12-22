@@ -36,30 +36,60 @@ navbar:
     right: [search, github]
   components:
     intro:
-      text: Get started
-      href: articles/getting-started.html
+      text: Overview
+      href: articles/overview.html
     articles:
-      text: Articles
+      text: Tutorials
       menu:
-        - text: "Tutorials and technical guides"
-        - text: "Get started"
+        - text: "Start"
+        - text: "Overview"
+          href: articles/overview.html
+        - text: "Getting started"
           href: articles/getting-started.html
-        - text: "Common pitfalls / FAQ"
-          href: articles/common-pitfalls.html
-        - text: "Visualisation and missingness"
-          href: articles/visualisation.html
-        - text: "Mixed-type traits"
+        - text: "Trait types"
           href: articles/mixed-types.html
-        - text: "Sparse Joint on large phylogenies (preview build)"
-          href: articles/large-tree-imputation.html
-        - text: "Multiple imputation and downstream models"
+        - text: "---------"
+        - text: "Check"
+        - text: "Check your own predictions"
+          href: articles/check-accuracy.html
+        - text: "Plots of gaps and predictions"
+          href: articles/visualisation.html
+        - text: "---------"
+        - text: "Add information"
+        - text: "Covariates"
+          href: articles/covariates.html
+        - text: "Repeated measurements"
+          href: articles/repeated-measurements.html
+        - text: "---------"
+        - text: "Use the filled table"
+        - text: "From a table with gaps to your Methods"
+          href: articles/table-to-methods.html
+        - text: "Regression with filled traits"
           href: articles/multiple-imputation.html
-        - text: "Sensitivity to the tree (no pooling)"
+        - text: "More models for completed tables"
+          href: articles/downstream-models.html
+        - text: "Does my tree matter?"
           href: articles/tree-uncertainty.html
-        - text: "GNN architecture and the math behind pigauto"
+        - text: "---------"
+        - text: "Go further"
+        - text: "What to measure next"
+          href: articles/what-to-measure-next.html
+        - text: "Large trees"
+          href: articles/large-tree-imputation.html
+        - text: "The neural network"
           href: articles/gnn-architecture.html
-        - text: "Validation results and limits"
+        - text: "---------"
+        - text: "Look up"
+        - text: "Common pitfalls"
+          href: articles/common-pitfalls.html
+        - text: "What we tested and what we found"
           href: articles/validation-results.html
+        - text: "Large trees: how well Sparse Joint did"
+          href: articles/large-tree-evidence.html
+        - text: "How it works"
+          href: articles/how-it-works.html
+        - text: "Roadmap"
+          href: articles/roadmap.html
         # Four static walk-through HTML pages (pigauto_intro,
         # pigauto_workflow_mixed, pigauto_walkthrough_covariates,
         # pigauto_walkthrough_multi_obs) were retired in 2026-05 to
@@ -73,6 +103,54 @@ navbar:
     # for 0.11.0. Their unchanged source files are archived under
     # dev/archive/cran-011-public-pages/ with a hash manifest in
     # docs/dev-log/cran-0.11-audit/retirement-manifest.md.
+
+articles:
+  - title: "Start"
+    desc: "New here? Read these three in order."
+    contents:
+      - overview
+      - getting-started
+      - mixed-types
+
+  - title: "Check"
+    desc: "Find out how wrong the filled values are in your own table."
+    contents:
+      - articles/check-accuracy
+      - visualisation
+
+  - title: "Add information"
+    desc: "Use climate, habitat or several measurements of a species."
+    contents:
+      - articles/covariates
+      - articles/repeated-measurements
+
+  - title: "Use the filled table"
+    desc: "Go from filled gaps to an analysis and a Methods section."
+    contents:
+      - articles/table-to-methods
+      - multiple-imputation
+      - articles/downstream-models
+      - tree-uncertainty
+
+  - title: "Go further"
+    desc: "Plan new measurements, fill large tables, or try the neural network."
+    contents:
+      - articles/what-to-measure-next
+      - articles/large-tree-imputation
+      - gnn-architecture
+
+  - title: "Look up"
+    desc: "Problems and answers, test results, the mathematics, and what is still open."
+    contents:
+      - common-pitfalls
+      - validation-results
+      - articles/large-tree-evidence
+      - articles/how-it-works
+      - articles/roadmap
+
+  - title: internal
+    contents:
+      - articles/simulation-study
 
 reference:
   - title: "Fill missing traits"

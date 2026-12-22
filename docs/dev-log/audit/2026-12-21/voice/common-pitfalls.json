@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "62b960a87a0b8c89ded9a79aeb0864be217faa64e4bd3e845d1f5d18b0ca78a1",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), a review agent that did not write or rewrite the page and made no edits to it",
+  "method": "The whole page was read once in its current form. Every rewritten passage was compared with the committed version (git diff), and a script confirmed that no number, link, inline code or code block was lost. The added percentage was checked against the saved output and the bundled body masses, and questions in the prose were counted before and after the rewrite. No page was rendered and no R example was rerun for this assessment. The score was set after this reading; the earlier score and its reasons had been seen.",
+  "genre": "R package tutorial (documentation page)",
+  "coverage": "Whole page, current version: prose, headings, tables and captions; code read but not style-scored",
+  "score": 4,
+  "style_status": "assessed",
+  "score_reason": "Plain and driven by real numbers, and the rewritten passages are clearer: the ratio of 0.06 is now put in words, and the paragraph on the gate says what a weight of 0 means. But the rewrite also adds two more questions answered at once (now five in the prose), which was already the page's most repeated device, and the seven sections still share one frame of reason, check and fix. The gains and the added repetition roughly cancel.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read, but by one reader on an editorial scale who had seen the earlier score. The voice model rests on one full tutorial and fragments, with no package documentation by him to compare with, and only he can confirm the voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "Section 4, after the output",
+      "cue": "A ratio put into words straight after the output",
+      "impact": "The reader learns what the number means for body mass",
+      "repair": "No change needed",
+      "quote": "The largest value is 0.06, so our heaviest prediction is only about 6% of the largest mass we",
+      "line": 339
+    },
+    {
+      "location": "Where to go next",
+      "cue": "Another question answered in the next sentence",
+      "impact": "The fifth on the page, and close to the first line of the page it links to, so it starts to feel like a habit",
+      "repair": "Repaired after this reassessment. The earlier wording was: How wrong might the filled values be in your own table? We suggest that you",
+      "quote": "We suggest that you",
+      "line": 567
+    },
+    {
+      "location": "Section 5 heading",
+      "cue": "The same reason, check and fix headings in each section",
+      "impact": "Easy to navigate, but the rhythm is even and templated",
+      "repair": "Keep for a troubleshooting page; fewer subheadings are an option",
+      "quote": "### Start with a mixed model {#fix-start-with-a-mixed-model}",
+      "line": 385
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The gate, the fallback to the baseline and the cap keep their meaning, and the page still says that a weight of 0 tells us nothing by itself about phylogenetic signal.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Rewritten passages keep every number and condition. The added 6% follows from the saved output (0.056 times the largest measured mass, 23,000 g in the bundled data, which stays measured in this example). The saved output blocks were not rerun.",
+  "references_gate": "pass",
+  "references_gate_reason": "No literature is cited. The linked user report was opened in an earlier assessment and is unchanged; it was not opened again.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the naturalness protocol, the rewritten passages and the earlier score with its reasons were seen before scoring; no scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

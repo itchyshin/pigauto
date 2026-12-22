@@ -41,7 +41,7 @@ When in doubt, prefer the smallest defensible claim and ask before extrapolating
 
 ## Project
 
-`pigauto` is an R package for phylogenetic trait imputation. Its default fit uses a phylogenetic baseline with estimated Pagel's lambda and no GNN (`gnn = FALSE`). With `gnn = TRUE`, an attention-based graph neural network can contribute through a calibrated per-trait gate. Continuous/count/ordinal baselines use Brownian motion (via the phylogenetic correlation matrix `R = cov2cor(vcv(tree))`; see `R/bm_internal.R`); binary/categorical paths include phylogenetic label propagation. User covariates are used by the GNN and ignored with a warning when it is off. See `README.md` for the user-facing API; this file documents the internals.
+`pigauto` is an R package for phylogenetic trait imputation. Its default fit uses a phylogenetic baseline with estimated Pagel's lambda and no GNN (`gnn = FALSE`). With `gnn = TRUE`, an attention-based graph neural network can contribute through a calibrated per-trait gate. Continuous/count/ordinal baselines use Brownian motion (via the phylogenetic correlation matrix `R = cov2cor(vcv(tree))`; see `R/bm_internal.R`); binary/categorical paths include phylogenetic label propagation. User covariates are used by the GNN and by the per-column numeric BM baseline, which works with the GNN on or off. The joint baselines omit them. See `README.md` for the user-facing API; this file documents the internals.
 
 <!-- This preamble intentionally states no current version number: this file is
      re-read every session and cannot be kept current, so it must make no current-state
@@ -114,14 +114,14 @@ preprocess_traits()  →  build_phylo_graph()  →  fit_baseline()  →  fit_pig
 | `pigauto_result` | `impute()` | wraps the above plus `completed` and `imputed_mask` |
 | `pigauto_benchmark` | `simulate_benchmark()` | multi-scenario results data.frame |
 | `pigauto_cv` | `cross_validate()` | per-fold metrics |
-| `pigauto_mi` | `multi_impute()` | prediction-diagnostic `datasets` (list of M), `m`, `pooled_point`, `se`, `imputed_mask`, `fit`, `tree` |
+| `pigauto_mi` | `multi_impute()` | `datasets` (list of M; only posterior draws are admitted for pooling, conformal and MC-dropout draws are prediction diagnostics), `m`, `pooled_point`, `se`, `imputed_mask`, `fit`, `tree` |
 | `pigauto_analysis_mi` | `multi_impute_analysis()` | analysis-aware datasets admitted to `with_imputations()` |
 | `pigauto_mi_fits` | `with_imputations()` | list of M downstream fits (or `pigauto_mi_error` for failed draws) |
 | `pigauto_pooled` | `pool_mi()` | tidy data.frame with Rubin's-rules pooled coefficients (`estimate`, `std.error`, `df`, `fmi`, `riv`, ...) |
 
 `evaluate_imputation()` returns a wide-format data.frame. Most types populate `rmse` / `pearson_r` / `mae` / `accuracy` / `brier` / `spearman_rho`. `multi_proportion` additionally populates three compositional-specific columns: `aitchison` (Euclidean distance in CLR space — the natural compositional metric), `rmse_clr` (RMSE on z-scored CLR latent, comparable to continuous RMSE), and `simplex_mae` (mean abs error on the decoded proportions). Other types carry `NA` in these columns.
 
-The pipeline functions are for fine-grained control and for writing benchmarks. For the supported multiple-imputation → downstream-inference workflow, see `R/multi_impute_analysis.R` → `R/with_imputations.R` → `R/pool_mi.R` (Rubin 1987; Barnard & Rubin 1999; Nakagawa & Freckleton 2008, 2011). User-facing tutorial: `vignettes/mixed-types.Rmd` (rendered as `articles/mixed-types.html` on the pkgdown site) is the recommended walk-through on the bundled AVONET 300 mixed-type dataset. An older static HTML walk-through covering Paths A/B/C explicitly lived at `pkgdown/assets/pigauto_workflow_mixed.html` but was retired in 2026-05 to `dev/archive/` because version badges and BACE-comparison wording had gone stale; see `useful/pkgdown_page_rethink.md`.
+The pipeline functions are for fine-grained control and for writing benchmarks. For the supported multiple-imputation → downstream-inference workflow, see `R/multi_impute.R` (posterior draws) or `R/multi_impute_analysis.R` → `R/with_imputations.R` → `R/pool_mi.R` (Rubin 1987; Barnard & Rubin 1999; Nakagawa & Freckleton 2008, 2011). User-facing tutorial: `vignettes/mixed-types.Rmd` (rendered as `articles/mixed-types.html` on the pkgdown site) is the recommended walk-through on the bundled AVONET 300 mixed-type dataset. An older static HTML walk-through covering Paths A/B/C explicitly lived at `pkgdown/assets/pigauto_workflow_mixed.html` but was retired in 2026-05 to `dev/archive/` because version badges and BACE-comparison wording had gone stale; see `useful/pkgdown_page_rethink.md`.
 
 ### Trait-type handling
 
@@ -147,7 +147,7 @@ impute(df, tree, multi_proportion_groups = list(
   colour = c("black", "blue", "red", ..., "yellow")))
 ```
 
-Zero handling: small `epsilon = 1e-6` added before `log()` so `log(0)` is safe; rows are re-normalised so the composition is preserved. Decoding: CLR values projected to sum-zero, then softmax → simplex. Row-level masking: the entire K-column composition is either fully observed or fully missing (you can't observe 3 of K components), so DAE corruption and val/test splits operate on whole rows. The K input columns are excluded from per-column type detection and replaced by ONE group entry in `trait_map` (key = group name, `input_cols = c(...)`, `levels = c(...)`, `mean`/`sd` as K-vectors).
+Zero handling: small `epsilon = 1e-6` added before `log()` so `log(0)` is safe; rows are re-normalised so the composition is preserved. Decoding: CLR values projected to sum-zero, then softmax → simplex. Row-level masking: on the latent scale the entire K-column composition is either observed or missing, so DAE corruption and val/test splits operate on whole rows. A partly observed input row is treated as missing for fitting; on completion its observed components are kept and the missing ones share the remainder in the predicted proportions. The K input columns are excluded from per-column type detection and replaced by ONE group entry in `trait_map` (key = group name, `input_cols = c(...)`, `levels = c(...)`, `mean`/`sd` as K-vectors).
 
 `trait_map` (list of descriptors) is the single source of truth for type, latent-column range, levels, mean, sd, and log-transform flag. `preprocess_traits()` builds it; `fit_baseline()`, `fit_pigauto()`, `predict()`, and `evaluate()` all use it. **When touching encoding or decoding, change the encoder and decoder in sync and update every consumer of `trait_map`**.
 
@@ -183,14 +183,17 @@ OVR categorical paths (`R/joint_threshold_baseline.R`, `R/fit_baseline.R`);
 
 `R/joint_mvn_baseline.R` replaces per-column BM with a single joint MVN
 fit across all BM-eligible latent columns (continuous, count, ordinal,
-proportion, zi_count magnitude) via `Rphylopars::phylopars()`. Captures
+proportion, zi_count magnitude) via the in-house solver
+`fit_mvn_bm_inhouse()` (`joint_solver = "inhouse"`, the default;
+`joint_solver = "rphylopars"` is optional and needs that package). Captures
 cross-trait phylogenetic correlation in the baseline — pigauto's gate
 now closes onto a strictly better floor. Dispatch lives in
 `fit_baseline.R`:
 
-- Requires `Rphylopars` installed AND `length(bm_cols) >= 2L` AND no
-  `multi_proportion` traits AND not multi-obs mode. Otherwise falls back
-  to the per-column path unchanged.
+- Requires `length(bm_cols) >= 2L`, no `multi_proportion` traits, a `lambda_mode`
+  other than `"cv"` / `"bayes"`, and that the threshold-joint route below was not
+  chosen. If neither joint route is chosen, falls back to the per-column path. Multi-obs input is aggregated to
+  species first (Phase 10, below).
 - `joint_mvn_available()` is the gate; `fit_joint_mvn_baseline()` is the
   delegate.
 - Single-trait data reproduces the per-column result within 1e-3.
@@ -207,17 +210,18 @@ traits. Pipeline:
    mu_prior = 0, sd_prior = 1)` to every observed binary cell (dispatcher
    routes to `estep_liability_binary`), leaving the posterior mean in a
    continuous liability column. Continuous cells pass through unchanged.
-   Split-masked and missing cells are NA. Single-obs only.
+   Split-masked and missing cells are NA. Multi-obs input is aggregated to
+   species first (Phase 10, below).
 2. `fit_joint_threshold_baseline()` filters columns with fewer than 2
-   observations (phylopars errors on those internally) and delegates the
-   rest to `Rphylopars::phylopars()` on the combined liability matrix.
+   observations and passes the rest to the selected joint solver as one
+   combined liability matrix.
 3. `decode_binary_liability()` converts posterior `N(mu, se^2)` back to
    `logit(pnorm(mu / sqrt(1 + se^2)))`, clipped to [0.01, 0.99],
    matching the LP path's output convention.
 
-The dispatcher in `fit_baseline()` chooses threshold-joint when binary
-cols coexist with >=1 continuous col and Rphylopars is available;
-otherwise the Phase-2 continuous-only joint or the original per-column
+The dispatcher in `fit_baseline()` chooses threshold-joint when there is at
+least one binary, ordinal or `zi_count` gate column, at least one BM-eligible
+column (an ordinal column counts), and no `multi_proportion` trait; otherwise the Phase-2 continuous-only joint or the original per-column
 paths fire. Unpopulated cols (filtered by the <2-obs guard) fall
 through to the per-column BM / LP paths via `setdiff`, giving per-column
 graceful fallback. B3 adds ordinal to the threshold-joint path via `estep_liability_ordinal`
@@ -243,10 +247,10 @@ OVR (one-vs-rest) strategy, which lifted their AVONET Trophic.Level
 accuracy from ~42% to 72%.
 
 Why not the single-fit path: putting all K one-hot categorical columns
-into one Rphylopars call is rank-(K-1) (the columns sum to 1 or sum-zero
-post E-step). Even with column drops, phylopars' EM iterations routinely
-hit singular-matrix errors on realistic data. Each OVR fit has only 1
-categorical-related column, so phylopars stays well-conditioned.
+into one joint fit is rank-(K-1) (the columns sum to 1 or sum-zero
+post E-step). Even with column drops, the Rphylopars solver used when this was
+written routinely hit singular-matrix errors on realistic data. Each OVR fit has
+only 1 categorical-related column, so the joint fit stays well-conditioned.
 
 Pipeline (all in `fit_baseline()`):
 
@@ -259,11 +263,11 @@ Pipeline (all in `fit_baseline()`):
    into a row-stochastic distribution (clamp at 0.01, renormalise, return
    log-probs). Output matches the LP baseline's log-probability convention,
    so downstream BCE / cross-entropy and gate math is transparent.
-4. If a single class-k fit fails (phylopars error), that column is left
+4. If a single class-k fit fails (solver error), that column is left
    NA and `decode_ovr_categorical()` redistributes its share. If ALL K
    fits fail, the trait falls through to LP via the per-trait guard.
 
-Cost: K phylopars calls per categorical trait. For n <= 1000 and K <= 10
+Cost: K joint-solver calls per categorical trait. For n <= 1000 and K <= 10
 this is still fast relative to GNN training. For larger K consider LP.
 
 The `include_categorical` / `cat_encoding` arguments from Phase 4 are
@@ -322,7 +326,7 @@ signal, neutral/slight hurt at moderate).
 ### GNN-off arm (`gnn = FALSE` — 0.11.x dev, 2026-09-18)
 
 `impute()` / `fit_pigauto()` / `multi_impute()` / `multi_impute_trees()` take
-`gnn = TRUE`. With `gnn = FALSE` no GNN is built and **the whole path makes
+a `gnn` argument, `FALSE` by default. With `gnn = FALSE` no GNN is built and **the whole path makes
 zero `torch::` calls** (the `impute()` preflight skips its device probe via
 `probe_runtime = FALSE`; `fit_pigauto()` returns before `get_device()`;
 `predict()` fills `latent_runs` in plain R). Invariants (the ones marked
@@ -344,8 +348,10 @@ contract clauses checked by review, not by a test):
   `baseline_full`; that is test-cell leakage.
 - `predict()` stores the raw blend at every cell in `latent_runs` (as the
   GNN-on path does); observed cells are not overwritten there.
-- User covariates are GNN-only (`obs_refine`, `cov_linear`); `gnn = FALSE`
-  ignores them with a warning. `gnn` must be a single TRUE/FALSE.
+- With `gnn = FALSE`, user covariates can still enter the per-column numeric BM
+  baseline (GLS mean, `R/fit_baseline.R`; averaged within species for repeated
+  rows). The joint MVN, threshold-joint and one-versus-rest baselines omit them.
+  `obs_refine` and `cov_linear` need `gnn = TRUE`. `gnn` must be a single TRUE/FALSE.
 - Fit slots: `model_state = list()`, `model_config$gnn = FALSE`,
   `history` 0-row, `val_rmse`/`test_rmse` numeric (never NULL),
   `baseline$path` and `baseline_full$path` name the dispatch per trait. Both
@@ -464,7 +470,7 @@ Categorical: `1 - max(p_k)` — margin from certainty (0 = certain, (K-1)/K = ma
 
 ### Gate initialisation depends on trait type
 
-Continuous/count/ordinal/proportion columns initialise `res_raw` at `-1` (effective gate ≈ 0.135 × gate_cap). Binary/categorical columns initialise near 0 (fully closed). ZI count: column 1 (gate) initialises like binary (near 0), column 2 (magnitude) like continuous (-1). This is deliberate: discrete traits should rely entirely on phylogenetic label propagation until the GNN earns the right to contribute. Preserve this when editing `ResidualPhyloDAE$initialize`.
+`fit_pigauto()` sets `res_raw` to `logit(target / gate_cap)` after building the model, which overwrites the `-1` set in `ResidualPhyloDAE$initialize`. The effective gate starts at 0.135 for continuous, count, proportion and `multi_proportion` columns and for the `zi_count` magnitude, and at 0.10 for binary, categorical and ordinal columns and the `zi_count` zero/non-zero column. Do not start discrete gates near 0: that killed the gradient through the sigmoid and stopped the GNN from learning discrete corrections. The calibrated gate can still close to 0 after training.
 
 ### Multi-obs code path in `fit_pigauto.R`
 

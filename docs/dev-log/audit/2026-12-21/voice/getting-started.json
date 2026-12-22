@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "1e0c4014a93923aec63eff107664b5067ab7435a92aeb4319a4e5127f2b35562",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), a review agent that did not write or rewrite the page and made no edits to it",
+  "method": "The whole page was read once in its current form. Every rewritten passage was compared with the committed version (git diff), and a script confirmed that no number, link, inline code or code block was lost. The file instructions were compared with the source of read_traits(), and the coverage figures with the validation page. No page was rendered and no R example was rerun for this assessment. The score was set after this reading; the earlier score and its reasons had been seen.",
+  "genre": "Beginner tutorial vignette with executed R code",
+  "coverage": "Whole page, current version: prose, headings, tables and captions; code read but not style-scored",
+  "score": 2,
+  "style_status": "scored",
+  "score_reason": "One concrete bird carries the page. The two questions are real steps, each block has a plain lead-in, and a poor prediction is explained from two named relatives. The rewritten own-data paragraph opens from where the reader is and gives the reason for the longer call after the call, which is easier to follow than before. The closing list of pages is standard. The score was already low and does not move.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read, but by one reader on an editorial scale who had seen the earlier score. The voice model rests on one full tutorial and fragments, with no package documentation by him to compare with, and only he can confirm the voice.",
+  "examples": [
+    {
+      "location": "Read the prediction interval",
+      "cue": "Interval read through familiar birds",
+      "impact": "A wide interval becomes something a biologist can picture",
+      "repair": "No change needed",
+      "quote": "more than \"neither a wren nor an ostrich\". Other traits can narrow this down.",
+      "line": 158
+    },
+    {
+      "location": "Fill the missing value",
+      "cue": "An awkward result explained at once by its cause",
+      "impact": "Keeps a poor prediction in view and teaches from it",
+      "repair": "No change needed",
+      "quote": "times the measured one. This is because the tinamou's two closest",
+      "line": 100
+    },
+    {
+      "location": "Use your own data",
+      "cue": "The section opens by linking to what was just done",
+      "impact": "Moves the reader from the example to their own files; the requirements follow in one sentence",
+      "repair": "No change needed",
+      "quote": "Now we fill the gaps in your own table. It needs one row per species, a `species` column with",
+      "line": 181
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The rewritten passage gives file instructions only. The rest of the page keeps the condition for the interval, the lower coverage with whole groups missing and the warning about a single completed table.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "The rewritten passage keeps all requirements: one row per species, a species column that matches the tip labels, NA for gaps, and the longer call for blank cells. The default species column of read_traits() is \"species\", so the longer call works as written. The coverage figures match the validation page. The fit was not rerun.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "The page cites no publications.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the naturalness protocol, the rewritten passages and the earlier score with its reasons were seen before scoring; no scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

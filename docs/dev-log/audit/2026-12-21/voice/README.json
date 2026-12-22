@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "da7405bd8acc0ddbc96a708ef3e17368217bc991aafbc410856ce84d804dd72e",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), a review agent that did not write or rewrite the page and made no edits to it",
+  "method": "The whole page was read once in its current form. Every rewritten passage was compared with the committed version (git diff), and a script confirmed that no number, link, inline code or code block was lost. The rewritten claims were compared with the validation page and the code, and the documentation test that reads this file was run. No page was rendered and no R example was rerun for this assessment. The score was set after this reading; the earlier score and its reasons had been seen.",
+  "genre": "R package README: installation, first example and function guide",
+  "coverage": "Whole page, current version: prose, headings, tables and captions; code read but not style-scored",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "Plain, specific prose with uneven sentence lengths and results read as soon as they appear. The rewritten limits paragraph now tells the reader what pigauto does before it gives the condition, and the pooled-slope paragraph opens with the question a reader would have. Most of the page is still reference text (tables, bold-lead lists and many pointers), which keeps an even, manual-like rhythm, so the score does not move.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read, but by one reader on an editorial scale who had seen the earlier score. The voice model rests on one full tutorial and fragments, with no package documentation by him to compare with, and only he can confirm the voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "First example, reading the output",
+      "cue": "A reader's doubt raised and answered straight after the output",
+      "impact": "Reads as a teacher beside the reader",
+      "repair": "No change needed",
+      "quote": "lengths and the masses of its relatives. Is it always this close? One bird tells us",
+      "line": 87
+    },
+    {
+      "location": "How far can you trust the 95%?",
+      "cue": "A term explained by the steps behind it, in brackets",
+      "impact": "The reader can picture where the width comes from before meeting the condition",
+      "repair": "No change needed",
+      "quote": "The limits are *conformal* (i.e., pigauto hides some known values, predicts them,",
+      "line": 296
+    },
+    {
+      "location": "How far can you trust the 95%?",
+      "cue": "A long opening phrase that ends on a preposition",
+      "impact": "Slows the reader just before the important point",
+      "repair": "Repaired after this reassessment. The earlier wording was: weakens the usual guarantee. With fewer than 19 hidden values to set a trait's limits from,",
+      "quote": "If a trait has fewer than 19 hidden values to set its limits from,",
+      "line": 300
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "In the rewritten passages the exchangeability condition, the weakened guarantee, the limit of 19 values and the exploratory status of pooled slopes are all kept, next to the step they affect. The simulations behind them were not rerun.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Rewritten passages keep every number and condition. The eight settings (five failed, three too imprecise), the 91% to 92% and 69.5% coverage figures and the ten network settings (1% to 23% worse) match the validation page, and the limit of 19 values matches the code. One consequence for the package tests, not a factual error: the rewrite dropped the phrase \"represent errors at the predicted cells\", which a documentation test looks for, so that test failed on the assessed version. The reviser has since restored the phrase, and the test passes.",
+  "references_gate": "pass",
+  "references_gate_reason": "The citations (Tobias et al. 2022; Jetz et al. 2012) are unchanged. An earlier assessment matched them to their DOI records; this one did not look them up again.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the naturalness protocol, the rewritten passages and the earlier score with its reasons were seen before scoring; no scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

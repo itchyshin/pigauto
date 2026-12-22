@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "d18714ed14b1974a98159aaf128179066c7cd9121940ab95503611c445eab42c",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), an assessor that did not write or revise this page",
+  "method": "Whole current page read once against a voice model built from tutorials he wrote and the general voice guide. Every rewritten passage was then compared with the committed text, and numbers, links, anchors, tables and code were compared by script. The page was run in a scratch folder with the development version, and its printed values were read against the prose.",
+  "genre": "Tutorial vignette on trait types with executed R code",
+  "coverage": "Whole page, including tables, captions and collapsed sections; code was read but not scored for style",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "The first example now opens its reading with a question and gives the number at once, and the section on declaring types starts from what was just done. Both are moves from his tutorials. The page still opens with a roadmap, and the second half (short link-only sections, tables of outputs, a closing menu) reads as reference. Sounds like him: mostly. The rewrites are a small gain and do not move the score. There are two prose questions on the page, so the device is not overused.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read, but by one reader on an editorial scale, and the earlier score was known. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "First example, after the table",
+      "cue": "Question, then the predicted and hidden values",
+      "impact": "The reader sees at once how good the prediction was",
+      "repair": "no change needed",
+      "line": 60,
+      "quote": "How close did we get? The predicted mass is"
+    },
+    {
+      "location": "First example, second paragraph",
+      "cue": "Remark on column types, moved below the reading of the mass",
+      "impact": "Reads as an afterthought between the mass and the trophic level",
+      "repair": "Repaired after this reassessment. The earlier wording was: Mass is still a number, and trophic level is still a factor with its original levels (the wing",
+      "line": 66,
+      "quote": "Both gaps came back in the form of their columns: mass as a number, and trophic level as a factor with"
+    },
+    {
+      "location": "Introduction",
+      "cue": "Roadmap sentence listing the parts",
+      "impact": "Common in documentation; his own tutorial sections do not open this way",
+      "repair": "Optional: delete the roadmap, since the headings already show the order",
+      "line": 23,
+      "quote": "We first fill two gaps in a real bird table, then declare all eight trait types in"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The rewrites change order and linking only. Limits on intervals, pooling and compositions are still stated beside the step they affect. The simulations cited on the page were not rerun.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Tables, code, links and anchors are unchanged, and no number, condition or caveat was lost. On rerun, the predicted mass was 295 g against a hidden 301 g, Herbivore had probability 0.37, and the composition call gave 924 g, all as the prose says. The new statement that nothing was declared for the birds agrees with the code. The version history of the 0/1 problem was not tested again.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "The page cites no publications.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the voice protocol, and the earlier record with its score and reasons were seen before scoring. No scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

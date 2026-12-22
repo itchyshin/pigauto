@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "b793916d227c3b226fe70f38230bfc9ee3319ba65c967f58831c4cc538290094",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), an independent review agent that did not write or revise the page",
+  "method": "Whole-page reading by a fresh assessor of the current text, after a set of passages was rewritten for voice. Every rewritten passage was compared sentence by sentence with the text it replaced (the version scored before), for lost or changed facts, numbers, conditions and caveats, and for fit with its neighbours. All code blocks were compared by script and are identical to that version. The style was judged against a voice model built from his pre-2023 tutorials. No page was rendered and no code block was run in this assessment.",
+  "genre": "R package tutorial (documentation page)",
+  "coverage": "Whole page: prose, headings, tables, captions and code comments; every rewritten passage also compared with its earlier wording",
+  "score": 3,
+  "style_status": "assessed",
+  "score_reason": "Each method follows from a fault in the one before, results are read at once, and the page says when to stop and use a mixed model. The rewrite helps in two places: the covariate rules now stand apart from the species column, and the network section opens with the question a reader would have. It also doubles the short question-and-answer openings from three to six; three of them (which rows belong together, why, how many standard errors) fall within the first third of the page. That is still fewer per word than in his long tutorial, but the bare 'Why?' adds little. The decision table and closing list are standard forms. Score unchanged.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read once by one AI assessor who had seen the earlier score. The voice evidence is one full tutorial plus fragments, and only the author can confirm his voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "What the default does, after the output",
+      "quote": "Every gap in this species gets the same value",
+      "cue": "A bare 'Why?' follows this sentence",
+      "impact": "One of three short question-and-answer moves close together; the reader did not need this one",
+      "repair": "Optional: delete 'Why?', since the next sentence already gives the reason",
+      "line": 87
+    },
+    {
+      "location": "Neural network section, after the output",
+      "quote": "Compared with the default, it did, but not every fit gained much.",
+      "cue": "The reader's question, then a direct answer",
+      "impact": "Gives the numbers that follow a purpose, although 'most' is not defined: all ten fits listed next were below the default",
+      "repair": "Repaired after this reassessment. The earlier wording was: Did the network help? Compared with the default, it did in most of our fits.",
+      "line": 254
+    },
+    {
+      "location": "Mixed model section, last lines",
+      "quote": "which condition matters, you can stop here, because the mixed model is the better tool.",
+      "cue": "A recommendation with its condition",
+      "impact": "Honest advice against using the package where it is not needed",
+      "repair": "no change needed",
+      "line": 131
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The rewrite keeps the limits: one shared slope, slope uncertainty left out, no standard errors for repeated rows, and no judgement of the network from one fit. No fit is claimed to match the mixed model.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Every fact in the rewritten passages was found in the earlier wording: matching by position, every tree species needing a row when covariates are used, ten fits from 2.9 to 3.8 °C against 3.9 °C, three with a weight of 0, and one earlier fit at 4.05 °C. The printed table of five fits agrees with that range. The other five fits and the graphics-processor run have no stored output that was found, so they were compared with the earlier text only. Values computed when the page is built were not recomputed here.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No literature is cited. No link was changed by the rewrite; links were not tested again.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the earlier version of the page, and the earlier score with its reasons were all seen before scoring, so this score is not blind to the last one. No scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

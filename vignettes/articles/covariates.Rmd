@@ -1,0 +1,438 @@
+---
+title: "Covariates: will climate or habitat help?"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Covariates: will climate or habitat help?}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+You know the climate or the habitat of every species in your table, and you
+would like this to help fill the gaps in a trait. Will pigauto use it? With
+two or more numeric traits and the default settings, it does **not**. There
+are two ways to get such a variable used, and you can check on hidden values
+whether it helped.
+
+*For tables with one row per species. You need the development build, 0.12.0.9000
+([how to install it](getting-started.html#install-from-github)). Everything runs in
+about a minute, with no extra download.*
+
+If you have several rows per species, read
+[repeated measurements](repeated-measurements.html) instead.
+
+## What counts as a covariate
+
+A covariate is a variable that you use to predict a trait, but do not need to
+predict itself. Climate, latitude and habitat are common ones. It must be known
+for **every** species in the table and in the tree. One missing value stops the fit (the message
+tells you to treat the variable as a trait), and so does a species in the tree that has no row in
+the covariate table. If your tree has more species than your table, cut the tree first
+([the code is below](#use-your-own-data)).
+
+Covariates go in their own table, with the species as row names, so that pigauto
+can match them to the traits. If the row names are missing, pigauto assumes that the rows
+are in the same order as the trait table and gives no warning, so one species can get the climate of
+another. Check the row names just before you fit, because `merge()` drops them. If the names are in a column, run
+`rownames(climate) <- climate$species` and then `climate$species <- NULL`. Spell the names exactly as
+in the trait table (underscores included). Numbers are standardised for you, and text or
+factor columns are turned into 0/1 columns.
+
+Will they be used? That depends on what else is in the trait table. We ran each
+combination with and without a covariate, using the default settings, and compared
+the predictions.
+
+| Your trait table | Is `covariates` used? |
+|---|---|
+| One number (a measurement, a count or a proportion) | Yes |
+| One number and one unordered category | Yes for the number, no for the category |
+| One number and one composition (shares that sum to 1) | Yes, for both |
+| Two or more numbers | No, with a warning |
+| A number with a yes/no trait or an ordered category | No, with a warning |
+| Only yes/no traits or categories | No, and the warning may not say so clearly |
+
+The reason is that pigauto predicts several numeric traits together, in one joint
+model that learns from their correlations. That model has no place for covariates.
+
+## Set up a small example
+
+We use `ctmax_sim`, a **simulated** table of heat tolerance (CTmax, the
+temperature in °C at which an animal loses normal function). The species names are
+real, but we simulated the values so that heat tolerance rises by
+0.5 °C for each degree of temperature. We keep the first row of each species, and
+hide 50 measured values to see how well we can predict them.
+
+```{r data, message=FALSE}
+library(pigauto)
+data(ctmax_sim, avonet300, tree300)
+first <- ctmax_sim[!duplicated(ctmax_sim$species), ]
+
+measured <- data.frame(CTmax = first$CTmax, row.names = first$species)
+climate <- data.frame(temperature = first$acclim_temp,
+                      row.names = first$species)
+
+set.seed(1)
+hidden <- sample(which(!is.na(measured$CTmax)), 50)
+traits <- measured
+traits$CTmax[hidden] <- NA
+colSums(is.na(traits))
+```
+
+We score each set of predictions with the root mean squared error (RMSE), the
+typical size of an error in °C. Smaller is better.
+
+```{r score}
+rmse <- function(result) {
+  error <- completed_data(result)$CTmax[hidden] - measured$CTmax[hidden]
+  sqrt(mean(error^2))
+}
+```
+
+## One trait: use `covariates`
+
+With a single numeric trait, we supply the covariate table and pigauto uses it. It
+fits a regression on the covariates and lets relatives share what the regression
+leaves over.
+
+```{r one-trait}
+without <- impute(traits, tree300, seed = 1, verbose = FALSE)
+with_climate <- suppressWarnings(
+  impute(traits, tree300, covariates = climate, seed = 1, verbose = FALSE)
+)
+c(without = rmse(without), with_climate = rmse(with_climate))
+```
+
+With the temperature, the typical error fell from `r sprintf("%.1f", rmse(without))` to
+`r sprintf("%.1f", rmse(with_climate))` °C.
+
+We silenced a general warning here. It says that the optional neural network is off, and lists
+the cases where covariates are not used. It appears whenever you supply covariates without the
+network, even when they are used, as they are here.
+
+The other warning, about a small validation set, concerns the prediction intervals,
+whose width is uncertain with so few measured values (we do not use them on this page).
+
+## Several traits: the covariates are ignored
+
+Now we add a second trait, body mass, with some gaps of its own.
+
+```{r two-traits}
+set.seed(2)
+mass <- avonet300$Mass[match(rownames(traits), avonet300$Species_Key)]
+mass[sample(300, 60)] <- NA
+two_traits <- cbind(traits, Mass = mass)
+
+two_without <- impute(two_traits, tree300, seed = 1, verbose = FALSE)
+two_with <- suppressWarnings(
+  impute(two_traits, tree300, covariates = climate, seed = 1, verbose = FALSE)
+)
+identical(completed_data(two_without), completed_data(two_with))
+```
+
+The two completed tables are the same to the last digit (`TRUE`), so the
+temperature made no difference. If you do not silence the warnings, one of them
+begins like this:
+
+```
+'covariates' are omitted from the selected joint MVN baseline route
+```
+
+When you see it, you have two ways to get the variable used.
+
+1. **Fill one trait at a time.** Give `impute()` a table with only that trait, and
+   use `covariates` as above. You lose what the other traits could tell you.
+2. **Add the variable as a trait column.** pigauto then learns how it varies with
+   the other columns. You keep the other traits, but temperature then acts only through
+   its correlation with them, and no regression is fitted.
+
+```{r two-ways}
+one_at_a_time <- suppressWarnings(
+  impute(two_traits["CTmax"], tree300, covariates = climate,
+         seed = 1, verbose = FALSE)
+)
+as_column <- impute(cbind(two_traits, climate), tree300,
+                    seed = 1, verbose = FALSE)
+c(ignored = rmse(two_with), one_at_a_time = rmse(one_at_a_time),
+  as_column = rmse(as_column))
+```
+
+Both helped, and in this example filling one trait at a time was better. This is
+probably because the column route expects relatives to have similar temperatures, and
+ours were drawn at random. For your data the order may differ, so try both.
+
+### A habitat with three or more classes
+
+The second way does not work for every variable. An unordered category with three or more classes
+does **not** inform the numeric traits beside it. In our test, adding a habitat with
+three classes as a factor left every prediction of the numeric trait unchanged. Turn it into 0/1 columns first,
+one fewer than the number of classes. For lifestyle in the bundled birds:
+
+```{r dummy-columns}
+lifestyle <- avonet300["Primary.Lifestyle"]
+rownames(lifestyle) <- avonet300$Species_Key
+zero_one <- as.data.frame(model.matrix(~ Primary.Lifestyle, lifestyle)[, -1])
+names(zero_one) <- sub("Primary.Lifestyle", "", names(zero_one))
+head(zero_one, 3)
+```
+
+Add these to the trait table with `cbind()`. You do not need this step for the
+`covariates` argument, which does it for you.
+
+## Did it help? Compare on the same hidden values
+
+One set of hidden values can mislead, so we hide 50 values ten times, and each
+time give every method the same gaps. We also include a plain regression on
+temperature, which knows nothing about the tree. If that does as well, you do not
+need the tree.
+
+```{r repeat-check}
+compare_once <- function(i) {
+  set.seed(i)
+  hide <- sample(which(!is.na(measured$CTmax)), 50)
+  gaps <- measured
+  gaps$CTmax[hide] <- NA
+  both <- cbind(gaps, Mass = mass)
+  fill <- function(...) {
+    result <- suppressWarnings(
+      impute(..., tree = tree300, seed = 1, verbose = FALSE)
+    )
+    completed_data(result)$CTmax[hide]
+  }
+  line <- lm(CTmax ~ temperature, data = cbind(gaps, climate))
+  predictions <- cbind(
+    "Two traits, no temperature" = fill(both),
+    "Temperature as a column" = fill(cbind(both, climate)),
+    "Plain regression, no tree" = predict(line, climate[hide, , drop = FALSE]),
+    "One trait, covariates" = fill(gaps, covariates = climate)
+  )
+  sqrt(colMeans((predictions - measured$CTmax[hide])^2))
+}
+scores <- t(vapply(1:10, compare_once, numeric(4)))
+round(colMeans(scores), 2)
+```
+
+```{r compare-figure, echo=FALSE, fig.width=8, fig.height=3.8, out.width="100%", fig.alt=compare_alt}
+means <- colMeans(scores)
+compare_alt <- sprintf(paste(
+  "Mean error in degrees Celsius over ten sets of hidden values, for four",
+  "methods. Two traits without temperature: %.1f. Temperature added as a",
+  "column: %.1f. Plain regression without a tree: %.1f. One trait with the",
+  "covariates argument: %.1f, the smallest."), means[1], means[2], means[3], means[4])
+shown <- data.frame(method = factor(names(means), levels = rev(names(means))),
+                    error = means, low = apply(scores, 2, min),
+                    high = apply(scores, 2, max),
+                    kind = ifelse(grepl("Plain", names(means)), "Regression", "pigauto"))
+ggplot2::ggplot(shown, ggplot2::aes(error, method, colour = kind, shape = kind)) +
+  ggplot2::geom_errorbar(ggplot2::aes(xmin = low, xmax = high), orientation = "y",
+                         width = 0.15, linewidth = 0.8) +
+  ggplot2::geom_point(size = 4) +
+  ggplot2::geom_text(ggplot2::aes(label = sprintf("%.1f", error)), vjust = -1.1,
+                     size = 4.8, colour = "#1A1A1A") +
+  ggplot2::scale_colour_manual(values = c(pigauto = "#B85400", Regression = "#376DA0"), name = NULL) +
+  ggplot2::scale_shape_manual(values = c(pigauto = 16, Regression = 15), name = NULL) +
+  ggplot2::expand_limits(x = 0) +
+  ggplot2::labs(x = "Error (RMSE, °C); smaller is better", y = NULL) +
+  ggplot2::theme_minimal(base_size = 15) +
+  ggplot2::theme(legend.position = "bottom",
+                 plot.background = ggplot2::element_rect(fill = "white", colour = NA))
+```
+
+Each point is the mean error, and each line runs from the smallest to the largest of
+the ten errors. Using the tree and the temperature together gave the smallest error
+in `r sum(max.col(-scores) == 4)` of the 10 sets. Adding temperature as a column beat
+leaving it out in `r sum(scores[, 2] < scores[, 1])` of 10, but it beat the plain
+regression in only `r sum(scores[, 2] < scores[, 3])`. This is why we always include
+a plain regression.
+
+These data were simulated with a strong effect of temperature. Your variable may
+be much weaker, as in the next example.
+
+## When it will not help
+
+What happens with real birds? Lifestyle (e.g., aerial, aquatic or terrestrial) is
+known for all 300 bundled birds, and we might expect it to help to predict the length
+of the tarsus (the lower leg), because long-legged waders come to mind. We hide 90 values ten times, and
+measure the error on the log scale.
+
+```{r lifestyle}
+tarsus <- avonet300["Tarsus.Length"]
+rownames(tarsus) <- avonet300$Species_Key
+
+tarsus_once <- function(i) {
+  set.seed(i)
+  hide <- sample(nrow(tarsus), 90)
+  gaps <- tarsus
+  gaps$Tarsus.Length[hide] <- NA
+  fill <- function(...) {
+    result <- suppressWarnings(
+      impute(gaps, tree300, seed = 1, verbose = FALSE, ...)
+    )
+    log(completed_data(result)$Tarsus.Length[hide])
+  }
+  line <- lm(log(Tarsus.Length) ~ Primary.Lifestyle, cbind(gaps, lifestyle))
+  predictions <- cbind(
+    mean_only = mean(log(gaps$Tarsus.Length), na.rm = TRUE),
+    lifestyle_only = predict(line, lifestyle[hide, , drop = FALSE]),
+    tree_only = fill(),
+    tree_and_lifestyle = fill(covariates = lifestyle)
+  )
+  sqrt(colMeans((predictions - log(tarsus$Tarsus.Length[hide]))^2))
+}
+tarsus_scores <- t(vapply(1:10, tarsus_once, numeric(4)))
+round(colMeans(tarsus_scores), 3)
+```
+
+On its own, lifestyle does predict something: the error is smaller than with the
+mean. But once we use the tree, adding lifestyle changes the error by only
+`r sprintf("%.3f", abs(diff(colMeans(tarsus_scores)[3:4])))`, and it was better in
+`r sum(tarsus_scores[, 4] < tarsus_scores[, 3])` of 10 sets. Relatives tend to share
+a lifestyle, so the tree already carries much of that information.
+
+Climate and latitude have also given us little so far. We hid 30% of the values in each of two
+real datasets (AVONET, and the plumage data of [Delhey et al. 2019](https://doi.org/10.1111/ele.13233)), with one trait and the
+`covariates` argument:
+
+| Trait and covariates | Species | Repeats | Error without | Error with |
+|---|--:|--:|--:|--:|
+| Bird range size (log scale), distance from the equator | 293 | 12 | 2.97 | 2.90 |
+| Lightness of male plumage (a score with mean 128), temperature, rainfall and tree cover | 500 | 8 | 36.4 | 36.1 |
+
+Both differences are very small beside the error that remains. Adding the variables as
+columns made no difference for range size. For lightness it did a little better than
+`covariates` (35.2, and better than no climate in all 8 repeats). A covariate can help only if it
+(1) predicts the trait, and (2) says something that relatives and the other
+traits do not already say.
+
+<details>
+<summary>R code for the range-size row</summary>
+
+This reads the AVONET bird table ([Tobias et al. 2022](https://doi.org/10.1111/ele.13898)) from the pigauto repository, so
+it needs an internet connection. It took us less than a minute. We ran it on a local
+copy of the same file.
+
+```{r range-size, eval=FALSE, purl=FALSE}
+avonet <- read.csv(
+  paste0("https://raw.githubusercontent.com/itchyshin/pigauto/main/",
+         "avonet/AVONET3_BirdTree.csv"),
+  fileEncoding = "UTF-8-BOM", na.strings = c("", "NA")
+)
+rownames(avonet) <- gsub(" ", "_", avonet$Species3)
+birds <- avonet[tree300$tip.label, ]
+birds <- birds[complete.cases(birds[c("Range.Size", "Centroid.Latitude")]), ]
+tree <- ape::keep.tip(tree300, rownames(birds))
+from_equator <- data.frame(latitude = abs(birds$Centroid.Latitude),
+                           row.names = rownames(birds))
+
+range_once <- function(i) {
+  set.seed(i)
+  hide <- sample(nrow(birds), round(0.3 * nrow(birds)))
+  gaps <- birds["Range.Size"]
+  gaps$Range.Size[hide] <- NA
+  error <- function(...) {
+    result <- suppressWarnings(
+      impute(gaps, tree, seed = 1, verbose = FALSE, ...)
+    )
+    sqrt(mean((log(completed_data(result)$Range.Size[hide]) -
+                 log(birds$Range.Size[hide]))^2))
+  }
+  c(without = error(), with = error(covariates = from_equator))
+}
+rowMeans(vapply(1:12, range_once, numeric(2)))
+```
+
+</details>
+
+## Get coordinates and climate for your species
+
+pigauto has two helpers that look up where a species has been recorded and what the
+climate is there. We did not run them for this page, because they use the internet.
+Try them on three species first.
+
+`pull_gbif_centroids()` (which needs the `rgbif` package) sends your species names to
+the Global Biodiversity Information Facility (GBIF), downloads up to 500 records for
+each, and returns the median latitude and longitude. With `store_points = TRUE` it also
+keeps the single records, which the climate step uses.
+
+```{r gbif, eval=FALSE, purl=FALSE}
+species <- c("Quercus alba", "Pinus taeda", "Acer saccharum")
+places <- pull_gbif_centroids(species, cache_dir = "cache/gbif",
+                              store_points = TRUE)
+places[c("centroid_lat", "centroid_lon", "n_occurrences")]
+```
+
+For the climate, `pull_worldclim_per_species()` reads world maps of 19 variables
+(WorldClim 2.1) at those records with the `terra` package, and returns the median and the
+spread of each variable for each species. The maps (about 50 MB at the default resolution)
+are downloaded once and kept in the folder you name, and no species names are sent in this step.
+
+```{r worldclim, eval=FALSE, purl=FALSE}
+climate <- pull_worldclim_per_species(
+  species,
+  gbif_cache_dir = "cache/gbif",
+  worldclim_cache_dir = "cache/worldclim"
+)
+climate[c("bio1_median", "bio12_median", "n_extracted")]
+```
+
+Here `bio1` is the mean annual temperature and `bio12` the annual rainfall. Before
+you use either table, check four things.
+
+1. A species without usable records gets `NA`, and one `NA` stops the fit. Drop that
+   species from both tables and from the tree (with `ape::drop.tip()`), or add the variable as
+   a trait column.
+2. The row names are the names you sent. If your trait table and tree use
+   underscores, change them: `rownames(climate) <- gsub(" ", "_", rownames(climate))`.
+3. Many of the 19 variables are strongly correlated, so choose the few that make
+   biological sense (leave out `species` and the counts of records, which are not
+   predictors).
+4. GBIF records show where people looked, as well as where the species lives. Look at
+   `n_occurrences`, and plot a few species you know.
+
+## Use your own data
+
+Read both tables with the species as row names, and keep only covariates that are
+complete.
+
+```{r own-data, eval=FALSE, purl=FALSE}
+my_traits <- read_traits("traits.csv", species_col = "species")
+my_tree <- read_tree("tree.nwk")
+# with covariates, every species in the tree needs a covariate row, so cut the tree to your table
+my_tree <- ape::keep.tip(my_tree, intersect(my_tree$tip.label, rownames(my_traits)))
+my_covariates <- read_traits("climate.csv", species_col = "species")
+colSums(is.na(my_covariates))      # every count must be 0
+
+# one trait at a time, with the covariates
+filled <- impute(my_traits["mass"], my_tree, covariates = my_covariates,
+                 seed = 1)
+```
+
+Then hide some of your own measured values, and compare the four methods above. If
+your gaps are whole groups of species, hide whole groups.
+
+## Limits
+
+- The regression on covariates is a straight line for each one. For a trait that is always
+  positive, the line is on the log scale. If you expect a curve, add a squared column yourself.
+- A better prediction does not tell you that climate causes the trait.
+- Do not test the effect of climate on a trait in a table that you filled once. The filled
+  values are treated as if they were measured, so the result looks more certain than it is.
+  Leaving climate out when you fill can bias the effect instead. Read
+  [which imputations can be pooled](multiple-imputation.html#choose-a-route) first.
+- The optional neural network also reads covariates, with any number of traits. It
+  needs one more download and more time. With one row per species it was worse in all
+  [ten settings we tested](validation-results.html#gnn-one-row-per-species), although those tests
+  had no covariates. See [the neural network page](gnn-architecture.html).
+
+## Where to go next
+
+Read [repeated measurements](repeated-measurements.html) next if any of your species
+has more than one row. There a covariate such as temperature can matter much more.
+
+Other choices:
+
+- [Fix common problems](common-pitfalls.html) when a result looks wrong.
+- [Decide what to measure next](what-to-measure-next.html), when no covariate helps.
+- [See the evidence behind the intervals and predictions](validation-results.html).

@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "fd60742cbc437e68501b5421582da57d151a5851b07c84621ea3a4288f8dca8d",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), independent of the writer and the reviser of this page",
+  "method": "Whole-page reading against a voice model built from his own tutorials and the general voice guide; sentence-by-sentence comparison of changes with the committed version; checks against package code and results; partial rerun of examples. The reviewer made small factual restorations where the facts reason says so.",
+  "genre": "Package website home page (short landing page)",
+  "coverage": "Whole page, including tables, captions and collapsed sections; code read but not style-scored",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "Short, concrete and free of hype, with one real example and an honest reading of the interval. It has few traces of a particular writer: no questions, one use of we, no sentence of eight words or fewer in the measured prose, and a table of links. Sounds like him as a tutorial writer: mostly, on thin evidence.",
+  "confidence": "low",
+  "confidence_reason": "One reader and an editorial scale. The voice model rests on one full tutorial and fragments, and it has no package documentation by him to compare with. This page is also very short.",
+  "examples": [
+    {
+      "location": "After the example",
+      "cue": "Number, meaning and caution in one step",
+      "impact": "The reader sees the good result and its limit together",
+      "repair": "No change needed",
+      "line": 31,
+      "quote": "The prediction (284 g) is close to the measured mass, but one bird cannot tell us"
+    },
+    {
+      "location": "Closing paragraph",
+      "cue": "Failures are named on the home page",
+      "impact": "Plain honesty, in keeping with how he keeps awkward results in",
+      "repair": "No change needed",
+      "line": 61,
+      "quote": "what did not work."
+    },
+    {
+      "location": "Opening",
+      "cue": "Compressed problem statement",
+      "impact": "Clear, but it could open any package page",
+      "repair": "Optional: only the author could add a more personal opening",
+      "line": 3,
+      "quote": "Leaving out species with missing traits loses data, and it can bias a comparison."
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within the changed text, limits, uncertainty and scope match the committed version and the package results, after any restoration named in the facts reason. The underlying simulations were not re-run.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "The changed paragraph only reorders the committed text; no claim, number or link was lost. The example value was reproduced by running the same call.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "The page cites no publications.",
+  "date": "2026-12-22",
+  "calibration_status": "Calibration set not opened. Voice model and voice guide were read first. Earlier scores were not consulted.",
+  "interpretation": "perceived_style_not_authorship"
+}

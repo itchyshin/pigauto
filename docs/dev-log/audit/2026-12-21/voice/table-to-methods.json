@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "b5ab96e8aaddbda77a5d1ad5d43b78350f4d9cd63ab994e243be1863448b095b",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (did not write or revise the page; restored small faults only) (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Whole-page reading against a voice model built from his tutorials, his voice notes, the previous version of the page and the package code",
+  "genre": "Package article: worked example from files to a Methods paragraph",
+  "coverage": "Reassessment: every changed passage, with the checking, hiding, scoring and own-data sections in full or in part. Earlier reading: whole page, including tables, captions and notes",
+  "score": 2,
+  "style_status": "scored",
+  "score_reason": "One real data set carries the page, questions are answered at once and a poor result for migrants is reported plainly. The long list explaining the printed output is more manual than tutorial. Reassessment: The added instruction gives its reason. Its last clause could be misread and has since been replaced. Score kept.",
+  "confidence": "medium",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. Whole page read once by one assessor; the form is close to his main tutorial, but only one full tutorial of his exists for comparison. After this reassessment, the reassessor's own replacement for one sentence was applied word for word by the reviser, who also refreshed the hash; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "Check the table",
+      "cue": "Nearly. The check says `ready_with_warnings`",
+      "impact": "One-word answer to the question before the code, then the reason.",
+      "repair": "no change needed",
+      "line": 97,
+      "quote": "Nearly. The check says `ready_with_warnings`"
+    },
+    {
+      "location": "Look at which birds have gaps",
+      "cue": "The gaps are not random. They belong to birds with smaller ranges",
+      "impact": "Short verdict, then what it means in the birds.",
+      "repair": "no change needed",
+      "line": 164,
+      "quote": "The gaps are not random. They belong to birds with smaller ranges"
+    },
+    {
+      "location": "Hide measured values",
+      "cue": "Then we fill the practice table and compare.",
+      "impact": "Functional bridge with little in it, but short.",
+      "repair": "no change needed",
+      "line": 191,
+      "quote": "Then we fill the practice table and compare."
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Limits, uncertainty and the experimental status of each method are kept as in the previous version. Simulations and long model fits were not rerun, so this is not an independent validation of the science. The short example code was rerun. The limits section still says that one data set cannot show general accuracy.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Reassessment of the later corrections: a small example confirmed that a species missing from the tree stops the distance lookup used on the page, and that the added line removes it. The page code was not rerun this time. Earlier assessment, made before those corrections: Every changed sentence was compared with the previous committed version; all numbers, links, anchors, inline code and code blocks match it, apart from the wording edits. The page code was rerun with the current source: 33 of 33 masses inside the intervals, 2 of 7 migrants found, and limits 4 to 109 times apart over eight seeds, which supports the added reason for not picking a seed. The range-size medians use a file outside the package and were not recomputed.",
+  "references_gate": "pass",
+  "references_gate_reason": "Tobias and Jetz were matched in Crossref by title, journal, volume, pages and year. The data licence was not checked at its source.",
+  "date": "2026-12-22",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Voice model and voice notes seen before the assessment; earlier scores for these pages not seen; only he can confirm his voice",
+  "interpretation": "perceived_style_not_authorship"
+}

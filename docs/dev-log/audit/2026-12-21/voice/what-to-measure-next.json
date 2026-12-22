@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "e0b8c709be0a86d6a38ea1cf44b9ec915b7a1e0b74b5a18b25f1516a6ddf9e98",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), an independent review agent that did not write or revise the page",
+  "method": "Whole-page reading by a fresh assessor of the current text, after a set of passages was rewritten for voice. Every rewritten passage was compared sentence by sentence with the text it replaced (the version scored before), for lost or changed facts, numbers, conditions and caveats, and for fit with its neighbours. All code blocks were compared by script and are identical to that version. The style was judged against a voice model built from his pre-2023 tutorials. No page was rendered and no code block was run in this assessment.",
+  "genre": "R package tutorial (documentation page)",
+  "coverage": "Whole page: prose, headings, tables, captions and code comments; every rewritten passage also compared with its earlier wording",
+  "score": 3,
+  "style_status": "assessed",
+  "score_reason": "A practical question, a surprising first answer, a fix and an honest test make a natural arc with one short reaction. The comparison is now read in fold-errors straight after the table, which is closer to how his tutorial reads output. Two brackets moved by the rewrite now interrupt the reasoning around them. The Limits list and next-page list are standard. Score unchanged.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read once by one AI assessor who had seen the earlier score. The voice evidence is one full tutorial plus fragments, and only the author can confirm his voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "Did it beat choosing at random, after the table",
+      "quote": "brought the typical error down from 4.03-fold to 2.59-fold, against 3.10-fold for ten birds at random.",
+      "cue": "The key numbers, read on a scale that means something",
+      "impact": "The reader sees the size of the gain and not only who won",
+      "repair": "no change needed",
+      "line": 153
+    },
+    {
+      "location": "Use your own data, last paragraph",
+      "quote": "(Without the cut, pigauto also suggests species",
+      "cue": "'That step' now follows the advice to add a row, but it means cutting the tree",
+      "impact": "The reader may take the wrong step to be the one that matters",
+      "repair": "Repaired after this reassessment. The earlier wording was: your file with its tip label and `NA` before you start. (Without that step, pigauto also suggests species",
+      "line": 259
+    },
+    {
+      "location": "Ten suggestions, after the output",
+      "quote": "All ten are hummingbirds! Each one is a good choice by itself, but once you have",
+      "cue": "Reaction first, then the reason",
+      "impact": "Close to how his tutorial reads a surprising result",
+      "repair": "no change needed",
+      "line": 69
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The ranking remains a model-based score with its limits: one trait with a strong link to the tree, no fieldwork check, and weak results for categories.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "The added numbers (4.03, 2.59, 3.10 and 2.99-fold) match the table above them, and 34 wins of 60 supports 'hardly better than chance'. The two totals and their order of use are the same as in the earlier wording. One sentence is correct only if 'that step' is read as cutting the tree, as before the rewrite; its new position makes that unclear. The 60-set comparison is saved output and was not run again.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No literature is cited. No link was changed by the rewrite; links were not tested again.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the earlier version of the page, and the earlier score with its reasons were all seen before scoring, so this score is not blind to the last one. No scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

@@ -1,8 +1,8 @@
 ---
-title: "Multiple imputation and downstream models"
+title: "Regression with filled traits"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Multiple imputation and downstream models}
+  %\VignetteIndexEntry{Regression with filled traits}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -17,30 +17,64 @@ knitr::opts_chunk$set(
 
 You want to fit a regression, but some species lack a measurement. If you fill
 each gap with one predicted value and carry on, the model treats a guess as a
-measurement, and your standard errors come out too small.
+measurement, and your standard errors come out too small. Leaving those species out
+has its own costs (see Nakagawa and Freckleton 2008 on the dangers of ignoring missing
+data). Here we show what pigauto can do about this, which tables qualify, and how far we
+trust the answer. The main example gives one slope whose standard error allows for the gaps.
 
-Multiple imputation deals with this in three steps: (1) make several completed
-tables, each with a different plausible value in every gap; (2) fit the same
-model to each table; and (3) combine the estimates with Rubin's rules, which add
-the variation among tables to the usual standard error. In this tutorial we do
-all three for a phylogenetic regression of wing length on body mass in 300
-birds.
+*For tables of measurements with one row per species. Version: 0.12.0 or later
+([how to install it](getting-started.html#install-from-github)). Time: about ten
+minutes for the main example, or two for a smaller one. If you only want one filled
+table, [Getting started](getting-started.html) is enough.*
 
-You need a trait table, a matching tree, and pigauto
-([installation instructions](getting-started.html#install-pigauto)). If you only
-want one filled table, use `impute()` and read
-[Getting started](getting-started.html) instead.
+## The short answer {#the-short-answer}
+
+**Does my table qualify?** Yes, if every trait is continuous, you have one row per species
+and no covariates, and your model is a straight-line regression on those traits. Then
+follow the five steps below. The [full conditions](#choose-a-route) come first.
+
+**What if my table has categories, repeated rows or covariates?** This route does not take
+them. If your regression does not need that column, you can leave it out. If it does, you
+have two choices outside pigauto:
+
+- *Complete cases*: fit your model to the species with every value measured. You lose
+  species, and your standard errors grow. The slope is still sound if your model is right
+  and if, among species with the same predictor values, those with gaps have the same kind
+  of response as those without.
+- *A joint model*: fit one Bayesian model that contains your regression, the tree and
+  the unknown values together. In the `brms` package, for example, `mi()` does this for gaps
+  in continuous variables ([brms guide to missing values](https://paulbuerkner.com/brms/articles/brms_missings.html)). It takes more work to set up and to check, and we have not
+  tested it.
+
+**Do not publish the pooled slope on its own.** This route is experimental: none of the eight
+settings in our main test [met our criteria](#pooling-validation). If you use it, report the
+complete-case slope beside it, say that the method is experimental, and show that you
+[recover a slope you know](#check-a-known-slope) on data like yours.
+
+## The route in five steps
+
+*Multiple imputation* makes several completed tables, each with a different plausible value in
+every gap. You fit the same model to each table and then combine the estimates with Rubin's
+rules (Rubin 1987; for small samples, see Barnard and Rubin 1999), which add the variation
+among tables to the usual standard error.
+
+1. [Check your table](#choose-a-route) against the conditions.
+2. [Create the completed tables](#impute) with `multi_impute()`.
+3. [Check that the sampler converged](#check-that-the-sampler-converged).
+4. [Fit your model to each table and pool](#fit-and-pool) the results.
+5. [Check that you recover a slope you know](#check-a-known-slope) before you rely on
+   yours.
+
+We do all five for a phylogenetic regression of wing length on body mass in 300 birds.
 
 ## Which imputations can be pooled {#choose-a-route}
 
-To combine results in this way, each filled value must be a draw from the
+To combine results with Rubin's rules, each filled value must be a draw from the
 *posterior*, that is, the range of values that remain plausible given your data,
 the tree and the model. In pigauto you ask for these with
 `multi_impute(draws_method = "posterior")`.
 
-If all your traits are continuous, you have one row per species, and your model is a
-straight-line regression on those traits, you can probably carry on. Pool your fits only
-if all of the following hold.
+Pool your fits only if all of the following hold.
 
 - Every trait in the table is continuous. pigauto reads a numeric 0/1 column as
   continuous unless you declare it (e.g., `trait_types = c(migratory = "binary")`),
@@ -49,6 +83,9 @@ if all of the following hold.
   declare those as `"continuous"`.
 - There is one row per species, with no `species_col` and no `covariates`. You can
   add a complete continuous covariate as another trait column.
+- Every species in the table is in the tree. pigauto does not fill the others, and the tree regression
+  below then fails for every completed table. Take them out before you impute, with
+  `traits <- traits[rownames(traits) %in% tree300$tip.label, ]` (with your own tree in place of `tree300`).
 - Each trait has at least two measured values, and the table has at least one gap.
 - Your analysis uses only traits that were in the imputed table, including the
   outcome, and it is linear in them on the scale used for imputation. Squared
@@ -57,7 +94,8 @@ if all of the following hold.
 pigauto stops with a reason if your table has a trait that it knows is not
 continuous, repeated rows, covariates, or too few values. It cannot check the last
 condition, because it never sees your formula. The rules are the same whether the
-gaps are in a predictor or in the outcome.
+gaps are in a predictor or in the outcome. (In our tests the gaps were in the predictor or in
+both, never in the outcome alone.)
 
 ::: {#pooling-validation}
 
@@ -67,18 +105,17 @@ eight settings met our criteria for support: five failed and three were too impr
 call. The 95% intervals contained the true slope in 86.2% to 95.2% of data sets. In four
 of the eight settings the regression failed even with no missing values, so imputation is
 not the only cause (see the [full inferential results](validation-results.html#inferential-results)).
-Before you publish a pooled slope, [check that you recover a slope you
-know](#check-a-known-slope).
+In all four, relatives resembled each other less than the regression assumed.
 
 :::
 
 ## Create the completed datasets {#impute}
 
-The bundled bird data have no gaps in these four traits, so we delete 60 body
+The bundled bird data have no gaps in these four traits, so we hide 60 body
 masses and 45 wing lengths. Then we ask for 20 completed tables.
 
-This model takes about ten minutes to fit. For a quick try, use two traits,
-`traits[c("Mass", "Wing.Length")]`, which took under two minutes on a desktop computer.
+This fit takes about ten minutes. For a quick try, use two traits,
+`traits[c("Mass", "Wing.Length")]`, which takes about two minutes.
 Asking for fewer tables does not save time, because all of them come from the same fit.
 
 ```{r impute}
@@ -98,52 +135,61 @@ mi <- multi_impute(traits, tree300, m = 20L,
 mi
 ```
 
+```
+#> pigauto posterior multiple imputation (phylogenetic mixed model)
+#>   M        : 20 completed datasets (posterior predictive)
+#>   Species  : 300
+#>   Traits   : 4 -- Mass, Wing.Length, Beak.Length_Culmen, Tarsus.Length
+#>   Cells    : 105 targeted / 1200 total (8.8%)
+#>   MCMC     : 4 chains x (1000 burn-in + 5000 sweeps, thin 20)
+#>   lambda   : Mass = 1.00, Wing.Length = 1.00, Beak.Length_Culmen = 1.00, Tarsus.Length = 1.00 (posterior means)
+#>   Converged: yes (max R-hat 1.003, needs < 1.05; min bulk ESS 1508, needs > 400)
+#>   ...
+```
+
+The `lambda` line gives Pagel's lambda, which says how strongly related species resemble each
+other, from 0 (not at all) to 1 (as strongly as the tree predicts). All four traits here are
+at the top. We come to the last line in the next section.
+
 All traits here are positive, so pigauto logs them before fitting and converts the
 filled values back to grams and millimetres. If your columns are already logged, set
 `log_transform = FALSE`; otherwise they are logged twice.
 
 The four traits share one model, so a bird's measured wing length helps to fill its
 missing mass. The model is fitted by simulation (Markov chain Monte Carlo, MCMC), which
-is why it is slow: the median was 616 s on one core of a Linux server for simulated data
-with 300 species and four traits. A `seed` makes the run repeatable and leaves the random
+is why it is slow. The run on this page took 644 seconds on a busy Mac, and the median was
+616 seconds on one core of a Linux server for simulated data of the same size. A `seed` makes the run repeatable and leaves the random
 numbers in the rest of your session unchanged.
 
 ### Check that the sampler converged
 
 pigauto runs the simulation four times from different starting points. Each run is
 called a *chain*, and if the chains agree, they have probably settled on the same answer.
-Print `mi` and look for a line like this one, which comes from the
-[single-bird example](#predict-one-missing-bird-body-mass) below.
-
-```
-#>   Converged: yes (max R-hat 1.008, needs < 1.05; min bulk ESS 454, needs > 400)
-```
-
-You can also get the details for each parameter.
+The result above says `Converged: yes`, and yours should too. This code gives the details
+for each parameter.
 
 ```{r diagnostics}
 mi$posterior$diagnostics
 attr(mi$posterior$diagnostics, "converged")
 ```
 
-R-hat compares the chains with each other and should be close to 1. The effective
-sample size (`ess_bulk`) says how many independent draws the chains are worth. pigauto
-asks for R-hat below 1.05 and an effective sample size above 400, and runs the chains
-for longer if they fall short. If the answer is still not `TRUE`, stop here. Fit again with
-longer chains, e.g., `posterior_control = list(n_iter = 20000L)`; the default is 5,000
-(see the [`multi_impute()` reference](../reference/multi_impute.html)).
+R-hat compares the chains with each other and should be close to 1. Our largest was 1.003.
+The effective sample size (`ess_bulk`) says how many independent draws the chains are
+worth, and our smallest was 1,508. Both pass, because pigauto asks for R-hat below 1.05 and
+an effective sample size above 400. If yours fell short at first, pigauto has already run the chains for longer.
+If the answer is still not `TRUE`, stop here and fit again with longer chains (e.g.,
+`posterior_control = list(n_iter = 20000L)`; the default is 5,000, see
+the [`multi_impute()` reference](../reference/multi_impute.html)).
 
 `mi$datasets` now holds 20 completed tables. The measured values are the same in all of
 them; only the gaps differ.
 
 ## Fit and pool {#fit-and-pool}
 
-How does wing length scale with body mass? `with_imputations()` fits your model to
-every completed table, and `pool_mi()` combines the fits. The regression below uses
-the tree through `nlme`. We write `log()` in the formula because pigauto filled the
-gaps on the log scale. `corBrownian()` assumes that traits evolved by Brownian motion; the
-[tree tutorial](tree-uncertainty.html#step-2-refit-your-analysis-on-the-same-tree)
-shows a case where `corPagel()` is safer.
+Now we can ask how wing length scales with body mass. We fit the regression to every
+completed table with `with_imputations()`, and combine the fits with `pool_mi()`. The
+regression uses the tree through `nlme` (a package that comes with R), and we write `log()`
+in the formula because pigauto filled the gaps on the log scale.
 
 ```{r gls}
 fits <- with_imputations(mi, function(d) {
@@ -154,19 +200,62 @@ fits <- with_imputations(mi, function(d) {
 })
 pooled <- as.data.frame(pool_mi(fits))
 slope <- pooled[pooled$term == "log(Mass)", ]
-slope[c("estimate", "std.error", "conf.low", "conf.high")]
+print(slope[c("estimate", "std.error", "conf.low", "conf.high")],
+      digits = 3, row.names = FALSE)
 ```
 
-In one run, the pooled slope (`estimate`) was **0.357**, with a standard error of
-**0.010** and a 95% interval of **0.338 to 0.377**. With only the two traits of the quick
-try, we got 0.353, 0.012 and 0.329 to 0.377. Both traits are logged, so a bird twice as heavy
-has wings about 28% longer (2^0.357^ = 1.28).
+```
+#>  estimate std.error conf.low conf.high
+#>      0.36    0.0112    0.338     0.382
+```
 
-The figure comes from another four-trait run, so its values differ slightly. It shows why we need
-more than one table: the slope moves from table to table, and the pooled interval
-includes that movement.
+The pooled slope (`estimate`) is **0.360**, with a standard error of **0.011** and a 95%
+interval of **0.338 to 0.382**. Both traits are logged, so a bird twice as heavy
+has wings about 28% longer (2^0.360^ = 1.28).
 
-![Dot plot of the slope in each of 20 completed tables, one row per table. The slopes range from about 0.343 to 0.370. The pooled slope has its own row, labelled Pooled, below the tables. It is about 0.360, with an interval from about 0.338 to 0.382.](figures/bird-mass-pooled-slope.png){width=100%}
+`corBrownian()` assumes that relatives resemble each other as strongly as the tree
+predicts (a lambda of 1), which suits these birds. If lambda is lower in your data, use
+`corPagel()`, which estimates it. The [tree tutorial](tree-uncertainty.html#step-2-refit-your-analysis-on-the-same-tree)
+shows a case where this mattered. Our tests of pooling used `corBrownian()` only.
+
+### Is it better than leaving species out?
+
+We hid the values ourselves, so we can compare the pooled slope with two others: the slope from
+complete cases, and the slope with nothing hidden.
+
+```{r compare-slopes}
+one_slope <- function(d) {
+  d$species <- rownames(d)
+  fit <- nlme::gls(log(Wing.Length) ~ log(Mass), data = d, method = "ML",
+                   correlation = ape::corBrownian(
+                     phy = ape::keep.tip(tree300, d$species), form = ~species))
+  c(slope = coef(fit)[["log(Mass)"]],
+    se = sqrt(vcov(fit)["log(Mass)", "log(Mass)"]))
+}
+measured <- avonet300[c("Mass", "Wing.Length")]
+rownames(measured) <- avonet300$Species_Key
+complete <- na.omit(traits[c("Mass", "Wing.Length")])
+nrow(complete)
+round(rbind(complete_cases = one_slope(complete),
+            nothing_hidden = one_slope(measured)), 3)
+```
+
+```
+#> [1] 205
+#>                slope    se
+#> complete_cases 0.356 0.011
+#> nothing_hidden 0.357 0.010
+```
+
+Not here. All three slopes agree, and complete cases did as well as pooling (205 birds have
+both measurements, and the gaps are random). Pooling can help more when gaps are spread over many
+columns, so that few species are complete, or when the gaps are not random but depend on
+something else that you measured. We therefore suggest that you report both.
+
+The figure shows why we need more than one table. The slope moves from table to table, and
+the pooled interval includes that movement.
+
+![Slope of log wing length on log body mass. Each of 20 completed tables is an open circle on its own row, and the slopes range from 0.343 to 0.369. Below them, a filled circle labelled Pooled is at 0.360, with an interval from 0.338 to 0.382. A dashed line labelled Nothing hidden, at 0.357, lies inside that interval.](figures/bird-mass-pooled-slope.png){width=100%}
 
 [Open the full-size pooled slope plot](figures/bird-mass-pooled-slope.png).
 
@@ -178,16 +267,23 @@ slopes <- data.frame(
   completion = seq_along(fits),
   estimate = vapply(fits, function(fit) coef(fit)[["log(Mass)"]], numeric(1))
 )
+target <- one_slope(measured)[["slope"]]
 
 ggplot2::ggplot(slopes, ggplot2::aes(estimate, completion)) +
-  ggplot2::geom_point(colour = "#236859", size = 2.5) +
-  ggplot2::geom_pointrange(
+  ggplot2::geom_vline(xintercept = target, colour = "#5F6368",
+                      linetype = "dashed") +
+  ggplot2::annotate("text", x = target, y = 22.5, label = "Nothing hidden",
+                    hjust = 1.05, size = 4.5, colour = "#5F6368") +
+  ggplot2::geom_point(shape = 1, colour = "#376DA0", size = 2.5, stroke = 1) +
+  ggplot2::geom_errorbar(
     data = slope, inherit.aes = FALSE,
-    ggplot2::aes(x = estimate, y = -2, xmin = conf.low, xmax = conf.high),
-    orientation = "y", colour = "#9d3826", size = 0.85
+    ggplot2::aes(y = -2, xmin = conf.low, xmax = conf.high),
+    orientation = "y", colour = "#B85400", width = 1.4, linewidth = 0.9
   ) +
+  ggplot2::geom_point(data = slope, ggplot2::aes(estimate, -2),
+                      colour = "#B85400", size = 4) +
   ggplot2::scale_y_continuous(
-    breaks = c(-2, 1, 5, 10, 15, 20),
+    breaks = c(-2, 1, 5, 10, 15, 20), limits = c(-3, 23),
     labels = c("Pooled", "1", "5", "10", "15", "20")
   ) +
   ggplot2::labs(x = "Slope of log wing length on log body mass",
@@ -198,18 +294,21 @@ ggplot2::ggplot(slopes, ggplot2::aes(estimate, completion)) +
 
 </details>
 
-The full table from `pool_mi()` also has `fmi`, the fraction of information about each
-coefficient that was lost to the gaps. Near 0, the gaps hardly mattered. If it is above
-0.5, printing the result of `pool_mi()` suggests more tables. If a model fails on some tables,
-`with_imputations()` tells you which, and `pool_mi()` leaves them out. Find out why
-before you read the result, because the tables that failed may not be random ones.
+Do you have enough tables? We used 20 here, but the default is 100. To find out, raise `m`
+and check that the pooled estimate and its standard error hardly change. The full table from
+`pool_mi()` also helps: its `fmi` column is the fraction of information about each
+coefficient that was lost to the gaps. Near 0, the gaps hardly mattered. If it is above 0.5,
+printing the result of `pool_mi()` suggests more tables.
 
-How many tables are enough? The default is 100. Choose `m` so that the pooled estimate
-and its standard error hardly change when you raise it.
+Sometimes a model fails on some of the tables. `with_imputations()` tells you which, and
+`pool_mi()` leaves them out. Find out why before you read the result, because the tables that
+failed may not be random ones.
 
 ### Which SE or interval do you need?
 
-pigauto reports several kinds of uncertainty. Pick the row that matches your question.
+The pooled standard error and interval above belong to the slope. If your question is about
+one missing measurement, you need different numbers. Where to find them depends on how you filled
+the gap, as the table shows.
 
 | What are you unsure about? | Where to look | What it is |
 |:--|:--|:--|
@@ -221,10 +320,54 @@ The last two describe a single missing value and do not enter the pooling. Do no
 `mi$se` by the square root of `m`: more tables describe the same uncertainty more
 precisely, but a missing bird stays just as unknown.
 
+## Check that you recover a slope you know {#check-a-known-slope}
+
+None of our tests used your tree or your gaps, so try the method on data where you know the
+answer. The function below simulates two traits on the bird tree with a true slope of
+0.35, hides 60 predictor values, and asks whether the pooled interval contains 0.35. Run
+`one_check(1)` first (about two minutes), because the last line repeats it 100 times and
+takes about three hours.
+
+```{r known-slope}
+true_slope <- 0.35
+
+one_check <- function(i) {
+  set.seed(i)
+  x <- ape::rTraitCont(tree300)
+  sim <- data.frame(x = x, y = true_slope * x + ape::rTraitCont(tree300))
+  sim$x[sample(nrow(sim), 60)] <- NA
+
+  mi <- multi_impute(sim, tree300, m = 20L, draws_method = "posterior",
+                     log_transform = FALSE, seed = i)
+  fits <- with_imputations(mi, function(d) {
+    d$species <- rownames(d)
+    nlme::gls(y ~ x, data = d, method = "ML",
+              correlation = ape::corBrownian(phy = tree300, form = ~species))
+  })
+  pooled <- as.data.frame(pool_mi(fits))
+  pooled <- pooled[pooled$term == "x", ]
+  pooled$conf.low <= true_slope && true_slope <= pooled$conf.high
+}
+
+one_check(1)
+mean(vapply(1:100, one_check, logical(1)))
+```
+
+If the intervals work, the proportion should fall between about 0.90 and 0.99. A
+proportion outside that range is a warning. One inside it does not show that the method
+works, because 100 data sets cannot detect a modest shortfall: a method whose true
+coverage is 88.6%, as in one of our failed settings, would still pass about 40% of the
+time. For a publication, we suggest 500 or more data sets that look like your own study
+(i.e., your tree, the slope you expect, your regression, and the same number and pattern of
+gaps). Both traits here evolve by Brownian motion, exactly as this regression assumes; real
+traits may not.
+
+The five steps end here. The rest of this page is for looking things up.
+
 ## Choose a draw method {#draw-methods-by-build}
 
-Write `draws_method = "posterior"` in your script. It works in every build of pigauto,
-and only posterior draws are meant for pooling.
+Write `draws_method = "posterior"` in your script, because it works in every build of
+pigauto and only posterior draws are meant for pooling.
 
 | `draws_method` | How the gaps are filled | Use it to |
 |:--|:--|:--|
@@ -283,14 +426,14 @@ and need no MCMC. Use them to look at predictions only.
   when all traits are continuous. Treat that as an experiment, and use posterior draws
   for an analysis.
 
-The [large-tree tutorial](large-tree-imputation.html) explains how to install the
+The [large-tree tutorial](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#which-build-do-you-need) explains how to install the
 previews.
 
 </details>
 
 ## Predict one missing bird body mass {#predict-one-missing-bird-body-mass}
 
-Posterior draws also answer a simpler question: what could one missing value be? The
+Posterior draws can also tell us what one missing value could plausibly be. The
 Andean tinamou (*Nothoprocta pentlandii*) weighs 300.7 g in the bundled data. We hide
 that value and keep the bird's wing length, 148.2 mm.
 
@@ -308,8 +451,8 @@ bird_traits$Mass[bird_row] <- NA_real_
 bird_traits[bird_row, , drop = FALSE]
 ```
 
-We fit both traits together, so that wing length can inform mass. This took under
-two minutes on a desktop computer.
+We fit both traits together, so that wing length can inform mass. This takes about
+two minutes.
 
 ```{r bird-mass-fit}
 bird_mi <- multi_impute(
@@ -319,7 +462,7 @@ bird_mi <- multi_impute(
 stopifnot(isTRUE(bird_mi$posterior$converged))
 ```
 
-Now read the prediction for this bird.
+What does the model say about this bird?
 
 ```{r bird-mass-summary}
 cell_intervals <- bird_mi$posterior$cell_interval
@@ -343,9 +486,9 @@ The prediction, 287 g, is close to the measured 301 g. The interval is much less
 certain: this bird could plausibly weigh anything from about 100 to 860 g. One close
 prediction does not tell you that the method is accurate.
 
-Why is the interval so lopsided? pigauto works on the log scale here, where a bird three
-times lighter than predicted is about as plausible as one three times heavier. In
-grams, the second is a much bigger step. (The point is the average on the log scale,
+The interval is lopsided because pigauto works on the log scale here, where a bird three
+times lighter than predicted is about as plausible as one three times heavier, and in
+grams the second is a much bigger step. (The point is the average on the log scale,
 converted back to grams; the standard deviation and the interval use all the draws in
 grams.)
 
@@ -354,29 +497,52 @@ an interval of 90.7 to 893.3 g), so do not expect to match every digit.
 
 To see the draws themselves, take this bird's mass from each completed table.
 
+![Histogram of 500 draws of body mass for one bird. Most draws lie between 100 and 600 grams, with a long thin tail to about 1,750 grams. A filled circle marks the prediction, 287 grams, with its 95 percent interval from 103 to 862 grams. A cross marks the hidden value, 300.7 grams, which is close to the prediction and well inside the interval.](figures/bird-mass-predictive-draws.png){width=100%}
+
+[Open the full-size body-mass histogram](figures/bird-mass-predictive-draws.png).
+
+<details>
+<summary>R code for the histogram</summary>
+
 ```{r bird-mass-draws}
 mass_draws_g <- vapply(
   bird_mi$datasets, function(completed) completed$Mass[bird_row], numeric(1)
 )
-mass_hist <- hist(mass_draws_g, breaks = 25, plot = FALSE)
-mass_ticks <- pretty(range(mass_hist$breaks, measured_g), n = 5)
-plot(mass_hist, xlim = range(mass_ticks), xaxt = "n",
-     col = "lightblue", border = "white",
-     main = "Predictive draws for Nothoprocta pentlandii",
-     xlab = "Body mass (g)", ylab = "Number of draws")
-axis(1, at = mass_ticks, labels = format(mass_ticks, big.mark = ",", trim = TRUE))
-abline(v = measured_g, col = "#9a3412", lwd = 4)
+ggplot2::ggplot(data.frame(mass_g = mass_draws_g), ggplot2::aes(mass_g)) +
+  ggplot2::geom_histogram(binwidth = 50, boundary = 0, fill = "#F6DDC6",
+                          colour = "#B85400", linewidth = 0.4) +
+  ggplot2::geom_errorbar(
+    data = mass_interval, inherit.aes = FALSE, orientation = "y",
+    ggplot2::aes(y = -6, xmin = lower, xmax = upper),
+    colour = "#B85400", width = 5, linewidth = 0.9
+  ) +
+  ggplot2::annotate("point", x = bird_mi$pooled_point$Mass[bird_row], y = -6,
+                    colour = "#B85400", size = 4) +
+  ggplot2::annotate("text", x = mass_interval$upper, y = -6, hjust = -0.08,
+                    label = "Predicted, with 95% interval",
+                    colour = "#B85400", size = 4.5) +
+  ggplot2::annotate("point", x = measured_g, y = -14, shape = 4,
+                    colour = "#1A1A1A", size = 4, stroke = 1.2) +
+  ggplot2::annotate("text", x = measured_g, y = -14, hjust = -0.1,
+                    label = "Hidden value, 300.7 g",
+                    colour = "#1A1A1A", size = 4.5) +
+  ggplot2::scale_x_continuous(labels = function(x) format(x, big.mark = ",", trim = TRUE)) +
+  ggplot2::scale_y_continuous(breaks = seq(0, 100, 25)) +
+  ggplot2::labs(x = "Body mass (g)", y = "Number of draws") +
+  ggplot2::theme_minimal(base_size = 15) +
+  ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 ```
 
-![Histogram of 500 draws of body mass for one bird. Most draws lie between 100 and 600 grams, with a long thin tail to about 1,750 grams. A vertical line at the hidden measurement, 300.7 grams, falls near the middle of the draws.](figures/bird-mass-predictive-draws.png){width=100%}
-
-[Open the full-size body-mass histogram](figures/bird-mass-predictive-draws.png).
+</details>
 
 ### Does wing length help across birds?
 
 For this tinamou, wing length matters a great deal. If you fit mass alone
 (`bird_traits["Mass"]`), the interval runs from 56.6 g to 14.2 kg, and one draw reaches
 130.8 kg.
+
+<details>
+<summary>The same comparison for all 300 birds</summary>
 
 We repeated the comparison for all 300 birds, hiding one mass at a time
 ([original comparison](https://github.com/itchyshin/pigauto/pull/322)).
@@ -397,207 +563,56 @@ greater rhea (*Rhea americana*) weighs 23 kg, but the model predicted 5.6 kg, wi
 interval that ended at 17.7 kg. Rheas do not fly, so a rule learned mostly from flying
 birds may fit them poorly.
 
+</details>
+
 ### What to score {#what-to-score}
 
-To judge predictions on your own data, hide some known values and compare them with
+To judge predictions on your own data, hide some measured values and compare them with
 `mi$pooled_point`, the best single prediction. Do not score one of the completed tables,
 because each contains random variation on purpose. To judge the uncertainty, count how
 often the intervals contain the hidden values, and look at their width. Neither check
 tells you whether a pooled slope is right; for that, [simulate data with a known
 slope](#check-a-known-slope).
 
-## Try other models
+## Try other models {#try-other-models}
 
-`pool_mi()` recognises fits from several other packages. The examples below show that
-the software works together. They add diet, a changing residual spread or a latent
-variable, none of which the imputation model knows about, so they do not meet the
-[conditions for pooling](#choose-a-route). Use them to set up your code.
+`pool_mi()` also takes fits from other packages. [More models for completed tables](https://itchyshin.github.io/pigauto/articles/downstream-models.html)
+has the code. Most of those examples do not meet the
+[conditions for pooling](#choose-a-route), so use them to set up your code, and do not
+report their pooled estimates.
 
-### Mixed models (lme4 and glmmTMB)
-
-You need `install.packages(c("lme4", "glmmTMB"))`. Here we add diet (`Trophic.Level`)
-to each completed table and use it as a random intercept.
-
-```{r mixed}
-add_diet <- function(d) {
-  d$Trophic.Level <- avonet300$Trophic.Level[
-    match(rownames(d), avonet300$Species_Key)]
-  d
-}
-
-fits_lmer <- with_imputations(mi, function(d) {
-  lme4::lmer(log(Wing.Length) ~ log(Mass) + (1 | Trophic.Level),
-             data = add_diet(d))
-})
-pool_mi(fits_lmer)
-
-fits_tmb <- with_imputations(mi, function(d) {
-  glmmTMB::glmmTMB(log(Wing.Length) ~ log(Mass) + (1 | Trophic.Level),
-                   data = add_diet(d))
-})
-pool_mi(fits_tmb)
-```
-
-What goes wrong if you use this for real? The imputation did not know about diet, so
-the filled values can blur the link between diet and the traits. Diet is a category, and
-the posterior route takes only continuous traits, so we cannot add it yet. There are
-also only four diet levels, and one has a single species, so the variance among diets
-is poorly estimated.
-
-For `glmmTMB`, `pool_mi()` combines the coefficients of the mean only. It leaves out
-the zero-inflation and dispersion parts.
-
-### Location-scale model (drmTMB)
-
-Does the spread of wing length around the regression line change with body mass? The
-[`drmTMB` package](https://itchyshin.github.io/drmTMB/) models the mean and the spread
-together, and `pool_mi()` labels their coefficients `mu:` and `sigma:`.
-
-```{r drmtmb}
-fits_drm <- with_imputations(mi, function(d) {
-  drmTMB::drmTMB(drmTMB::bf(log(Wing.Length) ~ log(Mass),
-                            sigma ~ log(Mass)),
-                 data = d)
-})
-pool_mi(fits_drm)
-```
-
-The imputation assumes that the spread is constant, so the filled values can distort
-the `sigma:` slope. We have not measured by how much.
-
-### Latent-variable model (gllvmTMB)
-
-The [`gllvmTMB` package](https://itchyshin.github.io/gllvmTMB/) fits all traits
-together, with a shared hidden (latent) variable. It needs one row per species and
-trait, so we reshape each table first. `pool_mi()` combines the trait means.
-
-```{r gllvmtmb}
-to_long <- function(d) {
-  tr <- names(d)
-  data.frame(species = factor(rep(rownames(d), times = length(tr))),
-             trait   = factor(rep(tr, each = nrow(d)), levels = tr),
-             value   = log(unlist(d, use.names = FALSE)))
-}
-
-fits_gllvm <- with_imputations(mi, function(d) {
-  gllvmTMB::gllvmTMB(value ~ 0 + trait +
-                       latent(0 + trait | species, d = 1, unique = FALSE),
-                     data = to_long(d), trait = "trait", unit = "species",
-                     family = gaussian(), REML = FALSE,
-                     engine = "tmb", silent = TRUE)
-})
-pool_mi(fits_gllvm)
-```
-
-### Any other model
-
-For other model classes, give `pool_mi()` a function that extracts the coefficients
-(`coef_fun`) and one for their covariance matrix (`vcov_fun`), or one that returns
-`term`, `estimate` and `std.error` (`tidy_fun`). Extract fixed effects only. Rubin's
-rules as used here do not suit variance components, correlations, predicted
-species effects or latent loadings.
+- [Mixed models with lme4 and glmmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#mixed-models-lme4-and-glmmtmb){#mixed-models-lme4-and-glmmtmb}
+- [A location-scale model with drmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#location-scale-model-drmtmb){#location-scale-model-drmtmb}
+- [A latent-variable model with gllvmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#latent-variable-model-gllvmtmb){#latent-variable-model-gllvmtmb}
+- [Any other model, with your own extractor](https://itchyshin.github.io/pigauto/articles/downstream-models.html#any-other-model){#any-other-model}
 
 ## Bayesian models: concatenate, do not pool
 
-A Bayesian model already returns draws, so we stack the draws from all the completed
-tables, with the same number from each. `pool_mi()` refuses `brms` and `MCMCglmm` fits for
-this reason. The conditions for pooling still apply to the imputations. Check each fit
-before you stack.
-
-### brms
-
-You need `install.packages("brms")` and a working Stan toolchain.
-
-```{r brms}
-fits_b <- brms::brm_multiple(
-  log(Wing.Length) ~ log(Mass), data = mi$datasets,
-  chains = 2, refresh = 0, combine = FALSE, seed = 7
-)
-
-fit_summaries <- lapply(fits_b, summary)
-fit_summaries[[1]]
-```
-
-Look at R-hat, the effective sample sizes and any divergence warnings for every fit. In
-our 20 fits, the largest R-hat was **1.006**, the smallest bulk and tail effective sample
-sizes were about **1,371** and **1,105**, and there were no divergences. Then combine
-them.
-
-```{r brms-combine}
-fit_b <- brms::combine_models(mlist = fits_b, check_data = FALSE)
-summary(fit_b)
-```
-
-The combined summary may warn that R-hat is too high even if every single fit was
-fine. The tables differ on purpose, so their chains do not agree with each other. Judge
-convergence from the separate fits (see the
-[brms guide to multiple imputation](https://paulbuerkner.com/brms/reference/brm_multiple.html)).
-
-### MCMCglmm
-
-You need `install.packages("MCMCglmm")`. We run two chains for each completed table and
-compare them.
-
-```{r mcmcglmm}
-set.seed(7)
-
-fit_chains <- function(data) {
-  fits <- replicate(
-    2,
-    MCMCglmm::MCMCglmm(log(Wing.Length) ~ log(Mass), data = data, verbose = FALSE),
-    simplify = FALSE
-  )
-  coda::mcmc.list(lapply(fits, function(fit) fit$Sol))
-}
-
-chains <- lapply(mi$datasets, fit_chains)
-
-chain_check <- lapply(chains, function(draws) {
-  coda::gelman.diag(draws, autoburnin = FALSE, multivariate = FALSE)$psrf
-})
-fit_ess <- lapply(chains, coda::effectiveSize)
-
-chain_check[[1]]
-fit_ess[[1]]
-```
-
-In our 20 pairs of chains, the largest Gelman-Rubin value was **1.004** and the smallest
-effective sample size was about **1,863**. Each table contributes 2,000 draws.
-
-```{r mcmcglmm-combine}
-fixed_draws <- lapply(chains, as.matrix)
-stopifnot(length(unique(vapply(fixed_draws, nrow, integer(1)))) == 1L)
-
-sol <- do.call(rbind, fixed_draws)
-apply(sol, 2, quantile, probs = c(0.025, 0.5, 0.975))
-```
-
-The rows are the lower end, median and upper end of the 95% interval for each
-coefficient.
-
-Stacked draws can give intervals that are too narrow if you use few tables. Zhou and
-Reiter (2010) saw this with 5 tables and sometimes with 20, compared with 100. Raise `m`
-and check that your intervals stay put.
+`pool_mi()` refuses `brms` and `MCMCglmm` fits, because a Bayesian model already returns
+draws. We stack the draws from all the completed tables instead (Zhou and Reiter 2010),
+with the same number from each. The conditions for pooling still apply to the imputations. The code is on
+the page of other models, for [brms](https://itchyshin.github.io/pigauto/articles/downstream-models.html#brms){#brms} and for
+[MCMCglmm](https://itchyshin.github.io/pigauto/articles/downstream-models.html#mcmcglmm){#mcmcglmm}.
 
 ## When this route does not fit your data
 
 ### Repeated observations within species
 
 If you have several rows per species, posterior draws are not available, and
-`multi_impute()` stops. You could average to one row per species and lose the variation
-within species. If you need that variation, use a model that includes the repeated
-measurements, the covariates and the phylogeny. If only the outcome has gaps, and
-missingness depends only on what you measured, you can often fit such a model to the
-observed rows alone. If a predictor has gaps, you
-need an imputation method that keeps the variation within species. Random noise
-around species means is not enough, because it ignores the uncertainty in the means
-themselves.
+`multi_impute()` stops. You could average to one row per species, but you then lose the
+variation within species. When you need that variation, use a model that includes the
+repeated measurements, the covariates and the phylogeny. You can often fit such a model to
+the observed rows alone, as long as only the outcome has gaps and missingness depends only
+on what you measured. Gaps in a predictor are harder, because you need an imputation method
+that keeps the variation within species. Random noise around species means is not enough,
+because it ignores the uncertainty in the means themselves.
 
 Since version 0.12.0, `impute()` returns `NA` as the standard deviation of numeric traits
 with repeated rows. Version 0.11.1 could copy a species-level value onto each row,
 which does not describe a single record.
 
-### One incomplete predictor and no phylogeny
+<details id="one-incomplete-predictor-and-no-phylogeny">
+<summary>One incomplete predictor and no phylogeny</summary>
 
 `multi_impute_analysis()` is a separate, experimental route. One continuous predictor
 may have gaps, and everything else must be complete. If that predictor holds whole
@@ -605,11 +620,14 @@ numbers stored as integers, convert it first with `as.numeric()`. The function h
 logistic `glm`, and `lmer` with one random intercept, and uses neither the tree nor the
 pigauto model. It assumes that missingness depends only on what you measured (*missing at
 random*) and that its own model for the missing values is right. None of its results in our
-simulations met our criteria for support (one failed and the rest were too imprecise to call).
+October 2026 simulations met our criteria for support (one failed and the rest were too imprecise to call).
+An earlier test, in July 2026, passed under different criteria.
 For `glm` and `lmer`, it calls the packages `smcfcs` and `jomo` and stops if they
 warn, but you must check their convergence yourself. See the
 [worked example with breeding success](mixed-types.html#experimental-analysis-aware-multiple-imputation)
 and the [`multi_impute_analysis()` reference](../reference/multi_impute_analysis.html).
+
+</details>
 
 ### Conformal and MC-dropout draws {#older-scripts}
 
@@ -618,7 +636,7 @@ received conformal draws from `"auto"` in version 0.11.1. These draws add random
 to each prediction separately. They do not keep the relationships among traits, so a
 slope fitted to them shrinks towards zero.
 
-How bad is it? In simulations of a phylogenetic regression (16 settings, 120 data sets
+In simulations of a phylogenetic regression (16 settings, 120 data sets
 each), conformal draws pulled the slope towards zero by 0.20 to 0.46, and the pooled 95%
 intervals contained the true slope in only 0 to 17% of data sets. MC-dropout draws
 pulled it by 0.03 to 0.38.
@@ -630,10 +648,13 @@ analysis, use `draws_method = "posterior"` and run it again.
 
 The conformal *intervals* from `impute()` are a different output, and you can still use
 them for single missing values. Their coverage can fall below 95%, for example in small
-trees or when whole clades lack data (see the
+trees or when whole *clades* (groups of relatives) lack data (see the
 [interval results](validation-results.html#prediction-interval-results)).
 
 ## How we tested posterior draws
+
+<details>
+<summary>Settings and results of the two simulation studies</summary>
 
 Two sets of simulations looked at slopes from posterior draws. They used different
 settings and criteria, so their numbers are not directly comparable.
@@ -651,48 +672,12 @@ The later one gave the results in
 species, phylogenetic signal of 0.5 or 1, a trait correlation of 0.7, a Brownian motion
 regression, and 30% missing values, with 500 data sets per setting. The gaps were random in
 seven settings and clustered on the phylogeny in one. The two lowest coverages, 86.2% and
-88.6%, were both at a signal of 0.5, and the standard errors there were too small. We
+88.6%, were both at a signal of 0.5, and the standard errors there were too small. The other
+three failures were at a signal of 1. There the slopes were too close to zero, by 0.21 to 0.33
+standard deviations of the estimates, and our limit was 0.1. We
 fixed the criteria in advance, so we rely on this test.
 
-### Check that you recover a slope you know {#check-a-known-slope}
-
-Neither test used your tree or your gaps, so try the method on data where you know the
-answer. The function below simulates two traits on the bird tree with a true slope of
-0.35, hides 60 predictor values, and asks whether the pooled interval contains 0.35.
-
-```{r known-slope}
-true_slope <- 0.35
-
-one_check <- function(i) {
-  set.seed(i)
-  x <- ape::rTraitCont(tree300)
-  sim <- data.frame(x = x, y = true_slope * x + ape::rTraitCont(tree300))
-  sim$x[sample(nrow(sim), 60)] <- NA
-
-  mi <- multi_impute(sim, tree300, m = 20L, draws_method = "posterior",
-                     log_transform = FALSE, seed = i)
-  fits <- with_imputations(mi, function(d) {
-    d$species <- rownames(d)
-    nlme::gls(y ~ x, data = d, method = "ML",
-              correlation = ape::corBrownian(phy = tree300, form = ~species))
-  })
-  pooled <- as.data.frame(pool_mi(fits))
-  pooled <- pooled[pooled$term == "x", ]
-  pooled$conf.low <= true_slope && true_slope <= pooled$conf.high
-}
-
-one_check(1)
-mean(vapply(1:100, one_check, logical(1)))
-```
-
-One data set took under two minutes on a desktop computer, so 100 need about three hours.
-If the intervals work, the proportion should fall between about 0.90 and 0.99. A
-proportion outside that range is a warning. One inside it does not show that the method
-works, because 100 data sets cannot detect a modest shortfall: a method whose true
-coverage is 88.6%, as in one of our failed settings, would still pass about 40% of the
-time. For a publication, run 500 or more. Then make it look like your study: use your tree, the slope you expect, your
-regression, and the same number and pattern of gaps. Both traits here evolve by Brownian
-motion, exactly as this regression assumes; real traits may not.
+</details>
 
 <details>
 <summary>Priors used by the sampler</summary>
@@ -710,12 +695,16 @@ model.
 
 ## Where to go next
 
+**Next:** [read what we tested and what we found](validation-results.html) before you report a
+slope or an interval.
+
+Or choose what you need:
+
+- [Connect other models to your completed tables](https://itchyshin.github.io/pigauto/articles/downstream-models.html), such as lme4, brms and MCMCglmm.
 - [Compare predictions across several trees](tree-uncertainty.html) if you are unsure
   about the phylogeny.
-- [Read what we have tested](validation-results.html) before you report an interval.
-- [Impute several types of traits in one table](mixed-types.html), for counts,
-  categories and proportions.
-- [Work with large trees](large-tree-imputation.html) in the preview builds.
+- [Go from a table with gaps to a Methods paragraph](https://itchyshin.github.io/pigauto/articles/table-to-methods.html).
+- [Work with thousands of species](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html).
 
 ## References
 

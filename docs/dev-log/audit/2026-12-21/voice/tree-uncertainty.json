@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "dcb8ab4156788e9fe1146c09306866cadfdc88ff40681c6cdbfb4798f80ac05a",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), an independent review agent that did not write or revise the page",
+  "method": "Whole-page reading by a fresh assessor of the current text, after a set of passages was rewritten for voice. Every rewritten passage was compared sentence by sentence with the text it replaced (the version scored before), for lost or changed facts, numbers, conditions and caveats, and for fit with its neighbours. All code blocks were compared by script and are identical to that version. The style was judged against a voice model built from his pre-2023 tutorials. No page was rendered and no code block was run in this assessment.",
+  "genre": "Package vignette: worked sensitivity tutorial",
+  "coverage": "Whole page: prose, headings, tables, captions and code comments; every rewritten passage also compared with its earlier wording",
+  "score": 2,
+  "style_status": "scored",
+  "score_reason": "Opens with the reader's doubt, asks another question before the results, reads each output at once and keeps an awkward result. The two summary errors are now read as numbers with the reason they differ, and the options section starts from what was done so far. A few signposting sentences remain. Score unchanged.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read once by one AI assessor who had seen the earlier score. The voice evidence is one full tutorial plus fragments, and only the author can confirm his voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "Opening",
+      "quote": "would another tree have given a different answer?",
+      "cue": "Starts from the doubt a reader would have",
+      "impact": "Gives the page its question, as his tutorials do",
+      "repair": "no change needed",
+      "line": 27
+    },
+    {
+      "location": "Compare the predictions, summary errors",
+      "quote": "(RMSE), which gives large misses more weight, is 61.0 g. The moorhen is the main reason: it",
+      "cue": "Number, meaning and cause together",
+      "impact": "The reader sees why the two errors differ so much",
+      "repair": "no change needed",
+      "line": 162
+    },
+    {
+      "location": "After the figure",
+      "quote": "The moorhen is not the only such case: for all ten birds, the standard deviation across trees",
+      "cue": "'This' points back past the figure",
+      "impact": "A small stumble, repaired by the rest of the sentence",
+      "repair": "Repaired after this reassessment. The earlier wording was: The moorhen is not alone in this: for all ten birds, the standard deviation across trees",
+      "line": 180
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The ban on pooling over trees, the two meanings of spread, and the wrong-species warning are intact.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "The mean absolute error (23.1), the root mean square error (61.0), the moorhen's 99% share and the claim about all ten birds were recomputed from the printed table and agree. The default draw method was checked in the code, and the main example does make one table per tree. The 50-tree run was not repeated.",
+  "references_gate": "pass",
+  "references_gate_reason": "No citation was changed by the rewrite. The matching of the four references was done in an earlier assessment and not repeated; the backbone counts for the bundled trees were not recounted.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the earlier version of the page, and the earlier score with its reasons were all seen before scoring, so this score is not blind to the last one. No scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

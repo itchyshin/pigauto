@@ -1,0 +1,291 @@
+---
+title: "What to measure next"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{What to measure next}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+You have money or time to measure ten more species. Which ten would help most to
+fill the other gaps in your table? `suggest_next_observation()` ranks the missing
+values for you, but its first answer is not the best list to take into the field. Below we
+show why, and make a better list of ten birds.
+
+*For planning fieldwork, museum visits or a literature search, with one row per
+species. You need the development build, 0.12.0.9000
+([how to install it](getting-started.html#install-from-github)). The code runs in under
+a minute, with no extra download.*
+
+## A table where whole groups are missing
+
+We use the body masses of the 300 bundled birds, and hide the values of whole groups
+of relatives until at least 120 are gone. We hide whole groups because real gaps
+often fall on the groups that few people study.
+
+```{r data, message=FALSE}
+library(pigauto)
+data(avonet300, tree300)
+measured <- avonet300["Mass"]
+rownames(measured) <- avonet300$Species_Key
+
+groups <- lapply(ape::subtrees(tree300), function(g) g$tip.label)
+groups <- groups[lengths(groups) >= 8 & lengths(groups) <= 40]
+
+set.seed(3)
+hidden <- character(0)
+while (length(hidden) < 120) {
+  hidden <- union(hidden, groups[[sample(length(groups), 1)]])
+}
+traits <- measured
+traits[hidden, "Mass"] <- NA
+sum(is.na(traits$Mass))
+```
+
+## Ask for ten suggestions
+
+Fill the gaps first (the warning is about the prediction intervals, which we do not
+need here), then pass the result to `suggest_next_observation()`.
+
+```{r top-ten}
+result <- impute(traits, tree300, seed = 1, verbose = FALSE)
+top_ten <- suggest_next_observation(result, top_n = 10)
+top_ten[c("species", "trait", "delta")]
+```
+
+`delta` is a score for how much the total uncertainty (the variance) of all the
+missing body masses should fall if you measured that bird. A species scores high when
+it has many unmeasured relatives and few measured ones, because one measurement then
+tells us about all of them. The score does not depend on the value you will find.
+
+```{r top-ten-genera, include=FALSE}
+genus <- function(x) sub("_.*", "", x)
+```
+
+All ten are hummingbirds! Each one is a good choice by itself, but once you have
+measured the first, the second tells you much less. The list ranks each
+bird as if it were the only one you will measure.
+
+## Pick one, fill it in, and ask again
+
+To avoid this, we take the first suggestion, treat it as measured, and ask
+again. We do not know its mass yet, so we put in the predicted one, which is enough for planning
+because the score depends on which species are measured. Never keep these placeholder
+values in your data.
+
+```{r one-at-a-time, warning=FALSE}
+plan <- traits
+picks <- character(0)
+for (i in 1:10) {
+  filled <- impute(plan, tree300, seed = 1, verbose = FALSE)
+  pick <- suggest_next_observation(filled, top_n = 1)$species
+  picks <- c(picks, pick)
+  plan[pick, "Mass"] <- completed_data(filled)[pick, "Mass"]
+}
+picks
+```
+
+The first pick is the same bird. After that the plan moves around the tree, and
+the ten birds belong to `r length(unique(genus(picks)))` genera, from a hummingbird to a
+New Zealand pigeon. (The warnings we hid say that few values were set
+aside for the intervals, which we do not use.)
+
+```{r picks-figure, echo=FALSE, fig.width=8, fig.height=3.4, out.width="100%", fig.alt=picks_alt}
+position <- function(x) match(x, tree300$tip.label)
+spread <- function(x) diff(range(position(x)))
+picks_alt <- sprintf(paste(
+  "The 300 birds placed in tree order, so that neighbours are relatives. Grey",
+  "ticks mark the %d birds without a body mass, in several blocks. The ten",
+  "birds of the first list lie close together, within %d places of each other in one",
+  "block. The ten birds picked one at a time are spread over %d places and reach",
+  "every block."),
+  length(hidden), spread(top_ten$species), spread(picks))
+strategy <- c("Top ten at once", "One at a time")
+chosen <- data.frame(
+  x = c(position(top_ten$species), position(picks)),
+  how = factor(rep(strategy, each = 10), levels = rev(strategy)))
+ticks <- data.frame(x = rep(position(hidden), 2),
+                    how = factor(rep(strategy, each = length(hidden)), levels = rev(strategy)))
+ggplot2::ggplot(chosen, ggplot2::aes(x, how)) +
+  ggplot2::geom_point(data = ticks, shape = "|", size = 6, colour = "#9AA0A6") +
+  ggplot2::geom_point(ggplot2::aes(colour = how, shape = how), size = 4,
+                      show.legend = FALSE) +
+  ggplot2::scale_colour_manual(values = c("Top ten at once" = "#376DA0",
+                                          "One at a time" = "#B85400")) +
+  ggplot2::scale_shape_manual(values = c("Top ten at once" = 15, "One at a time" = 16)) +
+  ggplot2::annotate("text", x = min(position(hidden)), y = 2.32, size = 4.4, hjust = 0,
+                    label = "ten birds side by side") +
+  ggplot2::labs(x = "Position in the tree (neighbours are relatives)", y = NULL,
+                caption = "Grey ticks: birds without a body mass") +
+  ggplot2::theme_minimal(base_size = 15) +
+  ggplot2::theme(plot.background = ggplot2::element_rect(fill = "white", colour = NA))
+```
+
+Neighbours in this figure are relatives. The squares (the top ten at once) crowd into
+one block of unmeasured birds, so close that they look like a bar, whereas the circles
+(one at a time) reach every block.
+
+## Did it beat choosing at random?
+
+We know the hidden masses, so we can measure the ten birds for real and see how much better
+the filled values become. We did this for two kinds of gap (120 birds scattered at random, or
+whole groups as above), with 60 different sets of gaps for each. The rival was a random
+choice of ten unmeasured birds, averaged over six draws. The full run took about seven
+minutes, so the numbers below are saved.
+
+The error is the typical ratio between the filled and the true mass, over all the birds that
+were missing at the start. It is a root mean square on the log scale, so large misses count most. A bird that has since been measured counts as no error.
+
+| | Scattered gaps | Whole groups |
+|---|--:|--:|
+| Error before | 2.58-fold | 4.03-fold |
+| After ten at random | 2.46-fold | 3.10-fold |
+| After the top ten at once | 2.22-fold | 2.99-fold |
+| After ten picked one at a time | 2.13-fold | 2.59-fold |
+| Top ten at once beat random | 54 of 60 | 34 of 60 |
+| One at a time beat random | 59 of 60 | 58 of 60 |
+
+Picking one at a time gave the smallest error for both kinds of gap. When whole groups were missing, it
+brought the typical error down from 4.03-fold to 2.59-fold, against 3.10-fold for ten birds at random.
+Taking the top ten at once was hardly better than chance there (2.99-fold), and this is the kind of gap
+where you need a plan most.
+
+These are results for one trait with a strong link to the tree (body mass, 300 birds, ten new
+measurements). We do not know yet how well it works for a trait where relatives differ more.
+
+<details>
+<summary>R code for the comparison</summary>
+
+This uses `measured` and `groups` from the first block.
+
+```{r comparison, eval=FALSE, purl=FALSE}
+squared_error <- function(traits, hidden) {
+  filled <- completed_data(impute(traits, tree300, seed = 1, verbose = FALSE))
+  mean((log(filled[hidden, "Mass"]) - log(measured[hidden, "Mass"]))^2)
+}
+after_measuring <- function(birds, traits, hidden) {
+  traits[birds, "Mass"] <- measured[birds, "Mass"]
+  squared_error(traits, hidden)
+}
+
+compare_once <- function(i, pattern) {
+  set.seed(i)
+  hidden <- character(0)
+  if (pattern == "scattered") hidden <- sample(tree300$tip.label, 120)
+  while (length(hidden) < 120) {
+    hidden <- union(hidden, groups[[sample(length(groups), 1)]])
+  }
+  traits <- measured
+  traits[hidden, "Mass"] <- NA
+
+  plan <- traits
+  picks <- character(0)
+  for (j in 1:10) {
+    filled <- impute(plan, tree300, seed = 1, verbose = FALSE)
+    if (j == 1) list_of_ten <- suggest_next_observation(filled, top_n = 10)$species
+    pick <- suggest_next_observation(filled, top_n = 1)$species
+    picks <- c(picks, pick)
+    plan[pick, "Mass"] <- completed_data(filled)[pick, "Mass"]
+  }
+  random <- replicate(6, after_measuring(sample(hidden, 10), traits, hidden))
+  c(before = squared_error(traits, hidden), random = mean(random),
+    top_ten = after_measuring(list_of_ten, traits, hidden),
+    one_at_a_time = after_measuring(picks, traits, hidden))
+}
+
+scores <- suppressWarnings(
+  sapply(1:60, compare_once, pattern = "whole groups")
+)
+exp(sqrt(rowMeans(scores)))                                # typical ratio
+sum(scores["one_at_a_time", ] < scores["random", ])        # wins out of 60
+```
+
+</details>
+
+## Several traits, or whole species
+
+In the field you often catch a bird and measure everything. With several traits in the table,
+`by = "species"` gives each species two totals, and pigauto ranks the species by the first total. That total
+covers its missing numbers, ordered traits and compositions. The second covers its missing yes/no
+traits and categories without an order, and it is used only if the first is zero. So a missing
+category without an order adds nothing to the rank of a species that also lacks a number. (A count
+with many zeros adds to both.)
+
+```{r by-species, eval=FALSE, purl=FALSE}
+suggest_next_observation(result, top_n = 10, by = "species")
+```
+
+Treat this ranking as rough, because the scores of different traits are not on one
+scale. To compare values of one trait, ask for many rows first and then keep that trait:
+
+```{r filter, eval=FALSE, purl=FALSE}
+ranked <- suggest_next_observation(result, top_n = 1000)
+subset(ranked, trait == "Mass")
+```
+
+If you ask for only ten rows and then filter, you may lose the birds you wanted.
+
+## Use your own data
+
+Here is the same loop for one numeric trait in your table.
+
+```{r own-data, eval=FALSE, purl=FALSE}
+my_traits <- read_traits("traits.csv", species_col = "species")
+my_tree <- read_tree("tree.nwk")
+# keep only the species in your table, or the loop may pick one twice
+my_tree <- ape::keep.tip(my_tree, intersect(my_tree$tip.label, rownames(my_traits)))
+my_plan <- my_traits["mass"]
+my_picks <- character(0)
+
+for (i in 1:10) {
+  filled <- impute(my_plan, my_tree, seed = 1, verbose = FALSE)
+  pick <- suggest_next_observation(filled, top_n = 1)$species
+  my_picks <- c(my_picks, pick)
+  my_plan[pick, "mass"] <- completed_data(filled)[pick, "mass"]
+}
+my_picks
+```
+
+If a pick is impossible (e.g., it is protected, extinct, or lives where you cannot
+go), leave it out by hand and take the next one: raise `top_n` and choose the first
+bird you can reach. When real measurements come in, enter them and run the loop again.
+
+What about a species that is not in your table? The loop considers only species that have a row there,
+because the code first cuts the tree to those species. To include one with no data, add a row to
+your file with its tip label and `NA` before you start. (Without the cut, pigauto also suggests species
+that are in the tree but not in the table.)
+
+## Limits
+
+- The scores have **not been checked against fieldwork**. We tested them on
+  birds whose masses we already knew.
+- They use simple formulas for evolution along the tree, ignore the
+  other traits, the covariates and the optional neural network, and assume that
+  relatives resemble each other as strongly as the tree says. If your trait has weak
+  [phylogenetic signal](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal),
+  the plan means little.
+- They know nothing about cost, permits or danger, nor about your question (e.g., for a
+  regression, the best species to measure may be others).
+- Do not compare scores between traits or between types of trait. Numeric traits get a
+  variance score, whereas categories and yes/no traits get a different one (entropy), which measures how
+  unsure the prediction of the class is.
+- Do not rely on it for **categories**. We hid 120 or more values of diet (trophic level) or lifestyle, and
+  picked ten birds one at a time. With whole groups missing, the predictions were better than after a
+  random choice in only 10 of 30 sets for diet and 16 of 30 for lifestyle. With scattered gaps it did
+  help (20 and 26 of 30).
+- It needs one row per species. With [repeated rows](repeated-measurements.html), it stops.
+
+## Where to go next
+
+Read [check your own predictions](check-accuracy.html) next. It shows how large your errors
+are now, and so whether new measurements are worth the cost.
+
+Other choices:
+
+- [Plot where your gaps are](visualisation.html), before you plan a trip.
+- [See if a covariate can fill the gaps instead](covariates.html).
+- [Read all options of `suggest_next_observation()`](../reference/suggest_next_observation.html).

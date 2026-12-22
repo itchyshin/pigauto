@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "4cb2baa709674300a0ba254cf0425e215f803b6dda4ea4693d8ef3ff3d5800af",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), an assessor that did not write or revise this page",
+  "method": "Whole current page read once against a voice model built from tutorials he wrote and the general voice guide. Every rewritten passage was then compared with the committed text, and numbers, links, anchors, tables and code were compared by script. The covariate gains were checked against the stored summary table, and the pooling conditions against the multiple-imputation page. The network was not run.",
+  "genre": "Package vignette: decision guide with a worked comparison and an output reference",
+  "coverage": "Whole page, including tables, captions and collapsed sections; code was read but not scored for style",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "The first half is led by questions, gives the unfavourable result first and explains it. The part on uncertainty now opens from the reader's doubt and says plainly that 95% is a target and not a promise, which is better than the formal term alone. The second half is still reference text with even paragraphs, a table of outputs and a closing menu. Sounds like him: mostly. The gain is real but small, so the score stays. The page now has four prose questions and two in headings, two of them new and close together; this is still below the rate in his own tutorial, but one more would be a habit.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read, but by one reader on an editorial scale, and the earlier score was known. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "Conformal intervals, second paragraph",
+      "cue": "Plain statement first, formal name in brackets",
+      "impact": "The reader gets the limit before the jargon",
+      "repair": "no change needed",
+      "line": 309,
+      "quote": "same set-aside values to choose its settings. So 95% is the target and not a promise, and your own hidden values show how"
+    },
+    {
+      "location": "Uncertainty for a later analysis",
+      "cue": "Question answered with only two of the conditions",
+      "impact": "Reads as the full list, although covariates are also excluded and a second function has its own poolable tables",
+      "repair": "Repaired after this reassessment. The earlier wording was: Rubin's rules (Rubin, 1987). Which draws may we pool in this way? Only the posterior draws from `multi_impute()`, and only with continuous traits",
+      "line": 341,
+      "quote": "From `multi_impute()`, only the posterior draws, and only with continuous traits,"
+    },
+    {
+      "location": "After the five-set table",
+      "cue": "A short verdict first, then the number and its meaning",
+      "impact": "The awkward result is not softened",
+      "repair": "no change needed",
+      "line": 189,
+      "quote": "The network lost in all five sets."
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within the changed passages: the limits on the covariate gains, the exchangeability condition, the diagnostic status of the interval and the experimental status of pooling are all still stated. The condition that pooling takes no covariates is left to the linked guide, as before.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Tables, code, links and anchors are unchanged, and no number, condition or caveat was lost. The added range of 17% to 25% repeats the table on the page and agrees with the stored summary (16.8% to 24.9% in the four scenarios where covariates mattered). The error of 0.60 against 0.91 agrees with the results page. The five-set comparison needs Torch and was not rerun.",
+  "references_gate": "unknown",
+  "references_gate_reason": "The references were not changed and were not looked up this time. An earlier review found that they agree with Crossref; the papers were not opened, so support for each claim was not checked.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the voice protocol, and the earlier record with its score and reasons were seen before scoring. No scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "473c6f6125893900907fd837d838d07f68acc25408b628d8c5dcb000455758f6",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), an independent review agent that did not write or revise the page",
+  "method": "Whole-page reading by a fresh assessor of the current text, after a set of passages was rewritten for voice. Every rewritten passage was compared sentence by sentence with the text it replaced (the version scored before), for lost or changed facts, numbers, conditions and caveats, and for fit with its neighbours. All code blocks were compared by script and are identical to that version. The style was judged against a voice model built from his pre-2023 tutorials. No page was rendered and no code block was run in this assessment.",
+  "genre": "R package tutorial (documentation page)",
+  "coverage": "Whole page: prose, headings, tables, captions and code comments; every rewritten passage also compared with its earlier wording",
+  "score": 3,
+  "style_status": "assessed",
+  "score_reason": "Specific and concrete, with the count inside the band read first and awkward results (no mass covered, hummingbirds called carnivores) left in. The plots section now starts from what was just done, and the two shaded bands are kept apart, which removes the doubt an earlier assessor noted. Many subsections still share one shape (question heading, one sentence, code), and the closing list is standard. Score unchanged.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read once by one AI assessor who had seen the earlier score. The voice evidence is one full tutorial plus fragments, and only the author can confirm his voice.",
+  "examples": [
+    {
+      "location": "See where the gaps are, first line",
+      "quote": "We know where our gaps are, because we made them. In your own table you have to look.",
+      "cue": "Opens from the previous step, then turns to the reader",
+      "impact": "Links the sections as his tutorials do",
+      "repair": "no change needed",
+      "line": 55
+    },
+    {
+      "location": "Plot predictions with their intervals, last paragraph",
+      "quote": "The plot of hidden values against predictions has a shaded band too, but do not read coverage from it.",
+      "cue": "Names the plot before the warning",
+      "impact": "The reader knows which band the warning is about",
+      "repair": "no change needed",
+      "line": 172
+    },
+    {
+      "location": "Stress-test section, first line",
+      "quote": "Why did so many intervals miss? There are two reasons. (1) Only six measured masses",
+      "cue": "A real question about a bad result, then numbered reasons",
+      "impact": "Explains a failure plainly where it occurs",
+      "repair": "no change needed",
+      "line": 263
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The interval limits (six validation values, a ceiling of 6/7, exchangeability) and the warning about reading coverage from the other band are intact.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Every claim in the rewritten passages was in the earlier wording. The plot code confirms that leaving out the type gives the plot of hidden values against predictions, and that there are three types. Counts computed when the page is built were not recomputed here.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No literature is cited. No link was changed by the rewrite; links were not tested again.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the earlier version of the page, and the earlier score with its reasons were all seen before scoring, so this score is not blind to the last one. No scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

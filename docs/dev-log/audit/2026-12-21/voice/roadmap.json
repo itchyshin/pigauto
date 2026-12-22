@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "d2ab88d12c8e27e1ed99b8be855ba75b4ba632a5f272b801f9883330973915b0",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (did not write or revise the page; restored small faults only) (earlier whole-page reading). Reassessed by another Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before, and the changed claims were checked against code, stored results or small runs where the facts reason says so. The earlier whole-page reading used this method: Whole-page reading against a voice model built from his tutorials, his voice notes, the previous version of the page and the package code",
+  "genre": "Package article: status page with lists of working, experimental, open and missing features",
+  "coverage": "Reassessment: every changed passage, with the neural network entry and the entries on either side. The rest of the page was not read again. Earlier reading: whole page, including tables, captions and notes",
+  "score": 4,
+  "style_status": "scored",
+  "score_reason": "Direct and unusually frank about negative results, but compressed: most entries follow the same pattern of claim, bracket and link, and several use a question followed by an admission of not knowing. Reassessment: Three words of scope were added, so the style is unchanged. Score kept.",
+  "confidence": "low",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. Whole page read once by one assessor. None of his tutorials is a status page, so the voice comparison is weak.",
+  "examples": [
+    {
+      "location": "One incomplete predictor",
+      "cue": "How far can you trust it? We cannot say.",
+      "impact": "Plain and honest, and close to his question and answer habit.",
+      "repair": "no change needed",
+      "line": 78,
+      "quote": "How far can you trust it? We cannot say."
+    },
+    {
+      "location": "Open questions",
+      "cue": "How accurate is pigauto beside other packages? We cannot tell you",
+      "impact": "Repeats the same question and admission used earlier, so the device starts to show.",
+      "repair": "Could state one of the two without a question; left because the facts are right.",
+      "line": 136,
+      "quote": "How accurate is pigauto beside other packages? We cannot tell you"
+    },
+    {
+      "location": "The neural network",
+      "cue": "Scope added to a negative result",
+      "impact": "The limit sits inside the claim and the next sentence gives the contrast",
+      "repair": "no change needed",
+      "line": 83,
+      "quote": "The network is off by default because, with one row per species and no covariates, it made predictions worse in"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Limits, uncertainty and the experimental status of each method are kept as in the previous version. Simulations and long model fits were not rerun, so this is not an independent validation of the science. Coverage limits, failed settings and the network's poor results with one row per species are intact.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Latest reassessment: The added scope (no covariates) agrees with the record of the ten-setting comparison. Earlier assessment, made before those corrections: Every changed sentence was compared with the previous committed version; all numbers, links, anchors, inline code and code blocks match it, apart from the wording edits. The coverage figures, the 82 and 151 settings, the 24 and 44 results and the seed differences were checked against the results page.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "The page cites no literature. Internal links and anchors resolve; the linked GitHub issues were not opened.",
+  "date": "2026-12-22",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Voice model and voice notes seen before the assessment; earlier scores for these pages not seen; only he can confirm his voice",
+  "interpretation": "perceived_style_not_authorship"
+}

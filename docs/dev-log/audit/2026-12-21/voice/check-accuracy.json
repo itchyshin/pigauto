@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "f07e95af9979b23fa1f09e0b8ede1a238220569eed14812ad86ff848c18b2114",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), a review agent that did not write or rewrite the page and made no edits to it",
+  "method": "The whole page was read once in its current form. Every rewritten passage was compared with the committed version (git diff), and a script confirmed that no number, link, inline code or code block was lost. The network claim was compared with the validation page, and questions in the prose and headings were counted before and after the rewrite. No page was rendered and no R example was rerun for this assessment. The score was set after this reading; the earlier score and its reasons had been seen.",
+  "genre": "R package tutorial (documentation page)",
+  "coverage": "Whole page, current version: prose, headings, tables and captions; code read but not style-scored",
+  "score": 4,
+  "style_status": "assessed",
+  "score_reason": "Strong worked examples (one tinamou, one rhea) and short verdicts keep it natural. The rewrite links the coverage result to its cause and gives the network result before the background. It is still long and dense, with folded sections and three closing lists. It also uses many questions: about seven in the prose and five in headings, now with one more. The score does not move.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read, but by one reader on an editorial scale who had seen the earlier score. The voice model rests on one full tutorial and fragments, with no package documentation by him to compare with, and only he can confirm the voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "Real units subsection",
+      "cue": "A plain question before the code",
+      "impact": "Tells the reader why the next block matters",
+      "repair": "No change needed",
+      "quote": "How large are the errors in grams?",
+      "line": 142
+    },
+    {
+      "location": "Coverage, after the plot",
+      "cue": "A question whose answer comes only at the end of the paragraph",
+      "impact": "Links the result to its cause, but it adds to a page that already leans on questions",
+      "repair": "Repaired after this reassessment. The earlier wording was: Why does coverage drop for whole groups? To make an interval, pigauto sets some measured values aside (the",
+      "quote": "The reason lies in how pigauto makes an interval. It sets some measured values aside (the",
+      "line": 413
+    },
+    {
+      "location": "Would the neural network help?",
+      "cue": "The pronoun comes before the noun, which stands only in the heading",
+      "impact": "A reader who skips the heading must read on to learn what \"it\" is",
+      "repair": "Repaired after this reassessment. The earlier wording was: With one row per species, no covariates and scattered gaps, it did not help in our tests: the network made",
+      "quote": "the network did not help in our tests: it made",
+      "line": 568
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The exchangeability condition, the statement that 95% is a target and not a guarantee for whole groups, and the scope of the network result are kept in the rewritten passages.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Rewritten passages keep every number and condition. The network result matches the validation page: gaps at random, one row per species, no covariates, and a larger error for continuous traits in all ten settings. The executed blocks and the saved network comparison (1.40 against 2.03) were not rerun.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No literature is cited.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the naturalness protocol, the rewritten passages and the earlier score with its reasons were seen before scoring; no scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

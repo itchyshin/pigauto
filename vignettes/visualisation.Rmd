@@ -1,29 +1,32 @@
 ---
-title: "Visualising missingness and imputation"
+title: "Plots of gaps and predictions"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Visualising missingness and imputation}
+  %\VignetteIndexEntry{Plots of gaps and predictions}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-Where are the gaps in your trait table, and how far can you trust the values
-that fill them? On this page we (1) plot the gaps, (2) plot predictions with
-their intervals, and (3) check predictions against measurements we hid
-ourselves.
+Where are the gaps in your trait table, and which filled values are shaky? The
+filled table will not tell you, because a filled value looks the same whether the
+model was sure of it or not. On this page we (1) plot the gaps, (2) plot
+predictions with their intervals, and (3) read class probabilities.
 
-You need the development build of pigauto (0.12.0.9000 or later; see
-[how to install it](getting-started.html#install-from-github)) and the `knitr`
-package for the tables. In older versions the hidden values do not appear on the
-interval plot. The optional neural network stays off, so you do not need Torch.
+*For anyone who has [filled a first gap](getting-started.html). You need the
+development build of pigauto (0.12.0.9000 or later; see
+[how to install it](getting-started.html#install-from-github)), because in older
+versions the hidden values do not appear on the interval plot. You also need the
+`knitr` package for the tables. The code runs in a few seconds. The optional
+neural network stays off, so you do not need Torch.*
 
 ## Set up a small example
 
 We take 80 birds from the bundled AVONET data with two continuous traits (body
 mass and wing length) and two categorical traits (trophic level and lifestyle).
 We then hide eight values per trait from birds that sit next to each other in
-the tree. Real gaps often cluster in this way, because some groups are studied
-less than others.
+the tree. A **hidden** value is a measured one that we take out on purpose, so
+that we can compare it with the **predicted** one later. Real gaps often cluster
+in this way, because some groups are studied less than others.
 
 ```{r setup, message=FALSE}
 library(pigauto)
@@ -34,22 +37,49 @@ measured <- avonet300[match(tree$tip.label, avonet300$Species_Key),
                       c("Mass", "Wing.Length", "Trophic.Level",
                         "Primary.Lifestyle")]
 rownames(measured) <- tree$tip.label
+names(measured)[2] <- "Wing_mm"
 
 traits <- measured
 traits$Mass[1:8] <- NA
-traits$Wing.Length[6:13] <- NA
+traits$Wing_mm[6:13] <- NA
 traits$Trophic.Level[4:11] <- NA
 traits$Primary.Lifestyle[10:17] <- NA
 x <- preprocess_traits(traits, tree)
 ```
 
+We renamed the wing column so that it carries its unit, because pigauto labels
+its plots with your column names.
+
 ## See where the gaps are
 
-`plot_missingness()` draws four views of the same table. Start with how much is
-missing for each trait.
+We know where our gaps are, because we made them. In your own table you have to look.
+`plot_missingness()` draws the table, with one row for each bird and one column for
+each trait. Dark cells are missing and pale cells are measured ("Observed" in the
+legend), and with `"phylo"` the rows follow the tree.
 
-```{r missingness-summary, fig.height=6, fig.width=8, out.width="100%", fig.alt="Bar chart of the fraction of birds missing each trait. All four bars have the same height, 0.1: body mass, wing length, trophic level and primary lifestyle are each missing for 8 of 80 birds."}
-missing_cells <- plot_missingness(x, "summary")
+### Do relatives share gaps?
+
+```{r missingness-phylo, fig.height=6, fig.width=8, out.width="100%", fig.alt="Grid of 80 birds by four traits with birds in tree order. The missing cells form one unbroken dark block of eight birds per trait, all near the same end of the tree, so neighbouring relatives lack the same trait. All other cells are pale, meaning measured."}
+missing_cells <- plot_missingness(x, "phylo", tree)
+```
+
+[Open the full-size tree-ordered plot](visualisation_files/figure-html/missingness-phylo-1.png).
+
+In tree order, close relatives sit side by side, so an unbroken dark block is a
+group of relatives with no measurements. This matters because pigauto predicts a
+missing value largely from close relatives, so a gap that covers a whole group is
+harder to fill than scattered gaps. If your plot looks like this one, test your
+predictions [with whole groups hidden](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#hide-whole-groups-and-score-them).
+
+(`plot_missingness(x, "matrix")` usually gives the same picture for a table with one
+row per species, because `preprocess_traits()` puts the rows in the order of the tree.)
+
+### How much is missing?
+
+The function also returns the cells it drew, with `TRUE` for missing, so you can
+count them.
+
+```{r missingness-summary}
 knitr::kable(data.frame(
   Trait = colnames(missing_cells),
   Missing = colSums(missing_cells),
@@ -57,67 +87,56 @@ knitr::kable(data.frame(
 ), row.names = FALSE)
 ```
 
-[Open the full-size summary plot](visualisation_files/figure-html/missingness-summary-1.png).
-
-Next, look at the table itself. Each row is a bird and each column a trait. The
-dark cells are missing and the pale cells are observed.
-
-```{r missingness-matrix, fig.height=6, fig.width=8, out.width="100%", fig.alt="Grid of 80 birds by four traits. Each trait column has one dark block of eight missing cells, and the blocks overlap only partly between traits. All other cells are pale, meaning observed."}
-plot_missingness(x, "matrix")
-```
-
-[Open the full-size matrix plot](visualisation_files/figure-html/missingness-matrix-1.png).
-
-### Do relatives share gaps?
-
-Ordering the rows by the tree puts close relatives side by side. An unbroken
-dark block is then a group of relatives with no measurements. This matters
-because pigauto predicts a missing value largely from close relatives, so a gap
-that covers a whole group is harder to fill than scattered gaps.
-
-```{r missingness-phylo, fig.height=6, fig.width=8, out.width="100%", fig.alt="Grid of 80 birds by four traits with birds in tree order. The missing cells form one unbroken dark block per trait, all near the same end of the tree, so neighbouring relatives lack the same trait."}
-plot_missingness(x, "phylo", tree)
-```
-
-[Open the full-size tree-ordered plot](visualisation_files/figure-html/missingness-phylo-1.png).
+We hid eight values for each trait, so the rows are equal here. For a table with
+many traits, `plot_missingness(x, "summary")` draws these percentages as bars.
 
 ### Are two traits missing together?
 
 If wing length is also missing wherever body mass is missing, wing length
-cannot help to predict mass there. Each printed number is the fraction of birds
-missing both traits, and the diagonal gives the fraction missing one trait.
+cannot help to predict mass there. This table counts the birds that lack both
+traits (the diagonal counts the birds that lack one).
 
-```{r missingness-co-missing, fig.height=6, fig.width=8, out.width="100%", fig.alt="Four by four grid of printed fractions. The diagonal is 0.10 for every trait. Trophic level shares most gaps with wing length (0.07) and body mass (0.06). Body mass and primary lifestyle are never missing together (0.00)."}
-plot_missingness(x, "co_missing")
+```{r missingness-co-missing}
+knitr::kable(crossprod(missing_cells))
 ```
 
-[Open the full-size co-missingness plot](visualisation_files/figure-html/missingness-co-missing-1.png).
+```{r co-missing-numbers, include=FALSE}
+both_missing <- crossprod(missing_cells)
+```
 
-These plots show a pattern. They cannot tell you why the values are missing.
+Of the `r both_missing["Mass", "Mass"]` birds without a body mass,
+`r both_missing["Mass", "Wing_mm"]` also lack a wing length. For the other
+`r both_missing["Mass", "Mass"] - both_missing["Mass", "Wing_mm"]`, wing length can
+help. `plot_missingness(x, "co_missing")` prints the same table as fractions on a
+shaded grid. The shading runs from 0 to 1, so it is easy to see only when many
+values are missing.
+
+The plot and the tables show a pattern, but they cannot tell you
+[why the values are missing](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#why-are-your-values-missing).
 
 ## Plot predictions with their intervals
 
-Now fill the gaps, and ask `plot()` for the predictions and their intervals.
+We now fill the gaps, and ask `plot()` for the predictions and their intervals.
 For the points we supply the eight wing lengths that we hid, so we can see how
 close each prediction came. With your own gaps, leave out `data`.
 
 You will see a warning about a small validation set. The validation set is the
 measured values that pigauto keeps back to choose the interval width, and with 80
-birds it holds only 6 to 11 values per trait. The fit is still complete. The
-stress test below shows what so few values cost.
+birds it holds only 6 to 11 values per trait. The fit is still complete, but the
+intervals can be too narrow.
 
 ```{r fit-plots, message=FALSE}
 result <- impute(traits, tree, gnn = FALSE, verbose = FALSE, seed = 7)
 
-missing_wing <- which(is.na(traits$Wing.Length))
-hidden_wing <- measured[missing_wing, "Wing.Length", drop = FALSE]
+missing_wing <- rownames(traits)[is.na(traits$Wing_mm)]
+hidden_wing <- measured[missing_wing, "Wing_mm", drop = FALSE]
 ```
 
 ```{r wing-inside, include=FALSE}
-wing_inside <- hidden_wing$Wing.Length >=
-  result$prediction$conformal_lower[missing_wing, "Wing.Length"] &
-  hidden_wing$Wing.Length <=
-  result$prediction$conformal_upper[missing_wing, "Wing.Length"]
+wing_inside <- hidden_wing$Wing_mm >=
+  result$prediction$conformal_lower[missing_wing, "Wing_mm"] &
+  hidden_wing$Wing_mm <=
+  result$prediction$conformal_upper[missing_wing, "Wing_mm"]
 wing_alt <- sprintf(paste(
   "Wing length in millimetres for 80 birds sorted by prediction. A line",
   "of predictions rises slowly, then steeply for the longest wings,",
@@ -127,41 +146,49 @@ wing_alt <- sprintf(paste(
 ```
 
 ```{r wing-intervals, fig.width=8, fig.height=5, out.width="100%", fig.alt=wing_alt}
-plot(result$prediction, type = "intervals", trait = "Wing.Length",
+plot(result$prediction, type = "intervals", trait = "Wing_mm",
      data = hidden_wing)
 ```
 
 [Open the full-size wing-length interval plot](visualisation_files/figure-html/wing-intervals-1.png).
 
-The line is the prediction, the shaded band is its interval, and the small
-separate dots are the hidden measurements. Here `r sum(wing_inside)` of the
-`r length(wing_inside)` hidden wing lengths fall inside the band. `plot()`
-matches `data` to the predictions by row name (new in version 0.12.0.9000;
+Here `r sum(wing_inside)` of the `r length(wing_inside)` hidden wing lengths (the small
+separate dots) fall inside the band. The line is the prediction, and the shaded band is
+its interval. The birds are sorted from the shortest to the longest predicted wing, in
+millimetres, so two birds next to each other on the line need not be relatives.
+
+`plot()` matches `data` to the predictions by row name (new in version 0.12.0.9000;
 earlier versions matched by row position).
 
-This is a **conformal interval**. pigauto predicts the values in the validation
-set and uses the size of those errors as the width of the interval. The band is wider for long wings because the errors were measured on a
-log scale.
+The shaded band is a **conformal interval**: pigauto predicts the values in the validation
+set and uses the size of those errors as the width of the interval. The band is wider for
+long wings because the errors were measured on a log scale.
 
-`plot(result$prediction)` without `type` compares observed and predicted values.
-See [the help page for `plot()`](../reference/plot.pigauto_pred.html) for all
-three plot types.
+To compare the hidden values with their predictions directly, leave out `type`, as in
+`plot(result$prediction, trait = "Wing_mm", data = hidden_wing)`. Supply only hidden values, because a
+value that pigauto was given comes back unchanged and always looks like a perfect prediction. (Without
+`data`, the plot only ranks the predictions.)
 
-## Stress-test the intervals on difficult gaps
+The plot of hidden values against predictions has a shaded band too, but do not read coverage from it. It uses one interval width
+(that of a prediction near the middle of the plot) for every point, so
+for logged traits such as mass it can cover values that lie outside their own intervals. Use
+`type = "intervals"` for coverage. See [the help page for `plot()`](../reference/plot.pigauto_pred.html)
+for all three plot types.
 
-An interval can also fail, and it is better to find this out on values you know.
-The eight birds with hidden body masses include some that are smaller or larger
-than every bird left for fitting. First we put each hidden mass beside its
-prediction and interval. All values are in grams.
+### Plot only the values that were filled
+
+The band shows every bird, but you probably care most about the filled ones, so we
+first make a table of them (all values are in grams).
 
 ```{r mass-table}
-missing_mass <- which(is.na(traits$Mass))
+# predictions are in the order of the tree, so look species up by name
+missing_mass <- rownames(traits)[is.na(traits$Mass)]
 mass_predictions <- data.frame(
-  species = rownames(traits)[missing_mass],
+  species = missing_mass,
   predicted_mass_g = result$prediction$imputed[missing_mass, "Mass"],
   lower_g = result$prediction$conformal_lower[missing_mass, "Mass"],
   upper_g = result$prediction$conformal_upper[missing_mass, "Mass"],
-  hidden_mass_g = measured$Mass[missing_mass],
+  hidden_mass_g = measured[missing_mass, "Mass"],
   row.names = NULL
 )
 knitr::kable(mass_predictions, digits = 1)
@@ -178,29 +205,34 @@ mass_alt <- sprintf(paste(
   "horizontal line for its interval and a cross for the hidden mass, on",
   "a log scale. %d of the 8 crosses fall inside the interval. The",
   "largest gap in grams is the greater rhea: predicted near %s g,",
-  "measured %s g."), sum(mass_inside),
+  "hidden value %s g."), sum(mass_inside),
   format(round(rhea$predicted_mass_g), big.mark = ","),
   format(rhea$hidden_mass_g, big.mark = ","))
 ```
 
-A plot of only these eight birds is easier to read than the whole band. We use a
-log scale because bird masses span several orders of magnitude.
+We then draw one row per bird, on a log scale because bird masses span several
+orders of magnitude. (With your own gaps, leave out the crosses.)
 
 ```{r mass-intervals, echo=FALSE, fig.width=6.2, fig.height=5.8, fig.alt=mass_alt}
 ggplot2::ggplot(mass_predictions, ggplot2::aes(y = species)) +
-  ggplot2::geom_linerange(ggplot2::aes(xmin = lower_g, xmax = upper_g),
-                          linewidth = 0.8) +
-  ggplot2::geom_point(ggplot2::aes(x = predicted_mass_g, shape = "Predicted"),
-                      size = 3) +
-  ggplot2::geom_point(ggplot2::aes(x = hidden_mass_g, shape = "Hidden value"),
-                      size = 3, stroke = 1.2) +
+  ggplot2::geom_errorbar(ggplot2::aes(xmin = lower_g, xmax = upper_g),
+                         orientation = "y", width = 0.25, linewidth = 0.8,
+                         colour = "#B85400") +
+  ggplot2::geom_point(ggplot2::aes(x = predicted_mass_g, shape = "Predicted",
+                                   colour = "Predicted"), size = 3.5) +
+  ggplot2::geom_point(ggplot2::aes(x = hidden_mass_g, shape = "Hidden value",
+                                   colour = "Hidden value"),
+                      size = 3.5, stroke = 1.2) +
   ggplot2::scale_shape_manual(
     values = c("Predicted" = 16, "Hidden value" = 4),
     breaks = c("Predicted", "Hidden value"), name = NULL) +
-  ggplot2::scale_x_log10() +
+  ggplot2::scale_colour_manual(
+    values = c("Predicted" = "#B85400", "Hidden value" = "#1A1A1A"),
+    breaks = c("Predicted", "Hidden value"), name = NULL) +
+  ggplot2::scale_x_log10(labels = function(x) format(x, big.mark = ",",
+                                                     scientific = FALSE, trim = TRUE)) +
   ggplot2::scale_y_discrete(labels = function(x) gsub("_", " ", x)) +
-  ggplot2::labs(x = "Body mass (g, log scale)", y = NULL,
-                title = "Predicted and hidden mass") +
+  ggplot2::labs(x = "Body mass (g, log scale)", y = NULL) +
   ggplot2::theme_minimal(base_size = 15) +
   ggplot2::theme(legend.position = "bottom")
 ```
@@ -215,45 +247,44 @@ ggplot2::ggplot(mass_predictions, ggplot2::aes(y = species)) +
 
 </details>
 
-Here `r sum(mass_inside)` of the `r length(mass_inside)` hidden masses fall
-inside their intervals. The greater rhea weighs
+Here `r if (any(mass_inside)) sum(mass_inside) else "none"` of the
+`r length(mass_inside)` hidden masses fall inside their intervals. The greater rhea weighs
 `r format(rhea$hidden_mass_g, big.mark = ",")` g, but its prediction is about
-`r format(round(rhea$predicted_mass_g), big.mark = ",")` g. No bird of that
-size was left in the data, so nothing told the model that such a mass was
-possible.
+`r format(round(rhea$predicted_mass_g), big.mark = ",")` g. No bird of that size was
+left in the data, so nothing told the model that such a mass was possible. The two
+hummingbirds (*Lampornis* and *Hylocharis*) weigh `r hummingbirds$hidden_mass_g[1]` and
+`r hummingbirds$hidden_mass_g[2]` g, yet both are predicted at about
+`r round(hummingbirds$predicted_mass_g[1])` g. The other five are all heavier than
+predicted. We hid the masses of whole groups of
+relatives, so none of these birds had a close relative with a measured mass.
 
-The other birds miss too. The two hummingbirds (*Lampornis* and *Hylocharis*)
-weigh `r hummingbirds$hidden_mass_g[1]` and `r hummingbirds$hidden_mass_g[2]` g,
-yet both are predicted at about `r round(hummingbirds$predicted_mass_g[1])` g. The
-remaining five birds are all heavier than predicted. We hid the masses of whole
-groups of relatives, so none of these birds had a close relative
-with a measured mass.
+## Stress-test the intervals on difficult gaps
 
-There are two reasons why the intervals were too narrow. (1) Only six measured
-masses were set aside to work out the interval width, as the warning above says. With six
-values, the highest coverage the method can promise is 6/7 (about 86%), not
-95%. (2) The 95% promise is an average over many gaps, and it holds only when
-the missing values are exchangeable with those set aside, that is, when either
-could have been the missing one. We chose these gaps by tree position, so they
-are not.
+Why did so many intervals miss? There are two reasons. (1) Only six measured masses
+were set aside to work out the interval width. With six values, the highest coverage
+the method can promise is 6/7 (about 86%), not 95%. (2) The 95% promise is an average
+over many gaps, and it holds only when the missing values are exchangeable with those
+set aside, that is, when either could have been the missing one. We chose these gaps
+by tree position, so they are not.
 
-To judge the intervals for your own data, hide measured values in the same
-pattern as your real gaps. Then report how many the intervals cover and how wide
-they are.
+To see how often the intervals hold for gaps like yours, follow
+[do the 95% intervals cover the hidden values?](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#do-the-95-intervals-cover-the-hidden-values)
 
 ## Look at the class probabilities
 
-A predicted class is a label without an interval. The probability behind the
-label tells you how sure the model was.
+Body mass came with an interval, but a predicted class is only a label. The
+probability behind it tells you how sure the model was. `plot(result$prediction,
+type = "probabilities")` draws these probabilities for all birds, but a table is easier
+to read for a few filled ones.
 
 ```{r categorical-predictions}
-missing_diet <- which(is.na(traits$Trophic.Level))
+missing_diet <- rownames(traits)[is.na(traits$Trophic.Level)]
 probability <- result$prediction$probabilities$Trophic.Level[missing_diet, ]
 diet_predictions <- data.frame(
-  species = rownames(traits)[missing_diet],
+  species = missing_diet,
   predicted = result$prediction$imputed[missing_diet, "Trophic.Level"],
   probability = apply(probability, 1, max),
-  hidden = measured$Trophic.Level[missing_diet],
+  hidden = measured[missing_diet, "Trophic.Level"],
   row.names = NULL
 )
 knitr::kable(diet_predictions, digits = 2)
@@ -262,8 +293,8 @@ knitr::kable(diet_predictions, digits = 2)
 `r sum(as.character(diet_predictions$predicted) == as.character(diet_predictions$hidden))`
 of the `r nrow(diet_predictions)` labels are correct. Yet no winning class has a
 probability above `r sprintf("%.2f", max(diet_predictions$probability))`, so the
-model is unsure even where it is right. The two hummingbirds are predicted as carnivores, but AVONET records them as
-herbivores.
+model is unsure even where it is right. The two hummingbirds are predicted as
+carnivores, but AVONET records them as herbivores.
 
 For binary and categorical traits, `result$prediction$se` is an uncertainty
 score and not a standard error. For a categorical trait it is one minus the
@@ -276,157 +307,36 @@ trait.
 
 ## Check prediction accuracy
 
-You do not have to hide values by hand. `impute()` already hid some measured
-values before fitting, and `evaluate()` scores the predictions for them.
+`impute()` already hid some measured values before fitting, and
+`evaluate(result$fit)` scores the predictions for them
+([how to score a finished fit](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#evaluate)).
 
-```{r evaluation, message=FALSE}
-test_scores <- evaluate(result$fit)
-main_scores <- subset(
-  test_scores,
-  method == "pigauto" &
-    metric %in% c("rmse", "accuracy", "conformal_coverage_95")
-)
-knitr::kable(main_scores[c("trait", "metric", "value", "n_test")],
-             digits = 2, row.names = FALSE)
-```
-
-Take the body-mass rows as an example. The conformal interval covered
-`r sprintf("%.0f%%", 100 * main_scores$value[main_scores$trait == "Mass" & main_scores$metric == "conformal_coverage_95"])`
-of `r main_scores$n_test[main_scores$trait == "Mass" & main_scores$metric == "conformal_coverage_95"]`
-test birds. With so few birds, one more miss changes this figure by about
-`r round(100 / main_scores$n_test[main_scores$trait == "Mass" & main_scores$metric == "conformal_coverage_95"])`
-percentage points.
-
-### Read the metrics
-
-For continuous, count, ordinal and proportion traits, the root mean squared
-error (RMSE) is on the model's own scale: the trait is transformed (e.g., logged)
-and then standardised. The HTML report calls this the latent scale. No single
-value is good or bad, so compare methods on the same hidden cells.
-
-| Metric | What it tells you | How to read it |
-|---|---|---|
-| RMSE | Typical size of an error, with extra weight on large errors | Smaller is better. A value of 0.5 is half a standard deviation of the transformed trait. |
-| Accuracy | Fraction of classes predicted correctly | Compare it with always guessing the commonest class. If that guess is right 90% of the time, 80% is poor. |
-| Correlation | Whether predictions and hidden values rise together | It can be high when every prediction is shifted, so read the RMSE too. |
-| Conformal score | Half-width of the interval on the model's scale | Larger means wider intervals. It does not measure accuracy. |
-| Coverage | Fraction of hidden values inside their intervals | Read it with the number of test values and the interval width. Very wide intervals cover almost everything. |
-
-Zero-inflated counts and compositions have their own metrics; see
-[`evaluate_imputation()`](../reference/evaluate_imputation.html). That function
-also scores a split you made yourself. Give it predictions from
-`predict(result$fit, evaluation = TRUE)`, because the ordinary predictions may
-have used the values you want to score.
-
-### Report an error in measurement units
-
-For values you hid yourself, you can also give the error in grams. Our eight
-difficult birds have this RMSE:
-
-```{r mass-holdout-rmse}
-mass_error_g <- mass_predictions$predicted_mass_g - mass_predictions$hidden_mass_g
-sqrt(mean(mass_error_g^2))
-```
-
-One bird, the rhea, accounts for nearly all of it. This is why we use a log
-scale for traits such as body mass.
+[]{#read-the-metrics}[]{#report-an-error-in-measurement-units}The same page explains
+[what each metric means](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#read-the-metrics) and
+[how to read the error in real units](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#read-the-error-in-real-units)
+(e.g., in grams).
 
 ## Does the phylogeny improve both traits?
 
-Suppose a field survey gives neither body mass nor wing length for some birds.
-Can pigauto predict them better than the median of the birds we did measure? We
-hide both measurements for the same 30 species, but keep those species in the
-tree so that the model can use their relatives.
-
-```{r compare-hide}
-bird_traits <- avonet300[c("Mass", "Wing.Length")]
-rownames(bird_traits) <- avonet300$Species_Key
-
-set.seed(42)
-held_out <- sample(rownames(bird_traits), 30)
-training <- bird_traits
-training[held_out, ] <- NA
-colSums(is.na(training))
-```
-
-We fit Classic, the default engine in pigauto. The simple rival is the training
-median of each trait.
-
-```{r compare-fit}
-classic <- impute(training, tree300, gnn = FALSE, verbose = FALSE, seed = 42)
-training_median <- c(
-  Mass = median(training$Mass, na.rm = TRUE),
-  Wing.Length = median(training$Wing.Length, na.rm = TRUE)
-)
-```
-
-Grams and millimetres cannot be compared directly, so we divide each RMSE by the
-standard deviation of that trait in the training data.
-
-```{r compare-scores}
-truth <- bird_traits[held_out, , drop = FALSE]
-predicted <- classic$completed[held_out, names(truth), drop = FALSE]
-
-scaled_rmse <- function(observed, prediction, training_values) {
-  sqrt(mean((observed - prediction)^2)) / sd(training_values, na.rm = TRUE)
-}
-
-scores <- data.frame(
-  trait = rep(c("Body mass", "Wing length"), each = 2),
-  type = "continuous",
-  metric = "rmse",
-  method = rep(c("Median", "Classic"), 2),
-  value = c(
-    scaled_rmse(truth$Mass, training_median["Mass"], training$Mass),
-    scaled_rmse(truth$Mass, predicted$Mass, training$Mass),
-    scaled_rmse(truth$Wing.Length, training_median["Wing.Length"],
-                training$Wing.Length),
-    scaled_rmse(truth$Wing.Length, predicted$Wing.Length,
-                training$Wing.Length)
-  )
-)
-knitr::kable(scores[c("trait", "method", "value")], digits = 2,
-             col.names = c("Trait", "Method", "Scaled RMSE"))
-```
-
-```{r comparison-alt, include=FALSE}
-s2 <- sprintf("%.2f", scores$value)
-comparison_alt <- sprintf(paste(
-  "Scaled RMSE for two traits, with a circle for the training median and",
-  "a triangle for Classic. Body mass: median %s, Classic %s. Wing length:",
-  "median %s, Classic %s. A solid line joins the pair when Classic has",
-  "the smaller error and a dashed line when it has the larger."),
-  s2[1], s2[2], s2[3], s2[4])
-```
-
-In the plot, the circle is the median and the triangle is Classic. A solid line
-joins them when Classic made the smaller error, and a dashed line when the
-median did.
-
-```{r bird-method-comparison, fig.alt=comparison_alt}
-plot_comparison(scores, methods = c("Median", "Classic"))
-```
-
-[Open the full-size bird comparison](visualisation_files/figure-html/bird-method-comparison-1.png).
-
-On these 30 birds, Classic reduced scaled RMSE from `r s2[1]` to `r s2[2]` for
-body mass and from `r s2[3]` to `r s2[4]` for wing length. The relatives of a
-bird therefore told us more about its size than the median bird did.
-
-This is one random split of species with neither trait measured. If your gaps
-affect one trait at a time, hide one trait at a time, and repeat the comparison
-over several splits before you choose a method.
+It did in our example. We hid both body mass and wing length for 30 of the 300
+bundled birds (one random draw), and compared pigauto with a simple guess, the median of the
+measured birds. For body mass the error was 0.65 with the median and 0.45 with pigauto. For wing
+length it was 1.22 with the median and 0.63 with pigauto. (Errors are in standard deviations of
+each trait.) See how to
+[compare several traits with the median](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#does-the-tree-help-each-trait).
 
 ## Where to go next
 
-- To carry the uncertainty of the filled values into a regression, start with
-  [which imputations can be pooled](multiple-imputation.html#choose-a-route).
-  The intervals on this page describe one missing value at a time.
-- To decide what to score when you have several completed tables, read
-  [what to score](multiple-imputation.html#what-to-score).
-- To see how often the intervals covered hidden values in simulations, read the
-  [interval results](validation-results.html#prediction-interval-results).
-- To see an interval check on simulated trees with the preview build, read
-  [Check a 95% interval when we know the truth](large-tree-imputation.html#check-a-95-interval-when-we-know-the-truth).
-- To learn how a prediction is made, read
-  [how pigauto makes a prediction](gnn-architecture.html).
+Next, we recommend that you
+[check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html).
+A plot shows how sure pigauto is, and a check on hidden values shows whether it
+should be.
+
+Other choices:
+
+- [Find out which imputations can be pooled](multiple-imputation.html#choose-a-route)
+  before you put filled values in a regression. The intervals on this page describe
+  one missing value at a time.
+- [See how often the intervals covered hidden values](validation-results.html#prediction-interval-results)
+  in our simulations.
+- [Read how pigauto makes a prediction](gnn-architecture.html#how-pigauto-fills-one-gap).

@@ -1,0 +1,671 @@
+---
+title: "Check your own predictions"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Check your own predictions}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(digits = 4)
+```
+
+How wrong are the filled values in *your* table? No published score can tell you
+that, but your own measurements can. We hide values we know, let pigauto predict
+them, and compare the two. The comparison tells you how large the errors are, how
+often the intervals catch the truth, and whether to use the filled values at all.
+
+*For anyone who has [filled a first gap](getting-started.html). You need the
+development build (0.12.0.9000 or later;
+[how to install it](getting-started.html#install-from-github)) and the `knitr` package for the
+tables. The code on this page runs in about a minute, and the neural network stays off.*
+
+Three words keep the same meaning throughout. A **measured** value is in your
+table. A **hidden** value is a measured one that we took out on purpose. A
+**predicted** value is what pigauto put in its place.
+
+## Why are your values missing?
+
+We start here, because the check has to copy your real gaps (a score applies only
+to gaps like the ones you hid).
+
+| Why the values are missing | Example | How to check it |
+|---|---|---|
+| Scattered, for no special reason | A few birds were not weighed on the day | [Hide scattered values](#hide-scattered-values-and-score-them) |
+| It depends on another trait you measured | Birds with short wings slip out of the nets and are not weighed | Keep that trait in the table, and [hide values in the same kind of species](#use-your-own-data) |
+| Whole groups are unmeasured | Nobody has worked on one family | [Hide whole groups](#hide-whole-groups-and-score-them) |
+| It depends on the missing value itself | Small, shy species are never weighed | [No check can fully repair this](#when-the-missing-value-itself-is-the-reason) |
+
+Real gaps are often not scattered. AVONET, a trait database for all birds, marks
+805 of its 9,993 body masses as estimates. Those species have small ranges (median
+28,400 km^2^, against 624,090 km^2^ for the others). When one of them lacks a
+measured mass, its closest relative lacks one 16% of the time, twice the overall
+rate of 8%. To see the pattern in your own table,
+[plot the gaps](visualisation.html#see-where-the-gaps-are).
+
+## One bird, five predictions {#what-the-model-knew}
+
+Before we score many birds, we look at one. The Andean tinamou weighs 301 g. We hide
+that mass and predict it five times, and each time the model knows
+something different.
+
+```{r data}
+library(pigauto)
+data(avonet300, tree300)
+birds <- avonet300
+rownames(birds) <- birds$Species_Key
+```
+
+```{r tinamou, echo=FALSE, message=FALSE, warning=FALSE}
+tinamou <- "Nothoprocta_pentlandii"
+relatives <- c("Eudromia_formosa", "Rhea_americana")
+ask <- function(columns, also_hide = character()) {
+  x <- birds[columns]
+  x[c(tinamou, also_hide), "Mass"] <- NA
+  p <- impute(x, tree300, seed = 42L, verbose = FALSE)$prediction
+  c(p$imputed[tinamou, "Mass"], p$conformal_lower[tinamou, "Mass"],
+    p$conformal_upper[tinamou, "Mass"])
+}
+said <- rbind(
+  ask("Mass"),
+  ask("Mass", relatives),
+  ask(c("Mass", "Wing.Length")),
+  ask(c("Mass", "Wing.Length"), relatives),
+  ask(c("Mass", "Wing.Length", "Tarsus.Length", "Beak.Length_Culmen"))
+)
+grams <- function(x) format(round(x), big.mark = ",", trim = TRUE)
+knitr::kable(data.frame(
+  knew = c("The masses of the other birds",
+           "The same, without its two closest relatives",
+           "The masses and wing lengths of the other birds, and its own wing length",
+           "The same, without the masses of its two closest relatives",
+           "Mass, wing, leg and beak lengths"),
+  said = paste(grams(said[, 1]), "g"),
+  interval = paste(grams(said[, 2]), "to", grams(said[, 3]), "g")
+), col.names = c("What the model knew", "What it said", "95% interval"))
+```
+
+The measured mass is `r grams(birds[tinamou, "Mass"])` g. From the tree alone the
+prediction is `r grams(said[1, 1])` g, because the two closest relatives in the table are
+a 773 g tinamou and a 23 kg rhea. Without these two it is
+`r grams(said[2, 1])` g, which is nearer to the truth, but partly by luck, and the interval is still
+very wide. If we put them back and add the wing lengths (including the bird's own), it is
+`r grams(said[3, 1])` g.
+
+The same method can be poor or good for the same bird, depending on what is left in
+the table, so we now hide gaps of different kinds.
+
+<details>
+<summary>R code for the tinamou table</summary>
+
+```{r show-tinamou-code, ref.label="tinamou", eval=FALSE, echo=TRUE, purl=FALSE}
+```
+
+</details>
+
+## Hide scattered values and score them
+
+Now we do this for many birds. The function hides the species you name, fits pigauto,
+and puts each hidden value beside its prediction. The last column is a simple rival: the
+median of the species that are still measured. The `...` passes any other argument on to `impute()`.
+
+```{r helper}
+check_gaps <- function(traits, tree, trait, hidden, seed = 1L, ...) {
+  gaps <- traits
+  gaps[hidden, trait] <- NA
+  pred <- impute(gaps, tree, seed = seed, verbose = FALSE, ...)$prediction
+  data.frame(
+    species   = hidden,
+    hidden    = traits[hidden, trait],
+    predicted = pred$imputed[hidden, trait],
+    lower     = pred$conformal_lower[hidden, trait],
+    upper     = pred$conformal_upper[hidden, trait],
+    median    = median(gaps[[trait]], na.rm = TRUE)
+  )
+}
+```
+
+We use body mass alone, so only the tree can help. We hide 60 of the 300
+masses at random.
+
+```{r one-check, message=FALSE}
+mass <- birds["Mass"]
+set.seed(42)
+one <- check_gaps(mass, tree300, "Mass", hidden = sample(rownames(mass), 60))
+knitr::kable(head(one), digits = 1, row.names = FALSE)
+```
+
+### Read the error in real units
+
+How large are the errors in grams?
+
+```{r errors}
+ratio <- one$predicted / one$hidden
+
+median(abs(one$predicted - one$hidden))     # half of the errors are below this (g)
+sqrt(mean((one$predicted - one$hidden)^2))  # root mean squared error (g)
+exp(sqrt(mean(log(ratio)^2)))               # typical error, as a factor
+```
+
+```{r worst, include=FALSE}
+rhea <- one[one$species == "Rhea_americana", ]
+stopifnot(nrow(rhea) == 1L)
+no_rhea <- one[one$species != "Rhea_americana", ]
+```
+
+Half of the errors are smaller than
+`r round(median(abs(one$predicted - one$hidden)))` g, yet the root mean squared error
+(RMSE) is about `r round(sqrt(mean((one$predicted - one$hidden)^2)) / 1000, 1)` kg. One
+bird does most of this. The rhea weighs 23 kg, and pigauto said `r round(rhea$predicted)` g. Without
+the rhea, the RMSE is `r round(sqrt(mean((no_rhea$predicted - no_rhea$hidden)^2)))` g.
+
+For a trait that runs from a few grams to many kilograms, a factor is fairer. A
+**typical error** of 2 means that a typical miss is about a factor of
+two: a 100 g bird predicted at 50 g or 200 g. A perfect score is 1. For a
+trait that does not span such a range, use the RMSE in its own units.
+
+### Compare with a simple guess
+
+Is this good? We cannot tell until we know what a guess would do (i.e., the median
+for a number, or the commonest class for a category).
+
+```{r against-median}
+typical_error <- function(predicted, hidden) {
+  exp(sqrt(mean(log(predicted / hidden)^2)))
+}
+c(pigauto = typical_error(one$predicted, one$hidden),
+  median  = typical_error(one$median, one$hidden))
+```
+
+pigauto is well ahead of the median here. If it were not, there would be no reason
+to use it for this trait.
+
+<details id="does-the-tree-help-each-trait">
+<summary>Compare several traits with the median</summary>
+
+Does the tree help every trait? We hide both body mass and wing length for the same 30 birds,
+as if a survey had missed them, and compare Classic (the default engine in pigauto) with the median. Grams
+and millimetres cannot be compared directly, so we divide each RMSE by the standard deviation of that
+trait in the birds left.
+
+```{r two-traits, message=FALSE}
+both <- birds[c("Mass", "Wing.Length")]
+set.seed(42)
+held_out <- sample(rownames(both), 30)
+training <- both
+training[held_out, ] <- NA
+filled <- completed_data(impute(training, tree300, seed = 42L, verbose = FALSE))
+
+two_scores <- do.call(rbind, lapply(names(both), function(trait) {
+  hidden <- both[held_out, trait]
+  scaled <- function(p) sqrt(mean((hidden - p)^2)) / sd(training[[trait]], na.rm = TRUE)
+  data.frame(trait = trait, type = "continuous", metric = "rmse",
+             method = c("Median", "Classic"),
+             value = c(scaled(median(training[[trait]], na.rm = TRUE)),
+                       scaled(filled[held_out, trait])))
+}))
+knitr::kable(two_scores[c("trait", "method", "value")], digits = 2,
+             col.names = c("Trait", "Method", "Scaled RMSE"))
+```
+
+Classic has the smaller error for both traits. This is one draw of 30 birds, so repeat it before you
+choose a method. If your gaps affect one trait at a time, hide one trait at a time. `plot_comparison(two_scores)` draws the table.
+
+</details>
+
+## Hide whole groups and score them
+
+Now we hide whole branches of the tree. This function picks groups of 8 to 40
+relatives at random until about `n` measured species are hidden.
+
+```{r hide-groups}
+hide_groups <- function(tree, measured, n, size = c(8, 40)) {
+  groups <- lapply(ape::prop.part(tree), function(i) tree$tip.label[i])
+  groups <- groups[lengths(groups) >= size[1] & lengths(groups) <= size[2]]
+  hidden <- character()
+  for (group in sample(groups)) {
+    if (length(hidden) >= n) break
+    hidden <- union(hidden, intersect(group, measured))
+  }
+  hidden
+}
+```
+
+One round depends on which birds were drawn, so we repeat each pattern 30 times, with 120 of
+the 300 masses hidden each time (a few more when the last group is large). The third pattern hides light
+birds more often than heavy ones, and we come back to it below.
+
+```{r repeats, message=FALSE, warning=FALSE}
+all_birds <- rownames(mass)
+patterns <- list(
+  "Scattered"    = function() sample(all_birds, 120),
+  "Whole groups" = function() hide_groups(tree300, all_birds, 120),
+  "Mostly light" = function() sample(all_birds, 120, prob = 1 / mass$Mass)
+)
+
+set.seed(1)
+runs <- do.call(rbind, lapply(names(patterns), function(p) {
+  do.call(rbind, lapply(1:30, function(i) {
+    cbind(pattern = p, run = i,
+          check_gaps(mass, tree300, "Mass", patterns[[p]](), seed = i))
+  }))
+}))
+```
+
+```{r pattern-scores, include=FALSE}
+runs$inside <- runs$hidden >= runs$lower & runs$hidden <= runs$upper
+score <- function(d) data.frame(
+  pigauto = typical_error(d$predicted, d$hidden),
+  median = typical_error(d$median, d$hidden),
+  ratio = median(d$predicted / d$hidden),
+  coverage = mean(d$inside)
+)
+by_pattern <- do.call(rbind, lapply(names(patterns), function(p)
+  cbind(pattern = p, score(runs[runs$pattern == p, ]))))
+rownames(by_pattern) <- by_pattern$pattern
+by_run <- do.call(rbind, lapply(split(runs, runs[c("pattern", "run")]), function(d)
+  cbind(pattern = d$pattern[1], run = d$run[1], score(d))))
+f1 <- function(x) sprintf("%.1f", x)
+groups_lost <- with(by_run[by_run$pattern == "Whole groups", ], sum(pigauto > median))
+scattered_lost <- with(by_run[by_run$pattern == "Scattered", ], sum(pigauto > median))
+error_alt <- sprintf(paste(
+  "Typical error in predicted body mass, as a factor, over 30 repeats. Scattered gaps:",
+  "pigauto %s, median guess %s. Whole groups: pigauto %s, median guess %s, and the",
+  "repeats spread from %s to %s for pigauto. The advantage of pigauto over the median is",
+  "much smaller when whole groups are hidden."),
+  f1(by_pattern["Scattered", "pigauto"]), f1(by_pattern["Scattered", "median"]),
+  f1(by_pattern["Whole groups", "pigauto"]), f1(by_pattern["Whole groups", "median"]),
+  f1(min(by_run$pigauto[by_run$pattern == "Whole groups"])),
+  f1(max(by_run$pigauto[by_run$pattern == "Whole groups"])))
+```
+
+```{r error-plot, echo=FALSE, dpi=150, fig.width=7, fig.height=3.8, out.width="100%", fig.alt=error_alt}
+methods <- c("pigauto", "Median guess")
+two <- c("Whole groups", "Scattered")
+long <- function(d) rbind(
+  data.frame(pattern = d$pattern, method = methods[1], error = d$pigauto),
+  data.frame(pattern = d$pattern, method = methods[2], error = d$median))
+place <- function(d) {
+  d <- d[d$pattern %in% two, ]
+  d$y <- match(d$pattern, two) + ifelse(d$method == "pigauto", 0.16, -0.16)
+  d$method <- factor(d$method, levels = methods)
+  d
+}
+small <- place(long(by_run))
+big <- place(long(by_pattern))
+ggplot2::ggplot(big, ggplot2::aes(error, y, colour = method, shape = method)) +
+  ggplot2::geom_point(data = small, size = 1.8, alpha = 0.35) +
+  ggplot2::geom_point(size = 5) +
+  ggplot2::geom_text(ggplot2::aes(label = paste0(method, " ", f1(error))),
+                     vjust = -1, size = 4.6, show.legend = FALSE) +
+  ggplot2::scale_colour_manual(values = c("#B85400", "#376DA0")) +
+  ggplot2::scale_shape_manual(values = c(16, 15)) +
+  ggplot2::scale_y_continuous(breaks = 1:2, labels = two, limits = c(0.6, 2.6)) +
+  ggplot2::scale_x_log10(breaks = c(2, 3, 4, 6, 8)) +
+  ggplot2::labs(x = "Typical error (factor, log scale; 1 is perfect)", y = NULL) +
+  ggplot2::theme_minimal(base_size = 15) +
+  ggplot2::theme(legend.position = "none",
+                 panel.grid.minor = ggplot2::element_blank(),
+                 panel.grid.major.y = ggplot2::element_blank())
+```
+
+The large marks are the error over all 30 repeats, and each small mark is one repeat.
+For scattered gaps the typical error is **`r f1(by_pattern["Scattered", "pigauto"])`-fold**,
+and pigauto beat the median in `r 30 - scattered_lost` of the 30 repeats. For whole
+groups it is **`r f1(by_pattern["Whole groups", "pigauto"])`-fold**, and the median did better
+in `r groups_lost` of them.
+
+If you had tested scattered gaps when whole groups were missing, you would have been
+far too confident.
+
+<details>
+<summary>R code for the scores and the plot</summary>
+
+```{r show-score-code, ref.label=c("pattern-scores", "error-plot"), eval=FALSE, echo=TRUE, purl=FALSE}
+```
+
+</details>
+
+## When the missing value itself is the reason
+
+Suppose small, shy birds are the ones nobody weighed. Then the measured birds are
+heavier than the missing ones, and the predictions inherit this. In our third
+pattern, half of the predictions were more than
+**`r f1(by_pattern["Mostly light", "ratio"])` times** the hidden mass. For scattered gaps
+that middle value was `r f1(by_pattern["Scattered", "ratio"])`, so errors went both ways.
+
+Would your own check warn you? We hid 120 mostly light birds, treated them as real gaps,
+and then ran the scattered check on 40 of the birds that were left.
+
+```{r blind-check, message=FALSE, warning=FALSE}
+set.seed(2)
+blind <- do.call(rbind, lapply(1:30, function(i) {
+  table_with_gaps <- mass
+  never_weighed <- patterns[["Mostly light"]]()
+  table_with_gaps[never_weighed, "Mass"] <- NA
+  still_measured <- setdiff(all_birds, never_weighed)
+  check_gaps(table_with_gaps, tree300, "Mass", sample(still_measured, 40), seed = i)
+}))
+c(typical_error = typical_error(blind$predicted, blind$hidden),
+  middle_ratio  = median(blind$predicted / blind$hidden))
+```
+
+The check looks fine: predictions were too heavy about as often as too light, with an error of
+`r f1(typical_error(blind$predicted, blind$hidden))`-fold. In our 30 repeats above, the gaps themselves had an
+error of `r f1(by_pattern["Mostly light", "pigauto"])`-fold, and the predictions were too heavy. A check can only use
+values you have, so it cannot see this problem.
+
+What can you do? Ask what you know about the species that were never measured. If
+they are small, rare or hard to catch, say so in your paper, repeat your analysis with the
+filled values made smaller (e.g., halved, because ours were about twice too heavy), and see whether your
+conclusion survives.
+
+## Do the 95% intervals cover the hidden values?
+
+**Coverage** is the share of hidden values that fall inside their intervals, so for a 95%
+interval it should be about 95%. One line of code gives it for the 60 masses we hid first:
+
+```{r coverage}
+mean(one$hidden >= one$lower & one$hidden <= one$upper)
+```
+
+```{r coverage-alt, include=FALSE}
+pct <- function(x) sprintf("%.0f%%", 100 * x)
+worst_run <- tapply(by_run$coverage, by_run$pattern, min)
+coverage_alt <- sprintf(paste(
+  "Coverage of the 95 percent interval for body mass in 30 repeats of two gap patterns.",
+  "Scattered gaps average %s and the lowest repeat is %s. Whole groups average %s, with a",
+  "much wider spread, and the lowest repeat is %s. A dashed line marks the 95 percent target."),
+  pct(by_pattern["Scattered", "coverage"]), pct(worst_run["Scattered"]),
+  pct(by_pattern["Whole groups", "coverage"]), pct(worst_run["Whole groups"]))
+```
+
+```{r coverage-plot, echo=FALSE, dpi=150, fig.width=7, fig.height=3.6, out.width="100%", fig.alt=coverage_alt}
+cover <- by_run[by_run$pattern %in% two, ]
+set.seed(3)
+cover$y <- match(cover$pattern, two) + runif(nrow(cover), -0.16, 0.16)
+middle <- by_pattern[two, ]
+middle$y <- match(middle$pattern, two)
+ggplot2::ggplot(cover, ggplot2::aes(100 * coverage, y)) +
+  ggplot2::geom_vline(xintercept = 95, linetype = "dashed", colour = "#5F6368",
+                      linewidth = 0.8) +
+  ggplot2::annotate("text", x = 94, y = 2.62, label = "Target 95%", hjust = 1,
+                    colour = "#5F6368", size = 4.6) +
+  ggplot2::geom_point(colour = "#B85400", alpha = 0.4, size = 2.2) +
+  ggplot2::geom_point(data = middle, shape = 124, size = 11, colour = "#B85400") +
+  ggplot2::geom_text(data = middle, ggplot2::aes(x = pmin(100 * coverage, 94),
+                                                 label = paste("average", pct(coverage))),
+                     vjust = 3, hjust = 1, size = 4.6, colour = "#B85400") +
+  ggplot2::scale_y_continuous(breaks = 1:2, labels = two, limits = c(0.55, 2.7)) +
+  ggplot2::scale_x_continuous(limits = c(NA, 101)) +
+  ggplot2::labs(x = "Hidden values inside their interval (%)", y = NULL) +
+  ggplot2::theme_minimal(base_size = 15) +
+  ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
+                 panel.grid.major.y = ggplot2::element_blank())
+```
+
+Each point is one repeat. For scattered gaps the intervals did what they promise. For
+whole groups the average fell to `r pct(by_pattern["Whole groups", "coverage"])`, and in the
+worst repeat only `r pct(worst_run["Whole groups"])` of the hidden masses were inside.
+
+The reason lies in how pigauto makes an interval. It sets some measured values aside (the
+**validation set**), predicts them, and turns the size of those errors into the width (a
+**conformal interval**). Its promise holds when your gaps and the set-aside values are
+**exchangeable**, that is, when either could have been the missing one. An unmeasured family
+is not exchangeable with scattered birds, so 95% is a target there and not a guarantee.
+
+### How many hidden values are enough? {#too-few-hidden-values}
+
+```{r how-many, include=FALSE}
+range_for <- function(n) pct(binom.test(round(0.95 * n), n)$conf.int)
+r20 <- range_for(20)
+r200 <- range_for(200)
+```
+
+If 19 of 20 hidden values are inside, the coverage could still be anything from `r r20[1]` to
+`r r20[2]` (a 95% binomial interval). With 190 of 200 it is `r r200[1]` to `r r200[2]`. So
+hide as many as you can spare, and repeat with new draws. Hiding most of a small table
+makes the model worse than the one you will use, so for small tables hide fewer and repeat more.
+
+The same goes for the validation set: with fewer than 19 values in it, a 95% interval cannot
+promise 95%, and pigauto warns you. The width matters as well, because an interval from 5 g to
+400 g for a 27 g bird covers the truth but tells you little.
+
+## Let `cross_validate()` do the hiding {#cross-validate}
+
+`cross_validate()` splits the measured values into groups, called folds, and hides each fold
+once. It is less work than our loop, and it reports coverage too.
+
+```{r cross-validate, message=FALSE, warning=FALSE}
+pd <- preprocess_traits(birds[c("Mass", "Wing.Length")], tree300)
+cv <- cross_validate(pd, tree300, k = 5L, seeds = 1L, verbose = FALSE, gnn = FALSE)
+cv$summary[cv$summary$metric == "rmse", c("trait", "metric", "mean", "sd")]
+aggregate(coverage ~ trait, data = cv$conformal_coverage, FUN = mean)
+```
+
+```{r clade-folds, include=FALSE, message=FALSE, warning=FALSE}
+cv_clade <- cross_validate(pd, tree300, k = 5L, seeds = 1L, holdout = "clade",
+                           verbose = FALSE, gnn = FALSE)
+fold_sizes <- sort(as.vector(table(cv_clade$fold_assignments$fold)))
+```
+
+The RMSE is on the scale the model works on: logged, then divided by the standard deviation. An
+error of 1 is about as bad as predicting the mean for every bird. Here mass and wing length help
+each other, because most birds with one hidden still have the other. `impute()` usually does a little
+better, because it fills the gaps from all measured values, and `cross_validate()` leaves the validation set out.
+
+By default the hidden values are scattered. Use `holdout = "species"` to hide every trait
+of a species, or `holdout = "clade"` for whole branches.
+
+<details>
+<summary>Two warnings about holdout = "clade"</summary>
+
+- The branches can be very unequal. With five folds on this tree they hold
+  `r paste(fold_sizes, collapse = ", ")` birds.
+- The validation set is then a branch as well, which is not how `impute()` picks it. For the coverage you will
+  get from `impute()`, use the loop above.
+
+</details>
+
+## Classes: which ones are confused?
+
+A class has no interval, so we count right and wrong labels. We hide 75 diets and 75 yes/no
+answers to "does it migrate?" (partly or fully).
+
+```{r classes, message=FALSE, warning=FALSE}
+known <- birds[c("Mass", "Wing.Length", "Trophic.Level")]
+known$migrates <- factor(ifelse(birds$Migration == "Resident", "no", "yes"))
+
+set.seed(5)
+hidden_diet <- sample(nrow(known), 75)
+hidden_move <- sample(which(!is.na(known$migrates)), 75)
+gaps <- known
+gaps$Trophic.Level[hidden_diet] <- NA
+gaps$migrates[hidden_move] <- NA
+
+class_fit <- impute(gaps, tree300, seed = 1L, verbose = FALSE)
+diet <- confusion_matrix(truth = known$Trophic.Level[hidden_diet],
+                         predicted = completed_data(class_fit)$Trophic.Level[hidden_diet])
+diet$table
+diet$accuracy
+max(rowSums(diet$table)) / sum(diet$table)   # always guess the commonest class
+```
+
+```{r diet-numbers, include=FALSE}
+omnivores <- sum(diet$table["Omnivore", ])
+omnivores_found <- diet$table["Omnivore", "Omnivore"]
+omnivores_as_carnivores <- diet$table["Omnivore", "Carnivore"]
+```
+
+Each row is a true diet and each column a predicted one. pigauto got `r pct(diet$accuracy)` right,
+against `r pct(max(rowSums(diet$table)) / sum(diet$table))` for always saying "carnivore". But look at
+the omnivores: only `r omnivores_found` of `r omnivores` were found, and
+`r omnivores_as_carnivores` were called carnivores. If omnivores are what you study, these labels are not
+good enough, however good the overall figure looks. `diet$per_class` gives, for each class, the share found (`recall`) and the
+share of its labels that were right (`precision`).
+
+<details id="are-the-probabilities-honest">
+<summary>Are the class probabilities honest?</summary>
+
+If the probabilities are honest, then among birds that get a 30% chance of migrating, about 30% should migrate.
+
+```{r calibration}
+# look the probabilities up by name, because predictions are in the order of the tree
+p_yes <- class_fit$prediction$probabilities$migrates[rownames(known)[hidden_move]]
+calibration_df(truth = known$migrates[hidden_move] == "yes", prob = p_yes, n_bins = 5)
+```
+
+```{r calibration-numbers, include=FALSE}
+bins <- calibration_df(known$migrates[hidden_move] == "yes", p_yes, n_bins = 5)
+low <- bins[1, ]
+```
+
+Compare `mean_pred` (what the model said) with `obs_freq` (what happened). In the first row it said
+`r pct(low$mean_pred)` on average for `r low$n` birds, and `r pct(low$obs_freq)` of them migrate. The other rows
+have few birds, so they say little. If your probabilities sit too close to the middle, try
+`calibrate_probabilities = TRUE` and make this table again on values that you hid yourself.
+
+</details>
+
+## Score a finished fit with `evaluate()` {#evaluate}
+
+You do not have to hide values by hand to get a first score. `impute()` already sets some aside, and
+`evaluate()` scores them.
+
+```{r evaluate, message=FALSE}
+scores <- evaluate(class_fit$fit)
+keep <- scores$method == "pigauto" &
+  scores$metric %in% c("rmse", "accuracy", "conformal_coverage_95")
+knitr::kable(scores[keep, c("trait", "metric", "value", "n_test")],
+             digits = 2, row.names = FALSE)
+```
+
+These are scattered values, and `n_test` tells you how few they are. Never score the values that
+come with an ordinary `predict(fit)`, because the model has already seen them.
+
+<details id="read-the-metrics">
+<summary>What each metric means</summary>
+
+| Metric | What it tells you | How to read it |
+|---|---|---|
+| RMSE | Typical size of an error, with extra weight on large errors | Smaller is better. For continuous, count, ordinal and proportion traits it is on the model's scale (the HTML report calls it the latent scale), so 0.5 is half a standard deviation of the transformed trait. No single value is good or bad, so compare methods on the same hidden values. |
+| Accuracy | Fraction of classes predicted correctly | Compare it with always guessing the commonest class. If that guess is right 90% of the time, 80% is poor. |
+| Brier score | Squared error of a yes/no probability | Smaller is better. Always saying 50% gives 0.25. |
+| Correlation | Whether predicted and hidden values rise together | It can be high when every prediction is shifted, so read the RMSE too. |
+| Conformal score | Half-width of the interval on the model's scale | Larger means wider intervals. It does not measure accuracy. |
+| Coverage | Fraction of hidden values inside their intervals | Read it with the number of hidden values and the interval width. Very wide intervals cover almost everything. |
+
+Zero-inflated counts and compositions have their own metrics; see
+[`evaluate_imputation()`](../reference/evaluate_imputation.html). That function also scores a split you
+made yourself. Give it predictions from `predict(fit, evaluation = TRUE)`.
+
+</details>
+
+## Would the neural network help? {#network}
+
+With one row per species, no covariates and scattered gaps, the network did not help in our tests: it made
+predictions of continuous traits worse in all ten settings
+([network results with one row per species](validation-results.html#gnn-one-row-per-species)). It is optional, and
+off by default. You can ask the same question of your own data by hiding the same values twice. The network needs Torch
+(`torch::install_torch()`), so we did not run this block when building the page.
+
+```r
+two_traits <- birds[c("Mass", "Wing.Length")]
+set.seed(1)
+hidden <- sample(rownames(two_traits), 60)
+off <- check_gaps(two_traits, tree300, "Mass", hidden)
+on  <- check_gaps(two_traits, tree300, "Mass", hidden, gnn = TRUE)
+c(off = typical_error(off$predicted, off$hidden),
+  on  = typical_error(on$predicted, on$hidden))
+```
+
+We ran it separately on a CPU. The typical error was 1.40-fold with the network off and 2.03-fold with it on, so we
+leave it off. This is one set of 60 birds, so use several for a real decision. The
+[neural network page](gnn-architecture.html#compare-the-baseline-with-the-gnn) shows five sets, and says when the
+network is worth trying.
+
+`compare_methods()` trains the network unless you set `gnn = FALSE`, so it needs Torch and more time. Like
+`cross_validate()`, it leaves the validation set out of both fits, so the two can look more alike than they are in
+`impute()`.
+
+## Use your own data
+
+Copy `check_gaps()`, `hide_groups()` and `typical_error()` from above. Your table needs one row per
+species, with species names as row names. Real gaps stay `NA`, and only measured values are hidden.
+
+```{r own-data, eval=FALSE}
+my_traits <- read_traits("traits.csv", species_col = "species")
+my_tree <- read_tree("tree.nwk")
+trait <- "mass"
+
+measured <- rownames(my_traits)[!is.na(my_traits[[trait]])]
+measured <- intersect(measured, my_tree$tip.label)
+n_hide <- round(0.2 * length(measured))
+
+set.seed(1)
+my_runs <- do.call(rbind, lapply(1:20, function(i) {
+  # for scattered gaps: hidden <- sample(measured, n_hide)
+  hidden <- hide_groups(my_tree, measured, n_hide)
+  check_gaps(my_traits, my_tree, trait, hidden, seed = i)
+}))
+
+typical_error(my_runs$predicted, my_runs$hidden)
+typical_error(my_runs$median, my_runs$hidden)
+mean(my_runs$hidden >= my_runs$lower & my_runs$hidden <= my_runs$upper)
+```
+
+Before you trust the numbers:
+
+- Change `size` in `hide_groups()` to match the groups that are missing in your table. If your tree is small,
+  lower the upper limit too, or one group can take most of the table.
+- `typical_error()` needs positive values. For other traits use the RMSE.
+- Give `check_gaps()` the arguments you use in the real run (e.g., `trait_types`).
+- If your gaps depend on another trait, hide more of the species that tend to be missing. For
+  example, `sample(measured, n_hide, prob = 1 / my_traits[measured, "wing"])` picks short wings more often. It needs
+  a wing length for every species in `measured`.
+
+Twenty repeats take 20 times as long as one fit, and pigauto prints its messages each time.
+
+## If the check fails
+
+Try these in order.
+
+1. Look for mistakes first, because mixed units and wrong names give large errors. List the worst species with
+   `my_runs[order(-abs(log(my_runs$predicted / my_runs$hidden))), ]`.
+2. Add a trait that is related to the missing one. The tinamou went from `r grams(said[1, 1])` g to
+   `r grams(said[3, 1])` g once its wing length was in the table.
+3. Ask whether relatives resemble each other. `trait_signal()` tells you
+   ([how to read it](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal)). If they do not, the tree cannot help.
+4. Measure a few species (see [what to measure next](what-to-measure-next.html)). One measured species in an
+   empty group gives its relatives something to lean on.
+
+Leave the gap empty when:
+
+- pigauto does no better than the median or the commonest class for gaps like yours,
+- a whole group is missing and its hidden stand-ins fail,
+- the species are missing because of the value itself, and your conclusion depends on it,
+- the class you study is the one that gets confused.
+
+## What this check cannot tell you
+
+- It says nothing about gaps unlike the ones you hid.
+- It judges single values. A regression on filled values needs a
+  [separate check of the slope](multiple-imputation.html#check-a-known-slope). If you have several completed
+  tables, read [what to score](multiple-imputation.html#what-to-score).
+- Our numbers come from 300 birds and a few traits, so yours will differ.
+
+## Where to go next
+
+Next, we recommend [going from a table with gaps to your Methods](table-to-methods.html). It uses a check like this
+one to decide which gaps to fill, and then writes it up.
+
+Other choices:
+
+- [Plot your gaps and predictions](visualisation.html) to see which filled values are shaky.
+- [Fix common problems](common-pitfalls.html) when a score looks wrong.
+- [Fit a regression with filled traits](multiple-imputation.html), and learn which draws may be pooled.
+- [Read what we tested](validation-results.html), with coverage and accuracy over many simulated settings.
+- [Check an interval on thousands of simulated species](large-tree-imputation.html#check-a-95-interval-when-we-know-the-truth)
+  with the preview build.

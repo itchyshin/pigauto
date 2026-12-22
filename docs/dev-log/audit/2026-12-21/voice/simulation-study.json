@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "70dfd13e45e4e8f2f21070222d619cf492cc129676849a5038f3b1fbd5c30cff",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), who did not write or revise this page (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
+  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Whole-page reading against a voice model built from tutorials he wrote and the general voice guide; sentence-by-sentence comparison of changes with the committed version; mechanical comparison of numbers, links, anchors and code; page rebuilt; selected claims checked against package code and stored results. Small factual restorations were made only where the facts reason says so.",
+  "genre": "Package article: record of a finished simulation study",
+  "coverage": "Reassessment: every changed passage, with the short answer and the sections on other evolutionary models and patterns of gaps in full or in part. Earlier reading: whole page, including tables, captions and collapsed sections; code was read but not scored for style",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "The short answer now reads as connected prose with a question, and the study admits its own faults plainly. The later sections keep a standard report order and dense number sentences. Sounds like him: mostly. Reassessment: The corrected sentence now sets the two conditions side by side and is clearer than before, but the dense number sentences around it remain. Score kept.",
+  "confidence": "medium",
+  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. One reader's editorial judgment. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice. After this reassessment, the reassessor's own replacement for one sentence was applied word for word by the reviser, who also refreshed the hash; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "The short answer, third paragraph",
+      "cue": "What about the 95% intervals?",
+      "impact": "A real question that opens the next result",
+      "repair": "no change needed",
+      "line": 60,
+      "quote": "What about the 95% intervals?"
+    },
+    {
+      "location": "Intervals section, on BACE",
+      "cue": "our doing. We built each BACE interval",
+      "impact": "Owns the weakness of the comparison in plain words",
+      "repair": "no change needed",
+      "line": 236,
+      "quote": "our doing. We built each BACE interval"
+    },
+    {
+      "location": "Accuracy for continuous traits, weak signal",
+      "cue": "borrowed too much from relatives, and did about as well as filling in the mean, or worse.",
+      "impact": "The reason and the result share one sentence and the verdict is a little buried",
+      "repair": "Optional: end on a short sentence giving the verdict",
+      "line": 164,
+      "quote": "borrowed too much from relatives, and did about as well as filling in the mean, or worse."
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within the scope checked: the core tables for error and accuracy were recomputed from the stored summary file, and the statements about weak and strong signal agree with them. The simulations were not rerun. Limits on tuning, sample size and the interval comparison are stated.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Reassessment of the later corrections: the corrected coverage figures with the network off (0.92 to 0.93 with MCAR gaps, 0.86 with missing clades) were recomputed from the stored summary file and agree. The range for the frequentist intervals with missing clades was then corrected from 0.92 to 0.91 (0.894 and 0.915 in the same file). The simulations were not rerun. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version. The finding on weak signal had lost its link to continuous traits, and this was restored. The rest of the numbers, links and anchors are unchanged.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No bibliography; methods and software are named without citations.",
+  "date": "2026-12-22",
+  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Calibration set not opened. The voice model and voice guide were read first. Earlier scores for this page were not consulted.",
+  "interpretation": "perceived_style_not_authorship"
+}

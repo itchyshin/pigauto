@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "8ae2ba5e873de30bacbd7054b38f7a15b61f5158f67f3725d6e8d7b95558678f",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), an independent review agent that did not write or revise the page",
+  "method": "Whole-page reading by a fresh assessor of the current text, after a set of passages was rewritten for voice. Every rewritten passage was compared sentence by sentence with the text it replaced (the version scored before), for lost or changed facts, numbers, conditions and caveats, and for fit with its neighbours. All code blocks were compared by script and are identical to that version. The style was judged against a voice model built from his pre-2023 tutorials. No page was rendered and no code block was run in this assessment.",
+  "genre": "Package article: code recipes for six modelling packages",
+  "coverage": "Whole page: prose, headings, tables, captions and code comments; every rewritten passage also compared with its earlier wording",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "Clear and honest about what each example leaves out. The MCMCglmm output is now read as a slope with its interval, and the tree section opens with the question it answers. The package sections still share one shape (purpose, install line, code, caveat), which keeps the rhythm even, so the score does not change.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read once by one AI assessor who had seen the earlier score. The voice evidence is one full tutorial plus fragments, and only the author can confirm his voice.",
+  "examples": [
+    {
+      "location": "MCMCglmm, after the output",
+      "quote": "The median slope is 0.351, with a 95% interval of 0.336 to 0.365 (the rows give the lower end,",
+      "cue": "The result first, with the key to the table in brackets",
+      "impact": "Follows how his tutorials read output",
+      "repair": "no change needed",
+      "line": 280
+    },
+    {
+      "location": "Add the tree, after the code",
+      "quote": "What does the tree change? For this one table, the slope was 0.358, with a 95% interval",
+      "cue": "A question that the next two sentences answer",
+      "impact": "Turns a list of numbers into a comparison",
+      "repair": "no change needed",
+      "line": 308
+    },
+    {
+      "location": "Location-scale model",
+      "quote": "We have not measured by how much.",
+      "cue": "Short, plain limit beside the step it affects",
+      "impact": "The reader knows what is not known",
+      "repair": "no change needed",
+      "line": 155
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The warning not to report the pooled estimates, the reason why diet spoils the imputation, and the missing tree in each regression are intact. The added sentence repeats that the straight-line model leaves out the tree.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "The added slope and interval match the printed quantiles. The numbers in the tree example (0.358, 0.339 to 0.376, 0.336 to 0.364, 139, about 90 seconds) are the same as before, and still refer to one table and one chain. No model was run again.",
+  "references_gate": "unknown",
+  "references_gate_reason": "No citation was changed by the rewrite. An earlier assessment matched Zhou and Reiter to its record and abstract, but the detail about 5, 20 and 100 tables needs the full text, which has not been read.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the earlier version of the page, and the earlier score with its reasons were all seen before scoring, so this score is not blind to the last one. No scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

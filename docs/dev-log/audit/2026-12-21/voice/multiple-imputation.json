@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "0cd18bd3a6a5f3ff3fae4f0b38d13f13c29075d29d2fd569a27e552feebaaee3",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), an independent review agent that did not write or revise the page",
+  "method": "Whole-page reading by a fresh assessor of the current text, after a set of passages was rewritten for voice. Every rewritten passage was compared sentence by sentence with the text it replaced (the version scored before), for lost or changed facts, numbers, conditions and caveats, and for fit with its neighbours. All code blocks were compared by script and are identical to that version. The style was judged against a voice model built from his pre-2023 tutorials. No page was rendered and no code block was run in this assessment.",
+  "genre": "Package vignette: worked regression tutorial with a long reference half",
+  "coverage": "Whole page: prose, headings, tables, captions and code comments; every rewritten passage also compared with its earlier wording",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "Mostly plain and specific. The convergence check now reads our own numbers before giving the rule, and the section on standard errors starts from the slope just reported in place of announcing a table; both are closer to his tutorials. The second half is still dense lookup text in even instructions, and the introduction still lists its contents in threes. Score unchanged.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read once by one AI assessor who had seen the earlier score. The voice evidence is one full tutorial plus fragments, and only the author can confirm his voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "Check that the sampler converged",
+      "quote": "R-hat compares the chains with each other and should be close to 1. Our largest was 1.003.",
+      "cue": "A definition followed at once by our own value",
+      "impact": "The reader learns the measure from a real result",
+      "repair": "no change needed",
+      "line": 176
+    },
+    {
+      "location": "Check that the sampler converged",
+      "quote": "If yours fell short at first, pigauto has already run the chains for longer.",
+      "cue": "Present tense for something that has already happened",
+      "impact": "A reader who sees a low value may wait for pigauto to act, although it extends the chains during the fit",
+      "repair": "Repaired after this reassessment. The earlier wording was: an effective sample size above 400. If yours fall short, pigauto runs the chains for longer.",
+      "line": 179
+    },
+    {
+      "location": "Is it better than leaving species out, after the output",
+      "quote": "Not here. All three slopes agree",
+      "cue": "Short verdict that answers the heading, then the numbers",
+      "impact": "Close to how his tutorials read a result",
+      "repair": "no change needed",
+      "line": 250
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The experimental status, the failed settings, the pooling conditions and the advice to report complete cases beside the pooled slope are intact. No simulation or long fit was run again.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "The two added numbers (1.003 and 1,508) match the output printed on the page. The limits of 1.05 and 400, the automatic extension, the hint when the lost fraction is above 0.5, and the dropping of failed fits were checked in the code. The code extends the chains inside the fit, so the sentence about yours falling short is right about what happens but not clear about when.",
+  "references_gate": "pass",
+  "references_gate_reason": "No citation was changed by the rewrite. The matching of Barnard and Rubin, Nakagawa and Freckleton, and Zhou and Reiter to their records was done in an earlier assessment and not repeated; the Rubin book has not been looked up.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the earlier version of the page, and the earlier score with its reasons were all seen before scoring, so this score is not blind to the last one. No scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

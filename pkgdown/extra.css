@@ -225,6 +225,11 @@ table {
   min-width: 32rem;
 }
 
+/* Two-column tables fit a phone, so they do not need to scroll. */
+.table-responsive > table:has(th:nth-child(2):last-child) {
+  min-width: 0;
+}
+
 /* Keep compact results tables visible without sideways scrolling. */
 .pa-sparse-coverage-table .table-responsive > table,
 .section:has(> h3#does-wing-length-help-across-birds) .table-responsive > table,
@@ -400,4 +405,11 @@ main .hasCopyButton pre {
 main .btn-copy-ex:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 2px;
+}
+
+/* Long equations scroll inside their own box, not the whole page. */
+main .math.display {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
 }

@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "021657167b44f84f4d7692fc1d08c157336df1055b9dbc49f7bef23fc4b98462",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), a review agent that did not write or rewrite the page and made no edits to it",
+  "method": "The whole page was read once in its current form. Every rewritten passage was compared with the committed version (git diff), and a script confirmed that no number, link, inline code or code block was lost. The row-name claim was compared with the package code, and questions in the prose were counted before and after the rewrite. No page was rendered and no R example was rerun for this assessment. The score was set after this reading; the earlier score and its reasons had been seen.",
+  "genre": "R package tutorial (documentation page)",
+  "coverage": "Whole page, current version: prose, headings, tables and captions; code read but not style-scored",
+  "score": 3,
+  "style_status": "assessed",
+  "score_reason": "An early direct answer, a problem that grows one step at a time, and null results kept with their numbers. The rewrite separates the result from the note on warnings, which helps. In the setup section, two neighbouring paragraphs now both lean on a question answered at once, and the closing Limits and page lists stay formulaic. The score does not move.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read, but by one reader on an editorial scale who had seen the earlier score. The voice model rests on one full tutorial and fragments, with no package documentation by him to compare with, and only he can confirm the voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "examples": [
+    {
+      "location": "When it will not help, first line",
+      "cue": "A question, then a bracketed example",
+      "impact": "Turns from simulated to real data in a natural way",
+      "repair": "No change needed",
+      "quote": "What happens with real birds? Lifestyle (e.g., aerial, aquatic or terrestrial) is",
+      "line": 255
+    },
+    {
+      "location": "What counts as a covariate",
+      "cue": "A question in the middle of a list of instructions",
+      "impact": "Draws the eye to a silent failure, but the next paragraph opens with a question too",
+      "repair": "Repaired after this reassessment. The earlier wording was: can match them to the traits. What if the row names are missing? pigauto then assumes that the rows",
+      "quote": "If the row names are missing, pigauto assumes that the rows",
+      "line": 37
+    },
+    {
+      "location": "One trait, after the code",
+      "cue": "The note on the warning has its own short paragraph",
+      "impact": "The result is no longer buried under a remark about messages",
+      "repair": "No change needed",
+      "quote": "We silenced a general warning here. It says that the optional neural network is off, and lists",
+      "line": 111
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The routes that use or ignore covariates, the simulated effect and the warning against testing climate in a table filled once keep their limits.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Rewritten passages keep every number and condition. The code agrees that covariates without row names are taken in the order of the trait table. The executed blocks, the range-size and plumage table and the internet helpers were not rerun.",
+  "references_gate": "pass",
+  "references_gate_reason": "The citations (Delhey et al. 2019; Tobias et al. 2022) are unchanged. An earlier assessment resolved both DOIs; this one did not look them up again.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the naturalness protocol, the rewritten passages and the earlier score with its reasons were seen before scoring; no scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}

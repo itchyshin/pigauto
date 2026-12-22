@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "09118dc153d7cc70cbd5a66525e3ff0890891b6b6addb00cb7453f4d750994b3",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), a review agent that did not write or rewrite the page and made no edits to it",
+  "method": "The whole page was read once in its current form. Every rewritten passage was compared with the committed version (git diff), and a script confirmed that no number, link, inline code or code block was lost. The rewritten claims were compared with the validation page and the timing table on the large-tree page. No page was rendered and no R example was rerun for this assessment. The score was set after this reading; the earlier score and its reasons had been seen.",
+  "genre": "Package vignette: overview and page chooser with one worked example",
+  "coverage": "Whole page, current version: prose, headings, tables and captions; code read but not style-scored",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "The worked example is direct and puts a caution beside each good number. The rewritten text drops a sentence that only described the picture, and the sentence on seconds and minutes reads the timing table for the reader. The second half is still mostly tables, a glossary and matched bold-lead lists, which are useful but uniform, so the score does not move.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read, but by one reader on an editorial scale who had seen the earlier score. The voice model rests on one full tutorial and fragments, with no package documentation by him to compare with, and only he can confirm the voice.",
+  "examples": [
+    {
+      "location": "Opening paragraph",
+      "cue": "Starts from the reader's problem, then a question",
+      "impact": "Gives the reader a reason to go on",
+      "repair": "No change needed",
+      "quote": "does pigauto do with such gaps instead? We show this with two values that we hid in a table of 300",
+      "line": 16
+    },
+    {
+      "location": "Time and memory, after the table",
+      "cue": "The table is read in everyday units before the warning",
+      "impact": "The reader gets the scale without studying each cell",
+      "repair": "No change needed",
+      "quote": "In these runs 1,000 species took seconds and 10,000 took minutes. Memory grows with the square of",
+      "line": 330
+    },
+    {
+      "location": "pigauto or another package?",
+      "cue": "Three bold-lead bullets in one pattern",
+      "impact": "Fair to the other packages, but the matched shapes read as a feature sheet",
+      "repair": "Optional: turn the bullets into a short paragraph",
+      "quote": "What the others do better:",
+      "line": 363
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "The rewritten regression paragraph keeps the experimental label, the restriction to continuous traits with one row per species, and the point that no setting had gaps in the response alone. The simulations were not rerun.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Rewritten passages keep every number and condition. The five failed and three imprecise settings match the validation page. The added sentence agrees with the table above it (3 to 8 s for 1,000 species, 170 to 389 s for 10,000), and that table matches the one on the large-tree page. The feature table for other packages was not rechecked.",
+  "references_gate": "unknown",
+  "references_gate_reason": "An earlier assessment matched the DOI of the mice paper to its record. The features attributed to Rphylopars, BACE and mice were not checked against their documents in this assessment.",
+  "date": "2026-12-22",
+  "calibration_status": "The voice model, the naturalness protocol, the rewritten passages and the earlier score with its reasons were seen before scoring; no scored control texts were opened.",
+  "interpretation": "perceived_style_not_authorship"
+}
