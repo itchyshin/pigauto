@@ -17,9 +17,9 @@ two or more numeric traits and the default settings, it does **not**. There
 are two ways to get such a variable used, and you can check on hidden values
 whether it helped.
 
-*For tables with one row per species. Version: development build 0.12.0.9000
-([how to install it](getting-started.html#install-from-github)). Time: about a
-minute to run everything. No extra download.*
+*For tables with one row per species. You need the development build, 0.12.0.9000
+([how to install it](getting-started.html#install-from-github)). Everything runs in
+about a minute, with no extra download.*
 
 If you have several rows per species, read
 [repeated measurements](repeated-measurements.html) instead.
@@ -36,7 +36,7 @@ can match them to the traits. Spell the names exactly as in the trait table, und
 included. Numbers are standardised for you, and text or
 factor columns are turned into 0/1 columns.
 
-Whether they are used depends on what else is in the trait table. We ran each
+Will they be used? That depends on what else is in the trait table. We ran each
 combination with and without a covariate, using the default settings, and compared
 the predictions.
 
@@ -88,7 +88,7 @@ rmse <- function(result) {
 
 ## One trait: use `covariates`
 
-With a single numeric trait, supply the covariate table and it is used. pigauto
+With a single numeric trait, we supply the covariate table and pigauto uses it. It
 fits a regression on the covariates and lets relatives share what the regression
 leaves over.
 
@@ -111,7 +111,7 @@ whose width is uncertain with so few measured values (we do not use them on this
 
 ## Several traits: the covariates are ignored
 
-Now add a second trait, body mass, with some gaps of its own.
+Now we add a second trait, body mass, with some gaps of its own.
 
 ```{r two-traits}
 set.seed(2)
@@ -126,7 +126,7 @@ two_with <- suppressWarnings(
 identical(completed_data(two_without), completed_data(two_with))
 ```
 
-`TRUE` means that the two completed tables are the same, to the last digit, so the
+The two completed tables are the same to the last digit (`TRUE`), so the
 temperature made no difference. If you do not silence the warnings, one of them
 begins like this:
 
@@ -159,7 +159,7 @@ ours were drawn at random. For your data the order may differ, so try both.
 
 ### A habitat with three or more classes
 
-Note that the second way does not work for every variable: an unordered category with three or more classes
+The second way does not work for every variable. An unordered category with three or more classes
 does **not** inform the numeric traits beside it. In our test, adding a habitat with
 three classes as a factor left every prediction of the numeric trait unchanged. Turn it into 0/1 columns first,
 one fewer than the number of classes. For lifestyle in the bundled birds:
@@ -246,8 +246,8 @@ be much weaker, as in the next example.
 
 ## When it will not help
 
-Real birds tell another story. Lifestyle (e.g., aerial, aquatic or terrestrial) is
-known for all 300 bundled birds, and one might expect it to help to predict the length
+What happens with real birds? Lifestyle (e.g., aerial, aquatic or terrestrial) is
+known for all 300 bundled birds, and we might expect it to help to predict the length
 of the tarsus (the lower leg), because long-legged waders come to mind. We hide 90 values ten times, and
 measure the error on the log scale.
 
@@ -374,15 +374,15 @@ climate[c("bio1_median", "bio12_median", "n_extracted")]
 Here `bio1` is the mean annual temperature and `bio12` the annual rainfall. Before
 you use either table, check four things.
 
-- **Missing rows.** A species without usable records gets `NA`, and one `NA` stops the
-  fit. Drop that species from both tables, or add the variable as a trait column.
-- **Names.** The row names are the names you sent. If your trait table and tree use
-  underscores, change them: `rownames(climate) <- gsub(" ", "_", rownames(climate))`.
-- **Too many columns.** Many of the 19 are strongly correlated, so choose the few that
-  make biological sense. Leave out `species` and the counts of records, which are not
-  predictors.
-- **What the numbers mean.** GBIF records show where people looked, as well as where
-  the species lives. Look at `n_occurrences`, and plot a few species you know.
+1. A species without usable records gets `NA`, and one `NA` stops the fit. Drop that
+   species from both tables, or add the variable as a trait column.
+2. The row names are the names you sent. If your trait table and tree use
+   underscores, change them: `rownames(climate) <- gsub(" ", "_", rownames(climate))`.
+3. Many of the 19 variables are strongly correlated, so choose the few that make
+   biological sense (leave out `species` and the counts of records, which are not
+   predictors).
+4. GBIF records show where people looked, as well as where the species lives. Look at
+   `n_occurrences`, and plot a few species you know.
 
 ## Use your own data
 

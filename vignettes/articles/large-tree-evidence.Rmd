@@ -12,8 +12,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 Sparse Joint is the experimental engine for very large trees. How good are its predictions,
-and can you trust its intervals? This page has all the test results, so that you can find the one closest
-to your own data.
+and can you trust its intervals? It depends on your data and on where the gaps are, so we give all the
+test results here, and you can find the one closest to your own data.
 
 *For readers of [Large trees](large-tree-imputation.html) who want the evidence. Version: Sparse Joint
 exists only in the preview builds (0.11.2.9001). Time: ten minutes to read. There is nothing to run.*
@@ -90,8 +90,9 @@ not be enough. Here a continuous trait (lambda 0.8) and a binary trait had diffe
 compared the usual model, in which the traits share one lambda, with `covariance = "separate"`,
 which gives each trait its own. Both were fitted by repeated random sampling. Each run of the
 sampler is called a *chain*: its first steps (the *warm-up*) are thrown away and the rest are
-kept, and the *chain checks* ask whether the chains agree and are long enough. We hid both traits
-for about 10% of the species, and another 25% of the remaining cells at random, in 200 trees of
+kept, and the *chain checks* ask whether the chains agree and are long enough.
+
+We hid both traits for about 10% of the species, and another 25% of the remaining cells at random, in 200 trees of
 1,000 species and 20 trees of 10,000.
 The table shows the coverage of the 95% interval for the continuous trait.
 
@@ -178,8 +179,8 @@ table, check that enough species have been measured for each pair of traits.
 
 ## How long does it take?
 
-These are point fits with one continuous and one binary trait on a Linux server.
-Each row is the mean of three runs, and the time is for the fit alone.
+About two seconds for 100,000 species with two traits. These are point fits with one continuous and one binary trait
+on a Linux server. Each row is the mean of three runs, and the time is for the fit alone.
 
 | Species | Gaps | Seconds | RMSE | Predictive SD | 95% width | Coverage | Brier |
 |---:|---|---:|---:|---:|---:|---:|---:|
@@ -214,7 +215,7 @@ yet.
 
 ## Where to go next
 
-**Next:** [fill a large table](large-tree-imputation.html), with these limits in mind.
+Next, you can [fill a large table](large-tree-imputation.html), with these limits in mind.
 
 Or choose what you need:
 

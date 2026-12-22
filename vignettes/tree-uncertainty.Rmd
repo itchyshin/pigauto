@@ -41,16 +41,16 @@ orders, as the bundled trees do. It happened even without the optional neural ne
 
 ## The two steps
 
-The work has two steps, and it helps to keep them apart.
+The choice of tree can matter at both steps of the work.
 
 | Step | What you do | What the spread across trees tells you |
 |:--|:--|:--|
 | 1. Impute | Fill the gaps once on each tree, with `multi_impute_trees()` | How much a filled value depends on the tree |
 | 2. Analyse | Refit your model to each completed table, with the *same* tree that filled it | How much your estimate depends on the tree |
 
-In step 2, always use the tree that filled the table. Otherwise the filled values
-assume one history and the regression assumes another. pigauto records the tree
-behind each table in `mi$tree_index`.
+In step 2, always use the tree that filled the table (pigauto records it in
+`mi$tree_index`). Otherwise the filled values assume one history and the regression
+assumes another.
 
 Both spreads measure **sensitivity to the tree**. Neither is a standard error or a
 confidence interval, and pigauto does not pool results across trees (see
@@ -89,7 +89,8 @@ df$Mass[target_rows] <- NA_real_
 
 ### Predict them on every tree
 
-This makes one completed table per tree. To try it quickly, use `trees300[1:5]`.
+Filling on every tree gives one completed table per tree (to try it quickly, use
+`trees300[1:5]`).
 
 ```{r canonical-predict, eval = FALSE}
 mi <- multi_impute_trees(
@@ -99,18 +100,20 @@ mi <- multi_impute_trees(
 ```
 
 With `gnn = FALSE`, pigauto's optional neural network stays off, and each prediction comes
-from the tree and the other traits. Start with this setting, which needs no extra software.
+from the tree and the other traits (start here, because it needs no extra software).
 `share_gnn = FALSE` fits every tree separately (see
 [the options](#a-neural-network-on-each-tree)). With `m_per_tree = 1L`, each missing mass
 gets one fixed prediction per tree, so any difference in mass between tables comes from the
 trees. (Predicted categories can also change with the random seed.)
 
-R gives 50 or more warnings here, of two kinds. One says that `Migration`, another trait in the
-table, has very uneven classes. The other says "Small validation set", sometimes for
-`Mass`: few values were set aside to calibrate the conformal intervals (a kind of
-prediction interval), which we do not use here. Neither changes the predicted masses below.
+R gives 50 or more warnings here, of two kinds, and neither changes the predicted masses
+below. One says that `Migration`, another trait in the table, has very uneven classes. The
+other says "Small validation set", sometimes for `Mass`: few values were set aside to
+calibrate the conformal intervals (a kind of prediction interval), which we do not use here.
 
 ### Compare the predictions with the measurements
+
+How close did we get to the masses we hid?
 
 ```{r canonical-summarise, eval = FALSE}
 mass_by_tree <- sapply(mi$datasets, function(dat) dat$Mass[target_rows])
@@ -235,11 +238,11 @@ the branches) predicts. The 0.9 is only the starting value.
 
 The slopes ran from **0.354 to 0.362**, with a standard deviation of **0.002**. For
 comparison, the standard error of the slope on any one tree was 0.009 to 0.010 (add
-`print(summary(fit))` inside the function to see it). Our
-conclusion about scaling would be the same on any of these trees. Report such
-a result as a range, for example "the slope was between 0.354 and 0.362 across 50 trees".
+`print(summary(fit))` inside the function to see it). So our conclusion about scaling would
+be the same on any of these trees. Report such a result as a range (e.g., "the slope was
+between 0.354 and 0.362 across 50 trees").
 
-Look at the single values as well as the range. When we used pure Brownian motion
+The single values matter too, because one of them can go wrong. When we used pure Brownian motion
 (`ape::corBrownian(phy = same_tree, form = ~species)`) in place of `corPagel()`, 49 slopes
 lay between 0.32 and 0.36, but one was -0.15. In that tree, two *Eumyias* flycatchers sit on
 branches of almost zero length, and Brownian motion then expects them to be nearly
@@ -277,8 +280,8 @@ first covers the missing values only and the second the choice of tree only.
 
 ## Use your own trees and data
 
-Supply a list of trees (class `multiPhylo` or a plain list of `phylo` objects) and at least
-two of them. Then change four things in the code above.
+You need a list of at least two trees (class `multiPhylo` or a plain list of `phylo`
+objects). Then change four things in the code above.
 
 1. Load your table and trees in place of `avonet300` and `trees300`.
 2. Move your species column into the row names. The row order does not matter.

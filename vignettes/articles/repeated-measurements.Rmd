@@ -12,14 +12,14 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 You measured each species several times, under different conditions, and some
-measurements are missing. How should you fill them? We fill such a table in
+measurements are missing. How should you fill them? We try
 three ways, compare them on values we hid, and show when pigauto adds something to
 an ordinary mixed model.
 
-*For tables with several rows per species. Version: development build 0.12.0.9000
+*For tables with several rows per species. You need the development build, 0.12.0.9000
 ([how to install it](getting-started.html#install-from-github)), and the `lme4`
-package. Time: about a minute. The neural network section is optional and needs one more
-download.*
+package. The code runs in about a minute. The neural network section is optional and
+needs one more download.*
 
 All measurements on this page are **simulated**. The species names and the tree
 are those of real birds, but no bird was heated.
@@ -68,6 +68,8 @@ rmse <- function(predicted) sqrt(mean((predicted - hidden_values)^2))
 
 ## What the default does: one value per species
 
+First, we run the default and give it the temperatures.
+
 ```{r default}
 default <- impute(traits, tree300, species_col = "species",
                   covariates = temperature, seed = 1, verbose = FALSE)
@@ -81,8 +83,7 @@ data.frame(temperature = temperature$acclim_temp, measured = traits$CTmax,
 Every gap in this species gets the same value, `r sprintf("%.1f", filled[warbler[2]])` °C.
 (In the first gap, `hidden` is also `NA`, because the value is missing in the data themselves.) The
 default averages the rows of a species, and their temperatures, and predicts one value
-for the whole species. It cannot tell a measurement at 15 °C from one at 33 °C, even
-though we gave it the temperatures. The warning says that the optional neural network
+for the whole species. It cannot tell a measurement at 15 °C from one at 33 °C. The warning says that the optional neural network
 is off.
 
 This is fine if you want a species average, but not if the rows differ for a reason you
@@ -91,11 +92,13 @@ know. Over the 100 hidden values, the error is
 
 ### No standard errors for repeated rows
 
+How many rows have a standard error?
+
 ```{r no-se}
 sum(!is.na(default$prediction$se))
 ```
 
-None of the rows has a standard error. A species average says nothing about how much single
+None of them. A species average says nothing about how much single
 measurements scatter around it, so since version 0.12.0 pigauto returns `NA` and does not guess.
 
 You still get a prediction interval. pigauto logs traits that are always positive, as here,
@@ -126,15 +129,15 @@ which condition matters, you can stop here, because the mixed model is the bette
 
 ## Species with no measurements at all
 
-The mixed model knows nothing about relatives. For a species it has never seen, it
-can only use the average level of all species. Here the tree can help, and the two methods
+The mixed model does not use the tree, so for a species it has never seen, it can only
+use the average level of all species. Here the tree can help, and the two methods
 work well together.
 
-1. Take the effect of temperature out of every measurement, using the slope from the
+1. We take the effect of temperature out of every measurement, using the slope from the
    mixed model. Each value is then what we expect at 20 °C (a reference temperature that
    we chose).
-2. Let pigauto fill the species values at 20 °C, using the tree.
-3. Put the effect of temperature back.
+2. pigauto fills the species values at 20 °C, using the tree.
+3. We put the effect of temperature back.
 
 ```{r combine}
 shift <- slope * (temperature$acclim_temp - 20)
@@ -148,8 +151,8 @@ c(mixed_model = rmse(from_mixed[hidden]), combined = rmse(combined[hidden]))
 ```
 
 For these scattered gaps the two are close. To see the difference, we compare the
-methods in both situations: 100 scattered values, or every value of 30 species. We
-repeat each ten times.
+methods in both situations: 100 scattered values, or every value of 30 species,
+ten times each.
 
 ```{r repeat-check}
 measured_rows <- which(!is.na(ctmax_sim$CTmax))
@@ -253,8 +256,8 @@ In an earlier run on a Mac's graphics processor, one fit was slightly worse than
 (4.05 °C). A fixed seed helps you to repeat a run, but the result can still change with the device
 and the number of threads.
 
-We therefore recommend that you do not judge the network from one fit, but run several
-seeds and compare them on the same hidden rows.
+So do not judge the network from one fit. We recommend several seeds, compared on the
+same hidden rows.
 
 ## Compare the methods for one species
 
@@ -344,7 +347,7 @@ check_pigauto(my_traits, my_tree, species_col = "species")
 colSums(is.na(my_rows))
 ```
 
-Then ask which gaps you have.
+Which gaps do you have?
 
 | Your gaps | Start with |
 |---|---|

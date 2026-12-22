@@ -123,8 +123,8 @@ varied more than the rest of the tree** ([see the numbers](#how-well-does-it-wor
 
 ## Which build do you need?
 
-There are two preview builds, and both call themselves version 0.11.2.9001, so we ask the installed
-copy which engines it knows:
+The version number cannot tell you which preview build you have, because both call themselves
+0.11.2.9001. We therefore ask the installed copy which engines it knows:
 
 ```r
 engines <- eval(formals(pigauto::impute)$engine)
@@ -143,7 +143,7 @@ every example (the prerelease runs all except
 [letting pigauto choose the engine](#automatic-engine)). We ran the examples on both and got the
 same results.
 
-A preview build replaces the pigauto that you have, so to go back we install the regular package
+A preview build replaces the pigauto that you have. To go back, we install the regular package
 again (restart R before loading pigauto each time you switch). Both preview builds are source
 packages, so you also need the C++ build tools for your operating system.
 
@@ -479,8 +479,8 @@ will be far too narrow. Classic, tested on 500 species with intervals from its m
 no better (62.5%, against 63.8% for Sparse Joint at that size).
 
 A second model, which gives each trait its own phylogenetic signal, helped a little for ordinary
-missing clades (from 92.7% to 94.8% with 1,000 species). It is not a cure, however: in a separate
-test with an unusual clade of this kind, coverage of the usual model was 62.4%.
+missing clades (from 92.7% to 94.8% with 1,000 species). However, it does not solve the problem of an
+unusual clade (in a separate test with a clade of this kind, coverage of the usual model was 62.4%).
 
 We therefore suggest hiding whole groups of your own species, in the pattern of your real gaps, and
 counting how many the intervals hold. Scattered gaps are easier, and will make any method look
@@ -499,8 +499,8 @@ All the tables are in [how well Sparse Joint did](large-tree-evidence.html):
 
 *Works with either preview build.*
 
-Here one trait is continuous and one is binary, and we hide both for one species in ten. We start
-with 1,000 species, and save the result to avoid fitting it again.
+In our first table both traits were continuous. Now one is continuous and one is binary, and we hide
+both for one species in ten. We start with 1,000 species, and save the result to avoid fitting it again.
 
 ```{r large-table, eval=FALSE}
 set.seed(51001)
@@ -838,7 +838,7 @@ It is wise to note the time and memory on a smaller tree before scaling up.
 
 ## Where to go next
 
-**Next:** [check your own predictions](check-accuracy.html), with gaps like yours.
+Next, we recommend [checking your own predictions](check-accuracy.html), with gaps like yours.
 
 Or choose what you need:
 

@@ -12,9 +12,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 You have a table of species traits with gaps in it, and a tree of the same species. You could
-leave out the incomplete species, but you would then lose the traits you did measure on them. This
-page shows what pigauto does with such gaps instead, using two values that we hid in a table of 300
-birds, and then helps you choose a version to install and a page to read next.
+leave out the incomplete species, but you would then lose the traits you did measure on them. What
+does pigauto do with such gaps instead? We show this with two values that we hid in a table of 300
+birds, and then help you choose a version to install and a page to read next.
 
 *For anyone new to pigauto. Any version from 0.11.1 runs the example. Ten minutes to read,
 a few seconds to run.*
@@ -225,8 +225,8 @@ groups of relatives were missing
 
 The diet class has no interval. You get a probability for each class instead, here
 `r round(100 * max(diet_prob))`% for `r tolower(diet_hat)`, so the prediction was right without
-being certain. Two good predictions do not show that pigauto is accurate, and to judge that you need
-many hidden values ([check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)).
+being certain. Two good predictions do not show that pigauto is accurate. For that you need many
+hidden values ([check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)).
 
 <details>
 <summary>R code for this example</summary>
@@ -267,12 +267,12 @@ default**, and you do not need it to start.
 | fill a table with thousands of species | [Large trees](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html) | `impute()` |
 
 If you only want a table, a map or a plot, one filled table is enough. A regression needs
-more care, as the next section explains.
+more care, because one that takes filled values as measured is too sure of itself, whichever
+column has the gaps.
 
 ## Are the gaps in your response, a predictor or both? {#where-are-the-gaps}
 
-If you plan a regression, what to do depends on which column has the gaps (although a regression that
-takes filled values as measured is too sure of itself wherever they are).
+If you plan a regression, what to do depends on which column has the gaps.
 
 | Gaps are in... | What to think about first |
 |:--|:--|
@@ -311,10 +311,10 @@ pak::pak("itchyshin/pigauto@v0.12.0")  # GitHub release
 pak::pak("itchyshin/pigauto")          # development version
 ```
 
-**For these tutorials, take the development version.** In older versions a yes/no trait
-stored as 0/1 and declared `"binary"` came back as 1/2 or stopped with an error, and
-`multi_impute_trees()` could give values to the wrong species. The
-[changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list.
+In older versions a yes/no trait stored as 0/1 and declared `"binary"` came back as 1/2 or
+stopped with an error, and `multi_impute_trees()` could give values to the wrong species (the
+[changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list). So
+**for these tutorials, take the development version**.
 
 ## How long will it take, and how much memory? {#time-and-memory}
 

@@ -17,9 +17,9 @@ values for you, but its first answer is not the best list to take into the field
 show why, and make a better list of ten birds.
 
 *For planning fieldwork, museum visits or a literature search, with one row per
-species. Version: development build 0.12.0.9000
-([how to install it](getting-started.html#install-from-github)). Time: under a
-minute. No extra download.*
+species. You need the development build, 0.12.0.9000
+([how to install it](getting-started.html#install-from-github)). The code runs in under
+a minute, with no extra download.*
 
 ## A table where whole groups are missing
 
@@ -66,8 +66,8 @@ tells us about all of them. The score does not depend on the value you will find
 genus <- function(x) sub("_.*", "", x)
 ```
 
-Now look at the names: all ten are hummingbirds. Each one is a good choice by itself, but once
-you have measured the first, the second tells you much less. The list ranks each
+All ten are hummingbirds! Each one is a good choice by itself, but once you have
+measured the first, the second tells you much less. The list ranks each
 bird as if it were the only one you will measure.
 
 ## Pick one, fill it in, and ask again
@@ -91,7 +91,7 @@ picks
 
 The first pick is the same bird. After that the plan moves around the tree, and
 the ten birds belong to `r length(unique(genus(picks)))` genera, from a hummingbird to a
-New Zealand pigeon. (We hid the repeated warnings here. They say that few values were set
+New Zealand pigeon. (The warnings we hid say that few values were set
 aside for the intervals, which we do not use.)
 
 ```{r picks-figure, echo=FALSE, fig.width=8, fig.height=3.4, out.width="100%", fig.alt=picks_alt}
@@ -230,6 +230,8 @@ If you ask for only ten rows and then filter, you may lose the birds you wanted.
 
 ## Use your own data
 
+Here is the same loop for one numeric trait in your table.
+
 ```{r own-data, eval=FALSE, purl=FALSE}
 my_traits <- read_traits("traits.csv", species_col = "species")
 my_tree <- read_tree("tree.nwk")
@@ -249,8 +251,7 @@ my_picks
 
 If a pick is impossible (e.g., it is protected, extinct, or lives where you cannot
 go), leave it out by hand and take the next one: raise `top_n` and choose the first
-bird you can reach. When real measurements come in, enter them and run the loop again
-from there.
+bird you can reach. When real measurements come in, enter them and run the loop again.
 
 This considers only species that have a row in your table, because the code first cuts the
 tree to those species. Without that step, pigauto also suggests species that are in the tree but

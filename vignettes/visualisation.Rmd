@@ -151,11 +151,10 @@ plot(result$prediction, type = "intervals", trait = "Wing_mm",
 
 [Open the full-size wing-length interval plot](visualisation_files/figure-html/wing-intervals-1.png).
 
-The birds are sorted from the shortest to the longest predicted wing, in
-millimetres. The line is the prediction, the shaded band is its interval, and the
-small separate dots are the hidden measurements. The line only shows the order:
-two birds next to each other on it need not be relatives. Here `r sum(wing_inside)` of the
-`r length(wing_inside)` hidden wing lengths fall inside the band.
+Here `r sum(wing_inside)` of the `r length(wing_inside)` hidden wing lengths (the small
+separate dots) fall inside the band. The line is the prediction, and the shaded band is
+its interval. The birds are sorted from the shortest to the longest predicted wing, in
+millimetres, so two birds next to each other on the line need not be relatives.
 
 `plot()` matches `data` to the predictions by row name (new in version 0.12.0.9000;
 earlier versions matched by row position).
@@ -165,8 +164,8 @@ set and uses the size of those errors as the width of the interval. The band is 
 long wings because the errors were measured on a log scale.
 
 `plot(result$prediction, trait = "Wing_mm", data = hidden_wing)` without `type` compares the hidden
-values with their predictions. Supply only hidden values: a value that pigauto was given comes back
-unchanged, so it always looks like a perfect prediction. Without `data`, the plot only ranks the predictions.
+values with their predictions. Supply only hidden values, because a value that pigauto was given
+comes back unchanged and always looks like a perfect prediction. Without `data`, the plot only ranks the predictions.
 See [the help page for `plot()`](../reference/plot.pigauto_pred.html) for all
 three plot types.
 
@@ -266,8 +265,8 @@ To see how often the intervals hold for gaps like yours, follow
 
 ## Look at the class probabilities
 
-A predicted class is a label without an interval. The probability behind the
-label tells you how sure the model was. `plot(result$prediction,
+Body mass came with an interval, but a predicted class is only a label. The
+probability behind it tells you how sure the model was. `plot(result$prediction,
 type = "probabilities")` draws these probabilities for all birds, but a table is easier
 to read for a few filled ones.
 

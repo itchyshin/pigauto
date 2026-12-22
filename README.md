@@ -84,9 +84,9 @@ c(result$prediction$conformal_lower[bird, "Mass"],
 ```
 
 pigauto predicts 284 g for a bird that weighs 301 g, using its wing, beak and leg
-lengths and the masses of its relatives. The interval is far less reassuring than
-the point (it runs from 50 g to about 1.6 kg), so one close prediction tells us
-little about accuracy.
+lengths and the masses of its relatives. Is it always this close? One bird tells us
+little, and the interval is far less reassuring than the point (it runs from 50 g to
+about 1.6 kg).
 
 To judge accuracy we need many hidden values. `impute()` already sets aside some
 measured values while it fits, and then predicts them:
@@ -280,19 +280,21 @@ species, and they are left out when traits are modelled together. See
   so use `result$prediction$probabilities` for those traits. For ordered
   states `se` can be a placeholder 0, so use the prediction limits instead.
 
-**How far can you trust the 95%?** The limits are *conformal* (i.e., their
-width comes from the errors pigauto made on known values it had hidden), so those
-errors must represent errors at the predicted cells (the *exchangeability*
-condition). Gaps that fill a whole clade can break this condition. pigauto also
-uses the same hidden values to choose between prediction methods, which weakens the usual
-guarantee. Across 82 simulated prediction scenarios, the limits held 91% to 92%
-of the hidden values on average, depending on the trait type. The lowest
-value was 69.5%, for one trait in a scenario with 100 species, whole groups
-missing and the strongest phylogenetic signal
+### How far can you trust the 95%?
+
+Not all the way. Across 82 simulated prediction scenarios, the limits held 91% to
+92% of the hidden values on average, depending on the trait type. The lowest was 69.5%,
+for one trait in a scenario with 100 species, whole groups missing and the strongest
+phylogenetic signal
 ([prediction-interval results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results)).
-pigauto warns you when a trait has fewer than 19 hidden values to set the limits
-from, because 95% is then out of reach. To check your own data, hide whole
-species or clades with `cross_validate()`.
+
+The limits are *conformal* (i.e., their width comes from the errors pigauto made on
+known values it had hidden), so those errors must represent errors at the predicted
+cells (the *exchangeability* condition). Gaps that fill a whole clade can break this
+condition. pigauto also uses the same hidden values to choose between prediction
+methods, which weakens the usual guarantee. It warns you when a trait has fewer than 19
+hidden values to set the limits from, because 95% is then out of reach. To check your
+own data, hide whole species or clades with `cross_validate()`.
 
 ## Which function should I use?
 
@@ -340,11 +342,11 @@ intervals contained the true slope in at most 17% of data sets.
 `with_imputations()` refuses both kinds. Setting `n_imputations` in `impute()`
 does not help either, because you still get one table.
 
-This is the part of pigauto that needs the most care. When we tested regression
-slopes in eight simulated settings, none met our criteria (five failed and three
-were too imprecise to judge; see the
+When we tested regression slopes in eight simulated settings, none met our criteria
+(five failed and three were too imprecise to judge; see the
 [inference results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)).
-Treat a pooled estimate as exploratory, and check that the sampler converged
+This part of pigauto needs the most care. Treat a pooled estimate as exploratory, and
+check that the sampler converged
 (`mi$posterior$converged`, where `mi` is what `multi_impute()` returns). Your
 regression must also suit the imputation. For example, a trait that was logged
 for imputation should enter the regression as its log. See
@@ -366,11 +368,13 @@ instead of using Rubin's rules.
 4. Intervals are set from the errors on the hidden values. The gaps in your table
    are then filled using all your data.
 
-**Should you turn on the neural network?** Usually not at first. With
-`gnn = TRUE`, a graph neural network makes a second prediction for each gap. The
-hidden values then set its weight (the *gate*) for each trait, and the weight can
-be zero. The network is off by default. With one row per species it made
-predictions worse in all ten simulated and bird settings we compared, by about 1% to 23%
+### Should you turn on the neural network?
+
+Usually not at first. With `gnn = TRUE`, a graph neural network makes a second
+prediction for each gap, and the hidden values then set its weight (the *gate*) for
+each trait (the weight can be zero). The network is off by default because, with one
+row per species, it made predictions worse in all ten simulated and bird settings we
+compared, by about 1% to 23%
 ([one row per species](https://itchyshin.github.io/pigauto/articles/validation-results.html#gnn-one-row-per-species)).
 In our bird example it was also worse, in all five sets of 60 hidden masses
 ([comparison with and without the network](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#compare-the-baseline-with-the-gnn)),
@@ -385,7 +389,7 @@ To try it, run `torch::install_torch()` once, then compare both options on the
 same hidden values. You do not need this step for the default model.
 
 The page [How it works](https://itchyshin.github.io/pigauto/articles/how-it-works.html)
-gives the equations.
+gives the equations for the phylogenetic model and the network.
 
 ## Advanced controls
 

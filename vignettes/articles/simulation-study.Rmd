@@ -39,9 +39,8 @@ cat("> **The result tables are not shown.** They are built from result files in 
 ```
 
 You have a table of species by traits, and some cells are empty. Which method should fill them? We
-simulated data where we knew the true values, hid some of them, and compared four approaches. This
-page shows which one predicted best, whose 95% intervals could be trusted, and when each one failed.
-There is no code to run.
+simulated data where we knew the true values, hid some of them, and compared four approaches. The
+best one depended on how strongly close relatives resembled each other. There is no code to run.
 
 > **This is a record of a finished study.** We ran it in September 2026 with an earlier pigauto. Its
 > defaults have changed since then (see [what has changed](#what-changed)), so do not read these
@@ -50,15 +49,16 @@ There is no code to run.
 
 ## The short answer
 
-- No method won everywhere. The winner depended on *phylogenetic signal*, that is, how strongly
-  close relatives resemble each other. We measure it with Pagel's lambda, from 0 (relatives are no
-  more alike than any two species) to 1 (as alike as Brownian motion along the tree predicts).
-- For continuous traits with strong signal, pigauto without its neural network predicted best.
-- For continuous traits with weak signal, methods that estimated lambda from the data did better
-  than methods that assumed lambda = 1.
-- For discrete traits, BACE was ahead when signal was weak and behind when it was strong.
-- When whole clades were unsampled, pigauto's 95% intervals covered fewer of the hidden values
-  than they should.
+No method won everywhere. The winner depended on *phylogenetic signal*, that is, how strongly
+close relatives resemble each other. We measure it with Pagel's lambda, from 0 (relatives are no
+more alike than any two species) to 1 (as alike as Brownian motion along the tree predicts).
+
+For continuous traits with strong signal, pigauto without its neural network predicted best. When
+their signal was weak, methods that estimated lambda from the data did better than methods that assumed
+lambda = 1. For discrete traits, BACE was ahead when signal was weak and behind when it was strong.
+
+What about the 95% intervals? When whole clades were unsampled, pigauto's covered fewer of the
+hidden values than they should.
 
 ## What we compared
 
@@ -158,10 +158,10 @@ if (nrow(core)) wide(core, c("lambda", "n"), c("Lambda", "Species"),
 With strong signal (lambda = 1), pigauto with the GNN off was the most accurate. At 1000 species
 its error was 0.379, against 0.464 for the better frequentist model and 0.647 for BACE.
 
-With weak signal (lambda = 0.3), what mattered was estimating lambda. The frequentist stack with
-lambda estimated was clearly better than the floor at every sample size, and BACE was at 300 and 1000
-species. The methods that fixed lambda at 1, including pigauto at that time, did about as well as
-filling in the mean, or worse. They borrowed too much from relatives that had little to say.
+At lambda = 0.3 (weak signal) the relatives had little to say, so what mattered was estimating lambda.
+The frequentist stack with lambda estimated was clearly better than the floor at every sample size, and
+BACE was at 300 and 1000 species. The methods that fixed lambda at 1 (including pigauto at that time)
+borrowed too much from relatives, and did about as well as filling in the mean, or worse.
 
 For the frequentist stack, switching from the default to `model = "lambda"` cut the error by about
 0.24 at lambda = 0.3 and 0.18 at lambda = 0.7. If you use Rphylopars, do not leave the default in
@@ -182,7 +182,7 @@ if (nrow(cored)) wide(cored, c("lambda", "n"), c("Lambda", "Species"),
   "Accuracy on hidden cells in the core set, averaged over the binary, ordinal and three-level traits. Higher is better.")
 ```
 
-With weak signal BACE led: at lambda = 0.3 it was 11 to 17 percentage points ahead of the
+BACE led when signal was weak. At lambda = 0.3 it was 11 to 17 percentage points ahead of the
 frequentist stack and 8 to 12 ahead of pigauto with the GNN off, while every other method was at
 or below the floor.
 
@@ -241,8 +241,9 @@ imputed data, see [which imputations you can pool](multiple-imputation.html#choo
 
 ## Do the results hold in other conditions? {#the-factorial}
 
-The further conditions swap Brownian motion for an Ornstein-Uhlenbeck process (traits are pulled back
-towards an optimum) and change how the gaps arise. They use lambda 0.3 and 1, and 100 and 1000
+So far the traits evolved by Brownian motion and the gaps were completely at random. The further
+conditions swap Brownian motion for an Ornstein-Uhlenbeck process (traits are pulled back towards an
+optimum) and change how the gaps arise. They use lambda 0.3 and 1, and 100 and 1000
 species.
 
 ### A different evolutionary model

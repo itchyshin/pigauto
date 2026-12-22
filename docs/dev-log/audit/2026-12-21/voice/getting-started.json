@@ -1,60 +1,52 @@
 {
- "assessment_performed": true,
- "draft_version": "2026-12-22",
- "requested_mode": "shinichi-writing",
- "assessor_type": "independent_ai",
- "reviewer": "Claude (claude-opus-5-6), workflow subagent; did not draft or voice-edit the page (one factual clause was restored in pkgdown/index.md only)",
- "style_status": "known",
- "date": "2026-12-22",
- "evidence_none_reason": null,
- "interpretation": "perceived_style_not_authorship",
- "calibration_status": "Read VOICE.md, the shinichi-writing, shinichi-compose (part) and provisional shinichi-tutorial guides, which quote his papers. No blinded controls were used and no human calibration exists for tutorials.",
- "method": "Read the whole file and its git diff against HEAD; ran voice_check.py and slop_check.py --science as prompts only; compared with the tutorial guide; judged the prose as a whole. Code, figure code and badges were not rated.",
- "score": 3,
- "genre": "Beginner tutorial vignette",
- "coverage": "Whole file, with rendered inline values. Figure code was not rated.",
- "confidence": "medium",
- "confidence_reason": "Short and fully read, but the vignette form is unmeasured in his guide.",
- "score_reason": "One bird carries the whole lesson, the poor prediction is explained by its relatives, and the interval is read in words a biologist can picture. Some clipped sentences and command lists remain.",
- "examples": [
-  {
-   "quote": "more than \"neither a wren nor an ostrich\". Other traits can narrow this down.",
-   "location": "Read the prediction interval",
-   "cue": "Concrete picture of what the interval means",
-   "impact": "Memorable and specific; the most author-like line on the page",
-   "repair": "no change needed",
-   "line": 158
-  },
-  {
-   "quote": "times the measured one. The reason is biological: the tinamou's two closest",
-   "location": "Fill the missing value",
-   "cue": "Colon reveal before the explanation",
-   "impact": "Slight drum roll before a good explanation",
-   "repair": "Write: This is because the tinamou's two closest relatives in this table are ...",
-   "line": 100
-  },
-  {
-   "quote": "One number hides how unsure the prediction is, so we also ask for a 95%",
-   "location": "Read the prediction interval",
-   "cue": "Aphoristic opener",
-   "impact": "A little slogan-like",
-   "repair": "A single predicted mass does not show how uncertain it is, so we also ask for a 95%",
-   "line": 111
-  },
-  {
-   "quote": "trait. pigauto fills only the rows you supply.",
-   "location": "Use your own data, last bullet",
-   "cue": "Bold label, command, short rule in every bullet",
-   "impact": "Uniform list rhythm",
-   "repair": "Turn the three cases into two linked sentences, each with its reason",
-   "line": 221
-  }
- ],
- "science_gate": "pass",
- "science_gate_reason": "The mechanism (relatives, signal), the conformal interval and its condition, and the warning about regression are right and limited.",
- "facts_gate": "unknown",
- "facts_gate_reason": "Rendered the page: 924 g against 300.7 g (3.1 times), 144 to 5,928 g, and the measured mass inside. The two closest relatives and their masses were confirmed from the tree and data, and 91% to 92% and 81.5% from validation-results.Rmd. Not checked: what version 0.11.1 prints, the build-tool advice, and the file-reading code.",
- "references_gate": "not_applicable",
- "references_gate_reason": "No literature is cited. Internal pages and anchors exist in the source; the check-accuracy page is not yet on the live site.",
- "draft_sha256": "2d3712b59712b2a0887548a44eafae76e8941529b5e81d3e501c175fdf275faa"
+  "assessment_performed": true,
+  "draft_sha256": "d5efc3491b9e4bde66a3f47f0a15d47cf6a382dea7d42a9fb6bed8629e17ef8b",
+  "draft_version": "2026-12-22b",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), independent of the writer and the reviser of this page",
+  "method": "Whole-page reading against a voice model built from his own tutorials and the general voice guide; sentence-by-sentence comparison of changes with the committed version; checks against package code and results; partial rerun of examples. The reviewer made small factual restorations where the facts reason says so.",
+  "genre": "Beginner tutorial vignette with executed R code",
+  "coverage": "Whole page, including tables, captions and collapsed sections; code read but not style-scored",
+  "score": 2,
+  "style_status": "scored",
+  "score_reason": "One concrete bird carries the page. Questions are real steps, each chunk has a plain lead-in, the error is explained from two named relatives, and the wide interval gets a short memorable reading. Only the list of further pages feels standard. Sounds like him as a tutorial writer: mostly (the moves are his, but only he can confirm the voice).",
+  "confidence": "medium",
+  "confidence_reason": "One reader and an editorial scale. The voice model rests on one full tutorial and fragments, and it has no package documentation by him to compare with.",
+  "examples": [
+    {
+      "location": "Read the prediction interval",
+      "cue": "Interval read through familiar birds",
+      "impact": "A wide interval becomes something a biologist can picture",
+      "repair": "No change needed",
+      "line": 158,
+      "quote": "more than \"neither a wren nor an ostrich\". Other traits can narrow this down."
+    },
+    {
+      "location": "Fill the missing value",
+      "cue": "Awkward result explained at once with a biological cause",
+      "impact": "Keeps a poor prediction in view and teaches from it",
+      "repair": "No change needed",
+      "line": 100,
+      "quote": "times the measured one. This is because the tinamou's two closest"
+    },
+    {
+      "location": "Where to go next",
+      "cue": "Standard closing list of links",
+      "impact": "Ordinary documentation ending with no conclusion of its own",
+      "repair": "Optional: leave, since a package site needs the links",
+      "line": 227,
+      "quote": "Or choose another page:"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within the changed text, limits, uncertainty and scope match the committed version and the package results, after any restoration named in the facts reason. The underlying simulations were not re-run.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "Every changed sentence was compared with the committed version; numbers, links and code are the same. The body-mass-only fit was rerun: the imputed mass is about 3.1 times the measured one and the interval contains it. The two closest relatives and their masses were confirmed from the bundled tree and table. Coverage figures match the validation page.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "The page cites no publications.",
+  "date": "2026-12-22",
+  "calibration_status": "Calibration set not opened. Voice model and voice guide were read first. Earlier scores were not consulted.",
+  "interpretation": "perceived_style_not_authorship"
 }

@@ -34,11 +34,11 @@ only that, because accuracy depends on your data.
 - Fill gaps in eight types of trait with one call: measurements, counts, yes/no traits,
   categories, ordered states, proportions, counts with many zeros, and compositions (parts
   that sum to 1). Measured values are kept (see [Trait types](mixed-types.html)).
-- Get a prediction interval for measurements, counts, ordered states and proportions. In 82
-  simulated settings the 95% intervals held 91% to 92% of the hidden values on average, but
-  only 81.5% with 100 species and whole groups missing. We did not score the intervals for
-  ordered states (see the
-  [interval results](validation-results.html#prediction-interval-results)).
+- Get a prediction interval for measurements, counts, ordered states and proportions. In
+  [our interval results](validation-results.html#prediction-interval-results) (82 simulated
+  settings), the 95% intervals held 91% to 92% of the hidden values on average, but only
+  81.5% with 100 species and whole groups missing. We did not score the intervals for
+  ordered states.
 - Get a probability for each class of a yes/no trait or a category.
 - Check the predictions on your own data by hiding single values, whole species or whole
   groups of relatives (the last two need version 0.12.0 or later; see
@@ -75,7 +75,7 @@ cause, because in four of the eight the regression failed even with no values mi
 ### A regression with one incomplete predictor and no tree
 
 When only one continuous predictor has gaps, `multi_impute_analysis()` can fill them without
-the tree. We cannot say how far to trust it, because one of our 24 test results failed and the
+the tree. How far can you trust it? We cannot say. One of our 24 test results failed and the
 other 23 were too imprecise to judge (the count includes 12 controls with no values missing).
 
 ### The neural network
@@ -94,9 +94,9 @@ Sparse Joint has filled simulated tables of 100,000 species in seconds (for two 
 it exists only in the preview build and takes continuous and yes/no traits only. Its intervals
 can be far too narrow: in tests where a missing group was twice as variable as the rest of the
 tree, the 95% intervals held only 57% to 64% of its true values. Sparse Joint can also draw
-tables for pooling, which is just as experimental (see
-[Large trees](large-tree-imputation.html) and
-[issue 321 on 100,000 plant species](https://github.com/itchyshin/pigauto/issues/321)).
+tables for pooling, which is just as experimental. You can read more in
+[Large trees](large-tree-imputation.html) and in
+[issue 321 on 100,000 plant species](https://github.com/itchyshin/pigauto/issues/321).
 
 ### Filling on several trees
 
@@ -133,7 +133,7 @@ linked issues.
    their own it was worse than the default model in one design and better in two others
    ([issue 260](https://github.com/itchyshin/pigauto/issues/260),
    [issue 135 on evidence for the network](https://github.com/itchyshin/pigauto/issues/135)).
-4. We cannot tell you how accurate pigauto is beside other packages, because a wide comparison
+4. How accurate is pigauto beside other packages? We cannot tell you, because a wide comparison
    over trait types, gap patterns and many repeats has not been done
    ([issue 135](https://github.com/itchyshin/pigauto/issues/135)). The
    [overview](overview.html#other-packages) compares features only.
@@ -141,8 +141,8 @@ linked issues.
    of our 151 simulated settings the test script let the model see the answers, so those
    scores are invalid. We have rerun them and will add the results (see the
    [correction](validation-results.html#what-was-tested)).
-6. Fitting a regression is an open problem when the gaps are in repeated measurements, because
-   the filled values would have to keep the variation within species and any covariate effects
+6. How do we fit a regression when the gaps are in repeated measurements? The filled values
+   would have to keep the variation within species and any covariate effects
    ([issue 315 on repeated records](https://github.com/itchyshin/pigauto/issues/315)).
 7. How do you fill a few traits for a few thousand species when the tree is far larger? One
    reader ran out of memory with this design in the regular package

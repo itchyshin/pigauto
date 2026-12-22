@@ -1,21 +1,26 @@
 # Voice assessment of the 22 documents, 22 December 2026
 
-AI reviewers read every reader-facing document against Shinichi's writing guide. The scale runs from
-1 (natural, specific) to 10 (formulaic). Reviewers who had not edited a page gave its final score.
+AI reviewers read every reader-facing document. The scale runs from 1 (natural, specific) to 10
+(formulaic). Reviewers who had not edited a page gave each score.
 
-| | First reading | Final reading |
-|---|---|---|
-| Sounds like him: yes | 1 | 0 |
-| Mostly | 18 | 22 |
-| No | 3 | 0 |
-| Score | 3 to 5 | 3 (15 pages) or 4 (7 pages) |
+| | First reading | After round 1 | After round 2 |
+|---|---|---|---|
+| Model | his writing guide | his writing guide | his own tutorials |
+| Sounds like him: yes / mostly / no | 1 / 18 / 3 | 0 / 22 / 0 | 0 / 22 / 0 |
+| Score 2 | 0 pages | 0 | 4 |
+| Score 3 | 9 | 15 | 15 |
+| Score 4 | 10 | 7 | 3 |
+| Score 5 | 3 | 0 | 0 |
 
-Two pages were judged worse on the second reading than on the first (common pitfalls, large trees), so
-those and the roadmap had a second round. What to measure next went from "yes" to "mostly". Such changes
-show that the scores vary between reviewers by about a point.
+## Why there was a second round
 
-Still short of his papers: sentences are shorter, and some pages keep lists of instructions. We left
-these where readers scan a page. The records in `voice/` name the exact version of each file.
+The writing guide comes mostly from his papers, where sentences average about 30 words.
+His 2018 tutorial (`itchyshin/meta-analysis-demo`) averages about 16. It asks questions, says "we", puts asides in
+brackets, reads each result straight after the code, and keeps limits beside the step they affect. Round 2
+used that tutorial and four short notes by him as the model.
 
-This is an AI judgement with medium confidence. It is not his approval, and it cannot show that he would
-have written the pages this way.
+## Limits
+
+There is only one full tutorial, and an earlier version of it names a second author. We found no package
+vignette that he clearly wrote. Scores differ between reviewers by about a point. AI made these judgements, with low
+to medium confidence, and he has not approved them. The records in `voice/` name the exact version of each file.
