@@ -1486,6 +1486,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
 .pigauto_split_route_score <- function(val_idx, n_obs, trait_map, seed,
                                         mu_exact = NULL, mu_pc = NULL,
                                         unit_of_row = NULL) {
+  if (!is.null(seed)) withr::local_preserve_seed()
   trait_names <- vapply(trait_map, function(tm) tm$name, character(1))
   val_col <- ((val_idx - 1L) %/% n_obs) + 1L
   val_row <- ((val_idx - 1L) %% n_obs) + 1L

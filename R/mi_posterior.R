@@ -1165,6 +1165,9 @@
   }
   ctl <- .mip_resolve_control(control, m)
   if (is.null(ctl$seed) && !is.null(seed)) ctl$seed <- as.integer(seed)
+  # posterior_control$seed seeds the chains with set.seed(); scope it so the
+  # caller's RNG stream is left as it was.
+  if (!is.null(ctl$seed)) withr::local_preserve_seed()
 
   data <- preprocess_traits(traits, tree, species_col = species_col,
                             trait_types = trait_types,

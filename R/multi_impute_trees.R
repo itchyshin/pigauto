@@ -335,6 +335,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
                                gnn = FALSE,
                                ..., ordinal_levels = NULL) {
 
+  if (!is.null(seed)) withr::local_preserve_seed()
   draws_method <- match.arg(draws_method)
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
 
