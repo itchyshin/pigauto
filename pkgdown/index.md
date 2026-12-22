@@ -18,7 +18,7 @@ missing value and inspect the result.
   well the calibration holdouts represent the gaps you want to fill.
 - [Inspect a predictive distribution](articles/multiple-imputation.html#predict-one-missing-bird-body-mass)
   when you need draws as well as an interval.
-- Explore [experimental model fitting and pooling](articles/multiple-imputation.html#fit-and-pool).
+- Explore [experimental model fitting and pooling](articles/multiple-imputation.html#impute).
   Check the validation limits before using a pooled estimate.
 - Work with a large tree using the [experimental Sparse Joint workflow](articles/large-tree-imputation.html)
   and its installation requirements.

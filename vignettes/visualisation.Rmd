@@ -13,7 +13,7 @@ lifestyle. The first two traits are continuous, and the last two are
 categorical. We hide a few values by position in the tree's tip order,
 so the gaps can cluster among relatives. The plots show how to spot
 that pattern before fitting a model. The example uses `ape` for the tree
-and `knitr` for the table. The optional interval plot uses `ggplot2`.
+and `knitr` for the table. [Install Pigauto](getting-started.html#install-pigauto) before running the example. The optional interval plot uses `ggplot2`.
 
 ```{r setup, message=FALSE}
 library(pigauto)
@@ -36,7 +36,7 @@ The bars show fractions. The table gives the counts and percentages.
 Each categorical trait appears once, even though the model uses several
 columns to represent its levels.
 
-```{r, fig.height=6, fig.width=8, out.width="100%", fig.alt="Bar chart showing the fraction of records missing for each of four bird traits."}
+```{r missingness-summary, fig.height=6, fig.width=8, out.width="100%", fig.alt="Bar chart showing the fraction of records missing for each of four bird traits."}
 missing_cells <- plot_missingness(x, "summary")
 knitr::kable(data.frame(
   Trait = colnames(missing_cells),
@@ -45,21 +45,29 @@ knitr::kable(data.frame(
 ), row.names = FALSE)
 ```
 
+[Open the full-size summary plot](visualisation_files/figure-html/missingness-summary-1.png).
+
 Next, check whether the missing cells are concentrated in the same rows.
 
-```{r, fig.height=6, fig.width=8, out.width="100%", fig.alt="Matrix showing observed and missing values for each bird and trait."}
+```{r missingness-matrix, fig.height=6, fig.width=8, out.width="100%", fig.alt="Matrix showing observed and missing values for each bird and trait."}
 plot_missingness(x, "matrix")
 ```
 
+[Open the full-size matrix plot](visualisation_files/figure-html/missingness-matrix-1.png).
+
 The tree-ordered matrix places related tips close together, helping reveal clades with more missing data. The co-missingness map reports the fraction of all observations missing each pair of traits, including the marginal fraction on its diagonal. Such patterns guide investigation; neither plot establishes the missingness mechanism or proves data are missing completely at random.
 
-```{r, fig.height=6, fig.width=8, out.width="100%", fig.alt="Observed and missing trait measurements by bird, with rows ordered by the phylogenetic tree."}
+```{r missingness-phylo, fig.height=6, fig.width=8, out.width="100%", fig.alt="Observed and missing trait measurements by bird, with rows ordered by the phylogenetic tree."}
 plot_missingness(x, "phylo", tree)
 ```
 
-```{r, fig.height=6, fig.width=8, out.width="100%", fig.alt="Heat map of the fraction of records missing each pair of traits, with single-trait fractions on the diagonal."}
+[Open the full-size phylo plot](visualisation_files/figure-html/missingness-phylo-1.png).
+
+```{r missingness-co-missing, fig.height=6, fig.width=8, out.width="100%", fig.alt="Heat map of the fraction of records missing each pair of traits, with single-trait fractions on the diagonal."}
 plot_missingness(x, "co_missing")
 ```
+
+[Open the full-size co missing plot](visualisation_files/figure-html/missingness-co-missing-1.png).
 
 ## Stress-test the intervals on difficult gaps
 
@@ -113,6 +121,8 @@ interval. The greater rhea's hidden mass is 23,000 g, while its predicted mass
 is about 1,529 g. These eight gaps were chosen by tree position. The result
 describes this particular stress test. General coverage requires a separate
 evaluation on holdouts that represent the gaps you want to fill.
+
+[Open the full-size body-mass interval plot](visualisation_files/figure-html/mass-intervals-1.png).
 
 <details>
 <summary>R code for the prediction interval plot</summary>
@@ -218,3 +228,85 @@ distributional score. Scoring each stochastic completion adds its draw
 variation to prediction error; that alone does not establish whether the
 uncertainty is appropriate. `mi$pooled_point` is the selected route's point
 completion, not generally an average of the returned `m` datasets.
+
+
+## Does the phylogeny improve both traits?
+
+Suppose a field survey reports neither body mass nor wing length for some
+birds. Can Classic Pigauto predict those measurements better than the
+median of the birds we measured? To find out, hide both measurements for
+the same 30 species in the bundled bird data. Keep their tips in the tree
+so the model can use their measured relatives.
+
+```{r compare-hide}
+bird_traits <- avonet300[c("Mass", "Wing.Length")]
+rownames(bird_traits) <- avonet300$Species_Key
+
+set.seed(42)
+held_out <- sample(rownames(bird_traits), 30)
+training <- bird_traits
+training[held_out, ] <- NA
+colSums(is.na(training))
+```
+
+Fit Classic with the GNN off. The comparison predicts every hidden value
+with the median of the remaining observations for its trait. Both methods
+see the same training measurements.
+
+```{r compare-fit}
+classic <- impute(training, tree300, gnn = FALSE, verbose = FALSE)
+training_median <- c(
+  Mass = median(training$Mass, na.rm = TRUE),
+  Wing.Length = median(training$Wing.Length, na.rm = TRUE)
+)
+```
+
+Score the predictions against the original measurements. RMSE (root mean
+squared error) gives more weight to large errors. Divide each RMSE by
+that trait's training standard deviation to put grams and millimetres on
+a common scale. The measured values for the 30 held-out birds are used
+only here.
+
+```{r compare-scores}
+truth <- bird_traits[held_out, , drop = FALSE]
+predicted <- classic$completed[held_out, names(truth), drop = FALSE]
+
+scaled_rmse <- function(observed, prediction, training_values) {
+  sqrt(mean((observed - prediction)^2)) / sd(training_values, na.rm = TRUE)
+}
+
+scores <- data.frame(
+  trait = rep(c("Body mass", "Wing length"), each = 2),
+  type = "continuous",
+  metric = "rmse",
+  method = rep(c("Median", "Classic"), 2),
+  value = c(
+    scaled_rmse(truth$Mass, training_median["Mass"], training$Mass),
+    scaled_rmse(truth$Mass, predicted$Mass, training$Mass),
+    scaled_rmse(truth$Wing.Length, training_median["Wing.Length"],
+                training$Wing.Length),
+    scaled_rmse(truth$Wing.Length, predicted$Wing.Length,
+                training$Wing.Length)
+  )
+)
+knitr::kable(scores[c("trait", "method", "value")], digits = 2,
+             col.names = c("Trait", "Method", "Scaled RMSE"))
+```
+
+For each trait, look for the point farther to the left. A solid line means
+Classic made smaller errors than the median. A dashed line means the median
+did better. The table gives the same comparisons as numbers.
+
+```{r bird-method-comparison, fig.alt="Scaled RMSE for body mass and wing length, comparing Classic Pigauto with the training median. Lower values indicate smaller prediction errors."}
+plot_comparison(scores, methods = c("Median", "Classic"))
+```
+
+[Open the full-size bird comparison](visualisation_files/figure-html/bird-method-comparison-1.png).
+
+On these 30 birds, Classic reduced scaled RMSE from 0.65 to 0.45 for
+body mass and from 1.22 to 0.63 for wing length.
+
+This split tests prediction for species with neither trait measured. If your
+gaps tend to affect one trait at a time, mask one trait at a time instead.
+Repeat the comparison across relevant masks before deciding which method
+to use.

@@ -20,7 +20,7 @@ Choose the example that answers your question.
 
 - [A missing measurement](#predict-one-missing-bird-body-mass).
   Draw plausible values for one bird's body mass and summarize their range.
-- [A regression coefficient](#fit-and-pool).
+- [A regression coefficient](#impute).
   Fit the same model to each completed dataset, then combine the coefficient
   estimates and their uncertainties with Rubin's rules where the method
   and analysis are eligible.
@@ -29,7 +29,7 @@ The Classic posterior examples were checked with Pigauto 0.11.1.
 Follow [Getting Started](getting-started.html#install-pigauto) to install
 Pigauto. Copy the examples into R to run the sampler.
 
-Both functions use Classic by default.
+On CRAN, GitHub 0.12.0 and the main development build, both functions use Classic by default. The Sparse Joint development branch also keeps Classic as its default engine. There, `draws_method = "auto"` selects Classic REML profile for an eligible design and stops and asks for an explicit method only for an ineligible one.
 
 - **One completed table.** `impute(traits, tree)` fills gaps and returns
   prediction summaries where supported.
@@ -74,15 +74,7 @@ draw method and your study design are eligible. The posterior route needs
 continuous traits, one row per species, no covariates, and a linear analysis
 model that uses only the imputed traits. See [Choose a route](#choose-a-route).
 
-Eligible does not mean validated. None of the 44 inferential rows in the
-registered validation study met its support criteria, including complete-data
-controls. Its eight posterior slope regimes used a two-trait phylogenetic
-regression with the simulation tree supplied to the model: four had gaps in the
-predictor only and four in both predictor and outcome. Its missing-predictor
-tests with a fully observed outcome used `multi_impute_analysis()` with `lm`,
-binomial `glm` and `lmer` models, which do not use a phylogeny. Read the
-[registered inferential results](validation-results.html#inferential-results)
-before relying on a pooled estimate.
+Review the [registered validation](#pooling-validation) before relying on a pooled estimate.
 
 ## What to score
 
@@ -156,14 +148,18 @@ data.frame(
 )
 ```
 
-In a run at Pigauto commit `85cd852e`, the point estimate was **286.7 g**, the predictive SD
-was **194.9 g**, and the 95% interval was **102.6 to 861.9 g**. The hidden
-measurement was **300.7 g**. The point estimate is the back-transformed
-mean on the log scale. The SD and interval describe variation in grams
+The hidden measurement was **300.7 g**. Running the same package archive
+with the same seed gave a point estimate of **286.7 g** on macOS and
+**286.6 g** on Linux. Predictive SDs were **194.9 g** and **205.2 g**, respectively. The corresponding 95% intervals were **102.6 to
+861.9 g** and **90.7 to 893.3 g**. The sampler passed its diagnostics on
+both platforms. Individual draws and interval endpoints can change across
+platforms even with the same seed.
+
+The point estimate is the back-transformed mean on the log scale. The SD and interval describe variation in grams
 across all retained draws.
 
 Take the same cell from each completed table to see the 500 returned
-draws. The figure shows the checked run described above. The orange line
+draws. The orange line
 marks the hidden measurement, and the outer ticks bracket the full histogram.
 
 ```{r bird-mass-draws}
@@ -177,7 +173,7 @@ plot(mass_hist, xlim = range(mass_ticks), xaxt = "n",
      main = "Predictive draws for Nothoprocta pentlandii",
      xlab = "Body mass (g)", ylab = "Number of draws")
 axis(1, at = mass_ticks, labels = format(mass_ticks, big.mark = ",", trim = TRUE))
-abline(v = measured_g, col = "darkorange3", lwd = 2)
+abline(v = measured_g, col = "#9a3412", lwd = 4)
 ```
 
 ![Histogram of 500 predictive draws for bird body mass. An orange line marks the hidden measurement of 300.7 grams.](figures/bird-mass-predictive-draws.png)
@@ -195,6 +191,8 @@ We repeated the comparison for all 300 species at Pigauto commit
 `1b6dc3ff`. Each pair withheld only one species' mass. The two-trait fit
 kept wing length available for all birds, including the held-out bird.
 All 600 fits passed the sampler's convergence checks.
+The [original comparison and verification notes](https://github.com/itchyshin/pigauto/pull/322)
+record the run and review.
 
 | Measure | Mass only | Mass and wing length |
 |:--|--:|--:|
@@ -281,8 +279,12 @@ predictions and predictive SDs where available. To draw several completed
 tables, choose a method in `multi_impute()`. With a compatible analytic
 REML result from `impute()`, you can pass it as `fit` to
 `multi_impute(fit = fit, draws_method = "reml_profile", m = 100L)`.
-This profile example is for prediction. The downloadable prerelease
-does not support this call.
+For example, use two continuous traits on their original scale, one fully
+observed and one incomplete, with one row per tree tip.
+This profile example is for prediction. To select target species at draw time,
+pass the traits, tree, engine and `targets` directly to `multi_impute()`.
+When reusing a fit, supply only `fit`, `draws_method`, `m`, `seed`, and
+`verbose`. The downloadable prerelease does not support this call.
 
 - **`"fit_once"`.** Draw missing values jointly using one fitted model.
   Use these draws for prediction diagnostics.
@@ -423,7 +425,7 @@ fully observed outcome and other variables, and an additive Gaussian model
 with one random intercept. It is not a general replacement for a
 multivariate phylogenetic model of the six incomplete traits in issue #315.
 
-## Impute
+## Create the completed datasets {#impute}
 
 The bundled AVONET300 data are complete for the four continuous traits, so
 we delete some values to have something to impute.
@@ -470,6 +472,9 @@ names. Observed values are unchanged in every dataset; only the missing
 cells differ.
 
 ## Fit and pool
+
+First [create the completed datasets and check convergence](#impute).
+The code below uses the resulting `mi` object.
 
 `with_imputations()` applies a model-fitting function to every completed
 dataset and attaches a workflow tag so pigauto can distinguish known
@@ -526,12 +531,12 @@ slope <- pooled[pooled$term == "log(Mass)", ]
 slope[c("estimate", "std.error", "conf.low", "conf.high")]
 ```
 
-The pooled slope of log wing length on log body mass is **0.360**.
-Its standard error is **0.011**, and its nominal 95% interval runs from
-**0.338 to 0.382**. The green points below show one slope estimate per
-completed table. The orange point and line show the pooled estimate and
-its interval. Follow the [validation limits](#pooling-validation) before
-using this workflow to draw a biological conclusion.
+In one run of this example, the pooled slope of log wing length on log body
+mass was **0.357**, with a standard error of **0.010** and a nominal 95%
+interval of **0.338 to 0.377**. The figure shows a separate run. Each green
+point shows one completed table's slope. The orange point and line show the
+pooled estimate and its interval. Follow the [validation limits](#pooling-validation)
+before using this workflow to draw a biological conclusion.
 
 ![Slope estimates from 20 completed tables. The pooled slope and its uncertainty interval appear on a separate bottom row.](figures/bird-mass-pooled-slope.png)
 
@@ -603,8 +608,8 @@ zero-inflation and dispersion coefficients are not included.
 
 A caveat on joined variables: the posterior imputation model conditions on
 the imputed traits and the tree, not on `Trophic.Level`. When a variable
-that matters for the analysis is left out of the imputation model, its
-association with the imputed traits is weakened in the imputed cells.
+that matters for the analysis is left out of the imputation model, the
+completed data can misrepresent its association with the imputed traits.
 Because the posterior route accepts continuous traits only, a categorical
 variable such as diet cannot currently be added to the imputation model;
 treat its estimated effects with this in mind. (Diet is also a small
@@ -622,10 +627,10 @@ conditions.
 
 `drmTMB` models the mean and the residual standard deviation together.
 `pool_mi()` pools both sets of fixed effects, labelled `mu:` and `sigma:`.
-The posterior imputation model has a constant residual variance, so the
-imputed cells carry no relationship between body mass and residual spread.
-We expect this to weaken a pooled `sigma:` slope when many cells are
-imputed; this has not been measured.
+The posterior imputation model assumes constant residual variance.
+A pooled `sigma:` slope can therefore be sensitive to how much data were
+imputed. The direction and size of that effect have not been measured
+for this example.
 
 ```{r drmtmb}
 fits_drm <- with_imputations(mi, function(d) {
@@ -640,10 +645,11 @@ pool_mi(fits_drm)
 
 See the [gllvmTMB package site](https://itchyshin.github.io/gllvmTMB/) for installation.
 
-This example fits all traits jointly with `gllvmTMB`. The model takes
-long-format data, with one species and trait per row. `pool_mi()` combines
-the fixed trait means. The example checks software compatibility and falls
-outside the documented posterior-inference conditions.
+Call `gllvmTMB::gllvmTMB()` to fit the traits jointly. The function returns
+a fit with class `gllvmTMB_multi` for this model. Pigauto uses that class
+to recognise the fit. The model takes long-format data, with one species
+and trait per row. `pool_mi()` combines the fixed trait means. This checks
+software compatibility outside the documented posterior-inference conditions.
 
 ```{r gllvmtmb}
 to_long <- function(d) {

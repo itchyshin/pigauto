@@ -113,10 +113,14 @@ reference:
       - plot.pigauto_pred
       - plot.pigauto_benchmark
       - plot_comparison
-      - plot_history_gg
       - summary.pigauto_fit
       - calibration_df
       - confusion_matrix
+
+  - title: "Deprecated compatibility functions"
+    desc: Existing scripts can still use these functions. For new code, follow the replacement on the help page.
+    contents:
+      - plot_history_gg
 
   - title: "Validate predictions"
     contents:
