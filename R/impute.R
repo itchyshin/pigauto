@@ -1056,6 +1056,8 @@ build_completed <- function(original, imputed, species_col = NULL,
 #' were scored for that trait.
 #' Completed values are stored in \code{result$completed}. Some targeted
 #' cells can remain \code{NA} when a prediction is unavailable.
+#' When some filled continuous values are far from any measured relative, one
+#' extra line says how many (trees of up to 2,000 species); see \code{\link{far_from_relatives}}.
 #' The method ignores \code{...} and returns \code{x} invisibly.
 #' @export
 print.pigauto_result <- function(x, ...) {
@@ -1096,6 +1098,17 @@ print.pigauto_result <- function(x, ...) {
 
   if (!is.null(x$prediction$se_note)) {
     cat("  Uncertainty: ", x$prediction$se_note, "\n", sep = "")
+  }
+
+  # The distances need an n-by-n matrix, so large trees skip this line.
+  far <- if (length(x$tree$tip.label) <= 2000L) {
+    tryCatch(far_from_relatives(x), error = function(e) NULL)
+  }
+  if (any(far$far, na.rm = TRUE)) {
+    cat(sprintf(paste0("  Far from relatives: %d of %d filled continuous values\n",
+                       "    If related species are very similar, these intervals can be too narrow.\n",
+                       "    Other values are not shown to be safe. See far_from_relatives().\n"),
+                sum(far$far, na.rm = TRUE), nrow(far)))
   }
 
   # Evaluation metrics (held-out test set)
