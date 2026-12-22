@@ -288,8 +288,8 @@ phylogenetic signal
 ([prediction-interval results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results)).
 
 The limits are *conformal* (i.e., their width comes from the errors pigauto made on
-known values it had hidden), so those errors must represent errors at the predicted
-cells (the *exchangeability* condition). Gaps that fill a whole clade can break this
+known values it had hidden), so those errors
+must represent errors at the predicted cells (the *exchangeability* condition). Gaps that fill a whole clade can break this
 condition. pigauto also uses the same hidden values to choose between prediction
 methods, which weakens the usual guarantee. It warns you when a trait has fewer than 19
 hidden values to set the limits from, because 95% is then out of reach. To check your
