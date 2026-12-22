@@ -362,8 +362,36 @@ test_that("[lambda-dispatch] fixed_1 dispatcher reference", {
   bl <- fit_baseline(pd, ref$tree, splits = ref$splits, lambda_mode = "fixed_1",
                       predict_method = "per_column", discrete_lambda = "fixed_1")
 
-  expect_equal(bl$mu, ref$baseline$mu, tolerance = 1e-12)
-  expect_equal(bl$se, ref$baseline$se, tolerance = 1e-12)
+  # The per-column SE now uses the REML sigma2, as bm_impute_col() does,
+  # not var(y_obs) as in ab02e31. So:
+  # - continuous means (c1, c2, c3) still match the reference to 1e-12;
+  # - continuous SEs are pinned to the dense kernel on the split-masked
+  #   latent columns, not to the reference;
+  # - discrete SEs are still 0, as in the reference;
+  # - binary and categorical probabilities move, because they are decoded
+  #   through pnorm(mu / sqrt(1 + se^2)). The class does not change here.
+  #   sum(mu[, "b1"]) moved from 5.03773544230246 and sum(mu[, k1]) from
+  #   -223.561906998323. The largest cell change is 0.213 (b1, logit
+  #   scale) and 0.101 (k1, log-probability scale).
+  cont <- c("c1", "c2", "c3")
+  disc <- setdiff(colnames(ref$baseline$mu), cont)
+  expect_equal(bl$mu[, cont], ref$baseline$mu[, cont], tolerance = 1e-12)
+  expect_equal(bl$se[, disc], ref$baseline$se[, disc], tolerance = 1e-12)
+
+  X <- pd$X_scaled
+  X[c(ref$splits$val_idx, ref$splits$test_idx)] <- NA
+  R_ref <- phylo_cor_matrix(ref$tree)[rownames(X), rownames(X)]
+  for (j in cont) {
+    dense <- bm_impute_col(X[, j], R_ref, nugget = 1e-8)
+    expect_equal(unname(bl$se[, j]), unname(dense$se), tolerance = 1e-6)
+  }
+
+  expect_identical(sign(bl$mu[, "b1"]), sign(ref$baseline$mu[, "b1"]))
+  k_cols <- grep("^k1=", colnames(bl$mu), value = TRUE)
+  expect_identical(max.col(bl$mu[, k_cols], ties.method = "first"),
+                   max.col(ref$baseline$mu[, k_cols], ties.method = "first"))
+  expect_equal(sum(bl$mu[, "b1"]), 5.4827988569328, tolerance = 1e-6)
+  expect_equal(sum(bl$mu[, k_cols]), -222.418307548236, tolerance = 1e-6)
   expect_identical(bl$path, ref$baseline$path)
 })
 

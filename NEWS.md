@@ -20,6 +20,18 @@
 
 ## Corrected results
 
+- The standard error of the per-column baseline (`pred$se`) now allows for the
+  relatedness of the species, as the reference calculation already did. This
+  affects tables with two or more jointly modelled traits when the automatic
+  rule picks the per-column route. Before, these standard errors were usually
+  too small: in 30 simulated datasets of 36 to 40 species, the mean plus or minus
+  1.96 standard errors covered 82% of the hidden values, against 92% now.
+  Imputed means of numeric traits on this route do not change. Probabilities for
+  binary, zero-inflated and categorical traits can move a little (by up to 0.044
+  in our tests, with no change of class), and predictions on the exact route by
+  up to about 0.01 standard deviations. Conformal intervals do not use this
+  standard error directly.
+
 - A numeric or integer 0/1 column declared with
   `trait_types = c(b = "binary")` is now completed as 0/1 and keeps its class.
   Before, `impute()` and `multi_impute()` returned 1/2 for a numeric column and

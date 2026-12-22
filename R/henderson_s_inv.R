@@ -268,8 +268,9 @@ henderson_R_inv_apply <- function(b, henderson, chol_Q_II = NULL,
 # Variance: unit-rate conditional variance at missing tips is the
 # corresponding diagonal of Q_no_no^{-1} (already factorised for the
 # mean). On the correlation scale that is divided by tip depth so the
-# SE matches BM-style σ√(1−h_i) up to the σ² estimator. Observed cells
-# stay at se = 0.
+# SE matches BM-style σ√(1−h_i). When `sigma2` is NULL it is the REML
+# GLS residual variance, the same estimator bm_impute_col() uses.
+# Observed cells stay at se = 0.
 #
 # Returns list(mu, se) where mu and se are length-n_tips vectors
 # (observed cells echo y_o; missing cells get predictions).
@@ -323,7 +324,30 @@ henderson_bm_predict <- function(y, henderson, sigma2 = NULL, eps = 1e-8,
   # (A-scale), rescaled by tip depth when working on R = cov2cor(A).
   # This is the sparse equivalent of bm_impute_col's σ√(1−h_i). Do not
   # recycle a single empirical SD — binary threshold decode consumes se.
-  if (is.null(sigma2)) sigma2 <- stats::var(y[obs_idx_local])
+  if (is.null(sigma2)) {
+    # REML residual variance from the GLS fit, as in bm_impute_col():
+    # sigma2 = e' R_oo^{-1} e / (n_o - 1), e = y_o - mu_gls. The sparse
+    # R_oo^{-1} x is the Schur complement of Q on the observed tips,
+    # Q_oo x - Q_o,no Q_no,no^{-1} Q_no,o x, on the scale of y_in.
+    sigma2 <- NA_real_
+    if (n_o >= 2L) {
+      Q_oo <- Q[obs_q, obs_q, drop = FALSE]
+      R_oo_inv <- function(z) {
+        as.numeric(Q_oo %*% z) -
+          as.numeric(Matrix::crossprod(
+            Q_no_o, Matrix::solve(chol_no_no, Q_no_o %*% z)))
+      }
+      one_in <- if (isTRUE(cor_scale)) {
+        henderson$tip_sqrt_d[obs_idx_local]
+      } else {
+        rep(1, n_o)
+      }
+      a <- R_oo_inv(one_in)
+      mu_gls <- sum(a * y_in) / sum(a * one_in)
+      e_in <- y_in - mu_gls * one_in
+      sigma2 <- sum(e_in * R_oo_inv(e_in)) / (n_o - 1L)
+    }
+  }
   if (!is.finite(sigma2) || sigma2 < 0) sigma2 <- 1
   n_no <- length(no_q)
   rhs_var <- matrix(0, n_no, n_m)

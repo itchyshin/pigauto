@@ -47,6 +47,12 @@ test_that("[exact-centre] exact_centre = FALSE reproduces the pre-S1 exact outpu
   # seed/tree/L, i.e. before exact_centre existed (equivalent to today's
   # exact_centre = FALSE, since that flag reproduces the old code path
   # verbatim -- no centring, no add-back).
+  #
+  # Three values moved when the per-column SE switched from var(y_obs)
+  # to the REML sigma2 (as in bm_impute_col). Sigma is estimated from
+  # the per-column L_var, and the exact mean uses Sigma. Old values:
+  # t19/c 0.571073617764007, t20/a -0.124932501524891,
+  # t11/b -1.06300238214169.
   set.seed(42)
   n <- 20L; K <- 3L
   tree <- ape::rcoal(n)
@@ -63,9 +69,9 @@ test_that("[exact-centre] exact_centre = FALSE reproduces the pre-S1 exact outpu
 
   expect_equal(fit$anc_recon["t1", "a"],  -0.781828470664128, tolerance = 1e-12)
   expect_equal(fit$anc_recon["t13", "b"], -2.16498808350981,  tolerance = 1e-12)
-  expect_equal(fit$anc_recon["t19", "c"],  0.571073617764007, tolerance = 1e-12)
-  expect_equal(fit$anc_recon["t20", "a"], -0.124932501524891, tolerance = 1e-12)
-  expect_equal(fit$anc_recon["t11", "b"], -1.06300238214169,  tolerance = 1e-12)
+  expect_equal(fit$anc_recon["t19", "c"],  0.571209614071047, tolerance = 1e-12)
+  expect_equal(fit$anc_recon["t20", "a"], -0.123869011384378, tolerance = 1e-12)
+  expect_equal(fit$anc_recon["t11", "b"], -1.0643490500962,   tolerance = 1e-12)
   expect_equal(fit$anc_recon["t9",  "c"],  0.184162871117541, tolerance = 1e-12)
 })
 
