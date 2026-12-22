@@ -831,8 +831,8 @@ print.pigauto_mi_trees <- function(x, ...) {
   cat(sprintf("  Rows      : %d\n", n_rows))
   cat(sprintf("  Traits    : %d -- %s\n", length(trait_cols),
               paste(trait_cols, collapse = ", ")))
-  cat(sprintf("  Cells     : %d targeted / %d total (%.1f%%)\n",
-              n_imp_cells, total_cells, pct))
+  cat(sprintf("  Cells     : %d targeted / %d total (%s)\n",
+              n_imp_cells, total_cells, .fmt_pct(pct)))
 
   cat("\n  Access datasets:           mi$datasets[[i]]\n")
   cat("  Tree index for dataset i: mi$tree_index[i]\n")

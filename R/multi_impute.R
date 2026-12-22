@@ -1065,8 +1065,8 @@ print.pigauto_mi <- function(x, ...) {
   cat(sprintf("  Species  : %d\n", n_sp))
   cat(sprintf("  Traits   : %d -- %s\n", p,
               paste(traits, collapse = ", ")))
-  cat(sprintf("  Cells    : %d targeted / %d total (%.1f%%)\n",
-              n_imp_cells, total_cells, pct))
+  cat(sprintf("  Cells    : %d targeted / %d total (%s)\n",
+              n_imp_cells, total_cells, .fmt_pct(pct)))
 
   cat("\n  Access diagnostic draws:  mi$datasets[[i]]\n")
   cat("  Downstream inference:     unsupported for these draws\n")
@@ -1086,8 +1086,8 @@ print.pigauto_mi <- function(x, ...) {
               x$m))
   cat(sprintf("  Species  : %d\n", n_sp))
   cat(sprintf("  Traits   : %d -- %s\n", p, paste(traits, collapse = ", ")))
-  cat(sprintf("  Cells    : %d targeted / %d total (%.1f%%)\n",
-              n_imp_cells, total_cells, pct))
+  cat(sprintf("  Cells    : %d targeted / %d total (%s)\n",
+              n_imp_cells, total_cells, .fmt_pct(pct)))
   # After k automatic extensions each chain ran (k + 1) * n_iter sweeps
   # after burn-in and the kept draws are every thin * (k + 1)-th sweep.
   n_ext <- attr(dg, "n_extensions") %||% 0L

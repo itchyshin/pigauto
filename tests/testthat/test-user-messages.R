@@ -60,3 +60,44 @@ test_that("zero gates speak only of the gated GNN component", {
   expect_match(say(matrix(0, 20, 1)),
                "linear covariate term can still contribute", fixed = TRUE)
 })
+
+test_that("a tip with no row can still be predicted from its relatives", {
+  tree <- msg_tree()
+  traits <- data.frame(size = c(1:8, NA, 10), row.names = paste0("sp", 1:10))
+  msg <- paste(capture_messages(preprocess_traits(traits, tree)), collapse = "")
+  expect_match(msg, "from its relatives. To get values for one, add a row", fixed = TRUE)
+})
+
+test_that("covariates with gaps are named and the fix is stated", {
+  tree <- msg_tree()
+  traits <- data.frame(size = stats::rnorm(12), row.names = tree$tip.label)
+  cov <- data.frame(temp = stats::rnorm(12), rain = c(NA, stats::rnorm(11)),
+                    row.names = tree$tip.label)
+  expect_error(preprocess_traits(traits, tree, covariates = cov),
+               "Column(s) with gaps: rain", fixed = TRUE)
+  expect_error(preprocess_traits(traits, tree, covariates = cov),
+               "move that column from `covariates` into `traits`", fixed = TRUE)
+})
+
+test_that("a tiny share is not shown as 0.0%", {
+  expect_identical(.fmt_pct(3.7), "3.7%")
+  expect_identical(.fmt_pct(100 * 1 / 2700), "<0.1%")
+  expect_identical(.fmt_pct(0), "0.0%")
+  tree <- msg_tree(30L)
+  set.seed(2)
+  big <- data.frame(a = stats::rnorm(30), row.names = tree$tip.label)
+  big$a[1] <- NA
+  res <- suppressMessages(suppressWarnings(
+    impute(big, tree, gnn = FALSE, seed = 3L, verbose = FALSE)))
+  txt <- paste(capture.output(print(res)), collapse = "\n")
+  expect_match(txt, "1 targeted / 30 total", fixed = TRUE)
+})
+
+test_that("user-visible check text avoids internal words", {
+  expect_false(grepl("Preflight", .report_contract_html(NULL, NULL)))
+  mask <- matrix(FALSE, 2700L, 1L, dimnames = list(NULL, "a")); mask[1L] <- TRUE
+  res <- structure(list(imputed_mask = mask), class = "pigauto_result")
+  txt <- tryCatch(paste(capture.output(try(print(res), silent = TRUE)), collapse = "\n"),
+                  error = function(e) "")
+  expect_match(txt, "1 targeted / 2700 total (<0.1%)", fixed = TRUE)
+})

@@ -227,7 +227,7 @@ pigauto_report <- function(fit, data = NULL, splits = NULL,
 
 .report_contract_html <- function(check, result = NULL) {
   input <- if (is.null(check)) {
-    "<p>Preflight check unavailable.</p>"
+    "<p>Input check unavailable.</p>"
   } else {
     msgs <- check$messages
     rows <- if (is.null(msgs) || !nrow(msgs)) "<tr><td colspan=\"3\">No messages</td></tr>" else paste(vapply(seq_len(nrow(msgs)), function(i) {
@@ -238,7 +238,7 @@ pigauto_report <- function(fit, data = NULL, splits = NULL,
     paste0("<p>Status: <strong>", .escape_report_html(check$status),
            "</strong></p><table><thead><tr><th>Code</th><th>Message</th><th>Action</th></tr></thead><tbody>", rows, "</tbody></table>")
   }
-  roles <- if (inherits(result, "pigauto_result")) .describe_pigauto_result(result) else data.frame(role = "legacy", text = "Preflight check unavailable for a bare fit.")
+  roles <- if (inherits(result, "pigauto_result")) .describe_pigauto_result(result) else data.frame(role = "legacy", text = "Input check unavailable for a bare fit.")
   role_rows <- paste(vapply(seq_len(nrow(roles)), function(i) sprintf("<li><strong>%s:</strong> %s</li>", .escape_report_html(roles$role[[i]]), .escape_report_html(roles$text[[i]])), character(1)), collapse = "")
   paste0("<h2>Input checks</h2>", input, "<h2>How to use outputs</h2><ul>", role_rows, "</ul>")
 }
