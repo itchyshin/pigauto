@@ -39,8 +39,8 @@ to gaps like the ones you hid.
 | It depends on the missing value itself | Small, shy species are never weighed | [No check can fully repair this](#when-the-missing-value-itself-is-the-reason) |
 
 Real gaps are often not scattered. AVONET, a trait database for all birds, marks
-804 of its 9,993 body masses as estimates. Those species have small ranges (median
-28,400 km^2^, against 623,653 km^2^ for the others). When one of them lacks a
+805 of its 9,993 body masses as estimates. Those species have small ranges (median
+28,400 km^2^, against 624,090 km^2^ for the others). When one of them lacks a
 measured mass, its closest relative lacks one 16% of the time, twice the overall
 rate of 8%. To see the pattern in your own table,
 [plot the gaps](visualisation.html#see-where-the-gaps-are).

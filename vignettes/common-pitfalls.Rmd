@@ -26,7 +26,7 @@ check and a fix that you can run.
 3. [How do I know if my data have enough phylogenetic signal?](#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal)
 4. [Predictions are far bigger than anything I measured](#predictions-are-way-bigger-than-anything-i-observed)
 5. [All rows of a species get the same prediction](#repeated-observations-seeds-and-interval-widths)
-6. [My yes/no trait came back as 0.16](#my-yesno-trait-came-back-as-0.16)
+6. [My yes/no trait came back as 0.16](#my-yesno-trait-came-back-as-0-16)
 7. [I switched on the neural network and nothing changed](#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing)
 
 *For anyone with a pigauto result that looks odd. Version: sections 3 and 6 need the development
@@ -400,7 +400,7 @@ for the code, a plot of one species, and what to do with a species that you neve
 interval around a regression coefficient, see
 [which imputations can be pooled](multiple-imputation.html#choose-a-route).
 
-## 6. "My yes/no trait came back as 0.16"
+## 6. "My yes/no trait came back as 0.16" {#my-yesno-trait-came-back-as-0-16}
 
 You coded a trait as 0 and 1, and the filled values are fractions.
 

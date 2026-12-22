@@ -104,6 +104,54 @@ navbar:
     # dev/archive/cran-011-public-pages/ with a hash manifest in
     # docs/dev-log/cran-0.11-audit/retirement-manifest.md.
 
+articles:
+  - title: "Start"
+    desc: "New here? Read these three in order."
+    contents:
+      - overview
+      - getting-started
+      - mixed-types
+
+  - title: "Check"
+    desc: "Find out how wrong the filled values are in your own table."
+    contents:
+      - articles/check-accuracy
+      - visualisation
+
+  - title: "Add information"
+    desc: "Use climate, habitat or several measurements of a species."
+    contents:
+      - articles/covariates
+      - articles/repeated-measurements
+
+  - title: "Use the filled table"
+    desc: "Go from filled gaps to an analysis and a Methods section."
+    contents:
+      - articles/table-to-methods
+      - multiple-imputation
+      - articles/downstream-models
+      - tree-uncertainty
+
+  - title: "Go further"
+    desc: "Plan new measurements, fill large tables, or try the neural network."
+    contents:
+      - articles/what-to-measure-next
+      - articles/large-tree-imputation
+      - gnn-architecture
+
+  - title: "Look up"
+    desc: "Problems and answers, test results, the mathematics, and what is still open."
+    contents:
+      - common-pitfalls
+      - validation-results
+      - articles/large-tree-evidence
+      - articles/how-it-works
+      - articles/roadmap
+
+  - title: internal
+    contents:
+      - articles/simulation-study
+
 reference:
   - title: "Fill missing traits"
     desc: >
