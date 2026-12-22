@@ -21,11 +21,18 @@ f <- file.path(a[[1L]], sprintf("%s_rep_%05d.rds", want$setting, want$rep))
 size <- file.size(f)
 cells <- lapply(which(!is.na(size) & size > 0), function(i) {
   z <- tryCatch(readRDS(f[i]), error = function(e) NULL)
-  if (is.null(z) || z$setting != want$setting[i] || z$rep != want$rep[i]) NULL else z
+  ok <- is.list(z) && identical(z$setting, want$setting[i]) && identical(as.integer(z$rep), want$rep[i]) &&
+    is.data.frame(z$results) && all(z$results$setting == z$setting) && all(z$results$rep == z$rep) &&
+    is.logical(z$converged) && length(z$converged) == 1L && !is.na(z$converged) &&
+    is.character(z$sha) && length(z$sha) == 1L
+  if (isTRUE(ok)) z else NULL
 })
 cells <- cells[!vapply(cells, is.null, TRUE)]
 cat(sprintf("datasets expected %d, usable %d; code %s\n", nrow(want), length(cells),
             paste(unique(vapply(cells, `[[`, "", "sha")), collapse = ", ")))
+if (!length(cells)) stop("no usable result files")
+shas <- unique(vapply(cells, `[[`, "", "sha"))
+if (length(shas) > 1L) stop("results come from more than one code version: ", paste(shas, collapse = ", "))
 conv <- data.frame(setting = vapply(cells, `[[`, "", "setting"),
                    bad = !vapply(cells, `[[`, TRUE, "converged"))
 res <- do.call(rbind, lapply(cells, `[[`, "results"))
@@ -54,6 +61,11 @@ out <- do.call(rbind, lapply(split(res, res[c("setting", "method", "analysis")],
     vs_complete = mean(gap), vs_complete_mcse = stats::sd(gap) / sqrt(n),
     coverage_is = one[1L], se_is = one[2L], bias_is = one[3L], verdict = verdict)
 }))
+# every setting must have the main rows; a missing one is undecided, not absent
+for (s in names(n_want)) for (m in c("posterior", "complete")) if (!any(out$setting == s & out$method == m & out$analysis == "estimated")) {
+  r <- out[1L, ]; r[] <- NA; r$setting <- s; r$method <- m; r$analysis <- "estimated"; r$n <- 0L; r$verdict <- "undecided"
+  out <- rbind(out, r)
+}
 out <- out[order(out$method != "posterior", out$analysis != "estimated", out$setting), ]
 utils::write.csv(out, paste0(a[[3L]], "verdicts.csv"), row.names = FALSE)
 utils::write.csv(res, gzfile(paste0(a[[3L]], "results.csv.gz")), row.names = FALSE)
