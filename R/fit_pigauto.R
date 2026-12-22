@@ -1975,7 +1975,7 @@ compute_safety_floor_means <- function(data, val_mask_mat, splits,
 # `tree`. D and R_phy are used by name elsewhere.
 .align_graph_to_species <- function(graph, tree, species_names) {
   tips <- rownames(graph$adj) %||% rownames(graph$D_sq) %||%
-    rownames(graph$D) %||% tree$tip.label
+    rownames(graph$D) %||% rownames(graph$R_phy) %||% tree$tip.label
   if (is.null(species_names) || identical(tips, species_names) ||
       length(tips) != length(species_names)) {
     return(graph)

@@ -30,6 +30,12 @@ test_that("fit_pigauto() aligns the graph with the data when tree tips are reord
     expect_equal(unname(tcrossprod(as.matrix(g$coords))),
                  unname(tcrossprod(as.matrix(a$coords))), tolerance = 1e-5)
   }
+  # The same holds when only the phylogenetic correlation still carries names.
+  slim <- build_phylo_graph(tree, k_eigen = "auto")
+  slim$D <- NULL
+  slim$D_sq <- NULL
+  expect_equal(unname(as.matrix(fit(tree2, graph = slim)$graph$adj)),
+               unname(as.matrix(a$adj)), tolerance = 1e-6)
 })
 
 test_that("zi_count warns on the number of non-zero validation cells", {

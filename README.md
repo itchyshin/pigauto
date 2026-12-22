@@ -37,8 +37,8 @@ Compare the number that `packageVersion()` prints with this table:
 | Your version | What works |
 |---|---|
 | 0.11.1 or later | The first example, under Start here |
-| 0.12.0 or later | Everything on this page except the three features below |
-| 0.12.0.9000 or later (development version) | Also yes/no traits stored as 0/1 numbers, partly observed compositions and `calibrate_probabilities` |
+| 0.12.0 or later | Everything on this page except the four features below |
+| 0.12.0.9000 or later (development version) | Also yes/no traits stored as 0/1 numbers, partly observed compositions, `calibrate_probabilities` and `trait_signal()` |
 
 If your number is too low, install from GitHub:
 
