@@ -790,6 +790,13 @@ impute <- function(traits, tree, species_col = NULL,
 }
 
 
+# A binary trait declared on a numeric 0/1 column is decoded as a factor
+# whose levels are the observed values ("0", "1").  Map it back through the
+# level labels; as.numeric() on the factor would return the codes 1/2.
+.imp_as_numeric <- function(x) {
+  if (is.factor(x)) as.numeric(as.character(x)) else as.numeric(x)
+}
+
 # ---- Internal: merge observed values with model predictions ---------------
 # Returns the original traits data.frame with NAs replaced by imputed
 # values, plus a boolean mask of which cells were filled.
@@ -881,7 +888,7 @@ build_completed <- function(original, imputed, species_col = NULL,
     } else if (is.integer(obs_col)) {
       new_col <- obs_col
       if (any(missing_i)) {
-        new_col[missing_i] <- as.integer(round(imp_col[missing_i]))
+        new_col[missing_i] <- as.integer(round(.imp_as_numeric(imp_col)[missing_i]))
       }
       completed[[nm]] <- new_col
 
@@ -894,7 +901,7 @@ build_completed <- function(original, imputed, species_col = NULL,
       # numeric / double
       new_col <- obs_col
       if (any(missing_i)) {
-        new_col[missing_i] <- as.numeric(imp_col[missing_i])
+        new_col[missing_i] <- .imp_as_numeric(imp_col)[missing_i]
       }
       completed[[nm]] <- new_col
     }
