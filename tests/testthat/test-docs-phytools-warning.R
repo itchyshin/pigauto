@@ -13,13 +13,18 @@ skip_if_no_pkg_src <- function(...) {
   path
 }
 
-test_that("getting-started Step 6 uses matrix indexing and evaluate() for coverage", {
-  gs <- readLines(skip_if_no_pkg_src("vignettes", "getting-started.Rmd"))
-  text <- paste(gs, collapse = "\n")
-  expect_false(grepl('conformal_lower\\[\\["Mass"\\]\\]', text))
-  expect_true(grepl('conformal_lower\\[,\\s*"Mass"\\]', text))
-  expect_false(grepl("pred\\$conformal_coverage", text))
-  expect_true(grepl("evaluate\\(\\)", text))
+test_that("visualisation uses matrix indexing and evaluate() for coverage", {
+  text <- paste(readLines(skip_if_no_pkg_src("vignettes", "visualisation.Rmd")),
+                collapse = "\n")
+  gs <- paste(readLines(skip_if_no_pkg_src("vignettes", "getting-started.Rmd")),
+              collapse = "\n")
+  for (page in c(text, gs)) {
+    expect_false(grepl('conformal_lower\\[\\["Mass"\\]\\]', page))
+    expect_false(grepl("pred\\$conformal_coverage", page))
+  }
+  expect_match(text, 'conformal_lower[missing_mass, "Mass"]', fixed = TRUE)
+  expect_match(text, 'conformal_upper[missing_mass, "Mass"]', fixed = TRUE)
+  expect_match(text, "evaluate(result$fit)", fixed = TRUE)
 })
 
 test_that("install text identifies the required version and development fallback", {
