@@ -47,6 +47,11 @@ split_doc <- function(path) {
   list(lines = x, in_code = in_code, chunks = chunks)
 }
 
+# Arguments that exist only on the Sparse Joint preview branch (checked against
+# its formals at c61940ac). Only the article about that build may use them.
+preview_file <- "vignettes/articles/large-tree-imputation.Rmd"
+preview_args <- list(impute = c("engine", "targets"), multi_impute = "engine")
+
 problems <- character()
 note <- function(path, line, msg) {
   problems <<- c(problems, sprintf("%s:%d: %s", path, line, msg))
@@ -115,6 +120,7 @@ check_calls <- function() {
         if (is.function(fun)) {
           n_calls <<- n_calls + 1L
           fm <- allowed_args(fname)
+          if (!is.null(fm) && identical(path, preview_file)) fm <- c(fm, preview_args[[fname]])
           given <- names(e)[-1L]
           given <- given[!is.na(given) & nzchar(given)]
           if (!is.null(fm)) {
