@@ -1,9 +1,9 @@
 #!/usr/bin/env Rscript
 # Check reader-facing documents against the package source.
 #
-#   Rscript script/check-doc-calls.R          every pigauto call in README.md and
-#                                             vignettes/*.Rmd uses an exported
-#                                             function and existing argument names
+#   Rscript script/check-doc-calls.R          every pigauto call in README.md,
+#                                             pkgdown/index.md and vignettes/
+#                                             uses an exported function and existing argument names
 #   Rscript script/check-doc-calls.R --a11y   figure chunks carry fig.alt, heading
 #                                             levels are not skipped, link text
 #                                             says where the link goes
@@ -15,7 +15,8 @@ args <- commandArgs(trailingOnly = TRUE)
 a11y <- "--a11y" %in% args
 files <- setdiff(args, "--a11y")
 if (!length(files)) {
-  files <- c("README.md", sort(list.files("vignettes", "\\.Rmd$", full.names = TRUE)))
+  files <- c("README.md", "pkgdown/index.md",
+             sort(list.files("vignettes", "\\.Rmd$", full.names = TRUE, recursive = TRUE)))
 }
 stopifnot(file.exists("DESCRIPTION"), all(file.exists(files)))
 
