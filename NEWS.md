@@ -40,6 +40,9 @@
   counts, and gate calibration now includes those zeros. This affects fits with
   `gnn = TRUE` or `safety_floor = TRUE`. With `conformal_split_val = TRUE`, the
   calibration and conformal rows are now separate, as documented.
+- Diagnostic draws (`draws_method = "conformal"`) for count and ordinal traits
+  are centred on the unrounded prediction, as the help page says. Before, they
+  were centred on the rounded value.
 - `plot_uncertainty()` matches a row-named `truth` table by species, not by row
   position.
 - `pull_gbif_centroids()` returns `NA` for a name that GBIF matches only to a

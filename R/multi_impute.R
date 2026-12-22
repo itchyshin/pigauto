@@ -862,6 +862,14 @@ multi_impute <- function(traits, tree, m = 100L,
     out[!is.na(out)]    # drop input rows with no internal counterpart
   }
 
+  # Unrounded latent prediction of a count or ordinal trait. The callers use
+  # it as the centre of the draw unless the decoded value was changed after
+  # decoding (clamping, donor matching).
+  latent_centre <- function(tm, rows) {
+    if (is.null(pred$imputed_latent)) return(rep(NA_real_, length(rows)))
+    as.numeric(pred$imputed_latent[rows, tm$latent_cols[1L]])
+  }
+
   for (tm in trait_map) {
     nm   <- tm$name
     if (tm$type == "multi_proportion") {
@@ -952,13 +960,22 @@ multi_impute <- function(traits, tree, m = 100L,
       # log1p transform: draw on z-score scale, back via expm1
       mu       <- as.numeric(imp[[nm]][rows])
       z_mu  <- (log1p(pmax(mu, 0)) - tm$mean) / tm$sd
+      z_lat <- latent_centre(tm, rows)
+      use   <- !is.na(z_lat) &
+        pmax(round(expm1(z_lat * tm$sd + tm$mean)), 0) == mu
+      use[is.na(use)] <- FALSE
+      z_mu[use] <- z_lat[use]
       z_drw <- rnorm(N, z_mu, s_latent)
       draw  <- pmax(round(expm1(z_drw * tm$sd + tm$mean)), 0L)
       imp[[nm]][rows] <- as.integer(draw)
 
     } else if (tm$type == "ordinal") {
       K        <- length(tm$levels)
-      int_mu   <- as.integer(imp[[nm]][rows]) - 1L
+      int_mu   <- as.integer(imp[[nm]][rows]) - 1
+      o_lat    <- latent_centre(tm, rows) * tm$sd + tm$mean
+      use      <- !is.na(o_lat) & pmin(pmax(round(o_lat), 0), K - 1) == int_mu
+      use[is.na(use)] <- FALSE
+      int_mu[use] <- o_lat[use]
       s_orig   <- s_latent * tm$sd   # ordinal is integer-scale, no transform
       draw_i   <- pmin(pmax(round(rnorm(N, int_mu, s_orig)), 0L), K - 1L)
       imp[[nm]][rows] <- factor(tm$levels[as.integer(draw_i) + 1L],
