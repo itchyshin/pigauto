@@ -32,7 +32,7 @@ the tree. In the first three simulations another 25% of cells were missing at ra
 *Lambda* is Pagel's lambda, a measure of phylogenetic signal: 0 means that relatives are no more alike than
 strangers, and 1 that they are as alike as the tree predicts.
 
-## How well does the point model recover the truth?
+## Does the model recover the truth? {#how-well-does-the-point-model-recover-the-truth}
 
 We simulated two continuous traits on 200 trees of 10,000 species, with a true
 covariance of 0.60 and a true lambda of 0.80.
@@ -42,7 +42,8 @@ covariance of 0.60 and a true lambda of 0.80.
 | Scattered | 0.599 | 0.800 | 0.336 | 0.335 | 94.94% |
 | Clade | 0.599 | 0.800 | 0.846 | 0.841 | 94.80% |
 
-The Monte Carlo standard error of coverage is 0.05 percentage points for scattered
+The Monte Carlo standard error says how much a result would move if we repeated the simulation.
+For coverage it is 0.05 percentage points for scattered
 gaps and 0.27 for clades. The model recovered the true values, and its own estimate
 of its error (the predicted variance) matched the real error. Predictions for a
 missing clade were much less precise, and the intervals said so. This is the best

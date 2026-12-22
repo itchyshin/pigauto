@@ -306,7 +306,7 @@ Match the test to your gaps. If whole clades are unmeasured, use
 `holdout = "clade"`, which is much harder because no close relative is left to
 borrow from.
 
-See also the [validation results](validation-results.html), and an
+See also the [what we tested and what we found](validation-results.html), and an
 [older simulation across levels of signal](https://github.com/itchyshin/pigauto/blob/main/script/bench_signal_sweep.md)
 (300 species, 30% missing, three replicates).
 

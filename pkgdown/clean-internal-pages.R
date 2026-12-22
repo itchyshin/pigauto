@@ -129,6 +129,13 @@ for (relative_path in responsive_table_pages) {
   writeLines(html, path)
 }
 
+# pkgdown jumps from h1 to h3 on the article index; make the groups h2.
+article_index <- file.path(site, "articles", "index.html")
+if (file.exists(article_index)) {
+  html <- readLines(article_index, warn = FALSE)
+  writeLines(gsub("<(/?)h3\\b", "<\\1h2", html, perl = TRUE), article_index)
+}
+
 # Give the reviewed example plots concise, output-level text alternatives.
 # These descriptions report what the generated figures show; the axes-only
 # gate rendering is described as rendered, without inferring why it is empty.
