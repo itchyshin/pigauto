@@ -61,7 +61,7 @@ scores <- data.frame(
 )
 plot_comparison(scores)
 
-# Higher accuracy is better. Here 0.76 means 76% correctly classified.
+# Higher accuracy is better. Here 0.76 means 76\% correctly classified.
 classes <- data.frame(
   trait = rep(c("Diet", "Habitat"), each = 2),
   type = "categorical",
