@@ -311,7 +311,8 @@
 #'   on. Costs interval width at small validation sizes; see
 #'   \code{\link{fit_pigauto}} for details. Previously reachable only via
 #'   \code{...}; exposed here for discoverability.
-#' @param ... additional arguments passed to \code{\link{fit_pigauto}}.
+#' @param ... additional arguments passed to \code{\link{fit_pigauto}},
+#'   such as \code{calibrate_probabilities = TRUE}.
 #' @return An object of class \code{"pigauto_result"} with components:
 #'   \describe{
 #'     \item{completed}{The input \code{traits} data.frame. Observed values

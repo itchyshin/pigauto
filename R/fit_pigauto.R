@@ -1969,11 +1969,13 @@ compute_safety_floor_means <- function(data, val_mask_mat, splits,
 # Put the position-indexed parts of a phylogenetic graph (adj, coords, D_sq)
 # in the species order of the preprocessed data. They follow tree$tip.label,
 # which differs when the tree passed to fit_pigauto() lists the same tips in
-# another order than the tree given to preprocess_traits(). A graph without
-# tip names is taken to follow `tree`. D and R_phy are used by name elsewhere.
+# another order than the tree given to preprocess_traits(). The distance
+# matrices carry the graph's own tip names, so a supplied or cached graph is
+# read in its own order. Only a graph without any names is taken to follow
+# `tree`. D and R_phy are used by name elsewhere.
 .align_graph_to_species <- function(graph, tree, species_names) {
-  tips <- rownames(graph$adj)
-  if (is.null(tips)) tips <- tree$tip.label
+  tips <- rownames(graph$adj) %||% rownames(graph$D_sq) %||%
+    rownames(graph$D) %||% tree$tip.label
   if (is.null(species_names) || identical(tips, species_names) ||
       length(tips) != length(species_names)) {
     return(graph)

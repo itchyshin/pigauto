@@ -28,8 +28,8 @@
   imputation.
 - A partly observed `multi_proportion` row now sums to 1 after completion. The
   observed components are kept, and the missing ones share what is left in the
-  proportions the model predicts. If the observed ones already sum to 1, the
-  missing ones are 0. Before, row sums could miss 1 by more than 10 per cent.
+  proportions the model predicts. If the observed ones already sum to 1 or
+  slightly more (up to 1.01), the missing ones are 0. Before, row sums could miss 1 by more than 10 per cent.
   A partly observed row with a negative component, or whose observed components
   sum to more than 1.01, now stops with an error, as complete rows already did.
 - `impute()` no longer stops with "infinite or missing values in 'x'" when an
@@ -57,6 +57,8 @@
   Delete cached results for such names before you rerun.
 - `pull_worldclim_per_species()` no longer stores `NA` permanently for a
   species whose GBIF file does not exist yet.
+  Run it once with `refresh_cache = TRUE` to replace
+  such entries from older versions.
 
 ## Random-number streams
 

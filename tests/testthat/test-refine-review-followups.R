@@ -18,7 +18,13 @@ test_that("fit_pigauto() aligns the graph with the data when tree tips are reord
   a <- fit(tree)$graph
   own <- fit(tree2)$graph
   supplied <- fit(tree2, graph = build_phylo_graph(tree2, k_eigen = "auto"))$graph
-  for (g in list(own, supplied)) {
+  # A graph already in data order must stay as it is, whatever `tree` says.
+  cache <- withr::local_tempfile(fileext = ".rds")
+  build_phylo_graph(tree, k_eigen = "auto", cache_path = cache)
+  from_data_tree <- fit(tree2, graph = build_phylo_graph(tree, k_eigen = "auto"))$graph
+  from_cache <- fit(tree2, graph = build_phylo_graph(
+    tree2, k_eigen = "auto", cache_path = cache))$graph
+  for (g in list(own, supplied, from_data_tree, from_cache)) {
     expect_equal(unname(as.matrix(g$adj)), unname(as.matrix(a$adj)), tolerance = 1e-6)
     expect_equal(unname(as.matrix(g$D_sq)), unname(as.matrix(a$D_sq)), tolerance = 1e-6)
     expect_equal(unname(tcrossprod(as.matrix(g$coords))),
