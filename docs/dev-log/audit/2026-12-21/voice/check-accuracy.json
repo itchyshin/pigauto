@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "d176644461ce5ec4e46d3341dac74f55df00f38de91087a8882671cc617cd4b7",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), verification subagent; did not write or repair this page. Its only edit in the group was restoring one sentence in covariates.Rmd.",
+  "method": "Whole-page reading against VOICE.md, shinichi-writing, shinichi-tutorial (provisional) and writing-naturalness.md; git diff review; voice_check.py and slop_check.py --science; rendered and saved-output checks.",
+  "genre": "R package tutorial (vignette)",
+  "coverage": "Whole page, including prose, tables, captions and code comments",
+  "score": 4,
+  "style_status": "known",
+  "score_reason": "The tinamou, the rhea and the blind-spot test carry the argument with real numbers, which is specific and natural. The rhythm is still clipped, several headings and lines are aphorisms, and about 12% of sentences are commands.",
+  "confidence": "medium",
+  "confidence_reason": "The style evidence is located and consistent across the page, but no tutorial of confirmed authorship by him exists for comparison, and the reviewer is a model from the same family as the likely drafter.",
+  "examples": [
+    {
+      "location": "Section heading",
+      "cue": "## What the model knows decides what it says {#what-the-mode",
+      "impact": "A balanced aphorism as a heading, with the model personified.",
+      "repair": "A plain heading such as 'One bird, five predictions' (keep the anchor).",
+      "line": 48,
+      "quote": "## What the model knows decides what it says {#what-the-model-knew}"
+    },
+    {
+      "location": "Evaluate section",
+      "cue": "come with an ordinary `predict(fit)`: it has seen the answer",
+      "impact": "A punchy reveal after a colon.",
+      "repair": "'... because that model was given these values.'",
+      "line": 543,
+      "quote": "come with an ordinary `predict(fit)`: it has seen the answers."
+    },
+    {
+      "location": "When the missing value itself is the reason",
+      "cue": "filled values made smaller (e.g., halved, because ours were ",
+      "impact": "Concrete advice tied to our own result, with the bracketed aside he uses.",
+      "repair": "no change needed",
+      "line": 360,
+      "quote": "filled values made smaller (e.g., halved, because ours were about twice too heavy), and see whether your"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Checked: exchangeability as the condition for coverage, binomial intervals (75 to 100% and the 190/200 case), the 19-value limit, the not-missing-at-random blind spot, and one-draw caveats.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "I rendered an unedited-code copy of this page with pigauto 0.12.0.9000 built from the lane's HEAD (e11bb5ef) and compared the prose with the output. All rendered numbers agree with the text, the network comparison reproduced (1.40 against 2.03), and the AVONET figures reproduced (805 of 9,993; 28,400 and 624,090 km2; 8%; 16% using tree_full, about 19% on the Hackett tree file). Not checked: the metric table entry by entry against the code, and the statement that compare_methods() can make the two fits look more alike.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No literature is cited; AVONET is named without a citation, which the authors may wish to add. Internal links and anchors resolve.",
+  "date": "2026-12-22",
+  "calibration_status": "Not calibrated by Shinichi. Voice guidance and its quoted examples were read before scoring; no held-out control was used.",
+  "interpretation": "perceived_style_not_authorship"
+}

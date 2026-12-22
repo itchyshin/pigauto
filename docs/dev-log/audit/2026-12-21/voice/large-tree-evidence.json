@@ -1,0 +1,60 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "d1434c5b7581e37935524c3ff4ce25460c262289ddc23f9b96996ffeb2590c7f",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (independent agent; did not write or repair the pages)",
+  "method": "Read VOICE.md, the shinichi-writing and shinichi-tutorial skills and the naturalness protocol; read the full page; compared the diff with the committed version; surface checkers used only as leads.",
+  "genre": "R package tutorial or documentation page",
+  "coverage": "Whole page: prose, tables, captions and code comments; plots were not viewed",
+  "score": 3,
+  "style_status": "known",
+  "score_reason": "Dense, specific results with reasons and limits close to each verdict. Parts of the timing and definition sections remain a sequence of flat statements.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read; it is short and mostly results, which gives fewer style cues.",
+  "examples": [
+    {
+      "location": "When the traits have different phylogenetic signals",
+      "cue": "One trait may follow the tree closely and another only loosely, so a single lamb",
+      "impact": "Gives the reason for the model before its name and code.",
+      "repair": "no change needed",
+      "line": 88,
+      "quote": "One trait may follow the tree closely and another only loosely, so a single lambda for both may"
+    },
+    {
+      "location": "One continuous and one binary trait",
+      "cue": "In the last row, coverage was only 57.0% to 63.8%, whichever engine we used. Thi",
+      "impact": "States the failure with its number and explains it.",
+      "repair": "no change needed",
+      "line": 72,
+      "quote": "In the last row, coverage was only 57.0% to 63.8%, whichever engine we used. This is because a"
+    },
+    {
+      "location": "How long does it take?",
+      "cue": "These are point fits with one continuous and one binary trait on a Linux server.",
+      "impact": "The section opens on the setting and not on what the reader wants to know.",
+      "repair": "Open with the answer: about two seconds for 100,000 species.",
+      "line": 181,
+      "quote": "These are point fits with one continuous and one binary trait on a Linux server."
+    },
+    {
+      "location": "Opening",
+      "cue": "and can you trust its intervals? This page has all the test results, so that you",
+      "impact": "Describes the page where a statement about large trees would engage the reader more.",
+      "repair": "Say why intervals matter when most of a large table is empty.",
+      "line": 15,
+      "quote": "and can you trust its intervals? This page has all the test results, so that you can find the one closest"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "unknown",
+  "science_gate_reason": "Coverage claims are bounded by number of trees, Monte Carlo error and simulated data, and the reason given for the 57.0% result is sound. The page says the scripts are not released, so the designs could not be checked.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "Compared every edit with the committed version: code chunks, links, anchors, headings and all earlier numbers are unchanged. The new ranges (95.0% to 95.9%, 89.1% to 94.5%, 57.0% to 63.8%) follow from the table on the page, and the values agree with the Large trees page and with the figure code. No source record for the simulations or timings was found, so the numbers themselves are unverified.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No bibliographic references. Links between pages and their anchors resolve in the source.",
+  "date": "2026-12-22",
+  "calibration_status": "No control texts read in this session; quoted corpus phrases in the skills were seen. Uncalibrated judgment.",
+  "interpretation": "perceived_style_not_authorship"
+}

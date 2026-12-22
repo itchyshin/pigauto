@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "3d82a7fc47cd87729dad6e020d1a668bb1b6f19a853864f35317fb2b0c27c25e",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), verification subagent; did not write or repair this page. Its only edit in the group was restoring one sentence in covariates.Rmd.",
+  "method": "Whole-page reading against VOICE.md, shinichi-writing, shinichi-tutorial (provisional) and writing-naturalness.md; git diff review; voice_check.py and slop_check.py --science; rendered and saved-output checks.",
+  "genre": "R package tutorial (vignette)",
+  "coverage": "Whole page, including prose, tables, captions and code comments",
+  "score": 3,
+  "style_status": "known",
+  "score_reason": "It teaches in the order a colleague would: the simple tool first, where it stops being enough, then the combination. Reasons are joined to advice. Clipped sentences and a list of bold labels near the end remain.",
+  "confidence": "medium",
+  "confidence_reason": "The style evidence is located and consistent across the page, but no tutorial of confirmed authorship by him exists for comparison, and the reviewer is a model from the same family as the likely drafter.",
+  "examples": [
+    {
+      "location": "Start with a mixed model, last paragraph",
+      "cue": "which condition matters, you can stop here, because the mixe",
+      "impact": "Tells the reader when the package is not needed, with the reason. This is close to how he teaches.",
+      "repair": "no change needed",
+      "line": 125,
+      "quote": "which condition matters, you can stop here, because the mixed model is the better tool."
+    },
+    {
+      "location": "Species with no measurements at all",
+      "cue": "The mixed model knows nothing about relatives. For a species",
+      "impact": "A short personifying sentence opens the section.",
+      "repair": "'The mixed model does not use the tree, so for a species without measurements it can only use the average level of all species.'",
+      "line": 129,
+      "quote": "The mixed model knows nothing about relatives. For a species it has never seen, it"
+    },
+    {
+      "location": "Species with no measurements, numbered steps",
+      "cue": "1. Take the effect of temperature out of every measurement, ",
+      "impact": "Three command steps in a row.",
+      "repair": "'We (1) take the effect of temperature out ..., (2) let pigauto fill ..., and (3) put the effect back.'",
+      "line": 133,
+      "quote": "1. Take the effect of temperature out of every measurement, using the slope from the"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Checked: noise floor of 1.5 °C (data-raw script), common-slope assumption, slope uncertainty missing from the intervals, and the warning not to pool conformal or dropout draws.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "I rendered an unedited-code copy of this page with pigauto 0.12.0.9000 built from the lane's HEAD (e11bb5ef) and compared the prose with the output. 3.9 and 1.7 °C, the ten-set comparison (10 of 10 whole-species sets), the five one-thread network fits and the 1.9 against 2.5 °C amphibian figure (validation-results page) all agree. Not checked: the five four-thread fits, the earlier graphics-processor fit (4.05 °C), and the statement about what multi_impute() allows for repeated rows.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "No literature is cited. Internal links and anchors resolve.",
+  "date": "2026-12-22",
+  "calibration_status": "Not calibrated by Shinichi. Voice guidance and its quoted examples were read before scoring; no held-out control was used.",
+  "interpretation": "perceived_style_not_authorship"
+}

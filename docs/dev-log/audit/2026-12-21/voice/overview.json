@@ -1,0 +1,60 @@
+{
+ "assessment_performed": true,
+ "draft_version": "2026-12-22",
+ "requested_mode": "shinichi-writing",
+ "assessor_type": "independent_ai",
+ "reviewer": "Claude (claude-opus-5-6), workflow subagent; did not draft or voice-edit the page (one factual clause was restored in pkgdown/index.md only)",
+ "style_status": "known",
+ "date": "2026-12-22",
+ "evidence_none_reason": null,
+ "interpretation": "perceived_style_not_authorship",
+ "calibration_status": "Read VOICE.md, the shinichi-writing, shinichi-compose (part) and provisional shinichi-tutorial guides, which quote his papers. No blinded controls were used and no human calibration exists for tutorials.",
+ "method": "Read the whole file and its git diff against HEAD; ran voice_check.py and slop_check.py --science as prompts only; compared with the tutorial guide; judged the prose as a whole. Code, figure code and badges were not rated.",
+ "score": 4,
+ "genre": "Overview vignette and page chooser",
+ "coverage": "Whole file; prose, tables, glossary and the rendered inline values. Figure code was not rated.",
+ "confidence": "medium",
+ "confidence_reason": "About half of the page is tables, lists and a glossary, where voice shows little.",
+ "score_reason": "The opening and the reading of the figure are natural and specific. The second half is assembled from tables, bold-label lists and instructions, and has no bracketed e.g. or i.e. aside at all.",
+ "examples": [
+  {
+   "quote": "Other R packages also fill gaps, and one of them may suit you better. This table compares",
+   "location": "pigauto or another package?",
+   "cue": "Concedes to competitors before comparing",
+   "impact": "Generous and believable; close to his stance",
+   "repair": "no change needed",
+   "line": 346
+  },
+  {
+   "quote": "being certain. Two good predictions do not show that pigauto is accurate, and to judge that you need",
+   "location": "Reading of the diet class",
+   "cue": "Same moral as in README, home page and Getting started",
+   "impact": "A reader who follows the route meets one lesson four times and it starts to sound like a formula",
+   "repair": "Keep it in full in Getting started and shorten it to a pointer here",
+   "line": 228
+  },
+  {
+   "quote": "**For these tutorials, take the development version.** In older versions a yes/no trait",
+   "location": "Which version do you need?",
+   "cue": "Bold command, then the reason",
+   "impact": "Reads as a help-desk note",
+   "repair": "Give the reason first in one sentence, and then say that we therefore use the development version",
+   "line": 314
+  },
+  {
+   "quote": "more care, as the next section explains.",
+   "location": "After the task table",
+   "cue": "Signpost with no content",
+   "impact": "Small padding",
+   "repair": "Say why: a regression treats filled values as measured unless we tell it otherwise",
+   "line": 270
+  }
+ ],
+ "science_gate": "pass",
+ "science_gate_reason": "Read the missing-data advice (response, predictor, both), interval and pooling statements. They are conventional and suitably limited, and the test result is stated as it is on the validation page.",
+ "facts_gate": "unknown",
+ "facts_gate_reason": "Rendered the page: 284 g, 50 to 1,604 g, 301 g and 54% herbivore agree with the prose, and the check that measured values do not change passed. The timing table agrees with large-tree-imputation.Rmd and the network times with validation-results.Rmd. Not checked: the split of the eight settings by which column had gaps, the contents of older versions, and the feature claims about Rphylopars, BACE and mice.",
+ "references_gate": "unknown",
+ "references_gate_reason": "The mice DOI was confirmed in Crossref and the CRAN and GitHub links respond, but I did not read those sources against the feature table. Several linked site pages return 404 on the live site until the next deployment.",
+ "draft_sha256": "8fc5be8c90eb0dd03e4a2fd167d78e11ed9fad99e2ecf08020cbdfd6e6dc2654"
+}

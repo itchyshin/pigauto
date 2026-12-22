@@ -1,0 +1,60 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "070ad74ffbedcd2546d4133a80e4ec1a2037faf8d1eb1f2691ae9d4cce88bd92",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (independent agent; did not write or repair the pages)",
+  "method": "Read VOICE.md, the shinichi-writing and shinichi-tutorial skills and the naturalness protocol; read the full page; compared the diff with the committed version; surface checkers used only as leads.",
+  "genre": "R package tutorial or documentation page",
+  "coverage": "Whole page: prose, tables, captions and code comments; plots were not viewed",
+  "score": 3,
+  "style_status": "known",
+  "score_reason": "Equation followed by plain meaning, and named limits, suit a methods tutorial. Some runs of short declaratives and a bare question before a bullet list remain formulaic.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read; the genre fits his methods writing, but no confirmed tutorial by him was available for comparison.",
+  "examples": [
+    {
+      "location": "Part 2, opening",
+      "cue": "We give each equation first and then say in words what it does.",
+      "impact": "Pairs symbols with interpretation, as he does in methods papers.",
+      "repair": "no change needed",
+      "line": 227,
+      "quote": "We give each equation first and then say in words what it does."
+    },
+    {
+      "location": "Brownian motion for numeric traits",
+      "cue": "In words: start from the overall mean, then move towards the relatives. If the",
+      "impact": "Plain reading straight after the equation helps a biologist.",
+      "repair": "no change needed",
+      "line": 319,
+      "quote": "In words: start from the overall mean, then move towards the relatives. If the"
+    },
+    {
+      "location": "Evaluation",
+      "cue": "How do we read this?",
+      "impact": "A stock question that adds nothing before three bullets.",
+      "repair": "Delete it and open with what the scores say about body mass and migration.",
+      "line": 187,
+      "quote": "How do we read this?"
+    },
+    {
+      "location": "Fit the full model",
+      "cue": "You can add a graph neural network (GNN) with `gnn = TRUE`. It makes a second",
+      "impact": "The option is introduced before any reason to want it.",
+      "repair": "Say first which patterns the baseline cannot describe.",
+      "line": 151,
+      "quote": "You can add a graph neural network (GNN) with `gnn = TRUE`. It makes a second"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "unknown",
+  "science_gate_reason": "The Brownian motion, lambda and threshold equations and the conformal limits read correctly and claims are bounded. The equations were not traced line by line to the source code or independently derived.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "Compared every edit with the committed version: code chunks, links, anchors, headings and all earlier numbers are unchanged. Knitted with version 0.12.0.9000: the seven latent columns, baseline paths and scores agree with the prose. Checked in the source: gate_cap 0.8, starting gates 0.135 and 0.10, the two penalties, and the splits of make_missing_splits() and impute(). Other defaults and the trait-attention results were not checked.",
+  "references_gate": "unknown",
+  "references_gate_reason": "Bibliographic details of six DOI references matched Crossref; for Vovk et al. (2005) only title and year were returned. arXiv confirmed authors of Vaswani and Ying; the arXiv title of Ying says 'Bad' where the page has 'Badly', and the proceedings title was not checked. Claim support was not read in the papers.",
+  "date": "2026-12-22",
+  "calibration_status": "No control texts read in this session; quoted corpus phrases in the skills were seen. Uncalibrated judgment.",
+  "interpretation": "perceived_style_not_authorship"
+}

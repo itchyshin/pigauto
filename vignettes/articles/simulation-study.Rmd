@@ -182,12 +182,12 @@ if (nrow(cored)) wide(cored, c("lambda", "n"), c("Lambda", "Species"),
   "Accuracy on hidden cells in the core set, averaged over the binary, ordinal and three-level traits. Higher is better.")
 ```
 
-With weak signal BACE led. At lambda = 0.3 it was 11 to 17 percentage points ahead of the
-frequentist stack and 8 to 12 ahead of pigauto with the GNN off. Every other method was at or below
-the floor.
+With weak signal BACE led: at lambda = 0.3 it was 11 to 17 percentage points ahead of the
+frequentist stack and 8 to 12 ahead of pigauto with the GNN off, while every other method was at
+or below the floor.
 
-With strong signal BACE trailed. At lambda = 1 and 1000 species, the frequentist stack and
-pigauto got 96 to 97% of cells right, and BACE 84%.
+The order reversed with strong signal. At lambda = 1 and 1000 species, the frequentist stack and
+pigauto got 96 to 97% of cells right, whereas BACE got 84%.
 
 ### What has changed in pigauto since {#what-changed}
 
@@ -259,8 +259,9 @@ if (nrow(fa)) wide(fa, c("evo", "lambda"), c("Evolutionary model", "Lambda"),
   "Accuracy for discrete traits in the same conditions. Higher is better.")
 ```
 
-The story stays the same. At lambda = 1 pigauto with the GNN off had the lowest error for continuous
-traits and BACE the highest. At lambda = 0.3 the frequentist stack with lambda estimated was best.
+For continuous traits, the same methods led as in the core set, under both evolutionary models. At
+lambda = 1 pigauto with the GNN off had the lowest error and BACE the highest, whereas at lambda =
+0.3 the frequentist stack with lambda estimated was best.
 For discrete traits BACE led by 13 to 14 points over the frequentist stack and about 10 over pigauto
 at lambda = 0.3. At lambda = 1 it was behind both, by about 15 points under Brownian motion and 4 to
 5 under Ornstein-Uhlenbeck.
@@ -275,14 +276,14 @@ if (nrow(fz)) wide(fz, c("miss", "frac"), c("Pattern of gaps", "Missing"),
 Gaps that are not random are harder for every method, and hardest for BACE. Its error rose from 0.74
 (MCAR 30%) to 0.94 (MAR) and 0.96 (by clade). There were two separate reasons:
 
-- At lambda = 0.3 its predictions were poor. No fit failed. When clades were missing from
+- At lambda = 0.3 its predictions were poor, even though no fit failed. When clades were missing from
   100-species trees, its error was about 1.13, worse than the floor (1.03).
 - At lambda = 1 its fits often failed. With clades missing under Brownian motion, 53% of fits
   stopped with an error at 100 species and 63% at 1000. When a fit did finish, its error was 0.82 at
   100 species (pigauto with the GNN off: 0.62) and 0.47 at 1000 (pigauto: 0.48).
 
 For discrete traits, BACE's average lead of 1 to 5 points over the others with MCAR gaps disappeared
-when clades were missing. There, every method got 62 to 64% of cells right.
+when clades were missing, where every method got 62 to 64% of cells right.
 
 ```{r fact-cov, eval = exists("have") && have}
 fc <- S[!is_core & S$metric == "coverage" & S$trait %in% CONT & S$arm %in% setdiff(KEEP, "floor"), ]
@@ -310,8 +311,8 @@ shows how the error changed.
 Table: Change in z-RMSE when covariates were added, on the same datasets (3,599 of 3,600 replicates).
 Negative is better. Monte Carlo standard errors are in brackets.
 
-Covariates helped where the tree had little to say and did nothing where signal was strong. They
-changed no ranking. For discrete traits the GNN gained 1.6 points of accuracy at lambda = 0.3 and lost
+Covariates helped where the tree had little to say and did nothing where signal was strong,
+and they did not change the ranking of the methods. For discrete traits the GNN gained 1.6 points of accuracy at lambda = 0.3 and lost
 1.4 at lambda = 1. Coverage moved by less than 0.002 for every method.
 
 ## Cost and failures {#cost}
@@ -326,7 +327,8 @@ knitr::kable(data.frame(
   caption = "Median time for one fit on one core, measured with the versions used in this study.")
 ```
 
-BACE took more than two thousand times as long as the frequentist stack.
+BACE took more than two thousand times as long as the frequentist stack, and with 1000 species a
+typical fit took close to three hours.
 
 ```{r fact-fail, eval = exists("have") && have && exists("FL") && !is.null(FL) && "n_divergent" %in% names(FL)}
 ff <- FL[FL$arm %in% setdiff(KEEP, "floor"), ]

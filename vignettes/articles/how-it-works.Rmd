@@ -34,8 +34,8 @@ The table is complete apart from one bird without a migration score, because hid
 
 `preprocess_traits()` matches the species to the tree and puts every trait on
 a scale the model can work with (e.g., logs for body mass). These internal
-columns are called latent columns. A trait can need more than one: trophic level uses
-one column per class.
+columns are called latent columns, and a trait can need more than one (trophic level, for
+example, uses one column per class).
 
 ```{r preprocess, message = FALSE}
 library(pigauto)
@@ -53,9 +53,10 @@ of each trait and how to turn its columns back into the original units. If your 
 
 ### Creating splits
 
-`make_missing_splits()` hides 20% of the measured values. About a quarter of
-them become validation cells, which pigauto uses for its settings and
-intervals. The rest are test cells, which we keep for scoring. Traits with
+To choose its settings, and to see how wrong it is, pigauto needs some measured values
+that are held back, so `make_missing_splits()` hides 20% of the measured values. About a
+quarter of these hidden values become validation cells, which pigauto uses for its settings and
+intervals, and the rest are test cells, which we keep for scoring. Traits with
 several latent columns are hidden as a whole.
 
 ```{r splits}
@@ -118,8 +119,8 @@ To hold out whole species or clades, use `cross_validate()` with
 ### Fit the baseline {#baseline-fitting}
 
 The baseline is the phylogenetic part of the model, and in a default run it is
-the whole model. `fit_pigauto()` fits it for you. Call `fit_baseline()` only if
-you want to look inside.
+the whole model. `fit_pigauto()` fits it for you, so you need `fit_baseline()`
+only if you want to look inside.
 
 ```{r baseline}
 bl <- fit_baseline(pd, tree300, splits = spl)
@@ -133,7 +134,7 @@ migration were modelled together (`threshold_joint`), and trophic level was mode
 (`ovr_categorical`, one class against the rest).
 
 The baseline also estimates how strongly each trait follows the tree, using Pagel's
-lambda. Near 0, relatives do not resemble each other. At 1, they do as
+lambda. Near 0, relatives do not resemble each other, whereas at 1 they do as
 much as expected under Brownian motion (a random walk along the branches). You can fix it at 1 with
 `lambda_mode = "fixed_1"` for numeric traits and `discrete_lambda = "fixed_1"`
 for binary, ordinal and categorical ones.
@@ -149,8 +150,8 @@ interval cannot reach its nominal level for them (you need at least 19).
 
 You can add a graph neural network (GNN) with `gnn = TRUE`. It makes a second
 full prediction for every cell, and pigauto then decides on the validation
-cells how much weight that prediction gets for each trait. The weight is
-called the gate. A gate of 0 is a normal outcome and leaves the baseline
+cells how much weight that prediction gets for each trait (this weight is
+called the gate). A gate of 0 is a normal outcome and leaves the baseline
 prediction as it is (plus a direct covariate effect, if you supplied covariates). The network needs
 Torch, and [the neural network page](gnn-architecture.html) helps you decide whether to turn it on.
 
@@ -164,8 +165,8 @@ knitr::kable(head(pred$imputed, 3), digits = 1)
 ```
 
 The table has an entry for every cell, not only for gaps. These three birds were measured, so with the network
-off and one row per species you simply get your measurements back. To fill gaps, use `completed_data()` on an `impute()` result.
-It always keeps your measurements.
+off and one row per species you simply get your measurements back. To fill gaps, use `completed_data()` on an `impute()` result,
+which always keeps your measurements.
 
 ### Evaluation
 
@@ -216,14 +217,14 @@ identical(predict(again)$imputed, pred$imputed)
 Here the loaded fit gives the same predictions. You can also give `save_pigauto()` the result of
 `impute()`, and it saves the fit inside it. Use these two functions rather than `saveRDS()` for a fit with the network,
 because `saveRDS()` does not keep the network's weights in a usable form. pigauto tells you
-if the file came from another version. It does not check your versions of R, Torch or the
-operating system, so keep a note of them and compare a few predictions after you move a file to
+if the file came from another version, but it does not check your versions of R, Torch or the
+operating system. Keep a note of them, and compare a few predictions after you move a file to
 another computer.
 
 ## Part 2: the mathematics {#mathematics}
 
-This part follows the source code. We show each equation, then say in words what it
-does.
+This part follows the source code, so that you can check what pigauto does before you cite it.
+We give each equation first and then say in words what it does.
 
 ### Symbols
 
@@ -231,8 +232,8 @@ Each symbol has one meaning on this page. Those we need only once are explained 
 
 | Symbol | Meaning |
 |:--|:--|
-| $n$, $m$, $J$ | Number of rows, species and model (latent) columns |
-| $i$ and $l$, $j$, $k$ | Rows or species, a model column, a class |
+| $n$, $m$, $J$ | Number of rows, species and latent columns |
+| $i$ and $l$, $j$, $k$ | Rows or species, a latent column, a class |
 | $K$ | Number of classes of a trait |
 | $M$, $O$ | The species whose value is missing, and those whose value was measured |
 | $y$ | A trait on the latent scale |
@@ -254,9 +255,8 @@ Each symbol has one meaning on this page. Those we need only once are explained 
 
 ### Data flow
 
-A model column is a trait after transformation. We
-call this the **latent scale**. A categorical trait with $K$ classes uses $K$
-model columns, so $J$ can be larger than the number of traits.
+The model works on transformed traits, and we call this the **latent scale**. A
+categorical trait with $K$ classes uses $K$ latent columns, so $J$ can be larger than the number of traits.
 
 1. `preprocess_traits()` transforms the table into `X_scaled` ($n \times J$) and
    records how to reverse this in `trait_map`.
@@ -274,7 +274,7 @@ model columns, so $J$ can be larger than the number of traits.
 
 ### The phylogenetic baseline
 
-`fit_baseline()` picks a method for each trait type. You usually do not need to
+`fit_baseline()` picks a method for each trait type, so you usually do not need to
 choose.
 
 | Trait type | Transformation | Baseline |
@@ -343,8 +343,8 @@ averages over several values. With fewer than ten measured values, pigauto uses 
 
 #### Label propagation for classes
 
-For binary and categorical traits, label propagation lets the relatives vote.
-Closer relatives have more weight:
+For binary and categorical traits, label propagation lets the relatives vote, and
+closer relatives have more weight:
 
 $$
 \Pr(y_i = k) = \frac{\sum_{l \in O,\, l \ne i} a_{il} \, \mathbb{1}(y_l = k)}{\sum_{l \in O,\, l \ne i} a_{il}},
@@ -442,10 +442,10 @@ $$
 ### The optional graph neural network
 
 The network takes a table with some gaps, passes information between related
-species, and returns a prediction $\delta$ for every cell. It is a full prediction. It is not added to
-the baseline as a correction,
-even though the internal class is named `ResidualPhyloDAE`. "Residual" there
-refers to a wiring pattern inside the network.
+species, and returns a prediction $\delta$ for every cell. This is a prediction in
+its own right and is not added to the baseline as a correction, even though the internal
+class is named `ResidualPhyloDAE` ("Residual" there refers to a wiring pattern inside the
+network).
 
 <details>
 <summary>What goes into the network</summary>
@@ -646,7 +646,7 @@ $$
 calculated with the default (type 7) `stats::quantile()`. The brackets $\lceil\,\rceil$ round up. For general background,
 see Vovk et al. (2005).
 
-How many set-aside values do you need? At 95%, with 19 or more, this quantile is at
+The number of set-aside values matters. At 95%, with 19 or more, this quantile is at
 least as large as the ordered error that split-conformal theory asks for (Lei et
 al., 2018, Theorem 2). With 18 or fewer, theory asks for an infinitely wide interval.
 pigauto uses the largest error instead, so the interval is finite but the 95%

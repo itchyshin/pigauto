@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "8b46e4ea786bb26ec5dcf0822fba317750d3c41a23770a4a153866d8338796a1",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), a separate agent that did not write or repair the page; it restored a few words where an edit had changed a fact",
+  "method": "Read the page in full against VOICE.md, shinichi-writing, shinichi-tutorial and writing-naturalness.md; compared edits with HEAD; ran voice_check.py and slop_check.py as surface counts only; reran page code where stated",
+  "genre": "R package tutorial",
+  "coverage": "whole page, including tables and captions",
+  "score": 3,
+  "style_status": "scored",
+  "score_reason": "Each section now opens with the biological reason for the model and names what is wrong with the example. The rest is terse, with short declaratives of similar length.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read. Much of it is code and output, so there is less prose to judge.",
+  "examples": [
+    {
+      "location": "Location-scale model",
+      "line": 138,
+      "quote": "A regression line tells us how the average wing length changes with body mass, but the",
+      "cue": "specific strength",
+      "impact": "Starts from the model the reader knows and adds one idea. This is his concept-unit order.",
+      "repair": "no change needed"
+    },
+    {
+      "location": "Conditions",
+      "line": 46,
+      "quote": "Here is how each example compares.",
+      "cue": "formulaic or register cue",
+      "impact": "An empty lead-in to a table.",
+      "repair": "Say what the table shows: most examples ask for something the imputation did not know about."
+    },
+    {
+      "location": "Any other model",
+      "line": 189,
+      "quote": "`term`, `estimate` and `std.error` (`tidy_fun`). Extract fixed effects only. Rubin's",
+      "cue": "formulaic or register cue",
+      "impact": "A bare command with its reason split off in the next sentence.",
+      "repair": "'We extract fixed effects only, because Rubin's rules as used here do not suit ...'"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within this coverage: every example is marked with the mismatch between imputation and analysis model, none is offered as a result, and stacking is kept apart from Rubin's rules. The claims about each package's internals were not reviewed.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "The code, numbers, links, anchors and headings outside prose were compared with HEAD by script: none was lost. I reran the lme4, glmmTMB, drmTMB, gllvmTMB and MCMCglmm code on the same 20 tables, and the printed numbers match (R-hat 1.004, effective size 1,863, tree slope 0.358, 0.339 to 0.376, effective size 139). One small mismatch, older than these edits: without the tree I get 0.336 to 0.363 (stacked chains), and the page says 0.364. The brms runs, the brms warning and the timings were not checked.",
+  "references_gate": "unknown",
+  "references_gate_reason": "Zhou and Reiter (2010): identity checked in Crossref, and the abstract supports mixing draws and using many tables. The page's detail (5 tables, sometimes 20, compared with 100) needs the full text, which I did not read.",
+  "date": "2026-12-22",
+  "calibration_status": "Seen: quoted excerpts and measured bands of his papers in the voice and tutorial guides. No held-out control was used, and no confirmed tutorial of his exists to compare with.",
+  "interpretation": "perceived_style_not_authorship"
+}

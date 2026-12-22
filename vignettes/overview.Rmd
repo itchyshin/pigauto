@@ -11,9 +11,10 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-You have a table of species traits with gaps in it, and a tree of the same species. Can
-pigauto help you, and which page should you read first? By the end of this page you will
-know what goes in, what comes out, which version to install and where to go next.
+You have a table of species traits with gaps in it, and a tree of the same species. You could
+leave out the incomplete species, but you would then lose the traits you did measure on them. This
+page shows what pigauto does with such gaps instead, using two values that we hid in a table of 300
+birds, and then helps you choose a version to install and a page to read next.
 
 *For anyone new to pigauto. Any version from 0.11.1 runs the example. Ten minutes to read,
 a few seconds to run.*
@@ -209,13 +210,10 @@ ggplot2::ggplot() +
   ggplot2::theme(plot.background = ggplot2::element_rect(fill = "white", colour = NA))
 ```
 
-Read it from top to bottom.
-
-1. **You give** a tree and a table. Each row is a species and each column a trait. A gap is
-   an `NA`.
-2. **pigauto predicts** each gap from the bird's relatives and from its other traits. This
-   works when relatives resemble each other, which is called *phylogenetic signal*.
-3. **You get** the same table with the gaps filled. Every measured value stays as it was.
+The picture reads from top to bottom. You give pigauto a tree and a table, in which each row is a
+species, each column a trait and each gap an `NA`. It predicts each gap from the bird's relatives
+and from its other traits, which works when relatives resemble each other (called *phylogenetic
+signal*). You then get the same table with the gaps filled, and every measured value stays as it was.
 
 The predicted mass is `r big(mass_hat)` g and the hidden mass was `r big(mass_true)` g. That is
 close, but look at the *95% prediction interval*, the range that should hold the true value
@@ -226,9 +224,9 @@ groups of relatives were missing
 ([interval results](validation-results.html#prediction-interval-results)).
 
 The diet class has no interval. You get a probability for each class instead, here
-`r round(100 * max(diet_prob))`% for `r tolower(diet_hat)`. It was right, but it was not
-certain. Two hits do not show that pigauto is accurate. For that you need many hidden
-values ([check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)).
+`r round(100 * max(diet_prob))`% for `r tolower(diet_hat)`, so the prediction was right without
+being certain. Two good predictions do not show that pigauto is accurate, and to judge that you need
+many hidden values ([check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)).
 
 <details>
 <summary>R code for this example</summary>
@@ -254,8 +252,6 @@ default**, and you do not need it to start.
 
 ## What do you want at the end?
 
-Find your task, then open that page.
-
 | I want to... | Page | Main functions |
 |:--|:--|:--|
 | just fill my table | [Getting started](getting-started.html) | `impute()`, `completed_data()` |
@@ -275,8 +271,8 @@ more care, as the next section explains.
 
 ## Are the gaps in your response, a predictor or both? {#where-are-the-gaps}
 
-If you plan a regression, look at which column has the gaps. A regression that takes filled values as
-measured is too sure of itself, wherever the gaps are.
+If you plan a regression, what to do depends on which column has the gaps (although a regression that
+takes filled values as measured is too sure of itself wherever they are).
 
 | Gaps are in... | What to think about first |
 |:--|:--|
@@ -289,9 +285,9 @@ predictors know nothing about the relationship you want to estimate, and the slo
 shrink towards zero.
 
 In pigauto this route is experimental. With the tree, it takes continuous traits only, and one
-row per species. In our main test of it, half of the eight settings had gaps in the predictor and
-half in both. Five failed our criteria and three were too imprecise to judge. The test did not
-include gaps in the response alone. Read
+row per species. Our main test had eight settings (half with gaps in the predictor and half with gaps
+in both). Five of them failed our criteria and three were too imprecise to judge, and none had gaps
+in the response alone. Read
 [which imputations can be pooled](multiple-imputation.html#choose-a-route) before you
 start. That page also covers `multi_impute_analysis()`, an experimental function that fills
 one continuous predictor without the tree.
@@ -322,9 +318,8 @@ stored as 0/1 and declared `"binary"` came back as 1/2 or stopped with an error,
 
 ## How long will it take, and how much memory? {#time-and-memory}
 
-One call to `impute()` with the default settings took this long on simulated tables. We
-hid 30% of the values at random and used two threads of a Linux server. Each time is one
-run.
+The table gives the time for one call to `impute()` with the default settings on simulated tables
+(30% of the values hidden at random, two threads of a Linux server, one run for each time).
 
 | Species | Two continuous traits | Two continuous, one count, one three-class trait | Memory at most |
 |--:|--:|--:|--:|

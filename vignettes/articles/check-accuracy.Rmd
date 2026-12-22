@@ -14,7 +14,7 @@ options(digits = 4)
 
 How wrong are the filled values in *your* table? No published score can tell you
 that, but your own measurements can. We hide values we know, let pigauto predict
-them, and compare the two. By the end you will know how large the errors are, how
+them, and compare the two. The comparison tells you how large the errors are, how
 often the intervals catch the truth, and whether to use the filled values at all.
 
 *For anyone who has [filled a first gap](getting-started.html). You need the
@@ -47,7 +47,7 @@ rate of 8%. To see the pattern in your own table,
 
 ## What the model knows decides what it says {#what-the-model-knew}
 
-Before we score many birds, look at one. The Andean tinamou weighs 301 g. We hide
+Before we score many birds, we look at one. The Andean tinamou weighs 301 g. We hide
 that mass and predict it five times, and each time the model knows
 something different.
 
@@ -88,13 +88,14 @@ knitr::kable(data.frame(
 ```
 
 The measured mass is `r grams(birds[tinamou, "Mass"])` g. From the tree alone the
-model says `r grams(said[1, 1])` g, because the two closest relatives in the table are
-a 773 g tinamou and a 23 kg rhea. Take both away and it says
-`r grams(said[2, 1])` g. This is nearer to the truth, but partly by luck, and the interval is still
-very wide. Give it the bird's own wing length and it says `r grams(said[3, 1])` g.
+prediction is `r grams(said[1, 1])` g, because the two closest relatives in the table are
+a 773 g tinamou and a 23 kg rhea. Without these two it is
+`r grams(said[2, 1])` g, which is nearer to the truth, but partly by luck, and the interval is still
+very wide. If we put them back and add the wing lengths (including the bird's own), it is
+`r grams(said[3, 1])` g.
 
-So the same method can be poor or good for the same bird, depending on what is left in
-the table. That is why you should test gaps like your own.
+The same method can therefore be poor or good for the same bird, depending on what is left in
+the table, and this is why we now hide gaps of different kinds.
 
 <details>
 <summary>R code for the tinamou table</summary>
@@ -165,8 +166,8 @@ trait that does not span such a range, use the RMSE in its own units.
 
 ### Compare with a simple guess
 
-A score means little until you know what a guess would do. For a number, guess the
-median. For a class, guess the commonest one.
+A score means little until you know what a guess would do (i.e., the median for a
+number, or the commonest class for a category).
 
 ```{r against-median}
 typical_error <- function(predicted, hidden) {
@@ -354,15 +355,15 @@ The check looks fine: predictions were too heavy about as often as too light, wi
 error of `r f1(by_pattern["Mostly light", "pigauto"])`-fold, and the predictions were too heavy. A check can only use
 values you have, so it cannot see this problem.
 
-What you can do is ask what you know about the species that were never measured. Are
-they small, rare or hard to catch? Then say so in your paper, repeat your analysis with the
+What you can do is ask what you know about the species that were never measured. If
+they are small, rare or hard to catch, say so in your paper, repeat your analysis with the
 filled values made smaller (e.g., halved, because ours were about twice too heavy), and see whether your
 conclusion survives.
 
 ## Do the 95% intervals cover the hidden values?
 
-**Coverage** is the share of hidden values that fall inside their intervals. For a 95%
-interval we want about 95%. The code is one line:
+**Coverage** is the share of hidden values that fall inside their intervals, so for a 95%
+interval it should be about 95%. One line of code gives it for the 60 masses we hid first:
 
 ```{r coverage}
 mean(one$hidden >= one$lower & one$hidden <= one$upper)
@@ -407,9 +408,9 @@ Each point is one repeat. For scattered gaps the intervals did what they promise
 whole groups the average fell to `r pct(by_pattern["Whole groups", "coverage"])`, and in the
 worst repeat only `r pct(worst_run["Whole groups"])` of the hidden masses were inside.
 
-The reason lies in how the interval is made. pigauto sets some measured values aside (the
-**validation set**), predicts them, and turns the size of those errors into the width. This is a
-**conformal interval**. Its promise holds when your gaps and the set-aside values are
+To make an interval, pigauto sets some measured values aside (the
+**validation set**), predicts them, and turns the size of those errors into the width (a
+**conformal interval**). Its promise holds when your gaps and the set-aside values are
 **exchangeable**, that is, when either could have been the missing one. An unmeasured family
 is not exchangeable with scattered birds, so 95% is a target there and not a guarantee.
 
@@ -426,11 +427,9 @@ If 19 of 20 hidden values are inside, the coverage could still be anything from 
 hide as many as you can spare, and repeat with new draws. Hiding most of a small table
 makes the model worse than the one you will use, so for small tables hide fewer and repeat more.
 
-The same goes for the validation set. With fewer than 19 values in it, a 95% interval cannot
-promise 95%, and pigauto warns you.
-
-Read the width as well. An interval from 5 g to 400 g for a 27 g bird covers the truth and
-tells you little.
+The same goes for the validation set: with fewer than 19 values in it, a 95% interval cannot
+promise 95%, and pigauto warns you. The width matters as well, because an interval from 5 g to
+400 g for a 27 g bird covers the truth but tells you little.
 
 ## Let `cross_validate()` do the hiding {#cross-validate}
 
@@ -508,7 +507,7 @@ share of its labels that were right (`precision`).
 <details id="are-the-probabilities-honest">
 <summary>Are the class probabilities honest?</summary>
 
-Compare the probabilities with what happened. Among birds that get a 30% chance of migrating, about 30% should migrate.
+If the probabilities are honest, then among birds that get a 30% chance of migrating, about 30% should migrate.
 
 ```{r calibration}
 p_yes <- class_fit$prediction$probabilities$migrates[hidden_move]
@@ -652,7 +651,7 @@ Leave the gap empty when:
 - It judges single values. A regression on filled values needs a
   [separate check of the slope](multiple-imputation.html#check-a-known-slope). If you have several completed
   tables, read [what to score](multiple-imputation.html#what-to-score).
-- Our numbers come from 300 birds and a few traits. Yours will differ.
+- Our numbers come from 300 birds and a few traits, so yours will differ.
 
 ## Where to go next
 

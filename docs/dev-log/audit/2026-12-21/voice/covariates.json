@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "965bd2701aec0f548fdeef00e6e5625cef107b68a293bba49e9699d7288abb3d",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), verification subagent; did not write or repair this page. Its only edit in the group was restoring one sentence in covariates.Rmd.",
+  "method": "Whole-page reading against VOICE.md, shinichi-writing, shinichi-tutorial (provisional) and writing-naturalness.md; git diff review; voice_check.py and slop_check.py --science; rendered and saved-output checks.",
+  "genre": "R package tutorial (vignette)",
+  "coverage": "Whole page, including prose, tables, captions and code comments",
+  "score": 4,
+  "style_status": "known",
+  "score_reason": "Clear, honest about a null result, and specific. It has the highest share of command sentences (about 17%), a bold-label checklist, a paragraph that now opens with 'Note that', and one stock storytelling line that I restored for accuracy.",
+  "confidence": "medium",
+  "confidence_reason": "The style evidence is located and consistent across the page, but no tutorial of confirmed authorship by him exists for comparison, and the reviewer is a model from the same family as the likely drafter.",
+  "examples": [
+    {
+      "location": "A habitat with three or more classes",
+      "cue": "Note that the second way does not work for every variable: a",
+      "impact": "The edits put 'Note that' at the start of a paragraph; his papers almost never open a paragraph with it.",
+      "repair": "'The second way does not work for every variable. An unordered category ...'",
+      "line": 162,
+      "quote": "Note that the second way does not work for every variable: an unordered category with three or more classes"
+    },
+    {
+      "location": "When it will not help, first sentence",
+      "cue": "Real birds tell another story. Lifestyle",
+      "impact": "Stock transition. The edited sentence claimed smaller gains, but lifestyle gave no gain (0.372 without, 0.375 with), so I restored the old wording.",
+      "repair": "'With real birds, lifestyle gave us nothing beyond the tree.' (needs the authors' agreement)",
+      "line": 249,
+      "quote": "Real birds tell another story. Lifestyle"
+    },
+    {
+      "location": "Get coordinates and climate, checklist",
+      "cue": "- **Too many columns.** Many of the 19 are strongly correlat",
+      "impact": "Bold label plus fragment, four times in a row, is a familiar generated format.",
+      "repair": "Write the four checks as two short connected paragraphs.",
+      "line": 381,
+      "quote": "- **Too many columns.** Many of the 19 are strongly correlated, so choose the few that"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Checked: no causal reading of covariates, single-imputation warning, linear-effect limit, and the null lifestyle result stated as an addition to the tree. 'This is probably because' is marked as inference in the text.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "I rendered an unedited-code copy of this page with pigauto 0.12.0.9000 built from the lane's HEAD (e11bb5ef) and compared the prose with the output. The simulated comparison, lifestyle comparison (0.003; 5 of 10) and range-size row (2.97 and 2.90) reproduced, and the helper sources support median, spread, 19 variables and WorldClim 2.1. Not checked: the plumage-lightness row and 35.2 in 8 of 8, the column version for range size, each row of the table of when covariates are used, the three-class factor test, and the 50 MB and 500-record figures. The opening says there are two ways to get a covariate used; the Limits add the network as another.",
+  "references_gate": "pass",
+  "references_gate_reason": "Crossref confirms 10.1111/ele.13233 (Delhey et al. 2019, Ecology Letters, bird colour, rainfall and temperature) and 10.1111/ele.13898 (Tobias et al. 2022, AVONET, Ecology Letters). Both are cited as data sources, which their titles support. Full texts were not read.",
+  "date": "2026-12-22",
+  "calibration_status": "Not calibrated by Shinichi. Voice guidance and its quoted examples were read before scoring; no held-out control was used.",
+  "interpretation": "perceived_style_not_authorship"
+}

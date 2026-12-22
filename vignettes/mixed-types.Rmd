@@ -20,17 +20,16 @@ clutch size is a count, diet is a category, and threat status has an order.
 pigauto fills all of them in one call, and in most tables the traits can help to
 predict each other (compositions are [the exception](#compositions)).
 
-By the end of this page you will be able to declare each of the eight trait
-types, fill the gaps, and read what comes back for each type.
+We first fill two gaps in a real bird table, then declare all eight trait types in
+a simulated one, and finally look at what comes back for each type.
 
 *For anyone whose table holds more than continuous measurements. If pigauto
 is new to you, start with [Getting started](getting-started.html). You need the development
 build, version 0.12.0.9000 or later ([how to install it](getting-started.html#install-from-github)).
 The code runs in under a minute.*
 
-Three words keep the same meaning on this page. A **measured** value is in your table, a
-**hidden** value is a measured one that we took out on purpose, and a **predicted** value is
-what pigauto puts in a gap.
+We call a value in your table **measured**, a measured value that we took out on purpose
+**hidden**, and the value that pigauto puts in a gap **predicted**.
 
 ## Fill gaps in a mixed trait table
 
@@ -58,14 +57,14 @@ knitr::kable(data.frame(Value = c("Measured", "Predicted"), both),
              col.names = c("Value", "Mass (g)", "Wing (mm)", "Trophic level"))
 ```
 
-(The wing length was never hidden.) Mass is still a number, and trophic level is still a factor with its original
-levels. The predicted mass is `r round(bird_completed[target, "Mass"])` g, against a hidden
+Mass is still a number, and trophic level is still a factor with its original levels (the wing
+length was never hidden). The predicted mass is `r round(bird_completed[target, "Mass"])` g, against a hidden
 `r round(birds[target, "Mass"])` g. When we used the tree and body mass alone
 in [Getting started](getting-started.html#fill-the-missing-value), the same
 bird came out about three times too heavy. A short-winged tinamou is probably
 a light one, and pigauto can use that.
 
-For trophic level, look at the probabilities behind the label.
+For trophic level, we can also look at the probabilities behind the label.
 
 ```{r bird-probs}
 bird_probs <- bird_fit$prediction$probabilities$Trophic.Level[target, ]
@@ -74,8 +73,8 @@ knitr::kable(data.frame(Class = names(bird_probs), Probability = round(bird_prob
 ```
 
 Herbivore is correct, but its probability is only `r round(max(bird_probs), 2)`.
-Report the probability with the label, so that readers can tell a weak guess
-from a firm one.
+It is best to report the probability with the label, so that readers can tell a
+weak guess from a firm one.
 
 ## Declare each trait type
 
@@ -94,8 +93,7 @@ right, but some types look identical in R and you have to declare them.
 | Zero-inflated count | `trait_types = c(parasites = "zi_count")` | `integer` | Parasite load, mostly zeros |
 | Composition (multi-proportion) | `multi_proportion_groups = list(eaten = c("plants", "insects", "fish"))` | Several `numeric` columns that sum to 1 | Share of plants, insects and fish in the diet |
 
-The zero-inflated count is experimental. Treat its predictions with extra
-care.
+The zero-inflated count is experimental, so its predictions need extra care.
 
 Let us declare all eight in one table. We simulate 120 species whose traits
 follow the tree, so that there is something to learn from relatives.
@@ -155,7 +153,8 @@ knitr::kable(check$traits[, c("trait", "input_class", "type", "type_source")],
              col.names = c("Trait", "Class in R", "Type", "Source"))
 ```
 
-Read the type before you fit anything. The last column says
+It is worth checking the types before you fit anything, because a wrong type gives you the
+wrong kind of filled value (see the 0/1 trap below). The last column says
 whether pigauto guessed it (`auto`) or you declared it (`override` for
 `trait_types`, `group` for a composition). Threat status shows `auto` because
 `ordinal_levels` turned it into an ordered factor before pigauto looked at it.
@@ -168,9 +167,9 @@ filled <- impute(gaps, tree, trait_types = types,
 completed <- completed_data(filled)
 ```
 
-The warning is worth reading. pigauto sets aside some measured values of each
-trait for its own checks (validation cells). With fewer than 19 of them, a 95%
-interval cannot reach its nominal level. For a real analysis you want more
+The warning is mainly about the intervals. pigauto sets aside some measured values of
+each trait for its own checks (validation cells), and with fewer than 19 of them
+a 95% interval cannot reach its nominal level. For a real analysis you want more
 species, or fewer gaps, than we have here.
 
 Here is each hidden value next to the value pigauto predicted.
@@ -190,7 +189,7 @@ knitr::kable(do.call(rbind, lapply(seq_len(nrow(hidden)), one_cell)))
 Every gap is filled in the form of its column: `nocturnal` is
 still 0 or 1, `clutch` is still a whole number, and `threat` is one of the
 declared levels. The predictions are this close because our simulated traits follow the
-tree closely. Do not expect that from real data.
+tree closely, which you should not expect of real data.
 
 When you run this, pigauto also prints a message that it treats `clutch` as a
 count. That is what we want here. If the column were a measurement stored as whole
@@ -218,7 +217,7 @@ declared$prediction$probabilities$nocturnal["sp27"]
 
 Undeclared, the species gets a fraction, which is neither yes nor no. Declared,
 it gets a 0 or 1, and you also get the probability of a 1. `check_pigauto()`
-may suggest `"proportion"` for an undeclared 0/1 column. Choose `"binary"`.
+may suggest `"proportion"` for an undeclared 0/1 column, but choose `"binary"`.
 
 **This needs version 0.12.0.9000.** In version 0.12.0 and earlier, a declared `numeric` 0/1 column came back as
 1/2, and an `integer` one stopped with an error. If you have such results,
@@ -314,8 +313,8 @@ knitr::kable(parts, row.names = FALSE)
 The measured parts stay as they were, and the missing parts share what is
 left. For the first species only `fish` was missing, so it takes the whole remainder. For
 the second, the remainder is split in the proportions that the model predicts for
-`insects` and `fish`. That prediction comes from relatives alone. Neither the
-other traits nor the measured part of the same row informs it.
+`insects` and `fish`. That prediction comes from relatives alone (neither the
+other traits nor the measured part of the same row informs it).
 
 Use fractions rather than percentages, and use `NA` rather than 0 for a part
 you did not measure. pigauto stops if a complete row does not sum to 1 (within
@@ -346,15 +345,14 @@ depends on the trait type.
 | Categorical | None | Uncertainty score, 1 minus the largest probability | One column per class |
 | Composition | None | `NA` | Predicted share of each part |
 
-The interval is a conformal one: its width comes from the errors pigauto made
-on measured values it had set aside. It aims to be right 95% of the time on
+The interval is a conformal one (i.e., its width comes from the errors pigauto made
+on measured values it had set aside). It aims to be right 95% of the time on
 average if your gaps resemble those values. In our simulations the average was 91% to
 92%, and lower with few species or whole groups missing
 ([interval results](validation-results.html#prediction-interval-results)).
 
-The scores for binary and categorical traits are not standard errors. Use them
-to rank predictions from firm to doubtful, and do not build an interval from
-them.
+The scores for binary and categorical traits are not standard errors. You can use
+them to rank predictions from firm to doubtful, but not to build an interval.
 
 ### Ordinal intervals count from 0
 
@@ -372,9 +370,8 @@ levels(completed$threat)[positions + 1]
 
 The interval for `r rownames(gaps)[1]` runs from `r positions[["lower"]]` to `r positions[["upper"]]`,
 so it holds `r if (positions[[1]] == positions[[2]]) "one class only" else "more than one class"`. An
-interval from 1 to 2 would hold VU and EN. A single class does not mean that pigauto is
-certain. It means that the few values set aside for this trait were predicted
-with small errors.
+interval from 1 to 2 would hold VU and EN. A single class can look like certainty, but it
+tells us only that the few values set aside for this trait were predicted with small errors.
 
 ### Rescale the class probabilities
 
@@ -393,16 +390,16 @@ knitr::kable(data.frame(
 ), row.names = FALSE)
 ```
 
-The predicted class stays the same and the probabilities spread out. Whether
-they are closer to the truth is something to check on values you have hidden
-yourself.
+The predicted class stays the same and the probabilities spread out. One bird cannot
+show whether they are now closer to the truth, so check that on values you have
+hidden yourself.
 
 </details>
 
 ## Use your own data
 
-Write your declarations down once, check them, and only then fill the gaps. Replace the
-file names and the column names with your own.
+The order is the same for your own table: we write the declarations down once, check
+them, and only then fill the gaps (the file and column names below stand in for yours).
 
 ```{r own-data, eval = FALSE}
 my_traits <- read_traits("traits.csv", species_col = "species")

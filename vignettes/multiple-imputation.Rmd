@@ -17,10 +17,10 @@ knitr::opts_chunk$set(
 
 You want to fit a regression, but some species lack a measurement. If you fill
 each gap with one predicted value and carry on, the model treats a guess as a
-measurement, and your standard errors come out too small. Can pigauto deal with
-this, and may you trust the answer? By the end of this page you will know whether
-your table qualifies, and you will have one slope with a standard error that allows
-for the gaps.
+measurement, and your standard errors come out too small. Leaving those species out
+has its own costs (see Nakagawa and Freckleton 2008 on the dangers of ignoring missing
+data). Here we show what pigauto can do about this, which tables qualify, and how far we
+trust the answer. The main example gives one slope whose standard error allows for the gaps.
 
 *For tables of measurements with one row per species. Version: 0.12.0 or later
 ([how to install it](getting-started.html#install-from-github)). Time: about ten
@@ -54,8 +54,9 @@ complete-case slope beside it, say that the method is experimental, and show tha
 ## The route in five steps
 
 *Multiple imputation* makes several completed tables, each with a different plausible value in
-every gap. You fit the same model to each table, then combine the estimates with Rubin's
-rules, which add the variation among tables to the usual standard error.
+every gap. You fit the same model to each table and then combine the estimates with Rubin's
+rules (Rubin 1987; for small samples, see Barnard and Rubin 1999), which add the variation
+among tables to the usual standard error.
 
 1. [Check your table](#choose-a-route) against the conditions.
 2. [Create the completed tables](#impute) with `multi_impute()`.
@@ -295,12 +296,13 @@ coefficient that was lost to the gaps. Near 0, the gaps hardly mattered. If it i
 `with_imputations()` tells you which, and `pool_mi()` leaves them out. Find out why
 before you read the result, because the tables that failed may not be random ones.
 
-How many tables are enough? The default is 100. Choose `m` so that the pooled estimate
-and its standard error hardly change when you raise it.
+We used 20 tables here, but the default is 100. To see whether you have enough, raise `m`
+and check that the pooled estimate and its standard error hardly change.
 
 ### Which SE or interval do you need?
 
-pigauto reports several kinds of uncertainty. Pick the row that matches your question.
+pigauto reports several kinds of uncertainty, and the table shows which one answers which
+question.
 
 | What are you unsure about? | Where to look | What it is |
 |:--|:--|:--|
@@ -349,9 +351,10 @@ If the intervals work, the proportion should fall between about 0.90 and 0.99. A
 proportion outside that range is a warning. One inside it does not show that the method
 works, because 100 data sets cannot detect a modest shortfall: a method whose true
 coverage is 88.6%, as in one of our failed settings, would still pass about 40% of the
-time. For a publication, run 500 or more. Then make it look like your study: use your tree, the slope you expect, your
-regression, and the same number and pattern of gaps. Both traits here evolve by Brownian
-motion, exactly as this regression assumes; real traits may not.
+time. For a publication, we suggest 500 or more data sets that look like your own study
+(i.e., your tree, the slope you expect, your regression, and the same number and pattern of
+gaps). Both traits here evolve by Brownian motion, exactly as this regression assumes; real
+traits may not.
 
 The five steps end here. The rest of this page is for looking things up.
 
@@ -424,7 +427,7 @@ previews.
 
 ## Predict one missing bird body mass {#predict-one-missing-bird-body-mass}
 
-Posterior draws also answer a simpler question: what could one missing value be? The
+Posterior draws can also tell us what one missing value could plausibly be. The
 Andean tinamou (*Nothoprocta pentlandii*) weighs 300.7 g in the bundled data. We hide
 that value and keep the bird's wing length, 148.2 mm.
 
@@ -477,9 +480,9 @@ The prediction, 287 g, is close to the measured 301 g. The interval is much less
 certain: this bird could plausibly weigh anything from about 100 to 860 g. One close
 prediction does not tell you that the method is accurate.
 
-Why is the interval so lopsided? pigauto works on the log scale here, where a bird three
-times lighter than predicted is about as plausible as one three times heavier. In
-grams, the second is a much bigger step. (The point is the average on the log scale,
+The interval is lopsided because pigauto works on the log scale here, where a bird three
+times lighter than predicted is about as plausible as one three times heavier, and in
+grams the second is a much bigger step. (The point is the average on the log scale,
 converted back to grams; the standard deviation and the interval use all the draws in
 grams.)
 
@@ -579,9 +582,9 @@ report their pooled estimates.
 
 ## Bayesian models: concatenate, do not pool
 
-A Bayesian model already returns draws, so we stack the draws from all the completed
-tables, with the same number from each. `pool_mi()` refuses `brms` and `MCMCglmm` fits for
-this reason. The conditions for pooling still apply to the imputations. The code is on
+`pool_mi()` refuses `brms` and `MCMCglmm` fits, because a Bayesian model already returns
+draws. We stack the draws from all the completed tables instead (Zhou and Reiter 2010),
+with the same number from each. The conditions for pooling still apply to the imputations. The code is on
 the page of other models, for [brms](https://itchyshin.github.io/pigauto/articles/downstream-models.html#brms){#brms} and for
 [MCMCglmm](https://itchyshin.github.io/pigauto/articles/downstream-models.html#mcmcglmm){#mcmcglmm}.
 
@@ -590,14 +593,13 @@ the page of other models, for [brms](https://itchyshin.github.io/pigauto/article
 ### Repeated observations within species
 
 If you have several rows per species, posterior draws are not available, and
-`multi_impute()` stops. You could average to one row per species and lose the variation
-within species. If you need that variation, use a model that includes the repeated
-measurements, the covariates and the phylogeny. If only the outcome has gaps, and
-missingness depends only on what you measured, you can often fit such a model to the
-observed rows alone. If a predictor has gaps, you
-need an imputation method that keeps the variation within species. Random noise
-around species means is not enough, because it ignores the uncertainty in the means
-themselves.
+`multi_impute()` stops. You could average to one row per species, but you then lose the
+variation within species. When you need that variation, use a model that includes the
+repeated measurements, the covariates and the phylogeny. You can often fit such a model to
+the observed rows alone, as long as only the outcome has gaps and missingness depends only
+on what you measured. Gaps in a predictor are harder, because you need an imputation method
+that keeps the variation within species. Random noise around species means is not enough,
+because it ignores the uncertainty in the means themselves.
 
 Since version 0.12.0, `impute()` returns `NA` as the standard deviation of numeric traits
 with repeated rows. Version 0.11.1 could copy a species-level value onto each row,
@@ -628,7 +630,7 @@ received conformal draws from `"auto"` in version 0.11.1. These draws add random
 to each prediction separately. They do not keep the relationships among traits, so a
 slope fitted to them shrinks towards zero.
 
-How bad is it? In simulations of a phylogenetic regression (16 settings, 120 data sets
+In simulations of a phylogenetic regression (16 settings, 120 data sets
 each), conformal draws pulled the slope towards zero by 0.20 to 0.46, and the pooled 95%
 intervals contained the true slope in only 0 to 17% of data sets. MC-dropout draws
 pulled it by 0.03 to 0.38.

@@ -1,0 +1,60 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "eef31f4d2b1a67c4b7bd5e2336f37d78ec9c0cb67e2f872197090abc2e936402",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), a separate agent that did not write or repair the page; it restored a few words where an edit had changed a fact",
+  "method": "Read the page in full against VOICE.md, shinichi-writing, shinichi-tutorial and writing-naturalness.md; compared edits with HEAD; ran voice_check.py and slop_check.py as surface counts only; reran page code where stated",
+  "genre": "R package tutorial",
+  "coverage": "whole page, including tables and captions",
+  "score": 4,
+  "style_status": "scored",
+  "score_reason": "Specific and candid throughout (its own failed settings, a bird with a wide interval), but run-on short statements, strings of commands and bold question-and-answer openers still give parts of it the feel of assembled documentation.",
+  "confidence": "medium",
+  "confidence_reason": "Whole page read, and the edits compared with HEAD. The rating is one AI judgement with no human calibration for vignettes; the voice guide itself calls this genre unprofiled.",
+  "examples": [
+    {
+      "location": "Opening",
+      "line": 20,
+      "quote": "Leaving those species out",
+      "cue": "specific strength",
+      "impact": "The page starts from the reader's problem and the cost of the usual practice, and cites a source for it. This reads as his.",
+      "repair": "no change needed"
+    },
+    {
+      "location": "Check that the sampler converged",
+      "line": 176,
+      "quote": "for longer if they fall short. If the answer is still not `TRUE`, stop here. Fit again with",
+      "cue": "formulaic or register cue",
+      "impact": "Back-to-back commands read as a manual, where his guides reason beside the reader.",
+      "repair": "Say what we would do and why in one sentence: 'If the answer is still not TRUE, we would fit again with longer chains (e.g., ...), because ...'."
+    },
+    {
+      "location": "The short answer",
+      "line": 49,
+      "quote": "**May I publish the pooled slope?** Not on its own. This route is experimental: none of the eight",
+      "cue": "formulaic or register cue",
+      "impact": "The third bold question answered by a fragment. It helps skimming, but the repeated pattern looks formulaic.",
+      "repair": "Keep the content; turn at least one question into a plain statement."
+    },
+    {
+      "location": "Fit and pool",
+      "line": 185,
+      "quote": "How does wing length scale with body mass? `with_imputations()` fits your model to",
+      "cue": "formulaic or register cue",
+      "impact": "A rhetorical question followed at once by a function name is a stock pivot.",
+      "repair": "'We ask how wing length scales with body mass, so ...'"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within this coverage: the conditions, the experimental label and the limits agree with the inferential results section of validation-results.Rmd (5 failed, 3 indeterminate, coverage 86.2% to 95.2%, 4 controls failed). I recomputed the 40% pass probability at 88.6% coverage (0.403). The sampler itself was not reviewed.",
+  "facts_gate": "unknown",
+  "facts_gate_reason": "The code, numbers, links, anchors and headings outside prose were compared with HEAD by script: none was lost. I reran the main example from the page code: convergence values, slope 0.360 (0.338 to 0.382), complete cases 0.356 and range 0.343 to 0.369 all match. Edited wording that moved the reason for 500 data sets was restored. Not checked: the tinamou and 300-bird results, the July and October simulation details beyond the results page, the behaviour of other builds, and the timings on other machines.",
+  "references_gate": "pass",
+  "references_gate_reason": "Identity of all four references checked in Crossref. Claims: Nakagawa and Freckleton (2008) by its PubMed abstract (deletion reduces power and increases bias); Zhou and Reiter (2010) by its abstract (mix the draws). Barnard and Rubin (1999) and Rubin (1987) supported at title level only; no full text read.",
+  "date": "2026-12-22",
+  "calibration_status": "Seen: quoted excerpts and measured bands of his papers in the voice and tutorial guides. No held-out control was used, and no confirmed tutorial of his exists to compare with.",
+  "interpretation": "perceived_style_not_authorship"
+}

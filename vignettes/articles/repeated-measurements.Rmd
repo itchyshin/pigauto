@@ -12,9 +12,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 You measured each species several times, under different conditions, and some
-measurements are missing. How should you fill them? By the end of this page you
-will have filled such a table in three ways, compared them on values we hid, and
-know when pigauto adds something to an ordinary mixed model.
+measurements are missing. How should you fill them? We fill such a table in
+three ways, compare them on values we hid, and show when pigauto adds something to
+an ordinary mixed model.
 
 *For tables with several rows per species. Version: development build 0.12.0.9000
 ([how to install it](getting-started.html#install-from-github)), and the `lme4`
@@ -28,8 +28,8 @@ are those of real birds, but no bird was heated.
 
 `ctmax_sim` comes with the package. It holds heat tolerance (CTmax, the temperature
 in °C at which an animal loses normal function), with up to 11 rows per species. Each
-row has its own acclimation temperature, the temperature the animal was kept at
-beforehand.
+row has its own acclimation temperature (i.e., the temperature the animal was kept at
+beforehand).
 
 ```{r data, message=FALSE}
 library(pigauto)
@@ -42,7 +42,8 @@ c(rows = nrow(ctmax_sim), species = length(rows_measured),
 ```
 
 Keep the species in a column, and name that column in `species_col`. The tree has one
-tip per species, so row names cannot do this job. Covariates are matched by position here,
+tip per species but the table has several rows, and row names cannot do this job
+because R does not allow the same row name twice. Covariates are matched by position here,
 so their rows must be in the same order as the rows of the trait table.
 
 As soon as one species has more than one row, pigauto switches to its repeated-rows mode, and
@@ -82,8 +83,8 @@ default averages the rows of a species, and their temperatures, and predicts one
 for the whole species. It cannot tell a measurement at 15 °C from one at 33 °C, even
 though we gave it the temperatures. The warning says the same.
 
-That is fine if you want a species average. If the rows differ for a reason you know,
-it is not. Over the 100 hidden values, the error is
+This is fine if you want a species average, but not if the rows differ for a reason you
+know. Over the 100 hidden values, the error is
 `r sprintf("%.1f", rmse(filled[hidden]))` °C.
 
 ### No standard errors for repeated rows
@@ -96,8 +97,8 @@ None of the rows has a standard error. A species average says nothing about how 
 measurements scatter around it, so since version 0.12.0 pigauto returns `NA` and does not guess.
 
 You still get a prediction interval. pigauto logs traits that are always positive, as here,
-and on that log scale the interval has the same width for every row. So a species with nine
-measurements gets no narrower an interval than one with two. Read it as an average for the trait.
+and on that log scale the interval has the same width for every row (e.g., a species with nine
+measurements gets no narrower an interval than one with two). Read it as an average for the trait.
 
 ## Start with a mixed model
 
@@ -119,7 +120,7 @@ The error falls from `r sprintf("%.1f", rmse(filled[hidden]))` to
 deviation of 1.5 °C to every measurement, so no method can do much better than that.
 
 If your gaps are all in species that you have measured under other conditions, and you know
-which condition matters, you can stop here. The mixed model is the better tool.
+which condition matters, you can stop here, because the mixed model is the better tool.
 
 ## Species with no measurements at all
 
@@ -128,7 +129,8 @@ can only use the average level of all species. Here the tree can help, and the t
 work well together.
 
 1. Take the effect of temperature out of every measurement, using the slope from the
-   mixed model. Each value is then what we expect at 20 °C.
+   mixed model. Each value is then what we expect at 20 °C (a reference temperature that
+   we chose).
 2. Let pigauto fill the species values at 20 °C, using the tree.
 3. Put the effect of temperature back.
 
@@ -249,12 +251,12 @@ In an earlier run on a Mac's graphics processor, one fit was slightly worse than
 (4.05 °C). A fixed seed helps you to repeat a run, but the result can still change with the device
 and the number of threads.
 
-So never judge the network from one fit. Run several seeds, and compare them on the same
-hidden rows.
+We therefore recommend that you do not judge the network from one fit, but run several
+seeds and compare them on the same hidden rows.
 
 ## Compare the methods for one species
 
-Here is *Bradypterus caudatus* again, with all three methods.
+Here is *Bradypterus caudatus* again, with the default, the network and the mixed model.
 
 ```{r one-species, echo=FALSE, fig.width=8, fig.height=5.2, out.width="100%", fig.alt=one_alt}
 rows_bird <- warbler[order(temperature$acclim_temp[warbler])]

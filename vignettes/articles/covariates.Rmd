@@ -13,8 +13,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 You know the climate or the habitat of every species in your table, and you
 would like this to help fill the gaps in a trait. Will pigauto use it? With
-two or more numeric traits and the default settings, it does **not**. By the end
-of this page you will know how to get such a variable used, and how to check
+two or more numeric traits and the default settings, it does **not**. There
+are two ways to get such a variable used, and you can check on hidden values
 whether it helped.
 
 *For tables with one row per species. Version: development build 0.12.0.9000
@@ -28,8 +28,8 @@ If you have several rows per species, read
 
 A covariate is a variable that you use to predict a trait, but do not need to
 predict itself. Climate, latitude and habitat are common ones. It must be known
-for **every** species in the table. One missing value stops the fit, with a
-message that tells you to treat the variable as a trait.
+for **every** species in the table, because one missing value stops the fit (the
+message tells you to treat the variable as a trait).
 
 Covariates go in their own table, with the species as row names, so that pigauto
 can match them to the traits. Spell the names exactly as in the trait table, underscores
@@ -56,7 +56,7 @@ model that learns from their correlations. That model has no place for covariate
 
 We use `ctmax_sim`, a **simulated** table of heat tolerance (CTmax, the
 temperature in °C at which an animal loses normal function). The species names are
-real, but the values are not. We simulated them so that heat tolerance rises by
+real, but we simulated the values so that heat tolerance rises by
 0.5 °C for each degree of temperature. We keep the first row of each species, and
 hide 50 measured values to see how well we can predict them.
 
@@ -104,8 +104,8 @@ The typical error fell from `r sprintf("%.1f", rmse(without))` to
 `r sprintf("%.1f", rmse(with_climate))` °C. pigauto gives no warning about the covariates
 here, because it used them.
 
-The warning about a small validation set concerns the prediction intervals. With so few
-measured values their width is uncertain. We do not use them on this page.
+The warning about a small validation set concerns the prediction intervals, whose width is
+uncertain with so few measured values (we do not use them on this page).
 
 ## Several traits: the covariates are ignored
 
@@ -124,7 +124,7 @@ two_with <- suppressWarnings(
 identical(completed_data(two_without), completed_data(two_with))
 ```
 
-`TRUE` means that the two completed tables are the same, to the last digit. The
+`TRUE` means that the two completed tables are the same, to the last digit, so the
 temperature made no difference. If you do not silence the warnings, one of them
 begins like this:
 
@@ -157,7 +157,7 @@ ours were drawn at random. For your data the order may differ, so try both.
 
 ### A habitat with three or more classes
 
-There is a trap in the second way. An unordered category with three or more classes
+Note that the second way does not work for every variable: an unordered category with three or more classes
 does **not** inform the numeric traits beside it. In our test, adding a habitat with
 three classes as a factor left every prediction of the numeric trait unchanged. Turn it into 0/1 columns first,
 one fewer than the number of classes. For lifestyle in the bundled birds:
@@ -175,7 +175,7 @@ Add these to the trait table with `cbind()`. You do not need this step for the
 
 ## Did it help? Compare on the same hidden values
 
-One set of hidden values can mislead. So we hide 50 values ten times, and each
+One set of hidden values can mislead, so we hide 50 values ten times, and each
 time give every method the same gaps. We also include a plain regression on
 temperature, which knows nothing about the tree. If that does as well, you do not
 need the tree.
@@ -245,8 +245,8 @@ be much weaker, as in the next example.
 ## When it will not help
 
 Real birds tell another story. Lifestyle (e.g., aerial, aquatic or terrestrial) is
-known for all 300 bundled birds, and long-legged waders come to mind. So does it help
-to predict the length of the tarsus (the lower leg)? We hide 90 values ten times, and
+known for all 300 bundled birds, and one might expect it to help to predict the length
+of the tarsus (the lower leg), because long-legged waders come to mind. We hide 90 values ten times, and
 measure the error on the log scale.
 
 ```{r lifestyle}
@@ -343,10 +343,10 @@ pigauto has two helpers that look up where a species has been recorded and what 
 climate is there. We did not run them for this page, because they use the internet.
 Try them on three species first.
 
-`pull_gbif_centroids()` sends your species names to the Global Biodiversity
-Information Facility (GBIF) and downloads up to 500 records for each. It returns the
-median latitude and longitude. It needs the `rgbif` package. `store_points = TRUE`
-also keeps the single records, which the climate step uses.
+`pull_gbif_centroids()` (which needs the `rgbif` package) sends your species names to
+the Global Biodiversity Information Facility (GBIF), downloads up to 500 records for
+each, and returns the median latitude and longitude. With `store_points = TRUE` it also
+keeps the single records, which the climate step uses.
 
 ```{r gbif, eval=FALSE, purl=FALSE}
 species <- c("Quercus alba", "Pinus taeda", "Acer saccharum")
@@ -355,11 +355,10 @@ places <- pull_gbif_centroids(species, cache_dir = "cache/gbif",
 places[c("centroid_lat", "centroid_lon", "n_occurrences")]
 ```
 
-`pull_worldclim_per_species()` downloads world maps of 19 climate variables
-(WorldClim 2.1) and reads them at those records. It returns the median and the spread
-of each variable for each species. It needs the `terra` package. The maps
-(about 50 MB at the default resolution) are downloaded once and kept in the folder you name.
-No species names are sent in this step.
+For the climate, `pull_worldclim_per_species()` reads world maps of 19 variables
+(WorldClim 2.1) at those records with the `terra` package, and returns the median and the
+spread of each variable for each species. The maps (about 50 MB at the default resolution)
+are downloaded once and kept in the folder you name, and no species names are sent in this step.
 
 ```{r worldclim, eval=FALSE, purl=FALSE}
 climate <- pull_worldclim_per_species(
@@ -377,8 +376,8 @@ you use either table, check four things.
   fit. Drop that species from both tables, or add the variable as a trait column.
 - **Names.** The row names are the names you sent. If your trait table and tree use
   underscores, change them: `rownames(climate) <- gsub(" ", "_", rownames(climate))`.
-- **Too many columns.** Choose the few that make biological sense. Many of the 19 are
-  strongly correlated. Leave out `species` and the counts of records, which are not
+- **Too many columns.** Many of the 19 are strongly correlated, so choose the few that
+  make biological sense. Leave out `species` and the counts of records, which are not
   predictors.
 - **What the numbers mean.** GBIF records show where people looked, as well as where
   the species lives. Look at `n_occurrences`, and plot a few species you know.

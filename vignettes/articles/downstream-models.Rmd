@@ -19,9 +19,9 @@ knitr::opts_chunk$set(
 conditions for pooling, so do not report their pooled estimates.**
 
 You have made several completed tables with pigauto, and your model lives in lme4, brms or
-another package. How do you fit it to every table and combine the results? By the end of
-this page you will have working code for six packages, and you will know what each example
-leaves out.
+another package. What remains is to fit that model to every table and combine the results,
+and how you combine them depends on the package (we pool some fits and stack others). Below
+we give working code for six packages and say what each example leaves out.
 
 *For readers of [Regression with filled traits](multiple-imputation.html). Version: 0.12.0 or later
 ([how to install it](getting-started.html#install-from-github)), plus the package for your
@@ -89,8 +89,9 @@ rules*, which add the variation among tables to the usual standard error.
 
 ### Mixed models (lme4 and glmmTMB)
 
-You need `install.packages(c("lme4", "glmmTMB"))`. Here we add diet (`Trophic.Level`)
-to each completed table and use it as a random intercept.
+Here the average wing length can differ among diets: we add diet (`Trophic.Level`) to each
+completed table and use it as a random intercept. To install both packages, run
+`install.packages(c("lme4", "glmmTMB"))`.
 
 ```{r mixed}
 add_diet <- function(d) {
@@ -122,25 +123,23 @@ The lme4 table looks like this, and glmmTMB gives almost the same.
 #>    log(Mass)    0.351   0.00748    0.337     0.366
 ```
 
-You get one row for each fixed effect, with its pooled estimate, standard error and 95%
-interval. If you see this, the packages work together. The numbers are not a result to
-report.
-
-What goes wrong if you use this for real? The imputation did not know about diet, so
-the filled values can blur the link between diet and the traits. Diet is a category, and
-the posterior route takes only continuous traits, so we cannot add it yet. There are
-also only four diet levels, and one has a single species, so the variance among diets
-is poorly estimated.
+Each row is a fixed effect, with its pooled estimate, standard error and 95% interval. The
+packages work together, but these numbers are not a result to report. This is because the
+imputation did not know about diet, so the filled values can blur the link between diet and
+the traits. Diet is a category, and the posterior route takes only continuous traits, so we
+cannot add it yet. There are also only four diet levels, and one has a single species, so
+the variance among diets is poorly estimated.
 
 For `glmmTMB`, `pool_mi()` combines the coefficients of the mean only. It leaves out
 the zero-inflation and dispersion parts.
 
 ### Location-scale model (drmTMB)
 
-You need `install.packages("drmTMB")`. Does the spread of wing length around the regression
-line change with body mass? The
-[`drmTMB` package](https://itchyshin.github.io/drmTMB/) models the mean and the spread
-together, and `pool_mi()` labels their coefficients `mu:` and `sigma:`.
+A regression line tells us how the average wing length changes with body mass, but the
+spread around that line may change with body mass too. The
+[`drmTMB` package](https://itchyshin.github.io/drmTMB/) (`install.packages("drmTMB")`)
+models the mean and the spread together, and `pool_mi()` labels their coefficients `mu:` and
+`sigma:`.
 
 ```{r drmtmb}
 fits_drm <- with_imputations(mi, function(d) {
@@ -151,16 +150,17 @@ fits_drm <- with_imputations(mi, function(d) {
 pool_mi(fits_drm)
 ```
 
-You get four rows: an intercept and a slope for the mean, and the same for the spread. The
+The four rows are an intercept and a slope for the mean, and the same for the spread. The
 imputation assumes that the spread is constant, so the filled values can distort
 the `sigma:` slope. We have not measured by how much.
 
 ### Latent-variable model (gllvmTMB)
 
-You need `install.packages("gllvmTMB")`. The
-[`gllvmTMB` package](https://itchyshin.github.io/gllvmTMB/) fits all traits
-together, with a shared hidden (latent) variable. It needs one row per species and
-trait, so we reshape each table first. `pool_mi()` combines the trait means.
+Sometimes the question is how several traits vary together, and not how one trait depends on
+another. The [`gllvmTMB` package](https://itchyshin.github.io/gllvmTMB/)
+(`install.packages("gllvmTMB")`) fits all traits together, with a shared hidden (latent)
+variable. It needs one row per species and trait, so we reshape each table first.
+`pool_mi()` combines the trait means.
 
 ```{r gllvmtmb}
 to_long <- function(d) {
@@ -180,7 +180,7 @@ fits_gllvm <- with_imputations(mi, function(d) {
 pool_mi(fits_gllvm)
 ```
 
-You get one row per trait, with its mean on the log scale.
+Each row is a trait, with its mean on the log scale.
 
 ### Any other model
 
@@ -193,14 +193,15 @@ the details.
 
 ## Bayesian models: concatenate, do not pool
 
-A Bayesian model already returns draws, so we stack the draws from all the completed
-tables, with the same number from each. `pool_mi()` refuses `brms` and `MCMCglmm` fits for
-this reason. The conditions above still apply to the imputations. Check each fit
-before you stack.
+Rubin's rules combine estimates and standard errors, but a Bayesian model already returns
+draws, so `pool_mi()` refuses `brms` and `MCMCglmm` fits. Instead, we check each fit on its
+own and then stack the draws from all the completed tables, with the same number from each.
+The conditions above still apply to the imputations.
 
 ### brms
 
-You need `install.packages("brms")` and a working Stan toolchain.
+We fit the straight line on its own (you need `install.packages("brms")` and a working Stan
+toolchain).
 
 ```{r brms}
 fits_b <- brms::brm_multiple(
@@ -212,8 +213,8 @@ fit_summaries <- lapply(fits_b, summary)
 fit_summaries[[1]]
 ```
 
-Look at R-hat (do the chains agree?), the effective sample sizes (how many independent draws
-are they worth?) and any divergence warnings for every fit. We ran this block four times on the
+For every fit, look at R-hat (whether the chains agree), the effective sample sizes (how many
+independent draws they are worth) and any divergence warnings. We ran this block four times on the
 same tables. In every run the largest R-hat was below **1.01**, the smallest effective sample size
 was above **1,000**, and there were no divergences. Your values will differ slightly from run to
 run, even with the same seed. Then combine the fits.
@@ -230,8 +231,8 @@ other. Judge convergence from the separate fits (see the
 
 ### MCMCglmm
 
-You need `install.packages("MCMCglmm")`. We run two chains for each completed table and
-compare them.
+We run two chains for each completed table and compare them (you need
+`install.packages("MCMCglmm")`).
 
 ```{r mcmcglmm}
 set.seed(7)
@@ -279,7 +280,7 @@ The rows are the lower end, median and upper end of the 95% interval for each
 coefficient.
 
 Stacked draws can give intervals that are too narrow if you use few tables. Zhou and
-Reiter (2010) saw this with 5 tables and sometimes with 20, compared with 100. Raise `m`
+Reiter (2010) saw this with 5 tables and sometimes with 20, compared with 100, so raise `m`
 and check that your intervals stay put.
 
 ### Add the tree to MCMCglmm {#add-the-tree}
@@ -304,8 +305,9 @@ summary(fit_tree)
 
 One chain for one table took about 90 seconds. The slope was 0.358, with a 95% interval of
 0.339 to 0.376. Without the tree, the same table gave a narrower interval, 0.336 to 0.364.
-The effective sample size of the residual variance was only 139. So run longer chains, try
-other priors, and do the same for every table before you stack the draws. The brms authors have a
+The effective sample size of the residual variance was only 139, so for a real analysis we
+would run longer chains, try other priors, and do the same for every table before stacking
+the draws. The brms authors have a
 [guide to phylogenetic models](https://paulbuerkner.com/brms/articles/brms_phylogenetics.html).
 
 ## Use your own data

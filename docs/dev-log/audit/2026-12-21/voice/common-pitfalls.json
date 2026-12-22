@@ -1,0 +1,52 @@
+{
+  "assessment_performed": true,
+  "draft_sha256": "906ecc61385ae29aec32d24082201f55d363ed916d9671ce002e67ddd5f9e1fb",
+  "draft_version": "2026-12-22",
+  "requested_mode": "shinichi-writing",
+  "assessor_type": "independent_ai",
+  "reviewer": "Claude (claude-opus-5-6), workflow subagent; did not write or revise this page",
+  "method": "Read the whole page and the committed version (git HEAD) side by side; compared fenced blocks, links, inline code, numbers and rendered heading ids by script; read VOICE.md, shinichi-writing, shinichi-compose, shinichi-tutorial and writing-naturalness.md; ran voice_check.py, slop_check.py --science and the tutorial paragraph script; then judged the page as a whole. Earlier scores were not opened. The code was not rerun.",
+  "genre": "R package vignette: a reference-style troubleshooting page that readers scan",
+  "coverage": "whole page: all prose, headings, code chunks and saved output",
+  "score": 3,
+  "style_status": "known",
+  "score_reason": "The prose is specific to these birds and this package, reasons are joined to actions, and results are read back in plain words, with no hype or stock pivots. It stays above 2 because much the same section scaffold runs seven times and a few connectives and bracketed glosses recur often enough to notice when the page is read straight through.",
+  "confidence": "medium",
+  "confidence_reason": "The whole page was read, but the fixed symptom, reason, check and fix layout belongs to the genre and is hard to separate from formulaic writing, and no vignette of confirmed Shinichi authorship was available to compare against.",
+  "examples": [
+    {
+      "location": "Section 1, reading of the result",
+      "cue": "concrete comparison that explains the choice of a ratio",
+      "impact": "A biologist sees at once why grams are the wrong scale; this is specific, natural teaching prose.",
+      "repair": "no change needed",
+      "line": 105,
+      "quote": "trivial for a goose and enormous for a wren"
+    },
+    {
+      "location": "Section 6, reading of the output",
+      "cue": "'i.e.' introduces a warning, not a restatement; one of nine i.e./e.g. brackets in the prose",
+      "impact": "The gloss reads as a device put in place of a plain sentence, and the warning is slightly weakened.",
+      "repair": "Optional: end the sentence at 'one half' and write 'This does not mean \"certainly no\", so report the probability too.'",
+      "line": 452,
+      "quote": "(i.e., it does not mean"
+    },
+    {
+      "location": "Section 7, reading of the cross-validation",
+      "cue": "clause chained with 'so'; the word occurs about 20 times in the prose",
+      "impact": "Each use is clear alone, but over several sections the 'X, so Y' rhythm becomes even.",
+      "repair": "Optional: split two or three of these into separate sentences.",
+      "line": 545,
+      "quote": "so the network is not worth its time for"
+    }
+  ],
+  "evidence_none_reason": null,
+  "science_gate": "pass",
+  "science_gate_reason": "Within the stated coverage: Pagel's lambda, the error in SD units, gate behaviour, one interval width per trait and the cap are described as in the committed page, and limits are kept (one run, one set of 30 birds, no safe lambda, a closed gate says nothing by itself about signal). The methods were not independently re-derived.",
+  "facts_gate": "pass",
+  "facts_gate_reason": "All 26 fenced blocks, including the setup chunk and saved output, are identical to HEAD; every prose number, warning and limit is kept, and the 23 heading ids match. Counts in the prose agree with the printed tables; 78/11/12% was recomputed from avonet300, the 538 kg cassowary is in NEWS.md, and the error message and default factor of 5 are in R/. Saved outputs were not regenerated.",
+  "references_gate": "not_applicable",
+  "references_gate_reason": "The page cites no literature. All links are unchanged from HEAD, and the six cross-page anchors checked exist in the linked vignettes; external web addresses were not opened.",
+  "date": "2026-12-22",
+  "calibration_status": "No held-out controls were used. The assessor had read quoted phrases and measured habits in VOICE.md and the shinichi-tutorial skill, so the judgment is not blind.",
+  "interpretation": "perceived_style_not_authorship"
+}

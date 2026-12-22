@@ -17,8 +17,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 pigauto can add a graph neural network (GNN) to its predictions. Should you turn it on? For a table
-with one row per species, probably not: it made predictions worse in all ten settings we tried. By the end of
-this page you will know when it did help, how to test it on your own data, and how to read the output.
+with one row per species, probably not: it made predictions worse in all ten settings we tried. It did help
+with several rows per species and covariates that mattered, so we show here how to test it on your own data
+and how to read the output.
 
 *For anyone who has [filled a first gap](getting-started.html). The code needs version 0.11.1 or
 later. The network also needs Torch, a separate library. The comparison on this page trains five
@@ -26,7 +27,7 @@ networks and took us about eight minutes, and we show our results, so you can re
 
 ## When is the network worth trying? {#when-is-the-gnn-worth-trying}
 
-It depends on your data.
+It depends mainly on how many rows you have for each species and on whether your covariates matter for the trait.
 
 | Your table | What we found | Our advice |
 |---|---|---|
@@ -66,7 +67,7 @@ squared error (RMSE) of the continuous traits. We hid 30% of the values at rando
 Brownian motion data, traits drift freely along the tree. In the Ornstein-Uhlenbeck data, they are also pulled back
 towards an average. "Weak signal" means that relatives resembled each other only a little.*
 
-We ran this test in October 2026, on version 0.11.0.9000. It had no covariates and no repeated rows.
+We ran this test in October 2026 on version 0.11.0.9000, without covariates or repeated rows.
 A fit took 122 to 496 seconds with the network and 1.4 to 24 seconds without it (Brownian motion data, four processor
 threads). See [the numbers and the design](validation-results.html#gnn-one-row-per-species).
 
@@ -83,12 +84,12 @@ network fits cut the error from 2.50 to 1.91 °C (52 hidden values). For species
 ## How pigauto fills one gap
 
 Suppose we know the wing length of most birds in a tree, but not of one species. pigauto first looks at the relatives and, where it can, at the other
-traits of that species. This first answer is the **baseline**. It always runs.
+traits of that species. This first answer, which pigauto always makes, is the **baseline**.
 
 If you turn on the network, it makes a second prediction for the same gap. A network can learn
-patterns that the baseline cannot describe, for example a curved effect of temperature. How much
-should we listen to each prediction? pigauto tests both on measured values that it had set aside, and
-gives each a weight. The weight on the network is called the **gate**.
+patterns that the baseline cannot describe, for example a curved effect of temperature. To decide how
+much to listen to each prediction, pigauto tests both on measured values that it had set aside, and gives
+each a weight (the weight on the network is called the **gate**).
 
 Here is the arithmetic, with invented numbers. The baseline says 110 mm, the network says 120 mm, and their
 weights are 0.8 and 0.2. The combined prediction is
@@ -122,8 +123,8 @@ ggplot2::ggplot(gap, ggplot2::aes(x, 1)) +
 
 By default, pigauto logs traits such as wing length and does this averaging on the log scale. Here the answer is still 112 mm.
 
-The gate can also be zero, and we then say it is closed. The network has no say, and the prediction comes from the baseline
-(plus a direct covariate effect, if you supplied covariates). This is a normal result.
+The gate can also be zero (we then say that it is closed), which is a normal result. The network has no say, and the
+prediction comes from the baseline (plus a direct covariate effect, if you supplied covariates).
 
 <picture>
   <source srcset="figures/pigauto-workflow-overview-mobile.svg" media="(max-width: 640px)">
@@ -184,8 +185,9 @@ We ran this separately, because Torch is not available where these pages are bui
 | 4 | 1.47 | 1.98 | 0.4 |
 | 5 | 1.61 | 1.97 | 0 |
 
-A typical error of 1.40 means that a prediction is typically wrong by a factor of 1.4. The network lost in all
-five sets. It also took 84 to 108 seconds for each fit, against 0.2 to 1.3 seconds.
+A typical error of 1.40 means that a prediction is typically wrong by a factor of 1.4 (e.g., about
+140 g or 71 g for a bird of 100 g). The network lost in all five sets, and each fit took 84 to 108 seconds,
+against 0.2 to 1.3 seconds without it.
 
 ### Why was it worse even when the gate was 0?
 
@@ -241,8 +243,8 @@ The error here is the RMSE on the standardised log scale, and lower is better.
 | Wing length | 0.429 | 0.430 |
 
 This looks like a tie. But `cross_validate()` leaves the set-aside values out of *both* fits, so it does not show what
-`impute()` gains from using them when the network is off. Use it to ask whether the network
-learned something. Use the comparison with `impute()` above to decide what to do with your table.
+`impute()` gains from using them when the network is off. It can tell you whether the network
+learned something, but the comparison with `impute()` above is the better guide to what you should do with your table.
 
 We used one seed and at most 100 training steps (epochs) here. The default is 500 in `cross_validate()` and
 2,000 in `impute()`. With whole species hidden (`holdout = "species"`), the error of the baseline rose to 0.508
@@ -254,7 +256,7 @@ all arguments and for what each score means.
 ## Turn it on for your table {#turn-on-the-gnn}
 
 []{#fit-the-default-model}If the comparison favours the network, add `gnn = TRUE`. This is most likely with several rows per species and covariates, so we show
-that case. Replace the file and column names with your own. The covariates must not have gaps.
+that case. Replace the file and column names with your own, and make sure that the covariates have no gaps.
 
 ```r
 my_rows <- read.csv("measurements.csv")      # columns: species, heat_tolerance, temperature
@@ -278,14 +280,15 @@ Calibrated gates: Mass=0, Wing.Length=0
 All gates are 0, so the gated GNN component has zero weight. This is not an error.
 ```
 
-How do we read this? A gate of 0 means that the network did not help on the values set aside. In that case, use
+A gate of 0 means that the network did not help on the values set aside. In that case, use
 `impute()` without `gnn = TRUE`, because it fills the gaps from all your measured values. A gate above 0 means that the
 network did help there. This is encouraging, but set 4 in our table had a gate of 0.4 and still lost, so trust the comparison
 more than the gate.
 
 ## What the uncertainty outputs mean {#uncertainty-quantification}
 
-You read these in the same way with and without the network. Start from your question.
+You read these in the same way with and without the network. The table starts from your question, because each
+output answers a different one.
 
 ::: {.pa-uncertainty-table}
 | Your question | Output to inspect | What it tells you |
@@ -307,7 +310,7 @@ same set-aside values to choose its settings. We therefore call the interval a n
 target, and your own hidden values show how close you are. The
 [interval results](validation-results.html#prediction-interval-results) show where it fell short in simulations.
 
-Each interval is for one cell. It says nothing about a mean, a slope or the table as a whole. For a count
+Each interval is for one cell, so it says nothing about a mean, a slope or the table as a whole. For a count
 with many zeros (`zi_count`), it describes the size of the count given that it is not zero. The chance of a non-zero count is in
 `result$prediction$probabilities`.
 
@@ -359,8 +362,8 @@ and [how the interval width is calculated](https://itchyshin.github.io/pigauto/a
 
 ## Where to go next
 
-Next, [check how wrong the filled values are for gaps like yours](https://itchyshin.github.io/pigauto/articles/check-accuracy.html).
-This matters with or without the network.
+Next, [check how wrong the filled values are for gaps like yours](https://itchyshin.github.io/pigauto/articles/check-accuracy.html),
+which matters with or without the network.
 
 Or choose what you need:
 
