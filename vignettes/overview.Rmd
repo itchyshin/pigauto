@@ -210,10 +210,10 @@ ggplot2::ggplot() +
   ggplot2::theme(plot.background = ggplot2::element_rect(fill = "white", colour = NA))
 ```
 
-The picture reads from top to bottom. You give pigauto a tree and a table, in which each row is a
-species, each column a trait and each gap an `NA`. It predicts each gap from the bird's relatives
-and from its other traits, which works when relatives resemble each other (called *phylogenetic
-signal*). You then get the same table with the gaps filled, and every measured value stays as it was.
+You give pigauto a tree and a table, in which each row is a species, each column a trait and
+each gap an `NA`. It predicts each gap from the bird's relatives and from its other traits, which
+works when relatives resemble each other (called *phylogenetic signal*). You then get the same
+table with the gaps filled, and every measured value stays as it was.
 
 The predicted mass is `r big(mass_hat)` g and the hidden mass was `r big(mass_true)` g. That is
 close, but look at the *95% prediction interval*, the range that should hold the true value
@@ -285,12 +285,12 @@ predictors know nothing about the relationship you want to estimate, and the slo
 shrink towards zero.
 
 In pigauto this route is experimental. With the tree, it takes continuous traits only, and one
-row per species. Our main test had eight settings (half with gaps in the predictor and half with gaps
-in both). Five of them failed our criteria and three were too imprecise to judge, and none had gaps
-in the response alone. Read
-[which imputations can be pooled](multiple-imputation.html#choose-a-route) before you
-start. That page also covers `multi_impute_analysis()`, an experimental function that fills
-one continuous predictor without the tree.
+row per species. Our main test had eight settings (half with gaps in the predictor and half with
+gaps in both, so none with gaps in the response alone). Five failed our criteria and three were
+too imprecise to judge. Before you start, read
+[which imputations can be pooled](multiple-imputation.html#choose-a-route). That page also
+covers `multi_impute_analysis()`, an experimental function that fills one continuous predictor
+without the tree.
 
 ## Which version do you need? {#which-version}
 
@@ -327,8 +327,9 @@ The table gives the time for one call to `impute()` with the default settings on
 | 5,000 | 37 s | 82 s | 3.8 GB |
 | 10,000 | 170 s | 389 s | 11.2 GB |
 
-Memory grows with the square of the number of species, so check it before you go above
-5,000. We have not run the regular package beyond 10,000 species. The
+In these runs 1,000 species took seconds and 10,000 took minutes. Memory grows with the square of
+the number of species, so check it before you go above 5,000. We have not run the regular package
+beyond 10,000 species. The
 [full table of times](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#classic-times)
 has two more sizes.
 

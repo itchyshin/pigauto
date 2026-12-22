@@ -1,26 +1,34 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "b13655767a6eb255cf7040148515001da488bc6a08c14a355fbbfe212c7741a2",
+  "draft_sha256": "d18714ed14b1974a98159aaf128179066c7cd9121940ab95503611c445eab42c",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (claude-opus-5-6), independent of the writer and the reviser of this page (earlier whole-page reading). Reassessed by a second Claude agent (claude-opus-5-6) that did not write or revise the page",
-  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before. The earlier whole-page reading used this method: Whole-page reading against a voice model built from his own tutorials and the general voice guide; sentence-by-sentence comparison of changes with the committed version; checks against package code and results; partial rerun of examples. The reviewer made small factual restorations where the facts reason says so.",
+  "reviewer": "Claude (claude-opus-5-6), an assessor that did not write or revise this page",
+  "method": "Whole current page read once against a voice model built from tutorials he wrote and the general voice guide. Every rewritten passage was then compared with the committed text, and numbers, links, anchors, tables and code were compared by script. The page was run in a scratch folder with the development version, and its printed values were read against the prose.",
   "genre": "Tutorial vignette on trait types with executed R code",
-  "coverage": "Reassessment: every changed passage, with the first example, the table of trait types with the paragraph after it, and the start of the compositions section in full or in part. Earlier reading: whole page, including tables, captions and collapsed sections; code read but not style-scored",
+  "coverage": "Whole page, including tables, captions and collapsed sections; code was read but not scored for style",
   "score": 3,
   "style_status": "scored",
-  "score_reason": "The bird example and the composition warning are specific, and most outputs are read straight after the code. At the earlier reading the page had 15 uses of we and 45 brackets in about 2,000 words, which suited his teaching style. It also opens by listing its parts, and its later sections (several short link-only sections and a table of outputs) read as reference. Sounds like him as a tutorial writer: mostly. Reassessment: The new sentence gives the reason for the caution and an action, where the old one said only that a type was experimental. It is a small gain and does not move the score. Score kept.",
+  "score_reason": "The first example now opens its reading with a question and gives the number at once, and the section on declaring types starts from what was just done. Both are moves from his tutorials. The page still opens with a roadmap, and the second half (short link-only sections, tables of outputs, a closing menu) reads as reference. Sounds like him: mostly. The rewrites are a small gain and do not move the score. There are two prose questions on the page, so the device is not overused.",
   "confidence": "medium",
-  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. One reader and an editorial scale. The voice model rests on one full tutorial and fragments, and it has no package documentation by him to compare with.",
+  "confidence_reason": "The whole page was read, but by one reader on an editorial scale, and the earlier score was known. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
   "examples": [
     {
-      "location": "First example",
-      "cue": "Compares with the last page and offers a biological reason",
-      "impact": "Shows why another trait helps, in terms of the animal",
-      "repair": "No change needed",
-      "line": 64,
-      "quote": "bird came out about three times too heavy. A short-winged tinamou is probably"
+      "location": "First example, after the table",
+      "cue": "Question, then the predicted and hidden values",
+      "impact": "The reader sees at once how good the prediction was",
+      "repair": "no change needed",
+      "line": 60,
+      "quote": "How close did we get? The predicted mass is"
+    },
+    {
+      "location": "First example, second paragraph",
+      "cue": "Remark on column types, moved below the reading of the mass",
+      "impact": "Reads as an afterthought between the mass and the trophic level",
+      "repair": "Repaired after this reassessment. The earlier wording was: Mass is still a number, and trophic level is still a factor with its original levels (the wing",
+      "line": 66,
+      "quote": "Both gaps came back in the form of their columns: mass as a number, and trophic level as a factor with"
     },
     {
       "location": "Introduction",
@@ -29,24 +37,16 @@
       "repair": "Optional: delete the roadmap, since the headings already show the order",
       "line": 23,
       "quote": "We first fill two gaps in a real bird table, then declare all eight trait types in"
-    },
-    {
-      "location": "The 0/1 trap",
-      "cue": "Reason first, then the version needed",
-      "impact": "The reader knows why the version matters",
-      "repair": "Scope narrowed back to declared traits in this review; no further change needed",
-      "line": 225,
-      "quote": "`integer` one stopped with an error, so **declaring a 0/1 trait needs version 0.12.0.9000**. If you"
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
-  "science_gate_reason": "Within the changed text, limits, uncertainty and scope match the committed version and the package results, after any restoration named in the facts reason. The underlying simulations were not re-run.",
+  "science_gate_reason": "The rewrites change order and linking only. Limits on intervals, pooling and compositions are still stated beside the step they affect. The simulations cited on the page were not rerun.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Reassessment of the later corrections: the new statement on zero-inflated counts and compositions agrees with the correction on the validation page, and its link points to an existing heading. The examples were not rerun this time. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version; numbers, links and code are the same. One widened version claim was narrowed back to declared 0/1 traits. The 1% rule for compositions and the treatment of a 0 as an observed value were checked in the preprocessing code. The first bird example was rerun (about 295 g; Herbivore, probability 0.37). The other chunks were not rerun here.",
+  "facts_gate_reason": "Tables, code, links and anchors are unchanged, and no number, condition or caveat was lost. On rerun, the predicted mass was 295 g against a hidden 301 g, Herbivore had probability 0.37, and the composition call gave 924 g, all as the prose says. The new statement that nothing was declared for the birds agrees with the code. The version history of the 0/1 problem was not tested again.",
   "references_gate": "not_applicable",
   "references_gate_reason": "The page cites no publications.",
   "date": "2026-12-22",
-  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Calibration set not opened. Voice model and voice guide were read first. Earlier scores were not consulted.",
+  "calibration_status": "The voice model, the voice protocol, and the earlier record with its score and reasons were seen before scoring. No scored control texts were opened.",
   "interpretation": "perceived_style_not_authorship"
 }

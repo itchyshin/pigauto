@@ -336,9 +336,9 @@ sort(filled_mass / largest_measured, decreasing = TRUE)[1:5]
 #> [1] 0.05639 0.04171 0.02560 0.02534 0.02450
 ```
 
-The largest value is 0.06, which is a good result. A value above 1 is larger than
-anything you measured, and then you have the problem described here. If so, first
-check the units and the species names in your table, because a few masses in the wrong unit can distort the predictions for
+The largest value is 0.06, so our heaviest prediction is only about 6% of the largest mass we
+measured, and nothing is implausibly large. A value above 1 is larger than anything you measured. If you
+see one, first check the units and the species names in your table, because a few masses in the wrong unit can distort the predictions for
 their relatives.
 
 ### Cap the predictions {#fix-cap-the-predictions}
@@ -468,14 +468,13 @@ predictions are the same as without it.
 
 ### The network did not improve the predictions {#why-the-network-did-not-improve-the-predictions}
 
-The network makes its own full prediction for every cell. pigauto then compares
-it with the phylogenetic baseline on measured values it has set aside
-(validation cells), and gives each a weight; the weight of the network is called
-the gate. If the network does not improve those predictions, its weight is 0 and
-you get the baseline (plus a direct covariate effect, if you supplied covariates).
-This protects you from a network that has learned noise, and it is a common result
-that says nothing by itself about phylogenetic signal. With the default
-`gnn = FALSE`, no network is trained and its weight is always 0.
+The network makes its own full prediction for every cell. Is it better than the phylogenetic
+baseline? pigauto compares the two on measured values it has set aside (validation cells), and
+gives each a weight (the weight of the network is called the gate). If the network does not
+improve those predictions, its weight is 0 and you get the baseline (plus a direct covariate
+effect, if you supplied covariates). This protects you from a network that has learned noise. A
+weight of 0 is a common result, and it says nothing by itself about phylogenetic signal. With the
+default `gnn = FALSE`, no network is trained and its weight is always 0.
 
 ### Look at the weights {#check-look-at-the-weights}
 
@@ -565,9 +564,10 @@ where the network did help, and the
 
 ## Where to go next
 
-We suggest that you [check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)
-next, because it shows how to hide values that look like your real gaps, and how
-large the errors are.
+We suggest that you
+[check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)
+next. That page shows how to hide values that look like your real gaps, and how large the
+errors are.
 
 Other choices:
 

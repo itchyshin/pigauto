@@ -57,12 +57,14 @@ knitr::kable(data.frame(Value = c("Measured", "Predicted"), both),
              col.names = c("Value", "Mass (g)", "Wing (mm)", "Trophic level"))
 ```
 
-Mass is still a number, and trophic level is still a factor with its original levels (the wing
-length was never hidden). The predicted mass is `r round(bird_completed[target, "Mass"])` g, against a hidden
+How close did we get? The predicted mass is `r round(bird_completed[target, "Mass"])` g, against a hidden
 `r round(birds[target, "Mass"])` g. When we used the tree and body mass alone
 in [Getting started](getting-started.html#fill-the-missing-value), the same
 bird came out about three times too heavy. A short-winged tinamou is probably
 a light one, and pigauto can use that.
+
+Both gaps came back in the form of their columns: mass as a number, and trophic level as a factor with
+its original levels (the wing length was never hidden).
 
 For trophic level, we can also look at the probabilities behind the label.
 
@@ -78,8 +80,9 @@ weak guess from a firm one.
 
 ## Declare each trait type
 
-pigauto guesses the type from the R class of each column. The guess is often
-right, but some types look identical in R and you have to declare them.
+We declared nothing for the birds above, because pigauto guesses the type from the R class of
+each column. The guess is often right, but some types look identical in R and you have to
+declare them.
 
 | Trait type | What you declare | Column in R | Example |
 |:-----------|:-----------------|:------------|:--------|

@@ -1,52 +1,52 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "dd012fc90ca54835ef457dac2d36d26b7c5aca40dd2309dbbde6a3d8b5cefacb",
+  "draft_sha256": "dcb8ab4156788e9fe1146c09306866cadfdc88ff40681c6cdbfb4798f80ac05a",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (did not write or revise the page; restored small faults only) (earlier whole-page reading). Reassessed by another Claude agent (claude-opus-5-6) that did not write or revise the page",
-  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before, and the changed claims were checked against code, stored results or small runs where the facts reason says so. The earlier whole-page reading used this method: Whole-page reading against a voice model built from his tutorials, his voice notes, the previous version of the page and the package code",
+  "reviewer": "Claude (claude-opus-5-6), an independent review agent that did not write or revise the page",
+  "method": "Whole-page reading by a fresh assessor of the current text, after a set of passages was rewritten for voice. Every rewritten passage was compared sentence by sentence with the text it replaced (the version scored before), for lost or changed facts, numbers, conditions and caveats, and for fit with its neighbours. All code blocks were compared by script and are identical to that version. The style was judged against a voice model built from his pre-2023 tutorials. No page was rendered and no code block was run in this assessment.",
   "genre": "Package vignette: worked sensitivity tutorial",
-  "coverage": "Reassessment: every changed passage, with the whole section on using your own trees and data. The rest of the page was not read again. Earlier reading: whole page, including tables, captions and notes",
+  "coverage": "Whole page: prose, headings, tables, captions and code comments; every rewritten passage also compared with its earlier wording",
   "score": 2,
   "style_status": "scored",
-  "score_reason": "Opens with the reader's question, asks another before the results, reads each output at once and keeps an awkward result. A few signposting sentences remain. Reassessment: One short instruction with its reason was added. Score kept.",
+  "score_reason": "Opens with the reader's doubt, asks another question before the results, reads each output at once and keeps an awkward result. The two summary errors are now read as numbers with the reason they differ, and the options section starts from what was done so far. A few signposting sentences remain. Score unchanged.",
   "confidence": "medium",
-  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. Whole page read once by one assessor; the form is close to his main tutorial, but only one full tutorial of his exists for comparison.",
+  "confidence_reason": "The whole page was read once by one AI assessor who had seen the earlier score. The voice evidence is one full tutorial plus fragments, and only the author can confirm his voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
   "examples": [
     {
       "location": "Opening",
-      "cue": "would another tree have given a different answer?",
-      "impact": "Starts from the doubt a reader would have, as his tutorials do.",
+      "quote": "would another tree have given a different answer?",
+      "cue": "Starts from the doubt a reader would have",
+      "impact": "Gives the page its question, as his tutorials do",
       "repair": "no change needed",
-      "line": 27,
-      "quote": "would another tree have given a different answer?"
+      "line": 27
     },
     {
-      "location": "Compare the predictions",
-      "cue": "nothing about whether the prediction is good (here it is not).",
-      "impact": "Caution sits beside the result, in brackets and in plain words.",
+      "location": "Compare the predictions, summary errors",
+      "quote": "(RMSE), which gives large misses more weight, is 61.0 g. The moorhen is the main reason: it",
+      "cue": "Number, meaning and cause together",
+      "impact": "The reader sees why the two errors differ so much",
       "repair": "no change needed",
-      "line": 159,
-      "quote": "nothing about whether the prediction is good (here it is not)."
+      "line": 162
     },
     {
-      "location": "Use your own trees and data, step 2",
-      "cue": "Instruction with its reason in the same sentence",
-      "impact": "Plain and practical, in the form of the other steps",
-      "repair": "no change needed",
-      "line": 288,
-      "quote": "`as.data.frame()` on it first, because a tibble does not keep row names. The row order does"
+      "location": "After the figure",
+      "quote": "The moorhen is not the only such case: for all ten birds, the standard deviation across trees",
+      "cue": "'This' points back past the figure",
+      "impact": "A small stumble, repaired by the rest of the sentence",
+      "repair": "Repaired after this reassessment. The earlier wording was: The moorhen is not alone in this: for all ten birds, the standard deviation across trees",
+      "line": 180
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
-  "science_gate_reason": "Limits, uncertainty and the experimental status of each method are kept as in the previous version. Simulations and long model fits were not rerun, so this is not an independent validation of the science. The ban on pooling over trees and the wrong-species warning are intact.",
+  "science_gate_reason": "The ban on pooling over trees, the two meanings of spread, and the wrong-species warning are intact.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Latest reassessment: That tibbles drop row names is general R knowledge and was not run. Reassessment of the later corrections: with a tree that lacks some of the species, the step 2 regression stopped with an error, and the added line fixed it (run on one bundled tree with complete data). Earlier assessment, made before those corrections: Every changed sentence was compared with the previous committed version; all numbers, links, anchors, inline code and code blocks match it, apart from the wording edits. The minimum of two trees and the refusal by both pooling functions were checked in the code. The arithmetic on the moorhen was checked from the printed table.",
+  "facts_gate_reason": "The mean absolute error (23.1), the root mean square error (61.0), the moorhen's 99% share and the claim about all ten birds were recomputed from the printed table and agree. The default draw method was checked in the code, and the main example does make one table per tree. The 50-tree run was not repeated.",
   "references_gate": "pass",
-  "references_gate_reason": "Ericson, Hackett, Jetz, and Nakagawa and de Villemereuil were matched in Crossref. The title of the last supports the use of Rubin's rules over trees. The backbone counts for the bundled trees were not recounted.",
+  "references_gate_reason": "No citation was changed by the rewrite. The matching of the four references was done in an earlier assessment and not repeated; the backbone counts for the bundled trees were not recounted.",
   "date": "2026-12-22",
-  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Voice model and voice notes seen before the assessment; earlier scores for these pages not seen; only he can confirm his voice",
+  "calibration_status": "The voice model, the earlier version of the page, and the earlier score with its reasons were all seen before scoring, so this score is not blind to the last one. No scored control texts were opened.",
   "interpretation": "perceived_style_not_authorship"
 }

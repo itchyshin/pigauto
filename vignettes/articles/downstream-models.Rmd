@@ -124,10 +124,10 @@ The lme4 table looks like this, and glmmTMB gives almost the same.
 ```
 
 Each row is a fixed effect, with its pooled estimate, standard error and 95% interval. The
-packages work together, but these numbers are not a result to report. This is because the
-imputation did not know about diet, so the filled values can blur the link between diet and
-the traits. Diet is a category, and the posterior route takes only continuous traits, so we
-cannot add it yet. There are also only four diet levels, and one has a single species, so
+packages work together, but these numbers are not a result to report. The imputation did not
+know about diet, so the filled values can blur the link between diet and the traits. Can we
+add diet to the imputation? Not yet, because diet is a category and the posterior route takes
+only continuous traits. There are also only four diet levels, and one has a single species, so
 the variance among diets is poorly estimated.
 
 For `glmmTMB`, `pool_mi()` combines the coefficients of the mean only. It leaves out
@@ -277,8 +277,9 @@ round(apply(sol, 2, quantile, probs = c(0.025, 0.5, 0.975)), 3)
 #> 97.5%       3.353     0.365
 ```
 
-The rows are the lower end, median and upper end of the 95% interval for each
-coefficient.
+The median slope is 0.351, with a 95% interval of 0.336 to 0.365 (the rows give the lower end,
+median and upper end for each coefficient). This model still leaves out the tree, which we add
+below.
 
 Stacked draws can give intervals that are too narrow if you use few tables. Zhou and
 Reiter (2010) saw this with 5 tables and sometimes with 20, compared with 100, so raise `m`
@@ -304,11 +305,11 @@ fit_tree <- MCMCglmm::MCMCglmm(
 summary(fit_tree)
 ```
 
-One chain for one table took about 90 seconds. The slope was 0.358, with a 95% interval of
-0.339 to 0.376. Without the tree, the same table gave a narrower interval, 0.336 to 0.364.
-The effective sample size of the residual variance was only 139, so for a real analysis we
-would run longer chains, try other priors, and do the same for every table before stacking
-the draws. The brms authors have a
+What does the tree change? For this one table, the slope was 0.358, with a 95% interval
+of 0.339 to 0.376. Without the tree, the same table gave a narrower interval, 0.336 to 0.364.
+We ran only one chain, which took about 90 seconds, and the effective sample size of the
+residual variance was only 139. For a real analysis we would run longer chains, try other
+priors, and do the same for every table before stacking the draws. The brms authors have a
 [guide to phylogenetic models](https://paulbuerkner.com/brms/articles/brms_phylogenetics.html).
 
 ## Use your own data

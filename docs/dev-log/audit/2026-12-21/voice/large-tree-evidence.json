@@ -1,41 +1,41 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "f9f0eb928e918f076bc8664cb98ca3d533b8107beb4801e6218fa3d2c548c983",
+  "draft_sha256": "32fff90ba6f310601b4bbf4f839cfa7850c3fe03a9329ee32d53dded95eb7261",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (claude-opus-5-6), who did not write or revise this page",
-  "method": "Whole-page reading against a voice model built from tutorials he wrote and the general voice guide; sentence-by-sentence comparison of changes with the committed version; mechanical comparison of numbers, links, anchors and code; page rebuilt; selected claims checked against package code and stored results. Small factual restorations were made only where the facts reason says so.",
+  "reviewer": "Claude (claude-opus-5-6), an assessor that did not write or revise this page",
+  "method": "Whole current page read once against a voice model built from tutorials he wrote and the general voice guide. Every rewritten passage was then compared with the committed text, and numbers, links, anchors, tables and code were compared by script. The numbers in the rewritten passages were read against the tables on the page. No simulation was rerun.",
   "genre": "Package article: evidence tables for an experimental engine",
-  "coverage": "Whole page, including tables, captions and collapsed sections; code was read but not scored for style",
+  "coverage": "Whole page, including tables, captions and the figure text; code was read but not scored for style",
   "score": 3,
   "style_status": "scored",
-  "score_reason": "Direct and specific, and the worst result leads. It is a results record more than a tutorial, so his teaching voice has little room; several sections follow the same order of design, table and reading. Sounds like him: mostly.",
+  "score_reason": "The opening answer is now three short sentences that end on the worst result, and the advice on the separate model follows from its evidence. Both are improvements. The rewritten comparison with Classic is weaker: it asks a good question, but it then repeats a phrase and strings its numbers together awkwardly. The page is a results record more than a tutorial, with several sections in the order design, table, reading. Sounds like him: mostly. Gains and losses balance, so the score stays. There are two prose questions, which is not too many.",
   "confidence": "medium",
-  "confidence_reason": "One reader's editorial judgment. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice.",
+  "confidence_reason": "The whole page was read, but by one reader on an editorial scale, and the earlier score was known. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
   "examples": [
     {
-      "location": "How long does it take",
-      "cue": "About two seconds for 100,000 species with two traits.",
-      "impact": "Answers the heading at once with a number",
-      "repair": "no change needed",
-      "line": 182,
-      "quote": "About two seconds for 100,000 species with two traits."
+      "location": "One continuous and one binary trait, comparison with Classic",
+      "cue": "The same phrase twice in three sentences, then \"for Classic, for scattered gaps\"",
+      "impact": "The reader has to sort out which number belongs to which engine and gap",
+      "repair": "Repaired after this reassessment. The earlier wording was: Sparse Joint's intervals covered more because they were wider: its mean predictive SD was 0.654, against 0.579 for Classic, for",
+      "line": 80,
+      "quote": "The coverage was higher because the intervals were wider: the mean predictive SD of Sparse Joint was 0.654 for scattered gaps"
     },
     {
-      "location": "Does the model recover the truth, after the table",
-      "cue": "missing clade were much less precise, and the intervals said so.",
-      "impact": "Short, plain verdict on the output",
+      "location": "The short version",
+      "cue": "Worst result last, in its own sentence",
+      "impact": "The limit is the thing the reader remembers",
       "repair": "no change needed",
-      "line": 49,
-      "quote": "missing clade were much less precise, and the intervals said so."
+      "line": 26,
+      "quote": "89.1% to 94.5%. **When the missing clade was twice as variable as the rest of the tree, they held only 57.0%.**"
     },
     {
       "location": "Different signals, before the design",
-      "cue": "sampler is called a *chain*: its first steps (the *warm-up*) are thrown away and the rest are",
-      "impact": "Three terms are defined in one sentence, which is dense for a new reader",
+      "cue": "Three terms are defined in one sentence",
+      "impact": "Dense for a new reader",
       "repair": "Optional: split after the first definition",
-      "line": 92,
+      "line": 91,
       "quote": "sampler is called a *chain*: its first steps (the *warm-up*) are thrown away and the rest are"
     }
   ],
@@ -43,10 +43,10 @@
   "science_gate": "unknown",
   "science_gate_reason": "The scripts behind these simulations are not in the release, as the page says, so the results were not rechecked. The conclusions stay within the tables shown, and the small number of trees is stated.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Every changed sentence was compared with the committed version. The new opening answer on time had no scope, so its limit (two traits) was restored; the value agrees with the table. All other numbers, links and anchors are unchanged.",
+  "facts_gate_reason": "Tables, code, links and anchors are unchanged, and no number, condition or caveat was lost. The coverage ranges in the opening, the higher coverage of Sparse Joint at 500 species with strong signal, and the gain from the separate model agree with the tables on the page. The errors, predictive SDs and Brier scores in the comparison with Classic match the committed text, but they are in no table here and were not checked against a source.",
   "references_gate": "not_applicable",
   "references_gate_reason": "No bibliography; the page links to other project pages only.",
   "date": "2026-12-22",
-  "calibration_status": "Calibration set not opened. The voice model and voice guide were read first. Earlier scores for this page were not consulted.",
+  "calibration_status": "The voice model, the voice protocol, and the earlier record with its score and reasons were seen before scoring. No scored control texts were opened.",
   "interpretation": "perceived_style_not_authorship"
 }

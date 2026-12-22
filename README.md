@@ -124,12 +124,13 @@ to you, check each class separately, as shown in
 
 Your table needs one species in each row, `NA` for each missing value, and the
 same species names as the tree. If the missing cells in your CSV file are blank, read it with
-`read_traits(read.csv("traits.csv", na.strings = c("", "NA")))`. Otherwise a blank in a text
-column counts as a class of its own and is not filled. `read_traits()` moves the species column into the
-row names, and `read_tree()` reads Newick and NEXUS files. The tree needs branch
-lengths, but polytomies are fine and it does not have to be rooted (except for
-`cross_validate(holdout = "clade")` and `trait_signal()`). `check_pigauto()` tells
-you if something is wrong.
+`read_traits(read.csv("traits.csv", na.strings = c("", "NA")))`, because a blank in a text
+column otherwise counts as a class of its own and is not filled. `read_traits()` moves the
+species column into the row names.
+
+`read_tree()` reads Newick and NEXUS files. The tree needs branch lengths. Polytomies are
+fine, and it does not have to be rooted (except for `cross_validate(holdout = "clade")` and
+`trait_signal()`). If something is wrong, `check_pigauto()` tells you.
 
 ```r
 traits <- read_traits("traits.csv", species_col = "species")
@@ -292,13 +293,13 @@ for one trait in a scenario with 100 species, whole groups missing and the stron
 phylogenetic signal
 ([prediction-interval results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results)).
 
-The limits are *conformal* (i.e., their width comes from the errors pigauto made on
-known values it had hidden), so those errors
-must represent errors at the predicted cells (the *exchangeability* condition). Gaps that fill a whole clade can break this
-condition. pigauto also uses the same hidden values to choose between prediction
-methods, which weakens the usual guarantee. It warns you when a trait has fewer than 19
-hidden values to set the limits from, because 95% is then out of reach. To check your
-own data, hide whole species or clades with `cross_validate()`.
+The limits are *conformal* (i.e., pigauto hides some known values, predicts them,
+and sets the width from its errors). This works only if those errors
+represent errors at the predicted cells (the *exchangeability* condition), and gaps that fill a whole clade can break
+it. pigauto also uses the same hidden values to choose between prediction methods, which
+weakens the usual guarantee. If a trait has fewer than 19 hidden values to set its limits from,
+95% is out of reach, and pigauto warns you. To check your own data, hide whole species or
+clades with `cross_validate()`.
 
 ## Which function should I use?
 
@@ -346,16 +347,15 @@ intervals contained the true slope in at most 17% of data sets.
 `with_imputations()` refuses both kinds. Setting `n_imputations` in `impute()`
 does not help either, because you still get one table.
 
-When we tested regression slopes in eight simulated settings, none met our criteria
-(five failed and three were too imprecise to judge; see the
+How good are slopes pooled from posterior draws? We tested them in eight simulated settings,
+and none met our criteria (five failed and three were too imprecise to judge; see the
 [inference results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)).
-This part of pigauto needs the most care. Treat a pooled estimate as exploratory, and
+This part of pigauto needs the most care. So treat a pooled estimate as exploratory, and
 check that the sampler converged
 (`mi$posterior$converged`, where `mi` is what `multi_impute()` returns). Your
-regression must also suit the imputation. For example, a trait that was logged
-for imputation should enter the regression as its log. See
-[which imputations can be pooled](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#choose-a-route)
-for all the conditions. If your regression is itself Bayesian (e.g., brms),
+regression must also suit the imputation (e.g., a trait that was logged for imputation
+should enter the regression as its log). All the conditions are in
+[which imputations can be pooled](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#choose-a-route). If your regression is itself Bayesian (e.g., brms),
 [stack its posterior draws](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#bayesian-models-concatenate-do-not-pool)
 instead of using Rubin's rules.
 

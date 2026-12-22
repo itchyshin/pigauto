@@ -158,10 +158,10 @@ the bird weighs 530 g and the mean prediction is 338 g. A small spread across tr
 therefore tells you that the choice of tree matters little for this bird, but it says
 nothing about whether the prediction is good (here it is not).
 
-The two summary errors are in grams. RMSE (61.0) gives large misses more weight than MAE,
-the mean absolute error (23.1), and here the moorhen causes about 99% of the squared
-error. Ten birds are enough to show the method. To judge accuracy on your own data, decide
-beforehand which values to hide, and hide more of them.
+Over all ten birds, the mean absolute error (MAE) is 23.1 g, but the root mean square error
+(RMSE), which gives large misses more weight, is 61.0 g. The moorhen is the main reason: it
+causes about 99% of the squared error. Ten birds are enough to show the method. To judge accuracy on your own
+data, decide beforehand which values to hide, and hide more of them.
 
 If a species is missing from a tree, `n_trees` drops below 50 and the summaries use the
 trees that remain.
@@ -177,8 +177,8 @@ give each prediction as a percentage of the mass we hid.
 <figcaption>Ten hidden body masses, each predicted on 50 trees. The width of a group of ticks is the tree sensitivity. Its distance from the cross is the prediction error.</figcaption>
 </figure>
 
-For all ten birds, the standard deviation across trees (`sd_g`) is smaller than the error
-of the average prediction (`error_g`).
+The moorhen is not the only such case: for all ten birds, the standard deviation across trees
+(`sd_g`) is smaller than the error of the average prediction (`error_g`).
 
 <details>
 <summary>R code for the figure</summary>
@@ -319,11 +319,11 @@ The bundled `trees300` holds 50 trees from this set of 100, cut down to the 300 
 
 ### Several tables per tree
 
-`m_per_tree` asks for more than one table per tree, and `draws_method` sets how they differ:
-`"mc_dropout"` (the default) or `"conformal"`. Both add random noise to the
+So far we have made one table per tree. `m_per_tree` asks for more, and `draws_method` sets how
+they differ: `"mc_dropout"` (the default) or `"conformal"`. Both add random noise to the
 predictions, so they are useful only for looking at variation within a tree
 ([why not to pool](#what-you-can-and-cannot-pool)). Five tables from one tree are not five
-trees, and we therefore group the tables by `mi$tree_index` before we summarise them. The
+trees. We therefore group the tables by `mi$tree_index` before we summarise them. The
 [`multi_impute_trees()` reference](../reference/multi_impute_trees.html) describes both
 methods.
 

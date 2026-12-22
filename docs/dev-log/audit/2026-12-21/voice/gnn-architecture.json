@@ -1,52 +1,52 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "d7b75b717720b2df35a1cbe09bdbe31390fcfe1df39043c371e466dbfcbade84",
+  "draft_sha256": "4cb2baa709674300a0ba254cf0425e215f803b6dda4ea4693d8ef3ff3d5800af",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
-  "reviewer": "Claude (claude-opus-5-6), who did not write or revise this page (earlier whole-page reading). Reassessed by another Claude agent (claude-opus-5-6) that did not write or revise the page",
-  "method": "Reassessment of the passages changed since the earlier assessment, read with the text around them; not a fresh whole-page reading. The changes were compared line by line with the version assessed before, and the changed claims were checked against code, stored results or small runs where the facts reason says so. The earlier whole-page reading used this method: Whole-page reading against a voice model built from tutorials he wrote and the general voice guide; sentence-by-sentence comparison of changes with the committed version; mechanical comparison of numbers, links, anchors and code; page rebuilt; selected claims checked against package code and stored results. Small factual restorations were made only where the facts reason says so.",
+  "reviewer": "Claude (claude-opus-5-6), an assessor that did not write or revise this page",
+  "method": "Whole current page read once against a voice model built from tutorials he wrote and the general voice guide. Every rewritten passage was then compared with the committed text, and numbers, links, anchors, tables and code were compared by script. The covariate gains were checked against the stored summary table, and the pooling conditions against the multiple-imputation page. The network was not run.",
   "genre": "Package vignette: decision guide with a worked comparison and an output reference",
-  "coverage": "Reassessment: every changed passage, with the introduction and the whole section on when the network is worth trying. The rest of the page was not read again. Earlier reading: whole page, including tables, captions and collapsed sections; code was read but not scored for style",
+  "coverage": "Whole page, including tables, captions and collapsed sections; code was read but not scored for style",
   "score": 3,
   "style_status": "scored",
-  "score_reason": "The first half is question-led, gives the unfavourable result first and explains it. The second half is reference text with evenly sized paragraphs, and the three-column advice table is a familiar documentation form. Sounds like him: mostly. Reassessment: The new table row is honest about why the network wins there and sends the reader to the simpler method first. It is one very long table cell, so the section is a little more report-like. Score kept.",
+  "score_reason": "The first half is led by questions, gives the unfavourable result first and explains it. The part on uncertainty now opens from the reader's doubt and says plainly that 95% is a target and not a promise, which is better than the formal term alone. The second half is still reference text with even paragraphs, a table of outputs and a closing menu. Sounds like him: mostly. The gain is real but small, so the score stays. The page now has four prose questions and two in headings, two of them new and close together; this is still below the rate in his own tutorial, but one more would be a habit.",
   "confidence": "medium",
-  "confidence_reason": "The score rests on an earlier whole-page reading; this reassessment read only the changed passages and the text around them, and the reassessor had seen the earlier score. One reader's editorial judgment. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice. Afterwards, the wording problems named in this record were repaired with the reassessor's own replacements, applied word for word by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
+  "confidence_reason": "The whole page was read, but by one reader on an editorial scale, and the earlier score was known. The voice model rests on one full tutorial and some fragments, with no package vignette among them, and only the author can confirm his voice. Afterwards, the wording problems this reassessment reported were repaired with its own replacements by the reviser, who also refreshed the hash and line numbers; the result was not assessed again.",
   "examples": [
     {
-      "location": "Test it on your own data, first paragraph",
-      "cue": "Will the network help with your table?",
-      "impact": "Raises the reader's question and answers it by a test",
+      "location": "Conformal intervals, second paragraph",
+      "cue": "Plain statement first, formal name in brackets",
+      "impact": "The reader gets the limit before the jargon",
       "repair": "no change needed",
-      "line": 139,
-      "quote": "Will the network help with your table?"
+      "line": 309,
+      "quote": "same set-aside values to choose its settings. So 95% is the target and not a promise, and your own hidden values show how"
+    },
+    {
+      "location": "Uncertainty for a later analysis",
+      "cue": "Question answered with only two of the conditions",
+      "impact": "Reads as the full list, although covariates are also excluded and a second function has its own poolable tables",
+      "repair": "Repaired after this reassessment. The earlier wording was: Rubin's rules (Rubin, 1987). Which draws may we pool in this way? Only the posterior draws from `multi_impute()`, and only with continuous traits",
+      "line": 341,
+      "quote": "From `multi_impute()`, only the posterior draws, and only with continuous traits,"
     },
     {
       "location": "After the five-set table",
-      "cue": "The network lost in all five sets.",
-      "impact": "A short verdict first, then the number and its meaning",
+      "cue": "A short verdict first, then the number and its meaning",
+      "impact": "The awkward result is not softened",
       "repair": "no change needed",
       "line": 189,
       "quote": "The network lost in all five sets."
-    },
-    {
-      "location": "When is the network worth trying?, table row 2",
-      "cue": "A favourable result followed at once by its reason",
-      "impact": "Stops the reader from crediting the network with what the covariates did, but the cell is long",
-      "repair": "Optional: move the reason to a sentence below the table",
-      "line": 35,
-      "quote": "Error was lower than with the default in 17 of 18 simulated comparisons (from 3% higher to 20% lower), because the default leaves covariates out of such tables"
     }
   ],
   "evidence_none_reason": null,
   "science_gate": "pass",
-  "science_gate_reason": "Within the scope checked: the ten-setting increases and the covariate gains agree with the stored records, and the explanation of the loss at a gate of zero agrees with that record. The five-set comparison needs Torch and was not rerun.",
+  "science_gate_reason": "Within the changed passages: the limits on the covariate gains, the exchangeability condition, the diagnostic status of the interval and the experimental status of pooling are all still stated. The condition that pooling takes no covariates is left to the linked guide, as before.",
   "facts_gate": "pass",
-  "facts_gate_reason": "Latest reassessment: The network claim was recomputed from the stored campaign summary (mean of the three trait errors, network with covariates against the default): 17 of 18 comparisons were better, from 2.6% higher to 20.3% lower. The two amphibian gains agree with the table on the results page. The Figure 1 caption still says \"With one row per species\" without \"and no covariates\"; the text under it gives that limit. Reassessment of the later corrections: the CPU option is listed in the changelog under 0.12.0. The rule that every species in the tree needs a row when covariates are used was confirmed by running small examples without the network; cutting the tree fixed the error. The network code was not run. Earlier assessment, made before those corrections: Every changed sentence was compared with the committed version. All numbers, links, anchors and code are unchanged, and no limit was dropped.",
+  "facts_gate_reason": "Tables, code, links and anchors are unchanged, and no number, condition or caveat was lost. The added range of 17% to 25% repeats the table on the page and agrees with the stored summary (16.8% to 24.9% in the four scenarios where covariates mattered). The error of 0.60 against 0.91 agrees with the results page. The five-set comparison needs Torch and was not rerun.",
   "references_gate": "unknown",
-  "references_gate_reason": "The three papers and the book agree with Crossref in title, authors and (for the papers) journal, volume and pages. The papers were not opened, so support for each claim was not checked.",
+  "references_gate_reason": "The references were not changed and were not looked up this time. An earlier review found that they agree with Crossref; the papers were not opened, so support for each claim was not checked.",
   "date": "2026-12-22",
-  "calibration_status": "Reassessment: the voice model, the earlier score and its reasons were seen first; no scored control texts were opened. Earlier assessment: Calibration set not opened. The voice model and voice guide were read first. Earlier scores for this page were not consulted.",
+  "calibration_status": "The voice model, the voice protocol, and the earlier record with its score and reasons were seen before scoring. No scored control texts were opened.",
   "interpretation": "perceived_style_not_authorship"
 }

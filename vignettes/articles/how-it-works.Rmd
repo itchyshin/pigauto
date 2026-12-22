@@ -151,15 +151,15 @@ We have silenced one warning. It says that some traits have few validation cells
 interval cannot reach its nominal level for them (you need at least 19).
 
 This fit uses only the baseline. What if we also want the graph neural network (GNN)? We add
-`gnn = TRUE`, the network makes a second full prediction for every cell, and pigauto then decides on the validation
-cells how much weight that prediction gets for each trait (this weight is
-called the gate). A gate of 0 is a normal outcome and leaves the baseline
+`gnn = TRUE`. The network then makes a second full prediction for every cell, and pigauto uses the validation
+cells to decide how much weight that prediction gets for each trait (this weight is
+called the gate). A gate of 0 is a normal outcome, and it leaves the baseline
 prediction as it is (plus a direct covariate effect, if you supplied covariates). The network needs
 Torch, and [the neural network page](gnn-architecture.html) helps you decide whether to turn it on.
 
 ### Turn predictions back into your units {#prediction-and-decoding}
 
-`predict()` turns the latent columns back into your original units and labels.
+The model works in latent columns, so we use `predict()` to get its predictions in your original units and labels.
 
 ```{r predict}
 pred <- predict(fit)
@@ -172,7 +172,8 @@ which always keeps your measurements.
 
 ### Evaluation
 
-`evaluate()` scores the test cells, which were held back from the fit.
+How close are the predictions to the truth? The three birds above cannot tell us, because they got their own measurements back.
+The test cells can, because `evaluate()` scores predictions that were made without them.
 
 ```{r evaluate}
 scores <- evaluate(fit)

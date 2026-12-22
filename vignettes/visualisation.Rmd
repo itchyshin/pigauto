@@ -52,6 +52,7 @@ its plots with your column names.
 
 ## See where the gaps are
 
+We know where our gaps are, because we made them. In your own table you have to look.
 `plot_missingness()` draws the table, with one row for each bird and one column for
 each trait. Dark cells are missing and pale cells are measured ("Observed" in the
 legend), and with `"phylo"` the rows follow the tree.
@@ -163,14 +164,16 @@ The shaded band is a **conformal interval**: pigauto predicts the values in the 
 set and uses the size of those errors as the width of the interval. The band is wider for
 long wings because the errors were measured on a log scale.
 
-`plot(result$prediction, trait = "Wing_mm", data = hidden_wing)` without `type` compares the hidden
-values with their predictions. Supply only hidden values, because a value that pigauto was given
-comes back unchanged and always looks like a perfect prediction. Without `data`, the plot only ranks the predictions.
-Do not read coverage from the shaded band in the plot of hidden values against predictions. It uses one interval width
+To compare the hidden values with their predictions directly, leave out `type`, as in
+`plot(result$prediction, trait = "Wing_mm", data = hidden_wing)`. Supply only hidden values, because a
+value that pigauto was given comes back unchanged and always looks like a perfect prediction. (Without
+`data`, the plot only ranks the predictions.)
+
+The plot of hidden values against predictions has a shaded band too, but do not read coverage from it. It uses one interval width
 (that of a prediction near the middle of the plot) for every point, so
-for logged traits such as mass it can cover values that lie outside their own intervals. Use `type = "intervals"` for that.
-See [the help page for `plot()`](../reference/plot.pigauto_pred.html) for all
-three plot types.
+for logged traits such as mass it can cover values that lie outside their own intervals. Use
+`type = "intervals"` for coverage. See [the help page for `plot()`](../reference/plot.pigauto_pred.html)
+for all three plot types.
 
 ### Plot only the values that were filled
 
