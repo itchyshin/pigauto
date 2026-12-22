@@ -113,7 +113,7 @@ if (!interactive() && !identical(Sys.getenv("PS_SOURCE_ONLY"), "1")) {
   s <- settings[settings$setting == setting_id, ]
   stopifnot(nrow(s) == 1L, rep_i >= 1L, rep_i < 10000L)
   out_f <- file.path(outdir, sprintf("%s_rep_%05d.rds", setting_id, rep_i))
-  if (file.exists(out_f)) { cat("SKIP", out_f, "\n"); quit(save = "no") }
+  if (isTRUE(file.size(out_f) > 0)) { cat("SKIP", out_f, "\n"); quit(save = "no") }
   t0 <- proc.time()[["elapsed"]]
   cell <- simulate_setting(s, rep_i)
   fitter <- make_fitter(cell$R)
