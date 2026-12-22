@@ -96,7 +96,7 @@ edges <- rbind(
 
 # The two tables
 short <- sub("^(.).*_(.*)$", "\\1. \\2", sp)
-col_x <- c(name = 62, mass = 196, wing = 264, diet = 278)
+col_x <- c(name = 62, mass = 196, wing = 268, diet = 278)
 mass_label <- function(x) ifelse(is.na(x), NA, ifelse(x < 10, sprintf("%.1f", x), big(x)))
 cells <- function(tab, y0) {
   y <- y0 - (seq_len(n) - 1) * row_h
@@ -144,7 +144,7 @@ ggplot2::ggplot() +
   ggplot2::geom_segment(data = edges, ggplot2::aes(x, y, xend = xend, yend = yend),
                         linewidth = 0.8, colour = green, lineend = "round") +
   ggplot2::geom_text(data = head_at(top1 + 24), ggplot2::aes(x, y, label = label, hjust = hjust),
-                     size = txt, fontface = "bold", colour = ink) +
+                     size = 3.6, fontface = "bold", colour = ink) +
   ggplot2::geom_text(data = t1, ggplot2::aes(x, y, label = label, hjust = hjust, fontface = face),
                      size = txt, colour = ink) +
   ggplot2::geom_rect(data = g1, ggplot2::aes(xmin = xmin, xmax = xmax, ymin = y - 9, ymax = y + 9),
@@ -161,7 +161,7 @@ ggplot2::ggplot() +
                     label = c("its relatives\non the tree", "the other traits\nof the same bird")) +
   # step 3
   ggplot2::geom_text(data = head_at(top2 + 24), ggplot2::aes(x, y, label = label, hjust = hjust),
-                     size = txt, fontface = "bold", colour = ink) +
+                     size = 3.6, fontface = "bold", colour = ink) +
   ggplot2::geom_rect(data = g2, ggplot2::aes(xmin = xmin, xmax = xmax, ymin = y - 9, ymax = y + 9),
                      fill = "white", colour = orange, linewidth = 1) +
   ggplot2::geom_text(data = t2[!filled, ], ggplot2::aes(x, y, label = label, hjust = hjust, fontface = face),

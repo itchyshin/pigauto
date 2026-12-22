@@ -31,26 +31,35 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
   miss <- matrix(miss, nrow = nrow(x$X_scaled),
                  dimnames = list(rownames(x$X_scaled), vapply(x$trait_map, `[[`, character(1), "name")))
   types <- vapply(x$trait_map, `[[`, character(1), "type")
-  labels <- paste0(colnames(miss), " (", types, ")")
+  # Horizontal labels on two lines if they fit under their columns, else rotated.
+  labels <- paste0(colnames(miss), "\n(", types, ")")
+  column_width <- graphics::par("fin")[1] * 0.8 / ncol(miss)
+  flat <- max(graphics::strwidth(labels, units = "inches")) < 0.95 * column_width
+  if (!flat) labels <- paste0(colnames(miss), " (", types, ")")
+  label_axis <- function(side) {
+    turn <- if (side == 1) !flat else TRUE
+    graphics::axis(side, seq_along(labels), labels, las = if (turn) 2 else 1,
+                   tick = !flat, line = if (flat && side == 1) 0.5 else NA)
+  }
   # Reserve room for rotated trait labels, and restore the caller's graphics state.
   old_par <- graphics::par(no.readonly = TRUE)
   on.exit(graphics::par(old_par), add = TRUE)
   label_lines <- max(5, min(12, ceiling(max(graphics::strwidth(labels, units = "inches")) /
                                               graphics::par("cin")[2]) + 2))
   margins <- graphics::par("mar")
-  margins[1] <- max(margins[1], label_lines)
+  margins[1] <- if (flat) max(margins[1], 4) else max(margins[1], label_lines)
   if (type == "co_missing") margins[2] <- max(margins[2], label_lines)
   graphics::par(mar = margins)
   if (type == "summary") {
-    graphics::barplot(colMeans(miss), names.arg = labels, las = 2,
+    graphics::barplot(colMeans(miss), names.arg = labels, las = if (flat) 1 else 2,
                       ylim = c(0, 1), ylab = "Fraction missing", col = "#397a9b")
   } else if (type == "co_missing") {
     joint <- crossprod(miss) / nrow(miss)
     graphics::image(seq_len(ncol(miss)), seq_len(ncol(miss)), joint,
                     zlim = c(0, 1), col = grDevices::colorRampPalette(c("white", "#275d78"))(50),
                     axes = FALSE, xlab = "", ylab = "")
-    graphics::axis(1, seq_along(labels), labels, las = 2)
-    graphics::axis(2, seq_along(labels), labels, las = 2)
+    label_axis(1)
+    label_axis(2)
     for (i in seq_len(ncol(miss))) {
       for (j in seq_len(ncol(miss))) {
         graphics::text(i, j, sprintf("%.2f", joint[i, j]),
@@ -71,9 +80,11 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
     graphics::image(seq_len(ncol(miss)), seq_len(nrow(miss)), t(miss * 1),
                     zlim = c(0, 1), col = c("#eeeeee", "#397a9b"), axes = FALSE,
                     xlab = "", ylab = if (type == "phylo") "Observations in tree order" else "Observation")
-    graphics::axis(1, seq_along(labels), labels, las = 2)
-    graphics::legend("topright", legend = c("Observed", "Missing"),
-                     fill = c("#eeeeee", "#397a9b"), horiz = TRUE, bty = "n")
+    label_axis(1)
+    # The key sits above the grid, so that it hides no cells.
+    graphics::legend(x = mean(graphics::par("usr")[1:2]), y = graphics::par("usr")[4],
+                     xjust = 0.5, yjust = 0, legend = c("Observed", "Missing"),
+                     fill = c("#eeeeee", "#397a9b"), horiz = TRUE, bty = "n", xpd = NA)
   }
   invisible(miss)
 }

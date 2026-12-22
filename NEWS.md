@@ -6,6 +6,12 @@
   next, how pigauto works, and test results for large trees. Several long pages
   are now shorter, and the menu groups them by task.
 
+- Three plots are easier to read. `plot_missingness()` writes trait names
+  horizontally when they fit, and its key no longer covers cells. In
+  `plot(pred, type = "intervals")` the supplied values are black crosses, not
+  small red dots, and there is a key. Long axis numbers no longer run into the
+  axis title.
+
 - Blank text cells now give a warning. R reads a blank in a text column of a CSV
   file as a class of its own, so such gaps were counted as measured and never
   filled. The warning names the columns and says how to read the file.

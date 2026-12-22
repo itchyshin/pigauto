@@ -205,3 +205,42 @@ test_that("binary plots omit unusable labels and fall back to probability histog
   pred$probabilities <- NULL
   expect_error(plot(pred, type = "probabilities"), "No probability predictions")
 })
+
+test_that("interval plots mark supplied values with a shape and a key", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  shown <- NULL
+  marks <- NULL
+  testthat::local_mocked_bindings(
+    legend = function(..., legend) shown <<- legend,
+    points = function(x, y, pch, ...) marks <<- pch, .package = "pigauto")
+  pred <- .pc_pred()
+  plot(pred, type = "intervals", trait = "mass", data = data.frame(mass = c(NA, 1, 2)))
+  expect_identical(shown, c("Prediction", "95% conformal interval", "Supplied value"))
+  expect_identical(marks, 4)
+  plot(pred, type = "intervals", trait = "mass")
+  expect_identical(shown, c("Prediction", "95% conformal interval"))
+})
+
+test_that("the y-axis title moves out for long numbers", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_equal(.y_title_line(c(0, 5)), 3)
+  expect_gt(.y_title_line(c(0, 2.5e7)), .y_title_line(c(0, 25000)))
+})
+
+test_that("missingness plots draw on wide and narrow devices and restore settings", {
+  d <- data.frame(a_long_trait_name = c(NA, 1, 2), b = c(1, NA, 3))
+  x <- structure(list(X_scaled = as.matrix(d), trait_map = list(
+    list(name = "a_long_trait_name", type = "continuous", latent_cols = 1L),
+    list(name = "b", type = "continuous", latent_cols = 2L))), class = "pigauto_data")
+  for (width in c(4, 9)) {
+    grDevices::pdf(NULL, width = width, height = 6)
+    before <- graphics::par("mar")
+    for (type in c("summary", "matrix", "co_missing")) {
+      expect_equal(unname(plot_missingness(x, type)), unname(is.na(as.matrix(d))))
+    }
+    expect_equal(graphics::par("mar"), before)
+    grDevices::dev.off()
+  }
+})
