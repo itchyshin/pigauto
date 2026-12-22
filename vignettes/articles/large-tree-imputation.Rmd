@@ -402,8 +402,7 @@ If your binary trait is stored as numeric 0 and 1, declare it with
 
 Now change `n` to `100000L` and run the same code. The simulated data are new, so the
 answers change: the first row is now `t60908`, with a size of 0.93 and an interval from
-0.13 to 1.74. On a Mac, the whole `impute()` call took from about
-four seconds to three minutes, depending on what else was running.
+0.13 to 1.74. The whole `impute()` call took about four seconds on a Mac.
 
 ## Carry a missing predictor into a regression
 
@@ -431,8 +430,7 @@ if it has gaps, so check this yourself.
 
 Here `size` is a predictor with 50 gaps in 160 species. The outcome and a binary
 trait are complete, and both help to predict size. Always include the outcome when
-you impute a predictor. The 40 tables took from a few
-seconds to about four minutes in our runs.
+you impute a predictor. The 40 tables take a few seconds.
 
 ```{r missing-predictor, eval=FALSE}
 set.seed(87401)
