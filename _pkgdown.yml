@@ -163,6 +163,7 @@ reference:
       - check_pigauto
       - impute
       - completed_data
+      - far_from_relatives
 
   - title: "Draw completed datasets and analyse them"
     desc: >

@@ -138,3 +138,119 @@ print.summary_pigauto_result <- function(x, ...) {
   if (is.data.frame(x$output_roles)) cat("  roles: completed=filled data; prediction=diagnostic; inference=not authorized\n")
   invisible(x)
 }
+
+#' List filled values that are far from any measured relative
+#'
+#' Lists each filled value of the continuous traits together with how far its species is from the
+#' nearest species that have a measured value for the same trait. Values whose
+#' species is unusually far from measured relatives are marked `far = TRUE`.
+#' Where phylogenetic signal is strong, the 95% intervals of such values can be
+#' too narrow.
+#'
+#' @param result A `pigauto_result` from [impute()] with one row per species.
+#' @param quantile Number in (0, 1). A filled value is marked `far` when its
+#'   distance to measured relatives is at least as large as that of this share
+#'   of the measured species. Default 0.9. See Details.
+#'
+#' @details
+#' For one trait, the distance of a species is the mean tree distance to its 5
+#' nearest species with a measured value (the species itself excluded). The
+#' same number is computed for every measured species, using the other
+#' measured species, to show what is usual for these data. `share_closer` is
+#' the share of measured species whose distance is no larger than the distance
+#' of the filled value. A value with `share_closer >= quantile` is marked
+#' `far`. Distances are in the units of the tree.
+#'
+#' We set the cut-off at 0.9 so that, in one half of 960 simulated data sets,
+#' the intervals of marked values held the true value about 85% of the time on
+#' average. In the other half the figure was 84%. A higher cut-off marks fewer
+#' values, and more of their intervals fail. The data sets had 300 species and
+#' three continuous traits evolving by Brownian motion, 30% of values missing,
+#' and `gnn = FALSE`. With whole
+#' clades missing and strong phylogenetic signal (lambda = 1), 95% intervals
+#' held the true value in 57% of marked values and 87% of the others.
+#' With scattered gaps and lambda = 1, the figures were 90% and 98%. With
+#' lambda = 0.5, distance did not separate good from poor intervals, and
+#' marked values were covered about as often as the rest (95% to 96%).
+#'
+#' The marking is a warning only. A value that is not marked is not shown to
+#' be safe: in the whole-clade tests with lambda = 1, intervals of unmarked
+#' values still held the true value in only 87% of cases. The marking says
+#' nothing about other trait types, which are left out because we did not test
+#' them, and it was not tested with the GNN on, with covariates, with
+#' other trees or with other kinds of missingness. It does not change any
+#' prediction or interval.
+#'
+#' @return A data frame with one row per filled value of a continuous trait and
+#'   columns `species`, `trait`, `value` (as stored in `result$completed`),
+#'   `distance`, `share_closer` and `far`. The last three are `NA` when fewer
+#'   than two species have a measured value for the trait. The cut-off is stored in
+#'   `attr(, "quantile")`.
+#' @seealso [impute()], [completed_data()]
+#' @examples
+#' \dontrun{
+#' result <- impute(traits, tree)
+#' fr <- far_from_relatives(result)
+#' fr[which(fr$far), ]
+#' }
+#' @export
+far_from_relatives <- function(result, quantile = 0.9) {
+  if (!inherits(result, "pigauto_result")) {
+    stop("`result` must be a pigauto_result.", call. = FALSE)
+  }
+  if (!is.numeric(quantile) || length(quantile) != 1L || is.na(quantile) ||
+      quantile <= 0 || quantile >= 1) {
+    stop("`quantile` must be a single number between 0 and 1.", call. = FALSE)
+  }
+  if (isTRUE(result$data$multi_obs)) {
+    stop("far_from_relatives() needs one row per species; this result has ",
+         "several rows for some species.", call. = FALSE)
+  }
+  mask <- result$imputed_mask
+  tree <- result$tree
+  completed <- result$completed
+  if (is.null(mask) || is.null(tree) || is.null(completed)) {
+    stop("`result` does not hold the completed data, the filled-cell mask ",
+         "and the tree.", call. = FALSE)
+  }
+  species_col <- result$check$species$species_col
+  ids <- if (is.null(species_col)) rownames(completed) else as.character(completed[[species_col]])
+  tip_idx <- match(ids, tree$tip.label)
+  empty <- data.frame(species = character(), trait = character(),
+                      value = numeric(), distance = numeric(),
+                      share_closer = numeric(), far = logical(),
+                      stringsAsFactors = FALSE)
+  rows <- list()
+  dsq <- NULL
+  continuous <- names(Filter(function(tm) identical(tm$type, "continuous"),
+                             result$data$trait_map))
+  for (nm in intersect(colnames(mask), continuous)) {
+    col <- completed[[nm]]
+    ok <- !is.na(tip_idx) & !is.na(col)
+    filled <- which(mask[, nm] & ok)
+    if (!length(filled)) next
+    measured <- which(!mask[, nm] & ok)
+    n_f <- length(filled)
+    dist <- share <- rep(NA_real_, n_f)
+    if (length(measured) >= 2L) {
+      if (is.null(dsq)) dsq <- ape::cophenetic.phylo(tree)^2
+      dist <- mondrian_locality(dsq, tip_idx[measured], tip_idx[filled], k = 5L)
+      ref <- mondrian_locality(dsq, tip_idx[measured], tip_idx[measured], k = 5L)
+      ref <- ref[!is.na(ref)]
+      if (length(ref)) {
+        share <- vapply(dist, function(d) if (is.na(d)) NA_real_ else mean(ref <= d), 0)
+      }
+    }
+    rows[[nm]] <- data.frame(
+      species = ids[filled], trait = nm,
+      value = col[filled],
+      distance = dist, share_closer = share,
+      far = share >= quantile,
+      stringsAsFactors = FALSE
+    )
+  }
+  out <- if (length(rows)) do.call(rbind, unname(rows)) else empty
+  rownames(out) <- NULL
+  attr(out, "quantile") <- quantile
+  out
+}
