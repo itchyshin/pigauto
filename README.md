@@ -144,9 +144,8 @@ rownames(traits) <- traits$Species_Key
 traits$Species_Key <- NULL
 ```
 
-Keep `species_col` for tables with several rows per species
-([see below](#repeated-species-observations)). It tells pigauto to expect repeated
-measurements, and some functions then stop.
+Or leave them there, and pass the name of the column as `species_col`. You need this
+when species have several rows ([see below](#repeated-species-observations)).
 
 ### When data and tree species names do not match
 

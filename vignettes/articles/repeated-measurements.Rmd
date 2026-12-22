@@ -45,10 +45,9 @@ Keep the species in a column, and name that column in `species_col`. The tree ha
 tip per species, so row names cannot do this job. Covariates are matched by position here,
 so their rows must be in the same order as the rows of the trait table.
 
-Use `species_col` only when some species really have more than one row. It switches
-pigauto to its repeated-rows mode, and some functions, such as
-[`suggest_next_observation()`](what-to-measure-next.html), then stop, even if each species has a
-single row.
+As soon as one species has more than one row, pigauto switches to its repeated-rows mode, and
+some functions, such as [`suggest_next_observation()`](what-to-measure-next.html), then stop. If
+every species has a single row, `species_col` works just like row names.
 
 We hide 100 measured values, and score each method by the root mean squared error
 (RMSE), the typical size of an error in °C.
@@ -81,8 +80,7 @@ Every gap in this species gets the same value, `r sprintf("%.1f", filled[warbler
 (In the first gap, `hidden` is also `NA`, because the value is missing in the data themselves.) The
 default averages the rows of a species, and their temperatures, and predicts one value
 for the whole species. It cannot tell a measurement at 15 °C from one at 33 °C, even
-though we gave it the temperatures. The warning says that the optional neural network
-is off.
+though we gave it the temperatures. The warning says the same.
 
 That is fine if you want a species average. If the rows differ for a reason you know,
 it is not. Over the 100 hidden values, the error is

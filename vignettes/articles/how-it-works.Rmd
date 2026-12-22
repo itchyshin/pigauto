@@ -527,8 +527,8 @@ $f(\mathbf{u})$ is a straight-line effect of your covariates. It is zero
 without covariates, and it stays active even when the gate is closed.
 
 The baseline does not always use covariates. The one-trait-at-a-time BM fit can
-include them, but the joint and one-vs-rest methods leave them out. pigauto warns
-you about this for the joint methods, but not for the one-vs-rest method.
+include them, but the joint and one-vs-rest methods leave them out. When the network is
+off, pigauto names the traits that did not use them.
 
 #### How it learns
 

@@ -109,7 +109,7 @@ the wrong species. See [Does my tree matter?](tree-uncertainty.html).
 
 `suggest_next_observation()` ranks the gaps by how
 much a new measurement should reduce uncertainty under the model. We have not checked its
-advice against real fieldwork. Its top ten can all be close relatives, so ask for one at a time. See [What to measure next](what-to-measure-next.html).
+advice against real fieldwork. Its top ten can all be close relatives, so use `method = "one_at_a_time"`. See [What to measure next](what-to-measure-next.html).
 
 ### Rescaled class probabilities
 

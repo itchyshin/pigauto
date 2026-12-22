@@ -80,7 +80,7 @@ Pool your fits only if all of the following hold.
   so check your yes/no columns: this route would fill them with decimals. The
   opposite happens to whole numbers stored as integers, which are read as counts;
   declare those as `"continuous"`.
-- There is one row per species, with no `species_col` and no `covariates`. You can
+- There is one row per species, and no `covariates`. You can
   add a complete continuous covariate as another trait column.
 - Each trait has at least two measured values, and the table has at least one gap.
 - Your analysis uses only traits that were in the imputed table, including the
