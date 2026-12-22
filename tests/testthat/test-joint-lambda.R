@@ -35,7 +35,7 @@ simulate_lambda_L <- function(tree, R, lambdas, seed, miss_frac = 0.3) {
 
 # ---- fixed_1 is identical to the origin/main reference --------------------
 
-test_that("[joint-lambda] fixed_1 is identical within 1e-12 to the origin/main reference", {
+test_that("[joint-lambda] fixed_1 matches the origin/main reference (mean to 1e-12, SE at REML)", {
   skip_if_not_installed("Matrix")
   ref <- readRDS(testthat::test_path("fixtures", "lambda_fixed1_reference_ab02e31.rds"))
   stopifnot(identical(ref$commit, "ab02e31"))
@@ -54,9 +54,20 @@ test_that("[joint-lambda] fixed_1 is identical within 1e-12 to the origin/main r
   # of ab02e31, so this is not a current-implementation self-check.
   expect_equal(unname(fit_default$anc_recon), unname(ref$solver$anc_recon),
                tolerance = 1e-12)
-  expect_equal(unname(fit_default$anc_var), unname(ref$solver$anc_var),
-               tolerance = 1e-12)
-  expect_equal(unname(fit_default$pars$phylocov), unname(ref$solver$phylocov),
+  # The per-column SE now uses the REML sigma2, as bm_impute_col() does,
+  # not var(y_obs) as in ab02e31. So anc_var is pinned to the dense
+  # kernel. The Sigma M-step adds colSums(anc_var) / n to the diagonal
+  # only, so phylocov moves by exactly that shift and nothing else.
+  R_ref <- phylo_cor_matrix(ref$tree)[rownames(ref$L), rownames(ref$L)]
+  for (j in seq_len(ncol(ref$L))) {
+    dense <- bm_impute_col(ref$L[, j], R_ref, nugget = 1e-8)
+    expect_equal(unname(fit_default$anc_var[, j]), unname(dense$se^2),
+                 tolerance = 1e-6)
+  }
+  shift <- (colSums(fit_default$anc_var) - colSums(ref$solver$anc_var)) /
+    nrow(ref$L)
+  expect_equal(unname(fit_default$pars$phylocov),
+               unname(ref$solver$phylocov) + diag(shift, nrow = length(shift)),
                tolerance = 1e-12)
 
   # No new code path executes under lambda = "fixed_1": the default and

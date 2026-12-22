@@ -43,19 +43,24 @@ test_that("sigma_method = 'single_pass' numeric regression on a fixed-seed L/tre
   # matrix-normal conditional mean/variance instead). $pars$phylocov is
   # unaffected (Sigma estimation is unchanged by predict_method). See
   # docs/dev-log/exact-default/S4-fixes-report.md.
+  #
+  # The per-column SE now uses the REML sigma2 (as bm_impute_col does),
+  # not var(y_obs). That moved sum(anc_var) from 0.124196977768639 and
+  # the phylocov diagonal from 1.710944020304429 / 1.008967782985983.
+  # The mean and the off-diagonal did not move.
   d <- make_correlated_liability(seed = 42, n = 25)
 
   fit <- fit_mvn_bm_inhouse(d$L, tree = d$tree, predict_method = "per_column")
 
   expect_equal(
     fit$pars$phylocov,
-    matrix(c(1.710944020304429, 0.936012345856949,
-             0.936012345856949, 1.008967782985983),
+    matrix(c(1.712854515087230, 0.936012345856949,
+             0.936012345856949, 1.010408431994398),
            nrow = 2, ncol = 2),
     tolerance = 1e-6
   )
   expect_equal(sum(fit$anc_recon), -36.3778205620947, tolerance = 1e-6)
-  expect_equal(sum(fit$anc_var), 0.124196977768639, tolerance = 1e-6)
+  expect_equal(sum(fit$anc_var), 0.207975572547466, tolerance = 1e-6)
   expect_identical(fit$n_iter, 0L)
   expect_true(fit$converged)
 })
