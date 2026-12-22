@@ -123,7 +123,7 @@ A cell stays `NA` if pigauto could not predict it, so look for those too.
 
 See also `?impute`, "Common pitfall".
 
-## 2. "My ordinal trait predicted 100 % majority class"
+## 2. "My ordered trait came back as one class" {#my-ordinal-trait-predicted-100-majority-class}
 
 You impute a trait such as migration (Resident, Partial, Full), and every
 species comes back as Resident, or one rare class never appears. A user
@@ -306,7 +306,7 @@ Match the test to your gaps. If whole clades are unmeasured, use
 `holdout = "clade"`, which is much harder because no close relative is left to
 borrow from.
 
-See also the [what we tested and what we found](validation-results.html), and an
+See also [what we tested and what we found](validation-results.html), and an
 [older simulation across levels of signal](https://github.com/itchyshin/pigauto/blob/main/script/bench_signal_sweep.md)
 (300 species, 30% missing, three replicates).
 
@@ -462,7 +462,7 @@ for a numeric column and stopped for an integer one; there, use
 
 See also [how to declare each trait type](mixed-types.html#declare-each-trait-type).
 
-## 7. "The gate stays closed and the GNN seems to do nothing"
+## 7. "I switched on the neural network and nothing changed" {#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing}
 
 You switched on the graph neural network (GNN) with `gnn = TRUE`, and the
 predictions are the same as without it.

@@ -208,8 +208,8 @@ times_off <- function(predicted, truth) exp(abs(log(predicted / truth)))
 error <- times_off(scores$predicted_g, scores$hidden_g)
 middle_bird <- median(practice$mass_g, na.rm = TRUE)
 
-c(typical = median(error), worst = max(error),
-  typical_if_we_guess_the_median = median(times_off(middle_bird, scores$hidden_g)),
+c(half_within = median(error), worst = max(error),
+  half_within_if_we_guess = median(times_off(middle_bird, scores$hidden_g)),
   inside_interval = sum(scores$hidden_g >= scores$lower_g &
                         scores$hidden_g <= scores$upper_g))
 ```
@@ -224,8 +224,10 @@ n_hidden <- nrow(scores)
 
 Half of the predictions are within `r typical` times the hidden mass, up or
 down, and the worst is `r worst` times off. If we gave every bird the median
-mass, the typical error would be `r guess` times. So the tree and the other
-traits tell us a good deal about mass.
+mass, half would be within `r guess` times. So the tree and the other
+traits tell us a good deal about mass. (The "typical error" on the page about
+[checking predictions](check-accuracy.html) gives large misses more weight, so do not
+compare it with these numbers.)
 
 ```{r mass-figure, echo = FALSE, fig.width = 7.5, fig.height = 9.5, fig.alt = paste0("One row for each of ", n_hidden, " birds, on a log scale of body mass in grams. A filled circle with an interval line marks the predicted mass and a cross marks the hidden mass. Most crosses lie on or close to their circle, and the largest error is ", worst, "-fold. All intervals are far wider than the errors, and ", inside, " of ", n_hidden, " crosses lie inside them.")}
 library(ggplot2)
@@ -361,7 +363,7 @@ pigauto fills every gap it can. Whether you keep each value is up to you. Write
 your rule down before you see the scores. We set the one below after our test,
 only to show the step:
 
-- keep a measurement if the typical error on hidden values is below 1.5 times,
+- keep a measurement if half of the predictions are within 1.5 times the hidden value,
 - keep a yes/no trait if the model finds at least half of the rarer class.
 
 Mass passes (`r typical` times). Migration fails (`r found` of
@@ -409,7 +411,7 @@ valid.
 | How many gaps, in which traits | 33 of 300 masses, 18 of 300 migration codes |
 | Which species have the gaps | Birds with smaller ranges, closer to the equator |
 | Which traits were used, and how | Mass, wing and tarsus (logged), migration (yes/no) |
-| How you tested, and the error | `r n_hidden` hidden masses near the gaps; typical error `r typical` times |
+| How you tested, and the error | `r n_hidden` hidden masses near the gaps; half of the predictions within `r typical` times |
 | Hidden values inside the 95% intervals, and their width | `r inside` of `r n_hidden`; width depends on the seed |
 | Gaps you left empty | Migration |
 | Where the filled cells are marked | Column `mass_filled` |

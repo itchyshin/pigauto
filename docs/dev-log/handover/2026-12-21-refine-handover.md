@@ -8,8 +8,8 @@
 |---|---|---|
 | `claude/refine-integration` (draft #367) | main, drafts #339, #349, #354, #358 (rebased), #363, #364, all fixes, version 0.12.0.9000, all documents | Shinichi reviews and merges |
 | `claude/refine-henderson-se` (draft #365, built on #367) | REML variance for the baseline standard error, with a NEWS note | accepted by Shinichi on 21 December; he merges it second |
-| `claude/refine-docs` (draft PR, built on #367) | ten new tutorial pages, shorter old pages, grouped menu | Shinichi reviews and merges third |
-| `claude/refine-user-surface` (draft PR, built on the tutorials) | one clear warning for unused covariates, `species_col` with one row per species, `method = "one_at_a_time"`, and the pages that describe them | Shinichi reviews and merges last |
+| `claude/refine-docs` (draft #368, built on #367) | ten new tutorial pages, shorter old pages, grouped menu | Shinichi reviews and merges third |
+| `claude/refine-user-surface` (draft #369, built on #368) | one clear warning for unused covariates, `species_col` with one row per species, `method = "one_at_a_time"`, and the pages that describe them | Shinichi reviews and merges last |
 | #366 | fixes to the Sparse Joint preview | Shinichi reviews and merges into the preview |
 | #346 | bird regression tutorial | closed on 21 December at Shinichi's request; the branch remains |
 
@@ -40,7 +40,7 @@ after the merges, and no CRAN submission. The three code changes above.
 
 ## Next immediate steps
 
-1. Merge in this order: #367, #365, the tutorials, the code changes. Each later PR shows only its own
+1. Merge in this order: #367, #365, #368, #369. Each later PR shows only its own
    changes once the one before it is merged. Close #358 by hand.
 2. Rebuild the website and check the installation text.
 3. If the preview is to stay, merge main into it. The conflicts will be in the

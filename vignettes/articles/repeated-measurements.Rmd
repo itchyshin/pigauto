@@ -329,7 +329,7 @@ the block above.
 ## Use your own data
 
 Keep the species column, one row per measurement, and `NA` for each missing value. Every
-covariate must be complete.
+covariate must be complete. Replace the file names and the column name `trait` with your own.
 
 ```{r own-data, eval=FALSE, purl=FALSE}
 my_rows <- read.csv("measurements.csv")
@@ -348,6 +348,15 @@ Then ask which gaps you have.
 | In species you never measured, and the slope is similar across species | The combination above |
 | You only need one average per species | The default |
 | The response has an unknown shape, or many covariates act together | A mixed model, then the network with several seeds |
+
+For one average per species, run the default:
+
+```{r own-data-fill, eval=FALSE, purl=FALSE}
+my_result <- impute(my_traits, my_tree, species_col = "species", seed = 1)
+my_filled <- completed_data(my_result)
+```
+
+For the mixed model or the combination, use the blocks above with your own column names.
 
 Whatever you choose, hide some of your own values in the same pattern as your real gaps, and
 compare. On real heat tolerance data from 524 amphibian species, the average of three network fits was

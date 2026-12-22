@@ -349,7 +349,7 @@ c(typical_error = typical_error(blind$predicted, blind$hidden),
   middle_ratio  = median(blind$predicted / blind$hidden))
 ```
 
-The check looks fine: almost no lean in either direction, and an error of
+The check looks fine: predictions were too heavy about as often as too light, with an error of
 `r f1(typical_error(blind$predicted, blind$hidden))`-fold. In our 30 repeats above, the gaps themselves had an
 error of `r f1(by_pattern["Mostly light", "pigauto"])`-fold, and the predictions were too heavy. A check can only use
 values you have, so it cannot see this problem.

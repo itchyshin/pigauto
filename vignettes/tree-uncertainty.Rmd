@@ -34,10 +34,10 @@ pigauto.
 trees. Works with pigauto 0.11.1 or later (see the warning below) and needs the package
 `nlme`. The main example takes about two minutes.*
 
-**If you use release 0.12.0 or earlier, always set `share_gnn = FALSE`, as we do here.** In
-those versions the default could give predictions to the wrong species when the trees list
-their tips in different orders, as the bundled trees do. It happened even with the network
-off. Version 0.12.0.9000 matches species by name.
+**If you use release 0.12.0 or earlier, always set `share_gnn = FALSE` in
+`multi_impute_trees()`, the function we use on this page.** In those versions the default
+could give predictions to the wrong species when the trees list their tips in different
+orders, as the bundled trees do. It happened even without the optional neural network. Version 0.12.0.9000 matches species by name.
 
 ## The two steps
 

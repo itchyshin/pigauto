@@ -360,7 +360,7 @@ missing species is probably a carnivore.
 When at least two traits can be modelled together, pigauto can also use the
 correlation between traits. A bird with a large mass probably has long wings, even
 if its relatives were not measured. A composition in the same call switches this off
-for the other traits (see [Compositions](mixed-types.html#compositions)). For a matrix $\mathbf{Y}$ of $m$ species and
+for the other traits, except categories without an order (see [Compositions](mixed-types.html#compositions)). For a matrix $\mathbf{Y}$ of $m$ species and
 $J$ columns,
 
 <div class="math-overflow-region" role="region" aria-label="Joint Brownian-motion distribution equation">

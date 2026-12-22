@@ -612,7 +612,8 @@ numbers stored as integers, convert it first with `as.numeric()`. The function h
 logistic `glm`, and `lmer` with one random intercept, and uses neither the tree nor the
 pigauto model. It assumes that missingness depends only on what you measured (*missing at
 random*) and that its own model for the missing values is right. None of its results in our
-simulations met our criteria for support (one failed and the rest were too imprecise to call).
+October 2026 simulations met our criteria for support (one failed and the rest were too imprecise to call).
+An earlier test, in July 2026, passed under different criteria.
 For `glm` and `lmer`, it calls the packages `smcfcs` and `jomo` and stops if they
 warn, but you must check their convergence yourself. See the
 [worked example with breeding success](mixed-types.html#experimental-analysis-aware-multiple-imputation)
