@@ -383,7 +383,10 @@ An object of class \code{"pigauto_result"} with components:
 \item{completed}{The input \code{traits} data.frame. Observed values
 are preserved. Missing cells are filled when the input row is
 included in the fit and a prediction is available; other missing
-cells remain \code{NA}.}
+cells remain \code{NA}. In a partly observed
+\code{multi_proportion} row, the missing components share what the
+observed ones leave (1 minus their sum), in the proportions the
+model predicts, so the completed row sums to 1.}
 \item{imputed_mask}{Logical matrix in original input row order, with
 one column per input trait. The \code{species_col} column, when
 supplied, is excluded. \code{TRUE} marks an originally missing

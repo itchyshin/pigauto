@@ -317,7 +317,10 @@
 #'     \item{completed}{The input \code{traits} data.frame. Observed values
 #'       are preserved. Missing cells are filled when the input row is
 #'       included in the fit and a prediction is available; other missing
-#'       cells remain \code{NA}.}
+#'       cells remain \code{NA}. In a partly observed
+#'       \code{multi_proportion} row, the missing components share what the
+#'       observed ones leave (1 minus their sum), in the proportions the
+#'       model predicts, so the completed row sums to 1.}
 #'     \item{imputed_mask}{Logical matrix in original input row order, with
 #'       one column per input trait. The \code{species_col} column, when
 #'       supplied, is excluded. \code{TRUE} marks an originally missing
@@ -738,7 +741,8 @@ impute <- function(traits, tree, species_col = NULL,
   # preprocess_traits reordered rows (multi-obs always; single-obs when
   # input row order didn't already match tree-tip order).
   completed_info <- build_completed(traits, pred$imputed, species_col,
-                                     input_row_order = pd$input_row_order)
+                                     input_row_order = pd$input_row_order,
+                                     trait_map = pd$trait_map)
   completed      <- completed_info$completed
   imputed_mask   <- completed_info$imputed_mask
 
@@ -795,6 +799,13 @@ impute <- function(traits, tree, species_col = NULL,
 }
 
 
+# A binary trait declared on a numeric 0/1 column is decoded as a factor
+# whose levels are the observed values ("0", "1").  Map it back through the
+# level labels; as.numeric() on the factor would return the codes 1/2.
+.imp_as_numeric <- function(x) {
+  if (is.factor(x)) as.numeric(as.character(x)) else as.numeric(x)
+}
+
 # ---- Internal: merge observed values with model predictions ---------------
 # Returns the original traits data.frame with NAs replaced by imputed
 # values, plus a boolean mask of which cells were filled.
@@ -805,7 +816,7 @@ impute <- function(traits, tree, species_col = NULL,
 # user's row order; passing NULL falls back to the legacy match-by-rowname /
 # 1-to-1 alignment behaviour for backward compat.
 build_completed <- function(original, imputed, species_col = NULL,
-                             input_row_order = NULL) {
+                             input_row_order = NULL, trait_map = NULL) {
   # Align row order: imputed has rownames = species / obs ids used by the fit
   # Original may have row names OR a species column. We match on the
   # column types.
@@ -848,6 +859,28 @@ build_completed <- function(original, imputed, species_col = NULL,
     imp_row <- seq_len(n_row)
   }
 
+  # 3. Compositions (multi_proportion).  preprocess_traits() uses a
+  #    composition row only when every component is present, so a partly
+  #    missing row is predicted as a whole.  Keep the observed components and
+  #    rescale the predicted missing ones to fill the remainder, so that the
+  #    completed row sums to 1.
+  for (tm in trait_map) {
+    if (!identical(tm$type, "multi_proportion")) next
+    cc <- if (!is.null(tm$input_cols)) tm$input_cols else tm$levels
+    if (!all(cc %in% trait_cols) || !all(cc %in% names(imputed))) next
+    obs <- as.matrix(original[, cc, drop = FALSE])
+    miss <- is.na(obs)
+    n_miss <- rowSums(miss)
+    for (i in which(n_miss > 0 & n_miss < length(cc) & !is.na(imp_row))) {
+      k <- cc[miss[i, ]]
+      p <- vapply(k, function(v) as.numeric(imputed[[v]][imp_row[i]]), numeric(1))
+      if (anyNA(p)) next
+      left <- max(0, 1 - sum(obs[i, ], na.rm = TRUE))
+      share <- if (sum(p) > 0) p / sum(p) else rep(1 / length(p), length(p))
+      for (v in seq_along(k)) imputed[[k[v]]][imp_row[i]] <- left * share[v]
+    }
+  }
+
   for (nm in trait_cols) {
     if (!(nm %in% names(imputed))) next
     obs_col <- original[[nm]]
@@ -886,7 +919,7 @@ build_completed <- function(original, imputed, species_col = NULL,
     } else if (is.integer(obs_col)) {
       new_col <- obs_col
       if (any(missing_i)) {
-        new_col[missing_i] <- as.integer(round(imp_col[missing_i]))
+        new_col[missing_i] <- as.integer(round(.imp_as_numeric(imp_col)[missing_i]))
       }
       completed[[nm]] <- new_col
 
@@ -899,7 +932,7 @@ build_completed <- function(original, imputed, species_col = NULL,
       # numeric / double
       new_col <- obs_col
       if (any(missing_i)) {
-        new_col[missing_i] <- as.numeric(imp_col[missing_i])
+        new_col[missing_i] <- .imp_as_numeric(imp_col)[missing_i]
       }
       completed[[nm]] <- new_col
     }
