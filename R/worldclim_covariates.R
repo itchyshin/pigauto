@@ -82,12 +82,11 @@
   # Need to download.
   dir.create(wc_dir, showWarnings = FALSE, recursive = TRUE)
   zip_url <- sprintf(
-    "https://biogeo.ucdavis.edu/data/worldclim/v2.1/base/wc2.1_%s_bio.zip",
+    "https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_%s_bio.zip",
     resolution)
   zip_path <- file.path(wc_dir, sprintf("wc2.1_%s_bio.zip", resolution))
   if (verbose) {
-    message("[worldclim] downloading ", zip_url,
-            " (~130 MB compressed, ~500 MB unzipped) ...")
+    message("[worldclim] downloading ", zip_url, " ...")
   }
   dl_fn <- .download_fn %||% function(url, destfile, mode) {
     utils::download.file(url, destfile, mode = mode, quiet = !verbose)
