@@ -33,11 +33,24 @@ We learned three more things.
    90% to 94%), so the usual draws are still the right choice.
 2. A lambda of exactly 1 makes the bias worse, but is only part of the cause. In datasets that differed only in
    lambda, 0.9 gave a smaller bias (by 0.0040 with 300 species and 0.0034 with 1,000), but not zero with 300.
-3. We do not know which parameter matters, because we fixed all of them together. Our guess, not tested: at a
-   lambda of 1 all variation follows the tree, but pigauto still estimates a little variation outside it
-   (0.010 with 300 species, 0.003 with 1,000) and gives it a correlation of about 0.3 between the traits, not
-   0.7. That could pull filled values, and so the slope, towards zero. This would not explain the small bias
-   with 1,000 species and a lambda of 0.9.
+3. At a lambda of 1 with 300 species, the cause is the part of the variation that does not follow the tree. All
+   variation follows the tree there, but pigauto still estimates a little outside it, and gives it a correlation
+   of about 0.3 between the traits, not 0.7. (An earlier version of this note called this a guess. We have since tested it.)
+
+The test used 150 of the same datasets, with some parameters set to their true values and the others to their
+estimates. Lambda is estimated in the regression. Differences are from the slope with no values missing
+(`swap_summary.csv`).
+
+| Parameters used to fill the gaps (300 species, lambda 1) | Difference in slope (standard error) |
+|---|--:|
+| All true | +0.0010 (0.0020) |
+| Only the part outside the tree estimated | -0.0162 (0.0023) |
+| The same, with its correlation set to 0.7 | -0.0051 (0.0022) |
+| Only the part along the tree estimated | +0.0050 (0.0031) |
+| Both estimated | -0.0133 (0.0030) |
+
+So the wrong correlation explains about two thirds of the shift. At a lambda of 0.9 the same test was not
+clear, and we have not run it with 1,000 species.
 
 With true parameters the intervals were too wide (coverage 100%). This is expected: these draws use
 information that the analysis does not have. Nobody can use this version with real data.
@@ -80,3 +93,37 @@ regression and pooling as pigauto's. No dataset of the full test was used. Numbe
 
 The mean estimated lambda was 0.40 to 0.50 after mice without the tree, and 0.89 to 1.00 after pigauto. The
 data come from pigauto's own model, with only two traits, so this is not a general ranking.
+
+## Added later the same day: two trial fixes for the small bias
+
+Step 2 left a small bias at the strongest phylogenetic signal. We tried two different priors for the
+residual (non-phylogenetic) part of the model, in trial code that is not in the package:
+
+- **First fix (`corr`):** the residual correlation between two traits is expected to be close to their
+  correlation along the tree.
+- **Second fix (`scale`):** the residual variation is expected to be small.
+
+The first fix makes an assumption that can be wrong, so we tested both where it holds (three settings) and
+where it does not (five settings). Each setting had 120 datasets of 300 species and two traits, with 100
+completed tables per dataset. All 3,840 jobs finished and every sampler converged. Bias is measured against the
+same imputation with the true parameters. We fixed the rules before the run: a change of less than 0.003 in the
+size of the bias counts as no meaningful difference.
+
+| Trial fix | Better | No meaningful difference | Unclear | Worse |
+|---|---|---|---|---|
+| First | 1 | 0 | 4 | 3 |
+| Second | 0 | 8 | 0 | 0 |
+
+- The first fix reduced the bias from -0.016 to -0.011 at lambda 1 (true slope 0.70). It made the bias larger in
+  three of the five settings where its assumption is wrong, at worst from 0.009 to 0.027.
+- It moved the slope upwards in all eight settings, by 0.002 to 0.018. So it helps only where the slope is
+  already too small.
+- The second fix made no meaningful difference anywhere.
+
+**We adopt neither, and the package is unchanged.** Numbers: `harm_summary.csv`. A second script, written
+separately, gave the same 16 verdicts from the raw files.
+
+One preliminary rule was waived before the main run, after we had seen that it failed. It asked two versions of
+the analysis to agree in the sign of a bias that should be zero. They disagreed in one setting (t = 1.3 and
+-0.7). Chance alone would break this rule in about a third of such tests. The main preliminary rule, no t value above 3,
+was met (largest 1.8).
