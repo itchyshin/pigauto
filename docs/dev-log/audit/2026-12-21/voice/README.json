@@ -1,6 +1,6 @@
 {
   "assessment_performed": true,
-  "draft_sha256": "522cd55069d98621acf1e188274984dcf1256f59e506bad533199fae805baa19",
+  "draft_sha256": "b1be0fa06d1de073d1e5b2e9a18d334ad173233c01f414ccc1b4c5316eb45dd1",
   "draft_version": "2026-12-22b",
   "requested_mode": "shinichi-writing",
   "assessor_type": "independent_ai",
@@ -12,7 +12,7 @@
   "style_status": "scored",
   "score_reason": "Plain, specific prose with uneven sentence lengths, asides in brackets and results read as soon as they appear. The two question headings are answered at once. Much of the page is still reference text (bold-lead lists, tables and frequent pointers to other pages), and that gives it a more even, manual-like rhythm. Sounds like him as a tutorial writer: mostly.",
   "confidence": "medium",
-  "confidence_reason": "One reader and an editorial scale. The voice model rests on one full tutorial and fragments, and it has no package documentation by him to compare with.",
+  "confidence_reason": "One reader and an editorial scale. The voice model rests on one full tutorial and fragments, and it has no package documentation by him to compare with. After the assessment one line break moved; no word changed, and the hash was refreshed.",
   "examples": [
     {
       "location": "First example, reading the output",
