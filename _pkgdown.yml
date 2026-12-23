@@ -48,6 +48,8 @@ navbar:
           href: articles/getting-started.html
         - text: "Trait types"
           href: articles/mixed-types.html
+        - text: "Match species names"
+          href: articles/species-names.html
         - text: "---------"
         - text: "Check"
         - text: "Check your own predictions"
@@ -106,11 +108,12 @@ navbar:
 
 articles:
   - title: "Start"
-    desc: "New here? Read these three in order."
+    desc: "New here? Read the first three in order."
     contents:
       - overview
       - getting-started
       - mixed-types
+      - articles/species-names
 
   - title: "Check"
     desc: "Find out how wrong the filled values are in your own table."

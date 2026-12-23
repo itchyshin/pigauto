@@ -173,7 +173,9 @@ check$species$data_only$names  # only in the table: kept, but not filled
 check$species$tree_only$names  # only in the tree: no row in the output
 ```
 
-Correct the `data_only` names and run the check again. To predict a species that
+Correct the `data_only` names and run the check again
+([prepR4pcm can help](https://itchyshin.github.io/pigauto/articles/species-names.html)).
+To predict a species that
 is only in the tree, add a row for it with `NA` in every trait.
 
 ## Tell pigauto what each trait is
