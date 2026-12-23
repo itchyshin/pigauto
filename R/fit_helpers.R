@@ -1210,8 +1210,9 @@ pigauto_refine_forward <- function(
         pred <- pred + out$fixed_effects
       }
       if (!isTRUE(as.logical(torch::torch_isfinite(pred)$all()$item()))) {
-        stop("GNN refinement produced non-finite output; try a lower learning rate (`lr`).",
-             call. = FALSE)
+        stop_nonfinite_output(
+          device,
+          "GNN refinement produced non-finite output; try a lower learning rate (`lr`).")
       }
       if (!is.null(pin_mask)) {
         X_iter <- torch::torch_where(pin_mask, X_init, pred)

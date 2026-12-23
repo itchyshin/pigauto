@@ -19,6 +19,19 @@ get_device <- function() {
   }
 }
 
+# Stop with the message for a non-finite network output. On Apple Metal the
+# device can itself return non-finite values (seen with torch 0.17.0 on an
+# M1 Ultra, also for plain torch tensors), and a lower learning rate does not
+# cure that, so the message also points to the CPU option. Other devices get
+# `message` as is.
+stop_nonfinite_output <- function(device, message) {
+  if (identical(device$type, "mps")) {
+    message <- paste0(message, " On Apple Metal, first try ",
+                      "options(pigauto.device = \"cpu\").")
+  }
+  stop(message, call. = FALSE)
+}
+
 # GPU memory snapshot helper for debugging large-n OOM. Returns a
 # one-line summary like "23.4/42.9 GiB (alloc/reserved)" on CUDA,
 # or the empty string otherwise (so it's safe to always call).
