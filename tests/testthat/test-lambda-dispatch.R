@@ -91,11 +91,11 @@ test_that("[lambda-dispatch] lambda_per_trait populated", {
                                          pd$trait_map$c2$latent_cols,
                                          pd$trait_map$c3$latent_cols)]
   # Per-trait lambda comes from ml_lambda_for_col() (R/bm_internal.R),
-  # whose grid spans [0.005, 0.995] -- not [0.01, 0.99] (that narrower
+  # whose grid spans [0.005, 0.999] -- not [0.01, 0.999] (that
   # interval is the SOLVER's own block-lambda optimize() range, a
   # different estimator; see R/joint_mvn_solver.R's .mvn_resolve_lambda()).
   lam_cont <- bl$lambda_per_trait[cont_names]
-  expect_true(all(lam_cont >= 0.005 & lam_cont <= 0.995))
+  expect_true(all(lam_cont >= 0.005 & lam_cont <= 0.999))
   expect_false(all(lam_cont == 1))
 
   disc_names <- setdiff(colnames(pd$X_scaled), cont_names)

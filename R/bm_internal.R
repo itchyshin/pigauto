@@ -214,7 +214,7 @@ bm_impute_col <- function(y, R, nugget = 1e-6, lambda = 1.0) {
 # any of the Cholesky factorisations fail.
 # @noRd
 ml_lambda_for_col <- function(y, R, nugget = 1e-6,
-                                lambda_grid = c(0.005, 0.995)) {
+                                lambda_grid = c(0.005, .lambda_max)) {
   ml_lambda_and_mu_for_col(y, R, nugget = nugget,
                             lambda_grid = lambda_grid)$lambda_hat
 }
@@ -238,7 +238,7 @@ ml_lambda_for_col <- function(y, R, nugget = 1e-6,
 # same as before this helper existed.
 # @noRd
 ml_lambda_and_mu_for_col <- function(y, R, nugget = 1e-6,
-                                       lambda_grid = c(0.005, 0.995)) {
+                                       lambda_grid = c(0.005, .lambda_max)) {
   obs <- which(!is.na(y))
   n_o <- length(obs)
   if (n_o < 10L) return(list(lambda_hat = 1.0, mu_hat = NA_real_))
@@ -336,7 +336,7 @@ bm_impute_col_with_cov <- function(y, X, R, nugget = 1e-6,
     lambda_hat <- NA_real_
     if (rank_x > 0L && n_o >= max(rank_x + 5L, 10L)) {
       cache <- build_pagel_nll_cache(y, R, nugget = nugget, X = X)
-      opt <- stats::optimize(cache$nll, interval = c(0.01, 0.99), tol = 1e-4)
+      opt <- stats::optimize(cache$nll, interval = c(0.01, .lambda_max), tol = 1e-6)
       if (is.finite(opt$objective) && opt$objective < .Machine$double.xmax) {
         lambda_hat <- opt$minimum
       }

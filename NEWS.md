@@ -1,5 +1,24 @@
 # pigauto 0.12.0.9000
 
+- Estimates of lambda can now go up to 0.999. The limit was 0.99 for the lambda that traits
+  share and 0.995 for a trait's own lambda. When the true lambda was close to 1 and the tree
+  had very short tip branches, the old limit made standard errors too small.
+
+  In simulated data with a lambda of 1 and different groups missing for each trait (nine
+  settings), the filled value plus or minus 1.96 standard errors now covers 94.6% of the
+  missing values, against 90.7% before. With scattered gaps (five settings) coverage went from
+  95.9% to 94.3%: the intervals were slightly too wide and are now slightly too narrow. With a
+  lambda of 0.7 or less, and in the bundled bird data, coverage did not change. Default
+  conformal intervals hardly change.
+
+  If two species have no distance between them on the tree but really differ, the standard
+  error for a missing value in one of them is now smaller than before, so it can be much too
+  small.
+
+- Traits predicted one at a time now use their own lambda in full. pigauto rounded it to three
+  decimals when it looked up a stored matrix, so two traits with very similar lambdas shared
+  one matrix. With the old limit this moved standard errors by 3% at most in our simulations.
+
 - New option `interval_method = "se"` in `impute()` and `fit_pigauto()`. It makes the 95%
   intervals from the filled value plus or minus 1.96 standard errors, so they are wider for
   species with few measured relatives. The default is still the conformal interval, and

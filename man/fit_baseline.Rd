@@ -61,7 +61,8 @@ each continuous-family column's own Pagel's lambda via profile REML;
 when the joint MVN or threshold-joint baseline fires, this now runs
 INSIDE that joint fit (\code{R/joint_mvn_solver.R}'s per-column
 \code{lambda_cols}) rather than being discarded in favour of a
-separate per-column re-fit. \code{"fixed_1"} preserves the classic
+separate per-column re-fit. Estimates cannot go above 0.999.
+\code{"fixed_1"} preserves the classic
 Brownian correlation matrix (lambda = 1 everywhere). \code{"cv"} and
 \code{"bayes"} have no joint analogue and force the per-column BM path
 for continuous-family columns (as before); binary/ordinal/categorical/
