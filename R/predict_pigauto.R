@@ -1470,7 +1470,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
           tab <- tabulate(row + 1L, nbins = K)
           # ties go to the class nearest the trait mean, in any level order
           top <- which(tab == max(tab)) - 1L
-          top[which.min(abs(top - tm$mean))]
+          top[which.min(abs(top - (tm$mean %||% ((K - 1) / 2))))]
         })
       } else {
         # Default: per-cell mean of integer class indices, rounded.

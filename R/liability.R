@@ -125,7 +125,8 @@ ordinal_class <- function(z, tm) {
 round_class <- function(x, tm) {
   out <- round(x)
   half <- which(abs(x - floor(x) - 0.5) < 1e-6)
-  out[half] <- ifelse(x[half] > tm$mean, floor(x[half]), ceiling(x[half]))
+  centre <- tm$mean %||% ((length(tm$levels) - 1) / 2)
+  out[half] <- ifelse(x[half] > centre, floor(x[half]), ceiling(x[half]))
   out
 }
 
