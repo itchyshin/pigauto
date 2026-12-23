@@ -849,7 +849,7 @@ multi_impute <- function(traits, tree, m = 100L,
   lapply(seq_len(m), function(i) {
     imp_df <- .sample_conformal_draw(
       pred, imputed_mask, trait_map,
-      seed_i = if (is.null(seed)) NULL else as.integer(seed) + i,
+      seed_i = .offset_seed(seed, i),
       input_row_order = input_row_order,
       mondrian_scores = mondrian_scores
     )
@@ -857,6 +857,15 @@ multi_impute <- function(traits, tree, m = 100L,
                     input_row_order = input_row_order,
                     trait_map = trait_map)$completed
   })
+}
+
+
+# ---- Internal: seed + offset, wrapped to stay in R's integer range ----------
+.offset_seed <- function(seed, offset) {
+  if (is.null(seed)) return(NULL)
+  x <- as.double(as.integer(seed)) + offset
+  top <- .Machine$integer.max
+  as.integer(if (x > top) x - 2 * top - 1 else x)
 }
 
 

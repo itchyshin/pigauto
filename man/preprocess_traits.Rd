@@ -88,7 +88,10 @@ calling if within-species rows were shuffled independently.
 One row per species: a \code{species_col} column in \code{covariates}
 also works.
 Unnamed covariates are assumed to share the input-row order of
-\code{traits} and receive the same drop / reorder.  Matching
+\code{traits} and receive the same drop / reorder.  They need exactly one
+row for each row of \code{traits}, counted before species outside the
+tree are dropped.  With \code{species_col} and one row per species, text
+row names must be species names or the row names of \code{traits}.  Matching
 \code{nrow} alone is not enough — unmatched species names are an error.
 Every species in the tree needs a covariate row; if the tree has more
 species, cut it first with \code{ape::keep.tip()}.

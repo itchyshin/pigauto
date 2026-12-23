@@ -26,7 +26,9 @@ cross_validate(
 
 \item{tree}{phylo object.}
 
-\item{k}{integer.  Number of folds (default 5).}
+\item{k}{integer.  Number of folds, at least 3 (default 5). Each replicate
+uses one fold for testing, the next for validation and the rest for
+training.}
 
 \item{seeds}{optional integer vector. Seeds for replicate runs. The default
 \code{NULL} performs one run using the current RNG stream.}
@@ -37,8 +39,8 @@ cross_validate(
 
 \item{holdout}{One of \code{"cell"} (default), \code{"species"},
 or \code{"clade"}. Species and clade modes mask every trait and
-every observation of each held-out species. They require at least three
-folds and retain the full tree, including held-out tips.}
+every observation of each held-out species. They retain the full tree,
+including held-out tips.}
 
 \item{...}{Additional arguments forwarded by \code{cross_validate()} to \code{fit_pigauto()}; ignored by the print and summary methods.}
 
@@ -55,7 +57,9 @@ metric, value.}
 \item{summary}{Data.frame with mean and sd across folds/reps for
 each trait + metric.}
 \item{conformal_coverage}{Data.frame of coverage per trait across
-folds (if available).}
+folds (if available). \code{n} counts the test cells with a finite
+interval whose lower bound does not exceed its upper bound; only
+these enter \code{coverage}.}
 \item{k}{Number of folds.}
 \item{n_reps}{Number of replicates.}
 \item{holdout}{The chosen holdout mode.}
