@@ -67,6 +67,7 @@ Imports:
     ape,
     ggplot2,
     Matrix,
+    methods,
     rlang,
     stats,
     utils,

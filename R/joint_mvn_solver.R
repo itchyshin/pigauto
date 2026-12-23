@@ -202,9 +202,14 @@
 #   Sigma_hat = (1/n) (L_hat^T R^{-1} L_hat + V_correction)
 #
 # where V_correction = diag(colSums of cell-level posterior variances).
-# This is the closed-form M-step for matrix-normal under the standard
-# EM decomposition with vec(L) ~ MVN(0, Sigma %x% R). Using Henderson
-# Q_S in place of dense R^{-1} keeps it O(K * n) instead of O(n^3).
+# With no missing cells this is the matrix-normal ML estimate. With missing
+# cells it is only an approximation, and too small: the true M-step weights
+# the covariances between hidden tips by R^{-1}, and this keeps just the
+# unweighted variances. The exact route therefore uses `.joint_sigma_em()`
+# (R/joint_sigma_em.R) and takes this estimate as its starting value. The
+# per-column route never uses Sigma for its predictions unless max_iter > 0.
+# Using Henderson Q_S in place of dense R^{-1} keeps it O(K * n) instead of
+# O(n^3).
 .mvn_sigma_kron_M <- function(L_hat, L_var, henderson) {
   K <- ncol(L_hat); n <- nrow(L_hat)
   # Joint MVN solver works on the correlation scale R = cov2cor(vcv(tree)),
@@ -228,9 +233,15 @@
 # itself assumes a zero root state (mean-model consistency, S2
 # correction / Rose review section 7 B(i)).
 .mvn_gls_mean_at_lambda <- function(y, R, lambda, nugget = 1e-8) {
+  .mvn_gls_at_lambda(y, R, lambda, nugget)$mean
+}
+
+# The same mean with the column's REML variance. The variance is 1 (the scale
+# of the z-scored data) when it cannot be estimated.
+.mvn_gls_at_lambda <- function(y, R, lambda, nugget = 1e-8) {
   obs <- which(!is.na(y))
   n_o <- length(obs)
-  if (n_o < 1L) return(0)
+  if (n_o < 1L) return(list(mean = 0, var = 1))
   R_oo <- R[obs, obs, drop = FALSE]
   if (lambda < 1) {
     diag_R <- diag(R_oo)
@@ -239,12 +250,14 @@
   }
   R_oo <- R_oo + diag(nugget, n_o)
   chol_R <- tryCatch(chol(R_oo), error = function(e) NULL)
-  if (is.null(chol_R)) return(mean(y[obs]))
+  if (is.null(chol_R)) return(list(mean = mean(y[obs]), var = 1))
   chol_solve <- function(b) backsolve(chol_R, forwardsolve(t(chol_R), b))
   ones <- rep(1, n_o)
   a <- chol_solve(ones)
   b <- chol_solve(y[obs])
-  sum(b) / sum(a)
+  mu <- sum(b) / sum(a)
+  v <- sum((y[obs] - mu) * (b - mu * a)) / max(n_o - 1L, 1L)
+  list(mean = mu, var = if (n_o > 1L && is.finite(v) && v > 0) v else 1)
 }
 
 # Per-column BM init: exact univariate-BM conditional MVN.
@@ -467,7 +480,8 @@
   # conditional's covariance model is vec(L) ~ MVN(0, Sigma %x%
   # R(lambda_block)) -- ONE shared R for every column via the single
   # `henderson_bar` built at `lambda_block` -- so the Sigma estimate
-  # feeding that model must itself come from an L_hat init that is
+  # feeding that model (with missing cells, the starting value of
+  # `.joint_sigma_em()`) must itself come from an L_hat init that is
   # internally consistent with that same R(lambda_block), not a mix of
   # R(1) for discrete columns and R(lambda_k) for continuous ones. Under
   # `predict_method = "per_column"` this is unchanged (still 1): the
@@ -558,8 +572,9 @@
 #              (default 5).
 #   tol   : relative-Frobenius stopping criterion on Sigma.
 #   eps   : ridge added to covariance solves.
-#   sigma_method : "single_pass" (default, byte-identical to
-#              pre-existing behaviour) or "fisher_ml" (opt-in; see the
+#   sigma_method : "single_pass" (default; under `predict_method =
+#              "exact"` with missing cells it is refined to a lightly shrunk ML estimate
+#              by `.joint_sigma_em()`) or "fisher_ml" (opt-in; see the
 #              "Fisher-ML Sigma" comment block above `.mvn_par_to_chol`
 #              for provenance and the fallback-on-non-convergence
 #              contract).
@@ -601,9 +616,10 @@
 #              Gaussian conditional variance -- this mirrors the
 #              per-column path, which also does not propagate
 #              uncertainty in mu_hat into its posterior variance.
-#              FALSE reproduces the pre-S1 exact output (implicit zero
-#              mean) exactly, and exists only so a caller can reproduce
-#              or benchmark against the old behaviour.
+#              FALSE conditions on an implicit zero mean, and exists only
+#              so a caller can benchmark centring. Sigma is then
+#              estimated about zero too, and FALSE no longer reproduces the
+#              pre-S1 numbers when cells are missing.
 fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
                                 max_iter = 0L, tol = 1e-4, eps = 1e-8,
                                 use_henderson = TRUE,
@@ -752,7 +768,9 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
   # `single_pass_fallback()` is exactly the Sigma this init block would
   # produce for K >= 2 without fisher_ml -- reused both as fisher_ml's
   # own optim() starting value and as its non-convergence fallback.
+  used_single_pass <- identical(sigma_method, "single_pass")
   single_pass_fallback <- function() {
+    used_single_pass <<- TRUE
     if (!is.null(henderson_bar)) {
       .mvn_sigma_kron_M(L_hat, L_var, henderson_bar)
     } else {
@@ -792,9 +810,8 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
   # predict_method = "exact" replaces the PREDICTION with the exact
   # conditional mean/variance under vec(L) ~ MVN(0, Sigma %x% R), computed
   # in the precision form via Hadfield & Nakagawa (2010) sparse S^{-1}.
-  # Sigma estimation is unchanged (the 2026-08-17 recovery sim showed the
-  # existing estimate is sound; it was the prediction step that discarded
-  # it). Returns NULL on any failure -- oversized problem, singular Sigma,
+  # When cells are missing, Sigma is first re-estimated under this same
+  # model (`.joint_sigma_em()`). Returns NULL on any failure -- oversized problem, singular Sigma,
   # non-finite output -- and we fall through to the per-column path rather
   # than degrade silently.
   # Derivation + gates: docs/dev-log/2026-08-17-exact-conditional-design.md
@@ -827,16 +844,32 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
                        "(no tree, or the Matrix package is unavailable)")
     } else {
       L_exact <- L
+      gls <- lapply(seq_len(K), function(j) {
+        .mvn_gls_at_lambda(L[, j], R, lambda_block, nugget = eps)
+      })
       if (isTRUE(exact_centre)) {
-        mu_exact <- vapply(seq_len(K), function(j) {
-          .mvn_gls_mean_at_lambda(L[, j], R, lambda_block, nugget = eps)
-        }, numeric(1L))
+        mu_exact <- vapply(gls, `[[`, numeric(1L), "mean")
         for (j in seq_len(K)) L_exact[, j] <- L[, j] - mu_exact[j]
       }
-      ec <- exact_conditional_mvn(L_exact, Sigma, henderson_bar, cor_scale = TRUE,
-                                   eps = eps)
+      # Sigma above leaves out the covariance between hidden tips, so it is
+      # too small when cells are missing. Replace it with the lightly shrunk
+      # ML estimate under the model this route conditions on
+      # (R/joint_sigma_em.R).
+      # A converged "fisher_ml" estimate is the caller's own choice and is kept.
+      sig <- if (anyNA(L_exact) && used_single_pass) {
+        .joint_sigma_em(L_exact, Sigma, henderson_bar, eps = eps, nu = K + 2,
+                        prior_var = vapply(gls, `[[`, numeric(1L), "var"))
+      } else {
+        list(Sigma = Sigma, n_iter = 0L, converged = TRUE)
+      }
+      if (!is.null(sig)) {
+        ec <- exact_conditional_mvn(L_exact, sig$Sigma, henderson_bar,
+                                     cor_scale = TRUE, eps = eps)
+      }
       if (is.null(ec)) {
         reason <- "problem too large, or a numerically unusable Sigma"
+      } else {
+        Sigma <- sig$Sigma
       }
     }
     if (!is.null(ec)) {
@@ -849,8 +882,8 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         anc_var   = ec$var,
         diverged  = FALSE,
         pars      = list(phylocov = Sigma),
-        n_iter    = 0L,
-        converged = TRUE,
+        n_iter    = sig$n_iter,
+        converged = sig$converged,
         predict_method = "exact",
         predict_method_used = "exact",
         lambda_per_trait = lambda_vec,
@@ -879,8 +912,8 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
     # and R^{-1} amplifies that discrepancy in the next M-step into a
     # multiplicative Sigma blow-up). With max_iter = 0, returns the
     # per-column BM imputation and the closed-form L_hat^T R^{-1} L_hat
-    # / n Sigma estimate -- both consistent under matrix-normal BM, and
-    # empirically much better than the EM-refined version on synthetic
+    # / n Sigma estimate (too small when cells are missing, but these
+    # predictions do not use it), empirically much better than the EM-refined version on synthetic
     # K=5 BM data (0.93 vs 0.53 argmax accuracy at n=100, miss=0.30).
     return(list(
       anc_recon = L_hat,

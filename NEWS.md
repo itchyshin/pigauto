@@ -1,5 +1,33 @@
 # pigauto 0.12.0.9000
 
+- Standard errors from the exact joint route were usually too small when values were
+  missing. This is now fixed. The route estimates how much the traits vary and how they vary
+  together, and that estimate left out the covariance between species with missing values.
+  With 30% missing and a lambda of 1 it was about 0.7 of the right value in simulated data,
+  and correlations between traits were too weak. It is now a maximum-likelihood estimate with
+  a small pull towards uncorrelated traits, which protects traits with few measured values.
+
+  In simulated data (300 species, three continuous traits, about 30% missing, 60 datasets in
+  each of eight settings), the filled value plus or minus 1.96 standard errors covered 89% to
+  96% of the missing values, against 83% to 94% before. The lowest figures, 89% in two
+  settings, are for whole groups of missing relatives, so these standard errors can still be too
+  small. For a trait with only three measured values coverage was 74% to 83%, against 60% to
+  79% before, but in three settings with a lambda of 0.5 it was 0.5 to 2.5
+  points lower. Filled values are closer to the
+  truth when traits are correlated. When they are not, squared error rose by 1% or less in
+  these eight settings, and by up to 10% for a trait with ten or fewer measured values.
+
+  The default conformal intervals also change. In 5,940 simulated fits they became up to 6%
+  narrower, and coverage changed by -1.9 to +0.3 percentage points across 39 settings. The
+  losses were 0.6 to 1.9 points with 100 species and at most 1.2 points with 300 or more. The
+  largest loss (84.3% to 82.5%, 100 species with every trait missing for whole groups) was more
+  than our preset limit of 1 point. Pooled slopes from
+  posterior draws do not use this route and are unchanged.
+
+  Filled values and `pred$se` change for tables where this route is used and values are
+  missing. The per-column route does not change. The baseline fit takes longer: about 6
+  seconds instead of 1 for the 300-species bird data with seven traits.
+
 - `predict()` with `n_imputations > 1` now returns compositions (`multi_proportion`
   traits). Before, `pred$probabilities` had no entry for the composition and
   `pred$imputed` had no component columns, so `impute(n_imputations > 1)` left the

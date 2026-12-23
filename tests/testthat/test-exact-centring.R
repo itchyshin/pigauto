@@ -40,19 +40,13 @@
        lambda_true = lambda_true)
 }
 
-test_that("[exact-centre] exact_centre = FALSE reproduces the pre-S1 exact output to 1e-12", {
+test_that("[exact-centre] exact_centre = FALSE conditions on a zero mean", {
   skip_if_not_installed("Matrix")
-  # Fixture and reference values were captured by running the UNMODIFIED
-  # (pre-S1) fit_mvn_bm_inhouse(predict_method = "exact") on this exact
-  # seed/tree/L, i.e. before exact_centre existed (equivalent to today's
-  # exact_centre = FALSE, since that flag reproduces the old code path
-  # verbatim -- no centring, no add-back).
-  #
-  # Three values moved when the per-column SE switched from var(y_obs)
-  # to the REML sigma2 (as in bm_impute_col). Sigma is estimated from
-  # the per-column L_var, and the exact mean uses Sigma. Old values:
-  # t19/c 0.571073617764007, t20/a -0.124932501524891,
-  # t11/b -1.06300238214169.
+  # exact_centre = FALSE must condition on a zero column mean: no centring and
+  # no add-back. The reference is the dense textbook conditional mean at the
+  # fit's own Sigma. (This test used to pin six numbers from before
+  # exact_centre existed. Those moved when Sigma gained the covariance between
+  # hidden tips; see test-joint-sigma-missing.R.)
   set.seed(42)
   n <- 20L; K <- 3L
   tree <- ape::rcoal(n)
@@ -67,12 +61,10 @@ test_that("[exact-centre] exact_centre = FALSE reproduces the pre-S1 exact outpu
   fit <- fit_mvn_bm_inhouse(L, tree = tree, predict_method = "exact",
                              exact_centre = FALSE)
 
-  expect_equal(fit$anc_recon["t1", "a"],  -0.781828470664128, tolerance = 1e-12)
-  expect_equal(fit$anc_recon["t13", "b"], -2.16498808350981,  tolerance = 1e-12)
-  expect_equal(fit$anc_recon["t19", "c"],  0.571209614071047, tolerance = 1e-12)
-  expect_equal(fit$anc_recon["t20", "a"], -0.123869011384378, tolerance = 1e-12)
-  expect_equal(fit$anc_recon["t11", "b"], -1.0643490500962,   tolerance = 1e-12)
-  expect_equal(fit$anc_recon["t9",  "c"],  0.184162871117541, tolerance = 1e-12)
+  V <- kronecker(fit$pars$phylocov, R[rownames(L), rownames(L)])
+  y <- as.vector(L); mis <- is.na(y)
+  dense <- V[mis, !mis] %*% solve(V[!mis, !mis], y[!mis])
+  expect_equal(as.vector(fit$anc_recon)[mis], as.vector(dense), tolerance = 1e-6)
 })
 
 test_that("[exact-centre] centring reduces missing-cell RMSE under a mean-shifted DGP", {
