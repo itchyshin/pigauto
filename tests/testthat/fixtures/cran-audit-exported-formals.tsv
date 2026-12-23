@@ -113,6 +113,7 @@ fit_pigauto	joint_refine_iter	0L
 fit_pigauto	verbose	TRUE
 fit_pigauto	seed	NULL
 fit_pigauto	calibrate_probabilities	FALSE
+fit_pigauto	interval_method	c("conformal", "se")
 get_imputed_datasets	mi	<required>
 impute	traits	<required>
 impute	tree	<required>
