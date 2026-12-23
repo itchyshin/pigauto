@@ -168,8 +168,9 @@ trait that does not span such a range, use the RMSE in its own units.
 
 ### Compare with a simple guess
 
-Is this good? We cannot tell until we know what a guess would do (i.e., the median
-for a number, or the commonest class for a category).
+Is this good? We cannot tell until we know how well a simple guess would do: the
+median of the measured values for a number, or the commonest class for a category. There is no
+pass mark that suits every study, so also ask how much error your own analysis can stand.
 
 ```{r against-median}
 typical_error <- function(predicted, hidden) {
@@ -451,7 +452,8 @@ cv_clade <- cross_validate(pd, tree300, k = 5L, seeds = 1L, holdout = "clade",
 fold_sizes <- sort(as.vector(table(cv_clade$fold_assignments$fold)))
 ```
 
-The RMSE is on the scale the model works on: logged, then divided by the standard deviation. An
+The first table gives the error for each trait, and the second gives the share of hidden values that
+fell inside their 95% intervals. The RMSE is on the scale the model works on: logged, then divided by the standard deviation. An
 error of 1 is about as bad as predicting the mean for every bird. Here mass and wing length help
 each other, because most birds with one hidden still have the other. `impute()` usually does a little
 better, because it fills the gaps from all measured values, and `cross_validate()` leaves the validation set out.
