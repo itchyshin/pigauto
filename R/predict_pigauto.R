@@ -965,7 +965,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     decode_results <- apply_pmm_to_decoded(
       decode_results, trait_map, X_orig,
       K = pmm_K,
-      base_seed = object$model_config$seed
+      # multi_impute_trees() sets the offset, so that no two trees choose
+      # donors with the same random numbers.
+      base_seed = .offset_seed(object$model_config$seed,
+                               getOption("pigauto.pmm_seed_offset", 0L))
     )
   }
 

@@ -138,3 +138,24 @@ test_that("proportion intervals that reach a clipped value include 0 or 1", {
   }
   expect_true(all(lo == 0 & hi == 1))
 })
+
+test_that("donor choice uses its own random numbers in every tree", {
+  set.seed(379)
+  tree <- ape::rcoal(30)
+  # only traits on a log scale use donors
+  d <- data.frame(x = exp(as.numeric(ape::rTraitCont(tree))), row.names = tree$tip.label)
+  d$x[1:6] <- NA
+  seeds <- integer(0)
+  real <- pmm_impute_one_trait
+  testthat::local_mocked_bindings(
+    pmm_impute_one_trait = function(..., seed = NULL) {
+      seeds <<- c(seeds, seed)
+      real(..., seed = seed)
+    })
+  suppressWarnings(suppressMessages(multi_impute_trees(
+    d, list(tree, tree, tree), m_per_tree = 3L, draws_method = "mc_dropout",
+    share_gnn = FALSE, gnn = FALSE, match_observed = "pmm", seed = 5L,
+    verbose = FALSE)))
+  used <- unique(seeds)
+  expect_setequal(used, 6:14)
+})

@@ -264,8 +264,8 @@ No two tree and draw combinations share random numbers. With
 \code{m_per_tree > 1}, each tree has its own random-number stream, set from the
 seed of its separate fit (\code{share_gnn = FALSE}) or from
 \code{seed + (t - 1) * m_per_tree} (\code{share_gnn = TRUE}). Single-pass
-predictions do not set a new seed. Seeds beyond \code{.Machine$integer.max} wrap
-round to negative values. With \code{seed = NULL}, these steps use the current
+predictions do not set a new seed. Use a seed well below
+\code{.Machine$integer.max}, because pigauto adds small numbers to it. With \code{seed = NULL}, these steps use the current
 random-number stream.
 }
 

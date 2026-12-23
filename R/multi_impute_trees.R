@@ -200,8 +200,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' `m_per_tree > 1`, each tree has its own random-number stream, set from the
 #' seed of its separate fit (`share_gnn = FALSE`) or from
 #' `seed + (t - 1) * m_per_tree` (`share_gnn = TRUE`). Single-pass
-#' predictions do not set a new seed. Seeds beyond `.Machine$integer.max` wrap
-#' round to negative values. With `seed = NULL`, these steps use the current
+#' predictions do not set a new seed. Use a seed well below
+#' `.Machine$integer.max`, because pigauto adds small numbers to it. With `seed = NULL`, these steps use the current
 #' random-number stream.
 #'
 #' @section Share-GNN (tree-sharing) mode:
@@ -455,6 +455,10 @@ run_per_tree <- function(traits, trees, m_per_tree,
                   if (is.null(t_seed)) "" else paste0(" (seed=", t_seed, ")")))
       t_start <- proc.time()
     }
+
+    # The fit's seed already moves by t - 1; add the rest of (t - 1) * m.
+    withr::local_options(
+      pigauto.pmm_seed_offset = (t - 1L) * (m_per_tree - 1L))
 
     # Run full pipeline. draws_method = "conformal" fits a single
     # deterministic pass (n_imputations = 1) and draws the m_per_tree
