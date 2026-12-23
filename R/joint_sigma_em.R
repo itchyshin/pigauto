@@ -45,7 +45,7 @@
 # Its effect falls as n grows. The caller uses nu = K + 2 and each trait's own
 # REML variance.
 #
-# Joint means (issue 379, opt-in: `joint_mean = TRUE`).
+# Joint means (issue 379, `joint_mean = TRUE`).
 #
 # Model:  vec(L) ~ MVN(vec(1 mu'), Sigma %x% R). Centring each trait at a GLS
 # mean computed from its own observed cells is not maximum likelihood when a
@@ -61,8 +61,8 @@
 # an observed block is formed: K + 1 solves with the factor of P_uu that the
 # E-step already has. Each iteration sets mu to mu(Sigma) (a conditional
 # maximisation of the observed-data likelihood), then runs the E-step and the
-# Sigma M-step about that mu. Every step raises the observed-data likelihood
-# (ECME; Liu & Rubin 1994).
+# Sigma M-step about that mu. No step lowers the observed-data likelihood
+# with the shrinkage penalty (ECME; Liu & Rubin 1994).
 #
 # The returned mean then has variance V_mu = (X_o' M X_o)^{-1}, which the
 # conditional variance of a hidden cell given KNOWN means leaves out. With
@@ -146,6 +146,9 @@
   Z_0 <- Z; Z_0[unk] <- 0
   XQX <- as.matrix(Matrix::crossprod(X_m, Q %*% X_m))
   XQZ <- as.matrix(Matrix::crossprod(X_m, Q %*% Z_0))
+  # A trait without any observed cell (validation cells can take the last ones)
+  # has no mean to estimate: it stays at the caller's centre.
+  free <- colSums(X_o != 0) > 0
   # GLS means given W = Sigma^{-1}, with the solves the E-step needs.
   gls_mean <- function(W) {
     ch <- chol_at(W)
@@ -156,7 +159,9 @@
     XMX <- W * XQX - crossprod(B, H)
     XMz <- rowSums(W * XQZ) - as.numeric(crossprod(B, h0))
     XMX <- (XMX + t(XMX)) / 2
-    list(mu = as.numeric(solve(XMX, XMz)), XMX = XMX, H = H, h0 = h0)
+    V <- matrix(0, K, K)
+    V[free, free] <- solve(XMX[free, free, drop = FALSE])
+    list(mu = as.numeric(V %*% XMz), V = V, H = H, h0 = h0)
   }
 
   h <- 1e-4
@@ -211,8 +216,8 @@
     # variance of each hidden tip cell.
     W <- solve(Sigma); W <- (W + t(W)) / 2
     g <- tryCatch(gls_mean(W), error = function(e) NULL)
-    V_mu <- if (is.null(g)) NULL else tryCatch(solve(g$XMX), error = function(e) NULL)
-    if (is.null(V_mu) || !all(is.finite(g$mu)) || !all(is.finite(V_mu))) return(NULL)
+    if (is.null(g) || !all(is.finite(g$mu)) || !all(is.finite(g$V))) return(NULL)
+    V_mu <- g$V
     G <- X_u + g$H
     extra <- matrix(0, N, K)
     extra[unk] <- rowSums((G %*% V_mu) * G)

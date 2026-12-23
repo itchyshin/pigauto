@@ -630,18 +630,16 @@
 #              estimated about zero too, and FALSE no longer reproduces the
 #              pre-S1 numbers when cells are missing.
 #
-#   joint_mean : logical, default FALSE (or `options(pigauto.joint_mean =
-#              TRUE)`, the only way to reach it from `impute()` for now).
-#              Only consulted on the exact route with missing cells and
-#              `exact_centre = TRUE`. FALSE centres each trait at its own
-#              GLS mean, from its own observed cells, as before. TRUE
-#              estimates the K means jointly with Sigma by maximum
-#              likelihood from all observed cells (`.joint_sigma_em()`),
-#              and adds the variance of those means to the returned
-#              variance. The two agree when no trait's gaps depend on
-#              another trait; when they do, the per-trait mean is shifted
-#              and so is every filled value (issue 379: about -0.25 SD at
-#              lambda 0.1). Changing the default is the maintainer's call.
+#   joint_mean : logical, default TRUE. Used on the exact route with missing
+#              cells and `exact_centre = TRUE`. TRUE estimates the K means
+#              jointly with Sigma by maximum likelihood from all observed
+#              cells (`.joint_sigma_em()`), and adds the variance of those
+#              means to the returned variance. FALSE centres each trait at the
+#              GLS mean of its own observed cells, as versions up to
+#              0.12.0 did: when a trait's gaps depend on another trait, that
+#              mean is shifted and so is every filled value (issue 379: about
+#              -0.25 SD at lambda 0.1). `options(pigauto.joint_mean = FALSE)`
+#              gives the earlier behaviour in `impute()`.
 fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
                                 max_iter = 0L, tol = 1e-4, eps = 1e-8,
                                 use_henderson = TRUE,
@@ -653,7 +651,7 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
                                 lambda_cols = NULL,
                                 exact_centre = TRUE,
                                 predict_method_explicit = NULL,
-                                joint_mean = getOption("pigauto.joint_mean", FALSE)) {
+                                joint_mean = getOption("pigauto.joint_mean", TRUE)) {
   # S3 default flip (docs/dev-log/exact-default/S3-default-report.md):
   # `missing()` must be read BEFORE match.arg() reassigns the local
   # variable -- reassignment does not affect what missing() reports, but

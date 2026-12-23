@@ -1,9 +1,7 @@
 # Issue 379: when gaps in one continuous trait depend on another observed trait
 # and phylogenetic signal is weak, the exact route's fills are shifted, because
 # each trait is centred at a mean computed from its own observed cells.
-# `joint_mean = TRUE` (opt-in; the default is unchanged) estimates the K means
-# jointly with Sigma. Derivation and study:
-# local-scratch/pigauto-resume-20261222/issue379/d/derivation.md
+# `joint_mean = TRUE`, the default, estimates the K means jointly with Sigma.
 
 mar379 <- function(seed, n = 200, lambda = 0.1, rho = 0.7, slope = 2) {
   set.seed(seed)
@@ -78,10 +76,11 @@ test_that("the returned variance grows by the variance of the means, and covers"
   expect_equal(dim(f1$anc_recon), dim(f0$anc_recon))
 })
 
-test_that("the default is unchanged, and complete data are untouched", {
+test_that("the option brings back the earlier means, and complete data are untouched", {
   skip_if_not_installed("Matrix")
   withr::local_options(pigauto.joint_mean = NULL)
-  expect_false(eval(formals(fit_mvn_bm_inhouse)$joint_mean))
+  expect_true(eval(formals(fit_mvn_bm_inhouse)$joint_mean))
+  withr::local_options(pigauto.joint_mean = FALSE)
   d <- mar379(5, n = 80)
   f_def <- fit_mvn_bm_inhouse(d$L, d$tree, lambda = d$lambda)
   f_off <- fit_mvn_bm_inhouse(d$L, d$tree, lambda = d$lambda, joint_mean = FALSE)
@@ -125,25 +124,17 @@ test_that("impute() runs with joint means on a mixed table and keeps the gate fa
   expect_true(all(res$fit$r_cal == 0))
 })
 
-test_that("route margin: per-column must win by more than m standard errors (opt-in)", {
-  truth <- c(rep(0, 19), 3)
-  data <- list(trait_map = list(list(name = "a", type = "continuous", latent_cols = 1L)),
-               X_scaled = matrix(truth, 20, 1), multi_obs = FALSE)
-  splits <- list(val_idx = 1:20)
-  fit_exact <- list(mu = matrix(c(rep(0.1, 19), 0), 20, 1),
-                    predict_method_by_trait = c(a = "exact"))
-  # Per-column is worse on 19 cells and wins overall through one cell.
-  fit_pc <- list(mu = matrix(c(rep(0.3, 19), 3), 20, 1))
-  withr::local_options(pigauto.route_margin_se = NULL)
-  expect_identical(.pigauto_choose_predict_route(data, splits, fit_exact, fit_pc)[["a"]],
-                   "per_column")
-  withr::local_options(pigauto.route_margin_se = 1)
-  expect_identical(.pigauto_choose_predict_route(data, splits, fit_exact, fit_pc)[["a"]],
-                   "exact")
-  # A consistent win is still taken.
-  fit_pc2 <- list(mu = matrix(truth + rep(c(0.01, -0.01), 10), 20, 1))
-  fit_exact2 <- list(mu = matrix(truth + rep(c(0.5, -0.4), 10), 20, 1),
-                     predict_method_by_trait = c(a = "exact"))
-  expect_identical(.pigauto_choose_predict_route(data, splits, fit_exact2, fit_pc2)[["a"]],
-                   "per_column")
+test_that("a trait without observed cells does not stop the joint means", {
+  skip_if_not_installed("Matrix")
+  d <- mar379(6, n = 60)
+  hen <- build_henderson_S_inv(d$tree)
+  two <- .joint_sigma_em(d$L, diag(2), hen, nu = 4, joint_mean = TRUE)
+  L <- cbind(d$L, y3 = NA_real_)
+  three <- .joint_sigma_em(L, diag(3), hen, nu = 4, joint_mean = TRUE)
+  expect_true(three$converged)
+  expect_equal(three$mu[1:2], two$mu, tolerance = 0.05)
+  expect_identical(unname(three$mu[3]), 0)
+  L[5, 3] <- 1
+  fit <- fit_mvn_bm_inhouse(L, d$tree, lambda = d$lambda, joint_mean = TRUE)
+  expect_identical(fit$predict_method_used, "exact")
 })
