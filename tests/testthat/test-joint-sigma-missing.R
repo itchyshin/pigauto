@@ -18,35 +18,90 @@ sigma_missing_fixture <- function(seed, n = 60L, K = 3L, rho = 0.5,
   list(L = L, tree = tree, R = R)
 }
 
-# Dense EM on the same centred data: an independent route to the same estimate.
-dense_reference <- function(d, lambda) {
-  R_lam <- lambda * d$R
-  diag(R_lam) <- 1
+centred <- function(d, lambda) {
   mu <- vapply(seq_len(ncol(d$L)), function(j) {
     .mvn_gls_mean_at_lambda(d$L[, j], d$R, lambda, nugget = 1e-8)
   }, numeric(1L))
-  .dcb_sigma_em(sweep(d$L, 2L, mu), R_lam, max_iter = 2000L, tol = 1e-10)
+  sweep(d$L, 2L, mu)
 }
 
-test_that("exact-route Sigma with missing cells equals the dense EM estimate", {
+lambda_cor <- function(d, lambda) {
+  R <- lambda * d$R
+  diag(R) <- 1
+  R
+}
+
+# One textbook M-step from Sigma with dense matrices, written out here so that
+# it shares no code with the package. The right estimate is its fixed point.
+dense_m_step <- function(L, Sigma, R, nu = 0, prior_var = rep(1, ncol(L))) {
+  n <- nrow(L); K <- ncol(L)
+  C <- kronecker(Sigma, R)
+  y <- as.vector(L); m <- is.na(y)
+  B <- C[m, !m] %*% solve(C[!m, !m])
+  y[m] <- B %*% y[!m]
+  V <- matrix(0, n * K, n * K)
+  V[m, m] <- C[m, m] - B %*% C[!m, m]
+  M <- V + tcrossprod(y)
+  R_inv <- solve(R)
+  out <- matrix(0, K, K)
+  for (j in seq_len(K)) for (k in seq_len(K)) {
+    out[j, k] <- sum(R_inv * M[(j - 1) * n + seq_len(n), (k - 1) * n + seq_len(n)])
+  }
+  (out + nu * diag(prior_var, K)) / (n + nu)
+}
+
+reml_var <- function(L, R) {
+  vapply(seq_len(ncol(L)), function(j) {
+    o <- !is.na(L[, j])
+    W <- solve(R[o, o] + diag(1e-8, sum(o)))
+    e <- L[o, j] - sum(W %*% L[o, j]) / sum(W)
+    sum(e * (W %*% e)) / (sum(o) - 1)
+  }, numeric(1L))
+}
+
+test_that("without shrinkage the sparse EM gives the ML covariance", {
+  skip_if_not_installed("Matrix")
+  for (ultrametric in c(TRUE, FALSE)) {
+    d <- sigma_missing_fixture(seed = 11, ultrametric = ultrametric)
+    L <- centred(d, 1)
+    S <- .joint_sigma_em(L, diag(3), build_henderson_S_inv(d$tree), tol = 1e-8)
+    expect_true(S$converged)
+    expect_equal(unname(S$Sigma), unname(.dcb_sigma_em(L, d$R, 2000L, 1e-10)),
+                 tolerance = 1e-5)
+    expect_equal(unname(S$Sigma), dense_m_step(L, S$Sigma, d$R), tolerance = 1e-5)
+  }
+})
+
+test_that("the exact route uses the lightly shrunk covariance of its own model", {
   skip_if_not_installed("Matrix")
   for (lambda in c(1, 0.5)) {
     d <- sigma_missing_fixture(seed = 11)
     fit <- fit_mvn_bm_inhouse(d$L, tree = d$tree, lambda = lambda,
                               predict_method = "exact")
     expect_identical(fit$predict_method_used, "exact")
-    expect_equal(unname(fit$pars$phylocov), unname(dense_reference(d, lambda)),
+    expect_true(fit$converged)
+    S <- fit$pars$phylocov
+    R <- lambda_cor(d, lambda)
+    expect_equal(unname(S), dense_m_step(centred(d, lambda), S, R, nu = 5,
+                                         prior_var = reml_var(d$L, R)),
                  tolerance = 1e-3, info = paste("lambda", lambda))
   }
 })
 
-test_that("exact-route Sigma is right on a tree with unequal tip depths", {
+test_that("a trait with few observed cells keeps sensible correlations and SEs", {
   skip_if_not_installed("Matrix")
-  d <- sigma_missing_fixture(seed = 12, ultrametric = FALSE)
-  fit <- fit_mvn_bm_inhouse(d$L, tree = d$tree, lambda = 1,
-                            predict_method = "exact")
-  expect_equal(unname(fit$pars$phylocov), unname(dense_reference(d, 1)),
-               tolerance = 1e-3)
+  got <- vapply(1:15, function(s) {
+    d <- sigma_missing_fixture(seed = 300 + s)
+    seen <- which(!is.na(d$L[, 3]))
+    d$L[seen[-(1:3)], 3] <- NA
+    S <- .joint_sigma_em(centred(d, 1), diag(3), build_henderson_S_inv(d$tree))$Sigma
+    fit <- fit_mvn_bm_inhouse(d$L, tree = d$tree, lambda = 1, predict_method = "exact")
+    top <- function(S) max(abs(stats::cov2cor(S)[3, 1:2]))
+    c(ml = top(S), used = top(fit$pars$phylocov))
+  }, numeric(2L))
+  # Plain ML runs to a correlation of 1 in some of these; the route must not.
+  expect_gt(max(got["ml", ]), 0.99)
+  expect_lt(max(got["used", ]), 0.97)
 })
 
 test_that("missing cells do not shrink the exact-route variance or correlation", {

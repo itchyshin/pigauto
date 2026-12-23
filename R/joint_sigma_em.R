@@ -1,7 +1,7 @@
 # R/joint_sigma_em.R
 #
-# Maximum-likelihood trait covariance Sigma for the exact joint route when
-# cells are missing.
+# Trait covariance Sigma for the exact joint route when cells are missing:
+# maximum likelihood, lightly shrunk when `nu` > 0.
 #
 # Model:  vec(L) ~ MVN(0, Sigma %x% R),  L is n x K with missing cells.
 #
@@ -34,15 +34,28 @@
 # K (K + 1) / 2 directions of M therefore gives T. Because M = I in these
 # coordinates, the step is well scaled however correlated the traits are.
 #
+# Shrinkage. Plain ML (nu = 0) overfits when a trait has few observed cells:
+# correlations run to +/-1 and the standard errors collapse. With nu > 0 the
+# M-step is
+#
+#   Sigma_new = (E_ext - n_int * Sigma + nu * diag(prior_var)) / (n + nu),
+#
+# as if nu further species had been seen with uncorrelated traits. This is the
+# posterior mode under an inverse-Wishart prior with scale nu * diag(prior_var).
+# Its effect falls as n grows. The caller uses nu = K + 2 and each trait's own
+# REML variance.
+#
 # @param L          n x K matrix, NA at missing cells, rows in tip order,
 #                   already centred.
 # @param Sigma      K x K starting value.
 # @param henderson  output of build_henderson_S_inv(tree).
 # @param max_cells  return NULL above this many unknown cells; the same limit
 #                   as exact_conditional_mvn(), which could not use Sigma there.
+# @param nu,prior_var  prior weight in species, and K prior variances.
 # @return list(Sigma, n_iter, converged), or NULL if it could not be computed.
 .joint_sigma_em <- function(L, Sigma, henderson, cor_scale = TRUE, eps = 1e-8,
-                            max_iter = 200L, tol = 1e-4, max_cells = 20000L) {
+                            max_iter = 200L, tol = 1e-4, max_cells = 20000L,
+                            nu = 0, prior_var = rep(1, ncol(L))) {
   n <- nrow(L); K <- ncol(L)
   if (is.null(henderson) || henderson$n_tips != n) return(NULL)
   N <- henderson$N
@@ -110,7 +123,7 @@
     }
     A_inv <- solve(A)
     E_ext <- as.matrix(Matrix::crossprod(Z_hat, Q %*% Z_hat)) + t(A_inv) %*% G %*% A_inv
-    out <- (E_ext - n_int * Sigma) / n
+    out <- (E_ext - n_int * Sigma + nu * diag(prior_var, K)) / (n + nu)
     (out + t(out)) / 2
   }
 
