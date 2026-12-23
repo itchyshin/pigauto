@@ -1,5 +1,10 @@
 # pigauto 0.12.0.9000
 
+- Messages about species that are not in the tree now name up to five of them, not only count
+  them, and `check_pigauto()` prints the names. A new article,
+  [Match species names before imputation](https://itchyshin.github.io/pigauto/articles/species-names.html),
+  shows how to pair table and tree names with prepR4pcm, which pigauto does not require.
+
 - With several rows per species, a species whose rows were split evenly between classes got the
   class that was listed second (two-class traits) or first (more classes), so the order of the
   factor levels could change the filled values. Tied classes now share the evidence equally. In
@@ -327,6 +332,13 @@
   holdout is too small to hold out a cell.
 - `fit_baseline()` stops on a `model` other than `"BM"` or `"OU"`, and its help
   says that `"OU"` is still fitted as Brownian motion.
+
+- The documentation now gives the covariance estimate that the exact joint route uses, and the
+  conditions for `interval_method = "se"`. It corrects the statement that `evaluate()` reports
+  coverage for those intervals, updates the printed README example, and corrects advice on
+  finding results by name and on intervals for zero-inflated counts. The tutorial on repeated
+  measurements says when the intervals are too narrow for species without any measured row
+  (reported by Ayumi Mizuno, #379).
 
 # pigauto 0.12.0
 

@@ -114,6 +114,12 @@ You still get a prediction interval. pigauto logs traits that are always positiv
 and on that log scale the interval has the same width for every row (e.g., a species with nine
 measurements gets no narrower an interval than one with two). Read it as an average for the trait.
 
+Trust the interval less for a species with no measured row at all. pigauto sets the width from hidden
+rows, and most of those belong to species with other measured rows, which are easier to predict. In 60
+simulated data sets with a weak tree signal (80 species with four rows each, and a lambda of 0.5 for the
+species averages), the 95% intervals held 84% of the values of unmeasured species, against 98% for
+species with some rows measured. With a strong signal (lambda of 1) they held 98% and 97%.
+
 ## Start with a mixed model
 
 An ordinary mixed model can use the temperature of each row. It fits one slope for

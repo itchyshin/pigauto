@@ -368,9 +368,13 @@
 #'   The choice changes the bounds and any coverage calculated from them, in
 #'   \code{cross_validate()} and \code{pigauto_report()}. Filled values,
 #'   \code{$se}, conformal scores and the draws of \code{multi_impute()} stay the
-#'   same. \code{evaluate()} reports both rules whatever you choose:
-#'   \code{coverage_95} uses the standard error and
-#'   \code{conformal_coverage_95} the conformal score. The intervals of both
+#'   same. \code{evaluate()} ignores this choice:
+#'   \code{conformal_coverage_95} always describes the conformal score, and it
+#'   gives no coverage for the \code{"se"} intervals. To get that, run
+#'   \code{cross_validate(data, tree, interval_method = "se")}. The
+#'   \code{coverage} column of its \code{$conformal_coverage} table is then the
+#'   share of hidden values inside the bounds, and the
+#'   \code{interval_method} column says which rule each trait used. The intervals of both
 #'   rules are centred on the model's prediction before
 #'   \code{clamp_outliers} or \code{match_observed} change it.
 #' @param seed optional integer. When supplied, makes stochastic training and

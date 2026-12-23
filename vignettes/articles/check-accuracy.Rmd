@@ -416,6 +416,8 @@ The reason lies in how pigauto makes an interval. It sets some measured values a
 **conformal interval**). Its promise holds when your gaps and the set-aside values are
 **exchangeable**, that is, when either could have been the missing one. An unmeasured family
 is not exchangeable with scattered birds, so 95% is a target there and not a guarantee.
+pigauto also uses the same set-aside values to choose its settings, which weakens the
+promise even when the gaps are scattered.
 
 ### How many hidden values are enough? {#too-few-hidden-values}
 
@@ -426,7 +428,9 @@ r200 <- range_for(200)
 ```
 
 If 19 of 20 hidden values are inside, the coverage could still be anything from `r r20[1]` to
-`r r20[2]` (a 95% binomial interval). With 190 of 200 it is `r r200[1]` to `r r200[2]`. So
+`r r20[2]` (a 95% binomial interval). With 190 of 200 it is `r r200[1]` to `r r200[2]`. These
+ranges assume that the hidden values are independent. Related species are not, so the real
+uncertainty is larger. So
 hide as many as you can spare, and repeat with new draws. Hiding most of a small table
 makes the model worse than the one you will use, so for small tables hide fewer and repeat more.
 

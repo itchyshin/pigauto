@@ -319,6 +319,10 @@ $$
 Here $\mathbf{R}_{MO}$ is the part of $\mathbf{R}$ with the missing species in its rows and the measured
 species in its columns, and so on.
 
+pigauto takes $\mathbf{R}$ from the tree as a correlation matrix, so every species has the same
+variance. This also applies to a tree that is not *ultrametric* (i.e., whose tips are not all the
+same distance from the root), where plain Brownian motion would give the longer paths more variance.
+
 In words: start from the overall mean, then move towards the relatives. If the
 close relatives of a species are larger than average, its prediction is larger
 than average too. The variance is small when close relatives were measured and
@@ -396,8 +400,39 @@ $$
 
 Here $\widehat{\mathbf{Y}}$ is the table with its gaps filled by the
 one-trait-at-a-time model, and $v_{ij}$ is the variance of each filled cell (zero
-where the value was measured). The second term adds back the variation that is lost
+where the value was measured). The second term adds back some of the variation that is lost
 when gaps are filled with predictions.
+
+This is only the starting value, computed without removing the column means again. When there
+are gaps, the `"exact"` way described below improves it in repeated steps (an *EM algorithm*:
+describe the gaps using the current estimate, update the estimate, and repeat until it stops
+changing). Write $\mathbf{y}_j$ for column $j$ with its mean taken away. Each step is
+
+<div class="math-overflow-region" role="region" aria-label="Update of the covariances between traits">
+
+$$
+\Sigma^{\text{new}}_{jk}
+= \frac{1}{m + \nu}\Bigl(
+   \mathrm{E}[\mathbf{y}_j]^\top \mathbf{R}^{-1} \mathrm{E}[\mathbf{y}_k]
+   + \sum_{a=1}^{m} \sum_{b=1}^{m} (\mathbf{R}^{-1})_{ab}\,
+     \mathrm{Cov}(y_{aj}, y_{bk})
+   + \nu\, s_j^2\, \mathbb{1}(j = k)
+   \Bigr).
+$$
+
+</div>
+
+Here $\mathrm{E}$ and $\mathrm{Cov}$ are the mean and covariance of the values given everything that
+was measured, under the current $\mathbf{\Sigma}$ (a measured value is its own mean and has no
+covariance), $a$ and $b$ are species, $\mathbf{R}$ is the matrix at the shared $\lambda$
+($\mathbf{R}(\lambda)$, defined above), $s_j^2$ is the variance of column $j$ estimated from its
+measured values alone, $\mathbb{1}(j = k)$ is 1 when $j = k$ and 0 otherwise, and $\nu = J + 2$.
+
+In words: the update counts how uncertain each pair of gaps is, and pulls the estimate slightly
+towards uncorrelated traits, as if $J + 2$ more species had been seen.
+
+With no gaps, pigauto keeps the starting value. With the default settings, the `"per_column"` way
+does not use $\mathbf{\Sigma}$ to make its predictions.
 
 There are then two ways to predict. The `"exact"` way uses the two equations for one trait, now with
 $\mathbf{\Sigma} \otimes \mathbf{R}(\lambda)$ and all measured values of all traits, and one $\lambda$ shared by them. The
