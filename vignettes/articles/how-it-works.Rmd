@@ -64,7 +64,7 @@ spl <- make_missing_splits(pd$X_scaled, missing_frac = 0.20,
                            seed = 1, trait_map = pd$trait_map)
 ```
 
-`impute()` does this for you. By default it hides a quarter of the measured values, half of
+`impute()` does this for you, and the 20% above is only our choice for this example. By default `impute()` hides a quarter of the measured values, half of
 them as validation cells and half as test cells.
 
 This hides scattered cells. If your real gaps are whole species, or a whole

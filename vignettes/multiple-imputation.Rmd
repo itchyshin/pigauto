@@ -24,14 +24,16 @@ trust the answer. The main example gives one slope whose standard error allows f
 
 *For tables of measurements with one row per species. Version: 0.12.0 or later
 ([how to install it](getting-started.html#install-from-github)). Time: about ten
-minutes for the main example, or two for a smaller one. If you only want one filled
+minutes for steps 1 to 4 with the main example, or two with a smaller one. The full check in
+step 5 takes about three hours of computing. If you only want one filled
 table, [Getting started](getting-started.html) is enough.*
 
 ## The short answer {#the-short-answer}
 
 **Does my table qualify?** Yes, if every trait is continuous, you have one row per species
-and no covariates, and your model is a straight-line regression on those traits. Then
-follow the five steps below. The [full conditions](#choose-a-route) come first.
+and no covariates, every species is in your tree, and your model is a straight-line regression
+on those traits. Please check the [full conditions](#choose-a-route) before you follow the five
+steps below.
 
 **What if my table has categories, repeated rows or covariates?** This route does not take
 them. If your regression does not need that column, you can leave it out. If it does, you
@@ -53,7 +55,7 @@ complete-case slope beside it, say that the method is experimental, and show tha
 
 ## The route in five steps
 
-*Multiple imputation* makes several completed tables, each with a different plausible value in
+*Imputation* means filling a gap with an estimated value. *Multiple imputation* makes several completed tables, each with a different plausible value in
 every gap. You fit the same model to each table and then combine the estimates with Rubin's
 rules (Rubin 1987; for small samples, see Barnard and Rubin 1999), which add the variation
 among tables to the usual standard error.
@@ -383,7 +385,8 @@ mean(vapply(1:100, one_check, logical(1)))
 ```
 
 If the intervals work, the proportion should fall between about 0.90 and 0.99. A
-proportion outside that range is a warning. One inside it does not show that the method
+proportion outside that range is a warning: we suggest that you then report the complete-case
+slope and not the pooled one. One inside it does not show that the method
 works, because 100 data sets cannot detect a modest shortfall: a method whose true
 coverage is 88.6%, as in one of our failed settings, would still pass about 40% of the
 time. For a publication, we suggest 500 or more data sets that look like your own study

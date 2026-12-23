@@ -93,7 +93,7 @@ We hid known values, asked pigauto to predict them, and compared the two.
 **A correction.** The scores of the final pigauto predictions for zero-inflated counts and compositions (15
 settings) are not valid. The test script let the model see the hidden values again before
 it was scored, so those scores look perfect. Do not use them. We have since rerun these settings
-with correct scoring, but the results are not on this page yet. The other results on this page are not affected.
+with correct scoring, but the results are not on this page yet. Until they are, please treat the accuracy for these two types as unknown. The other results on this page are not affected.
 
 The prediction part is the one most readers need. Each dataset had seven traits:
 two continuous traits, a count, a proportion, a binary trait, an ordinal trait and
