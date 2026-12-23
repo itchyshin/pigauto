@@ -286,12 +286,12 @@ test_that("wrapper gnn defaults and overrides reach fit_pigauto", {
     }, .package = "pigauto"
   )
 
-  expect_error(cross_validate(pd, fx$tree, k = 2L, seeds = 1L),
+  expect_error(cross_validate(pd, fx$tree, k = 3L, seeds = 1L),
                "forwarding captured")
   expect_identical(graph_k_eigen, 8L)
   expect_identical(seen$graph$k_eigen, 8L)
   expect_null(seen$gnn)
-  expect_error(cross_validate(pd, fx$tree, k = 2L, seeds = 1L,
+  expect_error(cross_validate(pd, fx$tree, k = 3L, seeds = 1L,
                               gnn = TRUE, k_eigen = 4L),
                "forwarding captured")
   expect_identical(graph_k_eigen, 4L)
