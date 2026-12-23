@@ -31,7 +31,7 @@ liability_info <- function(tm) {
   } else if (tp == "ordinal") {
     K <- length(tm$levels)
     list(n_liability = 1L, kind = "ordered_threshold",
-         thresholds = seq_len(K - 1L) - 0.5)
+         thresholds = tm$thresholds %||% (seq_len(K - 1L) - 0.5))
   } else if (tp == "categorical") {
     list(n_liability = tm$n_latent, kind = "argmax", thresholds = NULL)
   } else if (tp == "zi_count") {
