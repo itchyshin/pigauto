@@ -1,5 +1,11 @@
 # pigauto 0.12.0.9000
 
+- With several rows per species, a species whose rows were split evenly between classes got the
+  class that was listed second (two-class traits) or first (more classes), so the order of the
+  factor levels could change the filled values. Tied classes now share the evidence equally. In
+  40 simulated data sets this raised the accuracy from 77.7% to 80.7% for a two-class trait and
+  from 73.5% to 76.1% for a three-class trait. Species without a tie do not change (#379).
+
 - A trait that is constant among the measured species no longer changes the filled values of
   the other numeric traits. pigauto estimates one strength of the tree signal for all traits
   together, and a constant trait pushed it to its upper limit. In one simulated example the
