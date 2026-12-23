@@ -1,5 +1,13 @@
 # pigauto 0.12.0.9000
 
+- `predict()` with `n_imputations > 1` now returns compositions (`multi_proportion`
+  traits). Before, `pred$probabilities` had no entry for the composition and
+  `pred$imputed` had no component columns, so `impute(n_imputations > 1)` left the
+  missing components as `NA` in `$completed`. No filled value was wrong: the cells were
+  empty. The pooled composition is the mean of the decoded draws, as for categorical
+  probabilities, so it is non-negative and each row sums to 1. Fits with
+  `n_imputations = 1`, other trait types, `multi_impute()` and its datasets are unchanged.
+
 - New `far_from_relatives()` lists the filled values of continuous traits with their
   distance to the nearest measured relatives, and marks those that are unusually far. The
   printed result says how many are marked. In simulations with strong phylogenetic signal
