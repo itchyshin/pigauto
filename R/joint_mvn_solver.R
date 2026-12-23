@@ -367,7 +367,7 @@
 # caches, no optim()) so it is identical to the pre-lane solver.
 #
 # "estimate": lambda_bar (the block value) is the argmin over [0.01,
-# 0.99] of the SUM of the profile-REML NLL caches of the lambda_cols
+# .lambda_max] of the SUM of the profile-REML NLL caches of the lambda_cols
 # columns (build_pagel_nll_cache(), reused from R/pagel_lambda.R). Each
 # lambda_cols column with >= 10 observed cells then gets its own
 # per-trait lambda_k via ml_lambda_for_col() (R/bm_internal.R; reused,
@@ -456,7 +456,10 @@
     block_obj <- function(lam) {
       sum(vapply(caches, function(cc) cc$nll(lam), numeric(1L)))
     }
-    opt <- tryCatch(stats::optimize(block_obj, interval = c(0.01, 0.99)),
+    # tol is finer than optimize()'s default (about 1e-4) because estimates
+    # near .lambda_max differ in the fourth decimal
+    opt <- tryCatch(stats::optimize(block_obj, interval = c(0.01, .lambda_max),
+                                    tol = 1e-6),
                      error = function(e) NULL)
     if (is.null(opt) || !is.finite(opt$objective) || !is.finite(opt$minimum)) {
       1.0
@@ -693,9 +696,9 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
   lambda_mode_used <- lam$lambda_mode_used
   mu_hat_vec <- lam$mu_hat_vec
 
-  # Build Hadfield-Nakagawa (2010) sparse S^{-1} on demand, keyed by
-  # lambda rounded to 1e-3 so at most K distinct builds happen (usually
-  # far fewer -- most columns share lambda = 1 or lambda_block). The
+  # Build Hadfield-Nakagawa (2010) sparse S^{-1} on demand, one per
+  # distinct lambda (at most K + 1). The key must not be rounded: standard
+  # errors scale with 1 - lambda, so 0.9986 and 0.9994 are far apart. The
   # build itself is O(n^2) in time and memory (build_henderson_S_inv
   # opens with `diag(ape::vcv(tree))`, which forms the dense n x n
   # covariance just to read its diagonal); it is the downstream SOLVE
@@ -721,7 +724,7 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         !requireNamespace("Matrix", quietly = TRUE)) {
       return(NULL)
     }
-    key <- sprintf("%.3f", round(lambda_val, 3))
+    key <- sprintf("%.10f", lambda_val)
     if (exists(key, envir = henderson_cache, inherits = FALSE)) {
       return(get(key, envir = henderson_cache, inherits = FALSE))
     }

@@ -102,7 +102,7 @@ test_that("[lambda-default] multi_impute_trees stores different lambda_per_trait
   # 0.5, mixed phylo/iid): a pure-noise or pure-BM trait pushes the ML
   # estimate to a boundary (0 or 1) under BOTH trees regardless of tree
   # identity, which defeats the point of this test (checked: iid traits
-  # give 0.005/0.005 on both trees; lambda_true = 1 traits give 0.995/0.995
+  # give 0.005/0.005 on both trees; lambda_true = 1 traits give 0.999/0.999
   # on both). A moderate mixed signal lands in the interior for tree1 and
   # is pulled toward the boundary for tree2 (whose OWN correlation matrix
   # is a shrunk version of tree1's), which is where per-tree lambda

@@ -295,6 +295,15 @@ build_pagel_nll_cache <- function(y, R, nugget = 1e-6, X = NULL) {
   list(nll = nll_at_x, mu_at = NULL, n_o = n_o)
 }
 
+# ---- .lambda_max ------------------------------------------------------------
+#
+# Upper limit on a likelihood-estimated lambda. It was 0.99 (shared lambda)
+# and 0.995 (per trait), which made standard errors too small on trees with
+# very short tip branches when lambda is close to 1. A limit nearer 1 gains
+# little more and makes intervals for species at zero distance far too narrow.
+# @noRd
+.lambda_max <- 0.999
+
 # ---- .pagel_lambda_from_cache -----------------------------------------------
 #
 # Grid-then-refine ML search over lambda in [0, 1], given an
@@ -310,10 +319,14 @@ build_pagel_nll_cache <- function(y, R, nugget = 1e-6, X = NULL) {
 # `cache$mu_at` is NULL (the X-aware cache branch has no scalar mean)
 # or the cache is degenerate (its $nll is always +Inf).
 # @noRd
-.pagel_lambda_from_cache <- function(cache, lambda_grid = c(0.005, 0.995)) {
+.pagel_lambda_from_cache <- function(cache, lambda_grid = c(0.005, .lambda_max)) {
   nll   <- cache$nll
   mu_at <- cache$mu_at
-  grid <- seq(lambda_grid[1L], lambda_grid[2L], length.out = 11L)
+  # The search points up to 0.995 are those used before the limit was raised, so
+  # an estimate below about 0.9 is unchanged to the last digit. Above that the
+  # last search interval is a little longer, which can move the final digits.
+  grid <- unique(c(seq(lambda_grid[1L], min(lambda_grid[2L], 0.995), length.out = 11L),
+                   lambda_grid[2L]))
   grid_nll <- vapply(grid, nll, numeric(1L))
   if (!any(is.finite(grid_nll))) {
     return(list(lambda_hat = 1.0, mu_hat = NA_real_))
