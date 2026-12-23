@@ -294,7 +294,7 @@ with and without the network. Each one answers a different question, so it is be
 | Your question | Output to inspect | What it tells you |
 |---|---|---|
 | Which cells were filled? | `result$completed` and `result$imputed_mask` | The mask marks the cells that were missing. |
-| Where could one missing measurement lie? | `result$prediction$conformal_lower` and `result$prediction$conformal_upper` | A conformal interval for that cell. Not available for binary, categorical and composition traits. |
+| Where could one missing measurement lie? | `result$prediction$conformal_lower` and `result$prediction$conformal_upper` | A conformal interval for that cell, unless you [ask for one made from the standard error](#the-se-column). Not available for binary, categorical and composition traits. |
 | Which cells is the model least sure about? | `result$prediction$se` | A model standard deviation for numeric traits with one row per species. An uncertainty score for binary and categorical traits. |
 | How uncertain is a slope in my later analysis? | An eligible multiple-imputation analysis | See the [multiple-imputation guide](multiple-imputation.html#choose-a-route). None of the three outputs above answers this. |
 :::
@@ -322,7 +322,7 @@ sources of error, so the conformal interval is the default prediction interval.
 You can ask for intervals made from `se` with `impute(..., interval_method = "se")`: the filled value plus or minus
 1.96 standard errors, for continuous traits with one row per species. Their width differs from species to species. In
 the bundled bird data they covered more of the hidden values when whole groups were missing (92% against 69%), but
-they were still too narrow for species far from measured relatives (83%). The help page of `fit_pigauto()` gives the
+they were still too narrow for species far from measured relatives (82%, against 46%). The help page of `fit_pigauto()` gives the
 details.
 
 <details>

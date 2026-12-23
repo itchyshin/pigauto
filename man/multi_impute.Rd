@@ -311,8 +311,12 @@ route.}
 \item{\code{conformal_lower}, \code{conformal_upper}}{For diagnostic routes,
 lower and upper prediction-bound matrices when conformal scores are
 available. A bound matrix may contain \code{NA} for traits without scores;
-both components are \code{NULL} when no score object is available. See
+both components are \code{NULL} when no score object is available. With
+\code{interval_method = "se"} (passed to \code{\link[=fit_pigauto]{fit_pigauto()}}) eligible traits
+have bounds made from the standard error instead. See
 \code{\link[=predict.pigauto_fit]{predict.pigauto_fit()}} for scale and trait-specific interpretation.}
+\item{\code{interval_method}}{For diagnostic routes, the rule behind the
+bounds of each trait, \code{"conformal"} or \code{"se"}.}
 \item{\code{probabilities}}{For diagnostic routes, a named list of class
 probabilities and, for a \code{multi_proportion} trait, component
 proportions (the mean of the draws on the MC-dropout route). See \code{\link[=predict.pigauto_fit]{predict.pigauto_fit()}} for the per-type shapes.}

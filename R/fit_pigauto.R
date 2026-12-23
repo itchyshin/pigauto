@@ -358,14 +358,21 @@
 #'   \code{"se"} covered 92\% and \code{"conformal"} 69\%.
 #'
 #'   The \code{"se"} intervals can still be too narrow. For species far from
-#'   measured relatives they covered 83\% in those whole-group gaps. In
-#'   simulated data with a lambda of 1 and whole groups missing, coverage was as
-#'   low as 85\%, and 81\% when the missing groups had evolved twice as fast as
-#'   the rest (59\% with \code{"conformal"}). Use \code{\link{far_from_relatives}} to find such species.
+#'   measured relatives they covered 82\% in those whole-group gaps
+#'   (\code{"conformal"}: 46\%). In simulated data with a lambda of 1 and
+#'   different groups missing for each trait, they covered 85\% to 95\% of the
+#'   hidden values, depending on the number of species and the noise. When the
+#'   missing groups had evolved twice as fast as the rest, they covered 81\%
+#'   (\code{"conformal"}: 59\%). Use \code{\link{far_from_relatives}} to find such species.
 #'
-#'   The choice changes only the bounds. Filled values, \code{$se}, conformal
-#'   scores, the \code{conformal_coverage_95} row of \code{evaluate()} and the
-#'   draws of \code{multi_impute()} stay the same.
+#'   The choice changes the bounds and any coverage calculated from them, in
+#'   \code{cross_validate()} and \code{pigauto_report()}. Filled values,
+#'   \code{$se}, conformal scores and the draws of \code{multi_impute()} stay the
+#'   same. \code{evaluate()} reports both rules whatever you choose:
+#'   \code{coverage_95} uses the standard error and
+#'   \code{conformal_coverage_95} the conformal score. The intervals of both
+#'   rules are centred on the model's prediction before
+#'   \code{clamp_outliers} or \code{match_observed} change it.
 #' @param seed optional integer. When supplied, makes stochastic training and
 #'   calibration reproducible; the default \code{NULL} uses the current RNG
 #'   stream.

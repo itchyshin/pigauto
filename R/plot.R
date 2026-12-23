@@ -648,7 +648,13 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     # Predictions rise from left to right, so the top left corner is free.
     key <- c(TRUE, has_band, has_obs)
     legend("topleft", bty = "n", cex = 0.9,
-           legend = c("Prediction", "95% conformal interval", "Supplied value")[key],
+           legend = c("Prediction",
+                      if (identical(unname(x$interval_method[nm]), "se")) {
+                        "95% interval (value +/- 1.96 SE)"
+                      } else {
+                        "95% conformal interval"
+                      },
+                      "Supplied value")[key],
            col = c(col_line, col_band, "black")[key],
            lty = c(1, 1, NA)[key], lwd = c(1.5, 8, 1.5)[key],
            pch = c(NA, NA, 4)[key])

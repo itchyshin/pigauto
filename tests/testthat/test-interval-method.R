@@ -89,11 +89,68 @@ test_that("held-out predictions use the held-out fit's SE", {
 test_that("a prediction that is not the plain baseline keeps the conformal interval", {
   d <- make_interval_data()
   fit <- fit_interval(d, interval_method = "se")$fit
-  fit$r_cal_bm[1L] <- 0.8; fit$r_cal_mean[1L] <- 0.2
   if (is.null(fit$mean_baseline_per_col)) fit$mean_baseline_per_col <- rep(0, length(fit$r_cal_bm))
-  p <- predict(fit)
-  expect_identical(p$interval_method[["plain"]], "conformal")
-  expect_identical(p$interval_method[["logged"]], "se")
+  method <- function(bm, mean) {
+    fit$r_cal_bm[1L] <- bm; fit$r_cal_mean[1L] <- mean
+    predict(fit)$interval_method[["plain"]]
+  }
+  expect_identical(method(1, 0), "se")
+  expect_identical(method(0.8, 0), "conformal")
+  expect_identical(method(1, 0.2), "conformal")
+})
+
+test_that("a baseline supplied by the caller keeps the conformal interval", {
+  d <- make_interval_data()
+  fit <- fit_interval(d, interval_method = "se")$fit
+  p <- predict(fit, baseline_override = fit$baseline_full[c("mu", "se")])
+  expect_true(all(p$interval_method == "conformal"))
+})
+
+test_that("the interval does not need a conformal score", {
+  d <- make_interval_data()
+  none <- fit_interval(d, interval_method = "se", missing_frac = 0)
+  expect_null(none$fit$conformal_scores)
+  p <- none$prediction
+  expect_true(all(is.finite(p$conformal_lower[, c("plain", "logged")])))
+  expect_true(all(is.na(p$conformal_lower[, "number"])))
+  expect_identical(p$interval_method[["number"]], NA_character_)
+  expect_null(fit_interval(d, missing_frac = 0)$prediction$conformal_lower)
+
+  fit <- fit_interval(d, interval_method = "se")$fit
+  fit$conformal_scores[["plain"]] <- NA
+  expect_true(all(is.finite(predict(fit)$conformal_upper[, "plain"])))
+})
+
+test_that("only continuous traits change in a mixed table", {
+  d <- make_interval_data()
+  z <- withr::with_seed(2L, stats::rnorm(nrow(d$df)))
+  d$df$ord <- ordered(cut(z, 3L, labels = c("a", "b", "c")))
+  d$df$prop <- stats::plogis(z)
+  d$df$zi <- as.integer(ifelse(z < 0, 0, round(exp(1 + z))))
+  d$df[30:40, c("ord", "prop", "zi")] <- NA
+  run <- function(...) suppressWarnings(fit_interval(
+    d, trait_types = c(prop = "proportion", zi = "zi_count"), ...))$prediction
+  a <- run(); b <- run(interval_method = "se")
+  others <- c("number", "ord", "prop", "zi")
+  expect_true(all(b$interval_method[others] == "conformal"))
+  expect_identical(a$conformal_lower[, others], b$conformal_lower[, others])
+  expect_identical(unname(b$interval_method[c("plain", "logged")]), c("se", "se"))
+})
+
+test_that("outputs built from the bounds say which rule was used", {
+  d <- make_interval_data()
+  cv <- function(...) suppressWarnings(suppressMessages(cross_validate(
+    preprocess_traits(d$df, d$tree), d$tree, k = 2L, gnn = FALSE, seeds = 1L,
+    verbose = FALSE, ...)))
+  a <- cv(); b <- cv(interval_method = "se")
+  expect_false("interval_method" %in% names(a$conformal_coverage))
+  expect_output(print(a), "Conformal coverage")
+  expect_setequal(b$conformal_coverage$interval_method, c("se", "conformal"))
+  expect_output(print(b), "Interval coverage")
+  mi <- suppressWarnings(suppressMessages(multi_impute(
+    d$df, d$tree, m = 2L, draws_method = "conformal", gnn = FALSE, verbose = FALSE,
+    seed = 3L, interval_method = "se")))
+  expect_identical(mi$interval_method[["plain"]], "se")
 })
 
 test_that("unsupported fits warn and keep the conformal interval", {
