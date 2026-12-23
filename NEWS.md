@@ -1,5 +1,17 @@
 # pigauto 0.12.0.9000
 
+- Standard errors from the exact joint route were too small when values were missing, and
+  this is now fixed. The route estimates how much the traits vary and how they vary
+  together. That estimate left out the covariance between missing species, so with 30%
+  missing in simulated data with a lambda of 1 it was about 0.7 of the right value and
+  correlations between traits were too weak. It is now the maximum-likelihood estimate. In
+  160 simulated datasets (300 species, three continuous traits, about 30% missing), mean
+  plus or minus 1.96 standard errors covered 88% to 96% of the missing values in the eight
+  settings, against 83% to 95% before. It still covers too few when whole groups of related
+  species are missing. Filled values and `pred$se` change for tables where this route is
+  used and values are missing. The per-column route does not change. Fits with many traits
+  take longer.
+
 - `predict()` with `n_imputations > 1` now returns compositions (`multi_proportion`
   traits). Before, `pred$probabilities` had no entry for the composition and
   `pred$imputed` had no component columns, so `impute(n_imputations > 1)` left the

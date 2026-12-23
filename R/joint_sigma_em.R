@@ -42,7 +42,7 @@
 #                   as exact_conditional_mvn(), which could not use Sigma there.
 # @return list(Sigma, n_iter, converged), or NULL if it could not be computed.
 .joint_sigma_em <- function(L, Sigma, henderson, cor_scale = TRUE, eps = 1e-8,
-                            max_iter = 200L, tol = 1e-5, max_cells = 20000L) {
+                            max_iter = 200L, tol = 1e-4, max_cells = 20000L) {
   n <- nrow(L); K <- ncol(L)
   if (is.null(henderson) || henderson$n_tips != n) return(NULL)
   N <- henderson$N
@@ -79,15 +79,17 @@
   chol_at <- function(W) {
     P <- fill(uu, W)
     if (is.null(factor_uu)) {
-      factor_uu <<- Matrix::Cholesky(P, LDL = FALSE)
+      factor_uu <<- Matrix::Cholesky(P, LDL = FALSE, super = FALSE)
       factor_uu
     } else {
       Matrix::update(factor_uu, P)
     }
   }
-  # log|P_uu| from the triangular factor.
+  # log|P_uu|: in a simplicial LL' factor the first stored entry of each column
+  # is the diagonal. Reading it directly avoids converting the factor to a
+  # sparse matrix, which took over half the time.
   logdet <- function(ch) {
-    2 * sum(log(Matrix::diag(methods::as(ch, "CsparseMatrix"))))
+    2 * sum(log(ch@x[ch@p[seq_along(unk)] + 1L]))
   }
 
   h <- 1e-4
