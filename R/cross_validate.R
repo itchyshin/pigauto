@@ -402,8 +402,12 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
       truth_orig <- truth_latent[ok] * tm$sd + tm$mean
       if (isTRUE(tm$log_transform)) truth_orig <- exp(truth_orig)
     } else if (tm$type == "count") {
-      # Round integer truth: rounding error must not move it off a bound
-      truth_orig <- round(expm1(truth_latent[ok] * tm$sd + tm$mean))
+      # Rounding error must not move an integer count off a bound. Counts
+      # recorded with decimals keep their value.
+      truth_orig <- expm1(truth_latent[ok] * tm$sd + tm$mean)
+      whole <- round(truth_orig)
+      snap <- abs(truth_orig - whole) < 1e-6 * pmax(1, abs(whole))
+      truth_orig[snap] <- whole[snap]
     } else if (tm$type == "proportion") {
       truth_orig <- stats::plogis(truth_latent[ok] * tm$sd + tm$mean)
     } else {

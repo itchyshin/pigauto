@@ -155,3 +155,37 @@ test_that("fold coverage counts only cells with usable intervals", {
   expect_null(pigauto:::compute_conformal_coverage_fold(pred, x, 3:6, map,
                                                         1L, 1L))
 })
+
+test_that("evaluate() refuses a class whose other columns were used for training", {
+  f <- mixed_fixture()
+  z <- f$pd$trait_map$z$latent_cols
+  n <- nrow(f$pd$X_scaled)
+  # hold out only the first column of the class in some rows
+  part <- list(val_idx = f$splits$val_idx,
+               test_idx = which(!is.na(f$pd$X_scaled[, z[1L]]))[1:8] + (z[1L] - 1L) * n)
+  part$val_idx <- setdiff(part$val_idx, part$test_idx)
+  fit <- quiet_fit(f$pd, f$tree, part)
+  expect_error(evaluate(fit), "used to train")
+})
+
+test_that("evaluate() explains why an older fit cannot score other cells", {
+  f <- mixed_fixture()
+  old <- f$fit
+  cell <- training_cell(old, 1L)
+  old$X_scaled <- NULL
+  expect_s3_class(evaluate(old, data = f$pd), "data.frame")
+  expect_error(evaluate(old, data = f$pd, splits = list(test_idx = cell)),
+               "older version")
+})
+
+test_that("interval coverage keeps counts recorded with decimals", {
+  tm <- list(name = "n", type = "count", latent_cols = 1L, mean = 0, sd = 1)
+  truth <- c(2.4, 3)
+  X <- matrix(log1p(truth), ncol = 1L)
+  bounds <- function(v) matrix(v, ncol = 1L, dimnames = list(NULL, "n"))
+  pred <- list(conformal_lower = bounds(c(2.3, 3)),
+               conformal_upper = bounds(c(2.5, 5)))
+  out <- compute_conformal_coverage_fold(pred, X, 1:2, list(tm), 1L, 1L)
+  expect_equal(out$coverage, 1)
+  expect_equal(out$n, 2L)
+})
