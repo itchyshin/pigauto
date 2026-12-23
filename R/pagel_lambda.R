@@ -323,7 +323,8 @@ build_pagel_nll_cache <- function(y, R, nugget = 1e-6, X = NULL) {
   nll   <- cache$nll
   mu_at <- cache$mu_at
   # The search points up to 0.995 are those used before the limit was raised, so
-  # an estimate away from the limit is unchanged to the last digit.
+  # an estimate below about 0.9 is unchanged to the last digit. Above that the
+  # last search interval is a little longer, which can move the final digits.
   grid <- unique(c(seq(lambda_grid[1L], min(lambda_grid[2L], 0.995), length.out = 11L),
                    lambda_grid[2L]))
   grid_nll <- vapply(grid, nll, numeric(1L))

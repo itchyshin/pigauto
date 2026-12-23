@@ -1,15 +1,21 @@
 # pigauto 0.12.0.9000
 
 - Estimates of lambda can now go up to 0.999. The limit was 0.99 for the lambda that traits
-  share and 0.995 for a trait's own lambda. When the true lambda was close to 1 and the tree
+  share and for fits with covariates, and 0.995 for a trait's own lambda. When the true lambda was close to 1 and the tree
   had very short tip branches, the old limit made standard errors too small.
 
   In simulated data with a lambda of 1 and different groups missing for each trait (nine
   settings), the filled value plus or minus 1.96 standard errors now covers 94.6% of the
   missing values, against 90.7% before. With scattered gaps (five settings) coverage went from
-  95.9% to 94.3%: the intervals were slightly too wide and are now slightly too narrow. With a
-  lambda of 0.7 or less, and in the bundled bird data, coverage did not change. Default
-  conformal intervals hardly change.
+  95.9% to 94.3%: the intervals were slightly too wide and are now slightly too narrow. These
+  settings had 100 to 1,000 species. With 20 species and scattered gaps the intervals were
+  already too narrow, and coverage fell a little further, from 93.2% to 92.1%. With a lambda
+  of 0.7 or less, and in the bundled bird data, coverage hardly changed. Default conformal
+  intervals hardly change on average.
+
+  The limit also applies to binary, ordinal, categorical and zero-inflated count traits. In
+  our simulations with 300 species their accuracy hardly changed. The `"cv"` and `"bayes"`
+  ways of choosing lambda keep their own ranges.
 
   If two species have no distance between them on the tree but really differ, the standard
   error for a missing value in one of them is now smaller than before, so it can be much too
@@ -17,7 +23,8 @@
 
 - Traits predicted one at a time now use their own lambda in full. pigauto rounded it to three
   decimals when it looked up a stored matrix, so two traits with very similar lambdas shared
-  one matrix. With the old limit this moved standard errors by 3% at most in our simulations.
+  one matrix. With the old limit this moved the standard errors of such
+  traits by 3% at most in our simulations.
 
 - New option `interval_method = "se"` in `impute()` and `fit_pigauto()`. It makes the 95%
   intervals from the filled value plus or minus 1.96 standard errors, so they are wider for

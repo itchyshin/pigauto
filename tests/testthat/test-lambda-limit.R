@@ -20,14 +20,15 @@ test_that("lambda can be estimated above 0.995 but not above 0.999", {
   for (method in c("exact", "per_column")) {
     fit <- fit_mvn_bm_inhouse(d$L, tree = d$tree, lambda = "estimate", lambda_cols = 1:2,
                               predict_method = method)
-    expect_true(all(fit$lambda_per_trait > 0.995 & fit$lambda_per_trait <= 0.999))
-    expect_gt(fit$lambda_block, 0.995)
+    expect_true(all(fit$lambda_per_trait > 0.998 & fit$lambda_per_trait <= 0.999))
+    expect_gt(fit$lambda_block, 0.998)
     expect_lte(fit$lambda_block, 0.999)
   }
-  expect_gt(ml_lambda_for_col(d$L[, "a"], d$R), 0.995)
+  expect_gt(ml_lambda_for_col(d$L[, "a"], d$R), 0.998)
+  expect_gt(ml_lambda_and_mu_for_col(d$L[, "a"], d$R)$lambda_hat, 0.998)
   X <- cbind(1, seq_len(nrow(d$L)) / 100)
   cov_fit <- bm_impute_col_with_cov(d$L[, "a"], X, d$R, lambda = "estimate", lrt_threshold = 0)
-  expect_gt(cov_fit$lambda_hat, 0.995)
+  expect_gt(cov_fit$lambda_hat, 0.998)
   expect_lte(cov_fit$lambda_hat, 0.999)
 })
 
