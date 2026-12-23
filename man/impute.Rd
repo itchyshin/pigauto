@@ -119,11 +119,12 @@ imputation but are not themselves imputed.  Numeric/integer columns are
 z-scored; factor/ordered columns are one-hot encoded automatically.
 If a variable has missing values, include it in \code{traits} instead.
 With one row per species, put the species names in the row names of
-\code{covariates}; rows are then matched by name. If you pass
-\code{species_col}, include that column in \code{covariates} too, and rows
-are matched by species, in order within each species. If
-\code{covariates} has only default row numbers and cannot be matched by
-\code{species_col}, its rows are paired with the rows of \code{traits} by
+\code{covariates}; rows are then matched by name, and names that match
+no species are an error. If you pass \code{species_col}, include that
+column in \code{covariates} too, and rows are matched by species, in order
+within each species. If \code{covariates} has only default row numbers and
+cannot be matched by \code{species_col}, it must have one row for each row
+of \code{traits}, and the rows are paired by
 position, without a warning, so a table in another order gives species the
 wrong values. Every species in the tree needs a covariate row, including
 tips that are not in \code{traits}; if the tree has more species, cut it
