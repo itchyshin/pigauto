@@ -459,7 +459,8 @@ your own file names. Then change four things.
 
 1. **Names.** If your table has `Parus major` and the tree has `Parus_major`, run
    `rownames(birds) <- gsub(" ", "_", rownames(birds))` before you look for
-   other mismatches. If a species is not in the tree under any name, take it out with
+   other mismatches ([match species names](species-names.html) helps with typing
+   errors and synonyms). If a species is not in the tree under any name, take it out with
    `birds <- birds[rownames(birds) %in% tree$tip.label, ]` and report it, because the code
    on this page looks for each of your species in the tree.
 2. **Types.** List every trait that needs a declaration in `types`.

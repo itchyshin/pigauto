@@ -1,0 +1,213 @@
+---
+title: "Match species names before imputation"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Match species names before imputation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+pigauto matches the species names in your table to the tip names of your tree letter
+for letter. A species whose name does not match is left out of the model, and its gaps
+stay empty. The package [prepR4pcm](https://itchyshin.github.io/prepR4pcm/) helps you
+find these names and pair them with the tree before you call `impute()`.
+
+*For tables and trees whose species names may differ. You need the `prepR4pcm` package
+(`install.packages("prepR4pcm")`), which pigauto does not install for you. The output
+below is saved from our own run with prepR4pcm 1.0.3 (installed from GitHub) and
+pigauto 0.12.0.9000.*
+
+## A table and a tree with typical problems
+
+The table holds 11 rows for 10 birds. The tree, the masses and the wing lengths are all
+made up.
+
+```{r data}
+library(pigauto)
+library(prepR4pcm)
+library(ape)
+
+tree <- read.tree(text = paste0(
+  "((((Parus_major:4,Cyanistes_caeruleus:4):14,((Passer_domesticus:3,",
+  "Passer_montanus:3):10,Fringilla_coelebs:13):5):4,(Sturnus_vulgaris:14,",
+  "(Turdus_merula:6,Turdus_philomelos:6):8):8):10,",
+  "(Pica_pica:8,Corvus_corax:8):24);"))
+
+birds <- data.frame(
+  species = c("Parus major", "Parus caeruleus", "Passer domesticus",
+              "Passer montanuss", "Turdus merula", "Turdus_merula",
+              "Turdus philomelos", "Sturnus vulgaris", "Corvus corax",
+              "Pica pica", "Erithacus rubecula"),
+  mass = c(18, 11, 30, 24, 100, 105, NA, 80, 1200, NA, 18),
+  wing = c(76, 65, 79, 70, NA, 130, 115, 130, 430, 190, NA),
+  source = "museum")
+```
+
+The table has spaces where the tree has underscores. It also has a typing error
+(`Passer montanuss`), an old name (`Parus caeruleus`, which the tree calls
+`Cyanistes_caeruleus`), one species under two spellings (`Turdus merula` and
+`Turdus_merula`), and one species that is not on the tree (`Erithacus rubecula`).
+
+## Reconcile the names and read the mapping
+
+`reconcile_tree()` compares the two sets of names. With `authority = NULL` it looks up
+no synonyms, so it needs no download. `fuzzy = TRUE` lets it pair names that are spelt
+almost alike, which is off by default. `reconcile_mapping()` then gives one row per
+pairing, and you should check every row that is not an exact match.
+
+```{r reconcile}
+rec <- reconcile_tree(birds, tree, x_species = "species", authority = NULL,
+                      fuzzy = TRUE, quiet = TRUE)
+map <- reconcile_mapping(rec)
+to_check <- map[map$match_type != "exact",
+                c("name_x", "name_y", "match_type", "match_score")]
+as.data.frame(to_check)
+```
+
+```
+#>                name_x              name_y match_type match_score
+#> 1         Parus major         Parus_major normalized      1.0000
+#> 2   Passer domesticus   Passer_domesticus normalized      1.0000
+#> 3   Turdus philomelos   Turdus_philomelos normalized      1.0000
+#> 4    Sturnus vulgaris    Sturnus_vulgaris normalized      1.0000
+#> 5        Corvus corax        Corvus_corax normalized      1.0000
+#> 6           Pica pica           Pica_pica normalized      1.0000
+#> 7    Passer montanuss     Passer_montanus      fuzzy      0.9556
+#> 8     Parus caeruleus                <NA> unresolved          NA
+#> 9       Turdus merula                <NA> unresolved          NA
+#> 10 Erithacus rubecula                <NA> unresolved          NA
+#> 11               <NA> Cyanistes_caeruleus unresolved          NA
+#> 12               <NA>   Fringilla_coelebs unresolved          NA
+```
+
+Here `name_x` is the name in your table and `name_y` is the name in the tree. A
+`normalized` pair differs only in formatting (here, a space for an underscore). A
+`fuzzy` pair is a guess from similar spelling. An `unresolved` name has no partner.
+
+Always read the mapping, even when nothing warns you. The fuzzy match of
+`Passer montanuss`, with a score of 0.956, was applied without a warning. It is right
+here, but two different species can have names that are just as alike.
+
+prepR4pcm labels some weaker pairs `flagged` instead. The two builds of version 1.0.3
+treat these differently. The build from GitHub leaves them out and warns you. The source
+of the CRAN release applied them without a warning. Do not rely on either behaviour, and
+decide each flagged pair yourself with `reconcile_override()`, as below.
+
+## Fix the rest by hand
+
+`Turdus merula` is unresolved because `Turdus_merula` already took that tip, and each tip
+gets one name from the table. Had we gone on, the row for `Turdus merula` would have been
+left out of the model and its missing wing length would have stayed empty. Give the two
+rows one spelling and reconcile again.
+
+For the old name, `reconcile_override()` pairs it with the tip that you choose.
+
+```{r override}
+birds$species[birds$species == "Turdus_merula"] <- "Turdus merula"
+rec <- reconcile_tree(birds, tree, x_species = "species", authority = NULL,
+                      fuzzy = TRUE, quiet = TRUE)
+rec <- reconcile_override(rec, name_x = "Parus caeruleus",
+                          name_y = "Cyanistes_caeruleus",
+                          note = "synonym, checked by hand")
+
+map <- reconcile_mapping(rec)
+left <- map[!map$match_type %in% c("exact", "normalized"),
+            c("name_x", "name_y", "match_type", "match_score")]
+as.data.frame(left)
+```
+
+```
+#> ✔ Override applied: 'Parus caeruleus' -> 'Cyanistes_caeruleus' (accept)
+#>               name_x              name_y match_type match_score
+#> 1   Passer montanuss     Passer_montanus      fuzzy      0.9556
+#> 2 Erithacus rubecula                <NA> unresolved          NA
+#> 3               <NA>   Fringilla_coelebs unresolved          NA
+#> 4    Parus caeruleus Cyanistes_caeruleus     manual      1.0000
+```
+
+These four rows are what we expect. The fuzzy pair and our override are right,
+*Erithacus rubecula* is not on the tree, and *Fringilla coelebs* is on the tree but not
+in the table. To undo a wrong pairing, call `reconcile_override()` with the
+two names and `action = "reject"`.
+
+prepR4pcm can also look up synonyms for you (its `authority` argument). That needs the
+optional package `taxadb` and a download of the taxonomic database, and we did not use
+it here.
+
+## Apply the mapping
+
+`reconcile_apply()` renames the tips of the tree to the names in your table. Your table
+keeps its own names, so correct `Passer montanuss` there if you report the names.
+
+```{r apply}
+aligned <- reconcile_apply(rec, data = birds, tree = tree, species_col = "species",
+                           drop_unresolved = FALSE)
+aligned$tree$tip.label
+```
+
+```
+#>  [1] "Parus major"       "Parus caeruleus"   "Passer domesticus"
+#>  [4] "Passer montanuss"  "Fringilla_coelebs" "Sturnus vulgaris"
+#>  [7] "Turdus merula"     "Turdus philomelos" "Pica pica"
+#> [10] "Corvus corax"
+```
+
+Keep `drop_unresolved = FALSE`, the default. `TRUE` drops measured species from your
+table: in this example it removes the row for *Erithacus rubecula*, and without the
+override it would have removed `Parus caeruleus` too.
+
+## Remove other columns and impute
+
+pigauto treats every column except the species column as a trait, so remove the columns
+that are not traits (here `source`).
+
+```{r impute}
+traits <- aligned$data
+traits$source <- NULL
+
+result <- impute(traits, aligned$tree, species_col = "species", gnn = FALSE,
+                 verbose = FALSE)
+completed_data(result)
+```
+
+```
+#>               species       mass wing
+#> 1         Parus major   18.00000   76
+#> 2     Parus caeruleus   11.00000   65
+#> 3   Passer domesticus   30.00000   79
+#> 4    Passer montanuss   24.00000   70
+#> 5       Turdus merula  100.00000  130
+#> 6       Turdus merula  105.00000  130
+#> 7   Turdus philomelos   79.29316  115
+#> 8    Sturnus vulgaris   80.00000  130
+#> 9        Corvus corax 1200.00000  430
+#> 10          Pica pica  320.10482  190
+#> 11 Erithacus rubecula   18.00000   NA
+```
+
+Species that are not on the tree stay in the table, but the model does not use them: the
+wing length of *Erithacus rubecula* is still `NA`, and pigauto warns you and names the
+species. It also warns that the table is far too small to calibrate intervals, so do not
+read anything into these filled values.
+
+The two rows for `Turdus merula` are now treated as
+[repeated measurements](repeated-measurements.html). If they are one record entered
+twice, delete one of them instead.
+
+## Several trees
+
+With a sample of trees, relabel each one with the same mapping. This needs trees that
+share the tip names of the tree you reconciled. Here `posterior_trees` stands for your
+own sample.
+
+```{r trees}
+trees <- lapply(posterior_trees, function(one) reconcile_apply(rec, tree = one)$tree)
+class(trees) <- "multiPhylo"
+```
+
+Then give `traits` and `trees` to `multi_impute_trees()`, with
+`species_col = "species"` ([does my tree matter?](tree-uncertainty.html)).

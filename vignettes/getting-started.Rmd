@@ -76,7 +76,8 @@ check_pigauto(traits, tree300)
 The first line should say `ready`. From version 0.12.0, the report also shows the
 number of matched species and of missing values (version 0.11.1 prints only the
 first line when all is well). If names do not match, the report says how many, and
-you should correct them before you go on.
+you should correct them before you go on
+([match species names before imputation](species-names.html)).
 
 ## Fill the missing value
 
