@@ -147,8 +147,9 @@ We now fit the whole model with the same splits.
 fit <- fit_pigauto(pd, tree300, splits = spl, verbose = FALSE, seed = 1)
 ```
 
-We have silenced one warning. It says that some traits have few validation cells, so a 95%
-interval cannot reach its nominal level for them (you need at least 19).
+We have silenced one warning. It says that some traits have fewer than 19 validation cells, which
+is too few to set the width of a 95% prediction interval (a range meant to hold the true value 95
+times in 100).
 
 This fit uses only the baseline. What if we also want the graph neural network (GNN)? We add
 `gnn = TRUE`. The network then makes a second full prediction for every cell, and pigauto uses the validation
