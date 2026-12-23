@@ -1368,7 +1368,9 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     ok    <- is.finite(truth) & is.finite(pred)
     n     <- sum(ok)
     loss  <- if (n > 0L) mean((pred[ok] - truth[ok])^2) else NA_real_
-    return(list(n = n, loss = loss))
+    cell  <- (pred - truth)^2
+    cell[!ok] <- NA_real_
+    return(list(n = n, loss = loss, cell = cell))
   }
   if (type == "binary") {
     col   <- tm$latent_cols[1]
@@ -1465,7 +1467,23 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         isTRUE(all.equal(res_exact$loss, res_pc$loss))) {
       next  # tie / insufficient evidence -> whatever fit_exact actually ran
     }
-    route[[tm$name]] <- if (res_pc$loss < res_exact$loss) "per_column" else "exact"
+    pick_pc <- res_pc$loss < res_exact$loss
+    # Issue 379 (opt-in, `options(pigauto.route_margin_se = m)`, m > 0): the
+    # per-column route must win by more than m paired standard errors on the
+    # validation cells, not merely by any amount. Validation cells are drawn
+    # from OBSERVED cells, so when gaps depend on another trait they are not
+    # like the cells to be filled, and a per-column win by chance costs a
+    # shifted fill. Numeric single-column traits only; others keep the rule
+    # above.
+    margin <- getOption("pigauto.route_margin_se", 0)
+    if (pick_pc && is.numeric(margin) && length(margin) == 1L && margin > 0 &&
+        !is.null(res_exact$cell) && length(res_exact$cell) == length(res_pc$cell)) {
+      d <- res_exact$cell - res_pc$cell
+      d <- d[is.finite(d)]
+      se <- stats::sd(d) / sqrt(length(d))
+      pick_pc <- length(d) >= 5L && is.finite(se) && mean(d) > margin * se
+    }
+    route[[tm$name]] <- if (pick_pc) "per_column" else "exact"
   }
   route
 }

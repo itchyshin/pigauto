@@ -623,6 +623,19 @@
 #              so a caller can benchmark centring. Sigma is then
 #              estimated about zero too, and FALSE no longer reproduces the
 #              pre-S1 numbers when cells are missing.
+#
+#   joint_mean : logical, default FALSE (or `options(pigauto.joint_mean =
+#              TRUE)`, the only way to reach it from `impute()` for now).
+#              Only consulted on the exact route with missing cells and
+#              `exact_centre = TRUE`. FALSE centres each trait at its own
+#              GLS mean, from its own observed cells, as before. TRUE
+#              estimates the K means jointly with Sigma by maximum
+#              likelihood from all observed cells (`.joint_sigma_em()`),
+#              and adds the variance of those means to the returned
+#              variance. The two agree when no trait's gaps depend on
+#              another trait; when they do, the per-trait mean is shifted
+#              and so is every filled value (issue 379: about -0.25 SD at
+#              lambda 0.1). Changing the default is the maintainer's call.
 fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
                                 max_iter = 0L, tol = 1e-4, eps = 1e-8,
                                 use_henderson = TRUE,
@@ -633,7 +646,8 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
                                 lambda = "fixed_1",
                                 lambda_cols = NULL,
                                 exact_centre = TRUE,
-                                predict_method_explicit = NULL) {
+                                predict_method_explicit = NULL,
+                                joint_mean = getOption("pigauto.joint_mean", FALSE)) {
   # S3 default flip (docs/dev-log/exact-default/S3-default-report.md):
   # `missing()` must be read BEFORE match.arg() reassigns the local
   # variable -- reassignment does not affect what missing() reports, but
@@ -675,7 +689,8 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         refine_variance = refine_variance, predict_method = predict_method,
         lambda = lambda, lambda_cols = lambda_cols,
         exact_centre = exact_centre,
-        predict_method_explicit = predict_method_explicit)
+        predict_method_explicit = predict_method_explicit,
+        joint_mean = joint_mean)
       back <- match(spp, tree$tip.label)
       res$anc_recon <- res$anc_recon[back, , drop = FALSE]
       res$anc_var   <- res$anc_var[back, , drop = FALSE]
@@ -859,11 +874,19 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
       # ML estimate under the model this route conditions on
       # (R/joint_sigma_em.R).
       # A converged "fisher_ml" estimate is the caller's own choice and is kept.
+      # Issue 379: with `joint_mean`, the K means are estimated together with
+      # Sigma from all observed cells, starting from the per-trait GLS means.
+      joint_mean <- isTRUE(joint_mean) && isTRUE(exact_centre)
       sig <- if (anyNA(L_exact) && used_single_pass) {
         .joint_sigma_em(L_exact, Sigma, henderson_bar, eps = eps, nu = K + 2,
-                        prior_var = vapply(gls, `[[`, numeric(1L), "var"))
+                        prior_var = vapply(gls, `[[`, numeric(1L), "var"),
+                        joint_mean = joint_mean)
       } else {
         list(Sigma = Sigma, n_iter = 0L, converged = TRUE)
+      }
+      if (!is.null(sig) && !is.null(sig$mu)) {
+        L_exact <- sweep(L_exact, 2L, sig$mu, `-`)
+        mu_exact <- mu_exact + sig$mu
       }
       if (!is.null(sig)) {
         ec <- exact_conditional_mvn(L_exact, sig$Sigma, henderson_bar,
@@ -873,6 +896,9 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         reason <- "problem too large, or a numerically unusable Sigma"
       } else {
         Sigma <- sig$Sigma
+        # The means were estimated: add what that contributes to the variance
+        # of each hidden cell (zero at observed cells).
+        if (!is.null(sig$var_mean)) ec$var <- ec$var + sig$var_mean
       }
     }
     if (!is.null(ec)) {
@@ -891,7 +917,8 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         predict_method_used = "exact",
         lambda_per_trait = lambda_vec,
         lambda_block = lambda_block,
-        lambda_mode_used = lambda_mode_used
+        lambda_mode_used = lambda_mode_used,
+        mu_exact = mu_exact
       ))
     }
     msg <- paste0("fit_mvn_bm_inhouse: predict_method = \"exact\" was not ",

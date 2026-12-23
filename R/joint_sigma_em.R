@@ -45,8 +45,37 @@
 # Its effect falls as n grows. The caller uses nu = K + 2 and each trait's own
 # REML variance.
 #
+# Joint means (issue 379, opt-in: `joint_mean = TRUE`).
+#
+# Model:  vec(L) ~ MVN(vec(1 mu'), Sigma %x% R). Centring each trait at a GLS
+# mean computed from its own observed cells is not maximum likelihood when a
+# trait's gaps depend on another trait: the observed cells of that trait are a
+# selected sample and its own mean is shifted. Given Sigma, the ML mean has a
+# closed form, the GLS mean under the covariance of ALL observed cells,
+#
+#   mu(Sigma) = (X_o' M X_o)^{-1} X_o' M z_o,   M = P_oo - P_ou P_uu^{-1} P_uo,
+#
+# with P = Sigma^{-1} %x% Q, X_o the design of the means (the tip scale
+# `tip_sqrt_d` in a cell's own trait column, zero elsewhere) and z_o the
+# observed cells. M is the precision of the observed cells, so no inverse of
+# an observed block is formed: K + 1 solves with the factor of P_uu that the
+# E-step already has. Each iteration sets mu to mu(Sigma) (a conditional
+# maximisation of the observed-data likelihood), then runs the E-step and the
+# Sigma M-step about that mu. Every step raises the observed-data likelihood
+# (ECME; Liu & Rubin 1994).
+#
+# The returned mean then has variance V_mu = (X_o' M X_o)^{-1}, which the
+# conditional variance of a hidden cell given KNOWN means leaves out. With
+# g_c = d E(L_c | observed, mu) / d mu = x_c + (P_uu^{-1} P_uo X_o)_c, the
+# extra variance of hidden cell c is g_c' V_mu g_c (`var_mean`). This is the
+# variance under a flat prior on mu, the usual BLUP prediction variance.
+#
 # @param L          n x K matrix, NA at missing cells, rows in tip order,
-#                   already centred.
+#                   already centred (at starting means when `joint_mean`).
+# @param joint_mean estimate the K means jointly with Sigma. The result then
+#                   carries `mu` (shift to ADD to the caller's centring),
+#                   `mu_var` (K x K) and `var_mean` (n x K, extra variance of
+#                   each hidden cell from estimating the means).
 # @param Sigma      K x K starting value.
 # @param henderson  output of build_henderson_S_inv(tree).
 # @param max_cells  return NULL above this many unknown cells; the same limit
@@ -55,7 +84,8 @@
 # @return list(Sigma, n_iter, converged), or NULL if it could not be computed.
 .joint_sigma_em <- function(L, Sigma, henderson, cor_scale = TRUE, eps = 1e-8,
                             max_iter = 200L, tol = 1e-4, max_cells = 20000L,
-                            nu = 0, prior_var = rep(1, ncol(L))) {
+                            nu = 0, prior_var = rep(1, ncol(L)),
+                            joint_mean = FALSE) {
   n <- nrow(L); K <- ncol(L)
   if (is.null(henderson) || henderson$n_tips != n) return(NULL)
   N <- henderson$N
@@ -105,13 +135,45 @@
     2 * sum(log(ch@x[ch@p[seq_along(unk)] + 1L]))
   }
 
+  # Design of the means: a tip cell of trait p has the tip scale in column p.
+  s_tip <- if (isTRUE(cor_scale)) henderson$tip_sqrt_d else rep(1, n)
+  X_all <- lapply(seq_len(K), function(p) {
+    X <- matrix(0, N, K); X[tips, p] <- s_tip; X
+  })
+  X_o <- vapply(X_all, function(X) X[obs], numeric(length(obs)))
+  X_u <- vapply(X_all, function(X) X[unk], numeric(length(unk)))
+  X_m <- matrix(0, N, K); X_m[obs] <- rowSums(X_o)   # scale at observed cells
+  Z_0 <- Z; Z_0[unk] <- 0
+  XQX <- as.matrix(Matrix::crossprod(X_m, Q %*% X_m))
+  XQZ <- as.matrix(Matrix::crossprod(X_m, Q %*% Z_0))
+  # GLS means given W = Sigma^{-1}, with the solves the E-step needs.
+  gls_mean <- function(W) {
+    ch <- chol_at(W)
+    P_uo <- fill(uo, W)
+    B <- as.matrix(P_uo %*% X_o)
+    sol <- as.matrix(Matrix::solve(ch, cbind(B, as.numeric(P_uo %*% Z[obs]))))
+    H <- sol[, seq_len(K), drop = FALSE]; h0 <- sol[, K + 1L]
+    XMX <- W * XQX - crossprod(B, H)
+    XMz <- rowSums(W * XQZ) - as.numeric(crossprod(B, h0))
+    XMX <- (XMX + t(XMX)) / 2
+    list(mu = as.numeric(solve(XMX, XMz)), XMX = XMX, H = H, h0 = h0)
+  }
+
   h <- 1e-4
+  mu <- rep(0, K)
   step <- function(Sigma) {
     W <- solve(Sigma)
     W <- (W + t(W)) / 2
     A <- t(chol(W))
     Z_hat <- Z
-    Z_hat[unk] <- -as.numeric(Matrix::solve(chol_at(W), fill(uo, W) %*% Z[obs]))
+    if (isTRUE(joint_mean)) {
+      g <- gls_mean(W)
+      mu <<- g$mu
+      Z_hat[obs] <- Z[obs] - as.numeric(X_o %*% mu)
+      Z_hat[unk] <- -(g$h0 - as.numeric(g$H %*% mu))
+    } else {
+      Z_hat[unk] <- -as.numeric(Matrix::solve(chol_at(W), fill(uo, W) %*% Z[obs]))
+    }
     G <- matrix(0, K, K)
     for (j in seq_len(K)) for (k in j:K) {
       E <- matrix(0, K, K); E[j, k] <- 1; E[k, j] <- 1
@@ -130,15 +192,33 @@
   Sigma <- .mvn_ensure_pd((Sigma + t(Sigma)) / 2, eps = eps)
   converged <- FALSE
   for (it in seq_len(max_iter)) {
+    mu_old <- mu
     Sigma_new <- tryCatch(step(Sigma), error = function(e) NULL)
-    if (is.null(Sigma_new) || !all(is.finite(Sigma_new))) return(NULL)
+    if (is.null(Sigma_new) || !all(is.finite(Sigma_new)) ||
+        !all(is.finite(mu))) return(NULL)
     Sigma_new <- .mvn_ensure_pd(Sigma_new, eps = eps)
     # Change relative to each pair's scale, so small-variance traits count.
     scale <- sqrt(outer(diag(Sigma_new), diag(Sigma_new)))
-    delta <- max(abs(Sigma_new - Sigma) / scale)
+    delta <- max(abs(Sigma_new - Sigma) / scale,
+                 abs(mu - mu_old) / sqrt(diag(Sigma_new)))
     Sigma <- Sigma_new
     if (delta < tol) { converged <- TRUE; break }
   }
   dimnames(Sigma) <- list(colnames(L), colnames(L))
-  list(Sigma = Sigma, n_iter = it, converged = converged)
+  out <- list(Sigma = Sigma, n_iter = it, converged = converged)
+  if (isTRUE(joint_mean)) {
+    # Means at the returned Sigma, their variance, and what that adds to the
+    # variance of each hidden tip cell.
+    W <- solve(Sigma); W <- (W + t(W)) / 2
+    g <- tryCatch(gls_mean(W), error = function(e) NULL)
+    V_mu <- if (is.null(g)) NULL else tryCatch(solve(g$XMX), error = function(e) NULL)
+    if (is.null(V_mu) || !all(is.finite(g$mu)) || !all(is.finite(V_mu))) return(NULL)
+    G <- X_u + g$H
+    extra <- matrix(0, N, K)
+    extra[unk] <- rowSums((G %*% V_mu) * G)
+    out$mu <- stats::setNames(g$mu, colnames(L))
+    out$mu_var <- V_mu
+    out$var_mean <- pmax(extra[tips, , drop = FALSE], 0) / s_tip^2
+  }
+  out
 }
