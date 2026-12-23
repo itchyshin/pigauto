@@ -92,10 +92,9 @@ Always read the mapping, even when nothing warns you. The fuzzy match of
 `Passer montanuss`, with a score of 0.956, was applied without a warning. It is right
 here, but two different species can have names that are just as alike.
 
-prepR4pcm labels some weaker pairs `flagged` instead. The two builds of version 1.0.3
-treat these differently. The build from GitHub leaves them out and warns you. The source
-of the CRAN release applied them without a warning. Do not rely on either behaviour, and
-decide each flagged pair yourself with `reconcile_override()`, as below.
+prepR4pcm labels some weaker pairs `flagged` instead. Depending on the build you have, it
+leaves these pairs out with a warning, or applies them without one. Decide each flagged pair
+yourself with `reconcile_override()`, as below.
 
 ## Fix the rest by hand
 
