@@ -55,3 +55,29 @@ test_that("cut-points use only the cells left after masking", {
   expect_identical(b$liab_thresholds[[1]][2], Inf)
   expect_true(all(is.finite(b$X_liab[-hide, 1])))
 })
+
+test_that("level order does not matter when species means fall between classes", {
+  # two rows per species: many means lie halfway between two classes
+  for (K in 3:4) {
+    for (seed in 1:3) {
+      d <- make_ordinal(rep(1 / K, K), n = 60L, seed = seed)
+      sp <- rep(d$tree$tip.label, each = 2L)
+      extra <- withr::with_seed(seed, stats::rbinom(120L, 1L, 0.5))
+      y <- pmin(K, rep(d$y, each = 2L) + extra)
+      x <- rep(d$x, each = 2L) + withr::with_seed(seed, stats::rnorm(120L, sd = 0.1))
+      hidden <- sp %in% d$tree$tip.label[d$hidden]
+      fill <- function(reverse) {
+        w <- if (reverse) K + 1L - y else y
+        w[hidden] <- NA
+        df <- data.frame(species = sp, x = x,
+                         y = factor(w, levels = seq_len(K), ordered = TRUE))
+        out <- suppressWarnings(suppressMessages(
+          impute(df, d$tree, species_col = "species", gnn = FALSE, seed = 1L,
+                 verbose = FALSE)))
+        z <- as.integer(as.character(out$completed$y[hidden]))
+        if (reverse) K + 1L - z else z
+      }
+      expect_identical(fill(FALSE), fill(TRUE))
+    }
+  }
+})

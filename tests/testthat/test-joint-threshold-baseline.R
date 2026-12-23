@@ -519,8 +519,8 @@ test_that("fit_baseline ordinal selection picks BM when threshold-joint loses on
 #
 # Until issue 379 this test pinned the selected path and the RMSE on one split.
 # With cut-points from class frequencies the other path wins on that split,
-# while the mean RMSE over twelve splits hardly changes (0.954 before, 0.963
-# after), so the test now averages over splits. It also checks that reversing
+# while the mean RMSE over the six splits used here is 0.989 (0.966 before; always
+# filling in the overall mean gives 1.035), so the test now averages over splits. It also checks that reversing
 # the levels of Migration mirrors the baseline.
 
 test_that("[C1] AVONET-300 Migration: baseline RMSE averaged over splits stays low, in either level order", {
@@ -544,7 +544,7 @@ test_that("[C1] AVONET-300 Migration: baseline RMSE averaged over splits stays l
          path = bl$ordinal_path_chosen[[as.character(col)]])
   }
   fits <- lapply(42:47, function(s) fit_one(traits, s))
-  expect_lt(mean(vapply(fits, `[[`, numeric(1), "rmse")), 1.02)
+  expect_lt(mean(vapply(fits, `[[`, numeric(1), "rmse")), 1.01)
 
   reversed <- traits
   reversed$Migration <- factor(as.character(traits$Migration),

@@ -267,7 +267,7 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
       # Ordinal: interval-truncated Gaussian E-step via the dispatcher.
       # estep_liability() handles z-score roundtrip internally.
       tm_j$thresholds <- ordinal_thresholds(src_col, tm_j)
-      liab_thresholds[[j]] <- tm_j$thresholds
+      liab_thresholds[j] <- list(tm_j$thresholds)
       for (i in seq_len(n)) {
         v <- src_col[i]
         if (is.na(v)) next
@@ -296,13 +296,14 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
 # @noRd
 ordinal_thresholds <- function(z, tm) {
   K <- length(tm$levels)
-  k <- pmin(pmax(round(z[!is.na(z)] * tm$sd + tm$mean), 0), K - 1L) + 1L
-  if (!length(k)) return(NULL)
-  n_k <- tabulate(k, K)
+  z <- z[!is.na(z)]
+  if (!length(z)) return(NULL)
+  k <- ordinal_class(z, tm)
+  n_k <- tabulate(k$lower, K) + tabulate(k$upper, K)
   # Each cut-point uses the smaller tail, so reversed levels give exactly
   # mirrored values.
-  below <- cumsum(n_k)[-K] / length(k)
-  above <- rev(cumsum(rev(n_k)))[-1L] / length(k)
+  below <- cumsum(n_k)[-K] / sum(n_k)
+  above <- rev(cumsum(rev(n_k)))[-1L] / sum(n_k)
   ifelse(below <= above, stats::qnorm(below), -stats::qnorm(above))
 }
 
