@@ -16,6 +16,18 @@
   we fitted again. The regression tutorial now recommends estimating
   lambda.
 
+- With `gnn = TRUE`, the probabilities in `pred$probabilities` for binary and
+  zero-inflated count traits had no species names, and `pred$imputed_latent` had no
+  column names when the table had a group of proportions that sum to one. Both now carry
+  the same names as with `gnn = FALSE`. For tables with repeated rows per species the
+  probabilities of these two trait types are now named too (with the species names, as
+  for categorical traits). The values are unchanged.
+
+- If the network gives non-finite output on an Apple Metal device, the error message now
+  also suggests `options(pigauto.device = "cpu")`. Messages on other devices are unchanged.
+  We saw such output with torch 0.17.0 on an M1 Ultra, also for plain torch tensors, so
+  the cause is probably outside pigauto.
+
 - New `far_from_relatives()` lists the filled values of continuous traits with their
   distance to the nearest measured relatives, and marks those that are unusually far. The
   printed result says how many are marked. In simulations with strong phylogenetic signal
