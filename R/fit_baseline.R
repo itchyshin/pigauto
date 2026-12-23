@@ -1371,7 +1371,9 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     ok    <- is.finite(truth) & is.finite(pred)
     n     <- sum(ok)
     loss  <- if (n > 0L) mean((pred[ok] - truth[ok])^2) else NA_real_
-    return(list(n = n, loss = loss))
+    cell  <- (pred - truth)^2
+    cell[!ok] <- NA_real_
+    return(list(n = n, loss = loss, cell = cell))
   }
   if (type == "binary") {
     col   <- tm$latent_cols[1]
@@ -1468,7 +1470,14 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         isTRUE(all.equal(res_exact$loss, res_pc$loss))) {
       next  # tie / insufficient evidence -> whatever fit_exact actually ran
     }
-    route[[tm$name]] <- if (res_pc$loss < res_exact$loss) "per_column" else "exact"
+    pick_pc <- res_pc$loss < res_exact$loss
+    margin <- getOption("pigauto.route_margin_se", 0)
+    if (pick_pc && margin > 0 && !is.null(res_exact$cell)) {
+      d <- res_exact$cell - res_pc$cell
+      d <- d[is.finite(d)]
+      pick_pc <- mean(d) > margin * stats::sd(d) / sqrt(length(d))
+    }
+    route[[tm$name]] <- if (pick_pc) "per_column" else "exact"
   }
   route
 }

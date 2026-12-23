@@ -1,3 +1,38 @@
+#' Share of 1s to expect in further rows of each species
+#'
+#' `y` holds 0/1 values, `sp` the species of each row. The rows of a species are
+#' taken as draws from its own share, and the shares as draws from a beta
+#' distribution around the overall share. How alike rows of one species are
+#' (`rho`, 0 to 1) is learned from species with several rows, by averaging over
+#' a grid of values with equal prior weight. A species with one row therefore
+#' does not get a share of 0 or 1 unless rows of the same species always agree.
+#' @noRd
+.pigauto_species_share <- function(y, sp, n_species) {
+  ok <- !is.na(y)
+  n <- tabulate(sp[ok], n_species)
+  k <- tabulate(sp[ok & y > 0.5], n_species)
+  out <- rep(NA_real_, n_species)
+  seen <- n > 0L
+  if (!any(seen)) return(out)
+  n <- n[seen]; k <- k[seen]
+  overall <- mean(k / n)
+  if (overall <= 0 || overall >= 1) {
+    out[seen] <- overall
+    return(out)
+  }
+  rho <- seq(0.01, 0.99, by = 0.02)
+  size <- 1 / rho - 1
+  ll <- vapply(size, function(s) {
+    sum(lbeta(k + s * overall, n - k + s * (1 - overall)) -
+          lbeta(s * overall, s * (1 - overall)))
+  }, numeric(1))
+  w <- exp(ll - max(ll)); w <- w / sum(w)
+  out[seen] <- vapply(seq_along(n), function(i) {
+    sum(w * (k[i] + size * overall) / (n[i] + size))
+  }, numeric(1))
+  out
+}
+
 #' Aggregate a multi-obs X_scaled matrix to species-level with per-type semantics
 #'
 #' For multi-obs pigauto_data, the Level-C helpers need species-level input.
@@ -97,6 +132,16 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
     }
   }
 
+  # Shares pulled towards the overall share (see .pigauto_species_share()).
+  # Soft mode keeps the raw shares, as documented.
+  shrink <- !soft_aggregate &&
+    identical(getOption("pigauto.repeat_share", "majority"), "shrunk")
+  if (shrink) {
+    for (j in which(type_by_col == "binary")) {
+      X_species[, j] <- .pigauto_species_share(X[, j], obs_to_sp, n_species)
+    }
+  }
+
   # Re-enforce one-hot for categorical via argmax (or preserve proportions in soft mode)
   for (tm in trait_map) {
     if (tm$type != "categorical") next
@@ -104,6 +149,13 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
     if (soft_aggregate) {
       for (kc in k_cols) is_proportion_col[kc] <- TRUE
       next  # preserve proportions
+    }
+    if (shrink) {
+      sh <- vapply(k_cols, function(kc) {
+        .pigauto_species_share(X[, kc], obs_to_sp, n_species)
+      }, numeric(n_species))
+      X_species[, k_cols] <- sh / rowSums(sh)
+      next
     }
     for (s in seq_len(n_species)) {
       props <- X_species[s, k_cols]
@@ -258,8 +310,10 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
     src_col <- X[, col_idx]
 
     if (tp == "binary") {
-      if (!use_mat && !isTRUE(data$multi_obs) &&
-          !isTRUE(data$aggregated_rows)) {
+      if (!use_mat && (identical(getOption("pigauto.repeat_share", "majority"),
+                                 "shrunk") && !soft_aggregate ||
+                       !isTRUE(data$multi_obs) &&
+                         !isTRUE(data$aggregated_rows))) {
         sd_j <- sd_i_j_lookup(1L, j)
         class_map[, j] <- c(estep_liability_binary(0L, 0, sd_j)$mean,
                             estep_liability_binary(1L, 0, sd_j)$mean)
