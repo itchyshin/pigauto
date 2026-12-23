@@ -30,7 +30,7 @@ test_that("aggregate_to_species produces n_species rows with correct per-type se
   for (s in seq_len(6)) {
     obs_rows <- which(pd$obs_to_species == s)
     prop <- mean(pd$X_scaled[obs_rows, y_col], na.rm = TRUE)
-    expected <- if (is.nan(prop)) NA_real_ else as.numeric(prop >= 0.5)
+    expected <- if (is.nan(prop)) NA_real_ else if (prop == 0.5) 0.5 else as.numeric(prop > 0.5)
     expect_equal(agg$X_species[s, y_col], expected, tolerance = 1e-9)
   }
 
@@ -42,8 +42,9 @@ test_that("aggregate_to_species produces n_species rows with correct per-type se
     if (all(is.nan(props))) {
       expect_true(all(is.na(agg$X_species[s, cat_col_idx])))
     } else {
-      expected <- rep(0, length(cat_col_idx))
-      expected[which.max(props)] <- 1
+      # tied classes share the species equally
+      top <- props > max(props) - 1e-9
+      expected <- unname(top / sum(top))
       expect_equal(unname(agg$X_species[s, cat_col_idx]), expected, tolerance = 1e-9)
     }
   }
@@ -118,9 +119,9 @@ test_that("aggregate_to_species with soft_aggregate preserves proportions", {
 
   y_col <- which(colnames(pd$X_scaled) == "y")
 
-  # Hard: sp1 (0.75) -> 1, sp4 (0.5) -> 1 (>= threshold)
+  # Hard: sp1 (0.75) -> 1; sp4 is a tie and stays halfway
   expect_equal(agg_hard$X_species[1, y_col], 1, tolerance = 1e-9)
-  expect_equal(agg_hard$X_species[4, y_col], 1, tolerance = 1e-9)
+  expect_equal(agg_hard$X_species[4, y_col], 0.5, tolerance = 1e-9)
 
   # Soft: sp1 -> 0.75, sp4 -> 0.5 (proportions preserved)
   expect_equal(agg_soft$X_species[1, y_col], 0.75, tolerance = 1e-9)
@@ -141,7 +142,7 @@ test_that("build_liability_matrix with soft_aggregate uses soft E-step on propor
   df <- data.frame(
     species = rep(tree$tip.label, each = 4),
     x = rnorm(32),
-    y = factor(c("A","A","B","B",   # sp1: p=0.5 (max ambiguity)
+    y = factor(c("A","B","B","B",   # sp1: p=0.75
                  "B","B","B","B",   # sp2: p=1.0 (pure)
                  sample(c("A","B"), 24, replace = TRUE)),
                levels = c("A","B"))
@@ -152,15 +153,15 @@ test_that("build_liability_matrix with soft_aggregate uses soft E-step on propor
   out_soft <- build_liability_matrix(pd, splits = NULL, soft_aggregate = TRUE)
 
   y_col <- which(colnames(out_soft$X_liab) == "y")
-  # sp1: p=0.5 with N(0,1) prior => soft posterior mean near 0
-  expect_lt(abs(out_soft$X_liab[1, y_col]), 1e-6)
+  # sp1: p=0.75 with N(0,1) prior => halfway between 0 and the hard value
   # sp2: p=1.0 => same as hard (boundary case)
   hard_val <- estep_liability_binary(y = 1L, mu_prior = 0, sd_prior = 1)$mean
   expect_equal(out_soft$X_liab[2, y_col], hard_val, tolerance = 1e-6)
+  expect_equal(out_soft$X_liab[1, y_col], hard_val / 2, tolerance = 1e-6)
   # Hard mode: sp1 gets thresholded to 1, so estep_liability_binary(1)
   expect_equal(out_hard$X_liab[1, y_col], hard_val, tolerance = 1e-6)
   # Hard and soft differ on sp1
-  expect_gt(abs(out_hard$X_liab[1, y_col] - out_soft$X_liab[1, y_col]), 0.5)
+  expect_gt(abs(out_hard$X_liab[1, y_col] - out_soft$X_liab[1, y_col]), 0.3)
 })
 
 test_that("fit_baseline uses Level-C paths on multi-obs data", {
