@@ -328,6 +328,13 @@
 - `fit_baseline()` stops on a `model` other than `"BM"` or `"OU"`, and its help
   says that `"OU"` is still fitted as Brownian motion.
 
+- The documentation now gives the covariance estimate that the exact joint route uses, and the
+  conditions for `interval_method = "se"`. It corrects the statement that `evaluate()` reports
+  coverage for those intervals, updates the printed README example, and corrects advice on
+  finding results by name and on intervals for zero-inflated counts. The tutorial on repeated
+  measurements says when the intervals are too narrow for species without any measured row
+  (reported by Ayumi Mizuno, #379).
+
 # pigauto 0.12.0
 
 - Set `options(pigauto.device = "cpu")` to run optional GNN fitting and
