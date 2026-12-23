@@ -18,7 +18,7 @@ an ordinary mixed model. In short: use a mixed model when the gaps are in specie
 measured under other conditions, and combine it with pigauto for species you never
 measured. The [table near the end](#use-your-own-data) sorts out your case.
 
-*For tables with several rows per species. You need the development build, 0.12.0.9000
+*For tables with several rows per species. You need version 0.13.0 or later
 ([how to install it](getting-started.html#install-from-github)), and the `lme4`
 package. The code runs in about a minute. The neural network section is optional and
 needs one more download.*

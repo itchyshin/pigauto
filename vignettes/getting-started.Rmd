@@ -25,18 +25,18 @@ install.packages("pigauto")
 packageVersion("pigauto")
 ```
 
-### Development build from GitHub {#install-from-github}
+### Latest release from GitHub {#install-from-github}
 
 The [mixed-type tutorial](mixed-types.html), the
 [common problems page](common-pitfalls.html) and the
-[visualisation page](visualisation.html) also use features that so far exist
-only in the development build (0.12.0.9000 or later). Install it from GitHub if
+[visualisation page](visualisation.html) also use features that exist only
+in version 0.13.0 or later. Install it from GitHub if
 you plan to follow them, or if CRAN gives you a version older than 0.11.1. You
 need the build tools for your operating system (e.g., Rtools on Windows).
 
 ```r
 install.packages("pak")
-pak::pak("itchyshin/pigauto")
+pak::pak("itchyshin/pigauto@v0.13.0")
 packageVersion("pigauto")
 ```
 

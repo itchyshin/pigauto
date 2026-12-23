@@ -17,9 +17,8 @@ that, but your own measurements can. We hide values we know, let pigauto predict
 them, and compare the two. The comparison tells you how large the errors are, how
 often the intervals catch the truth, and whether to use the filled values at all.
 
-*For anyone who has [filled a first gap](getting-started.html). You need the
-development build (0.12.0.9000 or later;
-[how to install it](getting-started.html#install-from-github)) and the `knitr` package for the
+*For anyone who has [filled a first gap](getting-started.html). You need version 0.13.0 or later
+([how to install it](getting-started.html#install-from-github)) and the `knitr` package for the
 tables. The code on this page runs in about a minute, and the neural network stays off.*
 
 Three words keep the same meaning throughout. A **measured** value is in your

@@ -1,4 +1,4 @@
-# pigauto 0.12.0.9000
+# pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be
   shifted to one side, most of all when related species are not alike. pigauto took the average

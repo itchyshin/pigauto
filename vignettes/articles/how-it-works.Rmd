@@ -668,7 +668,7 @@ $$
 \bigl[g^{-1}\{s_0(z_i-q)+\bar{y}_0\},\ g^{-1}\{s_0(z_i+q)+\bar{y}_0\}\bigr].
 $$
 
-For binary and categorical traits, `calibrate_probabilities = TRUE` (from version 0.12.0.9000) also rescales
+For binary and categorical traits, `calibrate_probabilities = TRUE` (from version 0.13.0) also rescales
 the probabilities on the set-aside values. It is off by default and needs at least
 10 of them for a trait.
 

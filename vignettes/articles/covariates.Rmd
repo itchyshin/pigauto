@@ -18,7 +18,7 @@ numeric traits and the default settings, it does **not**. There
 are two ways to get such a variable used, and you can check on hidden values
 whether it helped.
 
-*For tables with one row per species. You need the development build, 0.12.0.9000
+*For tables with one row per species. You need version 0.13.0 or later
 ([how to install it](getting-started.html#install-from-github)). Everything runs in
 about a minute, with no extra download.*
 

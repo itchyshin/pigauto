@@ -67,7 +67,7 @@ simulate data like yours and check that you recover a slope you know.
 | GNN test with repeated measurements, October 2026 | 0.11.0 | One simulated continuous trait, 500 species, ten covariates | 500 per setting |
 | Amphibian heat tolerance, November 2026 | 0.11.2 | 2,661 measurements from 524 species | One split, three GNN seeds |
 
-Later versions changed some results. In particular, version 0.12.0.9000 corrected
+Later versions changed some results. In particular, version 0.13.0 corrected
 how zero-inflated counts (`zi_count`) are calibrated in fits with `gnn = TRUE` or
 `safety_floor = TRUE`. The `zi_count` rows in the campaign's full table were
 measured before that change. The [changelog](https://itchyshin.github.io/pigauto/news/index.html) lists the others.

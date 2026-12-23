@@ -32,7 +32,7 @@ and comes only with the preview builds. All the data on this page are simulated.
 
 ## You may not need the preview build {#classic-times}
 
-We ran the current development version of the regular package, with its default settings, on
+We ran the regular package (a version just before 0.13.0), with its default settings, on
 simulated tables with 30% of the values missing at random (two threads of a Linux server). Each
 time is one run of `impute()` from start to finish.
 
@@ -134,7 +134,7 @@ engines <- eval(formals(pigauto::impute)$engine)
 
 | Build | What it can do | `"sparse_joint"` | `"auto"` | How to install |
 |---|---|---|---|---|
-| Regular pigauto (CRAN, GitHub release 0.12.0, or the development build) | Classic only | `FALSE` | `FALSE` | [Getting started](getting-started.html) |
+| Regular pigauto (CRAN, GitHub releases 0.12.0 and 0.13.0) | Classic only | `FALSE` | `FALSE` | [Getting started](getting-started.html) |
 | Downloadable prerelease | Adds Sparse Joint when you ask for it | `TRUE` | `FALSE` | [Install the prerelease](#install-the-github-prerelease) |
 | Pinned source | Adds Sparse Joint, and can choose the engine for you | `TRUE` | `TRUE` | [Install the pinned source](#install-the-pinned-source) |
 
@@ -839,7 +839,7 @@ It is wise to note the time and memory on a smaller tree before scaling up.
   model that we then fitted. Real data are usually harder.
 - Its intervals should not be trusted for a clade without measurements, unless you have a reason to
   think that this clade varies as much as the rest.
-- The preview builds do not have the additions of the development version, such as
+- The preview builds do not have the additions of version 0.13.0, such as
   `trait_signal()`.
 - The Classic times are single runs on one computer.
 
