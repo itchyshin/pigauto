@@ -149,7 +149,8 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
     if (length(bin_idx) == 0L) next
 
     dec <- decode_binary_liability(mu_liab = jt$mu_liab[, bin_idx],
-                                    se_liab = jt$se_liab[, bin_idx])
+                                    se_liab = jt$se_liab[, bin_idx],
+                                    class_map = jt$class_map[, bin_idx])
     probs[, k] <- dec$p
     per_class_fits[[k]] <- list(
       jt           = jt,
