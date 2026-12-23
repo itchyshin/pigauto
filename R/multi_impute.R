@@ -1022,7 +1022,7 @@ multi_impute <- function(traits, tree, m = 100L,
       K        <- length(tm$levels)
       int_mu   <- as.integer(imp[[nm]][rows]) - 1
       o_lat    <- latent_centre(tm, rows) * tm$sd + tm$mean
-      use      <- !is.na(o_lat) & pmin(pmax(round(o_lat), 0), K - 1) == int_mu
+      use      <- !is.na(o_lat) & pmin(pmax(round_class(o_lat, tm), 0), K - 1) == int_mu
       use[is.na(use)] <- FALSE
       int_mu[use] <- o_lat[use]
       s_orig   <- s_latent * tm$sd   # ordinal is integer-scale, no transform

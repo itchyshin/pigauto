@@ -118,6 +118,17 @@ ordinal_class <- function(z, tm) {
        upper = as.integer(floor(x + 0.5 + tol)) + 1L)
 }
 
+# Nearest class (0-based) on the ordinal class scale. A value halfway between
+# two classes goes to the one nearer the trait mean. round() sends halves to the
+# even class, which is a different class when the levels are reversed.
+# @noRd
+round_class <- function(x, tm) {
+  out <- round(x)
+  half <- which(abs(x - floor(x) - 0.5) < 1e-6)
+  out[half] <- ifelse(x[half] > tm$mean, floor(x[half]), ceiling(x[half]))
+  out
+}
+
 # Posterior mean and variance of a Gaussian liability truncated by a
 # binary observation. Uses standard truncated-normal formulas.
 # y = 1 means liability > 0; y = 0 means liability <= 0.

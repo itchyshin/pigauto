@@ -81,3 +81,29 @@ test_that("level order does not matter when species means fall between classes",
     }
   }
 })
+
+test_that("values halfway between classes mirror when the levels are reversed", {
+  tm <- list(mean = 1.2)
+  back <- list(mean = 3 - 1.2)
+  x <- c(0.5, 1.5, 2.5, 0.2, 2.9, NA)
+  expect_identical(round_class(x, tm), c(1, 1, 2, 0, 3, NA))
+  expect_equal(3 - round_class(3 - x, back), round_class(x, tm))
+})
+
+test_that("level order does not matter beside a composition", {
+  d <- make_ordinal(rep(1 / 4, 4), n = 60L)
+  sp <- rep(d$tree$tip.label, each = 2L)
+  y <- pmin(4, rep(d$y, each = 2L) + rep(0:1, 60L))
+  y[seq(1, 120, by = 7)] <- NA
+  share <- withr::with_seed(1, stats::runif(120L, 0.2, 0.8))
+  fill <- function(reverse) {
+    df <- data.frame(species = sp, a = share, b = 1 - share,
+                     y = factor(if (reverse) 5 - y else y, levels = 1:4, ordered = TRUE))
+    out <- suppressWarnings(suppressMessages(
+      impute(df, d$tree, species_col = "species", gnn = FALSE, seed = 1L,
+             multi_proportion_groups = list(comp = c("a", "b")), verbose = FALSE)))
+    z <- as.integer(as.character(out$completed$y))
+    if (reverse) 5L - z else z
+  }
+  expect_identical(fill(FALSE), fill(TRUE))
+})
