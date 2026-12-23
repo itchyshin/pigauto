@@ -47,7 +47,8 @@ here.}
 \item{multi_obs_aggregation}{character. How to aggregate multiple
 observations per species before a joint baseline. \code{"hard"}
 (default) thresholds binary proportions at 0.5 and uses the most
-frequent categorical class. \code{"soft"} preserves species-level
+frequent categorical class; classes that tie within a species share
+the evidence equally. \code{"soft"} preserves species-level
 proportions and combines truncated-Gaussian liability expectations,
 so intermediate class frequencies retain fractional evidence. Only
 relevant to multi-observation binary/categorical joint baselines.}

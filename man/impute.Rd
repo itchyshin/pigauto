@@ -162,7 +162,8 @@ supports reproducibility, not a measure of predictive uncertainty.}
 \item{multi_obs_aggregation}{character. How to aggregate multiple
 observations per species before a joint baseline.  \code{"hard"}
 (default) thresholds binary proportions at 0.5 and uses argmax for
-categorical.  \code{"soft"} preserves species-level proportions and
+categorical; classes that tie within a species share the evidence
+equally.  \code{"soft"} preserves species-level proportions and
 dispatches a soft E-step so that intermediate class frequencies
 contribute fractional liability evidence.  Passed to
 \code{\link{fit_baseline}}.}
