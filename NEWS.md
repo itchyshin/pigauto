@@ -25,8 +25,8 @@
   longer uses a cache file made from another tree. `plot_comparison()` now treats small values
   as better for the three composition scores (#379).
 
-- `impute()` warns about factor levels that no row has, because they take part of the
-  probability of each filled class. The help page of `multi_impute()` says that runs with
+- `impute()` warns about levels of a categorical trait that no row has, because they take part
+  of the probability of each filled class. The help page of `multi_impute()` says that runs with
   neighbouring seeds share draws (#379).
 
 - Filled classes of an ordinal trait no longer depend on the order of its levels. pigauto used

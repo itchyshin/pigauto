@@ -68,6 +68,11 @@ test_that("cells without a prediction are not counted as scored", {
   part <- evaluate_imputation(pred, X, splits, trait_map = pd$trait_map)
   expect_identical(part$n, 6L)
   expect_equal(part$accuracy, 1)
+  # certain predictions are infinite log-odds and do count
+  pred[cells] <- ifelse(X[cells] > 0.5, Inf, -Inf)
+  sure <- evaluate_imputation(pred, X, splits, trait_map = pd$trait_map)
+  expect_identical(sure$n, 10L)
+  expect_equal(sure$accuracy, 1)
 })
 
 test_that("probabilities given as log-odds bring a warning", {
@@ -151,4 +156,13 @@ test_that("unused factor levels bring a warning", {
   expect_no_warning(sim379_pd(d))
   levels(d$diet) <- c("x", "y", "z", "none")
   expect_warning(sim379_pd(d), "none", fixed = TRUE)
+})
+
+test_that("real short branches keep their length", {
+  tree <- sim379$tree
+  tree$edge.length <- tree$edge.length / max(ape::vcv(tree)) * 1e-9
+  tree$edge.length[which(tree$edge[, 2] == 1L)] <- 1
+  Q <- build_henderson_S_inv(tree)$Q
+  expect_equal(as.numeric(Q[2, 2]),
+               1 / tree$edge.length[which(tree$edge[, 2] == 2L)])
 })
