@@ -346,7 +346,8 @@ details.
 - For ordinal traits, `se` can be exactly zero because one of the baseline methods does not calculate it.
   This zero does not mean certainty.
 - With one prediction run (`n_imputations = 1`), log and logit transformations are handled by the delta
-  method (an approximation). With several runs, `se` also includes the variation among runs.
+  method (an approximation). With several runs, `se` also includes the variation that the
+  neural network adds. Without the network (the default), the number of runs does not change `se` for numeric traits.
 
 </details>
 

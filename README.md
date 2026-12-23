@@ -75,12 +75,12 @@ check_pigauto(traits, tree)
 result <- impute(traits, tree, seed = 42)
 completed <- completed_data(result)
 completed[bird, "Mass"]
-#> [1] 293.5109
+#> [1] 293.5824
 
 # A 95% prediction interval for that value, in grams
 c(result$prediction$conformal_lower[bird, "Mass"],
   result$prediction$conformal_upper[bird, "Mass"])
-#> [1]   66.16447 1302.03795
+#> [1]   66.15932 1302.77395
 ```
 
 The numbers on this page came from the development version 0.12.0.9000 (23 December 2026).
@@ -101,9 +101,9 @@ measured values while it fits, and then predicts them:
 scores <- evaluate(result$fit) # one row per trait and score
 subset(scores, trait == "Mass" & method == "pigauto")
 #>    method trait       type                metric     value n_test
-#> 1 pigauto  Mass continuous                  rmse 0.2001430     40
-#> 2 pigauto  Mass continuous             pearson_r 0.9828871     40
-#> 3 pigauto  Mass continuous                   mae 0.1492084     40
+#> 1 pigauto  Mass continuous                  rmse 0.1998972     40
+#> 2 pigauto  Mass continuous             pearson_r 0.9829374     40
+#> 3 pigauto  Mass continuous                   mae 0.1492374     40
 #> 4 pigauto  Mass continuous conformal_coverage_95 1.0000000     40
 
 pigauto_report(result$fit)     # the scores and plots as an HTML report

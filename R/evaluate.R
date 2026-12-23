@@ -16,7 +16,7 @@
 #'   \item{ordinal}{RMSE on the z-scored latent scale, Spearman rho}
 #'   \item{proportion}{RMSE and MAE on the transformed latent scale, Pearson r}
 #'   \item{zi_count}{RMSE, MAE, and Pearson r on the original count scale,
-#'     comparing observed counts with predicted expected counts; zero-accuracy
+#'     comparing observed counts with filled counts; zero-accuracy
 #'     and Brier score are computed for the zero/nonzero gate}
 #'   \item{multi_proportion}{Aitchison distance in CLR space, z-scored CLR
 #'     RMSE, and decoded simplex MAE}

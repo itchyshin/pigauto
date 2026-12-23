@@ -32,7 +32,7 @@
 #'   \item{binary}{Accuracy, Brier score}
 #'   \item{categorical}{Accuracy}
 #'   \item{zi_count}{RMSE, MAE, and Pearson r on the original count scale,
-#'     comparing observed counts with predicted expected counts;
+#'     comparing observed counts with filled counts;
 #'     zero-accuracy and Brier score on the zero/nonzero gate}
 #'   \item{multi_proportion}{Aitchison distance in CLR space, RMSE on the
 #'     z-scored CLR latent scale, and MAE on the decoded simplex}
