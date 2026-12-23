@@ -98,34 +98,8 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
     stop("'data' is required. Pass the pigauto_data object used for fitting.")
   }
 
-  # Cells observed at fitting and outside the stored splits were training cells.
-  # Older fits have no X_scaled, so the supplied data shows what was observed.
-  observed <- which(!is.na(if (is.null(fit$X_scaled)) truth_latent else
-                             fit$X_scaled))
-  trained <- setdiff(observed, c(fit$splits$val_idx, fit$splits$test_idx))
-  # A class or composition fills several latent columns, which must all be
-  # held out: one column left in training gives the answer away.
-  test_cells <- splits$test_idx
-  n_rows <- nrow(truth_latent)
-  for (tm in fit$trait_map) {
-    if (!tm$type %in% c("categorical", "multi_proportion")) next
-    in_trait <- ((splits$test_idx - 1L) %/% n_rows + 1L) %in% tm$latent_cols
-    rows <- unique((splits$test_idx[in_trait] - 1L) %% n_rows + 1L)
-    test_cells <- c(test_cells,
-                    outer(rows, (tm$latent_cols - 1L) * n_rows, `+`))
-  }
-  if (any(test_cells %in% trained)) {
-    if (is.null(fit$X_scaled)) {
-      stop("This fit comes from an older version and does not record which ",
-           "cells it was trained on, so only the cells in fit$splits can be ",
-           "scored. Refit to score other cells.", call. = FALSE)
-    }
-    stop("'splits$test_idx' includes cells used to train this fit. ",
-         "Choose from the cells held out at fitting (see fit$splits). ",
-         "If you made the splits with make_missing_splits(), pass it ",
-         "'trait_map' and use the same splits for fitting.",
-         call. = FALSE)
-  }
+  .check_scored_data(fit, truth_latent)
+  .check_scored_cells(fit, splits, truth_latent)
 
   n <- nrow(truth_latent)
   p <- ncol(truth_latent)
@@ -186,6 +160,62 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
 
 
 # ---- Internal: evaluate test cells for a single method -----------------------
+
+# Stop if `truth` does not line up with the matrix the fit was made from. Cells
+# present in both must agree, which catches another column or row order and
+# another mean or SD. `truth` may hold values that the fit did not see.
+# @noRd
+.check_scored_data <- function(fit, truth) {
+  names_ok <- is.null(colnames(truth)) || is.null(fit$latent_names) ||
+    identical(colnames(truth), as.character(fit$latent_names))
+  same <- names_ok
+  if (!is.null(fit$X_scaled)) {
+    same <- names_ok && identical(dim(truth), dim(fit$X_scaled)) &&
+      isTRUE(all(abs(truth - fit$X_scaled) < 1e-6, na.rm = TRUE))
+  }
+  if (!same) {
+    stop("'data' does not match the data used for this fit: the traits, the ",
+         "rows or the scaling differ. Pass the pigauto_data object used for ",
+         "fitting, or leave 'data' out.", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+
+# Stop if `splits$test_idx` includes cells that were used to train the fit.
+# @noRd
+.check_scored_cells <- function(fit, splits, truth_latent) {
+  # Cells observed at fitting and outside the stored splits were training cells.
+  # Older fits have no X_scaled, so the supplied data shows what was observed.
+  observed <- which(!is.na(if (is.null(fit$X_scaled)) truth_latent else
+                             fit$X_scaled))
+  trained <- setdiff(observed, c(fit$splits$val_idx, fit$splits$test_idx))
+  # A class or composition fills several latent columns, which must all be
+  # held out: one column left in training gives the answer away.
+  test_cells <- splits$test_idx
+  n_rows <- nrow(truth_latent)
+  for (tm in fit$trait_map) {
+    if (!tm$type %in% c("categorical", "multi_proportion")) next
+    in_trait <- ((splits$test_idx - 1L) %/% n_rows + 1L) %in% tm$latent_cols
+    rows <- unique((splits$test_idx[in_trait] - 1L) %% n_rows + 1L)
+    test_cells <- c(test_cells,
+                    outer(rows, (tm$latent_cols - 1L) * n_rows, `+`))
+  }
+  if (any(test_cells %in% trained)) {
+    if (is.null(fit$X_scaled)) {
+      stop("This fit comes from an older version and does not record which ",
+           "cells it was trained on, so only the cells in fit$splits can be ",
+           "scored. Refit to score other cells.", call. = FALSE)
+    }
+    stop("'splits$test_idx' includes cells used to train this fit. ",
+         "Choose from the cells held out at fitting (see fit$splits). ",
+         "If you made the splits with make_missing_splits(), pass it ",
+         "'trait_map' and use the same splits for fitting.",
+         call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 
 eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
                             row_i, col_j, trait_map, n,

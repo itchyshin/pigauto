@@ -721,9 +721,12 @@ align_covariates_to_obs <- function(covariates,
   # rbind() turn the numbers into text such as "7" or "7.1".
   numbered <- !trivial_rn && (is.integer(attr(covariates, "row.names")) ||
     (all(grepl("^[0-9]+([.][0-9]+)*$", rn)) && !any(rn %in% target_sp)))
-  # Row names shared with `traits`, as when both come from one table.
-  shared <- !is.null(species_col) && !trivial_rn && !numbered &&
-    is.null(id_col) && !anyDuplicated(rn) && setequal(rn, input_names)
+  # Row names shared with `traits`, as when both come from one table. They
+  # count only if `traits` has names of its own, and species names come first.
+  shared <- !is.null(species_col) && !trivial_rn && is.null(id_col) &&
+    !identical(input_names, as.character(seq_len(n_input))) &&
+    !any(rn %in% target_sp) &&
+    !anyDuplicated(rn) && setequal(rn, input_names)
   if (shared) {
     covariates <- covariates[match(input_names, rn), , drop = FALSE]
   }
@@ -836,6 +839,15 @@ detect_trait_types <- function(traits, overrides = NULL) {
     } else if (is.factor(x)) {
       nlev <- nlevels(x)
       types[nm] <- if (nlev == 2) "binary" else "categorical"
+      unused <- setdiff(levels(x), as.character(x))
+      if (nlev > 2 && length(unused) && !all(is.na(x))) {
+        warning("Trait '", nm, "' has levels that no row has: ",
+                paste(utils::head(unused, 5), collapse = ", "),
+                if (length(unused) > 5) ", ...",
+                ". They still take part of the probability. Remove them with ",
+                "droplevels() unless a missing value could be one of them.",
+                call. = FALSE)
+      }
     } else if (is.integer(x)) {
       # A count cannot be negative.  Without this guard a negative integer
       # column auto-detects as "count" and its log1p encoding produces NaN

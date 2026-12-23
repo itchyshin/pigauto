@@ -204,7 +204,16 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
   # Load from cache if available and dimensions match
   if (!is.null(cache_path) && file.exists(cache_path)) {
     cache <- readRDS(cache_path)
-    if (isTRUE(nrow(cache$adj) == n) && isTRUE(ncol(cache$coords) == k_eigen)) {
+    # A cache of another tree of the same size gives a wrong graph.
+    tips <- rownames(cache$D)
+    same_tree <- is.null(tips) ||
+      (setequal(tips, tree$tip.label) &&
+         isTRUE(all.equal(unname(cache$D),
+                          unname(ape::cophenetic.phylo(tree)[tips, tips]))))
+    if (!same_tree) {
+      message("Cache made from another tree -- recomputing.")
+    } else if (isTRUE(nrow(cache$adj) == n) &&
+               isTRUE(ncol(cache$coords) == k_eigen)) {
       # Older caches may not have $D; backfill so downstream code can rely
       # on its presence.
       if (is.null(cache$D)) {
@@ -218,7 +227,7 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
       }
       return(cache)
     }
-    message("Cache dimensions mismatch -- recomputing.")
+    if (same_tree) message("Cache dimensions mismatch -- recomputing.")
   }
 
   # Compute the cophenetic distance matrix exactly once and reuse it for

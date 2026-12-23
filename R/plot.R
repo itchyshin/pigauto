@@ -930,7 +930,8 @@ plot_comparison <- function(results, metric = NULL,
     stop("No data for metric '", metric, "'.")
   }
 
-  lower_is_better <- metric %in% c("rmse", "mae", "brier")
+  lower_is_better <- metric %in% c("rmse", "mae", "brier", "aitchison",
+                                   "rmse_clr", "simplex_mae")
 
   op <- par(mar = c(9, 9, 3, 2), cex.lab = 1.0)
   on.exit(par(op), add = TRUE)

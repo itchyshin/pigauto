@@ -75,7 +75,10 @@ z-scored CLR latent scale, and MAE on the decoded simplex}
 
 For binary and categorical traits the function accepts either a
 \code{pigauto_pred} object (preferred, gives access to probabilities) or
-raw matrices (latent scale).
+raw matrices (latent scale). In a raw matrix, give binary predictions and
+the zero/nonzero column of a \code{zi_count} trait as log-odds, for example
+\code{qlogis(p)}. The true values stay 0 and 1. Cells without a prediction
+are not scored and not counted in \code{n}.
 }
 \examples{
 \donttest{
