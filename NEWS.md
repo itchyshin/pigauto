@@ -6,7 +6,35 @@
   missing components as `NA` in `$completed`. No filled value was wrong: the cells were
   empty. The pooled composition is the mean of the decoded draws, as for categorical
   probabilities, so it is non-negative and each row sums to 1. Fits with
-  `n_imputations = 1`, other trait types, `multi_impute()` and its datasets are unchanged.
+  `n_imputations = 1`, other trait types and the datasets from `multi_impute()` are unchanged.
+
+- A larger test of pooled slopes (4,000 new datasets in each of six settings, with lambda
+  estimated in the regression) met our criteria in four settings, all with a lambda of 0.5. With a
+  lambda of 0.9 the slope was 1.2% too small with 300 species (failed, on bias only) and 0.3% too
+  small with 1,000 (too close to call). The settings had 300 to 1,000 species, two continuous
+  traits, 30% missing and simulated Brownian-type evolution; other data are untested, and at a
+  lambda of 1 pooled slopes remain slightly too small. Fixing lambda at 1 in the regression failed
+  even with no values missing, so estimate it. Pooling stays experimental and every safeguard is
+  unchanged. See the [results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december).
+
+- The website now explains why the regression failed with no values missing in
+  four of our eight tests of pooled slopes. The test assumed the strongest
+  phylogenetic signal (Pagel's lambda of 1) when it was 0.5. With lambda
+  estimated, coverage on the complete data was 93% to 96% in the three settings
+  we fitted again. The regression tutorial now recommends estimating
+  lambda.
+
+- With `gnn = TRUE`, the probabilities in `pred$probabilities` for binary and
+  zero-inflated count traits had no species names, and `pred$imputed_latent` had no
+  column names when the table had a group of proportions that sum to one. Both now carry
+  the same names as with `gnn = FALSE`. For tables with repeated rows per species the
+  probabilities of these two trait types are now named too (with the species names, as
+  for categorical traits). The values are unchanged.
+
+- If the network gives non-finite output on an Apple Metal device, the error message now
+  also suggests `options(pigauto.device = "cpu")`. Messages on other devices are unchanged.
+  We saw such output with torch 0.17.0 on an M1 Ultra, also for plain torch tensors, so
+  the cause is probably outside pigauto.
 
 - New `far_from_relatives()` lists the filled values of continuous traits with their
   distance to the nearest measured relatives, and marks those that are unusually far. The

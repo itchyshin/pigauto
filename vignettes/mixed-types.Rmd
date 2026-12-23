@@ -17,7 +17,7 @@ knitr::opts_chunk$set(
 How do you tell pigauto that a column is a diet, a clutch size or a yes/no trait?
 A trait table rarely holds one kind of measurement. Body mass is a number,
 clutch size is a count, diet is a category, and threat status has an order.
-pigauto fills all of them in one call, and in most tables the traits can help to
+pigauto fills all of them in one call (but [a filled mixed table is not ready for a regression](#use-the-filled-traits-in-a-later-analysis)). In most tables the traits can help to
 predict each other (compositions are [the exception](#compositions)).
 
 We first fill two gaps in a real bird table, then declare all eight trait types in
@@ -96,7 +96,7 @@ declare them.
 | Zero-inflated count | `trait_types = c(parasites = "zi_count")` | `integer` | Parasite load, mostly zeros |
 | Composition (multi-proportion) | `multi_proportion_groups = list(eaten = c("plants", "insects", "fish"))` | Several `numeric` columns that sum to 1 | Share of plants, insects and fish in the diet |
 
-We do not yet show valid scores for the final predictions of zero-inflated counts and compositions
+We cannot yet tell you how accurate the final predictions are for zero-inflated counts and compositions
 (see [the correction](validation-results.html#what-was-tested)), so check these two on values you
 hide yourself.
 
@@ -172,9 +172,9 @@ filled <- impute(gaps, tree, trait_types = types,
 completed <- completed_data(filled)
 ```
 
-The warning is mainly about the intervals. pigauto sets aside some measured values of
+When you run this, R warns that some traits have few validation cells. This matters mainly for the intervals. pigauto sets aside some measured values of
 each trait for its own checks (validation cells), and with fewer than 19 of them
-a 95% interval cannot reach its nominal level. For a real analysis you want more
+an interval cannot be expected to hold 95% of the true values. For a real analysis you want more
 species, or fewer gaps, than we have here.
 
 Here is each hidden value next to the value pigauto predicted.
@@ -264,7 +264,7 @@ alone. (Categories without an order can still use the numeric,
 yes/no and ordered traits.) When we added a composition to the bird table at the start of this page,
 the tinamou went from `r round(three_calls$mass[2])` g back to
 `r round(three_calls$mass[3])` g, because its wing length no longer
-counted. If you want your other traits to inform each other, fill the composition
+counted. The same happened in the example with all eight types above. If you want your other traits to inform each other, fill the composition
 in a separate call. Its own predictions stay the same.
 
 </blockquote>

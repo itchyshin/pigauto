@@ -30,11 +30,16 @@ In this tutorial we fill the same gaps with 50 plausible bird trees and look at 
 the filled values, and then a regression slope, change. All the data and trees come with
 pigauto.
 
+For all ten birds, the filled masses differed less across the trees than they
+differed from the measured mass, and the slope of wing length on body mass ran only from
+0.354 to 0.362 across the trees. Agreement among trees does not make a prediction right,
+and the spread across trees is not an uncertainty that you can pool.
+
 *For readers who have already [filled a first gap](getting-started.html) and have a set of
 trees. Works with pigauto 0.11.1 or later (see the warning below) and needs the package
 `nlme`. The main example takes about two minutes.*
 
-**If you use release 0.12.0 or earlier, always set `share_gnn = FALSE` in
+**If you use release 0.12.0 or earlier (`packageVersion("pigauto")` shows which you have), always set `share_gnn = FALSE` in
 `multi_impute_trees()`, the function we use on this page.** In those versions the default
 could give predictions to the wrong species when the trees list their tips in different
 orders, as the bundled trees do. It happened even without the optional neural network. Version 0.12.0.9000 matches species by name.
@@ -90,7 +95,7 @@ df$Mass[target_rows] <- NA_real_
 ### Predict them on every tree
 
 Filling on every tree gives one completed table per tree (to try it quickly, use
-`trees300[1:5]`).
+`trees300[1:5]`). Expect many warnings, which we explain after the code.
 
 ```{r canonical-predict, eval = FALSE}
 mi <- multi_impute_trees(
@@ -212,8 +217,8 @@ ggplot(ticks, aes(percent, bird)) +
 
 ## Step 2: refit your analysis on the same tree
 
-Now we come to what you probably care about, that is, whether the slope of wing length on
-body mass depends on the tree. For each completed table, we pick the tree that filled it and use
+Now we come to what you probably care about, that is, whether the slope of log wing length on
+log body mass depends on the tree. For each completed table, we pick the tree that filled it and use
 that tree in the regression.
 
 ```{r refit-same-tree, eval = FALSE}
@@ -238,8 +243,8 @@ the branches) predicts. The 0.9 is only the starting value.
 
 The slopes ran from **0.354 to 0.362**, with a standard deviation of **0.002**. For
 comparison, the standard error of the slope on any one tree was 0.009 to 0.010 (add
-`print(summary(fit))` inside the function to see it). So our conclusion about scaling would
-be the same on any of these trees. Report such a result as a range (e.g., "the slope was
+`print(summary(fit))` inside the function to see it). So our conclusion about how wing length
+scales with mass would be the same on any of these trees. Report such a result as a range (e.g., "the slope was
 between 0.354 and 0.362 across 50 trees").
 
 The single values matter too, because one of them can go wrong. When we used pure Brownian motion
@@ -301,7 +306,7 @@ error, so add `dat <- dat[dat$species %in% same_tree$tip.label, ]` after the lin
 
 You can request a sample for your species with the
 [BirdTree subset tool](https://birdtree.org/subsets/), which asks for an email address, and
-then read the downloaded file with `read_tree()`. Alternatively, the `megatrees` package
+then read the downloaded file with pigauto's `read_tree()`. Alternatively, the `megatrees` package
 downloads a sample of 100 bird trees.
 
 ```{r birdtree-download, eval = FALSE}
@@ -323,7 +328,7 @@ So far we have made one table per tree. `m_per_tree` asks for more, and `draws_m
 they differ: `"mc_dropout"` (the default) or `"conformal"`. Both add random noise to the
 predictions, so they are useful only for looking at variation within a tree
 ([why not to pool](#what-you-can-and-cannot-pool)). Five tables from one tree are not five
-trees. We therefore group the tables by `mi$tree_index` before we summarise them. The
+trees. Group the tables by `mi$tree_index` before you summarise them. The
 [`multi_impute_trees()` reference](../reference/multi_impute_trees.html) describes both
 methods.
 

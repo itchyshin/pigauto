@@ -847,8 +847,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
             pred <- pred + out$fixed_effects
           }
           if (!isTRUE(as.logical(torch::torch_isfinite(pred)$all()$item()))) {
-            stop("GNN refinement produced non-finite output; refit with a lower learning rate (`lr`).",
-                 call. = FALSE)
+            stop_nonfinite_output(
+              device,
+              "GNN refinement produced non-finite output; refit with a lower learning rate (`lr`).")
           }
           last_pred <- pred
           # Drop the previous X_iter before binding the new one so that the
@@ -1268,6 +1269,9 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
 
     } else if (tm$type == "binary") {
       prob <- expit(latent_mat[, lc])
+      # Name explicitly: the network path returns a latent matrix without
+      # dimnames, so the names cannot be left to arrive from `latent_mat`.
+      names(prob) <- species_names
       probs[[nm]] <- prob
       pred_class <- ifelse(prob >= 0.5, tm$levels[2], tm$levels[1])
       imputed[[nm]] <- factor(pred_class, levels = tm$levels)
@@ -1296,6 +1300,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
       count_hat <- .clamp_high(count_hat, tm)
       ev <- p_nz * count_hat
       imputed[[nm]] <- as.integer(pmax(round(ev), 0L))
+      names(p_nz) <- species_names
       probs[[nm]] <- p_nz  # probability of non-zero
 
     } else if (tm$type == "multi_proportion") {
@@ -1696,7 +1701,7 @@ compute_latent_se <- function(latent_runs, trait_map, baseline_se,
 latent_names_from_map <- function(trait_map) {
   nms <- character(0)
   for (tm in trait_map) {
-    if (tm$type == "categorical") {
+    if (tm$type %in% c("categorical", "multi_proportion")) {
       nms <- c(nms, paste0(tm$name, "=", tm$levels))
     } else if (tm$type == "zi_count") {
       nms <- c(nms, paste0(tm$name, "_gate"), paste0(tm$name, "_mag"))

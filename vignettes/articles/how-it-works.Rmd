@@ -11,9 +11,8 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-You do not need this page to fill gaps. It is for the reader who asks what `impute()` does
-between the table you give it and the table it gives back. Part 1 runs each step by itself on
-the bundled birds. Part 2 gives the mathematics behind each step, with the main symbols
+You do not need this page to fill gaps. It shows what `impute()` does between the table you
+give it and the table it gives back. Part 1 runs each step by itself on the bundled birds. Part 2 gives the mathematics behind each step, with the main symbols
 in [one table](#symbols).
 
 *For anyone who wants to inspect, score or save a fit, or to check a method before citing
@@ -64,7 +63,7 @@ spl <- make_missing_splits(pd$X_scaled, missing_frac = 0.20,
                            seed = 1, trait_map = pd$trait_map)
 ```
 
-`impute()` does this for you. By default it hides a quarter of the measured values, half of
+`impute()` does this for you, and the 20% above is only our choice for this example. By default `impute()` hides a quarter of the measured values, half of
 them as validation cells and half as test cells.
 
 This hides scattered cells. If your real gaps are whole species, or a whole
@@ -147,8 +146,9 @@ We now fit the whole model with the same splits.
 fit <- fit_pigauto(pd, tree300, splits = spl, verbose = FALSE, seed = 1)
 ```
 
-We have silenced one warning. It says that some traits have few validation cells, so a 95%
-interval cannot reach its nominal level for them (you need at least 19).
+We have silenced one warning. It says that some traits have fewer than 19 validation cells, which
+is too few to set the width of a 95% prediction interval (a range meant to hold the true value 95
+times in 100).
 
 This fit uses only the baseline. What if we also want the graph neural network (GNN)? We add
 `gnn = TRUE`. The network then makes a second full prediction for every cell, and pigauto uses the validation

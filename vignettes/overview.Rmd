@@ -20,8 +20,8 @@ birds, and then help you choose a version to install and a page to read next.
 a few seconds to run.*
 
 pigauto fills gaps with **predictions**. Its prediction intervals were tested mainly in
-simulations, and no regression pooled over filled tables has yet met our criteria
-([what we tested](validation-results.html)). So treat a filled value as a good guess with an error,
+simulations. A regression pooled over filled tables met our criteria in some simulated settings
+and not in others ([what we tested](validation-results.html)). So treat a filled value as a good guess with an error,
 and check that error on your own data.
 
 ## What goes in and what comes out
@@ -285,9 +285,14 @@ predictors know nothing about the relationship you want to estimate, and the slo
 shrink towards zero.
 
 In pigauto this route is experimental. With the tree, it takes continuous traits only, and one
-row per species. Our main test had eight settings (half with gaps in the predictor and half with
-gaps in both, so none with gaps in the response alone). Five failed our criteria and three were
-too imprecise to judge. Before you start, read
+row per species. In a large simulated test, pooled slopes met our criteria in four of six
+settings, failed in one and were too close to call in one
+([results](validation-results.html#pooled-slope-december)). All six had 300 to 1,000 species,
+two continuous traits, 30% missing and Brownian-type evolution. The regression estimated
+Pagel's lambda (how closely the traits follow the tree, from 0 to 1). The four settings that met
+our criteria had a lambda of 0.5. With a lambda of 0.9 the slope was slightly too small (by 1.2%
+with 300 species, which failed our limit, and by 0.3% with 1,000, which was too close to call).
+We have not tested other data. Before you start, read
 [which imputations can be pooled](multiple-imputation.html#choose-a-route). That page also
 covers `multi_impute_analysis()`, an experimental function that fills one continuous predictor
 without the tree.
@@ -346,7 +351,8 @@ Other jobs take longer:
 
 Other R packages also fill gaps, and one of them may suit you better. This table compares
 **features**, taken from the public documents of each package on 21 December 2026. We
-have not compared accuracy.
+have not compared accuracy, except for
+[one test of regression slopes against mice](validation-results.html#slopes-with-mice).
 
 ::: {.table-responsive}
 
@@ -354,7 +360,7 @@ have not compared accuracy.
 |:--|:--|:--|:--|:--|
 | Uses a tree | Yes, required | Yes, required | Yes, in every model | Not by default |
 | Trait types | Continuous, count, yes/no, ordered, categories, proportion, many zeros, composition | One column per trait; its help page names no special types | Continuous, count, yes/no, ordered, categories | Continuous, yes/no, ordered, categories; general methods for other columns |
-| Several rows per species | Yes, but one predicted value per species by default | Yes, and it models the variation within species | Yes, with a separate species effect | Rows are treated as independent by default |
+| Several rows per species | Yes, but one predicted value per species by default | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
 | Several filled tables to pool | Continuous traits only, experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
 | Where to get it | [pigauto on CRAN](https://cran.r-project.org/package=pigauto) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
 
@@ -372,7 +378,9 @@ What the others do better:
   ([its README](https://github.com/daniel1noble/BACE#readme)).
 - **mice** is the long-established choice for multiple imputation. It needs no tree and works
   with almost any regression, so start there if your rows are not species
-  ([its paper](https://doi.org/10.18637/jss.v045.i03)).
+  ([its paper](https://doi.org/10.18637/jss.v045.i03), [its website](https://amices.org/mice/)).
+  Its author's free book, [Flexible Imputation of Missing Data](https://stefvanbuuren.name/fimd/),
+  is a good introduction to multiple imputation, whichever package you use.
 
 pigauto fits best when you have a tree and a table of mixed traits, above all if some are
 proportions, compositions or counts with many zeros. (The maintainer of pigauto
