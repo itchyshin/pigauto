@@ -317,7 +317,13 @@ with many zeros (`zi_count`), it describes the size of the count given that it i
 ### The `se` column
 
 For numeric traits, `se` is the standard deviation that the baseline model gives to the cell. It leaves out other
-sources of error, so use the conformal interval as your prediction interval.
+sources of error, so the conformal interval is the default prediction interval.
+
+You can ask for intervals made from `se` with `impute(..., interval_method = "se")`: the filled value plus or minus
+1.96 standard errors, for continuous traits with one row per species. Their width differs from species to species. In
+the bundled bird data they covered more of the hidden values when whole groups were missing (92% against 69%), but
+they were still too narrow for species far from measured relatives (83%). The help page of `fit_pigauto()` gives the
+details.
 
 <details>
 <summary>Four cases where the se column needs care</summary>

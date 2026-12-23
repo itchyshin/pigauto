@@ -69,6 +69,8 @@
 #' These are stratum-specific intervals; the far-stratum score is not
 #' necessarily larger than the near-stratum score. See
 #' \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
+#' A fit made with \code{interval_method = "se"} instead gives eligible
+#' continuous traits the value plus or minus 1.96 baseline standard errors.
 #'
 #' **\code{zi_count} conformal intervals are conditional on non-zero.**
 #' \code{conformal_lower[, nm]} / \code{conformal_upper[, nm]} for a
@@ -200,6 +202,10 @@
 #'       scores are absent.}
 #'     \item{conformal_scores}{Named numeric vector of the scores stored in
 #'       the fitted model, or \code{NULL} when the fit has no scores.}
+#'     \item{interval_method}{Named character vector, one entry per trait:
+#'       \code{"conformal"} or \code{"se"} for the rule behind
+#'       \code{conformal_lower} and \code{conformal_upper}, \code{NA} for a
+#'       trait without an interval. \code{NULL} when there are no bounds.}
 #'     \item{imputed_datasets}{List of M stochastic prediction data.frames when
 #'       \code{n_imputations > 1}; \code{NULL} otherwise. Not supported for
 #'       downstream inference.}
@@ -1005,8 +1011,14 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   conformal_lower <- NULL
   conformal_upper <- NULL
   conformal_scores_out <- object$conformal_scores
+  se_traits <- if (is.null(baseline_override)) {
+    .se_interval_traits(object, trait_map)
+  } else {
+    character()
+  }
+  interval_method <- NULL
 
-  if (!is.null(conformal_scores_out) && has_trait_map) {
+  if ((!is.null(conformal_scores_out) || length(se_traits)) && has_trait_map) {
     n_traits <- length(trait_map)
     conformal_lower <- matrix(NA_real_, nrow = n, ncol = n_traits)
     conformal_upper <- matrix(NA_real_, nrow = n, ncol = n_traits)
@@ -1014,6 +1026,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     colnames(conformal_upper) <- vapply(trait_map, "[[", character(1), "name")
     rownames(conformal_lower) <- row_labels
     rownames(conformal_upper) <- row_labels
+    interval_method <- stats::setNames(rep(NA_character_, n_traits),
+                                       colnames(conformal_lower))
 
     # Mondrian (B2, 2026-08-16): each target cell's conformal score
     # depends on its phylogenetic locality relative to the SAME
@@ -1041,7 +1055,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
       if (!(tm$type %in%
             c("continuous", "count", "ordinal", "proportion", "zi_count"))) next
-      if (is.na(conformal_scores_out[nm])) next
+      use_se <- nm %in% se_traits
+      if (!use_se && (is.null(conformal_scores_out) ||
+                      is.na(conformal_scores_out[nm]))) next
+      interval_method[nm] <- if (use_se) "se" else "conformal"
 
       # zi_count is scored on the magnitude (log1p-z) column, not the
       # Bernoulli gate -- must match fit_helpers.R's compute_conformal_scores()
@@ -1052,7 +1069,11 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       # "split" / "bootstrap"; per-row near/far stratum score for
       # "mondrian" (rows whose locality can't be computed, e.g. no
       # observed species for this trait, keep the global fallback value).
-      q_vec <- if (!is.null(cell_scores) && !is.na(cell_scores$scores[1L, nm])) {
+      # interval_method = "se" uses the baseline SE of each cell instead. It
+      # reads the baseline SE itself: se_latent also holds between-draw spread.
+      q_vec <- if (use_se) {
+        1.96 * effective_baseline$se[, score_col]
+      } else if (!is.null(cell_scores) && !is.na(cell_scores$scores[1L, nm])) {
         cell_scores$scores[, nm]
       } else {
         rep(conformal_scores_out[nm], n)
@@ -1134,6 +1155,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       conformal_lower  = conformal_lower,
       conformal_upper  = conformal_upper,
       conformal_scores = conformal_scores_out,
+      interval_method  = interval_method,
       calibrated_gates = calibrated_gates,
       trait_map        = trait_map,
       species_names    = object$species_names,
@@ -1150,6 +1172,24 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     ),
     class = "pigauto_pred"
   )
+}
+
+
+# ---- Internal: traits whose interval is value +/- 1.96 SE -----------------------
+#
+# Continuous traits of a fit made with interval_method = "se", and only where
+# the prediction is the baseline itself: with any weight on the grand mean the
+# baseline SE no longer describes the prediction.
+
+.se_interval_traits <- function(object, trait_map) {
+  if (!identical(object$interval_method, "se")) return(character())
+  keep <- vapply(trait_map, function(tm) {
+    j <- tm$latent_cols[1L]
+    identical(tm$type, "continuous") &&
+      isTRUE(all.equal(unname(object$r_cal_bm[j]), 1)) &&
+      isTRUE(all.equal(unname(object$r_cal_mean[j]), 0))
+  }, logical(1L))
+  vapply(trait_map[keep], "[[", character(1L), "name")
 }
 
 
@@ -1801,7 +1841,14 @@ print.pigauto_pred <- function(x, ...) {
         paste(names(x$probabilities), collapse = ", "), "\n")
   }
   if (!is.null(x$conformal_lower)) {
-    cat("  Conformal 95% intervals: yes\n")
+    se_traits <- names(which(x$interval_method == "se"))
+    if (length(se_traits) > 0L) {
+      cat("  95% intervals from value +/- 1.96 SE:",
+          paste(se_traits, collapse = ", "), "\n")
+    }
+    if (length(se_traits) == 0L || any(x$interval_method == "conformal", na.rm = TRUE)) {
+      cat("  Conformal 95% intervals: yes\n")
+    }
   }
   invisible(x)
 }

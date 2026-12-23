@@ -380,7 +380,8 @@ baseline settings, GNN-on did not lower imputation error and took
 for that study). These results do not establish performance on new data.}
 
 \item{...}{Additional arguments passed by \code{impute()} to \code{fit_pigauto()},
-such as \code{calibrate_probabilities = TRUE}; ignored by \code{print.pigauto_result()}.}
+such as \code{calibrate_probabilities = TRUE}, or \code{interval_method = "se"}
+for intervals made from the standard error; ignored by \code{print.pigauto_result()}.}
 
 \item{ordinal_levels}{named list giving the scientific order of ordinal
 levels, e.g. \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.

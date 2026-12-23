@@ -153,6 +153,10 @@ unsupported traits or unavailable scores; both are \code{NULL} when
 scores are absent.}
 \item{conformal_scores}{Named numeric vector of the scores stored in
 the fitted model, or \code{NULL} when the fit has no scores.}
+\item{interval_method}{Named character vector, one entry per trait:
+\code{"conformal"} or \code{"se"} for the rule behind
+\code{conformal_lower} and \code{conformal_upper}, \code{NA} for a
+trait without an interval. \code{NULL} when there are no bounds.}
 \item{imputed_datasets}{List of M stochastic prediction data.frames when
 \code{n_imputations > 1}; \code{NULL} otherwise. Not supported for
 downstream inference.}
@@ -237,6 +241,8 @@ trait) picks the near- or far-stratum score stored on the fit.
 These are stratum-specific intervals; the far-stratum score is not
 necessarily larger than the near-stratum score. See
 \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
+A fit made with \code{interval_method = "se"} instead gives eligible
+continuous traits the value plus or minus 1.96 baseline standard errors.
 
 \strong{\code{zi_count} conformal intervals are conditional on non-zero.}
 \code{conformal_lower[, nm]} / \code{conformal_upper[, nm]} for a
