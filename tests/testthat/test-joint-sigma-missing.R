@@ -74,17 +74,17 @@ test_that("without shrinkage the sparse EM gives the ML covariance", {
 
 test_that("the exact route uses the lightly shrunk covariance of its own model", {
   skip_if_not_installed("Matrix")
-  for (lambda in c(1, 0.5)) {
-    d <- sigma_missing_fixture(seed = 11)
+  for (K in 2:3) for (lambda in c(1, 0.5)) {
+    d <- sigma_missing_fixture(seed = 11, K = K)
     fit <- fit_mvn_bm_inhouse(d$L, tree = d$tree, lambda = lambda,
                               predict_method = "exact")
     expect_identical(fit$predict_method_used, "exact")
     expect_true(fit$converged)
     S <- fit$pars$phylocov
     R <- lambda_cor(d, lambda)
-    expect_equal(unname(S), dense_m_step(centred(d, lambda), S, R, nu = 5,
+    expect_equal(unname(S), dense_m_step(centred(d, lambda), S, R, nu = K + 2,
                                          prior_var = reml_var(d$L, R)),
-                 tolerance = 1e-3, info = paste("lambda", lambda))
+                 tolerance = 1e-3, info = paste("K", K, "lambda", lambda))
   }
 })
 
