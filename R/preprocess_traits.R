@@ -721,9 +721,12 @@ align_covariates_to_obs <- function(covariates,
   # rbind() turn the numbers into text such as "7" or "7.1".
   numbered <- !trivial_rn && (is.integer(attr(covariates, "row.names")) ||
     (all(grepl("^[0-9]+([.][0-9]+)*$", rn)) && !any(rn %in% target_sp)))
-  # Row names shared with `traits`, as when both come from one table.
-  shared <- !is.null(species_col) && !trivial_rn && !numbered &&
-    is.null(id_col) && !anyDuplicated(rn) && setequal(rn, input_names)
+  # Row names shared with `traits`, as when both come from one table. They
+  # count only if `traits` has names of its own, and species names come first.
+  shared <- !is.null(species_col) && !trivial_rn && is.null(id_col) &&
+    !identical(input_names, as.character(seq_len(n_input))) &&
+    !any(rn %in% target_sp) &&
+    !anyDuplicated(rn) && setequal(rn, input_names)
   if (shared) {
     covariates <- covariates[match(input_names, rn), , drop = FALSE]
   }
