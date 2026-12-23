@@ -74,6 +74,12 @@
 #' A fit made with \code{interval_method = "se"} instead gives eligible
 #' continuous traits the value plus or minus 1.96 baseline standard errors.
 #'
+#' \strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
+#' and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an
+#' upper limit at or above 0.999 as 1, so that the limits cover the measured
+#' values as they cover the stored ones. An interval lying wholly below 0.001
+#' (or above 0.999) is widened to that value. Predicted values do not change.
+#'
 #' **\code{zi_count} conformal intervals are conditional on non-zero.**
 #' \code{conformal_lower[, nm]} / \code{conformal_upper[, nm]} for a
 #' \code{zi_count} trait back-transform the magnitude latent (log1p-z of the
@@ -288,7 +294,7 @@
 #' <table>
 #' <thead><tr><th scope="col">Type</th><th scope="col">Single run</th><th scope="col">More than one draw</th></tr></thead>
 #' <tbody>
-#' <tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>Square root of transformed baseline variance plus the between-decoded-draw variance. Logged continuous, count, and proportion transformations use the first latent run as their anchor.</td></tr>
+#' <tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>The latent SD of the draws, back-transformed as for a single run at the mean latent prediction.</td></tr>
 #' <tr><td>binary</td><td><code>min(p, 1-p)</code></td><td>The same score using the probability averaged across draws.</td></tr>
 #' <tr><td>categorical</td><td><code>1 - max(p_k)</code></td><td>The same score using the class-probability vector averaged across draws.</td></tr>
 #' <tr><td>zi_count</td><td>A delta-method product summary for <code>P(nonzero) * E[count | nonzero]</code>, combining gate and magnitude terms.</td><td>Between-draw SD of decoded expected counts, without an additional baseline-variance term.</td></tr>
@@ -299,9 +305,8 @@
 #' \describe{
 #'   \item{continuous/count/ordinal/proportion}{Single run: selected-baseline
 #'     latent uncertainty scaled/back-transformed to the original scale.
-#'     Multiple draws: square root of transformed baseline variance plus
-#'     between-decoded-draw variance; logged continuous, count, and proportion
-#'     transformations use the first latent run as their anchor.}
+#'     Multiple draws: the latent SD of the draws, back-transformed as for a
+#'     single run at the mean latent prediction.}
 #'   \item{binary}{\code{min(p, 1-p)}, using the mean probability across
 #'     draws when \code{n_imputations > 1}.}
 #'   \item{categorical}{\code{1 - max(p_k)}, using the mean class-probability
@@ -312,6 +317,14 @@
 #'   \item{multi_proportion}{\code{NA} for either setting.}
 #' }
 #' }
+#'
+#' With more than one draw, each source of uncertainty is counted once. The
+#' draws already carry the baseline noise, weighted by the baseline's blend
+#' weight, so \code{se_latent} is that share plus any extra spread from the
+#' network. Without a GNN it is the blend weight times the baseline SD for any
+#' number of draws, and zero if the baseline has no weight, which does not
+#' indicate certainty. As for a single run, clamping and PMM do not change
+#' these SEs.
 #'
 #' For a BM Gaussian baseline, the single-run continuous-family source is a
 #' model-dependent BM/joint conditional SD. It is not total final
@@ -691,6 +704,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   # ---- Inference (single or MC dropout) ------------------------------------
   latent_runs <- vector("list", n_imp)
+  noise_runs  <- vector("list", n_imp)
 
   if (!gnn_off) {
     # Re-seed the torch generator for stochastic prediction. fit_pigauto()
@@ -702,7 +716,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     # different user seeds still generate different imputations.
     if (n_imp > 1L) {
       if (!is.null(cfg$seed)) {
-        prediction_seed <- as.integer(cfg$seed) + 100000L
+        prediction_seed <- .offset_seed(cfg$seed, 100000L)
         torch::torch_manual_seed(prediction_seed)
       }
     }
@@ -783,7 +797,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }, add = TRUE)
     }
     if (n_imp > 1L && !is.null(cfg$seed)) {
-      set.seed(as.integer(cfg$seed) + 100000L)
+      set.seed(.offset_seed(cfg$seed, 100000L))
     }
 
     # Arm parity with the GNN-on path: `latent_runs[[m]]` stores the raw
@@ -805,7 +819,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         # Add independent Gaussian perturbations per latent cell, scaled by
         # baseline SD. Zero SD means no Gaussian perturbation for that cell.
         noise <- matrix(stats::rnorm(n * p), nrow = n, ncol = p)
-        MU_m  <- MU + noise * bse_mat
+        noise_runs[[m]] <- noise * bse_mat
+        MU_m  <- MU + noise_runs[[m]]
       }
       pred <- sweep(MU_m, 2, r_bm_vec, "*")
       pred <- sweep(pred, 2, mean_term, "+")
@@ -830,6 +845,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         noise     <- torch::torch_randn(c(n, p), dtype = torch::torch_float(),
                                        device = device)
         t_BM_draw <- t_MU + noise * t_BM_SE   # fixed BM draw for this m
+        noise_runs[[m]] <- as.matrix((noise * t_BM_SE)$cpu())
         X_iter    <- t_BM_draw$clone()          # GNN input starts from BM draw
         if (!is.null(t_observed_mask)) {
           X_iter <- torch::torch_where(t_observed_mask, t_observed_values, X_iter)
@@ -896,10 +912,19 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     rs_val <- as.numeric(out$rs$cpu()$squeeze())
   }
 
+  # Latent SD of each prediction: the baseline SD for one run, and from the
+  # draws themselves for several (they already carry the baseline noise).
+  latent_sd <- effective_baseline$se
+  if (multi_obs) latent_sd <- latent_sd[obs_to_sp, , drop = FALSE]
+  if (n_imp > 1L) {
+    latent_sd <- .draw_latent_se(latent_runs, noise_runs, latent_sd,
+                                 if (use_calibrated) r_bm_vec else 1 - rs_val)
+  }
+
   # ---- Legacy path: no trait_map (old pigauto_fit objects) -----------------
   if (!has_trait_map) {
     return(decode_continuous_legacy(latent_runs, object, rs_val,
-                                   return_se, n_imp, effective_baseline))
+                                   return_se, n_imp, list(se = latent_sd)))
   }
 
   # ---- Mixed-type decoding -------------------------------------------------
@@ -942,7 +967,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     decode_results <- apply_pmm_to_decoded(
       decode_results, trait_map, X_orig,
       K = pmm_K,
-      base_seed = object$model_config$seed
+      # multi_impute_trees() sets the offset, so that no two trees choose
+      # donors with the same random numbers.
+      base_seed = .offset_seed(object$model_config$seed,
+                               getOption("pigauto.pmm_seed_offset", 0L))
     )
   }
 
@@ -969,26 +997,20 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   se_latent_mat <- NULL
   se_note <- NULL
   if (return_se) {
-    # Expand species-level baseline SE to obs level if multi_obs
-    bse <- effective_baseline$se
-    if (multi_obs) {
-      bse <- bse[obs_to_sp, , drop = FALSE]
-      rownames(bse) <- NULL
-    }
     # Row names for output
     row_names <- if (multi_obs) object$obs_species else object$species_names
 
     if (n_imp > 1L) {
       se_mat <- compute_mc_se(decode_results, trait_map,
-                              bse, latent_runs[[1]],
+                              latent_sd, latent_pred,
                               row_names)
     } else {
       se_mat <- compute_single_se(latent_runs[[1]], probs, trait_map,
-                                  bse, row_names)
+                                  latent_sd, row_names)
     }
 
     se_latent_mat <- compute_latent_se(latent_runs, trait_map,
-                                       bse, row_names)
+                                       latent_sd, row_names)
     if (multi_obs && anyDuplicated(obs_to_sp) > 0L) {
       # Species-summary SE omits within-species variation and uncertainty in
       # estimated species means. It is not an observation-level predictive SD,
@@ -1113,8 +1135,18 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         pred_latent <- latent_pred[, lc[1]]
         pred_low  <- (pred_latent - q_vec) * tm$sd + tm$mean
         pred_high <- (pred_latent + q_vec) * tm$sd + tm$mean
-        conformal_lower[, nm] <- stats::plogis(pred_low)
-        conformal_upper[, nm] <- stats::plogis(pred_high)
+        low  <- stats::plogis(pred_low)
+        high <- stats::plogis(pred_high)
+        # Measured 0 and 1 are stored as 0.001 and 0.999, so an interval that
+        # reaches a stored limit cannot exclude the endpoint.
+        at0 <- which(low <= 0.001 + 1e-8)
+        at1 <- which(high >= 0.999 - 1e-8)
+        low[at0]  <- 0
+        high[at0] <- pmax(high[at0], 0.001 + 1e-8)
+        high[at1] <- 1
+        low[at1]  <- pmin(low[at1], 0.999 - 1e-8)
+        conformal_lower[, nm] <- low
+        conformal_upper[, nm] <- high
 
       } else if (tm$type == "zi_count") {
         # Conditional-on-nonzero interval: back-transform the magnitude
@@ -1220,40 +1252,16 @@ decode_continuous_legacy <- function(latent_runs, object, rs_val,
 
   se_out <- NULL
   if (return_se) {
-    if (n_imp > 1L) {
-      all_bt <- lapply(latent_runs, function(lr) {
-        bt <- sweep(lr, 2, sds, "*")
-        bt <- sweep(bt, 2, means, "+")
-        if (is_log) bt <- exp(bt)
-        bt
-      })
-      se_mc <- matrix(NA_real_, nrow(imputed), ncol(imputed),
-                      dimnames = dimnames(imputed))
-      for (j in seq_len(ncol(imputed))) {
-        vals <- sapply(all_bt, function(m) m[, j])
-        se_mc[, j] <- apply(vals, 1, stats::sd)
-      }
-      # Add baseline SE in quadrature
-      bm_se <- effective_baseline$se
-      se_bm_orig <- sweep(bm_se, 2, sds, "*")
-      if (is_log) {
-        pred_log <- sweep(pred_scaled, 2, sds, "*")
-        pred_log <- sweep(pred_log, 2, means, "+")
-        se_bm_orig <- exp(pred_log) * se_bm_orig
-      }
-      se_out <- sqrt(se_bm_orig^2 + se_mc^2)
-    } else {
-      bm_se   <- effective_baseline$se
-      se_orig <- sweep(bm_se, 2, sds, "*")
-      if (is_log) {
-        pred_log <- sweep(pred_scaled, 2, sds, "*")
-        pred_log <- sweep(pred_log, 2, means, "+")
-        se_orig  <- exp(pred_log) * se_orig  # delta method
-      }
-      rownames(se_orig) <- object$species_names
-      colnames(se_orig) <- object$trait_names
-      se_out <- se_orig
+    bm_se   <- effective_baseline$se
+    se_orig <- sweep(bm_se, 2, sds, "*")
+    if (is_log) {
+      pred_log <- sweep(pred_scaled, 2, sds, "*")
+      pred_log <- sweep(pred_log, 2, means, "+")
+      se_orig  <- exp(pred_log) * se_orig  # delta method
     }
+    rownames(se_orig) <- object$species_names
+    colnames(se_orig) <- object$trait_names
+    se_out <- se_orig
   }
 
   list(imputed = imputed, se = se_out)
@@ -1520,14 +1528,12 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
 }
 
 
-# ---- Internal: MC dropout SE computation ----------------------------------------
+# ---- Internal: multiple-draw SE computation -------------------------------------
 
-compute_mc_se <- function(decode_results, trait_map, baseline_se,
+compute_mc_se <- function(decode_results, trait_map, draw_se,
                           latent_mean, species_names) {
-  # Combines two sources of uncertainty:
-  # 1. Baseline (BM) SE -- phylogenetic imputation uncertainty
-  # 2. MC dropout between-imputation SD -- GNN correction uncertainty
-  # Combined in quadrature: SE_total = sqrt(SE_BM^2 + SE_MC^2)
+  # `draw_se` is the latent SD of the draws (.draw_latent_se), so numeric
+  # traits are back-transformed exactly as for a single run.
   M <- length(decode_results)
   n <- nrow(decode_results[[1]]$imputed)
   n_traits <- length(trait_map)
@@ -1536,41 +1542,17 @@ compute_mc_se <- function(decode_results, trait_map, baseline_se,
   colnames(se_mat) <- vapply(trait_map, "[[", character(1), "name")
   rownames(se_mat) <- species_names
 
+  numeric_map <- Filter(function(tm) {
+    tm$type %in% c("continuous", "count", "ordinal", "proportion")
+  }, trait_map)
+  one <- compute_single_se(latent_mean, list(), numeric_map, draw_se,
+                           species_names)
+  se_mat[, colnames(one)] <- one
+
   for (tm in trait_map) {
     nm <- tm$name
-    lc <- tm$latent_cols
 
-    if (tm$type %in% c("continuous", "count")) {
-      # MC dropout between-imputation SD in original scale
-      vals <- sapply(decode_results, function(dr) as.numeric(dr$imputed[[nm]]))
-      se_mc <- apply(vals, 1, stats::sd)
-
-      # Baseline SE in original scale
-      se_latent <- baseline_se[, lc[1]]
-      se_bm_orig <- se_latent * tm$sd
-      if (tm$type == "continuous" && isTRUE(tm$log_transform)) {
-        pred_log <- latent_mean[, lc[1]] * tm$sd + tm$mean
-        se_bm_orig <- exp(pred_log) * se_bm_orig
-      } else if (tm$type == "count") {
-        pred_log1p <- latent_mean[, lc[1]] * tm$sd + tm$mean
-        se_bm_orig <- exp(pred_log1p) * se_bm_orig
-      }
-
-      # Combine in quadrature
-      se_mat[, nm] <- sqrt(se_bm_orig^2 + se_mc^2)
-
-    } else if (tm$type == "ordinal") {
-      vals <- sapply(decode_results, function(dr) {
-        as.integer(dr$imputed[[nm]]) - 1L
-      })
-      se_mc <- apply(vals, 1, stats::sd)
-
-      se_latent <- baseline_se[, lc[1]]
-      se_bm_orig <- se_latent * tm$sd
-
-      se_mat[, nm] <- sqrt(se_bm_orig^2 + se_mc^2)
-
-    } else if (tm$type == "binary") {
+    if (tm$type == "binary") {
       # Uncertainty = min(p, 1-p) of the mean probability across MC runs.
       # Between-imputation SD of probabilities is also available but
       # min(p, 1-p) is more interpretable (probability of being wrong).
@@ -1583,18 +1565,6 @@ compute_mc_se <- function(decode_results, trait_map, baseline_se,
       prob_mats <- lapply(decode_results, function(dr) dr$probabilities[[nm]])
       avg_prob  <- Reduce("+", prob_mats) / M
       se_mat[, nm] <- 1 - apply(avg_prob, 1, max)
-
-    } else if (tm$type == "proportion") {
-      # Between-imputation SD on (0,1) scale + baseline SE via delta method
-      vals <- sapply(decode_results, function(dr) as.numeric(dr$imputed[[nm]]))
-      se_mc <- apply(vals, 1, stats::sd)
-      # Baseline SE on logit scale -> (0,1) via delta method: se * p * (1-p)
-      se_latent <- baseline_se[, lc[1]]
-      se_logit <- se_latent * tm$sd
-      pred_logit <- latent_mean[, lc[1]] * tm$sd + tm$mean
-      pred_p <- stats::plogis(pred_logit)
-      se_bm_orig <- se_logit * pred_p * (1 - pred_p)
-      se_mat[, nm] <- sqrt(se_bm_orig^2 + se_mc^2)
 
     } else if (tm$type == "zi_count") {
       # Between-imputation SD of expected values
@@ -1689,17 +1659,13 @@ compute_single_se <- function(latent_mat, probs, trait_map, baseline_se,
 # ---- Internal: latent-scale SE for coverage computation --------------------------
 #
 # Returns an n x p_latent matrix of SE in latent (z-score) scale.
-# For continuous/count/ordinal: baseline SE from BM.
+# `latent_se` is the baseline SD for one run and .draw_latent_se() for several.
 # For binary/categorical: NA (coverage is not computed for discrete types).
-# When multiple stochastic draws exist, combines baseline SE with between-draw
-# SD in latent scale via quadrature. This is predictive uncertainty accounting,
-# not Rubin pooling.
 
-compute_latent_se <- function(latent_runs, trait_map, baseline_se,
+compute_latent_se <- function(latent_runs, trait_map, latent_se,
                               species_names) {
   n <- nrow(latent_runs[[1]])
   p_latent <- ncol(latent_runs[[1]])
-  n_imp <- length(latent_runs)
 
   se_lat <- matrix(NA_real_, nrow = n, ncol = p_latent)
   rownames(se_lat) <- species_names
@@ -1709,32 +1675,32 @@ compute_latent_se <- function(latent_runs, trait_map, baseline_se,
 
     if (tm$type %in% c("continuous", "count", "ordinal", "proportion",
                        "multi_proportion")) {
-      for (j in lc) {
-        se_bm <- baseline_se[, j]
-
-        if (n_imp > 1L) {
-          vals <- sapply(latent_runs, function(lr) lr[, j])
-          se_mc <- apply(vals, 1, stats::sd)
-          se_lat[, j] <- sqrt(se_bm^2 + se_mc^2)
-        } else {
-          se_lat[, j] <- se_bm
-        }
-      }
+      for (j in lc) se_lat[, j] <- latent_se[, j]
     } else if (tm$type == "zi_count") {
       # Only magnitude column (col 2) gets latent SE
-      j <- lc[2]
-      se_bm <- baseline_se[, j]
-      if (n_imp > 1L) {
-        vals <- sapply(latent_runs, function(lr) lr[, j])
-        se_mc <- apply(vals, 1, stats::sd)
-        se_lat[, j] <- sqrt(se_bm^2 + se_mc^2)
-      } else {
-        se_lat[, j] <- se_bm
-      }
+      se_lat[, lc[2]] <- latent_se[, lc[2]]
     }
     # binary/categorical: leave as NA (coverage not applicable)
   }
   se_lat
+}
+
+
+# ---- Internal: latent SD from several draws --------------------------------------
+#
+# A draw is w * (mu + baseline noise) + network. Its spread already holds the
+# baseline share, so only the sampled variance of the noise is replaced by the
+# known one. Without a network this is w * baseline SD exactly, for any M.
+
+.draw_latent_se <- function(latent_runs, noise_runs, baseline_se, w) {
+  run_var <- function(runs) {
+    centre <- Reduce("+", runs) / length(runs)
+    Reduce("+", lapply(runs, function(x) (x - centre)^2)) / (length(runs) - 1L)
+  }
+  w <- rep_len(w, ncol(baseline_se))
+  v <- run_var(latent_runs) +
+    sweep(baseline_se^2 - run_var(noise_runs), 2L, w^2, "*")
+  sqrt(pmax(v, 0))
 }
 
 

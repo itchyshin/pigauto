@@ -246,6 +246,12 @@ necessarily larger than the near-stratum score. See
 A fit made with \code{interval_method = "se"} instead gives eligible
 continuous traits the value plus or minus 1.96 baseline standard errors.
 
+\strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
+and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an
+upper limit at or above 0.999 as 1, so that the limits cover the measured
+values as they cover the stored ones. An interval lying wholly below 0.001
+(or above 0.999) is widened to that value. Predicted values do not change.
+
 \strong{\code{zi_count} conformal intervals are conditional on non-zero.}
 \code{conformal_lower[, nm]} / \code{conformal_upper[, nm]} for a
 \code{zi_count} trait back-transform the magnitude latent (log1p-z of the
@@ -320,7 +326,7 @@ as prediction diagnostics subject to their calibration assumptions.
 <table>
 <thead><tr><th scope="col">Type</th><th scope="col">Single run</th><th scope="col">More than one draw</th></tr></thead>
 <tbody>
-<tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>Square root of transformed baseline variance plus the between-decoded-draw variance. Logged continuous, count, and proportion transformations use the first latent run as their anchor.</td></tr>
+<tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>The latent SD of the draws, back-transformed as for a single run at the mean latent prediction.</td></tr>
 <tr><td>binary</td><td><code>min(p, 1-p)</code></td><td>The same score using the probability averaged across draws.</td></tr>
 <tr><td>categorical</td><td><code>1 - max(p_k)</code></td><td>The same score using the class-probability vector averaged across draws.</td></tr>
 <tr><td>zi_count</td><td>A delta-method product summary for <code>P(nonzero) * E[count | nonzero]</code>, combining gate and magnitude terms.</td><td>Between-draw SD of decoded expected counts, without an additional baseline-variance term.</td></tr>
@@ -331,9 +337,8 @@ as prediction diagnostics subject to their calibration assumptions.
 \describe{
   \item{continuous/count/ordinal/proportion}{Single run: selected-baseline
     latent uncertainty scaled/back-transformed to the original scale.
-    Multiple draws: square root of transformed baseline variance plus
-    between-decoded-draw variance; logged continuous, count, and proportion
-    transformations use the first latent run as their anchor.}
+    Multiple draws: the latent SD of the draws, back-transformed as for a
+    single run at the mean latent prediction.}
   \item{binary}{\code{min(p, 1-p)}, using the mean probability across
     draws when \code{n_imputations > 1}.}
   \item{categorical}{\code{1 - max(p_k)}, using the mean class-probability
@@ -344,6 +349,14 @@ as prediction diagnostics subject to their calibration assumptions.
   \item{multi_proportion}{\code{NA} for either setting.}
 }
 }
+
+With more than one draw, each source of uncertainty is counted once. The
+draws already carry the baseline noise, weighted by the baseline's blend
+weight, so \code{se_latent} is that share plus any extra spread from the
+network. Without a GNN it is the blend weight times the baseline SD for any
+number of draws, and zero if the baseline has no weight, which does not
+indicate certainty. As for a single run, clamping and PMM do not change
+these SEs.
 
 For a BM Gaussian baseline, the single-run continuous-family source is a
 model-dependent BM/joint conditional SD. It is not total final

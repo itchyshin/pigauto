@@ -15,7 +15,9 @@ training data stored in the fit via \code{predict()}).}
 \item{splits}{splits object (default: \code{NULL}, uses
 \code{fit$splits}). Alternative indices must be a compatible subset of
 the cells held out when the fit was made; this argument does not refit
-for a new holdout design.}
+for a new holdout design. A test cell that was used for training is an
+error. Validation cells are accepted, but they were also used for
+calibration, so their scores are not independent of the fit.}
 }
 \value{
 A \code{data.frame} with columns: \code{method}, \code{trait},

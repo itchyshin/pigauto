@@ -140,7 +140,7 @@ test_that("only continuous traits change in a mixed table", {
 test_that("outputs built from the bounds say which rule was used", {
   d <- make_interval_data()
   cv <- function(...) suppressWarnings(suppressMessages(cross_validate(
-    preprocess_traits(d$df, d$tree), d$tree, k = 2L, gnn = FALSE, seeds = 1L,
+    preprocess_traits(d$df, d$tree), d$tree, k = 3L, gnn = FALSE, seeds = 1L,
     verbose = FALSE, ...)))
   a <- cv(); b <- cv(interval_method = "se")
   expect_false("interval_method" %in% names(a$conformal_coverage))

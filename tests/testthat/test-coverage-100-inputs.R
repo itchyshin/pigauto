@@ -260,7 +260,7 @@ test_that("cross-validation folds and summaries preserve test units", {
   expect_error(cross_validate(list(), NULL), "pigauto_data")
   expect_error(cross_validate(structure(list(), class="pigauto_data"), NULL), "phylo")
   tree <- ape::read.tree(text="((a:1,b:1):1,c:2);")
-  expect_error(cross_validate(structure(list(), class="pigauto_data"), tree, k=1), ">= 2")
+  expect_error(cross_validate(structure(list(), class="pigauto_data"), tree, k=1), "k >= 3")
   expect_error(cross_validate(structure(list(), class="pigauto_data"), tree, k=2, holdout="species"), "k >= 3")
   expect_error(cross_validate(structure(list(), class="pigauto_data"), tree, seeds=NA), "finite numeric")
 })
@@ -680,7 +680,7 @@ test_that("zero requested CV repetitions returns a typed empty summary", {
   tree <- ape::read.tree(text = "((a:1,b:1):1,(c:1,d:1):1);")
   d <- data.frame(x = c(1, 2, 4, 3), row.names = tree$tip.label)
   pd <- preprocess_traits(d, tree, log_transform = FALSE)
-  cv <- cross_validate(pd, tree, k = 2L, seeds = numeric(), verbose = FALSE,
+  cv <- cross_validate(pd, tree, k = 3L, seeds = numeric(), verbose = FALSE,
                        gnn = FALSE, k_eigen = 2L)
   expect_s3_class(cv, "pigauto_cv")
   expect_equal(nrow(cv$results), 0L)

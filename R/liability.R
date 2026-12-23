@@ -31,7 +31,7 @@ liability_info <- function(tm) {
   } else if (tp == "ordinal") {
     K <- length(tm$levels)
     list(n_liability = 1L, kind = "ordered_threshold",
-         thresholds = seq_len(K - 1L) - 0.5)
+         thresholds = tm$thresholds %||% (seq_len(K - 1L) - 0.5))
   } else if (tp == "categorical") {
     list(n_liability = tm$n_latent, kind = "argmax", thresholds = NULL)
   } else if (tp == "zi_count") {
@@ -104,6 +104,19 @@ estep_liability_ordinal_std <- function(a, b) {
   list(m = m, var_z = var_z)
 }
 
+
+# Class index (1..K) of z-scored ordinal values. A mean over several rows of a
+# species can lie halfway between two classes. Rounding would then favour one of
+# them, and the other one when the levels are reversed, so `lower` and `upper`
+# hold both classes. Otherwise they are equal.
+# @noRd
+ordinal_class <- function(z, tm) {
+  K <- length(tm$levels)
+  x <- pmin(pmax(z * tm$sd + tm$mean, 0), K - 1L)
+  tol <- 1e-6
+  list(lower = as.integer(ceiling(x - 0.5 - tol)) + 1L,
+       upper = as.integer(floor(x + 0.5 + tol)) + 1L)
+}
 
 # Posterior mean and variance of a Gaussian liability truncated by a
 # binary observation. Uses standard truncated-normal formulas.
@@ -213,16 +226,15 @@ estep_liability <- function(tm, observed, mu_prior, sd_prior) {
                            mu_prior = mu_prior, sd_prior = sd_prior)
   } else if (tp == "ordinal") {
     info <- liability_info(tm)
-    # `observed` is z-scored in X_scaled: preprocess_traits encoded it as
-    # (integer_class - 1 - mean) / sd. Un-z-score before recovering the
-    # class index. Clamp to 1..K to guard against rounding drift at the
-    # extremes (e.g. an observed value many SDs from the mean).
-    K <- length(tm$levels)
-    k <- as.integer(round(observed * tm$sd + tm$mean)) + 1L
-    k <- max(1L, min(K, k))
-    estep_liability_ordinal(k = k,
-                            thresholds = info$thresholds,
-                            mu_prior = mu_prior, sd_prior = sd_prior)
+    # `observed` is z-scored in X_scaled, so recover the class first. A species
+    # mean halfway between two classes takes the average of both.
+    k <- ordinal_class(observed, tm)
+    post <- lapply(unique(c(k$lower, k$upper)), estep_liability_ordinal,
+                   thresholds = info$thresholds,
+                   mu_prior = mu_prior, sd_prior = sd_prior)
+    m <- vapply(post, `[[`, numeric(1), "mean")
+    v <- vapply(post, `[[`, numeric(1), "var")
+    list(mean = mean(m), var = mean(v) + mean((m - mean(m))^2))
   } else if (tp == "categorical") {
     # observed is one-hot in the latent matrix; extract the class index
     k <- which(observed == 1)[1]

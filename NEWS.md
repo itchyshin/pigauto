@@ -1,5 +1,50 @@
 # pigauto 0.12.0.9000
 
+- Filled classes of an ordinal trait no longer depend on the order of its levels. pigauto used
+  fixed cut-points that gave the classes unequal starting probabilities, so writing the same
+  levels from high to low changed 28% of the filled classes in one example with the bundled
+  bird data. The cut-points now follow the class frequencies in the measured species, so
+  filled ordinal classes can differ from those of earlier versions.
+
+  In five simulated settings (200 data sets each) accuracy rose by 0.3 to 7.5 percentage
+  points. For the bundled bird trait `Migration` it fell from 78.4% to 77.7%, and the average
+  distance from the true class rose from 0.29 to 0.31 levels. With the levels reversed, the old
+  version had an accuracy of 70.7% and a distance of 0.34. A class that no measured species has
+  is never filled in (reported by Ayumi Mizuno, #379).
+
+- `impute()` with `species_col` and one row per species no longer pairs covariates with the
+  wrong species. A covariate table whose text row names match neither the species nor the row
+  names of `traits` (for example, spaces where the species names have underscores) now stops
+  with an error. Before, pigauto paired its rows with the traits
+  by position and gave no warning. In one example this raised the error of the filled values
+  from 0.23 to 4.70. A covariate table without names must now have exactly one row for each
+  row of `traits`. Before, extra rows were dropped silently, which could shift the rest.
+  `check_pigauto()` reports both problems as errors (reported by Ayumi Mizuno, #379).
+
+- `evaluate()` now stops if the test cells you supply include values that trained the model.
+  Before, it scored them without a warning, so the model looked more accurate than it is. The
+  default scores do not change. `cross_validate()` now needs at least three folds: with two
+  folds and single values hidden, no values were left for training (#379).
+
+- `preprocess_traits()` and `impute()` now stop, and name the trait, when a zero-inflated count
+  is negative, when two traits have the same name, or when a value is infinite. A 0/1 trait
+  declared as binary keeps its values when only one of the two classes was measured (#379).
+
+- Interval coverage from `cross_validate()` counts a count or ordinal value on the edge of its
+  interval as inside, and leaves out values without a usable interval (#379).
+
+- `predict()` with `n_imputations` above 1 no longer counts the uncertainty of the baseline
+  twice. The `se` values of continuous, count, ordinal and proportion traits are now smaller:
+  they were up to about 40% too large. Results with one draw do not change (#379).
+
+- `multi_impute_trees()` with a `seed` and `m_per_tree` above 1 no longer uses the same random
+  numbers for different trees. The same seed now gives different data sets from the second
+  tree on. The first tree, and `m_per_tree = 1`, give the same results as before (#379).
+
+- For a proportion, an interval that reaches 0.001 or 0.999 now extends to 0 or 1. pigauto
+  stores a measured 0 or 1 as these values, so the interval used to miss it by a tiny amount.
+  Filled values do not change (#379).
+
 - Estimates of lambda can now go up to 0.999. The limit was 0.99 for the lambda that traits
   share and for fits with covariates, and 0.995 for a trait's own lambda. When the true
   lambda was close to 1 and the tree had very short tip branches, the old limit made standard
