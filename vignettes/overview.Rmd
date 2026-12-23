@@ -224,8 +224,7 @@ groups of relatives were missing
 ([interval results](validation-results.html#prediction-interval-results)).
 
 The diet class has no interval. You get a probability for each class instead, here
-`r round(100 * max(diet_prob))`% for `r tolower(diet_hat)`, so the prediction was right without
-being certain. Two good predictions do not show that pigauto is accurate. For that you need many
+`r round(100 * max(diet_prob))`% for `r tolower(diet_hat)`, and the prediction was right. Two good predictions do not show that pigauto is accurate. For that you need many
 hidden values ([check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html)).
 
 <details>

@@ -58,6 +58,7 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
     data_single <- data
     data_single$X_scaled       <- agg$X_species
     data_single$multi_obs      <- FALSE
+    data_single$aggregated_rows <- TRUE  # see class_map in build_liability_matrix()
     data_single$n_obs          <- data$n_species
     data_single$obs_to_species <- NULL
     data_single$obs_species    <- NULL

@@ -67,6 +67,8 @@ lp_reference_binary <- function(tree, X_masked, col) {
 # ---- fixed_1 regression pin -----------------------------------------------
 
 test_that("[lambda-per-type] lambda_mode = 'fixed_1' is unchanged (numerical regression)", {
+  # Pins the decoding rule used before issue 379.
+  withr::local_options(pigauto.binary_decode = "probit")
   td  <- make_mixed_data_lpt()
   pd  <- preprocess_traits(td$df, td$tree)
   spl <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)

@@ -301,7 +301,8 @@ For binary and categorical traits, `result$prediction$se` is an uncertainty
 score and not a standard error. For a categorical trait it is one minus the
 largest probability, so zero means certain.
 
-If the probabilities look too even for your data, compare a fit with
+If the probabilities look too even for your data, which can happen with several rows per
+species, compare a fit with
 `calibrate_probabilities = TRUE` on hidden values. This option is new in version
 0.12.0.9000, is off by default, and needs at least 10 validation values for a
 trait.

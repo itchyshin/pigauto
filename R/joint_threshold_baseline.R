@@ -245,7 +245,9 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
   liab_thresholds <- vector("list", length(liab_cols))
   # Liability given to an observed 0 and to an observed 1, per binary column:
   # what decode_binary_liability() needs to undo the encoding. NA when every
-  # cell has its own prior (Phase 7).
+  # cell has its own prior (Phase 7), and with several rows per species: there
+  # the species' own class is taken as certain for its other rows, and only the
+  # old limits kept those probabilities from being far too extreme (#379).
   class_map <- matrix(NA_real_, 2L, length(liab_cols),
                       dimnames = list(c("m0", "m1"), colnames(X_liab)))
 
@@ -256,7 +258,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
     src_col <- X[, col_idx]
 
     if (tp == "binary") {
-      if (!use_mat) {
+      if (!use_mat && !isTRUE(data$multi_obs) &&
+          !isTRUE(data$aggregated_rows)) {
         sd_j <- sd_i_j_lookup(1L, j)
         class_map[, j] <- c(estep_liability_binary(0L, 0, sd_j)$mean,
                             estep_liability_binary(1L, 0, sd_j)$mean)
@@ -529,15 +532,15 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
 #' between them (roughly) and se_liab only pulls the result further to 0.5.
 #' The encoded column is a linear copy of the 0/1 data, so
 #' (mu_liab - m0) / (m1 - m0) is the fit's best linear prediction of the 0/1
-#' value itself. The internal option `pigauto.binary_decode = "indicator"`
-#' returns that. It is off by default: turning it on changes default output.
-#' Do not combine it with `calibrate_probabilities = TRUE`, which made it worse
-#' in the issue 379 comparison.
+#' value itself. That is what `"indicator"`, the default, returns when
+#' `class_map` is known. `options(pigauto.binary_decode = "probit")` gives the
+#' earlier rule. `"indicator"` gains nothing from `calibrate_probabilities = TRUE`, which made it a
+#' little worse in the issue 379 comparison.
 #'
 #' @param mu_liab numeric (possibly vectorised) posterior mean on liability scale.
 #' @param se_liab numeric (same length) posterior SD on liability scale.
 #' @param class_map named vector (m0, m1) from `build_liability_matrix()`.
-#' @param method `"probit"` (default) or `"indicator"`.
+#' @param method `"indicator"` (default) or `"probit"`.
 #' @return list(p, mu_logit) each the same length as the inputs.
 #' @keywords internal
 #' @noRd

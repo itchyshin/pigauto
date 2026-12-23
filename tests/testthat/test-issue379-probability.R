@@ -1,7 +1,7 @@
 # Issue 379: probabilities of binary traits and of the zi_count gate were held
-# near 0.21 to 0.79 and centred at 0.5. The internal option
-# pigauto.binary_decode = "indicator" reads them from the same fit without that
-# limit; calibrate_probabilities = TRUE now also reaches the zi_count gate.
+# near 0.21 to 0.79 and centred at 0.5. With one row per species they are now
+# read from the same fit without that limit;
+# options(pigauto.binary_decode = "probit") is the earlier rule.
 
 p379_fit <- function(d, tree, ...) {
   suppressMessages(suppressWarnings(
@@ -42,11 +42,11 @@ test_that("indicator decoding undoes the encoding of a 0/1 column", {
                c(0.01, 0.99))
 })
 
-test_that("the default decoding is unchanged", {
+test_that("the earlier decoding is still available", {
   mu <- c(-0.8, 0, 0.5)
   se <- c(0, 0.3, 0.6)
   map <- c(m0 = -0.8, m1 = 0.8)
-  expect_identical(decode_binary_liability(mu, se, map)$p,
+  expect_identical(decode_binary_liability(mu, se, map, "probit")$p,
                    stats::pnorm(mu / sqrt(1 + se^2)))
   # Without the encoding there is nothing to undo.
   expect_identical(decode_binary_liability(mu, se, NULL, "indicator")$p,
@@ -56,9 +56,10 @@ test_that("the default decoding is unchanged", {
 test_that("a rare trait keeps its frequency beside an unrelated column", {
   r <- p379_rare()
   prob <- function() p379_fit(r$d, r$tree)$prediction$probabilities$y[r$hidden]
+  withr::local_options(pigauto.binary_decode = "probit")
   off <- prob()
   expect_gt(mean(off), 0.2)
-  withr::local_options(pigauto.binary_decode = "indicator")
+  withr::local_options(pigauto.binary_decode = NULL)
   on <- prob()
   expect_lt(abs(mean(on) - r$freq), 0.02)
   expect_identical(on >= 0.5, off >= 0.5)
@@ -67,8 +68,9 @@ test_that("a rare trait keeps its frequency beside an unrelated column", {
 test_that("a clade of zeros is filled with zeros", {
   z <- p379_zero_clade()
   run <- function() p379_fit(z$d, z$tree, trait_types = c(count = "zi_count"))
+  withr::local_options(pigauto.binary_decode = "probit")
   off <- run()
-  withr::local_options(pigauto.binary_decode = "indicator")
+  withr::local_options(pigauto.binary_decode = NULL)
   on <- run()
   expect_true(all(on$completed$count[z$zero] == 0L))
   expect_true(all(on$completed$count[z$other] > 30L))
@@ -84,10 +86,26 @@ test_that("class probabilities of a categorical trait leave the cap", {
   d <- data.frame(y = factor(y), row.names = tree$tip.label)
   d$y[hidden] <- NA
   prob <- function() p379_fit(d, tree)$prediction$probabilities$y[hidden, ]
+  withr::local_options(pigauto.binary_decode = "probit")
   off <- prob()
-  withr::local_options(pigauto.binary_decode = "indicator")
+  withr::local_options(pigauto.binary_decode = NULL)
   on <- prob()
   expect_lt(max(off), 0.6)
   expect_gt(stats::median(apply(on, 1, max)), 0.9)
   expect_equal(unname(rowSums(on)), rep(1, 30), tolerance = 1e-8)
+})
+
+test_that("several rows per species keep the earlier decoding", {
+  set.seed(5)
+  tree <- ape::rcoal(40)
+  sp <- rep(tree$tip.label, each = 3)
+  d <- data.frame(species = sp, x = stats::rnorm(120),
+                  y = factor(sample(c("n", "y"), 120, TRUE)),
+                  z = factor(sample(c("a", "b", "c"), 120, TRUE)))
+  d$y[sample(120, 30)] <- NA
+  d$z[sample(120, 30)] <- NA
+  prob <- function() p379_fit(d, tree, species_col = "species")$prediction$probabilities
+  new <- prob()
+  withr::local_options(pigauto.binary_decode = "probit")
+  expect_identical(new, prob())
 })
