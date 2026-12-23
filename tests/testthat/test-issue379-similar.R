@@ -112,3 +112,43 @@ test_that("smaller is better for the composition metrics", {
   }
   expect_identical(better, c(TRUE, TRUE, TRUE, FALSE))
 })
+
+test_that("a constant trait does not change the shared tree signal", {
+  fit <- function(d) suppressMessages(suppressWarnings(
+    impute(d, sim379$tree, gnn = FALSE, seed = 1L, log_transform = FALSE,
+           missing_frac = 0, verbose = FALSE)))
+  signal <- function(r) attr(r$fit$baseline$lambda_per_trait, "lambda_block")
+  d <- sim379$gaps[, c("a", "b")]
+  plain <- fit(d)
+  with_k <- fit(cbind(d, k = 5))
+  expect_equal(signal(with_k), signal(plain), tolerance = 1e-6)
+  # a third column changes the shrinkage of the covariances a little
+  expect_lt(max(abs(with_k$completed$a - plain$completed$a)),
+            0.1 * stats::sd(d$a, na.rm = TRUE))
+})
+
+test_that("zero-length branches act the same in any unit", {
+  tree <- sim379$tree
+  inner <- which(tree$edge[, 2] > 40)
+  tree$edge.length[inner[seq(1, length(inner), by = 3)]] <- 0
+  tree$edge.length <- tree$edge.length / max(ape::vcv(tree))
+  collapsed <- ape::di2multi(tree, tol = 1e-14)
+  d <- sim379$gaps[, c("a", "b")]
+  mu <- function(tr) {
+    pd <- suppressWarnings(preprocess_traits(d, tr, log_transform = FALSE))
+    out <- suppressWarnings(fit_baseline(pd, tr, predict_method = "exact"))
+    out$mu[sim379$tree$tip.label, ]
+  }
+  long <- tree
+  long$edge.length <- 100 * tree$edge.length
+  expect_equal(mu(tree), mu(collapsed), tolerance = 1e-4)
+  expect_equal(mu(long), mu(collapsed), tolerance = 1e-4)
+})
+
+test_that("unused factor levels bring a warning", {
+  d <- data.frame(a = sim379$full$a, diet = factor(rep(c("x", "y", "z", "x"), 10)),
+                  row.names = rownames(sim379$full))
+  expect_no_warning(sim379_pd(d))
+  levels(d$diet) <- c("x", "y", "z", "none")
+  expect_warning(sim379_pd(d), "none", fixed = TRUE)
+})

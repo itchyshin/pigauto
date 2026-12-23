@@ -839,6 +839,15 @@ detect_trait_types <- function(traits, overrides = NULL) {
     } else if (is.factor(x)) {
       nlev <- nlevels(x)
       types[nm] <- if (nlev == 2) "binary" else "categorical"
+      unused <- setdiff(levels(x), as.character(x))
+      if (nlev > 2 && length(unused) && !all(is.na(x))) {
+        warning("Trait '", nm, "' has levels that no row has: ",
+                paste(utils::head(unused, 5), collapse = ", "),
+                if (length(unused) > 5) ", ...",
+                ". They still take part of the probability. Remove them with ",
+                "droplevels() unless a missing value could be one of them.",
+                call. = FALSE)
+      }
     } else if (is.integer(x)) {
       # A count cannot be negative.  Without this guard a negative integer
       # column auto-detects as "count" and its log1p encoding produces NaN

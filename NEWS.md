@@ -1,5 +1,28 @@
 # pigauto 0.12.0.9000
 
+- A trait that is constant among the measured species no longer changes the filled values of
+  the other numeric traits. pigauto estimates one strength of the tree signal for all traits
+  together, and a constant trait pushed it to its upper limit. In one simulated example the
+  fills moved by up to 0.9 SD (#379).
+
+- Branches of length zero no longer make the results depend on the unit of the branch lengths.
+  Trees in small units, such as a total height of 1, changed very little. With a height of 100,
+  fills could move by up to 0.8 SD or use the simpler method (#379).
+
+- `evaluate()`, `summary()` and `pigauto_report()` now stop when `data` does not match the fit
+  (other traits, rows or scaling), and the report also stops when the test cells trained the
+  model. `evaluate_imputation()` no longer counts cells without a prediction, and warns when
+  yes/no predictions look like probabilities, because it reads log-odds (#379).
+
+- `make_missing_splits(mechanism = "MAR_phylo")` now stops when rows have no species names. With
+  several rows per species it made random gaps, not whole clades. `build_phylo_graph()` no
+  longer uses a cache file made from another tree. `plot_comparison()` now treats small values
+  as better for the three composition scores (#379).
+
+- `impute()` warns about factor levels that no row has, because they take part of the
+  probability of each filled class. The help page of `multi_impute()` says that runs with
+  neighbouring seeds share draws (#379).
+
 - Filled classes of an ordinal trait no longer depend on the order of its levels. pigauto used
   fixed cut-points that gave the classes unequal starting probabilities, so writing the same
   levels from high to low changed 28% of the filled classes in one example with the bundled
