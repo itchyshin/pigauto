@@ -332,6 +332,12 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
     # Match tip labels to rows of X (rownames of X if available)
     rn <- rownames(X)
     if (!is.null(rn)) {
+      if (!any(rn %in% tips)) {
+        stop("mechanism = \"MAR_phylo\" needs species names as the row names ",
+             "of the data, to find the members of a clade. With several rows ",
+             "per species the rows have no species names, so use another ",
+             "mechanism.", call. = FALSE)
+      }
       clade_rows <- which(rn %in% clade_tips)
     } else {
       # Assume rows are in tree$tip.label order

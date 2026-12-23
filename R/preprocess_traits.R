@@ -166,7 +166,10 @@
 #'   One row per species: a \code{species_col} column in \code{covariates}
 #'   also works.
 #'   Unnamed covariates are assumed to share the input-row order of
-#'   \code{traits} and receive the same drop / reorder.  Matching
+#'   \code{traits} and receive the same drop / reorder.  They need exactly one
+#'   row for each row of \code{traits}, counted before species outside the
+#'   tree are dropped.  With \code{species_col} and one row per species, text
+#'   row names must be species names or the row names of \code{traits}.  Matching
 #'   \code{nrow} alone is not enough — unmatched species names are an error.
 #'   Every species in the tree needs a covariate row; if the tree has more
 #'   species, cut it first with \code{ape::keep.tip()}.
@@ -237,12 +240,20 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
                               ordinal_levels = NULL) {
   if (!is.data.frame(traits)) stop("'traits' must be a data.frame.")
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
+  if (anyDuplicated(names(traits))) {
+    stop("`traits` has more than one column named '",
+         names(traits)[anyDuplicated(names(traits))],
+         "'. Rename the columns so that each name is used once.",
+         call. = FALSE)
+  }
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
 
   # Keep input identity before dropping data-only species.  Internal rows are
   # later reordered to tree order, while build_completed() must always target
   # the user's original rows.  Synthetic tree-only rows receive NA below.
-  original_row_id <- seq_len(nrow(traits))
+  n_input <- nrow(traits)
+  input_names <- rownames(traits)
+  original_row_id <- seq_len(n_input)
 
   # Phylogenetic imputation needs >= 2 tips to define any signal.  A
   # 1-tip tree silently produces a 1-row pigauto_data that downstream
@@ -260,6 +271,13 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
         any(names(multi_proportion_groups) == "")) {
       stop("'multi_proportion_groups' must be a named list, e.g. ",
            "list(colour = c('black','blue','red')).", call. = FALSE)
+    }
+    group_names <- names(multi_proportion_groups)
+    if (anyDuplicated(group_names)) {
+      stop("`multi_proportion_groups` has more than one group named '",
+           group_names[anyDuplicated(group_names)],
+           "'. Rename the groups so that each name is used once.",
+           call. = FALSE)
     }
     all_group_cols <- unlist(multi_proportion_groups, use.names = FALSE)
     if (anyDuplicated(all_group_cols)) {
@@ -426,6 +444,21 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   types <- detect_trait_types(traits[, standalone_cols, drop = FALSE],
                               trait_types)
 
+  # Inf is not a missing value and cannot be encoded on any numeric scale.
+  numeric_traits <- names(types)[types %in% c("continuous", "count",
+                                              "proportion", "zi_count")]
+  value_cols <- c(as.list(stats::setNames(nm = numeric_traits)),
+                  multi_proportion_groups)
+  for (nm in names(value_cols)) {
+    infinite <- vapply(value_cols[[nm]],
+                       function(col) any(is.infinite(traits[[col]])),
+                       logical(1))
+    if (any(infinite)) {
+      stop("Trait '", nm, "' has infinite values. Replace them with NA or ",
+           "a finite number.", call. = FALSE)
+    }
+  }
+
   # ---- Determine which continuous traits to log-transform -------------------
   cont_names <- names(types)[types == "continuous"]
   if (!is.null(log_cols)) {
@@ -507,7 +540,9 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
       obs_species      = if (multi_obs) obs_species else species_names,
       multi_obs        = multi_obs,
       species_col      = species_col,
-      input_row_order  = input_row_order
+      input_row_order  = input_row_order,
+      n_input          = n_input,
+      input_names      = input_names
     )
 
     if (nrow(covariates) != n_obs) {
@@ -635,13 +670,16 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
 # ---- Internal: align covariates to X_scaled / obs order ---------------------
 # Named single-obs covariates → match species_names (tree tip order).
 # Multi-obs + species_col → match obs_species, consuming rows per species.
-# Unnamed → same input_row_order permutation as traits.
+# Unnamed → same input_row_order permutation as traits, and one row for each
+# input row (n_input).
 align_covariates_to_obs <- function(covariates,
                                     species_names,
                                     obs_species,
                                     multi_obs,
                                     species_col,
-                                    input_row_order) {
+                                    input_row_order,
+                                    n_input,
+                                    input_names = NULL) {
   target_sp <- if (is.null(obs_species)) species_names else obs_species
   n_target  <- length(target_sp)
   n_cov     <- nrow(covariates)
@@ -664,17 +702,39 @@ align_covariates_to_obs <- function(covariates,
          paste(utils::head(missing, 8L), collapse = ", "),
          if (length(missing) > 8L) ", ..." else "",
          ". Matching nrow alone is not enough; names must identify ",
-         "the same species as aligned traits.",
+         "the same species as aligned traits. Check the spelling, for ",
+         "example \"_\" against \" \".",
+         if (is.null(id_col) && !trivial_rn) {
+           paste0(" The row names of `covariates` start with: ",
+                  paste(utils::head(rn, 3L), collapse = ", "),
+                  if (!is.null(species_col)) {
+                    paste0(". If they are not species and the rows are in ",
+                           "the order of `traits`, remove them with ",
+                           "rownames(covariates) <- NULL")
+                  }, ".")
+         },
          call. = FALSE)
   }
 
+  # With `species_col`, row numbers left over from subsetting say nothing about
+  # species; those tables follow row order below. as.matrix(), scale() and
+  # rbind() turn the numbers into text such as "7" or "7.1".
+  numbered <- !trivial_rn && (is.integer(attr(covariates, "row.names")) ||
+    (all(grepl("^[0-9]+([.][0-9]+)*$", rn)) && !any(rn %in% target_sp)))
+  # Row names shared with `traits`, as when both come from one table. They
+  # count only if `traits` has names of its own, and species names come first.
+  shared <- !is.null(species_col) && !trivial_rn && is.null(id_col) &&
+    !identical(input_names, as.character(seq_len(n_input))) &&
+    !any(rn %in% target_sp) &&
+    !anyDuplicated(rn) && setequal(rn, input_names)
+  if (shared) {
+    covariates <- covariates[match(input_names, rn), , drop = FALSE]
+  }
+
   if (!multi_obs && !trivial_rn && is.null(id_col)) {
-    # With `species_col`, the row names may be plain row numbers or labels
-    # that are not species; those tables follow row order below.
-    idx <- match(target_sp, rn)
-    by_row <- !is.null(species_col) &&
-      (is.integer(attr(covariates, "row.names")) || all(is.na(idx)))
+    by_row <- !is.null(species_col) && (numbered || shared)
     if (!by_row) {
+      idx <- match(target_sp, rn)
       if (anyNA(idx)) stop_unmatched(target_sp[is.na(idx)], "species")
       return(covariates[idx, , drop = FALSE])
     }
@@ -696,10 +756,16 @@ align_covariates_to_obs <- function(covariates,
     return(cov_data[idx, , drop = FALSE])
   }
 
-  if (anyNA(input_row_order) || n_cov < max(input_row_order, na.rm = TRUE)) {
-    stop("`covariates` has ", n_cov, " rows but traits has ",
-         n_target, " rows after alignment. They must match ",
-         "(unnamed covariates follow the input-row order of `traits`).",
+  if (n_cov != n_input) {
+    stop("`covariates` has ", n_cov, " rows but `traits` has ", n_input,
+         " rows. Covariates matched by row order need one row for each row ",
+         "of `traits`.", call. = FALSE)
+  }
+  if (anyNA(input_row_order)) {
+    stop("`covariates` must name its species, because the tree has species ",
+         "without a row in `traits` and they need covariates too. Give ",
+         "`covariates` one named row for each species in the tree, or cut the ",
+         "tree to the species in `traits` with ape::keep.tip().",
          call. = FALSE)
   }
   covariates[input_row_order, , drop = FALSE]
@@ -790,6 +856,19 @@ detect_trait_types <- function(traits, overrides = NULL) {
     } else {
       stop("Cannot determine type for column '", nm, "' (class: ",
            paste(class(x), collapse = "/"), ").")
+    }
+  }
+
+  for (nm in names(types)[types == "categorical"]) {
+    x <- traits[[nm]]
+    unused <- setdiff(levels(x), as.character(x))
+    if (length(unused) && !all(is.na(x))) {
+      warning("Trait '", nm, "' has levels that no row has: ",
+              paste(utils::head(unused, 5), collapse = ", "),
+              if (length(unused) > 5) ", ...",
+              ". They still take part of the probability. Remove them with ",
+              "droplevels() unless a missing value could be one of them.",
+              call. = FALSE)
     }
   }
 
@@ -911,7 +990,8 @@ build_trait_map <- function(traits, types, log_set, center, scale,
 
     } else if (tp == "binary") {
       levs <- levels(traits[[nm]])
-      if (is.null(levs)) levs <- sort(unique(x))
+      # A numeric 0/1 column has both levels even if only one was observed.
+      if (is.null(levs)) levs <- if (is.numeric(x)) c(0, 1) else sort(unique(x))
       entry$n_latent      <- 1L
       entry$latent_cols   <- col_offset + 1L
       entry$levels        <- levs
@@ -959,6 +1039,12 @@ build_trait_map <- function(traits, types, log_set, center, scale,
 
     } else if (tp == "zi_count") {
       # Two latent columns: gate (binary 0/1) + magnitude (log1p-z of non-zeros)
+      if (any(x < 0)) {
+        stop("Trait '", nm, "' is typed \"zi_count\" but contains negative ",
+             "value(s) (min = ", min(x), "). Counts cannot be negative. ",
+             "Correct them, or set them to NA if they code missing data.",
+             call. = FALSE)
+      }
       nz <- x[x > 0]
       nz_log <- if (length(nz) > 0) log1p(as.numeric(nz)) else numeric(0)
       m_nz <- if (center && length(nz_log) > 0) mean(nz_log) else 0

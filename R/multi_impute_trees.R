@@ -192,12 +192,17 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' position in the supplied list. With `share_gnn = FALSE`, the separate fit
 #' for tree \eqn{t} receives
 #' `seed + t - 1`. With `share_gnn = TRUE`, the reference-tree fit receives
-#' `seed`, and each tree's baseline refit receives `seed + t`. Stochastic
-#' predictions reuse the stored seed from the reference fit; deterministic
-#' single-pass predictions do not set a new seed. If
-#' `draws_method = "conformal"`, the tree-specific completion sampling
-#' step receives `seed + t - 1`; each completion within a tree also receives
-#' its own seed offset. With `seed = NULL`, these steps use the current random-number stream.
+#' `seed`, and each tree's baseline refit receives `seed + t`.
+#'
+#' No two tree and draw combinations share random numbers. With
+#' `draws_method = "conformal"`, draw \eqn{k} of tree \eqn{t} uses
+#' `seed + (t - 1) * m_per_tree + k`. With `draws_method = "mc_dropout"` and
+#' `m_per_tree > 1`, each tree has its own random-number stream, set from the
+#' seed of its separate fit (`share_gnn = FALSE`) or from
+#' `seed + (t - 1) * m_per_tree` (`share_gnn = TRUE`). Single-pass
+#' predictions do not set a new seed. Use a seed well below
+#' `.Machine$integer.max`, because pigauto adds small numbers to it. With `seed = NULL`, these steps use the current
+#' random-number stream.
 #'
 #' @section Share-GNN (tree-sharing) mode:
 #'
@@ -443,13 +448,17 @@ run_per_tree <- function(traits, trees, m_per_tree,
   use_conformal <- identical(draws_method, "conformal")
 
   for (t in seq_len(T_trees)) {
-    t_seed <- if (is.null(seed)) NULL else as.integer(seed + t - 1L)
+    t_seed <- .offset_seed(seed, t - 1L)
 
     if (verbose) {
       cat(sprintf("  Tree %d/%d%s...", t, T_trees,
                   if (is.null(t_seed)) "" else paste0(" (seed=", t_seed, ")")))
       t_start <- proc.time()
     }
+
+    # The fit's seed already moves by t - 1; add the rest of (t - 1) * m.
+    withr::local_options(
+      pigauto.pmm_seed_offset = (t - 1L) * (m_per_tree - 1L))
 
     # Run full pipeline. draws_method = "conformal" fits a single
     # deterministic pass (n_imputations = 1) and draws the m_per_tree
@@ -488,7 +497,8 @@ run_per_tree <- function(traits, trees, m_per_tree,
       completed_list <- .conformal_draws(traits, pred, res$imputed_mask,
                                          res$fit$trait_map, m_per_tree,
                                          species_col = species_col,
-                                         seed = t_seed,
+                                         # draws use this + 1, ..., + m_per_tree
+                                         seed = .offset_seed(seed, (t - 1L) * m_per_tree),
                                          input_row_order = input_row_order)
     } else {
       # When n_imputations=1 predict() returns pred$imputed directly (not a
@@ -674,7 +684,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       predict_method = baseline_arg("predict_method", "auto"),
       joint_refine_iter = baseline_arg("joint_refine_iter", 0L),
       predict_route = predict_route_arg,
-      seed = if (is.null(seed)) NULL else as.integer(seed) + t
+      seed = .offset_seed(seed, t)
     ))
     # NULL only for baselines built before lambda_per_trait existed.
     lambda_per_trait_by_tree[[t]] <- baseline_t$lambda_per_trait
@@ -686,7 +696,12 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     # deterministic point prediction conditional on the fitted state;
     # multiple passes add baseline perturbations, with GNN dropout
     # contributing further variation when the GNN is enabled.
-    pred_t <- stats::predict(fit_ref, return_se = TRUE,
+    # predict() seeds its draws from the fit's seed, so give each tree its own.
+    fit_t <- fit_ref
+    if (!is.null(seed)) {
+      fit_t$model_config$seed <- .offset_seed(seed, (t - 1L) * m_per_tree)
+    }
+    pred_t <- stats::predict(fit_t, return_se = TRUE,
                               n_imputations = if (use_conformal) 1L else m_per_tree,
                               baseline_override = baseline_t)
 
@@ -704,7 +719,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       completed_list <- .conformal_draws(traits, pred_t, res_ref$imputed_mask,
                                          fit_ref$trait_map, m_per_tree,
                                          species_col = species_col,
-                                         seed = if (is.null(seed)) NULL else as.integer(seed) + t - 1L,
+                                         seed = .offset_seed(seed, (t - 1L) * m_per_tree),
                                          input_row_order = input_row_order)
     } else {
       completed_list <- lapply(seq_len(m_per_tree), function(k) {

@@ -65,7 +65,8 @@
 #' @param multi_obs_aggregation character. How to aggregate multiple
 #'   observations per species before a joint baseline. \code{"hard"}
 #'   (default) thresholds binary proportions at 0.5 and uses the most
-#'   frequent categorical class. \code{"soft"} preserves species-level
+#'   frequent categorical class; classes that tie within a species share
+#'   the evidence equally. \code{"soft"} preserves species-level
 #'   proportions and combines truncated-Gaussian liability expectations,
 #'   so intermediate class frequencies retain fractional evidence. Only
 #'   relevant to multi-observation binary/categorical joint baselines.
@@ -827,6 +828,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         }
       }
       if (is.null(tm_ord)) next
+      tm_ord$thresholds <- jt$liab_thresholds[[idx]]
       dec <- decode_ordinal_liability(mu_liab = jt$mu_liab[, idx],
                                         se_liab = jt$se_liab[, idx],
                                         tm = tm_ord)

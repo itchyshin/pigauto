@@ -450,11 +450,17 @@
   caches <- lapply(lambda_cols_idx, function(j) {
     build_pagel_nll_cache(L[, j], R, nugget = eps)
   })
-  lambda_block <- if (length(caches) == 0L) {
+  # A column without variation says nothing about lambda. Its likelihood is
+  # degenerate and would swamp the others in the sum below.
+  informative <- vapply(lambda_cols_idx, function(j) {
+    v <- L[!is.na(L[, j]), j]
+    length(v) >= 2L && diff(range(v)) > 1e-8
+  }, logical(1L))
+  lambda_block <- if (!any(informative)) {
     1.0
   } else {
     block_obj <- function(lam) {
-      sum(vapply(caches, function(cc) cc$nll(lam), numeric(1L)))
+      sum(vapply(caches[informative], function(cc) cc$nll(lam), numeric(1L)))
     }
     # tol is finer than optimize()'s default (about 1e-4) because estimates
     # near .lambda_max differ in the fourth decimal

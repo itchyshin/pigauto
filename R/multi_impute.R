@@ -184,6 +184,8 @@
 #' @param verbose logical. Print progress (default `TRUE`).
 #' @param seed optional integer. When supplied, makes fitting and imputation
 #'   draws reproducible; the default `NULL` uses the current RNG stream.
+#'   Draw `i` uses `seed + i`, so runs whose seeds are less than `m` apart
+#'   share draws. For independent repeats, use seeds at least `m` apart.
 #' @param gnn logical. Passed through to [impute()] / [fit_pigauto()]. When
 #'   `TRUE`, the usual GNN correction is trained. When `FALSE` (default),
 #'   no GNN is used (baseline-only fit; see [fit_pigauto()]). With
@@ -849,7 +851,7 @@ multi_impute <- function(traits, tree, m = 100L,
   lapply(seq_len(m), function(i) {
     imp_df <- .sample_conformal_draw(
       pred, imputed_mask, trait_map,
-      seed_i = if (is.null(seed)) NULL else as.integer(seed) + i,
+      seed_i = .offset_seed(seed, i),
       input_row_order = input_row_order,
       mondrian_scores = mondrian_scores
     )
@@ -857,6 +859,15 @@ multi_impute <- function(traits, tree, m = 100L,
                     input_row_order = input_row_order,
                     trait_map = trait_map)$completed
   })
+}
+
+
+# ---- Internal: seed + offset, wrapped to stay in R's integer range ----------
+.offset_seed <- function(seed, offset) {
+  if (is.null(seed)) return(NULL)
+  x <- as.double(as.integer(seed)) + offset
+  top <- .Machine$integer.max
+  as.integer(if (x > top) x - 2 * top - 1 else x)
 }
 
 
@@ -1013,7 +1024,7 @@ multi_impute <- function(traits, tree, m = 100L,
       K        <- length(tm$levels)
       int_mu   <- as.integer(imp[[nm]][rows]) - 1
       o_lat    <- latent_centre(tm, rows) * tm$sd + tm$mean
-      use      <- !is.na(o_lat) & pmin(pmax(round(o_lat), 0), K - 1) == int_mu
+      use      <- !is.na(o_lat) & pmin(pmax(round_class(o_lat, tm), 0), K - 1) == int_mu
       use[is.na(use)] <- FALSE
       int_mu[use] <- o_lat[use]
       s_orig   <- s_latent * tm$sd   # ordinal is integer-scale, no transform
