@@ -78,6 +78,12 @@ pigauto_report <- function(fit, data = NULL, splits = NULL,
   .check_report_splits(splits)
   .check_report_data_matches_fit(data, fit_obj)
   .check_report_splits_match_fit(splits, fit_obj, data)
+  if (!is.null(data)) {
+    .check_scored_data(fit_obj, data$X_scaled)
+    if (length(splits$test_idx) > 0L) {
+      .check_scored_cells(fit_obj, splits, data$X_scaled)
+    }
+  }
 
   trait_map <- fit_obj$trait_map
   if (is.null(trait_map)) stop("Report requires a trait_map (mixed-type fit).")

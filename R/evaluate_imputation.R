@@ -40,7 +40,10 @@
 #'
 #' For binary and categorical traits the function accepts either a
 #' \code{pigauto_pred} object (preferred, gives access to probabilities) or
-#' raw matrices (latent scale).
+#' raw matrices (latent scale). In a raw matrix, give binary predictions and
+#' the zero/nonzero column of a \code{zi_count} trait as log-odds, for example
+#' \code{qlogis(p)}. The true values stay 0 and 1. Cells without a prediction
+#' are not scored and not counted in \code{n}.
 #'
 #' @param pred predicted values: either a numeric matrix in latent scale
 #'   (same dimensions as \code{truth}), or a \code{"pigauto_pred"} object
@@ -109,6 +112,21 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   # ---- Legacy: no trait_map, all-continuous --------------------------------
   if (is.null(trait_map)) {
     return(evaluate_continuous_legacy(pred_mat, truth, splits, pred_se))
+  }
+
+  # Predictions for yes/no columns are log-odds. Several values that all lie
+  # between 0 and 1 are almost certainly probabilities or classes.
+  if (!inherits(pred, "pigauto_pred")) {
+    for (tm in trait_map) {
+      if (!tm$type %in% c("binary", "zi_count")) next
+      v <- pred_mat[, tm$latent_cols[1]]
+      v <- v[is.finite(v)]
+      if (length(v) >= 5L && all(v >= 0 & v <= 1)) {
+        warning("Predictions for '", tm$name, "' all lie between 0 and 1, but ",
+                "they are read as log-odds, so every one counts as a yes. ",
+                "Convert probabilities with qlogis().", call. = FALSE)
+      }
+    }
   }
 
   # ---- Mixed-type evaluation -----------------------------------------------
@@ -197,7 +215,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         if (length(ri) == 0L) next
 
         t_j <- truth[ri, lc[1]]
-        ok  <- is.finite(t_j)
+        ok  <- is.finite(t_j) & is.finite(pred_mat[ri, lc[1]])
         if (sum(ok) == 0L) next
 
         # Binary predictions: threshold at 0.5 after sigmoid
@@ -226,7 +244,8 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
 
         # Truth: one-hot in latent columns -> argmax
         truth_oh <- truth[ri, lc, drop = FALSE]
-        ok       <- complete.cases(truth_oh)
+        ok       <- complete.cases(truth_oh) &
+          complete.cases(pred_mat[ri, lc, drop = FALSE])
         if (sum(ok) == 0L) next
 
         truth_class <- apply(truth_oh[ok, , drop = FALSE], 1, which.max)
@@ -255,7 +274,8 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
 
         # Gate column truth (0/1)
         t_gate <- truth[ri, lc[1]]
-        ok_gate <- is.finite(t_gate)
+        ok_gate <- is.finite(t_gate) & is.finite(pred_mat[ri, lc[1]]) &
+          is.finite(pred_mat[ri, lc[2]])
         if (sum(ok_gate) == 0L) next
         n_ok <- sum(ok_gate)
 
@@ -321,7 +341,8 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         if (length(ri) == 0L) next
 
         truth_clr <- truth[ri, lc, drop = FALSE]
-        ok <- stats::complete.cases(truth_clr)
+        ok <- stats::complete.cases(truth_clr) &
+          stats::complete.cases(pred_mat[ri, lc, drop = FALSE])
         if (sum(ok) == 0L) next
         n_ok <- sum(ok)
         ri_ok <- ri[ok]
