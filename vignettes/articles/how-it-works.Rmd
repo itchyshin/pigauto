@@ -11,9 +11,8 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-You do not need this page to fill gaps. It is for the reader who asks what `impute()` does
-between the table you give it and the table it gives back. Part 1 runs each step by itself on
-the bundled birds. Part 2 gives the mathematics behind each step, with the main symbols
+You do not need this page to fill gaps. It shows what `impute()` does between the table you
+give it and the table it gives back. Part 1 runs each step by itself on the bundled birds. Part 2 gives the mathematics behind each step, with the main symbols
 in [one table](#symbols).
 
 *For anyone who wants to inspect, score or save a fit, or to check a method before citing
