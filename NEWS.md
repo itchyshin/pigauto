@@ -1,5 +1,13 @@
 # pigauto 0.12.0.9000
 
+- `predict()` with `n_imputations > 1` now returns compositions (`multi_proportion`
+  traits). Before, `pred$probabilities` had no entry for the composition and
+  `pred$imputed` had no component columns, so `impute(n_imputations > 1)` left the
+  missing components as `NA` in `$completed`. No filled value was wrong: the cells were
+  empty. The pooled composition is the mean of the decoded draws, as for categorical
+  probabilities, so it is non-negative and each row sums to 1. Fits with
+  `n_imputations = 1`, other trait types and the datasets from `multi_impute()` are unchanged.
+
 - A larger test of pooled slopes (4,000 new datasets in each of six settings, with lambda
   estimated in the regression) met our criteria in four settings, all with a lambda of 0.5. With a
   lambda of 0.9 the slope was 1.2% too small with 300 species (failed, on bias only) and 0.3% too

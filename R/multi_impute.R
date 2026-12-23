@@ -318,8 +318,8 @@
 #'       both components are `NULL` when no score object is available. See
 #'       [predict.pigauto_fit()] for scale and trait-specific interpretation.}
 #'     \item{`probabilities`}{For diagnostic routes, a named list of class
-#'       probabilities and, for a `multi_proportion` trait when only one prediction run is returned,
-#'       component proportions. See [predict.pigauto_fit()] for the per-type shapes.}
+#'       probabilities and, for a `multi_proportion` trait, component
+#'       proportions (the mean of the draws on the MC-dropout route). See [predict.pigauto_fit()] for the per-type shapes.}
 #'     \item{`evaluation`}{For diagnostic routes, validation- and test-set
 #'       evaluation metrics
 #'       from the underlying imputation fit. This is `NULL` when there are no

@@ -7,8 +7,8 @@
 #'
 #' **Multiple draws are diagnostic only.** With \code{n_imputations > 1},
 #' returned draws are not supported for downstream inference. For
-#' multi-proportion traits, pooled point values and simplex probabilities are
-#' omitted; use a single-run prediction when you need the simplex output.
+#' multi-proportion traits, the pooled composition is the mean of the decoded
+#' draws; it is non-negative and sums to 1.
 #'
 #' @details
 #' With \code{n_imputations > 1}, predictions include stochastic diagnostic
@@ -185,8 +185,8 @@
 #'     \item{probabilities}{Named list. Binary traits: numeric probability
 #'       vector; categorical traits: n x K class-probability matrix;
 #'       zi_count traits: probability of nonzero. A single-run
-#'       multi_proportion prediction includes its n x K simplex matrix.
-#'       Compositional entries are absent from pooled multi-draw output.}
+#'       multi_proportion prediction includes its n x K simplex matrix; with
+#'       \code{n_imputations > 1} this is the mean of the decoded draws.}
 #'     \item{conformal_lower, conformal_upper}{Matrices of lower and upper
 #'       conformal limits when the fitted model has conformal scores. Values
 #'       are on the original trait scale except for ordinal traits, whose
@@ -225,7 +225,7 @@
 #' <tr><td>ordinal</td><td>rounded mean class index</td><td>rounded mean class index</td><td>modal class</td></tr>
 #' <tr><td>binary</td><td>mean probability, then threshold 0.5</td><td>same</td><td>same</td></tr>
 #' <tr><td>categorical</td><td>mean class-probability vector, then argmax</td><td>same</td><td>same</td></tr>
-#' <tr><td>multi_proportion</td><td>pooled output unavailable</td><td>unavailable</td><td>unavailable</td></tr>
+#' <tr><td>multi_proportion</td><td>mean composition</td><td>same</td><td>same</td></tr>
 #' </tbody>
 #' </table>
 #' }}{
@@ -237,14 +237,16 @@
 #'   ordinal \tab rounded mean class index \tab rounded mean class index \tab modal class \cr
 #'   binary \tab mean probability, then threshold 0.5 \tab same \tab same \cr
 #'   categorical \tab mean class-probability vector, then argmax \tab same \tab same \cr
-#'   multi_proportion \tab pooled output unavailable \tab unavailable \tab unavailable
+#'   multi_proportion \tab mean composition \tab same \tab same
 #' }
 #' }
 #' Counts and zi_count values are rounded and clipped to nonnegative integers;
-#' the zi_count nonzero probability is always averaged separately. Single-run
-#' compositional output is a simplex vector; its pooled MC-dropout counterpart
-#' is not populated, although individual decoded compositions are returned in
-#' \code{imputed_datasets}. Do not interpret this omission as simplex averaging.
+#' the zi_count nonzero probability is always averaged separately. A
+#' multi_proportion composition is pooled as the mean of the decoded
+#' compositions of the draws, whatever \code{pool_method} is, so the pooled
+#' rows stay non-negative and sum to 1. This is the arithmetic mean on the
+#' simplex, not the mean in CLR space; the individual decoded compositions are
+#' also returned in \code{imputed_datasets}.
 #'
 #' @references
 #' Little RJA (1988). "Missing-Data Adjustments in Large Surveys."
@@ -1377,6 +1379,19 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
         vals <- rowMeans(sapply(decode_results,
                                  function(dr) dr$imputed[[nm]]))
         imputed[[nm]] <- vals
+      }
+
+    } else if (tm$type == "multi_proportion") {
+      # Mean of the decoded simplex draws, as for categorical probabilities
+      # (any pool_method).  A mean of non-negative rows that each sum to 1 is
+      # non-negative and sums to 1.
+      prop_mats <- lapply(decode_results, function(dr) dr$probabilities[[nm]])
+      avg_prop <- Reduce("+", prop_mats) / M
+      colnames(avg_prop) <- tm$levels
+      rownames(avg_prop) <- sp_names
+      probs[[nm]] <- avg_prop
+      for (k in seq_along(tm$levels)) {
+        imputed[[tm$levels[k]]] <- avg_prop[, k]
       }
 
     } else if (tm$type == "count") {
