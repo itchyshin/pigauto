@@ -44,6 +44,8 @@ weak tree signal, the default fills were on average 0.09 standard deviations too
 species and 0.30 with 100. With `impute(..., predict_method = "exact")` the shift was 0.03
 and 0.08. The default compares two methods on
 hidden values, and those come from species that were measured, so it cannot see this shift.
+The neural network can bring the shift back: in 40 other simulated data sets, fills from
+`"exact"` were 0.03 too low without it (the default) and 0.17 too low with `gnn = TRUE`.
 
 Real gaps are often not scattered. AVONET, a trait database for all birds, marks
 805 of its 9,993 body masses as estimates. Those species have small ranges (median
