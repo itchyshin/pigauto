@@ -601,9 +601,10 @@
 #              Gaussian conditional variance -- this mirrors the
 #              per-column path, which also does not propagate
 #              uncertainty in mu_hat into its posterior variance.
-#              FALSE reproduces the pre-S1 exact output (implicit zero
-#              mean) exactly, and exists only so a caller can reproduce
-#              or benchmark against the old behaviour.
+#              FALSE conditions on an implicit zero mean, and exists only
+#              so a caller can benchmark centring. Sigma is estimated the
+#              same way in both cases, so FALSE no longer reproduces the
+#              pre-S1 numbers when cells are missing.
 fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
                                 max_iter = 0L, tol = 1e-4, eps = 1e-8,
                                 use_henderson = TRUE,
@@ -752,7 +753,9 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
   # `single_pass_fallback()` is exactly the Sigma this init block would
   # produce for K >= 2 without fisher_ml -- reused both as fisher_ml's
   # own optim() starting value and as its non-convergence fallback.
+  used_single_pass <- identical(sigma_method, "single_pass")
   single_pass_fallback <- function() {
+    used_single_pass <<- TRUE
     if (!is.null(henderson_bar)) {
       .mvn_sigma_kron_M(L_hat, L_var, henderson_bar)
     } else {
@@ -833,10 +836,23 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         }, numeric(1L))
         for (j in seq_len(K)) L_exact[, j] <- L[, j] - mu_exact[j]
       }
-      ec <- exact_conditional_mvn(L_exact, Sigma, henderson_bar, cor_scale = TRUE,
-                                   eps = eps)
+      # Sigma above leaves out the covariance between hidden tips, so it is
+      # too small when cells are missing. Replace it with the ML estimate
+      # under the model this route conditions on (R/joint_sigma_em.R).
+      # A converged "fisher_ml" estimate is the caller's own choice and is kept.
+      sig <- if (anyNA(L_exact) && used_single_pass) {
+        .joint_sigma_em(L_exact, Sigma, henderson_bar, eps = eps)
+      } else {
+        list(Sigma = Sigma)
+      }
+      if (!is.null(sig)) {
+        ec <- exact_conditional_mvn(L_exact, sig$Sigma, henderson_bar,
+                                     cor_scale = TRUE, eps = eps)
+      }
       if (is.null(ec)) {
         reason <- "problem too large, or a numerically unusable Sigma"
+      } else {
+        Sigma <- sig$Sigma
       }
     }
     if (!is.null(ec)) {
