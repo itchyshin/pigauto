@@ -168,7 +168,8 @@
 #'   Unnamed covariates are assumed to share the input-row order of
 #'   \code{traits} and receive the same drop / reorder.  They need exactly one
 #'   row for each row of \code{traits}, counted before species outside the
-#'   tree are dropped.  Matching
+#'   tree are dropped.  With \code{species_col} and one row per species, text
+#'   row names must be species names or the row names of \code{traits}.  Matching
 #'   \code{nrow} alone is not enough — unmatched species names are an error.
 #'   Every species in the tree needs a covariate row; if the tree has more
 #'   species, cut it first with \code{ape::keep.tip()}.
@@ -251,6 +252,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   # later reordered to tree order, while build_completed() must always target
   # the user's original rows.  Synthetic tree-only rows receive NA below.
   n_input <- nrow(traits)
+  input_names <- rownames(traits)
   original_row_id <- seq_len(n_input)
 
   # Phylogenetic imputation needs >= 2 tips to define any signal.  A
@@ -539,7 +541,8 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
       multi_obs        = multi_obs,
       species_col      = species_col,
       input_row_order  = input_row_order,
-      n_input          = n_input
+      n_input          = n_input,
+      input_names      = input_names
     )
 
     if (nrow(covariates) != n_obs) {
@@ -675,7 +678,8 @@ align_covariates_to_obs <- function(covariates,
                                     multi_obs,
                                     species_col,
                                     input_row_order,
-                                    n_input) {
+                                    n_input,
+                                    input_names = NULL) {
   target_sp <- if (is.null(obs_species)) species_names else obs_species
   n_target  <- length(target_sp)
   n_cov     <- nrow(covariates)
@@ -700,14 +704,32 @@ align_covariates_to_obs <- function(covariates,
          ". Matching nrow alone is not enough; names must identify ",
          "the same species as aligned traits. Check the spelling, for ",
          "example \"_\" against \" \".",
+         if (is.null(id_col) && !trivial_rn) {
+           paste0(" The row names of `covariates` start with: ",
+                  paste(utils::head(rn, 3L), collapse = ", "),
+                  if (!is.null(species_col)) {
+                    paste0(". If they are not species and the rows are in ",
+                           "the order of `traits`, remove them with ",
+                           "rownames(covariates) <- NULL")
+                  }, ".")
+         },
          call. = FALSE)
   }
 
+  # With `species_col`, row numbers left over from subsetting say nothing about
+  # species; those tables follow row order below. as.matrix(), scale() and
+  # rbind() turn the numbers into text such as "7" or "7.1".
+  numbered <- !trivial_rn && (is.integer(attr(covariates, "row.names")) ||
+    (all(grepl("^[0-9]+([.][0-9]+)*$", rn)) && !any(rn %in% target_sp)))
+  # Row names shared with `traits`, as when both come from one table.
+  shared <- !is.null(species_col) && !trivial_rn && !numbered &&
+    is.null(id_col) && !anyDuplicated(rn) && setequal(rn, input_names)
+  if (shared) {
+    covariates <- covariates[match(input_names, rn), , drop = FALSE]
+  }
+
   if (!multi_obs && !trivial_rn && is.null(id_col)) {
-    # With `species_col`, integer row names are row numbers left over from
-    # subsetting; those tables follow row order below.
-    by_row <- !is.null(species_col) &&
-      is.integer(attr(covariates, "row.names"))
+    by_row <- !is.null(species_col) && (numbered || shared)
     if (!by_row) {
       idx <- match(target_sp, rn)
       if (anyNA(idx)) stop_unmatched(target_sp[is.na(idx)], "species")
@@ -737,9 +759,10 @@ align_covariates_to_obs <- function(covariates,
          "of `traits`.", call. = FALSE)
   }
   if (anyNA(input_row_order)) {
-    stop("`covariates` has ", n_cov, " rows but traits has ",
-         n_target, " rows after alignment. They must match ",
-         "(unnamed covariates follow the input-row order of `traits`).",
+    stop("`covariates` must name its species, because the tree has species ",
+         "without a row in `traits` and they need covariates too. Give ",
+         "`covariates` one named row for each species in the tree, or cut the ",
+         "tree to the species in `traits` with ape::keep.tip().",
          call. = FALSE)
   }
   covariates[input_row_order, , drop = FALSE]

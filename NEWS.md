@@ -1,8 +1,9 @@
 # pigauto 0.12.0.9000
 
-- `impute()` with `species_col` no longer pairs covariates with the wrong species. A covariate
-  table whose text row names match no species (for example, spaces where the species names
-  have underscores) now stops with an error. Before, pigauto paired its rows with the traits
+- `impute()` with `species_col` and one row per species no longer pairs covariates with the
+  wrong species. A covariate table whose text row names match neither the species nor the row
+  names of `traits` (for example, spaces where the species names have underscores) now stops
+  with an error. Before, pigauto paired its rows with the traits
   by position and gave no warning. In one example this raised the error of the filled values
   from 0.23 to 4.70. A covariate table without names must now have exactly one row for each
   row of `traits`. Before, extra rows were dropped silently, which could shift the rest.

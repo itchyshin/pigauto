@@ -48,6 +48,43 @@ test_that("row numbers left by subsetting still follow row order", {
   expect_equal(i379_temp(pd), d$temp[match(pd$species_names, d$sp)])
 })
 
+test_that("row numbers that became text still follow row order", {
+  d <- i379_data()
+  want <- d$temp[match(d$tree$tip.label, d$sp)]
+  source <- data.frame(temp = c(NA, NA, d$temp))
+  kept <- source[!is.na(source$temp), , drop = FALSE]
+  halves <- rbind(source[3:8, , drop = FALSE], source[9:14, , drop = FALSE])
+  repeated <- source[c(3, 3, 4:13), , drop = FALSE]
+  run <- function(covs) {
+    i379_temp(i379_pd(d$by_col, d$tree, species_col = "species",
+                      covariates = covs))
+  }
+  expect_equal(run(as.matrix(kept)), want)
+  expect_equal(run(halves), want)
+  expect_equal(stats::cor(run(scale(kept)), want), 1)
+  expect_equal(run(repeated), repeated$temp[match(d$tree$tip.label, d$sp)])
+})
+
+test_that("row names shared with traits pair the rows", {
+  d <- i379_data()
+  want <- d$temp[match(d$tree$tip.label, d$sp)]
+  traits <- d$by_col
+  rownames(traits) <- paste0("bird", seq_along(d$sp))
+  covs <- data.frame(temp = d$temp, row.names = rownames(traits))
+  for (x in list(covs, covs[rev(seq_along(d$sp)), , drop = FALSE])) {
+    pd <- i379_pd(traits, d$tree, species_col = "species", covariates = x)
+    expect_equal(i379_temp(pd), want)
+  }
+})
+
+test_that("a tree with extra species asks for named covariates", {
+  d <- i379_data()
+  expect_error(
+    i379_pd(d$by_col[1:9, ], d$tree, species_col = "species",
+            covariates = data.frame(temp = d$temp[1:9])),
+    "must name its species")
+})
+
 test_that("tibbles and unnamed matrices still follow row order", {
   d <- i379_data()
   want <- d$temp[match(d$tree$tip.label, d$sp)]
