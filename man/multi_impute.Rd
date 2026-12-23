@@ -167,7 +167,9 @@ see its eligibility requirements below. Default \code{NULL}.}
 \item{verbose}{logical. Print progress (default \code{TRUE}).}
 
 \item{seed}{optional integer. When supplied, makes fitting and imputation
-draws reproducible; the default \code{NULL} uses the current RNG stream.}
+draws reproducible; the default \code{NULL} uses the current RNG stream.
+Draw \code{i} uses \code{seed + i}, so runs whose seeds are less than \code{m} apart
+share draws. For independent repeats, use seeds at least \code{m} apart.}
 
 \item{gnn}{logical. Passed through to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pigauto()}}. When
 \code{TRUE}, the usual GNN correction is trained. When \code{FALSE} (default),

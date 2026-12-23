@@ -1,5 +1,34 @@
 # pigauto 0.12.0.9000
 
+- With several rows per species, a species whose rows were split evenly between classes got the
+  class that was listed second (two-class traits) or first (more classes), so the order of the
+  factor levels could change the filled values. Tied classes now share the evidence equally. In
+  40 simulated data sets this raised the accuracy from 77.7% to 80.7% for a two-class trait and
+  from 73.5% to 76.1% for a three-class trait. Species without a tie do not change (#379).
+
+- A trait that is constant among the measured species no longer changes the filled values of
+  the other numeric traits. pigauto estimates one strength of the tree signal for all traits
+  together, and a constant trait pushed it to its upper limit. In one simulated example the
+  fills moved by up to 0.9 SD (#379).
+
+- Branches of length zero no longer make the results depend on the unit of the branch lengths.
+  Trees in small units, such as a total height of 1, changed very little. With a height of 100,
+  fills could move by up to 0.8 SD or use the simpler method (#379).
+
+- `evaluate()`, `summary()` and `pigauto_report()` now stop when `data` does not match the fit
+  (other traits, rows or scaling), and the report also stops when the test cells trained the
+  model. `evaluate_imputation()` no longer counts cells without a prediction, and warns when
+  yes/no predictions look like probabilities, because it reads log-odds (#379).
+
+- `make_missing_splits(mechanism = "MAR_phylo")` now stops when rows have no species names. With
+  several rows per species it made random gaps, not whole clades. `build_phylo_graph()` no
+  longer uses a cache file made from another tree. `plot_comparison()` now treats small values
+  as better for the three composition scores (#379).
+
+- `impute()` warns about levels of a categorical trait that no row has, because they take part
+  of the probability of each filled class. The help page of `multi_impute()` says that runs with
+  neighbouring seeds share draws (#379).
+
 - Filled classes of an ordinal trait no longer depend on the order of its levels. pigauto used
   fixed cut-points that gave the classes unequal starting probabilities, so writing the same
   levels from high to low changed 28% of the filled classes in one example with the bundled

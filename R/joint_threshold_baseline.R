@@ -3,7 +3,9 @@
 #' For multi-obs pigauto_data, the Level-C helpers need species-level input.
 #' Collapses obs rows per species using the appropriate aggregator per trait
 #' type: mean for continuous-family, threshold-at-0.5 for binary/ZI-gate,
-#' argmax-one-hot for categorical. Single-obs data passes through unchanged.
+#' argmax-one-hot for categorical. A species whose rows tie keeps equal shares
+#' for the tied classes (0.5, or 1/m for m classes), so the order of the levels
+#' does not decide. Single-obs data passes through unchanged.
 #'
 #' Splits are masked in obs space first, then re-derived in species space:
 #' a species cell is held-out iff any of its obs cells was held-out.
@@ -87,7 +89,8 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
         is_proportion_col[j] <- TRUE
       } else {
         X_species[, j] <- ifelse(is.na(sp_vals), NA_real_,
-                                  as.numeric(sp_vals >= 0.5))
+                                  ifelse(abs(sp_vals - 0.5) < 1e-9, 0.5,
+                                         as.numeric(sp_vals > 0.5)))
       }
     } else {
       X_species[, j] <- unname(sp_vals)
@@ -105,9 +108,10 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
     for (s in seq_len(n_species)) {
       props <- X_species[s, k_cols]
       if (all(is.na(props))) next
-      winner <- which.max(props)
-      X_species[s, k_cols] <- 0
-      X_species[s, k_cols[winner]] <- 1
+      # Tied classes have equal counts, but their means can differ in the last
+      # digit, depending on the order of the rows.
+      top <- !is.na(props) & props > max(props, na.rm = TRUE) - 1e-9
+      X_species[s, k_cols] <- top / sum(top)
     }
   }
 
@@ -247,13 +251,13 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
 
     if (tp == "binary") {
       # Observed value is either hard 0/1 (hard aggregation or single-obs) or
-      # a species-level proportion in [0,1] (soft aggregation for multi-obs).
-      # Dispatch to soft E-step when is_prop indicates a proportion value.
+      # a species-level proportion in [0,1] (soft aggregation for multi-obs, or
+      # a tie under hard aggregation). Dispatch to soft E-step for proportions.
       for (i in seq_len(n)) {
         v <- src_col[i]
         if (is.na(v)) next
         mu_i <- mu_i_j_lookup(i, j); sd_i <- sd_i_j_lookup(i, j)
-        if (is_prop[col_idx]) {
+        if (is_prop[col_idx] || (v > 0 && v < 1)) {
           post <- estep_liability_binary_soft(p = as.numeric(v),
                                                mu_prior = mu_i, sd_prior = sd_i)
         } else {

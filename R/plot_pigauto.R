@@ -182,6 +182,14 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     if (!is.null(truth_j) && !is.null(truth_names) && !is.null(pred_names) &&
         any(pred_names %in% truth_names)) {
       truth_j <- truth_j[match(pred_names, truth_names)]
+    } else if (is.data.frame(truth) && !is.null(pred_names) &&
+               any(vapply(truth, function(v) {
+                 (is.character(v) || is.factor(v)) &&
+                   any(as.character(v) %in% pred_names)
+               }, logical(1)))) {
+      warning("Rows of 'truth' are paired with predictions by position. ",
+              "Use species names as row names to pair them by species.",
+              call. = FALSE)
     }
     if (!is.null(truth_j)) {
       df$truth <- truth_j[idx]
