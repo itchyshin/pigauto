@@ -156,8 +156,8 @@ The interval runs from **`r round(interval$lower_g)` to
 mass falls `r if (measured_mass >= interval$lower_g && measured_mass <= interval$upper_g) "inside" else "outside"`
 it. It is a wide interval: from the tree and body mass alone, we can say little
 more than "neither a wren nor an ostrich". Other traits can narrow this down.
-The [home page](https://itchyshin.github.io/pigauto/) gets 284 g for the same
-bird because it uses all seven traits in the data, and the
+The [home page](https://itchyshin.github.io/pigauto/) gets 294 g for the same
+bird because it also uses the bird's wing, beak and leg lengths, and the
 [mixed-type tutorial](mixed-types.html) adds wing length.
 
 <details>

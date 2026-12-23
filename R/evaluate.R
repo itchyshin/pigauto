@@ -26,7 +26,9 @@
 #' is reported for continuous, count, ordinal, and proportion traits. This is
 #' the empirical fraction of test predictions inside the same trait-level
 #' conformal radius around each prediction. It uses one score per trait, not
-#' cell-specific or Mondrian bounds.
+#' cell-specific or Mondrian bounds. It describes the conformal score even when
+#' the fit was made with \code{interval_method = "se"}. For the coverage of
+#' those intervals, use \code{cross_validate(..., interval_method = "se")}.
 #' Cross-validation and model reports can also report coverage of their
 #' actual per-cell bounds.
 #'

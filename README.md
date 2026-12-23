@@ -75,18 +75,24 @@ check_pigauto(traits, tree)
 result <- impute(traits, tree, seed = 42)
 completed <- completed_data(result)
 completed[bird, "Mass"]
-#> [1] 283.5175
+#> [1] 293.5109
 
 # A 95% prediction interval for that value, in grams
 c(result$prediction$conformal_lower[bird, "Mass"],
   result$prediction$conformal_upper[bird, "Mass"])
-#> [1]   50.44437 1593.48195
+#> [1]   66.16447 1302.03795
 ```
 
-pigauto predicts 284 g for a bird that weighs 301 g, using its wing, beak and leg
-lengths and the masses of its relatives. Is it always this close? One bird tells us
-little, and the interval is far less reassuring than the point (it runs from 50 g to
-about 1.6 kg).
+The numbers on this page came from the development version 0.12.0.9000 (23 December 2026).
+Other versions can give different ones.
+
+pigauto predicts 294 g for a bird that weighs 301 g, using its wing, beak and leg
+lengths and the masses of its relatives. The
+[Getting started](https://itchyshin.github.io/pigauto/articles/getting-started.html) tutorial hides
+the same value but gives pigauto body mass alone, so it cannot use this bird's other measurements
+and predicts about 926 g. Is it always this close? One bird tells us
+little, and the interval is far less reassuring than the point (it runs from 66 g to
+about 1.3 kg).
 
 To judge accuracy we need many hidden values. `impute()` already sets aside some
 measured values while it fits, and then predicts them:
@@ -95,18 +101,18 @@ measured values while it fits, and then predicts them:
 scores <- evaluate(result$fit) # one row per trait and score
 subset(scores, trait == "Mass" & method == "pigauto")
 #>    method trait       type                metric     value n_test
-#> 1 pigauto  Mass continuous                  rmse 0.2493145     40
-#> 2 pigauto  Mass continuous             pearson_r 0.9759535     40
-#> 3 pigauto  Mass continuous                   mae 0.1883662     40
+#> 1 pigauto  Mass continuous                  rmse 0.2001430     40
+#> 2 pigauto  Mass continuous             pearson_r 0.9828871     40
+#> 3 pigauto  Mass continuous                   mae 0.1492084     40
 #> 4 pigauto  Mass continuous conformal_coverage_95 1.0000000     40
 
 pigauto_report(result$fit)     # the scores and plots as an HTML report
 ```
 
 Across 40 hidden birds (`n_test`), predicted and measured body mass had a
-correlation (`pearson_r`) of 0.98. The typical error (`rmse`) was 0.25 on the
-scale the model uses (standardised log mass), which is a quarter of a standard
-deviation and not 0.25 g. All 40 masses fell inside their 95% intervals
+correlation (`pearson_r`) of 0.98. The typical error (`rmse`) was 0.20 on the
+scale the model uses (standardised log mass), which is a fifth of a standard
+deviation and not 0.20 g. All 40 masses fell inside their 95% intervals
 (`conformal_coverage_95`), but 40 birds give only a rough check.
 
 The full table also has rows with the method `baseline`, which score the
@@ -150,9 +156,9 @@ rownames(traits) <- traits$Species_Key
 traits$Species_Key <- NULL
 ```
 
-Or leave them there, and pass the name of the column as `species_col`. You need this
-when a species has several rows ([see below](#repeated-species-observations)). pigauto then
-expects repeated measurements, and some functions stop.
+Or leave them there, and pass the name of the column as `species_col`. This works with
+one row per species, and you need it when a species has several rows ([see below](#repeated-species-observations)). With several rows,
+pigauto treats them as repeated measurements, and some functions stop.
 
 ### When data and tree species names do not match
 
@@ -180,16 +186,17 @@ in `check$traits`, and you declare the type when the class is not enough.
 | Measurement, such as body mass | numeric | Nothing |
 | Measurement stored as whole numbers | integer | `trait_types = c(body_length_mm = "continuous")` |
 | Count, such as clutch size | integer | Nothing |
-| Yes/no | logical, or a factor or text with two values | Nothing |
+| Yes/no | logical, or a factor or text with two values (ordered or not) | Nothing |
 | Yes/no stored as 0/1 | numeric or integer | `trait_types = c(migratory = "binary")` |
 | Categories without an order | factor or text | Nothing |
-| Ordered states | ordered factor | Nothing, or `ordinal_levels` for a text column |
+| Ordered states | ordered factor with three or more levels | Nothing, or `ordinal_levels` for a text column |
 | Proportion between 0 and 1 | numeric | `trait_types = c(habitat_cover = "proportion")` |
 | Count where zero is a separate process | integer | `trait_types = c(parasite_load = "zi_count")` |
 | Composition that sums to 1 | several numeric columns | `multi_proportion_groups` |
 
 Measurements that are all positive are logged before fitting and converted back
-afterwards. If yours are already logged, set `log_transform = FALSE`.
+afterwards. A filled value for such a trait estimates the median of the plausible values,
+not their mean, which is larger. If yours are already logged, set `log_transform = FALSE`.
 
 ### Ordered ecological states
 
@@ -272,7 +279,10 @@ species, and they are left out when traits are modelled together. See
   values and the order of your rows are unchanged. `result$imputed_mask` marks
   the cells that were missing, for species that are also in the tree.
 - **`result$prediction`** holds the values below. Its rows follow the tree, not
-  your table, so look a species up by name, as in the first example.
+  your table, so look a species up by name, as in the first example. If some of your species
+  are not in the tree, find the rows with
+  `i <- match(rownames(traits), rownames(result$prediction$imputed))` and then use
+  `result$prediction$imputed[i, ]`, which gives `NA` for those species.
 - **`result$prediction$conformal_lower` and `conformal_upper`** are the 95%
   prediction limits. You get them for measurements, counts, ordered states and
   proportions. For `zi_count` traits they describe the count when it is not

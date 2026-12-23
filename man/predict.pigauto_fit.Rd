@@ -225,7 +225,9 @@ draws. The \code{gnn = FALSE} path has no GNN-dropout contribution.
 
 \strong{Decoding per type:}
 \describe{
-\item{continuous}{reverse z-score, then \code{exp()} if log-transformed}
+\item{continuous}{reverse z-score, then \code{exp()} if log-transformed
+(the value then estimates the median on the original scale; the mean is
+larger)}
 \item{binary}{\code{sigmoid(latent)} to probability, round to 0/1}
 \item{count}{reverse z-score of log1p, \code{expm1()}, round, clip >= 0}
 \item{ordinal}{reverse z-score, round to nearest valid integer level}
@@ -251,13 +253,13 @@ count \emph{given it is non-zero}) plus/minus the conformal half-width
 that was calibrated on that same magnitude column
 (\code{\link{fit_pigauto}}'s \code{compute_conformal_scores()} scores
 zi_count on \code{latent_cols[2]}, never on the decoded \code{E[X]}).
-They are \strong{not} an interval for the expected value
-\code{E[X] = P(nonzero) * E[count | nonzero]} -- constructing a naive
-\eqn{\pm}quantile interval directly on \code{E[X]} would conflate gate
-and magnitude uncertainty into one number with no valid coverage
-interpretation. The gate probability \code{P(nonzero)} is available
-separately in \code{pred$probabilities[[nm]]}; combine it with the
-conditional interval yourself if you need an \code{E[X]}-scale bound.
+They are \strong{not} an interval for the mean count. In a single run the
+value in \code{imputed} is \code{P(nonzero)} times the back-transformed
+centre of the count given that it is not zero, rounded. That centre is not
+necessarily the mean of the non-zero counts, so the value is not necessarily
+the mean count. Multiplying the interval limits by \code{P(nonzero)} does
+not give a calibrated interval either. The probability is in
+\code{pred$probabilities[[nm]]}; report it beside the conditional interval.
 }
 \section{Pooling decoded draws}{
 

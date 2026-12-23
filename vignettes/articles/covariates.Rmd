@@ -162,17 +162,19 @@ c(ignored = rmse(two_with), one_at_a_time = rmse(one_at_a_time),
   as_column = rmse(as_column))
 ```
 
-Both gave a smaller error than ignoring the temperature, and in this example filling
-one trait at a time was better. This is
-probably because the column route expects relatives to have similar temperatures, and
-ours were drawn at random. For your data the order may differ, so try both.
+Both gave a smaller error than ignoring the temperature. On these 50 hidden values the
+error was `r sprintf("%.2f", rmse(as_column))` °C with temperature as a column and
+`r sprintf("%.2f", rmse(one_at_a_time))` °C one trait at a time. One set of hidden values
+cannot rank two close methods, so we compare them over ten sets below. For your data
+the order may differ, so try both.
 
 ### A habitat with three or more classes
 
-The second way does not work for every variable. An unordered category with three or more classes
-does **not** inform the numeric traits beside it. In our test, adding a habitat with
-three classes as a factor left every prediction of the numeric trait unchanged. Turn it into 0/1 columns first,
-one fewer than the number of classes. For lifestyle in the bundled birds:
+The second way does not work for every variable. With the default settings, an unordered category with
+three or more classes is **not** used to predict the numeric traits beside it, because the model that
+predicts numbers together leaves it out. In our test, adding a habitat with
+three classes as a factor left every prediction of body mass unchanged. To get it used as a column, turn it into
+0/1 columns first, one fewer than the number of classes. For lifestyle in the bundled birds:
 
 ```{r dummy-columns}
 lifestyle <- avonet300["Primary.Lifestyle"]
@@ -245,11 +247,11 @@ ggplot2::ggplot(shown, ggplot2::aes(error, method, colour = kind, shape = kind))
 ```
 
 Each point is the mean error, and each line runs from the smallest to the largest of
-the ten errors. Using the tree and the temperature together gave the smallest error
+the ten errors. Filling one trait with the `covariates` argument gave the smallest error
 in `r sum(max.col(-scores) == 4)` of the 10 sets. Adding temperature as a column beat
-leaving it out in `r sum(scores[, 2] < scores[, 1])` of 10, but it beat the plain
-regression in only `r sum(scores[, 2] < scores[, 3])`. This is why we always include
-a plain regression.
+leaving it out in `r sum(scores[, 2] < scores[, 1])` of 10, and beat the plain
+regression in `r sum(scores[, 2] < scores[, 3])` of 10. Include a plain regression
+in your own check, because it shows whether the tree adds anything.
 
 These data were simulated with a strong effect of temperature. Your variable may
 be much weaker, as in the next example.

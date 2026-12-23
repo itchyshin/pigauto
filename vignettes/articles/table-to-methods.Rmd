@@ -499,8 +499,8 @@ Or choose another page:
 ## References
 
 - Tobias JA et al. (2022). AVONET: morphological, ecological and geographical
-  data for all birds. *Ecology Letters* 25:581-597. doi:10.1111/ele.13898. The
+  data for all birds. *Ecology Letters* 25:581-597. [https://doi.org/10.1111/ele.13898](https://doi.org/10.1111/ele.13898). The
   data are released under a Creative Commons Attribution (CC BY) licence.
 - Jetz W et al. (2012). The global diversity of birds in space and time. *Nature*
-  491:444-448. doi:10.1038/nature11631. The bundled `tree300` comes from this
+  491:444-448. [https://doi.org/10.1038/nature11631](https://doi.org/10.1038/nature11631). The bundled `tree300` comes from this
   collection.

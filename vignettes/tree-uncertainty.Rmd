@@ -371,12 +371,12 @@ Or choose another page:
 
 - Ericson PG et al. (2006). Diversification of Neoaves: integration of
   molecular sequence data and fossils. *Biology Letters* 2(4):543-547.
-  doi:10.1098/rsbl.2006.0523.
+  [https://doi.org/10.1098/rsbl.2006.0523](https://doi.org/10.1098/rsbl.2006.0523).
 - Hackett SJ et al. (2008). A phylogenomic study of birds reveals their
   evolutionary history. *Science* 320(5884):1763-1768.
-  doi:10.1126/science.1157704.
+  [https://doi.org/10.1126/science.1157704](https://doi.org/10.1126/science.1157704).
 - Jetz W et al. (2012). The global diversity of birds in space and
-  time. *Nature* 491:444-448. doi:10.1038/nature11631.
+  time. *Nature* 491:444-448. [https://doi.org/10.1038/nature11631](https://doi.org/10.1038/nature11631).
 - Nakagawa S, de Villemereuil P (2019). A general method for simultaneously
   accounting for phylogenetic and species sampling uncertainty via Rubin's
   rules in comparative analysis. *Systematic Biology* 68(4):632-641.

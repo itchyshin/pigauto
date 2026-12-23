@@ -356,11 +356,13 @@
 #'       Other scoring methods or transformations can change this pattern.
 #'       Its rows are in the order of the tree, not of \code{traits}, so do not
 #'       combine them with your table or with \code{imputed_mask} by row
-#'       position. With species names as the row names of \code{traits}, look
-#'       them up by name:
-#'       \code{result$prediction$imputed[rownames(traits), ]} (the same works
-#'       for \code{$se}, \code{$conformal_lower} and \code{$conformal_upper}).
-#'       With \code{species_col}, use
+#'       position. With species names as the row names of \code{traits}, find the
+#'       rows with
+#'       \code{i <- match(rownames(traits), rownames(result$prediction$imputed))}
+#'       and use \code{result$prediction$imputed[i, ]} (the same works for
+#'       \code{$se}, \code{$conformal_lower} and \code{$conformal_upper}). A
+#'       species that is not in the tree gets \code{NA}.
+#'       With \code{species_col}, which also works with one row per species, use
 #'       \code{result$prediction$imputed[match(seq_len(nrow(traits)), result$data$input_row_order), ]}.}
 #'     \item{fit}{The trained \code{pigauto_fit} object.}
 #'     \item{baseline}{The phylogenetic baseline.}
