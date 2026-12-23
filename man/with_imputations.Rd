@@ -75,8 +75,12 @@ they were imputed (the log scale for traits log-transformed by
 that are linear in the imputed traits on that scale and whose variables
 are among the imputed traits. This eligibility does not establish that an
 analysis model is compatible with the imputation model or that inference
-is calibrated. In the registered validation, five tested posterior slope
-regimes failed and three were indeterminate; see the
+is calibrated. In the October registered validation, five tested posterior
+slope regimes failed and three were indeterminate. In a larger December
+test with lambda estimated in the regression, four of six settings met
+the criteria; see the
+\href{https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december}{December results}
+and the
 \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results}{registered inferential results}.
 The route has not established support outside its measured regimes. Not
 covered: covariates from outside the imputed traits, nonlinear terms

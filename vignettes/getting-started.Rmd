@@ -121,7 +121,7 @@ interval <- data.frame(
 interval
 ```
 
-This is a conformal interval (i.e., pigauto sets some measured values aside,
+The interval is a range that should hold the true mass about 95 times in 100. It is a *conformal* interval (i.e., pigauto sets some measured values aside,
 predicts them, and uses the size of those errors to set the width). If your
 gaps resemble the values set aside, about 95% of such intervals should
 contain the true value on average. In our simulations the average was a little lower,
@@ -185,8 +185,18 @@ trees). If the missing cells in your CSV are blank, use
 `read_traits(read.csv("traits.csv", na.strings = c("", "NA")))` in that code, because a blank in a
 text column is otherwise read as a class of its own and never filled.
 
-If you have **yes/no traits coded 0/1**, pigauto treats them as numbers unless
-you [declare them](mixed-types.html#declare-each-trait-type).
+Before you run the code, please check whether your table needs one more step:
+
+- If you have **yes/no traits coded 0/1**, pigauto treats them as numbers unless
+  you [declare them](mixed-types.html#declare-each-trait-type).
+- If your traits are **already logged**, pass `log_transform = FALSE` to
+  `impute()`, because by default
+  pigauto logs every continuous trait whose values are all positive.
+- With **several rows per species**, keep the species column, read the file with
+  `read.csv()`, and pass `species_col = "species"` to `check_pigauto()` and
+  `impute()`.
+- pigauto fills only the rows you supply, so a **species without any data** needs its
+  own row (the tip label, and `NA` for every trait).
 
 ```{r own-files, eval=FALSE}
 my_traits <- read_traits("traits.csv", species_col = "species")
@@ -211,15 +221,6 @@ write.csv(data.frame(species = rownames(my_completed), my_completed, filled),
           "completed-traits.csv", row.names = FALSE)
 ```
 
-Three kinds of table need one more step:
-
-- If your traits are **already logged**, set `log_transform = FALSE`, because by default
-  pigauto logs every continuous trait whose values are all positive.
-- With **several rows per species**, keep the species column, read the file with
-  `read.csv()`, and pass `species_col = "species"` to `check_pigauto()` and
-  `impute()`.
-- pigauto fills only the rows you supply, so a **species without any data** needs its
-  own row (the tip label, and `NA` for every trait).
 
 ## Where to go next
 

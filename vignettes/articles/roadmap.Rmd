@@ -66,11 +66,20 @@ as exploratory.
 
 A regression on one filled table treats every guess as a measurement, which is why we pool
 (i.e., combine the fits to several filled tables into one estimate). The tables hold
-*posterior draws* (plausible values sampled from a model of your traits and tree). We tested
-slopes from `multi_impute(draws_method = "posterior")` in eight simulated settings: five
-failed our criteria and three were too imprecise to judge. Filling the gaps is not the only
-cause, because in four of the eight the regression failed even with no values missing (see the
-[inference results](validation-results.html#inferential-results)).
+*posterior draws* (plausible values sampled from a model of your traits and tree). Pooled slopes
+sometimes work and sometimes do not. In October, none of eight simulated settings met our
+criteria, and in four the regression itself failed because our test
+[fitted the wrong regression](validation-results.html#why-the-controls-failed) there. In
+December we repeated the test with lambda (how closely the traits follow the tree) estimated in the
+regression, with 4,000 datasets in each of six settings. Four settings met our criteria, all with
+a lambda of 0.5. With a lambda of 0.9 the slope was slightly too small: by 1.2% with 300 species,
+which failed our limit on bias, and by 0.3% with 1,000 species, which was too close to call
+([results](validation-results.html#pooled-slope-december)). The settings had 300 to 1,000
+species, two continuous traits, 30% missing and Brownian-type evolution. Still open: fewer
+species, real data, several predictors, other models of evolution, and a lambda of 1, where pooled
+slopes are slightly too small (0.5% to 2.6% in October). A smaller study in December 2026
+suggests that most of that comes from how pigauto estimates the parameters of its model
+([results](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-12-22-pooled-slope/results.md)).
 
 ### A regression with one incomplete predictor and no tree
 
@@ -123,8 +132,9 @@ you hide yourself.
 We do not know the answers to these. If you have data that could help, please say so in the
 linked issues.
 
-1. When can you trust a pooled slope? None of our 44 results met all our criteria (12 failed
-   and 32 were undecided), so we do not know which kinds of data, if any, would pass.
+1. When can you trust a pooled slope? In our December test with lambda estimated, four of
+   six simulated settings met our criteria, one failed and one was too close to call. We do not
+   know whether real data, fewer species, several predictors or a lambda of 1 would pass.
 2. The intervals are too narrow in small trees and when a group of relatives is missing. How
    should they widen for a whole group with no data, when nothing in the measured data tells
    the model that the group is unusual?

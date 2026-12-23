@@ -12,8 +12,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 You know the climate or the habitat of every species in your table, and you
-would like this to help fill the gaps in a trait. Will pigauto use it? With
-two or more numeric traits and the default settings, it does **not**. There
+would like this to help fill the gaps in a trait. Will pigauto use it? That
+depends on the other traits in your table (the table is below). With two or more
+numeric traits and the default settings, it does **not**. There
 are two ways to get such a variable used, and you can check on hidden values
 whether it helped.
 
@@ -56,6 +57,7 @@ the predictions.
 
 The reason is that pigauto predicts several numeric traits together, in one joint
 model that learns from their correlations. That model has no place for covariates.
+Only traits predicted one at a time (a single number, or a composition) use them with the default settings.
 
 ## Set up a small example
 
@@ -63,7 +65,8 @@ We use `ctmax_sim`, a **simulated** table of heat tolerance (CTmax, the
 temperature in °C at which an animal loses normal function). The species names are
 real, but we simulated the values so that heat tolerance rises by
 0.5 °C for each degree of temperature. We keep the first row of each species, and
-hide 50 measured values to see how well we can predict them.
+hide 50 measured values to see how well we can predict them. `avonet300` holds
+traits of 300 real birds, and `tree300` is the tree of the same 300 species.
 
 ```{r data, message=FALSE}
 library(pigauto)
@@ -95,7 +98,8 @@ rmse <- function(result) {
 
 With a single numeric trait, we supply the covariate table and pigauto uses it. It
 fits a regression on the covariates and lets relatives share what the regression
-leaves over.
+leaves over. The first call below prints a warning about a small validation set,
+which we explain after the code.
 
 ```{r one-trait}
 without <- impute(traits, tree300, seed = 1, verbose = FALSE)
@@ -109,8 +113,10 @@ With the temperature, the typical error fell from `r sprintf("%.1f", rmse(withou
 `r sprintf("%.1f", rmse(with_climate))` °C. pigauto gives no warning about the covariates
 here, because it used them.
 
-The warning about a small validation set concerns the prediction intervals, whose width is
-uncertain with so few measured values (we do not use them on this page).
+The validation set is the measured values that pigauto sets aside to calibrate itself.
+The warning concerns the prediction intervals, whose width is uncertain with so few
+measured values (we do not use them on this page). It appears again below, and
+`suppressWarnings()` hides it in other calls to keep the page short.
 
 ## Several traits: the covariates are ignored
 
@@ -156,7 +162,8 @@ c(ignored = rmse(two_with), one_at_a_time = rmse(one_at_a_time),
   as_column = rmse(as_column))
 ```
 
-Both helped, and in this example filling one trait at a time was better. This is
+Both gave a smaller error than ignoring the temperature, and in this example filling
+one trait at a time was better. This is
 probably because the column route expects relatives to have similar temperatures, and
 ours were drawn at random. For your data the order may differ, so try both.
 
@@ -252,7 +259,9 @@ be much weaker, as in the next example.
 What happens with real birds? Lifestyle (e.g., aerial, aquatic or terrestrial) is
 known for all 300 bundled birds, and we might expect it to help to predict the length
 of the tarsus (the lower leg), because long-legged waders come to mind. We hide 90 values ten times, and
-measure the error on the log scale.
+measure the error on the log scale. We compare four predictions: the mean of the
+measured values, a regression on lifestyle alone, the tree alone, and the tree with
+lifestyle as a covariate.
 
 ```{r lifestyle}
 tarsus <- avonet300["Tarsus.Length"]

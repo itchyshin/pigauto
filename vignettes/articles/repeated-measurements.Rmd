@@ -14,7 +14,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 You measured each species several times, under different conditions, and some
 measurements are missing. How should you fill them? We try
 three ways, compare them on values we hid, and show when pigauto adds something to
-an ordinary mixed model.
+an ordinary mixed model. In short: use a mixed model when the gaps are in species you
+measured under other conditions, and combine it with pigauto for species you never
+measured. The [table near the end](#use-your-own-data) sorts out your case.
 
 *For tables with several rows per species. You need the development build, 0.12.0.9000
 ([how to install it](getting-started.html#install-from-github)), and the `lme4`
@@ -29,7 +31,7 @@ are those of real birds, but no bird was heated.
 `ctmax_sim` comes with the package. It holds heat tolerance (CTmax, the temperature
 in °C at which an animal loses normal function), with up to 11 rows per species. Each
 row has its own acclimation temperature (i.e., the temperature the animal was kept at
-beforehand).
+beforehand). `tree300` is the tree of the 300 bird species in the table.
 
 ```{r data, message=FALSE}
 library(pigauto)
@@ -41,12 +43,15 @@ c(rows = nrow(ctmax_sim), species = length(rows_measured),
   species_never_measured = sum(rows_measured == 0))
 ```
 
+The last number above counts the species with no measured value at all. Gaps in
+those species are the hardest, and we come back to them below.
+
 How does pigauto know which rows belong together? You tell it: keep the species in a column, and name that column
 in `species_col`. The tree has one tip per species but the table has several rows, and row names
 cannot do this job because R does not allow the same row name twice.
 
 If you use covariates, there are two more rules. Covariates are matched by position here, so their rows must be in
-the same order as the rows of the trait table. Every species in the tree must also have a row in the
+the same order as the rows of the trait table, and pigauto gives no warning if they are not. Every species in the tree must also have a row in the
 table. If your tree has more species, cut it first:
 `my_tree <- ape::keep.tip(my_tree, intersect(my_tree$tip.label, my_traits$species))`.
 
@@ -71,7 +76,9 @@ rmse <- function(predicted) sqrt(mean((predicted - hidden_values)^2))
 
 ## What the default does: one value per species
 
-First, we run the default and give it the temperatures.
+First, we run the default and give it the temperatures. Then we look at one species,
+*Bradypterus caudatus*. In the output, `measured` is what pigauto saw, `hidden` is the
+original value, and `default` is its prediction.
 
 ```{r default}
 default <- impute(traits, tree300, species_col = "species",
@@ -279,7 +286,7 @@ data.frame(what = c(paste("seed", 1:3), "average", "default"),
                      rmse(filled[hidden])))
 ```
 
-We tried this on real data, 2,661 heat tolerances of 524 amphibian species
+We tried this on real data, 2,661 heat tolerances of 524 amphibian species, in a separate five-fold test
 ([full results](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/seed-validation-260/RESULTS.md)).
 The error was 1.99 °C for the default, 1.63 to 1.71 °C for single fits, and 1.53 and 1.56 °C for
 two averages of three fits. But for the 237 values whose species had no other measurement, the
@@ -403,7 +410,7 @@ For the mixed model or the combination, use the blocks above with your own colum
 Whatever you choose, hide some of your own values in the same pattern as your real gaps, and
 compare. On real heat tolerance data from 524 amphibian species, the average of three network fits was
 [better than the default](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
-for hidden rows of measured species (an error of 1.9 against 2.5 °C on 52 rows), so our simulated
+for hidden rows of measured species (an error of 1.9 against 2.5 °C in a test on 52 species), so our simulated
 example is only one case.
 
 ## Where to go next

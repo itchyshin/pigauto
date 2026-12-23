@@ -20,7 +20,7 @@ them, and report here what we found, including where pigauto fell short and what
 means for your own analysis.
 
 *For anyone who wants to report a filled value, an interval or a slope. Versions tested: 0.11.0 to
-0.11.2, as listed below. Time: 15 minutes to read. There is nothing you need to run.*
+0.11.2, and a development version (0.12.0.9000) for the December test of slopes, as listed below. Time: 15 minutes to read. There is nothing you need to run.*
 
 There are three studies: a large simulation campaign, a
 test of the optional graph neural network (GNN), and a comparison on amphibian
@@ -39,7 +39,7 @@ heat tolerance. For each we give the data, the sample size and the version teste
 <dd class="col-md-8">Not with one row per species and no covariates: predictions were worse in all ten settings we compared. Yes, when covariates mattered and the default had to leave them out, and when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
 
 <dt class="col-md-4">Can I trust a regression fitted to the filled data?</dt>
-<dd class="col-md-8">We have not been able to show that you can. None of the 44 results met all our criteria: 12 failed and 32 were undecided. See <a href="#inferential-results">Inferential results</a>.</dd>
+<dd class="col-md-8">Sometimes, in data like those we simulated, but we cannot yet say when. In October none of 44 results met all our criteria. In December, four of six new settings did, one failed and one was too close to call. See <a href="#inferential-results">Inferential results</a> and <a href="#pooled-slope-december">the December test</a>.</dd>
 </dl>
 
 ## What to do with these results
@@ -93,7 +93,7 @@ We hid known values, asked pigauto to predict them, and compared the two.
 **A correction.** The scores of the final pigauto predictions for zero-inflated counts and compositions (15
 settings) are not valid. The test script let the model see the hidden values again before
 it was scored, so those scores look perfect. Do not use them. We have since rerun these settings
-with correct scoring, but the results are not on this page yet. The other results on this page are not affected.
+with correct scoring, but the results are not on this page yet. Until they are, please treat the accuracy for these two types as unknown. The other results on this page are not affected.
 
 The prediction part is the one most readers need. Each dataset had seven traits:
 two continuous traits, a count, a proportion, a binary trait, an ordinal trait and
@@ -402,11 +402,8 @@ to 2.47 °C, all below the baseline. For whole species they ranged from 2.12 to
 2.38 °C by measurement and from 2.18 to 2.50 °C by species, and from 2.12 to
 2.46 °C on the shared 52 rows. One of the three seeds was worse than the baseline there.
 For a typical row, the highest and lowest of the three predictions differed by 0.89 °C
-within species, 1.16 °C for whole species and 1.13 °C on the shared rows (medians).
-
-On a Linux server, the baseline took 1.27 seconds within species and 1.91 seconds for
-whole species. Each GNN fit took 4.1 to 4.8 minutes with at most 2,000 training steps
-(epochs), so each average took about 13 minutes.
+within species and 1.16 °C for whole species (medians). Each GNN fit took 4.1 to 4.8 minutes
+on a Linux server, so each average took about 13 minutes; the baseline took under 2 seconds.
 
 These figures come from one choice of 52 species. An earlier comparison by Patrice
 Pottier in the same issue gave 2.16 °C for the baseline and 1.58 °C for the GNN
@@ -508,7 +505,9 @@ Here *posterior draws* are plausible values for each gap, sampled from a Bayesia
 phylogenetic model, so they give several completed tables. We fit the same regression to
 each table, and `pool_mi()` then combines the results into one slope and one standard error.
 We tested this in the campaign with version 0.11.0, 500 datasets per setting and 100 to
-1,000 species. A result had to meet three criteria, fixed in advance:
+1,000 species (300 or 1,000 for posterior draws). A result had to meet three criteria, fixed in
+advance. For each one, the whole 95% range of uncertainty had to lie inside the limits, not only
+the estimate:
 
 1. a 95% confidence interval contains the true slope in 92.5% to 97.5% of datasets,
 2. the reported standard error is 0.9 to 1.1 times the real variation of the estimates,
@@ -526,7 +525,7 @@ means that 500 datasets were too few to decide.
 | `multi_impute_analysis()` and its complete-data controls | 24 | 0 | 1 | 23 |
 
 A complete-data control fits the same regression before any value is hidden. Four of
-the 12 failures were in these controls, so imputation is not the only cause.
+the 12 failures were in these controls. [The next section](#why-the-controls-failed) explains why.
 
 For posterior draws, coverage was between 86.2% and 95.2%, and the standard error
 was 0.750 to 1.039 times the real variation. A ratio below 1 means that the standard
@@ -534,6 +533,148 @@ error is too small, so the regression looks more certain than it is. Two of the 
 were of this kind. In the other three the slope was biased towards zero, by 0.21 to 0.33 standard
 deviations of the estimates. The one failure of
 `multi_impute_analysis()` was a binomial regression.
+
+### Why did the regression fail with no values missing? {#why-the-controls-failed}
+
+Our test used the wrong regression in those four settings. The traits had a phylogenetic
+signal (Pagel's lambda) of 0.5, but the regression, `corBrownian()`, assumes a lambda of 1. In
+December 2026 we took three of the four settings and fitted the same 500 complete datasets
+again, this time with lambda estimated from the data. We also did this for one setting with a
+lambda of 1. No imputation is involved.
+
+| Species | True lambda | Gaps in the main test (none here) | Coverage, lambda fixed at 1 | Coverage, lambda estimated | SE ratio, fixed | SE ratio, estimated |
+|--:|--:|:--|--:|--:|--:|--:|
+| 300 | 0.5 | Predictor, at random | 80.2% | 93.2% | 0.56 | 0.95 |
+| 300 | 0.5 | Both, at random | 79.4% | 96.2% | 0.58 | 1.01 |
+| 300 | 0.5 | Both, clustered on the tree | 80.8% | 94.4% | 0.64 | 0.95 |
+| 300 | 1 | Predictor, at random | 93.0% | 92.8% | 0.97 | 0.97 |
+
+Coverage is how often the 95% interval contained the true slope. The SE ratio is the reported
+standard error divided by the real variation of the estimates, so 0.56 means a standard error
+that is far too small. The results with lambda estimated are much better, but 500 datasets are too few to
+show that they meet our criteria. We did not fit the fourth setting (1,000 species) again.
+
+Two of the five failures of posterior draws were also at a lambda of 0.5, with standard errors that
+were too small. We think that the wrong regression explains much of this, and in December we tested
+pooled slopes with lambda estimated in a larger study ([next section](#pooled-slope-december)).
+The other three failures were at a lambda of 1, where the regression was right, so this does not
+explain them.
+
+The test was also too small to give a clear yes. With 500 datasets, even a perfect method would
+meet all three criteria only about 6% of the time
+([calculation](https://github.com/itchyshin/pigauto/blob/main/script/pooled_slope/pass_probability.R)).
+So "indeterminate" says little about how good the method is.
+
+What should you do? If you fit a phylogenetic regression, estimate lambda (e.g., with
+`ape::corPagel()`) unless you have a good reason to fix it at 1. We checked this with no
+values missing, and then with pooled slopes in the December test below.
+
+### Pooled slopes with lambda estimated, December 2026 {#pooled-slope-december}
+
+**In short.** With lambda estimated in the regression, pooled slopes met our criteria in four of
+six simulated settings. All four had a lambda of 0.5. With a lambda of 0.9 the slope was slightly
+too small: that failed our limit on bias with 300 species and was too close to call with 1,000.
+Coverage and standard errors were fine in all six. This does not show that pooling is safe in
+general.
+
+We made 4,000 new datasets in each of six settings (24,000 in all) and used pigauto 0.12.0.9000. All were usable, none failed,
+and every sampler converged. The true slope was 0.7. Each dataset had two continuous traits
+(a predictor and an outcome) following Brownian-type evolution with a Pagel's lambda of 0.5 or
+0.9, 300 or 1,000 species, and 30% of values hidden. We filled the gaps with
+`multi_impute(draws_method = "posterior")` (50 tables), fitted the regression to each table with
+lambda estimated, and pooled with `pool_mi()`. We used the same three criteria as in October, and
+we wrote the pass rule down before we saw any result. We had run a 20-dataset trial of the same
+settings first. The table gives the result for each setting. Coverage is how often the 95% interval
+held the true slope. Bias is the average error of the pooled slope, as a percentage of 0.7 and in
+standard deviations (SD) of the estimates (the limit is 0.1). Ranges are 95% ranges.
+
+| Species | Lambda | Gaps | Coverage % (range) | SE ratio | Bias, % of slope | Bias, SD (range) | Verdict |
+|--:|--:|:--|--:|--:|--:|--:|:--|
+| 300 | 0.5 | Predictor, at random | 95.0 (94.3 to 95.7) | 0.997 | -0.25 | -0.038 (-0.068 to -0.006) | Pass |
+| 1,000 | 0.5 | Predictor, at random | 95.4 (94.7 to 96.0) | 1.013 | -0.14 | -0.041 (-0.070 to -0.010) | Pass |
+| 300 | 0.5 | Both, at random | 95.3 (94.6 to 95.9) | 1.019 | -0.39 | -0.049 (-0.080 to -0.017) | Pass |
+| 300 | 0.5 | Both, clustered on the tree | 94.3 (93.5 to 94.9) | 0.994 | -0.50 | -0.063 (-0.092 to -0.032) | Pass |
+| 300 | 0.9 | Both, at random | 95.4 (94.7 to 96.0) | 1.025 | -1.16 | -0.146 (-0.178 to -0.113) | Fail (bias) |
+| 1,000 | 0.9 | Both, at random | 95.4 (94.7 to 96.0) | 1.008 | -0.30 | -0.069 (-0.101 to -0.038) | Undecided (bias) |
+
+The SE ratio is the reported standard error divided by the real variation of the estimates. In all
+six settings its whole range lay inside 0.9 to 1.1 (0.973 to 1.049). The 300-species setting with a
+lambda of 0.9 failed on bias alone: the whole range of its bias lay beyond the limit. In the
+1,000-species setting, the range of the bias ran from -0.101 to -0.038, so it only just crossed the
+limit of -0.1, and the 4,000 datasets cannot settle it. We call it undecided, not a pass. (Two other
+scorers, written separately and not named in advance, recomputed the results from the raw files.
+They gave the same verdict for every other result they scored. For this setting their ranges differ slightly,
+and they put it just inside the limit.)
+
+**Is the regression or the filling to blame?** We fitted the same regression to each dataset before
+any value was hidden. With lambda estimated, it met all three criteria in all six settings
+(coverage 94.8% to 95.4%, bias at most 0.08% of the slope). So where the pooled slope falls short,
+the filled values are the likely cause, not the regression. In a smaller study in December (302 datasets with
+300 species and a lambda of 0.9), the bias went away when we gave pigauto the true parameters of its model.
+So the way it estimates them is probably the reason. We do not know why the bias is larger there than at a
+lambda of 0.5.
+
+**Estimate lambda.** When we fixed lambda at 1 in the regression, as in October, it failed in all
+six settings even with no values missing (coverage 78.5% to 90.0%). Pooled slopes with lambda fixed at 1
+then met our criteria in 2 settings, failed in 3 and were undecided in 1. Two of the three
+failures had standard errors that were too small, and the third was the bias above. The two passes do not show
+that fixing lambda is safe, because the regression with no values missing failed in the same settings.
+
+**A version that should not be used.** In the four settings with gaps in both traits, we also
+pooled draws made with the model's parameters held at their posterior means instead of being drawn
+(the `"plugin"` draws, stored in `mi$posterior_improper`, for validation only). With lambda
+estimated, their 95% intervals held the true slope in 91.5% to 92.4% of datasets and their standard
+errors were 0.88 to 0.90 times the real variation. These intervals are too narrow, which is why
+the default draws also vary the parameters.
+
+**What this does not show.** We fitted the regression with our own fast code, which keeps lambda between 0 and 1.
+It agreed with `gls()` and `corPagel()` in 239 of 240 trial tables. In the other, `corPagel()` estimated a
+lambda just above 1 (1.007), and the slopes differed by 0.008. The test did not include a lambda of 1. There pooled slopes are still
+slightly too small: by 0.5% to 2.6% of the slope in October and by 0.9% to 1.6% in a smaller study
+in December, which traced most of it to how pigauto estimates the parameters of its model. The
+test also does not cover fewer than 300 species, real data, several predictors, counts or
+categories, other models of evolution, a wrong tree, repeated measurements, or the logistic
+regression in `multi_impute_analysis()`. The package is unchanged: no safeguard was removed or
+loosened, and pooled slopes stay experimental. The full record, with every row and the cost, is in
+[the results page](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-12-22-pooled-slope/results.md).
+
+### What if mice fills the gaps? {#slopes-with-mice}
+
+[mice](https://amices.org/mice/) is the best-known R package for multiple imputation, but it
+treats rows as unrelated unless you tell it otherwise. Does that matter for species? In December
+2026 we filled the same simulated tables with both packages. Each table had two continuous traits
+with 30% gaps in both, at random. We made 50 filled tables per data set, fitted the same regression
+with lambda estimated, and pooled the slopes. The true slope is 0.7.
+
+| Species | True lambda | Data sets | mice, no tree | mice, with tree variables | pigauto, posterior draws |
+|--:|--:|--:|--:|--:|--:|
+| 300 | 0.9 | 302 | -12.3% (65%) | -6.3% (89%) | -1.2% (97%) |
+| 300 | 1 | 304 | -15.7% (58%) | -9.1% (80%) | -1.6% (95%) |
+| 1,000 | 0.9 | 275 | -12.8% (41%) | -7.8% (64%) | +0.1% (94%) |
+| 1,000 | 1 | 288 | -16.7% (27%) | -11.9% (41%) | -0.5% (95%) |
+
+The first number is the error of the average slope. The number in brackets is how often the 95%
+interval contained the true slope. For comparison,
+[the mice book](https://stefvanbuuren.name/fimd/sec-evaluation.html) asks for an error below 5% and
+calls a coverage below 90% poor. "No tree" is mice's default method for numbers (predictive mean
+matching), with 10 iterations. "Tree variables" are the first ten eigenvectors of the tree's
+correlation matrix, which we gave to mice as extra predictors in a linear regression.
+
+We think the slopes were too small because mice filled each gap from the other trait alone, so the
+filled values did not resemble those of close relatives. A regression that uses the tree then sees a
+weaker signal. A small check agrees with this. In 20 data sets with no phylogenetic signal
+(lambda 0), the slopes from mice were 1% to 2% too small (standard error about 2 points). So if your
+rows are species and the signal is strong, use the tree when you fill the gaps.
+
+We did not tune mice, and it can do better: in another small check, 30 tree variables gave a slope
+3.7% too small, against 7.0% with ten (20 data sets, 300 species, lambda 0.9).
+
+This is not a general ranking. The data suit pigauto, because we simulated them from the model that it
+fits, and mice had only one other trait to learn from. We have not compared the packages with a weak signal,
+with many traits, or with categories, where mice may do better. The data come from
+[the bias study](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-12-22-pooled-slope/results.md),
+and the script is
+[`compare_mice.R`](https://github.com/itchyshin/pigauto/blob/main/script/pooled_slope/compare_mice.R).
 
 ## Records and software checks
 

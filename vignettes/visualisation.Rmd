@@ -47,6 +47,9 @@ traits$Primary.Lifestyle[10:17] <- NA
 x <- preprocess_traits(traits, tree)
 ```
 
+The last line, `preprocess_traits()`, turns the table into the form that
+`plot_missingness()` reads.
+
 We renamed the wing column so that it carries its unit, because pigauto labels
 its plots with your column names.
 
@@ -108,7 +111,7 @@ Of the `r both_missing["Mass", "Mass"]` birds without a body mass,
 `r both_missing["Mass", "Wing_mm"]` also lack a wing length. For the other
 `r both_missing["Mass", "Mass"] - both_missing["Mass", "Wing_mm"]`, wing length can
 help. `plot_missingness(x, "co_missing")` prints the same table as fractions on a
-shaded grid. The shading runs from 0 to 1, so it is easy to see only when many
+shaded grid. The shading runs from 0 to 1, so it is faint unless many
 values are missing.
 
 The plot and the tables show a pattern, but they cannot tell you
@@ -169,8 +172,8 @@ To compare the hidden values with their predictions directly, leave out `type`, 
 value that pigauto was given comes back unchanged and always looks like a perfect prediction. (Without
 `data`, the plot only ranks the predictions.)
 
-The vertical line through each point is its conformal interval. If the line crosses the dashed 1:1 line, the interval
-contains the hidden value. See [the help page for `plot()`](../reference/plot.pigauto_pred.html)
+In that scatter plot, the vertical line through each point is its conformal interval. If the line crosses the dashed
+1:1 line, the interval contains the hidden value. See [the help page for `plot()`](../reference/plot.pigauto_pred.html)
 for all three plot types.
 
 ### Plot only the values that were filled
@@ -256,9 +259,9 @@ hummingbirds (*Lampornis* and *Hylocharis*) weigh `r hummingbirds$hidden_mass_g[
 predicted. We hid the masses of whole groups of
 relatives, so none of these birds had a close relative with a measured mass.
 
-## Stress-test the intervals on difficult gaps
+## Why did so many intervals miss? {#stress-test-the-intervals-on-difficult-gaps}
 
-Why did so many intervals miss? There are two reasons. (1) Only six measured masses
+Why did so many of the mass intervals miss? There are two reasons. (1) Only six measured masses
 were set aside to work out the interval width. With six values, the highest coverage
 the method can promise is 6/7 (about 86%), not 95%. (2) The 95% promise is an average
 over many gaps, and it holds only when the missing values are exchangeable with those
@@ -316,7 +319,7 @@ trait.
 
 ## Does the phylogeny improve both traits?
 
-It did in our example. We hid both body mass and wing length for 30 of the 300
+In a separate test, it did. We hid both body mass and wing length for 30 of the 300
 bundled birds (one random draw), and compared pigauto with a simple guess, the median of the
 measured birds. For body mass the error was 0.65 with the median and 0.45 with pigauto. For wing
 length it was 1.22 with the median and 0.63 with pigauto. (Errors are in standard deviations of

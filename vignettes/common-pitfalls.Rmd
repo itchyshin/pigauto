@@ -18,7 +18,8 @@ knitr::opts_chunk$set(
 
 Does your pigauto result look odd? Here are seven questions that come up when
 people first run pigauto on their own data, each with the reason, a quick check and
-a fix that you can run.
+a fix. Every section has code that you can run, except section 5, which links to the
+page that has it.
 
 1. [`impute()` stopped because my input is fully observed](#impute-stopped-because-my-input-is-fully-observed)
 2. [My ordered trait came back as one class](#my-ordinal-trait-predicted-100-majority-class)
@@ -120,7 +121,8 @@ filled <- lapply(colnames(mask), function(nm) {
 names(filled) <- colnames(mask)
 ```
 
-A cell stays `NA` if pigauto could not predict it, so look for those too (see also `?impute`, "Common pitfall").
+A cell stays `NA` if pigauto could not predict it, so run `anyNA()` on each vector in
+`filled` (see also `?impute`, "What gets imputed").
 
 ## 2. "My ordered trait came back as one class" {#my-ordinal-trait-predicted-100-majority-class}
 
@@ -269,7 +271,8 @@ which is read the other way round (see the
 How high should lambda be? There is no value above which prediction is safe, so we
 also measure the prediction itself. `cross_validate()` hides each value once and reports the error in
 standard deviations of the (transformed) trait, where an error of 1 is what you
-get by always predicting the mean.
+get by always predicting the mean. The table below shows the error as `rmse`, the
+typical size of a miss, with its `mean` and `sd` over the five folds.
 
 ```{r section3-fix, eval = FALSE}
 pd <- preprocess_traits(bird_mass, tree300)
@@ -295,7 +298,7 @@ cv_shuffled$summary[cv_shuffled$summary$metric == "rmse", ]
 #> 1  Mass continuous   rmse 0.9991 0.04243       5
 ```
 
-The error was 0.51 for the real masses and 1.00 for the shuffled ones. If your trait comes out near 1, the tree is not helping, and we would add a
+The mean error was 0.51 for the real masses and 1.00 for the shuffled ones. If your trait comes out near 1, the tree is not helping, and we would add a
 trait or covariate that is related to it, or consider leaving those gaps unfilled.
 The test should also match your gaps: if whole clades are unmeasured, use
 `holdout = "clade"`, which is much harder because no close relative is left to
@@ -336,8 +339,9 @@ sort(filled_mass / largest_measured, decreasing = TRUE)[1:5]
 #> [1] 0.05639 0.04171 0.02560 0.02534 0.02450
 ```
 
-The largest value is 0.06, so our heaviest prediction is only about 6% of the largest mass we
-measured, and nothing is implausibly large. A value above 1 is larger than anything you measured. If you
+The output shows the five largest filled masses as a share of the largest mass we
+measured. The largest share is 0.06, so our heaviest prediction is only about 6% of that
+mass, and nothing is implausibly large. A value above 1 is larger than anything you measured. If you
 see one, first check the units and the species names in your table, because a few masses in the wrong unit can distort the predictions for
 their relatives.
 
@@ -514,7 +518,8 @@ data.frame(
 ```
 
 The network got a weight of 0.2 for mass and 0 for wing length (a 0 under `gnn` is a
-closed gate). Each row is one internal column, and a categorical trait has one column
+closed gate). A small weight chosen from few set-aside values can sit beside no gain in
+cross-validation, which is why the comparison below is needed. The three weights in a row add up to 1. Each row is one internal column, and a categorical trait has one column
 per class. The `mean` column is 0 unless you set
 `safety_floor = TRUE`, which lets pigauto mix in the trait's overall mean.
 
@@ -545,7 +550,7 @@ both[both$metric == "rmse",
 
 Both versions had an error of 0.40 for mass and 0.43 for wing length (lower is
 better; this took about 20 seconds). The network is not worth its time for these two
-traits. With `impute()` it does worse than this, because the values set
+traits. With `impute()` the network does worse than in this comparison, because the values set
 aside for checking are not used again when `gnn = TRUE`
 ([why](gnn-architecture.html#why-was-it-worse-even-when-the-gate-was-0)).
 

@@ -8,10 +8,19 @@
 #' completed tables for prediction diagnostics only. Do not fit and pool
 #' downstream estimates from those tables.
 #'
-#' **Validation boundary:** the registered validation found five of eight
-#' tested posterior-slope regimes failed and three were indeterminate; none
-#' met the support criteria. These results are limited to the tested regimes
-#' and do not establish performance for a new analysis. See [the registered
+#' **Validation boundary:** in October 2026 the registered validation found
+#' five of eight tested posterior-slope regimes failed and three were
+#' indeterminate; none met the support criteria, and in four the regression
+#' assumed lambda = 1 when it was 0.5. In December 2026 a larger test (4,000
+#' datasets in each of six settings, 300 or 1,000 species, two continuous
+#' traits, 30% missing, one predictor, lambda estimated in the regression) met
+#' the prespecified criteria in four settings (all with lambda = 0.5), failed
+#' in one (lambda = 0.9, 300 species; the pooled slope was 1.2% too small)
+#' and was undecided in one (lambda = 0.9, 1,000 species). At lambda = 1 the
+#' pooled slope is still slightly too small. These results are limited to the
+#' tested settings and do not establish performance for a new analysis. See
+#' [the December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
+#' and [the registered
 #' inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)
 #' before using [with_imputations()] and [pool_mi()]. The separate
 #' analysis-aware backend,
@@ -93,7 +102,10 @@
 #'       0.96) and by -0.037 at lambda 1 (coverage 0.955). These results concern only the stated simulation regimes and
 #'       do not establish inferential performance elsewhere. The registered
 #'       validation found five tested posterior slope regimes failed and
-#'       three indeterminate; see the [registered inferential
+#'       three indeterminate, and a larger December 2026 test met the
+#'       criteria in four of six settings; see the [December
+#'       results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
+#'       and the [registered inferential
 #'       results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
 #'       The previous residual prior (`posterior_control =
 #'       list(residual_prior = "iw")`) attenuated the relationship between
@@ -111,11 +123,16 @@
 #'   eligible `"posterior"` draws to be fitted with
 #'   [with_imputations()] and pooled with [pool_mi()] under the conditions
 #'   below. Software eligibility does not show that the resulting estimates
-#'   and uncertainty are reliable. In the registered validation, five of
-#'   eight tested posterior-slope regimes failed the prespecified criteria
-#'   and three were indeterminate; none was supported. These results apply
-#'   to those tested regimes. Other analyses need evidence for their model,
-#'   data, and missingness process; see the [registered inferential
+#'   and uncertainty are reliable. In the October registered validation, five
+#'   of eight tested posterior-slope regimes failed the prespecified
+#'   criteria and three were indeterminate; none was supported. In a larger
+#'   December test with lambda estimated in the regression, four of six
+#'   settings (all with lambda = 0.5) met the criteria, one failed and one
+#'   was undecided. These results apply to those tested regimes. Other
+#'   analyses need evidence for their model, data, and missingness process;
+#'   see the [December
+#'   results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
+#'   and the [registered inferential
 #'   results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
 #' @param species_col character or `NULL`. If set, marks the column
 #'   in `traits` containing species identifiers and allows multiple
@@ -524,7 +541,20 @@
 #' or 1, trait correlation 0.7, 30% missingness under MCAR or phylogenetic MAR,
 #' and 500 replicates per regime. Five failed and three were indeterminate;
 #' empirical 95% coverage ranged from 86.2% to 95.2%. No inferential scenario
-#' met all prespecified support criteria. These campaigns should be compared
+#' met all prespecified support criteria. In the four regimes with lambda = 0.5,
+#' Brownian GLS was misspecified, and it also failed on the complete data;
+#' estimating lambda restored near-nominal complete-data coverage in the three
+#' regimes that were refitted (see
+#' [why the controls failed](https://itchyshin.github.io/pigauto/articles/validation-results.html#why-the-controls-failed)).
+#' The December 2026 test then used 4,000 new datasets in each of six
+#' settings (300 or 1,000 species, lambda 0.5 or 0.9, 30% missingness,
+#' lambda estimated in the regression) and the same three criteria. Four
+#' settings (lambda = 0.5) met them; at lambda = 0.9 the pooled slope was
+#' 1.2% too small with 300 species (failed, on bias) and 0.3% too small with
+#' 1,000 (undecided). With no values missing the regression met the criteria
+#' in all six settings, and with lambda fixed at 1 it failed in all six (see
+#' [the December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)).
+#' These campaigns should be compared
 #' within their stated models, priors, missingness and acceptance rules.
 #' Bayesian properness under the stated model does not by itself establish
 #' that an applied analysis is calibrated.
@@ -542,8 +572,10 @@
 #' the imputed traits. This fitting eligibility does not establish model
 #' compatibility or inferential performance across analyses or tested
 #' regimes. In the registered validation, five posterior slope regimes
-#' failed and three were indeterminate; see
-#' [the registered inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
+#' failed and three were indeterminate, and in December four of six
+#' settings with lambda estimated met the criteria; see
+#' [the December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
+#' and [the registered inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
 #' Each imputed trait must also have at least two observed values among the
 #' rows being fitted; otherwise posterior mode stops and names the affected
 #' traits. This minimum is a software requirement, not evidence that two
