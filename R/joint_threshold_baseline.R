@@ -89,7 +89,7 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
         is_proportion_col[j] <- TRUE
       } else {
         X_species[, j] <- ifelse(is.na(sp_vals), NA_real_,
-                                  ifelse(sp_vals == 0.5, 0.5,
+                                  ifelse(abs(sp_vals - 0.5) < 1e-9, 0.5,
                                          as.numeric(sp_vals > 0.5)))
       }
     } else {
@@ -108,9 +108,9 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
     for (s in seq_len(n_species)) {
       props <- X_species[s, k_cols]
       if (all(is.na(props))) next
-      # Tied classes have equal counts out of the same number of rows, so
-      # their proportions are exactly equal.
-      top <- !is.na(props) & props == max(props, na.rm = TRUE)
+      # Tied classes have equal counts, but their means can differ in the last
+      # digit, depending on the order of the rows.
+      top <- !is.na(props) & props > max(props, na.rm = TRUE) - 1e-9
       X_species[s, k_cols] <- top / sum(top)
     }
   }

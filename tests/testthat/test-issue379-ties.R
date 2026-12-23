@@ -108,3 +108,12 @@ test_that("a tie is still found when only some class columns are held out", {
   got <- aggregate_to_species(pd, splits = list(val_idx = hide, test_idx = integer(0)))
   expect_equal(unname(got$X_species[2, cols]), c(0, 0.5, 0.5))
 })
+
+test_that("a tie among five rows is found in any row order", {
+  orders <- list(c("c", "b", "b", "a", "a"), c("a", "a", "b", "b", "c"),
+                 c("a", "b", "c", "a", "b"), c("b", "a", "a", "c", "b"),
+                 c("c", "a", "a", "b", "b"), "a", "b", "c")
+  pd <- tie_pd(orders, levels = c("a", "b", "c"))
+  got <- aggregate_to_species(pd)$X_species[1:5, pd$trait_map$y$latent_cols]
+  expect_equal(unname(got), matrix(c(0.5, 0.5, 0), 5, 3, byrow = TRUE))
+})

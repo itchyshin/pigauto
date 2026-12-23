@@ -107,10 +107,14 @@ build_henderson_S_inv <- function(tree, eps = 1e-12, tip_depths = NULL) {
   # Accumulate triplets via vectorised tree-edge traversal.
   parents <- tree$edge[, 1]
   children <- tree$edge[, 2]
-  # Ridge to avoid 1/0, relative to the height of the tree so that the unit of
-  # the branch lengths does not matter. Much smaller values lose precision in
-  # the determinants.
-  fs <- pmax(tree$edge.length, 1e-8 * max(tip_depths))
+  # Branches of length zero get a small length, to avoid 1/0. It is relative to
+  # the height of the tree, so that the unit of the branch lengths does not
+  # matter, and never longer than the shortest real branch. Much smaller values
+  # lose precision in the determinants.
+  fs <- tree$edge.length
+  height <- max(tip_depths)
+  zero <- fs <= 1e-12 * height
+  fs[zero] <- min(1e-8 * height, fs[!zero])
   inv_fs <- 1 / fs
 
   parent_idx <- idx_map[parents]

@@ -215,7 +215,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         if (length(ri) == 0L) next
 
         t_j <- truth[ri, lc[1]]
-        ok  <- is.finite(t_j) & is.finite(pred_mat[ri, lc[1]])
+        ok  <- is.finite(t_j) & !is.na(pred_mat[ri, lc[1]])
         if (sum(ok) == 0L) next
 
         # Binary predictions: threshold at 0.5 after sigmoid
@@ -274,7 +274,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
 
         # Gate column truth (0/1)
         t_gate <- truth[ri, lc[1]]
-        ok_gate <- is.finite(t_gate) & is.finite(pred_mat[ri, lc[1]]) &
+        ok_gate <- is.finite(t_gate) & !is.na(pred_mat[ri, lc[1]]) &
           is.finite(pred_mat[ri, lc[2]])
         if (sum(ok_gate) == 0L) next
         n_ok <- sum(ok_gate)
