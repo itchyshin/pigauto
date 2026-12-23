@@ -12,7 +12,7 @@
   96% of the missing values, against 83% to 94% before. The lowest figures, 89% in two
   settings, are for whole groups of missing relatives, so these standard errors can still be too
   small. For a trait with only three measured values coverage was 74% to 83%, against 60% to
-  79% before, but in four settings with a lambda of 0.5 it was 0.5 to 2.5
+  79% before, but in three settings with a lambda of 0.5 it was 0.5 to 2.5
   points lower. Filled values are closer to the
   truth when traits are correlated. When they are not, squared error rose by 1% or less in
   these eight settings, and by up to 10% for a trait with ten or fewer measured values.
