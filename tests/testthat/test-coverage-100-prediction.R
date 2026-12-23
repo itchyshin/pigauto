@@ -1,4 +1,4 @@
-test_that("legacy decoding retains scale, names and both sources of uncertainty", {
+test_that("legacy decoding retains scale, names and uncertainty", {
   obj <- list(species_names = c("a", "b"), trait_names = "mass",
               norm = list(sds = 2, means = 1, log_transform = FALSE))
   base <- list(se = matrix(c(.5, 1), ncol = 1))
@@ -10,15 +10,14 @@ test_that("legacy decoding retains scale, names and both sources of uncertainty"
   expect_equal(dimnames(one$imputed), list(c("a", "b"), "mass"))
   two <- decode_continuous_legacy(list(a, b), obj, 0, TRUE, 2L, base)
   expect_equal(unname(two$imputed[, 1]), c(3, 5))
-  expect_equal(unname(two$se[, 1]), sqrt(c(1, 4) + 8))
+  # `base$se` is the SD of the draws here, so no between-draw term is added.
+  expect_equal(unname(two$se[, 1]), c(1, 2))
   obj$norm$log_transform <- TRUE
   log_one <- decode_continuous_legacy(list(a), obj, 0, TRUE, 1L, base)
   expect_equal(unname(log_one$imputed[, 1]), exp(c(1, 3)))
   expect_equal(unname(log_one$se[, 1]), exp(c(1, 3)) * c(1, 2))
   log_two <- decode_continuous_legacy(list(a, b), obj, 0, TRUE, 2L, base)
-  expect_equal(unname(log_two$se[, 1]),
-               sqrt((exp(c(3, 5)) * c(1, 2))^2 +
-                      (exp(c(5, 7)) - exp(c(1, 3)))^2 / 2))
+  expect_equal(unname(log_two$se[, 1]), exp(c(3, 5)) * c(1, 2))
   expect_null(decode_continuous_legacy(list(a), obj, 0, FALSE, 1L, base)$se)
 })
 
@@ -238,14 +237,14 @@ test_that("baseline and scoring validation reject unsupported inputs", {
                list(n = 0L, loss = NA_real_))
 })
 
-test_that("multiple-draw uncertainty combines ordinal and proportion terms", {
+test_that("multiple-draw uncertainty back-transforms ordinal and proportion SDs", {
   tm <- list(list(name = "o", type = "ordinal", latent_cols = 1, sd = 2),
              list(name = "p", type = "proportion", latent_cols = 2, sd = 1, mean = 0))
   d1 <- list(imputed = data.frame(o = factor(c("low", "low"), levels = c("low", "high"), ordered = TRUE), p = c(.2, .3)))
   d2 <- list(imputed = data.frame(o = factor(c("high", "high"), levels = c("low", "high"), ordered = TRUE), p = c(.4, .5)))
   se <- compute_mc_se(list(d1, d2), tm, matrix(.5, 2, 2), matrix(0, 2, 2), c("a", "b"))
-  expect_equal(unname(se[, "o"]), rep(sqrt(1 + .5), 2))
-  expect_equal(unname(se[, "p"]), rep(sqrt((.5 * .25)^2 + .02), 2))
+  expect_equal(unname(se[, "o"]), c(1, 1))
+  expect_equal(unname(se[, "p"]), rep(.5 * .25, 2))
   expect_equal(dimnames(se), list(c("a", "b"), c("o", "p")))
 })
 

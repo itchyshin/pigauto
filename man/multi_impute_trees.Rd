@@ -256,12 +256,17 @@ so the offset depends on the fitting mode. Here, \eqn{t} is a tree's
 position in the supplied list. With \code{share_gnn = FALSE}, the separate fit
 for tree \eqn{t} receives
 \code{seed + t - 1}. With \code{share_gnn = TRUE}, the reference-tree fit receives
-\code{seed}, and each tree's baseline refit receives \code{seed + t}. Stochastic
-predictions reuse the stored seed from the reference fit; deterministic
-single-pass predictions do not set a new seed. If
-\code{draws_method = "conformal"}, the tree-specific completion sampling
-step receives \code{seed + t - 1}; each completion within a tree also receives
-its own seed offset. With \code{seed = NULL}, these steps use the current random-number stream.
+\code{seed}, and each tree's baseline refit receives \code{seed + t}.
+
+No two tree and draw combinations share random numbers. With
+\code{draws_method = "conformal"}, draw \eqn{k} of tree \eqn{t} uses
+\code{seed + (t - 1) * m_per_tree + k}. With \code{draws_method = "mc_dropout"} and
+\code{m_per_tree > 1}, each tree has its own random-number stream, set from the
+seed of its separate fit (\code{share_gnn = FALSE}) or from
+\code{seed + (t - 1) * m_per_tree} (\code{share_gnn = TRUE}). Single-pass
+predictions do not set a new seed. Seeds beyond \code{.Machine$integer.max} wrap
+round to negative values. With \code{seed = NULL}, these steps use the current
+random-number stream.
 }
 
 \section{Share-GNN (tree-sharing) mode}{
