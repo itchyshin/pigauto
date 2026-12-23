@@ -146,7 +146,7 @@ impute	conformal_split_val	FALSE
 impute	gnn	FALSE
 impute	...	<required>
 impute	ordinal_levels	NULL
-impute	engine	c("classic", "sparse_joint")
+impute	engine	c("classic", "sparse_joint", "auto")
 impute	targets	NULL
 impute	draws_method	"auto"
 impute	m	NULL

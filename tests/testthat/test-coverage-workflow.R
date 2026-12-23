@@ -81,8 +81,13 @@ test_that("coverage uploads require a successful trusted main push", {
   producer <- file.path(root, ".github", "workflows", "test-coverage.yaml")
   uploader <- file.path(root, ".github", "workflows", "codecov-upload.yaml")
   if (!file.exists(producer) || !file.exists(uploader)) {
-    if (file.exists(file.path(root, "R", "report.R"))) fail("coverage workflow file missing from checkout")
-    skip("workflow sources are unavailable in the installed package")
+    preview_only <- !file.exists(producer) && !file.exists(uploader) &&
+      file.exists(file.path(root, ".github", "workflows",
+                            "sparse-joint-preview.yaml"))
+    if (file.exists(file.path(root, "R", "report.R")) && !preview_only) {
+      fail("coverage workflow file missing from checkout")
+    }
+    skip("coverage workflow files are absent: installed package, or the Sparse Joint preview branch, which carries only sparse-joint-preview.yaml")
   }
   skip_if_not_installed("yaml")
   p <- paste(readLines(producer, warn = FALSE), collapse = "\n")

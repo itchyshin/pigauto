@@ -4,7 +4,8 @@
 test_that("exported entry points resolve and policy defaults stay aligned", {
   exports <- getNamespaceExports("pigauto")
   expect_length(exports, 35L)
-  expect_identical(eval(formals(impute)$engine), c("classic", "sparse_joint"))
+  expect_identical(eval(formals(impute)$engine), c("classic", "sparse_joint", "auto"))
+  expect_identical(eval(formals(impute)$engine)[1L], "classic")
   for (name in exports) {
     expect_true(is.function(getExportedValue("pigauto", name)), info = name)
   }
