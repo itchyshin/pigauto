@@ -343,8 +343,8 @@ Classic otherwise:
   fitting options.
 
 For a larger tree, a binary trait or `targets`, we have to ask for `engine = "sparse_joint"` by
-name, as we do for draw methods (used in
-[the regression below](#carry-a-missing-predictor-into-a-regression)).
+name, as we do in [the regression below](#carry-a-missing-predictor-into-a-regression), which
+also names its draw method.
 
 </details>
 
@@ -478,12 +478,14 @@ your data can tell the model that a clade without measurements is more variable,
 will be far too narrow. Classic, tested on 500 species with intervals from its model-based SD, did
 no better (62.5%, against 63.8% for Sparse Joint at that size).
 
-A second model, which gives each trait its own phylogenetic signal, helped a little for ordinary
+A second model, which gives each trait its own phylogenetic signal (`covariance = "separate"`, see
+[the options for the sampler](#options-for-the-sampler)), helped a little for ordinary
 missing clades (from 92.7% to 94.8% with 1,000 species). However, it does not solve the problem of an
 unusual clade (in a separate test with a clade of this kind, coverage of the usual model was 62.4%).
 
 We therefore suggest hiding whole groups of your own species, in the pattern of your real gaps, and
-counting how many the intervals hold. Scattered gaps are easier, and will make any method look
+counting how many the intervals hold ([the accuracy page](check-accuracy.html#hide-whole-groups-and-score-them)
+shows one way to hide groups, using Classic). Scattered gaps are easier, and will make any method look
 better than it will be.
 
 All the tables are in [how well Sparse Joint did](large-tree-evidence.html):
@@ -753,7 +755,7 @@ targets_only <- pigauto::multi_impute(
 Traits can also differ in *phylogenetic signal* (how strongly relatives resemble each other,
 measured by Pagel's lambda from 0 to 1), but Sparse Joint normally estimates one lambda for all
 traits. With exactly two traits, `list(covariance = "separate", n_iter = 10000L, burnin = 1200L)`
-lets them differ. It needs longer chains (see
+lets them differ. These numbers are a starting point, not the setting we tested. It needs longer chains (see
 [when it helps](large-tree-evidence.html#when-the-traits-have-different-phylogenetic-signals)).
 
 When a continuous trait is mostly missing, `list(refresh_every = 3L)` can speed up mixing by
@@ -810,7 +812,9 @@ check
 5 * check$size$dense_lower_bound_gib   # a rough guess at the memory, in GiB
 ```
 
-If that fits in your computer, use the regular package.
+The check prints how many of your species match the tree, how many values are missing for each
+trait, and what to fix first. The last line gives a rough memory guess in GiB, as [above](#memory). If it is well
+below the memory of your computer, use the regular package.
 
 ```{r own-classic, eval=FALSE}
 my_result <- impute(my_traits, my_tree, seed = 42L)

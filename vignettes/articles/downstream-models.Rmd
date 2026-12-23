@@ -31,9 +31,11 @@ model. Time: ten minutes to make the tables, then about three minutes for all th
 
 All of these must be true. The [full list](multiple-imputation.html#choose-a-route) explains each one.
 
-- The tables are posterior draws, made with `multi_impute(draws_method = "posterior")`, and
-  the sampler converged. Conformal and MC-dropout draws are diagnostics, and must not be
-  pooled.
+- The tables are posterior draws (each filled value is drawn from the values that remain
+  plausible given your data, the tree and the model), made with
+  `multi_impute(draws_method = "posterior")`, and the sampler
+  [converged](multiple-imputation.html#check-that-the-sampler-converged). Conformal and
+  MC-dropout draws are diagnostics, and must not be pooled.
 - Every trait in the imputed table is continuous, with one row per species and no
   `covariates`.
 - Your model uses only traits that were in that table, including the outcome.
@@ -41,8 +43,9 @@ All of these must be true. The [full list](multiple-imputation.html#choose-a-rou
 
 Even then, pooling is experimental: none of the eight settings in our main test
 [met our criteria](validation-results.html#inferential-results). In four of them,
-[the test used the wrong regression](validation-results.html#why-the-controls-failed). It was a
-phylogenetic regression, and none of the packages below.
+[the test used the wrong regression](validation-results.html#why-the-controls-failed): it
+assumed that relatives resemble each other more than they did. It was a phylogenetic
+regression, and none of the packages below.
 
 Most of our examples go beyond what the imputation assumed.
 
@@ -81,6 +84,11 @@ mi <- multi_impute(traits, tree300, m = 20L,
 stopifnot(isTRUE(mi$posterior$converged))
 ```
 
+The last line stops with an error if the sampler did not converge. If that happens, follow
+[the check on the regression page](multiple-imputation.html#check-that-the-sampler-converged)
+before you go on. pigauto logs these positive traits before it fits them and converts the
+filled values back to grams and millimetres, so the models below use `log()`.
+
 All the numbers on this page come from this one set of 20 tables.
 
 ## Models that pool_mi() combines
@@ -93,6 +101,9 @@ rules*, which add the variation among tables to the usual standard error.
 Here the average wing length can differ among diets: we add diet (`Trophic.Level`) to each
 completed table and use it as a random intercept. To install both packages, run
 `install.packages(c("lme4", "glmmTMB"))`.
+
+`with_imputations()` fits one model to every completed table. It calls your function once
+per table, passing the table as `d`, and collects the fits.
 
 ```{r mixed}
 add_diet <- function(d) {
@@ -214,7 +225,7 @@ fit_summaries <- lapply(fits_b, summary)
 fit_summaries[[1]]
 ```
 
-For every fit, look at R-hat (whether the chains agree), the effective sample sizes (how many
+The code prints the summary of the first fit only. For every fit, look at R-hat (whether the chains agree), the effective sample sizes (how many
 independent draws they are worth) and any divergence warnings. We ran this block four times on the
 same tables. In every run the largest R-hat was below **1.01**, the smallest effective sample size
 was above **1,000**, and there were no divergences. (Your values will differ slightly from run

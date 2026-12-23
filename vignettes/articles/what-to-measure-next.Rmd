@@ -19,7 +19,8 @@ show why, and make a better list of ten birds.
 *For planning fieldwork, museum visits or a literature search, with one row per
 species. You need the development build, 0.12.0.9000
 ([how to install it](getting-started.html#install-from-github)). The code runs in under
-a minute, with no extra download.*
+a minute, with no extra download. The scores suit numeric traits, so read
+[Limits](#limits) before you use them for categories.*
 
 ## A table where whole groups are missing
 
@@ -46,6 +47,8 @@ traits[hidden, "Mass"] <- NA
 sum(is.na(traits$Mass))
 ```
 
+The count is above 120 because the last group we hid took it past 120.
+
 ## Ask for ten suggestions
 
 Fill the gaps first (the warning is about the prediction intervals, which we do not
@@ -57,6 +60,7 @@ top_ten <- suggest_next_observation(result, top_n = 10)
 top_ten[c("species", "trait", "delta")]
 ```
 
+Each row is one missing value: one species for one trait (`by = "cell"`, the default).
 `delta` is a score for how much the total uncertainty (the variance) of all the
 missing body masses should fall if you measured that bird. A species scores high when
 it has many unmeasured relatives and few measured ones, because one measurement then
@@ -129,7 +133,7 @@ choice of ten unmeasured birds, averaged over six draws. The full run took one
 to two minutes for each kind of gap, so the numbers below are saved.
 
 The error is the typical ratio between the filled and the true mass, over all the birds that
-were missing at the start. It is a root mean square on the log scale, so large misses count most. A bird that has since been measured counts as no error.
+were missing at the start. It is a root mean square on the log scale, so large misses count most. A 2-fold error means the filled mass is about double or half the true one. A bird that has since been measured counts as no error.
 
 | | Scattered gaps | Whole groups |
 |---|--:|--:|
@@ -139,6 +143,9 @@ were missing at the start. It is a root mean square on the log scale, so large m
 | After ten picked one at a time | 2.13-fold | 2.59-fold |
 | Top ten at once beat random | 54 of 60 | 34 of 60 |
 | One at a time beat random | 59 of 60 | 58 of 60 |
+
+The last two rows count the sets of gaps in which the error after those ten birds was smaller than
+after ten random birds.
 
 Picking one at a time gave the smallest error for both kinds of gap. When whole groups were missing, it
 brought the typical error down from 4.03-fold to 2.59-fold, against 3.10-fold for ten birds at random.
@@ -183,6 +190,7 @@ compare_once <- function(i, pattern) {
     one_at_a_time = after_measuring(plan$species))
 }
 
+# for the "scattered gaps" column, use pattern = "scattered"
 scores <- suppressWarnings(
   sapply(1:60, compare_once, pattern = "whole groups")
 )
@@ -196,10 +204,10 @@ sum(scores["one_at_a_time", ] < scores["random", ])        # wins out of 60
 
 In the field you often catch a bird and measure everything. With several traits in the table,
 `by = "species"` gives each species two totals, and pigauto ranks the species by the first total. That total
-covers its missing numbers, ordered traits and compositions. The second covers its missing yes/no
+covers its missing numbers, ordered traits and compositions (shares that sum to one). The second covers its missing yes/no
 traits and categories without an order, and it is used only if the first is zero. So a missing
-category without an order adds nothing to the rank of a species that also lacks a number. (A count
-with many zeros adds to both.)
+category without an order adds nothing to the rank of a species that also lacks a number. (A zero-inflated
+count, that is, a count with many zeros, adds to both.)
 
 ```{r by-species, eval=FALSE, purl=FALSE}
 suggest_next_observation(result, top_n = 10, by = "species")

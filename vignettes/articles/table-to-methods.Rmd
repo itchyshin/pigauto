@@ -99,9 +99,9 @@ things are wrong.
 
 1. Only 299 of the 300 species match the tree. The other bird would keep its
    gaps, and you might not notice.
-2. R read `migratory` as a count, because its values are whole numbers. The hint
-   offers `"continuous"`, but for a yes/no trait the right answer is
-   `"binary"`.
+2. pigauto read `migratory` as a count, because its values are whole numbers. Its hint
+   offers `"continuous"`, in case a measurement was stored as whole numbers, but for a
+   yes/no trait the right answer is `"binary"`.
 
 ## Fix the name
 
@@ -114,16 +114,14 @@ check$species$tree_only$names
 ```
 
 These are two names for one bird, the Buru monarch (or black-tipped monarch) of
-Indonesia. We change the name in the table to match the tree, and write down the
-change for the Methods.
+Indonesia. We suggest looking up each unmatched name in a taxonomic source before you
+change it, because two names that look alike can be two species. Here we change the
+name in the table to match the tree, and write down the change for the Methods.
 
 ```{r fix-name}
 rownames(birds)[rownames(birds) == "Symposiachrus_loricatus"] <-
   "Monarcha_loricatus"
 ```
-
-We suggest looking up each unmatched name in a taxonomic source before you change
-it, because two names that look alike can be two species.
 
 ## Declare the yes/no trait
 
@@ -312,17 +310,23 @@ times_wide <- exp(score_mass * sd_mass)
   neural network. The network is off by default, so every gate is 0. Nothing has
   failed.
 - **`Conformal scores: mass_g=`** is the half-width of the 95% prediction
-  interval, in standard deviations of the logged trait. For mass it is
+  interval, in standard deviations of the logged trait. It comes from the errors on
+  measured values that pigauto set aside. For mass it is
   `r sprintf("%.2f", score_mass)`. Back in grams, the interval runs from the
   prediction divided by `r sprintf("%.1f", times_wide)` to the prediction times
   `r sprintf("%.1f", times_wide)`. Yes/no traits have no such interval.
 - **`Cells: 51 targeted`** is the number of gaps in matched species. They are
   our 33 masses and 18 migration codes.
+- **`Far from relatives: 1 of 33`** counts the filled masses whose closest measured
+  relatives are further away than for 90% of the measured birds. The intervals of
+  these values can be too narrow. `far_from_relatives()` lists them. A value without
+  a mark is not shown to be safe.
 - **`Held-out test-set metrics`** are scores on measured values that pigauto hid
   at random. The RMSE (a typical error) is in standard deviations of the logged
   trait, *r* is the correlation between predicted and hidden values, and the
-  accuracy is the share of birds given the right code. We trust our own test more here, because it follows the pattern of the
-  real gaps.
+  accuracy is the share of birds given the right code. We use our own test above
+  instead, because it follows where the real gaps sit in the tree (but not their
+  range size, see the limits below).
 - **`does not authorize inference`** means that you should not fit a regression
   to this one table as if every value had been measured. The model would treat 33
   guesses as facts.
