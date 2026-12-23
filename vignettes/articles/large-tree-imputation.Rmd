@@ -731,8 +731,8 @@ each. One fit failed the chain checks and gave no interval. Over the other 199, 
 0.594 (truth 0.6) and 193 intervals (97%) contained the truth. However, the outcome was complete
 here and the regression used the correct species correlation. We have not tested harder cases
 (e.g., the `gls()` version above), and our
-[main simulation test](validation-results.html#inferential-results) of pooling in the regular
-package did not support its slope intervals.
+[main simulation tests](validation-results.html#pooled-slope-december) of pooling in the regular
+package supported its slope intervals in some settings and not in others.
 
 <details id="options-for-the-sampler">
 <summary>Options for the sampler</summary>

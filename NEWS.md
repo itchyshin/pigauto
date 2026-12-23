@@ -1,5 +1,14 @@
 # pigauto 0.12.0.9000
 
+- A larger test of pooled slopes (4,000 new datasets in each of six settings, with lambda
+  estimated in the regression) met our criteria in four settings, all with a lambda of 0.5. With a
+  lambda of 0.9 the slope was 1.2% too small with 300 species (failed, on bias only) and 0.3% too
+  small with 1,000 (too close to call). The settings had 300 to 1,000 species, two continuous
+  traits, 30% missing and simulated Brownian-type evolution; other data are untested, and at a
+  lambda of 1 pooled slopes remain slightly too small. Fixing lambda at 1 in the regression failed
+  even with no values missing, so estimate it. Pooling stays experimental and every safeguard is
+  unchanged. See the [results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december).
+
 - The website now explains why the regression failed with no values missing in
   four of our eight tests of pooled slopes. The test assumed the strongest
   phylogenetic signal (Pagel's lambda of 1) when it was 0.5. With lambda

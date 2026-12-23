@@ -20,7 +20,8 @@ each gap with one predicted value and carry on, the model treats a guess as a
 measurement, and your standard errors come out too small. Leaving those species out
 has its own costs (see Nakagawa and Freckleton 2008 on the dangers of ignoring missing
 data). Here we show what pigauto can do about this, which tables qualify, and how far we
-trust the answer. The main example gives one slope whose standard error allows for the gaps.
+trust the answer. The main example gives one slope whose standard error allows for the gaps, but treat it as
+experimental (see the warning below).
 
 *For tables of measurements with one row per species. Version: 0.12.0 or later
 ([how to install it](getting-started.html#install-from-github)). Time: about ten
@@ -48,8 +49,9 @@ have two choices outside pigauto:
   in continuous variables ([brms guide to missing values](https://paulbuerkner.com/brms/articles/brms_missings.html)). It takes more work to set up and to check, and we have not
   tested it.
 
-**Do not publish the pooled slope on its own.** This route is experimental: none of the eight
-settings in our main test [met our criteria](#pooling-validation). If you use it, report the
+**Do not publish the pooled slope on its own.** This route is experimental. In our December
+test it met our criteria in four of six simulated settings, failed in one and was too close to
+call in one ([details](#pooling-validation)). If you use it, report the
 complete-case slope beside it, say that the method is experimental, and show that you
 [recover a slope you know](#check-a-known-slope) on data like yours.
 
@@ -101,15 +103,37 @@ both, never in the outcome alone.)
 
 ::: {#pooling-validation}
 
-**How far can you trust a pooled result?** We do not know yet, so treat it as
-experimental. In our main simulation test of slopes from posterior draws, none of the
-eight settings met our criteria for support: five failed and three were too imprecise to
-call. The 95% intervals contained the true slope in 86.2% to 95.2% of data sets. In four
-of the eight settings the regression failed even with no missing values. There, relatives
-resembled each other less than our regression assumed. When we estimated this resemblance
-from the data in three of the four, coverage with no missing values rose from about 80% to between 93% and 96%
-([why the regression failed](validation-results.html#why-the-controls-failed)). We have not
-yet tested pooled slopes this way in a large enough study.
+**How far can you trust a pooled result?** Only in data like those we simulated, and not
+in all of those. In December 2026 we made 4,000 new datasets in each of six settings. We judged
+each setting by three criteria that we wrote down before we saw any result: the 95% interval
+should contain the true slope in 92.5% to 97.5% of datasets, the standard error should be 0.9 to
+1.1 times the real variation of the estimates, and the bias should be at most 0.1 standard
+deviations of the estimates. The settings had 300 or 1,000 species, two continuous traits (a
+predictor and an outcome), 30% missing and simulated Brownian-type evolution, with a true slope of
+0.7. The gaps were in the predictor only or in both traits, at random or clustered on the tree.
+The regression estimated Pagel's lambda (how closely the traits follow the tree, from 0 to 1).
+
+- **Lambda 0.5, four settings: all met the criteria.** The 95% intervals held the true slope in
+  94.3% to 95.4% of datasets, and the bias was at most 0.50% of the slope.
+- **Lambda 0.9, 300 species: failed, on bias only.** The slope was 1.2% too small, which is 0.15
+  standard deviations of the estimates against our limit of 0.1. Coverage (95.4%) and the
+  standard error were fine.
+- **Lambda 0.9, 1,000 species: too close to call.** The slope was 0.3% too small, and the range
+  of its bias just crossed our limit.
+
+In all six settings the same regression with no values missing met the criteria, so where the
+pooled slope falls short, the filled values are the likely cause. In a smaller
+study in December, the bias with 300 species and a lambda of 0.9 went away when we gave pigauto the true
+parameters of its model, so the way it estimates them is probably the reason.
+
+This says nothing about fewer than 300 species, real data, several predictors, counts or
+categories, other models of evolution, a wrong tree or repeated measurements. It did not include
+a lambda of 1, where pooled slopes are still slightly too small (by 0.5% to 2.6% in October and by
+0.9% to 1.6% in a smaller study in December). Estimate lambda in your regression: when we fixed
+it at 1, the regression failed in all six settings even with no values missing (coverage 78.5% to
+90.0%). In October, none of eight settings met our criteria, and in four of them the regression
+failed for this reason ([why](validation-results.html#why-the-controls-failed);
+[December results](validation-results.html#pooled-slope-december)).
 
 :::
 
@@ -245,8 +269,11 @@ has wings about 28% longer (2^0.360^ = 1.28).
 `corBrownian()` assumes that relatives resemble each other as strongly as the tree
 predicts (a lambda of 1). For these birds, estimating lambda gives almost the same slope (0.358,
 against 0.357, with nothing hidden). For your own data, use
-`corPagel()`, which estimates lambda, unless you have a good reason to fix it at 1. The [tree tutorial](tree-uncertainty.html#step-2-refit-your-analysis-on-the-same-tree)
-shows a case where this mattered. Our main test of pooling used `corBrownian()` only, and
+`corPagel()`, which estimates lambda, unless you have a good reason to fix it at 1. In our
+December test, a regression that fixed lambda at 1 failed even with no values missing
+([results](validation-results.html#pooled-slope-december)). The
+[tree tutorial](tree-uncertainty.html#step-2-refit-your-analysis-on-the-same-tree)
+shows a case where this mattered. Our October test used `corBrownian()` only, and
 [that was part of the problem](validation-results.html#why-the-controls-failed).
 
 ### Is it better than leaving species out?
@@ -325,11 +352,10 @@ ggplot2::ggplot(slopes, ggplot2::aes(estimate, completion)) +
 
 </details>
 
-Do you have enough tables? We used 20 here, but the default is 100. To find out, raise `m`
-and check that the pooled estimate and its standard error hardly change. The full table from
-`pool_mi()` also helps: its `fmi` column is the fraction of information about each
-coefficient that was lost to the gaps. Near 0, the gaps hardly mattered. If it is above 0.5,
-printing the result of `pool_mi()` suggests more tables.
+To check that you have enough tables, raise `m` and see that the pooled estimate and its
+standard error hardly change. The `fmi` column of `pool_mi()` is the fraction of information about
+each coefficient that was lost to the gaps. Near 0, the gaps hardly mattered. Above 0.5,
+printing the result suggests more tables.
 
 Sometimes a model fails on some of the tables. `with_imputations()` tells you which, and
 `pool_mi()` leaves them out. Find out why before you read the result, because the tables that
@@ -699,15 +725,14 @@ With the strongest signal and correlated traits, the figures for slopes were 95.
 96.5% with 100, 300 and 1,000 species. With the same signal and 100 species, the slope was too small by about
 0.037 relative to the complete data; a matching frequentist method was off by about 0.021.
 
-The later one gave the results in
-[How far can you trust a pooled result?](#pooling-validation). It used 300 or 1,000
-species, phylogenetic signal of 0.5 or 1, a trait correlation of 0.7, a Brownian motion
-regression, and 30% missing values, with 500 data sets per setting. The gaps were random in
-seven settings and clustered on the phylogeny in one. The two lowest coverages, 86.2% and
-88.6%, were both at a signal of 0.5, and the standard errors there were too small. The other
-three failures were at a signal of 1. There the slopes were too close to zero, by 0.21 to 0.33
-standard deviations of the estimates, and our limit was 0.1. We
-fixed the criteria in advance, so we rely on this test.
+The October study gave the results in
+[How far can you trust a pooled result?](#pooling-validation) and
+[Validation results](validation-results.html#inferential-results). It used 300 or 1,000
+species, 500 data sets per setting and eight settings. Its two lowest coverages, 86.2% and
+88.6%, were at a signal of 0.5, where the regression was wrong. At a signal of 1 the slopes
+were too close to zero, by 0.21 to 0.33 standard deviations of the estimates, and our limit
+was 0.1. The December study used 4,000 data sets in each of six settings (see the box above).
+We fixed the criteria in advance in both, so we rely on these tests, not the earlier one.
 
 </details>
 

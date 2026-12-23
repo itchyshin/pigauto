@@ -346,12 +346,19 @@ intervals contained the true slope in at most 17% of data sets.
 `with_imputations()` refuses both kinds. Setting `n_imputations` in `impute()`
 does not help either, because you still get one table.
 
-How good are slopes pooled from posterior draws? We tested them in eight simulated settings,
-and none met our criteria (five failed and three were too imprecise to judge; see the
-[inference results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)).
-In four of the eight, [our test used the wrong regression](https://itchyshin.github.io/pigauto/articles/validation-results.html#why-the-controls-failed),
-which failed even with no values missing.
-This part of pigauto needs the most care. So treat a pooled estimate as exploratory, and
+How good are slopes pooled from posterior draws? It depends on the data. In October, none of eight settings met our criteria, but in four of them
+[our test used the wrong regression](https://itchyshin.github.io/pigauto/articles/validation-results.html#why-the-controls-failed).
+In December we ran a larger test, with the regression estimating Pagel's lambda (how closely
+the traits follow the tree, from 0 to 1): 4,000 new datasets in each of six settings, with two
+continuous traits (a predictor and an outcome) and 30% missing. Four settings, all with a lambda of 0.5, met our
+three criteria, and their 95% intervals held the true slope in 94.3% to 95.4% of datasets. With a
+lambda of 0.9 and 300 species the slope was 1.2% too small, which failed our limit on bias. With 1,000
+species it was 0.3% too small, and the result was too close to call. This covers 300 to
+1,000 species of simulated Brownian-type data only. It does not show that pooling works
+elsewhere, and at a lambda of 1 pooled slopes are still slightly too small (see the
+[results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)).
+This part of pigauto needs the most care. So treat a pooled estimate as exploratory, estimate
+lambda in your regression (fixing it at 1 failed even with no values missing), and
 check that the sampler converged
 (`mi$posterior$converged`, where `mi` is what `multi_impute()` returns). Your
 regression must also suit the imputation (e.g., a trait that was logged for imputation

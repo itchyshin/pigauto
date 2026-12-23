@@ -41,11 +41,13 @@ All of these must be true. The [full list](multiple-imputation.html#choose-a-rou
 - Your model uses only traits that were in that table, including the outcome.
 - Your model is linear in those traits, on the scale used for imputation (here, logs).
 
-Even then, pooling is experimental: none of the eight settings in our main test
-[met our criteria](validation-results.html#inferential-results). In four of them,
-[the test used the wrong regression](validation-results.html#why-the-controls-failed): it
-assumed that relatives resemble each other more than they did. It was a phylogenetic
-regression, and none of the packages below.
+Even then, pooling is experimental. In a large simulated test, pooled slopes met our criteria
+in four of six settings, failed in one and was too close to call in one
+([results](validation-results.html#pooled-slope-december)). The six had 300
+to 1,000 species, two continuous traits, 30% missing and Brownian-type evolution, and the
+regression estimated lambda (Pagel's lambda, how closely the traits follow the tree). The four
+that passed had a lambda of 0.5. With a lambda of 0.9 the slope was slightly too small. The
+regression in that test was a phylogenetic one, and none of the packages below.
 
 Most of our examples go beyond what the imputation assumed.
 
