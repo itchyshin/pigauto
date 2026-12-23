@@ -483,7 +483,8 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
     if (gnn_off) "GNN off: phylogenetic baseline only (no torch)" else
       if (has_attention) "Attention message passing" else "Standard message passing",
     if (has_calibration) "Validation-calibrated gates",
-    if (has_conformal)   "Conformal prediction intervals",
+    if (has_conformal && !any(pred$interval_method %in% "se")) "Conformal prediction intervals",
+    if (any(pred$interval_method %in% "se")) "95% prediction intervals (value +/- 1.96 SE for some traits)",
     sprintf("Adaptive spectral encoding (k=%d)", k_eigen),
     "Phylogenetic label propagation (discrete baselines)"
   )

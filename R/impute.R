@@ -1039,7 +1039,8 @@ build_completed <- function(original, imputed, species_col = NULL,
 #' @usage \method{print}{pigauto_result}(x, ...)
 #' @param x A \code{pigauto_result} object returned by \code{impute()}.
 #' @param ... Additional arguments passed by \code{impute()} to \code{fit_pigauto()},
-#'   such as \code{calibrate_probabilities = TRUE}; ignored by \code{print.pigauto_result()}.
+#'   such as \code{calibrate_probabilities = TRUE}, or \code{interval_method = "se"}
+#'   for intervals made from the standard error; ignored by \code{print.pigauto_result()}.
 #' @return Invisibly returns \code{x}.
 #' @section Printing:
 #' \code{print.pigauto_result()} reports species, traits and types, the

@@ -421,7 +421,12 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
   }
 
   if (length(rows) == 0L) return(NULL)
-  do.call(rbind, rows)
+  out <- do.call(rbind, rows)
+  # Say which rule made the bounds when they are not all conformal.
+  if (any(pred$interval_method %in% "se")) {
+    out$interval_method <- unname(pred$interval_method[out$trait])
+  }
+  out
 }
 
 
@@ -472,7 +477,11 @@ print.pigauto_cv <- function(x, ...) {
 
   # Conformal coverage summary
   if (!is.null(x$conformal_coverage) && nrow(x$conformal_coverage) > 0L) {
-    cat("\nConformal coverage (95% target):\n")
+    cat(if ("se" %in% x$conformal_coverage$interval_method) {
+      "\nInterval coverage (95% target; interval_method = \"se\" where it applies):\n"
+    } else {
+      "\nConformal coverage (95% target):\n"
+    })
     cov_agg <- stats::aggregate(
       coverage ~ trait + type,
       data = x$conformal_coverage,

@@ -315,8 +315,12 @@
 #'     \item{`conformal_lower`, `conformal_upper`}{For diagnostic routes,
 #'       lower and upper prediction-bound matrices when conformal scores are
 #'       available. A bound matrix may contain `NA` for traits without scores;
-#'       both components are `NULL` when no score object is available. See
+#'       both components are `NULL` when no score object is available. With
+#'       `interval_method = "se"` (passed to [fit_pigauto()]) eligible traits
+#'       have bounds made from the standard error instead. See
 #'       [predict.pigauto_fit()] for scale and trait-specific interpretation.}
+#'     \item{`interval_method`}{For diagnostic routes, the rule behind the
+#'       bounds of each trait, `"conformal"` or `"se"`.}
 #'     \item{`probabilities`}{For diagnostic routes, a named list of class
 #'       probabilities and, for a `multi_proportion` trait, component
 #'       proportions (the mean of the draws on the MC-dropout route). See [predict.pigauto_fit()] for the per-type shapes.}
@@ -800,6 +804,7 @@ multi_impute <- function(traits, tree, m = 100L,
       # scores were unavailable (e.g. zero validation cells for a trait).
       conformal_lower = pred$conformal_lower,
       conformal_upper = pred$conformal_upper,
+      interval_method = pred$interval_method,
       probabilities   = pred$probabilities,
       imputed_mask    = res$imputed_mask,
       fit             = res$fit,

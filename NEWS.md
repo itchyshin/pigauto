@@ -1,5 +1,20 @@
 # pigauto 0.12.0.9000
 
+- New option `interval_method = "se"` in `impute()` and `fit_pigauto()`. It makes the 95%
+  intervals from the filled value plus or minus 1.96 standard errors, so they are wider for
+  species with few measured relatives. The default is still the conformal interval, and
+  results without the option do not change. The option applies to continuous traits with one
+  row per species, no covariates and `gnn = FALSE`. Other traits and fits keep the conformal
+  interval, and `prediction$interval_method` says which rule each trait got.
+
+  In the bundled bird data with 30% of the values hidden, these intervals covered 92% of the
+  hidden values when all traits were missing for whole groups of species, against 69% for the
+  default. With scattered gaps they covered 96% (default 98%) and were about 40% narrower.
+  They can still be too narrow: 82% for species far from measured relatives in the
+  whole-group gaps (default 46%). In simulated data with a lambda of 1 and different groups
+  missing for each trait, coverage was 85% to 95%, and it was 81% when the missing groups had
+  evolved twice as fast as the rest.
+
 - Standard errors from the exact joint route were usually too small when values were
   missing. This is now fixed. The route estimates how much the traits vary and how they vary
   together, and that estimate left out the covariance between species with missing values.

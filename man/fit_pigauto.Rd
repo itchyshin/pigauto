@@ -57,7 +57,8 @@ fit_pigauto(
   joint_refine_iter = 0L,
   verbose = TRUE,
   seed = NULL,
-  calibrate_probabilities = FALSE
+  calibrate_probabilities = FALSE,
+  interval_method = c("conformal", "se")
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -406,6 +407,15 @@ valid for downstream inference. Validation metrics are optimistic
 when this is on, because the slopes are fitted to those cells. Judge
 probability calibration on separate holdouts.}
 
+\item{interval_method}{character. Which rule makes the 95\\% intervals in
+\code{conformal_lower} and \code{conformal_upper}. \code{"conformal"}
+(default) gives every value of a trait the same width on the model scale,
+set by errors on held-out values. \code{"se"} uses the filled value plus
+or minus 1.96 baseline standard errors, so the width differs among cells
+and grows for species with few measured relatives. It assumes that the
+evolutionary model is right. See \strong{Intervals from the standard
+error} below.}
+
 \item{x}{A fitted pigauto model.}
 
 \item{...}{Ignored. Included for compatibility with the base \code{print()}
@@ -464,6 +474,41 @@ plus MSE for the conditional magnitude}
 \item{categorical}{cross-entropy over the K class logits}
 }
 }
+\section{Intervals from the standard error}{
+
+\code{interval_method = "se"} applies to continuous traits (logged or not)
+in fits with \code{gnn = FALSE}, one row per species and no covariates.
+Other fits give a warning and keep the conformal intervals. Within a fit,
+other trait types, and traits whose calibrated prediction is not the
+baseline alone, also keep them. \code{$interval_method} of the prediction
+says which rule each trait got. A measured value has a standard error of 0,
+so its interval has no width.
+
+We compared the two rules on the bundled 300-species bird data (four
+continuous traits, 30\\% of values hidden, 200 sets of gaps of each kind).
+With scattered gaps, \code{"se"} covered 96\\% of the hidden values and
+\code{"conformal"} 98\\%, and the \code{"se"} intervals were about 40\\%
+narrower. When all traits were missing for whole groups of species,
+\code{"se"} covered 92\\% and \code{"conformal"} 69\\%.
+
+The \code{"se"} intervals can still be too narrow. For species far from
+measured relatives they covered 82\\% in those whole-group gaps
+(\code{"conformal"}: 46\\%). In simulated data with a lambda of 1 and
+different groups missing for each trait, they covered 85\\% to 95\\% of the
+hidden values, depending on the number of species and the noise. When the
+missing groups had evolved twice as fast as the rest, they covered 81\\%
+(\code{"conformal"}: 59\\%). Use \code{\link{far_from_relatives}} to find such species.
+
+The choice changes the bounds and any coverage calculated from them, in
+\code{cross_validate()} and \code{pigauto_report()}. Filled values,
+\code{$se}, conformal scores and the draws of \code{multi_impute()} stay the
+same. \code{evaluate()} reports both rules whatever you choose:
+\code{coverage_95} uses the standard error and
+\code{conformal_coverage_95} the conformal score. The intervals of both
+rules are centred on the model's prediction before
+\code{clamp_outliers} or \code{match_observed} change it.
+}
+
 \section{Calibration at small n}{
 
 
