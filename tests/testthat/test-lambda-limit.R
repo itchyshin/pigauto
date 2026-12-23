@@ -34,8 +34,7 @@ test_that("lambda can be estimated above 0.995 but not above 0.999", {
 test_that("a lambda well below the limit is not moved by it", {
   d <- make_limit_data(lambda = 0.6, noise = 0)
   cache <- build_pagel_nll_cache(d$L[, "a"], d$R)
-  expect_equal(.pagel_lambda_from_cache(cache)$lambda_hat,
-               .pagel_lambda_from_cache(cache, c(0.005, 0.995))$lambda_hat, tolerance = 1e-3)
+  expect_identical(.pagel_lambda_from_cache(cache), .pagel_lambda_from_cache(cache, c(0.005, 0.995)))
 })
 
 test_that("traits whose lambdas agree to three decimals each keep their own lambda", {

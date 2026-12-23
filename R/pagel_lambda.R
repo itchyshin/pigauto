@@ -322,7 +322,10 @@ build_pagel_nll_cache <- function(y, R, nugget = 1e-6, X = NULL) {
 .pagel_lambda_from_cache <- function(cache, lambda_grid = c(0.005, .lambda_max)) {
   nll   <- cache$nll
   mu_at <- cache$mu_at
-  grid <- seq(lambda_grid[1L], lambda_grid[2L], length.out = 11L)
+  # The search points up to 0.995 are those used before the limit was raised, so
+  # an estimate away from the limit is unchanged to the last digit.
+  grid <- unique(c(seq(lambda_grid[1L], min(lambda_grid[2L], 0.995), length.out = 11L),
+                   lambda_grid[2L]))
   grid_nll <- vapply(grid, nll, numeric(1L))
   if (!any(is.finite(grid_nll))) {
     return(list(lambda_hat = 1.0, mu_hat = NA_real_))
