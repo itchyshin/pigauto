@@ -543,7 +543,7 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
 #' @noRd
 decode_binary_liability <- function(mu_liab, se_liab, class_map = NULL,
                                     method = getOption("pigauto.binary_decode",
-                                                       "probit")) {
+                                                       "indicator")) {
   method <- match.arg(method, c("probit", "indicator"))
   if (method == "indicator" && !is.null(class_map) && !anyNA(class_map)) {
     p <- (mu_liab - class_map[["m0"]]) / (class_map[["m1"]] - class_map[["m0"]])
