@@ -6,15 +6,17 @@
 #'
 #' @param data pigauto_data object (output of \code{\link{preprocess_traits}}).
 #' @param tree phylo object.
-#' @param k integer.  Number of folds (default 5).
+#' @param k integer.  Number of folds, at least 3 (default 5). Each replicate
+#'   uses one fold for testing, the next for validation and the rest for
+#'   training.
 #' @param seeds optional integer vector. Seeds for replicate runs. The default
 #'   \code{NULL} performs one run using the current RNG stream.
 #' @param epochs integer.  Training epochs per fold (default 500).
 #' @param verbose logical.  Print progress (default TRUE).
 #' @param holdout One of \code{"cell"} (default), \code{"species"},
 #'   or \code{"clade"}. Species and clade modes mask every trait and
-#'   every observation of each held-out species. They require at least three
-#'   folds and retain the full tree, including held-out tips.
+#'   every observation of each held-out species. They retain the full tree,
+#'   including held-out tips.
 #' @param ... Additional arguments passed to \code{\link{fit_pigauto}}
 #'   (e.g. \code{hidden_dim}, \code{k_eigen}, \code{use_attention}).
 #' @details
@@ -54,7 +56,9 @@
 #'     \item{summary}{Data.frame with mean and sd across folds/reps for
 #'       each trait + metric.}
 #'     \item{conformal_coverage}{Data.frame of coverage per trait across
-#'       folds (if available).}
+#'       folds (if available). \code{n} counts the test cells with a finite
+#'       interval whose lower bound does not exceed its upper bound; only
+#'       these enter \code{coverage}.}
 #'     \item{k}{Number of folds.}
 #'     \item{n_reps}{Number of replicates.}
 #'     \item{holdout}{The chosen holdout mode.}
@@ -92,8 +96,10 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
   }
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
   k <- as.integer(k)
-  if (k < 2L) stop("'k' must be >= 2.")
-  if (holdout != "cell" && k < 3L) stop("Grouped holdouts require k >= 3.", call. = FALSE)
+  if (k < 3L) {
+    stop("cross_validate() needs k >= 3, so that folds remain for training ",
+         "after the test and validation folds.", call. = FALSE)
+  }
   if (is.null(seeds)) {
     seeds <- list(NULL)
   } else {
@@ -396,18 +402,22 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
       truth_orig <- truth_latent[ok] * tm$sd + tm$mean
       if (isTRUE(tm$log_transform)) truth_orig <- exp(truth_orig)
     } else if (tm$type == "count") {
-      truth_orig <- expm1(truth_latent[ok] * tm$sd + tm$mean)
+      # Round integer truth: rounding error must not move it off a bound
+      truth_orig <- round(expm1(truth_latent[ok] * tm$sd + tm$mean))
     } else if (tm$type == "proportion") {
       truth_orig <- stats::plogis(truth_latent[ok] * tm$sd + tm$mean)
     } else {
-      truth_orig <- truth_latent[ok] * tm$sd + tm$mean
+      truth_orig <- round(truth_latent[ok] * tm$sd + tm$mean)
     }
 
     lower <- pred$conformal_lower[ri[ok], nm]
     upper <- pred$conformal_upper[ri[ok], nm]
 
+    # Only finite, ordered intervals count towards coverage and n
+    valid <- is.finite(lower) & is.finite(upper) & lower <= upper
+    if (!any(valid)) next
     covered <- (truth_orig >= lower) & (truth_orig <= upper)
-    coverage <- mean(covered, na.rm = TRUE)
+    coverage <- mean(covered[valid])
 
     rows[[length(rows) + 1L]] <- data.frame(
       fold     = fold,
@@ -415,7 +425,7 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
       trait    = nm,
       type     = tm$type,
       coverage = coverage,
-      n        = sum(ok),
+      n        = sum(valid),
       stringsAsFactors = FALSE
     )
   }
