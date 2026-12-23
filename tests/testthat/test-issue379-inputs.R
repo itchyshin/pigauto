@@ -77,6 +77,26 @@ test_that("row names shared with traits pair the rows", {
   }
 })
 
+test_that("species with numbers for names are matched by name", {
+  d <- i379_data()
+  tree <- d$tree
+  tree$tip.label <- as.character(seq_along(d$sp))
+  sp <- as.character(c(7, 3, 12, 1, 9, 5, 2, 11, 4, 10, 6, 8))
+  traits <- data.frame(species = sp, y = d$by_col$y)
+  temp <- as.numeric(sp)
+  covs <- data.frame(temp = temp, row.names = sp)[rev(seq_along(sp)), , drop = FALSE]
+  pd <- i379_pd(traits, tree, species_col = "species", covariates = covs)
+  expect_equal(i379_temp(pd), as.numeric(pd$species_names))
+
+  # numbers shared with traits, in another order
+  traits <- d$by_col
+  rownames(traits) <- 1000 + seq_along(d$sp)
+  covs <- data.frame(temp = d$temp, row.names = rownames(traits))
+  pd <- i379_pd(traits, d$tree, species_col = "species",
+                covariates = as.matrix(covs[rev(seq_along(d$sp)), , drop = FALSE]))
+  expect_equal(i379_temp(pd), d$temp[match(d$tree$tip.label, d$sp)])
+})
+
 test_that("a tree with extra species asks for named covariates", {
   d <- i379_data()
   expect_error(
