@@ -86,7 +86,8 @@ test_that("probability-based scores survive multi-obs numeric SE suppression", {
   expect_true(all(is.finite(r$prediction$se[, c("binary", "category")])))
   expect_true(all(is.na(r$prediction$se_latent)))
   expect_equal(unname(r$prediction$se[, "binary"]),
-               pmin(r$prediction$probabilities$binary, 1 - r$prediction$probabilities$binary))
+               unname(pmin(r$prediction$probabilities$binary,
+                           1 - r$prediction$probabilities$binary)))
 })
 
 test_that("GNN multi-obs predictions also leave record SE unavailable", {
