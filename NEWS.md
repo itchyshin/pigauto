@@ -17,6 +17,13 @@
   truth when traits are correlated. When they are not, squared error rose by 1% or less in
   these eight settings, and by up to 10% for a trait with ten or fewer measured values.
 
+  The default conformal intervals also change. In 5,940 simulated fits they became up to 6%
+  narrower, and coverage changed by -1.9 to +0.3 percentage points across 39 settings. The
+  losses were 0.6 to 1.9 points with 100 species and at most 1.2 points with 300 or more. The
+  largest loss (84.3% to 82.5%, 100 species with every trait missing for whole groups) was more
+  than our preset limit of 1 point. Pooled slopes from
+  posterior draws do not use this route and are unchanged.
+
   Filled values and `pred$se` change for tables where this route is used and values are
   missing. The per-column route does not change. The baseline fit takes longer: about 6
   seconds instead of 1 for the 300-species bird data with seven traits.
