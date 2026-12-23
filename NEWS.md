@@ -5,7 +5,8 @@
   of each trait from its own measured species, which are then not a fair sample. It now estimates
   the averages of all traits together. In simulations with 300 species and a weak tree signal the shift fell from
   0.22 to 0.03 SD with `predict_method = "exact"`, and from 0.25 to 0.09 SD with the default,
-  which still uses the simpler method for some traits. Filled numeric values and their standard
+  which still uses the simpler method for some traits. With 100 species it was larger: from
+  0.51 to 0.30 SD with the default. Filled numeric values and their standard
   errors change a little for most data sets. In 200 simulated settings, none became more than 1%
   less accurate. `options(pigauto.joint_mean = FALSE)` brings back the earlier averages (#379).
 
@@ -39,8 +40,8 @@
   longer uses a cache file made from another tree. `plot_comparison()` now treats small values
   as better for the three composition scores (#379).
 
-- `impute()` warns about levels of a categorical trait that no row has, because they take part
-  of the probability of each filled class. The help page of `multi_impute()` says that runs with
+- `impute()` warns about levels of a categorical trait that no row has. Such a level still gets
+  a share of the probability, which makes the other classes look less likely. The help page of `multi_impute()` says that runs with
   neighbouring seeds share draws (#379).
 
 - Filled classes of an ordinal trait no longer depend on the order of its levels. pigauto used
@@ -63,6 +64,9 @@
   from 0.23 to 4.70. A covariate table without names must now have exactly one row for each
   row of `traits`. Before, extra rows were dropped silently, which could shift the rest.
   `check_pigauto()` reports both problems as errors (reported by Ayumi Mizuno, #379).
+  Rows paired by position now give a warning when the row names of `covariates` are numbers out
+  of order (as after sorting) or, with several rows per species, names that `traits` does not
+  have.
 
 - `evaluate()` now stops if the test cells you supply include values that trained the model.
   Before, it scored them without a warning, so the model looked more accurate than it is. The

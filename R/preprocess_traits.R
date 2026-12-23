@@ -772,6 +772,30 @@ align_covariates_to_obs <- function(covariates,
          "tree to the species in `traits` with ape::keep.tip().",
          call. = FALSE)
   }
+  # Rows are now paired by position. Row names that show another order, or
+  # that belong to nothing in `traits`, deserve a warning: the caller may have
+  # sorted the table, or may expect a match by name.
+  if (!trivial_rn && !shared && !identical(rn, input_names)) {
+    input_sp <- character(n_input)
+    input_sp[input_row_order] <- target_sp
+    in_order <- if (numbered) {
+      !is.unsorted(as.numeric(sub("[.].*$", "", rn)))
+    } else {
+      identical(sub("[.][0-9]+$", "", rn), input_sp)
+    }
+    if (!isTRUE(in_order)) {
+      warning("The row names of `covariates` (",
+              paste(utils::head(rn, 3L), collapse = ", "), ", ...) ",
+              if (numbered) "are not in increasing order" else
+                "do not match `traits`",
+              ", so its rows were paired with the rows of `traits` by ",
+              "position. If the two tables are not in the same order, species ",
+              "get the wrong covariates. To pair them by species, add the '",
+              species_col, "' column to `covariates`. If the order is right, ",
+              "remove the row names with rownames(covariates) <- NULL.",
+              call. = FALSE)
+    }
+  }
   covariates[input_row_order, , drop = FALSE]
 }
 

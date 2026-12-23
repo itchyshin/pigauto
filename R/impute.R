@@ -94,8 +94,8 @@
 #'   within each species. If \code{covariates} has only default row numbers and
 #'   cannot be matched by \code{species_col}, it must have one row for each row
 #'   of \code{traits}, and the rows are paired by
-#'   position, without a warning, so a table in another order gives species the
-#'   wrong values. Every species in the tree needs a covariate row, including
+#'   position. A table in another order then gives species the wrong values.
+#'   pigauto warns only if the row names show it. Every species in the tree needs a covariate row, including
 #'   tips that are not in \code{traits}; if the tree has more species, cut it
 #'   first with \code{ape::keep.tip()}.
 #'   Leave out columns that identify species. A text column becomes one column
@@ -172,8 +172,8 @@
 #'   centred at a mean that is estimated together with those of the other
 #'   traits. When the gaps in one trait depend on another trait and the
 #'   tree signal is weak, \code{"exact"} gives less shifted fills than
-#'   \code{"auto"}, whose validation cells all come from measured
-#'   species. Discrete
+#'   \code{"auto"}, which compares the two routes only on measured
+#'   cells. Discrete
 #'   liability columns share \code{lambda_block} under this route (see
 #'   \code{lambda_mode} above). Falls back to \code{"per_column"} above
 #'   roughly 20000 unknown cells (roughly 4000 species at 5 traits), on a
@@ -338,7 +338,11 @@
 #'     \item{completed}{The input \code{traits} data.frame. Observed values
 #'       are preserved. Missing cells are filled when the input row is
 #'       included in the fit and a prediction is available; other missing
-#'       cells remain \code{NA}. In a partly observed
+#'       cells remain \code{NA}. A column stored as integers stays integer, so
+#'       its filled values are rounded, even if you declare it continuous.
+#'       Convert it with \code{as.numeric()} first to keep decimals; the
+#'       values without rounding are in \code{prediction$imputed}.
+#'       In a partly observed
 #'       \code{multi_proportion} row, the missing components share what the
 #'       observed ones leave (1 minus their sum), in the proportions the
 #'       model predicts, so the completed row sums to 1. If the observed

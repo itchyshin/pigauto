@@ -403,7 +403,7 @@ one-trait-at-a-time model, and $v_{ij}$ is the variance of each filled cell (zer
 where the value was measured). The second term adds back some of the variation that is lost
 when gaps are filled with predictions.
 
-This is only the starting value, computed without removing the column means again. When there
+This is only the starting value. When there
 are gaps, the `"exact"` way described below improves it in repeated steps (an *EM algorithm*:
 describe the gaps using the current estimate, update the estimate, and repeat until it stops
 changing). Write $\mathbf{y}_j$ for column $j$ with its mean taken away. Each step is
