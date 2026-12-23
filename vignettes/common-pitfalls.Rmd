@@ -169,13 +169,13 @@ by_class(default)
 ```
 #>           measured
 #> predicted  Resident Partial Full
-#>   Resident       67       7    4
-#>   Partial         4       6    2
-#>   Full            0       0    0
+#>   Resident       69      11    4
+#>   Partial         1       2    2
+#>   Full            1       0    0
 ```
 
-Here 73 of the 90 birds were right, but none of the 6 full migrants was (read down
-the last column; pigauto also warns you about this trait).
+Here 71 of the 90 birds were right, but only 2 of the 13 partial migrants and none of
+the 6 full migrants were (read down the columns; pigauto also warns you about this trait).
 
 ### Compare two alternatives, or report probabilities {#fix-compare-two-alternatives-or-report-probabilities}
 
@@ -201,27 +201,27 @@ round(head(probs[rownames(df)[hide], ]), 2)
 #> # Alternative 1: the same table as the default
 #>           measured
 #> predicted  Resident Partial Full
-#>   Resident       67       7    4
-#>   Partial         4       6    2
-#>   Full            0       0    0
+#>   Resident       69      11    4
+#>   Partial         1       2    2
+#>   Full            1       0    0
 #> # Alternative 2
 #>           measured
 #> predicted  Resident Partial Full
-#>   Resident       69      10    4
-#>   Partial         0       0    0
-#>   Full            2       3    2
+#>   Resident       68       8    4
+#>   Partial         0       2    0
+#>   Full            3       3    2
 #>                       Resident Partial Full
-#> Zosterops_mayottensis     0.61    0.20 0.19
-#> Melidectes_torquatus      0.54    0.20 0.26
-#> Passer_montanus           0.56    0.22 0.21
-#> Cisticola_eximius         0.55    0.21 0.24
-#> Vini_ultramarina          0.57    0.24 0.19
-#> Bucorvus_cafer            0.57    0.22 0.21
+#> Zosterops_mayottensis     0.61    0.19 0.20
+#> Melidectes_torquatus      0.52    0.22 0.25
+#> Passer_montanus           0.58    0.21 0.21
+#> Cisticola_eximius         0.57    0.19 0.24
+#> Vini_ultramarina          0.55    0.22 0.23
+#> Bucorvus_cafer            0.54    0.28 0.18
 ```
 
 Here the first alternative changed nothing. The second found 2 of the 6 full
-migrants, but it wrongly called 5 other birds full migrants and missed all 13
-partial migrants (the default found 6). The probabilities show why: relatives
+migrants, but it wrongly called 6 other birds full migrants, and it found only 2 of the
+13 partial migrants, as many as the default. The probabilities show why: relatives
 carry little information about migration in these birds, and no setting can add
 it. If a rare class matters to your question, report its probability instead of the
 label, or add a trait that predicts it.

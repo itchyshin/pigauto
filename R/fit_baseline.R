@@ -827,6 +827,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         }
       }
       if (is.null(tm_ord)) next
+      tm_ord$thresholds <- jt$liab_thresholds[[idx]]
       dec <- decode_ordinal_liability(mu_liab = jt$mu_liab[, idx],
                                         se_liab = jt$se_liab[, idx],
                                         tm = tm_ord)

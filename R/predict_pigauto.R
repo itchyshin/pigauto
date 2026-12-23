@@ -1311,7 +1311,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
     } else if (tm$type == "ordinal") {
       vals <- latent_mat[, lc] * tm$sd + tm$mean
       K <- length(tm$levels)
-      int_vals <- as.integer(pmin(pmax(round(vals), 0), K - 1L))
+      int_vals <- as.integer(pmin(pmax(round_class(vals, tm), 0), K - 1L))
       imputed[[nm]] <- factor(tm$levels[int_vals + 1L],
                               levels = tm$levels, ordered = TRUE)
 
@@ -1468,7 +1468,9 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
           row <- row[!is.na(row)]
           if (length(row) == 0L) return(NA_integer_)
           tab <- tabulate(row + 1L, nbins = K)
-          which.max(tab) - 1L
+          # ties go to the class nearest the trait mean, in any level order
+          top <- which(tab == max(tab)) - 1L
+          top[which.min(abs(top - (tm$mean %||% ((K - 1) / 2))))]
         })
       } else {
         # Default: per-cell mean of integer class indices, rounded.
@@ -1476,7 +1478,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
         int_vals <- rowMeans(sapply(decode_results, function(dr) {
           as.integer(dr$imputed[[nm]]) - 1L
         }))
-        int_vals <- as.integer(pmin(pmax(round(int_vals), 0), K - 1L))
+        int_vals <- as.integer(pmin(pmax(round_class(int_vals, tm), 0), K - 1L))
       }
       imputed[[nm]] <- factor(tm$levels[int_vals + 1L],
                               levels = tm$levels, ordered = TRUE)

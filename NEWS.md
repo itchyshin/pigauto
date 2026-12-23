@@ -1,5 +1,17 @@
 # pigauto 0.12.0.9000
 
+- Filled classes of an ordinal trait no longer depend on the order of its levels. pigauto used
+  fixed cut-points that gave the classes unequal starting probabilities, so writing the same
+  levels from high to low changed 28% of the filled classes in one example with the bundled
+  bird data. The cut-points now follow the class frequencies in the measured species, so
+  filled ordinal classes can differ from those of earlier versions.
+
+  In five simulated settings (200 data sets each) accuracy rose by 0.3 to 7.5 percentage
+  points. For the bundled bird trait `Migration` it fell from 78.4% to 77.7%, and the average
+  distance from the true class rose from 0.29 to 0.31 levels. With the levels reversed, the old
+  version had an accuracy of 70.7% and a distance of 0.34. A class that no measured species has
+  is never filled in (reported by Ayumi Mizuno, #379).
+
 - `impute()` with `species_col` and one row per species no longer pairs covariates with the
   wrong species. A covariate table whose text row names match neither the species nor the row
   names of `traits` (for example, spaces where the species names have underscores) now stops
