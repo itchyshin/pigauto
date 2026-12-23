@@ -82,7 +82,8 @@ test_that("the exact route uses the lightly shrunk covariance of its own model",
     expect_true(fit$converged)
     S <- fit$pars$phylocov
     R <- lambda_cor(d, lambda)
-    expect_equal(unname(S), dense_m_step(centred(d, lambda), S, R, nu = K + 2,
+    # The route estimates the means together with S, so centre at its means.
+    expect_equal(unname(S), dense_m_step(sweep(d$L, 2L, fit$mu_exact), S, R, nu = K + 2,
                                          prior_var = reml_var(d$L, R)),
                  tolerance = 1e-3, info = paste("K", K, "lambda", lambda))
   }

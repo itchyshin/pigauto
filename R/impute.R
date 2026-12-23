@@ -169,7 +169,11 @@
 #'   full cross-trait conditional
 #'   mean and variance of \code{vec(L) ~ MVN(0, Sigma \%x\% R(lambda_block))}
 #'   (Hadfield & Nakagawa, 2010 sparse precision form), each column
-#'   GLS-mean-centred at \code{lambda_block} before the solve; discrete
+#'   centred at a mean that is estimated together with those of the other
+#'   traits. When the gaps in one trait depend on another trait and the
+#'   tree signal is weak, \code{"exact"} gives less shifted fills than
+#'   \code{"auto"}, whose validation cells all come from measured
+#'   species. Discrete
 #'   liability columns share \code{lambda_block} under this route (see
 #'   \code{lambda_mode} above). Falls back to \code{"per_column"} above
 #'   roughly 20000 unknown cells (roughly 4000 species at 5 traits), on a
