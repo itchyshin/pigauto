@@ -49,8 +49,21 @@ estimates. Lambda is estimated in the regression. Differences are from the slope
 | Only the part along the tree estimated | +0.0050 (0.0031) |
 | Both estimated | -0.0133 (0.0030) |
 
-So the wrong correlation explains about two thirds of the shift. At a lambda of 0.9 the same test was not
-clear, and we have not run it with 1,000 species.
+So the wrong correlation explains about two thirds of the shift.
+
+We then ran the same test on all the datasets of the other three settings (`swap_summary_larger.csv`). The
+table gives the change in the slope when one part is estimated, compared with all parameters true.
+
+| Species | Lambda | Datasets | Part outside the tree estimated | Part along the tree estimated | Both |
+|--:|--:|--:|--:|--:|--:|
+| 1,000 | 1 | 288 | -0.0083 (0.0003) | +0.0037 (0.0008) | -0.0049 (0.0008) |
+| 300 | 0.9 | 302 | -0.0052 (0.0018) | -0.0042 (0.0012) | -0.0097 (0.0015) |
+| 1,000 | 0.9 | 275 | +0.0003 (0.0010) | -0.0013 (0.0008) | -0.0012 (0.0008) |
+
+- With 1,000 species and a lambda of 1 the cause is the same, only smaller. The estimated correlation was
+  again 0.3 on average, and setting it to 0.7 removed about two thirds of the shift.
+- With 300 species and a lambda of 0.9 both parts add to the bias, and the average correlation (0.66) was nearly right.
+- With 1,000 species and a lambda of 0.9 there is no clear shift to explain.
 
 With true parameters the intervals were too wide (coverage 100%). This is expected: these draws use
 information that the analysis does not have. Nobody can use this version with real data.
