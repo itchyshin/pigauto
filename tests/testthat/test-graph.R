@@ -147,3 +147,14 @@ test_that("graph rank and bandwidth arguments are valid before construction", {
   expect_equal(ncol(build_phylo_graph(tree, k_eigen = "auto")$coords), 4L)
   expect_error(build_phylo_graph(tree, k_eigen = 5L), "at most 4")
 })
+
+test_that("symmetric normalisation equals the explicit matrix product", {
+  set.seed(31)
+  tree <- ape::rtree(30L)
+  D <- ape::cophenetic.phylo(tree)
+  A <- exp(-(D^2) / (2 * (stats::median(D) * 0.5)^2))
+  diag(A) <- 1
+  S <- diag(1 / sqrt(rowSums(A) + 1e-8))
+  expect_equal(unname(pigauto:::adj_symnorm_from_D(D, 0.5)),
+               unname(S %*% A %*% S), tolerance = 1e-12)
+})
