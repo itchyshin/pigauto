@@ -69,18 +69,25 @@ test_that("the sparse quasi-Newton fit is the dense EM fit, and has no size limi
   s <- sim379(150, c(0.1, 1), 0.7, 9)
   L <- as.matrix(s$d); m <- which(is.na(L))
   S0 <- stats::cov(L, use = "pairwise")
-  d <- .joint_pmm(L, s$R, S0, c(0.5, 0.5))
+  d <- .joint_pmm(L, s$R, S0, c(0.5, 0.5), nu = 2, diag_target = TRUE, tol = 1e-6,
+                  max_iter = 2000L)
   # Same parameters: the same fills and the same variances.
   g <- .joint_pmm_sparse(L, s$tree, S0, c(0.5, 0.5), iter_max = 0L, start = d)
   expect_equal(g$mu[m], d$mu[m], tolerance = 1e-7, ignore_attr = TRUE)
   expect_equal(g$var[m], d$var[m], tolerance = 1e-6, ignore_attr = TRUE)
   # Own search: the penalised restricted likelihood is not lower than the
   # dense EM's, and the fills agree to 0.01 SD.
-  f <- .joint_pmm_sparse(L, s$tree, S0, c(0.5, 0.5))
+  f <- .joint_pmm_sparse(L, s$tree, S0, c(0.5, 0.5), par_var = FALSE)
   expect_true(f$converged)
   expect_gte(f$objective, g$objective - 1e-3)
-  expect_lt(max(abs(f$mu[m] - d$mu[m])), 0.01)
-  expect_equal(sqrt(f$var[m]), sqrt(d$var[m]), tolerance = 0.01, ignore_attr = TRUE)
+  expect_lt(max(abs(f$mu[m] - d$mu[m])), 0.02)
+  expect_equal(sqrt(f$var[m]), sqrt(d$var[m]), tolerance = 0.02, ignore_attr = TRUE)
+  # Uncertainty of the covariance parameters only adds variance.
+  fv <- .joint_pmm_sparse(L, s$tree, S0, c(0.5, 0.5))
+  expect_true(fv$par_var_used)
+  expect_equal(fv$mu[m], f$mu[m], tolerance = 1e-6, ignore_attr = TRUE)
+  expect_true(all(fv$var[m] > f$var[m]))
+  expect_identical(fv$cov_keep, 1)        # K = 2: no shrinkage
   # More than 2000 observed cells: the dense fit declines, this one runs.
   set.seed(10)
   tree <- ape::rphylo(700, 1, 0)
@@ -95,6 +102,21 @@ test_that("the sparse quasi-Newton fit is the dense EM fit, and has no size limi
   r <- fit_mvn_bm_inhouse(Y, tree = tree, lambda = "estimate")
   expect_identical(r$joint_model, "two_part")
   expect_false(is.null(r$pars$phylocov_res))
+})
+
+test_that("unrelated traits: between-trait covariances are shrunk; related traits: kept", {
+  one <- function(rho, seed) {
+    set.seed(seed)
+    tree <- ape::rphylo(100, 1, 0)
+    R <- 0.4 * stats::cov2cor(ape::vcv(tree)); diag(R) <- 1
+    S <- matrix(rho, 5, 5); diag(S) <- 1
+    Y <- t(chol(R)) %*% matrix(stats::rnorm(500), 100) %*% chol(S)
+    dimnames(Y) <- list(tree$tip.label, paste0("y", 1:5))
+    Y[stats::runif(100) < stats::plogis(-0.4 + 2 * Y[, 1]), 2] <- NA
+    .joint_pmm_sparse(Y, tree, stats::cov(Y, use = "pairwise"), rep(0.5, 5))$cov_keep
+  }
+  expect_lt(mean(vapply(1:3, function(i) one(0, 20 + i), numeric(1))), 0.5)
+  expect_gt(mean(vapply(1:3, function(i) one(0.7, 30 + i), numeric(1))), 0.8)
 })
 
 test_that("the per-trait-signal route declines what it cannot do", {

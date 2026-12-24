@@ -44,7 +44,7 @@
 #' @noRd
 .joint_pmm <- function(L, R, Sigma, lambda, eps = 1e-8, max_iter = 200L,
                        tol = 1e-4, max_obs = 2000L, nu = ncol(L) + 2,
-                       reml = TRUE) {
+                       reml = TRUE, diag_target = FALSE) {
   n <- nrow(L); K <- ncol(L)
   obs <- which(!is.na(L)); N <- length(obs)
   if (K < 2L || N > max_obs || N == n * K) return(NULL)
@@ -61,6 +61,9 @@
   Sp <- Sigma * tcrossprod(sqrt(lam))
   Sr <- Sigma * tcrossprod(sqrt(1 - lam))
   prior_p <- Sp; prior_r <- Sr
+  if (isTRUE(diag_target)) {
+    prior_p <- diag(diag(Sp), K); prior_r <- diag(diag(Sr), K)
+  }
 
   solve_at <- function(Sp, Sr) {
     V <- Sp[cc, cc] * Rrr + Sr[cc, cc] * same
@@ -197,9 +200,13 @@
 # `.mip_collapsed_ll()` with the means in the system integrates the tree
 # effects and the means (flat prior): that is the restricted likelihood. The
 # penalty is the one whose EM update is (S + nu Psi) / (n + nu), so the
-# maximiser is the fixed point of `.joint_pmm()`. Psi_phy and Psi_res are the
-# start values: the correlation matrix of `Sigma` at both levels, with each
-# trait's own lambda. The penalty also keeps both matrices positive definite.
+# maximiser is the fixed point of `.joint_pmm()` with the same `nu` and Psi.
+# Psi_phy and Psi_res are diagonal (each trait's variance split by its own
+# lambda) and nu = 2: a weak penalty whose job is to keep both matrices
+# positive definite. How far the between-trait covariances are pulled to zero
+# is chosen from the data after the fit (`shrink`, below), and the variance
+# of the fills includes the uncertainty of the covariance parameters
+# (`par_var`, below).
 # Parameters: the two Cholesky factors with log diagonals (K(K+1) numbers),
 # forward-difference gradient, `stats::nlminb()`.
 #
@@ -213,8 +220,9 @@
 # Rows of L must be in tree tip order. Returns NULL on any failure.
 #' @noRd
 .joint_pmm_sparse <- function(L, tree, Sigma, lambda, eps = 1e-8,
-                              nu = ncol(L) + 2, iter_max = 300L,
-                              rel_tol = 1e-9, start = NULL) {
+                              nu = 2, iter_max = 300L,
+                              rel_tol = 1e-9, start = NULL,
+                              shrink = TRUE, par_var = TRUE) {
   n <- nrow(L); K <- ncol(L)
   if (K < 2L || !anyNA(L) || any(colSums(!is.na(L)) < 3L) ||
       !requireNamespace("Matrix", quietly = TRUE)) return(NULL)
@@ -224,8 +232,8 @@
 
   lam <- pmin(pmax(ifelse(is.finite(lambda), lambda, 0.5), 0.05), 0.95)
   Sigma <- .mvn_ensure_pd((Sigma + t(Sigma)) / 2, eps = eps)
-  psi_p <- Sigma * tcrossprod(sqrt(lam))
-  psi_r <- Sigma * tcrossprod(sqrt(1 - lam))
+  psi_p <- diag(diag(Sigma) * lam, K)
+  psi_r <- diag(diag(Sigma) * (1 - lam), K)
   low <- lower.tri(diag(K), diag = TRUE); dg <- which(diag(K)[low] == 1)
   np <- sum(low)
   to_par <- function(S) { C <- t(chol(S)); v <- C[low]; v[dg] <- log(v[dg]); v }
@@ -253,7 +261,8 @@
     }, numeric(1))
   }
   par0 <- if (is.null(start)) {
-    c(to_par(psi_p), to_par(psi_r))
+    c(to_par(.mvn_ensure_pd(Sigma * tcrossprod(sqrt(lam)), eps)),
+      to_par(.mvn_ensure_pd(Sigma * tcrossprod(sqrt(1 - lam)), eps)))
   } else {
     c(to_par(.mvn_ensure_pd(start$Sigma_phy, eps)), to_par(.mvn_ensure_pd(start$Sigma_res, eps)))
   }
@@ -268,7 +277,82 @@
     # No search asked for (iter_max = 0), or it failed: keep the start values.
     opt <- list(par = par0, objective = f_start, convergence = 1L, iterations = 0L)
   }
-  Sp <- to_mat(opt$par[seq_len(np)]); Sr <- to_mat(opt$par[np + seq_len(np)])
+  # ---- uncertainty of the covariance parameters ---------------------------
+  # H: observed information of the penalised restricted likelihood in the
+  # search parameters (forward second differences), V = H^-1.
+  p_all <- 2L * np
+  V_par <- NULL
+  if (iter_max >= 1L && (isTRUE(shrink) || isTRUE(par_var))) {
+    V_par <- tryCatch({
+      h <- 1e-3; f0 <- obj(opt$par)
+      f1 <- vapply(seq_len(p_all), function(j) {
+        q <- opt$par; q[j] <- q[j] + h; obj(q) }, numeric(1))
+      H <- matrix(0, p_all, p_all)
+      for (a in seq_len(p_all)) for (b in a:p_all) {
+        q <- opt$par; q[a] <- q[a] + h; q[b] <- q[b] + h
+        H[a, b] <- H[b, a] <- (obj(q) - f1[a] - f1[b] + f0) / h^2
+      }
+      eg <- eigen((H + t(H)) / 2, symmetric = TRUE)
+      if (!all(is.finite(eg$values))) stop("H")
+      ev <- pmax(eg$values, 1e-6 * max(eg$values))
+      eg$vectors %*% (t(eg$vectors) / ev)
+    }, error = function(e) NULL)
+  }
+  # ---- data-chosen shrinkage of the between-trait covariances -------------
+  # r: the K(K-1)/2 TOTAL between-trait correlations (tree part plus non-tree
+  # part; their split over the two parts is weakly identified and is not
+  # what decides the fills; correlations, because the error of a covariance
+  # is mostly a common scale error shared with the variances, which makes
+  # strong correlations look uncertain). V_r by the delta method. Positive-part
+  # James-Stein factor towards zero in the metric of V_r:
+  # keep = 1 - (p - 2) / (r' V_r^-1 r), applied to the between-trait
+  # covariances of both matrices. With unrelated traits r' V_r^-1 r is about
+  # p and the covariances go to (nearly) zero; with related traits it is
+  # large and they stay. Needs p >= 3, so K >= 3; K = 2 is not shrunk.
+  up <- upper.tri(diag(K))
+  off_of <- function(par) {
+    stats::cov2cor(to_mat(par[seq_len(np)]) + to_mat(par[np + seq_len(np)]))[up]
+  }
+  keep <- 1
+  if (isTRUE(shrink) && !is.null(V_par) && K >= 3L) {
+    keep <- tryCatch({
+      r0 <- off_of(opt$par)
+      J <- vapply(seq_len(p_all), function(j) {
+        q <- opt$par; q[j] <- q[j] + 1e-6; (off_of(q) - r0) / 1e-6
+      }, numeric(length(r0)))
+      Vr <- J %*% V_par %*% t(J)
+      qf <- sum(r0 * solve(Vr, r0))
+      if (is.finite(qf) && qf > 0) max(0, 1 - (length(r0) - 2) / qf) else 1
+    }, error = function(e) 1)
+  }
+  mats <- function(par) {
+    Sp <- to_mat(par[seq_len(np)]); Sr <- to_mat(par[np + seq_len(np)])
+    Sp[row(Sp) != col(Sp)] <- keep * Sp[row(Sp) != col(Sp)]
+    Sr[row(Sr) != col(Sr)] <- keep * Sr[row(Sr) != col(Sr)]
+    list(Sp = Sp, Sr = Sr)
+  }
+  fill_at <- function(par) {
+    m <- mats(par)
+    lb <- .mip_lik_blocks(prob, m$Sr)
+    tpl <<- .mip_refactor(tpl, m$Sp, lb)
+    s <- .mip_amu(prob, tpl, .mip_linear(prob, tpl, lb), 0L)
+    list(mu = .mip_fill_ymis(prob, s$a[seq_len(n), , drop = FALSE], s$mu, m$Sr,
+                             draw = FALSE), mean = s$mu)
+  }
+  mis <- which(is.na(L))
+  # First-order variance from estimating the covariance parameters
+  # (Kackar & Harville 1984): g' V g, g = d fill / d parameters.
+  extra <- tryCatch({
+    if (!isTRUE(par_var) || is.null(V_par)) stop("off")
+    m0 <- fill_at(opt$par)$mu[mis]
+    G <- vapply(seq_len(p_all), function(j) {
+      q <- opt$par; q[j] <- q[j] + 1e-4
+      (fill_at(q)$mu[mis] - m0) / 1e-4
+    }, numeric(length(mis)))
+    G <- matrix(G, nrow = length(mis))
+    pmax(rowSums((G %*% V_par) * G), 0)
+  }, error = function(e) NULL)
+  Sp <- mats(opt$par)$Sp; Sr <- mats(opt$par)$Sr
 
   out <- tryCatch({
     lb <- .mip_lik_blocks(prob, Sr)
@@ -300,6 +384,7 @@
         var[i, M] <- pmax(diag(Cm), 0) + rowSums((B %*% G[ix, ix]) * B)
       }
     }
+    if (!is.null(extra) && all(is.finite(extra))) var[mis] <- var[mis] + extra
     list(mu = mu, var = var, mean = s$mu)
   }, error = function(e) NULL)
   if (is.null(out) || !all(is.finite(out$mu)) || !all(is.finite(out$var))) return(NULL)
@@ -310,5 +395,6 @@
        Sigma_phy = Sp, Sigma_res = Sr,
        lambda = stats::setNames(diag(Sp) / (diag(Sp) + diag(Sr)), nm),
        n_iter = opt$iterations, converged = identical(opt$convergence, 0L),
-       objective = -opt$objective, n_eval = n_eval)
+       objective = -opt$objective, n_eval = n_eval, cov_keep = keep,
+       par_var_used = !is.null(extra))
 }

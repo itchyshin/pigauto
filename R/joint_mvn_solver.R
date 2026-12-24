@@ -908,7 +908,10 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         # the dense EM is the fallback for small problems.
         Sigma_start <- if (!is.null(sig)) sig$Sigma else Sigma
         p2 <- .joint_pmm_sparse(L, tree, Sigma_start, lambda_vec, eps = eps)
-        if (is.null(p2)) p2 <- .joint_pmm(L, R, Sigma_start, lambda_vec, eps = eps)
+        if (is.null(p2)) {
+          p2 <- .joint_pmm(L, R, Sigma_start, lambda_vec, eps = eps, nu = 2,
+                           diag_target = TRUE)
+        }
         p2
       }
       if (!is.null(pmm)) {
