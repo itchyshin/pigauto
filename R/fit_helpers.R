@@ -203,6 +203,9 @@ compute_corner_loss <- function(
 #                         predictions added outside the blend.
 # @param X_truth_r        numeric matrix (n_obs × p) — original data with NAs
 # @param val_mask_mat     logical matrix (n_obs × p) — TRUE = validation cell
+# @param conf_cells       logical matrix (n_obs × p) — the cells of
+#                         val_mask_mat that intervals can use; the
+#                         small-sample warnings count these.
 # @param gate_grid        numeric vector — candidate gate values (9-pt grid)
 # @param gate_cap         numeric scalar — maximum allowed gate value
 # @param cal_min_rel_gain numeric — minimum relative improvement (default 0.02)
@@ -226,7 +229,9 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
                             latent_names = NULL,
                             verbose = FALSE,
                             fixed_cal = NULL,
-                            gnn_trained = TRUE) {
+                            gnn_trained = TRUE,
+                            conf_cells = val_mask_mat,
+                            bound_se = 0, cluster = NULL) {
   gate_method <- match.arg(gate_method)
   if (gate_method == "cv_folds") {
     if (
@@ -294,9 +299,9 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     # Conformal scores for zi_count use only the non-zero (finite magnitude)
     # cells, so the warnings below must count those.
     n_conf <- if (identical(tm$type, "zi_count")) {
-      sum(!is.na(X_truth_r[val_row_idx, lc[2]]))
+      sum(conf_cells[val_row_idx, lc[1]] & !is.na(X_truth_r[val_row_idx, lc[2]]))
     } else {
-      n_val
+      sum(conf_cells[val_row_idx, lc[1]])
     }
 
     if (n_conf < min_val_cells) {
@@ -614,6 +619,27 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
         # On ties, BM wins via `<=`.
         w_final <- if (lm_bm <= lm_mean) c(1, 0, 0) else c(0, 0, 1)
       }
+      # Open only when the gain over the baseline is larger than `bound_se`
+      # standard errors. A few cells can favour a poor network by chance.
+      if (bound_se > 0 && w_final[2L] > 0) {
+        cell_loss <- function(g) {
+          vapply(val_row_idx, function(i) {
+            row <- function(m) if (is.null(m)) NULL else m[i, , drop = FALSE]
+            compute_corner_loss(g, 1L, tm, row(mu_cal), row(delta_cal),
+                                row(X_truth_r), safety_floor = safety_floor,
+                                mean_baseline_per_col = mean_baseline_per_col,
+                                fixed_cal = row(fixed_cal))
+          }, numeric(1L))
+        }
+        gain <- cell_loss(bm_corner) - cell_loss(if (safety_floor) w_final else w_final[2L])
+        # Rows of one species err together.
+        by_species <- rowsum(gain - mean(gain),
+                             (cluster %||% seq_len(nrow(mu_cal)))[val_row_idx])
+        gain_se <- sqrt(sum(by_species^2)) / length(gain)
+        if (!isTRUE(mean(gain) > bound_se * gain_se)) {
+          w_final <- if (lm_bm <= lm_mean) c(1, 0, 0) else c(0, 0, 1)
+        }
+      }
     }
 
     calibrated_gates[lc] <- w_final[2] # legacy scalar = r_gnn
@@ -651,7 +677,9 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
   # fraction of held-out data, (b) use gate_method = "median_splits" +
   # conformal_method = "bootstrap" to smooth the per-split variance,
   # or (c) accept that intervals are approximate.
-  if (length(low_val_traits) > 0L || length(conf_unreachable_traits) > 0L) {
+  # With no validation cells at all (`missing_frac = 0`) no interval was asked for.
+  if (any(conf_cells) &&
+      (length(low_val_traits) > 0L || length(conf_unreachable_traits) > 0L)) {
     warning(
       if (length(low_val_traits) > 0L) {
         paste0(
@@ -1192,6 +1220,8 @@ pigauto_refine_forward <- function(
     }
   }
 
+  # The column networks never read a hidden cell: one step is the fixed point.
+  if (inherits(model, "ColumnNetEnsemble")) refine_steps <- 1L
   X_iter <- X_init$clone()
   out <- NULL
   pred <- NULL
@@ -1200,7 +1230,8 @@ pigauto_refine_forward <- function(
     for (step in seq_len(refine_steps)) {
       mask_ind0 <- torch::torch_zeros(c(n, 1L), device = device)
       covs0 <- make_covs_tensor(t_MU, mask_ind0, t_covariates)
-      out <- model(X_iter, t_coords, covs0, t_adj, t_obs_to_sp, D_sq = t_D_sq)
+      out <- model(X_iter, t_coords, covs0, t_adj, t_obs_to_sp, D_sq = t_D_sq,
+                   visible = pin_mask)
       if (identical(blend, "learned_rs")) {
         pred <- (1 - out$rs) * t_MU + weighted_gnn_delta(out$rs, out$delta)
       } else {
@@ -1233,4 +1264,186 @@ pigauto_refine_forward <- function(
     delta_mat = as.matrix(out$delta$cpu()),
     fixed_mat = fixed_mat
   )
+}
+
+#' Out-of-fold baseline means for the measured cells
+#'
+#' A baseline mean equals the measured value at every cell the baseline was
+#' fitted to. A network trained on such means learns that the baseline is
+#' already right. Here each measured cell, test cells aside, gets the mean from
+#' a baseline fitted without its fold, as for the missing cells the network has
+#' to fill. Other cells keep `baseline$mu`. Works with any baseline
+#' `.fit_baseline_dispatch()` makes.
+#'
+#' @param ... Passed to `.fit_baseline_dispatch()`.
+#' @return Matrix like `baseline$mu`, at row level (n_obs x p). Attribute
+#'   `fold` gives the fold of each measured cell (NA elsewhere).
+#' @noRd
+.crossfit_baseline_mu <- function(data, tree, baseline, splits, folds = 5L,
+                                  seed = NULL, ...) {
+  if (!is.null(seed)) {
+    withr::local_preserve_seed()
+    set.seed(.offset_seed(seed, 200000L))
+  }
+  rows <- data$obs_to_species %||% seq_len(nrow(data$X_scaled))
+  mu <- baseline$mu[rows, , drop = FALSE]
+  rownames(mu) <- NULL
+  n <- nrow(mu)
+  trait_map <- data$trait_map %||%
+    lapply(seq_len(ncol(mu)), function(j) list(latent_cols = j))
+  measured <- !is.na(data$X_scaled)
+  measured[splits$test_idx] <- FALSE
+  fold <- .column_folds(measured, trait_map, folds)
+  for (k in seq_len(folds)) {
+    out <- which(fold == k)
+    if (!length(out)) next
+    fold_fit <- suppressMessages(.muffle_covariate_routes(.fit_baseline_dispatch(
+      data, tree,
+      splits = utils::modifyList(as.list(splits),
+                                 list(val_idx = out,
+                                      test_idx = splits$test_idx %||% integer(0))),
+      predict_route = if (!is.null(data$trait_map)) baseline$predict_method_by_trait,
+      seed = seed, ...)))
+    mu[out] <- fold_fit$mu[rows, , drop = FALSE][out]
+  }
+  attr(mu, "fold") <- fold
+  mu
+}
+
+#' Folds of the measured cells
+#'
+#' The latent columns of a trait share a fold. The traits of one row get
+#' different folds where there are enough, so that a cell is predicted while the
+#' rest of its row can be read, as at a real gap.
+#' @noRd
+.column_folds <- function(measured, trait_map, folds) {
+  n <- nrow(measured)
+  fold <- matrix(NA_integer_, n, ncol(measured))
+  start <- sample(rep_len(seq_len(folds), n))
+  shift <- vapply(seq_len(n), function(i) sample.int(length(trait_map)),
+                  integer(length(trait_map)))
+  shift <- matrix(shift, nrow = length(trait_map))
+  for (j in seq_along(trait_map)) {
+    lc <- trait_map[[j]]$latent_cols
+    f <- (start + shift[j, ]) %% folds + 1L
+    f[!measured[, lc[1L]]] <- NA_integer_
+    fold[, lc] <- f
+  }
+  fold
+}
+
+#' Cells hidden in one training step
+#'
+#' At a gap most other traits of the row are usually measured. If every trait is
+#' hidden with probability `corruption_rate`, the network rarely sees two
+#' predictors together. So half of the rows hide one trait only.
+#' @noRd
+.column_hide <- function(n, p, trait_map, corruption_rate) {
+  k <- length(trait_map)
+  only <- if (k > 1L) sample.int(k, n, TRUE) * (stats::runif(n) < 0.5) else integer(n)
+  hide <- matrix(FALSE, n, p)
+  for (j in seq_len(k)) {
+    hide[, trait_map[[j]]$latent_cols] <-
+      ifelse(only > 0L, only == j, stats::runif(n) < corruption_rate)
+  }
+  hide
+}
+
+#' Train one column network per fold
+#'
+#' Network k never sees the cells of fold k: they are hidden from its inputs and
+#' left out of its loss. Validation cells are never in the loss of any network,
+#' but can be read as predictors of other cells. All networks together fill the
+#' gaps, by their mean.
+#'
+#' `delta` holds predictions made as at a real gap, with the predicted cell
+#' hidden and most of its row to read: by network k for the training cells of
+#' fold k, and by the mean of the networks, fold k hidden, for the validation
+#' cells of fold k. The gate compares them with the baselines of
+#' `.crossfit_baseline_mu()`. Validation cells alone are few (about 5 per trait
+#' with 100 species), so a useless network could win by chance.
+#'
+#' @param new_model Function returning an untrained ColumnGraphNet.
+#' @param t_X,t_loss Tensors of inputs and loss targets (n x p).
+#' @param t_mu Out-of-fold baseline means as a tensor.
+#' @param fold Integer matrix from `.column_folds()`.
+#' @param val Logical matrix (n x p), the validation cells.
+#' @return List: `nets`, `delta` (n x p, NA outside `fold`) and `history`
+#'   (losses averaged over the networks).
+#' @noRd
+.fit_column_nets <- function(new_model, t_X, t_loss, t_mu, fold, val,
+                             trait_map, t_coords, t_adj, t_obs_to_sp,
+                             t_D_sq, t_covariates, epochs, lr, weight_decay,
+                             warmup_epochs, corruption_rate, lambda_shrink,
+                             clip_norm, eval_every, device, verbose = FALSE) {
+  n <- nrow(fold)
+  delta_cv <- matrix(NA_real_, n, ncol(fold))
+  bool <- function(x) {
+    torch::torch_tensor(x, dtype = torch::torch_bool(), device = device)
+  }
+  no_mask <- torch::torch_zeros(c(n, 1L), device = device)
+  covs <- make_covs_tensor(t_mu, no_mask, t_covariates)
+  run <- function(model, visible) {
+    model(t_X, t_coords, covs, t_adj, t_obs_to_sp, D_sq = t_D_sq,
+          visible = visible)
+  }
+  ks <- sort(unique(stats::na.omit(c(fold))))
+  nets <- list()
+  history <- NULL
+  for (k in ks) {
+    inside <- !is.na(fold) & fold == k & !val
+    outside <- !is.na(fold) & fold != k
+    train <- outside & !val
+    seen <- bool(outside)
+    model <- new_model()
+    opt <- torch::optim_adamw(model$parameters, lr = lr,
+                              weight_decay = weight_decay)
+    model$train()
+    for (epoch in seq_len(epochs)) {
+      hide <- .column_hide(n, ncol(fold), trait_map, corruption_rate) & train
+      if (!any(hide)) next
+      hide <- bool(hide)
+      rate <- cosine_lr(epoch, warmup_epochs, epochs, lr)
+      opt$param_groups[[1]]$lr <- rate
+      opt$zero_grad()
+      delta <- run(model, seen & !hide)
+      loss_rec <- compute_mixed_loss(delta, t_loss, hide, trait_map)
+      loss_shrink <- torch::torch_mean((delta - t_mu)[hide]$pow(2))
+      (loss_rec + lambda_shrink * loss_shrink)$backward()
+      if (all_grads_finite(model$parameters)) {
+        torch::nn_utils_clip_grad_norm_(model$parameters, max_norm = clip_norm)
+        opt$step()
+      }
+      if (epoch %% eval_every == 0L) {
+        history <- rbind(history, data.frame(
+          epoch = epoch, loss_rec = as.numeric(loss_rec$item()),
+          loss_shrink = as.numeric(loss_shrink$item()), lr = rate))
+        if (verbose) {
+          message(sprintf("network %d/%d | epoch %4d | rec %.4f | lr %.1e",
+                          match(k, ks), length(ks), epoch,
+                          as.numeric(loss_rec$item()), rate))
+        }
+      }
+    }
+    model$eval()
+    torch::with_no_grad({
+      delta_cv[inside] <- as.matrix(run(model, seen)$cpu())[inside]
+    })
+    nets[[length(nets) + 1L]] <- model
+  }
+  for (k in ks) {
+    inside <- val & !is.na(fold) & fold == k
+    seen <- bool(!is.na(fold) & fold != k)
+    torch::with_no_grad({
+      all_nets <- lapply(nets, function(net) as.matrix(run(net, seen)$cpu()))
+    })
+    delta_cv[inside] <- (Reduce(`+`, all_nets) / length(nets))[inside]
+  }
+  history <- if (is.null(history)) {
+    data.frame(epoch = integer(0), loss_rec = double(0),
+               loss_shrink = double(0), lr = double(0))
+  } else {
+    stats::aggregate(history[-1L], history["epoch"], mean)
+  }
+  list(nets = nets, delta = delta_cv, history = history)
 }

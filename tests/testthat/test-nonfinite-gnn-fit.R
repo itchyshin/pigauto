@@ -41,7 +41,7 @@ test_that("a closed GNN gate keeps finite predictions across refinement", {
   data <- preprocess_traits(traits, tree, covariates = data.frame(z = sin(seq_len(12))))
   graph <- build_phylo_graph(tree)
   fit <- fit_pigauto(data, tree, graph = graph, splits = NULL, gnn = TRUE,
-    epochs = 3L, eval_every = 1L, patience = 2L, lr = 1e5, warmup_epochs = 1L,
+    network = "legacy", epochs = 3L, eval_every = 1L, patience = 2L, lr = 1e5, warmup_epochs = 1L,
     hidden_dim = 8L, n_gnn_layers = 1L, use_transformer_blocks = FALSE,
     use_attention = TRUE, corruption_ramp = 0L, edge_dropout = 0,
     corruption_rate = 0.8, dropout = 0, verbose = FALSE, seed = 41,

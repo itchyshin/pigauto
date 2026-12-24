@@ -15,7 +15,7 @@ fit_pigauto(
   baseline_full = NULL,
   hidden_dim = 64L,
   k_eigen = "auto",
-  n_gnn_layers = 2L,
+  n_gnn_layers = NULL,
   gate_cap = 0.8,
   use_attention = TRUE,
   use_transformer_blocks = TRUE,
@@ -24,10 +24,10 @@ fit_pigauto(
   use_trait_attention = FALSE,
   n_trait_heads = 2L,
   trait_embed_dim = 32L,
-  dropout = 0.1,
+  dropout = NULL,
   lr = 0.003,
   weight_decay = 1e-04,
-  epochs = 3000L,
+  epochs = NULL,
   corruption_rate = 0.55,
   corruption_start = 0.2,
   corruption_ramp = 500L,
@@ -58,7 +58,12 @@ fit_pigauto(
   verbose = TRUE,
   seed = NULL,
   calibrate_probabilities = FALSE,
-  interval_method = c("conformal", "se")
+  interval_method = c("conformal", "se"),
+  network = c("columns", "legacy"),
+  multi_obs_aggregation = c("hard", "soft"),
+  em_iterations = 0L,
+  em_tol = 0.001,
+  em_offdiag = FALSE
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -109,7 +114,7 @@ baseline settings, GNN-on did not lower imputation error and took
 for that study). These results do not establish performance on new data.}
 
 \item{baseline_full}{list (output of \code{\link{fit_baseline}} with
-\code{splits = NULL}) or \code{NULL}. Only used when \code{gnn = FALSE}:
+\code{splits = NULL}) or \code{NULL}. Not used with \code{network = "legacy"}:
 the production-mode baseline, fit on ALL observed cells (no val/test
 hold-out), used by \code{predict.pigauto_fit()} for ordinary
 (non-evaluation) predictions. \code{baseline} itself always stays the
@@ -126,9 +131,12 @@ in which case it is stored but not used for training.}
 features. The default \code{"auto"} scales with tree size; an integer
 specifies the dimension directly.}
 
-\item{n_gnn_layers}{integer. Number of graph message-passing layers
-(default \code{2}).  Each layer has its own learnable alpha gate,
-layer normalisation, and ResNet-style skip connection.}
+\item{n_gnn_layers}{integer or \code{NULL}. Number of graph message-passing
+layers. \code{NULL} (default) means \code{2} with
+\code{network = "legacy"}. With \code{network = "columns"} it means
+\code{1} for data with several rows per species and \code{0} otherwise.
+In the legacy network each layer has its own learnable alpha gate, layer
+normalisation, and ResNet-style skip connection.}
 
 \item{gate_cap}{numeric. Upper bound for the per-column blend gate
 (default \code{0.8}).  Safety comes from regularisation, not the cap.}
@@ -171,13 +179,15 @@ self-attention block when \code{use_trait_attention = TRUE}. Default
 within-row self-attention block. Default \code{32}. Ignored when
 \code{use_trait_attention = FALSE}.}
 
-\item{dropout}{numeric. Dropout rate (default \code{0.10}).}
+\item{dropout}{numeric. Dropout rate. The default \code{NULL} uses 0.1, or
+0.3 for \code{network = "columns"} with several rows per species.}
 
 \item{lr}{numeric. AdamW learning rate (default \code{0.003}).}
 
 \item{weight_decay}{numeric. AdamW weight decay (default \code{1e-4}).}
 
-\item{epochs}{integer. Maximum training epochs (default \code{3000}).}
+\item{epochs}{integer. Maximum training epochs. The default \code{NULL}
+uses 500, or 3000 with \code{network = "legacy"}.}
 
 \item{corruption_rate}{numeric. Final corruption fraction if
 \code{corruption_ramp > 0}; otherwise the fixed corruption rate per
@@ -189,7 +199,9 @@ curriculum schedule (default \code{0.20}).  Ignored if
 
 \item{corruption_ramp}{integer. Epochs over which corruption linearly
 ramps from \code{corruption_start} to \code{corruption_rate}
-(default \code{500}).  Set to \code{0} for fixed corruption.}
+(default \code{500}).  Set to \code{0} for fixed corruption.
+\code{network = "columns"} uses \code{corruption_rate} throughout, and in
+half of the rows hides one trait only.}
 
 \item{refine_steps}{integer. Iterative refinement steps at inference
 (default \code{8}). Gate calibration and conformal scoring use the
@@ -301,7 +313,9 @@ selecting K must supply a K-appropriate threshold.}
 
 \item{min_val_cells}{integer. Warn at fit time if any trait has fewer
 than \code{min_val_cells} validation cells available for gate
-calibration and conformal-score estimation.  Default \code{20}: with
+calibration and conformal-score estimation. For \code{network =
+"columns"} training cells used for the intervals count too.
+Default \code{20}: with
 fewer than 19 cells the split-conformal level \eqn{n/(n+1)} is below
 0.95; with 38 or fewer cells the conformal score is the largest
 validation residual; and with very few cells gate calibration becomes
@@ -418,6 +432,31 @@ or minus 1.96 baseline standard errors, so the width differs among cells
 and grows for species with few measured relatives. It assumes that the
 evolutionary model is right. See \strong{Intervals from the standard
 error} below.}
+
+\item{network}{character. Which network is trained when \code{gnn = TRUE}.
+\code{"columns"} (default) reads the measured columns of a row, traits and
+covariates alike, together with a flag that says which traits are measured.
+The value being predicted is always hidden. The measured values are divided
+into five folds, and for each fold one baseline and one network are fitted
+without it. The output of a network is added to the baseline mean, and the
+mean of the five networks fills the gaps. The gate compares network and
+baseline on the values left out, and opens only when the gain exceeds one
+standard error. At a gap the networks may move a fill away from the baseline
+by at most 1.5 times the largest move seen at the values left out, because
+they can go badly wrong where a predictor lies outside its measured range.
+Prediction intervals use the validation cells, and for traits
+with fewer than 100 of these also the training cells left out in turn.
+Final fills use the baseline refitted to all measured values.
+\code{refine_steps}, \code{patience}, \code{use_attention},
+\code{use_transformer_blocks}, \code{use_trait_attention},
+\code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
+\code{lambda_gate} have no effect on it.
+\code{"legacy"} is the network of version 0.13.0 and earlier, whose
+training inputs contain the target value through the baseline mean.}
+
+\item{multi_obs_aggregation, em_iterations, em_tol, em_offdiag}{Settings of the
+baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
+here, so give the values that a supplied \code{baseline} was fitted with.}
 
 \item{x}{A fitted pigauto model.}
 

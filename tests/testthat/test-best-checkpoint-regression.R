@@ -11,7 +11,7 @@ test_that("early stopping restores the validation-best model state", {
   splits <- make_missing_splits(data$X_scaled, missing_frac = 0.25,
                                 val_frac = 0.5, seed = 41)
   run_fit <- function(epochs) fit_pigauto(data, tree, graph = graph, splits = splits,
-    gnn = TRUE, epochs = epochs, eval_every = 1L, patience = 2L, lr = 10,
+    gnn = TRUE, network = "legacy", epochs = epochs, eval_every = 1L, patience = 2L, lr = 10,
     warmup_epochs = 1L, hidden_dim = 8L, n_gnn_layers = 1L,
     use_transformer_blocks = FALSE, use_attention = TRUE,
     corruption_ramp = 0L, edge_dropout = 0, corruption_rate = 0.8,

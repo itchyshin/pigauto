@@ -260,7 +260,7 @@ ResidualPhyloDAE_module <- local({
   },
 
   forward = function(x, coords, covs, adj, obs_to_species = NULL,
-                     baseline_mu = NULL, D_sq = NULL) {
+                     baseline_mu = NULL, D_sq = NULL, visible = NULL) {
     # x:     (n_obs x p)      -- input traits (possibly with mask tokens)
     # coords: (n_species x k) -- spectral coordinates (species-level)
     # covs:  (n_obs x cov_dim) -- covariates (baseline + mask indicator)
@@ -273,6 +273,7 @@ ResidualPhyloDAE_module <- local({
     # D_sq: (n_species x n_species) or NULL. Squared cophenetic distances for
     #   the per-head Gaussian bandwidth in GraphTransformerBlock (B2). When
     #   NULL, each block falls back to the log(adj) prior path.
+    # visible: ignored here; used by ColumnGraphNet (same call signature).
 
     multi_obs <- !is.null(obs_to_species)
 
@@ -444,6 +445,94 @@ ResidualPhyloDAE_module <- local({
 ResidualPhyloDAE <- function(...) ResidualPhyloDAE_module()(...)
 
 
+# ---- ColumnGraphNet: one route for every measured column ----------------------
+#
+# Each row enters as [value * visible | visible | covariates]. `visible` is 1
+# only for cells the network may read, so the cell being predicted (corrupted in
+# training, held out in calibration, missing in prediction) is always hidden
+# together with its placeholder value. Traits and covariates share one encoder.
+#
+#   delta = baseline + column part (own row) + graph part (related species)
+#
+# The baseline is added, never read. Its mean equals the measured value at cells
+# it was fitted to, so as an input it hands the network the answer in training.
+# Training therefore also needs out-of-fold baseline means: see
+# .crossfit_baseline_mu(). Both output layers start at zero, so delta starts at
+# the baseline. The forward signature matches ResidualPhyloDAE.
+ColumnGraphNet_module <- local({
+  module <- NULL
+  function() {
+    if (is.null(module)) module <<- torch::nn_module(
+  "ColumnGraphNet",
+  initialize = function(input_dim, hidden_dim, n_user_cov = 0L,
+                        n_gnn_layers = 0L, n_heads = 4L, ffn_mult = 4L,
+                        dropout = 0.10) {
+    self$p <- as.integer(input_dim)
+    self$n_user_cov <- as.integer(n_user_cov)
+    self$n_gnn_layers <- as.integer(n_gnn_layers)
+    self$enc1 <- torch::nn_linear(2L * self$p + self$n_user_cov, hidden_dim)
+    self$enc2 <- torch::nn_linear(hidden_dim, hidden_dim)
+    self$column_out <- torch::nn_linear(hidden_dim, self$p)
+    torch::nn_init_zeros_(self$column_out$weight)
+    torch::nn_init_zeros_(self$column_out$bias)
+    if (self$n_gnn_layers > 0L) {
+      self$transformer_blocks <- torch::nn_module_list(lapply(
+        seq_len(self$n_gnn_layers), function(i) {
+          GraphTransformerBlock(hidden_dim = as.integer(hidden_dim),
+                                n_heads = as.integer(n_heads),
+                                ffn_mult = as.integer(ffn_mult),
+                                dropout = dropout)
+        }
+      ))
+      self$graph_out <- torch::nn_linear(hidden_dim, self$p)
+      torch::nn_init_zeros_(self$graph_out$weight)
+      torch::nn_init_zeros_(self$graph_out$bias)
+    }
+    self$drop <- torch::nn_dropout(dropout)
+  },
+
+  forward = function(x, coords, covs, adj, obs_to_species = NULL,
+                     D_sq = NULL, visible = NULL) {
+    # covs = [baseline mean (p) | corruption indicator (1) | user covariates].
+    # coords and the indicator are not used.
+    # No mask given: nothing is known to be measured, so nothing is read.
+    if (is.null(visible)) visible <- torch::torch_zeros_like(x) > 0
+    seen <- visible$to(dtype = x$dtype)
+    parts <- list(torch::torch_where(visible, x, torch::torch_zeros_like(x)),
+                  seen)
+    if (self$n_user_cov > 0L) {
+      parts[[3L]] <- covs$narrow(2L, self$p + 2L, self$n_user_cov)
+    }
+    h <- self$drop(torch::nnf_relu(self$enc1(torch::torch_cat(parts, dim = 2L))))
+    h <- torch::nnf_relu(self$enc2(h))
+    delta <- covs$narrow(2L, 1L, self$p) + self$column_out(h)
+
+    if (self$n_gnn_layers > 0L) {
+      multi_obs <- !is.null(obs_to_species)
+      h0 <- if (multi_obs) {
+        scatter_mean(h, obs_to_species, as.integer(adj$size(1)))
+      } else {
+        h
+      }
+      h_graph <- h0
+      for (l in seq_len(self$n_gnn_layers)) {
+        h_graph <- self$transformer_blocks[[l]](h_graph, adj, D_sq = D_sq)
+      }
+      graph_part <- self$graph_out(h_graph - h0)
+      if (multi_obs) graph_part <- graph_part$index_select(1L, obs_to_species)
+      delta <- delta + graph_part
+    }
+
+    delta
+  }
+    )
+    module
+  }
+})
+
+ColumnGraphNet <- function(...) ColumnGraphNet_module()(...)
+
+
 # ---- Internal: scatter_mean for aggregation ----------------------------------
 # Computes the mean of src rows for each group defined by index.
 # src:   (n_obs x dim) tensor
@@ -469,3 +558,68 @@ scatter_mean <- function(src, index, n_groups) {
 
   out / counts
 }
+
+# ---------------------------------------------------------------------------
+# ColumnNetEnsemble: mean of several ColumnGraphNets
+# ---------------------------------------------------------------------------
+#
+# One network overfits; the mean of the networks trained on the five folds errs
+# less and depends less on the seed. In training mode (stochastic draws) one
+# network, picked at random, answers for each call, so draws also carry the
+# difference between networks. `res_raw` holds the calibrated gate.
+# `adjust_low` and `adjust_high` bound what is added to the baseline mean. Outside
+# the measured range of a predictor the networks go on in a straight line, and no
+# measured value can show the gate how wrong that is.
+ColumnNetEnsemble_module <- local({
+  module <- NULL
+  function() {
+    if (is.null(module)) module <<- torch::nn_module(
+      "ColumnNetEnsemble",
+      initialize = function(n_nets, input_dim, gate_cap = 0.8, ...) {
+        self$gate_cap <- gate_cap
+        self$nets <- torch::nn_module_list(lapply(seq_len(n_nets), function(i) {
+          ColumnGraphNet(input_dim = input_dim, ...)
+        }))
+        self$res_raw <- torch::nn_buffer(
+          torch::torch_full(as.integer(input_dim), -1.0,
+                            dtype = torch::torch_float()))
+        self$p <- as.integer(input_dim)
+        self$adjust_low <- torch::nn_buffer(
+          torch::torch_full(self$p, -Inf, dtype = torch::torch_float()))
+        self$adjust_high <- torch::nn_buffer(
+          torch::torch_full(self$p, Inf, dtype = torch::torch_float()))
+      },
+      forward = function(x, coords, covs, adj, obs_to_species = NULL,
+                         D_sq = NULL, visible = NULL) {
+        n_nets <- length(self$nets)
+        use <- if (self$training) {
+          as.integer(torch::torch_randint(1L, n_nets + 1L, 1L)$item())
+        } else {
+          seq_len(n_nets)
+        }
+        delta <- 0
+        for (i in use) {
+          delta <- delta + self$nets[[i]](x, coords, covs, adj, obs_to_species,
+                                          D_sq = D_sq, visible = visible)
+        }
+        mu <- covs$narrow(2L, 1L, self$p)
+        adjust <- torch::torch_maximum(
+          torch::torch_minimum(delta / length(use) - mu, self$adjust_high),
+          self$adjust_low)
+        list(delta = mu + adjust,
+             rs = torch::torch_sigmoid(self$res_raw)$unsqueeze(1L) * self$gate_cap,
+             fixed_effects = NULL)
+      }
+    )
+    module
+  }
+})
+
+# Largest adjustment allowed in each direction, per latent column: 1.5 times the
+# largest one at the measured cells, each predicted by a network that never saw
+# it. A 2 x p matrix, 0 where nothing was measured.
+.adjust_limits <- function(delta, mu, factor = 1.5) {
+  factor * apply(delta - mu, 2L, function(x) range(0, x[is.finite(x)]))
+}
+
+ColumnNetEnsemble <- function(...) ColumnNetEnsemble_module()(...)

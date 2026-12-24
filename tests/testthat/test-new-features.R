@@ -526,7 +526,7 @@ test_that("multi-obs + covariates: obs-level refinement produces within-species 
   )
 
   result <- impute(df, tree, species_col = "species",
-                   covariates = covs, gnn = TRUE,
+                   covariates = covs, gnn = TRUE, network = "legacy",
                    epochs = 30L, verbose = FALSE, seed = 602L,
                    eval_every = 10L, patience = 5L,
                    missing_frac = 0.25)

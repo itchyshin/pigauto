@@ -1,3 +1,20 @@
+# pigauto (development version)
+
+- The neural network (`gnn = TRUE`) could not learn a curved relation between two traits. In training
+  it was given the baseline mean, which for a measured value is that value, so it learned to copy
+  its input. The new network, `fit_pigauto(network = "columns")`, is trained on baselines fitted
+  without the value it predicts, reads traits and covariates in the same way, and always has the
+  predicted value hidden. Five networks are trained, each without one fifth of the measured values,
+  and their mean fills the gaps. The gate compares networks and baseline on the values left out and
+  opens only when the gain exceeds one standard error. The networks may move a fill away from the
+  baseline by at most 1.5 times the largest move seen at the values left out. Traits with fewer than 100 validation cells
+  now get their prediction intervals from all values left out in turn, not from a handful.
+  Final fills start from the baseline refitted to all measured values. `network = "legacy"` trains
+  the earlier network. `epochs = NULL`, the new default, uses 500 (#379).
+- `fit_pigauto()` gains `multi_obs_aggregation`, `em_iterations`, `em_tol` and `em_offdiag`, and
+  `impute()` passes them on. With `gnn = TRUE` the baselines refitted inside `fit_pigauto()` ignored
+  these settings.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be
