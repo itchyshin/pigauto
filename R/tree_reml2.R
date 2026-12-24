@@ -378,11 +378,11 @@ NULL
   # (information matrix: central differences of the exact scores; one-sided
   # when there are many parameters, to halve the passes)
   central <- p_all <= 100L
-  fit_once <- function(hess = TRUE, rounds = max_outer) {
+  fit_once <- function(hess = TRUE) {
     if (iter_max >= 1L) {
       # (without sites: the search is started again, up to three times,
       # when it stops at its iteration limit)
-      for (outer in seq_len(if (any_site) rounds else 3L)) {
+      for (outer in seq_len(if (any_site) max_outer else 3L)) {
         n_outer <<- n_outer + 1L
         rescale_cuts(hat)
         if (any_site && !ep(hat)) return(FALSE)
@@ -395,10 +395,7 @@ NULL
           step <- max(abs(opt$par - hat)); hat <<- opt$par
           n_iter <<- n_iter + opt$iterations
           conv <<- identical(opt$convergence, 0L); msg <<- opt$message
-          # (with sites: stop when a round no longer moves the parameters or
-          # no longer lowers the objective; the Newton steps below finish)
-          if ((!any_site && conv) ||
-              (any_site && (step < 10 * tol || f0 - opt$objective < 1e-5))) break
+          if ((!any_site && conv) || (any_site && step < 10 * tol)) break
         }
       }
     }
@@ -448,12 +445,9 @@ NULL
   raw <- function(par) {
     fc <- factors(par); list(Sp = tcrossprod(fc$A), Sr = tcrossprod(fc$C), A = fc$A)
   }
-  # (the first fit only has to be good enough to estimate the prior, so
-  # with threshold traits it gets fewer rounds)
-  refit <- isTRUE(shrink) && iter_max >= 1L && sum(in_prior) >= 3L
-  if (!fit_once(rounds = if (refit) min(max_outer, 15L) else max_outer)) return(NULL)
+  if (!fit_once()) return(NULL)
   # ---- prior of the correlations estimated from all pairs, then refit -----
-  if (refit && !is.null(V_par)) {
+  if (isTRUE(shrink) && iter_max >= 1L && !is.null(V_par) && sum(in_prior) >= 3L) {
     new <- tryCatch({
       # Turn the traits along the main axis of their total correlations.
       m0 <- raw(hat)
