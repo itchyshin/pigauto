@@ -64,18 +64,42 @@ NULL
 # likelihood (Seeger 2005; Rasmussen & Williams 2006, section 5.5), so the
 # fit alternates site updates and a search over the covariances.
 #
-# After the fit, as in .joint_pmm_sparse(): positive-part James-Stein
-# shrinkage of the total between-trait correlations (K >= 3) and first-order
-# variance from estimating the covariance parameters (Kackar & Harville
-# 1984), both with the sites held fixed.
+# Regulariser (inside the likelihood; one for both covariances). No penalty
+# on the size of the variances. For every pair of traits, on the Fisher z
+# scale:
+#   total correlation (tree + non-tree covariance)  z_T ~ m + tau * t_df
+#   tree minus non-tree correlation                 z_P - z_E ~ tau_d * t_df
+# exchangeable over the pairs. The total correlation is what the data know
+# best, so a real link is seen there; the split of a link between the two
+# parts is known much less well, so the two parts are taken to be alike
+# unless the data say otherwise (they can still have opposite signs).
+# The first fit uses normal priors (mean 0; SD 1 for z_T, 0.5 for the
+# difference). Their effect is then taken out of each fitted value and its
+# variance, m, tau and tau_d are estimated from all pairs together, as in a
+# random-effects meta-analysis (.z_prior_fit()), and everything is fitted
+# again under that prior. Heavy tails (df = 1) leave a strong pair among
+# weak ones almost untouched; unrelated traits give tau near its floor and
+# are shrunk to no correlation; traits that are all correlated are shrunk
+# to their common value, not to zero (the traits are first turned the same
+# way along the main axis of the first fit, so the coding of a trait does
+# not matter). A centre away from zero is used only when it gains more
+# than (K - 1) log 2 in log likelihood, the price of choosing the ways.
+# 0.01 * trace(R^-1) for each correlation matrix R keeps the covariances
+# away from singular, and -1/2 log(share (1 - share)) keeps the tree share
+# of each trait away from 0 and 1 (not for one trait alone: plain REML).
+# After the fit: first-order variance from estimating the covariance
+# parameters (Kackar & Harville 1984), with the sites held fixed.
 #
 # L: species x traits, NA at hidden cells; class index 1..C in threshold
 # columns. Rows are matched to the tree by row names when these are the tip
 # labels; otherwise they are taken to be in tip order.
 # cuts: NULL (all measured) or a list with one entry per column: NULL for a
 # measured trait, the C - 1 increasing cut points for a threshold trait.
-# Sigma, lambda: start values and the diagonal targets of the weak penalty
-# (nu); for threshold traits the start is variance 1.
+# Sigma, lambda: start values; for threshold traits the start is variance 1.
+# shrink: FALSE keeps the prior of the first fit (no estimated m and tau).
+# prior_group: optional integer per column; pairs of columns in the same
+#   group (the class columns of one unordered trait) are left out of the
+#   exchangeable prior and only get the envelope.
 # Repeated rows per species (all optional):
 # obs_noise: matrix like L; a measured cell holds the mean of its rows and
 #   obs_noise the variance of that mean (within-species variance / rows).
@@ -92,8 +116,9 @@ NULL
 # Returns NULL when it cannot fit. mu and var: conditional mean and variance
 # of the latent value (hidden cells; measured threshold cells too). prob:
 # for each threshold trait the class probabilities of every species.
-.joint_pmm_tree <- function(L, tree, Sigma = NULL, lambda = 0.5, eps = 1e-8, nu = 2,
+.joint_pmm_tree <- function(L, tree, Sigma = NULL, lambda = 0.5, eps = 1e-8,
                             iter_max = 500L, start = NULL, shrink = TRUE,
+                            prior_group = NULL, prior_df = 1,
                             par_var = TRUE, cuts = NULL, max_outer = 50L,
                             tol = 1e-5, obs_noise = NULL, counts = NULL,
                             within = NULL, design = NULL) {
@@ -109,10 +134,13 @@ NULL
   }
   # Measured traits: work in units of their spread, so bounds mean the same
   # for every trait. Threshold traits: latent scale, variance 1.
+  # Measured traits are also centred, so that fills do not depend on the
+  # units or on a large offset.
   s <- apply(L, 2L, stats::sd, na.rm = TRUE); s[thr] <- 1
   if (any(!is.finite(s) | s <= 0)) return(NULL)
+  ctr <- colMeans(L, na.rm = TRUE); ctr[thr] <- 0
   Lo <- L[ord, , drop = FALSE]
-  Y <- sweep(Lo, 2L, s, `/`)
+  Y <- sweep(sweep(Lo, 2L, ctr, `-`), 2L, s, `/`)
   storage.mode(Y) <- "double"
   hidden <- is.na(Lo)
   noise <- matrix(0, n, K)
@@ -181,9 +209,19 @@ NULL
   n_cell <- sum(!hidden)
   lam <- rep_len(pmin(pmax(ifelse(is.finite(lambda), lambda, 0.5), 0.05), 0.95), K)
   if (is.null(Sigma)) Sigma <- diag(s^2, K)
-  Sigma <- .mvn_ensure_pd((Sigma + t(Sigma)) / 2, eps = eps) / tcrossprod(s)
+  Sigma <- .mvn_ensure_pd((Sigma + t(Sigma)) / 2 / tcrossprod(s), eps = eps)
   if (any(thr)) { d <- rep(1, K); d[thr] <- 1 / sqrt(diag(Sigma)[thr]); Sigma <- Sigma * tcrossprod(d) }
-  psi_p <- diag(diag(Sigma) * lam, K); psi_r <- diag(diag(Sigma) * (1 - lam), K)
+  # Pairs of traits under the exchangeable prior, and its current values.
+  up <- upper.tri(diag(K))
+  in_prior <- up
+  if (!is.null(prior_group)) {
+    same <- outer(prior_group, prior_group, function(a, b) !is.na(a) & !is.na(b) & a == b)
+    in_prior <- up & !same
+  }
+  # First fit: normal priors (tau = NA): SD sd0[1] for the total
+  # correlation, sd0[2] for tree minus non-tree, on the z scale.
+  sd0 <- c(1, 0.5)
+  hyper <- list(t = c(m = 0, tau = NA), d = c(m = 0, tau = NA))
 
   low <- lower.tri(diag(K), diag = TRUE); dg <- which(diag(K)[low] == 1)
   np <- sum(low); p_all <- 2L * np
@@ -197,10 +235,53 @@ NULL
     list(A0 = A0, C0 = C0, len = len, A = A0 / len, C = C0 / len)
   }
   to_par <- function(S) { C <- t(chol(S)); v <- C[low]; v[dg] <- log(v[dg]); v }
-  pen <- function(S, Psi) {       # value and derivative with respect to S
-    Si <- chol2inv(chol(S))
-    list(v = 0.5 * nu * (as.numeric(determinant(S)$modulus) + sum(Si * Psi)),
-         g = 0.5 * nu * (Si - Si %*% Psi %*% Si))
+  # Correlations of a covariance matrix on the z scale, and the derivative
+  # with respect to S (symmetric G with d value = sum(G * dS)) of a function
+  # whose derivative with respect to each z is dz.
+  zmat <- function(S) {
+    d <- sqrt(diag(S))
+    r <- pmin(pmax(S / tcrossprod(d), -1 + 1e-10), 1 - 1e-10)
+    list(d = d, r = r, z = atanh(r[up]))
+  }
+  zgrad <- function(zm, dz) {
+    W <- matrix(0, K, K); W[up] <- dz / (1 - zm$r[up]^2); W <- W + t(W)
+    G <- 0.5 * W / tcrossprod(zm$d)
+    diag(G) <- -rowSums(W * zm$r) / (2 * zm$d^2)
+    G
+  }
+  # Minus log density of e: normal with SD sd when tau is NA, else tau * t_df.
+  psi <- function(e, tau, sd) {
+    if (is.na(tau)) return(list(v = sum(e^2) / (2 * sd^2), d = e / sd^2))
+    t2 <- prior_df * tau^2
+    list(v = sum(0.5 * (prior_df + 1) * log1p(e^2 / t2)), d = (prior_df + 1) * e / (t2 + e^2))
+  }
+  # Away from a singular correlation matrix R: ridge * trace(R^-1). With
+  # many traits and gaps no species has all the traits, and the likelihood
+  # then grows without limit towards a singular matrix; the trace stops
+  # that and is next to nothing elsewhere. (A log determinant as well made
+  # class probabilities too timid when a trait is predicted very well.)
+  ridge <- 0.01
+  off_edge <- function(S, zm) {
+    Si <- chol2inv(chol(S)); d2 <- zm$d^2
+    list(v = ridge * sum(d2 * diag(Si)),
+         g = ridge * (diag(diag(Si), K) - Si %*% (d2 * Si)))
+  }
+  inp <- in_prior[up]
+  # Which way each trait points (+1 or -1); the centre m is for the
+  # correlations after every trait is turned the same way. Set after the
+  # first fit, so that the answer does not depend on how a trait is coded
+  # (yes/no swapped, or a measurement taken with the other sign).
+  way <- rep(1, sum(up))
+  # Minus log prior: value, and derivatives with respect to the two covariances.
+  prior <- function(Sp, Sr) {
+    if (K < 2L) return(list(v = 0, gp = matrix(0, K, K), gr = matrix(0, K, K)))
+    zp <- zmat(Sp); zr <- zmat(Sr); zt <- zmat(Sp + Sr)
+    a <- psi((way * zt$z)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L])
+    b <- psi((zp$z - zr$z)[inp], hyper$d[["tau"]], sd0[2L])
+    dzt <- dzd <- numeric(length(inp)); dzt[inp] <- way[inp] * a$d; dzd[inp] <- b$d
+    gt <- zgrad(zt, dzt); lp <- off_edge(Sp, zp); lr <- off_edge(Sr, zr)
+    list(v = a$v + b$v + lp$v + lr$v,
+         gp = gt + zgrad(zp, dzd) + lp$g, gr = gt + zgrad(zr, -dzd) + lr$g)
   }
   Xd <- NULL
   if (!is.null(design)) {
@@ -226,10 +307,17 @@ NULL
     r <- tryCatch(pass(A, Sr), error = function(e) NULL)
     out <- list(par = par, f = Inf, g = rep(0, p_all))
     if (!is.null(r) && is.finite(r$nll)) {
-      pp <- pen(Sp, psi_p); pr <- pen(Sr, psi_r)
-      gA <- (r$grad_A + 2 * pp$g %*% A) * low
-      gC <- (2 * (r$grad_E + pr$g) %*% C) * low
-      f <- r$nll + pp$v + pr$v
+      pq <- tryCatch(prior(Sp, Sr), error = function(e) NULL)
+      if (is.null(pq)) { last <<- out; return(out) }
+      gA <- (r$grad_A + 2 * pq$gp %*% A) * low
+      gC <- (2 * (r$grad_E + pq$gr) %*% C) * low
+      # Shares of the tree part away from 0 and 1: -1/2 log(share (1 - share))
+      # for every trait. It does not act on the total variance. One trait
+      # alone has no correlations to protect and is plain REML.
+      dp <- diag(Sp); dr <- diag(Sr); wb <- if (K > 1L) 0.5 else 0
+      bar_p <- diag(wb * (2 / (dp + dr) - 1 / dp), K); bar_r <- diag(wb * (2 / (dp + dr) - 1 / dr), K)
+      gA <- gA + (2 * bar_p %*% A) * low; gC <- gC + (2 * bar_r %*% C) * low
+      f <- r$nll + pq$v + wb * (2 * sum(log(dp + dr)) - sum(log(dp) + log(dr)))
       if (any(unit)) {
         # chain rule through the row lengths, and a ridge that pins the
         # (otherwise free) raw length at 1
@@ -285,79 +373,143 @@ NULL
                   lower = bound(-7, -50), upper = bound(4, 50),
                   control = list(iter.max = iters, eval.max = 2L * iters, rel.tol = 1e-11)),
     error = function(e) NULL)
-  hat <- par0; n_iter <- 0L; conv <- iter_max < 1L; n_outer <- 0L
-  if (iter_max >= 1L) {
-    for (outer in seq_len(if (any_site) max_outer else 1L)) {
-      n_outer <- outer
-      rescale_cuts(hat)
-      if (any_site && !ep(hat)) return(NULL)
-      f0 <- evaluate(hat)$f
-      opt <- search(hat, if (any_site) min(iter_max, 25L) else iter_max)
-      if (is.null(opt) || !is.finite(opt$objective) || opt$objective > f0) {
-        if (outer == 1L && !any_site) break
-        if (is.null(opt)) break
-      } else {
-        step <- max(abs(opt$par - hat)); hat <- opt$par
-        n_iter <- n_iter + opt$iterations
-        conv <- identical(opt$convergence, 0L)
-        if (!any_site || step < 10 * tol) break
+  hat <- par0; n_iter <- 0L; conv <- iter_max < 1L; n_outer <- 0L; msg <- ""
+  f_hat <- NA_real_; V_par <- NULL
+  # (information matrix: central differences of the exact scores; one-sided
+  # when there are many parameters, to halve the passes)
+  central <- p_all <= 100L
+  fit_once <- function(hess = TRUE) {
+    if (iter_max >= 1L) {
+      # (without sites: the search is started again, up to three times,
+      # when it stops at its iteration limit)
+      for (outer in seq_len(if (any_site) max_outer else 3L)) {
+        n_outer <<- n_outer + 1L
+        rescale_cuts(hat)
+        if (any_site && !ep(hat)) return(FALSE)
+        f0 <- evaluate(hat)$f
+        opt <- search(hat, if (any_site) min(iter_max, 25L) else iter_max)
+        if (is.null(opt) || !is.finite(opt$objective) || opt$objective > f0) {
+          if (outer == 1L && !any_site) break
+          if (is.null(opt)) break
+        } else {
+          step <- max(abs(opt$par - hat)); hat <<- opt$par
+          n_iter <<- n_iter + opt$iterations
+          conv <<- identical(opt$convergence, 0L); msg <<- opt$message
+          if ((!any_site && conv) || (any_site && step < 10 * tol)) break
+        }
+      }
+    }
+    if (any_site && !ep(hat, 200L)) return(FALSE)
+    f_hat <<- evaluate(hat)$f
+    V_par <<- NULL
+    if (iter_max >= 1L && hess) {
+      # Newton steps with the information matrix (differences of the exact
+      # scores), halved until the objective falls. The search above stops
+      # at a score of about 1e-4, or much earlier under a tight prior; this
+      # brings it down. The last matrix is the one reported.
+      info <- function() tryCatch({
+        h <- 1e-4
+        g0 <- evaluate(hat)$g
+        H <- vapply(seq_len(p_all), function(j) {
+          q1 <- hat; q1[j] <- q1[j] + h
+          if (!central) return((evaluate(q1)$g - g0) / h)
+          q2 <- hat; q2[j] <- q2[j] - h
+          (evaluate(q1)$g - evaluate(q2)$g) / (2 * h)
+        }, numeric(p_all))
+        eg <- eigen((H + t(H)) / 2, symmetric = TRUE)
+        if (!all(is.finite(eg$values))) stop("H")
+        ev <- pmax(eg$values, 1e-6 * max(eg$values))
+        eg$vectors %*% (t(eg$vectors) / ev)
+      }, error = function(e) NULL)
+      V_par <<- info()
+      far <- 0
+      if (!is.null(V_par)) for (step in seq_len(8L)) {
+        g <- evaluate(hat)$g
+        dir <- drop(V_par %*% g)
+        if (sum(g * dir) < 1e-6) break
+        moved <- FALSE
+        for (half in 0:6) {
+          q <- pmin(pmax(hat - dir / 2^half, bound(-7, -50)), bound(4, 50))
+          if (isTRUE(evaluate(q)$f < f_hat)) {
+            far <- far + max(abs(q - hat))
+            hat <<- q; f_hat <<- evaluate(q)$f; moved <- TRUE; break
+          }
+        }
+        if (!moved) break
+        # the matrix is kept while the steps are small
+        if (far > 0.05) { V_par <<- info(); far <- 0; if (is.null(V_par)) break }
+      }
+    }
+    TRUE
+  }
+  raw <- function(par) {
+    fc <- factors(par); list(Sp = tcrossprod(fc$A), Sr = tcrossprod(fc$C), A = fc$A)
+  }
+  if (!fit_once()) return(NULL)
+  # ---- prior of the correlations estimated from all pairs, then refit -----
+  if (isTRUE(shrink) && iter_max >= 1L && !is.null(V_par) && sum(in_prior) >= 3L) {
+    new <- tryCatch({
+      # Turn the traits along the main axis of their total correlations.
+      m0 <- raw(hat)
+      v1 <- eigen(stats::cov2cor(m0$Sp + m0$Sr), symmetric = TRUE)$vectors[, 1L]
+      v1 <- ifelse(v1 < 0, -1, 1)
+      way_new <- tcrossprod(v1)[up]
+      z_of <- function(par) {
+        m <- raw(par)
+        c((way_new * zmat(m$Sp + m$Sr)$z)[inp], (zmat(m$Sp)$z - zmat(m$Sr)$z)[inp])
+      }
+      z0 <- z_of(hat)
+      J <- vapply(seq_len(p_all), function(j) {
+        q <- hat; q[j] <- q[j] + 1e-6; (z_of(q) - z0) / 1e-6
+      }, numeric(length(z0)))
+      vz <- rowSums((J %*% V_par) * J)
+      h <- seq_len(sum(inp))
+      # Take the first priors out again: what the data alone say.
+      s0 <- rep(sd0, each = length(h))
+      pl <- 1 / vz - 1 / s0^2
+      z0 <- z0 / (vz * pl); vz <- 1 / pl
+      vz[!is.finite(pl) | pl < 0.05 / s0^2] <- NA     # nothing known about this pair
+      # A centre away from zero has to pay for the K - 1 choices of which
+      # way the traits point (log 2 each): turning the traits makes even
+      # unrelated ones look a little alike.
+      t1 <- .z_prior_fit(z0[h], vz[h], prior_df)
+      t0 <- .z_prior_fit(z0[h], vz[h], prior_df, centre = 0)
+      if (attr(t0, "nll") <= attr(t1, "nll") + (K - 1) * log(2)) t1 <- t0
+      list(hyper = list(t = c(t1), d = c(.z_prior_fit(z0[-h], vz[-h], prior_df, centre = 0))),
+           way = way_new)
+    }, error = function(e) NULL)
+    if (!is.null(new)) {
+      keep_fit <- list(hat = hat, f = f_hat, V = V_par, hyper = hyper)
+      way <- new$way
+      # A tight estimated prior makes the search stiff: then it is
+      # tightened in three steps (not with threshold traits, whose search
+      # already goes in many short rounds).
+      ok <- TRUE
+      tight <- min(new$hyper$t[["tau"]], new$hyper$d[["tau"]]) < 0.1
+      for (wide in if (tight && !any_site) c(4, 2, 1) else 1) {
+        hyper <- lapply(new$hyper, function(q) { q[["tau"]] <- min(1, wide * q[["tau"]]); q })
+        last <- NULL
+        ok <- fit_once(hess = wide == 1)
+        if (!ok) break
+      }
+      if (!ok) {                    # back to the first fit
+        hyper <- keep_fit$hyper; hat <- keep_fit$hat; V_par <- keep_fit$V; last <- NULL
+        way[] <- 1
+        f_hat <- evaluate(hat)$f
       }
     }
   }
-  if (any_site && !ep(hat, 200L)) return(NULL)
-  f_hat <- evaluate(hat)$f
-
-  # ---- information matrix: differences of the exact scores ----------------
-  # (central; one-sided when there are many parameters, to halve the passes)
-  central <- p_all <= 100L
-  V_par <- NULL
-  if (iter_max >= 1L) {
-    V_par <- tryCatch({
-      h <- 1e-4
-      g0 <- evaluate(hat)$g
-      H <- vapply(seq_len(p_all), function(j) {
-        q1 <- hat; q1[j] <- q1[j] + h
-        if (!central) return((evaluate(q1)$g - g0) / h)
-        q2 <- hat; q2[j] <- q2[j] - h
-        (evaluate(q1)$g - evaluate(q2)$g) / (2 * h)
-      }, numeric(p_all))
-      eg <- eigen((H + t(H)) / 2, symmetric = TRUE)
-      if (!all(is.finite(eg$values))) stop("H")
-      ev <- pmax(eg$values, 1e-6 * max(eg$values))
-      eg$vectors %*% (t(eg$vectors) / ev)
-    }, error = function(e) NULL)
-    # One Newton step with that matrix: the search stops at a score of about
-    # 1e-4, this brings it to about 1e-8.
-    if (!is.null(V_par)) {
-      q <- hat - drop(V_par %*% evaluate(hat)$g)
-      if (all(q >= bound(-7, -50)) && all(q <= bound(4, 50)) &&
-          isTRUE(evaluate(q)$f <= f_hat)) { hat <- q; f_hat <- evaluate(q)$f }
-    }
+  # Largest score among the parameters that are not held by a bound.
+  free <- hat > bound(-7, -50) + 1e-6 & hat < bound(4, 50) - 1e-6
+  score <- max(abs(evaluate(hat)$g[free]), 0)
+  # Expected further fall of the objective from one Newton step. Below 0.001
+  # of a log-likelihood unit the fit is taken as converged, also when the
+  # search stopped for another reason (stiff priors do that).
+  decrement <- if (is.null(V_par)) NA_real_ else {
+    g <- evaluate(hat)$g * free; sum(g * drop(V_par %*% g))
   }
-  score <- max(abs(evaluate(hat)$g))
-  # ---- data-chosen shrinkage of the between-trait covariances -------------
-  # See .joint_pmm_sparse(): James-Stein on the K(K-1)/2 total correlations.
-  up <- upper.tri(diag(K))
-  raw <- function(par) { fc <- factors(par); list(Sp = tcrossprod(fc$A), Sr = tcrossprod(fc$C)) }
-  off_of <- function(par) { m <- raw(par); stats::cov2cor(m$Sp + m$Sr)[up] }
-  keep <- 1
-  if (isTRUE(shrink) && !is.null(V_par) && K >= 3L) {
-    keep <- tryCatch({
-      r0 <- off_of(hat)
-      J <- vapply(seq_len(p_all), function(j) {
-        q <- hat; q[j] <- q[j] + 1e-6; (off_of(q) - r0) / 1e-6
-      }, numeric(length(r0)))
-      qf <- sum(r0 * solve(J %*% V_par %*% t(J), r0))
-      if (is.finite(qf) && qf > 0) max(0, 1 - (length(r0) - 2) / qf) else 1
-    }, error = function(e) 1)
-  }
-  mats <- function(par) {
-    m <- raw(par)
-    m$Sp[row(m$Sp) != col(m$Sp)] <- keep * m$Sp[row(m$Sp) != col(m$Sp)]
-    m$Sr[row(m$Sr) != col(m$Sr)] <- keep * m$Sr[row(m$Sr) != col(m$Sr)]
-    m
-  }
-  fill_at <- function(par) { m <- mats(par); pass(t(chol(m$Sp)), m$Sr, TRUE) }
+  mats <- raw
+  fill_at <- function(par) { m <- mats(par); pass(m$A, m$Sr, TRUE) }
   out <- tryCatch(fill_at(hat), error = function(e) NULL)
   if (is.null(out)) return(NULL)
   mis <- which(hidden)
@@ -403,7 +555,7 @@ NULL
     })
     names(prob) <- nm[thr]
   }
-  mu <- sweep(out$mu, 2L, s, `*`)[back, , drop = FALSE]
+  mu <- sweep(sweep(out$mu, 2L, s, `*`), 2L, ctr, `+`)[back, , drop = FALSE]
   var <- sweep(var, 2L, s^2, `*`)[back, , drop = FALSE]
   dimnames(mu) <- dimnames(var) <- dimnames(L)
   exact <- !is.na(L); exact[, thr] <- FALSE
@@ -411,19 +563,23 @@ NULL
   mu[exact] <- L[exact]                    # measured cells exactly as given
   # With a design: one column of coefficients per trait (first row the
   # intercept).
-  cf <- if (is.null(Xd)) stats::setNames(drop(out$beta) * s, nm) else {
-    sweep(matrix(out$beta, ncol(Xd), K, dimnames = list(c("(Intercept)", colnames(design)), nm)),
-          2L, s, `*`)
+  cf <- if (is.null(Xd)) stats::setNames(drop(out$beta) * s + ctr, nm) else {
+    b <- sweep(matrix(out$beta, ncol(Xd), K,
+                      dimnames = list(c("(Intercept)", colnames(design)), nm)), 2L, s, `*`)
+    b[1L, ] <- b[1L, ] + ctr
+    b
   }
   list(mu = mu, var = var, mean = cf,
        Sigma_phy = Sp, Sigma_res = Sr,
        lambda = stats::setNames(diag(Sp) / (diag(Sp) + diag(Sr)), nm),
-       prob = prob, n_iter = n_iter,
-       converged = conv || score < 1e-3, n_outer = n_outer,
-       objective = -f_hat, n_eval = n_eval, score = score, cov_keep = keep,
+       prob = prob, n_iter = n_iter, message = msg,
+       converged = conv || score < 1e-3 || isTRUE(decrement < 1e-3),
+       decrement = decrement, n_outer = n_outer,
+       objective = -f_hat, n_eval = n_eval, score = score,
+       prior = list(total = hyper$t, difference = hyper$d, df = prior_df),
        par_var_used = !is.null(extra), cuts = cuts,
        engine = list(top = top, Y = Y, noise = noise, hidden = hidden, ord = ord,
-                     scale = s, par = hat, V_par = V_par, mats = mats, pass = pass,
+                     scale = s, centre = ctr, par = hat, V_par = V_par, mats = mats, pass = pass,
                      fill = out$mu, cuts = cuts, thr = thr, L = L, within = vw_col))
 }
 
@@ -458,13 +614,13 @@ NULL
       ok <- FALSE
       for (try in 1:20) {
         par <- en$par + drop(root %*% stats::rnorm(length(en$par)))
-        b <- tryCatch({ mm <- en$mats(par); en$pass(t(chol(mm$Sp)), mm$Sr, TRUE)$mu },
+        b <- tryCatch({ mm <- en$mats(par); en$pass(mm$A, mm$Sr, TRUE)$mu },
                       error = function(e) NULL)
         if (!is.null(b) && all(is.finite(b))) { ok <- TRUE; base <- b; break }
       }
       if (!ok) par <- en$par
     }
-    mm <- en$mats(par); A <- t(chol(mm$Sp))
+    mm <- en$mats(par); A <- mm$A
     z <- matrix(0, N, K)
     step <- matrix(stats::rnorm((N - 1L) * K), N - 1L, K) * sd_edge
     for (e in seq_len(N - 1L)) z[top$child[e], ] <- z[top$parent[e], ] + step[e, ]
@@ -475,7 +631,7 @@ NULL
     seen[mis] <- NA_real_
     err <- full - en$pass(A, mm$Sr, TRUE, y = seen)$mu
     lat <- en$Y; lat[mis] <- base[mis] + err[mis]
-    lat <- sweep(lat, 2L, en$scale, `*`)[back, , drop = FALSE]
+    lat <- sweep(sweep(lat, 2L, en$scale, `*`), 2L, en$centre, `+`)[back, , drop = FALSE]
     d <- lat
     for (j in which(en$thr)) d[, j] <- findInterval(lat[, j], en$cuts[[j]]) + 1L
     d[!is.na(en$L)] <- en$L[!is.na(en$L)]
@@ -483,4 +639,31 @@ NULL
     attr(d, "latent") <- lat
     d
   })
+}
+
+# Centre and spread of the prior of a set of Fisher-z values (centre: a
+# fixed centre instead of an estimated one),
+# from the fitted z of all pairs and their sampling variances v. Each fitted
+# z is the true z plus N(0, v); the true z are m + tau * t_df. The t is
+# written as a normal with a random precision (40 equal-probability values
+# of a gamma), so the marginal density of a fitted z is an average of
+# normals. m and tau maximise the product over the pairs. The spread stays
+# between 0.05 and 1 (1 is the wide prior of the first fit).
+.z_prior_fit <- function(z, v, df, centre = NULL) {
+  ok <- is.finite(z) & is.finite(v) & v > 0
+  z <- z[ok]; v <- v[ok]
+  if (length(z) < 3L) return(structure(c(m = 0, tau = 1), nll = Inf))
+  lam <- stats::qgamma((seq_len(40) - 0.5) / 40, df / 2, df / 2)
+  nll <- function(q) {
+    m <- if (is.null(centre)) q[1L] else centre; t2 <- exp(2 * q[2L])
+    d <- vapply(lam, function(l) stats::dnorm(z, m, sqrt(t2 / l + v)), numeric(length(z)))
+    -sum(log(pmax(rowMeans(matrix(d, nrow = length(z))), 1e-300)))
+  }
+  w <- 1 / (v + stats::var(z))
+  start <- c(sum(w * z) / sum(w), log(min(max(stats::mad(z), 0.05), 1)))
+  o <- tryCatch(stats::nlminb(start, nll, lower = c(-2, log(0.05)), upper = c(2, 0)),
+                error = function(e) NULL)
+  if (is.null(o) || !all(is.finite(o$par))) return(structure(c(m = 0, tau = 1), nll = Inf))
+  structure(c(m = if (is.null(centre)) o$par[[1L]] else centre, tau = exp(o$par[[2L]])),
+            nll = o$objective)
 }

@@ -402,6 +402,26 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                                     is.null(predict_route),
                                   start = attr(predict_route, "two_part_start"))
     if (!is.null(out)) return(out)
+    # The joint model could not be fitted: say so, use the older routes, and
+    # record it.
+    if (is.null(predict_route)) {
+      warning("The joint model for all traits could not be fitted to these data. ",
+              "pigauto used its older method (one tree signal shared by the traits) ",
+              "instead.", call. = FALSE)
+    }
+    old_opt <- options(pigauto.joint_model = "shared")
+    on.exit(options(old_opt), add = TRUE)
+    out <- .fit_baseline_dispatch(
+      data = data, tree = tree, splits = splits, model = model, graph = graph,
+      multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,
+      lambda_fixed = lambda_fixed, discrete_lambda = discrete_lambda,
+      em_iterations = em_iterations, em_tol = em_tol,
+      em_offdiag = em_offdiag, joint_solver = joint_solver,
+      predict_method = predict_method, joint_refine_iter = joint_refine_iter,
+      predict_method_explicit = predict_method_explicit,
+      predict_route = predict_route, seed = seed)
+    out$joint_model <- "fallback"
+    return(out)
   }
 
   if (!is.null(predict_route)) {

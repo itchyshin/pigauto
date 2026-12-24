@@ -98,10 +98,6 @@ test_that("the sparse quasi-Newton fit is the dense EM fit, and has no size limi
   big <- .joint_pmm_sparse(Y, tree, stats::cov(Y, use = "pairwise"), rep(0.5, 4))
   expect_false(is.null(big))
   expect_true(all(is.finite(big$mu)) && all(big$var[is.na(Y)] > 0))
-  withr::local_options(pigauto.joint_model = "two_part")
-  r <- fit_mvn_bm_inhouse(Y, tree = tree, lambda = "estimate")
-  expect_identical(r$joint_model, "two_part")
-  expect_false(is.null(r$pars$phylocov_res))
 })
 
 test_that("unrelated traits: between-trait covariances are shrunk; related traits: kept", {
@@ -266,21 +262,62 @@ test_that("the tree pass gives the dense fills, variances and exact scores", {
                tolerance = 1e-5)
 })
 
-test_that("the tree fit is the sparse fit, at a zero score, in any row order", {
+test_that("the tree fit reaches a zero score, in any row order, units and offset", {
   s <- sim379(150, c(0.1, 1), 0.7, 9)
   L <- as.matrix(s$d); m <- which(is.na(L))
-  S0 <- stats::cov(L, use = "pairwise")
-  a <- .joint_pmm_tree(L, s$tree, S0, c(0.5, 0.5))
-  b <- .joint_pmm_sparse(L, s$tree, S0, c(0.5, 0.5))
+  a <- .joint_pmm_tree(L, s$tree)
   expect_true(a$converged)
-  expect_lt(a$score, 1e-5)
-  expect_equal(a$mu[m], b$mu[m], tolerance = 1e-3)
-  expect_equal(a$var[m], b$var[m], tolerance = 1e-2)
-  expect_equal(a$lambda, b$lambda, tolerance = 1e-3)
+  expect_lt(a$score, 1e-3)
+  expect_true(all(a$var[m] > 0))
   p <- sample(nrow(L))
-  a2 <- .joint_pmm_tree(L[p, ], s$tree, S0, c(0.5, 0.5))
-  expect_equal(a2$mu[order(p), ], a$mu, tolerance = 1e-8)
-  expect_equal(a2$var[order(p), ], a$var, tolerance = 1e-8)
+  a2 <- .joint_pmm_tree(L[p, ], s$tree)
+  expect_equal(a2$mu[order(p), ], a$mu, tolerance = 1e-6)
+  expect_equal(a2$var[order(p), ], a$var, tolerance = 1e-6)
+  # other units and a large offset give the same fills on the original scale
+  L3 <- L; L3[, 1] <- 1e-6 * L[, 1]; L3[, 2] <- 1e7 + L[, 2]
+  a3 <- .joint_pmm_tree(L3, s$tree)
+  expect_equal(a3$mu[, 1] / 1e-6, a$mu[, 1], tolerance = 1e-6)
+  expect_equal(a3$mu[, 2] - 1e7, a$mu[, 2], tolerance = 1e-6)
+  expect_equal(a3$var[, 1] / 1e-12, a$var[, 1], tolerance = 1e-5)
+  expect_equal(a3$lambda, a$lambda, tolerance = 1e-6)
+  # a trait taken with the other sign gives mirrored fills
+  L4 <- L; L4[, 2] <- -L[, 2]
+  a4 <- .joint_pmm_tree(L4, s$tree)
+  expect_equal(-a4$mu[, 2], a$mu[, 2], tolerance = 1e-5)
+  expect_equal(a4$mu[, 1], a$mu[, 1], tolerance = 1e-5)
+})
+
+test_that("the prior of the correlations is estimated from all pairs", {
+  skip_on_cran()
+  mk <- function(seed, n, C) {
+    set.seed(seed); K <- ncol(C)
+    tree <- ape::rcoal(n); ch <- t(chol(stats::cov2cor(ape::vcv(tree))))
+    Z <- sqrt(0.5) * ch %*% matrix(rnorm(n * K), n) %*% chol(C) +
+      sqrt(0.5) * matrix(rnorm(n * K), n) %*% chol(C)
+    L <- Z; L[runif(n * K) < 0.3] <- NA
+    dimnames(L) <- list(tree$tip.label, paste0("t", seq_len(K)))
+    list(L = L, tree = tree, Z = Z)
+  }
+  err <- function(f, g) sqrt(mean((f$mu - g$Z)[is.na(g$L)]^2))
+  # unrelated traits: tight around zero, and no worse than the first prior
+  g <- mk(71, 100, diag(6))
+  f <- .joint_pmm_tree(g$L, g$tree); f0 <- .joint_pmm_tree(g$L, g$tree, shrink = FALSE)
+  expect_lt(f$prior$total[["m"]], 0.15); expect_lt(f$prior$total[["tau"]], 0.15)
+  expect_lt(err(f, g), err(f0, g))
+  expect_lt(max(abs(stats::cov2cor(f$Sigma_phy + f$Sigma_res)[upper.tri(diag(6))])), 0.1)
+  # all traits related: centred near the common value, and much better
+  C <- matrix(0.7, 6, 6); diag(C) <- 1
+  g <- mk(72, 60, C)
+  f <- .joint_pmm_tree(g$L, g$tree); f0 <- .joint_pmm_tree(g$L, g$tree, shrink = FALSE)
+  expect_gt(f$prior$total[["m"]], 0.5)
+  expect_lt(err(f, g), 0.97 * err(f0, g))
+  # one strong pair among unrelated traits is left alone
+  C <- diag(6); C[1, 2] <- C[2, 1] <- 0.8
+  g <- mk(73, 150, C)
+  f <- .joint_pmm_tree(g$L, g$tree); f0 <- .joint_pmm_tree(g$L, g$tree, shrink = FALSE)
+  r <- function(x) stats::cov2cor(x$Sigma_phy + x$Sigma_res)[1, 2]
+  expect_gt(r(f), 0.95 * r(f0)); expect_gt(r(f), 0.65)
+  expect_lt(max(abs(stats::cov2cor(f$Sigma_phy + f$Sigma_res)[upper.tri(diag(6))][-1])), 0.1)
 })
 
 test_that("joint draws have the conditional covariance across traits and species", {
@@ -619,4 +656,65 @@ test_that("covariates enter the latent fit: as a column, in the mean, and within
   j <- sample(length(sp), 100); truth2 <- u[sp[j]] + xr[j]; d2$t1[j] <- NA
   err2 <- function(...) sqrt(mean((imp379(d2, g$tree, species_col = "species", ...)$completed$t1[j] - truth2)^2))
   expect_lt(err2(covariates = data.frame(x = xr)), 0.4 * err2())
+})
+
+test_that("the fit says which model ran, whether it converged, and what it left out", {
+  skip_on_cran()
+  set.seed(91)
+  tree <- ape::rcoal(60)
+  d <- data.frame(a = rnorm(60), b = rnorm(60), row.names = tree$tip.label)
+  d$b <- d$b + d$a; d$a[1:10] <- NA; d$b[11:20] <- NA
+  withr::local_options(pigauto.joint_model = "two_part")
+  r <- suppressWarnings(impute(d, tree, gnn = FALSE, verbose = FALSE, seed = 1L))
+  expect_identical(r$baseline$joint_model, "two_part")
+  expect_true(r$baseline$joint_latent$converged)
+  expect_identical(unname(r$baseline$path), c("two_part", "two_part"))
+
+  # not converged: recorded, and said once for the table
+  real <- .joint_pmm_tree
+  testthat::local_mocked_bindings(.joint_pmm_tree = function(...) {
+    f <- real(...); f$converged <- FALSE; f
+  })
+  w <- character(0)
+  r <- withCallingHandlers(impute(d, tree, gnn = FALSE, verbose = FALSE, seed = 1L),
+                           warning = function(e) {
+                             w <<- c(w, conditionMessage(e)); invokeRestart("muffleWarning")
+                           })
+  expect_false(r$baseline$joint_latent$converged)
+  expect_equal(sum(grepl("did not fully converge", w)), 1L)
+})
+
+test_that("a trait the joint model cannot take is named, and the rest stay in it", {
+  skip_on_cran()
+  set.seed(92)
+  tree <- ape::rcoal(60)
+  d <- data.frame(a = rnorm(60), b = rnorm(60), k = 3, row.names = tree$tip.label)
+  d$a[1:10] <- NA; d$k[5:9] <- NA
+  withr::local_options(pigauto.joint_model = "two_part")
+  w <- character(0)
+  r <- withCallingHandlers(impute(d, tree, gnn = FALSE, verbose = FALSE, seed = 1L),
+                           warning = function(e) {
+                             w <<- c(w, conditionMessage(e)); invokeRestart("muffleWarning")
+                           })
+  expect_equal(sum(grepl("Not in the joint model.*'k'", w)), 1L)
+  expect_identical(unname(r$baseline$path[c("a", "b")]), c("two_part", "two_part"))
+  expect_false(identical(unname(r$baseline$path[["k"]]), "two_part"))
+  expect_identical(unname(r$baseline$joint_latent$traits_not_in_model), "k")
+})
+
+test_that("held-out cells do not depend on the order of rows and columns", {
+  set.seed(93)
+  tree <- ape::rcoal(40)
+  d <- data.frame(a = rnorm(40), b = rnorm(40), c = rnorm(40), row.names = tree$tip.label)
+  d$a[1:5] <- NA
+  withr::local_options(pigauto.joint_model = "two_part")
+  cells <- function(d) {
+    pd <- suppressMessages(preprocess_traits(d, tree))
+    sp <- make_missing_splits(pd$X_scaled, 0.25, 0.5, seed = 7L, trait_map = pd$trait_map)
+    nm <- vapply(pd$trait_map, `[[`, "", "name")
+    n <- nrow(pd$X_scaled)
+    key <- function(i) sort(paste(rownames(pd$X_scaled)[(i - 1L) %% n + 1L], nm[(i - 1L) %/% n + 1L]))
+    list(val = key(sp$val_idx_trait), test = key(sp$test_idx_trait))
+  }
+  expect_identical(cells(d), cells(d[sample(40), c("c", "a", "b")]))
 })

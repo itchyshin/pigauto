@@ -892,51 +892,6 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         L_exact <- sweep(L_exact, 2L, sig$mu, `-`)
         mu_exact <- mu_exact + sig$mu
       }
-      # Issue 379 (off by default): a tree part and a non-tree part per
-      # trait instead of one shared lambda (R/joint_pmm.R). NULL keeps the
-      # shared-lambda route below.
-      # Only when every column is a numeric trait with its own estimated
-      # lambda: for liability columns a non-tree variance fitted to plug-in
-      # scores would measure the E-step, not the trait, and
-      # lambda = "fixed_1" means no non-tree part at all.
-      joint_model <- .pigauto_shift_opt("model")
-      pmm <- if (anyNA(L) && joint_model == "two_part" &&
-                 identical(lambda_mode_used, "estimate") &&
-                 length(lambda_cols_idx) == K) {
-        # Start and shrinkage target: the shared-model Sigma where it could be
-        # computed, else the single-pass one. Compiled tree pass with exact
-        # scores first; the two older routes are fallbacks.
-        Sigma_start <- if (!is.null(sig)) sig$Sigma else Sigma
-        p2 <- .joint_pmm_tree(L, tree, Sigma_start, lambda_vec, eps = eps)
-        if (is.null(p2)) {
-          p2 <- .joint_pmm_sparse(L, tree, Sigma_start, lambda_vec, eps = eps)
-        }
-        if (is.null(p2)) {
-          p2 <- .joint_pmm(L, R, Sigma_start, lambda_vec, eps = eps, nu = 2,
-                           diag_target = TRUE)
-        }
-        p2
-      }
-      if (!is.null(pmm)) {
-        return(list(
-          anc_recon = pmm$mu,
-          anc_var   = pmm$var,
-          diverged  = FALSE,
-          pars      = list(phylocov = pmm$Sigma_phy + pmm$Sigma_res,
-                           phylocov_phy = pmm$Sigma_phy,
-                           phylocov_res = pmm$Sigma_res),
-          n_iter    = pmm$n_iter,
-          converged = pmm$converged,
-          predict_method = "exact",
-          predict_method_used = "exact",
-          lambda_per_trait = lambda_vec,
-          lambda_block = lambda_block,
-          lambda_mode_used = lambda_mode_used,
-          mu_exact = pmm$mean,
-          joint_model = joint_model,
-          joint_model_lambda = pmm$lambda
-        ))
-      }
       if (!is.null(sig)) {
         ec <- exact_conditional_mvn(L_exact, sig$Sigma, henderson_bar,
                                      cor_scale = TRUE, eps = eps)

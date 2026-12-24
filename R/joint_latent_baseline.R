@@ -120,18 +120,26 @@
   # Covariances of an earlier fit of the same columns (the fit with held-out
   # cells hidden) as start values.
   if (!is.null(start) && !identical(colnames(start$Sigma_phy), colnames(L))) start <- NULL
+  # The class columns of one unordered trait are tied to each other by
+  # construction, so their pairs stay out of the prior of the correlations.
+  grp <- rep(NA_integer_, length(kind))
+  for (i in which(kind == "class")) grp[i] <- owner[[i]]$latent_cols[1L]
   fit <- tryCatch(
     if (multi) {
       .joint_pmm_tree(L, tree, cuts = cuts, start = start, obs_noise = noise,
-                      counts = counts, within = within, design = design)
-    } else .joint_pmm_tree(L, tree, cuts = cuts, start = start, design = design),
+                      counts = counts, within = within, design = design,
+                      prior_group = grp)
+    } else .joint_pmm_tree(L, tree, cuts = cuts, start = start, design = design,
+                           prior_group = grp),
     error = function(e) NULL)
   if (is.null(fit)) return(NULL)
 
   p <- ncol(X)
   mu <- se <- matrix(NA_real_, n, p, dimnames = list(spp, colnames(X)))
   done <- logical(p)
-  clip <- function(q) pmin(pmax(q, 0.01), 0.99)
+  # Probabilities stay inside (0, 1) for the logit and log scales, without
+  # the 1% floor of the older routes, which gave rare classes too much.
+  clip <- function(q) pmin(pmax(q, 1e-4), 1 - 1e-4)
   for (i in which(kind != "cov")) {
     j <- col[i]; nm <- colnames(L)[i]
     if (kind[i] == "measured") {
@@ -157,7 +165,9 @@
     probs <- vapply(here, function(i) {
       if (is.na(i)) rep(NA_real_, n) else fit$prob[[colnames(L)[i]]][, 2L]
     }, numeric(n))
-    mu[, lc] <- decode_ovr_categorical(probs); se[, lc] <- 0
+    probs[is.na(probs)] <- 0
+    probs <- pmax(probs, 1e-4)
+    mu[, lc] <- log(probs / rowSums(probs)); se[, lc] <- 0
     done[lc] <- TRUE
   }
   lambda <- stats::setNames(rep(NA_real_, p), colnames(X))
@@ -257,9 +267,22 @@
                                    start = NULL) {
   lat <- .fit_baseline_latent(data, tree, splits, start = start)
   if (is.null(lat) || !length(lat$cols)) return(NULL)
+  # Said once per table: the fit on all measured cells follows the one with
+  # the check cells held out and starts from it (`start`).
+  first <- is.null(start)
+  if (!isTRUE(lat$fit$converged) && (first || isTRUE(start$converged))) {
+    warning("The joint model for all traits did not fully converge. The filled ",
+            "values come from its last step; check them, or try fewer traits.",
+            call. = FALSE)
+  }
   p <- ncol(data$X_scaled)
   trait_names <- vapply(data$trait_map, function(tm) tm$name, character(1))
   covered <- vapply(data$trait_map, function(tm) all(tm$latent_cols %in% lat$cols), TRUE)
+  if (first && !all(covered)) {
+    warning("Not in the joint model for all traits (a composition, one class only, ",
+            "or too few measured values), so filled one trait at a time: ",
+            paste0("'", trait_names[!covered], "'", collapse = ", "), ".", call. = FALSE)
+  }
   if (length(lat$cols) < p) {
     out <- do.call(.fit_baseline_core, core_args)
     out$mu[, lat$cols] <- lat$mu[, lat$cols]
@@ -289,10 +312,11 @@
     out$score_val_n <- stats::setNames(integer(length(trait_names)), trait_names)
   }
   attr(out$predict_method_by_trait, "two_part_start") <-
-    lat$fit[c("Sigma_phy", "Sigma_res")]
+    lat$fit[c("Sigma_phy", "Sigma_res", "converged")]
   out$row_shift <- lat$row_shift
   out$joint_model <- "two_part"
-  out$joint_latent <- lat$fit[c("Sigma_phy", "Sigma_res", "lambda", "mean", "cov_keep",
-                                "converged", "n_outer")]
+  out$joint_latent <- lat$fit[c("Sigma_phy", "Sigma_res", "lambda", "mean", "prior",
+                                "converged", "n_outer", "n_iter", "score")]
+  out$joint_latent$traits_not_in_model <- unname(trait_names[!covered])
   out
 }
