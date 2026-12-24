@@ -1294,7 +1294,13 @@ pigauto_refine_forward <- function(
     set.seed(.offset_seed(seed, 200000L))
   }
   rows <- data$obs_to_species %||% seq_len(nrow(data$X_scaled))
-  mu <- baseline$mu[rows, , drop = FALSE]
+  # With several rows per species the joint model also gives the part of each
+  # row that its own covariates explain. The fills contain it.
+  at_rows <- function(b) {
+    mu <- b$mu[rows, , drop = FALSE]
+    if (is.null(b$row_shift)) mu else mu + b$row_shift
+  }
+  mu <- at_rows(baseline)
   rownames(mu) <- NULL
   n <- nrow(mu)
   trait_map <- data$trait_map %||%
@@ -1314,7 +1320,7 @@ pigauto_refine_forward <- function(
                                  list(val_idx = integer(0), test_idx = out)),
       predict_route = route,
       seed = seed, ...)))
-    mu[out] <- fold_fit$mu[rows, , drop = FALSE][out]
+    mu[out] <- at_rows(fold_fit)[out]
   }
   attr(mu, "fold") <- fold
   mu

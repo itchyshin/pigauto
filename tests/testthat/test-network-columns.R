@@ -432,3 +432,24 @@ test_that("the shared network fills each tree from a baseline of all values", {
     verbose = FALSE)))
   expect_identical(held, list(TRUE, TRUE))
 })
+
+test_that("with repeated rows the out-of-fold baseline holds the covariate effect of the row", {
+  withr::local_options(pigauto.joint_model = "two_part")
+  set.seed(4)
+  tree <- ape::rphylo(60L, 1, 0)
+  species <- rep(tree$tip.label, each = 4L)
+  u <- stats::setNames(rnorm(60), tree$tip.label)
+  cov <- data.frame(species = species, z = rnorm(240))
+  d <- data.frame(species = species, y = u[species] + cov$z + rnorm(240, sd = 0.3))
+  d$y[sample(240L, 60L)] <- NA
+  data <- suppressMessages(preprocess_traits(d, tree, species_col = "species",
+                                             covariates = cov["z"], log_transform = FALSE))
+  base <- suppressMessages(fit_baseline(data, tree))
+  mu <- .crossfit_baseline_mu(data, tree, base, list(), seed = 1)
+  ok <- !is.na(data$X_scaled[, 1L])
+  rest <- data$X_scaled[ok, 1L] - mu[ok, 1L]
+  expect_lt(abs(stats::cor(rest, data$covariates[ok, 1L])), 0.3)
+  # As in the fills: the species value plus the part of the row.
+  at_fill <- (base$mu[data$obs_to_species, 1L] + base$row_shift[, 1L])[ok]
+  expect_gt(stats::cor(mu[ok, 1L], at_fill), 0.95)
+})
