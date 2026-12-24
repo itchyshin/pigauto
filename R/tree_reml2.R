@@ -373,13 +373,79 @@ NULL
                   lower = bound(-7, -50), upper = bound(4, 50),
                   control = list(iter.max = iters, eval.max = 2L * iters, rel.tol = 1e-11)),
     error = function(e) NULL)
+  # With sites: one quasi-Newton search in which the sites follow the
+  # covariances. After every step the sites are brought up to date (a few
+  # sweeps; they are close already), and the curvature learned so far is
+  # kept (differences of scores are taken at the same sites). Alternating
+  # full site updates with a fresh search, as before, relearned the
+  # curvature in every round and took ten times as many tree passes.
+  H_keep <- NULL
+  joint_search <- function(max_it) {
+    lo <- bound(-7, -50); hi <- bound(4, 50)
+    x <- pmin(pmax(hat, lo), hi)
+    rescale_cuts(x)
+    if (!ep(x)) return(NULL)
+    e <- evaluate(x)
+    if (!is.finite(e$f)) return(NULL)
+    Hi <- H_keep; fresh <- is.null(Hi)
+    if (fresh) Hi <- diag(p_all)
+    done <- FALSE; it <- 0L
+    while (it < max_it) {
+      it <- it + 1L
+      held <- (x <= lo + 1e-12 & e$g > 0) | (x >= hi - 1e-12 & e$g < 0)
+      g <- e$g; g[held] <- 0
+      dir <- -drop(Hi %*% g); dir[held] <- 0
+      if (!all(is.finite(dir)) || sum(dir * g) > -1e-12 * sum(g^2)) {
+        Hi <- diag(p_all); fresh <- TRUE; dir <- -g
+      }
+      t <- if (fresh) min(1, 0.5 / max(abs(dir), 1e-12)) else min(1, 2 / max(abs(dir), 1e-12))
+      eq <- NULL
+      repeat {
+        q <- pmin(pmax(x + t * dir, lo), hi)
+        eq <- evaluate(q)
+        if (is.finite(eq$f) && eq$f <= e$f + 1e-4 * sum(g * (q - x))) break
+        t <- t / 2
+        if (t < 1e-10) { eq <- NULL; break }
+      }
+      if (is.null(eq)) {
+        if (fresh) break
+        Hi <- diag(p_all); fresh <- TRUE; next
+      }
+      sv <- q - x; yv <- eq$g - e$g
+      sy <- sum(sv * yv)
+      if (sy > 1e-10 * sqrt(sum(sv^2) * sum(yv^2))) {
+        if (fresh) { Hi <- diag(sy / sum(yv^2), p_all); fresh <- FALSE }
+        Hy <- drop(Hi %*% yv)
+        Hi <- Hi + ((sy + sum(yv * Hy)) / sy^2) * tcrossprod(sv) -
+          (tcrossprod(Hy, sv) + tcrossprod(sv, Hy)) / sy
+      }
+      x <- q
+      old <- Y[site]
+      rescale_cuts(x)
+      if (!ep(x, getOption("pigauto.joint_sweeps", 1L))) return(NULL)
+      moved <- max(abs(Y[site] - old) / (1 + abs(old)))
+      e <- evaluate(x)
+      if (!is.finite(e$f)) return(NULL)
+      if (max(abs(sv)) < 10 * tol && moved < 10 * tol) { done <- TRUE; break }
+    }
+    H_keep <<- if (fresh) NULL else Hi
+    list(par = x, iterations = it, converged = done)
+  }
   hat <- par0; n_iter <- 0L; conv <- iter_max < 1L; n_outer <- 0L; msg <- ""
   f_hat <- NA_real_; V_par <- NULL
   # (information matrix: central differences of the exact scores; one-sided
   # when there are many parameters, to halve the passes)
   central <- p_all <= 100L
+  joint <- !identical(getOption("pigauto.joint_search"), FALSE)   # (for study)
+  steps <- getOption("pigauto.joint_steps", FALSE)                 # (for study)
   fit_once <- function(hess = TRUE) {
-    if (iter_max >= 1L) {
+    if (iter_max >= 1L && any_site && joint) {
+      n_outer <<- n_outer + 1L
+      opt <- joint_search(max(iter_max, 25L * max_outer))
+      if (is.null(opt)) return(FALSE)
+      hat <<- opt$par; n_iter <<- n_iter + opt$iterations
+      conv <<- opt$converged; msg <<- "joint search"
+    } else if (iter_max >= 1L) {
       # (without sites: the search is started again, up to three times,
       # when it stops at its iteration limit)
       for (outer in seq_len(if (any_site) max_outer else 3L)) {
@@ -423,21 +489,30 @@ NULL
       }, error = function(e) NULL)
       V_par <<- info()
       far <- 0
-      if (!is.null(V_par)) for (step in seq_len(8L)) {
-        g <- evaluate(hat)$g
-        dir <- drop(V_par %*% g)
-        if (sum(g * dir) < 1e-6) break
-        moved <- FALSE
-        for (half in 0:6) {
-          q <- pmin(pmax(hat - dir / 2^half, bound(-7, -50)), bound(4, 50))
-          if (isTRUE(evaluate(q)$f < f_hat)) {
-            far <- far + max(abs(q - hat))
-            hat <<- q; f_hat <<- evaluate(q)$f; moved <- TRUE; break
+      # With sites the steps and the site updates take turns until neither
+      # moves, so that the answer does not depend on the path of the search.
+      for (turn in seq_len(if (any_site) 12L else 1L)) {
+        went <- 0
+        if (!is.null(V_par)) for (step in seq_len(8L)) {
+          g <- evaluate(hat)$g
+          dir <- drop(V_par %*% g)
+          if (sum(g * dir) < (if (any_site) 1e-10 else 1e-6)) break
+          moved <- FALSE
+          for (half in 0:6) {
+            q <- pmin(pmax(hat - dir / 2^half, bound(-7, -50)), bound(4, 50))
+            if (isTRUE(evaluate(q)$f < f_hat)) {
+              far <- far + max(abs(q - hat)); went <- max(went, max(abs(q - hat)))
+              hat <<- q; f_hat <<- evaluate(q)$f; moved <- TRUE; break
+            }
           }
+          if (!moved) break
+          # the matrix is kept while the steps are small
+          if (far > 0.05) { V_par <<- info(); far <- 0; if (is.null(V_par)) break }
         }
-        if (!moved) break
-        # the matrix is kept while the steps are small
-        if (far > 0.05) { V_par <<- info(); far <- 0; if (is.null(V_par)) break }
+        if (!any_site || is.null(V_par) || went < tol) break
+        rescale_cuts(hat)
+        if (!ep(hat, 200L)) return(FALSE)
+        f_hat <<- evaluate(hat)$f
       }
     }
     TRUE
@@ -487,7 +562,7 @@ NULL
       # of the traits, G6.)
       ok <- TRUE
       tight <- min(new$hyper$t[["tau"]], new$hyper$d[["tau"]]) < 0.1
-      for (wide in if (tight) c(4, 2, 1) else 1) {
+      for (wide in if (tight && (isTRUE(steps) || !any_site)) c(4, 2, 1) else 1) {
         hyper <- lapply(new$hyper, function(q) { q[["tau"]] <- min(1, wide * q[["tau"]]); q })
         last <- NULL
         ok <- fit_once(hess = wide == 1)
