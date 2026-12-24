@@ -386,7 +386,9 @@
 #'   covariates alike, together with a flag that says which traits are measured.
 #'   The value being predicted is always hidden. Its output is added to the
 #'   baseline mean, and it is trained on baselines fitted without the target
-#'   value (five extra baseline fits). Final fills use the baseline refitted to
+#'   value (five extra baseline fits). The gate compares network and baseline on
+#'   values that neither has seen, in the validation cells and, with five extra
+#'   network fits, in the training cells. Final fills use the baseline refitted to
 #'   all measured values. \code{refine_steps}, \code{patience},
 #'   \code{use_attention}, \code{use_transformer_blocks},
 #'   \code{use_trait_attention} and \code{edge_dropout} have no effect on it.
@@ -1471,7 +1473,7 @@ fit_pigauto <- function(
     if (columns) {
       if (verbose) message("Fitting out-of-fold networks for the gate...")
       delta_oof <- .crossfit_column_net(
-        new_column_net, t_X = t_X_eval, t_loss = t_X_loss, t_seen = t_M_obs,
+        new_column_net, t_X = t_X_eval, t_loss = t_X_loss,
         t_mu = t_MU_train, fold = attr(MU_train, "fold"),
         trait_map = trait_map, t_coords = t_coords, t_adj = t_adj,
         t_obs_to_sp = t_obs_to_sp, t_D_sq = t_D_sq,
@@ -1524,6 +1526,7 @@ fit_pigauto <- function(
                                          min_val_cells, seed, trait_map)
     val_mask_cal  <- split_res$val_mask_cal
     val_mask_conf <- split_res$val_mask_conf
+    conf_cells    <- val_mask_cal
     val_mask_cal  <- val_mask_cal | cal_cells
 
     # Safety-floor: per-latent-column grand mean on training-observed cells
@@ -1539,6 +1542,7 @@ fit_pigauto <- function(
       delta_cal             = delta_cal_gates,
       X_truth_r             = X_truth_r,
       val_mask_mat          = val_mask_cal,
+      conf_cells            = conf_cells,
       gate_grid             = seq(0, gate_cap, length.out = 9L),
       gate_cap              = gate_cap,
       gate_method           = gate_method,

@@ -426,7 +426,9 @@ error} below.}
 covariates alike, together with a flag that says which traits are measured.
 The value being predicted is always hidden. Its output is added to the
 baseline mean, and it is trained on baselines fitted without the target
-value (five extra baseline fits). Final fills use the baseline refitted to
+value (five extra baseline fits). The gate compares network and baseline on
+values that neither has seen, in the validation cells and, with five extra
+network fits, in the training cells. Final fills use the baseline refitted to
 all measured values. \code{refine_steps}, \code{patience},
 \code{use_attention}, \code{use_transformer_blocks},
 \code{use_trait_attention} and \code{edge_dropout} have no effect on it.

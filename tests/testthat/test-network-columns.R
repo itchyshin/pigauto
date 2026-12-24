@@ -11,12 +11,12 @@ curve_data <- function(n = 200L, seed = 970900L) {
   df <- data.frame(x = x, y = ifelse(gap, NA, y), row.names = tree$tip.label)
   list(df = df, tree = tree, gap = gap, y = y)
 }
-curve_fit <- function(d, as_covariate = FALSE, ...) {
+curve_fit <- function(d, as_covariate = FALSE, epochs = 500L, ...) {
   traits <- if (as_covariate) d$df["y"] else d$df
   covariates <- if (as_covariate) d$df["x"] else NULL
   suppressWarnings(suppressMessages(impute(
     traits, d$tree, covariates = covariates, log_transform = FALSE, gnn = TRUE,
-    epochs = 600L, seed = 1L, verbose = FALSE, ...)))$fit
+    epochs = epochs, seed = 1L, verbose = FALSE, ...)))$fit
 }
 only_network <- function(fit, trait = "y", ...) {
   j <- match(trait, colnames(fit$X_scaled))
@@ -32,8 +32,8 @@ rmse_gaps <- function(fill, d, fit) {
 
 test_that("the network learns a curve from a trait or from a covariate", {
   skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
   d <- curve_data()
-  obs <- !d$gap
   line  <- stats::lm(y ~ x, d$df)
   curve <- stats::lm(y ~ x + I(x^2), d$df)
   e <- function(m) sqrt(mean((stats::predict(m, d$df)[d$gap] - d$y[d$gap])^2))
@@ -66,8 +66,9 @@ test_that("training baselines are out of fold", {
 
 test_that("the cell being predicted is hidden and a closed gate gives the baseline", {
   skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
   d <- curve_data(60L)
-  fit <- suppressWarnings(curve_fit(d, n_gnn_layers = 1L))
+  fit <- suppressWarnings(curve_fit(d, epochs = 20L, n_gnn_layers = 1L))
   held <- c(fit$splits$val_idx, fit$splits$test_idx)
   other <- fit
   other$X_scaled[held] <- other$X_scaled[held] + 100
@@ -84,6 +85,7 @@ test_that("the cell being predicted is hidden and a closed gate gives the baseli
 
 test_that("out-of-fold network predictions never see the cell they predict", {
   skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
   set.seed(5)
   X <- matrix(rnorm(80), 40, 2)
   # Different folds within a row, so each cell can inform the other.
@@ -102,7 +104,6 @@ test_that("out-of-fold network predictions never see the cell they predict", {
                                 n_heads = 1L, ffn_mult = 1L, dropout = 0,
                                 gate_cap = 0.8),
       t_X = tt(X), t_loss = tt(X),
-      t_seen = torch::torch_tensor(!is.na(fold), dtype = torch::torch_bool()),
       t_mu = tt(matrix(0, 40, 2)), fold = fold, trait_map = trait_map,
       t_coords = NULL, t_adj = NULL, t_obs_to_sp = NULL, t_D_sq = NULL,
       t_covariates = NULL, epochs = 15L, lr = 0.01, weight_decay = 0,

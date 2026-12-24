@@ -203,6 +203,9 @@ compute_corner_loss <- function(
 #                         predictions added outside the blend.
 # @param X_truth_r        numeric matrix (n_obs × p) — original data with NAs
 # @param val_mask_mat     logical matrix (n_obs × p) — TRUE = validation cell
+# @param conf_cells       logical matrix (n_obs × p) — the cells of
+#                         val_mask_mat that intervals can use; the
+#                         small-sample warnings count these.
 # @param gate_grid        numeric vector — candidate gate values (9-pt grid)
 # @param gate_cap         numeric scalar — maximum allowed gate value
 # @param cal_min_rel_gain numeric — minimum relative improvement (default 0.02)
@@ -226,7 +229,8 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
                             latent_names = NULL,
                             verbose = FALSE,
                             fixed_cal = NULL,
-                            gnn_trained = TRUE) {
+                            gnn_trained = TRUE,
+                            conf_cells = val_mask_mat) {
   gate_method <- match.arg(gate_method)
   if (gate_method == "cv_folds") {
     if (
@@ -294,9 +298,9 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     # Conformal scores for zi_count use only the non-zero (finite magnitude)
     # cells, so the warnings below must count those.
     n_conf <- if (identical(tm$type, "zi_count")) {
-      sum(!is.na(X_truth_r[val_row_idx, lc[2]]))
+      sum(conf_cells[val_row_idx, lc[1]] & !is.na(X_truth_r[val_row_idx, lc[2]]))
     } else {
-      n_val
+      sum(conf_cells[val_row_idx, lc[1]])
     }
 
     if (n_conf < min_val_cells) {
@@ -1298,12 +1302,11 @@ pigauto_refine_forward <- function(
 #'
 #' @param new_model Function returning an untrained ColumnGraphNet.
 #' @param t_X,t_loss Tensors of inputs and loss targets (n x p).
-#' @param t_seen Bool tensor: training cells.
 #' @param t_mu Out-of-fold baseline means as a tensor.
 #' @param fold Integer matrix from `.crossfit_baseline_mu()`.
 #' @return Matrix (n x p) with predictions at training cells, NA elsewhere.
 #' @noRd
-.crossfit_column_net <- function(new_model, t_X, t_loss, t_seen, t_mu, fold,
+.crossfit_column_net <- function(new_model, t_X, t_loss, t_mu, fold,
                                  trait_map, t_coords, t_adj, t_obs_to_sp,
                                  t_D_sq, t_covariates, epochs, lr, weight_decay,
                                  warmup_epochs, corruption_rate, lambda_shrink,
@@ -1318,8 +1321,9 @@ pigauto_refine_forward <- function(
   }
   for (k in sort(unique(stats::na.omit(c(fold))))) {
     inside <- !is.na(fold) & fold == k
-    seen <- t_seen & !torch::torch_tensor(inside, dtype = torch::torch_bool(),
-                                          device = device)
+    train <- !is.na(fold) & !inside
+    seen <- torch::torch_tensor(train, dtype = torch::torch_bool(),
+                                device = device)
     model <- new_model()
     opt <- torch::optim_adamw(model$parameters, lr = lr,
                               weight_decay = weight_decay)
@@ -1329,9 +1333,10 @@ pigauto_refine_forward <- function(
       for (tm in trait_map) {
         hide[, tm$latent_cols] <- stats::runif(n) < corruption_rate
       }
+      hide <- hide & train
+      if (!any(hide)) next
       hide <- torch::torch_tensor(hide, dtype = torch::torch_bool(),
-                                  device = device) & seen
-      if (as.numeric(hide$sum()$item()) == 0) next
+                                  device = device)
       opt$param_groups[[1]]$lr <- cosine_lr(epoch, warmup_epochs, epochs, lr)
       opt$zero_grad()
       delta <- run(model, seen & !hide)
