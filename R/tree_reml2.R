@@ -482,11 +482,12 @@ NULL
       keep_fit <- list(hat = hat, f = f_hat, V = V_par, hyper = hyper)
       way <- new$way
       # A tight estimated prior makes the search stiff: then it is
-      # tightened in three steps (not with threshold traits, whose search
-      # already goes in many short rounds).
+      # tightened in three steps. (Also with threshold traits: without the
+      # steps their fit stops unconverged and the fills depend on the order
+      # of the traits, G6.)
       ok <- TRUE
       tight <- min(new$hyper$t[["tau"]], new$hyper$d[["tau"]]) < 0.1
-      for (wide in if (tight && !any_site) c(4, 2, 1) else 1) {
+      for (wide in if (tight) c(4, 2, 1) else 1) {
         hyper <- lapply(new$hyper, function(q) { q[["tau"]] <- min(1, wide * q[["tau"]]); q })
         last <- NULL
         ok <- fit_once(hess = wide == 1)
