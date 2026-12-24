@@ -379,6 +379,23 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
          if (length(bad) > 5) ", ...", call. = FALSE)
   }
 
+  if (isTRUE(share_gnn)) {
+    common_tips <- trees[[1L]]$tip.label
+    check_tips <- function(tree, label) {
+      if (setequal(tree$tip.label, common_tips)) return(invisible(NULL))
+      missing_tips <- utils::head(setdiff(common_tips, tree$tip.label), 5L)
+      extra_tips <- utils::head(setdiff(tree$tip.label, common_tips), 5L)
+      stop(label, " must have the same tips as trees[[1]] when share_gnn = TRUE.",
+           if (length(missing_tips)) paste0(" Missing tips include: ", paste(missing_tips, collapse = ", "), "."),
+           if (length(extra_tips)) paste0(" Extra tips include: ", paste(extra_tips, collapse = ", "), "."),
+           " Use share_gnn = FALSE to fit trees with different tip sets separately.",
+           call. = FALSE)
+    }
+    for (i in seq.int(2L, T_trees)) check_tips(trees[[i]], paste0("trees[[", i, "]]"))
+    reference_tree <- resolve_reference_tree(trees, reference_tree)
+    check_tips(reference_tree, "reference_tree")
+  }
+
   # Warn when a tree-sensitivity summary is based on very few datasets.
   if (T_trees * m_per_tree < 10L) {
     warning("Few tree-sensitivity datasets (T * m_per_tree = ",
@@ -403,7 +420,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
       log_transform = log_transform, missing_frac = missing_frac,
       covariates = covariates, epochs = as.integer(epochs),
       verbose = verbose, seed = seed,
-      reference_tree = resolve_reference_tree(trees, reference_tree),
+      reference_tree = reference_tree,
       draws_method = draws_method,
       gnn = gnn,
       ...
@@ -421,7 +438,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
   }
 
   out$share_gnn      <- isTRUE(share_gnn)
-  out$reference_tree <- if (isTRUE(share_gnn)) resolve_reference_tree(trees, reference_tree) else NULL
+  out$reference_tree <- if (isTRUE(share_gnn)) reference_tree else NULL
   out$trees          <- trees
   out$species_col    <- species_col
   out$mi_workflow    <- "pigauto_tree_sensitivity_diagnostic"
