@@ -463,7 +463,7 @@ NULL
     }
     crossprod(J * sqrt(c(wt(e0[h], hyper$t, sd0[1L]), wt(e0[-h], hyper$d, sd0[2L]))))
   }
-  H_data <- NULL
+  H_data <- NULL; H_last <- NULL
   newton_search <- function(max_it = 60L) {
     lo <- bound(-7, -50); hi <- bound(4, 50)
     x <- pmin(pmax(hat, lo), hi)
@@ -561,7 +561,8 @@ NULL
           q2 <- hat; q2[j] <- q2[j] - h
           (evaluate(q1)$g - evaluate(q2)$g) / (2 * h)
         }, numeric(p_all))
-        inv_floor((H + t(H)) / 2)
+        H_last <<- (H + t(H)) / 2
+        inv_floor(H_last)
       }, error = function(e) NULL)
       V_par <<- info()
       far <- 0
@@ -647,6 +648,20 @@ NULL
                  # a normal fit takes the rough ones for spread), the prior
                  # itself normal with that spread.
                  d = c(.z_prior_fit(zd[inp], vd[inp], 1, centre = 0), df = getOption("pigauto.diff_df", Inf)))
+      # A spread estimated from p pairs is itself uncertain, and with few
+      # pairs a small one is found by chance: three correlations that happen
+      # to be alike would be pulled together, which biases slopes computed
+      # from them. As in the James-Stein estimator, the share of the prior
+      # in a typical pair is at most (p - 3) / (p - 1) with an estimated
+      # centre, (p - 2) / p with centre zero: no pull at all with three
+      # pairs, nearly a full one with hundreds. v typical = median variance.
+      floor_of <- function(v, lost) {
+        v <- v[is.finite(v)]; p <- length(v)
+        if (p - lost <= 0) return(1)
+        min(1, sqrt(2 * stats::median(v) / (p - lost)))
+      }
+      fl <- c(t = floor_of(vt[inp], if (hy$t[["m"]] == 0) 2 else 3), d = floor_of(vd[inp], 2))
+      hy$t[["tau"]] <- max(hy$t[["tau"]], fl[["t"]]); hy$d[["tau"]] <- max(hy$d[["tau"]], fl[["d"]])
       # Start: variances as the pairs give them on average; correlations
       # of the pairs, pulled towards the centre as a normal prior of the
       # estimated spread would on average.
@@ -657,7 +672,8 @@ NULL
       centre <- tanh(hy$t[["m"]]) * tcrossprod(v1); diag(centre) <- 1
       mix <- function(R, d) .mvn_ensure_pd(((1 - pull) * R + pull * centre) * tcrossprod(d), eps = 1e-6)
       if (isTRUE(getOption("pigauto.trace"))) message("  pair stage done, pull ", round(pull, 3))
-      list(hyper = hy, way = wy, pull = pull,
+      list(hyper = hy, way = wy, pull = pull, floor = fl,
+           stat = list(zt = (wy * zt)[inp], vt = vt[inp], zd = zd[inp], vd = vd[inp]),
            start = c(to_par(mix(Rp, dp)), to_par(mix(Rr, dr))),
            flat = c(to_par(diag(dp^2, K)), to_par(diag(dr^2, K))))
     }, error = function(e) NULL)
@@ -754,14 +770,61 @@ NULL
       }
     }
   }
+  # ---- the prior's centre and spread are estimates too ----------------------
+  # They come from the pairs, a handful with few traits. Their marginal
+  # likelihood is taken on a grid, and a fixed set of values is read off it
+  # (equal steps of its cumulative weight, so nothing is random here). For
+  # each value: where the fit would sit under that prior and its covariance,
+  # by one Newton step from the fit (data curvature kept, prior curvature and
+  # score exchanged; no tree pass). Fills use the pooled covariance, draws
+  # pick one of the values each.
+  mix <- NULL
+  if (staged && !is.null(V_par) && !is.null(H_last) &&
+      !identical(getOption("pigauto.hyper_mix"), FALSE)) mix <- tryCatch({
+    st <- ps$stat; nd <- 16L
+    e0 <- prior_parts(hat)
+    J <- vapply(seq_len(p_all), function(j) {
+      q <- hat; q[j] <- q[j] + 1e-6; (prior_parts(q) - e0) / 1e-6
+    }, numeric(length(e0)))
+    J <- matrix(J, nrow = length(e0)); h <- seq_len(sum(inp))
+    zt_hat <- e0[h] + hyper$t[["m"]]; zd_hat <- e0[-h]
+    wt <- function(e, tau, df) if (is.infinite(df)) rep(1 / tau^2, length(e)) else (df + 1) / (df * tau^2 + e^2)
+    H0 <- H_last - crossprod(J * sqrt(c(wt(e0[h], hyper$t[["tau"]], hyper$t[["df"]]),
+                                        wt(e0[-h], hyper$d[["tau"]], hyper$d[["df"]]))))
+    g0 <- c(wt(e0[h], hyper$t[["tau"]], hyper$t[["df"]]) * e0[h],
+            wt(e0[-h], hyper$d[["tau"]], hyper$d[["df"]]) * e0[-h])
+    taus <- exp(seq(log(0.05), 0, length.out = 12L))
+    ms <- if (hyper$t[["m"]] == 0) 0 else hyper$t[["m"]] + seq(-0.5, 0.5, by = 0.1)
+    gt <- expand.grid(m = ms, tau = taus)
+    wgt <- function(nll) { w <- exp(-(nll - min(nll))); w / sum(w) }
+    w_t <- wgt(vapply(seq_len(nrow(gt)), function(i) .z_prior_nll(st$zt, st$vt, hyper$t[["df"]], gt$m[i], gt$tau[i]), 0))
+    w_d <- wgt(vapply(taus, function(t) .z_prior_nll(st$zd, st$vd, 1, 0, t), 0))
+    gt$tau <- pmax(gt$tau, ps$floor[["t"]]); taus <- pmax(taus, ps$floor[["d"]])
+    pick <- function(w, u) findInterval(u, cumsum(w), rightmost.closed = TRUE) + 1L
+    it <- pmin(pick(w_t, (seq_len(nd) - 0.5) / nd), nrow(gt))
+    id <- pmin(pick(w_d, (((seq_len(nd) * 7L) %% nd) + 0.5) / nd), length(taus))
+    lo <- bound(-7, -50); hi <- bound(4, 50)
+    parts <- lapply(seq_len(nd), function(i) {
+      et <- zt_hat - gt$m[it[i]]
+      w1 <- c(wt(et, gt$tau[it[i]], hyper$t[["df"]]), wt(zd_hat, taus[id[i]], hyper$d[["df"]]))
+      V <- inv_floor(H0 + crossprod(J * sqrt(w1)))
+      shift <- drop(V %*% crossprod(J, w1 * c(et, zd_hat) - g0))
+      list(par = pmin(pmax(hat - shift, lo), hi), V = V)
+    })
+    P <- vapply(parts, `[[`, numeric(p_all), "par")
+    V_all <- Reduce(`+`, lapply(parts, `[[`, "V")) / nd + tcrossprod(P - rowMeans(P)) / nd
+    list(parts = parts, V = V_all, hyper = cbind(gt[it, ], tau_d = taus[id]))
+  }, error = function(e) NULL)
+  V_fit <- V_par
+  if (!is.null(mix)) V_par <- mix$V
   # Largest score among the parameters that are not held by a bound.
   free <- hat > bound(-7, -50) + 1e-6 & hat < bound(4, 50) - 1e-6
   score <- max(abs(evaluate(hat)$g[free]), 0)
   # Expected further fall of the objective from one Newton step. Below 0.001
   # of a log-likelihood unit the fit is taken as converged, also when the
   # search stopped for another reason (stiff priors do that).
-  decrement <- if (is.null(V_par)) NA_real_ else {
-    g <- evaluate(hat)$g * free; sum(g * drop(V_par %*% g))
+  decrement <- if (is.null(V_fit)) NA_real_ else {
+    g <- evaluate(hat)$g * free; sum(g * drop(V_fit %*% g))
   }
   mats <- raw
   fill_at <- function(par) { m <- mats(par); pass(m$A, m$Sr, TRUE) }
@@ -848,7 +911,7 @@ NULL
                     df = c(total = hyper$t[["df"]], difference = hyper$d[["df"]])),
        par_var_used = !is.null(extra), cuts = cuts,
        engine = list(top = top, Y = Y, noise = noise, hidden = hidden, ord = ord,
-                     scale = s, centre = ctr, par = hat, V_par = V_par, mats = mats, pass = pass,
+                     scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass,
                      fill = out$mu, cuts = cuts, thr = thr, L = L, within = vw_col))
 }
 
@@ -872,17 +935,28 @@ NULL
   site <- en$noise > 0
   back <- order(en$ord)
   par_draw <- isTRUE(par_draw) && !is.null(en$V_par)
-  if (par_draw) {
-    eg <- eigen(en$V_par, symmetric = TRUE)
-    root <- eg$vectors %*% (sqrt(pmax(eg$values, 0)) * t(eg$vectors))
+  root_of <- function(V) {
+    eg <- eigen(V, symmetric = TRUE)
+    eg$vectors %*% (sqrt(pmax(eg$values, 0)) * t(eg$vectors))
   }
+  # With a prior whose centre and spread were estimated: each draw takes one
+  # of the values kept for them (en$mix), then the covariances given it.
+  roots <- NULL
+  if (par_draw && is.null(en$mix)) root <- root_of(en$V_par)
+  if (par_draw && !is.null(en$mix)) roots <- vector("list", length(en$mix))
   sd_edge <- sqrt(top$edge_length)
   lapply(seq_len(m), function(i) {
     par <- en$par; base <- en$fill
     if (par_draw) {
       ok <- FALSE
+      centre <- en$par
+      if (!is.null(roots)) {
+        k <- sample.int(length(roots), 1L)
+        if (is.null(roots[[k]])) roots[[k]] <<- root_of(en$mix[[k]]$V)
+        root <- roots[[k]]; centre <- en$mix[[k]]$par
+      }
       for (try in 1:20) {
-        par <- en$par + drop(root %*% stats::rnorm(length(en$par)))
+        par <- centre + drop(root %*% stats::rnorm(length(en$par)))
         b <- tryCatch({ mm <- en$mats(par); en$pass(mm$A, mm$Sr, TRUE)$mu },
                       error = function(e) NULL)
         if (!is.null(b) && all(is.finite(b))) { ok <- TRUE; base <- b; break }
@@ -959,4 +1033,15 @@ NULL
     if (is.null(best) || attr(f, "nll") < attr(best, "nll") - 1) best <- structure(c(f, df = df), nll = attr(f, "nll"))
   }
   best
+}
+
+# Minus log marginal likelihood of fitted z (variances v) under centre m and
+# spread tau (see .z_prior_fit).
+.z_prior_nll <- function(z, v, df, m, tau) {
+  ok <- is.finite(z) & is.finite(v) & v > 0
+  z <- z[ok]; v <- v[ok]
+  if (!length(z)) return(0)
+  lam <- if (is.infinite(df)) 1 else stats::qgamma((seq_len(40) - 0.5) / 40, df / 2, df / 2)
+  d <- vapply(lam, function(l) stats::dnorm(z, m, sqrt(tau^2 / l + v)), numeric(length(z)))
+  -sum(log(pmax(rowMeans(matrix(d, nrow = length(z))), 1e-300)))
 }
