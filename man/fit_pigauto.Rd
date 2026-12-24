@@ -313,7 +313,9 @@ selecting K must supply a K-appropriate threshold.}
 
 \item{min_val_cells}{integer. Warn at fit time if any trait has fewer
 than \code{min_val_cells} validation cells available for gate
-calibration and conformal-score estimation.  Default \code{20}: with
+calibration and conformal-score estimation. For \code{network =
+"columns"} training cells used for the intervals count too.
+Default \code{20}: with
 fewer than 19 cells the split-conformal level \eqn{n/(n+1)} is below
 0.95; with 38 or fewer cells the conformal score is the largest
 validation residual; and with very few cells gate calibration becomes

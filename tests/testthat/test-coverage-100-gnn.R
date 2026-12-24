@@ -608,7 +608,8 @@ test_that("phylogenetic signal gate selects the available safe corner", {
     expect_true(is.finite(fit$phylo_signal_per_trait[[1]]))
     expect_lt(fit$phylo_signal_per_trait[[1]], 1)
     expect_true(fit$phylo_gate_triggered[[1]])
-    expect_true(any(grepl("Small validation set", warnings, fixed = TRUE)))
+    # 27 cells left out in turn serve the interval, not only 3 validation cells.
+    expect_false(any(grepl("Small validation set", warnings, fixed = TRUE)))
     expect_identical(any(grepl("phylo_signal_gate triggered", warnings, fixed = TRUE)), !floor)
     expect_equal(unname(c(fit$r_cal_bm, fit$r_cal_gnn, fit$r_cal_mean)),
                  if (floor) c(0, 0, 1) else c(1, 0, 0))
