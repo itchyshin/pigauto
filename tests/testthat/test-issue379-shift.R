@@ -758,3 +758,24 @@ test_that("multi_impute() draws all gaps together from the joint model", {
   withr::local_options(pigauto.joint_model = NULL)
   expect_false(identical(.pigauto_shift_opt("model"), "two_part"))
 })
+
+test_that("without the network, filled values do not depend on the seed", {
+  skip_on_cran()
+  set.seed(95)
+  n <- 70
+  tree <- ape::rcoal(n)
+  ch <- t(chol(stats::cov2cor(ape::vcv(tree))))
+  a <- sqrt(0.5) * drop(ch %*% rnorm(n)) + sqrt(0.5) * rnorm(n)
+  b <- 0.7 * a + 0.7 * rnorm(n)
+  d <- data.frame(a = a, b = b,
+                  g = factor(ifelse(a + rnorm(n) > 0, "yes", "no")),
+                  k = factor(c("u", "v", "w")[1 + (b > -0.4) + (b > 0.4)]),
+                  row.names = tree$tip.label)
+  d$a[1:12] <- NA; d$b[8:20] <- NA; d$g[15:30] <- NA; d$k[25:40] <- NA
+  withr::local_options(pigauto.joint_model = "two_part")
+  run <- function(seed) suppressWarnings(
+    impute(d, tree, gnn = FALSE, seed = seed, verbose = FALSE, log_transform = FALSE))
+  r1 <- run(1L); r2 <- run(2024L)
+  expect_identical(r1$completed, r2$completed)
+  expect_identical(r1$prediction$probabilities, r2$prediction$probabilities)
+})

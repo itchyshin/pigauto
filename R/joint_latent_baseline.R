@@ -265,10 +265,13 @@
 # older code run. Returns NULL when the latent fit cannot be made.
 .fit_baseline_two_part <- function(data, tree, splits, core_args, auto = FALSE,
                                    start = NULL) {
-  lat <- .fit_baseline_latent(data, tree, splits, start = start)
+  # Every fit starts from the same values. Starting the fit on all measured
+  # cells from the one with the check cells held out would make the filled
+  # values depend (in the 4th digit) on which cells the seed held out.
+  lat <- .fit_baseline_latent(data, tree, splits)
   if (is.null(lat) || !length(lat$cols)) return(NULL)
-  # Said once per table: the fit on all measured cells follows the one with
-  # the check cells held out and starts from it (`start`).
+  # Said once per table: `start` is the record of the earlier fit of this
+  # table (the one with the check cells held out).
   first <- is.null(start)
   if (!isTRUE(lat$fit$converged) && (first || isTRUE(start$converged))) {
     warning("The joint model for all traits did not fully converge. The filled ",
