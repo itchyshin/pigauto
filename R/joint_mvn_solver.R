@@ -904,10 +904,13 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
                  identical(lambda_mode_used, "estimate") &&
                  length(lambda_cols_idx) == K) {
         # Start and shrinkage target: the shared-model Sigma where it could be
-        # computed, else the single-pass one. Sparse quasi-Newton REML first;
-        # the dense EM is the fallback for small problems.
+        # computed, else the single-pass one. Compiled tree pass with exact
+        # scores first; the two older routes are fallbacks.
         Sigma_start <- if (!is.null(sig)) sig$Sigma else Sigma
-        p2 <- .joint_pmm_sparse(L, tree, Sigma_start, lambda_vec, eps = eps)
+        p2 <- .joint_pmm_tree(L, tree, Sigma_start, lambda_vec, eps = eps)
+        if (is.null(p2)) {
+          p2 <- .joint_pmm_sparse(L, tree, Sigma_start, lambda_vec, eps = eps)
+        }
         if (is.null(p2)) {
           p2 <- .joint_pmm(L, R, Sigma_start, lambda_vec, eps = eps, nu = 2,
                            diag_target = TRUE)

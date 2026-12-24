@@ -225,3 +225,86 @@ test_that("binary and ordinal traits still work with the options on (they keep t
   expect_true(all(is.finite(r$prediction$se[, "y2"])))
   expect_setequal(levels(r$completed$b), c("a", "b"))
 })
+
+# ---- compiled two-covariance pass on the tree ------------------------------
+
+dense379 <- function(Y, R, Sp, Se) {
+  n <- nrow(Y); K <- ncol(Y)
+  o <- which(!is.na(Y)); m <- which(is.na(Y))
+  V <- kronecker(Sp, R) + kronecker(Se, diag(n))
+  X <- kronecker(diag(K), rep(1, n))
+  Vi <- solve(V[o, o]); Vb <- solve(crossprod(X[o, ], Vi %*% X[o, ]))
+  beta <- drop(Vb %*% crossprod(X[o, ], Vi %*% Y[o]))
+  W <- V[m, o] %*% Vi; D <- X[m, ] - W %*% X[o, ]
+  list(beta = beta, mu = drop(X[m, ] %*% beta + W %*% (Y[o] - X[o, ] %*% beta)),
+       cov = V[m, m] - W %*% V[o, m] + D %*% Vb %*% t(D))
+}
+
+test_that("the tree pass gives the dense fills, variances and exact scores", {
+  set.seed(31)
+  n <- 35; K <- 3
+  tree <- ape::rtree(n)                      # unequal depths
+  top <- .tree2_topology(tree)
+  R <- stats::cov2cor(ape::vcv(top$tree))
+  Sp <- crossprod(matrix(rnorm(9), 3)) / 3 + diag(3) * 0.1
+  Se <- crossprod(matrix(rnorm(9), 3)) / 3 + diag(3) * 0.1
+  Y <- matrix(rnorm(n * K), n); Y[sample(n * K, 30)] <- NA; Y[2, ] <- NA
+  A <- t(chol(Sp))
+  f <- function(A, Se) tree_reml2_cpp(Y, A, Se, top$parent, top$child,
+                                       top$edge_length, top$sqrt_depth, TRUE)
+  a <- f(A, Se); d <- dense379(Y, R, Sp, Se); m <- which(is.na(Y))
+  expect_equal(drop(a$beta), d$beta, tolerance = 1e-8)
+  expect_equal(a$mu[m], d$mu, tolerance = 1e-8)
+  expect_equal(a$var[m], diag(d$cov), tolerance = 1e-8)
+  h <- 1e-5
+  for (i in which(lower.tri(A, diag = TRUE))) {
+    Ap <- A; Am <- A; Ap[i] <- Ap[i] + h; Am[i] <- Am[i] - h
+    expect_equal(a$grad_A[i], (f(Ap, Se)$nll - f(Am, Se)$nll) / (2 * h), tolerance = 1e-5)
+  }
+  dE <- matrix(0, K, K); dE[1, 2] <- dE[2, 1] <- h
+  expect_equal(2 * a$grad_E[1, 2], (f(A, Se + dE)$nll - f(A, Se - dE)$nll) / (2 * h),
+               tolerance = 1e-5)
+})
+
+test_that("the tree fit is the sparse fit, at a zero score, in any row order", {
+  s <- sim379(150, c(0.1, 1), 0.7, 9)
+  L <- as.matrix(s$d); m <- which(is.na(L))
+  S0 <- stats::cov(L, use = "pairwise")
+  a <- .joint_pmm_tree(L, s$tree, S0, c(0.5, 0.5))
+  b <- .joint_pmm_sparse(L, s$tree, S0, c(0.5, 0.5))
+  expect_true(a$converged)
+  expect_lt(a$score, 1e-5)
+  expect_equal(a$mu[m], b$mu[m], tolerance = 1e-3)
+  expect_equal(a$var[m], b$var[m], tolerance = 1e-2)
+  expect_equal(a$lambda, b$lambda, tolerance = 1e-3)
+  p <- sample(nrow(L))
+  a2 <- .joint_pmm_tree(L[p, ], s$tree, S0, c(0.5, 0.5))
+  expect_equal(a2$mu[order(p), ], a$mu, tolerance = 1e-8)
+  expect_equal(a2$var[order(p), ], a$var, tolerance = 1e-8)
+})
+
+test_that("joint draws have the conditional covariance across traits and species", {
+  set.seed(32)
+  n <- 25
+  tree <- ape::rphylo(n, 1, 0)
+  R <- stats::cov2cor(ape::vcv(tree))
+  Y <- cbind(y1 = rnorm(n), y2 = rnorm(n)); rownames(Y) <- tree$tip.label
+  Y[, 2] <- 0.7 * Y[, 1] + 0.5 * Y[, 2]
+  Y[c(3, 4, 9), 1] <- NA; Y[c(3, 7), 2] <- NA      # species 3 lacks both traits
+  f <- .joint_pmm_tree(Y, tree, stats::cov(Y, use = "pairwise"), c(0.5, 0.5))
+  dr <- .joint_pmm_tree_draws(f, 4000L, par_draw = FALSE)
+  m <- which(is.na(Y))
+  D <- vapply(dr, function(d) d[m], numeric(length(m)))
+  expect_true(all(vapply(dr[1:5], function(d) identical(unname(d[-m]), unname(Y[-m])), TRUE)))
+  d <- dense379(Y, R, f$Sigma_phy, f$Sigma_res)
+  expect_equal(rowMeans(D), f$mu[m], tolerance = 0.05)
+  expect_lt(max(abs(stats::cov(t(D)) - d$cov)), 0.08)
+  # the two hidden traits of species 3 are drawn together
+  i <- which(m == 3); j <- which(m == n + 3)
+  expect_gt(abs(d$cov[i, j]), 0.1)
+  expect_equal(stats::cor(D[i, ], D[j, ]), stats::cov2cor(d$cov)[i, j], tolerance = 0.05)
+  # with parameter draws the spread is at least as large
+  dp <- .joint_pmm_tree_draws(f, 2000L, par_draw = TRUE)
+  Dp <- vapply(dp, function(d) d[m], numeric(length(m)))
+  expect_gt(mean(apply(Dp, 1, stats::var)) / mean(apply(D, 1, stats::var)), 0.98)
+})

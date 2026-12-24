@@ -18,3 +18,233 @@ NULL
   list(tree = tree, n_tip = n, parent = tree$edge[, 1L], child = tree$edge[, 2L],
        edge_length = as.numeric(tree$edge.length), sqrt_depth = sqrt(depth))
 }
+
+# Two-part joint model (Hadfield & Nakagawa 2010) by REML with the compiled
+# tree pass:  Y = 1 mu' + A + E,  A ~ MN(0, R, Sigma_phy),
+# E ~ MN(0, I, Sigma_res). Each trait has its own tree signal
+# lambda_k = Sigma_phy[kk] / (Sigma_phy[kk] + Sigma_res[kk]).
+#
+# The search uses the exact scores of tree_reml2_cpp(); the information
+# matrix is central differences of those scores. Steps after the fit, as in
+# .joint_pmm_sparse(): positive-part James-Stein shrinkage of the total
+# between-trait correlations (K >= 3), first-order variance from estimating
+# the covariance parameters (Kackar & Harville 1984).
+#
+# L: species x traits, NA at hidden cells. Rows are matched to the tree by
+# row names when these are the tip labels; otherwise they are taken to be in
+# tip order. Sigma, lambda: start values and the diagonal targets of the weak
+# penalty (nu). Returns NULL when it cannot fit.
+.joint_pmm_tree <- function(L, tree, Sigma, lambda, eps = 1e-8, nu = 2,
+                            iter_max = 500L, start = NULL, shrink = TRUE,
+                            par_var = TRUE) {
+  n <- nrow(L); K <- ncol(L)
+  if (K < 1L || any(colSums(!is.na(L)) < 3L)) return(NULL)
+  top <- tryCatch(.tree2_topology(tree), error = function(e) NULL)
+  if (is.null(top) || top$n_tip != n) return(NULL)
+  ord <- seq_len(n)
+  if (!is.null(rownames(L)) && setequal(rownames(L), top$tree$tip.label)) {
+    ord <- match(top$tree$tip.label, rownames(L))
+  }
+  # Work in units of the spread of each trait, so bounds mean the same thing
+  # for every trait.
+  s <- apply(L, 2L, stats::sd, na.rm = TRUE)
+  if (any(!is.finite(s) | s <= 0)) return(NULL)
+  Y <- sweep(L[ord, , drop = FALSE], 2L, s, `/`)
+  storage.mode(Y) <- "double"
+  n_cell <- sum(is.finite(Y))
+  lam <- pmin(pmax(ifelse(is.finite(lambda), lambda, 0.5), 0.05), 0.95)
+  lam <- rep_len(lam, K)
+  Sigma <- .mvn_ensure_pd((Sigma + t(Sigma)) / 2, eps = eps) / tcrossprod(s)
+  psi_p <- diag(diag(Sigma) * lam, K); psi_r <- diag(diag(Sigma) * (1 - lam), K)
+
+  low <- lower.tri(diag(K), diag = TRUE); dg <- which(diag(K)[low] == 1)
+  np <- sum(low); p_all <- 2L * np
+  to_chol <- function(v) { v[dg] <- exp(v[dg]); C <- matrix(0, K, K); C[low] <- v; C }
+  to_par <- function(S) { C <- t(chol(S)); v <- C[low]; v[dg] <- log(v[dg]); v }
+  pen <- function(S, Psi) {       # value and derivative with respect to S
+    Si <- chol2inv(chol(S))
+    list(v = 0.5 * nu * (as.numeric(determinant(S)$modulus) + sum(Si * Psi)),
+         g = 0.5 * nu * (Si - Si %*% Psi %*% Si))
+  }
+  pass <- function(A, E, predict = FALSE, y = Y) {
+    tree_reml2_cpp(y, A, E, top$parent, top$child, top$edge_length,
+                   top$sqrt_depth, predict)
+  }
+  n_eval <- 0L; last <- NULL
+  evaluate <- function(par) {
+    if (!is.null(last) && identical(last$par, par)) return(last)
+    n_eval <<- n_eval + 1L
+    A <- to_chol(par[seq_len(np)]); C <- to_chol(par[np + seq_len(np)])
+    Sp <- tcrossprod(A); Sr <- tcrossprod(C)
+    r <- tryCatch(pass(A, Sr), error = function(e) NULL)
+    out <- list(par = par, f = Inf, g = rep(0, p_all))
+    if (!is.null(r) && is.finite(r$nll)) {
+      pp <- pen(Sp, psi_p); pr <- pen(Sr, psi_r)
+      gA <- (r$grad_A + 2 * pp$g %*% A)[low]
+      gC <- (2 * (r$grad_E + pr$g) %*% C)[low]
+      gA[dg] <- gA[dg] * A[low][dg]; gC[dg] <- gC[dg] * C[low][dg]
+      out$f <- r$nll + pp$v + pr$v; out$g <- c(gA, gC)
+      if (!is.finite(out$f) || any(!is.finite(out$g))) { out$f <- Inf; out$g <- rep(0, p_all) }
+    }
+    last <<- out
+    out
+  }
+  par0 <- tryCatch(if (is.null(start)) {
+    c(to_par(.mvn_ensure_pd(Sigma * tcrossprod(sqrt(lam)), eps)),
+      to_par(.mvn_ensure_pd(Sigma * tcrossprod(sqrt(1 - lam)), eps)))
+  } else {
+    c(to_par(.mvn_ensure_pd(start$Sigma_phy / tcrossprod(s), eps)),
+      to_par(.mvn_ensure_pd(start$Sigma_res / tcrossprod(s), eps)))
+  }, error = function(e) NULL)
+  if (is.null(par0)) return(NULL)
+  f_start <- evaluate(par0)$f
+  if (!is.finite(f_start)) return(NULL)
+  # Standard deviations between exp(-7) and exp(4) trait SDs; the scores are
+  # exact, so the search can be run to a tight tolerance.
+  bound <- function(d, o) { v <- rep(o, np); v[dg] <- d; rep(v, 2L) }
+  opt <- if (iter_max < 1L) NULL else tryCatch(
+    stats::nlminb(pmin(pmax(par0, bound(-7, -50)), bound(4, 50)),
+                  function(p) { v <- evaluate(p)$f; if (is.finite(v)) v else 1e10 },
+                  gradient = function(p) evaluate(p)$g,
+                  lower = bound(-7, -50), upper = bound(4, 50),
+                  control = list(iter.max = iter_max, eval.max = 2L * iter_max,
+                                 rel.tol = 1e-11)),
+    error = function(e) NULL)
+  if (is.null(opt) || !is.finite(opt$objective) || opt$objective > f_start) {
+    opt <- list(par = par0, convergence = 1L, iterations = 0L)
+  }
+  hat <- opt$par
+  f_hat <- evaluate(hat)$f
+
+  # ---- information matrix: central differences of the exact scores --------
+  V_par <- NULL
+  if (iter_max >= 1L) {
+    V_par <- tryCatch({
+      h <- 1e-4
+      H <- vapply(seq_len(p_all), function(j) {
+        q1 <- hat; q1[j] <- q1[j] + h; q2 <- hat; q2[j] <- q2[j] - h
+        (evaluate(q1)$g - evaluate(q2)$g) / (2 * h)
+      }, numeric(p_all))
+      eg <- eigen((H + t(H)) / 2, symmetric = TRUE)
+      if (!all(is.finite(eg$values))) stop("H")
+      ev <- pmax(eg$values, 1e-6 * max(eg$values))
+      eg$vectors %*% (t(eg$vectors) / ev)
+    }, error = function(e) NULL)
+    # One Newton step with that matrix: the search stops at a score of about
+    # 1e-4, this brings it to about 1e-8.
+    if (!is.null(V_par)) {
+      q <- hat - drop(V_par %*% evaluate(hat)$g)
+      if (all(q >= bound(-7, -50)) && all(q <= bound(4, 50)) &&
+          isTRUE(evaluate(q)$f <= f_hat)) { hat <- q; f_hat <- evaluate(q)$f }
+    }
+  }
+  score <- max(abs(evaluate(hat)$g))
+  # ---- data-chosen shrinkage of the between-trait covariances -------------
+  # See .joint_pmm_sparse(): James-Stein on the K(K-1)/2 total correlations.
+  up <- upper.tri(diag(K))
+  raw <- function(par) list(Sp = tcrossprod(to_chol(par[seq_len(np)])),
+                            Sr = tcrossprod(to_chol(par[np + seq_len(np)])))
+  off_of <- function(par) { m <- raw(par); stats::cov2cor(m$Sp + m$Sr)[up] }
+  keep <- 1
+  if (isTRUE(shrink) && !is.null(V_par) && K >= 3L) {
+    keep <- tryCatch({
+      r0 <- off_of(hat)
+      J <- vapply(seq_len(p_all), function(j) {
+        q <- hat; q[j] <- q[j] + 1e-6; (off_of(q) - r0) / 1e-6
+      }, numeric(length(r0)))
+      qf <- sum(r0 * solve(J %*% V_par %*% t(J), r0))
+      if (is.finite(qf) && qf > 0) max(0, 1 - (length(r0) - 2) / qf) else 1
+    }, error = function(e) 1)
+  }
+  mats <- function(par) {
+    m <- raw(par)
+    m$Sp[row(m$Sp) != col(m$Sp)] <- keep * m$Sp[row(m$Sp) != col(m$Sp)]
+    m$Sr[row(m$Sr) != col(m$Sr)] <- keep * m$Sr[row(m$Sr) != col(m$Sr)]
+    m
+  }
+  fill_at <- function(par) { m <- mats(par); pass(t(chol(m$Sp)), m$Sr, TRUE) }
+  out <- tryCatch(fill_at(hat), error = function(e) NULL)
+  if (is.null(out)) return(NULL)
+  mis <- which(!is.finite(Y))
+  # ---- variance from estimating the covariance parameters -----------------
+  extra <- if (isTRUE(par_var) && !is.null(V_par) && length(mis)) tryCatch({
+    G <- vapply(seq_len(p_all), function(j) {
+      q1 <- hat; q1[j] <- q1[j] + 1e-4; q2 <- hat; q2[j] <- q2[j] - 1e-4
+      (fill_at(q1)$mu[mis] - fill_at(q2)$mu[mis]) / 2e-4
+    }, numeric(length(mis)))
+    G <- matrix(G, nrow = length(mis))
+    v <- pmax(rowSums((G %*% V_par) * G), 0)
+    if (all(is.finite(v))) v else NULL
+  }, error = function(e) NULL)
+  var <- out$var
+  if (!is.null(extra)) var[mis] <- var[mis] + extra
+  if (!all(is.finite(out$mu)) || !all(is.finite(var)) || any(var[mis] < 0)) return(NULL)
+
+  m <- mats(hat)
+  back <- order(ord)
+  nm <- colnames(L)
+  ss <- tcrossprod(s)
+  Sp <- m$Sp * ss; Sr <- m$Sr * ss
+  dimnames(Sp) <- dimnames(Sr) <- list(nm, nm)
+  mu <- sweep(out$mu, 2L, s, `*`)[back, , drop = FALSE]
+  var <- sweep(var, 2L, s^2, `*`)[back, , drop = FALSE]
+  dimnames(mu) <- dimnames(var) <- dimnames(L)
+  mu[!is.na(L)] <- L[!is.na(L)]            # measured cells exactly as given
+  list(mu = mu, var = var, mean = stats::setNames(drop(out$beta) * s, nm),
+       Sigma_phy = Sp, Sigma_res = Sr,
+       lambda = stats::setNames(diag(Sp) / (diag(Sp) + diag(Sr)), nm),
+       n_iter = opt$iterations,
+       converged = identical(opt$convergence, 0L) || score < 1e-3,
+       objective = -f_hat, n_eval = n_eval, score = score, cov_keep = keep,
+       par_var_used = !is.null(extra),
+       engine = list(top = top, Y = Y, ord = ord, scale = s, par = hat,
+                     V_par = V_par, mats = mats, pass = pass, fill = out$mu))
+}
+
+# Joint conditional draws of all hidden cells, across traits and species, from
+# a .joint_pmm_tree() fit. Simulate a complete data set from the fitted
+# model, fill its hidden cells from its own "measured" cells, and add the
+# error of that fill to the real fill (conditional simulation; the error of a
+# best linear unbiased prediction does not depend on the data). The means are
+# treated as unknown, as in the restricted likelihood. With par_draw the
+# covariance parameters of each draw come from their approximate sampling
+# distribution N(estimate, V), so the draws also carry their uncertainty.
+# Returns a list of m matrices shaped like L (measured cells unchanged).
+.joint_pmm_tree_draws <- function(fit, m = 1L, par_draw = TRUE) {
+  en <- fit$engine; top <- en$top
+  n <- nrow(en$Y); K <- ncol(en$Y); N <- length(top$child) + 1L
+  mis <- !is.finite(en$Y)
+  back <- order(en$ord)
+  par_draw <- isTRUE(par_draw) && !is.null(en$V_par)
+  if (par_draw) {
+    eg <- eigen(en$V_par, symmetric = TRUE)
+    root <- eg$vectors %*% (sqrt(pmax(eg$values, 0)) * t(eg$vectors))
+  }
+  sd_edge <- sqrt(top$edge_length)
+  lapply(seq_len(m), function(i) {
+    par <- en$par; base <- en$fill
+    if (par_draw) {
+      ok <- FALSE
+      for (try in 1:20) {
+        par <- en$par + drop(root %*% stats::rnorm(length(en$par)))
+        b <- tryCatch({ mm <- en$mats(par); en$pass(t(chol(mm$Sp)), mm$Sr, TRUE)$mu },
+                      error = function(e) NULL)
+        if (!is.null(b) && all(is.finite(b))) { ok <- TRUE; base <- b; break }
+      }
+      if (!ok) par <- en$par
+    }
+    mm <- en$mats(par); A <- t(chol(mm$Sp))
+    z <- matrix(0, N, K)
+    step <- matrix(stats::rnorm((N - 1L) * K), N - 1L, K) * sd_edge
+    for (e in seq_len(N - 1L)) z[top$child[e], ] <- z[top$parent[e], ] + step[e, ]
+    full <- (z[seq_len(n), , drop = FALSE] %*% t(A)) / top$sqrt_depth +
+      matrix(stats::rnorm(n * K), n, K) %*% chol(mm$Sr)
+    seen <- full; seen[mis] <- NA_real_
+    err <- full - en$pass(A, mm$Sr, TRUE, y = seen)$mu
+    d <- en$Y; d[mis] <- base[mis] + err[mis]
+    d <- sweep(d, 2L, en$scale, `*`)[back, , drop = FALSE]
+    dimnames(d) <- dimnames(fit$mu)
+    d[fit$var == 0] <- fit$mu[fit$var == 0]
+    d
+  })
+}
