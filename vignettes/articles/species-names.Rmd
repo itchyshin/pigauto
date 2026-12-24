@@ -181,10 +181,10 @@ completed_data(result)
 #> 4    Passer montanuss   24.00000   70
 #> 5       Turdus merula  100.00000  130
 #> 6       Turdus merula  105.00000  130
-#> 7   Turdus philomelos   79.29316  115
+#> 7   Turdus philomelos   78.16804  115
 #> 8    Sturnus vulgaris   80.00000  130
 #> 9        Corvus corax 1200.00000  430
-#> 10          Pica pica  320.10482  190
+#> 10          Pica pica  305.02341  190
 #> 11 Erithacus rubecula   18.00000   NA
 ```
 

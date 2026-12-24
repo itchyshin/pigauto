@@ -38,6 +38,15 @@ to gaps like the ones you hid).
 | Whole groups are unmeasured | Nobody has worked on one family | [Hide whole groups](#hide-whole-groups-and-score-them) |
 | It depends on the missing value itself | Small, shy species are never weighed | [No check can fully repair this](#when-the-missing-value-itself-is-the-reason) |
 
+In the second row, filled values can also be shifted to one side: all a little too high, or
+all too low. This happens when related species are not much alike. In our simulations with a
+weak tree signal, the default fills were on average 0.09 standard deviations too low with 300
+species and 0.30 with 100. With `impute(..., predict_method = "exact")` the shift was 0.03
+and 0.08. The default compares two methods on
+hidden values, and those come from species that were measured, so it cannot see this shift.
+The neural network can bring the shift back: in 40 other simulated data sets, fills from
+`"exact"` were 0.03 too low without it (the default) and 0.17 too low with `gnn = TRUE`.
+
 Real gaps are often not scattered. AVONET, a trait database for all birds, marks
 805 of its 9,993 body masses as estimates. Those species have small ranges (median
 28,400 km^2^, against 624,090 km^2^ for the others). When one of them lacks a

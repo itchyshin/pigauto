@@ -1,5 +1,15 @@
 # pigauto 0.12.0.9000
 
+- When the gaps in one numeric trait depend on another measured trait, filled values could be
+  shifted to one side, most of all when related species are not alike. pigauto took the average
+  of each trait from its own measured species, which are then not a fair sample. It now estimates
+  the averages of all traits together. In simulations with 300 species and a weak tree signal the shift fell from
+  0.22 to 0.03 SD with `predict_method = "exact"`, and from 0.25 to 0.09 SD with the default,
+  which still uses the simpler method for some traits. With 100 species it was larger: from
+  0.51 to 0.30 SD with the default. Filled numeric values and their standard
+  errors change a little for most data sets. In 200 simulated settings, none became more than 1%
+  less accurate. `options(pigauto.joint_mean = FALSE)` brings back the earlier averages (#379).
+
 - Messages about species that are not in the tree now name up to five of them, not only count
   them, and `check_pigauto()` prints the names. A new article,
   [Match species names before imputation](https://itchyshin.github.io/pigauto/articles/species-names.html),

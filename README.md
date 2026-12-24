@@ -75,23 +75,23 @@ check_pigauto(traits, tree)
 result <- impute(traits, tree, seed = 42)
 completed <- completed_data(result)
 completed[bird, "Mass"]
-#> [1] 293.5824
+#> [1] 285.5777
 
 # A 95% prediction interval for that value, in grams
 c(result$prediction$conformal_lower[bird, "Mass"],
   result$prediction$conformal_upper[bird, "Mass"])
-#> [1]   66.15932 1302.77395
+#> [1]   63.23558 1289.69508
 ```
 
 The numbers on this page came from the development version 0.12.0.9000 (23 December 2026).
 Other versions can give different ones.
 
-pigauto predicts 294 g for a bird that weighs 301 g, using its wing, beak and leg
+pigauto predicts 286 g for a bird that weighs 301 g, using its wing, beak and leg
 lengths and the masses of its relatives. The
 [Getting started](https://itchyshin.github.io/pigauto/articles/getting-started.html) tutorial hides
 the same value but gives pigauto body mass alone, so it cannot use this bird's other measurements
 and predicts about 926 g. Is it always this close? One bird tells us
-little, and the interval is far less reassuring than the point (it runs from 66 g to
+little, and the interval is far less reassuring than the point (it runs from 63 g to
 about 1.3 kg).
 
 To judge accuracy we need many hidden values. `impute()` already sets aside some
@@ -101,9 +101,9 @@ measured values while it fits, and then predicts them:
 scores <- evaluate(result$fit) # one row per trait and score
 subset(scores, trait == "Mass" & method == "pigauto")
 #>    method trait       type                metric     value n_test
-#> 1 pigauto  Mass continuous                  rmse 0.1998972     40
-#> 2 pigauto  Mass continuous             pearson_r 0.9829374     40
-#> 3 pigauto  Mass continuous                   mae 0.1492374     40
+#> 1 pigauto  Mass continuous                  rmse 0.1971356     40
+#> 2 pigauto  Mass continuous             pearson_r 0.9832635     40
+#> 3 pigauto  Mass continuous                   mae 0.1476908     40
 #> 4 pigauto  Mass continuous conformal_coverage_95 1.0000000     40
 
 pigauto_report(result$fit)     # the scores and plots as an HTML report
