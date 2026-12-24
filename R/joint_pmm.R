@@ -182,3 +182,133 @@
   Fst <- ((rss0 - rss1) / q) / (rss1 / df1)
   is.finite(Fst) && stats::pf(Fst, q, df1, lower.tail = FALSE) < alpha
 }
+
+# ---- the same model at scale ------------------------------------------------
+# `.joint_pmm()` factors the dense covariance of the observed cells at every
+# EM step, O(N_obs^3), and EM is slow where the likelihood is flat. This
+# version maximises the same penalised restricted likelihood with a
+# quasi-Newton search and the sparse node precision of Hadfield & Nakagawa
+# (2010) that `draws_method = "posterior"` already uses (R/mi_posterior.R):
+#
+#   objective(Sigma_phy, Sigma_res) = REML log-likelihood
+#       - nu/2 * [ log|Sigma_phy| + tr(Sigma_phy^-1 Psi_phy) ]
+#       - nu/2 * [ log|Sigma_res| + tr(Sigma_res^-1 Psi_res) ]
+#
+# `.mip_collapsed_ll()` with the means in the system integrates the tree
+# effects and the means (flat prior): that is the restricted likelihood. The
+# penalty is the one whose EM update is (S + nu Psi) / (n + nu), so the
+# maximiser is the fixed point of `.joint_pmm()`. Psi_phy and Psi_res are the
+# start values: the correlation matrix of `Sigma` at both levels, with each
+# trait's own lambda. The penalty also keeps both matrices positive definite.
+# Parameters: the two Cholesky factors with log diagonals (K(K+1) numbers),
+# forward-difference gradient, `stats::nlminb()`.
+#
+# Fills: posterior mean of tree effect and mean, then the within-species
+# regression on the measured traits. Variance of the hidden cells M of a
+# species with measured cells O:
+#   Sigma_res[M|O] + B Cov(a_i + mu | y) B',  B = I[M, ] - Sigma_res[M,O] Sigma_res[O,O]^-1 I[O, ]
+# with Cov(a_i + mu | y) = U_i' Lambda^-1 U_i from one sparse triangular solve
+# per species with hidden cells. Estimation of the means is included.
+#
+# Rows of L must be in tree tip order. Returns NULL on any failure.
+#' @noRd
+.joint_pmm_sparse <- function(L, tree, Sigma, lambda, eps = 1e-8,
+                              nu = ncol(L) + 2, iter_max = 300L,
+                              rel_tol = 1e-9, start = NULL) {
+  n <- nrow(L); K <- ncol(L)
+  if (K < 2L || !anyNA(L) || any(colSums(!is.na(L)) < 3L) ||
+      !requireNamespace("Matrix", quietly = TRUE)) return(NULL)
+  prob <- tryCatch(.mip_problem(L, tree), error = function(e) NULL)
+  if (is.null(prob)) return(NULL)
+  tpl <- .mip_template(prob, include_mu = TRUE)
+
+  lam <- pmin(pmax(ifelse(is.finite(lambda), lambda, 0.5), 0.05), 0.95)
+  Sigma <- .mvn_ensure_pd((Sigma + t(Sigma)) / 2, eps = eps)
+  psi_p <- Sigma * tcrossprod(sqrt(lam))
+  psi_r <- Sigma * tcrossprod(sqrt(1 - lam))
+  low <- lower.tri(diag(K), diag = TRUE); dg <- which(diag(K)[low] == 1)
+  np <- sum(low)
+  to_par <- function(S) { C <- t(chol(S)); v <- C[low]; v[dg] <- log(v[dg]); v }
+  to_mat <- function(v) {
+    v[dg] <- exp(v[dg]); C <- matrix(0, K, K); C[low] <- v; tcrossprod(C)
+  }
+  pen <- function(S, Psi) {
+    -0.5 * nu * (as.numeric(determinant(S)$modulus) + sum(diag(solve(S, Psi))))
+  }
+  n_eval <- 0L
+  obj <- function(par) {
+    n_eval <<- n_eval + 1L
+    Sp <- to_mat(par[seq_len(np)]); Sr <- to_mat(par[np + seq_len(np)])
+    r <- tryCatch(.mip_collapsed_ll(prob, tpl, Sp, Sr), error = function(e) NULL)
+    if (is.null(r) || !is.finite(r$ll)) return(1e100)
+    tpl <<- r$tpl
+    val <- -(r$ll + pen(Sp, psi_p) + pen(Sr, psi_r))
+    if (is.finite(val)) val else 1e100
+  }
+  grad <- function(par) {
+    f0 <- obj(par)
+    vapply(seq_along(par), function(j) {
+      h <- 1e-5 * max(1, abs(par[j])); p <- par; p[j] <- p[j] + h
+      (obj(p) - f0) / h
+    }, numeric(1))
+  }
+  par0 <- if (is.null(start)) {
+    c(to_par(psi_p), to_par(psi_r))
+  } else {
+    c(to_par(.mvn_ensure_pd(start$Sigma_phy, eps)), to_par(.mvn_ensure_pd(start$Sigma_res, eps)))
+  }
+  f_start <- obj(par0)
+  if (f_start >= 1e100) return(NULL)
+  opt <- if (iter_max < 1L) NULL else tryCatch(stats::nlminb(par0, obj, gradient = grad,
+                                control = list(iter.max = iter_max,
+                                               eval.max = 2L * iter_max,
+                                               rel.tol = rel_tol)),
+                  error = function(e) NULL)
+  if (is.null(opt) || !is.finite(opt$objective) || opt$objective > f_start) {
+    # No search asked for (iter_max = 0), or it failed: keep the start values.
+    opt <- list(par = par0, objective = f_start, convergence = 1L, iterations = 0L)
+  }
+  Sp <- to_mat(opt$par[seq_len(np)]); Sr <- to_mat(opt$par[np + seq_len(np)])
+
+  out <- tryCatch({
+    lb <- .mip_lik_blocks(prob, Sr)
+    tpl <- .mip_refactor(tpl, Sp, lb)
+    s <- .mip_amu(prob, tpl, .mip_linear(prob, tpl, lb), 0L)
+    a_tip <- s$a[seq_len(n), , drop = FALSE]
+    mu <- .mip_fill_ymis(prob, a_tip, s$mu, Sr, draw = FALSE)
+    var <- matrix(0, n, K, dimnames = dimnames(L))
+    N <- prob$N
+    tips <- which(rowSums(is.na(L)) > 0)
+    for (chunk in split(tips, ceiling(seq_along(tips) / 100))) {
+      m <- length(chunk)
+      # U_i: K columns per species, ones at its tree effect and at the mean.
+      U <- Matrix::sparseMatrix(
+        i = c(rep((chunk - 1L) * K, each = K) + seq_len(K),
+              rep(N * K + seq_len(K), m)),
+        j = rep(seq_len(m * K), 2L), x = 1, dims = c(tpl$n_sys, m * K))
+      Z <- Matrix::solve(tpl$L, Matrix::solve(tpl$L, U, system = "P"), system = "L")
+      G <- as.matrix(Matrix::crossprod(Z))
+      for (q in seq_len(m)) {
+        i <- chunk[q]; ix <- (q - 1L) * K + seq_len(K)
+        M <- which(is.na(L[i, ])); O <- setdiff(seq_len(K), M)
+        B <- diag(K)[M, , drop = FALSE]; Cm <- Sr[M, M, drop = FALSE]
+        if (length(O)) {
+          Bm <- Sr[M, O, drop = FALSE] %*% .mip_solve_spd(Sr[O, O, drop = FALSE])
+          B[, O] <- -Bm
+          Cm <- Cm - Bm %*% Sr[O, M, drop = FALSE]
+        }
+        var[i, M] <- pmax(diag(Cm), 0) + rowSums((B %*% G[ix, ix]) * B)
+      }
+    }
+    list(mu = mu, var = var, mean = s$mu)
+  }, error = function(e) NULL)
+  if (is.null(out) || !all(is.finite(out$mu)) || !all(is.finite(out$var))) return(NULL)
+  dimnames(out$mu) <- dimnames(L)
+  nm <- colnames(L)
+  dimnames(Sp) <- dimnames(Sr) <- list(nm, nm)
+  list(mu = out$mu, var = out$var, mean = stats::setNames(out$mean, nm),
+       Sigma_phy = Sp, Sigma_res = Sr,
+       lambda = stats::setNames(diag(Sp) / (diag(Sp) + diag(Sr)), nm),
+       n_iter = opt$iterations, converged = identical(opt$convergence, 0L),
+       objective = -opt$objective, n_eval = n_eval)
+}

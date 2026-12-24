@@ -65,6 +65,38 @@ test_that("the two-part route agrees with the package's sparse two-part code", {
                tolerance = 1e-6)
 })
 
+test_that("the sparse quasi-Newton fit is the dense EM fit, and has no size limit", {
+  s <- sim379(150, c(0.1, 1), 0.7, 9)
+  L <- as.matrix(s$d); m <- which(is.na(L))
+  S0 <- stats::cov(L, use = "pairwise")
+  d <- .joint_pmm(L, s$R, S0, c(0.5, 0.5))
+  # Same parameters: the same fills and the same variances.
+  g <- .joint_pmm_sparse(L, s$tree, S0, c(0.5, 0.5), iter_max = 0L, start = d)
+  expect_equal(g$mu[m], d$mu[m], tolerance = 1e-7, ignore_attr = TRUE)
+  expect_equal(g$var[m], d$var[m], tolerance = 1e-6, ignore_attr = TRUE)
+  # Own search: the penalised restricted likelihood is not lower than the
+  # dense EM's, and the fills agree to 0.01 SD.
+  f <- .joint_pmm_sparse(L, s$tree, S0, c(0.5, 0.5))
+  expect_true(f$converged)
+  expect_gte(f$objective, g$objective - 1e-3)
+  expect_lt(max(abs(f$mu[m] - d$mu[m])), 0.01)
+  expect_equal(sqrt(f$var[m]), sqrt(d$var[m]), tolerance = 0.01, ignore_attr = TRUE)
+  # More than 2000 observed cells: the dense fit declines, this one runs.
+  set.seed(10)
+  tree <- ape::rphylo(700, 1, 0)
+  Y <- matrix(stats::rnorm(2800), 700, dimnames = list(tree$tip.label, paste0("y", 1:4)))
+  Y[, 2] <- 0.6 * Y[, 1] + 0.8 * Y[, 2]
+  Y[stats::runif(700) < stats::plogis(-0.4 + 2 * Y[, 1]), 2] <- NA
+  expect_null(.joint_pmm(Y, diag(700), diag(4), rep(0.5, 4)))
+  big <- .joint_pmm_sparse(Y, tree, stats::cov(Y, use = "pairwise"), rep(0.5, 4))
+  expect_false(is.null(big))
+  expect_true(all(is.finite(big$mu)) && all(big$var[is.na(Y)] > 0))
+  withr::local_options(pigauto.joint_model = "two_part")
+  r <- fit_mvn_bm_inhouse(Y, tree = tree, lambda = "estimate")
+  expect_identical(r$joint_model, "two_part")
+  expect_false(is.null(r$pars$phylocov_res))
+})
+
 test_that("the per-trait-signal route declines what it cannot do", {
   s <- sim379(60, c(0.5, 0.5), 0.5, 2)
   L <- as.matrix(s$d)
