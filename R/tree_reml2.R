@@ -221,7 +221,7 @@ NULL
       n_outer <- outer
       if (any_site && !ep(hat)) return(NULL)
       f0 <- evaluate(hat)$f
-      opt <- search(hat, iter_max)
+      opt <- search(hat, if (any_site) min(iter_max, 25L) else iter_max)
       if (is.null(opt) || !is.finite(opt$objective) || opt$objective > f0) {
         if (outer == 1L && !any_site) break
         if (is.null(opt)) break
@@ -236,13 +236,18 @@ NULL
   if (any_site && !ep(hat, 200L)) return(NULL)
   f_hat <- evaluate(hat)$f
 
-  # ---- information matrix: central differences of the exact scores --------
+  # ---- information matrix: differences of the exact scores ----------------
+  # (central; one-sided when there are many parameters, to halve the passes)
+  central <- p_all <= 100L
   V_par <- NULL
   if (iter_max >= 1L) {
     V_par <- tryCatch({
       h <- 1e-4
+      g0 <- evaluate(hat)$g
       H <- vapply(seq_len(p_all), function(j) {
-        q1 <- hat; q1[j] <- q1[j] + h; q2 <- hat; q2[j] <- q2[j] - h
+        q1 <- hat; q1[j] <- q1[j] + h
+        if (!central) return((evaluate(q1)$g - g0) / h)
+        q2 <- hat; q2[j] <- q2[j] - h
         (evaluate(q1)$g - evaluate(q2)$g) / (2 * h)
       }, numeric(p_all))
       eg <- eigen((H + t(H)) / 2, symmetric = TRUE)
@@ -288,7 +293,9 @@ NULL
   # ---- variance from estimating the covariance parameters -----------------
   extra <- if (isTRUE(par_var) && !is.null(V_par) && length(mis)) tryCatch({
     G <- vapply(seq_len(p_all), function(j) {
-      q1 <- hat; q1[j] <- q1[j] + 1e-4; q2 <- hat; q2[j] <- q2[j] - 1e-4
+      q1 <- hat; q1[j] <- q1[j] + 1e-4
+      if (!central) return((fill_at(q1)$mu[mis] - out$mu[mis]) / 1e-4)
+      q2 <- hat; q2[j] <- q2[j] - 1e-4
       (fill_at(q1)$mu[mis] - fill_at(q2)$mu[mis]) / 2e-4
     }, numeric(length(mis)))
     G <- matrix(G, nrow = length(mis))
