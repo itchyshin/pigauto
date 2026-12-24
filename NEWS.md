@@ -6,7 +6,8 @@
   without the value it predicts, reads traits and covariates in the same way, and always has the
   predicted value hidden. Five networks are trained, each without one fifth of the measured values,
   and their mean fills the gaps. The gate compares networks and baseline on the values left out and
-  opens only when the gain exceeds one standard error. Traits with fewer than 100 validation cells
+  opens only when the gain exceeds one standard error. The networks may move a fill away from the
+  baseline by at most 1.5 times the largest move seen at the values left out. Traits with fewer than 100 validation cells
   now get their prediction intervals from all values left out in turn, not from a handful.
   Final fills start from the baseline refitted to all measured values. `network = "legacy"` trains
   the earlier network. `epochs = NULL`, the new default, uses 500 (#379).

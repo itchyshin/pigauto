@@ -151,6 +151,10 @@ test_that("gaps are filled by the mean of the fold networks", {
   withr::local_options(pigauto.device = "cpu")
   fit <- suppressWarnings(curve_fit(curve_data(60L), epochs = 20L))
   expect_equal(fit$model_config$n_nets, 5L)
+  # Without the bound, which applies to the mean and not to each network.
+  for (b in c("adjust_low", "adjust_high")) {
+    fit$model_state[[b]] <- fit$model_state[[b]] * Inf
+  }
   one <- function(k) {
     f <- fit
     for (i in 1:5) {
@@ -163,6 +167,31 @@ test_that("gaps are filled by the mean of the fold networks", {
   each <- vapply(1:5, one, numeric(60))
   expect_gt(min(apply(each, 1, stats::sd)), 0)
   expect_equal(unname(only_network(fit)), unname(rowMeans(each)), tolerance = 1e-5)
+})
+
+test_that("the networks cannot move a gap much further than any measured cell", {
+  mu <- matrix(0, 4, 3)
+  delta <- cbind(c(-1, 2, NA, 0.5), c(1, 2, 3, 4), NA_real_)
+  expect_equal(.adjust_limits(delta, mu), cbind(c(-1.5, 3), c(0, 6), c(0, 0)))
+
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  # y is measured only where x is below 0; the gaps go far beyond.
+  withr::local_seed(1)
+  tree <- ape::rphylo(80L, 1, 0)
+  x <- c(stats::runif(60, -2, 0), seq(1, 30, length.out = 20))
+  y <- 2 * x + stats::rnorm(80, sd = 0.1)
+  y[61:80] <- NA
+  d <- data.frame(x = x, y = y, row.names = tree$tip.label)
+  fit <- suppressWarnings(impute(d, tree, log_transform = FALSE, epochs = 60L,
+                                 verbose = FALSE, seed = 1, gnn = TRUE)$fit)
+  j <- match("y", colnames(fit$X_scaled))
+  high <- as.numeric(fit$model_state$adjust_high)[j]
+  expect_gt(high, 0)
+  fit$r_cal_bm[j] <- 0
+  fit$r_cal_gnn[j] <- fit$calibrated_gates[j] <- 1
+  move <- predict(fit)$imputed_latent[, j] - fit$baseline_full$mu[, j]
+  expect_lte(max(move), high + 1e-5)
 })
 
 test_that("the gate opens only for a gain above its standard error", {

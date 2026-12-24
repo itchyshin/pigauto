@@ -397,7 +397,10 @@
 #'   without it. The output of a network is added to the baseline mean, and the
 #'   mean of the five networks fills the gaps. The gate compares network and
 #'   baseline on the values left out, and opens only when the gain exceeds one
-#'   standard error. Prediction intervals use the validation cells, and for traits
+#'   standard error. At a gap the networks may move a fill away from the baseline
+#'   by at most 1.5 times the largest move seen at the values left out, because
+#'   they can go badly wrong where a predictor lies outside its measured range.
+#'   Prediction intervals use the validation cells, and for traits
 #'   with fewer than 100 of these also the training cells left out in turn.
 #'   Final fills use the baseline refitted to all measured values.
 #'   \code{refine_steps}, \code{patience}, \code{use_attention},
@@ -1526,6 +1529,13 @@ fit_pigauto <- function(
       fixed_cal       <- NULL
       fixed_cal_gates <- NULL
       cal_cells       <- !is.na(delta_cal) & !val_cells
+      limits <- .adjust_limits(delta_cal, MU_train)
+      torch::with_no_grad({
+        model$adjust_low$copy_(
+          torch::torch_tensor(limits[1L, ], dtype = torch::torch_float()))
+        model$adjust_high$copy_(
+          torch::torch_tensor(limits[2L, ], dtype = torch::torch_float()))
+      })
       bad <- !is.na(attr(MU_train, "fold")) & !is.finite(delta_cal)
       if (any(bad)) {
         stop_nonfinite_output(

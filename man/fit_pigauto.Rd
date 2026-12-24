@@ -441,7 +441,10 @@ into five folds, and for each fold one baseline and one network are fitted
 without it. The output of a network is added to the baseline mean, and the
 mean of the five networks fills the gaps. The gate compares network and
 baseline on the values left out, and opens only when the gain exceeds one
-standard error. Prediction intervals use the validation cells, and for traits
+standard error. At a gap the networks may move a fill away from the baseline
+by at most 1.5 times the largest move seen at the values left out, because
+they can go badly wrong where a predictor lies outside its measured range.
+Prediction intervals use the validation cells, and for traits
 with fewer than 100 of these also the training cells left out in turn.
 Final fills use the baseline refitted to all measured values.
 \code{refine_steps}, \code{patience}, \code{use_attention},

@@ -567,6 +567,9 @@ scatter_mean <- function(src, index, n_groups) {
 # less and depends less on the seed. In training mode (stochastic draws) one
 # network, picked at random, answers for each call, so draws also carry the
 # difference between networks. `res_raw` holds the calibrated gate.
+# `adjust_low` and `adjust_high` bound what is added to the baseline mean. Outside
+# the measured range of a predictor the networks go on in a straight line, and no
+# measured value can show the gate how wrong that is.
 ColumnNetEnsemble_module <- local({
   module <- NULL
   function() {
@@ -580,6 +583,11 @@ ColumnNetEnsemble_module <- local({
         self$res_raw <- torch::nn_buffer(
           torch::torch_full(as.integer(input_dim), -1.0,
                             dtype = torch::torch_float()))
+        self$p <- as.integer(input_dim)
+        self$adjust_low <- torch::nn_buffer(
+          torch::torch_full(self$p, -Inf, dtype = torch::torch_float()))
+        self$adjust_high <- torch::nn_buffer(
+          torch::torch_full(self$p, Inf, dtype = torch::torch_float()))
       },
       forward = function(x, coords, covs, adj, obs_to_species = NULL,
                          D_sq = NULL, visible = NULL) {
@@ -594,7 +602,11 @@ ColumnNetEnsemble_module <- local({
           delta <- delta + self$nets[[i]](x, coords, covs, adj, obs_to_species,
                                           D_sq = D_sq, visible = visible)
         }
-        list(delta = delta / length(use),
+        mu <- covs$narrow(2L, 1L, self$p)
+        adjust <- torch::torch_maximum(
+          torch::torch_minimum(delta / length(use) - mu, self$adjust_high),
+          self$adjust_low)
+        list(delta = mu + adjust,
              rs = torch::torch_sigmoid(self$res_raw)$unsqueeze(1L) * self$gate_cap,
              fixed_effects = NULL)
       }
@@ -602,5 +614,12 @@ ColumnNetEnsemble_module <- local({
     module
   }
 })
+
+# Largest adjustment allowed in each direction, per latent column: 1.5 times the
+# largest one at the measured cells, each predicted by a network that never saw
+# it. A 2 x p matrix, 0 where nothing was measured.
+.adjust_limits <- function(delta, mu, factor = 1.5) {
+  factor * apply(delta - mu, 2L, function(x) range(0, x[is.finite(x)]))
+}
 
 ColumnNetEnsemble <- function(...) ColumnNetEnsemble_module()(...)
