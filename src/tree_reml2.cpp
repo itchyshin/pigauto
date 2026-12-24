@@ -1,4 +1,6 @@
 // [[Rcpp::depends(RcppEigen)]]
+// One thread: the tree pass is small dense algebra, and callers run many fits side by side.
+#define EIGEN_DONT_PARALLELIZE
 #include <RcppEigen.h>
 #include <vector>
 #include <cmath>
