@@ -15,12 +15,6 @@
   [Match species names before imputation](https://itchyshin.github.io/pigauto/articles/species-names.html),
   shows how to pair table and tree names with prepR4pcm, which pigauto does not require.
 
-- With several rows per species, a species whose rows were split evenly between classes got the
-  class that was listed second (two-class traits) or first (more classes), so the order of the
-  factor levels could change the filled values. Tied classes now share the evidence equally. In
-  40 simulated data sets this raised the accuracy from 77.7% to 80.7% for a two-class trait and
-  from 73.5% to 76.1% for a three-class trait. Species without a tie do not change (#379).
-
 - Probabilities of two-class and categorical traits, and the probability that a zero-inflated
   count is not zero, are no longer held between about 0.21 and 0.79. A trait that 4% of the
   species have, without a link to the tree, got an average probability of 24% when the table also
@@ -34,7 +28,8 @@
 
 - With several rows per species, pigauto now uses the share of each class among the rows of a
   species, and no longer only the most frequent class. How sure it is about the missing rows of a
-  measured species depends on how often rows of one species agree in your table. In 7,680 simulated
+  measured species depends on how often rows of one species agree in your table. When rows were
+  split evenly, the order of the factor levels used to decide the class. It no longer does. In 7,680 simulated
   data sets the probabilities became more accurate for every type of trait we tried, and no
   setting became clearly worse. The option above also brings back the earlier rule here (#379).
 

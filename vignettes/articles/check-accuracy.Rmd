@@ -44,8 +44,9 @@ species and 0.30 with 100. With `impute(..., predict_method = "exact")` the shif
 and 0.08. The default compares two methods on
 hidden values, and those come from species that were measured, so it cannot see this shift.
 The exact method is not always better. When the tree signal of your traits is very different, or
-the relation between them is curved, it had up to 10% more error in our simulations, so
-compare both on hidden values.
+the relation between them is curved, it had up to 12% more error than the default in our
+simulations, so compare both on hidden values. With a curved relation, the fills from both
+methods stayed 0.2 to 0.6 standard deviations too low.
 The neural network can bring the shift back: in 40 other simulated data sets, fills from
 `"exact"` were 0.03 too low without it (the default) and 0.17 too low with `gnn = TRUE`.
 
