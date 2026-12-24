@@ -641,3 +641,16 @@ test_that("[active] empty print message reports eligibility, not completeness", 
                         out, fixed = TRUE)))
   expect_false(any(grepl("fully observed", out, fixed = TRUE)))
 })
+
+test_that("observation shortlist size must be a scalar positive integer", {
+  set.seed(71L)
+  tree <- ape::rtree(24L)
+  traits <- data.frame(size = rnorm(24L), row.names = tree$tip.label)
+  traits$size[1:3] <- NA_real_
+  result <- suppressWarnings(impute(traits, tree, seed = 71L, verbose = FALSE))
+  for (value in list(1.9, Inf, NA_real_, c(1, 2), 0L, "2", TRUE)) {
+    expect_error(suggest_next_observation(result, top_n = value),
+                 "top_n.*positive integer")
+  }
+  expect_equal(nrow(suggest_next_observation(result, top_n = 1)), 1L)
+})

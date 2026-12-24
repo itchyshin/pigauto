@@ -353,11 +353,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
 
   # ---- Validate inputs -------------------------------------------------------
-  m_per_tree <- as.integer(m_per_tree)
-  if (!is.finite(m_per_tree) || m_per_tree < 1L) {
-    stop("`m_per_tree` must be a positive integer. Got ", m_per_tree, ".",
-         call. = FALSE)
-  }
+  m_per_tree <- .check_positive_integer(m_per_tree, "m_per_tree")
 
   if (!is.list(trees)) {
     stop("`trees` must be a list of phylo objects (multiPhylo or plain list).",

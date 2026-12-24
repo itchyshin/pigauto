@@ -389,10 +389,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     stop("'clamp_factor' must be a single finite numeric >= 1.",
          call. = FALSE)
   }
-  pmm_K <- as.integer(pmm_K)
-  if (length(pmm_K) != 1L || is.na(pmm_K) || pmm_K < 1L) {
-    stop("'pmm_K' must be a single positive integer.", call. = FALSE)
-  }
+  pmm_K <- .check_positive_integer(pmm_K, "pmm_K")
   mask_observed_idx <- dots[[".mask_observed_idx"]]
   if (!is.logical(evaluation) || length(evaluation) != 1L || is.na(evaluation)) {
     stop("'evaluation' must be TRUE or FALSE.", call. = FALSE)
