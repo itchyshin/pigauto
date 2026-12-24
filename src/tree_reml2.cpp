@@ -39,6 +39,7 @@ static Rcpp::List reml2_core(const Eigen::Map<Eigen::MatrixXd>& y,
                              const Eigen::Map<Eigen::MatrixXd>& A,
                              const Eigen::Map<Eigen::MatrixXd>& E,
                              const MatrixXd& noise,
+                             const MatrixXd& nfull,
                              const MatrixXd& X,
                              const Rcpp::IntegerVector& parent,
                              const Rcpp::IntegerVector& child,
@@ -48,7 +49,8 @@ static Rcpp::List reml2_core(const Eigen::Map<Eigen::MatrixXd>& y,
   // trait j has coefficients 1 + j*r ... 1 + j*r + r - 1.
   const int n=y.rows(), k=y.cols(), N=child.size()+1, r_x=X.cols(), km=k*r_x, p=km+1;
   if(n<2 || k<1 || N<=n || A.rows()!=k || A.cols()!=k || E.rows()!=k ||
-     E.cols()!=k || noise.rows()!=n || noise.cols()!=k || X.rows()!=n || r_x<1 || parent.size()!=N-1 || edge.size()!=N-1 || depth.size()!=n)
+     E.cols()!=k || noise.rows()!=n || noise.cols()!=k ||
+     (nfull.rows() && (nfull.rows()!=n || nfull.cols()!=k*k)) || X.rows()!=n || r_x<1 || parent.size()!=N-1 || edge.size()!=N-1 || depth.size()!=n)
     Rcpp::stop("Invalid tree likelihood dimensions");
   const MatrixXd I=MatrixXd::Identity(k,k);
   std::vector<MatrixXd> J(N), H(N);
@@ -75,8 +77,11 @@ static Rcpp::List reml2_core(const Eigen::Map<Eigen::MatrixXd>& y,
       for(int c=0;c<r_x;++c) D(i,1+j*r_x+c)=depth[b]*X(b,c);
       for(int h=0;h<q;++h) S(i,h)=depth[b]*depth[b]*E(j,obs[h]);
       S(i,i)+=depth[b]*depth[b]*noise(b,j);
+      // (errors of the measurements of one species that go together)
+      if(nfull.rows()) for(int h=0;h<q;++h) if(h!=i) S(i,h)+=depth[b]*depth[b]*nfull(b,j+k*obs[h]);
     }
   };
+  const bool block=nfull.rows()>0;
   for(int e=N-2;e>=0;--e) {
     if(e%4096==0) Rcpp::checkUserInterrupt();
     int a=parent[e]-1, b=child[e]-1;
@@ -120,8 +125,9 @@ static Rcpp::List reml2_core(const Eigen::Map<Eigen::MatrixXd>& y,
   VectorXd c(p); c(0)=1; c.tail(km)=-beta;
   MatrixXd W=c*c.transpose();
   W.bottomRightCorner(km,km)+=V;
-  MatrixXd score=MatrixXd::Zero(k,k), gradE=MatrixXd::Zero(k,k), mu, var;
+  MatrixXd score=MatrixXd::Zero(k,k), gradE=MatrixXd::Zero(k,k), mu, var, lat_mu, lat_cov;
   if(predict) {mu=y; var=MatrixXd::Zero(n,k);}
+  if(predict && block) {lat_mu=MatrixXd::Zero(n,k); lat_cov=MatrixXd::Zero(n,k*k);}
   MatrixXd Vfull=MatrixXd::Zero(p,p);
   Vfull.bottomRightCorner(km,km)=V;
   // Downward pass: overwrite the messages with the conditional covariance of
@@ -168,13 +174,50 @@ static Rcpp::List reml2_core(const Eigen::Map<Eigen::MatrixXd>& y,
           MatrixXd Cn=(r*Vfull)*r.transpose()+(F*J[b])*F.transpose();
           MatrixXd SCS=Sinv*Cn*Sinv;
           VectorXd Sn=Sinv*nhat;
+          double d2=depth[b]*depth[b];
+          // Covariance of the site errors of this species (diagonal unless
+          // the errors go together).
+          MatrixXd Nq=MatrixXd::Zero(q,q);
           for(int i=0;i<q;++i) {
-            double v=noise(b,obs[i]), d2=depth[b]*depth[b];
+            Nq(i,i)=noise(b,obs[i]);
+            if(block) for(int h=0;h<q;++h) if(h!=i) Nq(i,h)=nfull(b,obs[i]+k*obs[h]);
+          }
+          VectorXd shiftn=Nq*Sn;
+          MatrixXd NS=Nq*Sinv, NC=Nq*SCS;
+          for(int i=0;i<q;++i) {
+            double v=noise(b,obs[i]);
             if(!(v>0)) continue;
-            mu(b,obs[i])=y(b,obs[i])-depth[b]*v*Sn(i);
-            var(b,obs[i])=v-d2*v*v*Sinv(i,i)+d2*v*v*SCS(i,i);
+            mu(b,obs[i])=y(b,obs[i])-depth[b]*shiftn(i);
+            var(b,obs[i])=v-d2*NS.row(i).dot(Nq.row(i))+d2*NC.row(i).dot(Nq.row(i));
           }
         }
+      }
+    }
+    // All traits of the species at once, with their covariance: the value
+    // of the species (mean + tree part + non-tree part) given everything.
+    if(predict && block) {
+      MatrixXd Kg(k,q), Qa=A, Da=MatrixXd::Zero(k,km), Ca=E;
+      VectorXd sh=VectorXd::Zero(k);
+      for(int j=0;j<k;++j) for(int c2=0;c2<r_x;++c2) Da(j,j*r_x+c2)=X(b,c2);
+      if(q) {
+        MatrixXd Eo(k,q);
+        for(int j=0;j<k;++j) for(int h=0;h<q;++h) Eo(j,h)=E(j,obs[h]);
+        Kg=Eo*Sinv*(depth[b]*depth[b]);
+        Qa-=Kg*F;
+        Ca-=Kg*Eo.transpose();
+        for(int h=0;h<q;++h) {
+          for(int c2=0;c2<r_x;++c2) Da.col(obs[h]*r_x+c2)-=Kg.col(h)*X(b,c2);
+          sh+=Kg.col(h)*y(b,obs[h]);
+        }
+      }
+      MatrixXd Ma=(Qa*H[b])/depth[b];
+      Ma.rightCols(km)-=Da;
+      VectorXd pa=Ma*c+sh;
+      MatrixXd Dm2=Ma.rightCols(km);
+      MatrixXd Cv2=Ca+(Qa*J[b])*Qa.transpose()/(depth[b]*depth[b])+(Dm2*V)*Dm2.transpose();
+      for(int j=0;j<k;++j) {
+        lat_mu(b,j)=pa(j);
+        for(int h=0;h<k;++h) lat_cov(b,j+k*h)=Cv2(j,h);
       }
     }
     if(!predict || q==k) continue;
@@ -214,7 +257,7 @@ static Rcpp::List reml2_core(const Eigen::Map<Eigen::MatrixXd>& y,
   MatrixXd grad=A.transpose().triangularView<Eigen::Upper>().solve(-score);
   return Rcpp::List::create(Rcpp::_["nll"]=objective,Rcpp::_["grad_A"]=grad,
     Rcpp::_["grad_E"]=gradE,Rcpp::_["beta"]=beta,Rcpp::_["mu"]=mu,
-    Rcpp::_["var"]=var);
+    Rcpp::_["var"]=var,Rcpp::_["lat_mu"]=lat_mu,Rcpp::_["lat_cov"]=lat_cov);
 }
 
 // [[Rcpp::export]]
@@ -226,7 +269,7 @@ Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y,
                            bool predict) {
   MatrixXd noise=MatrixXd::Zero(y.rows(),y.cols());
   MatrixXd X=MatrixXd::Ones(y.rows(),1);
-  return reml2_core(y,A,E,noise,X,parent,child,edge,depth,predict);
+  return reml2_core(y,A,E,noise,MatrixXd(),X,parent,child,edge,depth,predict);
 }
 
 // The same with Gaussian sites: cell (i, j) with noise(i, j) > 0 is not a
@@ -244,7 +287,7 @@ Rcpp::List tree_reml2_sites_cpp(Eigen::Map<Eigen::MatrixXd> y,
                                  bool predict) {
   MatrixXd nz=noise;
   MatrixXd X=MatrixXd::Ones(y.rows(),1);
-  return reml2_core(y,A,E,nz,X,parent,child,edge,depth,predict);
+  return reml2_core(y,A,E,nz,MatrixXd(),X,parent,child,edge,depth,predict);
 }
 
 // The same with covariates in the mean of every trait: X has one row per
@@ -260,5 +303,25 @@ Rcpp::List tree_reml2_design_cpp(Eigen::Map<Eigen::MatrixXd> y,
                                   Rcpp::NumericVector edge, Rcpp::NumericVector depth,
                                   bool predict) {
   MatrixXd nz=noise, Xd=X;
-  return reml2_core(y,A,E,nz,Xd,parent,child,edge,depth,predict);
+  return reml2_core(y,A,E,nz,MatrixXd(),Xd,parent,child,edge,depth,predict);
+}
+
+// The same when the errors of the measurements of one species go together
+// (rows of a species whose traits are correlated within a row): nfull has
+// one row per species, the k x k covariance of its errors column by column,
+// with the diagonal as in noise. With predict, lat_mu and lat_cov hold for
+// every species the conditional mean and covariance (k x k, column by
+// column) of its values of all traits.
+// [[Rcpp::export]]
+Rcpp::List tree_reml2_block_cpp(Eigen::Map<Eigen::MatrixXd> y,
+                                 Eigen::Map<Eigen::MatrixXd> A,
+                                 Eigen::Map<Eigen::MatrixXd> E,
+                                 Eigen::Map<Eigen::MatrixXd> noise,
+                                 Eigen::Map<Eigen::MatrixXd> nfull,
+                                 Eigen::Map<Eigen::MatrixXd> X,
+                                 Rcpp::IntegerVector parent, Rcpp::IntegerVector child,
+                                 Rcpp::NumericVector edge, Rcpp::NumericVector depth,
+                                 bool predict) {
+  MatrixXd nz=noise, nf=nfull, Xd=X;
+  return reml2_core(y,A,E,nz,nf,Xd,parent,child,edge,depth,predict);
 }

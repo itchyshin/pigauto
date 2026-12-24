@@ -13,3 +13,7 @@ tree_reml2_design_cpp <- function(y, A, E, noise, X, parent, child, edge, depth,
     .Call(`_pigauto_tree_reml2_design_cpp`, y, A, E, noise, X, parent, child, edge, depth, predict)
 }
 
+tree_reml2_block_cpp <- function(y, A, E, noise, nfull, X, parent, child, edge, depth, predict) {
+    .Call(`_pigauto_tree_reml2_block_cpp`, y, A, E, noise, nfull, X, parent, child, edge, depth, predict)
+}
+
