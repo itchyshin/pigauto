@@ -270,6 +270,15 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       for (w in prep_warnings) messages <- .check_pigauto_add(messages, "warning", "preprocess_warning", "traits", w, "Review the affected input rows.")
       for (m in prep_messages) messages <- .check_pigauto_add(messages, "info", "preprocess_message", "traits", m, "Review the declared input.")
       trait_table <- .check_pigauto_traits_table(traits, prepared, species_col, trait_types, multi_proportion_groups, matched)
+      if (isTRUE(log_transform)) {
+        target <- if (is.null(species_col)) rownames(traits) %in% matched else as.character(traits[[species_col]]) %in% matched
+        for (nm in trait_table$trait[trait_table$type == "continuous" & trait_table$transform == "identity"]) {
+          note <- .log_blocked_note(nm, traits[[nm]][target], ids[target])
+          if (!is.null(note)) messages <- .check_pigauto_add(
+            messages, "info", "log_blocked_by_few_values", nm, note,
+            "Check these values. Correct mistakes or set them to NA; keep values that are real.")
+        }
+      }
       actionable <- which(nzchar(trait_table$correction))
       for (i in actionable) messages <- .check_pigauto_add(
         messages,
@@ -348,6 +357,26 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   }))
 }
 
+# impute() logs a continuous trait only when every value is positive. Say so
+# when a few values (one, or up to 5%) are the only reason it is not logged.
+# Traits with many zero or negative values are left alone: they are not on a
+# scale where a log was ever likely.
+.log_blocked_note <- function(name, values, species) {
+  ok <- !is.na(values)
+  values <- values[ok]
+  species <- species[ok]
+  low <- which(values <= 0)
+  if (!length(low) || length(low) > max(1, 0.05 * length(values)) ||
+      length(values) - length(low) < 2L) return(NULL)
+  one <- length(low) == 1L
+  sprintf(paste0("Trait '%s' is not log-transformed because %d of its %d measured values %s zero or ",
+                 "negative (%s). Without %s it would be. The filled values and intervals of ",
+                 "the whole trait depend on this, and intervals can go below zero. ",
+                 "If the trait is already on a log scale, this is right."),
+          name, length(low), length(values), if (one) "is" else "are",
+          .first_names(unique(species[low])), if (one) "that value" else "those values")
+}
+
 .check_pigauto_syntactic_name <- function(x) {
   make.names(x) == x && grepl("^[A-Za-z.]", x)
 }
@@ -398,7 +427,8 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 #' @section Printing:
 #' Prints the status and, when available, species matching, repeated rows,
 #' and missing counts per trait among matched input rows. Prints at most
-#' three messages with suggested actions. Inspect `x$messages` for the full
+#' three messages with suggested actions, and every message about a trait that is
+#' not log-transformed because of a few zero or negative values. Inspect `x$messages` for the full
 #' message table.
 #' @export
 print.pigauto_check <- function(x, ...) {
@@ -421,8 +451,12 @@ print.pigauto_check <- function(x, ...) {
                 x$traits$n_matched_rows), sep = "")
   }
   if (nrow(x$messages)) {
+    # Always show a blocked log-transformation: it is easy to miss.
+    first <- x$messages$code == "log_blocked_by_few_values"
+    x_messages <- x$messages
+    x_messages <- x_messages[order(!first), , drop = FALSE]
     cat("  messages:", nrow(x$messages), "\n")
-    for (i in seq_len(min(3L, nrow(x$messages)))) cat("  -", x$messages$text[[i]], " Action:", x$messages$action[[i]], "\n")
+    for (i in seq_len(min(max(3L, sum(first)), nrow(x_messages)))) cat("  -", x_messages$text[[i]], " Action:", x_messages$action[[i]], "\n")
   }
   invisible(x)
 }

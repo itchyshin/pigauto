@@ -466,6 +466,7 @@ aggregate(coverage ~ trait, data = cv$conformal_coverage, FUN = mean)
 cv_clade <- cross_validate(pd, tree300, k = 5L, seeds = 1L, holdout = "clade",
                            verbose = FALSE, gnn = FALSE)
 fold_sizes <- sort(as.vector(table(cv_clade$fold_assignments$fold)))
+clade_sizes <- table(cv_clade$fold_assignments$clade)
 ```
 
 The first table gives the error for each trait, and the second gives the share of hidden values that
@@ -480,8 +481,10 @@ of a species, or `holdout = "clade"` for whole branches.
 <details>
 <summary>Two warnings about holdout = "clade"</summary>
 
-- The branches can be very unequal. With five folds on this tree they hold
-  `r paste(fold_sizes, collapse = ", ")` birds.
+- Each fold holds several whole branches, not one. On this tree the five folds hold
+  `r min(fold_sizes)` to `r max(fold_sizes)` birds each, in `r length(clade_sizes)` branches. The
+  largest branch has `r max(clade_sizes)` birds. If the unmeasured groups in your data are larger than that,
+  use a smaller `k`, which makes the hidden branches larger, or hide such a group yourself.
 - The validation set is then a branch as well, which is not how `impute()` picks it. For the coverage you will
   get from `impute()`, use the loop above.
 

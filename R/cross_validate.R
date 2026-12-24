@@ -24,13 +24,17 @@
 #' \code{k_eigen = 8L} for that graph when \code{k_eigen} is omitted. An
 #' explicit \code{k_eigen} is used for the shared graph and forwarded to
 #' \code{fit_pigauto()}. Cell folds divide observed cells within each trait.
-#' Species folds assign entire species at random; clade folds partition the
-#' rooted tree into k disjoint rooted subtrees by repeatedly splitting the
-#' largest eligible subtree. A rooted \code{ape::phylo} representation is
+#' Species folds assign entire species at random. Clade folds first cut the
+#' rooted tree into many complete clades, each with at most half as many species
+#' as a fold (\eqn{n / 2k}, but at least two when a fold has room for two). The clades are
+#' then put into k folds of similar size, partly at random, so other seeds give
+#' other folds. Each clade is always hidden as a whole. A species that branches
+#' off alone between larger clades counts as a clade of one. Clades in different folds can be
+#' neighbours on the tree, so a hidden clade can have measured close relatives. If your own gaps
+#' are larger clades than these, a test with a smaller \code{k} hides larger ones.
+#' A rooted \code{ape::phylo} representation is
 #' required, as determined by \code{ape::is.rooted()}; a root polytomy may
-#' require a root edge. Clade folds can be unequal in size. Multifurcating
-#' trees can defeat this greedy partition even when a partition exists. None
-#' of the modes are
+#' require a root edge. None of the modes are
 #' stratified by outcome class. The next fold is used for validation, and the
 #' rest for training. Grouped folds require at least two training observations
 #' and two training species for each trait.
@@ -59,11 +63,17 @@
 #'       folds (if available). \code{n} counts the test cells with a finite
 #'       interval whose lower bound does not exceed its upper bound; only
 #'       these enter \code{coverage}.}
+#'     \item{coverage_summary}{Data.frame with one row per trait. In
+#'       \code{mean} and \code{sd} every fold counts equally. In
+#'       \code{weighted} every test value counts equally, and \code{n} is
+#'       their number.}
 #'     \item{k}{Number of folds.}
 #'     \item{n_reps}{Number of replicates.}
 #'     \item{holdout}{The chosen holdout mode.}
 #'     \item{fold_assignments}{For grouped modes, a data frame identifying the
-#'       held-out species for each fold and replicate; NULL for cell mode.}
+#'       held-out species for each fold and replicate; NULL for cell mode.
+#'       In clade mode, species with the same number in \code{clade} (within
+#'       one replicate) were hidden as one clade.}
 #'   }
 #' @examples
 #' \donttest{
@@ -135,9 +145,12 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
     if (holdout != "cell") {
       species_folds <- attr(folds, "species_folds")
       for (i in seq_len(k)) {
-        spp <- data$species_names[sort(species_folds[[i]])]
-        all_assignments[[length(all_assignments) + 1L]] <- data.frame(
-          rep = rep_i, fold = i, species = spp, stringsAsFactors = FALSE)
+        members <- sort(species_folds[[i]])
+        assigned <- data.frame(rep = rep_i, fold = i,
+                               species = data$species_names[members],
+                               stringsAsFactors = FALSE)
+        if (holdout == "clade") assigned$clade <- attr(folds, "clade_of")[members]
+        all_assignments[[length(all_assignments) + 1L]] <- assigned
       }
     }
 
@@ -237,6 +250,7 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
       results            = results,
       summary            = summary_df,
       conformal_coverage = conformal_coverage,
+      coverage_summary   = .cv_coverage_summary(conformal_coverage),
       k                  = k,
       n_reps             = length(seeds),
       holdout            = holdout,
@@ -444,6 +458,39 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
 }
 
 
+# One row per trait: every fold counts equally in `mean` and `sd`, and every
+# test value counts equally in `weighted`.
+.cv_coverage_summary <- function(coverage) {
+  if (is.null(coverage) || !nrow(coverage)) return(NULL)
+  out <- do.call(rbind, lapply(unique(coverage$trait), function(tr) {
+    d <- coverage[coverage$trait == tr, , drop = FALSE]
+    data.frame(trait = tr, type = d$type[1L], mean = mean(d$coverage),
+               sd = stats::sd(d$coverage),
+               weighted = sum(d$coverage * d$n) / sum(d$n), n = sum(d$n),
+               stringsAsFactors = FALSE)
+  }))
+  rownames(out) <- NULL
+  out
+}
+
+# Species per fold, one line per replicate (at most three lines).
+.cv_print_fold_sizes <- function(x) {
+  a <- x$fold_assignments
+  if (is.null(a)) return(invisible())
+  sizes <- table(factor(a$rep), factor(a$fold, levels = seq_len(x$k)))
+  for (i in seq_len(min(3L, nrow(sizes)))) {
+    clades <- if (!is.null(a$clade)) {
+      here <- a[a$rep == as.integer(rownames(sizes)[i]), ]
+      sprintf(" (%d clades, the largest with %d species)",
+              length(unique(here$clade)), max(table(here$clade)))
+    } else ""
+    cat(if (nrow(sizes) > 1L) sprintf("Species per fold, replicate %d: ", i) else "Species per fold: ",
+        paste(sizes[i, ], collapse = ", "), clades, "\n", sep = "")
+  }
+  if (nrow(sizes) > 3L) cat("Other replicates: see $fold_assignments\n")
+  invisible()
+}
+
 # ---- Print and summary methods -----------------------------------------------
 
 #' Print a cross-validation summary.
@@ -456,17 +503,20 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
 #' @rdname cross_validate
 #' @section Printing:
 #' \code{print.pigauto_cv()} reports \code{k} folds and the replicate count,
+#' the number of species per fold (species and clade modes),
 #' followed by each trait's metric means and SDs. Displayed \code{n} is the
 #' number of represented fold-by-replicate metric rows, not just the fold
 #' count. This count includes rows with missing metric values; means and
 #' SDs omit those values. When available, a separate conformal block shows
-#' mean coverage and its SD against a nominal 95% target; the target is
+#' mean coverage and its SD over folds against a nominal 95% target, and
+#' the coverage when every test value counts equally; the target is
 #' not a guarantee. Empty summaries print \dQuote{No results.} The method
 #' ignores \code{...} and returns \code{x} invisibly.
 #' @export
 print.pigauto_cv <- function(x, ...) {
   cat(sprintf("%d-fold cross-validation (%d replicate%s)\n",
               x$k, x$n_reps, if (x$n_reps > 1L) "s" else ""))
+  .cv_print_fold_sizes(x)
   rule <- paste(rep("\u2500", 50), collapse = "")
   cat(rule, "\n")
 
@@ -496,18 +546,10 @@ print.pigauto_cv <- function(x, ...) {
     } else {
       "\nConformal coverage (95% target):\n"
     })
-    cov_agg <- stats::aggregate(
-      coverage ~ trait + type,
-      data = x$conformal_coverage,
-      FUN = function(v) c(mean = mean(v), sd = stats::sd(v))
-    )
-    cov_flat <- cbind(
-      cov_agg[, c("trait", "type")],
-      as.data.frame(cov_agg$coverage)
-    )
-    for (i in seq_len(nrow(cov_flat))) {
-      cat(sprintf("  %-25s %.3f +/- %.3f\n",
-                  cov_flat$trait[i], cov_flat$mean[i], cov_flat$sd[i]))
+    cov <- x$coverage_summary %||% .cv_coverage_summary(x$conformal_coverage)
+    for (i in seq_len(nrow(cov))) {
+      cat(sprintf("  %-25s %.3f +/- %.3f  (%.3f when all %d values count equally)\n",
+                  cov$trait[i], cov$mean[i], cov$sd[i], cov$weighted[i], cov$n[i]))
     }
   }
 
@@ -601,39 +643,11 @@ make_grouped_cv_folds <- function(data, tree, k, seed, holdout) {
     edge <- tree$edge
     roots <- setdiff(unique(edge[, 1L]), edge[, 2L])
     if (length(roots) != 1L) stop("A rooted tree is required for clade holdouts.", call. = FALSE)
-    children <- split(edge[, 2L], edge[, 1L])
-    descendants <- function(node) {
-      stack <- integer(nrow(edge) + 1L)
-      stack[1L] <- node
-      top <- 1L
-      tips <- integer(n_tip)
-      n_found <- 0L
-      while (top > 0L) {
-        current <- stack[top]
-        top <- top - 1L
-        if (current <= n_tip) {
-          n_found <- n_found + 1L
-          tips[n_found] <- current
-        } else {
-          ch <- children[[as.character(current)]]
-          stack[top + seq_along(ch)] <- ch
-          top <- top + length(ch)
-        }
-      }
-      tips[seq_len(n_found)]
-    }
-    nodes <- roots
-    while (length(nodes) < k) {
-      possible <- which(vapply(nodes, function(node) {
-        ch <- children[[as.character(node)]]
-        length(ch) >= 2L && length(nodes) + length(ch) - 1L <= k
-      }, logical(1)))
-      if (!length(possible)) stop("The greedy clade partition did not find k rooted clades; choose another k or resolve polytomies.", call. = FALSE)
-      sizes <- vapply(nodes[possible], function(node) length(descendants(node)), integer(1))
-      choice <- possible[which.max(sizes)]
-      nodes <- c(nodes[-choice], children[[as.character(nodes[choice])]])
-    }
-    species_folds <- lapply(nodes, descendants)
+    clades <- .cv_clades(edge, roots, n_tip, max_size = .cv_clade_cap(n_tip, k))
+    fold_of <- .cv_balance_clades(lengths(clades), k)
+    species_folds <- lapply(seq_len(k), function(i) unlist(clades[fold_of == i]))
+    clade_of <- integer(n_tip)
+    clade_of[unlist(clades)] <- rep(seq_along(clades), lengths(clades))
   }
   n <- nrow(data$X_scaled)
   p <- ncol(data$X_scaled)
@@ -648,7 +662,68 @@ make_grouped_cv_folds <- function(data, tree, k, seed, holdout) {
     idx
   })
   attr(folds, "species_folds") <- species_folds
+  if (holdout == "clade") attr(folds, "clade_of") <- clade_of
   folds
+}
+
+# Largest clade that is hidden as one piece: half a fold, so that a fold holds
+# several clades and folds can be filled evenly. At least two species, unless
+# a fold itself has room for only one.
+.cv_clade_cap <- function(n_tip, k) {
+  min(n_tip %/% k, max(2L, n_tip %/% (2L * k)))
+}
+
+# Cut the tree into the largest complete clades of at most `max_size` species.
+# Returns a list of tip numbers, one element per clade. A species that branches
+# off alone between larger clades is a clade of its own.
+.cv_clades <- function(edge, root, n_tip, max_size) {
+  children <- split(edge[, 2L], factor(edge[, 1L], levels = seq_len(max(edge))))
+  # Parents before children, without recursion (trees can be very deep).
+  order <- integer(max(edge))
+  order[1L] <- root
+  filled <- 1L
+  at <- 1L
+  while (at <= filled) {
+    ch <- children[[order[at]]]
+    if (length(ch)) {
+      order[filled + seq_along(ch)] <- ch
+      filled <- filled + length(ch)
+    }
+    at <- at + 1L
+  }
+  order <- order[seq_len(filled)]
+  parent <- integer(max(edge))
+  parent[edge[, 2L]] <- edge[, 1L]
+  size <- as.integer(seq_len(max(edge)) <= n_tip)
+  for (node in rev(order)) {
+    if (parent[node] > 0L) size[parent[node]] <- size[parent[node]] + size[node]
+  }
+  top <- integer(max(edge))
+  for (node in order) {
+    above <- if (parent[node] > 0L) top[parent[node]] else 0L
+    top[node] <- if (above > 0L) above else if (size[node] <= max_size) node else 0L
+  }
+  unname(split(seq_len(n_tip), top[seq_len(n_tip)]))
+}
+
+# Put clades into k folds of similar size, larger clades first. Each clade goes
+# to a random fold that still has room, or to the smallest fold when none has.
+# Seeds therefore give different folds.
+.cv_balance_clades <- function(sizes, k) {
+  room <- ceiling(sum(sizes) / k)
+  load <- integer(k)
+  fold <- integer(length(sizes))
+  todo <- order(-sizes, stats::runif(length(sizes)))
+  for (i in seq_along(todo)) {
+    empty <- which(load == 0L)
+    fits <- which(load + sizes[todo[i]] <= room)
+    pick <- if (length(todo) - i + 1L <= length(empty)) empty else
+      if (length(fits)) fits else which(load == min(load))
+    f <- pick[sample.int(length(pick), 1L)]
+    fold[todo[i]] <- f
+    load[f] <- load[f] + sizes[todo[i]]
+  }
+  fold
 }
 
 # Holdout rows are hidden when estimating trait-specific transformations.

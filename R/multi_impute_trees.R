@@ -468,7 +468,8 @@ run_per_tree <- function(traits, trees, m_per_tree,
     # pass is a deterministic point prediction conditional on the fitted
     # state; multiple passes add baseline perturbations, with GNN dropout
     # contributing further variation when the GNN is enabled.
-    res <- impute(
+    # Every tree sees the same traits, so say only once what is not logged.
+    res <- withCallingHandlers(impute(
       traits        = traits,
       tree          = trees[[t]],
       species_col   = species_col,
@@ -483,7 +484,11 @@ run_per_tree <- function(traits, trees, m_per_tree,
       seed          = t_seed,
       gnn           = gnn,
       ...
-    )
+    ), message = function(m) {
+      if (t > 1L && grepl("is not log-transformed because", conditionMessage(m), fixed = TRUE)) {
+        invokeRestart("muffleMessage")
+      }
+    })
 
     pred <- res$prediction
 

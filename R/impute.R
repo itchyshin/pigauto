@@ -59,7 +59,9 @@
 #'   (no multi_proportion groups).
 #' @param log_transform logical. Log-transform every continuous trait whose
 #'   observed values are all positive
-#'   (default \code{TRUE}), then back-transform the imputations. Set it to
+#'   (default \code{TRUE}), then back-transform the imputations. If only a few
+#'   zero or negative values (one, or up to 5\%) prevent this, a message names
+#'   their species. Set it to
 #'   \code{FALSE} when traits are already on a log scale (for example log body
 #'   mass): otherwise they are logged a second time and imputed on a
 #'   log(log) scale, which can bias analyses done on the log scale. With a
@@ -648,7 +650,8 @@ impute <- function(traits, tree, species_col = NULL,
     stop("All matched target cells are observed; fitting is not needed. Use ",
          "`cross_validate()` to assess predictive performance.", call. = FALSE)
   }
-  prep_messages <- check$messages[check$messages$code == "preprocess_message", , drop = FALSE]
+  prep_messages <- check$messages[check$messages$code %in%
+                                    c("preprocess_message", "log_blocked_by_few_values"), , drop = FALSE]
   for (i in seq_len(nrow(prep_messages))) message(prep_messages$text[[i]])
   pd <- preflight$prepared
 
@@ -1072,7 +1075,9 @@ build_completed <- function(original, imputed, species_col = NULL,
 #' Completed values are stored in \code{result$completed}. Some targeted
 #' cells can remain \code{NA} when a prediction is unavailable.
 #' When some filled continuous values are far from any measured relative, one
-#' extra line says how many (trees of up to 2,000 species); see \code{\link{far_from_relatives}}.
+#' note says how many; see \code{\link{far_from_relatives}}. For trees of more than
+#' 2,000 species the note says that this was not checked. Where it applies, the note
+#' also mentions \code{interval_method = "se"}.
 #' The method ignores \code{...} and returns \code{x} invisibly.
 #' @export
 print.pigauto_result <- function(x, ...) {
@@ -1115,15 +1120,21 @@ print.pigauto_result <- function(x, ...) {
     cat("  Uncertainty: ", x$prediction$se_note, "\n", sep = "")
   }
 
-  # The distances need an n-by-n matrix, so large trees skip this line.
-  far <- if (length(x$tree$tip.label) <= 2000L) {
-    tryCatch(far_from_relatives(x), error = function(e) NULL)
-  }
+  # The distances need an n-by-n matrix, so large trees get a pointer instead.
+  small_tree <- length(x$tree$tip.label) <= 2000L
+  far <- if (small_tree) tryCatch(far_from_relatives(x), error = function(e) NULL)
+  se_traits <- .could_use_se_intervals(x)
   if (any(far$far, na.rm = TRUE)) {
     cat(sprintf(paste0("  Far from relatives: %d of %d filled continuous values\n",
                        "    If related species are very similar, these intervals can be too narrow.\n",
                        "    Other values are not shown to be safe. See far_from_relatives().\n"),
                 sum(far$far, na.rm = TRUE), nrow(far)))
+    if (any(far$trait[which(far$far)] %in% se_traits)) cat(.se_interval_hint)
+  } else if (!small_tree && length(se_traits)) {
+    cat("  Far from relatives: not checked, because the tree has more than 2,000 species.\n",
+        "    If whole groups of relatives are missing, these intervals can be too narrow.\n",
+        "    far_from_relatives() lists the values, but needs much memory for large trees.\n",
+        .se_interval_hint, sep = "")
   }
 
   # Evaluation metrics (held-out test set)
@@ -1168,4 +1179,21 @@ print.pigauto_result <- function(x, ...) {
   cat("\n  Access the completed data.frame with  result$completed\n")
   cat("  Note:", roles$text[roles$role == "inference"], "\n")
   invisible(x)
+}
+
+.se_interval_hint <- paste0(
+  "    When whole groups are missing, impute(..., interval_method = \"se\") held more of the\n",
+  "    true values in our tests, but still not always 95%.\n")
+
+# Continuous traits with filled values and default intervals, in a fit for
+# which interval_method = "se" was available (see fit_pigauto()).
+.could_use_se_intervals <- function(x) {
+  if (!isFALSE(x$fit$model_config$gnn) || isTRUE(x$data$multi_obs) ||
+      !is.null(x$data$covariates) || is.null(x$imputed_mask)) return(character())
+  type <- vapply(x$data$trait_map, function(tm) tm$type, character(1))
+  names(type) <- vapply(x$data$trait_map, function(tm) tm$name, character(1))
+  filled <- colnames(x$imputed_mask)[colSums(x$imputed_mask) > 0]
+  used <- x$prediction$interval_method
+  intersect(intersect(names(type)[type == "continuous"], filled),
+            names(used)[used %in% "conformal"])
 }

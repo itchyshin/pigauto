@@ -60,11 +60,17 @@ each trait + metric.}
 folds (if available). \code{n} counts the test cells with a finite
 interval whose lower bound does not exceed its upper bound; only
 these enter \code{coverage}.}
+\item{coverage_summary}{Data.frame with one row per trait. In
+\code{mean} and \code{sd} every fold counts equally. In
+\code{weighted} every test value counts equally, and \code{n} is
+their number.}
 \item{k}{Number of folds.}
 \item{n_reps}{Number of replicates.}
 \item{holdout}{The chosen holdout mode.}
 \item{fold_assignments}{For grouped modes, a data frame identifying the
-held-out species for each fold and replicate; NULL for cell mode.}
+held-out species for each fold and replicate; NULL for cell mode.
+In clade mode, species with the same number in \code{clade} (within
+one replicate) were hidden as one clade.}
 }
 
 Invisibly returns the summary data frame stored in
@@ -84,13 +90,17 @@ Additional arguments are ignored by this print method.
 \code{k_eigen = 8L} for that graph when \code{k_eigen} is omitted. An
 explicit \code{k_eigen} is used for the shared graph and forwarded to
 \code{fit_pigauto()}. Cell folds divide observed cells within each trait.
-Species folds assign entire species at random; clade folds partition the
-rooted tree into k disjoint rooted subtrees by repeatedly splitting the
-largest eligible subtree. A rooted \code{ape::phylo} representation is
+Species folds assign entire species at random. Clade folds first cut the
+rooted tree into many complete clades, each with at most half as many species
+as a fold (\eqn{n / 2k}, but at least two when a fold has room for two). The clades are
+then put into k folds of similar size, partly at random, so other seeds give
+other folds. Each clade is always hidden as a whole. A species that branches
+off alone between larger clades counts as a clade of one. Clades in different folds can be
+neighbours on the tree, so a hidden clade can have measured close relatives. If your own gaps
+are larger clades than these, a test with a smaller \code{k} hides larger ones.
+A rooted \code{ape::phylo} representation is
 required, as determined by \code{ape::is.rooted()}; a root polytomy may
-require a root edge. Clade folds can be unequal in size. Multifurcating
-trees can defeat this greedy partition even when a partition exists. None
-of the modes are
+require a root edge. None of the modes are
 stratified by outcome class. The next fold is used for validation, and the
 rest for training. Grouped folds require at least two training observations
 and two training species for each trait.
@@ -113,11 +123,13 @@ validation cells, so nominal conformal coverage is not guaranteed.
 \section{Printing}{
 
 \code{print.pigauto_cv()} reports \code{k} folds and the replicate count,
+the number of species per fold (species and clade modes),
 followed by each trait's metric means and SDs. Displayed \code{n} is the
 number of represented fold-by-replicate metric rows, not just the fold
 count. This count includes rows with missing metric values; means and
 SDs omit those values. When available, a separate conformal block shows
-mean coverage and its SD against a nominal 95\% target; the target is
+mean coverage and its SD over folds against a nominal 95\% target, and
+the coverage when every test value counts equally; the target is
 not a guarantee. Empty summaries print \dQuote{No results.} The method
 ignores \code{...} and returns \code{x} invisibly.
 }

@@ -1,0 +1,172 @@
+# Findings of the bird data check in issue 387.
+
+birds387 <- function() {
+  e <- new.env()
+  utils::data("avonet300", "tree300", package = "pigauto", envir = e)
+  v <- c("Mass", "Wing.Length")
+  x <- e$avonet300[match(e$tree300$tip.label, e$avonet300$Species_Key), v]
+  rownames(x) <- e$tree300$tip.label
+  list(x = x, tree = e$tree300)
+}
+
+# ---- 1. whole missing clades -------------------------------------------------
+
+test_that("print points to interval_method = 'se' only where it can be used", {
+  b <- birds387()
+  # hide the whole clade that is furthest from all other species
+  clades <- pigauto:::.cv_clades(b$tree$edge, 301L, 300L, 30L)
+  D <- ape::cophenetic.phylo(b$tree)
+  gap <- vapply(clades, function(i) if (length(i) < 3L) 0 else min(D[i, -i]), 0)
+  gone <- b$tree$tip.label[clades[[which.max(gap)]]]
+  b$x[gone, ] <- NA
+  res <- suppressWarnings(impute(b$x, b$tree, seed = 1, verbose = FALSE))
+  out <- capture.output(print(res))
+  expect_true(any(grepl("Far from relatives: [0-9]+ of", out)))
+  expect_equal(sum(grepl('interval_method = "se"', out, fixed = TRUE)), 1L)
+
+  se <- suppressWarnings(impute(b$x, b$tree, seed = 1, verbose = FALSE, interval_method = "se"))
+  out <- capture.output(print(se))
+  expect_true(any(grepl("Far from relatives", out)))
+  expect_false(any(grepl('interval_method = "se"', out, fixed = TRUE)))
+
+  # not available with the network, covariates or repeated rows
+  for (change in list(function(r) { r$fit$model_config$gnn <- TRUE; r },
+                      function(r) { r$data$covariates <- matrix(0, 300, 1); r },
+                      function(r) { r$data$multi_obs <- TRUE; r })) {
+    expect_length(pigauto:::.could_use_se_intervals(change(res)), 0L)
+  }
+  expect_setequal(pigauto:::.could_use_se_intervals(res), c("Mass", "Wing.Length"))
+})
+
+test_that("a large tree gets a short note, without the distance matrix", {
+  b <- birds387()
+  b$x$Mass[1:20] <- NA
+  res <- suppressWarnings(impute(b$x, b$tree, seed = 1, verbose = FALSE))
+  res$tree <- ape::stree(2001, type = "star")
+  local_mocked_bindings(far_from_relatives = function(...) stop("not for large trees"))
+  out <- capture.output(print(res))
+  expect_true(any(grepl("not checked, because the tree has more than 2,000 species", out)))
+  expect_equal(sum(grepl('interval_method = "se"', out, fixed = TRUE)), 1L)
+  # nothing to say when no continuous value was filled
+  res$imputed_mask[] <- FALSE
+  expect_false(any(grepl("Far from relatives", capture.output(print(res)))))
+})
+
+# ---- 2. a few zeros block the log transformation -------------------------------
+
+test_that("one zero that blocks the log transformation is reported, with its species", {
+  b <- birds387()
+  b$x$Mass[1:20] <- NA
+  expect_no_message(suppressWarnings(impute(b$x, b$tree, seed = 1, verbose = FALSE)),
+                    message = "not log-transformed")
+  b$x$Mass[21] <- 0
+  sp <- rownames(b$x)[21]
+  chk <- check_pigauto(b$x, b$tree)
+  note <- chk$messages[chk$messages$code == "log_blocked_by_few_values", ]
+  expect_equal(nrow(note), 1L)
+  expect_identical(note$field, "Mass")
+  expect_match(note$text, "1 of its 280 measured values is zero or negative", fixed = TRUE)
+  expect_match(note$text, sp, fixed = TRUE)
+  expect_identical(chk$status, "ready")
+  expect_true(any(grepl("Mass' is not log-transformed", capture.output(print(chk)))))
+  expect_message(suppressWarnings(impute(b$x, b$tree, seed = 1, verbose = FALSE)),
+                 "'Mass' is not log-transformed")
+  expect_no_message(suppressWarnings(impute(b$x, b$tree, seed = 1, verbose = FALSE,
+                                            log_transform = FALSE)),
+                    message = "not log-transformed")
+})
+
+test_that("the log note is only for a few values", {
+  note <- pigauto:::.log_blocked_note
+  sp <- paste0("s", 1:100)
+  expect_null(note("x", 1:100, sp))
+  expect_match(note("x", c(rep(-1, 5), 1:95), sp), "5 of its 100 .* are zero or negative \\(s1, s2, s3, s4, s5\\)")
+  expect_null(note("x", c(rep(-1, 6), 1:94), sp))
+  expect_match(note("x", c(0, 1, 2, NA), sp[1:4]), "1 of its 3")
+  expect_null(note("x", c(0, 1), sp[1:2]))
+  expect_null(note("x", rep(NA_real_, 3), sp[1:3]))
+})
+
+test_that("the log note works with species_col and appears once over several trees", {
+  b <- birds387()
+  d <- data.frame(species = rownames(b$x), b$x, row.names = NULL)
+  d$Mass[1:20] <- NA
+  d$Mass[21] <- 0
+  chk <- check_pigauto(d, b$tree, species_col = "species")
+  expect_match(chk$messages$text[chk$messages$code == "log_blocked_by_few_values"],
+               d$species[21], fixed = TRUE)
+  trees <- structure(list(b$tree, b$tree), class = "multiPhylo")
+  said <- 0L
+  withCallingHandlers(
+    suppressWarnings(multi_impute_trees(d, trees, species_col = "species", m_per_tree = 1,
+                                        draws_method = "conformal", seed = 1, gnn = FALSE,
+                                        verbose = FALSE)),
+    message = function(m) {
+      said <<- said + grepl("is not log-transformed", conditionMessage(m))
+      invokeRestart("muffleMessage")
+    })
+  expect_equal(said, 1L)
+})
+
+# ---- 3. clade folds -----------------------------------------------------------
+
+test_that("clade folds have similar sizes, hold complete clades and change with the seed", {
+  b <- birds387()
+  pd <- preprocess_traits(b$x, b$tree)
+  for (k in c(3L, 5L, 10L)) {
+    folds <- pigauto:::make_grouped_cv_folds(pd, b$tree, k, 1L, "clade")
+    sp <- attr(folds, "species_folds")
+    clade <- attr(folds, "clade_of")
+    expect_setequal(unlist(sp), 1:300)
+    expect_lte(diff(range(lengths(sp))), 300 / k / 5)
+    expect_lte(max(table(clade)), 300 / (2 * k))
+    fold <- integer(300)
+    fold[unlist(sp)] <- rep(seq_len(k), lengths(sp))
+    for (tips in split(1:300, clade)) {
+      expect_length(unique(fold[tips]), 1L)
+      if (length(tips) > 1L) {
+        node <- ape::getMRCA(b$tree, tips)
+        expect_setequal(ape::extract.clade(b$tree, node)$tip.label, b$tree$tip.label[tips])
+      }
+    }
+    expect_identical(folds, pigauto:::make_grouped_cv_folds(pd, b$tree, k, 1L, "clade"))
+    expect_false(identical(sp, attr(pigauto:::make_grouped_cv_folds(pd, b$tree, k, 2L, "clade"),
+                                    "species_folds")))
+  }
+})
+
+test_that("clades fill every fold, also when there are few of them", {
+  set.seed(1)
+  for (i in 1:50) {
+    k <- sample(3:6, 1)
+    sizes <- sample(1:20, sample(k:(k + 6), 1), replace = TRUE)
+    expect_setequal(pigauto:::.cv_balance_clades(sizes, k), seq_len(k))
+  }
+})
+
+test_that("coverage is also given with every value counting equally", {
+  cov <- data.frame(fold = 1:2, rep = 1, trait = "x", type = "continuous",
+                    coverage = c(0.5, 1), n = c(10, 90))
+  s <- pigauto:::.cv_coverage_summary(cov)
+  expect_equal(s$mean, 0.75)
+  expect_equal(s$weighted, 0.95)
+  expect_equal(s$n, 100)
+  expect_null(pigauto:::.cv_coverage_summary(NULL))
+})
+
+test_that("cross_validate(holdout = 'clade') prints fold sizes and weighted coverage", {
+  b <- birds387()
+  pd <- preprocess_traits(b$x, b$tree)
+  cv <- suppressWarnings(cross_validate(pd, b$tree, k = 3L, seeds = 1:2, holdout = "clade",
+                                        gnn = FALSE, verbose = FALSE))
+  out <- capture.output(print(cv))
+  expect_equal(sum(grepl("^Species per fold, replicate [12]: [0-9]+, [0-9]+, [0-9]+ \\([0-9]+ clades", out)), 2L)
+  expect_equal(sum(grepl("when all [0-9]+ values count equally", out)), 2L)
+  expect_named(cv$coverage_summary, c("trait", "type", "mean", "sd", "weighted", "n"))
+  mass <- cv$conformal_coverage[cv$conformal_coverage$trait == "Mass", ]
+  expect_equal(cv$coverage_summary$weighted[cv$coverage_summary$trait == "Mass"],
+               sum(mass$coverage * mass$n) / sum(mass$n))
+  # scattered cells have no species folds to print
+  cell <- suppressWarnings(cross_validate(pd, b$tree, k = 3L, seeds = 1, gnn = FALSE, verbose = FALSE))
+  expect_false(any(grepl("Species per fold", capture.output(print(cell)))))
+})
