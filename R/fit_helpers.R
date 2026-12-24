@@ -1298,6 +1298,10 @@ pigauto_refine_forward <- function(
   measured <- !is.na(data$X_scaled)
   measured[splits$test_idx] <- FALSE
   fold <- .column_folds(measured, trait_map, folds)
+  route <- if (!is.null(data$trait_map)) baseline$predict_method_by_trait
+  if (!is.null(attr(route, "two_part_start"))) {
+    attr(route, "two_part_start")$keep <- TRUE
+  }
   for (k in seq_len(folds)) {
     out <- which(fold == k)
     if (!length(out)) next
@@ -1306,7 +1310,7 @@ pigauto_refine_forward <- function(
       splits = utils::modifyList(as.list(splits),
                                  list(val_idx = integer(0),
                                       test_idx = c(splits$test_idx, out))),
-      predict_route = if (!is.null(data$trait_map)) baseline$predict_method_by_trait,
+      predict_route = route,
       seed = seed, ...)))
     mu[out] <- fold_fit$mu[rows, , drop = FALSE][out]
   }

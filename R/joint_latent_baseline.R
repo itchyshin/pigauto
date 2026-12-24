@@ -120,16 +120,22 @@
   # Covariances of an earlier fit of the same columns (the fit with held-out
   # cells hidden) as start values.
   if (!is.null(start) && !identical(colnames(start$Sigma_phy), colnames(L))) start <- NULL
+  # `start$keep` (out-of-fold means): with threshold traits a new search takes
+  # most of the time of a call, so the covariances are used as they are.
+  # They were fitted with the fold, which makes its errors a little small
+  # (coverage 0 to 1 point lower). Measured traits alone are fitted anew.
+  keep <- isTRUE(start$keep) && !all(vapply(cuts, is.null, TRUE))
+  iter_max <- if (keep) 0L else 500L
   # The class columns of one unordered trait are tied to each other by
   # construction, so their pairs stay out of the prior of the correlations.
   grp <- rep(NA_integer_, length(kind))
   for (i in which(kind == "class")) grp[i] <- owner[[i]]$latent_cols[1L]
   fit <- tryCatch(
     if (multi) {
-      .joint_pmm_tree(L, tree, cuts = cuts, start = start, obs_noise = noise,
+      .joint_pmm_tree(L, tree, cuts = cuts, start = start, iter_max = iter_max, obs_noise = noise,
                       counts = counts, within = within, design = design,
                       prior_group = grp)
-    } else .joint_pmm_tree(L, tree, cuts = cuts, start = start, design = design,
+    } else .joint_pmm_tree(L, tree, cuts = cuts, start = start, iter_max = iter_max, design = design,
                            prior_group = grp),
     error = function(e) NULL)
   if (is.null(fit)) return(NULL)

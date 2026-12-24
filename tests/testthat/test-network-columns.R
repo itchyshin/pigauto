@@ -93,6 +93,29 @@ test_that("no choice inside an out-of-fold baseline reads the hidden value", {
   expect_lt(max(moved), 1e-8)
 })
 
+test_that("fold fits of the joint model keep the covariances with threshold traits only", {
+  withr::local_options(pigauto.joint_model = "two_part")
+  d <- curve_data(60L)
+  d$df$g <- factor(ifelse(d$df[[1]] > 0, "a", "b"))
+  used <- integer(0)
+  real <- .joint_pmm_tree
+  local_mocked_bindings(.joint_pmm_tree = function(..., iter_max = 500L) {
+    used <<- c(used, iter_max)
+    real(..., iter_max = iter_max)
+  })
+  searches <- function(df) {
+    pd <- suppressMessages(preprocess_traits(df, d$tree, log_transform = FALSE))
+    spl <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)
+    base <- fit_baseline(pd, d$tree, splits = spl)
+    used <<- integer(0)
+    mu <- .crossfit_baseline_mu(pd, d$tree, base, spl, seed = 1)
+    expect_true(all(is.finite(mu)))
+    used
+  }
+  expect_equal(searches(d$df), rep(0L, 5))
+  expect_equal(searches(d$df[1:2]), rep(500L, 5))
+})
+
 test_that("the cell being predicted is hidden and a closed gate gives the baseline", {
   skip_if_no_libtorch()
   withr::local_options(pigauto.device = "cpu")
