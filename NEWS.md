@@ -9,6 +9,9 @@
   several draws these can differ from the averaged latent values, so accuracy and Brier score
   may change.
 
+- `read_tree()` now reads NEXUS files with the NEXUS reader. Before, some NEXUS files were read
+  as Newick and returned the wrong number of trees without an error.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be

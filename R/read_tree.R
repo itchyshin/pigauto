@@ -1,8 +1,8 @@
 #' Read a phylogenetic tree from a file
 #'
-#' Reads a Newick or NEXUS tree file using \pkg{ape}. Tries
-#' \code{ape::read.tree} first; falls back to \code{ape::read.nexus} if that
-#' fails.
+#' Reads a Newick or NEXUS tree file using \pkg{ape}. Files with a
+#' \code{#NEXUS} header use \code{ape::read.nexus}. Other files are tried
+#' as Newick first, with NEXUS as a fallback.
 #'
 #' For bird phylogenies, BirdTree provides a species-subset download tool for
 #' up to 2,500 species and full-tree distributions for larger sets. Download
@@ -50,7 +50,10 @@ read_tree <- function(path) {
   if (!file.exists(path)) {
     stop("Tree file not found: ", path)
   }
-  tree <- tryCatch(
+  header <- readLines(path, n = 1L, warn = FALSE)
+  is_nexus <- isTRUE(grepl("^[[:space:]]*#NEXUS([[:space:]]|$)",
+                          header, ignore.case = TRUE))
+  tree <- if (is_nexus) NULL else tryCatch(
     ape::read.tree(path),
     error = function(e) NULL
   )
