@@ -17,9 +17,8 @@ that, but your own measurements can. We hide values we know, let pigauto predict
 them, and compare the two. The comparison tells you how large the errors are, how
 often the intervals catch the truth, and whether to use the filled values at all.
 
-*For anyone who has [filled a first gap](getting-started.html). You need the
-development build (0.12.0.9000 or later;
-[how to install it](getting-started.html#install-from-github)) and the `knitr` package for the
+*For anyone who has [filled a first gap](getting-started.html). You need version 0.13.0 or later
+([how to install it](getting-started.html#install-from-github)) and the `knitr` package for the
 tables. The code on this page runs in about a minute, and the neural network stays off.*
 
 Three words keep the same meaning throughout. A **measured** value is in your
@@ -44,6 +43,10 @@ weak tree signal, the default fills were on average 0.09 standard deviations too
 species and 0.30 with 100. With `impute(..., predict_method = "exact")` the shift was 0.03
 and 0.08. The default compares two methods on
 hidden values, and those come from species that were measured, so it cannot see this shift.
+The exact method is not always better. When the tree signal of your traits is very different, or
+the relation between them is curved, it had up to 12% more error than the default in our
+simulations, so compare both on hidden values. With a curved relation, the fills from both
+methods stayed 0.2 to 0.6 standard deviations too low.
 The neural network can bring the shift back: in 40 other simulated data sets, fills from
 `"exact"` were 0.03 too low without it (the default) and 0.17 too low with `gnn = TRUE`.
 

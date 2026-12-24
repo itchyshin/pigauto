@@ -45,13 +45,15 @@ allocations. When \code{NULL} (default), both matrices are computed
 here.}
 
 \item{multi_obs_aggregation}{character. How to aggregate multiple
-observations per species before a joint baseline. \code{"hard"}
-(default) thresholds binary proportions at 0.5 and uses the most
-frequent categorical class; classes that tie within a species share
-the evidence equally. \code{"soft"} preserves species-level
-proportions and combines truncated-Gaussian liability expectations,
-so intermediate class frequencies retain fractional evidence. Only
-relevant to multi-observation binary/categorical joint baselines.}
+observations per species before a joint baseline of binary,
+categorical and zero-inflated traits. With \code{"hard"} (default), the
+share of each class among the rows of a species is used to predict
+other species. For the species' own missing rows, that share is pulled
+towards the overall share, by an amount learned from how often rows of
+one species agree. If no species has two measured rows, this cannot be
+learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
+probabilities between about 0.21 and 0.79. The name \code{"hard"} comes
+from versions before 0.13.0, which used only the most frequent class.}
 
 \item{lambda_mode}{character. Pagel-lambda mode for the CONTINUOUS-FAMILY
 baseline (continuous, count, proportion, zi_count magnitude columns;

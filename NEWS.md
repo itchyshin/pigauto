@@ -1,4 +1,4 @@
-# pigauto 0.12.0.9000
+# pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be
   shifted to one side, most of all when related species are not alike. pigauto took the average
@@ -15,23 +15,33 @@
   [Match species names before imputation](https://itchyshin.github.io/pigauto/articles/species-names.html),
   shows how to pair table and tree names with prepR4pcm, which pigauto does not require.
 
-- With several rows per species, a species whose rows were split evenly between classes got the
-  class that was listed second (two-class traits) or first (more classes), so the order of the
-  factor levels could change the filled values. Tied classes now share the evidence equally. In
-  40 simulated data sets this raised the accuracy from 77.7% to 80.7% for a two-class trait and
-  from 73.5% to 76.1% for a three-class trait. Species without a tie do not change (#379).
+- Probabilities of two-class and categorical traits, and the probability that a zero-inflated
+  count is not zero, are no longer held between about 0.21 and 0.79. A trait that 4% of the
+  species have, without a link to the tree, got an average probability of 24% when the table also
+  had a numeric trait. It now gets 4%. A zero-inflated count in a group where every measured count
+  is zero was filled with 8 in one example, and is now filled with 0. In 6,600 simulated data sets
+  with one row per species the error of the probabilities (Brier score) fell from 0.214 to 0.184,
+  and the filled class was as often right as before. Two kinds of trait without a link to the tree
+  became slightly worse: two-class traits with equal classes, and counts with 30% zeros (about 3%
+  more error on the log scale). `options(pigauto.binary_decode = "probit")` brings back the
+  earlier rule (#379).
 
-- With one row per species, probabilities of two-class and categorical traits, and the
-  probability that a zero-inflated count is not zero, are no longer held between about 0.21 and
-  0.79. A trait that 5% of the species have, without a link to the tree, got an average
-  probability of 25% when the table also had a numeric trait. It now gets about 5%. A
-  zero-inflated count in a group where every measured count is zero was filled with 8 in one
-  example, and is now filled with 0. In 6,600 simulated data sets the error of the probabilities
-  (Brier score) fell from 0.214 to 0.184, and the filled class was as often right as before. Two
-  kinds of trait without a link to the tree became slightly worse: two-class traits with equal
-  classes, and counts with 30% zeros (about 3% more error on the log scale). Tables with several
-  rows per species keep the earlier rule, because there the new one made probabilities too
-  extreme. `options(pigauto.binary_decode = "probit")` brings back the earlier rule (#379).
+- With several rows per species, pigauto now uses the share of each class among the rows of a
+  species, and no longer only the most frequent class. How sure it is about the missing rows of a
+  measured species depends on how often rows of one species agree in your table. When rows were
+  split evenly, the order of the factor levels used to decide the class. It no longer does. In 7,680
+  simulated data sets the probabilities became more accurate for every type of trait we tried, and
+  no setting became clearly worse. If no species has two measured rows, pigauto cannot learn how
+  much rows agree. The probabilities were then a little worse when rows of one species almost always
+  agreed, and better otherwise. The option above also brings back the earlier rule here (#379).
+
+- A table whose only trait is a two-class, categorical or zero-inflated one did not use the
+  measured rows of a species to fill its other rows. It does now: in 3,840 simulated data sets
+  the filled class of a two-class trait was right in 78% of these rows, before in 59%. For counts with many
+  zeros that do not follow the tree, fills for unmeasured species had 3% more error on the log
+  scale and 2% less on the count scale. In tables with one discrete trait,
+  species very far from every measured species got a probability of 1% or equal probabilities.
+  They now get the overall share (#379).
 
 - A trait that is constant among the measured species no longer changes the filled values of
   the other numeric traits. pigauto estimates one strength of the tree signal for all traits

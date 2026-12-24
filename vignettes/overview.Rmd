@@ -303,22 +303,22 @@ Type `packageVersion("pigauto")` to see what you have.
 | Version | What it has |
 |:--|:--|
 | 0.11.1, on CRAN | Enough for Getting started |
-| 0.12.0, GitHub release | Also accuracy checks on whole species or groups, a `seed` that leaves your other random numbers alone, and `NA` in place of a misleading standard error for repeated rows |
-| 0.12.0.9000, development version | Also yes/no traits stored as 0/1, partly measured compositions (parts that sum to 1), `trait_signal()`, `calibrate_probabilities`, and a correction for several trees |
-| 0.11.2.9001, preview build | Sparse Joint, a separate and experimental method for very large trees, without the additions of the development version. [Install a preview build](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#which-build-do-you-need) |
+| 0.12.0, older GitHub release | Also accuracy checks on whole species or groups, a `seed` that leaves your other random numbers alone, and `NA` in place of a misleading standard error for repeated rows |
+| 0.13.0, latest GitHub release | Also yes/no traits stored as 0/1, partly measured compositions (parts that sum to 1), `trait_signal()`, `calibrate_probabilities`, and a correction for several trees |
+| 0.11.2.9001, preview build | Sparse Joint, a separate and experimental method for very large trees, without the additions of version 0.13.0. [Install a preview build](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#which-build-do-you-need) |
 
 Run one of these lines. The last two need the `pak` package (`install.packages("pak")`, once).
 
 ```r
 install.packages("pigauto")            # CRAN
-pak::pak("itchyshin/pigauto@v0.12.0")  # GitHub release
+pak::pak("itchyshin/pigauto@v0.13.0")  # latest GitHub release
 pak::pak("itchyshin/pigauto")          # development version
 ```
 
 In older versions a yes/no trait stored as 0/1 and declared `"binary"` came back as 1/2 or
 stopped with an error, and `multi_impute_trees()` could give values to the wrong species (the
 [changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list). So
-**for these tutorials, take the development version**.
+**for these tutorials, take version 0.13.0**.
 
 ## How long will it take, and how much memory? {#time-and-memory}
 

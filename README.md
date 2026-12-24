@@ -39,13 +39,13 @@ Compare the number that `packageVersion()` prints with this table:
 |---|---|
 | 0.11.1 or later | The first example, under Start here |
 | 0.12.0 or later | Everything on this page except the four features in the last row |
-| 0.12.0.9000 or later (development version) | Also yes/no traits stored as 0/1 numbers, partly observed compositions, `calibrate_probabilities` and `trait_signal()` |
+| 0.13.0 or later | Also yes/no traits stored as 0/1 numbers, partly observed compositions, `calibrate_probabilities` and `trait_signal()` |
 
 If your number is too low, install from GitHub:
 
 ```r
 # install.packages("pak") # once, if needed
-pak::pak("itchyshin/pigauto@v0.12.0") # latest GitHub release
+pak::pak("itchyshin/pigauto@v0.13.0") # latest GitHub release
 pak::pak("itchyshin/pigauto")         # or the development version
 ```
 
@@ -83,7 +83,7 @@ c(result$prediction$conformal_lower[bird, "Mass"],
 #> [1]   63.23558 1289.69508
 ```
 
-The numbers on this page came from the development version 0.12.0.9000 (23 December 2026).
+The numbers on this page came from version 0.13.0.
 Other versions can give different ones.
 
 pigauto predicts 286 g for a bird that weighs 301 g, using its wing, beak and leg
@@ -266,8 +266,9 @@ same trait in the same species gets the same value. Numeric `se` is `NA` for
 these data, because a species summary cannot tell us the uncertainty of a single
 record. Prediction intervals are still returned.
 
-A bird recorded as migratory in 6 of 10 rows may be treated like one recorded in
-all 10. Set `multi_obs_aggregation = "soft"` to keep the 6 out of 10.
+A bird recorded as migratory in 6 of 10 rows gets a less certain probability than
+one recorded so in all 10. How certain depends on how often rows of one species
+agree in your table.
 
 If the rows differ in something you measured, such as test temperature, supply it
 through `covariates`. You also need `gnn = TRUE` for predictions to differ among

@@ -433,8 +433,7 @@ pigauto and only posterior draws are meant for pooling.
 | `"conformal"` | Random noise around each prediction, sized by errors on hidden values | Look at predictions only |
 | `"mc_dropout"` | Random noise around each prediction, sized by the baseline standard deviation | Look at predictions only |
 
-The default, `"auto"`, uses posterior draws in release 0.12.0 and in this development
-build, or stops and says why it cannot. In other builds it can give draws that you
+The default, `"auto"`, uses posterior draws from version 0.12.0, or stops and says why it cannot. In other builds it can give draws that you
 cannot pool, which is why we name the method.
 
 <details>
@@ -444,7 +443,7 @@ What `"auto"` does depends on the build.
 
 | Build | How to recognise it | What `"auto"` does |
 |:--|:--|:--|
-| Release 0.12.0 and this development build | `packageVersion("pigauto")` is 0.12.0 or later | Uses posterior draws, or stops and says why it cannot |
+| Releases 0.12.0 and 0.13.0 | `packageVersion("pigauto")` is 0.12.0 or later | Uses posterior draws, or stops and says why it cannot |
 | Release 0.11.1 | `packageVersion("pigauto")` is 0.11.1 | Uses posterior draws, or switches to conformal draws with a message |
 | Sparse Joint prerelease (download) | Version 0.11.2.9001, and the check below gives `FALSE` | Uses posterior draws, or stops and says why it cannot |
 | Sparse Joint preview (pinned source) | Version 0.11.2.9001, and the check below gives `TRUE` | Uses `"reml_profile"` for a suitable pair of traits, and otherwise stops and asks you to choose |

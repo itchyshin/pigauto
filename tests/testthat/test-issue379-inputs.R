@@ -146,9 +146,9 @@ test_that("tibbles and unnamed matrices still follow row order", {
   mat <- matrix(d$temp, ncol = 1L, dimnames = list(NULL, "temp"))
   pd <- i379_pd(d$by_col, d$tree, species_col = "species", covariates = mat)
   expect_equal(i379_temp(pd), want)
-  skip_if_not_installed("tibble")
   pd <- i379_pd(d$by_col, d$tree, species_col = "species",
-                covariates = tibble::tibble(temp = d$temp))
+                covariates = structure(data.frame(temp = d$temp),
+                                       class = c("tbl_df", "tbl", "data.frame")))
   expect_equal(i379_temp(pd), want)
 })
 

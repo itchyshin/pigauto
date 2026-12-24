@@ -17,7 +17,7 @@ values for you, but its first answer is not the best list to take into the field
 show why, and make a better list of ten birds.
 
 *For planning fieldwork, museum visits or a literature search, with one row per
-species. You need the development build, 0.12.0.9000
+species. You need version 0.13.0 or later
 ([how to install it](getting-started.html#install-from-github)). The code runs in under
 a minute, with no extra download. The scores suit numeric traits, so read
 [Limits](#limits) before you use them for categories.*

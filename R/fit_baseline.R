@@ -63,13 +63,15 @@
 #'   allocations. When \code{NULL} (default), both matrices are computed
 #'   here.
 #' @param multi_obs_aggregation character. How to aggregate multiple
-#'   observations per species before a joint baseline. \code{"hard"}
-#'   (default) thresholds binary proportions at 0.5 and uses the most
-#'   frequent categorical class; classes that tie within a species share
-#'   the evidence equally. \code{"soft"} preserves species-level
-#'   proportions and combines truncated-Gaussian liability expectations,
-#'   so intermediate class frequencies retain fractional evidence. Only
-#'   relevant to multi-observation binary/categorical joint baselines.
+#'   observations per species before a joint baseline of binary,
+#'   categorical and zero-inflated traits. With \code{"hard"} (default), the
+#'   share of each class among the rows of a species is used to predict
+#'   other species. For the species' own missing rows, that share is pulled
+#'   towards the overall share, by an amount learned from how often rows of
+#'   one species agree. If no species has two measured rows, this cannot be
+#'   learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
+#'   probabilities between about 0.21 and 0.79. The name \code{"hard"} comes
+#'   from versions before 0.13.0, which used only the most frequent class.
 #' @param lambda_mode character. Pagel-lambda mode for the CONTINUOUS-FAMILY
 #'   baseline (continuous, count, proportion, zi_count magnitude columns;
 #'   NOT ordinal, which the threshold-joint path treats as a liability
@@ -808,7 +810,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
       if (all(is.na(jt$mu_liab[, idx]))) next
       dec <- decode_binary_liability(mu_liab = jt$mu_liab[, idx],
                                       se_liab = jt$se_liab[, idx],
-                                      class_map = jt$class_map[, idx])
+                                      class_map = jt$class_map[, idx],
+                                      own_share = jt$own_share[, col])
       mu[, col] <- dec$mu_logit
       se[, col] <- 0
       populated_cols <- c(populated_cols, col)
@@ -1188,8 +1191,11 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     # Phylo-weighted probability for each species
     sim_obs <- sim_phylo[, observed, drop = FALSE]
     row_weights <- rowSums(sim_obs)
-    row_weights[row_weights < 1e-10] <- 1e-10
+    # Too far from every measured species to weigh them: use the overall share.
+    far <- row_weights < 1e-10
+    row_weights[far] <- 1
     probs <- as.numeric(sim_obs %*% vals_species[observed]) / row_weights
+    probs[far] <- mean(vals_species[observed])
     probs <- pmin(pmax(probs, 0.01), 0.99)  # clip for stability
 
     mu[, lc] <- logit(probs)
@@ -1233,11 +1239,14 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     # Phylo-weighted category probabilities per species
     sim_obs <- sim_phylo[, observed, drop = FALSE]
     row_weights <- rowSums(sim_obs)
-    row_weights[row_weights < 1e-10] <- 1e-10
+    far <- row_weights < 1e-10
+    row_weights[far] <- 1
 
     # Weighted category probs: (n_species x K)
     weighted_probs <- (sim_obs %*% oh_species[observed, , drop = FALSE]) /
       row_weights
+    weighted_probs[far, ] <- rep(colMeans(oh_species[observed, , drop = FALSE]),
+                                 each = sum(far))
     # Add small floor and renormalise
     weighted_probs <- pmax(weighted_probs, 1e-6)
     weighted_probs <- weighted_probs / rowSums(weighted_probs)
@@ -1280,12 +1289,37 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     # Phylo-weighted non-zero probability
     sim_obs <- sim_phylo[, observed, drop = FALSE]
     row_weights <- rowSums(sim_obs)
-    row_weights[row_weights < 1e-10] <- 1e-10
+    # Too far from every measured species to weigh them: use the overall share.
+    far <- row_weights < 1e-10
+    row_weights[far] <- 1
     probs <- as.numeric(sim_obs %*% vals_species[observed]) / row_weights
+    probs[far] <- mean(vals_species[observed])
     probs <- pmin(pmax(probs, 0.01), 0.99)
 
     mu[, lc_gate] <- logit(probs)
     se[, lc_gate] <- 0
+  }
+
+  # ---- Own rows of a species, where label propagation was used (#379) -------
+  # Label propagation leaves the species itself out, so without this a species
+  # with several rows would ignore its own measured rows.
+  if (multi_obs && multi_obs_aggregation == "hard" && .pigauto_indicator_decode()) {
+    for (tm in trait_map) {
+      if (!tm$type %in% c("binary", "categorical", "zi_count")) next
+      lc <- if (tm$type == "zi_count") tm$latent_cols[1] else tm$latent_cols
+      if (!all(col_path[lc] %in% c("label_propagation", "zi_gate_lp"))) next
+      share <- vapply(lc, function(j) .pigauto_species_share(X[, j], obs_to_sp, n_species),
+                      numeric(n_species))
+      seen <- stats::complete.cases(share)
+      if (!any(seen)) next
+      share <- share[seen, , drop = FALSE]
+      mu[seen, lc] <- if (tm$type == "categorical") {
+        share <- pmax(share / rowSums(share), 1e-6)
+        log(share / rowSums(share))
+      } else {
+        logit(pmin(pmax(share, 0.01), 0.99))
+      }
+    }
   }
 
   # ---- Dispatch record (S1) ------------------------------------------------

@@ -24,8 +24,7 @@ We first fill two gaps in a real bird table, then declare all eight trait types 
 a simulated one, and finally look at what comes back for each type.
 
 *For anyone whose table holds more than continuous measurements. If pigauto
-is new to you, start with [Getting started](getting-started.html). You need the development
-build, version 0.12.0.9000 or later ([how to install it](getting-started.html#install-from-github)).
+is new to you, start with [Getting started](getting-started.html). You need version 0.13.0 or later ([how to install it](getting-started.html#install-from-github)).
 The code runs in under a minute.*
 
 Values in your table are **measured**. Those we take out on purpose are **hidden**, and what
@@ -225,8 +224,8 @@ it gets a 0 or 1, and you also get the probability of a 1. `check_pigauto()`
 may suggest `"proportion"` for an undeclared 0/1 column, but choose `"binary"`.
 
 In version 0.12.0 and earlier, a declared `numeric` 0/1 column came back as 1/2, and an
-`integer` one stopped with an error, so **declaring a 0/1 trait needs version 0.12.0.9000**. If you
-have such results, rerun them with the development build.
+`integer` one stopped with an error, so **declaring a 0/1 trait needs version 0.13.0**. If you
+have such results, rerun them with that version.
 
 ### Compositions
 
@@ -306,7 +305,7 @@ change comes only from having a composition in the call.
 </details>
 
 Within a composition, you may know some parts and not others (this needs version
-0.12.0.9000). Two species in our simulated table had missing parts, and here is what
+0.13.0). Two species in our simulated table had missing parts, and here is what
 pigauto did with them.
 
 ```{r compositions}
@@ -383,9 +382,9 @@ tells us only that the few values set aside for this trait were predicted with s
 <details>
 <summary>An option for probabilities that look too even</summary>
 
-With several rows per species, class probabilities tend to stay some way from 0 and 1.
-From version 0.12.0.9000 you can ask pigauto to rescale them, using the values it set
-aside. With one row per species, as here, it changes little:
+If your own check shows that the class probabilities stay too far from 0 and 1, you can ask
+pigauto to rescale them (from version 0.13.0), using the values it set aside. Here it
+changes little:
 
 ```{r calibrated-probs, warning = FALSE}
 rescaled <- impute(incomplete, tree300, seed = 2L, verbose = FALSE,

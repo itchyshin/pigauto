@@ -1,18 +1,61 @@
+#' Share of 1s to expect in further rows of each species
+#'
+#' `y` holds 0/1 values, `sp` the species of each row. The rows of a species are
+#' taken as draws from its own share, and the shares as draws from a beta
+#' distribution around the overall share. How alike rows of one species are
+#' (`rho`, 0 to 1) is learned from species with several rows, by averaging over
+#' a grid of values with equal prior weight. A species with one row therefore
+#' does not get a share of 0 or 1 unless rows of the same species always agree.
+#' @noRd
+.pigauto_species_share <- function(y, sp, n_species) {
+  ok <- !is.na(y)
+  n <- tabulate(sp[ok], n_species)
+  k <- tabulate(sp[ok & y > 0.5], n_species)
+  out <- rep(NA_real_, n_species)
+  seen <- n > 0L
+  if (!any(seen)) return(out)
+  n <- n[seen]; k <- k[seen]
+  overall <- mean(k / n)
+  if (overall <= 0 || overall >= 1) {
+    out[seen] <- overall
+    return(out)
+  }
+  rho <- seq(0.01, 0.99, by = 0.02)
+  size <- 1 / rho - 1
+  ll <- vapply(size, function(s) {
+    sum(lbeta(k + s * overall, n - k + s * (1 - overall)) -
+          lbeta(s * overall, s * (1 - overall)))
+  }, numeric(1))
+  w <- exp(ll - max(ll)); w <- w / sum(w)
+  out[seen] <- vapply(seq_along(n), function(i) {
+    sum(w * (k[i] + size * overall) / (n[i] + size))
+  }, numeric(1))
+  out
+}
+
+#' TRUE unless options(pigauto.binary_decode = "probit") asks for the rule used
+#' before version 0.13.0
+#' @noRd
+.pigauto_indicator_decode <- function() {
+  identical(getOption("pigauto.binary_decode", "indicator"), "indicator")
+}
+
 #' Aggregate a multi-obs X_scaled matrix to species-level with per-type semantics
 #'
 #' For multi-obs pigauto_data, the Level-C helpers need species-level input.
 #' Collapses obs rows per species using the appropriate aggregator per trait
-#' type: mean for continuous-family, threshold-at-0.5 for binary/ZI-gate,
-#' argmax-one-hot for categorical. A species whose rows tie keeps equal shares
-#' for the tied classes (0.5, or 1/m for m classes), so the order of the levels
-#' does not decide. Single-obs data passes through unchanged.
+#' type: mean for continuous-family, share of the rows for binary/ZI-gate and
+#' categorical. Under the rule used before 0.13.0 these become the most frequent
+#' class; a species whose rows tie then keeps equal shares for the tied classes
+#' (0.5, or 1/m for m classes), so the order of the levels does not decide. Single-obs data passes through unchanged.
 #'
 #' Splits are masked in obs space first, then re-derived in species space:
 #' a species cell is held-out iff any of its obs cells was held-out.
 #'
 #' @param data pigauto_data (single- or multi-obs).
 #' @param splits optional output of make_missing_splits (obs-level).
-#' @return list(X_species, splits_species, species_names).
+#' @return list(X_species, splits_species, species_names, is_proportion_col,
+#'   own_share).
 #' @keywords internal
 #' @noRd
 aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
@@ -97,6 +140,29 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
     }
   }
 
+  # Several rows per species (#379): the raw shares predict other species, and
+  # `own_share` replaces the prediction for the species' own missing rows, see
+  # decode_binary_liability(). Soft mode and the earlier rule skip this.
+  use_share <- !soft_aggregate && .pigauto_indicator_decode()
+  own_share <- NULL
+  if (use_share) {
+    own_share <- matrix(NA_real_, n_species, ncol(X), dimnames = dimnames(X_species))
+    for (j in which(type_by_col %in% c("binary", "categorical"))) {
+      own_share[, j] <- .pigauto_species_share(X[, j], obs_to_sp, n_species)
+      for (s in seq_len(n_species)) {
+        v <- X[which(obs_to_sp == s), j]
+        v <- v[!is.na(v)]
+        if (length(v)) X_species[s, j] <- sum(v) / length(v)
+      }
+    }
+    for (tm in trait_map) {
+      if (tm$type != "categorical") next
+      k_cols <- tm$latent_cols
+      own_share[, k_cols] <- own_share[, k_cols] /
+        rowSums(own_share[, k_cols], na.rm = TRUE)
+    }
+  }
+
   # Re-enforce one-hot for categorical via argmax (or preserve proportions in soft mode)
   for (tm in trait_map) {
     if (tm$type != "categorical") next
@@ -105,6 +171,7 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
       for (kc in k_cols) is_proportion_col[kc] <- TRUE
       next  # preserve proportions
     }
+    if (use_share) next
     for (s in seq_len(n_species)) {
       props <- X_species[s, k_cols]
       if (all(is.na(props))) next
@@ -144,7 +211,8 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
   list(X_species        = X_species,
        splits_species   = splits_species,
        species_names    = spp,
-       is_proportion_col = is_proportion_col)
+       is_proportion_col = is_proportion_col,
+       own_share         = own_share)
 }
 
 #' Assemble liability-scale input matrix for the threshold-model joint baseline
@@ -207,6 +275,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
   # is_proportion_col: TRUE for cols where the aggregated value is a proportion
   # (soft binary or soft categorical), not a hard 0/1 or one-hot.
   is_prop <- agg$is_proportion_col
+  own_share <- agg$own_share %||% data$own_share
+  if (!is.null(own_share)) own_share <- unname(own_share)
   # Overlay explicit proportion_cols if present on data (used by OVR path)
   if (!is.null(data$proportion_cols)) {
     is_prop[data$proportion_cols] <- TRUE
@@ -245,9 +315,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
   liab_thresholds <- vector("list", length(liab_cols))
   # Liability given to an observed 0 and to an observed 1, per binary column:
   # what decode_binary_liability() needs to undo the encoding. NA when every
-  # cell has its own prior (Phase 7), and with several rows per species: there
-  # the species' own class is taken as certain for its other rows, and only the
-  # old limits kept those probabilities from being far too extreme (#379).
+  # cell has its own prior (Phase 7), and with several rows per species unless
+  # `own_share` is there for the species' own rows (#379).
   class_map <- matrix(NA_real_, 2L, length(liab_cols),
                       dimnames = list(c("m0", "m1"), colnames(X_liab)))
 
@@ -258,8 +327,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
     src_col <- X[, col_idx]
 
     if (tp == "binary") {
-      if (!use_mat && !isTRUE(data$multi_obs) &&
-          !isTRUE(data$aggregated_rows)) {
+      many_rows <- isTRUE(data$multi_obs) || isTRUE(data$aggregated_rows)
+      if (!use_mat && (!many_rows || !is.null(own_share))) {
         sd_j <- sd_i_j_lookup(1L, j)
         class_map[, j] <- c(estep_liability_binary(0L, 0, sd_j)$mean,
                             estep_liability_binary(1L, 0, sd_j)$mean)
@@ -303,7 +372,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
 
   list(X_liab = X_liab, liab_cols = liab_cols, liab_types = liab_types,
        liab_thresholds = liab_thresholds,
-       class_map = class_map)
+       class_map = class_map,
+       own_share = own_share)
 }
 
 # Cut-points of an ordinal trait on the N(0, 1) liability scale: the normal
@@ -506,6 +576,7 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
        liab_types   = liab_types,
        liab_thresholds = built$liab_thresholds,
        class_map    = built$class_map,
+       own_share    = built$own_share,
        phylopars_fit = phylopars_fit,
        fit_cols_idx = fit_cols,
        lambda_per_trait_fit = lambda_per_trait_fit,
@@ -540,18 +611,27 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
 #' @param mu_liab numeric (possibly vectorised) posterior mean on liability scale.
 #' @param se_liab numeric (same length) posterior SD on liability scale.
 #' @param class_map named vector (m0, m1) from `build_liability_matrix()`.
+#' @param own_share optional numeric, one value per species: the share to use for
+#'   the missing rows of species that have measured rows, `NA` for the others.
+#'   Without it such rows would get the measured share as if it were certain.
 #' @param method `"indicator"` (default) or `"probit"`.
 #' @return list(p, mu_logit) each the same length as the inputs.
 #' @keywords internal
 #' @noRd
 decode_binary_liability <- function(mu_liab, se_liab, class_map = NULL,
                                     method = getOption("pigauto.binary_decode",
-                                                       "indicator")) {
+                                                       "indicator"),
+                                    own_share = NULL) {
   method <- match.arg(method, c("probit", "indicator"))
   if (method == "indicator" && !is.null(class_map) && !anyNA(class_map)) {
     p <- (mu_liab - class_map[["m0"]]) / (class_map[["m1"]] - class_map[["m0"]])
   } else {
     p <- stats::pnorm(mu_liab / sqrt(1 + se_liab^2))
+  }
+  if (method == "indicator" && !is.null(own_share)) {
+    # A missing `p` means the fit failed; leave it to the caller's fallback.
+    seen <- !is.na(own_share) & !is.na(p)
+    p[seen] <- own_share[seen]
   }
   p <- pmin(pmax(p, 0.01), 0.99)
   list(p = p, mu_logit = stats::qlogis(p))

@@ -1,4 +1,6 @@
 test_that("aggregate_to_species produces n_species rows with correct per-type semantics", {
+  # The rule used before 0.13.0: most frequent class, ties shared.
+  withr::local_options(pigauto.binary_decode = "probit")
   skip_if_not_installed("Rphylopars")
   set.seed(1)
   tree <- ape::rtree(6)
@@ -99,6 +101,8 @@ test_that("fit_joint_mvn_baseline runs on multi-obs data", {
 })
 
 test_that("aggregate_to_species with soft_aggregate preserves proportions", {
+  # The rule used before 0.13.0: most frequent class, ties shared.
+  withr::local_options(pigauto.binary_decode = "probit")
   skip_if_not_installed("Rphylopars")
   set.seed(10)
   tree <- ape::rtree(6)
@@ -136,6 +140,8 @@ test_that("aggregate_to_species with soft_aggregate preserves proportions", {
 })
 
 test_that("build_liability_matrix with soft_aggregate uses soft E-step on proportions", {
+  # The rule used before 0.13.0: most frequent class, ties shared.
+  withr::local_options(pigauto.binary_decode = "probit")
   skip_if_not_installed("Rphylopars")
   set.seed(11)
   tree <- ape::rtree(8)
@@ -189,6 +195,8 @@ test_that("fit_baseline uses Level-C paths on multi-obs data", {
 })
 
 test_that("fit_joint_threshold_baseline propagates soft_aggregate", {
+  # The rule used before 0.13.0: most frequent class, ties shared.
+  withr::local_options(pigauto.binary_decode = "probit")
   skip_if_not_installed("Rphylopars")
   set.seed(20)
   tree <- ape::rtree(20)

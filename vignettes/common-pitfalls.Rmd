@@ -29,14 +29,14 @@ page that has it.
 6. [My yes/no trait came back as 0.16](#my-yesno-trait-came-back-as-0-16)
 7. [I switched on the neural network and nothing changed](#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing)
 
-*Sections 3 and 6 need the development build, 0.12.0.9000
+*Sections 3 and 6 need version 0.13.0
 ([how to install it](getting-started.html#install-from-github)), and section 7 needs version
 0.12.0 or later. Each section runs in
 seconds, except the comparison in section 7 (about 20 seconds).*
 
 The examples use data that come with pigauto. Run the blocks of a section in
 order, because the fix often reuses objects from the check. The output below the
-code is saved from our own runs with the development build (0.12.0.9000), so other
+code is saved from our own runs with version 0.13.0, so other
 versions can give slightly different numbers.
 
 Several sections below began as questions from users, so if your problem is not
@@ -243,7 +243,7 @@ predict something close to the mean.
 ### Estimate the signal {#check-estimate-the-signal}
 
 `trait_signal()` estimates the signal for each trait from the measured values
-(it is new in the development build and needs the `phylolm` package).
+(it is new in version 0.13.0 and needs the `phylolm` package).
 
 ```{r section3-diag, eval = FALSE}
 library(pigauto)
@@ -459,7 +459,7 @@ Now the filled values are 1, 0 and 0, all correct, with probabilities of 0.77, 0
 and 0.24. A 0 means that the probability of a 1 is below one half. It does not mean
 "certainly no", so report the probability too.
 
-You need the development build for this, because versions up to 0.12.0 returned 1 and 2
+You need version 0.13.0 for this, because versions up to 0.12.0 returned 1 and 2
 for a numeric column and stopped for an integer one; there, use
 `factor(herbivore)` instead (see also
 [how to declare each trait type](mixed-types.html#declare-each-trait-type)).

@@ -12,8 +12,8 @@ you can lean on, which parts are still being tested, and what it cannot do. We s
 package that way here, and say where to read or join the discussion. We describe pigauto as it
 is now, so we give no dates and promise no feature.
 
-*For anyone planning an analysis with pigauto. It describes version 0.12.0.9000, the
-development version, on 21 December 2026. Five minutes to read, nothing to run.*
+*For anyone planning an analysis with pigauto. It describes version 0.13.0, on
+23 December 2026. Five minutes to read, nothing to run.*
 
 | Your task | Which list | Where to go |
 |:--|:--|:--|
@@ -47,7 +47,7 @@ only that, because accuracy depends on your data.
   asking what other views would help
   ([issue 257 on plots of missing data](https://github.com/itchyshin/pigauto/issues/257)).
 - Estimate how much relatives resemble each other with `trait_signal()`, for continuous and
-  yes/no traits (development version; needs the `phylolm` package).
+  yes/no traits (from version 0.13.0; needs the `phylolm` package).
 - Use one row or many rows per species (with many, the default is one predicted value per
   species and trait).
 - Fill up to 10,000 species. Two continuous traits took about three minutes and 11 GB of
@@ -123,8 +123,7 @@ advice against real fieldwork, and its top ten can all be close relatives, so we
 
 ### Rescaled class probabilities
 
-`calibrate_probabilities = TRUE` can move probabilities that sit too close to even, as they can
-with several rows per species. It is off by default (and new in the development version). We suggest comparing both settings on values
+`calibrate_probabilities = TRUE` can move probabilities that sit too close to even. It is off by default (and new in version 0.13.0). We suggest comparing both settings on values
 you hide yourself.
 
 ## Open questions {#open-questions}

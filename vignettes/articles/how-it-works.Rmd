@@ -449,15 +449,15 @@ al., 2017).
 Yes/no and ordered traits can join the same model through a threshold. We imagine
 an unseen continuous value, the **liability** $\eta$, and we observe class 1 when it is
 above zero. Each observed class is replaced by the average liability that would
-produce it, and the joint model does the rest. A predicted liability with mean
-$\mu_\eta$ and variance $\sigma_\eta^2$ becomes a probability by
+produce it: $m_1$ for class 1 and $m_0$ for class 0. The joint model does the rest. A predicted
+liability with mean $\mu_\eta$ becomes a probability by its place between the two,
 
 $$
-\Pr(y = 1) = \Phi\bigl(\mu_\eta / \sqrt{1 + \sigma_\eta^2}\bigr),
+\Pr(y = 1) = (\mu_\eta - m_0) / (m_1 - m_0),
 $$
 
-kept between 0.01 and 0.99. A liability far above zero gives a probability close to 1, and an uncertain
-liability pulls it towards one half. An ordinal trait with $K$ levels uses $K-1$
+kept between 0.01 and 0.99. Without information from relatives or other traits, this gives
+about the share of class 1 among the measured species. An ordinal trait with $K$ levels uses $K-1$
 thresholds.
 
 A categorical trait with $K$ classes is treated as $K$ yes/no questions (class
@@ -468,14 +468,19 @@ information.
 #### Several rows per species
 
 The baseline works on species, so repeated rows are first summarised: the mean for
-numeric and ordered traits, and the most common class for binary and categorical
-traits. A species seen as class 1 in 6 of 10 rows then counts the same as one seen in
-10 of 10. To keep that difference, set `multi_obs_aggregation = "soft"`. With
-$\pi$ the proportion of rows in class 1, the liability becomes
+numeric and ordered traits, and the share of each class for binary and categorical
+traits. A species seen as class 1 in 6 of 10 rows therefore counts for less than one seen in
+10 of 10 when pigauto predicts its relatives.
 
-$$
-\pi \cdot E[\eta \mid \eta > 0] + (1 - \pi) \cdot E[\eta \mid \eta < 0].
-$$
+For the missing rows of a species that has measured rows, pigauto uses the species' own share,
+pulled towards the overall share of the table. If rows of one species nearly always agree, it is
+pulled a little. If they differ as much within species as between them, it is pulled
+almost all the way. pigauto learns this from species with at least two measured rows. If your
+table has no such species, it cannot learn it and assumes something in between. If you know that
+rows of one species always agree, copy the measured class to its other rows yourself.
+
+`multi_obs_aggregation = "soft"` is an older way to use the shares. It keeps the probabilities
+between about 0.21 and 0.79.
 
 ### The optional graph neural network
 
@@ -668,7 +673,7 @@ $$
 \bigl[g^{-1}\{s_0(z_i-q)+\bar{y}_0\},\ g^{-1}\{s_0(z_i+q)+\bar{y}_0\}\bigr].
 $$
 
-For binary and categorical traits, `calibrate_probabilities = TRUE` (from version 0.12.0.9000) also rescales
+For binary and categorical traits, `calibrate_probabilities = TRUE` (from version 0.13.0) also rescales
 the probabilities on the set-aside values. It is off by default and needs at least
 10 of them for a trait.
 

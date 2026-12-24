@@ -42,7 +42,7 @@ trees. Works with pigauto 0.11.1 or later (see the warning below) and needs the 
 **If you use release 0.12.0 or earlier (`packageVersion("pigauto")` shows which you have), always set `share_gnn = FALSE` in
 `multi_impute_trees()`, the function we use on this page.** In those versions the default
 could give predictions to the wrong species when the trees list their tips in different
-orders, as the bundled trees do. It happened even without the optional neural network. Version 0.12.0.9000 matches species by name.
+orders, as the bundled trees do. It happened even without the optional neural network. Version 0.13.0 matches species by name.
 
 ## The two steps
 

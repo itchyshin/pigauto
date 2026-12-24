@@ -12,8 +12,8 @@ filled table will not tell you, because a filled value looks the same whether th
 model was sure of it or not. On this page we (1) plot the gaps, (2) plot
 predictions with their intervals, and (3) read class probabilities.
 
-*For anyone who has [filled a first gap](getting-started.html). You need the
-development build of pigauto (0.12.0.9000 or later; see
+*For anyone who has [filled a first gap](getting-started.html). You need pigauto 0.13.0 or later
+(see
 [how to install it](getting-started.html#install-from-github)), because in older
 versions the hidden values do not appear on the interval plot. You also need the
 `knitr` package for the tables. The code runs in a few seconds. The optional
@@ -160,7 +160,7 @@ Here `r sum(wing_inside)` of the `r length(wing_inside)` hidden wing lengths (th
 its interval. The birds are sorted from the shortest to the longest predicted wing, in
 millimetres, so two birds next to each other on the line need not be relatives.
 
-`plot()` matches `data` to the predictions by row name (new in version 0.12.0.9000;
+`plot()` matches `data` to the predictions by row name (new in version 0.13.0;
 earlier versions matched by row position).
 
 The shaded band is a **conformal interval**: pigauto predicts the values in the validation
@@ -301,10 +301,9 @@ For binary and categorical traits, `result$prediction$se` is an uncertainty
 score and not a standard error. For a categorical trait it is one minus the
 largest probability, so zero means certain.
 
-If the probabilities look too even for your data, which can happen with several rows per
-species, compare a fit with
+If the probabilities look too even for your data, compare a fit with
 `calibrate_probabilities = TRUE` on hidden values. This option is new in version
-0.12.0.9000, is off by default, and needs at least 10 validation values for a
+0.13.0, is off by default, and needs at least 10 validation values for a
 trait.
 
 ## Check prediction accuracy
