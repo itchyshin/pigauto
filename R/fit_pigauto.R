@@ -396,6 +396,8 @@
 #'   standard error. At a gap the networks may move a fill away from the baseline
 #'   by at most 1.5 times the largest move seen at the values left out, because
 #'   they can go badly wrong where a predictor lies outside its measured range.
+#'   \code{predict()} marks such gaps (\code{beyond_range}) and widens their
+#'   intervals.
 #'   Prediction intervals use the validation cells, and for traits
 #'   with fewer than 100 of these also the training cells left out in turn.
 #'   Final fills use the baseline refitted to all measured values. The test

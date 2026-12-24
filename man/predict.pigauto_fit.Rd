@@ -151,6 +151,15 @@ corresponding ordered factor levels (index + 1 in R). Entries can be
 \code{NA} for
 unsupported traits or unavailable scores; both are \code{NULL} when
 scores are absent.}
+\item{beyond_range}{With \code{gnn = TRUE}, a matrix with one column per
+trait that marks gaps outside the measured range. 0: the other values
+of the row lie within those of the rows where the trait was measured.
+Above 0: they lie outside, by this many standard deviations, one by
+one or in combination. \code{NA}: the trait is measured. The data
+cannot show the relation outside the range, so such fills may be far
+off. Conformal intervals there are wider by the factor 1 + 1.5 times
+this distance. \code{NULL} without the network and for
+\code{network = "legacy"}.}
 \item{conformal_scores}{Named numeric vector of the scores stored in
 the fitted model, or \code{NULL} when the fit has no scores.}
 \item{interval_method}{Named character vector, one entry per trait:

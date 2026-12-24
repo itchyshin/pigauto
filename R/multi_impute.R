@@ -985,6 +985,9 @@ multi_impute <- function(traits, tree, m = 100L,
           } else {
             NULL
           }
+    if (!is.null(cs) && !is.null(pred$beyond_range)) {
+      cs <- cs * .widen_beyond(pred$beyond_range[rows, nm])
+    }
 
     if (!is.null(pred$se_note) && is.null(cs) &&
         !tm$type %in% c("binary", "categorical")) {
