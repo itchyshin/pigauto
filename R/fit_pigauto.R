@@ -1806,8 +1806,8 @@ fit_pigauto <- function(
     blend <- w(calibrated_gates_list$r_cal_bm) * mu_cal +
       w(calibrated_gates_list$r_cal_gnn) * delta_cal +
       w(calibrated_gates_list$r_cal_mean * mean_vec_cal)
-    # Error of the blend at the cells that also serve the intervals. Random
-    # draws use it where the gate is open: the baseline SD says nothing about it.
+    # Error of the blend at cells the networks never saw. Random draws use it
+    # where the gate is open: the baseline SD says nothing about it.
     e2 <- (X_truth_r - blend)^2
     e2[!val_mask_conf] <- NA
     network_error <- sqrt(colMeans(e2, na.rm = TRUE))
