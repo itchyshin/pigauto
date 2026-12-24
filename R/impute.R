@@ -659,9 +659,15 @@ impute <- function(traits, tree, species_col = NULL,
   #    post-hoc gate calibration has enough cells to detect real
   #    improvements.
   if (missing_frac > 0) {
-    splits <- make_missing_splits(pd$X_scaled, missing_frac = missing_frac,
-                                  val_frac = 0.5,
-                                  seed = seed, trait_map = pd$trait_map)
+    # The column networks must not depend on the order of the traits.
+    make_splits <- if (isTRUE(gnn) && !identical(list(...)$network, "legacy")) {
+      .make_splits_by_name
+    } else {
+      make_missing_splits
+    }
+    splits <- make_splits(pd$X_scaled, missing_frac = missing_frac,
+                          val_frac = 0.5,
+                          seed = seed, trait_map = pd$trait_map)
   } else {
     splits <- NULL
   }

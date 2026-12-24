@@ -30,6 +30,26 @@ rmse_gaps <- function(fill, d, fit) {
   sqrt(mean((fill[d$gap] - d$y[d$gap])^2))
 }
 
+test_that("the order of the traits and covariates does not matter", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  d <- curve_data(60L)
+  set.seed(5)
+  d$df$k <- factor(sample(c("a", "b", "c"), 60L, TRUE))
+  cov <- data.frame(v = rnorm(60), a = rnorm(60), row.names = rownames(d$df))
+  fill <- function(df, cov) {
+    suppressWarnings(suppressMessages(impute(
+      df, d$tree, covariates = cov, gnn = TRUE, epochs = 60L, warmup_epochs = 5L,
+      log_transform = FALSE, seed = 3, verbose = FALSE)))
+  }
+  one <- fill(d$df, cov)
+  two <- fill(d$df[rev(names(d$df))], cov[c("a", "v")])
+  # The networks alone: a closed gate would hide a difference. Rounding in the
+  # baseline leaves about 0.0003.
+  expect_equal(only_network(two$fit), only_network(one$fit), tolerance = 0.01)
+  expect_equal(two$completed$k, one$completed$k)
+})
+
 test_that("the network learns a curve from a trait or from a covariate", {
   skip_if_no_libtorch()
   withr::local_options(pigauto.device = "cpu")
@@ -54,11 +74,9 @@ test_that("training baselines are out of fold", {
   expect_equal(base$mu[train], pd$X_scaled[train], ignore_attr = TRUE)
   mu <- .crossfit_baseline_mu(pd, d$tree, base, spl, seed = 1L)
   expect_gt(min(abs(mu[train] - pd$X_scaled[train])), 0)
-  # Validation cells too; test cells take no part.
-  expect_gt(min(abs(mu[spl$val_idx] - pd$X_scaled[spl$val_idx])), 0)
-  expect_false(anyNA(attr(mu, "fold")[c(train, spl$val_idx)]))
-  expect_true(all(is.na(attr(mu, "fold")[spl$test_idx])))
-  expect_equal(mu[spl$test_idx], base$mu[spl$test_idx], ignore_attr = TRUE)
+  # Validation and test cells too.
+  expect_gt(min(abs(mu[held] - pd$X_scaled[held])), 0)
+  expect_false(anyNA(attr(mu, "fold")[c(train, held)]))
   # A cell's own value never reaches its own out-of-fold mean.
   one <- train[1L]
   pd2 <- pd
@@ -175,6 +193,32 @@ test_that("out-of-fold network predictions never see the cell they predict", {
   target <- X
   target[val] <- 99
   expect_equal(oof(X, target), oof(X))
+})
+
+test_that("test cells train the networks but not their own score", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  d <- curve_data(60L)
+  pd <- preprocess_traits(d$df, d$tree, log_transform = FALSE)
+  spl <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)
+  graph <- build_phylo_graph(d$tree)
+  base <- fit_baseline(pd, d$tree, splits = spl)
+  fit <- suppressWarnings(suppressMessages(fit_pigauto(
+    pd, d$tree, splits = spl, graph = graph, baseline = base, gnn = TRUE,
+    epochs = 60L, warmup_epochs = 5L, seed = 1, verbose = FALSE)))
+  adjust <- fit$model_config$test_adjust
+  expect_length(adjust, length(spl$test_idx))
+  # The score uses the network that never saw the cell, not the mean of five.
+  j <- 2L # y
+  fit$r_cal_bm[j] <- 0
+  fit$r_cal_gnn[j] <- fit$calibrated_gates[j] <- 1
+  in_y <- spl$test_idx > 60L
+  test <- spl$test_idx[in_y]
+  scored <- predict(fit, evaluation = TRUE)$imputed_latent[test]
+  expect_equal(scored, unname(base$mu[test] + adjust[in_y]), tolerance = 1e-5)
+  fit$model_config$test_adjust <- NULL
+  mean_of_five <- predict(fit, evaluation = TRUE)$imputed_latent[test]
+  expect_gt(max(abs(mean_of_five - scored)), 0.01)
 })
 
 test_that("the cells of a row get different folds and half of the rows hide one trait", {

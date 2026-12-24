@@ -439,6 +439,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     dropout_cfg            <- cfg$dropout %||% 0.10
     model <- if (identical(cfg$network, "columns")) ColumnNetEnsemble(
       n_nets       = as.integer(cfg$n_nets),
+      column_order    = cfg$column_order,
+      covariate_order = cfg$covariate_order,
       input_dim    = as.integer(cfg$input_dim),
       hidden_dim   = as.integer(cfg$hidden_dim),
       n_user_cov   = as.integer(n_user_cov),
@@ -845,6 +847,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     # Default: deterministic baseline for n_imp == 1 path (same as t_MU).
     # Overwritten each iteration when n_imp > 1.
     t_BM_draw <- t_MU
+    test_idx <- object$splits$test_idx
+    scored <- if (is.null(cfg$test_adjust)) integer(0) else {
+      which(test_idx %in% mask_observed_idx)
+    }
 
     for (m in seq_len(n_imp)) {
       last_pred <- NULL
@@ -872,6 +878,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
           covs0 <- make_covs_tensor(t_MU, mask_ind0, t_covariates)
           out   <- model(X_iter, t_coords, covs0, t_adj, t_obs_to_sp,
                          D_sq = t_D_sq, visible = t_observed_mask)
+          if (length(scored)) {
+            out$delta <- .use_test_adjust(out$delta, MU, test_idx[scored],
+                                          cfg$test_adjust[scored])
+          }
           # Use this run's perturbed baseline value in the blend. The baseline
           # perturbation can contribute variation even when the GNN weight is 0.
           if (use_calibrated) {

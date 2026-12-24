@@ -1270,7 +1270,7 @@ pigauto_refine_forward <- function(
 #'
 #' A baseline mean equals the measured value at every cell the baseline was
 #' fitted to. A network trained on such means learns that the baseline is
-#' already right. Here each measured cell, test cells aside, gets the mean from
+#' already right. Here each measured cell gets the mean from
 #' a baseline fitted without its fold, as for the missing cells the network has
 #' to fill. Other cells keep `baseline$mu`. Works with any baseline
 #' `.fit_baseline_dispatch()` makes.
@@ -1278,6 +1278,10 @@ pigauto_refine_forward <- function(
 #' The fold goes in as test cells, never as validation cells: a baseline may
 #' choose between methods by its error on validation cells. Without them an
 #' ordered trait takes the method that also makes the final fills.
+#'
+#' The test cells of `splits` take part like any other measured cell. Their
+#' scores stay honest because each is predicted without its own fold, and
+#' because the gate and the intervals never use them.
 #'
 #' @param ... Passed to `.fit_baseline_dispatch()`.
 #' @return Matrix like `baseline$mu`, at row level (n_obs x p). Attribute
@@ -1296,7 +1300,6 @@ pigauto_refine_forward <- function(
   trait_map <- data$trait_map %||%
     lapply(seq_len(ncol(mu)), function(j) list(latent_cols = j))
   measured <- !is.na(data$X_scaled)
-  measured[splits$test_idx] <- FALSE
   fold <- .column_folds(measured, trait_map, folds)
   route <- if (!is.null(data$trait_map)) baseline$predict_method_by_trait
   if (!is.null(attr(route, "two_part_start"))) {
@@ -1308,14 +1311,54 @@ pigauto_refine_forward <- function(
     fold_fit <- suppressMessages(.muffle_covariate_routes(.fit_baseline_dispatch(
       data, tree,
       splits = utils::modifyList(as.list(splits),
-                                 list(val_idx = integer(0),
-                                      test_idx = c(splits$test_idx, out))),
+                                 list(val_idx = integer(0), test_idx = out)),
       predict_route = route,
       seed = seed, ...)))
     mu[out] <- fold_fit$mu[rows, , drop = FALSE][out]
   }
   attr(mu, "fold") <- fold
   mu
+}
+
+#' Traits sorted by name
+#'
+#' Random starts, folds and held-out cells follow the order of the columns. The
+#' column networks work in this order, so that the order of the data does not
+#' change their fills.
+#'
+#' @return List: `latent`, the latent columns in sorted order, and `trait_map`,
+#'   sorted, with `latent_cols` counted in that order.
+#' @noRd
+.traits_by_name <- function(trait_map) {
+  names <- vapply(trait_map, function(tm) tm$name %||% "", character(1L))
+  trait_map <- trait_map[order(names, method = "radix")]
+  latent <- unlist(lapply(trait_map, `[[`, "latent_cols"))
+  trait_map <- lapply(trait_map, function(tm) {
+    tm$latent_cols <- match(tm$latent_cols, latent)
+    tm
+  })
+  list(latent = as.integer(latent), trait_map = trait_map)
+}
+
+#' `make_missing_splits()` with the traits sorted by name
+#' @noRd
+.make_splits_by_name <- function(X, trait_map, ...) {
+  sorted <- .traits_by_name(trait_map)
+  n <- nrow(X)
+  splits <- make_missing_splits(X[, sorted$latent, drop = FALSE],
+                                trait_map = sorted$trait_map, ...)
+  back <- function(idx, to) {
+    as.integer((to[(idx - 1L) %/% n + 1L] - 1L) * n + (idx - 1L) %% n + 1L)
+  }
+  traits <- order(vapply(trait_map, `[[`, character(1L), "name"), method = "radix")
+  for (s in c("val_idx", "test_idx")) {
+    splits[[s]] <- back(splits[[s]], sorted$latent)
+    trait_s <- paste0(s, "_trait")
+    splits[[trait_s]] <- back(splits[[trait_s]], traits)
+  }
+  splits$mask[] <- TRUE
+  splits$mask[c(splits$val_idx, splits$test_idx)] <- FALSE
+  splits
 }
 
 #' Folds of the measured cells
@@ -1327,6 +1370,8 @@ pigauto_refine_forward <- function(
 .column_folds <- function(measured, trait_map, folds) {
   n <- nrow(measured)
   fold <- matrix(NA_integer_, n, ncol(measured))
+  trait_map <- trait_map[order(vapply(trait_map, function(tm) tm$name %||% "",
+                                      character(1L)), method = "radix")]
   start <- sample(rep_len(seq_len(folds), n))
   shift <- vapply(seq_len(n), function(i) sample.int(length(trait_map)),
                   integer(length(trait_map)))
@@ -1367,7 +1412,9 @@ pigauto_refine_forward <- function(
 #' `delta` holds predictions made as at a real gap, with the predicted cell
 #' hidden and most of its row to read: by network k for the training cells of
 #' fold k, and by the mean of the networks, fold k hidden, for the validation
-#' cells of fold k. The gate compares them with the baselines of
+#' cells of fold k. Test cells count as training cells here: one network never
+#' saw each of them, and its prediction is the one that is scored. The gate
+#' compares the others with the baselines of
 #' `.crossfit_baseline_mu()`. Validation cells alone are few (about 5 per trait
 #' with 100 species), so a useless network could win by chance.
 #'

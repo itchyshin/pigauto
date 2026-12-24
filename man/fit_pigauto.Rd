@@ -446,7 +446,9 @@ by at most 1.5 times the largest move seen at the values left out, because
 they can go badly wrong where a predictor lies outside its measured range.
 Prediction intervals use the validation cells, and for traits
 with fewer than 100 of these also the training cells left out in turn.
-Final fills use the baseline refitted to all measured values.
+Final fills use the baseline refitted to all measured values. The test
+cells of \code{splits} train the networks too. Each is scored with the one
+network that never saw it, and neither the gate nor the intervals use them.
 \code{refine_steps}, \code{patience}, \code{use_attention},
 \code{use_transformer_blocks}, \code{use_trait_attention},
 \code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
