@@ -29,9 +29,29 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// tree_reml2_sites_cpp
+Rcpp::List tree_reml2_sites_cpp(Eigen::Map<Eigen::MatrixXd> y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E, Eigen::Map<Eigen::MatrixXd> noise, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, bool predict);
+RcppExport SEXP _pigauto_tree_reml2_sites_cpp(SEXP ySEXP, SEXP ASEXP, SEXP ESEXP, SEXP noiseSEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP predictSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type A(ASEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type E(ESEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type parent(parentSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child(childSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type depth(depthSEXP);
+    Rcpp::traits::input_parameter< bool >::type predict(predictSEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_reml2_sites_cpp(y, A, E, noise, parent, child, edge, depth, predict));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_tree_reml2_cpp", (DL_FUNC) &_pigauto_tree_reml2_cpp, 8},
+    {"_pigauto_tree_reml2_sites_cpp", (DL_FUNC) &_pigauto_tree_reml2_sites_cpp, 9},
     {NULL, NULL, 0}
 };
 

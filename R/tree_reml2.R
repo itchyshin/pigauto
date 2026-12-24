@@ -19,71 +19,161 @@ NULL
        edge_length = as.numeric(tree$edge.length), sqrt_depth = sqrt(depth))
 }
 
-# Two-part joint model (Hadfield & Nakagawa 2010) by REML with the compiled
-# tree pass:  Y = 1 mu' + A + E,  A ~ MN(0, R, Sigma_phy),
-# E ~ MN(0, I, Sigma_res). Each trait has its own tree signal
+# Moments of N(m, s^2) truncated to (lo, hi): log of the probability of the
+# interval, mean and variance. Works on the log scale and from the tail the
+# interval lies in, so it does not return NaN when the interval is far from m.
+.tn_moments <- function(m, s, lo, hi) {
+  a <- (lo - m) / s; b <- (hi - m) / s
+  flip <- (a + b) > 0
+  a2 <- ifelse(flip, -b, a); b2 <- ifelse(flip, -a, b)
+  lpb <- stats::pnorm(b2, log.p = TRUE); lpa <- stats::pnorm(a2, log.p = TRUE)
+  logZ <- lpb + log1p(-pmin(exp(lpa - lpb), 1 - 1e-300))
+  ra <- ifelse(is.finite(a2), exp(stats::dnorm(a2, log = TRUE) - logZ), 0)
+  rb <- ifelse(is.finite(b2), exp(stats::dnorm(b2, log = TRUE) - logZ), 0)
+  d1 <- ra - rb
+  v <- 1 + ifelse(is.finite(a2), a2 * ra, 0) - ifelse(is.finite(b2), b2 * rb, 0) - d1^2
+  # far tail, one side open: the difference above cancels; use the limit
+  far <- !is.finite(a2) & b2 < -30
+  d1[far] <- b2[far] + 1 / b2[far]; v[far] <- 1 / b2[far]^2
+  bad <- !is.finite(d1) | !is.finite(v)
+  d1[bad] <- ((pmax(a2, -1e8) + pmin(b2, 1e8)) / 2)[bad]; v[bad] <- 1e-8
+  v <- pmin(pmax(v, 1e-8), 1)
+  list(logZ = logZ, mean = m + ifelse(flip, -1, 1) * s * d1, var = s^2 * v)
+}
+
+# One latent multivariate normal for measured and threshold traits, with a
+# tree part and a non-tree part (Hadfield & Nakagawa 2010):
+#
+#   latent = 1 mu' + A + E,  A ~ MN(0, R, Sigma_phy),  E ~ MN(0, I, Sigma_res)
+#
+# Each trait has its own tree signal
 # lambda_k = Sigma_phy[kk] / (Sigma_phy[kk] + Sigma_res[kk]).
 #
-# The search uses the exact scores of tree_reml2_cpp(); the information
-# matrix is central differences of those scores. Steps after the fit, as in
-# .joint_pmm_sparse(): positive-part James-Stein shrinkage of the total
-# between-trait correlations (K >= 3), first-order variance from estimating
-# the covariance parameters (Kackar & Harville 1984).
+# Measured traits are their latent values. A threshold trait (yes/no,
+# ordered classes, one class against the rest) reports only the interval
+# between two cut points that holds its latent value. Its latent scale is
+# fixed by Sigma_phy[kk] + Sigma_res[kk] = 1; its mean is free; its cut points
+# are given (`cuts`; 0 for yes/no).
 #
-# L: species x traits, NA at hidden cells. Rows are matched to the tree by
-# row names when these are the tip labels; otherwise they are taken to be in
-# tip order. Sigma, lambda: start values and the diagonal targets of the weak
-# penalty (nu). Returns NULL when it cannot fit.
-.joint_pmm_tree <- function(L, tree, Sigma, lambda, eps = 1e-8, nu = 2,
+# Fit: restricted likelihood with the compiled tree pass and its exact
+# scores. The class information enters by expectation propagation: each
+# measured threshold cell is replaced by a Gaussian site (a pseudo-value and
+# its variance) whose product with the rest of the model has the mean and
+# variance of the truncated distribution. At the fixed point of the sites
+# the score of the Gaussian problem is the score of the approximate marginal
+# likelihood (Seeger 2005; Rasmussen & Williams 2006, section 5.5), so the
+# fit alternates site updates and a search over the covariances.
+#
+# After the fit, as in .joint_pmm_sparse(): positive-part James-Stein
+# shrinkage of the total between-trait correlations (K >= 3) and first-order
+# variance from estimating the covariance parameters (Kackar & Harville
+# 1984), both with the sites held fixed.
+#
+# L: species x traits, NA at hidden cells; class index 1..C in threshold
+# columns. Rows are matched to the tree by row names when these are the tip
+# labels; otherwise they are taken to be in tip order.
+# cuts: NULL (all measured) or a list with one entry per column: NULL for a
+# measured trait, the C - 1 increasing cut points for a threshold trait.
+# Sigma, lambda: start values and the diagonal targets of the weak penalty
+# (nu); for threshold traits the start is variance 1.
+# Returns NULL when it cannot fit. mu and var: conditional mean and variance
+# of the latent value (hidden cells; measured threshold cells too). prob:
+# for each threshold trait the class probabilities of every species.
+.joint_pmm_tree <- function(L, tree, Sigma = NULL, lambda = 0.5, eps = 1e-8, nu = 2,
                             iter_max = 500L, start = NULL, shrink = TRUE,
-                            par_var = TRUE) {
+                            par_var = TRUE, cuts = NULL, max_outer = 50L,
+                            tol = 1e-5) {
   n <- nrow(L); K <- ncol(L)
   if (K < 1L || any(colSums(!is.na(L)) < 3L)) return(NULL)
+  thr <- if (is.null(cuts)) rep(FALSE, K) else !vapply(cuts, is.null, TRUE)
+  if (length(thr) != K) return(NULL)
   top <- tryCatch(.tree2_topology(tree), error = function(e) NULL)
   if (is.null(top) || top$n_tip != n) return(NULL)
   ord <- seq_len(n)
   if (!is.null(rownames(L)) && setequal(rownames(L), top$tree$tip.label)) {
     ord <- match(top$tree$tip.label, rownames(L))
   }
-  # Work in units of the spread of each trait, so bounds mean the same thing
-  # for every trait.
-  s <- apply(L, 2L, stats::sd, na.rm = TRUE)
+  # Measured traits: work in units of their spread, so bounds mean the same
+  # for every trait. Threshold traits: latent scale, variance 1.
+  s <- apply(L, 2L, stats::sd, na.rm = TRUE); s[thr] <- 1
   if (any(!is.finite(s) | s <= 0)) return(NULL)
-  Y <- sweep(L[ord, , drop = FALSE], 2L, s, `/`)
+  Lo <- L[ord, , drop = FALSE]
+  Y <- sweep(Lo, 2L, s, `/`)
   storage.mode(Y) <- "double"
-  n_cell <- sum(is.finite(Y))
-  lam <- pmin(pmax(ifelse(is.finite(lambda), lambda, 0.5), 0.05), 0.95)
-  lam <- rep_len(lam, K)
+  hidden <- is.na(Lo)
+  noise <- matrix(0, n, K)
+  # ---- sites of the measured threshold cells ------------------------------
+  site <- matrix(FALSE, n, K); site[, thr] <- !hidden[, thr]
+  lo <- hi <- matrix(NA_real_, n, K)
+  for (j in which(thr)) {
+    ct <- c(-Inf, cuts[[j]], Inf); cls <- as.integer(Lo[, j])
+    if (any(!is.na(cls) & (cls < 1L | cls >= length(ct))) || is.unsorted(cuts[[j]])) return(NULL)
+    lo[, j] <- ct[cls]; hi[, j] <- ct[cls + 1L]
+  }
+  any_site <- any(site)
+  tau <- nu_s <- matrix(0, n, K)
+  set_sites <- function(m_cav, v_cav, damp = 1) {
+    tm <- .tn_moments(m_cav, sqrt(v_cav), lo[site], hi[site])
+    t_new <- pmax(1 / tm$var - 1 / v_cav, 1e-8)
+    n_new <- tm$mean / tm$var - m_cav / v_cav
+    tau[site] <<- (1 - damp) * tau[site] + damp * t_new
+    nu_s[site] <<- (1 - damp) * nu_s[site] + damp * n_new
+    Y[site] <<- nu_s[site] / tau[site]; noise[site] <<- 1 / tau[site]
+    last <<- NULL
+  }
+  n_cell <- sum(!hidden)
+  lam <- rep_len(pmin(pmax(ifelse(is.finite(lambda), lambda, 0.5), 0.05), 0.95), K)
+  if (is.null(Sigma)) Sigma <- diag(s^2, K)
   Sigma <- .mvn_ensure_pd((Sigma + t(Sigma)) / 2, eps = eps) / tcrossprod(s)
+  if (any(thr)) { d <- rep(1, K); d[thr] <- 1 / sqrt(diag(Sigma)[thr]); Sigma <- Sigma * tcrossprod(d) }
   psi_p <- diag(diag(Sigma) * lam, K); psi_r <- diag(diag(Sigma) * (1 - lam), K)
 
   low <- lower.tri(diag(K), diag = TRUE); dg <- which(diag(K)[low] == 1)
   np <- sum(low); p_all <- 2L * np
-  to_chol <- function(v) { v[dg] <- exp(v[dg]); C <- matrix(0, K, K); C[low] <- v; C }
+  raw_chol <- function(v) { v[dg] <- exp(v[dg]); C <- matrix(0, K, K); C[low] <- v; C }
+  # Cholesky factors of the two covariances. Rows of threshold traits are
+  # divided by their joint length, which makes their total variance 1.
+  factors <- function(par) {
+    A0 <- raw_chol(par[seq_len(np)]); C0 <- raw_chol(par[np + seq_len(np)])
+    len <- rep(1, K)
+    if (any(thr)) len[thr] <- sqrt(rowSums(A0^2) + rowSums(C0^2))[thr]
+    list(A0 = A0, C0 = C0, len = len, A = A0 / len, C = C0 / len)
+  }
   to_par <- function(S) { C <- t(chol(S)); v <- C[low]; v[dg] <- log(v[dg]); v }
   pen <- function(S, Psi) {       # value and derivative with respect to S
     Si <- chol2inv(chol(S))
     list(v = 0.5 * nu * (as.numeric(determinant(S)$modulus) + sum(Si * Psi)),
          g = 0.5 * nu * (Si - Si %*% Psi %*% Si))
   }
-  pass <- function(A, E, predict = FALSE, y = Y) {
-    tree_reml2_cpp(y, A, E, top$parent, top$child, top$edge_length,
-                   top$sqrt_depth, predict)
+  pass <- function(A, E, predict = FALSE, y = Y, nz = noise) {
+    tree_reml2_sites_cpp(y, A, E, nz, top$parent, top$child, top$edge_length,
+                         top$sqrt_depth, predict)
   }
   n_eval <- 0L; last <- NULL
   evaluate <- function(par) {
     if (!is.null(last) && identical(last$par, par)) return(last)
     n_eval <<- n_eval + 1L
-    A <- to_chol(par[seq_len(np)]); C <- to_chol(par[np + seq_len(np)])
+    fc <- factors(par); A <- fc$A; C <- fc$C
     Sp <- tcrossprod(A); Sr <- tcrossprod(C)
     r <- tryCatch(pass(A, Sr), error = function(e) NULL)
     out <- list(par = par, f = Inf, g = rep(0, p_all))
     if (!is.null(r) && is.finite(r$nll)) {
       pp <- pen(Sp, psi_p); pr <- pen(Sr, psi_r)
-      gA <- (r$grad_A + 2 * pp$g %*% A)[low]
-      gC <- (2 * (r$grad_E + pr$g) %*% C)[low]
-      gA[dg] <- gA[dg] * A[low][dg]; gC[dg] <- gC[dg] * C[low][dg]
-      out$f <- r$nll + pp$v + pr$v; out$g <- c(gA, gC)
+      gA <- (r$grad_A + 2 * pp$g %*% A) * low
+      gC <- (2 * (r$grad_E + pr$g) %*% C) * low
+      f <- r$nll + pp$v + pr$v
+      if (any(thr)) {
+        # chain rule through the row lengths, and a ridge that pins the
+        # (otherwise free) raw length at 1
+        along <- rowSums(gA * A) + rowSums(gC * C)
+        u <- log(fc$len^2)
+        gA <- (gA - along * A * thr) / fc$len + (2 * u / fc$len^2) * fc$A0 * thr
+        gC <- (gC - along * C * thr) / fc$len + (2 * u / fc$len^2) * fc$C0 * thr
+        f <- f + sum(u^2) / 2
+      }
+      gA <- gA[low]; gC <- gC[low]
+      gA[dg] <- gA[dg] * fc$A0[low][dg]; gC[dg] <- gC[dg] * fc$C0[low][dg]
+      out$f <- f; out$g <- c(gA, gC)
       if (!is.finite(out$f) || any(!is.finite(out$g))) { out$f <- Inf; out$g <- rep(0, p_all) }
     }
     last <<- out
@@ -97,23 +187,53 @@ NULL
       to_par(.mvn_ensure_pd(start$Sigma_res / tcrossprod(s), eps)))
   }, error = function(e) NULL)
   if (is.null(par0)) return(NULL)
-  f_start <- evaluate(par0)$f
-  if (!is.finite(f_start)) return(NULL)
-  # Standard deviations between exp(-7) and exp(4) trait SDs; the scores are
-  # exact, so the search can be run to a tight tolerance.
+  # Start of the sites: the truncated moments under N(0, 1).
+  if (any_site) set_sites(rep(0, sum(site)), rep(1, sum(site)))
+  if (!is.finite(evaluate(par0)$f)) return(NULL)
+  # Site updates at fixed covariances (parallel, damped).
+  ep <- function(par, sweeps = 40L) {
+    fc <- factors(par); A <- fc$A; Sr <- tcrossprod(fc$C)
+    for (i in seq_len(sweeps)) {
+      r <- tryCatch(pass(A, Sr, TRUE), error = function(e) NULL)
+      if (is.null(r)) return(FALSE)
+      v <- r$var[site]; m <- r$mu[site]
+      t_cav <- 1 / v - tau[site]
+      okc <- is.finite(t_cav) & t_cav > 1e-8
+      v_cav <- ifelse(okc, 1 / t_cav, 1); m_cav <- ifelse(okc, v_cav * (m / v - nu_s[site]), 0)
+      old <- Y[site]
+      set_sites(m_cav, v_cav, damp = 0.6)
+      if (max(abs(Y[site] - old) / (1 + abs(old))) < tol) break
+    }
+    TRUE
+  }
+  # Standard deviations between exp(-7) and exp(4) trait SDs.
   bound <- function(d, o) { v <- rep(o, np); v[dg] <- d; rep(v, 2L) }
-  opt <- if (iter_max < 1L) NULL else tryCatch(
-    stats::nlminb(pmin(pmax(par0, bound(-7, -50)), bound(4, 50)),
+  search <- function(par, iters) tryCatch(
+    stats::nlminb(pmin(pmax(par, bound(-7, -50)), bound(4, 50)),
                   function(p) { v <- evaluate(p)$f; if (is.finite(v)) v else 1e10 },
                   gradient = function(p) evaluate(p)$g,
                   lower = bound(-7, -50), upper = bound(4, 50),
-                  control = list(iter.max = iter_max, eval.max = 2L * iter_max,
-                                 rel.tol = 1e-11)),
+                  control = list(iter.max = iters, eval.max = 2L * iters, rel.tol = 1e-11)),
     error = function(e) NULL)
-  if (is.null(opt) || !is.finite(opt$objective) || opt$objective > f_start) {
-    opt <- list(par = par0, convergence = 1L, iterations = 0L)
+  hat <- par0; n_iter <- 0L; conv <- iter_max < 1L; n_outer <- 0L
+  if (iter_max >= 1L) {
+    for (outer in seq_len(if (any_site) max_outer else 1L)) {
+      n_outer <- outer
+      if (any_site && !ep(hat)) return(NULL)
+      f0 <- evaluate(hat)$f
+      opt <- search(hat, iter_max)
+      if (is.null(opt) || !is.finite(opt$objective) || opt$objective > f0) {
+        if (outer == 1L && !any_site) break
+        if (is.null(opt)) break
+      } else {
+        step <- max(abs(opt$par - hat)); hat <- opt$par
+        n_iter <- n_iter + opt$iterations
+        conv <- identical(opt$convergence, 0L)
+        if (!any_site || step < 10 * tol) break
+      }
+    }
   }
-  hat <- opt$par
+  if (any_site && !ep(hat, 200L)) return(NULL)
   f_hat <- evaluate(hat)$f
 
   # ---- information matrix: central differences of the exact scores --------
@@ -142,8 +262,7 @@ NULL
   # ---- data-chosen shrinkage of the between-trait covariances -------------
   # See .joint_pmm_sparse(): James-Stein on the K(K-1)/2 total correlations.
   up <- upper.tri(diag(K))
-  raw <- function(par) list(Sp = tcrossprod(to_chol(par[seq_len(np)])),
-                            Sr = tcrossprod(to_chol(par[np + seq_len(np)])))
+  raw <- function(par) { fc <- factors(par); list(Sp = tcrossprod(fc$A), Sr = tcrossprod(fc$C)) }
   off_of <- function(par) { m <- raw(par); stats::cov2cor(m$Sp + m$Sr)[up] }
   keep <- 1
   if (isTRUE(shrink) && !is.null(V_par) && K >= 3L) {
@@ -165,7 +284,7 @@ NULL
   fill_at <- function(par) { m <- mats(par); pass(t(chol(m$Sp)), m$Sr, TRUE) }
   out <- tryCatch(fill_at(hat), error = function(e) NULL)
   if (is.null(out)) return(NULL)
-  mis <- which(!is.finite(Y))
+  mis <- which(hidden)
   # ---- variance from estimating the covariance parameters -----------------
   extra <- if (isTRUE(par_var) && !is.null(V_par) && length(mis)) tryCatch({
     G <- vapply(seq_len(p_all), function(j) {
@@ -186,34 +305,54 @@ NULL
   ss <- tcrossprod(s)
   Sp <- m$Sp * ss; Sr <- m$Sr * ss
   dimnames(Sp) <- dimnames(Sr) <- list(nm, nm)
+  # Class probabilities of the threshold traits.
+  prob <- NULL
+  if (any(thr)) {
+    prob <- lapply(which(thr), function(j) {
+      ct <- c(-Inf, cuts[[j]], Inf)
+      cdf <- vapply(ct, function(x) stats::pnorm((x - out$mu[, j]) / sqrt(var[, j])), numeric(n))
+      P <- cdf[, -1L, drop = FALSE] - cdf[, -length(ct), drop = FALSE]
+      seen <- which(!hidden[, j])
+      P[seen, ] <- 0; P[cbind(seen, as.integer(Lo[seen, j]))] <- 1
+      P <- P[back, , drop = FALSE]; rownames(P) <- rownames(L); P
+    })
+    names(prob) <- nm[thr]
+  }
   mu <- sweep(out$mu, 2L, s, `*`)[back, , drop = FALSE]
   var <- sweep(var, 2L, s^2, `*`)[back, , drop = FALSE]
   dimnames(mu) <- dimnames(var) <- dimnames(L)
-  mu[!is.na(L)] <- L[!is.na(L)]            # measured cells exactly as given
+  exact <- !is.na(L); exact[, thr] <- FALSE
+  mu[exact] <- L[exact]                    # measured cells exactly as given
   list(mu = mu, var = var, mean = stats::setNames(drop(out$beta) * s, nm),
        Sigma_phy = Sp, Sigma_res = Sr,
        lambda = stats::setNames(diag(Sp) / (diag(Sp) + diag(Sr)), nm),
-       n_iter = opt$iterations,
-       converged = identical(opt$convergence, 0L) || score < 1e-3,
+       prob = prob, n_iter = n_iter,
+       converged = conv || score < 1e-3, n_outer = n_outer,
        objective = -f_hat, n_eval = n_eval, score = score, cov_keep = keep,
        par_var_used = !is.null(extra),
-       engine = list(top = top, Y = Y, ord = ord, scale = s, par = hat,
-                     V_par = V_par, mats = mats, pass = pass, fill = out$mu))
+       engine = list(top = top, Y = Y, noise = noise, hidden = hidden, ord = ord,
+                     scale = s, par = hat, V_par = V_par, mats = mats, pass = pass,
+                     fill = out$mu, cuts = cuts, thr = thr, L = L))
 }
 
 # Joint conditional draws of all hidden cells, across traits and species, from
-# a .joint_pmm_tree() fit. Simulate a complete data set from the fitted
-# model, fill its hidden cells from its own "measured" cells, and add the
-# error of that fill to the real fill (conditional simulation; the error of a
-# best linear unbiased prediction does not depend on the data). The means are
-# treated as unknown, as in the restricted likelihood. With par_draw the
-# covariance parameters of each draw come from their approximate sampling
-# distribution N(estimate, V), so the draws also carry their uncertainty.
-# Returns a list of m matrices shaped like L (measured cells unchanged).
+# a .joint_pmm_tree() fit. Simulate a complete latent data set from the
+# fitted model, fill its hidden cells from its own "measured" cells, and add
+# the error of that fill to the real fill (conditional simulation; the error
+# of a best linear unbiased prediction does not depend on the data). The
+# means are treated as unknown, as in the restricted likelihood. Threshold
+# traits are drawn on the latent scale with all other traits and then cut
+# into classes. With par_draw the covariance parameters of each draw come
+# from their approximate sampling distribution N(estimate, V), so the draws
+# also carry their uncertainty.
+# Returns a list of m matrices shaped like L (measured cells unchanged;
+# class index in threshold columns); attribute "latent" of each holds the
+# latent draw.
 .joint_pmm_tree_draws <- function(fit, m = 1L, par_draw = TRUE) {
   en <- fit$engine; top <- en$top
   n <- nrow(en$Y); K <- ncol(en$Y); N <- length(top$child) + 1L
-  mis <- !is.finite(en$Y)
+  mis <- en$hidden
+  site <- en$noise > 0
   back <- order(en$ord)
   par_draw <- isTRUE(par_draw) && !is.null(en$V_par)
   if (par_draw) {
@@ -239,12 +378,17 @@ NULL
     for (e in seq_len(N - 1L)) z[top$child[e], ] <- z[top$parent[e], ] + step[e, ]
     full <- (z[seq_len(n), , drop = FALSE] %*% t(A)) / top$sqrt_depth +
       matrix(stats::rnorm(n * K), n, K) %*% chol(mm$Sr)
-    seen <- full; seen[mis] <- NA_real_
+    seen <- full
+    seen[site] <- seen[site] + sqrt(en$noise[site]) * stats::rnorm(sum(site))
+    seen[mis] <- NA_real_
     err <- full - en$pass(A, mm$Sr, TRUE, y = seen)$mu
-    d <- en$Y; d[mis] <- base[mis] + err[mis]
-    d <- sweep(d, 2L, en$scale, `*`)[back, , drop = FALSE]
-    dimnames(d) <- dimnames(fit$mu)
-    d[fit$var == 0] <- fit$mu[fit$var == 0]
+    lat <- en$Y; lat[mis] <- base[mis] + err[mis]
+    lat <- sweep(lat, 2L, en$scale, `*`)[back, , drop = FALSE]
+    d <- lat
+    for (j in which(en$thr)) d[, j] <- findInterval(lat[, j], en$cuts[[j]]) + 1L
+    d[!is.na(en$L)] <- en$L[!is.na(en$L)]
+    dimnames(d) <- dimnames(lat) <- dimnames(fit$mu)
+    attr(d, "latent") <- lat
     d
   })
 }

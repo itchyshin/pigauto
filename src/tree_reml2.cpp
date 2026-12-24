@@ -33,16 +33,17 @@ using Eigen::VectorXd;
 // (use the lower triangle), grad_E = d nll / d Sigma_E (symmetric matrix G
 // with d nll = sum(G * dSigma_E)), beta (GLS means) and, with predict, the
 // fills and their variances (uncertainty of the means included).
-// [[Rcpp::export]]
-Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y,
-                           Eigen::Map<Eigen::MatrixXd> A,
-                           Eigen::Map<Eigen::MatrixXd> E,
-                           Rcpp::IntegerVector parent, Rcpp::IntegerVector child,
-                           Rcpp::NumericVector edge, Rcpp::NumericVector depth,
-                           bool predict) {
+static Rcpp::List reml2_core(const Eigen::Map<Eigen::MatrixXd>& y,
+                             const Eigen::Map<Eigen::MatrixXd>& A,
+                             const Eigen::Map<Eigen::MatrixXd>& E,
+                             const MatrixXd& noise,
+                             const Rcpp::IntegerVector& parent,
+                             const Rcpp::IntegerVector& child,
+                             const Rcpp::NumericVector& edge,
+                             const Rcpp::NumericVector& depth, bool predict) {
   const int n=y.rows(), k=y.cols(), N=child.size()+1, p=k+1;
   if(n<2 || k<1 || N<=n || A.rows()!=k || A.cols()!=k || E.rows()!=k ||
-     E.cols()!=k || parent.size()!=N-1 || edge.size()!=N-1 || depth.size()!=n)
+     E.cols()!=k || noise.rows()!=n || noise.cols()!=k || parent.size()!=N-1 || edge.size()!=N-1 || depth.size()!=n)
     Rcpp::stop("Invalid tree likelihood dimensions");
   const MatrixXd I=MatrixXd::Identity(k,k);
   std::vector<MatrixXd> J(N), H(N);
@@ -68,6 +69,7 @@ Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y,
       D(i,0)=depth[b]*y(b,j);
       D(i,j+1)=depth[b];
       for(int h=0;h<q;++h) S(i,h)=depth[b]*depth[b]*E(j,obs[h]);
+      S(i,i)+=depth[b]*depth[b]*noise(b,j);
     }
   };
   for(int e=N-2;e>=0;--e) {
@@ -115,6 +117,8 @@ Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y,
   W.bottomRightCorner(k,k)+=V;
   MatrixXd score=MatrixXd::Zero(k,k), gradE=MatrixXd::Zero(k,k), mu, var;
   if(predict) {mu=y; var=MatrixXd::Zero(n,k);}
+  MatrixXd Vfull=MatrixXd::Zero(p,p);
+  Vfull.bottomRightCorner(k,k)=V;
   // Downward pass: overwrite the messages with the conditional covariance of
   // the state and its linear response to [y, X]. The root is fixed at zero.
   // Integrating the means adds the GLS penalty to scores and variances.
@@ -147,6 +151,26 @@ Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y,
       MatrixXd M=(r*W)*r.transpose()+(F*J[b])*F.transpose();
       MatrixXd g=.5*depth[b]*depth[b]*(Sinv-Sinv*M*Sinv);
       for(int i=0;i<q;++i) for(int h=0;h<q;++h) gradE(obs[i],obs[h])+=g(i,h);
+      // Cells seen through a Gaussian site (noise > 0): conditional mean and
+      // variance of the latent value itself, y - site error. The site error
+      // is noise * (E + noise)^-1 times the total error of the measured
+      // cells, plus what that regression leaves.
+      if(predict) {
+        bool any=false;
+        for(int i=0;i<q;++i) if(noise(b,obs[i])>0) any=true;
+        if(any) {
+          VectorXd nhat=r*c;
+          MatrixXd Cn=(r*Vfull)*r.transpose()+(F*J[b])*F.transpose();
+          MatrixXd SCS=Sinv*Cn*Sinv;
+          VectorXd Sn=Sinv*nhat;
+          for(int i=0;i<q;++i) {
+            double v=noise(b,obs[i]), d2=depth[b]*depth[b];
+            if(!(v>0)) continue;
+            mu(b,obs[i])=y(b,obs[i])-depth[b]*v*Sn(i);
+            var(b,obs[i])=v-d2*v*v*Sinv(i,i)+d2*v*v*SCS(i,i);
+          }
+        }
+      }
     }
     if(!predict || q==k) continue;
     std::vector<int> mis;
@@ -186,4 +210,32 @@ Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y,
   return Rcpp::List::create(Rcpp::_["nll"]=objective,Rcpp::_["grad_A"]=grad,
     Rcpp::_["grad_E"]=gradE,Rcpp::_["beta"]=beta,Rcpp::_["mu"]=mu,
     Rcpp::_["var"]=var);
+}
+
+// [[Rcpp::export]]
+Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y,
+                           Eigen::Map<Eigen::MatrixXd> A,
+                           Eigen::Map<Eigen::MatrixXd> E,
+                           Rcpp::IntegerVector parent, Rcpp::IntegerVector child,
+                           Rcpp::NumericVector edge, Rcpp::NumericVector depth,
+                           bool predict) {
+  MatrixXd noise=MatrixXd::Zero(y.rows(),y.cols());
+  return reml2_core(y,A,E,noise,parent,child,edge,depth,predict);
+}
+
+// The same with Gaussian sites: cell (i, j) with noise(i, j) > 0 is not a
+// measurement of the latent value but y(i, j) = latent + N(0, noise(i, j)).
+// Used for threshold traits, whose class information is carried by such a
+// site (expectation propagation). For those cells mu and var return the
+// conditional mean and variance of the latent value.
+// [[Rcpp::export]]
+Rcpp::List tree_reml2_sites_cpp(Eigen::Map<Eigen::MatrixXd> y,
+                                 Eigen::Map<Eigen::MatrixXd> A,
+                                 Eigen::Map<Eigen::MatrixXd> E,
+                                 Eigen::Map<Eigen::MatrixXd> noise,
+                                 Rcpp::IntegerVector parent, Rcpp::IntegerVector child,
+                                 Rcpp::NumericVector edge, Rcpp::NumericVector depth,
+                                 bool predict) {
+  MatrixXd nz=noise;
+  return reml2_core(y,A,E,nz,parent,child,edge,depth,predict);
 }

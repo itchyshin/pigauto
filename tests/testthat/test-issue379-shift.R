@@ -308,3 +308,127 @@ test_that("joint draws have the conditional covariance across traits and species
   Dp <- vapply(dp, function(d) d[m], numeric(length(m)))
   expect_gt(mean(apply(Dp, 1, stats::var)) / mean(apply(D, 1, stats::var)), 0.98)
 })
+
+# ---- threshold traits in the same latent normal ----------------------------
+
+test_that("truncated-normal moments are right and finite in the far tails", {
+  num <- function(m, s, lo, hi) {
+    z <- stats::integrate(function(x) stats::dnorm(x, m, s), lo, hi)$value
+    e1 <- stats::integrate(function(x) x * stats::dnorm(x, m, s), lo, hi)$value / z
+    e2 <- stats::integrate(function(x) x^2 * stats::dnorm(x, m, s), lo, hi)$value / z
+    c(log(z), e1, e2 - e1^2)
+  }
+  for (a in list(c(0.3, 1.2, 0, Inf), c(-0.5, 0.7, -Inf, 0.2), c(1, 2, -0.4, 0.9), c(0, 1, 2, 3))) {
+    t <- .tn_moments(a[1], a[2], a[3], a[4])
+    expect_equal(c(t$logZ, t$mean, t$var), num(a[1], a[2], a[3], a[4]), tolerance = 1e-6)
+  }
+  far <- .tn_moments(c(0, 0, 0, 0), 1, c(40, -Inf, 38, 200), c(Inf, -50, 39, Inf))
+  expect_true(all(is.finite(unlist(far))))
+  expect_true(all(far$var > 0))
+  expect_true(all(far$mean[c(1, 3, 4)] >= c(40, 38, 200)) && far$mean[2] <= -50)
+})
+
+sim379mix <- function(n, seed) {
+  set.seed(seed)
+  tree <- ape::rphylo(n, 1, 0)
+  R <- stats::cov2cor(ape::vcv(tree))
+  Cp <- matrix(c(1, .6, .5, .6, 1, .4, .5, .4, 1), 3)
+  Ce <- matrix(c(1, .5, -.3, .5, 1, .2, -.3, .2, 1), 3)
+  lam <- c(.3, .7, .5)
+  Z <- t(chol(R)) %*% matrix(stats::rnorm(n * 3), n) %*% chol(Cp * tcrossprod(sqrt(lam))) +
+    matrix(stats::rnorm(n * 3), n) %*% chol(Ce * tcrossprod(sqrt(1 - lam)))
+  L <- cbind(x = Z[, 1], b = (Z[, 2] > 0.3) + 1, o = findInterval(Z[, 3], c(-0.8, 0, 0.9)) + 1)
+  rownames(L) <- tree$tip.label
+  hid <- matrix(stats::runif(n * 3) < 0.25, n, 3)
+  truth <- L; L[hid] <- NA
+  cuts <- list(NULL, 0, stats::qnorm(cumsum(table(factor(L[, 3], 1:4))) / sum(!is.na(L[, 3])))[1:3])
+  list(L = L, truth = truth, hid = hid, tree = tree, cuts = cuts, R = R)
+}
+
+test_that("a yes/no and an ordered trait join the latent normal with a measured one", {
+  g <- sim379mix(500, 41)
+  f <- .joint_pmm_tree(g$L, g$tree, cuts = g$cuts)
+  expect_true(f$converged)
+  # latent scale of the threshold traits is fixed at total variance 1
+  expect_equal(unname(diag(f$Sigma_phy + f$Sigma_res)[2:3]), c(1, 1), tolerance = 1e-8)
+  Ct <- stats::cov2cor(f$Sigma_phy + f$Sigma_res)
+  expect_lt(abs(Ct[1, 2] - 0.50), 0.2)               # truth 0.50
+  expect_lt(abs(Ct[2, 3] - 0.31), 0.2)               # truth 0.31
+  expect_gt(f$lambda[["b"]], f$lambda[["x"]])        # truth 0.7 against 0.3
+  h <- g$hid[, 2]
+  acc <- mean((f$prob$b[h, 2] > 0.5) == (g$truth[h, 2] == 2))
+  expect_gt(acc, max(mean(g$truth[, 2] == 2), mean(g$truth[, 2] == 1)) + 0.05)
+  expect_equal(rowSums(f$prob$o), rep(1, 500), ignore_attr = TRUE)
+  expect_gt(mean(max.col(f$prob$o[g$hid[, 3], ]) == g$truth[g$hid[, 3], 3]), 0.35)
+  # measured cells keep their class with probability 1
+  s <- which(!g$hid[, 2])
+  expect_equal(f$prob$b[cbind(s, g$L[s, 2])], rep(1, length(s)))
+
+  # relabelling the classes mirrors the answer
+  L2 <- g$L; L2[, 2] <- 3 - L2[, 2]; L2[, 3] <- 5 - L2[, 3]
+  f2 <- .joint_pmm_tree(L2, g$tree, cuts = list(NULL, 0, -rev(g$cuts[[3]])))
+  expect_equal(f2$prob$b[, 1], f$prob$b[, 2], tolerance = 1e-3)
+  expect_equal(f2$prob$o[, 4:1], f$prob$o, tolerance = 1e-3, ignore_attr = TRUE)
+  expect_equal(f2$mu[, 1], f$mu[, 1], tolerance = 1e-3)
+})
+
+test_that("the site approximation matches a long exact sampler", {
+  skip_on_cran()
+  set.seed(77)
+  n <- 12
+  tree <- ape::rphylo(n, 1, 0)
+  tree <- .tree2_topology(tree)$tree
+  R <- stats::cov2cor(ape::vcv(tree))
+  Sp <- matrix(c(.5, .45, .45, .7), 2); Se <- matrix(c(.5, .2, .2, .3), 2)
+  Z <- t(chol(R)) %*% matrix(stats::rnorm(n * 2), n) %*% chol(Sp) +
+    matrix(stats::rnorm(n * 2), n) %*% chol(Se)
+  L <- cbind(x = Z[, 1], b = (Z[, 2] > 0.4) + 1); rownames(L) <- tree$tip.label
+  L[c(2, 5), 1] <- NA; L[c(2, 7, 9), 2] <- NA
+  sx <- stats::sd(L[, 1], na.rm = TRUE)
+  f <- .joint_pmm_tree(L, tree, iter_max = 0L, cuts = list(NULL, 0), shrink = FALSE,
+                       par_var = FALSE,
+                       start = list(Sigma_phy = Sp, Sigma_res = Se))
+  expect_equal(f$Sigma_phy, Sp, ignore_attr = TRUE)
+  # Gibbs sampler of the exact model: flat means, truncated latent values
+  V <- kronecker(Sp, R) + kronecker(Se, diag(n)); Vi <- solve(V)
+  X <- kronecker(diag(2), rep(1, n))
+  lat <- c(ifelse(is.na(L[, 1]), 0, L[, 1]), ifelse(is.na(L[, 2]), 0, L[, 2] - 1.5))
+  free <- which(c(is.na(L[, 1]), rep(TRUE, n)))
+  lo <- c(rep(-Inf, n), ifelse(!is.na(L[, 2]) & L[, 2] == 2, 0, -Inf))
+  hi <- c(rep(Inf, n), ifelse(!is.na(L[, 2]) & L[, 2] == 1, 0, Inf))
+  Vb <- solve(t(X) %*% Vi %*% X); cb <- t(chol(Vb)); P <- Vb %*% t(X) %*% Vi
+  S <- 12000L; keep <- matrix(NA_real_, S, 2 * n)
+  for (it in seq_len(S)) {
+    m0 <- drop(X %*% (P %*% lat + cb %*% stats::rnorm(2)))
+    r <- lat - m0
+    for (i in free) {
+      cs <- 1 / sqrt(Vi[i, i]); cm <- m0[i] - sum(Vi[i, -i] * r[-i]) / Vi[i, i]
+      a <- stats::pnorm((lo[i] - cm) / cs); b <- stats::pnorm((hi[i] - cm) / cs)
+      r[i] <- cm + cs * stats::qnorm(a + stats::runif(1) * (b - a)) - m0[i]
+    }
+    lat <- m0 + r; keep[it, ] <- lat
+  }
+  keep <- keep[-(1:2000), ]
+  expect_equal(unname(f$mu[c(2, 5), 1]), colMeans(keep[, c(2, 5)]), tolerance = 0.05)
+  expect_equal(unname(sqrt(f$var[c(2, 5), 1])), apply(keep[, c(2, 5)], 2, stats::sd),
+               tolerance = 0.05)
+  expect_lt(max(abs(f$prob$b[c(2, 7, 9), 2] - colMeans(keep[, n + c(2, 7, 9)] > 0))), 0.03)
+})
+
+test_that("joint draws cut threshold traits from the same latent draw", {
+  set.seed(43)
+  n <- 120
+  tree <- ape::rphylo(n, 1, 0)
+  z <- stats::rnorm(n)
+  L <- cbind(a = (z > 0) + 1, b = (z + stats::rnorm(n, 0, 0.3) > 0) + 1, x = z + stats::rnorm(n, 0, 0.5))
+  rownames(L) <- tree$tip.label
+  both <- 1:25; L[both, 1:2] <- NA
+  f <- .joint_pmm_tree(L, tree, cuts = list(0, 0, NULL))
+  dr <- .joint_pmm_tree_draws(f, 300L, par_draw = FALSE)
+  expect_true(all(vapply(dr, function(d) all(d[, 1:2] %in% 1:2), TRUE)))
+  expect_true(all(vapply(dr[1:5], function(d) identical(d[!is.na(L)], L[!is.na(L)]), TRUE)))
+  agree <- mean(vapply(dr, function(d) mean(d[both, 1] == d[both, 2]), 0))
+  # drawn one by one from their probabilities the two would agree less often
+  pa <- f$prob$a[both, 2]; pb <- f$prob$b[both, 2]
+  expect_gt(agree, mean(pa * pb + (1 - pa) * (1 - pb)) + 0.03)
+})

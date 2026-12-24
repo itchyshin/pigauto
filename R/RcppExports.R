@@ -5,3 +5,7 @@ tree_reml2_cpp <- function(y, A, E, parent, child, edge, depth, predict) {
     .Call(`_pigauto_tree_reml2_cpp`, y, A, E, parent, child, edge, depth, predict)
 }
 
+tree_reml2_sites_cpp <- function(y, A, E, noise, parent, child, edge, depth, predict) {
+    .Call(`_pigauto_tree_reml2_sites_cpp`, y, A, E, noise, parent, child, edge, depth, predict)
+}
+
