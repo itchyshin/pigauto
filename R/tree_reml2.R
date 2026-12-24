@@ -76,13 +76,25 @@ NULL
 # measured trait, the C - 1 increasing cut points for a threshold trait.
 # Sigma, lambda: start values and the diagonal targets of the weak penalty
 # (nu); for threshold traits the start is variance 1.
+# Repeated rows per species (all optional):
+# obs_noise: matrix like L; a measured cell holds the mean of its rows and
+#   obs_noise the variance of that mean (within-species variance / rows).
+# counts: list with one entry per column; for a threshold trait a species x
+#   classes matrix of the number of rows in each class (L then only says
+#   which cells have rows).
+# within: per column; a value above 0 for a threshold trait says its rows
+#   are cut from species value + N(0, within). The repeated rows then fix
+#   the scale, so the variance of the species value is free (not 1), as in a
+#   probit model with a species effect. Cut points other than 0 are given
+#   for a row with total variance 1 and are rescaled to the fitted variance.
 # Returns NULL when it cannot fit. mu and var: conditional mean and variance
 # of the latent value (hidden cells; measured threshold cells too). prob:
 # for each threshold trait the class probabilities of every species.
 .joint_pmm_tree <- function(L, tree, Sigma = NULL, lambda = 0.5, eps = 1e-8, nu = 2,
                             iter_max = 500L, start = NULL, shrink = TRUE,
                             par_var = TRUE, cuts = NULL, max_outer = 50L,
-                            tol = 1e-5) {
+                            tol = 1e-5, obs_noise = NULL, counts = NULL,
+                            within = NULL) {
   n <- nrow(L); K <- ncol(L)
   if (K < 1L || any(colSums(!is.na(L)) < 3L)) return(NULL)
   thr <- if (is.null(cuts)) rep(FALSE, K) else !vapply(cuts, is.null, TRUE)
@@ -102,24 +114,67 @@ NULL
   storage.mode(Y) <- "double"
   hidden <- is.na(Lo)
   noise <- matrix(0, n, K)
-  # ---- sites of the measured threshold cells ------------------------------
-  site <- matrix(FALSE, n, K); site[, thr] <- !hidden[, thr]
-  lo <- hi <- matrix(NA_real_, n, K)
-  for (j in which(thr)) {
-    ct <- c(-Inf, cuts[[j]], Inf); cls <- as.integer(Lo[, j])
-    if (any(!is.na(cls) & (cls < 1L | cls >= length(ct))) || is.unsorted(cuts[[j]])) return(NULL)
-    lo[, j] <- ct[cls]; hi[, j] <- ct[cls + 1L]
+  fixed_noise <- matrix(FALSE, n, K)
+  if (!is.null(obs_noise)) {
+    on <- obs_noise[ord, , drop = FALSE]
+    on <- sweep(on, 2L, s^2, `/`)
+    on[!is.finite(on) | hidden] <- 0; on[, thr] <- 0
+    noise <- on; fixed_noise <- on > 0
   }
-  any_site <- any(site)
-  tau <- nu_s <- matrix(0, n, K)
-  set_sites <- function(m_cav, v_cav, damp = 1) {
-    tm <- .tn_moments(m_cav, sqrt(v_cav), lo[site], hi[site])
-    t_new <- pmax(1 / tm$var - 1 / v_cav, 1e-8)
-    n_new <- tm$mean / tm$var - m_cav / v_cav
-    tau[site] <<- (1 - damp) * tau[site] + damp * t_new
-    nu_s[site] <<- (1 - damp) * nu_s[site] + damp * n_new
-    Y[site] <<- nu_s[site] / tau[site]; noise[site] <<- 1 / tau[site]
+  # ---- sites of the measured threshold cells ------------------------------
+  # One site per (cell, class with rows). A row is cut from the species
+  # value plus within-species noise, so the site sits on the row's latent
+  # value; `mult` rows of a species in the same class share one site.
+  site <- matrix(FALSE, n, K); site[, thr] <- !hidden[, thr]
+  vw_col <- rep(0, K)
+  if (!is.null(within)) vw_col[thr] <- pmax(within[thr], 0)
+  unit <- thr & vw_col == 0          # threshold traits with total variance 1
+  u_cell <- u_col <- integer(0); u_lo <- u_hi <- u_mult <- u_vw <- numeric(0)
+  for (j in which(thr)) {
+    ct <- c(-Inf, cuts[[j]], Inf); C <- length(ct) - 1L
+    if (is.unsorted(cuts[[j]])) return(NULL)
+    cm <- if (!is.null(counts) && !is.null(counts[[j]])) {
+      counts[[j]][ord, , drop = FALSE]
+    } else {
+      cls <- as.integer(Lo[, j])
+      if (any(!is.na(cls) & (cls < 1L | cls > C))) return(NULL)
+      m <- matrix(0, n, C); m[cbind(which(!is.na(cls)), cls[!is.na(cls)])] <- 1; m
+    }
+    if (ncol(cm) != C) return(NULL)
+    cm[hidden[, j], ] <- 0
+    w <- which(cm > 0, arr.ind = TRUE)
+    u_cell <- c(u_cell, (j - 1L) * n + w[, 1L]); u_col <- c(u_col, rep(j, nrow(w)))
+    u_lo <- c(u_lo, ct[w[, 2L]]); u_hi <- c(u_hi, ct[w[, 2L] + 1L])
+    u_mult <- c(u_mult, cm[w]); u_vw <- c(u_vw, rep(vw_col[j], nrow(w)))
+  }
+  any_site <- length(u_cell) > 0L
+  u_lo0 <- u_lo; u_hi0 <- u_hi; cut_scale <- rep(1, K)
+  # Cut points of a free-scale trait follow the fitted variance of a row.
+  rescale_cuts <- function(par) {
+    if (!any(thr & !unit)) return(invisible())
+    fc <- factors(par)
+    tot <- rowSums(fc$A^2) + rowSums(fc$C^2)
+    cut_scale <<- ifelse(thr & !unit, sqrt(tot + vw_col), 1)
+    u_lo <<- u_lo0 * cut_scale[u_col]; u_hi <<- u_hi0 * cut_scale[u_col]
+  }
+  tau <- nu_s <- numeric(length(u_cell))
+  # Site of a row -> what the species value sees: precision 1 / (1/tau + vw).
+  u_prec <- function() 1 / (1 / tau + u_vw)
+  push_sites <- function() {
+    pr <- u_mult * u_prec()
+    P <- rowsum(pr, u_cell); M <- rowsum(pr * nu_s / tau, u_cell)
+    cells <- as.integer(rownames(P))
+    Y[cells] <<- M[, 1L] / P[, 1L]; noise[cells] <<- 1 / P[, 1L]
     last <<- NULL
+  }
+  set_sites <- function(m_cav, v_cav, damp = 1) {
+    vr <- v_cav + u_vw
+    tm <- .tn_moments(m_cav, sqrt(vr), u_lo, u_hi)
+    t_new <- pmax(1 / tm$var - 1 / vr, 1e-8)
+    n_new <- tm$mean / tm$var - m_cav / vr
+    tau <<- (1 - damp) * tau + damp * t_new
+    nu_s <<- (1 - damp) * nu_s + damp * n_new
+    push_sites()
   }
   n_cell <- sum(!hidden)
   lam <- rep_len(pmin(pmax(ifelse(is.finite(lambda), lambda, 0.5), 0.05), 0.95), K)
@@ -136,7 +191,7 @@ NULL
   factors <- function(par) {
     A0 <- raw_chol(par[seq_len(np)]); C0 <- raw_chol(par[np + seq_len(np)])
     len <- rep(1, K)
-    if (any(thr)) len[thr] <- sqrt(rowSums(A0^2) + rowSums(C0^2))[thr]
+    if (any(unit)) len[unit] <- sqrt(rowSums(A0^2) + rowSums(C0^2))[unit]
     list(A0 = A0, C0 = C0, len = len, A = A0 / len, C = C0 / len)
   }
   to_par <- function(S) { C <- t(chol(S)); v <- C[low]; v[dg] <- log(v[dg]); v }
@@ -162,13 +217,13 @@ NULL
       gA <- (r$grad_A + 2 * pp$g %*% A) * low
       gC <- (2 * (r$grad_E + pr$g) %*% C) * low
       f <- r$nll + pp$v + pr$v
-      if (any(thr)) {
+      if (any(unit)) {
         # chain rule through the row lengths, and a ridge that pins the
         # (otherwise free) raw length at 1
         along <- rowSums(gA * A) + rowSums(gC * C)
         u <- log(fc$len^2)
-        gA <- (gA - along * A * thr) / fc$len + (2 * u / fc$len^2) * fc$A0 * thr
-        gC <- (gC - along * C * thr) / fc$len + (2 * u / fc$len^2) * fc$C0 * thr
+        gA <- (gA - along * A * unit) / fc$len + (2 * u / fc$len^2) * fc$A0 * unit
+        gC <- (gC - along * C * unit) / fc$len + (2 * u / fc$len^2) * fc$C0 * unit
         f <- f + sum(u^2) / 2
       }
       gA <- gA[low]; gC <- gC[low]
@@ -188,7 +243,7 @@ NULL
   }, error = function(e) NULL)
   if (is.null(par0)) return(NULL)
   # Start of the sites: the truncated moments under N(0, 1).
-  if (any_site) set_sites(rep(0, sum(site)), rep(1, sum(site)))
+  if (any_site) set_sites(rep(0, length(u_cell)), rep(1, length(u_cell)))
   if (!is.finite(evaluate(par0)$f)) return(NULL)
   # Site updates at fixed covariances (parallel, damped).
   ep <- function(par, sweeps = 40L) {
@@ -196,10 +251,12 @@ NULL
     for (i in seq_len(sweeps)) {
       r <- tryCatch(pass(A, Sr, TRUE), error = function(e) NULL)
       if (is.null(r)) return(FALSE)
-      v <- r$var[site]; m <- r$mu[site]
-      t_cav <- 1 / v - tau[site]
+      v <- r$var[u_cell]; m <- r$mu[u_cell]
+      pr <- u_prec()
+      t_cav <- 1 / v - pr
       okc <- is.finite(t_cav) & t_cav > 1e-8
-      v_cav <- ifelse(okc, 1 / t_cav, 1); m_cav <- ifelse(okc, v_cav * (m / v - nu_s[site]), 0)
+      v_cav <- ifelse(okc, 1 / t_cav, 1)
+      m_cav <- ifelse(okc, v_cav * (m / v - pr * nu_s / tau), 0)
       old <- Y[site]
       set_sites(m_cav, v_cav, damp = 0.6)
       if (max(abs(Y[site] - old) / (1 + abs(old))) < tol) break
@@ -219,6 +276,7 @@ NULL
   if (iter_max >= 1L) {
     for (outer in seq_len(if (any_site) max_outer else 1L)) {
       n_outer <- outer
+      rescale_cuts(hat)
       if (any_site && !ep(hat)) return(NULL)
       f0 <- evaluate(hat)$f
       opt <- search(hat, if (any_site) min(iter_max, 25L) else iter_max)
@@ -315,12 +373,19 @@ NULL
   # Class probabilities of the threshold traits.
   prob <- NULL
   if (any(thr)) {
+    for (j in which(thr)) cuts[[j]] <- cuts[[j]] * cut_scale[j]
     prob <- lapply(which(thr), function(j) {
       ct <- c(-Inf, cuts[[j]], Inf)
-      cdf <- vapply(ct, function(x) stats::pnorm((x - out$mu[, j]) / sqrt(var[, j])), numeric(n))
+      cdf <- vapply(ct, function(x) {
+        stats::pnorm((x - out$mu[, j]) / sqrt(var[, j] + vw_col[j]))
+      }, numeric(n))
       P <- cdf[, -1L, drop = FALSE] - cdf[, -length(ct), drop = FALSE]
-      seen <- which(!hidden[, j])
-      P[seen, ] <- 0; P[cbind(seen, as.integer(Lo[seen, j]))] <- 1
+      # One row per species: a measured cell is its class. With repeated
+      # rows the probability is that of a further row of the species.
+      if (is.null(counts) || is.null(counts[[j]])) {
+        seen <- which(!hidden[, j])
+        P[seen, ] <- 0; P[cbind(seen, as.integer(Lo[seen, j]))] <- 1
+      }
       P <- P[back, , drop = FALSE]; rownames(P) <- rownames(L); P
     })
     names(prob) <- nm[thr]
@@ -329,6 +394,7 @@ NULL
   var <- sweep(var, 2L, s^2, `*`)[back, , drop = FALSE]
   dimnames(mu) <- dimnames(var) <- dimnames(L)
   exact <- !is.na(L); exact[, thr] <- FALSE
+  exact[ord, ][fixed_noise] <- FALSE
   mu[exact] <- L[exact]                    # measured cells exactly as given
   list(mu = mu, var = var, mean = stats::setNames(drop(out$beta) * s, nm),
        Sigma_phy = Sp, Sigma_res = Sr,
@@ -336,10 +402,10 @@ NULL
        prob = prob, n_iter = n_iter,
        converged = conv || score < 1e-3, n_outer = n_outer,
        objective = -f_hat, n_eval = n_eval, score = score, cov_keep = keep,
-       par_var_used = !is.null(extra),
+       par_var_used = !is.null(extra), cuts = cuts,
        engine = list(top = top, Y = Y, noise = noise, hidden = hidden, ord = ord,
                      scale = s, par = hat, V_par = V_par, mats = mats, pass = pass,
-                     fill = out$mu, cuts = cuts, thr = thr, L = L))
+                     fill = out$mu, cuts = cuts, thr = thr, L = L, within = vw_col))
 }
 
 # Joint conditional draws of all hidden cells, across traits and species, from

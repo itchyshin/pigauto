@@ -19,47 +19,77 @@
 # Returns NULL when nothing can be fitted; otherwise mu and se for the latent
 # columns it covers (`cols`), in the conventions of fit_baseline().
 .fit_baseline_latent <- function(data, tree, splits = NULL, start = NULL) {
-  agg <- aggregate_to_species(data, splits = splits)
-  X <- agg$X_species
-  spp <- data$species_names %||% rownames(X)
+  multi <- isTRUE(data$multi_obs)
+  if (multi) {
+    # Several rows per species: the model is for the species value; a row is
+    # the species value plus within-species noise (see .latent_rows()).
+    X <- data$X_scaled
+    if (!is.null(splits)) { X[splits$val_idx] <- NA; X[splits$test_idx] <- NA }
+    sp <- as.integer(data$obs_to_species)
+    spp <- data$species_names
+  } else {
+    agg <- aggregate_to_species(data, splits = splits)
+    X <- agg$X_species
+    spp <- data$species_names %||% rownames(X)
+    sp <- seq_len(nrow(X))
+  }
   if (is.null(spp) || !all(spp %in% tree$tip.label)) return(NULL)
   if (length(tree$tip.label) > length(spp)) tree <- ape::keep.tip(tree, spp)
-  rownames(X) <- spp
-  n <- nrow(X)
+  n <- length(spp)
+  if (!multi) rownames(X) <- spp
 
   col <- integer(0); kind <- character(0); cuts <- list(); owner <- list()
-  L <- matrix(NA_real_, n, 0L)
-  add <- function(j, values, kd, ct, tm) {
+  counts <- list(); within <- numeric(0)
+  L <- noise <- matrix(NA_real_, n, 0L)
+  add <- function(j, values, kd, ct, tm, cnt = NULL, vw = 0, nz = NULL) {
     col <<- c(col, j); kind <<- c(kind, kd); cuts[length(cuts) + 1L] <<- list(ct)
     owner[[length(owner) + 1L]] <<- tm
-    L <<- cbind(L, values)
+    counts[length(counts) + 1L] <<- list(cnt); within <<- c(within, vw)
+    L <<- cbind(L, values); noise <<- cbind(noise, if (is.null(nz)) rep(0, n) else nz)
   }
-  measured_ok <- function(v) sum(!is.na(v)) >= 3L && isTRUE(stats::sd(v, na.rm = TRUE) > 0)
-  yesno <- function(v) {
-    ok <- all(v[!is.na(v)] %in% c(0, 1)) && sum(v == 1, na.rm = TRUE) >= 1L &&
-      sum(v == 0, na.rm = TRUE) >= 1L && sum(!is.na(v)) >= 3L
-    if (ok) v + 1 else NULL
+  measured <- function(j, tm) {
+    r <- .latent_rows(X[, j], sp, n)
+    v <- r$mean
+    if (sum(!is.na(v)) >= 3L && isTRUE(stats::sd(v, na.rm = TRUE) > 0)) {
+      add(j, v, "measured", NULL, tm, vw = r$within, nz = r$noise)
+    }
+  }
+  # Threshold column from the class (1..C) of every row.
+  classes <- function(j, cls, C, kd, ct, tm) {
+    ok <- !is.na(cls)
+    cnt <- matrix(0, n, C)
+    tab <- table(factor(sp[ok], seq_len(n)), factor(cls[ok], seq_len(C)))
+    cnt[] <- tab
+    if (sum(rowSums(cnt) > 0) < 3L || sum(colSums(cnt) > 0) < 2L) return(invisible())
+    has <- ifelse(rowSums(cnt) > 0, max.col(cnt, ties.method = "first"), NA_integer_)
+    if (!multi) return(add(j, has, kd, ct, tm))
+    # Rows of one species can differ, so a row is the species value plus
+    # noise of variance 1 and the variance of the species value is fitted.
+    add(j, has, kd, ct, tm, cnt = cnt, vw = 1)
   }
   for (tm in data$trait_map) {
     lc <- tm$latent_cols
     if (tm$type %in% c("continuous", "count", "proportion")) {
-      if (measured_ok(X[, lc])) add(lc, X[, lc], "measured", NULL, tm)
+      measured(lc, tm)
     } else if (tm$type == "binary") {
-      v <- yesno(X[, lc]); if (!is.null(v)) add(lc, v, "binary", 0, tm)
+      if (all(X[, lc] %in% c(0, 1, NA))) classes(lc, X[, lc] + 1L, 2L, "binary", 0, tm)
     } else if (tm$type == "ordinal") {
       k <- ordinal_class(X[, lc], tm)
       if (any(k$lower != k$upper, na.rm = TRUE)) next
       ct <- ordinal_thresholds(X[, lc], tm)
-      if (is.null(ct) || length(unique(stats::na.omit(k$lower))) < 2L ||
-          sum(!is.na(k$lower)) < 3L) next
+      if (is.null(ct)) next
       ct <- pmin(pmax(ct, -8), 8)
       ct <- cummax(ct) + 1e-6 * seq_along(ct)       # strictly increasing
-      add(lc, k$lower, "ordinal", ct, tm)
+      classes(lc, k$lower, length(tm$levels), "ordinal", ct, tm)
     } else if (tm$type == "categorical") {
-      for (j in lc) { v <- yesno(X[, j]); if (!is.null(v)) add(j, v, "class", 0, tm) }
+      for (j in lc) {
+        if (all(X[, j] %in% c(0, 1, NA))) classes(j, X[, j] + 1L, 2L, "class", 0, tm)
+      }
     } else if (tm$type == "zi_count") {
-      v <- yesno(X[, lc[1]]); if (!is.null(v)) add(lc[1], v, "binary", 0, tm)
-      if (measured_ok(X[, lc[2]])) add(lc[2], X[, lc[2]], "measured", NULL, tm)
+      if (all(X[, lc[1]] %in% c(0, 1, NA))) {
+        classes(lc[1], X[, lc[1]] + 1L, 2L, "binary", 0, tm)
+      }
+      measured(lc[2], tm)
     }
   }
   if (!length(col)) return(NULL)
@@ -67,24 +97,30 @@
   # Covariances of an earlier fit of the same columns (the fit with held-out
   # cells hidden) as start values.
   if (!is.null(start) && !identical(colnames(start$Sigma_phy), colnames(L))) start <- NULL
-  fit <- tryCatch(.joint_pmm_tree(L, tree, cuts = cuts, start = start),
-                  error = function(e) NULL)
+  fit <- tryCatch(
+    if (multi) {
+      .joint_pmm_tree(L, tree, cuts = cuts, start = start, obs_noise = noise,
+                      counts = counts, within = within)
+    } else .joint_pmm_tree(L, tree, cuts = cuts, start = start),
+    error = function(e) NULL)
   if (is.null(fit)) return(NULL)
 
   p <- ncol(X)
-  mu <- se <- matrix(NA_real_, n, p, dimnames = dimnames(X))
+  mu <- se <- matrix(NA_real_, n, p, dimnames = list(spp, colnames(X)))
   done <- logical(p)
   clip <- function(q) pmin(pmax(q, 0.01), 0.99)
   for (i in seq_along(col)) {
     j <- col[i]; nm <- colnames(L)[i]
     if (kind[i] == "measured") {
-      mu[, j] <- fit$mu[, i]; se[, j] <- sqrt(fit$var[, i])
+      # With several rows per species: the species value, and the spread
+      # of a further row around it.
+      mu[, j] <- fit$mu[, i]; se[, j] <- sqrt(fit$var[, i] + within[i])
     } else if (kind[i] == "binary") {
       mu[, j] <- stats::qlogis(clip(fit$prob[[nm]][, 2L])); se[, j] <- 0
     } else if (kind[i] == "ordinal") {
       tm <- owner[[i]]
-      cls <- findInterval(fit$mu[, i], cuts[[i]]) + 1L
-      seen <- !is.na(L[, i]); cls[seen] <- L[seen, i]
+      cls <- findInterval(fit$mu[, i], fit$cuts[[i]]) + 1L
+      if (!multi) { seen <- !is.na(L[, i]); cls[seen] <- L[seen, i] }
       mu[, j] <- (cls - 1 - tm$mean) / tm$sd; se[, j] <- 0
     }
     done[j] <- kind[i] != "class"
@@ -104,15 +140,32 @@
   lambda <- stats::setNames(rep(NA_real_, p), colnames(X))
   lambda[col] <- fit$lambda
   list(mu = mu, se = se, cols = which(done), lambda = lambda, fit = fit,
-       latent_cols = col, kind = kind)
+       latent_cols = col, kind = kind, within = within)
+}
+
+# Rows of one measured column to species: mean of the rows, the pooled
+# within-species variance (rows around their species mean, over all species
+# with two or more rows), and the variance of each mean.
+.latent_rows <- function(v, sp, n) {
+  ok <- !is.na(v)
+  ni <- tabulate(sp[ok], n)
+  m <- rep(NA_real_, n)
+  if (any(ok)) {
+    rs <- rowsum(v[ok], sp[ok])
+    at <- as.integer(rownames(rs))
+    m[at] <- rs[, 1L] / ni[at]
+  }
+  df <- sum(ok) - sum(ni > 0)
+  vw <- if (df >= 1L) sum((v[ok] - m[sp[ok]])^2) / df else 0
+  list(mean = m, within = vw, noise = ifelse(ni > 0, vw / pmax(ni, 1L), 0))
 }
 
 # Is the one-model route (version B) asked for and able to take this call?
-# For now: one row per species, no covariates, estimated tree signal.
+# For now: no covariates, estimated tree signal.
 .pigauto_two_part_ok <- function(data, lambda_mode, lambda_fixed, em_iterations) {
   identical(.pigauto_shift_opt("model"), "two_part") &&
     identical(lambda_mode[1L], "estimate") && is.null(lambda_fixed) &&
-    !isTRUE(data$multi_obs) && !isTRUE(data$aggregated_rows) &&
+    !isTRUE(data$aggregated_rows) &&
     is.null(data$covariates) && isTRUE(as.integer(em_iterations) == 0L)
 }
 
