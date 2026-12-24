@@ -84,3 +84,62 @@ test_that("other species are predicted from raw shares, own rows from pulled sha
   part <- aggregate_to_species(pd, splits = list(val_idx = hide, test_idx = integer(0)))
   expect_false(anyNA(part$own_share[2, cols[1:2]]))
 })
+
+# `n` species with `each` rows; the last row of every species has no class.
+own_rows_table <- function(n = 40L, each = 3L, classes = c("a", "b"), numeric = FALSE) {
+  withr::local_seed(4)
+  tree <- ape::rcoal(n)
+  species <- rep(tree$tip.label, each = each)
+  truth <- rep(sample(rep_len(classes, n)), each = each)
+  y <- truth
+  y[seq(each, n * each, each)] <- NA
+  d <- data.frame(species = species, y = factor(y, levels = classes))
+  if (numeric) d$x <- stats::rnorm(n * each)
+  list(d = d, tree = tree, truth = truth, hidden = is.na(y))
+}
+
+fill_table <- function(d, tree, ...) {
+  suppressWarnings(suppressMessages(
+    impute(d, tree, species_col = "species", gnn = FALSE, seed = 1L,
+           verbose = FALSE, ...)))
+}
+
+test_that("a table with one discrete trait uses a species' own rows", {
+  for (cl in list(c("a", "b"), c("a", "b", "c"))) {
+    s <- own_rows_table(classes = cl)
+    r <- fill_table(s$d, s$tree)
+    expect_equal(as.character(r$completed$y[s$hidden]), s$truth[s$hidden])
+  }
+  s <- own_rows_table(classes = c("0", "6"))
+  s$d$y <- as.integer(as.character(s$d$y))
+  r <- fill_table(s$d, s$tree, trait_types = c(y = "zi_count"))
+  expect_equal(r$completed$y[s$hidden] > 1, s$truth[s$hidden] == "6")
+})
+
+test_that("a categorical trait measured in one species still informs the others", {
+  withr::local_seed(1)
+  tree <- ape::rcoal(30)
+  d <- data.frame(species = rep(tree$tip.label, each = 4), x = stats::rnorm(120),
+                  y = factor(NA, levels = c("a", "b", "c")))
+  d$y[1:3] <- c("b", "b", "a")
+  r <- fill_table(d, tree)
+  expect_true(all(r$completed$y[5:120] == "b"))
+})
+
+test_that("a species far from every measured one gets the overall share", {
+  withr::local_seed(2)
+  near <- ape::rcoal(40, tip.label = paste0("n", 1:40))
+  far <- ape::rcoal(3, tip.label = paste0("f", 1:3))
+  near$edge.length <- near$edge.length / 100
+  far$edge.length <- far$edge.length / 100
+  near$root.edge <- 1
+  far$root.edge <- 1
+  tree <- ape::multi2di(near + far)
+  y <- c(rep(c("b", "b", "b", "a"), 10), rep(NA, 3))
+  d <- data.frame(y = factor(y, levels = c("a", "b")),
+                  row.names = c(near$tip.label, far$tip.label))
+  bl <- suppressMessages(fit_baseline(preprocess_traits(d, tree), tree))
+  expect_equal(bl$path[["y"]], "label_propagation")
+  expect_equal(unname(stats::plogis(bl$mu[far$tip.label, 1])), rep(0.75, 3),
+               tolerance = 1e-6)
+})

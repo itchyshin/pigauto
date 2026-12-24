@@ -29,9 +29,16 @@
 - With several rows per species, pigauto now uses the share of each class among the rows of a
   species, and no longer only the most frequent class. How sure it is about the missing rows of a
   measured species depends on how often rows of one species agree in your table. When rows were
-  split evenly, the order of the factor levels used to decide the class. It no longer does. In 7,680 simulated
-  data sets the probabilities became more accurate for every type of trait we tried, and no
-  setting became clearly worse. The option above also brings back the earlier rule here (#379).
+  split evenly, the order of the factor levels used to decide the class. It no longer does. In 7,680
+  simulated data sets the probabilities became more accurate for every type of trait we tried, and
+  no setting became clearly worse. If no species has two measured rows, pigauto cannot learn how
+  much rows agree. The probabilities were then a little worse when rows of one species almost always
+  agreed, and better otherwise. The option above also brings back the earlier rule here (#379).
+
+- A table whose only trait is a two-class, categorical or zero-inflated one did not use the
+  measured rows of a species to fill its other rows. It does now. In the same kind of table,
+  species very far from every measured species got a probability of 1% or equal probabilities.
+  They now get the overall share (#379).
 
 - A trait that is constant among the measured species no longer changes the filled values of
   the other numeric traits. pigauto estimates one strength of the tree signal for all traits

@@ -629,7 +629,8 @@ decode_binary_liability <- function(mu_liab, se_liab, class_map = NULL,
     p <- stats::pnorm(mu_liab / sqrt(1 + se_liab^2))
   }
   if (method == "indicator" && !is.null(own_share)) {
-    seen <- !is.na(own_share)
+    # A missing `p` means the fit failed; leave it to the caller's fallback.
+    seen <- !is.na(own_share) & !is.na(p)
     p[seen] <- own_share[seen]
   }
   p <- pmin(pmax(p, 0.01), 0.99)

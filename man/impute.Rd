@@ -166,7 +166,8 @@ categorical and zero-inflated traits. With \code{"hard"} (default), the
 share of each class among the rows of a species is used to predict
 other species. For the species' own missing rows, that share is pulled
 towards the overall share, by an amount learned from how often rows of
-one species agree. \code{"soft"} also uses the shares, but keeps the
+one species agree. If no species has two measured rows, this cannot be
+learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
 probabilities between about 0.21 and 0.79. Passed to
 \code{\link{fit_baseline}}.}
 
