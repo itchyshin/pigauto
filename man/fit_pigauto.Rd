@@ -128,9 +128,11 @@ features. The default \code{"auto"} scales with tree size; an integer
 specifies the dimension directly.}
 
 \item{n_gnn_layers}{integer or \code{NULL}. Number of graph message-passing
-layers. \code{NULL} (default) means \code{0} with \code{network = "columns"}
-and \code{2} with \code{network = "legacy"}.  In the legacy network each layer has its own learnable alpha gate,
-layer normalisation, and ResNet-style skip connection.}
+layers. \code{NULL} (default) means \code{2} with
+\code{network = "legacy"}. With \code{network = "columns"} it means
+\code{1} for data with several rows per species and \code{0} otherwise.
+In the legacy network each layer has its own learnable alpha gate, layer
+normalisation, and ResNet-style skip connection.}
 
 \item{gate_cap}{numeric. Upper bound for the per-column blend gate
 (default \code{0.8}).  Safety comes from regularisation, not the cap.}

@@ -105,9 +105,11 @@
 #' @param weight_decay numeric. AdamW weight decay (default \code{1e-4}).
 #' @param epochs integer. Maximum training epochs (default \code{3000}).
 #' @param n_gnn_layers integer or \code{NULL}. Number of graph message-passing
-#'   layers. \code{NULL} (default) means \code{0} with \code{network = "columns"}
-#'   and \code{2} with \code{network = "legacy"}.  In the legacy network each layer has its own learnable alpha gate,
-#'   layer normalisation, and ResNet-style skip connection.
+#'   layers. \code{NULL} (default) means \code{2} with
+#'   \code{network = "legacy"}. With \code{network = "columns"} it means
+#'   \code{1} for data with several rows per species and \code{0} otherwise.
+#'   In the legacy network each layer has its own learnable alpha gate, layer
+#'   normalisation, and ResNet-style skip connection.
 #' @param gate_cap numeric. Upper bound for the per-column blend gate
 #'   (default \code{0.8}).  Safety comes from regularisation, not the cap.
 #' @param use_attention logical. Use attention in the GNN layers (default
@@ -491,7 +493,10 @@ fit_pigauto <- function(
   conformal_method    <- match.arg(conformal_method)
   interval_method     <- match.arg(interval_method)
   network             <- match.arg(network)
-  n_gnn_layers        <- n_gnn_layers %||% (if (network == "columns") 0L else 2L)
+  # "columns": with repeated rows a graph layer carries what the other rows of a
+  # species show; with one row per species it only overfitted.
+  n_gnn_layers        <- n_gnn_layers %||%
+    (if (network == "legacy") 2L else as.integer(isTRUE(data$multi_obs)))
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)
   joint_solver        <- match.arg(joint_solver)

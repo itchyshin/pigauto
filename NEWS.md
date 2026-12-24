@@ -4,7 +4,7 @@
   it was given the baseline mean, which for a measured value is that value, so it learned to copy
   its input. The new network, `fit_pigauto(network = "columns")`, is trained on baselines fitted
   without the value it predicts, reads traits and covariates in the same way, and always has the
-  predicted value hidden. The gate now also uses such hidden values, so a network without use opens it
+  predicted value hidden. The gate now also uses such hidden values, so a useless network opens it
   less often by chance. Final fills start from the baseline refitted to all measured values.
   `network = "legacy"` trains the earlier network. A fit takes longer, because five extra
   networks are trained; 500 epochs were enough in simulations (#379).

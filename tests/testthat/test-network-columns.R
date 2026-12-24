@@ -117,3 +117,19 @@ test_that("out-of-fold network predictions never see the cell they predict", {
   expect_equal(after[7, 2], before[7, 2], tolerance = 1e-6)
   expect_gt(abs(after[7, 1] - before[7, 1]), 1e-4)
 })
+
+test_that("repeated rows get a graph layer, single rows do not", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  withr::local_seed(3)
+  tree <- ape::rphylo(20L, 1, 0)
+  one <- data.frame(y = rnorm(20), row.names = tree$tip.label)
+  many <- data.frame(species = rep(tree$tip.label, each = 3), y = rnorm(60))
+  layers <- function(pd) {
+    fit <- fit_pigauto(pd, tree, gnn = TRUE, epochs = 2L, verbose = FALSE,
+                       predict_method = "per_column", seed = 1)
+    fit$model_config$n_gnn_layers
+  }
+  expect_equal(layers(preprocess_traits(one, tree)), 0L)
+  expect_equal(layers(preprocess_traits(many, tree, species_col = "species")), 1L)
+})
