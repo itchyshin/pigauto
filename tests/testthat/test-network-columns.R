@@ -198,6 +198,25 @@ test_that("test cells train the networks but not their own score", {
   expect_gt(max(abs(mean_of_five - scored)), 0.01)
 })
 
+test_that("random draws carry the error of the network", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  d <- curve_data(200L)
+  mi <- suppressWarnings(suppressMessages(multi_impute(
+    d$df, d$tree, m = 40L, draws_method = "mc_dropout", log_transform = FALSE,
+    gnn = TRUE, epochs = 300L, seed = 1, verbose = FALSE)))
+  y <- vapply(mi$datasets, function(x) x[rownames(d$df), "y"], numeric(200))
+  s <- mi$data$trait_map[[2L]]$sd
+  err <- mi$fit$model_config$network_error
+  expect_gt(mi$fit$r_cal_gnn[2L], 0)
+  expect_equal(apply(y[!d$gap, ], 1, stats::sd), rep(0, sum(!d$gap)))
+  spread <- mean(apply(y[d$gap, ], 1, stats::sd))
+  expect_gt(spread, 0.95 * err[2L] * s)
+  expect_lt(spread, 1.3 * err[2L] * s)
+  e <- abs(rowMeans(y) - d$y)[d$gap]
+  expect_gt(mean(e < 1.96 * apply(y[d$gap, ], 1, stats::sd)), 0.88)
+})
+
 test_that("the cells of a row get different folds and half of the rows hide one trait", {
   trait_map <- lapply(1:3, function(j) list(latent_cols = j))
   measured <- matrix(TRUE, 200, 3)
