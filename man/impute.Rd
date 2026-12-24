@@ -89,7 +89,8 @@ scales the dimension to tree size; an integer overrides that choice.}
 observed values are all positive
 (default \code{TRUE}), then back-transform the imputations. If only a few
 zero or negative values (one, or up to 5\%) prevent this, a message names
-their species. Set it to
+their species. Another message says when a trait with positive values gets
+lower limits below zero. Set it to
 \code{FALSE} when traits are already on a log scale (for example log body
 mass): otherwise they are logged a second time and imputed on a
 log(log) scale, which can bias analyses done on the log scale. With a

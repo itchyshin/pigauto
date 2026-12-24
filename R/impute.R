@@ -61,7 +61,8 @@
 #'   observed values are all positive
 #'   (default \code{TRUE}), then back-transform the imputations. If only a few
 #'   zero or negative values (one, or up to 5%) prevent this, a message names
-#'   their species. Set it to
+#'   their species. Another message says when a trait with positive values gets
+#'   lower limits below zero. Set it to
 #'   \code{FALSE} when traits are already on a log scale (for example log body
 #'   mass): otherwise they are logged a second time and imputed on a
 #'   log(log) scale, which can bias analyses done on the log scale. With a
@@ -797,6 +798,8 @@ impute <- function(traits, tree, species_col = NULL,
   completed      <- completed_info$completed
   imputed_mask   <- completed_info$imputed_mask
 
+  for (note in .negative_limit_notes(traits, pd, pred$conformal_lower, imputed_mask)) message(note)
+
   # 8. Evaluate on test set (if splits exist)
   evaluation <- NULL
   scored_routes <- NULL
@@ -1206,4 +1209,32 @@ print.pigauto_result <- function(x, ...) {
   continuous <- vapply(Filter(function(tm) identical(tm$type, "continuous"), x$data$trait_map),
                        function(tm) tm$name, character(1))
   any(mask[, intersect(colnames(mask), continuous), drop = FALSE])
+}
+
+# A trait whose measured values are positive (apart from one value or up to 5%,
+# as in .log_blocked_note()) but whose filled cells have lower limits below zero.
+# Only a trait that was not log-transformed can get such limits. This is a
+# message, not a warning: for a trait on a log scale the limits are right.
+.negative_limit_notes <- function(traits, pd, lower, mask) {
+  if (is.null(lower) || is.null(mask)) return(character())
+  rows <- pd$input_row_order %||% seq_len(nrow(lower))
+  notes <- lapply(pd$trait_map, function(tm) {
+    nm <- tm$name
+    if (!identical(tm$type, "continuous") || isTRUE(tm$log_transform) ||
+        !nm %in% colnames(lower) || !nm %in% colnames(mask)) return(NULL)
+    measured <- traits[[nm]][rows]
+    measured <- measured[!is.na(measured)]
+    low <- sum(measured <= 0)
+    if (length(measured) - low < 2L || low > max(1, 0.05 * length(measured))) return(NULL)
+    limits <- lower[which(mask[rows, nm]), nm]
+    limits <- limits[!is.na(limits)]
+    n <- sum(limits < 0)
+    if (!n) return(NULL)
+    paste0("Trait '", nm, "': ", n, " of ", length(limits), " filled values have a lower limit below zero, ",
+           "although ", if (low) "nearly all" else "all", " measured values are positive. If the trait cannot be ",
+           "negative, ", if (low) "check its zero or negative values: they prevent the log transformation"
+           else "log_transform = TRUE keeps its limits above zero",
+           ". If it is on a log scale, or can be negative, this is right.")
+  })
+  unlist(notes)
 }

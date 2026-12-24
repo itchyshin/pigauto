@@ -491,6 +491,10 @@ run_per_tree <- function(traits, trees, m_per_tree,
         if (text %in% log_notes) invokeRestart("muffleMessage")
         log_notes <<- c(log_notes, text)
       }
+      # The number of limits differs between trees; the first tree shows it.
+      if (t > 1L && grepl("a lower limit below zero", text, fixed = TRUE)) {
+        invokeRestart("muffleMessage")
+      }
     })
 
     pred <- res$prediction

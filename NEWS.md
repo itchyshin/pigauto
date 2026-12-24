@@ -16,6 +16,11 @@
   3,463 g without a message. The transformation itself does not change (reported by Ayumi Mizuno,
   #387).
 
+- `impute()` now says when filled values of a trait have lower limits below zero although all, or
+  nearly all, of its measured values are positive. This can happen with `log_transform = FALSE`,
+  or when a zero prevents the log transformation. The limits do not change (suggested by Ayumi
+  Mizuno, #387).
+
 - When filled values are far from measured relatives, the printed result now mentions
   `interval_method = "se"`, if that option can be used. Trees of more than 2,000 species, for which
   pigauto does not check the distances, now get a short note instead of nothing (reported by Ayumi

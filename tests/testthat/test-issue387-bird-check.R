@@ -227,3 +227,38 @@ test_that("no log note for an integer column that would be a count", {
   chk <- check_pigauto(b$x, b$tree)
   expect_false("log_blocked_by_few_values" %in% chk$messages$code)
 })
+
+# ---- negative lower limits ------------------------------------------------------
+
+test_that("impute() says when a positive trait gets lower limits below zero", {
+  b <- birds387()
+  # another row order than the tree, so that the count depends on the alignment
+  b$x <- b$x[rev(seq_len(300)), ]
+  b$x$Mass[1:60] <- NA
+  run <- function(x, ...) {
+    said <- character()
+    res <- withCallingHandlers(
+      suppressWarnings(impute(x, b$tree, seed = 1, verbose = FALSE, ...)),
+      message = function(m) { said <<- c(said, conditionMessage(m)); invokeRestart("muffleMessage") })
+    list(res = res, said = grep("a lower limit below zero", said, value = TRUE))
+  }
+  below <- function(res) sum(res$prediction$conformal_lower[rownames(b$x)[1:60], "Mass"] < 0)
+
+  expect_length(run(b$x)$said, 0L)
+
+  off <- run(b$x, log_transform = FALSE)
+  expect_gt(below(off$res), 0)
+  expect_length(off$said, 1L)
+  expect_match(off$said, paste0("'Mass': ", below(off$res), " of 60 filled values"), fixed = TRUE)
+  expect_match(off$said, "although all measured values are positive. .*log_transform = TRUE keeps")
+
+  b$x$Mass[61] <- 0
+  zero <- run(b$x)
+  expect_length(zero$said, 1L)
+  expect_match(zero$said, paste0("'Mass': ", below(zero$res), " of 60 filled values"), fixed = TRUE)
+  expect_match(zero$said, "nearly all measured values are positive. .*they prevent the log")
+
+  # a trait that really has negative values
+  b$x$Mass <- b$x$Mass - stats::median(b$x$Mass, na.rm = TRUE)
+  expect_length(run(b$x)$said, 0L)
+})
