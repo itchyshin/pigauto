@@ -402,7 +402,9 @@
 #'   they can go badly wrong where a predictor lies outside its measured range.
 #'   Prediction intervals use the validation cells, and for traits
 #'   with fewer than 100 of these also the training cells left out in turn.
-#'   Final fills use the baseline refitted to all measured values.
+#'   Final fills use the baseline refitted to all measured values. The test
+#'   cells of \code{splits} train the networks too. Each is scored with the one
+#'   network that never saw it, and neither the gate nor the intervals use them.
 #'   \code{refine_steps}, \code{patience}, \code{use_attention},
 #'   \code{use_transformer_blocks}, \code{use_trait_attention},
 #'   \code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
@@ -1190,10 +1192,6 @@ fit_pigauto <- function(
   if (columns) {
     val_cells <- matrix(FALSE, n, p)
     val_cells[splits$val_idx] <- TRUE
-    # Every measured cell can be read except the test cells; `fold` and
-    # `val_cells` say which are hidden or left out of the loss.
-    X_read <- X_fill
-    X_read[splits$test_idx] <- MU[splits$test_idx]
     sorted <- .traits_by_name(if (has_trait_map) trait_map else {
       lapply(seq_len(p), function(j) list(type = "continuous", latent_cols = j))
     })
@@ -1207,7 +1205,7 @@ fit_pigauto <- function(
     }
     column_fit <- .fit_column_nets(
       new_column_net,
-      t_X = by_name(X_read), t_loss = by_name(X_loss), t_mu = by_name(MU_train),
+      t_X = by_name(X_fill), t_loss = by_name(X_loss), t_mu = by_name(MU_train),
       fold = attr(MU_train, "fold")[, column_order, drop = FALSE],
       val = val_cells[, column_order, drop = FALSE],
       trait_map = sorted$trait_map,
@@ -1543,6 +1541,7 @@ fit_pigauto <- function(
       fixed_cal       <- NULL
       fixed_cal_gates <- NULL
       cal_cells       <- !is.na(delta_cal) & !val_cells
+      cal_cells[splits$test_idx] <- FALSE
       limits <- .adjust_limits(delta_cal, MU_train)
       torch::with_no_grad({
         model$adjust_low$copy_(
@@ -1550,6 +1549,11 @@ fit_pigauto <- function(
         model$adjust_high$copy_(
           torch::torch_tensor(limits[2L, ], dtype = torch::torch_float()))
       })
+      # What the network that never saw it adds at each test cell.
+      cells <- splits$test_idx
+      col <- (cells - 1L) %/% n + 1L
+      test_adjust <- pmin(pmax((delta_cal - MU_train)[cells], limits[1L, col]),
+                          limits[2L, col])
       bad <- !is.na(attr(MU_train, "fold")) & !is.finite(delta_cal)
       if (any(bad)) {
         stop_nonfinite_output(
@@ -1856,7 +1860,12 @@ fit_pigauto <- function(
       # Use t_X_eval so held-out test cells are not leaked to the model.
       out0      <- model(t_X_eval, t_coords, covs0, t_adj, t_obs_to_sp,
                          D_sq = t_D_sq, visible = t_M_obs)
-      pred0     <- (1 - out0$rs) * t_MU + out0$rs * out0$delta
+      delta0    <- if (columns && has_trait_map) {
+        .use_test_adjust(out0$delta, MU, splits$test_idx, test_adjust)
+      } else {
+        out0$delta
+      }
+      pred0     <- (1 - out0$rs) * t_MU + out0$rs * delta0
       if (!is.null(out0$fixed_effects)) {
         pred0 <- pred0 + out0$fixed_effects
       }
@@ -1920,7 +1929,8 @@ fit_pigauto <- function(
     network                = network,
     n_nets                 = if (columns) length(column_fit$nets) else NULL,
     column_order           = if (columns) column_order else NULL,
-    covariate_order        = if (columns) covariate_order else NULL
+    covariate_order        = if (columns) covariate_order else NULL,
+    test_adjust            = if (columns && has_trait_map) test_adjust else NULL
   )
 
   # Move model state to CPU before returning. Otherwise the returned
@@ -2007,6 +2017,21 @@ fit_pigauto <- function(
     cov_sds          = data$cov_sds,
     cov_names        = data$cov_names
   ), calibrate_probabilities)
+}
+
+# The networks were trained on the test cells. When test cells are scored, the
+# adjustment by the network that never saw the cell replaces theirs.
+.use_test_adjust <- function(delta, MU, test_idx, adjust) {
+  if (!length(test_idx)) return(delta)
+  own <- matrix(FALSE, nrow(MU), ncol(MU))
+  own[test_idx] <- TRUE
+  honest <- MU
+  honest[test_idx] <- MU[test_idx] + adjust
+  torch::torch_where(
+    torch::torch_tensor(own, dtype = torch::torch_bool(), device = delta$device),
+    torch::torch_tensor(honest, dtype = torch::torch_float(),
+                        device = delta$device),
+    delta)
 }
 
 # Epochs when the caller gives none. The column network overfits past 500.

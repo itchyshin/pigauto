@@ -1270,7 +1270,7 @@ pigauto_refine_forward <- function(
 #'
 #' A baseline mean equals the measured value at every cell the baseline was
 #' fitted to. A network trained on such means learns that the baseline is
-#' already right. Here each measured cell, test cells aside, gets the mean from
+#' already right. Here each measured cell gets the mean from
 #' a baseline fitted without its fold, as for the missing cells the network has
 #' to fill. Other cells keep `baseline$mu`. Works with any baseline
 #' `.fit_baseline_dispatch()` makes.
@@ -1278,6 +1278,10 @@ pigauto_refine_forward <- function(
 #' The fold goes in as test cells, never as validation cells: a baseline may
 #' choose between methods by its error on validation cells. Without them an
 #' ordered trait takes the method that also makes the final fills.
+#'
+#' The test cells of `splits` take part like any other measured cell. Their
+#' scores stay honest because each is predicted without its own fold, and
+#' because the gate and the intervals never use them.
 #'
 #' @param ... Passed to `.fit_baseline_dispatch()`.
 #' @return Matrix like `baseline$mu`, at row level (n_obs x p). Attribute
@@ -1296,7 +1300,6 @@ pigauto_refine_forward <- function(
   trait_map <- data$trait_map %||%
     lapply(seq_len(ncol(mu)), function(j) list(latent_cols = j))
   measured <- !is.na(data$X_scaled)
-  measured[splits$test_idx] <- FALSE
   fold <- .column_folds(measured, trait_map, folds)
   for (k in seq_len(folds)) {
     out <- which(fold == k)
@@ -1304,8 +1307,7 @@ pigauto_refine_forward <- function(
     fold_fit <- suppressMessages(.muffle_covariate_routes(.fit_baseline_dispatch(
       data, tree,
       splits = utils::modifyList(as.list(splits),
-                                 list(val_idx = integer(0),
-                                      test_idx = c(splits$test_idx, out))),
+                                 list(val_idx = integer(0), test_idx = out)),
       predict_route = if (!is.null(data$trait_map)) baseline$predict_method_by_trait,
       seed = seed, ...)))
     mu[out] <- fold_fit$mu[rows, , drop = FALSE][out]
@@ -1406,7 +1408,9 @@ pigauto_refine_forward <- function(
 #' `delta` holds predictions made as at a real gap, with the predicted cell
 #' hidden and most of its row to read: by network k for the training cells of
 #' fold k, and by the mean of the networks, fold k hidden, for the validation
-#' cells of fold k. The gate compares them with the baselines of
+#' cells of fold k. Test cells count as training cells here: one network never
+#' saw each of them, and its prediction is the one that is scored. The gate
+#' compares the others with the baselines of
 #' `.crossfit_baseline_mu()`. Validation cells alone are few (about 5 per trait
 #' with 100 species), so a useless network could win by chance.
 #'
