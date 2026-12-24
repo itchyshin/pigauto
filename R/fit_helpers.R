@@ -1192,6 +1192,8 @@ pigauto_refine_forward <- function(
     }
   }
 
+  # ColumnGraphNet never reads a hidden cell, so one step is the fixed point.
+  if (inherits(model, "ColumnGraphNet")) refine_steps <- 1L
   X_iter <- X_init$clone()
   out <- NULL
   pred <- NULL
@@ -1200,7 +1202,8 @@ pigauto_refine_forward <- function(
     for (step in seq_len(refine_steps)) {
       mask_ind0 <- torch::torch_zeros(c(n, 1L), device = device)
       covs0 <- make_covs_tensor(t_MU, mask_ind0, t_covariates)
-      out <- model(X_iter, t_coords, covs0, t_adj, t_obs_to_sp, D_sq = t_D_sq)
+      out <- model(X_iter, t_coords, covs0, t_adj, t_obs_to_sp, D_sq = t_D_sq,
+                   visible = pin_mask)
       if (identical(blend, "learned_rs")) {
         pred <- (1 - out$rs) * t_MU + weighted_gnn_delta(out$rs, out$delta)
       } else {
@@ -1233,4 +1236,49 @@ pigauto_refine_forward <- function(
     delta_mat = as.matrix(out$delta$cpu()),
     fixed_mat = fixed_mat
   )
+}
+
+#' Out-of-fold baseline means for the training cells
+#'
+#' A baseline mean equals the measured value at every cell the baseline was
+#' fitted to. A network trained on such means learns that the baseline is
+#' already right. Here each training cell gets the mean from a baseline fitted
+#' without it, as for the missing cells the network has to fill. Other cells
+#' keep `baseline$mu`. Works with any baseline `.fit_baseline_dispatch()` makes.
+#'
+#' @param ... Passed to `.fit_baseline_dispatch()`.
+#' @return Matrix like `baseline$mu`, at row level (n_obs x p).
+#' @noRd
+.crossfit_baseline_mu <- function(data, tree, baseline, splits, folds = 5L,
+                                  seed = NULL, ...) {
+  if (!is.null(seed)) {
+    withr::local_preserve_seed()
+    set.seed(.offset_seed(seed, 200000L))
+  }
+  rows <- data$obs_to_species %||% seq_len(nrow(data$X_scaled))
+  mu <- baseline$mu[rows, , drop = FALSE]
+  rownames(mu) <- NULL
+  n <- nrow(mu)
+  held <- c(splits$val_idx, splits$test_idx)
+  fold <- matrix(NA_integer_, n, ncol(mu))
+  for (tm in data$trait_map) {
+    # Fold by trait cell: the latent columns of one trait stay together.
+    lead <- tm$latent_cols[1L]
+    cells <- setdiff(which(!is.na(data$X_scaled[, lead])), held - (lead - 1L) * n)
+    tm_fold <- rep(NA_integer_, n)
+    tm_fold[cells] <- sample(rep_len(seq_len(folds), length(cells)))
+    fold[, tm$latent_cols] <- tm_fold
+  }
+  for (k in seq_len(folds)) {
+    out <- which(fold == k)
+    if (!length(out)) next
+    fold_fit <- suppressMessages(.muffle_covariate_routes(.fit_baseline_dispatch(
+      data, tree,
+      splits = utils::modifyList(as.list(splits),
+                                 list(val_idx = c(splits$val_idx, out),
+                                      test_idx = splits$test_idx %||% integer(0))),
+      predict_route = baseline$predict_method_by_trait, seed = seed, ...)))
+    mu[out] <- fold_fit$mu[rows, , drop = FALSE][out]
+  }
+  mu
 }

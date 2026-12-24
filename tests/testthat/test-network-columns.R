@@ -1,0 +1,83 @@
+# The network must learn a curve between measured columns, whether the
+# predictor is entered as a trait or as a covariate, without reading the cell
+# it predicts.
+
+curve_data <- function(n = 200L, seed = 970900L) {
+  withr::local_seed(seed)
+  tree <- ape::rphylo(n, 1, 0)
+  x <- stats::rnorm(n)
+  y <- 0.8 * (x^2 - 1) / sqrt(2) + 0.6 * stats::rnorm(n)
+  gap <- stats::runif(n) < 0.3
+  df <- data.frame(x = x, y = ifelse(gap, NA, y), row.names = tree$tip.label)
+  list(df = df, tree = tree, gap = gap, y = y)
+}
+curve_fit <- function(d, as_covariate = FALSE, ...) {
+  traits <- if (as_covariate) d$df["y"] else d$df
+  covariates <- if (as_covariate) d$df["x"] else NULL
+  suppressWarnings(suppressMessages(impute(
+    traits, d$tree, covariates = covariates, log_transform = FALSE, gnn = TRUE,
+    epochs = 600L, seed = 1L, verbose = FALSE, ...)))$fit
+}
+only_network <- function(fit, trait = "y", ...) {
+  j <- match(trait, colnames(fit$X_scaled))
+  fit$calibrated_gates[j] <- 1
+  fit$r_cal_bm[j] <- 0
+  fit$r_cal_gnn[j] <- 1
+  predict(fit, ...)$imputed[[trait]]
+}
+rmse_gaps <- function(fill, d, fit) {
+  fill <- fill[match(rownames(d$df), fit$species_names)]
+  sqrt(mean((fill[d$gap] - d$y[d$gap])^2))
+}
+
+test_that("the network learns a curve from a trait or from a covariate", {
+  skip_if_no_libtorch()
+  d <- curve_data()
+  obs <- !d$gap
+  line  <- stats::lm(y ~ x, d$df)
+  curve <- stats::lm(y ~ x + I(x^2), d$df)
+  e <- function(m) sqrt(mean((stats::predict(m, d$df)[d$gap] - d$y[d$gap])^2))
+  halfway <- (e(line) + e(curve)) / 2
+  trait <- curve_fit(d)
+  covariate <- curve_fit(d, as_covariate = TRUE)
+  expect_lt(rmse_gaps(only_network(trait), d, trait), halfway)
+  expect_lt(rmse_gaps(only_network(covariate), d, covariate), halfway)
+})
+
+test_that("training baselines are out of fold", {
+  d <- curve_data(60L)
+  pd <- preprocess_traits(d$df, d$tree, log_transform = FALSE)
+  spl <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)
+  base <- fit_baseline(pd, d$tree, splits = spl)
+  held <- c(spl$val_idx, spl$test_idx)
+  train <- setdiff(which(!is.na(pd$X_scaled)), held)
+  expect_equal(base$mu[train], pd$X_scaled[train], ignore_attr = TRUE)
+  mu <- .crossfit_baseline_mu(pd, d$tree, base, spl, seed = 1L)
+  expect_gt(min(abs(mu[train] - pd$X_scaled[train])), 0)
+  expect_equal(mu[held], base$mu[held], ignore_attr = TRUE)
+  # A cell's own value never reaches its own out-of-fold mean.
+  one <- train[1L]
+  pd2 <- pd
+  pd2$X_scaled[one] <- pd2$X_scaled[one] + 5
+  route <- base
+  mu2 <- .crossfit_baseline_mu(pd2, d$tree, route, spl, seed = 1L)
+  expect_equal(mu2[one], mu[one])
+})
+
+test_that("the cell being predicted is hidden and a closed gate gives the baseline", {
+  skip_if_no_libtorch()
+  d <- curve_data(60L)
+  fit <- suppressWarnings(curve_fit(d, n_gnn_layers = 1L))
+  held <- c(fit$splits$val_idx, fit$splits$test_idx)
+  other <- fit
+  other$X_scaled[held] <- other$X_scaled[held] + 100
+  expect_equal(only_network(fit, evaluation = TRUE),
+               only_network(other, evaluation = TRUE))
+  p <- ncol(fit$X_scaled)
+  fit$calibrated_gates <- fit$r_cal_gnn <- rep(0, p)
+  fit$r_cal_bm <- rep(1, p)
+  expect_equal(predict(fit)$imputed_latent, fit$baseline_full$mu,
+               tolerance = 1e-6, ignore_attr = TRUE)
+  expect_equal(predict(fit, evaluation = TRUE)$imputed_latent, fit$baseline$mu,
+               tolerance = 1e-6, ignore_attr = TRUE)
+})

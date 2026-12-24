@@ -440,7 +440,16 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     n_trait_heads          <- cfg$n_trait_heads   %||% 2L
     trait_embed_dim        <- cfg$trait_embed_dim %||% 32L
     dropout_cfg            <- cfg$dropout %||% 0.10
-    model <- ResidualPhyloDAE(
+    model <- if (identical(cfg$network, "columns")) ColumnGraphNet(
+      input_dim    = as.integer(cfg$input_dim),
+      hidden_dim   = as.integer(cfg$hidden_dim),
+      n_user_cov   = as.integer(n_user_cov),
+      n_gnn_layers = as.integer(n_gnn_layers),
+      n_heads      = as.integer(n_heads),
+      ffn_mult     = as.integer(ffn_mult),
+      dropout      = dropout_cfg,
+      gate_cap     = gate_cap
+    ) else ResidualPhyloDAE(
       input_dim              = as.integer(cfg$input_dim),
       hidden_dim             = as.integer(cfg$hidden_dim),
       coord_dim              = as.integer(cfg$k_eigen),
@@ -539,17 +548,20 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # every observed cell can inform every other cell's baseline. Evaluation
   # mode (`.mask_observed_idx` supplied, e.g. by internal val/test scoring)
   # uses the held-out `baseline` so held-out cells are scored honestly.
-  # GNN-on fits are unaffected: they always use `object$baseline`, as before.
+  # GNN-on fits with network = "legacy" always use `object$baseline`.
+  # GNN-on fits with network = "columns" follow the same rule: their network
+  # adds to the baseline and does not read it, so the refitted one can replace it.
+  has_full <- gnn_off || identical(cfg$network, "columns")
   effective_baseline <- if (!is.null(baseline_override)) {
     baseline_override
-  } else if (gnn_off) {
+  } else if (has_full) {
     if (is.null(mask_observed_idx)) object$baseline_full else object$baseline
   } else {
     object$baseline
   }
   baseline_label <- if (!is.null(baseline_override)) {
     "baseline_override"
-  } else if (gnn_off) {
+  } else if (has_full) {
     if (is.null(mask_observed_idx)) "object$baseline_full" else "object$baseline"
   } else {
     "object$baseline"
@@ -853,10 +865,11 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
       torch::with_no_grad({
         mask_ind0 <- torch::torch_zeros(c(n, 1L), device = device)
-        for (step in seq_len(cfg$refine_steps)) {
+        steps <- if (inherits(model, "ColumnGraphNet")) 1L else cfg$refine_steps
+        for (step in seq_len(steps)) {
           covs0 <- make_covs_tensor(t_MU, mask_ind0, t_covariates)
           out   <- model(X_iter, t_coords, covs0, t_adj, t_obs_to_sp,
-                         D_sq = t_D_sq)
+                         D_sq = t_D_sq, visible = t_observed_mask)
           # Use this run's perturbed baseline value in the blend. The baseline
           # perturbation can contribute variation even when the GNN weight is 0.
           if (use_calibrated) {

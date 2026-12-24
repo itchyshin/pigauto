@@ -86,7 +86,7 @@
 #'   \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
 #'   for that study). These results do not establish performance on new data.
 #' @param baseline_full list (output of \code{\link{fit_baseline}} with
-#'   \code{splits = NULL}) or \code{NULL}. Only used when \code{gnn = FALSE}:
+#'   \code{splits = NULL}) or \code{NULL}. Not used with \code{network = "legacy"}:
 #'   the production-mode baseline, fit on ALL observed cells (no val/test
 #'   hold-out), used by \code{predict.pigauto_fit()} for ordinary
 #'   (non-evaluation) predictions. \code{baseline} itself always stays the
@@ -104,8 +104,9 @@
 #' @param lr numeric. AdamW learning rate (default \code{0.003}).
 #' @param weight_decay numeric. AdamW weight decay (default \code{1e-4}).
 #' @param epochs integer. Maximum training epochs (default \code{3000}).
-#' @param n_gnn_layers integer. Number of graph message-passing layers
-#'   (default \code{2}).  Each layer has its own learnable alpha gate,
+#' @param n_gnn_layers integer or \code{NULL}. Number of graph message-passing
+#'   layers. \code{NULL} (default) means \code{0} with \code{network = "columns"}
+#'   and \code{2} with \code{network = "legacy"}.  In the legacy network each layer has its own learnable alpha gate,
 #'   layer normalisation, and ResNet-style skip connection.
 #' @param gate_cap numeric. Upper bound for the per-column blend gate
 #'   (default \code{0.8}).  Safety comes from regularisation, not the cap.
@@ -380,6 +381,17 @@
 #'   \code{interval_method} column says which rule each trait used. The intervals of both
 #'   rules are centred on the model's prediction before
 #'   \code{clamp_outliers} or \code{match_observed} change it.
+#' @param network character. Which network is trained when \code{gnn = TRUE}.
+#'   \code{"columns"} (default) reads the measured columns of a row, traits and
+#'   covariates alike, together with a flag that says which traits are measured.
+#'   The value being predicted is always hidden. Its output is added to the
+#'   baseline mean, and it is trained on baselines fitted without the target
+#'   value (five extra baseline fits). Final fills use the baseline refitted to
+#'   all measured values. \code{refine_steps}, \code{patience},
+#'   \code{use_attention}, \code{use_transformer_blocks},
+#'   \code{use_trait_attention} and \code{edge_dropout} have no effect on it.
+#'   \code{"legacy"} is the network of version 0.13.0 and earlier, whose
+#'   training inputs contain the target value through the baseline mean.
 #' @param seed optional integer. When supplied, makes stochastic training and
 #'   calibration reproducible; the default \code{NULL} uses the current RNG
 #'   stream.
@@ -422,7 +434,7 @@ fit_pigauto <- function(
     baseline_full     = NULL,
     hidden_dim        = 64L,
     k_eigen           = "auto",
-    n_gnn_layers      = 2L,
+    n_gnn_layers      = NULL,
     gate_cap          = 0.8,
     use_attention     = TRUE,
     use_transformer_blocks = TRUE,
@@ -465,7 +477,8 @@ fit_pigauto <- function(
     verbose           = TRUE,
     seed = NULL,
     calibrate_probabilities = FALSE,
-    interval_method   = c("conformal", "se")
+    interval_method   = c("conformal", "se"),
+    network           = c("columns", "legacy")
 ) {
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method
   # (see fit_baseline()'s identical comment for why order matters here but
@@ -475,6 +488,8 @@ fit_pigauto <- function(
 
   conformal_method    <- match.arg(conformal_method)
   interval_method     <- match.arg(interval_method)
+  network             <- match.arg(network)
+  n_gnn_layers        <- n_gnn_layers %||% (if (network == "columns") 0L else 2L)
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)
   joint_solver        <- match.arg(joint_solver)
@@ -625,6 +640,37 @@ fit_pigauto <- function(
   }
   has_val <- !is.null(splits)
 
+  # Production baseline: final fills use every measured cell. The held-out
+  # `baseline` above stays the one that trains, calibrates and scores.
+  columns <- isTRUE(gnn) && identical(network, "columns")
+  if ((isFALSE(gnn) || columns) && is.null(baseline_full)) {
+    if (verbose) message("Fitting production baseline (splits = NULL)...")
+    # S5b: a splits = NULL refit has no validation cells of its own, so
+    # "auto" can't re-decide anything here -- reuse the per-trait route
+    # `baseline` (above, fit WITH splits) already chose on real held-out
+    # evidence, via `predict_route` (which takes precedence over
+    # `predict_method` inside fit_baseline()). Falls back to
+    # `predict_method` unchanged when `baseline` predates this field.
+    baseline_full <- .fit_baseline_dispatch(data, tree, splits = NULL, graph = graph,
+                                   lambda_mode = lambda_mode,
+                                   discrete_lambda = discrete_lambda,
+                                   joint_solver = joint_solver,
+                                   predict_method = predict_method,
+                                   joint_refine_iter = joint_refine_iter,
+                                   predict_method_explicit = predict_method_explicit,
+                                   predict_route = baseline$predict_method_by_trait)
+    # A forced predict_route always reports predict_method_used = "auto"
+    # (fit_baseline() has no way to tell a genuine "auto" request from a
+    # uniform forced route from here); relabel with `baseline`'s own
+    # verdict (its splits-based fit, which actually ran "auto" / "exact" /
+    # "per_column" per the top-level request) so an explicit
+    # predict_method = "exact"/"per_column" request is not misreported as
+    # "auto" once replayed onto baseline_full.
+    if (!is.null(baseline$predict_method_used)) {
+      baseline_full$predict_method_used <- baseline$predict_method_used
+    }
+  }
+
   # ===========================================================================
   # gnn = FALSE: pure phylogenetic-baseline path (S1,
   # docs/dev-log/arc/2026-09-18-gnn-off-contract.md). No GNN is constructed
@@ -649,33 +695,6 @@ fit_pigauto <- function(
         "do not themselves trigger that baseline warning. See fit_baseline() ",
         "help for route details."
       ))
-    }
-    if (is.null(baseline_full)) {
-      if (verbose) message("Fitting production baseline (splits = NULL)...")
-      # S5b: a splits = NULL refit has no validation cells of its own, so
-      # "auto" can't re-decide anything here -- reuse the per-trait route
-      # `baseline` (above, fit WITH splits) already chose on real held-out
-      # evidence, via `predict_route` (which takes precedence over
-      # `predict_method` inside fit_baseline()). Falls back to
-      # `predict_method` unchanged when `baseline` predates this field.
-      baseline_full <- .fit_baseline_dispatch(data, tree, splits = NULL, graph = graph,
-                                     lambda_mode = lambda_mode,
-                                     discrete_lambda = discrete_lambda,
-                                     joint_solver = joint_solver,
-                                     predict_method = predict_method,
-                                     joint_refine_iter = joint_refine_iter,
-                                     predict_method_explicit = predict_method_explicit,
-                                     predict_route = baseline$predict_method_by_trait)
-      # A forced predict_route always reports predict_method_used = "auto"
-      # (fit_baseline() has no way to tell a genuine "auto" request from a
-      # uniform forced route from here); relabel with `baseline`'s own
-      # verdict (its splits-based fit, which actually ran "auto" / "exact" /
-      # "per_column" per the top-level request) so an explicit
-      # predict_method = "exact"/"per_column" request is not misreported as
-      # "auto" once replayed onto baseline_full.
-      if (!is.null(baseline$predict_method_used)) {
-        baseline_full$predict_method_used <- baseline$predict_method_used
-      }
     }
     graph$D <- NULL
 
@@ -1020,6 +1039,21 @@ fit_pigauto <- function(
   }
   t_MU     <- torch::torch_tensor(MU,        dtype = torch::torch_float(),
                                   device = device)
+  # Training sees out-of-fold means; calibration and prediction read held-out
+  # or missing cells, where t_MU is already honest.
+  t_MU_train <- if (columns) {
+    if (verbose) message("Fitting out-of-fold baselines for training...")
+    torch::torch_tensor(
+      .crossfit_baseline_mu(
+        data, tree, baseline, splits, seed = seed, graph = graph,
+        lambda_mode = lambda_mode, discrete_lambda = discrete_lambda,
+        joint_solver = joint_solver, predict_method = predict_method,
+        joint_refine_iter = joint_refine_iter,
+        predict_method_explicit = predict_method_explicit),
+      dtype = torch::torch_float(), device = device)
+  } else {
+    t_MU
+  }
   t_DELTA  <- torch::torch_tensor(DELTA_tgt, dtype = torch::torch_float(),
                                   device = device)
   t_M_obs  <- torch::torch_tensor(M_obs_mat, dtype = torch::torch_bool(),
@@ -1105,7 +1139,16 @@ fit_pigauto <- function(
   # too, so single-obs imputation can finally exploit nonlinear
   # covariate structure.
   n_user_cov <- n_cov_cols
-  model <- ResidualPhyloDAE(
+  model <- if (columns) ColumnGraphNet(
+    input_dim    = p,
+    hidden_dim   = as.integer(hidden_dim),
+    n_user_cov   = as.integer(n_user_cov),
+    n_gnn_layers = as.integer(n_gnn_layers),
+    n_heads      = as.integer(n_heads),
+    ffn_mult     = as.integer(ffn_mult),
+    dropout      = dropout,
+    gate_cap     = gate_cap
+  ) else ResidualPhyloDAE(
     input_dim              = p,
     hidden_dim             = as.integer(hidden_dim),
     coord_dim              = as.integer(k_eigen),
@@ -1235,16 +1278,18 @@ fit_pigauto <- function(
       dtype = torch::torch_float()
     )
 
-    covs_t <- make_covs_tensor(t_MU, mask_ind, t_covariates)
+    covs_t <- make_covs_tensor(t_MU_train, mask_ind, t_covariates)
 
-    tok   <- model$mask_token$expand(c(n, p))
     # B1: visible context is t_X_eval (holdouts → BM), not t_X (holdout truth).
     # Corruption still replaces train-observed cells with the mask token;
     # loss targets remain t_X on those corrupted cells only.
-    X_in  <- torch::torch_where(masked_bool, tok, t_X_eval)
+    # ColumnGraphNet hides those cells itself (`visible`) and has no token.
+    X_in  <- if (columns) t_X_eval else {
+      torch::torch_where(masked_bool, model$mask_token$expand(c(n, p)), t_X_eval)
+    }
 
     out   <- model(X_in, t_coords, covs_t, t_adj_train, t_obs_to_sp,
-                   D_sq = t_D_sq)
+                   D_sq = t_D_sq, visible = t_M_obs & !masked_bool)
     delta <- out$delta
     rs    <- out$rs
     fixed <- out$fixed_effects
@@ -1269,7 +1314,7 @@ fit_pigauto <- function(
     # columns benefit from the GNN, but with a small weight so it doesn't
     # dominate the direct supervision on delta.  Post-hoc calibration on
     # the validation set still has the final say over the gate.
-    pred_blend <- (1 - rs) * t_MU + rs * delta
+    pred_blend <- (1 - rs) * t_MU_train + rs * delta
     if (!is.null(fixed)) pred_blend <- pred_blend + fixed
     if (has_trait_map) {
       loss_blend <- compute_mixed_loss(pred_blend, t_X_loss, masked_bool, trait_map)
@@ -1282,7 +1327,7 @@ fit_pigauto <- function(
     # Shrinkage: keep delta from drifting to extreme values on cells with
     # very weak supervision.  Lighter than before because direct
     # supervision handles most of the regularisation.
-    deviation <- (delta - t_MU)[masked_bool]
+    deviation <- (delta - t_MU_train)[masked_bool]
     loss_shrink <- torch::torch_mean(deviation$pow(2))
 
     # Gate regularisation pushes rs toward zero by default, so the model
@@ -1310,7 +1355,7 @@ fit_pigauto <- function(
           # Use t_X_eval (val/test cells replaced with baseline) so
           # that held-out truth does not leak into the model input.
           out0      <- model(t_X_eval, t_coords, covs0, t_adj, t_obs_to_sp,
-                             D_sq = t_D_sq)
+                             D_sq = t_D_sq, visible = t_M_obs)
           pred0     <- (1 - out0$rs) * t_MU + out0$rs * out0$delta
           if (!is.null(out0$fixed_effects)) {
             pred0 <- pred0 + out0$fixed_effects
@@ -1350,7 +1395,11 @@ fit_pigauto <- function(
         message(msg)
       }
 
-      if (!is.na(val_loss_val)) {
+      if (columns) {
+        # The last epoch is used: validation cells choose the gate and the
+        # intervals, so they do not also choose the network.
+        best_val <- val_loss_val
+      } else if (!is.na(val_loss_val)) {
         if (val_loss_val + 1e-6 < best_val) {
           best_val      <- val_loss_val
           # Snapshot tensors: state_dict() references change on later optimizer steps.
@@ -1652,7 +1701,7 @@ fit_pigauto <- function(
       covs0     <- make_covs_tensor(t_MU, mask_ind0, t_covariates)
       # Use t_X_eval so held-out test cells are not leaked to the model.
       out0      <- model(t_X_eval, t_coords, covs0, t_adj, t_obs_to_sp,
-                         D_sq = t_D_sq)
+                         D_sq = t_D_sq, visible = t_M_obs)
       pred0     <- (1 - out0$rs) * t_MU + out0$rs * out0$delta
       if (!is.null(out0$fixed_effects)) {
         pred0 <- pred0 + out0$fixed_effects
@@ -1713,7 +1762,8 @@ fit_pigauto <- function(
     per_column_rs          = TRUE,
     n_user_cov             = n_user_cov,
     seed                   = if (is.null(seed)) NULL else as.integer(seed),
-    gnn                    = TRUE
+    gnn                    = TRUE,
+    network                = network
   )
 
   # Move model state to CPU before returning. Otherwise the returned
