@@ -81,3 +81,38 @@ test_that("the cell being predicted is hidden and a closed gate gives the baseli
   expect_equal(predict(fit, evaluation = TRUE)$imputed_latent, fit$baseline$mu,
                tolerance = 1e-6, ignore_attr = TRUE)
 })
+
+test_that("out-of-fold network predictions never see the cell they predict", {
+  skip_if_no_libtorch()
+  set.seed(5)
+  X <- matrix(rnorm(80), 40, 2)
+  # Different folds within a row, so each cell can inform the other.
+  fold <- cbind(rep_len(1:5, 40), rep_len(c(2:5, 1L), 40))
+  fold[c(3, 50)] <- NA # two cells that are not training cells
+  trait_map <- lapply(1:2, function(j) {
+    list(name = letters[j], type = "continuous", latent_cols = j)
+  })
+  oof <- function(X) {
+    set.seed(1)
+    torch::torch_manual_seed(1)
+    tt <- function(x) torch::torch_tensor(x, dtype = torch::torch_float())
+    .crossfit_column_net(
+      function() ColumnGraphNet(input_dim = 2L, hidden_dim = 8L,
+                                n_user_cov = 0L, n_gnn_layers = 0L,
+                                n_heads = 1L, ffn_mult = 1L, dropout = 0,
+                                gate_cap = 0.8),
+      t_X = tt(X), t_loss = tt(X),
+      t_seen = torch::torch_tensor(!is.na(fold), dtype = torch::torch_bool()),
+      t_mu = tt(matrix(0, 40, 2)), fold = fold, trait_map = trait_map,
+      t_coords = NULL, t_adj = NULL, t_obs_to_sp = NULL, t_D_sq = NULL,
+      t_covariates = NULL, epochs = 15L, lr = 0.01, weight_decay = 0,
+      warmup_epochs = 0L, corruption_rate = 0.5, lambda_shrink = 0,
+      clip_norm = 1, device = torch::torch_device("cpu"))
+  }
+  before <- oof(X)
+  expect_identical(is.na(before), is.na(fold))
+  X[7, 2] <- X[7, 2] + 5
+  after <- oof(X)
+  expect_equal(after[7, 2], before[7, 2], tolerance = 1e-6)
+  expect_gt(abs(after[7, 1] - before[7, 1]), 1e-4)
+})

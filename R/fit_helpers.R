@@ -1247,7 +1247,8 @@ pigauto_refine_forward <- function(
 #' keep `baseline$mu`. Works with any baseline `.fit_baseline_dispatch()` makes.
 #'
 #' @param ... Passed to `.fit_baseline_dispatch()`.
-#' @return Matrix like `baseline$mu`, at row level (n_obs x p).
+#' @return Matrix like `baseline$mu`, at row level (n_obs x p). Attribute
+#'   `fold` gives the fold of each training cell (NA elsewhere).
 #' @noRd
 .crossfit_baseline_mu <- function(data, tree, baseline, splits, folds = 5L,
                                   seed = NULL, ...) {
@@ -1283,5 +1284,68 @@ pigauto_refine_forward <- function(
       seed = seed, ...)))
     mu[out] <- fold_fit$mu[rows, , drop = FALSE][out]
   }
+  attr(mu, "fold") <- fold
   mu
+}
+
+#' Out-of-fold network predictions for the training cells
+#'
+#' The gate compares network and baseline on cells neither has seen. The
+#' validation cells alone are few (about 5 per trait with 100 species), so a
+#' useless network can win by chance. Here the network is refitted once per
+#' fold of `.crossfit_baseline_mu()`, with that fold hidden from its inputs and
+#' its loss, and predicts the hidden cells.
+#'
+#' @param new_model Function returning an untrained ColumnGraphNet.
+#' @param t_X,t_loss Tensors of inputs and loss targets (n x p).
+#' @param t_seen Bool tensor: training cells.
+#' @param t_mu Out-of-fold baseline means as a tensor.
+#' @param fold Integer matrix from `.crossfit_baseline_mu()`.
+#' @return Matrix (n x p) with predictions at training cells, NA elsewhere.
+#' @noRd
+.crossfit_column_net <- function(new_model, t_X, t_loss, t_seen, t_mu, fold,
+                                 trait_map, t_coords, t_adj, t_obs_to_sp,
+                                 t_D_sq, t_covariates, epochs, lr, weight_decay,
+                                 warmup_epochs, corruption_rate, lambda_shrink,
+                                 clip_norm, device) {
+  n <- nrow(fold)
+  out <- matrix(NA_real_, n, ncol(fold))
+  no_mask <- torch::torch_zeros(c(n, 1L), device = device)
+  covs <- make_covs_tensor(t_mu, no_mask, t_covariates)
+  run <- function(model, visible) {
+    model(t_X, t_coords, covs, t_adj, t_obs_to_sp, D_sq = t_D_sq,
+          visible = visible)$delta
+  }
+  for (k in sort(unique(stats::na.omit(c(fold))))) {
+    inside <- !is.na(fold) & fold == k
+    seen <- t_seen & !torch::torch_tensor(inside, dtype = torch::torch_bool(),
+                                          device = device)
+    model <- new_model()
+    opt <- torch::optim_adamw(model$parameters, lr = lr,
+                              weight_decay = weight_decay)
+    model$train()
+    for (epoch in seq_len(epochs)) {
+      hide <- matrix(FALSE, n, ncol(fold))
+      for (tm in trait_map) {
+        hide[, tm$latent_cols] <- stats::runif(n) < corruption_rate
+      }
+      hide <- torch::torch_tensor(hide, dtype = torch::torch_bool(),
+                                  device = device) & seen
+      if (as.numeric(hide$sum()$item()) == 0) next
+      opt$param_groups[[1]]$lr <- cosine_lr(epoch, warmup_epochs, epochs, lr)
+      opt$zero_grad()
+      delta <- run(model, seen & !hide)
+      loss <- compute_mixed_loss(delta, t_loss, hide, trait_map) +
+        lambda_shrink * torch::torch_mean((delta - t_mu)[hide]$pow(2))
+      loss$backward()
+      if (!all_grads_finite(model$parameters)) next
+      torch::nn_utils_clip_grad_norm_(model$parameters, max_norm = clip_norm)
+      opt$step()
+    }
+    model$eval()
+    torch::with_no_grad({
+      out[inside] <- as.matrix(run(model, seen)$cpu())[inside]
+    })
+  }
+  out
 }

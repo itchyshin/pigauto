@@ -1041,18 +1041,17 @@ fit_pigauto <- function(
                                   device = device)
   # Training sees out-of-fold means; calibration and prediction read held-out
   # or missing cells, where t_MU is already honest.
-  t_MU_train <- if (columns) {
+  t_MU_train <- t_MU
+  if (columns) {
     if (verbose) message("Fitting out-of-fold baselines for training...")
-    torch::torch_tensor(
-      .crossfit_baseline_mu(
-        data, tree, baseline, splits, seed = seed, graph = graph,
-        lambda_mode = lambda_mode, discrete_lambda = discrete_lambda,
-        joint_solver = joint_solver, predict_method = predict_method,
-        joint_refine_iter = joint_refine_iter,
-        predict_method_explicit = predict_method_explicit),
-      dtype = torch::torch_float(), device = device)
-  } else {
-    t_MU
+    MU_train <- .crossfit_baseline_mu(
+      data, tree, baseline, splits, seed = seed, graph = graph,
+      lambda_mode = lambda_mode, discrete_lambda = discrete_lambda,
+      joint_solver = joint_solver, predict_method = predict_method,
+      joint_refine_iter = joint_refine_iter,
+      predict_method_explicit = predict_method_explicit)
+    t_MU_train <- torch::torch_tensor(MU_train, dtype = torch::torch_float(),
+                                      device = device)
   }
   t_DELTA  <- torch::torch_tensor(DELTA_tgt, dtype = torch::torch_float(),
                                   device = device)
@@ -1139,7 +1138,7 @@ fit_pigauto <- function(
   # too, so single-obs imputation can finally exploit nonlinear
   # covariate structure.
   n_user_cov <- n_cov_cols
-  model <- if (columns) ColumnGraphNet(
+  new_column_net <- function() ColumnGraphNet(
     input_dim    = p,
     hidden_dim   = as.integer(hidden_dim),
     n_user_cov   = as.integer(n_user_cov),
@@ -1148,7 +1147,8 @@ fit_pigauto <- function(
     ffn_mult     = as.integer(ffn_mult),
     dropout      = dropout,
     gate_cap     = gate_cap
-  ) else ResidualPhyloDAE(
+  )$to(device = device)
+  model <- if (columns) new_column_net() else ResidualPhyloDAE(
     input_dim              = p,
     hidden_dim             = as.integer(hidden_dim),
     coord_dim              = as.integer(k_eigen),
@@ -1465,6 +1465,26 @@ fit_pigauto <- function(
     delta_cal       <- delta_cal_gates
     fixed_cal       <- fixed_cal_gates
 
+    # Out-of-fold predictions of baseline and network at the training cells
+    # join the validation cells for the gate. Intervals use validation cells.
+    cal_cells <- matrix(FALSE, n, p)
+    if (columns) {
+      if (verbose) message("Fitting out-of-fold networks for the gate...")
+      delta_oof <- .crossfit_column_net(
+        new_column_net, t_X = t_X_eval, t_loss = t_X_loss, t_seen = t_M_obs,
+        t_mu = t_MU_train, fold = attr(MU_train, "fold"),
+        trait_map = trait_map, t_coords = t_coords, t_adj = t_adj,
+        t_obs_to_sp = t_obs_to_sp, t_D_sq = t_D_sq,
+        t_covariates = t_covariates, epochs = epochs, lr = lr,
+        weight_decay = weight_decay, warmup_epochs = warmup_epochs,
+        corruption_rate = corruption_rate, lambda_shrink = lambda_shrink,
+        clip_norm = clip_norm, device = device
+      )
+      cal_cells <- !is.na(delta_oof)
+      mu_cal[cal_cells] <- MU_train[cal_cells]
+      delta_cal_gates[cal_cells] <- delta_oof[cal_cells]
+    }
+
     X_truth_r    <- X_truth
     val_mask_mat <- matrix(FALSE, n, p)
     val_mask_mat[splits$val_idx] <- TRUE
@@ -1504,6 +1524,7 @@ fit_pigauto <- function(
                                          min_val_cells, seed, trait_map)
     val_mask_cal  <- split_res$val_mask_cal
     val_mask_conf <- split_res$val_mask_conf
+    val_mask_cal  <- val_mask_cal | cal_cells
 
     # Safety-floor: per-latent-column grand mean on training-observed cells
     # only (excludes val + test hold-out). Factored into
@@ -1599,6 +1620,7 @@ fit_pigauto <- function(
       t_mean_baseline  = t_mean_cal
     )
     delta_cal <- refined_conf$delta_mat
+    if (columns) delta_cal[cal_cells] <- delta_oof[cal_cells]
     fixed_cal <- refined_conf$fixed_mat
 
     # ---- Post-refine delivered-surface floor (issue #157) -----------------
