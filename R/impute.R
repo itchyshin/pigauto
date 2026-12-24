@@ -271,7 +271,7 @@
 #'   \code{\link{fit_baseline}} for route-specific behavior and the evaluated
 #'   benefits and costs. Stored in the fitted model configuration.
 #' @param gnn logical. When \code{TRUE}, trains the
-#'   attention-based GNN correction (see \code{\link{fit_pigauto}}). When
+#'   neural network correction (see \code{\link{fit_pigauto}}). When
 #'   \code{FALSE} (default), no GNN is constructed or trained -- \code{impute()} makes
 #'   no torch/GPU calls, and the fit is the phylogenetic baseline alone
 #'   (optionally re-weighted against a grand-mean floor when
@@ -791,6 +791,9 @@ impute <- function(traits, tree, species_col = NULL,
                   clamp_factor   = clamp_factor,
                   match_observed = match_observed,
                   pmm_K          = pmm_K)
+
+  .warn_beyond(pred$beyond_range, pd$X_scaled, NCOL(pd$covariates %||% matrix(0, 0, 0)),
+               pd$trait_map)
 
   # 7. Build the completed data.frame: observed values preserved,
   #    missing cells filled with model predictions.  This is the primary

@@ -208,6 +208,15 @@
 #'       \code{NA} for
 #'       unsupported traits or unavailable scores; both are \code{NULL} when
 #'       scores are absent.}
+#'     \item{beyond_range}{With \code{gnn = TRUE}, a matrix with one column per
+#'       trait that marks gaps outside the measured range. 0: the other values
+#'       of the row lie within those of the rows where the trait was measured.
+#'       Above 0: they lie outside, by this many standard deviations, one by
+#'       one or in combination. \code{NA}: the trait is measured. The data
+#'       cannot show the relation outside the range, so such fills may be far
+#'       off. Conformal intervals there are wider by the factor 1 + 1.5 times
+#'       this distance. \code{NULL} without the network and for
+#'       \code{network = "legacy"}.}
 #'     \item{conformal_scores}{Named numeric vector of the scores stored in
 #'       the fitted model, or \code{NULL} when the fit has no scores.}
 #'     \item{interval_method}{Named character vector, one entry per trait:
@@ -771,6 +780,14 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
          call. = FALSE)
   }
 
+  # Gaps whose predictors lie outside the values the networks learned from.
+  beyond <- if (identical(cfg$network, "columns") && has_trait_map &&
+                !is.null(observed_mask)) {
+    seen <- observed_values
+    seen[!observed_mask] <- NA
+    .beyond_range(seen, object$covariates, trait_map)
+  }
+
   # Baseline SD (latent / z-score scale) for stochastic prediction diagnostics.
   # Independent Gaussian perturbations are added per latent cell, not drawn
   # jointly from the phylogenetic BM posterior. Cells with zero selected
@@ -788,6 +805,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       bse_mat[, open_cols] <- 0
       err_mat[, open_cols] <- rep(cfg$network_error[open_cols], each = n)
       if (!is.null(observed_mask)) err_mat[observed_mask] <- 0
+      if (!is.null(beyond)) for (k in seq_along(trait_map)) {
+        lc <- trait_map[[k]]$latent_cols
+        err_mat[, lc] <- err_mat[, lc] * .widen_beyond(beyond[, k])
+      }
       t_err <- torch::torch_tensor(err_mat, dtype = torch::torch_float(),
                                    device = device)
     }
@@ -1143,6 +1164,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       } else {
         rep(conformal_scores_out[nm], n)
       }
+      if (!is.null(beyond) && !use_se) q_vec <- q_vec * .widen_beyond(beyond[, nm])
 
       if (tm$type == "continuous") {
         # Convert conformal score from latent to original scale
@@ -1231,6 +1253,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       conformal_upper  = conformal_upper,
       conformal_scores = conformal_scores_out,
       interval_method  = interval_method,
+      beyond_range     = beyond,
       calibrated_gates = calibrated_gates,
       trait_map        = trait_map,
       species_names    = object$species_names,

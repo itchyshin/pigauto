@@ -1,41 +1,32 @@
 #' Fit a pigauto model for trait imputation
 #'
-#' Fits a phylogenetic baseline, with an optional attention-based graph
-#' neural network (GNN) contribution. The GNN is disabled by default
-#' (\code{gnn = FALSE}). Baseline routes depend on trait type, prediction
+#' Fits a phylogenetic baseline, with an optional neural network on top. The
+#' network is disabled by default (\code{gnn = FALSE}). Baseline routes depend
+#' on trait type, prediction
 #' settings, and fit eligibility: they include continuous-family Brownian
 #' motion, threshold/liability joint fits, categorical one-vs-rest fits,
 #' label propagation, and component-wise BM on transformed compositions.
 #' See \code{\link{fit_baseline}} for route eligibility and fallbacks.
-#' All eight trait types share a latent representation. The internal torch
-#' class \code{ResidualPhyloDAE} refers to residual skip connections;
-#' its output is a full prediction, not a statistical residual.
+#' All eight trait types share a latent representation.
 #'
 #' @details
-#' **Blend formulation:**
-#' The neural blend is \eqn{\hat{x} = (1-r)\mu + r\delta}, where \eqn{\mu}
-#' is the baseline, \eqn{\delta} is the model's direct prediction, and
-#' \eqn{r = \sigma(\rho) \times \mathrm{cap}} is a per-column gate. A zero
-#' neural weight returns the baseline only when no mean or covariate shortcut
-#' contributes; validation calibration does not guarantee target-set error.
+#' **Blend:**
+#' A fill is \eqn{(1-r)\mu + r\delta}, where \eqn{\mu} is the baseline,
+#' \eqn{\delta} is the baseline plus what the network adds to it, and \eqn{r}
+#' is a weight (gate) per latent column between 0 and \code{gate_cap}. With
+#' \eqn{r = 0} the fill is the baseline.
 #'
-#' **Training objective** (per epoch):
-#' \enumerate{
-#'   \item A random subset of observed cells is corrupted with a learnable
-#'     mask token.
-#'   \item The model predicts \eqn{\delta} from graph context.
-#'   \item On randomly masked training cells, the objective combines the
-#'     type-specific loss for \eqn{\delta + fixed_effect}, 0.1 times the
-#'     type-specific loss for the blended prediction plus fixed effect,
-#'     \code{lambda_shrink} times MSE(\eqn{\delta - \mu}), and
-#'     \code{lambda_gate} times MSE(\eqn{r}).
-#' }
-#'
-#' The gate penalty on \eqn{r} is necessary because when \eqn{\delta =
-#' \mu} (the BM-optimal solution for observed cells), the reconstruction
-#' and shrinkage losses both equal zero regardless of \eqn{r}, leaving no
-#' gradient to close the gate.  The explicit penalty ensures gates default
-#' toward zero when the GNN correction provides no benefit.
+#' **Training:**
+#' The network reads the other measured columns of the same row, traits and
+#' covariates, and for each trait a flag that says whether it is measured. In
+#' every epoch some measured values are hidden, together with their flag, and
+#' the network predicts them. The objective is the type-specific loss at the
+#' hidden values plus \code{lambda_shrink} times the mean square of what the
+#' network adds to the baseline. Five networks are trained, each without one
+#' fifth of the measured values, and their mean fills the gaps. The gate is
+#' chosen afterwards, on values that the network predicting them never saw. See
+#' \code{network} for details and for the older network
+#' (\code{network = "legacy"}).
 #'
 #' **Type-specific losses:**
 #' \describe{
@@ -54,8 +45,8 @@
 #' @param graph list (output of \code{\link{build_phylo_graph}}) or
 #'   \code{NULL}.
 #' @param baseline list (output of \code{\link{fit_baseline}}) or \code{NULL}.
-#' @param gnn logical. When \code{TRUE}, trains the attention-based
-#'   GNN correction as described above. When \code{FALSE} (default), no GNN is
+#' @param gnn logical. When \code{TRUE}, trains the neural network
+#'   described above. When \code{FALSE} (default), no GNN is
 #'   constructed or trained and \code{fit_pigauto()} makes \strong{zero}
 #'   \code{torch::} calls -- the fit is the phylogenetic baseline alone,
 #'   optionally re-weighted against a grand-mean floor. \code{safety_floor}
@@ -109,7 +100,12 @@
 #' @param n_gnn_layers integer or \code{NULL}. Number of graph message-passing
 #'   layers. \code{NULL} (default) means \code{2} with
 #'   \code{network = "legacy"}. With \code{network = "columns"} it means
-#'   \code{1} for data with several rows per species and \code{0} otherwise.
+#'   \code{1} for data with several rows per species and \code{0} otherwise:
+#'   without a layer the network reads the row itself, and related species enter
+#'   through the baseline only. With one row per species and 300 species in
+#'   simulated data, a layer made the error slightly larger. With 1000 species
+#'   one layer made it 2 to 7\% smaller and took 9 times as long, so
+#'   \code{n_gnn_layers = 1} may be worth trying on large trees.
 #'   In the legacy network each layer has its own learnable alpha gate, layer
 #'   normalisation, and ResNet-style skip connection.
 #' @param gate_cap numeric. Upper bound for the per-column blend gate
@@ -400,6 +396,8 @@
 #'   standard error. At a gap the networks may move a fill away from the baseline
 #'   by at most 1.5 times the largest move seen at the values left out, because
 #'   they can go badly wrong where a predictor lies outside its measured range.
+#'   \code{predict()} marks such gaps (\code{beyond_range}) and widens their
+#'   intervals.
 #'   Prediction intervals use the validation cells, and for traits
 #'   with fewer than 100 of these also the training cells left out in turn.
 #'   Final fills use the baseline refitted to all measured values. The test
