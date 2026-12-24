@@ -18,7 +18,7 @@
 # The latent scale of a threshold column is fixed by total variance 1.
 # Returns NULL when nothing can be fitted; otherwise mu and se for the latent
 # columns it covers (`cols`), in the conventions of fit_baseline().
-.fit_baseline_latent <- function(data, tree, splits = NULL) {
+.fit_baseline_latent <- function(data, tree, splits = NULL, start = NULL) {
   agg <- aggregate_to_species(data, splits = splits)
   X <- agg$X_species
   spp <- data$species_names %||% rownames(X)
@@ -64,7 +64,11 @@
   }
   if (!length(col)) return(NULL)
   dimnames(L) <- list(spp, colnames(X)[col])
-  fit <- tryCatch(.joint_pmm_tree(L, tree, cuts = cuts), error = function(e) NULL)
+  # Covariances of an earlier fit of the same columns (the fit with held-out
+  # cells hidden) as start values.
+  if (!is.null(start) && !identical(colnames(start$Sigma_phy), colnames(L))) start <- NULL
+  fit <- tryCatch(.joint_pmm_tree(L, tree, cuts = cuts, start = start),
+                  error = function(e) NULL)
   if (is.null(fit)) return(NULL)
 
   p <- ncol(X)
@@ -101,4 +105,58 @@
   lambda[col] <- fit$lambda
   list(mu = mu, se = se, cols = which(done), lambda = lambda, fit = fit,
        latent_cols = col, kind = kind)
+}
+
+# Is the one-model route (version B) asked for and able to take this call?
+# For now: one row per species, no covariates, estimated tree signal.
+.pigauto_two_part_ok <- function(data, lambda_mode, lambda_fixed, em_iterations) {
+  identical(.pigauto_shift_opt("model"), "two_part") &&
+    identical(lambda_mode[1L], "estimate") && is.null(lambda_fixed) &&
+    !isTRUE(data$multi_obs) && !isTRUE(data$aggregated_rows) &&
+    is.null(data$covariates) && isTRUE(as.integer(em_iterations) == 0L)
+}
+
+# Baseline under version B: the latent fit gives every column it covers.
+# Columns it does not cover (a composition; a trait with too few measured
+# values or one class only) get their one-trait route; only then is the
+# older code run. Returns NULL when the latent fit cannot be made.
+.fit_baseline_two_part <- function(data, tree, splits, core_args, auto = FALSE,
+                                   start = NULL) {
+  lat <- .fit_baseline_latent(data, tree, splits, start = start)
+  if (is.null(lat) || !length(lat$cols)) return(NULL)
+  p <- ncol(data$X_scaled)
+  trait_names <- vapply(data$trait_map, function(tm) tm$name, character(1))
+  covered <- vapply(data$trait_map, function(tm) all(tm$latent_cols %in% lat$cols), TRUE)
+  if (length(lat$cols) < p) {
+    out <- do.call(.fit_baseline_core, core_args)
+    out$mu[, lat$cols] <- lat$mu[, lat$cols]
+    out$se[, lat$cols] <- lat$se[, lat$cols]
+    out$path[covered] <- "two_part"
+    out$predict_method_by_trait[covered] <- "exact"
+    attributes(out$lambda_per_trait)[c("lambda_block", "lambda_by_route")] <- NULL
+  } else {
+    out <- list(mu = lat$mu, se = lat$se,
+                path = stats::setNames(rep("two_part", length(trait_names)), trait_names),
+                lambda_per_trait = stats::setNames(rep(1, p), colnames(data$X_scaled)),
+                lambda_block = NA_real_, lambda_mode = "estimate",
+                discrete_lambda = core_args$discrete_lambda[1L],
+                predict_method_by_trait = stats::setNames(rep("exact", length(trait_names)),
+                                                          trait_names))
+  }
+  known <- lat$latent_cols
+  out$lambda_per_trait[known] <- lat$lambda[known]
+  out$lambda_block <- NA_real_
+  out$predict_method_used <- if (auto) "auto" else "exact"
+  if (auto) {
+    # No route is chosen, so every held-out cell is free for calibration.
+    out$score_val_idx <- if (is.null(splits)) integer(0) else splits$val_idx
+    out$route_val_n <- stats::setNames(integer(length(trait_names)), trait_names)
+    out$score_val_n <- stats::setNames(integer(length(trait_names)), trait_names)
+  }
+  attr(out$predict_method_by_trait, "two_part_start") <-
+    lat$fit[c("Sigma_phy", "Sigma_res")]
+  out$joint_model <- "two_part"
+  out$joint_latent <- lat$fit[c("Sigma_phy", "Sigma_res", "lambda", "mean", "cov_keep",
+                                "converged", "n_outer")]
+  out
 }
