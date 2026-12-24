@@ -22,6 +22,9 @@
   `suggest_next_observation()` must now be whole numbers. Before, values such as 1.9 were cut
   to 1 without a message.
 
+- `read_traits()` now stops when a species name is missing or blank. Before, such a row was
+  kept.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be
