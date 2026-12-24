@@ -808,7 +808,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
       if (all(is.na(jt$mu_liab[, idx]))) next
       dec <- decode_binary_liability(mu_liab = jt$mu_liab[, idx],
                                       se_liab = jt$se_liab[, idx],
-                                      class_map = jt$class_map[, idx])
+                                      class_map = jt$class_map[, idx],
+                                      own_share = jt$own_share[, col])
       mu[, col] <- dec$mu_logit
       se[, col] <- 0
       populated_cols <- c(populated_cols, col)

@@ -58,6 +58,7 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
     data_single <- data
     data_single$X_scaled       <- agg$X_species
     data_single$multi_obs      <- FALSE
+    data_single$own_share <- agg$own_share
     data_single$aggregated_rows <- TRUE  # see class_map in build_liability_matrix()
     data_single$n_obs          <- data$n_species
     data_single$obs_to_species <- NULL
@@ -151,7 +152,8 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
 
     dec <- decode_binary_liability(mu_liab = jt$mu_liab[, bin_idx],
                                     se_liab = jt$se_liab[, bin_idx],
-                                    class_map = jt$class_map[, bin_idx])
+                                    class_map = jt$class_map[, bin_idx],
+                                    own_share = jt$own_share[, our_pos])
     probs[, k] <- dec$p
     per_class_fits[[k]] <- list(
       jt           = jt,
@@ -193,6 +195,7 @@ build_ovr_pd <- function(data, tm_cat, k, soft_proportion = FALSE) {
 
   pd_k <- data
   pd_k$X_scaled <- data$X_scaled[, kept_cols, drop = FALSE]
+  pd_k$own_share <- data$own_share[, kept_cols, drop = FALSE]
 
   # Rebuild trait_map: replace categorical with synthetic binary, reindex
   # other traits' latent_cols.

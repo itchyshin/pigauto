@@ -136,9 +136,25 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
   # Soft mode keeps the raw shares, as documented.
   shrink <- !soft_aggregate &&
     identical(getOption("pigauto.repeat_share", "majority"), "shrunk")
-  if (shrink) {
+  two <- identical(getOption("pigauto.repeat_share", "majority"), "both") &&
+    !soft_aggregate
+  own_share <- NULL
+  if (shrink || two) {
+    own_share <- X_species * NA
+    raw_share <- own_share
+    share_cols <- which(type_by_col %in% c("binary", "categorical"))
+    for (j in share_cols) {
+      own_share[, j] <- .pigauto_species_share(X[, j], obs_to_sp, n_species)
+      v <- X[, j]; ok <- !is.na(v)
+      n_j <- tabulate(obs_to_sp[ok], n_species)
+      raw_share[, j] <- ifelse(n_j > 0, tabulate(obs_to_sp[ok & v > 0.5], n_species) / n_j, NA)
+    }
+    for (tm in trait_map) if (tm$type == "categorical") {
+      own_share[, tm$latent_cols] <- own_share[, tm$latent_cols] /
+        rowSums(own_share[, tm$latent_cols])
+    }
     for (j in which(type_by_col == "binary")) {
-      X_species[, j] <- .pigauto_species_share(X[, j], obs_to_sp, n_species)
+      X_species[, j] <- if (shrink) own_share[, j] else raw_share[, j]
     }
   }
 
@@ -150,11 +166,8 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
       for (kc in k_cols) is_proportion_col[kc] <- TRUE
       next  # preserve proportions
     }
-    if (shrink) {
-      sh <- vapply(k_cols, function(kc) {
-        .pigauto_species_share(X[, kc], obs_to_sp, n_species)
-      }, numeric(n_species))
-      X_species[, k_cols] <- sh / rowSums(sh)
+    if (shrink || two) {
+      X_species[, k_cols] <- if (shrink) own_share[, k_cols] else raw_share[, k_cols]
       next
     }
     for (s in seq_len(n_species)) {
@@ -196,7 +209,8 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
   list(X_species        = X_species,
        splits_species   = splits_species,
        species_names    = spp,
-       is_proportion_col = is_proportion_col)
+       is_proportion_col = is_proportion_col,
+       own_share         = own_share)
 }
 
 #' Assemble liability-scale input matrix for the threshold-model joint baseline
@@ -259,6 +273,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
   # is_proportion_col: TRUE for cols where the aggregated value is a proportion
   # (soft binary or soft categorical), not a hard 0/1 or one-hot.
   is_prop <- agg$is_proportion_col
+  own_share <- agg$own_share %||% data$own_share
+  if (!is.null(own_share)) own_share <- unname(own_share)
   # Overlay explicit proportion_cols if present on data (used by OVR path)
   if (!is.null(data$proportion_cols)) {
     is_prop[data$proportion_cols] <- TRUE
@@ -310,8 +326,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
     src_col <- X[, col_idx]
 
     if (tp == "binary") {
-      if (!use_mat && (identical(getOption("pigauto.repeat_share", "majority"),
-                                 "shrunk") && !soft_aggregate ||
+      if (!use_mat && (getOption("pigauto.repeat_share", "majority") != "majority" &&
+                         !soft_aggregate ||
                        !isTRUE(data$multi_obs) &&
                          !isTRUE(data$aggregated_rows))) {
         sd_j <- sd_i_j_lookup(1L, j)
@@ -357,7 +373,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
 
   list(X_liab = X_liab, liab_cols = liab_cols, liab_types = liab_types,
        liab_thresholds = liab_thresholds,
-       class_map = class_map)
+       class_map = class_map,
+       own_share = own_share)
 }
 
 # Cut-points of an ordinal trait on the N(0, 1) liability scale: the normal
@@ -560,6 +577,7 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
        liab_types   = liab_types,
        liab_thresholds = built$liab_thresholds,
        class_map    = built$class_map,
+       own_share    = built$own_share,
        phylopars_fit = phylopars_fit,
        fit_cols_idx = fit_cols,
        lambda_per_trait_fit = lambda_per_trait_fit,
@@ -599,6 +617,7 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
 #' @keywords internal
 #' @noRd
 decode_binary_liability <- function(mu_liab, se_liab, class_map = NULL,
+                                    own_share = NULL,
                                     method = getOption("pigauto.binary_decode",
                                                        "indicator")) {
   method <- match.arg(method, c("probit", "indicator"))
@@ -606,6 +625,10 @@ decode_binary_liability <- function(mu_liab, se_liab, class_map = NULL,
     p <- (mu_liab - class_map[["m0"]]) / (class_map[["m1"]] - class_map[["m0"]])
   } else {
     p <- stats::pnorm(mu_liab / sqrt(1 + se_liab^2))
+  }
+  if (!is.null(own_share)) {
+    seen <- !is.na(own_share)
+    p[seen] <- own_share[seen]
   }
   p <- pmin(pmax(p, 0.01), 0.99)
   list(p = p, mu_logit = stats::qlogis(p))
