@@ -11,6 +11,34 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// cone_logz_cpp
+Rcpp::NumericMatrix cone_logz_cpp(Eigen::Map<Eigen::MatrixXd> M, Eigen::Map<Eigen::MatrixXd> V);
+RcppExport SEXP _pigauto_cone_logz_cpp(SEXP MSEXP, SEXP VSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type M(MSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type V(VSEXP);
+    rcpp_result_gen = Rcpp::wrap(cone_logz_cpp(M, V));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cone_sites_cpp
+Rcpp::List cone_sites_cpp(Eigen::Map<Eigen::MatrixXd> M, Eigen::Map<Eigen::MatrixXd> V, Eigen::Map<Eigen::MatrixXd> T, Eigen::Map<Eigen::MatrixXd> Nu, Rcpp::IntegerVector cls, double vw);
+RcppExport SEXP _pigauto_cone_sites_cpp(SEXP MSEXP, SEXP VSEXP, SEXP TSEXP, SEXP NuSEXP, SEXP clsSEXP, SEXP vwSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type M(MSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type V(VSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type T(TSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type Nu(NuSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type cls(clsSEXP);
+    Rcpp::traits::input_parameter< double >::type vw(vwSEXP);
+    rcpp_result_gen = Rcpp::wrap(cone_sites_cpp(M, V, T, Nu, cls, vw));
+    return rcpp_result_gen;
+END_RCPP
+}
 // tree_reml2_cpp
 Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, bool predict);
 RcppExport SEXP _pigauto_tree_reml2_cpp(SEXP ySEXP, SEXP ASEXP, SEXP ESEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP predictSEXP) {
@@ -91,6 +119,8 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_pigauto_cone_logz_cpp", (DL_FUNC) &_pigauto_cone_logz_cpp, 2},
+    {"_pigauto_cone_sites_cpp", (DL_FUNC) &_pigauto_cone_sites_cpp, 6},
     {"_pigauto_tree_reml2_cpp", (DL_FUNC) &_pigauto_tree_reml2_cpp, 8},
     {"_pigauto_tree_reml2_sites_cpp", (DL_FUNC) &_pigauto_tree_reml2_sites_cpp, 9},
     {"_pigauto_tree_reml2_design_cpp", (DL_FUNC) &_pigauto_tree_reml2_design_cpp, 10},
