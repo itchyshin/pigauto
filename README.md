@@ -266,8 +266,9 @@ same trait in the same species gets the same value. Numeric `se` is `NA` for
 these data, because a species summary cannot tell us the uncertainty of a single
 record. Prediction intervals are still returned.
 
-A bird recorded as migratory in 6 of 10 rows may be treated like one recorded in
-all 10. Set `multi_obs_aggregation = "soft"` to keep the 6 out of 10.
+A bird recorded as migratory in 6 of 10 rows gets a less certain probability than
+one recorded so in all 10. How certain depends on how often rows of one species
+agree in your table.
 
 If the rows differ in something you measured, such as test temperature, supply it
 through `covariates`. You also need `gnn = TRUE` for predictions to differ among
