@@ -779,3 +779,38 @@ test_that("without the network, filled values do not depend on the seed", {
   expect_identical(r1$completed, r2$completed)
   expect_identical(r1$prediction$probabilities, r2$prediction$probabilities)
 })
+
+test_that("traits measured in the same row inform each other (within-row covariance)", {
+  # The message of a species against the dense conditional mean of its value.
+  set.seed(81); n <- 8; K <- 3
+  W <- matrix(0.8, K, K); diag(W) <- 1; W <- W * tcrossprod(c(1, 0.7, 1.3))
+  sp <- rep(seq_len(n), c(1, 2, 5, 1, 3, 2, 4, 1))
+  V <- matrix(rnorm(length(sp) * K), length(sp), K); V[sample(length(V), 14)] <- NA
+  V[sp == 4, 2] <- NA
+  m <- .latent_row_messages(V, sp, n, diag(W))
+  expect_null(m)                                   # too few rows to see a correlation
+  b <- 3L; r <- which(sp == b)
+  # with W known: precision and mean of the product of the rows' normals
+  Lam <- matrix(0, K, K); eta <- numeric(K)
+  for (i in r) { o <- which(!is.na(V[i, ])); P <- solve(W[o, o]); Lam[o, o] <- Lam[o, o] + P
+    eta[o] <- eta[o] + P %*% V[i, o] }
+  f <- function(s) sum(vapply(r, function(i) { o <- which(!is.na(V[i, ]))
+    d <- V[i, o] - s[o]; -0.5 * sum(d * solve(W[o, o], d)) }, 0))
+  best <- stats::optim(rep(0, K), function(s) -f(s), method = "BFGS", control = list(reltol = 1e-14))$par
+  expect_equal(drop(solve(Lam, eta)), best, tolerance = 1e-4)
+
+  skip_on_cran()
+  # impute(): hidden cells of rows are predicted from the other trait of the row
+  g <- mix379(82, 80); n <- g$n
+  s1 <- sqrt(0.5) * drop(g$C %*% rnorm(n)) + sqrt(0.5) * rnorm(n)
+  s2 <- sqrt(0.5) * drop(g$C %*% rnorm(n)) + sqrt(0.5) * rnorm(n)
+  sp <- rep(seq_len(n), sample(c(1L, 2L, 5L), n, replace = TRUE))
+  e1 <- rnorm(length(sp)); e2 <- 0.8 * e1 + 0.6 * rnorm(length(sp))
+  d <- data.frame(species = g$tree$tip.label[sp], t1 = s1[sp] + e1, t2 = s2[sp] + e2)
+  truth <- d$t2; hide <- sample(nrow(d), round(0.3 * nrow(d))); d$t2[hide] <- NA
+  local_shift_opts(pigauto.joint_model = "two_part")
+  err <- function() sqrt(mean((imp379(d, g$tree, species_col = "species")$completed$t2 - truth)[hide]^2))
+  with_links <- err()
+  testthat::local_mocked_bindings(.latent_row_messages = function(...) NULL)
+  expect_lt(with_links, 0.85 * err())
+})

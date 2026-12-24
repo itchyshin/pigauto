@@ -121,7 +121,7 @@ NULL
                             prior_group = NULL, prior_df = 1,
                             par_var = TRUE, cuts = NULL, max_outer = 50L,
                             tol = 1e-5, obs_noise = NULL, counts = NULL,
-                            within = NULL, design = NULL) {
+                            within = NULL, design = NULL, obs_cov = NULL) {
   n <- nrow(L); K <- ncol(L)
   if (K < 1L || any(colSums(!is.na(L)) < 3L)) return(NULL)
   thr <- if (is.null(cuts)) rep(FALSE, K) else !vapply(cuts, is.null, TRUE)
@@ -150,6 +150,20 @@ NULL
     on <- sweep(on, 2L, s^2, `/`)
     on[!is.finite(on) | hidden] <- 0; on[, thr] <- 0
     noise <- on; fixed_noise <- on > 0
+  }
+  # Errors of the measured cells of one species that go together (rows of
+  # a species whose traits are correlated within a row): the covariances,
+  # one row per species, K x K column by column; the variances are in noise.
+  noise_off <- NULL; dgK <- (seq_len(K) - 1L) * K + seq_len(K)
+  if (!is.null(obs_cov) && K > 1L) {
+    oc <- sweep(obs_cov[ord, , drop = FALSE], 2L, as.vector(tcrossprod(s)), `/`)
+    gone <- hidden | !fixed_noise
+    for (j in seq_len(K)) {                 # nothing for cells without such an error
+      cols <- c((j - 1L) * K + seq_len(K), (seq_len(K) - 1L) * K + j)
+      oc[gone[, j], cols] <- 0
+    }
+    oc[!is.finite(oc)] <- 0; oc[, dgK] <- 0
+    if (any(oc != 0)) noise_off <- oc
   }
   # ---- sites of the measured threshold cells ------------------------------
   # One site per (cell, class with rows). A row is cut from the species
@@ -313,7 +327,11 @@ NULL
     if (anyNA(Xd) || qr(Xd)$rank < ncol(Xd)) return(NULL)
   }
   pass <- function(A, E, predict = FALSE, y = Y, nz = noise) {
-    if (is.null(Xd)) {
+    if (!is.null(noise_off)) {
+      nf <- noise_off; nf[, dgK] <- nz
+      tree_reml2_block_cpp(y, A, E, nz, nf, if (is.null(Xd)) matrix(1, n, 1L) else Xd,
+                           top$parent, top$child, top$edge_length, top$sqrt_depth, predict)
+    } else if (is.null(Xd)) {
       tree_reml2_sites_cpp(y, A, E, nz, top$parent, top$child, top$edge_length,
                            top$sqrt_depth, predict)
     } else {
@@ -642,6 +660,7 @@ NULL
         f <- .joint_pmm_tree(L[, ab, drop = FALSE], tree, shrink = FALSE, par_var = FALSE,
                              iter_max = iter_max, eps = eps,
                              obs_noise = if (!is.null(obs_noise)) obs_noise[, ab, drop = FALSE],
+                             obs_cov = if (!is.null(obs_cov)) obs_cov[, c(ab[1L] + K * (ab - 1L), ab[2L] + K * (ab - 1L))[c(1L, 3L, 2L, 4L)], drop = FALSE],
                              design = design)
         if (is.null(f) || is.null(f$engine$V_par)) next
         en <- f$engine
@@ -985,7 +1004,12 @@ NULL
     b[1L, ] <- b[1L, ] + ctr
     b
   }
-  list(mu = mu, var = var, mean = cf,
+  # Covariance of the values of one species between traits (given the
+  # fitted covariances), when the errors of a species go together.
+  row_cov <- if (!is.null(out$lat_cov) && length(out$lat_cov)) {
+    sweep(out$lat_cov, 2L, as.vector(tcrossprod(s)), `*`)[back, , drop = FALSE]
+  }
+  list(mu = mu, var = var, mean = cf, species_cov = row_cov,
        Sigma_phy = Sp, Sigma_res = Sr,
        lambda = stats::setNames(diag(Sp) / (diag(Sp) + diag(Sr)), nm),
        prob = prob, n_iter = n_iter, message = msg,
@@ -995,7 +1019,7 @@ NULL
        prior = list(total = hyper$t[c("m", "tau")], difference = hyper$d[c("m", "tau")],
                     df = c(total = hyper$t[["df"]], difference = hyper$d[["df"]])),
        par_var_used = !is.null(extra), cuts = cuts,
-       engine = list(top = top, Y = Y, noise = noise, hidden = hidden, ord = ord,
+       engine = list(top = top, Y = Y, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
                      scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass, nll = if (!any_site) nll_at,
                      # log of the reference prior of the two covariance matrices,
                      # |S|^(-(K + 1) / 2) each, in the coordinates of par (the
@@ -1093,7 +1117,16 @@ NULL
     full <- (z[seq_len(n), , drop = FALSE] %*% t(A)) / top$sqrt_depth +
       matrix(stats::rnorm(n * K), n, K) %*% t(mm$C)   # the factor itself: Sr may be singular to rounding
     seen <- full
-    seen[site] <- seen[site] + sqrt(en$noise[site]) * stats::rnorm(sum(site))
+    if (is.null(en$noise_off)) {
+      seen[site] <- seen[site] + sqrt(en$noise[site]) * stats::rnorm(sum(site))
+    } else {
+      # errors of one species that go together
+      for (b in which(rowSums(site) > 0)) {
+        o <- which(site[b, ]); Nb <- matrix(en$noise_off[b, ], K, K)[o, o, drop = FALSE]
+        diag(Nb) <- en$noise[b, o]
+        seen[b, o] <- seen[b, o] + drop(stats::rnorm(length(o)) %*% chol(.mvn_ensure_pd(Nb, 1e-10)))
+      }
+    }
     seen[mis] <- NA_real_
     err <- full - en$pass(A, mm$Sr, TRUE, y = seen)$mu
     lat <- en$Y; lat[mis] <- base[mis] + err[mis]

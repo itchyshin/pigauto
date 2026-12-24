@@ -58,15 +58,19 @@
   }
   cv <- .latent_covariates(data, sp, n)
   row_shift <- NULL
+  row_val <- list()             # rows of the measured columns (covariate slope taken out)
   measured <- function(j, tm) {
     r <- .latent_rows(X[, j], sp, n, dev = cv$dev)
     v <- r$mean
     if (sum(!is.na(v)) >= 3L && isTRUE(stats::sd(v, na.rm = TRUE) > 0)) {
       add(j, v, "measured", NULL, tm, vw = r$within, nz = r$noise)
+      xr <- X[, j]
       if (!is.null(r$slope)) {
         if (is.null(row_shift)) row_shift <<- matrix(0, nrow(X), ncol(X))
         row_shift[, j] <<- drop(cv$dev %*% r$slope)
+        xr <- xr - row_shift[, j]
       }
+      row_val[[length(col)]] <<- xr
     }
   }
   # Threshold column from the class (1..C) of every row.
@@ -108,6 +112,17 @@
     }
   }
   if (!length(col)) return(NULL)
+  # Several rows per species: traits measured in the same row share what is
+  # particular to that row (the individual, the day). The covariance of the
+  # traits within a row is taken from rows around their species means, and
+  # each species then enters with one message: the sum over its rows, gaps
+  # and all (see .latent_row_messages()).
+  rows <- NULL
+  meas <- which(kind == "measured")
+  if (multi && length(meas) >= 2L) {
+    rows <- .latent_row_messages(do.call(cbind, row_val[meas]), sp, n, within[meas])
+    if (!is.null(rows)) { L[, meas] <- rows$mean; noise[, meas] <- rows$var }
+  }
   cv <- .latent_covariates(data, sp, n, K = length(col))
   nm_l <- colnames(X)[col]
   for (h in seq_len(NCOL(cv$columns))) {
@@ -128,7 +143,13 @@
     if (multi) {
       .joint_pmm_tree(L, tree, cuts = cuts, start = start, obs_noise = noise,
                       counts = counts, within = within, design = design,
-                      prior_group = grp)
+                      prior_group = grp,
+                      obs_cov = if (!is.null(rows)) {
+                        K <- ncol(L); oc <- matrix(0, n, K * K)
+                        at <- as.vector(outer(meas, meas, function(i, j) i + K * (j - 1L)))
+                        oc[, at] <- rows$cov
+                        oc
+                      })
     } else .joint_pmm_tree(L, tree, cuts = cuts, start = start, design = design,
                            prior_group = grp),
     error = function(e) NULL)
@@ -169,6 +190,22 @@
     probs <- pmax(probs, 1e-4)
     mu[, lc] <- log(probs / rowSums(probs)); se[, lc] <- 0
     done[lc] <- TRUE
+  }
+  # A hidden cell of a row with other traits measured: the species value
+  # plus what those traits say about the row, W[h, o] W[o, o]^-1 (row - species).
+  if (!is.null(rows)) {
+    W <- rows$W; V <- do.call(cbind, row_val[meas]); S <- fit$mu[, meas, drop = FALSE]
+    if (is.null(row_shift)) row_shift <- matrix(0, nrow(X), ncol(X))
+    pat <- !is.na(V)
+    key <- apply(pat, 1L, function(z) paste(which(z), collapse = "."))
+    for (k in unique(key)) {
+      o <- which(pat[match(k, key), ]); h <- setdiff(seq_along(meas), o)
+      if (!length(o) || !length(h)) next
+      r <- which(key == k)
+      B <- W[h, o, drop = FALSE] %*% solve(W[o, o, drop = FALSE])
+      row_shift[r, col[meas[h]]] <- row_shift[r, col[meas[h]]] +
+        (V[r, o, drop = FALSE] - S[sp[r], o, drop = FALSE]) %*% t(B)
+    }
   }
   lambda <- stats::setNames(rep(NA_real_, p), colnames(X))
   lambda[col[kind != "cov"]] <- fit$lambda[kind != "cov"]
@@ -216,6 +253,63 @@
   vw <- if (df >= 1L) sum(res^2) / df else 0
   list(mean = m, within = vw, noise = ifelse(ni > 0, vw / pmax(ni, 1L), 0),
        slope = slope)
+}
+
+# Rows of several measured traits to one message per species.
+# V: rows x traits (NA = not measured in that row); vw: the pooled
+# within-species variance of each trait (from .latent_rows()).
+# The correlation of two traits within a row comes from the rows that have
+# both, around the species means of those rows (species with two or more
+# such rows; at least 10 degrees of freedom, else taken as 0). With W the
+# covariance within a row, a row that measured the traits o says
+# N(species value[o], W[o, o]); the product over the rows of a species is
+# one normal message with precision sum of W[o, o]^-1 (in place) and the
+# mean that goes with it. Returns per species the mean and variance for
+# each trait and the covariances (n x K^2), or NULL when no two traits go
+# together (then the means of the rows are the message, as before).
+.latent_row_messages <- function(V, sp, n, vw) {
+  K <- ncol(V)
+  if (K < 2L || any(!is.finite(vw)) || any(vw <= 0)) return(NULL)
+  R <- diag(K)
+  for (a in seq_len(K - 1L)) for (b in (a + 1L):K) {
+    ok <- !is.na(V[, a]) & !is.na(V[, b])
+    ni <- tabulate(sp[ok], n); df <- sum(pmax(ni - 1L, 0L))
+    if (df < 10L) next
+    dv <- function(x) x - (rowsum(x, sp[ok]) / ni[ni > 0])[as.character(sp[ok]), 1L]
+    da <- dv(V[ok, a]); db <- dv(V[ok, b])
+    r <- sum(da * db) / sqrt(sum(da^2) * sum(db^2))
+    if (is.finite(r)) R[a, b] <- R[b, a] <- r
+  }
+  if (all(abs(R[upper.tri(R)]) < 1e-8)) return(NULL)
+  R <- stats::cov2cor(.mvn_ensure_pd(R, 1e-4))
+  W <- R * tcrossprod(sqrt(vw))
+  m <- v <- matrix(NA_real_, n, K); cv <- matrix(0, n, K * K)
+  pat <- !is.na(V)
+  key <- apply(pat, 1L, function(z) paste(which(z), collapse = "."))
+  P <- lapply(split(seq_len(nrow(V)), key), function(r) {
+    o <- which(pat[r[1L], ])
+    if (!length(o)) return(NULL)
+    list(o = o, P = solve(W[o, o, drop = FALSE]), rows = r)
+  })
+  Lam <- array(0, c(n, K, K)); eta <- matrix(0, n, K)
+  for (g in P) {
+    if (is.null(g)) next
+    o <- g$o; cnt <- tabulate(sp[g$rows], n)
+    for (i in seq_along(o)) for (j in seq_along(o)) Lam[, o[i], o[j]] <- Lam[, o[i], o[j]] + cnt * g$P[i, j]
+    e <- rowsum(V[g$rows, o, drop = FALSE] %*% g$P, sp[g$rows])
+    at <- as.integer(rownames(e))
+    eta[at, o] <- eta[at, o] + e
+  }
+  for (b in seq_len(n)) {
+    s <- which(diag(Lam[b, , ]) > 0)
+    if (!length(s)) next
+    N <- solve(Lam[b, s, s])
+    m[b, s] <- N %*% eta[b, s]
+    v[b, s] <- diag(N)
+    full <- matrix(0, K, K); full[s, s] <- N
+    cv[b, ] <- as.vector(full)
+  }
+  list(mean = m, var = v, cov = cv, W = W)
 }
 
 # Covariates for the latent fit: species means of the numeric covariates as
