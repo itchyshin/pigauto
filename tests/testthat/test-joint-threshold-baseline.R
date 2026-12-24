@@ -33,7 +33,7 @@ test_that("build_liability_matrix fills observed binary cells via truncated-Gaus
   expect_true(all(is.na(liab[c(2, 5), "y"])))
 
   expect_named(out, c("X_liab", "liab_cols", "liab_types", "liab_thresholds",
-                      "class_map"))
+                      "class_map", "own_share"))
   expect_equal(out$liab_types, c("continuous", "binary"))
 })
 

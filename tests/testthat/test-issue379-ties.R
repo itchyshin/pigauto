@@ -70,6 +70,8 @@ test_that("reordering the levels of a three-class trait does not change the fill
 })
 
 test_that("a two-class tie sits halfway and other species keep their class", {
+  # The rule used before 0.13.0: most frequent class, ties shared.
+  withr::local_options(pigauto.binary_decode = "probit")
   y <- list(c("a", "b"), c("a", "a", "b"), c("b", "b", "a"), "a", "b",
             c("a", "b", "b", "a"), c("b", "b"), c("a", "a"))
   pd <- tie_pd(y, levels = c("a", "b"))
@@ -82,6 +84,8 @@ test_that("a two-class tie sits halfway and other species keep their class", {
 })
 
 test_that("a many-class tie is shared by the tied classes only", {
+  # The rule used before 0.13.0: most frequent class, ties shared.
+  withr::local_options(pigauto.binary_decode = "probit")
   y <- list(c("a", "b"), c("a", "b", "c"), c("a", "a", "b"), c("c", "a", "b", "b", "c"),
             "c", "b", c("b", "b"), c("a", "c", "c"))
   pd <- tie_pd(y, levels = c("a", "b", "c"))
@@ -92,6 +96,8 @@ test_that("a many-class tie is shared by the tied classes only", {
 })
 
 test_that("a species with as many zero as non-zero counts sits halfway", {
+  # The rule used before 0.13.0: most frequent class, ties shared.
+  withr::local_options(pigauto.binary_decode = "probit")
   y <- list(c(0L, 4L), c(0L, 0L, 3L), c(2L, 5L, 0L), 0L, 3L, c(0L, 0L), c(6L, 1L), 2L)
   pd <- tie_pd(y, trait_types = c(y = "zi_count"))
   j <- pd$trait_map$y$latent_cols[1]
@@ -101,6 +107,8 @@ test_that("a species with as many zero as non-zero counts sits halfway", {
 })
 
 test_that("a tie is still found when only some class columns are held out", {
+  # The rule used before 0.13.0: most frequent class, ties shared.
+  withr::local_options(pigauto.binary_decode = "probit")
   y <- list(c("a", "b"), c("b", "c"), "c", "a", "b", "c", "a", "b")
   pd <- tie_pd(y, levels = c("a", "b", "c"))
   cols <- pd$trait_map$y$latent_cols
@@ -110,6 +118,8 @@ test_that("a tie is still found when only some class columns are held out", {
 })
 
 test_that("a tie among five rows is found in any row order", {
+  # The rule used before 0.13.0: most frequent class, ties shared.
+  withr::local_options(pigauto.binary_decode = "probit")
   orders <- list(c("c", "b", "b", "a", "a"), c("a", "a", "b", "b", "c"),
                  c("a", "b", "c", "a", "b"), c("b", "a", "a", "c", "b"),
                  c("c", "a", "a", "b", "b"), "a", "b", "c")

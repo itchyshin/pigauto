@@ -158,7 +158,8 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
     for (tm in trait_map) {
       if (tm$type != "categorical") next
       k_cols <- tm$latent_cols
-      own_share[, k_cols] <- own_share[, k_cols] / rowSums(own_share[, k_cols])
+      own_share[, k_cols] <- own_share[, k_cols] /
+        rowSums(own_share[, k_cols], na.rm = TRUE)
     }
   }
 

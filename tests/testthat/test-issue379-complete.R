@@ -62,3 +62,25 @@ test_that("repeated rows: probabilities are free of the old limits and not too s
   expect_gt(mean((old - steady$y)^2), mean((p - steady$y)^2))
   expect_gt(min(old), 0.18)
 })
+
+test_that("other species are predicted from raw shares, own rows from pulled shares", {
+  tree <- ape::stree(8, "balanced")
+  tree$edge.length <- rep(1, nrow(tree$edge))
+  y <- list(c("a", "b"), c("a", "a", "b"), c("b", "b", "a", "c"), "a", "b", "c",
+            c("b", "b"), c("a", "a"))
+  sp <- rep(tree$tip.label, lengths(y))
+  d <- data.frame(species = sp, x = seq_along(sp) / 10, y = factor(unlist(y)))
+  pd <- preprocess_traits(d, tree, species_col = "species")
+  cols <- pd$trait_map$y$latent_cols
+  got <- aggregate_to_species(pd)
+  share <- t(vapply(y, function(v) c(table(factor(v, c("a", "b", "c")))) / length(v),
+                    numeric(3)))
+  expect_equal(unname(got$X_species[, cols]), unname(share))
+  own <- got$own_share[, cols]
+  expect_equal(unname(rowSums(own)), rep(1, 8))
+  expect_true(all(own > 0 & own < 1))
+  # One class column held out: the species keeps its share for the others.
+  hide <- which(pd$obs_to_species == 2L) + (cols[3] - 1L) * nrow(pd$X_scaled)
+  part <- aggregate_to_species(pd, splits = list(val_idx = hide, test_idx = integer(0)))
+  expect_false(anyNA(part$own_share[2, cols[1:2]]))
+})
