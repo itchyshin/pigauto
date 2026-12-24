@@ -1466,7 +1466,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
 }
 
 #' @noRd
-.pigauto_choose_predict_route <- function(data, splits, fit_exact, fit_pc) {
+.pigauto_choose_predict_route <- function(data, splits, fit_exact, fit_pc,
+                                          margin_se = 0, curve_R = NULL) {
   trait_map   <- data$trait_map
   trait_names <- vapply(trait_map, function(tm) tm$name, character(1))
   # S5c (rose-review.md, "Edge case B"): default each trait to whatever
@@ -1489,6 +1490,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   val_row <- ((val_idx - 1L) %% n_obs) + 1L
   multi_obs   <- isTRUE(data$multi_obs)
   species_row <- if (multi_obs) data$obs_to_species[val_row] else val_row
+  curved_traits <- character(0)
 
   for (tm in trait_map) {
     keep <- val_col %in% tm$latent_cols
@@ -1502,8 +1504,43 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         isTRUE(all.equal(res_exact$loss, res_pc$loss))) {
       next  # tie / insufficient evidence -> whatever fit_exact actually ran
     }
-    route[[tm$name]] <- if (res_pc$loss < res_exact$loss) "per_column" else "exact"
+    # Issue 379 (off by default, margin_se = 0): validation cells are
+    # measured cells, so they cannot show a shift in the cells that are
+    # missing. The joint route is the one that uses the other traits, so the
+    # per-column route must beat it by `margin_se` paired standard errors.
+    # A trait that is curved in the other traits keeps the plain rule,
+    # because a straight line fitted to the measured range is then not safer.
+    margin <- 0
+    if (margin_se > 0 &&
+        tm$type %in% c("continuous", "count", "ordinal", "proportion")) {
+      col <- tm$latent_cols[1]
+      curved <- FALSE
+      if (!is.null(curve_R) && !multi_obs) {
+        Xc <- X_truth
+        Xc[c(splits$val_idx, splits$test_idx)] <- NA
+        other <- unlist(lapply(trait_map, function(o) {
+          if (o$name != tm$name &&
+              o$type %in% c("continuous", "count", "proportion")) o$latent_cols[1]
+        }))
+        curved <- .pigauto_curve_flag(Xc, col, other, curve_R,
+                                      fit_pc$lambda_per_trait[col])
+      }
+      curved_traits <- c(curved_traits, if (curved) tm$name)
+      if (!curved) {
+        e_ex <- (fit_exact$mu[sr, col] - X_truth[vr, col])^2
+        e_pc <- (fit_pc$mu[sr, col] - X_truth[vr, col])^2
+        d <- (e_ex - e_pc)[is.finite(e_ex) & is.finite(e_pc)]
+        margin <- margin_se * stats::sd(d) / sqrt(length(d))
+        if (!is.finite(margin)) margin <- 0
+      }
+    }
+    route[[tm$name]] <- if (res_pc$loss < res_exact$loss - margin) {
+      "per_column"
+    } else {
+      "exact"
+    }
   }
+  if (margin_se > 0) attr(route, "curved") <- curved_traits
   route
 }
 
@@ -1670,7 +1707,16 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     unit_of_row = if (isTRUE(data$multi_obs)) data$obs_to_species else NULL)
   splits_route <- splits
   splits_route$val_idx <- rsplit$route_idx
-  route <- .pigauto_choose_predict_route(data, splits_route, fit_exact, fit_pc)
+  route <- if (.pigauto_shift_opt("margin") > 0) {
+    .pigauto_choose_predict_route(
+      data, splits_route, fit_exact, fit_pc,
+      margin_se = .pigauto_shift_opt("margin"),
+      curve_R = if (.pigauto_shift_opt("guard") && !isTRUE(data$multi_obs)) {
+        phylo_cor_matrix(tree)[data$species_names, data$species_names]
+      })
+  } else {
+    .pigauto_choose_predict_route(data, splits_route, fit_exact, fit_pc)
+  }
 
   mu   <- fit_exact$mu
   se   <- fit_exact$se

@@ -892,6 +892,31 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         L_exact <- sweep(L_exact, 2L, sig$mu, `-`)
         mu_exact <- mu_exact + sig$mu
       }
+      # Issue 379 (off by default): a tree part and a non-tree part per
+      # trait instead of one shared lambda (R/joint_pmm.R). NULL keeps the
+      # shared-lambda route below.
+      pmm <- if (!is.null(sig) && anyNA(L) && .pigauto_shift_opt("pmm")) {
+        .joint_pmm(L, R, sig$Sigma, lambda_vec, eps = eps)
+      }
+      if (!is.null(pmm)) {
+        return(list(
+          anc_recon = pmm$mu,
+          anc_var   = pmm$var,
+          diverged  = FALSE,
+          pars      = list(phylocov = pmm$Sigma_phy + pmm$Sigma_res,
+                           phylocov_phy = pmm$Sigma_phy,
+                           phylocov_res = pmm$Sigma_res),
+          n_iter    = pmm$n_iter,
+          converged = pmm$converged,
+          predict_method = "exact",
+          predict_method_used = "exact",
+          lambda_per_trait = lambda_vec,
+          lambda_block = lambda_block,
+          lambda_mode_used = lambda_mode_used,
+          mu_exact = pmm$mean,
+          pmm_lambda = pmm$lambda
+        ))
+      }
       if (!is.null(sig)) {
         ec <- exact_conditional_mvn(L_exact, sig$Sigma, henderson_bar,
                                      cor_scale = TRUE, eps = eps)
