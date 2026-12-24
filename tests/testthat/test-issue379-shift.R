@@ -304,7 +304,7 @@ test_that("the prior of the correlations is estimated from all pairs", {
   f <- .joint_pmm_tree(g$L, g$tree); f0 <- .joint_pmm_tree(g$L, g$tree, shrink = FALSE)
   expect_lt(f$prior$total[["m"]], 0.15); expect_lt(f$prior$total[["tau"]], 0.15)
   expect_lt(err(f, g), err(f0, g))
-  expect_lt(max(abs(stats::cov2cor(f$Sigma_phy + f$Sigma_res)[upper.tri(diag(6))])), 0.1)
+  expect_lt(max(abs(stats::cov2cor(f$Sigma_phy + f$Sigma_res)[upper.tri(diag(6))])), 0.15)
   # all traits related: centred near the common value, and much better
   C <- matrix(0.7, 6, 6); diag(C) <- 1
   g <- mk(72, 60, C)

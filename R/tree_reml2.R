@@ -221,7 +221,7 @@ NULL
   # First fit: normal priors (tau = NA): SD sd0[1] for the total
   # correlation, sd0[2] for tree minus non-tree, on the z scale.
   sd0 <- c(1, 0.5)
-  hyper <- list(t = c(m = 0, tau = NA), d = c(m = 0, tau = NA))
+  hyper <- list(t = c(m = 0, tau = NA, df = prior_df), d = c(m = 0, tau = NA, df = prior_df))
 
   low <- lower.tri(diag(K), diag = TRUE); dg <- which(diag(K)[low] == 1)
   np <- sum(low); p_all <- 2L * np
@@ -250,10 +250,11 @@ NULL
     G
   }
   # Minus log density of e: normal with SD sd when tau is NA, else tau * t_df.
-  psi <- function(e, tau, sd) {
+  psi <- function(e, tau, sd, df = prior_df) {
     if (is.na(tau)) return(list(v = sum(e^2) / (2 * sd^2), d = e / sd^2))
-    t2 <- prior_df * tau^2
-    list(v = sum(0.5 * (prior_df + 1) * log1p(e^2 / t2)), d = (prior_df + 1) * e / (t2 + e^2))
+    if (is.infinite(df)) return(list(v = sum(e^2) / (2 * tau^2), d = e / tau^2))
+    t2 <- df * tau^2
+    list(v = sum(0.5 * (df + 1) * log1p(e^2 / t2)), d = (df + 1) * e / (t2 + e^2))
   }
   # Away from a singular correlation matrix R: ridge * trace(R^-1). With
   # many traits and gaps no species has all the traits, and the likelihood
@@ -276,8 +277,8 @@ NULL
   prior <- function(Sp, Sr) {
     if (K < 2L) return(list(v = 0, gp = matrix(0, K, K), gr = matrix(0, K, K)))
     zp <- zmat(Sp); zr <- zmat(Sr); zt <- zmat(Sp + Sr)
-    a <- psi((way * zt$z)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L])
-    b <- psi((zp$z - zr$z)[inp], hyper$d[["tau"]], sd0[2L])
+    a <- psi((way * zt$z)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L], hyper$t[["df"]])
+    b <- psi((zp$z - zr$z)[inp], hyper$d[["tau"]], sd0[2L], hyper$d[["df"]])
     dzt <- dzd <- numeric(length(inp)); dzt[inp] <- way[inp] * a$d; dzd[inp] <- b$d
     gt <- zgrad(zt, dzt); lp <- off_edge(Sp, zp); lr <- off_edge(Sr, zr)
     list(v = a$v + b$v + lp$v + lr$v,
@@ -435,14 +436,89 @@ NULL
     H_keep <<- if (fresh) NULL else Hi
     list(par = x, iterations = it, converged = done)
   }
+  # Search under an estimated prior, without sites. The priors are stiff
+  # (a spread of 0.05 on the z scale is a precision of 400) and a
+  # quasi-Newton search learns that slowly, pair by pair. Here the
+  # curvature is put together: that of the data, by differences of the
+  # scores at the start (H_data), plus that of the priors at the current
+  # values, which needs no tree pass: each prior term is a function of one
+  # z, and the z are functions of the parameters (Jacobian by differences).
+  prior_parts <- function(par) {
+    m <- raw(par)
+    c((way * zmat(m$Sp + m$Sr)$z)[inp] - hyper$t[["m"]], (zmat(m$Sp)$z - zmat(m$Sr)$z)[inp])
+  }
+  prior_curv <- function(par) {
+    e0 <- prior_parts(par)
+    J <- vapply(seq_len(p_all), function(j) {
+      q <- par; q[j] <- q[j] + 1e-6; (prior_parts(q) - e0) / 1e-6
+    }, numeric(length(e0)))
+    J <- matrix(J, nrow = length(e0))
+    h <- seq_len(sum(inp))
+    # weight of each term: its curvature, or for a t term that of the
+    # normal that touches it and lies above it
+    wt <- function(e, hy, sd) {
+      if (is.na(hy[["tau"]])) return(rep(1 / sd^2, length(e)))
+      if (is.infinite(hy[["df"]])) return(rep(1 / hy[["tau"]]^2, length(e)))
+      (hy[["df"]] + 1) / (hy[["df"]] * hy[["tau"]]^2 + e^2)
+    }
+    crossprod(J * sqrt(c(wt(e0[h], hyper$t, sd0[1L]), wt(e0[-h], hyper$d, sd0[2L]))))
+  }
+  H_data <- NULL
+  newton_search <- function(max_it = 60L) {
+    lo <- bound(-7, -50); hi <- bound(4, 50)
+    x <- pmin(pmax(hat, lo), hi)
+    e <- evaluate(x)
+    if (!is.finite(e$f)) return(FALSE)
+    # (the curvature of the data is taken once, at the first start)
+    if (is.null(H_data)) {
+      H <- vapply(seq_len(p_all), function(j) {
+        q <- x; q[j] <- q[j] + 1e-4; (evaluate(q)$g - e$g) / 1e-4
+      }, numeric(p_all))
+      H_data <<- (H + t(H)) / 2 - prior_curv(x)
+    }
+    done <- FALSE
+    for (it in seq_len(max_it)) {
+      held <- (x <= lo + 1e-12 & e$g > 0) | (x >= hi - 1e-12 & e$g < 0)
+      g <- e$g; g[held] <- 0
+      B <- H_data + prior_curv(x)
+      dir <- tryCatch(-drop(chol2inv(chol(B)) %*% g), error = function(e) {
+        tryCatch(-drop(inv_floor(B) %*% g), error = function(e) NULL)
+      })
+      if (is.null(dir) || !all(is.finite(dir))) break
+      dir[held] <- 0
+      if (sum(dir * g) >= 0) break
+      t <- 1; eq <- NULL
+      repeat {
+        q <- pmin(pmax(x + t * dir, lo), hi)
+        eq <- evaluate(q)
+        if (is.finite(eq$f) && eq$f <= e$f + 1e-4 * sum(g * (q - x))) break
+        t <- t / 2
+        if (t < 1e-8) { eq <- NULL; break }
+      }
+      if (is.null(eq)) break
+      step <- max(abs(q - x)); x <- q; e <- eq
+      n_iter <<- n_iter + 1L
+      if (step < 10 * tol) { done <- TRUE; break }
+    }
+    hat <<- x
+    done
+  }
   hat <- par0; n_iter <- 0L; conv <- iter_max < 1L; n_outer <- 0L; msg <- ""
   f_hat <- NA_real_; V_par <- NULL
   # (information matrix: central differences of the exact scores; one-sided
   # when there are many parameters, to halve the passes)
   central <- p_all <= 100L && !any_site
+  inv_floor <- function(H) {
+    eg <- eigen(H, symmetric = TRUE)
+    if (!all(is.finite(eg$values))) stop("H")
+    ev <- pmax(eg$values, 1e-6 * max(eg$values))
+    eg$vectors %*% (t(eg$vectors) / ev)
+  }
   joint <- !identical(getOption("pigauto.joint_search"), FALSE)   # (FALSE: the older alternating search, for study)
-  fit_once <- function(hess = TRUE) {
-    if (iter_max >= 1L && any_site && joint) {
+  fit_once <- function(hess = TRUE, search_first = TRUE) {
+    if (!search_first) {
+      conv <<- TRUE
+    } else if (iter_max >= 1L && any_site && joint) {
       n_outer <<- n_outer + 1L
       opt <- joint_search(max(iter_max, 25L * max_outer))
       if (is.null(opt)) return(FALSE)
@@ -485,10 +561,7 @@ NULL
           q2 <- hat; q2[j] <- q2[j] - h
           (evaluate(q1)$g - evaluate(q2)$g) / (2 * h)
         }, numeric(p_all))
-        eg <- eigen((H + t(H)) / 2, symmetric = TRUE)
-        if (!all(is.finite(eg$values))) stop("H")
-        ev <- pmax(eg$values, 1e-6 * max(eg$values))
-        eg$vectors %*% (t(eg$vectors) / ev)
+        inv_floor((H + t(H)) / 2)
       }, error = function(e) NULL)
       V_par <<- info()
       far <- 0
@@ -523,9 +596,113 @@ NULL
   raw <- function(par) {
     fc <- factors(par); list(Sp = tcrossprod(fc$A), Sr = tcrossprod(fc$C), A = fc$A)
   }
-  if (!fit_once()) return(NULL)
+  # ---- first stage by pairs (measured traits) ------------------------------
+  # Every pair of traits is fitted alone (2 x 2 tree and non-tree
+  # covariances, wide priors). The centre and spread of the prior come from
+  # these pair estimates and their variances, and so does a start. Then two
+  # searches for all traits together under that prior, one from the start
+  # and one from "no correlations"; the lower objective is kept, so the fit
+  # is never worse than separate fits by its own criterion. One long search
+  # for all traits under wide priors, as before, did not settle with many
+  # traits and few species.
+  staged <- FALSE
+  if (isTRUE(shrink) && iter_max >= 1L && sum(in_prior) >= 3L && !any_site &&
+      !identical(getOption("pigauto.pair_stage"), FALSE)) {
+    ps <- tryCatch({
+      pr <- which(in_prior, arr.ind = TRUE)
+      zt <- zd <- vt <- vd <- rep(NA_real_, sum(up)); pos <- matrix(0L, K, K); pos[up] <- seq_len(sum(up))
+      Rp <- Rr <- Rt <- diag(K); vp <- vr <- matrix(NA_real_, K, K)
+      for (i in seq_len(nrow(pr))) {
+        ab <- pr[i, ]
+        f <- .joint_pmm_tree(L[, ab, drop = FALSE], tree, shrink = FALSE, par_var = FALSE,
+                             iter_max = iter_max, eps = eps,
+                             obs_noise = if (!is.null(obs_noise)) obs_noise[, ab, drop = FALSE],
+                             design = design)
+        if (is.null(f) || is.null(f$engine$V_par)) next
+        en <- f$engine
+        zz <- function(par) {
+          m <- en$mats(par); cc <- function(S) atanh(pmin(pmax(S[1, 2] / sqrt(S[1, 1] * S[2, 2]), -1 + 1e-10), 1 - 1e-10))
+          c(cc(m$Sp + m$Sr), cc(m$Sp) - cc(m$Sr))
+        }
+        z0 <- zz(en$par)
+        J <- vapply(seq_along(en$par), function(j) { q <- en$par; q[j] <- q[j] + 1e-6; (zz(q) - z0) / 1e-6 }, numeric(2))
+        v <- rowSums((J %*% en$V_par) * J)
+        pl <- 1 / v - 1 / sd0^2                       # the wide priors taken out again
+        k <- pos[ab[1], ab[2]]
+        zt[k] <- z0[1] / (v[1] * pl[1]); zd[k] <- z0[2] / (v[2] * pl[2])
+        vt[k] <- if (is.finite(pl[1]) && pl[1] >= 0.05 / sd0[1]^2) 1 / pl[1] else NA
+        vd[k] <- if (is.finite(pl[2]) && pl[2] >= 0.05 / sd0[2]^2) 1 / pl[2] else NA
+        m <- en$mats(en$par); a <- ab[1]; b <- ab[2]
+        Rp[a, b] <- Rp[b, a] <- stats::cov2cor(m$Sp)[1, 2]
+        Rr[a, b] <- Rr[b, a] <- stats::cov2cor(m$Sr)[1, 2]
+        Rt[a, b] <- Rt[b, a] <- stats::cov2cor(m$Sp + m$Sr)[1, 2]
+        vp[a, b] <- m$Sp[1, 1]; vp[b, a] <- m$Sp[2, 2]; vr[a, b] <- m$Sr[1, 1]; vr[b, a] <- m$Sr[2, 2]
+      }
+      if (sum(!is.na(vt)) < 3L) stop("pairs")
+      v1 <- eigen(Rt, symmetric = TRUE)$vectors[, 1L]; v1 <- ifelse(v1 < 0, -1, 1)
+      wy <- tcrossprod(v1)[up]
+      hy <- list(t = c(.z_prior_choose((wy * zt)[inp], vt[inp], prior_df, turn_price = (K - 1) * log(2))),
+                 # Tree minus non-tree: the spread from a fit with heavy
+                 # tails (the variances of these differences are rough, and
+                 # a normal fit takes the rough ones for spread), the prior
+                 # itself normal with that spread.
+                 d = c(.z_prior_fit(zd[inp], vd[inp], 1, centre = 0), df = getOption("pigauto.diff_df", Inf)))
+      # Start: variances as the pairs give them on average; correlations
+      # of the pairs, pulled towards the centre as a normal prior of the
+      # estimated spread would on average.
+      pull <- mean(c((1 / hy$t[["tau"]]^2) / (1 / vt[inp] + 1 / hy$t[["tau"]]^2),
+                     (1 / hy$d[["tau"]]^2) / (1 / vd[inp] + 1 / hy$d[["tau"]]^2)), na.rm = TRUE)
+      if (!is.finite(pull)) pull <- 1
+      dp <- sqrt(pmax(rowMeans(vp, na.rm = TRUE), 1e-4)); dr <- sqrt(pmax(rowMeans(vr, na.rm = TRUE), 1e-4))
+      centre <- tanh(hy$t[["m"]]) * tcrossprod(v1); diag(centre) <- 1
+      mix <- function(R, d) .mvn_ensure_pd(((1 - pull) * R + pull * centre) * tcrossprod(d), eps = 1e-6)
+      if (isTRUE(getOption("pigauto.trace"))) message("  pair stage done, pull ", round(pull, 3))
+      list(hyper = hy, way = wy, pull = pull,
+           start = c(to_par(mix(Rp, dp)), to_par(mix(Rr, dr))),
+           flat = c(to_par(diag(dp^2, K)), to_par(diag(dr^2, K))))
+    }, error = function(e) NULL)
+    if (!is.null(ps)) {
+      way <- ps$way
+      tight <- min(ps$hyper$t[["tau"]], ps$hyper$d[["tau"]]) < 0.1
+      best <- NULL
+      which_start <- getOption("pigauto.pair_starts", "both")       # (for study)
+      t_pairs <- proc.time()[[3L]]
+      # (from "no correlations" first; the start from the pairs is tried
+      # when it is a different one, that is when the prior leaves something
+      # of the pair estimates)
+      for (st in list(ps$flat, ps$start)[if (which_start == "both") seq_len(if (ps$pull > 0.9) 1L else 2L) else if (which_start == "flat") 1 else 2]) {
+        hat <- st; ok <- TRUE
+        hyper <- ps$hyper; last <- NULL
+        settled <- tryCatch(newton_search(), error = function(e) FALSE)
+        if (!settled) {
+          hat <- st
+          for (wide in if (tight) c(4, 2, 1) else 1) {
+            hyper <- lapply(ps$hyper, function(q) { q[["tau"]] <- min(1, wide * q[["tau"]]); q })
+            last <- NULL
+            ok <- fit_once(hess = FALSE)
+            if (!ok) break
+          }
+        }
+        if (isTRUE(getOption("pigauto.trace"))) message("  newton settled: ", settled)
+        hyper <- ps$hyper; last <- NULL
+        f <- evaluate(hat)$f
+        if (isTRUE(getOption("pigauto.trace"))) message("  start: objective ", format(f, digits = 9), " at ", round(proc.time()[[3L]] - t_pairs, 1), " s, evaluations ", n_eval)
+        if (ok && is.finite(f) && (is.null(best) || f < best$f)) best <- list(hat = hat, f = f, settled = settled)
+      }
+      if (!is.null(best)) {
+        hat <- best$hat; last <- NULL
+        staged <- fit_once(search_first = !isTRUE(best$settled))
+      }
+      if (!staged) {
+        hyper <- list(t = c(m = 0, tau = NA, df = prior_df), d = c(m = 0, tau = NA, df = prior_df)); way[] <- 1
+        hat <- par0; last <- NULL; V_par <- NULL
+      }
+    }
+  }
+  if (!staged && !fit_once()) return(NULL)
   # ---- prior of the correlations estimated from all pairs, then refit -----
-  if (isTRUE(shrink) && iter_max >= 1L && !is.null(V_par) && sum(in_prior) >= 3L) {
+  # (models with sites, and when the pair stage could not be done)
+  if (!staged && isTRUE(shrink) && iter_max >= 1L && !is.null(V_par) && sum(in_prior) >= 3L) {
     new <- tryCatch({
       # Turn the traits along the main axis of their total correlations.
       m0 <- raw(hat)
@@ -553,7 +730,7 @@ NULL
       t1 <- .z_prior_fit(z0[h], vz[h], prior_df)
       t0 <- .z_prior_fit(z0[h], vz[h], prior_df, centre = 0)
       if (attr(t0, "nll") <= attr(t1, "nll") + (K - 1) * log(2)) t1 <- t0
-      list(hyper = list(t = c(t1), d = c(.z_prior_fit(z0[-h], vz[-h], prior_df, centre = 0))),
+      list(hyper = list(t = c(t1, df = prior_df), d = c(.z_prior_fit(z0[-h], vz[-h], prior_df, centre = 0), df = prior_df)),
            way = way_new)
     }, error = function(e) NULL)
     if (!is.null(new)) {
@@ -667,7 +844,8 @@ NULL
        converged = conv || score < 1e-3 || isTRUE(decrement < 1e-3),
        decrement = decrement, n_outer = n_outer,
        objective = -f_hat, n_eval = n_eval, score = score,
-       prior = list(total = hyper$t, difference = hyper$d, df = prior_df),
+       prior = list(total = hyper$t[c("m", "tau")], difference = hyper$d[c("m", "tau")],
+                    df = c(total = hyper$t[["df"]], difference = hyper$d[["df"]])),
        par_var_used = !is.null(extra), cuts = cuts,
        engine = list(top = top, Y = Y, noise = noise, hidden = hidden, ord = ord,
                      scale = s, centre = ctr, par = hat, V_par = V_par, mats = mats, pass = pass,
@@ -744,7 +922,7 @@ NULL
   ok <- is.finite(z) & is.finite(v) & v > 0
   z <- z[ok]; v <- v[ok]
   if (length(z) < 3L) return(structure(c(m = 0, tau = 1), nll = Inf))
-  lam <- stats::qgamma((seq_len(40) - 0.5) / 40, df / 2, df / 2)
+  lam <- if (is.infinite(df)) 1 else stats::qgamma((seq_len(40) - 0.5) / 40, df / 2, df / 2)
   nll <- function(q) {
     m <- if (is.null(centre)) q[1L] else centre; t2 <- exp(2 * q[2L])
     d <- vapply(lam, function(l) stats::dnorm(z, m, sqrt(t2 / l + v)), numeric(length(z)))
@@ -757,4 +935,28 @@ NULL
   if (is.null(o) || !all(is.finite(o$par))) return(structure(c(m = 0, tau = 1), nll = Inf))
   structure(c(m = if (is.null(centre)) o$par[[1L]] else centre, tau = exp(o$par[[2L]])),
             nll = o$objective)
+}
+
+# The same with the weight of the tails chosen as well. Tails are normal
+# unless the pairs say otherwise: a heavier tail (t with 8, 3, `df_min`
+# degrees of freedom, in that order) is taken when it gains more than one
+# unit of log-likelihood over the choice so far. Without that, traits that
+# are not related at all keep a few chance correlations under a t prior,
+# and filling them is then worse than filling each trait alone. With one
+# strong pair among weak ones the heavy tail wins clearly and the strong
+# pair is left alone. turn_price: what a centre away from zero has to gain
+# (NULL: the centre is zero).
+.z_prior_choose <- function(z, v, df_min = 1, turn_price = NULL) {
+  best <- NULL
+  for (df in c(Inf, 8, 3, 1)[c(Inf, 8, 3, 1) >= df_min]) {
+    f <- .z_prior_fit(z, v, df, centre = 0)
+    if (!is.null(turn_price)) {
+      f1 <- .z_prior_fit(z, v, df)
+      if (attr(f1, "nll") + turn_price < attr(f, "nll")) {
+        f <- structure(c(f1), nll = attr(f1, "nll") + turn_price)
+      }
+    }
+    if (is.null(best) || attr(f, "nll") < attr(best, "nll") - 1) best <- structure(c(f, df = df), nll = attr(f, "nll"))
+  }
+  best
 }
