@@ -1,0 +1,189 @@
+// [[Rcpp::depends(RcppEigen)]]
+#include <RcppEigen.h>
+#include <vector>
+#include <cmath>
+using Eigen::MatrixXd;
+using Eigen::VectorXd;
+
+// Restricted likelihood, exact scores and fills for
+//
+//   Var(vec Y) = Sigma_P (x) R + Sigma_E (x) I
+//
+// by Gaussian elimination on the rooted tree (issue 379, version B).
+//
+// Adapted from tree_reml_cpp() of the Sparse Joint preview (branch
+// codex/sparse-joint-preview, src/tree_reml.cpp). That function has ONE
+// covariance and folds the non-tree part into the tip branches through a
+// shared lambda. Taken from it: the traversal, the message algebra
+// (precision J and right-hand sides H for [response, design], whitening by
+// the Cholesky factor A of Sigma_P), the downward pass that turns messages
+// into conditional moments, the score for A and the treatment of the means.
+// New here: a tip observes its state with error Sigma_E on its measured
+// traits, so every branch (tip branches included) has covariance
+// Sigma_P * length; the exact score for Sigma_E; and fills that use the
+// measured traits of the same species through Sigma_E.
+//
+// y       n x k, non-finite at hidden cells, rows = tips 1..n of the tree
+// A       k x k lower Cholesky factor of Sigma_P
+// E       k x k Sigma_E (positive definite)
+// parent, child, edge   edges in preorder (cladewise), root = n + 1
+// depth   square root of the root-to-tip distance. Tip i is observed on the
+//         correlation scale: y_i = mu + a_i / depth_i + e_i.
+// Returns nll (minus the restricted log-likelihood), grad_A = d nll / d A
+// (use the lower triangle), grad_E = d nll / d Sigma_E (symmetric matrix G
+// with d nll = sum(G * dSigma_E)), beta (GLS means) and, with predict, the
+// fills and their variances (uncertainty of the means included).
+// [[Rcpp::export]]
+Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y,
+                           Eigen::Map<Eigen::MatrixXd> A,
+                           Eigen::Map<Eigen::MatrixXd> E,
+                           Rcpp::IntegerVector parent, Rcpp::IntegerVector child,
+                           Rcpp::NumericVector edge, Rcpp::NumericVector depth,
+                           bool predict) {
+  const int n=y.rows(), k=y.cols(), N=child.size()+1, p=k+1;
+  if(n<2 || k<1 || N<=n || A.rows()!=k || A.cols()!=k || E.rows()!=k ||
+     E.cols()!=k || parent.size()!=N-1 || edge.size()!=N-1 || depth.size()!=n)
+    Rcpp::stop("Invalid tree likelihood dimensions");
+  const MatrixXd I=MatrixXd::Identity(k,k);
+  std::vector<MatrixXd> J(N), H(N);
+  std::vector<double> len(N);
+  MatrixXd G=MatrixXd::Zero(p,p);
+  double logdet=0;
+  int count=0;
+  Eigen::LLT<MatrixXd> chol;
+  auto observed=[&](int b) {
+    std::vector<int> obs;
+    for(int j=0;j<k;++j) if(std::isfinite(y(b,j))) obs.push_back(j);
+    return obs;
+  };
+  // Rows of A for the measured traits, [depth * y, depth * design], and the
+  // covariance of the scaled error, depth^2 * Sigma_E[obs, obs].
+  auto tip_blocks=[&](int b, const std::vector<int>& obs, MatrixXd& F,
+                      MatrixXd& D, MatrixXd& S) {
+    int q=obs.size();
+    F.resize(q,k); D=MatrixXd::Zero(q,p); S.resize(q,q);
+    for(int i=0;i<q;++i) {
+      int j=obs[i];
+      F.row(i)=A.row(j);
+      D(i,0)=depth[b]*y(b,j);
+      D(i,j+1)=depth[b];
+      for(int h=0;h<q;++h) S(i,h)=depth[b]*depth[b]*E(j,obs[h]);
+    }
+  };
+  for(int e=N-2;e>=0;--e) {
+    if(e%4096==0) Rcpp::checkUserInterrupt();
+    int a=parent[e]-1, b=child[e]-1;
+    if(a<n || a>=N || b<0 || b>=N || !(edge[e]>=0))
+      Rcpp::stop("Invalid tree edge");
+    double t=len[b]=edge[e];
+    if(b<n) {
+      if(!(depth[b]>0)) Rcpp::stop("Invalid tip depth");
+      std::vector<int> obs=observed(b);
+      int q=obs.size();
+      if(!q) continue;
+      MatrixXd F, D, S;
+      tip_blocks(b,obs,F,D,S);
+      chol.compute(S);
+      if(chol.info()!=Eigen::Success) Rcpp::stop("Singular non-tree covariance");
+      logdet+=2*chol.matrixLLT().diagonal().array().log().sum()-2*q*std::log(depth[b]);
+      count+=q;
+      MatrixXd L=chol.matrixL().solve(F), R=chol.matrixL().solve(D);
+      J[b].noalias()=L.transpose()*L;
+      H[b].noalias()=L.transpose()*R;
+      G.noalias()+=R.transpose()*R;
+    } else if(!J[b].size()) continue;
+    // Integrate the branch above b: whitened change ~ N(0, t I).
+    chol.compute(I+t*J[b]);
+    if(chol.info()!=Eigen::Success) Rcpp::stop("Singular branch covariance");
+    logdet+=2*chol.matrixLLT().diagonal().array().log().sum();
+    MatrixXd h=chol.solve(H[b]);
+    G.noalias()-=t*H[b].transpose()*h;
+    H[b].swap(h);
+    J[b]=chol.solve(J[b]).eval();
+    if(!J[a].size()) {J[a]=J[b]; H[a]=H[b];}
+    else {J[a]+=J[b]; H[a]+=H[b];}
+  }
+  chol.compute(G.bottomRightCorner(k,k));
+  if(chol.info()!=Eigen::Success) Rcpp::stop("Unidentified trait means");
+  MatrixXd V=chol.solve(I);
+  VectorXd beta=chol.solve(G.bottomLeftCorner(k,1));
+  logdet+=2*chol.matrixLLT().diagonal().array().log().sum();
+  double objective=.5*(logdet+G(0,0)-G.row(0).tail(k).dot(beta)
+                        +(count-k)*std::log(2*std::acos(-1.0)));
+  VectorXd c(p); c(0)=1; c.tail(k)=-beta;
+  MatrixXd W=c*c.transpose();
+  W.bottomRightCorner(k,k)+=V;
+  MatrixXd score=MatrixXd::Zero(k,k), gradE=MatrixXd::Zero(k,k), mu, var;
+  if(predict) {mu=y; var=MatrixXd::Zero(n,k);}
+  // Downward pass: overwrite the messages with the conditional covariance of
+  // the state and its linear response to [y, X]. The root is fixed at zero.
+  // Integrating the means adds the GLS penalty to scores and variances.
+  J[n]=MatrixXd::Zero(k,k); H[n]=MatrixXd::Zero(k,p);
+  for(int e=0;e<N-1;++e) {
+    if(e%4096==0) Rcpp::checkUserInterrupt();
+    int a=parent[e]-1, b=child[e]-1;
+    if(!J[b].size() && !predict) continue;
+    if(!H[a].size()) Rcpp::stop("Tree edges must be in preorder");
+    double t=len[b];
+    if(!J[b].size()) {
+      J[b]=MatrixXd::Zero(k,k); H[b]=MatrixXd::Zero(k,p);
+    }
+    MatrixXd B=I-t*J[b], U=H[b]-J[b]*H[a];
+    // Conditional second moment of the whitened branch change / t, minus I.
+    score+=t*((U*W)*U.transpose()+(J[b]*J[a])*J[b].transpose()-J[b]);
+    H[b]=H[a]+t*U;
+    J[b]=t*B+(B*J[a])*B.transpose();
+    if(b>=n) continue;
+    std::vector<int> obs=observed(b);
+    int q=obs.size();
+    MatrixXd F, D, S, Sinv;
+    if(q) {
+      // Score for Sigma_E: 1/2 depth^2 (S^-1 - S^-1 M S^-1), M the
+      // conditional second moment of the scaled error D c - F z.
+      tip_blocks(b,obs,F,D,S);
+      chol.compute(S);
+      Sinv=chol.solve(MatrixXd::Identity(q,q));
+      MatrixXd r=D-F*H[b];
+      MatrixXd M=(r*W)*r.transpose()+(F*J[b])*F.transpose();
+      MatrixXd g=.5*depth[b]*depth[b]*(Sinv-Sinv*M*Sinv);
+      for(int i=0;i<q;++i) for(int h=0;h<q;++h) gradE(obs[i],obs[h])+=g(i,h);
+    }
+    if(!predict || q==k) continue;
+    std::vector<int> mis;
+    for(int j=0;j<k;++j) if(!std::isfinite(y(b,j))) mis.push_back(j);
+    int m=mis.size();
+    // Hidden traits: mean + state / depth + regression of their error on the
+    // errors of the measured traits of the same species.
+    MatrixXd Q(m,k), Db=MatrixXd::Zero(m,k), C(m,m);
+    for(int i=0;i<m;++i) {
+      Q.row(i)=A.row(mis[i]);
+      Db(i,mis[i])=1;
+      for(int h=0;h<m;++h) C(i,h)=E(mis[i],mis[h]);
+    }
+    VectorXd shift=VectorXd::Zero(m);
+    if(q) {
+      MatrixXd Emo(m,q);
+      for(int i=0;i<m;++i) for(int h=0;h<q;++h) Emo(i,h)=E(mis[i],obs[h]);
+      MatrixXd Bm=Emo*Sinv*(depth[b]*depth[b]);
+      Q-=Bm*F;
+      C-=Bm*Emo.transpose();
+      for(int h=0;h<q;++h) {
+        Db.col(obs[h])-=Bm.col(h);
+        shift+=Bm.col(h)*y(b,obs[h]);
+      }
+    }
+    MatrixXd Mm=(Q*H[b])/depth[b];
+    Mm.rightCols(k)-=Db;
+    VectorXd pred=Mm*c+shift;
+    MatrixXd Dm=Mm.rightCols(k);
+    MatrixXd Cv=C+(Q*J[b])*Q.transpose()/(depth[b]*depth[b])+(Dm*V)*Dm.transpose();
+    for(int i=0;i<m;++i) {
+      mu(b,mis[i])=pred(i);
+      var(b,mis[i])=Cv(i,i);
+    }
+  }
+  MatrixXd grad=A.transpose().triangularView<Eigen::Upper>().solve(-score);
+  return Rcpp::List::create(Rcpp::_["nll"]=objective,Rcpp::_["grad_A"]=grad,
+    Rcpp::_["grad_E"]=gradE,Rcpp::_["beta"]=beta,Rcpp::_["mu"]=mu,
+    Rcpp::_["var"]=var);
+}
