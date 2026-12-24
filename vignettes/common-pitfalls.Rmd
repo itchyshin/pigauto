@@ -303,7 +303,9 @@ trait or covariate that is related to it, or consider leaving those gaps unfille
 The test should also match your gaps: if whole clades are unmeasured, use
 `holdout = "clade"`, which is harder because fewer close relatives are left to
 borrow from. It hides several clades at a time, each at most half as large as a
-fold. If your unmeasured clades are larger, use a smaller `k`.
+fold. If your unmeasured clades are larger, use a smaller `k` (at least 3). For clades above
+one sixth of the species, hide one yourself, as in
+[Check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html).
 
 See also [what we tested and what we found](validation-results.html), and an
 [older simulation across levels of signal](https://github.com/itchyshin/pigauto/blob/main/script/bench_signal_sweep.md)

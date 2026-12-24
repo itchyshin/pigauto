@@ -798,7 +798,8 @@ impute <- function(traits, tree, species_col = NULL,
   completed      <- completed_info$completed
   imputed_mask   <- completed_info$imputed_mask
 
-  for (note in .negative_limit_notes(traits, pd, pred$conformal_lower, imputed_mask)) message(note)
+  for (note in .negative_limit_notes(traits, pd, pred$conformal_lower, imputed_mask,
+                                     log_transform)) message(note)
 
   # 8. Evaluate on test set (if splits exist)
   evaluation <- NULL
@@ -1215,7 +1216,7 @@ print.pigauto_result <- function(x, ...) {
 # as in .log_blocked_note()) but whose filled cells have lower limits below zero.
 # Only a trait that was not log-transformed can get such limits. This is a
 # message, not a warning: for a trait on a log scale the limits are right.
-.negative_limit_notes <- function(traits, pd, lower, mask) {
+.negative_limit_notes <- function(traits, pd, lower, mask, log_transform) {
   if (is.null(lower) || is.null(mask)) return(character())
   rows <- pd$input_row_order %||% seq_len(nrow(lower))
   notes <- lapply(pd$trait_map, function(tm) {
@@ -1230,11 +1231,15 @@ print.pigauto_result <- function(x, ...) {
     limits <- limits[!is.na(limits)]
     n <- sum(limits < 0)
     if (!n) return(NULL)
+    advice <- if (isTRUE(log_transform)) {
+      "check its zero or negative values: they prevent the log transformation"
+    } else {
+      paste0("log_transform = TRUE keeps its limits above zero",
+             if (low) ", but only if none of its measured values is zero or negative")
+    }
     paste0("Trait '", nm, "': ", n, " of ", length(limits), " filled values have a lower limit below zero, ",
            "although ", if (low) "nearly all" else "all", " measured values are positive. If the trait cannot be ",
-           "negative, ", if (low) "check its zero or negative values: they prevent the log transformation"
-           else "log_transform = TRUE keeps its limits above zero",
-           ". If it is on a log scale, or can be negative, this is right.")
+           "negative, ", advice, ". If it is on a log scale, or can be negative, this is right.")
   })
   unlist(notes)
 }

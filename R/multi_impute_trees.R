@@ -491,9 +491,11 @@ run_per_tree <- function(traits, trees, m_per_tree,
         if (text %in% log_notes) invokeRestart("muffleMessage")
         log_notes <<- c(log_notes, text)
       }
-      # The number of limits differs between trees; the first tree shows it.
-      if (t > 1L && grepl("a lower limit below zero", text, fixed = TRUE)) {
-        invokeRestart("muffleMessage")
+      # The number of limits differs between trees; say it once for each trait.
+      if (grepl("a lower limit below zero", text, fixed = TRUE)) {
+        trait <- sub("': [0-9]+ of [0-9]+ filled values .*", "", text)
+        if (trait %in% log_notes) invokeRestart("muffleMessage")
+        log_notes <<- c(log_notes, trait)
       }
     })
 

@@ -26,6 +26,11 @@
   pigauto does not check the distances, now get a short note instead of nothing (reported by Ayumi
   Mizuno, #387).
 
+- The website home page shows the numbers of version 0.13.0 in its example, and says why the first
+  tutorial gets another prediction for the same bird (#379).
+
+- The help page of `fit_pigauto()` lost text after some percent signs. It is complete again.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be

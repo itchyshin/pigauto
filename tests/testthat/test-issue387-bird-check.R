@@ -98,16 +98,19 @@ test_that("the log note works with species_col and appears once over several tre
   expect_match(chk$messages$text[chk$messages$code == "log_blocked_by_few_values"],
                d$species[21], fixed = TRUE)
   trees <- structure(list(b$tree, b$tree), class = "multiPhylo")
-  said <- 0L
-  withCallingHandlers(
-    suppressWarnings(multi_impute_trees(d, trees, species_col = "species", m_per_tree = 1,
-                                        draws_method = "conformal", seed = 1, gnn = FALSE,
-                                        verbose = FALSE)),
-    message = function(m) {
-      said <<- said + grepl("is not log-transformed", conditionMessage(m))
-      invokeRestart("muffleMessage")
-    })
-  expect_equal(said, 1L)
+  for (share in c(TRUE, FALSE)) {
+    said <- 0L
+    withCallingHandlers(
+      suppressWarnings(multi_impute_trees(d, trees, species_col = "species", m_per_tree = 1,
+                                          draws_method = "conformal", seed = 1, gnn = FALSE,
+                                          share_gnn = share,
+                                          verbose = FALSE)),
+      message = function(m) {
+        said <<- said + grepl("is not log-transformed", conditionMessage(m))
+        invokeRestart("muffleMessage")
+      })
+    expect_equal(said, 1L)
+  }
 })
 
 # ---- 3. clade folds -----------------------------------------------------------
@@ -258,7 +261,32 @@ test_that("impute() says when a positive trait gets lower limits below zero", {
   expect_match(zero$said, paste0("'Mass': ", below(zero$res), " of 60 filled values"), fixed = TRUE)
   expect_match(zero$said, "nearly all measured values are positive. .*they prevent the log")
 
+  both <- run(b$x, log_transform = FALSE)
+  expect_length(both$said, 1L)
+  expect_match(both$said, "log_transform = TRUE keeps its limits above zero, but only if none")
+  expect_no_match(both$said, "they prevent the log")
+
   # a trait that really has negative values
   b$x$Mass <- b$x$Mass - stats::median(b$x$Mass, na.rm = TRUE)
   expect_length(run(b$x)$said, 0L)
+})
+
+test_that("multi_impute_trees() says it once for each trait, whichever tree shows it first", {
+  b <- birds387()
+  b$x$Mass[1:20] <- NA
+  tree_no <- 0L
+  local_mocked_bindings(.negative_limit_notes = function(...) {
+    tree_no <<- tree_no + 1L
+    if (tree_no == 1L) return(character())
+    paste0("Trait 'Mass': ", tree_no, " of 20 filled values have a lower limit below zero, although")
+  })
+  said <- character()
+  withCallingHandlers(
+    suppressWarnings(multi_impute_trees(
+      b$x, structure(list(b$tree, b$tree, b$tree), class = "multiPhylo"), m_per_tree = 1,
+      share_gnn = FALSE,
+      draws_method = "conformal", seed = 1, gnn = FALSE, verbose = FALSE)),
+    message = function(m) { said <<- c(said, conditionMessage(m)); invokeRestart("muffleMessage") })
+  expect_equal(tree_no, 3L)
+  expect_equal(sum(grepl("a lower limit below zero", said)), 1L)
 })

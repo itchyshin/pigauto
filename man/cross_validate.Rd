@@ -100,6 +100,9 @@ whole. Neighbouring clades can fall into the same fold, or into the validation
 fold, which is hidden too, and then form a larger gap. They can also fall into
 training folds, so a hidden clade can have measured close relatives. If your
 own gaps are larger clades than these, a smaller \code{k} usually hides larger ones.
+The smallest \code{k} is 3, so no clade above one sixth of the species is
+cut out as one piece. Hide such a clade yourself: set its values to
+\code{NA}, run \code{impute()}, and compare the fills with the true values.
 A species that branches off alone, and the species of a large polytomy, count
 as clades of one. When more than half of the species are clades of one, a message
 says that the test is close to \code{holdout = "species"}.
