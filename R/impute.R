@@ -271,7 +271,7 @@
 #'   \code{\link{fit_baseline}} for route-specific behavior and the evaluated
 #'   benefits and costs. Stored in the fitted model configuration.
 #' @param gnn logical. When \code{TRUE}, trains the
-#'   attention-based GNN correction (see \code{\link{fit_pigauto}}). When
+#'   neural network correction (see \code{\link{fit_pigauto}}). When
 #'   \code{FALSE} (default), no GNN is constructed or trained -- \code{impute()} makes
 #'   no torch/GPU calls, and the fit is the phylogenetic baseline alone
 #'   (optionally re-weighted against a grand-mean floor when
