@@ -45,6 +45,10 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
   }
 
   species <- as.character(x[[species_col]])
+  if (anyNA(species) || any(!nzchar(trimws(species)))) {
+    stop("Species identifiers cannot be missing or blank in column '",
+         species_col, "'.", call. = FALSE)
+  }
   if (anyDuplicated(species)) {
     stop("Duplicate species names found in column '", species_col, "'. ",
          "read_traits() needs one row per species. For repeated measurements, ",
