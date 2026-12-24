@@ -341,9 +341,12 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   in_data  <- tree$tip.label %in% unique_species
 
   n_dropped_sp <- sum(!in_tree)
+  unmatched <- unique_species[!in_tree]
   if (n_dropped_sp > 0) {
     warning(n_dropped_sp, " species in traits not found in tree: excluded from modeling; ",
-            "impute() keeps their input rows unchanged in completed data.", call. = FALSE)
+            "impute() keeps their input rows unchanged in completed data. ",
+            "Not found: ", .first_names(unmatched), ". ", .match_names_hint,
+            call. = FALSE)
     keep_rows <- obs_species_raw %in% tree$tip.label
     traits <- traits[keep_rows, , drop = FALSE]
     obs_species_raw <- obs_species_raw[keep_rows]
@@ -361,7 +364,8 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   if (length(unique_species) == 0L) {
     stop("No overlap between trait row names and tree tip labels: ",
          "0 species in common. Check that rownames(traits) match ",
-         "tree$tip.label (or pass `species_col` if rows are not species).",
+         "tree$tip.label (or pass `species_col` if rows are not species). ",
+         "Not found: ", .first_names(unmatched), ". ", .match_names_hint,
          call. = FALSE)
   }
   n_missing_from_data <- sum(!in_data)
@@ -767,6 +771,30 @@ align_covariates_to_obs <- function(covariates,
          "`covariates` one named row for each species in the tree, or cut the ",
          "tree to the species in `traits` with ape::keep.tip().",
          call. = FALSE)
+  }
+  # Rows are now paired by position. Row names that show another order, or
+  # that belong to nothing in `traits`, deserve a warning: the caller may have
+  # sorted the table, or may expect a match by name.
+  if (!trivial_rn && !shared && !identical(rn, input_names)) {
+    input_sp <- character(n_input)
+    input_sp[input_row_order] <- target_sp
+    in_order <- if (numbered) {
+      !is.unsorted(as.numeric(sub("[.].*$", "", rn)))
+    } else {
+      identical(sub("[.][0-9]+$", "", rn), input_sp)
+    }
+    if (!isTRUE(in_order)) {
+      warning("The row names of `covariates` (",
+              paste(utils::head(rn, 3L), collapse = ", "), ", ...) ",
+              if (numbered) "are not in increasing order" else
+                "do not match `traits`",
+              ", so its rows were paired with the rows of `traits` by ",
+              "position. If the two tables are not in the same order, species ",
+              "get the wrong covariates. To pair them by species, add the '",
+              species_col, "' column to `covariates`. If the order is right, ",
+              "remove the row names with rownames(covariates) <- NULL.",
+              call. = FALSE)
+    }
   }
   covariates[input_row_order, , drop = FALSE]
 }

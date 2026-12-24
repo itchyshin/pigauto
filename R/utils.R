@@ -78,7 +78,7 @@ get_latent_cols_by_type <- function(trait_map, type) {
 #'   compared with element \code{i} of \code{predicted}; names are ignored.
 #'   Predictions from \code{\link{impute}} are in the order of the tree, so put
 #'   them in the order of your table first. If the species are its row names:
-#'   \code{result$prediction$imputed[rownames(traits), "Diet"]}.
+#'   \code{result$prediction$imputed[match(rownames(traits), rownames(result$prediction$imputed)), "Diet"]}.
 #' @param predicted factor or character vector of predicted classes.
 #' @param levels character vector of class labels (default: sorted union of
 #'   labels observed in truth and predicted). If you supply this, include

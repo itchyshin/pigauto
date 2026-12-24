@@ -459,7 +459,8 @@ your own file names. Then change four things.
 
 1. **Names.** If your table has `Parus major` and the tree has `Parus_major`, run
    `rownames(birds) <- gsub(" ", "_", rownames(birds))` before you look for
-   other mismatches. If a species is not in the tree under any name, take it out with
+   other mismatches ([match species names](species-names.html) helps with typing
+   errors and synonyms). If a species is not in the tree under any name, take it out with
    `birds <- birds[rownames(birds) %in% tree$tip.label, ]` and report it, because the code
    on this page looks for each of your species in the tree.
 2. **Types.** List every trait that needs a declaration in `types`.
@@ -499,8 +500,8 @@ Or choose another page:
 ## References
 
 - Tobias JA et al. (2022). AVONET: morphological, ecological and geographical
-  data for all birds. *Ecology Letters* 25:581-597. doi:10.1111/ele.13898. The
+  data for all birds. *Ecology Letters* 25:581-597. [https://doi.org/10.1111/ele.13898](https://doi.org/10.1111/ele.13898). The
   data are released under a Creative Commons Attribution (CC BY) licence.
 - Jetz W et al. (2012). The global diversity of birds in space and time. *Nature*
-  491:444-448. doi:10.1038/nature11631. The bundled `tree300` comes from this
+  491:444-448. [https://doi.org/10.1038/nature11631](https://doi.org/10.1038/nature11631). The bundled `tree300` comes from this
   collection.

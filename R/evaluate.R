@@ -16,7 +16,7 @@
 #'   \item{ordinal}{RMSE on the z-scored latent scale, Spearman rho}
 #'   \item{proportion}{RMSE and MAE on the transformed latent scale, Pearson r}
 #'   \item{zi_count}{RMSE, MAE, and Pearson r on the original count scale,
-#'     comparing observed counts with predicted expected counts; zero-accuracy
+#'     comparing observed counts with filled counts; zero-accuracy
 #'     and Brier score are computed for the zero/nonzero gate}
 #'   \item{multi_proportion}{Aitchison distance in CLR space, z-scored CLR
 #'     RMSE, and decoded simplex MAE}
@@ -26,7 +26,9 @@
 #' is reported for continuous, count, ordinal, and proportion traits. This is
 #' the empirical fraction of test predictions inside the same trait-level
 #' conformal radius around each prediction. It uses one score per trait, not
-#' cell-specific or Mondrian bounds.
+#' cell-specific or Mondrian bounds. It describes the conformal score even when
+#' the fit was made with \code{interval_method = "se"}. For the coverage of
+#' those intervals, use \code{cross_validate(..., interval_method = "se")}.
 #' Cross-validation and model reports can also report coverage of their
 #' actual per-cell bounds.
 #'

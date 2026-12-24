@@ -50,8 +50,9 @@ How does pigauto know which rows belong together? You tell it: keep the species 
 in `species_col`. The tree has one tip per species but the table has several rows, and row names
 cannot do this job because R does not allow the same row name twice.
 
-If you use covariates, there are two more rules. Covariates are matched by position here, so their rows must be in
-the same order as the rows of the trait table, and pigauto gives no warning if they are not. Every species in the tree must also have a row in the
+If you use covariates, there are two more rules. Keep the species column in the covariate table too, so
+that pigauto pairs the rows by species, in order within each species. Without that column it pairs them by
+position, and usually cannot tell whether the order is right. Every species in the tree must also have a row in the
 table. If your tree has more species, cut it first:
 `my_tree <- ape::keep.tip(my_tree, intersect(my_tree$tip.label, my_traits$species))`.
 
@@ -113,6 +114,12 @@ measurements scatter around it, so since version 0.12.0 pigauto returns `NA` and
 You still get a prediction interval. pigauto logs traits that are always positive, as here,
 and on that log scale the interval has the same width for every row (e.g., a species with nine
 measurements gets no narrower an interval than one with two). Read it as an average for the trait.
+
+Trust the interval less for a species with no measured row at all. pigauto sets the width from hidden
+rows, and most of those belong to species with other measured rows, which are easier to predict. In 60
+simulated data sets with a weak tree signal (80 species with four rows each, and a lambda of 0.5 for the
+species averages), the 95% intervals held 84% of the values of unmeasured species, against 98% for
+species with some rows measured. With a strong signal (lambda of 1) they held 98% and 97%.
 
 ## Start with a mixed model
 

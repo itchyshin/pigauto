@@ -39,13 +39,48 @@ test_that("covariate row names that match no species stop with species_col", {
                "Cannot match covariate rows to species")
 })
 
+# As i379_pd(), but keeps the warning about row names.
+i379_loud <- function(traits, tree, ...) {
+  preprocess_traits(traits, tree, log_transform = FALSE, ...)
+}
+
 test_that("row numbers left by subsetting still follow row order", {
   d <- i379_data()
   # Integer row names that survive a subset, in an order other than 1..n.
   source <- data.frame(temp = rev(d$temp))
   covs <- source[rev(seq_along(d$temp)), , drop = FALSE]
-  pd <- i379_pd(d$by_col, d$tree, species_col = "species", covariates = covs)
+  # The order of these numbers cannot show whether the rows are right, so warn.
+  expect_warning(
+    pd <- i379_loud(d$by_col, d$tree, species_col = "species", covariates = covs),
+    "not in increasing order")
   expect_equal(i379_temp(pd), d$temp[match(pd$species_names, d$sp)])
+  rownames(covs) <- NULL
+  expect_no_warning(
+    i379_loud(d$by_col, d$tree, species_col = "species", covariates = covs))
+})
+
+test_that("rows paired by position despite foreign row names give a warning", {
+  d <- i379_data()
+  long <- d$by_col[rep(seq_along(d$sp), each = 2), ]
+  rownames(long) <- NULL
+  covs <- data.frame(temp = rep(d$temp, each = 2))
+  run <- function(covs) i379_loud(long, d$tree, species_col = "species",
+                                covariates = covs)
+  expect_no_warning(run(covs))
+  # Names made from the species, in the order of `traits`, are consistent.
+  rownames(covs) <- make.unique(long$species)
+  expect_no_warning(run(covs))
+  # Another spelling, or another order, is not.
+  spelt <- covs
+  rownames(spelt) <- paste0("x", rownames(covs))
+  expect_warning(run(spelt), "do not match `traits`")
+  expect_warning(run(covs[rev(seq_len(nrow(covs))), , drop = FALSE]),
+                 "do not match `traits`")
+  # The species column pairs them whatever the order.
+  covs$species <- long$species
+  expect_no_warning(
+    pd <- run(covs[rev(seq_len(nrow(covs))), , drop = FALSE]))
+  expect_equal(i379_temp(pd), d$temp[match(pd$obs_species, d$sp)])
 })
 
 test_that("row numbers that became text still follow row order", {

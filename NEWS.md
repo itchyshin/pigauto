@@ -1,5 +1,10 @@
 # pigauto 0.12.0.9000
 
+- Messages about species that are not in the tree now name up to five of them, not only count
+  them, and `check_pigauto()` prints the names. A new article,
+  [Match species names before imputation](https://itchyshin.github.io/pigauto/articles/species-names.html),
+  shows how to pair table and tree names with prepR4pcm, which pigauto does not require.
+
 - With several rows per species, a species whose rows were split evenly between classes got the
   class that was listed second (two-class traits) or first (more classes), so the order of the
   factor levels could change the filled values. Tied classes now share the evidence equally. In
@@ -25,8 +30,8 @@
   longer uses a cache file made from another tree. `plot_comparison()` now treats small values
   as better for the three composition scores (#379).
 
-- `impute()` warns about levels of a categorical trait that no row has, because they take part
-  of the probability of each filled class. The help page of `multi_impute()` says that runs with
+- `impute()` warns about levels of a categorical trait that no row has. Such a level still gets
+  a share of the probability, which makes the other classes look less likely. The help page of `multi_impute()` says that runs with
   neighbouring seeds share draws (#379).
 
 - Filled classes of an ordinal trait no longer depend on the order of its levels. pigauto used
@@ -49,6 +54,9 @@
   from 0.23 to 4.70. A covariate table without names must now have exactly one row for each
   row of `traits`. Before, extra rows were dropped silently, which could shift the rest.
   `check_pigauto()` reports both problems as errors (reported by Ayumi Mizuno, #379).
+  Rows paired by position now give a warning when the row names of `covariates` are numbers out
+  of order (as after sorting) or, with several rows per species, names that `traits` does not
+  have.
 
 - `evaluate()` now stops if the test cells you supply include values that trained the model.
   Before, it scored them without a warning, so the model looked more accurate than it is. The
@@ -327,6 +335,13 @@
   holdout is too small to hold out a cell.
 - `fit_baseline()` stops on a `model` other than `"BM"` or `"OU"`, and its help
   says that `"OU"` is still fitted as Brownian motion.
+
+- The documentation now gives the covariance estimate that the exact joint route uses, and the
+  conditions for `interval_method = "se"`. It corrects the statement that `evaluate()` reports
+  coverage for those intervals, updates the printed README example, and corrects advice on
+  finding results by name and on intervals for zero-inflated counts. The tutorial on repeated
+  measurements says when the intervals are too narrow for species without any measured row
+  (reported by Ayumi Mizuno, #379).
 
 # pigauto 0.12.0
 

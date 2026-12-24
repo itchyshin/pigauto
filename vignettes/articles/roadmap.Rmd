@@ -145,8 +145,9 @@ linked issues.
    [issue 135 on evidence for the network](https://github.com/itchyshin/pigauto/issues/135)).
 4. How accurate is pigauto beside other packages? We cannot tell you, because a wide comparison
    over trait types, gap patterns and many repeats has not been done
-   ([issue 135](https://github.com/itchyshin/pigauto/issues/135)). The
-   [overview](overview.html#other-packages) compares features only.
+   ([issue 135](https://github.com/itchyshin/pigauto/issues/135)). Earlier comparison pages were
+   removed from this site in version 0.11.0, because they did not describe the settings that pigauto
+   now uses by default. The [overview](overview.html#other-packages) compares features only.
 5. How good are the final predictions for counts with many zeros and for compositions? In 15
    of our 151 simulated settings the test script let the model see the answers, so those
    scores are invalid. We have rerun them and will add the results (see the

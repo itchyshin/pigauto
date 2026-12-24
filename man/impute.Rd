@@ -119,13 +119,14 @@ imputation but are not themselves imputed.  Numeric/integer columns are
 z-scored; factor/ordered columns are one-hot encoded automatically.
 If a variable has missing values, include it in \code{traits} instead.
 With one row per species, put the species names in the row names of
-\code{covariates}; rows are then matched by name. If you pass
-\code{species_col}, include that column in \code{covariates} too, and rows
-are matched by species, in order within each species. If
-\code{covariates} has only default row numbers and cannot be matched by
-\code{species_col}, its rows are paired with the rows of \code{traits} by
-position, without a warning, so a table in another order gives species the
-wrong values. Every species in the tree needs a covariate row, including
+\code{covariates}; rows are then matched by name, and names that match
+no species are an error. If you pass \code{species_col}, include that
+column in \code{covariates} too, and rows are matched by species, in order
+within each species. If \code{covariates} has only default row numbers and
+cannot be matched by \code{species_col}, it must have one row for each row
+of \code{traits}, and the rows are paired by
+position. A table in another order then gives species the wrong values.
+pigauto warns only if the row names show it. Every species in the tree needs a covariate row, including
 tips that are not in \code{traits}; if the tree has more species, cut it
 first with \code{ape::keep.tip()}.
 Leave out columns that identify species. A text column becomes one column
@@ -401,7 +402,11 @@ An object of class \code{"pigauto_result"} with components:
 \item{completed}{The input \code{traits} data.frame. Observed values
 are preserved. Missing cells are filled when the input row is
 included in the fit and a prediction is available; other missing
-cells remain \code{NA}. In a partly observed
+cells remain \code{NA}. A column stored as integers stays integer, so
+its filled values are rounded, even if you declare it continuous.
+Convert it with \code{as.numeric()} first to keep decimals; the
+values without rounding are in \code{prediction$imputed}.
+In a partly observed
 \code{multi_proportion} row, the missing components share what the
 observed ones leave (1 minus their sum), in the proportions the
 model predicts, so the completed row sums to 1. If the observed
@@ -425,11 +430,13 @@ rows; it does not adapt to each species' number of observations.
 Other scoring methods or transformations can change this pattern.
 Its rows are in the order of the tree, not of \code{traits}, so do not
 combine them with your table or with \code{imputed_mask} by row
-position. With species names as the row names of \code{traits}, look
-them up by name:
-\code{result$prediction$imputed[rownames(traits), ]} (the same works
-for \code{$se}, \code{$conformal_lower} and \code{$conformal_upper}).
-With \code{species_col}, use
+position. With species names as the row names of \code{traits}, find the
+rows with
+\code{i <- match(rownames(traits), rownames(result$prediction$imputed))}
+and use \code{result$prediction$imputed[i, ]} (the same works for
+\code{$se}, \code{$conformal_lower} and \code{$conformal_upper}). A
+species that is not in the tree gets \code{NA}.
+With \code{species_col}, which also works with one row per species, use
 \code{result$prediction$imputed[match(seq_len(nrow(traits)), result$data$input_row_order), ]}.}
 \item{fit}{The trained \code{pigauto_fit} object.}
 \item{baseline}{The phylogenetic baseline.}

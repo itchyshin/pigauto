@@ -408,6 +408,9 @@ print.pigauto_check <- function(x, ...) {
     cat(sprintf("  Matched species: %d of %d in the table (%d tree tips)\n",
                 species$matched$count, species$input_species, species$tree_tips))
   }
+  if (length(species$data_only$names)) {
+    cat("  Not in the tree: ", .first_names(species$data_only$names), "\n", sep = "")
+  }
   if (isTRUE(species$repeated$state)) {
     cat(sprintf("  Repeated rows detected for %d species (up to %d rows per species)\n",
                 species$repeated$count, species$repeated$max))
@@ -423,6 +426,15 @@ print.pigauto_check <- function(x, ...) {
   }
   invisible(x)
 }
+
+# Up to five names for a message, and how many are left out.
+.first_names <- function(x, n = 5L) {
+  more <- length(x) - n
+  paste0(paste(utils::head(x, n), collapse = ", "),
+         if (more > 0L) paste0(" and ", more, " more") else "")
+}
+
+.match_names_hint <- "See the article 'Match species names' (prepR4pcm can help)."
 
 # Shared argument guards used by impute() so bad scalars fail before a fit.
 .check_positive_integer <- function(x, name) {
