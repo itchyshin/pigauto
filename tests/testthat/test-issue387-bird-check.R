@@ -32,7 +32,9 @@ test_that("print points to interval_method = 'se' only where it can be used", {
   # not available with the network, covariates or repeated rows
   for (change in list(function(r) { r$fit$model_config$gnn <- TRUE; r },
                       function(r) { r$data$covariates <- matrix(0, 300, 1); r },
-                      function(r) { r$data$multi_obs <- TRUE; r })) {
+                      function(r) { r$data$multi_obs <- TRUE; r },
+                      function(r) { r$fit$interval_method <- "se"; r },
+                      function(r) { r$fit$r_cal_mean[] <- 0.2; r })) {
     expect_length(pigauto:::.could_use_se_intervals(change(res)), 0L)
   }
   expect_setequal(pigauto:::.could_use_se_intervals(res), c("Mass", "Wing.Length"))
@@ -160,13 +162,68 @@ test_that("cross_validate(holdout = 'clade') prints fold sizes and weighted cove
   cv <- suppressWarnings(cross_validate(pd, b$tree, k = 3L, seeds = 1:2, holdout = "clade",
                                         gnn = FALSE, verbose = FALSE))
   out <- capture.output(print(cv))
-  expect_equal(sum(grepl("^Species per fold, replicate [12]: [0-9]+, [0-9]+, [0-9]+ \\([0-9]+ clades", out)), 2L)
-  expect_equal(sum(grepl("when all [0-9]+ values count equally", out)), 2L)
-  expect_named(cv$coverage_summary, c("trait", "type", "mean", "sd", "weighted", "n"))
+  expect_equal(sum(grepl("^Species per fold, replicate [12]: [0-9]+, [0-9]+, [0-9]+ \\(cut into [0-9]+ clades", out)), 2L)
+  expect_equal(sum(grepl("n=6; [0-9.]+ when all 600 test values of the 2 replicates count equally", out)), 2L)
+  expect_named(cv$coverage_summary, c("trait", "type", "mean", "sd", "weighted", "n", "n_folds"))
   mass <- cv$conformal_coverage[cv$conformal_coverage$trait == "Mass", ]
   expect_equal(cv$coverage_summary$weighted[cv$coverage_summary$trait == "Mass"],
                sum(mass$coverage * mass$n) / sum(mass$n))
   # scattered cells have no species folds to print
   cell <- suppressWarnings(cross_validate(pd, b$tree, k = 3L, seeds = 1, gnn = FALSE, verbose = FALSE))
   expect_false(any(grepl("Species per fold", capture.output(print(cell)))))
+})
+
+# ---- found in review ------------------------------------------------------------
+
+test_that("species left over after an even split are shared out one by one", {
+  set.seed(1)
+  for (i in 1:20) {
+    expect_equal(sort(tabulate(pigauto:::.cv_balance_clades(rep(1L, 13), 4), 4)), c(3, 3, 3, 4))
+    expect_equal(sort(tabulate(pigauto:::.cv_balance_clades(rep(1L, 33), 8), 8)), c(rep(4, 7), 5))
+  }
+})
+
+test_that("a message says when clade folds are close to species folds", {
+  tree <- ape::stree(20, type = "star")
+  tree$edge.length <- rep(1, nrow(tree$edge))
+  tree$root.edge <- 1
+  d <- data.frame(x = seq_len(20) + 0.5, row.names = tree$tip.label)
+  pd <- preprocess_traits(d, tree, log_transform = FALSE)
+  expect_message(pigauto:::make_grouped_cv_folds(pd, tree, 4L, 1L, "clade"),
+                 "20 of 20 species are hidden as clades of one")
+  b <- birds387()
+  expect_no_message(pigauto:::make_grouped_cv_folds(preprocess_traits(b$x, b$tree), b$tree,
+                                                    5L, 1L, "clade"))
+})
+
+test_that("log notes never hide an error in the printed check", {
+  b <- birds387()
+  b$x$third <- b$x$Mass
+  b$x[1, ] <- 0
+  b$x$empty <- NA_real_
+  chk <- check_pigauto(b$x, b$tree)
+  out <- capture.output(print(chk))
+  expect_equal(sum(grepl("is not log-transformed", out)), 3L)
+  for (e in chk$messages$text[chk$messages$severity == "error"]) {
+    expect_true(any(grepl(e, out, fixed = TRUE)))
+  }
+  expect_true(any(chk$messages$severity == "error"))
+})
+
+test_that("multi_impute() gives the log note on its posterior route", {
+  b <- birds387()
+  b$x$Mass[1:20] <- NA
+  b$x$Mass[21] <- 0
+  # the note comes before the chains, so they need not run
+  local_mocked_bindings(.mip_fit = function(...) stop("chains not needed"))
+  expect_message(
+    try(multi_impute(b$x, b$tree, m = 2, seed = 1, verbose = FALSE), silent = TRUE),
+    "'Mass' is not log-transformed")
+})
+
+test_that("no log note for an integer column that would be a count", {
+  b <- birds387()
+  b$x$eggs <- c(-9L, rep(1:3, length.out = 299))
+  chk <- check_pigauto(b$x, b$tree)
+  expect_false("log_blocked_by_few_values" %in% chk$messages$code)
 })

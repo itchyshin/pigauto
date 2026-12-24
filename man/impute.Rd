@@ -88,7 +88,7 @@ scales the dimension to tree size; an integer overrides that choice.}
 \item{log_transform}{logical. Log-transform every continuous trait whose
 observed values are all positive
 (default \code{TRUE}), then back-transform the imputations. If only a few
-zero or negative values (one, or up to 5\\%) prevent this, a message names
+zero or negative values (one, or up to 5\%) prevent this, a message names
 their species. Set it to
 \code{FALSE} when traits are already on a log scale (for example log body
 mass): otherwise they are logged a second time and imputed on a

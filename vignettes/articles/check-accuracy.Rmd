@@ -485,7 +485,7 @@ of a species, or `holdout = "clade"` for whole branches.
   `r min(fold_sizes)` to `r max(fold_sizes)` birds each, in `r length(clade_sizes)` branches. The
   largest branch has `r max(clade_sizes)` birds. If the unmeasured groups in your data are larger than that,
   use a smaller `k`, which makes the hidden branches larger, or hide such a group yourself.
-- The validation set is then a branch as well, which is not how `impute()` picks it. For the coverage you will
+- The validation set is then made of whole branches as well, which is not how `impute()` picks it. For the coverage you will
   get from `impute()`, use the loop above.
 
 </details>

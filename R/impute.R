@@ -60,7 +60,7 @@
 #' @param log_transform logical. Log-transform every continuous trait whose
 #'   observed values are all positive
 #'   (default \code{TRUE}), then back-transform the imputations. If only a few
-#'   zero or negative values (one, or up to 5\%) prevent this, a message names
+#'   zero or negative values (one, or up to 5%) prevent this, a message names
 #'   their species. Set it to
 #'   \code{FALSE} when traits are already on a log scale (for example log body
 #'   mass): otherwise they are logged a second time and imputed on a
@@ -1130,11 +1130,11 @@ print.pigauto_result <- function(x, ...) {
                        "    Other values are not shown to be safe. See far_from_relatives().\n"),
                 sum(far$far, na.rm = TRUE), nrow(far)))
     if (any(far$trait[which(far$far)] %in% se_traits)) cat(.se_interval_hint)
-  } else if (!small_tree && length(se_traits)) {
+  } else if (!small_tree && .filled_continuous(x)) {
     cat("  Far from relatives: not checked, because the tree has more than 2,000 species.\n",
         "    If whole groups of relatives are missing, these intervals can be too narrow.\n",
         "    far_from_relatives() lists the values, but needs much memory for large trees.\n",
-        .se_interval_hint, sep = "")
+        if (length(se_traits)) .se_interval_hint, sep = "")
   }
 
   # Evaluation metrics (held-out test set)
@@ -1190,10 +1190,20 @@ print.pigauto_result <- function(x, ...) {
 .could_use_se_intervals <- function(x) {
   if (!isFALSE(x$fit$model_config$gnn) || isTRUE(x$data$multi_obs) ||
       !is.null(x$data$covariates) || is.null(x$imputed_mask)) return(character())
-  type <- vapply(x$data$trait_map, function(tm) tm$type, character(1))
-  names(type) <- vapply(x$data$trait_map, function(tm) tm$name, character(1))
-  filled <- colnames(x$imputed_mask)[colSums(x$imputed_mask) > 0]
+  fit <- x$fit
+  if (identical(fit$interval_method, "se")) return(character())
+  # Same rule as predict(): the prediction must be the baseline itself.
+  fit$interval_method <- "se"
   used <- x$prediction$interval_method
-  intersect(intersect(names(type)[type == "continuous"], filled),
+  filled <- colnames(x$imputed_mask)[colSums(x$imputed_mask) > 0]
+  intersect(intersect(.se_interval_traits(fit, x$data$trait_map), filled),
             names(used)[used %in% "conformal"])
+}
+
+.filled_continuous <- function(x) {
+  mask <- x$imputed_mask
+  if (is.null(mask)) return(FALSE)
+  continuous <- vapply(Filter(function(tm) identical(tm$type, "continuous"), x$data$trait_map),
+                       function(tm) tm$name, character(1))
+  any(mask[, intersect(colnames(mask), continuous), drop = FALSE])
 }

@@ -271,11 +271,9 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       for (m in prep_messages) messages <- .check_pigauto_add(messages, "info", "preprocess_message", "traits", m, "Review the declared input.")
       trait_table <- .check_pigauto_traits_table(traits, prepared, species_col, trait_types, multi_proportion_groups, matched)
       if (isTRUE(log_transform)) {
-        target <- if (is.null(species_col)) rownames(traits) %in% matched else as.character(traits[[species_col]]) %in% matched
-        for (nm in trait_table$trait[trait_table$type == "continuous" & trait_table$transform == "identity"]) {
-          note <- .log_blocked_note(nm, traits[[nm]][target], ids[target])
-          if (!is.null(note)) messages <- .check_pigauto_add(
-            messages, "info", "log_blocked_by_few_values", nm, note,
+        for (note in .log_blocked_notes(traits, prepared, species_col, trait_types)) {
+          messages <- .check_pigauto_add(
+            messages, "info", "log_blocked_by_few_values", note$trait, note$text,
             "Check these values. Correct mistakes or set them to NA; keep values that are real.")
         }
       }
@@ -361,6 +359,21 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 # when a few values (one, or up to 5%) are the only reason it is not logged.
 # Traits with many zero or negative values are left alone: they are not on a
 # scale where a log was ever likely.
+# Integer columns are left out: without the negative values they would be counts,
+# and preprocess_traits() has its own message about them.
+.log_blocked_notes <- function(traits, prepared, species_col, trait_types) {
+  ids <- if (is.null(species_col)) rownames(traits) else as.character(traits[[species_col]])
+  target <- ids %in% prepared$species_names
+  out <- lapply(prepared$trait_map, function(tm) {
+    if (!identical(tm$type, "continuous") || isTRUE(tm$log_transform)) return(NULL)
+    values <- traits[[tm$name]]
+    if (is.integer(values) && !tm$name %in% names(trait_types)) return(NULL)
+    text <- .log_blocked_note(tm$name, values[target], ids[target])
+    if (!is.null(text)) list(trait = tm$name, text = text)
+  })
+  unname(Filter(Negate(is.null), out))
+}
+
 .log_blocked_note <- function(name, values, species) {
   ok <- !is.na(values)
   values <- values[ok]
@@ -427,7 +440,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 #' @section Printing:
 #' Prints the status and, when available, species matching, repeated rows,
 #' and missing counts per trait among matched input rows. Prints at most
-#' three messages with suggested actions, and every message about a trait that is
+#' three messages with suggested actions (more if there are more errors), and every message about a trait that is
 #' not log-transformed because of a few zero or negative values. Inspect `x$messages` for the full
 #' message table.
 #' @export
@@ -451,12 +464,16 @@ print.pigauto_check <- function(x, ...) {
                 x$traits$n_matched_rows), sep = "")
   }
   if (nrow(x$messages)) {
-    # Always show a blocked log-transformation: it is easy to miss.
-    first <- x$messages$code == "log_blocked_by_few_values"
-    x_messages <- x$messages
-    x_messages <- x_messages[order(!first), , drop = FALSE]
+    # Errors first, then warnings, then blocked log-transformations, which are
+    # easy to miss. All errors and all blocked log-transformations are shown.
+    blocked <- x$messages$code == "log_blocked_by_few_values"
+    rank <- ifelse(x$messages$severity == "error", 1L,
+                   ifelse(x$messages$severity == "warning", 2L, ifelse(blocked, 3L, 4L)))
+    shown <- order(rank)
+    other <- shown[!blocked[shown]]
+    keep <- c(utils::head(other, max(3L, sum(rank == 1L))), which(blocked))
     cat("  messages:", nrow(x$messages), "\n")
-    for (i in seq_len(min(max(3L, sum(first)), nrow(x_messages)))) cat("  -", x_messages$text[[i]], " Action:", x_messages$action[[i]], "\n")
+    for (i in shown[shown %in% keep]) cat("  -", x$messages$text[[i]], " Action:", x$messages$action[[i]], "\n")
   }
   invisible(x)
 }

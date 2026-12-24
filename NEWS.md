@@ -1,7 +1,7 @@
 # pigauto 0.14.0 (in development)
 
 - `cross_validate(holdout = "clade")` now makes folds of similar size. Before, five folds of the
-  300 bundled birds held 3, 9, 12, 56 and 220 species. They now hold 59 to 61. pigauto cuts the
+  300 bundled birds held 3, 9, 12, 56 and 220 species. They now hold about 60 each. pigauto cuts the
   tree into many complete clades, each at most half as large as a fold, and hides several of them
   together. Other seeds now give other folds. Results of this function change, and because the
   hidden clades are smaller than the largest ones before, the scores can look better. The
@@ -9,9 +9,10 @@
   equally (`$coverage_summary`). `$fold_assignments` says which species were hidden as one clade
   (reported by Ayumi Mizuno, #387).
 
-- `impute()` and `check_pigauto()` now say when a continuous trait is not log-transformed only
+- `impute()`, `multi_impute()` and `check_pigauto()` now say when a continuous trait is not log-transformed only
   because of one or a few zero or negative values (up to 5% of the values), and name the species.
-  In the bundled bird data, one zero body mass widened the median 95% interval from 31 g to
+  In one test with the bundled birds (60 body masses hidden, `interval_method = "se"`), one zero
+  body mass widened the median 95% interval from 31 g to
   3,463 g without a message. The transformation itself does not change (reported by Ayumi Mizuno,
   #387).
 

@@ -61,9 +61,10 @@ folds (if available). \code{n} counts the test cells with a finite
 interval whose lower bound does not exceed its upper bound; only
 these enter \code{coverage}.}
 \item{coverage_summary}{Data.frame with one row per trait. In
-\code{mean} and \code{sd} every fold counts equally. In
-\code{weighted} every test value counts equally, and \code{n} is
-their number.}
+\code{mean} and \code{sd} every fold with intervals for the trait
+counts equally, and \code{n_folds} is their number over all
+replicates. In \code{weighted} every test value counts equally, and
+\code{n} is their number, counted again in each replicate.}
 \item{k}{Number of folds.}
 \item{n_reps}{Number of replicates.}
 \item{holdout}{The chosen holdout mode.}
@@ -92,12 +93,16 @@ explicit \code{k_eigen} is used for the shared graph and forwarded to
 \code{fit_pigauto()}. Cell folds divide observed cells within each trait.
 Species folds assign entire species at random. Clade folds first cut the
 rooted tree into many complete clades, each with at most half as many species
-as a fold (\eqn{n / 2k}, but at least two when a fold has room for two). The clades are
-then put into k folds of similar size, partly at random, so other seeds give
-other folds. Each clade is always hidden as a whole. A species that branches
-off alone between larger clades counts as a clade of one. Clades in different folds can be
-neighbours on the tree, so a hidden clade can have measured close relatives. If your own gaps
-are larger clades than these, a test with a smaller \code{k} hides larger ones.
+as a fold (\eqn{n / 2k}, or two if that is less than two; clades of one when the tree has fewer
+than 2k species). The clades are then put into k folds of similar size, partly
+at random, so other seeds give other folds. Each clade is always hidden as a
+whole. Neighbouring clades can fall into the same fold, or into the validation
+fold, which is hidden too, and then form a larger gap. They can also fall into
+training folds, so a hidden clade can have measured close relatives. If your
+own gaps are larger clades than these, a smaller \code{k} usually hides larger ones.
+A species that branches off alone, and the species of a large polytomy, count
+as clades of one. When more than half of the species are clades of one, a message
+says that the test is close to \code{holdout = "species"}.
 A rooted \code{ape::phylo} representation is
 required, as determined by \code{ape::is.rooted()}; a root polytomy may
 require a root edge. None of the modes are

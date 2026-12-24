@@ -301,8 +301,9 @@ cv_shuffled$summary[cv_shuffled$summary$metric == "rmse", ]
 The mean error was 0.51 for the real masses and 1.00 for the shuffled ones. If your trait comes out near 1, the tree is not helping, and we would add a
 trait or covariate that is related to it, or consider leaving those gaps unfilled.
 The test should also match your gaps: if whole clades are unmeasured, use
-`holdout = "clade"`, which is much harder because no close relative is left to
-borrow from.
+`holdout = "clade"`, which is harder because fewer close relatives are left to
+borrow from. It hides several clades at a time, each at most half as large as a
+fold. If your unmeasured clades are larger, use a smaller `k`.
 
 See also [what we tested and what we found](validation-results.html), and an
 [older simulation across levels of signal](https://github.com/itchyshin/pigauto/blob/main/script/bench_signal_sweep.md)

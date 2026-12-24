@@ -446,6 +446,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
   pooled_n     <- 0L
   trait_cols   <- setdiff(names(traits), species_col)
   use_conformal <- identical(draws_method, "conformal")
+  log_notes    <- character()
 
   for (t in seq_len(T_trees)) {
     t_seed <- .offset_seed(seed, t - 1L)
@@ -468,7 +469,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
     # pass is a deterministic point prediction conditional on the fitted
     # state; multiple passes add baseline perturbations, with GNN dropout
     # contributing further variation when the GNN is enabled.
-    # Every tree sees the same traits, so say only once what is not logged.
+    # Say only once what is not logged; trees with other species can differ.
     res <- withCallingHandlers(impute(
       traits        = traits,
       tree          = trees[[t]],
@@ -485,8 +486,10 @@ run_per_tree <- function(traits, trees, m_per_tree,
       gnn           = gnn,
       ...
     ), message = function(m) {
-      if (t > 1L && grepl("is not log-transformed because", conditionMessage(m), fixed = TRUE)) {
-        invokeRestart("muffleMessage")
+      text <- conditionMessage(m)
+      if (grepl("is not log-transformed because", text, fixed = TRUE)) {
+        if (text %in% log_notes) invokeRestart("muffleMessage")
+        log_notes <<- c(log_notes, text)
       }
     })
 
