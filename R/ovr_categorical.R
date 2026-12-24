@@ -58,6 +58,7 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
     data_single <- data
     data_single$X_scaled       <- agg$X_species
     data_single$multi_obs      <- FALSE
+    data_single$aggregated_rows <- TRUE  # see class_map in build_liability_matrix()
     data_single$n_obs          <- data$n_species
     data_single$obs_to_species <- NULL
     data_single$obs_species    <- NULL
@@ -149,7 +150,8 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
     if (length(bin_idx) == 0L) next
 
     dec <- decode_binary_liability(mu_liab = jt$mu_liab[, bin_idx],
-                                    se_liab = jt$se_liab[, bin_idx])
+                                    se_liab = jt$se_liab[, bin_idx],
+                                    class_map = jt$class_map[, bin_idx])
     probs[, k] <- dec$p
     per_class_fits[[k]] <- list(
       jt           = jt,

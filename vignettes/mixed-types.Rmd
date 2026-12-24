@@ -74,7 +74,7 @@ knitr::kable(data.frame(Class = names(bird_probs), Probability = round(bird_prob
              row.names = FALSE)
 ```
 
-Herbivore is correct, but its probability is only `r round(max(bird_probs), 2)`.
+Herbivore is correct, with a probability of `r round(max(bird_probs), 2)`.
 It is best to report the probability with the label, so that readers can tell a
 weak guess from a firm one.
 
@@ -381,10 +381,11 @@ tells us only that the few values set aside for this trait were predicted with s
 ### Rescale the class probabilities
 
 <details>
-<summary>An option that spreads the probabilities out</summary>
+<summary>An option for probabilities that look too even</summary>
 
-Class probabilities tend to stay some way from 0 and 1. From version 0.12.0.9000
-you can ask pigauto to rescale them, using the values it set aside:
+With several rows per species, class probabilities tend to stay some way from 0 and 1.
+From version 0.12.0.9000 you can ask pigauto to rescale them, using the values it set
+aside. With one row per species, as here, it changes little:
 
 ```{r calibrated-probs, warning = FALSE}
 rescaled <- impute(incomplete, tree300, seed = 2L, verbose = FALSE,
@@ -395,8 +396,8 @@ knitr::kable(data.frame(
 ), row.names = FALSE)
 ```
 
-The predicted class stays the same and the probabilities spread out. One bird cannot
-show whether they are now closer to the truth, so check that on values you have
+The predicted class stays the same. One bird cannot
+show whether the rescaled probabilities are closer to the truth, so check that on values you have
 hidden yourself.
 
 </details>

@@ -355,6 +355,8 @@ test_that("[lambda-dispatch] cv and bayes still per-column", {
 # imputed-cell numbers even at lambda = 1. See
 # docs/dev-log/exact-default/S4-fixes-report.md.
 test_that("[lambda-dispatch] fixed_1 dispatcher reference", {
+  # Pins the decoding rule used before issue 379.
+  withr::local_options(pigauto.binary_decode = "probit")
   ref <- readRDS(testthat::test_path("fixtures",
                                       "lambda_fixed1_reference_ab02e31.rds"))
   pd <- preprocess_traits(ref$df, ref$tree)

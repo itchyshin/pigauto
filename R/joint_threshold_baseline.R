@@ -172,7 +172,7 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
 #'
 #' @param data pigauto_data from preprocess_traits.
 #' @param splits output of make_missing_splits() or NULL.
-#' @return list(X_liab, liab_cols, liab_types) where X_liab is
+#' @return list(X_liab, liab_cols, liab_types, class_map) where X_liab is
 #'   n_species x length(liab_cols), liab_cols is the integer index into the
 #'   full p_latent space, and liab_types is a character vector aligned with
 #'   liab_cols.
@@ -243,6 +243,14 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
   rownames(X_liab) <- rownames(X)
 
   liab_thresholds <- vector("list", length(liab_cols))
+  # Liability given to an observed 0 and to an observed 1, per binary column:
+  # what decode_binary_liability() needs to undo the encoding. NA when every
+  # cell has its own prior (Phase 7), and with several rows per species: there
+  # the species' own class is taken as certain for its other rows, and only the
+  # old limits kept those probabilities from being far too extreme (#379).
+  class_map <- matrix(NA_real_, 2L, length(liab_cols),
+                      dimnames = list(c("m0", "m1"), colnames(X_liab)))
+
   for (j in seq_along(liab_cols)) {
     col_idx <- liab_cols[j]
     tp      <- liab_types[j]
@@ -250,6 +258,12 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
     src_col <- X[, col_idx]
 
     if (tp == "binary") {
+      if (!use_mat && !isTRUE(data$multi_obs) &&
+          !isTRUE(data$aggregated_rows)) {
+        sd_j <- sd_i_j_lookup(1L, j)
+        class_map[, j] <- c(estep_liability_binary(0L, 0, sd_j)$mean,
+                            estep_liability_binary(1L, 0, sd_j)$mean)
+      }
       # Observed value is either hard 0/1 (hard aggregation or single-obs) or
       # a species-level proportion in [0,1] (soft aggregation for multi-obs, or
       # a tie under hard aggregation). Dispatch to soft E-step for proportions.
@@ -288,7 +302,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
   }
 
   list(X_liab = X_liab, liab_cols = liab_cols, liab_types = liab_types,
-       liab_thresholds = liab_thresholds)
+       liab_thresholds = liab_thresholds,
+       class_map = class_map)
 }
 
 # Cut-points of an ordinal trait on the N(0, 1) liability scale: the normal
@@ -490,6 +505,7 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
        liab_cols    = liab_cols,
        liab_types   = liab_types,
        liab_thresholds = built$liab_thresholds,
+       class_map    = built$class_map,
        phylopars_fit = phylopars_fit,
        fit_cols_idx = fit_cols,
        lambda_per_trait_fit = lambda_per_trait_fit,
@@ -510,14 +526,33 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
 #' (GNN blending, BCE loss) stays numerically stable. Matches the clip used
 #' by the label-propagation path in `fit_baseline()`.
 #'
+#' That rule cannot leave about 0.21 to 0.79, and is centred at 0.5 whatever
+#' the class frequency is (issue 379). An observed 0 enters the fit as m0 =
+#' -0.80 and an observed 1 as m1 = 0.80, both taken as exact, so mu_liab lies
+#' between them (roughly) and se_liab only pulls the result further to 0.5.
+#' The encoded column is a linear copy of the 0/1 data, so
+#' (mu_liab - m0) / (m1 - m0) is the fit's best linear prediction of the 0/1
+#' value itself. That is what `"indicator"`, the default, returns when
+#' `class_map` is known. `options(pigauto.binary_decode = "probit")` gives the
+#' earlier rule. `"indicator"` gains nothing from `calibrate_probabilities = TRUE`, which made it a
+#' little worse in the issue 379 comparison.
+#'
 #' @param mu_liab numeric (possibly vectorised) posterior mean on liability scale.
 #' @param se_liab numeric (same length) posterior SD on liability scale.
+#' @param class_map named vector (m0, m1) from `build_liability_matrix()`.
+#' @param method `"indicator"` (default) or `"probit"`.
 #' @return list(p, mu_logit) each the same length as the inputs.
 #' @keywords internal
 #' @noRd
-decode_binary_liability <- function(mu_liab, se_liab) {
-  sigma_marg <- sqrt(1 + se_liab^2)
-  p <- stats::pnorm(mu_liab / sigma_marg)
+decode_binary_liability <- function(mu_liab, se_liab, class_map = NULL,
+                                    method = getOption("pigauto.binary_decode",
+                                                       "indicator")) {
+  method <- match.arg(method, c("probit", "indicator"))
+  if (method == "indicator" && !is.null(class_map) && !anyNA(class_map)) {
+    p <- (mu_liab - class_map[["m0"]]) / (class_map[["m1"]] - class_map[["m0"]])
+  } else {
+    p <- stats::pnorm(mu_liab / sqrt(1 + se_liab^2))
+  }
   p <- pmin(pmax(p, 0.01), 0.99)
   list(p = p, mu_logit = stats::qlogis(p))
 }
