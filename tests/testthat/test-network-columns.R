@@ -30,6 +30,26 @@ rmse_gaps <- function(fill, d, fit) {
   sqrt(mean((fill[d$gap] - d$y[d$gap])^2))
 }
 
+test_that("the order of the traits and covariates does not matter", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  d <- curve_data(60L)
+  set.seed(5)
+  d$df$k <- factor(sample(c("a", "b", "c"), 60L, TRUE))
+  cov <- data.frame(v = rnorm(60), a = rnorm(60), row.names = rownames(d$df))
+  fill <- function(df, cov) {
+    suppressWarnings(suppressMessages(impute(
+      df, d$tree, covariates = cov, gnn = TRUE, epochs = 60L, warmup_epochs = 5L,
+      log_transform = FALSE, seed = 3, verbose = FALSE)))
+  }
+  one <- fill(d$df, cov)
+  two <- fill(d$df[rev(names(d$df))], cov[c("a", "v")])
+  # The networks alone: a closed gate would hide a difference. Rounding in the
+  # baseline leaves about 0.0003.
+  expect_equal(only_network(two$fit), only_network(one$fit), tolerance = 0.01)
+  expect_equal(two$completed$k, one$completed$k)
+})
+
 test_that("the network learns a curve from a trait or from a covariate", {
   skip_if_no_libtorch()
   withr::local_options(pigauto.device = "cpu")

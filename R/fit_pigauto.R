@@ -1194,25 +1194,39 @@ fit_pigauto <- function(
     # `val_cells` say which are hidden or left out of the loss.
     X_read <- X_fill
     X_read[splits$test_idx] <- MU[splits$test_idx]
+    sorted <- .traits_by_name(if (has_trait_map) trait_map else {
+      lapply(seq_len(p), function(j) list(type = "continuous", latent_cols = j))
+    })
+    column_order <- sorted$latent
+    covariate_order <- if (has_covariates) {
+      order(colnames(data$covariates) %||% rep("", n_cov_cols), method = "radix")
+    }
+    by_name <- function(x) {
+      torch::torch_tensor(x[, column_order, drop = FALSE],
+                          dtype = torch::torch_float(), device = device)
+    }
     column_fit <- .fit_column_nets(
       new_column_net,
-      t_X = torch::torch_tensor(X_read, dtype = torch::torch_float(),
-                                device = device),
-      t_loss = t_X_loss, t_mu = t_MU_train,
-      fold = attr(MU_train, "fold"), val = val_cells,
-      trait_map = if (has_trait_map) trait_map else {
-        lapply(seq_len(p), function(j) list(type = "continuous", latent_cols = j))
-      },
+      t_X = by_name(X_read), t_loss = by_name(X_loss), t_mu = by_name(MU_train),
+      fold = attr(MU_train, "fold")[, column_order, drop = FALSE],
+      val = val_cells[, column_order, drop = FALSE],
+      trait_map = sorted$trait_map,
       t_coords = t_coords, t_adj = t_adj,
-      t_obs_to_sp = t_obs_to_sp, t_D_sq = t_D_sq, t_covariates = t_covariates,
+      t_obs_to_sp = t_obs_to_sp, t_D_sq = t_D_sq,
+      t_covariates = if (has_covariates) {
+        t_covariates[, covariate_order, drop = FALSE]
+      },
       epochs = epochs, lr = lr, weight_decay = weight_decay,
       warmup_epochs = warmup_epochs, corruption_rate = corruption_rate,
       lambda_shrink = lambda_shrink, clip_norm = clip_norm,
       eval_every = eval_every, device = device, verbose = verbose
     )
+    column_fit$delta[, column_order] <- column_fit$delta
   }
   model <- if (columns) ColumnNetEnsemble(
     n_nets       = length(column_fit$nets),
+    column_order    = column_order,
+    covariate_order = covariate_order,
     input_dim    = p,
     hidden_dim   = as.integer(hidden_dim),
     n_user_cov   = as.integer(n_user_cov),
@@ -1904,7 +1918,9 @@ fit_pigauto <- function(
     seed                   = if (is.null(seed)) NULL else as.integer(seed),
     gnn                    = TRUE,
     network                = network,
-    n_nets                 = if (columns) length(column_fit$nets) else NULL
+    n_nets                 = if (columns) length(column_fit$nets) else NULL,
+    column_order           = if (columns) column_order else NULL,
+    covariate_order        = if (columns) covariate_order else NULL
   )
 
   # Move model state to CPU before returning. Otherwise the returned

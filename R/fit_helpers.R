@@ -1314,6 +1314,47 @@ pigauto_refine_forward <- function(
   mu
 }
 
+#' Traits sorted by name
+#'
+#' Random starts, folds and held-out cells follow the order of the columns. The
+#' column networks work in this order, so that the order of the data does not
+#' change their fills.
+#'
+#' @return List: `latent`, the latent columns in sorted order, and `trait_map`,
+#'   sorted, with `latent_cols` counted in that order.
+#' @noRd
+.traits_by_name <- function(trait_map) {
+  names <- vapply(trait_map, function(tm) tm$name %||% "", character(1L))
+  trait_map <- trait_map[order(names, method = "radix")]
+  latent <- unlist(lapply(trait_map, `[[`, "latent_cols"))
+  trait_map <- lapply(trait_map, function(tm) {
+    tm$latent_cols <- match(tm$latent_cols, latent)
+    tm
+  })
+  list(latent = as.integer(latent), trait_map = trait_map)
+}
+
+#' `make_missing_splits()` with the traits sorted by name
+#' @noRd
+.make_splits_by_name <- function(X, trait_map, ...) {
+  sorted <- .traits_by_name(trait_map)
+  n <- nrow(X)
+  splits <- make_missing_splits(X[, sorted$latent, drop = FALSE],
+                                trait_map = sorted$trait_map, ...)
+  back <- function(idx, to) {
+    as.integer((to[(idx - 1L) %/% n + 1L] - 1L) * n + (idx - 1L) %% n + 1L)
+  }
+  traits <- order(vapply(trait_map, `[[`, character(1L), "name"), method = "radix")
+  for (s in c("val_idx", "test_idx")) {
+    splits[[s]] <- back(splits[[s]], sorted$latent)
+    trait_s <- paste0(s, "_trait")
+    splits[[trait_s]] <- back(splits[[trait_s]], traits)
+  }
+  splits$mask[] <- TRUE
+  splits$mask[c(splits$val_idx, splits$test_idx)] <- FALSE
+  splits
+}
+
 #' Folds of the measured cells
 #'
 #' The latent columns of a trait share a fold. The traits of one row get
@@ -1323,6 +1364,8 @@ pigauto_refine_forward <- function(
 .column_folds <- function(measured, trait_map, folds) {
   n <- nrow(measured)
   fold <- matrix(NA_integer_, n, ncol(measured))
+  trait_map <- trait_map[order(vapply(trait_map, function(tm) tm$name %||% "",
+                                      character(1L)), method = "radix")]
   start <- sample(rep_len(seq_len(folds), n))
   shift <- vapply(seq_len(n), function(i) sample.int(length(trait_map)),
                   integer(length(trait_map)))

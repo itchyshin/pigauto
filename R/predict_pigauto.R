@@ -442,6 +442,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     dropout_cfg            <- cfg$dropout %||% 0.10
     model <- if (identical(cfg$network, "columns")) ColumnNetEnsemble(
       n_nets       = as.integer(cfg$n_nets),
+      column_order    = cfg$column_order,
+      covariate_order = cfg$covariate_order,
       input_dim    = as.integer(cfg$input_dim),
       hidden_dim   = as.integer(cfg$hidden_dim),
       n_user_cov   = as.integer(n_user_cov),

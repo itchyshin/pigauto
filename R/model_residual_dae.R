@@ -567,6 +567,7 @@ scatter_mean <- function(src, index, n_groups) {
 # less and depends less on the seed. In training mode (stochastic draws) one
 # network, picked at random, answers for each call, so draws also carry the
 # difference between networks. `res_raw` holds the calibrated gate.
+# `column_order` and `covariate_order` sort the columns by name, as in training.
 # `adjust_low` and `adjust_high` bound what is added to the baseline mean. Outside
 # the measured range of a predictor the networks go on in a straight line, and no
 # measured value can show the gate how wrong that is.
@@ -575,7 +576,11 @@ ColumnNetEnsemble_module <- local({
   function() {
     if (is.null(module)) module <<- torch::nn_module(
       "ColumnNetEnsemble",
-      initialize = function(n_nets, input_dim, gate_cap = 0.8, ...) {
+      initialize = function(n_nets, input_dim, gate_cap = 0.8,
+                            column_order = seq_len(input_dim),
+                            covariate_order = NULL, ...) {
+        self$column_order <- as.integer(column_order)
+        self$covariate_order <- as.integer(covariate_order)
         self$gate_cap <- gate_cap
         self$nets <- torch::nn_module_list(lapply(seq_len(n_nets), function(i) {
           ColumnGraphNet(input_dim = input_dim, ...)
@@ -597,11 +602,24 @@ ColumnNetEnsemble_module <- local({
         } else {
           seq_len(n_nets)
         }
+        pick <- function(t, cols) {
+          t$index_select(2L, torch::torch_tensor(as.integer(cols),
+                                                 dtype = torch::torch_long(),
+                                                 device = t$device))
+        }
+        # The networks were trained with the columns in this order.
+        cols <- self$column_order
+        x <- pick(x, cols)
+        if (!is.null(visible)) visible <- pick(visible, cols)
+        by_name <- pick(covs, c(cols, self$p + 1L,
+                                self$p + 1L + self$covariate_order))
         delta <- 0
         for (i in use) {
-          delta <- delta + self$nets[[i]](x, coords, covs, adj, obs_to_species,
-                                          D_sq = D_sq, visible = visible)
+          delta <- delta + self$nets[[i]](x, coords, by_name, adj,
+                                          obs_to_species, D_sq = D_sq,
+                                          visible = visible)
         }
+        delta <- pick(delta, order(cols))
         mu <- covs$narrow(2L, 1L, self$p)
         adjust <- torch::torch_maximum(
           torch::torch_minimum(delta / length(use) - mu, self$adjust_high),
