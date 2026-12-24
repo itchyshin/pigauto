@@ -1799,17 +1799,29 @@ fit_pigauto <- function(
   }
 
   # The networks have no gate of their own; show the calibrated one.
+  network_error <- NULL
   if (columns && !is.null(calibrated_gates)) {
     torch::with_no_grad({
       model$res_raw$copy_(torch::torch_tensor(
         stats::qlogis(pmin(calibrated_gates / gate_cap, 1)),
         dtype = torch::torch_float(), device = device))
     })
+    w <- function(x) matrix(x, n, p, byrow = TRUE)
+    blend <- w(calibrated_gates_list$r_cal_bm) * mu_cal +
+      w(calibrated_gates_list$r_cal_gnn) * delta_cal +
+      w(calibrated_gates_list$r_cal_mean * mean_vec_cal)
+    # Error of the blend at the cells that also serve the intervals. Random
+    # draws use it where the gate is open: the baseline SD says nothing about it.
+    e2 <- (X_truth_r - blend)^2
+    e2[!val_mask_conf] <- NA
+    network_error <- sqrt(colMeans(e2, na.rm = TRUE))
+    has_logit <- unlist(lapply(trait_map, function(tm) {
+      if (tm$type %in% c("binary", "categorical")) tm$latent_cols else
+        if (identical(tm$type, "zi_count")) tm$latent_cols[1L]
+    }))
+    network_error[has_logit] <- NA
+    network_error[calibrated_gates == 0 | !is.finite(network_error)] <- NA
     if (has_val) {
-      w <- function(x) matrix(x, n, p, byrow = TRUE)
-      blend <- w(calibrated_gates_list$r_cal_bm) * mu_cal +
-        w(calibrated_gates_list$r_cal_gnn) * delta_cal +
-        w(calibrated_gates_list$r_cal_mean * mean_vec_cal)
       blend[!val_cells] <- 0
       best_val <- composite_val_loss(
         torch::torch_tensor(blend, dtype = torch::torch_float(), device = device),
@@ -1932,7 +1944,8 @@ fit_pigauto <- function(
     n_nets                 = if (columns) length(column_fit$nets) else NULL,
     column_order           = if (columns) column_order else NULL,
     covariate_order        = if (columns) covariate_order else NULL,
-    test_adjust            = if (columns && has_trait_map) test_adjust else NULL
+    test_adjust            = if (columns && has_trait_map) test_adjust else NULL,
+    network_error          = if (columns) network_error else NULL
   )
 
   # Move model state to CPU before returning. Otherwise the returned

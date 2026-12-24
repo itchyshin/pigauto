@@ -67,7 +67,9 @@ unchanged. Binary and
 categorical traits use Bernoulli /
 categorical draws from predicted probabilities.}
 \item{\code{"mc_dropout"}}{Add independent Gaussian perturbations per latent
-cell, scaled by selected baseline SD. This returns \code{M} stochastic
+cell, scaled by selected baseline SD, or by the error at held-out
+cells for a numeric trait to which the network contributes. This
+returns \code{M} stochastic
 draws; when the GNN is enabled, its network runs use dropout in
 training mode. These prediction-diagnostic draws are not joint
 phylogenetic BM posterior draws and are unsupported for downstream

@@ -780,6 +780,17 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   if (n_imp > 1L) {
     bse_mat <- effective_baseline$se            # n_species x p_latent
     if (multi_obs) bse_mat <- bse_mat[obs_to_sp, , drop = FALSE]
+    # Where the column networks have weight, the draws get the held-out error of
+    # the blend instead of the baseline SD.
+    err_mat <- matrix(0, n, p)
+    open_cols <- which(is.finite(cfg$network_error %||% NA_real_))
+    if (length(open_cols)) {
+      bse_mat[, open_cols] <- 0
+      err_mat[, open_cols] <- rep(cfg$network_error[open_cols], each = n)
+      if (!is.null(observed_mask)) err_mat[observed_mask] <- 0
+      t_err <- torch::torch_tensor(err_mat, dtype = torch::torch_float(),
+                                   device = device)
+    }
     if (!gnn_off) {
       t_BM_SE <- torch::torch_tensor(
         bse_mat, dtype = torch::torch_float(), device = device
@@ -900,6 +911,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
               device,
               "GNN refinement produced non-finite output; refit with a lower learning rate (`lr`).")
           }
+          if (n_imp > 1L && length(open_cols)) {
+            pred <- pred + t_err * torch::torch_randn(
+              c(n, p), dtype = torch::torch_float(), device = device)
+          }
           last_pred <- pred
           # Drop the previous X_iter before binding the new one so that the
           # old forward-pass intermediates (attention matrices, FFN outputs,
@@ -942,6 +957,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   latent_sd <- effective_baseline$se
   if (multi_obs) latent_sd <- latent_sd[obs_to_sp, , drop = FALSE]
   if (n_imp > 1L) {
+    if (length(open_cols)) latent_sd[, open_cols] <- 0
     latent_sd <- .draw_latent_se(latent_runs, noise_runs, latent_sd,
                                  if (use_calibrated) r_bm_vec else 1 - rs_val)
   }
