@@ -647,16 +647,17 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     # gnn = FALSE (S3, docs/dev-log/arc/2026-09-18-gnn-off-contract.md):
     # fit each tree's baseline tax-free (splits = NULL, every observed cell
     # informs every other cell), matching the production `baseline_full`
-    # semantics fit_pigauto()/impute() use elsewhere. gnn = TRUE keeps the
-    # held-out splits_ref fit, unchanged.
-    # S5b: for gnn = FALSE (splits = NULL below, production-baseline
+    # semantics fit_pigauto()/impute() use elsewhere. So does the "columns"
+    # network; "legacy" keeps the held-out splits_ref fit.
+    full <- isFALSE(gnn) || identical(config$network, "columns")
+    # S5b: for `full` (splits = NULL below, production-baseline
     # semantics) there are no validation cells for this per-tree refit to
     # re-decide "auto" with, so reuse the reference tree's own per-trait
     # route (fit_ref$model_config$predict_method_by_trait, from its own
-    # held-out `baseline`) via predict_route. For gnn = TRUE (splits_ref
+    # held-out `baseline`) via predict_route. For "legacy" (splits_ref
     # below, real validation cells), let "auto" re-decide per tree as
     # usual -- no predict_route override needed.
-    predict_route_arg <- if (isFALSE(gnn)) {
+    predict_route_arg <- if (full) {
       baseline_arg("predict_method_by_trait", NULL)
     } else {
       NULL
@@ -666,7 +667,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     baseline_t <- quiet_routes(fit_baseline(
       data_ref,
       trees[[t]],
-      splits = if (isFALSE(gnn)) NULL else splits_ref,
+      splits = if (full) NULL else splits_ref,
       graph = NULL,
       # Replay all the config options (joint_solver / predict_method /
       # joint_refine_iter added here -- pre-existing omission, now

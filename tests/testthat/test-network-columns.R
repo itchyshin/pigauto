@@ -184,3 +184,20 @@ test_that("epochs default to 500 and an explicit value is kept", {
   run(epochs = 7L)
   expect_identical(used, c(500L, 7L))
 })
+
+test_that("the shared network fills each tree from a baseline of all values", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  d <- curve_data(40L)
+  trees <- structure(list(d$tree, d$tree), class = "multiPhylo")
+  held <- list()
+  real <- fit_baseline
+  local_mocked_bindings(fit_baseline = function(..., splits) {
+    held[[length(held) + 1L]] <<- is.null(splits)
+    real(..., splits = splits)
+  })
+  suppressWarnings(suppressMessages(multi_impute_trees(
+    d$df, trees, m_per_tree = 2L, gnn = TRUE, epochs = 2L, seed = 1L,
+    verbose = FALSE)))
+  expect_identical(held, list(TRUE, TRUE))
+})
