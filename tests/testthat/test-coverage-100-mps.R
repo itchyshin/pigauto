@@ -17,7 +17,7 @@ test_that("real MPS prediction retains scalar fixed-effect bias", {
   covs <- data.frame(c1 = cos(i * .4), c2 = sin(i * .7))
   data <- preprocess_traits(traits, tree, trait_types = c(x = "continuous"),
                             log_transform = FALSE, covariates = covs)
-  fit <- fit_pigauto(data, tree, splits = NULL, gnn = TRUE, epochs = 1L,
+  fit <- fit_pigauto(data, tree, splits = NULL, gnn = TRUE, network = "legacy", epochs = 1L,
     eval_every = 1L, hidden_dim = 8L, n_gnn_layers = 1L, dropout = 0,
     edge_dropout = 0, use_transformer_blocks = FALSE, refine_steps = 1L,
     predict_method = "per_column", verbose = FALSE, seed = 41)

@@ -499,7 +499,8 @@ ColumnGraphNet_module <- local({
                      baseline_mu = NULL, D_sq = NULL, visible = NULL) {
     # covs = [baseline mean (p) | corruption indicator (1) | user covariates].
     # coords and the indicator are not used.
-    if (is.null(visible)) stop("`visible` is required.", call. = FALSE)
+    # No mask given: nothing is known to be measured, so nothing is read.
+    if (is.null(visible)) visible <- torch::torch_zeros_like(x) > 0
     seen <- visible$to(dtype = x$dtype)
     parts <- list(torch::torch_where(visible, x, torch::torch_zeros_like(x)),
                   seen)

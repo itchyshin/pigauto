@@ -1261,7 +1261,9 @@ pigauto_refine_forward <- function(
   n <- nrow(mu)
   held <- c(splits$val_idx, splits$test_idx)
   fold <- matrix(NA_integer_, n, ncol(mu))
-  for (tm in data$trait_map) {
+  trait_map <- data$trait_map %||%
+    lapply(seq_len(ncol(mu)), function(j) list(latent_cols = j))
+  for (tm in trait_map) {
     # Fold by trait cell: the latent columns of one trait stay together.
     lead <- tm$latent_cols[1L]
     cells <- setdiff(which(!is.na(data$X_scaled[, lead])), held - (lead - 1L) * n)
@@ -1277,7 +1279,8 @@ pigauto_refine_forward <- function(
       splits = utils::modifyList(as.list(splits),
                                  list(val_idx = c(splits$val_idx, out),
                                       test_idx = splits$test_idx %||% integer(0))),
-      predict_route = baseline$predict_method_by_trait, seed = seed, ...)))
+      predict_route = if (!is.null(data$trait_map)) baseline$predict_method_by_trait,
+      seed = seed, ...)))
     mu[out] <- fold_fit$mu[rows, , drop = FALSE][out]
   }
   mu

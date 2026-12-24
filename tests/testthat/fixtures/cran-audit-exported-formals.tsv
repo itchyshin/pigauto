@@ -70,7 +70,7 @@ fit_pigauto	gnn	FALSE
 fit_pigauto	baseline_full	NULL
 fit_pigauto	hidden_dim	64L
 fit_pigauto	k_eigen	"auto"
-fit_pigauto	n_gnn_layers	2L
+fit_pigauto	n_gnn_layers	NULL
 fit_pigauto	gate_cap	0.8
 fit_pigauto	use_attention	TRUE
 fit_pigauto	use_transformer_blocks	TRUE
@@ -114,6 +114,7 @@ fit_pigauto	verbose	TRUE
 fit_pigauto	seed	NULL
 fit_pigauto	calibrate_probabilities	FALSE
 fit_pigauto	interval_method	c("conformal", "se")
+fit_pigauto	network	c("columns", "legacy")
 get_imputed_datasets	mi	<required>
 impute	traits	<required>
 impute	tree	<required>

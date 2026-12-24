@@ -15,7 +15,7 @@ fit_pigauto(
   baseline_full = NULL,
   hidden_dim = 64L,
   k_eigen = "auto",
-  n_gnn_layers = 2L,
+  n_gnn_layers = NULL,
   gate_cap = 0.8,
   use_attention = TRUE,
   use_transformer_blocks = TRUE,
@@ -58,7 +58,8 @@ fit_pigauto(
   verbose = TRUE,
   seed = NULL,
   calibrate_probabilities = FALSE,
-  interval_method = c("conformal", "se")
+  interval_method = c("conformal", "se"),
+  network = c("columns", "legacy")
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -109,7 +110,7 @@ baseline settings, GNN-on did not lower imputation error and took
 for that study). These results do not establish performance on new data.}
 
 \item{baseline_full}{list (output of \code{\link{fit_baseline}} with
-\code{splits = NULL}) or \code{NULL}. Only used when \code{gnn = FALSE}:
+\code{splits = NULL}) or \code{NULL}. Not used with \code{network = "legacy"}:
 the production-mode baseline, fit on ALL observed cells (no val/test
 hold-out), used by \code{predict.pigauto_fit()} for ordinary
 (non-evaluation) predictions. \code{baseline} itself always stays the
@@ -126,8 +127,9 @@ in which case it is stored but not used for training.}
 features. The default \code{"auto"} scales with tree size; an integer
 specifies the dimension directly.}
 
-\item{n_gnn_layers}{integer. Number of graph message-passing layers
-(default \code{2}).  Each layer has its own learnable alpha gate,
+\item{n_gnn_layers}{integer or \code{NULL}. Number of graph message-passing
+layers. \code{NULL} (default) means \code{0} with \code{network = "columns"}
+and \code{2} with \code{network = "legacy"}.  In the legacy network each layer has its own learnable alpha gate,
 layer normalisation, and ResNet-style skip connection.}
 
 \item{gate_cap}{numeric. Upper bound for the per-column blend gate
@@ -418,6 +420,18 @@ or minus 1.96 baseline standard errors, so the width differs among cells
 and grows for species with few measured relatives. It assumes that the
 evolutionary model is right. See \strong{Intervals from the standard
 error} below.}
+
+\item{network}{character. Which network is trained when \code{gnn = TRUE}.
+\code{"columns"} (default) reads the measured columns of a row, traits and
+covariates alike, together with a flag that says which traits are measured.
+The value being predicted is always hidden. Its output is added to the
+baseline mean, and it is trained on baselines fitted without the target
+value (five extra baseline fits). Final fills use the baseline refitted to
+all measured values. \code{refine_steps}, \code{patience},
+\code{use_attention}, \code{use_transformer_blocks},
+\code{use_trait_attention} and \code{edge_dropout} have no effect on it.
+\code{"legacy"} is the network of version 0.13.0 and earlier, whose
+training inputs contain the target value through the baseline mean.}
 
 \item{x}{A fitted pigauto model.}
 

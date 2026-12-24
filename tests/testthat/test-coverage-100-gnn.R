@@ -555,7 +555,8 @@ test_that("legacy trait-map-free training uses finite continuous losses", {
   # baseline computed from the same observed data and held-out mask.
   data$trait_map <- NULL
   messages <- capture.output(fit <- fit_pigauto(data, tree, graph = graph,
-    baseline = baseline, splits = splits, gnn = TRUE, epochs = 3L, eval_every = 1L,
+    baseline = baseline, splits = splits, gnn = TRUE, network = "legacy",
+    epochs = 3L, eval_every = 1L,
     patience = 1L, warmup_epochs = 10000000L,
     hidden_dim = 8L, n_gnn_layers = 1L, corruption_rate = .8, corruption_ramp = 0L,
     dropout = 0, edge_dropout = 0, use_transformer_blocks = FALSE,
@@ -611,7 +612,7 @@ test_that("phylogenetic signal gate selects the available safe corner", {
     expect_equal(unname(c(fit$r_cal_bm, fit$r_cal_gnn, fit$r_cal_mean)),
                  if (floor) c(0, 0, 1) else c(1, 0, 0))
     latent <- predict(fit, return_se = FALSE)$imputed_latent
-    expected <- if (floor) matrix(fit$mean_baseline_per_col[[1]], 30, 1) else fit$baseline$mu
+    expected <- if (floor) matrix(fit$mean_baseline_per_col[[1]], 30, 1) else fit$baseline_full$mu
     expect_equal(unname(latent), unname(expected), tolerance = 1e-6)
   }
 })
