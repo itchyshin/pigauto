@@ -53,12 +53,17 @@ test_that("[C6] zi_count magnitude loss excludes observed-zero cells", {
               verbose = FALSE, seed = 5L)
 
   expect_gt(length(seen$truth), 0L)
+  # The networks see the traits in the order of their names: x, then z.
+  mag_net <- 3L
+  zero_gate <- vapply(seen$truth, function(tr) all(tr[zero_rows, mag_net - 1L] == 0),
+                      logical(1))
+  expect_true(all(zero_gate))
   scored_zero_magnitudes <- 0L
   for (k in seq_along(seen$truth)) {
-    scored <- seen$mask[[k]][zero_rows, mag_lc]
+    scored <- seen$mask[[k]][zero_rows, mag_net]
     # Corrupted zero rows are in play, so the check is not vacuous.
     scored_zero_magnitudes <- scored_zero_magnitudes +
-      sum(scored & is.finite(seen$truth[[k]][zero_rows, mag_lc]))
+      sum(scored & is.finite(seen$truth[[k]][zero_rows, mag_net]))
   }
   expect_identical(scored_zero_magnitudes, 0L)
 })
