@@ -420,12 +420,16 @@ NULL
           (tcrossprod(Hy, sv) + tcrossprod(sv, Hy)) / sy
       }
       x <- q
-      old <- Y[site]
-      rescale_cuts(x)
-      if (!ep(x, getOption("pigauto.joint_sweeps", 1L))) return(NULL)
-      moved <- max(abs(Y[site] - old) / (1 + abs(old)))
-      e <- evaluate(x)
-      if (!is.finite(e$f)) return(NULL)
+      # (the sites are brought up to date after every second step, and
+      # after every step near the end)
+      if (it %% 2L == 0L || max(abs(sv)) < 10 * tol) {
+        old <- Y[site]
+        rescale_cuts(x)
+        if (!ep(x, 1L)) return(NULL)
+        moved <- max(abs(Y[site] - old) / (1 + abs(old)))
+        e <- evaluate(x)
+        if (!is.finite(e$f)) return(NULL)
+      } else { e <- eq; moved <- Inf }
       if (max(abs(sv)) < 10 * tol && moved < 10 * tol) { done <- TRUE; break }
     }
     H_keep <<- if (fresh) NULL else Hi
@@ -435,9 +439,8 @@ NULL
   f_hat <- NA_real_; V_par <- NULL
   # (information matrix: central differences of the exact scores; one-sided
   # when there are many parameters, to halve the passes)
-  central <- p_all <= 100L
-  joint <- !identical(getOption("pigauto.joint_search"), FALSE)   # (for study)
-  steps <- getOption("pigauto.joint_steps", FALSE)                 # (for study)
+  central <- p_all <= 100L && !any_site
+  joint <- !identical(getOption("pigauto.joint_search"), FALSE)   # (FALSE: the older alternating search, for study)
   fit_once <- function(hess = TRUE) {
     if (iter_max >= 1L && any_site && joint) {
       n_outer <<- n_outer + 1L
@@ -556,13 +559,12 @@ NULL
     if (!is.null(new)) {
       keep_fit <- list(hat = hat, f = f_hat, V = V_par, hyper = hyper)
       way <- new$way
-      # A tight estimated prior makes the search stiff: then it is
-      # tightened in three steps. (Also with threshold traits: without the
-      # steps their fit stops unconverged and the fills depend on the order
-      # of the traits, G6.)
+      # A tight estimated prior makes the search stiff: without sites it
+      # is then tightened in three steps. (With sites the joint search
+      # takes it in one.)
       ok <- TRUE
       tight <- min(new$hyper$t[["tau"]], new$hyper$d[["tau"]]) < 0.1
-      for (wide in if (tight && (isTRUE(steps) || !any_site)) c(4, 2, 1) else 1) {
+      for (wide in if (tight && !any_site) c(4, 2, 1) else 1) {
         hyper <- lapply(new$hyper, function(q) { q[["tau"]] <- min(1, wide * q[["tau"]]); q })
         last <- NULL
         ok <- fit_once(hess = wide == 1)
@@ -591,14 +593,27 @@ NULL
   mis <- which(hidden)
   # ---- variance from estimating the covariance parameters -----------------
   extra <- if (isTRUE(par_var) && !is.null(V_par) && length(mis)) tryCatch({
-    G <- vapply(seq_len(p_all), function(j) {
-      q1 <- hat; q1[j] <- q1[j] + 1e-4
-      if (!central) return((fill_at(q1)$mu[mis] - out$mu[mis]) / 1e-4)
-      q2 <- hat; q2[j] <- q2[j] - 1e-4
-      (fill_at(q1)$mu[mis] - fill_at(q2)$mu[mis]) / 2e-4
-    }, numeric(length(mis)))
-    G <- matrix(G, nrow = length(mis))
-    v <- pmax(rowSums((G %*% V_par) * G), 0)
+    if (p_all <= 100L) {
+      G <- vapply(seq_len(p_all), function(j) {
+        q1 <- hat; q1[j] <- q1[j] + 1e-4
+        if (!central) return((fill_at(q1)$mu[mis] - out$mu[mis]) / 1e-4)
+        q2 <- hat; q2[j] <- q2[j] - 1e-4
+        (fill_at(q1)$mu[mis] - fill_at(q2)$mu[mis]) / 2e-4
+      }, numeric(length(mis)))
+      G <- matrix(G, nrow = length(mis))
+      v <- pmax(rowSums((G %*% V_par) * G), 0)
+    } else {
+      # Many parameters: along the main axes of their covariance only,
+      # those that carry 99.9% of it (one tree pass each, not one per
+      # parameter).
+      eg <- eigen(V_par, symmetric = TRUE)
+      keep <- seq_len(which(cumsum(eg$values) >= 0.999 * sum(eg$values))[1L])
+      G <- vapply(keep, function(j) {
+        (fill_at(hat + 1e-4 * eg$vectors[, j])$mu[mis] - out$mu[mis]) / 1e-4
+      }, numeric(length(mis)))
+      G <- matrix(G, nrow = length(mis))
+      v <- pmax(drop(G^2 %*% eg$values[keep]), 0)
+    }
     if (all(is.finite(v))) v else NULL
   }, error = function(e) NULL)
   var <- out$var
