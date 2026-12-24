@@ -432,3 +432,77 @@ test_that("joint draws cut threshold traits from the same latent draw", {
   pa <- f$prob$a[both, 2]; pb <- f$prob$b[both, 2]
   expect_gt(agree, mean(pa * pb + (1 - pa) * (1 - pb)) + 0.03)
 })
+
+# ---- all trait types through impute() --------------------------------------
+
+mix379 <- function(seed, n = 200) {
+  set.seed(seed)
+  tree <- ape::rcoal(n)
+  tree$edge.length <- tree$edge.length / max(ape::node.depth.edgelength(tree))
+  list(tree = tree, C = t(chol(ape::vcv(tree))), n = n)
+}
+lv379 <- function(k, K) factor(paste0("L", k), levels = paste0("L", seq_len(K)))
+imp379 <- function(d, tree, ...) {
+  suppressWarnings(suppressMessages(impute(d, tree, verbose = FALSE, seed = 1, ...)))
+}
+
+test_that("a 3-class trait informs a measured trait (audit item 1)", {
+  skip_on_cran()
+  g <- mix379(51); n <- g$n
+  k <- sample(rep_len(1:3, n))
+  d <- data.frame(y = c(-1.5, 0, 1.5)[k] + 0.5 * drop(g$C %*% rnorm(n)) + rnorm(n, 0, 0.2),
+                  x = drop(g$C %*% rnorm(n)), g = lv379(k, 3), row.names = g$tree$tip.label)
+  i <- sample(n, n / 4); truth <- d$y[i]; d$y[i] <- NA
+  rm <- function(r) sqrt(mean((r$completed[rownames(d)[i], "y"] - truth)^2))
+  local_shift_opts()
+  old <- rm(imp379(d, g$tree, predict_method = "exact"))
+  local_shift_opts(pigauto.joint_model = "two_part")
+  r <- imp379(d, g$tree, predict_method = "exact")
+  expect_identical(r$baseline$joint_model, "two_part")
+  expect_lt(rm(r), 0.5 * old)
+})
+
+test_that("twin class traits are filled from each other, with no numeric trait (audit item 2)", {
+  skip_on_cran()
+  for (K in 2:3) {
+    g <- mix379(52 + K); n <- g$n
+    k <- sample(rep_len(seq_len(K), n)); cl <- lv379(k, K)
+    d <- data.frame(a = cl, b = cl, row.names = g$tree$tip.label)
+    s <- sample(n, n / 2); ia <- s[1:(n / 4)]; ib <- s[(n / 4 + 1):(n / 2)]
+    d$a[ia] <- NA; d$b[ib] <- NA
+    acc <- function(r) {
+      cm <- r$completed[rownames(d), ]
+      mean(c(as.character(cm$a[ia]) == as.character(cl[ia]),
+             as.character(cm$b[ib]) == as.character(cl[ib])))
+    }
+    local_shift_opts()
+    expect_lt(acc(imp379(d, g$tree, predict_method = "exact")), 0.7)   # near chance today
+    local_shift_opts(pigauto.joint_model = "two_part")
+    expect_gt(acc(imp379(d, g$tree, predict_method = "exact")), 0.95)
+  }
+})
+
+test_that("every type enters the latent fit and the fills keep their conventions", {
+  g <- mix379(55, 150); n <- g$n
+  z <- drop(g$C %*% rnorm(n)) * sqrt(0.5) + rnorm(n) * sqrt(0.5)
+  cnt <- rpois(n, exp(1 + 0.5 * z)); cnt[runif(n) < 0.3] <- 0L
+  d <- data.frame(x = z + rnorm(n, 0, 0.5),
+                  b = factor(ifelse(z + rnorm(n, 0, 0.5) > 0, "yes", "no")),
+                  o = factor(findInterval(z + rnorm(n, 0, 0.5), c(-0.8, 0, 0.9)), ordered = TRUE),
+                  k = lv379(sample(1:3, n, TRUE), 3),
+                  zc = as.integer(cnt), row.names = g$tree$tip.label)
+  for (v in names(d)) d[[v]][sample(n, 20)] <- NA
+  pd <- preprocess_traits(d, g$tree, trait_types = c(zc = "zi_count"))
+  f <- .fit_baseline_latent(pd, g$tree)
+  expect_false(is.null(f))
+  expect_setequal(f$cols, seq_len(ncol(pd$X_scaled)))
+  expect_true(all(is.finite(f$mu)) && all(is.finite(f$se)))
+  kc <- pd$trait_map[[which(vapply(pd$trait_map, function(t) t$name, "") == "k")]]$latent_cols
+  expect_equal(rowSums(exp(f$mu[, kc])), rep(1, n), ignore_attr = TRUE)
+  expect_true(all(f$lambda >= 0 & f$lambda <= 1))
+  # same answer whatever the order of the rows
+  p <- sample(n)
+  pd2 <- preprocess_traits(d[p, ], g$tree, trait_types = c(zc = "zi_count"))
+  f2 <- .fit_baseline_latent(pd2, g$tree)
+  expect_equal(f2$mu[rownames(f$mu), ], f$mu, tolerance = 1e-3)
+})

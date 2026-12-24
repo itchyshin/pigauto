@@ -1368,6 +1368,25 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # column that never went through a tracked joint call (label
   # propagation, per-column BM, multi_proportion, zi magnitude constant)
   # is genuinely "per_column"; the final NA-fill below covers those.
+  # Issue 379, version B (opt-in): one latent multivariate normal with a
+  # tree part and a non-tree part for all trait types replaces the fills of
+  # the columns it covers. One row per species, no covariates, estimated
+  # tree signal only, for now.
+  joint_latent <- NULL
+  if (identical(.pigauto_shift_opt("model"), "two_part") &&
+      identical(predict_method, "exact") && identical(lambda_mode, "estimate") &&
+      is.null(lambda_fixed) && !multi_obs && !isTRUE(data$aggregated_rows) &&
+      is.null(data$covariates) && em_iterations == 0L) {
+    joint_latent <- .fit_baseline_latent(data, tree, splits)
+    if (!is.null(joint_latent) && length(joint_latent$cols)) {
+      lc <- joint_latent$cols
+      mu[, lc] <- joint_latent$mu[, lc]
+      se[, lc] <- joint_latent$se[, lc]
+      known <- joint_latent$latent_cols
+      lambda_per_trait[known] <- joint_latent$lambda[known]
+      trait_route[lc] <- "exact"
+    }
+  }
   trait_route[is.na(trait_route)] <- "per_column"
   predict_method_by_trait <- vapply(
     trait_map, function(tm) trait_route[tm$latent_cols[1]], character(1))
@@ -1384,6 +1403,11 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
               predict_method_used = predict_method_used,
               predict_method_by_trait = predict_method_by_trait)
   out$covariates_used <- covariates_used
+  if (!is.null(joint_latent)) {
+    out$joint_model <- "two_part"
+    out$joint_latent <- joint_latent$fit[c("Sigma_phy", "Sigma_res", "lambda", "mean",
+                                           "cov_keep", "converged", "n_outer")]
+  }
   if (exists("ordinal_path_chosen", inherits = FALSE) &&
       length(ordinal_path_chosen) > 0L) {
     out$ordinal_path_chosen <- ordinal_path_chosen
