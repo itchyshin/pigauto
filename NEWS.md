@@ -12,6 +12,10 @@
 - `read_tree()` now reads NEXUS files with the NEXUS reader. Before, some NEXUS files were read
   as Newick and returned the wrong number of trees without an error.
 
+- `build_phylo_graph()` now stops with a clear message when `k_eigen` or `sigma_mult` is not a
+  valid number. Before, values such as `k_eigen = 1.5` or a negative `sigma_mult` were
+  accepted.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be
