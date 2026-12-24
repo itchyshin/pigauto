@@ -187,3 +187,22 @@ test_that("MNAR works with trait_map", {
   expect_equal(splits$mechanism, "MNAR")
   expect_equal(length(intersect(splits$val_idx, splits$test_idx)), 0)
 })
+
+test_that("a holdout count rounded to zero returns empty indices", {
+  x <- matrix(c(1, NA, 3, 4), nrow = 2L)
+  trait_map <- list(
+    first = list(type = "continuous", latent_cols = 1L),
+    second = list(type = "continuous", latent_cols = 2L)
+  )
+  for (map in list(NULL, trait_map)) {
+    split <- make_missing_splits(x, missing_frac = 0.1, seed = 1L,
+                                 trait_map = map)
+    expect_identical(split$val_idx, integer())
+    expect_identical(split$test_idx, integer())
+    expect_true(all(split$mask))
+    if (!is.null(map)) {
+      expect_identical(split$val_idx_trait, integer())
+      expect_identical(split$test_idx_trait, integer())
+    }
+  }
+})
