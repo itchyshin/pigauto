@@ -82,7 +82,7 @@ fit_pigauto	trait_embed_dim	32L
 fit_pigauto	dropout	0.1
 fit_pigauto	lr	0.003
 fit_pigauto	weight_decay	1e-04
-fit_pigauto	epochs	3000L
+fit_pigauto	epochs	NULL
 fit_pigauto	corruption_rate	0.55
 fit_pigauto	corruption_start	0.2
 fit_pigauto	corruption_ramp	500L
@@ -115,6 +115,10 @@ fit_pigauto	seed	NULL
 fit_pigauto	calibrate_probabilities	FALSE
 fit_pigauto	interval_method	c("conformal", "se")
 fit_pigauto	network	c("columns", "legacy")
+fit_pigauto	multi_obs_aggregation	c("hard", "soft")
+fit_pigauto	em_iterations	0L
+fit_pigauto	em_tol	0.001
+fit_pigauto	em_offdiag	FALSE
 get_imputed_datasets	mi	<required>
 impute	traits	<required>
 impute	tree	<required>
@@ -126,7 +130,7 @@ impute	log_transform	TRUE
 impute	missing_frac	0.25
 impute	n_imputations	1L
 impute	covariates	NULL
-impute	epochs	2000L
+impute	epochs	NULL
 impute	verbose	TRUE
 impute	seed	NULL
 impute	multi_obs_aggregation	c("hard", "soft")
@@ -171,7 +175,7 @@ multi_impute	multi_proportion_groups	NULL
 multi_impute	log_transform	TRUE
 multi_impute	missing_frac	0.25
 multi_impute	covariates	NULL
-multi_impute	epochs	2000L
+multi_impute	epochs	NULL
 multi_impute	verbose	TRUE
 multi_impute	seed	NULL
 multi_impute	gnn	FALSE
@@ -196,7 +200,7 @@ multi_impute_trees	multi_proportion_groups	NULL
 multi_impute_trees	log_transform	TRUE
 multi_impute_trees	missing_frac	0.25
 multi_impute_trees	covariates	NULL
-multi_impute_trees	epochs	2000L
+multi_impute_trees	epochs	NULL
 multi_impute_trees	verbose	TRUE
 multi_impute_trees	seed	NULL
 multi_impute_trees	share_gnn	TRUE

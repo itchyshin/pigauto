@@ -133,3 +133,54 @@ test_that("repeated rows get a graph layer, single rows do not", {
   expect_equal(layers(preprocess_traits(one, tree)), 0L)
   expect_equal(layers(preprocess_traits(many, tree, species_col = "species")), 1L)
 })
+
+test_that("every baseline of a fit gets the caller's baseline settings", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  withr::local_seed(3L)
+  tree <- ape::rphylo(30L, 1, 0)
+  df <- data.frame(species = rep(tree$tip.label, each = 2L),
+                   x = stats::rnorm(60L),
+                   b = factor(sample(c("no", "yes"), 60L, TRUE)))
+  df$x[1:6] <- NA
+  seen <- list()
+  real <- .fit_baseline_dispatch
+  local_mocked_bindings(.fit_baseline_dispatch = function(...) {
+    a <- list(...)
+    seen[[length(seen) + 1L]] <<- a[c("multi_obs_aggregation", "em_iterations",
+                                      "em_tol", "em_offdiag")]
+    real(...)
+  })
+  suppressWarnings(suppressMessages(impute(
+    df, tree, species_col = "species", gnn = TRUE, epochs = 2L, seed = 1L,
+    multi_obs_aggregation = "soft", em_iterations = 1L, em_tol = 0.01,
+    verbose = FALSE)))
+  # held out, refitted to all values, and one per fold
+  expect_length(seen, 7L)
+  for (a in seen) {
+    expect_identical(a$multi_obs_aggregation[1L], "soft")
+    expect_identical(as.integer(a$em_iterations), 1L)
+    expect_identical(a$em_tol, 0.01)
+    expect_false(a$em_offdiag)
+  }
+})
+
+test_that("epochs default to 500 and an explicit value is kept", {
+  expect_identical(.default_epochs(NULL, legacy = 2000L), 500L)
+  expect_identical(.default_epochs("columns", legacy = 2000L), 500L)
+  expect_identical(.default_epochs("legacy", legacy = 2000L), 2000L)
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  used <- integer()
+  real <- fit_pigauto
+  local_mocked_bindings(fit_pigauto = function(..., epochs) {
+    used <<- c(used, epochs)
+    real(..., epochs = 2L)
+  })
+  d <- curve_data(40L)
+  run <- function(...) suppressWarnings(suppressMessages(
+    impute(d$df, d$tree, gnn = TRUE, seed = 1L, verbose = FALSE, ...)))
+  run()
+  run(epochs = 7L)
+  expect_identical(used, c(500L, 7L))
+})

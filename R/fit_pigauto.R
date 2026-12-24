@@ -103,7 +103,8 @@
 #' @param dropout numeric. Dropout rate (default \code{0.10}).
 #' @param lr numeric. AdamW learning rate (default \code{0.003}).
 #' @param weight_decay numeric. AdamW weight decay (default \code{1e-4}).
-#' @param epochs integer. Maximum training epochs (default \code{3000}).
+#' @param epochs integer. Maximum training epochs. The default \code{NULL}
+#'   uses 500, or 3000 with \code{network = "legacy"}.
 #' @param n_gnn_layers integer or \code{NULL}. Number of graph message-passing
 #'   layers. \code{NULL} (default) means \code{2} with
 #'   \code{network = "legacy"}. With \code{network = "columns"} it means
@@ -396,6 +397,9 @@
 #'   \code{use_trait_attention} and \code{edge_dropout} have no effect on it.
 #'   \code{"legacy"} is the network of version 0.13.0 and earlier, whose
 #'   training inputs contain the target value through the baseline mean.
+#' @param multi_obs_aggregation,em_iterations,em_tol,em_offdiag Settings of the
+#'   baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
+#'   here, so give the values that a supplied \code{baseline} was fitted with.
 #' @param seed optional integer. When supplied, makes stochastic training and
 #'   calibration reproducible; the default \code{NULL} uses the current RNG
 #'   stream.
@@ -450,7 +454,7 @@ fit_pigauto <- function(
     dropout           = 0.10,
     lr                = 0.003,
     weight_decay      = 1e-4,
-    epochs            = 3000L,
+    epochs            = NULL,
     corruption_rate   = 0.55,
     corruption_start  = 0.20,
     corruption_ramp   = 500L,
@@ -482,7 +486,11 @@ fit_pigauto <- function(
     seed = NULL,
     calibrate_probabilities = FALSE,
     interval_method   = c("conformal", "se"),
-    network           = c("columns", "legacy")
+    network           = c("columns", "legacy"),
+    multi_obs_aggregation = c("hard", "soft"),
+    em_iterations     = 0L,
+    em_tol            = 1e-3,
+    em_offdiag        = FALSE
 ) {
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method
   # (see fit_baseline()'s identical comment for why order matters here but
@@ -493,6 +501,8 @@ fit_pigauto <- function(
   conformal_method    <- match.arg(conformal_method)
   interval_method     <- match.arg(interval_method)
   network             <- match.arg(network)
+  epochs              <- epochs %||% .default_epochs(network, legacy = 3000L)
+  multi_obs_aggregation <- match.arg(multi_obs_aggregation)
   # "columns": with repeated rows a graph layer carries what the other rows of a
   # species show; with one row per species it only overfitted.
   n_gnn_layers        <- n_gnn_layers %||%
@@ -572,6 +582,9 @@ fit_pigauto <- function(
                               joint_solver = joint_solver, predict_method = predict_method,
                               joint_refine_iter = joint_refine_iter,
                               predict_method_explicit = predict_method_explicit,
+                              multi_obs_aggregation = multi_obs_aggregation,
+                              em_iterations = em_iterations, em_tol = em_tol,
+                              em_offdiag = em_offdiag,
                               seed = seed)
   }
 
@@ -665,6 +678,9 @@ fit_pigauto <- function(
                                    predict_method = predict_method,
                                    joint_refine_iter = joint_refine_iter,
                                    predict_method_explicit = predict_method_explicit,
+                                   multi_obs_aggregation = multi_obs_aggregation,
+                                   em_iterations = em_iterations, em_tol = em_tol,
+                                   em_offdiag = em_offdiag,
                                    predict_route = baseline$predict_method_by_trait)
     # A forced predict_route always reports predict_method_used = "auto"
     # (fit_baseline() has no way to tell a genuine "auto" request from a
@@ -1056,7 +1072,9 @@ fit_pigauto <- function(
       lambda_mode = lambda_mode, discrete_lambda = discrete_lambda,
       joint_solver = joint_solver, predict_method = predict_method,
       joint_refine_iter = joint_refine_iter,
-      predict_method_explicit = predict_method_explicit)
+      predict_method_explicit = predict_method_explicit,
+      multi_obs_aggregation = multi_obs_aggregation,
+      em_iterations = em_iterations, em_tol = em_tol, em_offdiag = em_offdiag)
     t_MU_train <- torch::torch_tensor(MU_train, dtype = torch::torch_float(),
                                       device = device)
   }
@@ -1881,6 +1899,11 @@ fit_pigauto <- function(
     cov_sds          = data$cov_sds,
     cov_names        = data$cov_names
   ), calibrate_probabilities)
+}
+
+# Epochs when the caller gives none. The column network overfits past 500.
+.default_epochs <- function(network, legacy) {
+  if (identical(network, "legacy")) legacy else 500L
 }
 
 .has_covariates <- function(covariates) {

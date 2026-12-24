@@ -16,7 +16,7 @@ impute(
   missing_frac = 0.25,
   n_imputations = 1L,
   covariates = NULL,
-  epochs = 2000L,
+  epochs = NULL,
   verbose = TRUE,
   seed = NULL,
   multi_obs_aggregation = c("hard", "soft"),
@@ -150,7 +150,8 @@ observations and covariates to species level; with \code{gnn = FALSE}
 it does not predict observation-specific covariate effects within a
 species. Default \code{NULL} (no covariates).}
 
-\item{epochs}{integer. Maximum GNN training epochs (default \code{2000}).
+\item{epochs}{integer. Maximum GNN training epochs. The default
+\code{NULL} uses 500, or 2000 with \code{network = "legacy"}.
 Must be a positive integer.}
 
 \item{verbose}{logical. Print progress (default \code{TRUE}).}

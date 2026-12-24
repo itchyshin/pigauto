@@ -7,7 +7,10 @@
   predicted value hidden. The gate now also uses such hidden values, so a useless network opens it
   less often by chance. Final fills start from the baseline refitted to all measured values.
   `network = "legacy"` trains the earlier network. A fit takes longer, because five extra
-  networks are trained; 500 epochs were enough in simulations (#379).
+  networks are trained. `epochs = NULL`, the new default, uses 500 (#379).
+- `fit_pigauto()` gains `multi_obs_aggregation`, `em_iterations`, `em_tol` and `em_offdiag`, and
+  `impute()` passes them on. With `gnn = TRUE` the baselines refitted inside `fit_pigauto()` ignored
+  these settings.
 
 # pigauto 0.13.0
 

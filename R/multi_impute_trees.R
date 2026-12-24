@@ -97,8 +97,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   encoded. Follow the row-alignment rules in [impute()] and provide
 #'   covariates for modeled species or observations, including tree tips
 #'   without trait rows. Default `NULL` (no covariates).
-#' @param epochs integer. Maximum GNN training epochs per tree (default
-#'   `2000`).
+#' @param epochs integer. Maximum GNN training epochs per tree. The default
+#'   `NULL` uses 500, or 2000 with `network = "legacy"`.
 #' @param verbose logical. Print progress (default `TRUE`).
 #' @param seed optional integer. Base random seed. How it is used depends on
 #'   `share_gnn` and `draws_method`; see the "Reproducibility" section.
@@ -340,7 +340,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
                                log_transform = TRUE,
                                missing_frac = 0.25,
                                covariates = NULL,
-                               epochs = 2000L, verbose = TRUE,
+                               epochs = NULL, verbose = TRUE,
                                seed = NULL,
                                share_gnn = TRUE,
                                reference_tree = NULL,
@@ -401,7 +401,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
       species_col = species_col, trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, missing_frac = missing_frac,
-      covariates = covariates, epochs = as.integer(epochs),
+      covariates = covariates, epochs = epochs,
       verbose = verbose, seed = seed,
       reference_tree = resolve_reference_tree(trees, reference_tree),
       draws_method = draws_method,
@@ -414,7 +414,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
       species_col = species_col, trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, missing_frac = missing_frac,
-      covariates = covariates, epochs = as.integer(epochs),
+      covariates = covariates, epochs = epochs,
       verbose = verbose, seed = seed, draws_method = draws_method,
       gnn = gnn, ...
     )
@@ -478,7 +478,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
       missing_frac  = missing_frac,
       n_imputations = if (use_conformal) 1L else m_per_tree,
       covariates    = covariates,
-      epochs        = as.integer(epochs),
+      epochs        = epochs,
       verbose       = FALSE,
       seed          = t_seed,
       gnn           = gnn,
@@ -608,7 +608,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     multi_proportion_groups = multi_proportion_groups,
     log_transform = log_transform, missing_frac = missing_frac,
     n_imputations = m_per_tree, covariates = covariates,
-    epochs = as.integer(epochs), verbose = FALSE,
+    epochs = epochs, verbose = FALSE,
     seed = if (is.null(seed)) NULL else as.integer(seed),
     gnn = gnn, ...
   )

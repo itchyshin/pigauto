@@ -16,7 +16,7 @@ multi_impute(
   log_transform = TRUE,
   missing_frac = 0.25,
   covariates = NULL,
-  epochs = 2000L,
+  epochs = NULL,
   verbose = TRUE,
   seed = NULL,
   gnn = FALSE,
@@ -162,7 +162,8 @@ enter the GNN and additive linear component. Choosing
 covariate regression. The posterior sampler is a separate model route;
 see its eligibility requirements below. Default \code{NULL}.}
 
-\item{epochs}{integer. Maximum GNN training epochs (default \code{2000}).}
+\item{epochs}{integer. Maximum GNN training epochs, passed to \code{\link[=impute]{impute()}}.
+The default \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.}
 
 \item{verbose}{logical. Print progress (default \code{TRUE}).}
 

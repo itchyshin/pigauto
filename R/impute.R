@@ -118,7 +118,8 @@
 #'   observations and covariates to species level; with \code{gnn = FALSE}
 #'   it does not predict observation-specific covariate effects within a
 #'   species. Default \code{NULL} (no covariates).
-#' @param epochs integer. Maximum GNN training epochs (default \code{2000}).
+#' @param epochs integer. Maximum GNN training epochs. The default
+#'   \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.
 #'   Must be a positive integer.
 #' @param verbose logical. Print progress (default \code{TRUE}).
 #' @param seed optional integer. When supplied, makes the stochastic fitting
@@ -515,7 +516,7 @@ impute <- function(traits, tree, species_col = NULL,
                    log_transform = TRUE,
                    missing_frac = 0.25, n_imputations = 1L,
                    covariates = NULL,
-                   epochs = 2000L, verbose = TRUE, seed = NULL,
+                   epochs = NULL, verbose = TRUE, seed = NULL,
                    multi_obs_aggregation = c("hard", "soft"),
                    lambda_mode = c("estimate", "fixed_1", "cv", "bayes"),
                    discrete_lambda = c("estimate", "fixed_1"),
@@ -550,7 +551,8 @@ impute <- function(traits, tree, species_col = NULL,
   match_observed <- match.arg(match_observed)
   clamp_outliers <- isTRUE(clamp_outliers)
   n_imputations <- .check_positive_integer(n_imputations, "n_imputations")
-  epochs <- .check_positive_integer(epochs, "epochs")
+  epochs <- .check_positive_integer(
+    epochs %||% .default_epochs(list(...)$network, legacy = 2000L), "epochs")
   missing_frac <- .check_open_unit(missing_frac, "missing_frac")
   if (!is.logical(gnn) || length(gnn) != 1L || is.na(gnn)) {
     stop("'gnn' must be TRUE or FALSE.", call. = FALSE)
@@ -754,6 +756,10 @@ impute <- function(traits, tree, species_col = NULL,
     predict_method         = predict_method,
     joint_refine_iter      = joint_refine_iter,
     conformal_split_val    = conformal_split_val,
+    multi_obs_aggregation  = multi_obs_aggregation,
+    em_iterations          = em_iterations,
+    em_tol                 = em_tol,
+    em_offdiag             = em_offdiag,
     ...
   ))
 

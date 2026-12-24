@@ -15,7 +15,7 @@ multi_impute_trees(
   log_transform = TRUE,
   missing_frac = 0.25,
   covariates = NULL,
-  epochs = 2000L,
+  epochs = NULL,
   verbose = TRUE,
   seed = NULL,
   share_gnn = TRUE,
@@ -80,8 +80,8 @@ encoded. Follow the row-alignment rules in \code{\link[=impute]{impute()}} and p
 covariates for modeled species or observations, including tree tips
 without trait rows. Default \code{NULL} (no covariates).}
 
-\item{epochs}{integer. Maximum GNN training epochs per tree (default
-\code{2000}).}
+\item{epochs}{integer. Maximum GNN training epochs per tree. The default
+\code{NULL} uses 500, or 2000 with \code{network = "legacy"}.}
 
 \item{verbose}{logical. Print progress (default \code{TRUE}).}
 

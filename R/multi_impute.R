@@ -180,7 +180,8 @@
 #'   \code{predict_method = "per_column"} within a joint fit does not enable
 #'   covariate regression. The posterior sampler is a separate model route;
 #'   see its eligibility requirements below. Default `NULL`.
-#' @param epochs integer. Maximum GNN training epochs (default `2000`).
+#' @param epochs integer. Maximum GNN training epochs, passed to [impute()].
+#'   The default `NULL` uses 500, or 2000 with `network = "legacy"`.
 #' @param verbose logical. Print progress (default `TRUE`).
 #' @param seed optional integer. When supplied, makes fitting and imputation
 #'   draws reproducible; the default `NULL` uses the current RNG stream.
@@ -637,7 +638,7 @@ multi_impute <- function(traits, tree, m = 100L,
                          log_transform = TRUE,
                          missing_frac = 0.25,
                          covariates = NULL,
-                         epochs = 2000L, verbose = TRUE, seed = NULL,
+                         epochs = NULL, verbose = TRUE, seed = NULL,
                          gnn = FALSE,
                          lambda_mode = c("estimate", "fixed_1", "cv", "bayes"),
                          posterior_control = list(),
@@ -706,7 +707,7 @@ multi_impute <- function(traits, tree, m = 100L,
       missing_frac  = missing_frac,
       n_imputations = m,
       covariates    = covariates,
-      epochs        = as.integer(epochs),
+      epochs        = epochs,
       verbose       = verbose,
       seed          = if (is.null(seed)) NULL else as.integer(seed),
       gnn           = gnn,
@@ -742,7 +743,7 @@ multi_impute <- function(traits, tree, m = 100L,
       missing_frac  = missing_frac,
       n_imputations = 1L,
       covariates    = covariates,
-      epochs        = as.integer(epochs),
+      epochs        = epochs,
       verbose       = verbose,
       seed          = if (is.null(seed)) NULL else as.integer(seed),
       gnn           = gnn,

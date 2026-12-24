@@ -27,7 +27,7 @@ fit_pigauto(
   dropout = 0.1,
   lr = 0.003,
   weight_decay = 1e-04,
-  epochs = 3000L,
+  epochs = NULL,
   corruption_rate = 0.55,
   corruption_start = 0.2,
   corruption_ramp = 500L,
@@ -59,7 +59,11 @@ fit_pigauto(
   seed = NULL,
   calibrate_probabilities = FALSE,
   interval_method = c("conformal", "se"),
-  network = c("columns", "legacy")
+  network = c("columns", "legacy"),
+  multi_obs_aggregation = c("hard", "soft"),
+  em_iterations = 0L,
+  em_tol = 0.001,
+  em_offdiag = FALSE
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -181,7 +185,8 @@ within-row self-attention block. Default \code{32}. Ignored when
 
 \item{weight_decay}{numeric. AdamW weight decay (default \code{1e-4}).}
 
-\item{epochs}{integer. Maximum training epochs (default \code{3000}).}
+\item{epochs}{integer. Maximum training epochs. The default \code{NULL}
+uses 500, or 3000 with \code{network = "legacy"}.}
 
 \item{corruption_rate}{numeric. Final corruption fraction if
 \code{corruption_ramp > 0}; otherwise the fixed corruption rate per
@@ -436,6 +441,10 @@ all measured values. \code{refine_steps}, \code{patience},
 \code{use_trait_attention} and \code{edge_dropout} have no effect on it.
 \code{"legacy"} is the network of version 0.13.0 and earlier, whose
 training inputs contain the target value through the baseline mean.}
+
+\item{multi_obs_aggregation, em_iterations, em_tol, em_offdiag}{Settings of the
+baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
+here, so give the values that a supplied \code{baseline} was fitted with.}
 
 \item{x}{A fitted pigauto model.}
 
