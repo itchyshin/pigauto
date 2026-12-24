@@ -1,0 +1,173 @@
+# Issue 379, point 5: gaps in one trait that depend on another trait.
+# Opt-in route with a tree part and a non-tree part per trait
+# (R/joint_pmm.R), and a margin in the automatic route choice.
+
+sim379 <- function(n, lam, rho, seed, mar = TRUE) {
+  set.seed(seed)
+  tree <- ape::rphylo(n, 1, 0)
+  C0 <- stats::cov2cor(ape::vcv(tree))
+  half <- function(l) { R <- l * C0; diag(R) <- 1; t(chol(R)) }
+  z <- matrix(stats::rnorm(2 * n), n)
+  y1 <- drop(half(lam[1]) %*% z[, 1])
+  y2 <- drop(half(lam[2]) %*% (rho * z[, 1] + sqrt(1 - rho^2) * z[, 2]))
+  miss <- if (mar) stats::runif(n) < stats::plogis(-0.4 + 2 * y1) else stats::runif(n) < 0.3
+  d <- data.frame(y1 = y1, y2 = y2, row.names = tree$tip.label)
+  d$y2[miss] <- NA
+  list(d = d, tree = tree, miss = miss, truth = y2, R = C0)
+}
+local_shift_opts <- function(..., .env = parent.frame()) {
+  withr::local_options(list(pigauto.mar_shift = NULL, pigauto.joint_model = NULL,
+                            pigauto.route_margin_se = NULL,
+                            pigauto.route_curve_guard = NULL), .local_envir = .env)
+  withr::local_options(list(...), .local_envir = .env)
+}
+
+test_that("the per-trait-signal route is the exact conditional of its own model", {
+  s <- sim379(120, c(0.1, 1), 0.7, 1)
+  L <- as.matrix(s$d)
+  f <- .joint_pmm(L, s$R, stats::cov(L, use = "pairwise"), c(0.5, 0.5))
+  expect_true(f$converged)
+  n <- nrow(L)
+  V <- kronecker(f$Sigma_phy, s$R) + kronecker(f$Sigma_res, diag(n))
+  o <- which(!is.na(L)); m <- which(is.na(L))
+  mu <- rep(f$mean, each = n)
+  brute <- mu[m] + drop(V[m, o] %*% solve(V[o, o], L[o] - mu[o]))
+  expect_equal(f$mu[m], brute, tolerance = 1e-8, ignore_attr = TRUE)
+  v_known <- diag(V[m, m] - V[m, o] %*% solve(V[o, o], V[o, m]))
+  expect_true(all(f$var[m] >= v_known - 1e-10))   # plus the variance of the means
+  expect_equal(f$mu[o], L[o], ignore_attr = TRUE)
+  expect_true(all(f$var[o] == 0))
+  # Traits with very different tree signal get different lambdas.
+  expect_lt(f$lambda[["y1"]], 0.4)
+  expect_gt(f$lambda[["y2"]], 0.6)
+})
+
+test_that("proportional tree and non-tree parts give the present exact route", {
+  s <- sim379(100, c(0.5, 0.5), 0.6, 7)
+  L <- as.matrix(s$d); m <- which(is.na(L)); lam <- 0.4
+  S <- .mvn_ensure_pd(stats::cov(L, use = "pairwise"))
+  g <- .joint_pmm(L, s$R, S, c(lam, lam), max_iter = 0L)
+  expect_equal(g$Sigma_phy, lam * S, ignore_attr = TRUE)
+  expect_equal(g$Sigma_res, (1 - lam) * S, ignore_attr = TRUE)
+  h <- build_henderson_S_inv(transform_tree_pagel(s$tree, lam))
+  ec <- exact_conditional_mvn(sweep(L, 2, g$mean), S, h, cor_scale = TRUE)
+  expect_equal(g$mu[m], (sweep(ec$mu, 2, g$mean, `+`))[m], tolerance = 1e-6)
+  expect_true(all(g$var[m] >= ec$var[m] - 1e-8))   # plus the variance of the means
+  expect_equal(g$var[m], ec$var[m], tolerance = 0.1)
+})
+
+test_that("the two-part route agrees with the package's sparse two-part code", {
+  s <- sim379(90, c(0.1, 1), 0.7, 8)
+  L <- as.matrix(s$d); m <- which(is.na(L))
+  f <- .joint_pmm(L, s$R, stats::cov(L, use = "pairwise"), c(0.5, 0.5))
+  prob <- .mip_problem(L, s$tree)
+  expect_equal(.mip_cond_mean(prob, f$Sigma_phy, f$Sigma_res, mu = f$mean), f$mu[m],
+               tolerance = 1e-6)
+})
+
+test_that("the per-trait-signal route declines what it cannot do", {
+  s <- sim379(60, c(0.5, 0.5), 0.5, 2)
+  L <- as.matrix(s$d)
+  expect_null(.joint_pmm(L, s$R, diag(2), c(0.5, 0.5), max_obs = 10L))
+  L2 <- L; L2[-(1:2), "y1"] <- NA
+  expect_null(.joint_pmm(L2, s$R, diag(2), c(0.5, 0.5)))
+  L3 <- L; L3[is.na(L3)] <- 0
+  expect_null(.joint_pmm(L3, s$R, diag(2), c(0.5, 0.5)))          # nothing hidden
+  expect_null(.joint_pmm(L[, 1, drop = FALSE], s$R, diag(1), 0.5))  # K = 1
+})
+
+test_that("the margin keeps the joint route unless per-column is clearly better", {
+  s <- sim379(80, c(0.5, 0.5), 0.5, 3, mar = FALSE)
+  data <- preprocess_traits(s$d, s$tree, log_transform = FALSE)
+  X <- data$X_scaled
+  rows <- which(!is.na(X[, "y2"]))[1:20]
+  splits <- list(val_idx = (2L - 1L) * nrow(X) + rows, test_idx = integer(0))
+  noise <- rep(c(-1, 1), 10)
+  mu_ex <- X; mu_ex[rows, "y2"] <- X[rows, "y2"] + 0.50 + 0.3 * noise
+  mu_pc <- X; mu_pc[rows, "y2"] <- X[rows, "y2"] + 0.48 - 0.3 * noise
+  lam <- stats::setNames(c(0.5, 0.5), colnames(X))
+  fe <- list(mu = mu_ex, lambda_per_trait = lam)
+  fp <- list(mu = mu_pc, lambda_per_trait = lam)
+  expect_identical(
+    unname(.pigauto_choose_predict_route(data, splits, fe, fp)[["y2"]]), "per_column")
+  r2 <- .pigauto_choose_predict_route(data, splits, fe, fp, margin_se = 2)
+  expect_identical(r2[["y2"]], "exact")
+  # A clear win for the per-column route is still taken.
+  fp$mu[rows, "y2"] <- X[rows, "y2"] + 0.01 * noise
+  r3 <- .pigauto_choose_predict_route(data, splits, fe, fp, margin_se = 2)
+  expect_identical(r3[["y2"]], "per_column")
+})
+
+test_that("a curved relation is flagged and a straight one is not", {
+  set.seed(4)
+  tree <- ape::rphylo(150, 1, 0)
+  R <- stats::cov2cor(ape::vcv(tree))
+  y1 <- stats::rnorm(150)
+  X <- cbind(y1 = y1, lin = 0.7 * y1 + stats::rnorm(150, sd = 0.7),
+             cur = 0.7 * (y1^2 - 1) / sqrt(2) + stats::rnorm(150, sd = 0.7))
+  expect_false(.pigauto_curve_flag(X, 2L, 1L, R, 0))
+  expect_true(.pigauto_curve_flag(X, 3L, 1L, R, 0))
+  expect_false(.pigauto_curve_flag(X[1:8, ], 3L, 1L, R[1:8, 1:8], 0))  # too few rows
+})
+
+test_that("everything is off by default and on only when asked", {
+  s <- sim379(100, c(0.1, 1), 0.7, 5)
+  run <- function(pm = "auto") {
+    r <- suppressWarnings(impute(s$d, s$tree, log_transform = FALSE, seed = 1,
+                                 verbose = FALSE, gnn = FALSE, predict_method = pm))
+    list(y = r$completed$y2, se = r$prediction$se[, "y2"])
+  }
+  local_shift_opts()
+  base <- run(); base_exact <- run("exact")
+  local_shift_opts(pigauto.mar_shift = FALSE, pigauto.joint_model = "shared",
+                   pigauto.route_margin_se = 0, pigauto.route_curve_guard = FALSE)
+  expect_identical(run(), base)
+  expect_identical(run("exact"), base_exact)
+  local_shift_opts(pigauto.joint_model = "two_part")
+  on <- run("exact")
+  expect_false(isTRUE(all.equal(on$y, base_exact$y)))
+  expect_true(all(is.finite(on$y)) && all(is.finite(on$se)))
+  # lambda = "fixed_1" has no non-tree part: unchanged.
+  fixed <- function() suppressWarnings(impute(
+    s$d, s$tree, log_transform = FALSE, seed = 1, verbose = FALSE, gnn = FALSE,
+    lambda_mode = "fixed_1"))$completed$y2
+  on_fixed <- fixed()
+  local_shift_opts()
+  expect_identical(on_fixed, fixed())
+})
+
+test_that("traits with different tree signal: less shift than the shared-lambda route", {
+  # y1 has little tree signal, y2 a lot; gaps in y2 depend on y1.
+  err <- vapply(1:6, function(i) {
+    s <- sim379(150, c(0.1, 1), 0.7, 100 + i)
+    one <- function(...) {
+      local_shift_opts(...)
+      r <- suppressWarnings(impute(s$d, s$tree, log_transform = FALSE, seed = 1,
+                                   verbose = FALSE, gnn = FALSE, predict_method = "exact"))
+      sqrt(mean((r$completed$y2[s$miss] - s$truth[s$miss])^2))
+    }
+    c(shared = one(), two = one(pigauto.joint_model = "two_part"))
+  }, numeric(2))
+  expect_lt(mean(err["two", ]), 0.95 * mean(err["shared", ]))
+})
+
+test_that("binary and ordinal traits still work with the options on (they keep the shared model)", {
+  set.seed(6)
+  tree <- ape::rphylo(80, 1, 0)
+  R <- 0.6 * stats::cov2cor(ape::vcv(tree)); diag(R) <- 1
+  S <- matrix(0.5, 4, 4); diag(S) <- 1
+  Y <- t(chol(R)) %*% matrix(stats::rnorm(320), 80) %*% chol(S)
+  d <- data.frame(y1 = Y[, 1], y2 = Y[, 2],
+                  b = factor(ifelse(Y[, 3] > 0, "b", "a")),
+                  o = factor(cut(Y[, 4], c(-Inf, -0.5, 0.5, Inf), labels = c("l", "m", "h")),
+                             ordered = TRUE),
+                  row.names = tree$tip.label)
+  d$y2[stats::runif(80) < stats::plogis(-0.4 + 2 * d$y1)] <- NA
+  d$b[sample(80, 10)] <- NA; d$o[sample(80, 10)] <- NA
+  local_shift_opts(pigauto.mar_shift = TRUE)
+  r <- suppressWarnings(impute(d, tree, log_transform = FALSE, seed = 1,
+                               verbose = FALSE, gnn = FALSE))
+  expect_false(anyNA(r$completed))
+  expect_true(all(is.finite(r$prediction$se[, "y2"])))
+  expect_setequal(levels(r$completed$b), c("a", "b"))
+})

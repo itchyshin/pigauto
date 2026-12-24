@@ -16,7 +16,7 @@
 # Sigma_res = (1 - lambda) Sigma; the per-column route is the special case of
 # two diagonal matrices. Both current routes are therefore nested in it.
 #
-# Fit: ECM on the observed cells. With o the observed cells (row r_o, trait
+# Fit: EM for REML (`reml = TRUE`, the default; ML otherwise) on the observed cells. With o the observed cells (row r_o, trait
 # c_o), V = Sigma_phy[c,c] * R[r,r] + Sigma_res[c,c] * 1(r = r'),
 # alpha = V^{-1}(y - mu):
 #   E(A) = R[, r] (alpha * Sigma_phy[c, ]),   R^{-1} E(A) = rowsum of the same
@@ -24,8 +24,11 @@
 #                    - Sigma_phy[, c] (V^{-1} * R[r,r]) Sigma_phy[c, ]
 # and the same for E with 1(r = r') in place of R. No inverse of R is needed.
 # The means are the GLS means at the current covariance. Each covariance
-# update is pulled towards its own starting diagonal with weight `nu` species,
-# as `.joint_sigma_em()` does.
+# update is pulled towards its own starting value with weight `nu` species.
+# The start is the shared-lambda estimate split by the per-trait lambdas, so
+# with little data the fit stays near the simpler model it contains. (Pulling
+# towards a diagonal instead would shrink the slope on the other traits, which
+# is a shift in the direction this route is meant to remove.)
 #
 # Cost: one dense Cholesky of the observed cells per iteration, O(N_obs^3).
 # Returns NULL (the caller keeps the shared-lambda route) above `max_obs`
@@ -40,7 +43,8 @@
 #   with `mu`/`var` n x K (observed cells returned as given, variance 0).
 #' @noRd
 .joint_pmm <- function(L, R, Sigma, lambda, eps = 1e-8, max_iter = 200L,
-                       tol = 1e-4, max_obs = 2000L, nu = ncol(L) + 2) {
+                       tol = 1e-4, max_obs = 2000L, nu = ncol(L) + 2,
+                       reml = TRUE) {
   n <- nrow(L); K <- ncol(L)
   obs <- which(!is.na(L)); N <- length(obs)
   if (K < 2L || N > max_obs || N == n * K) return(NULL)
@@ -56,7 +60,7 @@
   Sigma <- .mvn_ensure_pd((Sigma + t(Sigma)) / 2, eps = eps)
   Sp <- Sigma * tcrossprod(sqrt(lam))
   Sr <- Sigma * tcrossprod(sqrt(1 - lam))
-  prior_p <- diag(diag(Sp), K); prior_r <- diag(diag(Sr), K)
+  prior_p <- Sp; prior_r <- Sr
 
   solve_at <- function(Sp, Sr) {
     V <- Sp[cc, cc] * Rrr + Sr[cc, cc] * same
@@ -64,8 +68,11 @@
     XVX <- crossprod(X, Vinv %*% X)
     V_mu <- solve((XVX + t(XVX)) / 2)
     mu <- as.numeric(V_mu %*% crossprod(X, Vinv %*% y))
-    list(Vinv = Vinv, mu = mu, V_mu = V_mu,
-         alpha = as.numeric(Vinv %*% (y - mu[cc])))
+    # REML: the traces use P = V^{-1} - V^{-1} X (X'V^{-1}X)^{-1} X'V^{-1}
+    # (the means are profiled out), and alpha = V^{-1}(y - X mu) = P y.
+    VX <- Vinv %*% X
+    list(Vinv = Vinv, P = if (reml) Vinv - VX %*% V_mu %*% t(VX) else Vinv,
+         mu = mu, V_mu = V_mu, alpha = as.numeric(Vinv %*% (y - mu[cc])))
   }
   row_sum <- function(M) {
     out <- matrix(0, n, K)
@@ -79,15 +86,16 @@
     aP <- s$alpha * P
     A_hat <- R[, r, drop = FALSE] %*% aP
     Sp_new <- (crossprod(A_hat, row_sum(aP)) + n * Sp -
-                 crossprod(P, (s$Vinv * Rrr) %*% P) + nu * prior_p) / (n + nu)
+                 crossprod(P, (s$P * Rrr) %*% P) + nu * prior_p) / (n + nu)
     E_hat <- row_sum(s$alpha * Q)
     Sr_new <- (crossprod(E_hat) + n * Sr -
-                 crossprod(Q, (s$Vinv * same) %*% Q) + nu * prior_r) / (n + nu)
+                 crossprod(Q, (s$P * same) %*% Q) + nu * prior_r) / (n + nu)
     list(Sp = .mvn_ensure_pd((Sp_new + t(Sp_new)) / 2, eps = eps),
          Sr = .mvn_ensure_pd((Sr_new + t(Sr_new)) / 2, eps = eps))
   }
 
   converged <- FALSE
+  it <- 0L   # max_iter = 0: conditional mean and variance at the start values
   for (it in seq_len(max_iter)) {
     new <- tryCatch(step(Sp, Sr), error = function(e) NULL)
     if (is.null(new) || !all(is.finite(new$Sp)) || !all(is.finite(new$Sr))) {
@@ -125,7 +133,9 @@
 
 # Options for the issue-379 shift work. All are off unless
 # `options(pigauto.mar_shift = TRUE)`, or the single option is set.
-#   pigauto.pmm              use `.joint_pmm()` for the exact route
+#   pigauto.joint_model      covariance model of the exact route:
+#                            "shared" (one lambda; the default for now),
+#                            "two_part" (`.joint_pmm()`; what mar_shift uses)
 #   pigauto.route_margin_se  "auto" takes the per-column route only when its
 #                            validation loss is lower by this many paired SE
 #   pigauto.route_curve_guard  drop that margin for a trait whose relation to
@@ -134,7 +144,10 @@
 .pigauto_shift_opt <- function(name) {
   on <- isTRUE(getOption("pigauto.mar_shift", FALSE))
   switch(name,
-    pmm = isTRUE(getOption("pigauto.pmm", on)),
+    model = {
+      m <- getOption("pigauto.joint_model", if (on) "two_part" else "shared")
+      if (identical(m, "two_part")) m else "shared"
+    },
     margin = {
       m <- getOption("pigauto.route_margin_se", if (on) 2 else 0)
       if (is.numeric(m) && length(m) == 1L && is.finite(m) && m > 0) m else 0
