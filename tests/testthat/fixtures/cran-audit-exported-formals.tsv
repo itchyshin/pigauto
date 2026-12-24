@@ -79,7 +79,7 @@ fit_pigauto	ffn_mult	4L
 fit_pigauto	use_trait_attention	FALSE
 fit_pigauto	n_trait_heads	2L
 fit_pigauto	trait_embed_dim	32L
-fit_pigauto	dropout	0.1
+fit_pigauto	dropout	NULL
 fit_pigauto	lr	0.003
 fit_pigauto	weight_decay	1e-04
 fit_pigauto	epochs	NULL

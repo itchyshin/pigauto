@@ -410,7 +410,7 @@ test_that("unsupported compositional mean corner falls back safely", {
   expect_equal(unname(cal$r_cal_mean), c(0, 0))
 })
 
-test_that("unsplit CPU training retains its legacy graph and uncalibrated state", {
+test_that("unsplit CPU training keeps its graph and has no intervals", {
   skip_if_no_libtorch()
   testthat::local_mocked_bindings(cuda_is_available = function() FALSE,
     backends_mps_is_available = function() FALSE, .package = "torch")
@@ -431,7 +431,8 @@ test_that("unsplit CPU training retains its legacy graph and uncalibrated state"
   expect_gt(nrow(fit$history), 0L)
   expect_true(all(is.finite(fit$history$loss_rec)))
   expect_true(all(is.na(fit$history$val_loss)))
-  expect_null(fit$r_cal_gnn)
+  # The networks were scored out of fold, so the gate needs no split.
+  expect_length(fit$r_cal_gnn, 1L)
   expect_null(fit$conformal_scores)
   expect_null(fit$graph$D_sq)
   expect_true(any(grepl("Using device: cpu", messages, fixed = TRUE)))

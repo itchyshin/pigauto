@@ -466,11 +466,10 @@ ColumnGraphNet_module <- local({
   "ColumnGraphNet",
   initialize = function(input_dim, hidden_dim, n_user_cov = 0L,
                         n_gnn_layers = 0L, n_heads = 4L, ffn_mult = 4L,
-                        dropout = 0.10, gate_cap = 0.8) {
+                        dropout = 0.10) {
     self$p <- as.integer(input_dim)
     self$n_user_cov <- as.integer(n_user_cov)
     self$n_gnn_layers <- as.integer(n_gnn_layers)
-    self$gate_cap <- gate_cap
     self$enc1 <- torch::nn_linear(2L * self$p + self$n_user_cov, hidden_dim)
     self$enc2 <- torch::nn_linear(hidden_dim, hidden_dim)
     self$column_out <- torch::nn_linear(hidden_dim, self$p)
@@ -490,13 +489,10 @@ ColumnGraphNet_module <- local({
       torch::nn_init_zeros_(self$graph_out$bias)
     }
     self$drop <- torch::nn_dropout(dropout)
-    self$res_raw <- torch::nn_parameter(
-      torch::torch_full(self$p, -1.0, dtype = torch::torch_float())
-    )
   },
 
   forward = function(x, coords, covs, adj, obs_to_species = NULL,
-                     baseline_mu = NULL, D_sq = NULL, visible = NULL) {
+                     D_sq = NULL, visible = NULL) {
     # covs = [baseline mean (p) | corruption indicator (1) | user covariates].
     # coords and the indicator are not used.
     # No mask given: nothing is known to be measured, so nothing is read.
@@ -527,9 +523,7 @@ ColumnGraphNet_module <- local({
       delta <- delta + graph_part
     }
 
-    rs <- torch::torch_sigmoid(self$res_raw)$unsqueeze(1L) * self$gate_cap
-    if (!is.null(baseline_mu)) return((1 - rs) * baseline_mu + rs * delta)
-    list(delta = delta, rs = rs, fixed_effects = NULL)
+    delta
   }
     )
     module
@@ -564,3 +558,49 @@ scatter_mean <- function(src, index, n_groups) {
 
   out / counts
 }
+
+# ---------------------------------------------------------------------------
+# ColumnNetEnsemble: mean of several ColumnGraphNets
+# ---------------------------------------------------------------------------
+#
+# One network overfits; the mean of the networks trained on the five folds errs
+# less and depends less on the seed. In training mode (stochastic draws) one
+# network, picked at random, answers for each call, so draws also carry the
+# difference between networks. `res_raw` holds the calibrated gate.
+ColumnNetEnsemble_module <- local({
+  module <- NULL
+  function() {
+    if (is.null(module)) module <<- torch::nn_module(
+      "ColumnNetEnsemble",
+      initialize = function(n_nets, input_dim, gate_cap = 0.8, ...) {
+        self$gate_cap <- gate_cap
+        self$nets <- torch::nn_module_list(lapply(seq_len(n_nets), function(i) {
+          ColumnGraphNet(input_dim = input_dim, ...)
+        }))
+        self$res_raw <- torch::nn_buffer(
+          torch::torch_full(as.integer(input_dim), -1.0,
+                            dtype = torch::torch_float()))
+      },
+      forward = function(x, coords, covs, adj, obs_to_species = NULL,
+                         D_sq = NULL, visible = NULL) {
+        n_nets <- length(self$nets)
+        use <- if (self$training) {
+          as.integer(torch::torch_randint(1L, n_nets + 1L, 1L)$item())
+        } else {
+          seq_len(n_nets)
+        }
+        delta <- 0
+        for (i in use) {
+          delta <- delta + self$nets[[i]](x, coords, covs, adj, obs_to_species,
+                                          D_sq = D_sq, visible = visible)
+        }
+        list(delta = delta / length(use),
+             rs = torch::torch_sigmoid(self$res_raw)$unsqueeze(1L) * self$gate_cap,
+             fixed_effects = NULL)
+      }
+    )
+    module
+  }
+})
+
+ColumnNetEnsemble <- function(...) ColumnNetEnsemble_module()(...)

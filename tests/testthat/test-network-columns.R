@@ -54,7 +54,11 @@ test_that("training baselines are out of fold", {
   expect_equal(base$mu[train], pd$X_scaled[train], ignore_attr = TRUE)
   mu <- .crossfit_baseline_mu(pd, d$tree, base, spl, seed = 1L)
   expect_gt(min(abs(mu[train] - pd$X_scaled[train])), 0)
-  expect_equal(mu[held], base$mu[held], ignore_attr = TRUE)
+  # Validation cells too; test cells take no part.
+  expect_gt(min(abs(mu[spl$val_idx] - pd$X_scaled[spl$val_idx])), 0)
+  expect_false(anyNA(attr(mu, "fold")[c(train, spl$val_idx)]))
+  expect_true(all(is.na(attr(mu, "fold")[spl$test_idx])))
+  expect_equal(mu[spl$test_idx], base$mu[spl$test_idx], ignore_attr = TRUE)
   # A cell's own value never reaches its own out-of-fold mean.
   one <- train[1L]
   pd2 <- pd
@@ -94,21 +98,22 @@ test_that("out-of-fold network predictions never see the cell they predict", {
   trait_map <- lapply(1:2, function(j) {
     list(name = letters[j], type = "continuous", latent_cols = j)
   })
-  oof <- function(X) {
+  val <- matrix(FALSE, 40, 2)
+  val[c(10, 55)] <- TRUE
+  oof <- function(X, target = X) {
     set.seed(1)
     torch::torch_manual_seed(1)
     tt <- function(x) torch::torch_tensor(x, dtype = torch::torch_float())
-    .crossfit_column_net(
+    .fit_column_nets(
       function() ColumnGraphNet(input_dim = 2L, hidden_dim = 8L,
                                 n_user_cov = 0L, n_gnn_layers = 0L,
-                                n_heads = 1L, ffn_mult = 1L, dropout = 0,
-                                gate_cap = 0.8),
-      t_X = tt(X), t_loss = tt(X),
-      t_mu = tt(matrix(0, 40, 2)), fold = fold, trait_map = trait_map,
+                                n_heads = 1L, ffn_mult = 1L, dropout = 0),
+      t_X = tt(X), t_loss = tt(target),
+      t_mu = tt(matrix(0, 40, 2)), fold = fold, val = val, trait_map = trait_map,
       t_coords = NULL, t_adj = NULL, t_obs_to_sp = NULL, t_D_sq = NULL,
       t_covariates = NULL, epochs = 15L, lr = 0.01, weight_decay = 0,
       warmup_epochs = 0L, corruption_rate = 0.5, lambda_shrink = 0,
-      clip_norm = 1, device = torch::torch_device("cpu"))
+      clip_norm = 1, eval_every = 100L, device = torch::torch_device("cpu"))$delta
   }
   before <- oof(X)
   expect_identical(is.na(before), is.na(fold))
@@ -116,6 +121,92 @@ test_that("out-of-fold network predictions never see the cell they predict", {
   after <- oof(X)
   expect_equal(after[7, 2], before[7, 2], tolerance = 1e-6)
   expect_gt(abs(after[7, 1] - before[7, 1]), 1e-4)
+  # Validation cells are hidden when predicted and never a training target.
+  X[10, 1] <- X[10, 1] + 5
+  expect_equal(oof(X)[10, 1], after[10, 1], tolerance = 1e-1)
+  target <- X
+  target[val] <- 99
+  expect_equal(oof(X, target), oof(X))
+})
+
+test_that("the cells of a row get different folds and half of the rows hide one trait", {
+  trait_map <- lapply(1:3, function(j) list(latent_cols = j))
+  measured <- matrix(TRUE, 200, 3)
+  measured[1:20, 2] <- FALSE
+  withr::local_seed(1)
+  fold <- .column_folds(measured, trait_map, 5L)
+  expect_identical(!is.na(fold), measured)
+  expect_true(all(apply(fold, 1, function(x) !anyDuplicated(stats::na.omit(x)))))
+  expect_true(all(table(fold) > 60))
+  hidden <- rowSums(.column_hide(20000L, 3L, trait_map, 0.55))
+  expect_equal(mean(hidden == 1), 0.5 + 0.5 * stats::dbinom(1, 3, 0.55),
+               tolerance = 0.03)
+  # One trait: the corruption rate alone decides.
+  expect_equal(mean(.column_hide(20000L, 1L, trait_map[1], 0.55)), 0.55,
+               tolerance = 0.03)
+})
+
+test_that("gaps are filled by the mean of the fold networks", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  fit <- suppressWarnings(curve_fit(curve_data(60L), epochs = 20L))
+  expect_equal(fit$model_config$n_nets, 5L)
+  one <- function(k) {
+    f <- fit
+    for (i in 1:5) {
+      own <- grep(sprintf("^nets\\.%d\\.", i - 1L), names(f$model_state), value = TRUE)
+      from <- sub("^nets\\.\\d+", sprintf("nets.%d", k - 1L), own)
+      f$model_state[own] <- fit$model_state[from]
+    }
+    only_network(f)
+  }
+  each <- vapply(1:5, one, numeric(60))
+  expect_gt(min(apply(each, 1, stats::sd)), 0)
+  expect_equal(unname(only_network(fit)), unname(rowMeans(each)), tolerance = 1e-5)
+})
+
+test_that("the gate opens only for a gain above its standard error", {
+  gate <- function(gain, bound_se, cluster = NULL) {
+    set.seed(1)
+    n <- 60L
+    truth <- matrix(stats::rnorm(n), n, 1)
+    mu <- truth + 1
+    delta <- truth + 1 - gain
+    calibrate_gates(
+      trait_map = list(list(name = "y", type = "continuous", latent_cols = 1L)),
+      mu_cal = mu, delta_cal = delta, X_truth_r = truth,
+      val_mask_mat = matrix(TRUE, n, 1), gate_grid = seq(0, 0.8, 0.1),
+      gate_cap = 0.8, gate_method = "cv_folds", seed = 1L,
+      bound_se = bound_se, cluster = cluster)$r_cal_gnn
+  }
+  steady <- rep(0.3, 60)
+  # All of the gain comes from one species.
+  lucky <- rep(0, 60)
+  lucky[1:12] <- 1
+  species <- c(rep(1L, 12), 2:49)
+  expect_gt(gate(steady, 1), 0)
+  expect_gt(gate(lucky, 1), 0)
+  expect_gt(gate(lucky, 0, species), 0)
+  expect_equal(gate(lucky, 1.5, species), 0)
+  expect_gt(gate(lucky, 1.5), 0)
+})
+
+test_that("traits with few validation cells also use training cells for intervals", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  used <- list()
+  real <- compute_conformal_scores
+  local_mocked_bindings(compute_conformal_scores = function(..., val_mask_mat) {
+    used[[length(used) + 1L]] <<- colSums(val_mask_mat)
+    real(..., val_mask_mat = val_mask_mat)
+  })
+  d <- curve_data(60L)
+  fit <- curve_fit(d, epochs = 2L)
+  measured <- !is.na(fit$X_scaled)
+  measured[fit$splits$test_idx] <- FALSE
+  expect_equal(used[[1L]], colSums(measured), ignore_attr = TRUE)
+  suppressWarnings(curve_fit(d, epochs = 2L, conformal_split_val = TRUE))
+  expect_lt(max(used[[2L]]), 20)
 })
 
 test_that("repeated rows get a graph layer, single rows do not", {

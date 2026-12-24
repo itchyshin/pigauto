@@ -24,7 +24,7 @@ fit_pigauto(
   use_trait_attention = FALSE,
   n_trait_heads = 2L,
   trait_embed_dim = 32L,
-  dropout = 0.1,
+  dropout = NULL,
   lr = 0.003,
   weight_decay = 1e-04,
   epochs = NULL,
@@ -179,7 +179,8 @@ self-attention block when \code{use_trait_attention = TRUE}. Default
 within-row self-attention block. Default \code{32}. Ignored when
 \code{use_trait_attention = FALSE}.}
 
-\item{dropout}{numeric. Dropout rate (default \code{0.10}).}
+\item{dropout}{numeric. Dropout rate. The default \code{NULL} uses 0.1, or
+0.3 for \code{network = "columns"} with several rows per species.}
 
 \item{lr}{numeric. AdamW learning rate (default \code{0.003}).}
 
@@ -198,7 +199,9 @@ curriculum schedule (default \code{0.20}).  Ignored if
 
 \item{corruption_ramp}{integer. Epochs over which corruption linearly
 ramps from \code{corruption_start} to \code{corruption_rate}
-(default \code{500}).  Set to \code{0} for fixed corruption.}
+(default \code{500}).  Set to \code{0} for fixed corruption.
+\code{network = "columns"} uses \code{corruption_rate} throughout, and in
+half of the rows hides one trait only.}
 
 \item{refine_steps}{integer. Iterative refinement steps at inference
 (default \code{8}). Gate calibration and conformal scoring use the
@@ -431,14 +434,18 @@ error} below.}
 \item{network}{character. Which network is trained when \code{gnn = TRUE}.
 \code{"columns"} (default) reads the measured columns of a row, traits and
 covariates alike, together with a flag that says which traits are measured.
-The value being predicted is always hidden. Its output is added to the
-baseline mean, and it is trained on baselines fitted without the target
-value (five extra baseline fits). The gate compares network and baseline on
-values that neither has seen, in the validation cells and, with five extra
-network fits, in the training cells. Final fills use the baseline refitted to
-all measured values. \code{refine_steps}, \code{patience},
-\code{use_attention}, \code{use_transformer_blocks},
-\code{use_trait_attention} and \code{edge_dropout} have no effect on it.
+The value being predicted is always hidden. The measured values are divided
+into five folds, and for each fold one baseline and one network are fitted
+without it. The output of a network is added to the baseline mean, and the
+mean of the five networks fills the gaps. The gate compares network and
+baseline on the values left out, and opens only when the gain exceeds one
+standard error. Prediction intervals use the validation cells, and for traits
+with fewer than 100 of these also the training cells left out in turn.
+Final fills use the baseline refitted to all measured values.
+\code{refine_steps}, \code{patience}, \code{use_attention},
+\code{use_transformer_blocks}, \code{use_trait_attention},
+\code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
+\code{lambda_gate} have no effect on it.
 \code{"legacy"} is the network of version 0.13.0 and earlier, whose
 training inputs contain the target value through the baseline mean.}
 

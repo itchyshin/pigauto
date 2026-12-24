@@ -100,7 +100,8 @@
 #' @param k_eigen integer or \code{"auto"}. Number of spectral node
 #'   features. The default \code{"auto"} scales with tree size; an integer
 #'   specifies the dimension directly.
-#' @param dropout numeric. Dropout rate (default \code{0.10}).
+#' @param dropout numeric. Dropout rate. The default \code{NULL} uses 0.1, or
+#'   0.3 for \code{network = "columns"} with several rows per species.
 #' @param lr numeric. AdamW learning rate (default \code{0.003}).
 #' @param weight_decay numeric. AdamW weight decay (default \code{1e-4}).
 #' @param epochs integer. Maximum training epochs. The default \code{NULL}
@@ -151,6 +152,8 @@
 #' @param corruption_ramp integer. Epochs over which corruption linearly
 #'   ramps from \code{corruption_start} to \code{corruption_rate}
 #'   (default \code{500}).  Set to \code{0} for fixed corruption.
+#'   \code{network = "columns"} uses \code{corruption_rate} throughout, and in
+#'   half of the rows hides one trait only.
 #' @param refine_steps integer. Iterative refinement steps at inference
 #'   (default \code{8}). Gate calibration and conformal scoring use the
 #'   same number of steps so the calibrated surface matches predict.
@@ -387,14 +390,18 @@
 #' @param network character. Which network is trained when \code{gnn = TRUE}.
 #'   \code{"columns"} (default) reads the measured columns of a row, traits and
 #'   covariates alike, together with a flag that says which traits are measured.
-#'   The value being predicted is always hidden. Its output is added to the
-#'   baseline mean, and it is trained on baselines fitted without the target
-#'   value (five extra baseline fits). The gate compares network and baseline on
-#'   values that neither has seen, in the validation cells and, with five extra
-#'   network fits, in the training cells. Final fills use the baseline refitted to
-#'   all measured values. \code{refine_steps}, \code{patience},
-#'   \code{use_attention}, \code{use_transformer_blocks},
-#'   \code{use_trait_attention} and \code{edge_dropout} have no effect on it.
+#'   The value being predicted is always hidden. The measured values are divided
+#'   into five folds, and for each fold one baseline and one network are fitted
+#'   without it. The output of a network is added to the baseline mean, and the
+#'   mean of the five networks fills the gaps. The gate compares network and
+#'   baseline on the values left out, and opens only when the gain exceeds one
+#'   standard error. Prediction intervals use the validation cells, and for traits
+#'   with fewer than 100 of these also the training cells left out in turn.
+#'   Final fills use the baseline refitted to all measured values.
+#'   \code{refine_steps}, \code{patience}, \code{use_attention},
+#'   \code{use_transformer_blocks}, \code{use_trait_attention},
+#'   \code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
+#'   \code{lambda_gate} have no effect on it.
 #'   \code{"legacy"} is the network of version 0.13.0 and earlier, whose
 #'   training inputs contain the target value through the baseline mean.
 #' @param multi_obs_aggregation,em_iterations,em_tol,em_offdiag Settings of the
@@ -451,7 +458,7 @@ fit_pigauto <- function(
     use_trait_attention = FALSE,
     n_trait_heads     = 2L,
     trait_embed_dim   = 32L,
-    dropout           = 0.10,
+    dropout           = NULL,
     lr                = 0.003,
     weight_decay      = 1e-4,
     epochs            = NULL,
@@ -504,7 +511,10 @@ fit_pigauto <- function(
   epochs              <- epochs %||% .default_epochs(network, legacy = 3000L)
   multi_obs_aggregation <- match.arg(multi_obs_aggregation)
   # "columns": with repeated rows a graph layer carries what the other rows of a
-  # species show; with one row per species it only overfitted.
+  # species show, and needs more dropout; with one row per species it only
+  # overfitted.
+  dropout             <- dropout %||%
+    (if (network == "columns" && isTRUE(data$multi_obs)) 0.3 else 0.1)
   n_gnn_layers        <- n_gnn_layers %||%
     (if (network == "legacy") 2L else as.integer(isTRUE(data$multi_obs)))
   lambda_mode         <- match.arg(lambda_mode)
@@ -1170,10 +1180,43 @@ fit_pigauto <- function(
     n_gnn_layers = as.integer(n_gnn_layers),
     n_heads      = as.integer(n_heads),
     ffn_mult     = as.integer(ffn_mult),
+    dropout      = dropout
+  )$to(device = device)
+  if (columns) {
+    val_cells <- matrix(FALSE, n, p)
+    val_cells[splits$val_idx] <- TRUE
+    # Every measured cell can be read except the test cells; `fold` and
+    # `val_cells` say which are hidden or left out of the loss.
+    X_read <- X_fill
+    X_read[splits$test_idx] <- MU[splits$test_idx]
+    column_fit <- .fit_column_nets(
+      new_column_net,
+      t_X = torch::torch_tensor(X_read, dtype = torch::torch_float(),
+                                device = device),
+      t_loss = t_X_loss, t_mu = t_MU_train,
+      fold = attr(MU_train, "fold"), val = val_cells,
+      trait_map = if (has_trait_map) trait_map else {
+        lapply(seq_len(p), function(j) list(type = "continuous", latent_cols = j))
+      },
+      t_coords = t_coords, t_adj = t_adj,
+      t_obs_to_sp = t_obs_to_sp, t_D_sq = t_D_sq, t_covariates = t_covariates,
+      epochs = epochs, lr = lr, weight_decay = weight_decay,
+      warmup_epochs = warmup_epochs, corruption_rate = corruption_rate,
+      lambda_shrink = lambda_shrink, clip_norm = clip_norm,
+      eval_every = eval_every, device = device, verbose = verbose
+    )
+  }
+  model <- if (columns) ColumnNetEnsemble(
+    n_nets       = length(column_fit$nets),
+    input_dim    = p,
+    hidden_dim   = as.integer(hidden_dim),
+    n_user_cov   = as.integer(n_user_cov),
+    n_gnn_layers = as.integer(n_gnn_layers),
+    n_heads      = as.integer(n_heads),
+    ffn_mult     = as.integer(ffn_mult),
     dropout      = dropout,
     gate_cap     = gate_cap
-  )$to(device = device)
-  model <- if (columns) new_column_net() else ResidualPhyloDAE(
+  ) else ResidualPhyloDAE(
     input_dim              = p,
     hidden_dim             = as.integer(hidden_dim),
     coord_dim              = as.integer(k_eigen),
@@ -1225,6 +1268,9 @@ fit_pigauto <- function(
     )
   })
 
+  if (columns) for (i in seq_along(column_fit$nets)) {
+    model$nets[[i]]$load_state_dict(column_fit$nets[[i]]$state_dict())
+  }
   model$to(device = device)
   opt <- torch::optim_adamw(model$parameters, lr = lr,
                              weight_decay = weight_decay)
@@ -1241,7 +1287,14 @@ fit_pigauto <- function(
     val_loss = double(0), lr = double(0)
   )
 
-  for (epoch in seq_len(epochs)) {
+  if (columns) {
+    history <- data.frame(column_fit$history[c("epoch", "loss_rec", "loss_shrink")],
+                          loss_gate = rep(NA_real_, nrow(column_fit$history)),
+                          val_loss = rep(NA_real_, nrow(column_fit$history)),
+                          lr = column_fit$history$lr)
+  }
+
+  for (epoch in if (columns) integer(0) else seq_len(epochs)) {
     model$train()
     opt$zero_grad()
 
@@ -1303,15 +1356,13 @@ fit_pigauto <- function(
       dtype = torch::torch_float()
     )
 
-    covs_t <- make_covs_tensor(t_MU_train, mask_ind, t_covariates)
+    covs_t <- make_covs_tensor(t_MU, mask_ind, t_covariates)
 
     # B1: visible context is t_X_eval (holdouts → BM), not t_X (holdout truth).
     # Corruption still replaces train-observed cells with the mask token;
     # loss targets remain t_X on those corrupted cells only.
-    # ColumnGraphNet hides those cells itself (`visible`) and has no token.
-    X_in  <- if (columns) t_X_eval else {
-      torch::torch_where(masked_bool, model$mask_token$expand(c(n, p)), t_X_eval)
-    }
+    X_in  <- torch::torch_where(masked_bool, model$mask_token$expand(c(n, p)),
+                                t_X_eval)
 
     out   <- model(X_in, t_coords, covs_t, t_adj_train, t_obs_to_sp,
                    D_sq = t_D_sq, visible = t_M_obs & !masked_bool)
@@ -1339,7 +1390,7 @@ fit_pigauto <- function(
     # columns benefit from the GNN, but with a small weight so it doesn't
     # dominate the direct supervision on delta.  Post-hoc calibration on
     # the validation set still has the final say over the gate.
-    pred_blend <- (1 - rs) * t_MU_train + rs * delta
+    pred_blend <- (1 - rs) * t_MU + rs * delta
     if (!is.null(fixed)) pred_blend <- pred_blend + fixed
     if (has_trait_map) {
       loss_blend <- compute_mixed_loss(pred_blend, t_X_loss, masked_bool, trait_map)
@@ -1352,7 +1403,7 @@ fit_pigauto <- function(
     # Shrinkage: keep delta from drifting to extreme values on cells with
     # very weak supervision.  Lighter than before because direct
     # supervision handles most of the regularisation.
-    deviation <- (delta - t_MU_train)[masked_bool]
+    deviation <- (delta - t_MU)[masked_bool]
     loss_shrink <- torch::torch_mean(deviation$pow(2))
 
     # Gate regularisation pushes rs toward zero by default, so the model
@@ -1420,11 +1471,7 @@ fit_pigauto <- function(
         message(msg)
       }
 
-      if (columns) {
-        # The last epoch is used: validation cells choose the gate and the
-        # intervals, so they do not also choose the network.
-        best_val <- val_loss_val
-      } else if (!is.na(val_loss_val)) {
+      if (!is.na(val_loss_val)) {
         if (val_loss_val + 1e-6 < best_val) {
           best_val      <- val_loss_val
           # Snapshot tensors: state_dict() references change on later optimizer steps.
@@ -1462,52 +1509,50 @@ fit_pigauto <- function(
   calibrated_gates <- NULL
   calibrated_gates_list <- NULL
   mean_baseline_per_col <- NULL
-  if (has_val && has_trait_map) {
+  if ((has_val || columns) && has_trait_map) {
     if (verbose) message("Calibrating gates on validation set...")
     gpu_mem_checkpoint("entering gate calibration")
     model$eval()
 
-    # B3: refine with the same refine_steps predict() will use. Pin
-    # training-observed cells; holdouts start at BM via t_X_eval.
-    # Blend uses learned rs here (gates not yet calibrated).
-    refined_cal <- pigauto_refine_forward(
-      model          = model,
-      X_init         = t_X_eval,
-      t_coords       = t_coords,
-      t_adj          = t_adj,
-      t_obs_to_sp    = t_obs_to_sp,
-      t_D_sq         = t_D_sq,
-      t_MU           = t_MU,
-      t_covariates   = t_covariates,
-      pin_mask       = t_M_obs,
-      refine_steps   = refine_steps,
-      device         = device,
-      blend          = "learned_rs"
-    )
-    delta_cal_gates <- refined_cal$delta_mat
-    fixed_cal_gates <- refined_cal$fixed_mat
-    mu_cal          <- as.matrix(t_MU$cpu())
-    delta_cal       <- delta_cal_gates
-    fixed_cal       <- fixed_cal_gates
-
-    # Out-of-fold predictions of baseline and network at the training cells
-    # join the validation cells for the gate. Intervals use validation cells.
     cal_cells <- matrix(FALSE, n, p)
     if (columns) {
-      if (verbose) message("Fitting out-of-fold networks for the gate...")
-      delta_oof <- .crossfit_column_net(
-        new_column_net, t_X = t_X_eval, t_loss = t_X_loss,
-        t_mu = t_MU_train, fold = attr(MU_train, "fold"),
-        trait_map = trait_map, t_coords = t_coords, t_adj = t_adj,
-        t_obs_to_sp = t_obs_to_sp, t_D_sq = t_D_sq,
-        t_covariates = t_covariates, epochs = epochs, lr = lr,
-        weight_decay = weight_decay, warmup_epochs = warmup_epochs,
-        corruption_rate = corruption_rate, lambda_shrink = lambda_shrink,
-        clip_norm = clip_norm, device = device
+      # Baseline and networks, each predicting as at a real gap. Training cells
+      # join the validation cells for the gate; intervals use validation cells.
+      mu_cal          <- MU_train
+      delta_cal       <- column_fit$delta
+      delta_cal_gates <- delta_cal
+      fixed_cal       <- NULL
+      fixed_cal_gates <- NULL
+      cal_cells       <- !is.na(delta_cal) & !val_cells
+      bad <- !is.na(attr(MU_train, "fold")) & !is.finite(delta_cal)
+      if (any(bad)) {
+        stop_nonfinite_output(
+          device,
+          "GNN training produced non-finite output; try a lower learning rate (`lr`).")
+      }
+    } else {
+      # B3: refine with the same refine_steps predict() will use. Pin
+      # training-observed cells; holdouts start at BM via t_X_eval.
+      # Blend uses learned rs here (gates not yet calibrated).
+      refined_cal <- pigauto_refine_forward(
+        model          = model,
+        X_init         = t_X_eval,
+        t_coords       = t_coords,
+        t_adj          = t_adj,
+        t_obs_to_sp    = t_obs_to_sp,
+        t_D_sq         = t_D_sq,
+        t_MU           = t_MU,
+        t_covariates   = t_covariates,
+        pin_mask       = t_M_obs,
+        refine_steps   = refine_steps,
+        device         = device,
+        blend          = "learned_rs"
       )
-      cal_cells <- !is.na(delta_oof)
-      mu_cal[cal_cells] <- MU_train[cal_cells]
-      delta_cal_gates[cal_cells] <- delta_oof[cal_cells]
+      delta_cal_gates <- refined_cal$delta_mat
+      fixed_cal_gates <- refined_cal$fixed_mat
+      mu_cal          <- as.matrix(t_MU$cpu())
+      delta_cal       <- delta_cal_gates
+      fixed_cal       <- fixed_cal_gates
     }
 
     X_truth_r    <- X_truth
@@ -1549,7 +1594,18 @@ fit_pigauto <- function(
                                          min_val_cells, seed, trait_map)
     val_mask_cal  <- split_res$val_mask_cal
     val_mask_conf <- split_res$val_mask_conf
-    conf_cells    <- val_mask_cal
+    if (columns && !isTRUE(conformal_split_val) &&
+        !identical(conformal_method, "mondrian")) {
+      # The 95% quantile of a few residuals is little more than their maximum.
+      # Traits with few validation cells also use the training cells: their
+      # errors are out of fold too, each from one network, so slightly wide.
+      few <- colSums(val_mask_conf & !is.na(X_truth_r)) < 100L
+      for (tm in trait_map) few[tm$latent_cols] <- any(few[tm$latent_cols])
+      val_mask_conf[, few] <- val_mask_conf[, few] | cal_cells[, few]
+      conf_cells <- val_mask_conf
+    } else {
+      conf_cells <- val_mask_cal
+    }
     val_mask_cal  <- val_mask_cal | cal_cells
 
     # Safety-floor: per-latent-column grand mean on training-observed cells
@@ -1566,6 +1622,9 @@ fit_pigauto <- function(
       X_truth_r             = X_truth_r,
       val_mask_mat          = val_mask_cal,
       conf_cells            = conf_cells,
+      # The gain over the baseline must exceed one standard error.
+      bound_se              = if (columns) 1 else 0,
+      cluster               = obs_to_sp,
       gate_grid             = seq(0, gate_cap, length.out = 9L),
       gate_cap              = gate_cap,
       gate_method           = gate_method,
@@ -1628,27 +1687,28 @@ fit_pigauto <- function(
     t_mean_cal <- torch::torch_tensor(
       mean_vec_cal, dtype = torch::torch_float(), device = device
     )$unsqueeze(1L)
-    refined_conf <- pigauto_refine_forward(
-      model            = model,
-      X_init           = t_X_eval,
-      t_coords         = t_coords,
-      t_adj            = t_adj,
-      t_obs_to_sp      = t_obs_to_sp,
-      t_D_sq           = t_D_sq,
-      t_MU             = t_MU,
-      t_covariates     = t_covariates,
-      pin_mask         = t_M_obs,
-      refine_steps     = refine_steps,
-      device           = device,
-      blend            = "calibrated",
-      t_w_bm           = t_w_bm_cal,
-      t_w_gnn          = t_w_gnn_cal,
-      t_w_mean         = t_w_mean_cal,
-      t_mean_baseline  = t_mean_cal
-    )
-    delta_cal <- refined_conf$delta_mat
-    if (columns) delta_cal[cal_cells] <- delta_oof[cal_cells]
-    fixed_cal <- refined_conf$fixed_mat
+    if (!columns) {
+      refined_conf <- pigauto_refine_forward(
+        model            = model,
+        X_init           = t_X_eval,
+        t_coords         = t_coords,
+        t_adj            = t_adj,
+        t_obs_to_sp      = t_obs_to_sp,
+        t_D_sq           = t_D_sq,
+        t_MU             = t_MU,
+        t_covariates     = t_covariates,
+        pin_mask         = t_M_obs,
+        refine_steps     = refine_steps,
+        device           = device,
+        blend            = "calibrated",
+        t_w_bm           = t_w_bm_cal,
+        t_w_gnn          = t_w_gnn_cal,
+        t_w_mean         = t_w_mean_cal,
+        t_mean_baseline  = t_mean_cal
+      )
+      delta_cal <- refined_conf$delta_mat
+      fixed_cal <- refined_conf$fixed_mat
+    }
 
     # ---- Post-refine delivered-surface floor (issue #157) -----------------
     # calibrate_gates() enforces its floor on the PRE-refine calibration
@@ -1703,6 +1763,25 @@ fit_pigauto <- function(
             if (w_new[1] == 1) lm_bm else lm_mn))
         }
       }
+    }
+  }
+
+  # The networks have no gate of their own; show the calibrated one.
+  if (columns && !is.null(calibrated_gates)) {
+    torch::with_no_grad({
+      model$res_raw$copy_(torch::torch_tensor(
+        stats::qlogis(pmin(calibrated_gates / gate_cap, 1)),
+        dtype = torch::torch_float(), device = device))
+    })
+    if (has_val) {
+      w <- function(x) matrix(x, n, p, byrow = TRUE)
+      blend <- w(calibrated_gates_list$r_cal_bm) * mu_cal +
+        w(calibrated_gates_list$r_cal_gnn) * delta_cal +
+        w(calibrated_gates_list$r_cal_mean * mean_vec_cal)
+      blend[!val_cells] <- 0
+      best_val <- composite_val_loss(
+        torch::torch_tensor(blend, dtype = torch::torch_float(), device = device),
+        t_truth_safe, t_val, trait_map)
     }
   }
 
@@ -1812,7 +1891,8 @@ fit_pigauto <- function(
     n_user_cov             = n_user_cov,
     seed                   = if (is.null(seed)) NULL else as.integer(seed),
     gnn                    = TRUE,
-    network                = network
+    network                = network,
+    n_nets                 = if (columns) length(column_fit$nets) else NULL
   )
 
   # Move model state to CPU before returning. Otherwise the returned

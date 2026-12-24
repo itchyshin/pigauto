@@ -440,7 +440,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     n_trait_heads          <- cfg$n_trait_heads   %||% 2L
     trait_embed_dim        <- cfg$trait_embed_dim %||% 32L
     dropout_cfg            <- cfg$dropout %||% 0.10
-    model <- if (identical(cfg$network, "columns")) ColumnGraphNet(
+    model <- if (identical(cfg$network, "columns")) ColumnNetEnsemble(
+      n_nets       = as.integer(cfg$n_nets),
       input_dim    = as.integer(cfg$input_dim),
       hidden_dim   = as.integer(cfg$hidden_dim),
       n_user_cov   = as.integer(n_user_cov),
@@ -865,7 +866,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
       torch::with_no_grad({
         mask_ind0 <- torch::torch_zeros(c(n, 1L), device = device)
-        steps <- if (inherits(model, "ColumnGraphNet")) 1L else cfg$refine_steps
+        steps <- if (inherits(model, "ColumnNetEnsemble")) 1L else cfg$refine_steps
         for (step in seq_len(steps)) {
           covs0 <- make_covs_tensor(t_MU, mask_ind0, t_covariates)
           out   <- model(X_iter, t_coords, covs0, t_adj, t_obs_to_sp,

@@ -4,10 +4,12 @@
   it was given the baseline mean, which for a measured value is that value, so it learned to copy
   its input. The new network, `fit_pigauto(network = "columns")`, is trained on baselines fitted
   without the value it predicts, reads traits and covariates in the same way, and always has the
-  predicted value hidden. The gate now also uses such hidden values, so a useless network opens it
-  less often by chance. Final fills start from the baseline refitted to all measured values.
-  `network = "legacy"` trains the earlier network. A fit takes longer, because five extra
-  networks are trained. `epochs = NULL`, the new default, uses 500 (#379).
+  predicted value hidden. Five networks are trained, each without one fifth of the measured values,
+  and their mean fills the gaps. The gate compares networks and baseline on the values left out and
+  opens only when the gain exceeds one standard error. Traits with fewer than 100 validation cells
+  now get their prediction intervals from all values left out in turn, not from a handful.
+  Final fills start from the baseline refitted to all measured values. `network = "legacy"` trains
+  the earlier network. `epochs = NULL`, the new default, uses 500 (#379).
 - `fit_pigauto()` gains `multi_obs_aggregation`, `em_iterations`, `em_tol` and `em_offdiag`, and
   `impute()` passes them on. With `gnn = TRUE` the baselines refitted inside `fit_pigauto()` ignored
   these settings.

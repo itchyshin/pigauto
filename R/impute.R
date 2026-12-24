@@ -290,8 +290,8 @@
 #'   not trigger that warning themselves. In a mixed fit, another selected joint
 #'   route can still trigger it. Covariate use does not imply improved
 #'   predictions. Without a
-#'   validation split (\code{missing_frac = 0}) the fit is pure baseline
-#'   and carries no conformal scores.
+#'   validation split (\code{missing_frac = 0}) the fit carries no conformal
+#'   scores, and the network can still contribute.
 #'   In the reported simulated and real-data comparison at the evaluated
 #'   baseline settings, GNN-on did not lower imputation error and took
 #'   20 to 90 times longer to fit (see the
