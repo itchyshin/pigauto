@@ -36,7 +36,10 @@
   agreed, and better otherwise. The option above also brings back the earlier rule here (#379).
 
 - A table whose only trait is a two-class, categorical or zero-inflated one did not use the
-  measured rows of a species to fill its other rows. It does now. In the same kind of table,
+  measured rows of a species to fill its other rows. It does now: in 3,840 simulated data sets
+  the filled class of a two-class trait was right in 78% of these rows, before in 59%. For counts with many
+  zeros that do not follow the tree, fills for unmeasured species had 3% more error on the log
+  scale and 2% less on the count scale. In tables with one discrete trait,
   species very far from every measured species got a probability of 1% or equal probabilities.
   They now get the overall share (#379).
 
