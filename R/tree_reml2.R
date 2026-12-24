@@ -261,11 +261,32 @@ NULL
   # then grows without limit towards a singular matrix; the trace stops
   # that and is next to nothing elsewhere. (A log determinant as well made
   # class probabilities too timid when a trait is predicted very well.)
-  ridge <- 0.01
+  ridge <- getOption("pigauto.ridge", 0.01)                             # (option for study)
+  # Too many traits for the species. 1 / (R^-1)[i, i] is the share of trait
+  # i that the other K - 1 traits do not explain. Maximum likelihood
+  # understates it, as a regression with K - 1 predictors does with its
+  # residual variance, and with 20 traits and 60 species the fit took chance
+  # for structure: it was 190 log-likelihood units above the truth and
+  # predicted worse than one trait at a time. dfc * sum(log (R^-1)[i, i])
+  # counters that by pulling the K - 1 regression coefficients of each
+  # trait towards zero. As James and Stein showed, such a pull only pays
+  # for more than two coefficients, by their number less two: K - 3 per
+  # trait, shared by the tree and the non-tree matrix, so (K - 3) / 4 for
+  # each and nothing with up to three traits (where it would only bias
+  # slopes computed from the fills). With many species it is next to nothing.
+  dfw <- getOption("pigauto.df_where", "parts")                      # (option for study)
+  dfc <- if (dfw == "total") 0 else max(K - 3, 0) / getOption("pigauto.df_pen_div", 4)
+  dft <- if (dfw == "parts") 0 else max(K - 3, 0) / getOption("pigauto.df_tot_div", 2)
+  df_total <- function(S, zm) {
+    if (dft == 0) return(list(v = 0, g = matrix(0, K, K)))
+    Si <- chol2inv(chol(S)); d2 <- zm$d^2; di <- diag(Si)
+    list(v = dft * sum(log(d2 * di)), g = dft * (diag(1 / d2, K) - Si %*% ((1 / di) * Si)))
+  }
   off_edge <- function(S, zm) {
-    Si <- chol2inv(chol(S)); d2 <- zm$d^2
-    list(v = ridge * sum(d2 * diag(Si)),
-         g = ridge * (diag(diag(Si), K) - Si %*% (d2 * Si)))
+    Si <- chol2inv(chol(S)); d2 <- zm$d^2; di <- diag(Si)
+    list(v = ridge * sum(d2 * di) + dfc * sum(log(d2 * di)),
+         g = ridge * (diag(di, K) - Si %*% (d2 * Si)) +
+           dfc * (diag(1 / d2, K) - Si %*% ((1 / di) * Si)))
   }
   inp <- in_prior[up]
   # Which way each trait points (+1 or -1); the centre m is for the
@@ -280,8 +301,9 @@ NULL
     a <- psi((way * zt$z)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L], hyper$t[["df"]])
     b <- psi((zp$z - zr$z)[inp], hyper$d[["tau"]], sd0[2L], hyper$d[["df"]])
     dzt <- dzd <- numeric(length(inp)); dzt[inp] <- way[inp] * a$d; dzd[inp] <- b$d
-    gt <- zgrad(zt, dzt); lp <- off_edge(Sp, zp); lr <- off_edge(Sr, zr)
-    list(v = a$v + b$v + lp$v + lr$v,
+    lt <- df_total(Sp + Sr, zt)
+    gt <- zgrad(zt, dzt) + lt$g; lp <- off_edge(Sp, zp); lr <- off_edge(Sr, zr)
+    list(v = a$v + b$v + lp$v + lr$v + lt$v,
          gp = gt + zgrad(zp, dzd) + lp$g, gr = gt + zgrad(zr, -dzd) + lr$g)
   }
   Xd <- NULL
@@ -469,15 +491,17 @@ NULL
     x <- pmin(pmax(hat, lo), hi)
     e <- evaluate(x)
     if (!is.finite(e$f)) return(FALSE)
-    # (the curvature of the data is taken once, at the first start)
-    if (is.null(H_data)) {
+    # (the curvature of the data: by differences of the scores, at the start and again later)
+    curv <- function() {
       H <- vapply(seq_len(p_all), function(j) {
         q <- x; q[j] <- q[j] + 1e-4; (evaluate(q)$g - e$g) / 1e-4
       }, numeric(p_all))
       H_data <<- (H + t(H)) / 2 - prior_curv(x)
     }
+    if (is.null(H_data)) curv()
     done <- FALSE
     for (it in seq_len(max_it)) {
+      if (it %in% c(8L, 20L, 40L)) curv()          # (far from the start by now: take it again)
       held <- (x <= lo + 1e-12 & e$g > 0) | (x >= hi - 1e-12 & e$g < 0)
       g <- e$g; g[held] <- 0
       B <- H_data + prior_curv(x)
@@ -595,7 +619,7 @@ NULL
     TRUE
   }
   raw <- function(par) {
-    fc <- factors(par); list(Sp = tcrossprod(fc$A), Sr = tcrossprod(fc$C), A = fc$A)
+    fc <- factors(par); list(Sp = tcrossprod(fc$A), Sr = tcrossprod(fc$C), A = fc$A, C = fc$C)
   }
   # ---- first stage by pairs (measured traits) ------------------------------
   # Every pair of traits is fitted alone (2 x 2 tree and non-tree
@@ -642,12 +666,27 @@ NULL
       if (sum(!is.na(vt)) < 3L) stop("pairs")
       v1 <- eigen(Rt, symmetric = TRUE)$vectors[, 1L]; v1 <- ifelse(v1 < 0, -1, 1)
       wy <- tcrossprod(v1)[up]
-      hy <- list(t = c(.z_prior_choose((wy * zt)[inp], vt[inp], prior_df, turn_price = (K - 1) * log(2))),
+      hy <- list(t = c(.z_prior_choose((wy * zt)[inp], vt[inp], prior_df, turn_price = if (isTRUE(getOption("pigauto.no_centre"))) Inf else (K - 1) * log(2))),
                  # Tree minus non-tree: the spread from a fit with heavy
                  # tails (the variances of these differences are rough, and
                  # a normal fit takes the rough ones for spread), the prior
                  # itself normal with that spread.
                  d = c(.z_prior_fit(zd[inp], vd[inp], 1, centre = 0), df = getOption("pigauto.diff_df", Inf)))
+      # The spread is not known exactly, least of all from a handful of
+      # pairs, and its most likely value is then too small as often as not
+      # (it can be zero when the true one is not), which pulls correlations
+      # together and biases slopes computed from them. In place of the most
+      # likely value: its mean over the marginal likelihood, with every
+      # spread from 0 to 1 equally likely beforehand (Gelman 2006, for
+      # the same problem with few groups). With many pairs the two agree.
+      tg <- exp(seq(log(0.02), 0, length.out = 30L))
+      mean_tau <- function(z, v, df, m) {
+        nl <- vapply(tg, function(t) .z_prior_nll(z, v, df, m, t), 0)
+        w <- exp(-(nl - min(nl))) * tg            # (equal steps of log tau: weight tau for a flat prior of tau)
+        sum(w * tg) / sum(w)
+      }
+      hy$t[["tau"]] <- mean_tau((wy * zt)[inp], vt[inp], hy$t[["df"]], hy$t[["m"]])
+      hy$d[["tau"]] <- mean_tau(zd[inp], vd[inp], 1, 0)
       # A spread estimated from p pairs is itself uncertain, and with few
       # pairs a small one is found by chance: three correlations that happen
       # to be alike would be pulled together, which biases slopes computed
@@ -662,6 +701,7 @@ NULL
       }
       fl <- c(t = floor_of(vt[inp], if (hy$t[["m"]] == 0) 2 else 3), d = floor_of(vd[inp], 2))
       hy$t[["tau"]] <- max(hy$t[["tau"]], fl[["t"]]); hy$d[["tau"]] <- max(hy$d[["tau"]], fl[["d"]])
+      if (!is.null(hf <- getOption("pigauto.hyper_fix"))) hy <- hf            # (for study)
       # Start: variances as the pairs give them on average; correlations
       # of the pairs, pulled towards the centre as a normal prior of the
       # estimated spread would on average.
@@ -675,6 +715,9 @@ NULL
       list(hyper = hy, way = wy, pull = pull, floor = fl,
            stat = list(zt = (wy * zt)[inp], vt = vt[inp], zd = zd[inp], vd = vd[inp]),
            start = c(to_par(mix(Rp, dp)), to_par(mix(Rr, dr))),
+           # the same correlations in both parts, each trait with its own
+           # tree signal: the model of one correlation matrix
+           common = c(to_par(mix(Rt, dp)), to_par(mix(Rt, dr))),
            flat = c(to_par(diag(dp^2, K)), to_par(diag(dr^2, K))))
     }, error = function(e) NULL)
     if (!is.null(ps)) {
@@ -686,9 +729,23 @@ NULL
       # (from "no correlations" first; the start from the pairs is tried
       # when it is a different one, that is when the prior leaves something
       # of the pair estimates)
-      for (st in list(ps$flat, ps$start)[if (which_start == "both") seq_len(if (ps$pull > 0.9) 1L else 2L) else if (which_start == "flat") 1 else 2]) {
+      # One search, from the best of three starts by the objective itself:
+      # no correlations; the pair estimates pulled as the prior would; one
+      # correlation matrix for both parts with each trait's own tree
+      # signal. The search only ever goes down, so the fit is never worse
+      # than "no correlations" by its own criterion.
+      starts <- list(flat = ps$flat, pairs = ps$start, common = ps$common, given = par0)
+      starts <- if (which_start == "both") starts[c("flat", "pairs", "common")] else starts[which_start]
+      if (length(starts) > 1L) {
+        hyper <- ps$hyper; last <- NULL
+        f0 <- vapply(starts, function(st) { v <- tryCatch(evaluate(st)$f, error = function(e) Inf); if (is.finite(v)) v else Inf }, 0)
+        if (isTRUE(getOption("pigauto.trace"))) message("  objective at the starts: ", paste(names(f0), format(f0, digits = 8), collapse = ", "))
+        starts <- starts[which.min(f0)]
+      }
+      for (st in starts) {
         hat <- st; ok <- TRUE
         hyper <- ps$hyper; last <- NULL
+        if (isTRUE(getOption("pigauto.trace"))) message("  objective at the start: ", format(evaluate(st)$f, digits = 9))
         settled <- tryCatch(newton_search(), error = function(e) FALSE)
         if (!settled) {
           hat <- st
@@ -770,6 +827,18 @@ NULL
       }
     }
   }
+  # The objective at other parameters, under the fitted prior or one of the
+  # mixture (for the draws, which correct their normal proposals with it).
+  hyper_fit <- hyper
+  dfc_fit <- dfc
+  nll_at <- function(par, hy = NULL, shrunk = TRUE) {
+    if (any(par < bound(-7, -50)) || any(par > bound(4, 50))) return(Inf)
+    hyper <<- if (is.null(hy)) hyper_fit else hy; last <<- NULL
+    if (!shrunk) dfc <<- 0
+    v <- tryCatch(evaluate(par)$f, error = function(e) Inf)
+    hyper <<- hyper_fit; last <<- NULL; dfc <<- dfc_fit
+    if (is.finite(v)) v else Inf
+  }
   # ---- the prior's centre and spread are estimates too ----------------------
   # They come from the pairs, a handful with few traits. Their marginal
   # likelihood is taken on a grid, and a fixed set of values is read off it
@@ -791,14 +860,21 @@ NULL
     wt <- function(e, tau, df) if (is.infinite(df)) rep(1 / tau^2, length(e)) else (df + 1) / (df * tau^2 + e^2)
     H0 <- H_last - crossprod(J * sqrt(c(wt(e0[h], hyper$t[["tau"]], hyper$t[["df"]]),
                                         wt(e0[-h], hyper$d[["tau"]], hyper$d[["df"]]))))
+    # (the curvature of the data alone can have directions that curve the
+    # wrong way where the data say little; they are set flat, so that a
+    # wide prior cannot send the step far away)
+    eg0 <- eigen(H0, symmetric = TRUE)
+    H0 <- eg0$vectors %*% (pmax(eg0$values, 0) * t(eg0$vectors))
     g0 <- c(wt(e0[h], hyper$t[["tau"]], hyper$t[["df"]]) * e0[h],
             wt(e0[-h], hyper$d[["tau"]], hyper$d[["df"]]) * e0[-h])
     taus <- exp(seq(log(0.05), 0, length.out = 12L))
     ms <- if (hyper$t[["m"]] == 0) 0 else hyper$t[["m"]] + seq(-0.5, 0.5, by = 0.1)
     gt <- expand.grid(m = ms, tau = taus)
-    wgt <- function(nll) { w <- exp(-(nll - min(nll))); w / sum(w) }
-    w_t <- wgt(vapply(seq_len(nrow(gt)), function(i) .z_prior_nll(st$zt, st$vt, hyper$t[["df"]], gt$m[i], gt$tau[i]), 0))
-    w_d <- wgt(vapply(taus, function(t) .z_prior_nll(st$zd, st$vd, 1, 0, t), 0))
+    # (weights: marginal likelihood times a flat prior of the spread; the
+    # grid has equal steps of its logarithm, hence the factor tau)
+    wgt <- function(nll, tau) { w <- exp(-(nll - min(nll))) * tau; w / sum(w) }
+    w_t <- wgt(vapply(seq_len(nrow(gt)), function(i) .z_prior_nll(st$zt, st$vt, hyper$t[["df"]], gt$m[i], gt$tau[i]), 0), gt$tau)
+    w_d <- wgt(vapply(taus, function(t) .z_prior_nll(st$zd, st$vd, 1, 0, t), 0), taus)
     gt$tau <- pmax(gt$tau, ps$floor[["t"]]); taus <- pmax(taus, ps$floor[["d"]])
     pick <- function(w, u) findInterval(u, cumsum(w), rightmost.closed = TRUE) + 1L
     it <- pmin(pick(w_t, (seq_len(nd) - 0.5) / nd), nrow(gt))
@@ -809,7 +885,16 @@ NULL
       w1 <- c(wt(et, gt$tau[it[i]], hyper$t[["df"]]), wt(zd_hat, taus[id[i]], hyper$d[["df"]]))
       V <- inv_floor(H0 + crossprod(J * sqrt(w1)))
       shift <- drop(V %*% crossprod(J, w1 * c(et, zd_hat) - g0))
-      list(par = pmin(pmax(hat - shift, lo), hi), V = V)
+      hy <- list(t = c(m = gt$m[it[i]], tau = gt$tau[it[i]], df = hyper$t[["df"]]),
+                 d = c(m = 0, tau = taus[id[i]], df = hyper$d[["df"]]))
+      # The step is kept only as far as it lowers the objective under this
+      # prior: halved until it does, and not taken at all otherwise.
+      f_fit <- nll_at(hat, hy); par <- hat
+      for (t in c(1, 0.5, 0.25, 0.125)) {
+        q <- pmin(pmax(hat - t * shift, lo), hi)
+        if (nll_at(q, hy) <= f_fit) { par <- q; break }
+      }
+      list(par = par, V = V, hyper = hy)
     })
     P <- vapply(parts, `[[`, numeric(p_all), "par")
     V_all <- Reduce(`+`, lapply(parts, `[[`, "V")) / nd + tcrossprod(P - rowMeans(P)) / nd
@@ -911,7 +996,11 @@ NULL
                     df = c(total = hyper$t[["df"]], difference = hyper$d[["df"]])),
        par_var_used = !is.null(extra), cuts = cuts,
        engine = list(top = top, Y = Y, noise = noise, hidden = hidden, ord = ord,
-                     scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass,
+                     scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass, nll = if (!any_site) nll_at,
+                     # log of the reference prior of the two covariance matrices,
+                     # |S|^(-(K + 1) / 2) each, in the coordinates of par (the
+                     # logs of the diagonal of the factor and its other elements)
+                     log_ref = function(par) sum((1 - seq_len(K)) * (par[dg] + par[np + dg])),
                      fill = out$mu, cuts = cuts, thr = thr, L = L, within = vw_col))
 }
 
@@ -935,40 +1024,74 @@ NULL
   site <- en$noise > 0
   back <- order(en$ord)
   par_draw <- isTRUE(par_draw) && !is.null(en$V_par)
-  root_of <- function(V) {
-    eg <- eigen(V, symmetric = TRUE)
-    eg$vectors %*% (sqrt(pmax(eg$values, 0)) * t(eg$vectors))
+  # A normal draw of the covariance parameters around the fit is a proposal
+  # only: where the data say little, the normal approximation has long arms
+  # that the real posterior does not have (a variance drawn a thousand
+  # times too large). Each draw is therefore the end of a short chain that
+  # starts at the fit and accepts a proposal by the ratio of the real
+  # posterior to the proposal (independence sampler; one tree pass a step).
+  # The posterior needs a prior of the covariances: flat in the coordinates
+  # of the search would depend on the order of the traits and pulls slopes
+  # towards zero. The reference prior |S|^(-(K + 1) / 2) of each matrix does
+  # neither: with complete data it centres every regression of one trait on
+  # others at its least-squares value.
+  prop_of <- function(V) {
+    eg <- eigen(V, symmetric = TRUE); ev <- pmax(eg$values, 0)
+    keep <- ev > 1e-12 * max(ev)
+    list(root = eg$vectors %*% (sqrt(ev) * t(eg$vectors)),
+         half = t(eg$vectors[, keep, drop = FALSE]) / sqrt(ev[keep]))    # for the proposal density
   }
-  # With a prior whose centre and spread were estimated: each draw takes one
-  # of the values kept for them (en$mix), then the covariances given it.
-  roots <- NULL
-  if (par_draw && is.null(en$mix)) root <- root_of(en$V_par)
-  if (par_draw && !is.null(en$mix)) roots <- vector("list", length(en$mix))
+  props <- NULL
+  if (par_draw && is.null(en$mix)) prop <- prop_of(en$V_par)
+  if (par_draw && !is.null(en$mix)) props <- vector("list", length(en$mix))
   sd_edge <- sqrt(top$edge_length)
   lapply(seq_len(m), function(i) {
     par <- en$par; base <- en$fill
     if (par_draw) {
-      ok <- FALSE
-      centre <- en$par
-      if (!is.null(roots)) {
-        k <- sample.int(length(roots), 1L)
-        if (is.null(roots[[k]])) roots[[k]] <<- root_of(en$mix[[k]]$V)
-        root <- roots[[k]]; centre <- en$mix[[k]]$par
+      centre <- en$par; hy <- NULL
+      if (!is.null(props)) {
+        k <- sample.int(length(props), 1L)
+        if (is.null(props[[k]])) props[[k]] <<- prop_of(en$mix[[k]]$V)
+        prop <- props[[k]]; centre <- en$mix[[k]]$par; hy <- en$mix[[k]]$hyper
       }
-      for (try in 1:20) {
-        par <- centre + drop(root %*% stats::rnorm(length(en$par)))
-        b <- tryCatch({ mm <- en$mats(par); en$pass(mm$A, mm$Sr, TRUE)$mu },
-                      error = function(e) NULL)
-        if (!is.null(b) && all(is.finite(b))) { ok <- TRUE; base <- b; break }
+      fill_of <- function(q) tryCatch({ mm <- en$mats(q); b <- en$pass(mm$A, mm$Sr, TRUE)$mu
+        if (all(is.finite(b))) b else NULL }, error = function(e) NULL)
+      if (!is.null(en$nll)) {
+        ref <- !identical(getOption("pigauto.draw_ref"), FALSE)     # (FALSE: flat in the coordinates, for study)
+        shr <- !identical(getOption("pigauto.draw_shrunk"), FALSE)  # (for study)
+        lw <- function(q) -en$nll(q, hy, shr) + (if (ref) en$log_ref(q) else 0) + 0.5 * sum(drop(prop$half %*% (q - centre))^2)
+        cur <- centre; lw_cur <- lw(cur); spare <- NULL
+        f_c <- en$nll(centre, hy, shr); room <- stats::qchisq(0.999, length(centre)) / 2
+        for (step in 1:6) {
+          q <- centre + drop(prop$root %*% stats::rnorm(length(centre)))
+          f_q <- en$nll(q, hy, shr)
+          lw_q <- -f_q + (if (ref) en$log_ref(q) else 0) + 0.5 * sum(drop(prop$half %*% (q - centre))^2)
+          if (is.finite(lw_q) && log(stats::runif(1)) < lw_q - lw_cur) { cur <- q; lw_cur <- lw_q }
+          else if (is.finite(f_q) && f_q - f_c < room) spare <- q
+        }
+        # With hundreds of parameters such a chain seldom moves although
+        # the proposals are reasonable. Then the last proposal is taken that
+        # the objective does not rule out (a rise no normal draw would
+        # show once in a thousand times), so that the draws keep their
+        # spread; the long arms are still cut.
+        if (identical(cur, centre) && !is.null(spare)) cur <- spare
+        if (isTRUE(getOption("pigauto.trace"))) message("  draw ", i, ": moved ", !identical(cur, centre))
+        b <- fill_of(cur)
+        if (!is.null(b)) { par <- cur; base <- b }
+      } else {
+        for (try in 1:20) {
+          q <- centre + drop(prop$root %*% stats::rnorm(length(centre)))
+          b <- fill_of(q)
+          if (!is.null(b)) { par <- q; base <- b; break }
+        }
       }
-      if (!ok) par <- en$par
     }
     mm <- en$mats(par); A <- mm$A
     z <- matrix(0, N, K)
     step <- matrix(stats::rnorm((N - 1L) * K), N - 1L, K) * sd_edge
     for (e in seq_len(N - 1L)) z[top$child[e], ] <- z[top$parent[e], ] + step[e, ]
     full <- (z[seq_len(n), , drop = FALSE] %*% t(A)) / top$sqrt_depth +
-      matrix(stats::rnorm(n * K), n, K) %*% chol(mm$Sr)
+      matrix(stats::rnorm(n * K), n, K) %*% t(mm$C)   # the factor itself: Sr may be singular to rounding
     seen <- full
     seen[site] <- seen[site] + sqrt(en$noise[site]) * stats::rnorm(sum(site))
     seen[mis] <- NA_real_

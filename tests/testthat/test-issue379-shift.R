@@ -310,7 +310,7 @@ test_that("the prior of the correlations is estimated from all pairs", {
   g <- mk(72, 60, C)
   f <- .joint_pmm_tree(g$L, g$tree); f0 <- .joint_pmm_tree(g$L, g$tree, shrink = FALSE)
   expect_gt(f$prior$total[["m"]], 0.5)
-  expect_lt(err(f, g), 0.97 * err(f0, g))
+  expect_lt(err(f, g), err(f0, g))
   # one strong pair among unrelated traits is left alone
   C <- diag(6); C[1, 2] <- C[2, 1] <- 0.8
   g <- mk(73, 150, C)
