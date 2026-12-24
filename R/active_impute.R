@@ -466,7 +466,7 @@ lp_entropy_reduction_categorical <- function(oh, sim) {
 #' @param result A \code{pigauto_result} object returned by
 #'   \code{\link{impute}}.  Must have been produced from single-obs
 #'   data; multi-obs inputs error with a clear message.
-#' @param top_n integer, default \code{10L}. Number of suggestions to
+#' @param top_n positive integer, default \code{10L}. Number of suggestions to
 #'   return. With \code{by = "cell"}, rows are sorted globally by decreasing
 #'   \code{delta} and truncated to the first \code{top_n} rows after applying
 #'   the \code{types} filter. Set \code{top_n} large enough to retain the
@@ -538,10 +538,7 @@ suggest_next_observation <- function(result, top_n = 10L,
     stop("'result' must be a pigauto_result object (from impute()).",
          call. = FALSE)
   }
-  if (!is.numeric(top_n) || length(top_n) != 1L || top_n < 1L) {
-    stop("'top_n' must be a single positive integer.", call. = FALSE)
-  }
-  top_n <- as.integer(top_n)
+  top_n <- .check_positive_integer(top_n, "top_n")
 
   data <- result$data
   fit  <- result$fit

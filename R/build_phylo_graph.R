@@ -33,7 +33,7 @@ spectral_features_from_D <- function(D, k, sigma_mult,
   n <- nrow(A)
   if (k + 1L > n) {
     stop("k_eigen (", k, ") is too large for a tree with ", n, " tips. ",
-         "Use k_eigen < ", n - 1L, ".")
+         "Use at most ", n - 1L, " eigenvectors.")
   }
 
   L <- diag(rowSums(A)) - A
@@ -89,9 +89,10 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
   A     <- exp(-(D^2) / (2 * sigma^2))
   diag(A) <- 1  # self-loops for stability
 
-  rs        <- rowSums(A) + 1e-8
-  Dinv_sqrt <- diag(1 / sqrt(rs))
-  Dinv_sqrt %*% A %*% Dinv_sqrt
+  # D^{-1/2} A D^{-1/2}. The outer factors are diagonal, so this is an
+  # element-wise scaling: O(n^2), not two dense O(n^3) matrix products.
+  v <- 1 / sqrt(rowSums(A) + 1e-8)
+  outer(v, v) * A
 }
 
 
@@ -132,15 +133,15 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
 #' recomputation.
 #'
 #' @param tree object of class \code{"phylo"}.
-#' @param k_eigen integer or \code{"auto"}. Number of Laplacian eigenvectors
+#' @param k_eigen positive integer or \code{"auto"}. Number of Laplacian eigenvectors
 #'   to use as node features.  When \code{"auto"} (default), scales with tree
 #'   size using \code{min(max(ceiling(n/20), 4), 32)}, then clamps the result
 #'   to at most \code{max(n - 1, 1)} for the tree size. For example, the
 #'   formula gives 5 for 100 tips, 8 for 160, 15 for 300, and 32 for 640 or
 #'   more. For a one-tip tree the clamp yields one, but the eigendecomposition
 #'   rank guard still stops because no non-trivial eigenvector is available.
-#'   An explicitly supplied integer is not reduced by this automatic clamp.
-#' @param sigma_mult numeric. Bandwidth multiplier (call it \eqn{s}):
+#'   An explicit count must not exceed the number of tips minus one.
+#' @param sigma_mult finite positive number. Bandwidth multiplier (call it \eqn{s}):
 #'   \eqn{\sigma = \mathrm{median}(D) \times s} (default \code{0.5}).
 #' @param cache_path character or \code{NULL}. Path to an \code{.rds} cache
 #'   file. If the file exists and dimensions match, it is loaded instead of
@@ -190,7 +191,15 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
     # for 3- and 4-tip trees.
     k_eigen <- as.integer(min(k_eigen, max(n - 1L, 1L)))
   }
-  k_eigen <- as.integer(k_eigen)
+  k_eigen <- .check_positive_integer(k_eigen, "k_eigen")
+  if (k_eigen >= n) {
+    stop("k_eigen (", k_eigen, ") is too large for a tree with ", n, " tips. ",
+         "Use at most ", n - 1L, " eigenvectors.", call. = FALSE)
+  }
+  if (!is.numeric(sigma_mult) || length(sigma_mult) != 1L ||
+      !is.finite(sigma_mult) || sigma_mult <= 0) {
+    stop("'sigma_mult' must be a finite positive number.", call. = FALSE)
+  }
 
   if (n > 10000L) {
     warning(

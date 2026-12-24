@@ -132,3 +132,29 @@ test_that("fit_baseline reuses graph$D when supplied instead of recomputing", {
   expect_equal(bl_no_graph$mu, bl_with_graph$mu, tolerance = 1e-10)
   expect_equal(bl_no_graph$se, bl_with_graph$se, tolerance = 1e-10)
 })
+
+test_that("graph rank and bandwidth arguments are valid before construction", {
+  set.seed(30)
+  tree <- ape::rtree(5L)
+  for (k in list(0, 1.5, TRUE, "2", NA_real_, Inf, c(1, 2))) {
+    expect_error(build_phylo_graph(tree, k_eigen = k), "k_eigen.*positive integer")
+  }
+  for (sigma_mult in list(0, -0.5, TRUE, "0.5", NA_real_, Inf, c(.5, .8))) {
+    expect_error(build_phylo_graph(tree, sigma_mult = sigma_mult),
+                 "sigma_mult.*positive")
+  }
+  expect_equal(ncol(build_phylo_graph(tree, k_eigen = 4L)$coords), 4L)
+  expect_equal(ncol(build_phylo_graph(tree, k_eigen = "auto")$coords), 4L)
+  expect_error(build_phylo_graph(tree, k_eigen = 5L), "at most 4")
+})
+
+test_that("symmetric normalisation equals the explicit matrix product", {
+  set.seed(31)
+  tree <- ape::rtree(30L)
+  D <- ape::cophenetic.phylo(tree)
+  A <- exp(-(D^2) / (2 * (stats::median(D) * 0.5)^2))
+  diag(A) <- 1
+  S <- diag(1 / sqrt(rowSums(A) + 1e-8))
+  expect_equal(unname(pigauto:::adj_symnorm_from_D(D, 0.5)),
+               unname(S %*% A %*% S), tolerance = 1e-12)
+})

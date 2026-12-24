@@ -1,4 +1,4 @@
-# pigauto (development version)
+# pigauto 0.14.0 (in development)
 
 - The neural network (`gnn = TRUE`) could not learn a curved relation between two traits. In training
   it was given the baseline mean, which for a measured value is that value, so it learned to copy
@@ -14,6 +14,34 @@
 - `fit_pigauto()` gains `multi_obs_aggregation`, `em_iterations`, `em_tol` and `em_offdiag`, and
   `impute()` passes them on. With `gnn = TRUE` the baselines refitted inside `fit_pigauto()` ignored
   these settings.
+
+- `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
+  reference tree do not share the same species. Before, it stopped with "subscript out of
+  bounds".
+
+- `evaluate()` and `evaluate_imputation()` now score categorical traits, and
+  `evaluate_imputation()` binary traits, from the probabilities that `predict()` returns. With
+  several draws these can differ from the averaged latent values, so accuracy and Brier score
+  may change.
+
+- `read_tree()` now reads NEXUS files with the NEXUS reader. Before, some NEXUS files were read
+  as Newick and returned the wrong number of trees without an error.
+
+- `build_phylo_graph()` now stops with a clear message when `k_eigen` or `sigma_mult` is not a
+  valid number. Before, values such as `k_eigen = 1.5` or a negative `sigma_mult` were
+  accepted.
+
+- Building the phylogenetic graph is faster for large trees. The results are the same.
+
+- `m_per_tree` in `multi_impute_trees()`, `pmm_K` in `predict()` and `top_n` in
+  `suggest_next_observation()` must now be whole numbers. Before, values such as 1.9 were cut
+  to 1 without a message.
+
+- `read_traits()` now stops when a species name is missing or blank. Before, such a row was
+  kept.
+
+- `check_pigauto(gnn = TRUE)` no longer reports a missing torch runtime as an error when no
+  cell needs imputation.
 
 # pigauto 0.13.0
 

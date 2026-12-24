@@ -21,7 +21,7 @@ suggest_next_observation(
 \code{\link{impute}}.  Must have been produced from single-obs
 data; multi-obs inputs error with a clear message.}
 
-\item{top_n}{integer, default \code{10L}. Number of suggestions to
+\item{top_n}{positive integer, default \code{10L}. Number of suggestions to
 return. With \code{by = "cell"}, rows are sorted globally by decreasing
 \code{delta} and truncated to the first \code{top_n} rows after applying
 the \code{types} filter. Set \code{top_n} large enough to retain the
