@@ -1,3 +1,9 @@
+# pigauto 0.14.0 (in development)
+
+- `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
+  reference tree do not share the same species. Before, it stopped with "subscript out of
+  bounds".
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be
