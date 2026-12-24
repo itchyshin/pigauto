@@ -25,6 +25,9 @@
 - `read_traits()` now stops when a species name is missing or blank. Before, such a row was
   kept.
 
+- `check_pigauto(gnn = TRUE)` no longer reports a missing torch runtime as an error when no
+  cell needs imputation.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be
