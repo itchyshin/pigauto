@@ -89,9 +89,10 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
   A     <- exp(-(D^2) / (2 * sigma^2))
   diag(A) <- 1  # self-loops for stability
 
-  rs        <- rowSums(A) + 1e-8
-  Dinv_sqrt <- diag(1 / sqrt(rs))
-  Dinv_sqrt %*% A %*% Dinv_sqrt
+  # D^{-1/2} A D^{-1/2}. The outer factors are diagonal, so this is an
+  # element-wise scaling: O(n^2), not two dense O(n^3) matrix products.
+  v <- 1 / sqrt(rowSums(A) + 1e-8)
+  outer(v, v) * A
 }
 
 

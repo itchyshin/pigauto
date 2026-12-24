@@ -16,6 +16,8 @@
   valid number. Before, values such as `k_eigen = 1.5` or a negative `sigma_mult` were
   accepted.
 
+- Building the phylogenetic graph is much faster for large trees. The results are the same.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be
