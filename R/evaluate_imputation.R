@@ -38,9 +38,10 @@
 #'     z-scored CLR latent scale, and MAE on the decoded simplex}
 #' }
 #'
-#' For binary and categorical traits the function accepts either a
-#' \code{pigauto_pred} object (preferred, gives access to probabilities) or
-#' raw matrices (latent scale). In a raw matrix, give binary predictions and
+#' For binary and categorical traits, use a \code{pigauto_pred} object to
+#' score the returned probabilities, including probability averages across
+#' stochastic predictions. With a raw matrix, or when probabilities are
+#' unavailable, scores are based on the latent predictions. In a raw matrix, give binary predictions and
 #' the zero/nonzero column of a \code{zi_count} trait as log-odds, for example
 #' \code{qlogis(p)}. The true values stay 0 and 1. Cells without a prediction
 #' are not scored and not counted in \code{n}.
@@ -218,8 +219,9 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         ok  <- is.finite(t_j) & !is.na(pred_mat[ri, lc[1]])
         if (sum(ok) == 0L) next
 
-        # Binary predictions: threshold at 0.5 after sigmoid
-        prob_j <- expit(pred_mat[ri, lc[1]])
+        # Pooled probabilities need not equal the sigmoid of pooled logits.
+        prob_j <- if (!is.null(probs[[nm]])) probs[[nm]][ri] else
+          expit(pred_mat[ri, lc[1]])
         pred_class <- as.integer(prob_j >= 0.5)
         truth_class <- as.integer(round(t_j))
 
@@ -250,9 +252,8 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
 
         truth_class <- apply(truth_oh[ok, , drop = FALSE], 1, which.max)
 
-        # Pred: softmax of latent logits -> argmax
-        pred_logits <- pred_mat[ri, lc, drop = FALSE]
-        pred_class  <- apply(pred_logits[ok, , drop = FALSE], 1, which.max)
+        scores <- probs[[nm]] %||% pred_mat[, lc, drop = FALSE]
+        pred_class <- apply(scores[ri[ok], , drop = FALSE], 1, which.max)
 
         acc_val <- mean(truth_class == pred_class)
 

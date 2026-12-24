@@ -359,8 +359,8 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
 
       n_ok <- sum(ok)
       truth_class <- apply(truth_oh[ok, , drop = FALSE], 1, which.max)
-      pred_logits <- pred_latent[ri, lc, drop = FALSE]
-      pred_class  <- apply(pred_logits[ok, , drop = FALSE], 1, which.max)
+      scores <- pred_obj$probabilities[[nm]] %||% pred_latent[, lc, drop = FALSE]
+      pred_class <- apply(scores[ri[ok], , drop = FALSE], 1, which.max)
 
       acc_val <- mean(truth_class == pred_class)
 

@@ -4,6 +4,11 @@
   reference tree do not share the same species. Before, it stopped with "subscript out of
   bounds".
 
+- `evaluate()` and `evaluate_imputation()` now score categorical traits, and
+  `evaluate_imputation()` binary traits, from the probabilities that `predict()` returns. With
+  several draws these can differ from the averaged latent values, so accuracy and Brier score
+  may change.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be
