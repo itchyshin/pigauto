@@ -68,6 +68,31 @@ test_that("training baselines are out of fold", {
   expect_equal(mu2[one], mu[one])
 })
 
+test_that("no choice inside an out-of-fold baseline reads the hidden value", {
+  # An ordered trait has two methods, and the fit chose one by the error on the
+  # cells it was given as validation cells.
+  withr::local_seed(2)
+  n <- 60L
+  tree <- ape::rphylo(n, 1, 0)
+  z <- t(chol(ape::vcv(tree, corr = TRUE))) %*% matrix(stats::rnorm(2 * n), n)
+  y <- cut(0.7 * z[, 1] + 0.7 * z[, 2], c(-Inf, -0.5, 0.5, Inf), labels = 1:3,
+           ordered_result = TRUE)
+  pd <- preprocess_traits(data.frame(x = z[, 1], y = y, row.names = tree$tip.label),
+                          tree, log_transform = FALSE)
+  spl <- make_missing_splits(pd$X_scaled, seed = 2, trait_map = pd$trait_map)
+  base <- fit_baseline(pd, tree, splits = spl, seed = 2)
+  mean_of <- function(pd) .crossfit_baseline_mu(pd, tree, base, spl, seed = 2)
+  before <- mean_of(pd)
+  ends <- range(pd$X_scaled[, "y"], na.rm = TRUE)
+  train <- setdiff(seq_len(n), c(spl$val_idx, spl$test_idx) - n)
+  moved <- vapply(train[1:20], function(i) {
+    other <- pd
+    other$X_scaled[i, "y"] <- ends[1L + (pd$X_scaled[i, "y"] <= 0)]
+    abs(mean_of(other)[i, "y"] - before[i, "y"])
+  }, 0)
+  expect_lt(max(moved), 1e-8)
+})
+
 test_that("the cell being predicted is hidden and a closed gate gives the baseline", {
   skip_if_no_libtorch()
   withr::local_options(pigauto.device = "cpu")
