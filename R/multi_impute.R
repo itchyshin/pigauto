@@ -652,6 +652,7 @@ multi_impute <- function(traits, tree, m = 100L,
   if (!is.null(seed)) withr::local_preserve_seed()
 
   draws_method <- match.arg(draws_method)
+  draws_auto <- identical(draws_method, "auto")
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
@@ -668,6 +669,19 @@ multi_impute <- function(traits, tree, m = 100L,
   if (!is.finite(m) || m < 2L) {
     stop("`m` must be an integer >= 2 (stochastic diagnostics need at least ",
          "two draws). Got m = ", m, ".", call. = FALSE)
+  }
+
+  # Issue 379, version B (opt-in): by default all gaps are drawn together
+  # from the one joint model fitted by REML (R/mi_joint.R), not by the
+  # Markov chain. An explicit draws_method = "posterior" still runs the chain.
+  if (draws_auto && draws_method == "posterior" &&
+      identical(.pigauto_shift_opt("model"), "two_part")) {
+    joint <- .multi_impute_joint(
+      traits = traits, tree = tree, m = m, species_col = species_col,
+      trait_types = trait_types,
+      multi_proportion_groups = multi_proportion_groups,
+      log_transform = log_transform, verbose = verbose, seed = seed)
+    if (!is.null(joint)) return(joint)
   }
 
   if (draws_method == "posterior") {
@@ -1103,6 +1117,9 @@ print.pigauto_mi <- function(x, ...) {
     return(.print_posterior_mi(x, n_sp, traits, p, n_imp_cells, total_cells,
                                pct))
   }
+  if (identical(x$draws_method, "joint")) {
+    return(.print_joint_mi(x, n_sp, traits, p, n_imp_cells, total_cells, pct))
+  }
   cat("pigauto experimental stochastic completion diagnostics\n")
   method_label <- switch(x$draws_method %||% "mc_dropout",
     mc_dropout = "MC dropout",
@@ -1207,7 +1224,7 @@ print.pigauto_mi <- function(x, ...) {
     }
   }
   if (is.null(reason)) {
-    if (verbose) {
+    if (verbose && !identical(.pigauto_shift_opt("model"), "two_part")) {
       message("draws_method = \"auto\": all traits are continuous and the ",
               "supplied options meet the input conditions for ",
               "\"posterior\" draws. This does not establish downstream ",

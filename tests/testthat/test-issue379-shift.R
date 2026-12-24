@@ -718,3 +718,43 @@ test_that("held-out cells do not depend on the order of rows and columns", {
   }
   expect_identical(cells(d), cells(d[sample(40), c("c", "a", "b")]))
 })
+
+test_that("multi_impute() draws all gaps together from the joint model", {
+  skip_on_cran()
+  set.seed(94)
+  n <- 80
+  tree <- ape::rcoal(n)
+  ch <- t(chol(stats::cov2cor(ape::vcv(tree))))
+  a <- sqrt(0.5) * drop(ch %*% rnorm(n)) + sqrt(0.5) * rnorm(n)
+  d <- data.frame(a = a, b = 0.8 * a + 0.6 * rnorm(n), c = rnorm(n), row.names = tree$tip.label)
+  full <- d
+  d$a[1:20] <- NA; d$b[11:30] <- NA                 # species 11 to 20 lack both
+  withr::local_options(pigauto.joint_model = "two_part")
+  t0 <- proc.time()[[3]]
+  mi <- multi_impute(d, tree, m = 200L, seed = 5L, verbose = FALSE, log_transform = FALSE)
+  expect_lt(proc.time()[[3]] - t0, 30)
+  expect_identical(mi$draws_method, "joint")
+  expect_s3_class(mi, "pigauto_posterior_mi")
+  expect_length(mi$datasets, 200L)
+  # measured cells are untouched, hidden cells differ between draws
+  expect_equal(mi$datasets[[1]]$c, d$c)
+  expect_equal(mi$datasets[[7]]$a[21:80], d$a[21:80])
+  expect_gt(stats::sd(vapply(mi$datasets, function(x) x$a[1], 0)), 0.1)
+  # the two gaps of one species are drawn together: they keep the link
+  A <- vapply(mi$datasets, function(x) x$a[11:20], numeric(10))
+  B <- vapply(mi$datasets, function(x) x$b[11:20], numeric(10))
+  r <- mean(vapply(1:10, function(i) stats::cor(A[i, ], B[i, ]), 0))
+  expect_gt(r, 0.5)
+  # and the slope of b on a in the filled tables is that of the full table
+  sl <- function(x) stats::coef(stats::lm(b ~ a, x))[[2]]
+  expect_lt(abs(mean(vapply(mi$datasets, sl, 0)) - sl(full)), 0.15)
+  # same seed, same draws; usable downstream
+  mi2 <- multi_impute(d, tree, m = 200L, seed = 5L, verbose = FALSE, log_transform = FALSE)
+  expect_identical(mi2$datasets[[3]], mi$datasets[[3]])
+  fits <- with_imputations(mi, function(x) stats::lm(b ~ a, data = x))
+  expect_s3_class(pool_mi(fits), "pigauto_pooled")
+  expect_output(print(mi), "all gaps drawn together")
+  # an explicit request for the chain is still the chain; option off: no change
+  withr::local_options(pigauto.joint_model = NULL)
+  expect_false(identical(.pigauto_shift_opt("model"), "two_part"))
+})
