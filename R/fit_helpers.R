@@ -1275,6 +1275,10 @@ pigauto_refine_forward <- function(
 #' to fill. Other cells keep `baseline$mu`. Works with any baseline
 #' `.fit_baseline_dispatch()` makes.
 #'
+#' The fold goes in as test cells, never as validation cells: a baseline may
+#' choose between methods by its error on validation cells. Without them an
+#' ordered trait takes the method that also makes the final fills.
+#'
 #' @param ... Passed to `.fit_baseline_dispatch()`.
 #' @return Matrix like `baseline$mu`, at row level (n_obs x p). Attribute
 #'   `fold` gives the fold of each measured cell (NA elsewhere).
@@ -1300,8 +1304,8 @@ pigauto_refine_forward <- function(
     fold_fit <- suppressMessages(.muffle_covariate_routes(.fit_baseline_dispatch(
       data, tree,
       splits = utils::modifyList(as.list(splits),
-                                 list(val_idx = out,
-                                      test_idx = splits$test_idx %||% integer(0))),
+                                 list(val_idx = integer(0),
+                                      test_idx = c(splits$test_idx, out))),
       predict_route = if (!is.null(data$trait_map)) baseline$predict_method_by_trait,
       seed = seed, ...)))
     mu[out] <- fold_fit$mu[rows, , drop = FALSE][out]
