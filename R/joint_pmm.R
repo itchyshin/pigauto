@@ -134,11 +134,10 @@
        n_iter = it, converged = converged)
 }
 
-# Options for the issue-379 shift work. All are off unless
-# `options(pigauto.mar_shift = TRUE)`, or the single option is set.
-#   pigauto.joint_model      covariance model of the exact route:
-#                            "shared" (one lambda; the default for now),
-#                            "two_part" (`.joint_pmm()`; what mar_shift uses)
+# Options for the issue-379 shift work.
+#   pigauto.joint_model      model of the baseline: "two_part" (version B, one
+#                            latent normal in which every trait has its own
+#                            tree signal; the default) or "shared" (0.13.0)
 #   pigauto.route_margin_se  "auto" takes the per-column route only when its
 #                            validation loss is lower by this many paired SE
 #   pigauto.route_curve_guard  drop that margin for a trait whose relation to
@@ -148,8 +147,8 @@
   on <- isTRUE(getOption("pigauto.mar_shift", FALSE))
   switch(name,
     model = {
-      m <- getOption("pigauto.joint_model", if (on) "two_part" else "shared")
-      if (identical(m, "two_part")) m else "shared"
+      m <- getOption("pigauto.joint_model", "two_part")
+      if (identical(m, "shared")) m else "two_part"
     },
     margin = {
       m <- getOption("pigauto.route_margin_se", if (on) 2 else 0)
