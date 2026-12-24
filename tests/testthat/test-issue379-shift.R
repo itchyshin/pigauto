@@ -506,3 +506,117 @@ test_that("every type enters the latent fit and the fills keep their conventions
   f2 <- .fit_baseline_latent(pd2, g$tree)
   expect_equal(f2$mu[rownames(f$mu), ], f$mu, tolerance = 1e-3)
 })
+
+# ---- version B: covariates and repeated rows --------------------------------
+
+test_that("the tree pass with covariates in the mean agrees with a dense calculation", {
+  set.seed(61); n <- 30; K <- 2
+  tree <- ape::rtree(n); top <- .tree2_topology(tree)
+  R <- stats::cov2cor(ape::vcv(top$tree))
+  Sp <- matrix(c(1, 0.3, 0.3, 0.8), 2); Se <- matrix(c(0.5, -0.1, -0.1, 0.4), 2)
+  X <- cbind(1, rnorm(n))
+  Y <- matrix(rnorm(n * K), n, K) + X %*% matrix(c(0, 1, 2, -1), 2)
+  Y[sample(n * K, 12)] <- NA
+  o <- which(is.finite(Y)); m <- which(!is.finite(Y))
+  V <- kronecker(Sp, R) + kronecker(Se, diag(n)); XX <- kronecker(diag(K), X)
+  Vi <- solve(V[o, o]); Xo <- XX[o, ]
+  Vb <- solve(t(Xo) %*% Vi %*% Xo); beta <- drop(Vb %*% t(Xo) %*% Vi %*% Y[o])
+  res <- Y[o] - Xo %*% beta
+  ll <- -0.5 * (as.numeric(determinant(V[o, o])$modulus) - as.numeric(determinant(Vb)$modulus) +
+                  sum(res * (Vi %*% res)) + (length(o) - 2 * K) * log(2 * pi))
+  W <- V[m, o] %*% Vi; D <- XX[m, ] - W %*% Xo
+  a <- tree_reml2_design_cpp(Y, t(chol(Sp)), Se, 0 * Y, X, top$parent, top$child,
+                             top$edge_length, top$sqrt_depth, TRUE)
+  expect_lt(abs(-a$nll - ll), 1e-8)
+  expect_lt(max(abs(a$beta - beta)), 1e-8)
+  expect_lt(max(abs(a$mu[m] - drop(XX[m, ] %*% beta + W %*% res))), 1e-8)
+  expect_lt(max(abs(a$var[m] - diag(V[m, m] - W %*% V[o, m] + D %*% Vb %*% t(D)))), 1e-8)
+})
+
+test_that("a species mean of n rows is a measurement with variance within / n", {
+  # Fills at given covariances against the dense conditional mean.
+  set.seed(62); n <- 25
+  tree <- ape::rcoal(n); R <- stats::cov2cor(ape::vcv(tree))
+  Sp <- matrix(c(0.6, 0.2, 0.2, 0.5), 2); Se <- matrix(c(0.4, 0.1, 0.1, 0.5), 2)
+  L <- matrix(rnorm(2 * n), n, 2, dimnames = list(tree$tip.label, c("a", "b")))
+  L[sample(n, 6), 2] <- NA
+  nz <- matrix(runif(2 * n, 0.05, 1), n, 2); nz[sample(2 * n, 10)] <- 0
+  f <- .joint_pmm_tree(L, tree, iter_max = 0L, start = list(Sigma_phy = Sp, Sigma_res = Se),
+                       obs_noise = nz, shrink = FALSE, par_var = FALSE)
+  o <- which(!is.na(L))
+  G <- kronecker(Sp, R) + kronecker(Se, diag(n))
+  Vo <- G[o, o] + diag(nz[o]); X <- kronecker(diag(2), rep(1, n))
+  Vi <- solve(Vo); Xo <- X[o, ]
+  beta <- solve(t(Xo) %*% Vi %*% Xo, t(Xo) %*% Vi %*% L[o])
+  mu <- drop(X %*% beta + G[, o] %*% Vi %*% (L[o] - Xo %*% beta))
+  s <- apply(L, 2, sd, na.rm = TRUE)       # the fit works on SD-scaled columns
+  expect_lt(max(abs(f$mu - matrix(mu, n, 2))), 1e-6)
+  expect_true(all(abs(f$mu - L)[which(nz == 0 & !is.na(L))] < 1e-12))
+})
+
+test_that("species with one row are pulled towards relatives, species with many are not", {
+  skip_on_cran()
+  g <- mix379(63, 120); n <- g$n
+  v <- sqrt(0.5) * drop(g$C %*% rnorm(n)) + sqrt(0.5) * rnorm(n)
+  w <- 0.5 * v + sqrt(0.75) * (sqrt(0.5) * drop(g$C %*% rnorm(n)) + sqrt(0.5) * rnorm(n))
+  nr <- sample(rep(c(1L, 15L), n / 2)); sp <- rep(seq_len(n), nr)
+  d <- data.frame(species = g$tree$tip.label[c(sp, seq_len(n))],
+                  t1 = c(v[sp] + rnorm(length(sp)), rep(NA, n)),
+                  t2 = c(w[sp] + rnorm(length(sp)), rep(NA, n)))
+  raw <- rowsum(d$t1[seq_along(sp)], sp)[, 1] / nr
+  local_shift_opts(pigauto.joint_model = "two_part")
+  cm <- imp379(d, g$tree, species_col = "species")$completed
+  fill <- cm$t1[length(sp) + seq_len(n)]
+  one <- nr == 1
+  expect_gt(mean(abs(fill - raw)[one]), 3 * mean(abs(fill - raw)[!one]))
+  expect_lt(mean((fill - v)[one]^2), 0.75 * mean((raw - v)[one]^2))
+  expect_lt(mean((fill - v)[!one]^2), 1.05 * mean((raw - v)[!one]^2))
+  local_shift_opts()
+  cm0 <- imp379(d, g$tree, species_col = "species")$completed
+  expect_lt(mean(abs(cm0$t1[length(sp) + seq_len(n)] - raw)[one]), 1e-6)   # today: raw mean
+})
+
+test_that("rows of a yes/no trait: the probability follows the share of the species' rows", {
+  skip_on_cran()
+  g <- mix379(64, 100); n <- g$n
+  l <- sqrt(0.6) * drop(g$C %*% rnorm(n)) + sqrt(0.4) * rnorm(n)
+  nr <- rep(6L, n); sp <- rep(seq_len(n), nr)
+  yes <- l[sp] + rnorm(length(sp), 0, 0.7) > 0
+  d <- data.frame(species = g$tree$tip.label[sp], b = factor(ifelse(yes, "y", "n")),
+                  x = l[sp] + rnorm(length(sp)))
+  pd <- preprocess_traits(d, g$tree, species_col = "species")
+  f <- .fit_baseline_latent(pd, g$tree)
+  expect_false(is.null(f))
+  share <- (rowsum(as.numeric(yes), sp)[, 1] / nr)[match(rownames(f$mu), g$tree$tip.label)]
+  p <- stats::plogis(f$mu[, "b"])
+  expect_gt(stats::cor(p, share), 0.9)
+  expect_lt(mean(abs(p - stats::pnorm(l / 0.7)[match(rownames(f$mu), g$tree$tip.label)])),
+            mean(abs(share - stats::pnorm(l / 0.7)[match(rownames(f$mu), g$tree$tip.label)])))
+  # the variance of the species value is fitted, not fixed at 1
+  expect_gt(sum(diag(f$fit$Sigma_phy + f$fit$Sigma_res)["b"]), 1.2)
+})
+
+test_that("covariates enter the latent fit: as a column, in the mean, and within species", {
+  skip_on_cran()
+  g <- mix379(65, 150); n <- g$n
+  u <- sqrt(0.5) * drop(g$C %*% rnorm(n)) + sqrt(0.5) * rnorm(n)
+  x <- rnorm(n); grp <- sample(c("a", "b", "c"), n, TRUE)
+  d <- data.frame(t1 = u + 1.5 * x + c(a = -1, b = 0, c = 1)[grp],
+                  t2 = 0.7 * u + rnorm(n, 0, 0.7), row.names = g$tree$tip.label)
+  i <- sample(n, 40); truth <- d$t1[i]; d$t1[i] <- NA
+  err <- function(...) sqrt(mean((imp379(d, g$tree, ...)$completed[rownames(d)[i], "t1"] - truth)^2))
+  local_shift_opts(pigauto.joint_model = "two_part")
+  e0 <- err()
+  e1 <- err(covariates = data.frame(x = x, grp = grp))
+  expect_lt(e1, 0.5 * e0)
+  withr::local_options(pigauto.joint_cov_route = "a")
+  expect_lt(err(covariates = data.frame(x = x, grp = grp)), 0.5 * e0)
+  withr::local_options(pigauto.joint_cov_route = NULL)
+  # rows of one species at different covariate values
+  sp <- rep(seq_len(n), each = 4); xr <- rnorm(length(sp), 0, 1.5)
+  d2 <- data.frame(species = g$tree$tip.label[sp], t1 = u[sp] + xr + rnorm(length(sp), 0, 0.4),
+                   t2 = 0.7 * u[sp] + rnorm(length(sp), 0, 0.7))
+  j <- sample(length(sp), 100); truth2 <- u[sp[j]] + xr[j]; d2$t1[j] <- NA
+  err2 <- function(...) sqrt(mean((imp379(d2, g$tree, species_col = "species", ...)$completed$t1[j] - truth2)^2))
+  expect_lt(err2(covariates = data.frame(x = xr)), 0.4 * err2())
+})

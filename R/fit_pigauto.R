@@ -620,6 +620,8 @@ fit_pigauto <- function(
   if (multi_obs) {
     MU <- MU_species[obs_to_sp, , drop = FALSE]
     rownames(MU) <- NULL
+    # Within-species covariate slopes (issue 379, version B).
+    if (!is.null(baseline$row_shift)) MU <- MU + baseline$row_shift
   } else {
     MU <- MU_species
   }

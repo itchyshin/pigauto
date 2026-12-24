@@ -87,6 +87,8 @@ NULL
 #   the scale, so the variance of the species value is free (not 1), as in a
 #   probit model with a species effect. Cut points other than 0 are given
 #   for a row with total variance 1 and are rescaled to the fitted variance.
+# design: covariates in the mean of every trait; a numeric matrix with one
+#   row per species (row names as in L), without the column of ones.
 # Returns NULL when it cannot fit. mu and var: conditional mean and variance
 # of the latent value (hidden cells; measured threshold cells too). prob:
 # for each threshold trait the class probabilities of every species.
@@ -94,7 +96,7 @@ NULL
                             iter_max = 500L, start = NULL, shrink = TRUE,
                             par_var = TRUE, cuts = NULL, max_outer = 50L,
                             tol = 1e-5, obs_noise = NULL, counts = NULL,
-                            within = NULL) {
+                            within = NULL, design = NULL) {
   n <- nrow(L); K <- ncol(L)
   if (K < 1L || any(colSums(!is.na(L)) < 3L)) return(NULL)
   thr <- if (is.null(cuts)) rep(FALSE, K) else !vapply(cuts, is.null, TRUE)
@@ -200,9 +202,20 @@ NULL
     list(v = 0.5 * nu * (as.numeric(determinant(S)$modulus) + sum(Si * Psi)),
          g = 0.5 * nu * (Si - Si %*% Psi %*% Si))
   }
+  Xd <- NULL
+  if (!is.null(design)) {
+    Xd <- cbind(1, as.matrix(design)[ord, , drop = FALSE])
+    storage.mode(Xd) <- "double"
+    if (anyNA(Xd) || qr(Xd)$rank < ncol(Xd)) return(NULL)
+  }
   pass <- function(A, E, predict = FALSE, y = Y, nz = noise) {
-    tree_reml2_sites_cpp(y, A, E, nz, top$parent, top$child, top$edge_length,
-                         top$sqrt_depth, predict)
+    if (is.null(Xd)) {
+      tree_reml2_sites_cpp(y, A, E, nz, top$parent, top$child, top$edge_length,
+                           top$sqrt_depth, predict)
+    } else {
+      tree_reml2_design_cpp(y, A, E, nz, Xd, top$parent, top$child, top$edge_length,
+                            top$sqrt_depth, predict)
+    }
   }
   n_eval <- 0L; last <- NULL
   evaluate <- function(par) {
@@ -396,7 +409,13 @@ NULL
   exact <- !is.na(L); exact[, thr] <- FALSE
   exact[ord, ][fixed_noise] <- FALSE
   mu[exact] <- L[exact]                    # measured cells exactly as given
-  list(mu = mu, var = var, mean = stats::setNames(drop(out$beta) * s, nm),
+  # With a design: one column of coefficients per trait (first row the
+  # intercept).
+  cf <- if (is.null(Xd)) stats::setNames(drop(out$beta) * s, nm) else {
+    sweep(matrix(out$beta, ncol(Xd), K, dimnames = list(c("(Intercept)", colnames(design)), nm)),
+          2L, s, `*`)
+  }
+  list(mu = mu, var = var, mean = cf,
        Sigma_phy = Sp, Sigma_res = Sr,
        lambda = stats::setNames(diag(Sp) / (diag(Sp) + diag(Sr)), nm),
        prob = prob, n_iter = n_iter,

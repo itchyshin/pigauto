@@ -137,6 +137,7 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
       obs_to_sp <- fit$obs_to_species
       mu <- mu_species[obs_to_sp, , drop = FALSE]
       rownames(mu) <- NULL
+      if (!is.null(fit$baseline$row_shift)) mu <- mu + fit$baseline$row_shift
     } else {
       mu <- mu_species
     }

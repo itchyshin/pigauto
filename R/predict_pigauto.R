@@ -577,6 +577,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     n_species <- object$n_species
     MU <- MU_species[obs_to_sp, , drop = FALSE]
     rownames(MU) <- NULL
+    if (!is.null(effective_baseline$row_shift) &&
+        identical(dim(effective_baseline$row_shift), dim(MU))) {
+      MU <- MU + effective_baseline$row_shift
+    }
   } else {
     n_obs     <- nrow(MU_species)
     n_species <- n_obs
