@@ -16,7 +16,7 @@
   valid number. Before, values such as `k_eigen = 1.5` or a negative `sigma_mult` were
   accepted.
 
-- Building the phylogenetic graph is much faster for large trees. The results are the same.
+- Building the phylogenetic graph is faster for large trees. The results are the same.
 
 - `m_per_tree` in `multi_impute_trees()`, `pmm_K` in `predict()` and `top_n` in
   `suggest_next_observation()` must now be whole numbers. Before, values such as 1.9 were cut
