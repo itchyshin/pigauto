@@ -401,9 +401,9 @@ categorical probabilities with one slope per trait fitted on the
 validation cells. Rescaling preserves the most probable class for a single
 prediction. Averaging several stochastic predictions can change the final
 class. Rescaling can improve probability calibration when the baseline
-probabilities are too close to uniform, as they can be with several
-rows per species. With one row per species it is rarely needed: in our
-simulations it made the default probabilities slightly worse. Needs at least 10 validation cells for a trait, otherwise that trait
+probabilities are too close to uniform. It is rarely needed: in our
+simulations with one row per species it made the default probabilities
+slightly worse. Needs at least 10 validation cells for a trait, otherwise that trait
 is left as it is. Default \code{FALSE}. In \code{multi_impute()} it changes the
 (diagnostic-only) conformal draws; it does not make discrete-trait draws
 valid for downstream inference. Validation metrics are optimistic

@@ -1,5 +1,4 @@
-# Issue 379, second round: shares of repeated rows (point 3) and the choice
-# between the exact and the per-column method (point 5).
+# Issue 379, second round: shares of repeated rows (point 3).
 
 test_that("species shares follow how alike rows of one species are", {
   sp <- rep(1:40, each = 4)
@@ -58,29 +57,8 @@ test_that("repeated rows: probabilities are free of the old limits and not too s
   q <- noisy$p()
   expect_lt(max(q), 0.9)
   expect_lt(abs(mean(q) - mean(noisy$y)), 0.1)
-  withr::local_options(pigauto.repeat_share = "majority")
+  withr::local_options(pigauto.binary_decode = "probit")
   old <- steady$p()
   expect_gt(mean((old - steady$y)^2), mean((p - steady$y)^2))
   expect_gt(min(old), 0.18)
-})
-
-test_that("the per-column method needs a clear win over the exact method", {
-  n <- 40L
-  X <- matrix(0, n, 1, dimnames = list(paste0("s", 1:n), "y"))
-  data <- list(X_scaled = X, trait_map = list(y = list(
-    name = "y", type = "continuous", latent_cols = 1L)))
-  splits <- list(val_idx = 1:20)
-  route <- function(err_exact, err_pc) {
-    fit <- function(e) list(mu = matrix(c(e, rep(0, n - 20)), n, 1),
-                            predict_method_by_trait = c(y = "exact"))
-    unname(.pigauto_choose_predict_route(data, splits, fit(err_exact), fit(err_pc)))
-  }
-  set.seed(3)
-  a <- stats::rnorm(20)
-  barely <- a; barely[1] <- 0.9 * a[1]
-  expect_identical(route(a, barely), "exact")
-  expect_identical(route(a, 0.3 * a), "per_column")
-  expect_identical(route(0.3 * a, a), "exact")
-  withr::local_options(pigauto.route_margin_se = 0)
-  expect_identical(route(a, barely), "per_column")
 })

@@ -95,7 +95,7 @@ test_that("class probabilities of a categorical trait leave the cap", {
   expect_equal(unname(rowSums(on)), rep(1, 30), tolerance = 1e-8)
 })
 
-test_that("several rows per species keep the earlier decoding", {
+test_that("soft aggregation of repeated rows keeps the earlier decoding", {
   set.seed(5)
   tree <- ape::rcoal(40)
   sp <- rep(tree$tip.label, each = 3)
@@ -104,7 +104,8 @@ test_that("several rows per species keep the earlier decoding", {
                   z = factor(sample(c("a", "b", "c"), 120, TRUE)))
   d$y[sample(120, 30)] <- NA
   d$z[sample(120, 30)] <- NA
-  prob <- function() p379_fit(d, tree, species_col = "species")$prediction$probabilities
+  prob <- function() p379_fit(d, tree, species_col = "species",
+                               multi_obs_aggregation = "soft")$prediction$probabilities
   new <- prob()
   withr::local_options(pigauto.binary_decode = "probit")
   expect_identical(new, prob())

@@ -63,13 +63,14 @@
 #'   allocations. When \code{NULL} (default), both matrices are computed
 #'   here.
 #' @param multi_obs_aggregation character. How to aggregate multiple
-#'   observations per species before a joint baseline. \code{"hard"}
-#'   (default) thresholds binary proportions at 0.5 and uses the most
-#'   frequent categorical class; classes that tie within a species share
-#'   the evidence equally. \code{"soft"} preserves species-level
-#'   proportions and combines truncated-Gaussian liability expectations,
-#'   so intermediate class frequencies retain fractional evidence. Only
-#'   relevant to multi-observation binary/categorical joint baselines.
+#'   observations per species before a joint baseline of binary,
+#'   categorical and zero-inflated traits. With \code{"hard"} (default), the
+#'   share of each class among the rows of a species is used to predict
+#'   other species. For the species' own missing rows, that share is pulled
+#'   towards the overall share, by an amount learned from how often rows of
+#'   one species agree. \code{"soft"} also uses the shares, but keeps the
+#'   probabilities between about 0.21 and 0.79. The name \code{"hard"} comes
+#'   from versions before 0.13.0, which used only the most frequent class.
 #' @param lambda_mode character. Pagel-lambda mode for the CONTINUOUS-FAMILY
 #'   baseline (continuous, count, proportion, zi_count magnitude columns;
 #'   NOT ordinal, which the threshold-joint path treats as a liability
@@ -1372,9 +1373,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     ok    <- is.finite(truth) & is.finite(pred)
     n     <- sum(ok)
     loss  <- if (n > 0L) mean((pred[ok] - truth[ok])^2) else NA_real_
-    cell  <- (pred - truth)^2
-    cell[!ok] <- NA_real_
-    return(list(n = n, loss = loss, cell = cell))
+    return(list(n = n, loss = loss))
   }
   if (type == "binary") {
     col   <- tm$latent_cols[1]
@@ -1471,14 +1470,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         isTRUE(all.equal(res_exact$loss, res_pc$loss))) {
       next  # tie / insufficient evidence -> whatever fit_exact actually ran
     }
-    pick_pc <- res_pc$loss < res_exact$loss
-    margin <- getOption("pigauto.route_margin_se", 0)
-    if (pick_pc && margin > 0 && !is.null(res_exact$cell)) {
-      d <- res_exact$cell - res_pc$cell
-      d <- d[is.finite(d)]
-      pick_pc <- mean(d) > margin * stats::sd(d) / sqrt(length(d))
-    }
-    route[[tm$name]] <- if (pick_pc) "per_column" else "exact"
+    route[[tm$name]] <- if (res_pc$loss < res_exact$loss) "per_column" else "exact"
   }
   route
 }

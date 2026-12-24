@@ -33,21 +33,29 @@
   out
 }
 
+#' TRUE unless options(pigauto.binary_decode = "probit") asks for the rule used
+#' before version 0.13.0
+#' @noRd
+.pigauto_indicator_decode <- function() {
+  identical(getOption("pigauto.binary_decode", "indicator"), "indicator")
+}
+
 #' Aggregate a multi-obs X_scaled matrix to species-level with per-type semantics
 #'
 #' For multi-obs pigauto_data, the Level-C helpers need species-level input.
 #' Collapses obs rows per species using the appropriate aggregator per trait
-#' type: mean for continuous-family, threshold-at-0.5 for binary/ZI-gate,
-#' argmax-one-hot for categorical. A species whose rows tie keeps equal shares
-#' for the tied classes (0.5, or 1/m for m classes), so the order of the levels
-#' does not decide. Single-obs data passes through unchanged.
+#' type: mean for continuous-family, share of the rows for binary/ZI-gate and
+#' categorical. Under the rule used before 0.13.0 these become the most frequent
+#' class; a species whose rows tie then keeps equal shares for the tied classes
+#' (0.5, or 1/m for m classes), so the order of the levels does not decide. Single-obs data passes through unchanged.
 #'
 #' Splits are masked in obs space first, then re-derived in species space:
 #' a species cell is held-out iff any of its obs cells was held-out.
 #'
 #' @param data pigauto_data (single- or multi-obs).
 #' @param splits optional output of make_missing_splits (obs-level).
-#' @return list(X_species, splits_species, species_names).
+#' @return list(X_species, splits_species, species_names, is_proportion_col,
+#'   own_share).
 #' @keywords internal
 #' @noRd
 aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
@@ -132,29 +140,25 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
     }
   }
 
-  # Shares pulled towards the overall share (see .pigauto_species_share()).
-  # Soft mode keeps the raw shares, as documented.
-  shrink <- !soft_aggregate &&
-    identical(getOption("pigauto.repeat_share", "majority"), "shrunk")
-  two <- identical(getOption("pigauto.repeat_share", "majority"), "both") &&
-    !soft_aggregate
+  # Several rows per species (#379): the raw shares predict other species, and
+  # `own_share` replaces the prediction for the species' own missing rows, see
+  # decode_binary_liability(). Soft mode and the earlier rule skip this.
+  use_share <- !soft_aggregate && .pigauto_indicator_decode()
   own_share <- NULL
-  if (shrink || two) {
-    own_share <- X_species * NA
-    raw_share <- own_share
-    share_cols <- which(type_by_col %in% c("binary", "categorical"))
-    for (j in share_cols) {
+  if (use_share) {
+    own_share <- matrix(NA_real_, n_species, ncol(X), dimnames = dimnames(X_species))
+    for (j in which(type_by_col %in% c("binary", "categorical"))) {
       own_share[, j] <- .pigauto_species_share(X[, j], obs_to_sp, n_species)
-      v <- X[, j]; ok <- !is.na(v)
-      n_j <- tabulate(obs_to_sp[ok], n_species)
-      raw_share[, j] <- ifelse(n_j > 0, tabulate(obs_to_sp[ok & v > 0.5], n_species) / n_j, NA)
+      for (s in seq_len(n_species)) {
+        v <- X[which(obs_to_sp == s), j]
+        v <- v[!is.na(v)]
+        if (length(v)) X_species[s, j] <- sum(v) / length(v)
+      }
     }
-    for (tm in trait_map) if (tm$type == "categorical") {
-      own_share[, tm$latent_cols] <- own_share[, tm$latent_cols] /
-        rowSums(own_share[, tm$latent_cols])
-    }
-    for (j in which(type_by_col == "binary")) {
-      X_species[, j] <- if (shrink) own_share[, j] else raw_share[, j]
+    for (tm in trait_map) {
+      if (tm$type != "categorical") next
+      k_cols <- tm$latent_cols
+      own_share[, k_cols] <- own_share[, k_cols] / rowSums(own_share[, k_cols])
     }
   }
 
@@ -166,10 +170,7 @@ aggregate_to_species <- function(data, splits = NULL, soft_aggregate = FALSE) {
       for (kc in k_cols) is_proportion_col[kc] <- TRUE
       next  # preserve proportions
     }
-    if (shrink || two) {
-      X_species[, k_cols] <- if (shrink) own_share[, k_cols] else raw_share[, k_cols]
-      next
-    }
+    if (use_share) next
     for (s in seq_len(n_species)) {
       props <- X_species[s, k_cols]
       if (all(is.na(props))) next
@@ -313,9 +314,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
   liab_thresholds <- vector("list", length(liab_cols))
   # Liability given to an observed 0 and to an observed 1, per binary column:
   # what decode_binary_liability() needs to undo the encoding. NA when every
-  # cell has its own prior (Phase 7), and with several rows per species: there
-  # the species' own class is taken as certain for its other rows, and only the
-  # old limits kept those probabilities from being far too extreme (#379).
+  # cell has its own prior (Phase 7), and with several rows per species unless
+  # `own_share` is there for the species' own rows (#379).
   class_map <- matrix(NA_real_, 2L, length(liab_cols),
                       dimnames = list(c("m0", "m1"), colnames(X_liab)))
 
@@ -326,10 +326,8 @@ build_liability_matrix <- function(data, splits = NULL, soft_aggregate = FALSE,
     src_col <- X[, col_idx]
 
     if (tp == "binary") {
-      if (!use_mat && (getOption("pigauto.repeat_share", "majority") != "majority" &&
-                         !soft_aggregate ||
-                       !isTRUE(data$multi_obs) &&
-                         !isTRUE(data$aggregated_rows))) {
+      many_rows <- isTRUE(data$multi_obs) || isTRUE(data$aggregated_rows)
+      if (!use_mat && (!many_rows || !is.null(own_share))) {
         sd_j <- sd_i_j_lookup(1L, j)
         class_map[, j] <- c(estep_liability_binary(0L, 0, sd_j)$mean,
                             estep_liability_binary(1L, 0, sd_j)$mean)
@@ -612,21 +610,24 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
 #' @param mu_liab numeric (possibly vectorised) posterior mean on liability scale.
 #' @param se_liab numeric (same length) posterior SD on liability scale.
 #' @param class_map named vector (m0, m1) from `build_liability_matrix()`.
+#' @param own_share optional numeric, one value per species: the share to use for
+#'   the missing rows of species that have measured rows, `NA` for the others.
+#'   Without it such rows would get the measured share as if it were certain.
 #' @param method `"indicator"` (default) or `"probit"`.
 #' @return list(p, mu_logit) each the same length as the inputs.
 #' @keywords internal
 #' @noRd
 decode_binary_liability <- function(mu_liab, se_liab, class_map = NULL,
-                                    own_share = NULL,
                                     method = getOption("pigauto.binary_decode",
-                                                       "indicator")) {
+                                                       "indicator"),
+                                    own_share = NULL) {
   method <- match.arg(method, c("probit", "indicator"))
   if (method == "indicator" && !is.null(class_map) && !anyNA(class_map)) {
     p <- (mu_liab - class_map[["m0"]]) / (class_map[["m1"]] - class_map[["m0"]])
   } else {
     p <- stats::pnorm(mu_liab / sqrt(1 + se_liab^2))
   }
-  if (!is.null(own_share)) {
+  if (method == "indicator" && !is.null(own_share)) {
     seen <- !is.na(own_share)
     p[seen] <- own_share[seen]
   }

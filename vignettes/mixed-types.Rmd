@@ -382,9 +382,9 @@ tells us only that the few values set aside for this trait were predicted with s
 <details>
 <summary>An option for probabilities that look too even</summary>
 
-With several rows per species, class probabilities tend to stay some way from 0 and 1.
-From version 0.13.0 you can ask pigauto to rescale them, using the values it set
-aside. With one row per species, as here, it changes little:
+If your own check shows that the class probabilities stay too far from 0 and 1, you can ask
+pigauto to rescale them (from version 0.13.0), using the values it set aside. Here it
+changes little:
 
 ```{r calibrated-probs, warning = FALSE}
 rescaled <- impute(incomplete, tree300, seed = 2L, verbose = FALSE,

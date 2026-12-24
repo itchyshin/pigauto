@@ -21,17 +21,22 @@
   40 simulated data sets this raised the accuracy from 77.7% to 80.7% for a two-class trait and
   from 73.5% to 76.1% for a three-class trait. Species without a tie do not change (#379).
 
-- With one row per species, probabilities of two-class and categorical traits, and the
-  probability that a zero-inflated count is not zero, are no longer held between about 0.21 and
-  0.79. A trait that 5% of the species have, without a link to the tree, got an average
-  probability of 25% when the table also had a numeric trait. It now gets about 5%. A
-  zero-inflated count in a group where every measured count is zero was filled with 8 in one
-  example, and is now filled with 0. In 6,600 simulated data sets the error of the probabilities
-  (Brier score) fell from 0.214 to 0.184, and the filled class was as often right as before. Two
-  kinds of trait without a link to the tree became slightly worse: two-class traits with equal
-  classes, and counts with 30% zeros (about 3% more error on the log scale). Tables with several
-  rows per species keep the earlier rule, because there the new one made probabilities too
-  extreme. `options(pigauto.binary_decode = "probit")` brings back the earlier rule (#379).
+- Probabilities of two-class and categorical traits, and the probability that a zero-inflated
+  count is not zero, are no longer held between about 0.21 and 0.79. A trait that 4% of the
+  species have, without a link to the tree, got an average probability of 24% when the table also
+  had a numeric trait. It now gets 4%. A zero-inflated count in a group where every measured count
+  is zero was filled with 8 in one example, and is now filled with 0. In 6,600 simulated data sets
+  with one row per species the error of the probabilities (Brier score) fell from 0.214 to 0.184,
+  and the filled class was as often right as before. Two kinds of trait without a link to the tree
+  became slightly worse: two-class traits with equal classes, and counts with 30% zeros (about 3%
+  more error on the log scale). `options(pigauto.binary_decode = "probit")` brings back the
+  earlier rule (#379).
+
+- With several rows per species, pigauto now uses the share of each class among the rows of a
+  species, and no longer only the most frequent class. How sure it is about the missing rows of a
+  measured species depends on how often rows of one species agree in your table. In 7,680 simulated
+  data sets the probabilities became more accurate for every type of trait we tried, and no
+  setting became clearly worse. The option above also brings back the earlier rule here (#379).
 
 - A trait that is constant among the measured species no longer changes the filled values of
   the other numeric traits. pigauto estimates one strength of the tree signal for all traits

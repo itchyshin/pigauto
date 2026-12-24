@@ -123,8 +123,7 @@ advice against real fieldwork, and its top ten can all be close relatives, so we
 
 ### Rescaled class probabilities
 
-`calibrate_probabilities = TRUE` can move probabilities that sit too close to even, as they can
-with several rows per species. It is off by default (and new in version 0.13.0). We suggest comparing both settings on values
+`calibrate_probabilities = TRUE` can move probabilities that sit too close to even. It is off by default (and new in version 0.13.0). We suggest comparing both settings on values
 you hide yourself.
 
 ## Open questions {#open-questions}
