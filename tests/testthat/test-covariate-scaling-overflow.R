@@ -12,8 +12,8 @@ test_that("finite covariates that overflow scaling get a useful error", {
   expect_true(all(is.finite(extreme_sd$huge)))
   expect_error(preprocess_traits(traits, tree, covariates = extreme_mean),
                "(?i)huge.*rescal")
-  expect_error(preprocess_traits(traits, tree, covariates = extreme_sd),
-               "(?i)huge.*rescal")
+  # very large, but its mean and SD are finite numbers
+  expect_true(all(is.finite(preprocess_traits(traits, tree, covariates = extreme_sd)$covariates)))
 })
 
 test_that("ordinary and constant numeric covariate encodings are unchanged", {

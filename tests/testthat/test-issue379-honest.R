@@ -277,7 +277,7 @@ test_that("multi_impute_trees() names the trees with trouble, once", {
 
 # ---- 4. ordered classes: expected value, same class --------------------------
 
-test_that("an ordered class is filled with its expected value; the class is the most likely one", {
+test_that("an ordered class is filled with its expected value; the class is the median one", {
   skip_on_cran()
   version_b()
   g <- honest_data(seed = 23, n = 120)
@@ -289,7 +289,9 @@ test_that("an ordered class is filled with its expected value; the class is the 
   expect_equal(got, ev[names(got)], tolerance = 1e-10)
   # (rarely not the one nearest to the expected value)
   gap <- is.na(r$data$X_scaled[, "o"])
-  cls <- stats::setNames(max.col(lat$fit$prob$o, ties.method = "first") - 1L, rownames(lat$fit$prob$o))
+  P <- lat$fit$prob$o
+  off <- vapply(1:3, function(k) drop(P %*% abs(1:3 - k)), numeric(nrow(P)))   # expected classes off
+  cls <- stats::setNames(max.col(-off, ties.method = "first") - 1L, rownames(P))
   filled <- stats::setNames(as.integer(r$prediction$imputed$o) - 1L, r$data$species_names)
   expect_identical(unname(filled[gap]), unname(cls[names(filled)][gap]))
   # measured cells keep their class, and an interval holds the filled class

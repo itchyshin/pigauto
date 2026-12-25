@@ -439,8 +439,10 @@ cannot pool, which is why we name the method.
 One option changes this. After `options(pigauto.mar_shift = TRUE)`, `"auto"` draws from one
 joint model of all traits, fitted by restricted maximum likelihood, and `mi$draws_method`
 is `"joint"`. `with_imputations()` and `pool_mi()` accept these tables too, under the same [conditions](#choose-a-route), but they come
-from another method: the December results on this page do not cover them, and
-`mi$posterior` has no chain diagnostics. See "Draws from one joint model" in
+from another method: the December results on this page do not cover them.
+Look at two things before you pool: `mi$posterior$converged` says whether the fit of the model
+converged, and `mi$posterior$sampling` whether the Markov chains behind the draws agree
+(`ok` must be `TRUE`). A warning says so when they do not. See "Draws from one joint model" in
 `?multi_impute`.
 
 <details>

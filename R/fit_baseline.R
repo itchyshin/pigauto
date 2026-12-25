@@ -922,7 +922,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                                         se_liab = jt$se_liab[, idx],
                                         tm = tm_ord)
       mu[, col] <- dec$mu_z
-      se[, col] <- 0
+      se[, col] <- if (multi_obs) dec$se_z else ifelse(is.na(X[, col]), dec$se_z, 0)
       populated_cols <- c(populated_cols, col)
       ordinal_threshold_populated <- c(ordinal_threshold_populated, col)
       col_path[col] <- "threshold_joint"

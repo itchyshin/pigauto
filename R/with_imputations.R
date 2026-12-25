@@ -137,6 +137,11 @@ with_imputations <- function(mi, .f, ...,
     warning("The joint model behind these datasets did not converge, so pooled ",
             "estimates from them can be wrong. Try fewer traits, or ",
             "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
+  } else if (identical(mi$draws_method, "joint") && isFALSE(mi$posterior$sampling$ok)) {
+    warning("The Markov chains behind these datasets did not settle (see ",
+            "`mi$posterior$sampling`), so standard errors of pooled estimates can ",
+            "be too small. Try fewer traits, or ",
+            "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
   }
   datasets <- mi$datasets
 

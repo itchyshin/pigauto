@@ -122,6 +122,27 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
          "Rows are compared by position, as the cells in 'splits' are: ",
          "use truth[rownames(prediction), ], or data$X_scaled of the fit.", call. = FALSE)
   }
+  # Columns too are compared by position.
+  other_columns <- function(x, y) {
+    a <- colnames(x); b <- colnames(y)
+    !is.null(a) && !is.null(b) && !identical(a, b) && identical(sort(a), sort(b))
+  }
+  if (other_columns(pred_mat, truth)) {
+    stop("The columns of 'truth' are in another order than the predictions. ",
+         "Columns are compared by position, as the cells in 'splits' are: ",
+         "use the same order in both, for example data$X_scaled of the fit.", call. = FALSE)
+  }
+  if (is.matrix(pred_se)) {
+    if (!identical(dim(pred_se), dim(truth))) {
+      stop("'pred_se' must have the dimensions of the predictions.", call. = FALSE)
+    }
+    r <- rownames(pred_se)
+    if (other_columns(pred_se, truth) ||
+        (!is.null(r) && !is.null(b) && !identical(r, b) && identical(sort(r), sort(b)))) {
+      stop("The rows or columns of 'pred_se' are in another order than 'truth'. ",
+           "They are compared by position.", call. = FALSE)
+    }
+  }
 
   n <- nrow(truth)
   p <- ncol(truth)

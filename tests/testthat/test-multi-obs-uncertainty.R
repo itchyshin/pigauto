@@ -61,7 +61,7 @@ test_that("multi-obs diagnostics cannot replace unavailable draw scales with zer
     fx$data, fx$tree, species_col = "species", m = 2,
     draws_method = "conformal", missing_frac = 0,
     log_transform = FALSE, gnn = FALSE, verbose = FALSE, seed = 315
-  ), "No finite conformal score.*observation-level SE is unavailable")
+  ), "No finite conformal score.*SE is unavailable")
   mi <- suppressWarnings(multi_impute(
     fx$data, fx$tree, species_col = "species", m = 2,
     draws_method = "conformal", log_transform = FALSE,

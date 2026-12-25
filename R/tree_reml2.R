@@ -297,6 +297,21 @@ NULL
     t2 <- df * tau^2
     list(v = sum(0.5 * (df + 1) * log1p(e^2 / t2)), d = (df + 1) * e / (t2 + e^2))
   }
+  # The same with the spread averaged over, up to a constant. First: a mixture of
+  # normals with the spreads .z_spreads for each e, weight = pairs x spreads.
+  # Second: one spread for all e, tau with prior weights w.
+  psi_pairs <- function(e, weight) {
+    s <- rep(.z_spreads, each = length(e))
+    l <- log(weight) - log(s) - e^2 / (2 * s^2); top <- apply(l, 1L, max)
+    q <- exp(l - top)
+    list(v = -sum(top + log(rowSums(q))), d = e * rowSums(q / s^2) / rowSums(q))
+  }
+  psi_all <- function(e, tau, w, df) {
+    each <- lapply(tau, function(t) psi(e, t, 1, df))
+    l <- log(w) - length(e) * log(tau) - vapply(each, `[[`, 0, "v"); q <- exp(l - max(l))
+    list(v = -max(l) - log(sum(q)),
+         d = drop(vapply(each, function(p) p$d, numeric(length(e))) %*% q) / sum(q))
+  }
   # Away from a singular correlation matrix R: ridge * trace(R^-1). With
   # many traits and gaps no species has all the traits, and the likelihood
   # then grows without limit towards a singular matrix; the trace stops
@@ -346,8 +361,13 @@ NULL
   prior <- function(Sp, Sr, pairs = TRUE) {
     if (K < 2L) return(list(v = 0, gp = matrix(0, K, K), gr = matrix(0, K, K)))
     zp <- zmat(Sp); zr <- zmat(Sr); zt <- zmat(Sp + Sr)
-    a <- psi((way * zt$z - off)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L], hyper$t[["df"]])
-    b <- psi((zp$z - zr$z)[inp], hyper$d[["tau"]], sd0[2L], hyper$d[["df"]])
+    if (is.null(hyper$mix)) {
+      a <- psi((way * zt$z - off)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L], hyper$t[["df"]])
+      b <- psi((zp$z - zr$z)[inp], hyper$d[["tau"]], sd0[2L], hyper$d[["df"]])
+    } else {
+      a <- psi_pairs((way * zt$z - off)[inp], hyper$mix$weight)
+      b <- psi_all((zp$z - zr$z)[inp], hyper$mix$tau, hyper$mix$tau_weight, hyper$d[["df"]])
+    }
     dzt <- dzd <- numeric(length(inp)); if (pairs) { dzt[inp] <- way[inp] * a$d; dzd[inp] <- b$d }
     lt <- df_total(Sp + Sr, zt)
     gt <- zgrad(zt, dzt) + lt$g; lp <- off_edge(Sp, zp); lr <- off_edge(Sr, zr)
@@ -1075,7 +1095,8 @@ NULL
         stats::cov2cor(.mvn_ensure_pd(R, eps = 0.05)) * tcrossprod(d)
       }
       if (isTRUE(getOption("pigauto.trace"))) message("  pair stage done, pull ", round(pull, 3))
-      list(hyper = hy, off = pp$centre, weight = pp$weight[inp, , drop = FALSE], pull = pull, floor = fl,
+      list(hyper = hy, off = pp$centre, weight = pp$weight[inp, , drop = FALSE],
+           prior_weight = pp$prior_weight[inp, , drop = FALSE], pull = pull, floor = fl,
            stat = list(zd = zd[inp], vd = vd[inp]),
            start = c(to_par(mix(Rp, dp)), to_par(mix(Rr, dr))),
            # the same correlations in both parts, each trait with its own
@@ -1205,10 +1226,20 @@ NULL
     hyper <<- hyper_fit; last <<- NULL; dfc <<- dfc_fit
     if (is.finite(v)) v else Inf
   }
+  # The same with the score.
+  score_at <- function(par, hy = NULL, shrunk = TRUE) {
+    if (any(par < bound(-7, -50)) || any(par > bound(4, 50))) return(list(f = Inf))
+    hyper <<- if (is.null(hy)) hyper_fit else hy; last <<- NULL
+    if (!shrunk) dfc <<- 0
+    v <- tryCatch(evaluate(par)[c("f", "g")], error = function(e) list(f = Inf))
+    hyper <<- hyper_fit; last <<- NULL; dfc <<- dfc_fit
+    v
+  }
   # ---- the prior's centre and spread are estimates too ----------------------
-  # They come from the pairs, a handful with few traits. Their marginal
-  # likelihood is taken on a grid, and a fixed set of values is read off it
-  # (equal steps of its cumulative weight, so nothing is random here). For
+  # The spreads of the total correlations are a mixture, estimated from the pairs
+  # (.z_mix()); that of the differences between tree and non-tree part has its
+  # marginal likelihood taken on a grid. A fixed set of values is read off both
+  # (equal steps of the cumulative weight, so nothing is random here). For
   # each value: where the fit would sit under that prior and its covariance,
   # by one Newton step from the fit (data curvature kept, prior curvature and
   # score exchanged; no tree pass). Fills use the pooled covariance, draws
@@ -1230,7 +1261,7 @@ NULL
     H0 <- eg0$vectors %*% (pmax(eg0$values, 0) * t(eg0$vectors))
     g0 <- c(wt(e0[h], hyper$t[["tau"]], hyper$t[["df"]]) * e0[h],
             wt(e0[-h], hyper$d[["tau"]], hyper$d[["df"]]) * e0[-h])
-    taus <- exp(seq(log(0.05), 0, length.out = 12L))
+    taus <- exp(seq(log(0.05), 0, length.out = 12L)); tau_prior <- taus / sum(taus)
     # (weights: marginal likelihood times a flat prior of the spread; the
     # grid has equal steps of its logarithm, hence the factor tau)
     wgt <- function(nll, tau) { w <- exp(-(nll - min(nll))) * tau; w / sum(w) }
@@ -1263,7 +1294,8 @@ NULL
     })
     P <- vapply(parts, `[[`, numeric(p_all), "par")
     V_all <- Reduce(`+`, lapply(parts, `[[`, "V")) / nd + tcrossprod(P - rowMeans(P)) / nd
-    list(parts = parts, V = V_all)
+    list(parts = parts, V = V_all,
+         hyper = c(hyper_fit, list(mix = list(weight = ps$prior_weight, tau = taus, tau_weight = tau_prior))))
   }, error = function(e) NULL)
   V_fit <- V_par
   if (!is.null(mix)) V_par <- mix$V
@@ -1385,6 +1417,7 @@ NULL
        sites = if (any_site) list(tau = tau, nu = nu_s),
        engine = list(top = top, Y = Y, Xd = Xd, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
                      scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass, nll = if (!any_site) nll_at,
+                     score = if (!any_site) score_at, hyper = mix$hyper,
                      # log of the reference prior of the two covariance matrices,
                      # |S|^(-(K + 1) / 2) each, in the coordinates of par (the
                      # logs of the diagonal of the factor and its other elements).
@@ -1395,6 +1428,11 @@ NULL
                      log_ref = function(par) {
                        sum((1 - seq_len(K)) * (par[dg] + par[np + dg])) +
                          if (K == 1L && !star) sum(par) - log(sum(exp(2 * par))) else 0
+                     },
+                     score_ref = function(par) {
+                       g <- numeric(2L * np); g[c(dg, np + dg)] <- 1 - seq_len(K)
+                       if (K == 1L && !star) g <- g + 1 - 2 * exp(2 * par) / sum(exp(2 * par))
+                       g
                      },
                      fill = out$mu, cuts = cuts, thr = thr, L = L, within = vw_col))
 }
@@ -1407,8 +1445,9 @@ NULL
 # means are treated as unknown, as in the restricted likelihood. Threshold
 # traits are drawn on the latent scale with all other traits and then cut
 # into classes. With par_draw the covariance parameters of each draw come
-# from their approximate sampling distribution N(estimate, V), so the draws
-# also carry their uncertainty.
+# from a Markov chain on their posterior (with threshold traits, whose
+# likelihood is approximate: from N(estimate, V)), so the draws also carry
+# their uncertainty.
 # Returns a list of m matrices shaped like L (measured cells unchanged;
 # class index in threshold columns); attribute "latent" of each holds the
 # latent draw.
@@ -1422,25 +1461,20 @@ NULL
   # A normal draw of the covariance parameters around the fit is not enough:
   # where the data say little, the normal approximation has long arms that the
   # real posterior does not have (a variance drawn a thousand times too large).
-  # The draws are therefore states of a Markov chain with the real posterior as
-  # its target. A step goes part of the way (`b`) from the present state towards
-  # a new normal draw, which leaves the normal approximation as it is, so that
-  # the step is accepted by the ratio of posterior to approximation. The size
-  # of the steps is set in the first steps, which are not used.
+  # The draws are therefore states of four Markov chains with the real posterior
+  # as their target, started at different tree shares (see walk() below).
   # The posterior needs a prior of the covariances: flat in the coordinates
   # of the search would depend on the order of the traits and pulls slopes
   # towards zero. The reference prior |S|^(-(K + 1) / 2) of each matrix does
   # neither: with complete data it centres every regression of one trait on
   # others at its least-squares value.
   prop_of <- function(V) {
-    eg <- eigen(V, symmetric = TRUE); ev <- pmax(eg$values, 0)
-    keep <- ev > 1e-12 * max(ev)
-    list(root = eg$vectors %*% (sqrt(ev) * t(eg$vectors)),
-         half = t(eg$vectors[, keep, drop = FALSE]) / sqrt(ev[keep]))    # for the proposal density
+    eg <- eigen(V, symmetric = TRUE)
+    eg$vectors %*% (sqrt(pmax(eg$values, 0)) * t(eg$vectors))
   }
   # Where the data hardly tell the tree part of a trait from its non-tree part,
-  # the posterior has a long, bent arm towards a share of 0 or 1, and the steps
-  # above, made for a nearly normal posterior, take very long to walk along it.
+  # the posterior has a long, bent arm towards a share of 0 or 1, and paths that
+  # follow the slope take very long to walk along it.
   # So they take turns with steps for one trait at a time, small and large
   # ones, that need no approximation: a new tree share or total variance at
   # the same correlations, and a turn of its row in one of the two factors (new
@@ -1456,6 +1490,15 @@ NULL
     vp <- v[seq_len(K)]; vr <- v[K + seq_len(K)]
     c(vp - vr, pmax(vp, vr) + log1p(exp(-abs(vp - vr))))
   }
+  # What is followed along a chain: the tree share and log total variance of
+  # each trait and, for each pair, the correlation and the part of it that the
+  # tree makes. Not the correlation inside the tree part: where the tree has
+  # hardly a share, it can be anything and changes no draw.
+  at_z <- which(upper.tri(diag(K)))
+  monitor <- function(x) {
+    m <- en$mats(x); v <- diag(m$Sp + m$Sr); u <- sqrt(outer(v, v))
+    c(diag(m$Sp) / v, log(v), (m$Sp / u)[at_z], ((m$Sp + m$Sr) / u)[at_z])
+  }
   # Row k of the two factors times exp(by).
   rescale <- function(x, k, by) {
     for (part in 1:2) {
@@ -1469,79 +1512,155 @@ NULL
     c(diff(stats::plogis(c(from, to), log.p = TRUE)), diff(stats::plogis(-c(from, to), log.p = TRUE))) / 2
   }
   n_seen <- colSums(!mis)
-  trait_step <- function(x) {
-    k <- sample.int(K, 1L); kind <- sample.int(if (k == 1L) 2L else 3L, 1L)
-    if (kind == 3L) {
-      i <- row_at(k, sample.int(2L, 1L)); r <- x[i]; r[k] <- exp(r[k]); size <- sqrt(sum(r^2))
-      u <- r / size + sample(c(0.1, 0.5), 1L) * stats::rnorm(k); u <- u / sqrt(sum(u^2))
-      if (u[k] <= 0) return(NULL)
-      x[i] <- c(size * u[-k], log(size * u[k]))
-      return(list(x = x, log_jac = log(r[k] / size) - log(u[k])))
+  turn_row <- function(x, k, part, size) {
+    i <- row_at(k, part); r <- x[i]; r[k] <- exp(r[k]); len <- sqrt(sum(r^2))
+    u <- r / len + size * stats::rnorm(k); u <- u / sqrt(sum(u^2))
+    if (u[k] <= 0) return(NULL)
+    x[i] <- c(len * u[-k], log(len * u[k]))
+    list(x = x, log_jac = log(r[k] / len) - log(u[k]))
+  }
+  trait_step <- function(x, k) {
+    kind <- sample.int(if (k == 1L) 2L else 4L, 1L); jac <- 0
+    if (kind == 3L) return(turn_row(x, k, sample.int(2L, 1L), sample(c(0.1, 0.5), 1L)))
+    # A trait without tree share says nothing about its correlations there, and
+    # they must change for the share to rise: both at once.
+    if (kind == 4L) {
+      t <- turn_row(x, k, 1L, sample(c(0.5, 2), 1L))
+      if (is.null(t)) return(NULL)
+      x <- t$x; jac <- t$log_jac
     }
-    by <- if (kind == 1L) {
+    by <- if (kind != 2L) {
       l <- log_vars(x)[k]; share_by(l, l + sample(c(1, 4, 15), 1L) * stats::rnorm(1L))
     } else rep(sample(c(1, 4), 1L) * stats::rnorm(1L) / sqrt(2 * n_seen[k]), 2L)
-    list(x = rescale(x, k, by), log_jac = (k - 1) * sum(by))
+    list(x = rescale(x, k, by), log_jac = jac + (k - 1) * sum(by))
   }
-  # One chain for each set of prior settings in the mixture; four with one
-  # set. With few parameters steps cost little, and chains start far apart.
-  sets <- if (is.null(en$mix)) rep(list(list(par = en$par, V = en$V_par, hyper = NULL)), 4L) else en$mix
-  few <- length(en$par) <= 20L
-  steps_tune <- if (few) 500L else 150L
-  chains <- vector("list", length(sets))
-  walk <- function(ch, steps, tune = FALSE) {
-    for (i in seq_len(steps)) {
-      if (i %% 5L == 1L && (!tune || i > steps / 2)) ch$path <- c(ch$path, list(log_vars(ch$x)))
-      own <- i %% (if (few) 2L else 4L) == 0L
-      if (own) {
-        s <- trait_step(ch$x)
+  # The target averages over the spreads of the prior of the correlations: they
+  # are estimates too, and chains that carry them along, or keep one set
+  # of them each, move from one to another too slowly.
+  ref <- !identical(getOption("pigauto.draw_ref"), FALSE)     # (FALSE: flat in the coordinates, for study)
+  shr <- !identical(getOption("pigauto.draw_shrunk"), FALSE)  # (for study)
+  # The paths below use other coordinates of the two factors: of row k the log
+  # of its length and asinh(element / diagonal) of its other elements. In the
+  # coordinates of the search the room of a trait's covariances shrinks with
+  # its tree share, and paths get stuck where that is near zero.
+  rows <- lapply(seq_len(2L * K) - 1L, function(h) row_at(h %% K + 1L, h %/% K + 1L))
+  to_y <- function(x) {
+    for (i in rows) {
+      k <- length(i); w <- x[i[-k]] / exp(x[i[k]])
+      x[i[k]] <- x[i[k]] + log1p(sum(w^2)) / 2; x[i[-k]] <- asinh(w)
+    }
+    x
+  }
+  # y to x, with the log Jacobian; and the score in y from that in x (v: at x).
+  to_x <- function(y) {
+    jac <- 0
+    for (i in rows) {
+      k <- length(i); w <- sinh(y[i[-k]]); d <- y[i[k]] - log1p(sum(w^2)) / 2
+      jac <- jac + (k - 1) * d + sum(log(cosh(y[i[-k]])))
+      y[i[k]] <- d; y[i[-k]] <- w * exp(d)
+    }
+    list(x = y, jac = jac)
+  }
+  score_y <- function(y, x, g) {
+    for (i in rows) {
+      k <- length(i); o <- i[-k]; w <- sinh(y[o]); ch <- cosh(y[o])
+      along <- g[i[k]] + sum(x[o] * g[o]) + k - 1
+      g[o] <- exp(x[i[k]]) * ch * g[o] - along * w * ch / (1 + sum(w^2)) + tanh(y[o])
+      g[i[k]] <- along
+    }
+    g
+  }
+  V_y <- NULL
+  root <- if (par_draw && !is.null(en$score)) {
+    y0 <- to_y(en$par); D <- vapply(seq_along(y0), function(j) {
+      h <- 1e-5 * (seq_along(y0) == j); (to_x(y0 + h)$x - to_x(y0 - h)$x) / 2e-5
+    }, y0)
+    B <- solve(D)
+    V_y <- B %*% en$V_par %*% t(B)
+    prop_of(V_y)
+  }
+  chains <- NULL
+  # One turn of a chain: a step for each trait, and a path that follows the
+  # slope of the log posterior (Hamiltonian Monte Carlo; Neal 2011). Its steps are
+  # in units of `root`: the spread of the normal approximation, later mixed with
+  # that of the first turns, which also set the step size and are not used.
+  at <- function(ch, q) {
+    v <- en$score(q, en$hyper, shr)
+    ch$x <- q; ch$lp <- -v$f + (if (ref) en$log_ref(q) else 0)
+    ch$g <- if (is.finite(v$f)) -v$g + (if (ref) en$score_ref(q) else 0)
+    ch
+  }
+  at_y <- function(ch, y) {
+    q <- to_x(y); ch <- at(ch, q$x)
+    ch$y <- y; ch$ly <- ch$lp + q$jac
+    if (is.finite(ch$lp)) ch$gy <- score_y(y, q$x, ch$g)
+    ch
+  }
+  walk <- function(ch, turns, tune = FALSE) {
+    for (i in seq_len(turns)) {
+      for (k in seq_len(K)) {
+        s <- trait_step(ch$x, k)
         if (is.null(s)) next
-        q <- s$x
-      } else {
-        q <- ch$centre + sqrt(1 - ch$b^2) * (ch$x - ch$centre) +
-          ch$b * drop(ch$root %*% stats::rnorm(length(ch$centre)))
+        new <- at(ch, s$x)
+        if (is.finite(new$lp) && log(stats::runif(1)) < new$lp - ch$lp + s$log_jac) ch <- new
       }
-      lp <- ch$target(q); far <- ch$dist(q)
-      gain <- lp - ch$lp + if (own) s$log_jac else (far - ch$far) / 2
-      ok <- is.finite(lp) && log(stats::runif(1)) < gain
-      if (ok) { ch$x <- q; ch$lp <- lp; ch$far <- far }
-      if (own) next
-      if (tune) ch$b <- min(max(ch$b * exp((ok - 0.3) / i^0.4), 0.01), 0.9)
-      else ch$n <- ch$n + c(1, ok)
+      ch$y <- to_y(ch$x); ch$ly <- ch$lp + to_x(ch$y)$jac; ch$gy <- score_y(ch$y, ch$x, ch$g)
+      new <- ch; p <- p0 <- stats::rnorm(length(ch$x))
+      slow <- sample(c(1, 1, 1, 0.2), 1L)   # (some places are narrower than others)
+      eps <- ch$b * slow; n_leap <- min(ceiling(stats::runif(1, 0.5, 2) / eps), 30L)
+      for (l in seq_len(n_leap)) {
+        p <- p + eps / 2 * drop(root %*% new$gy)
+        new <- at_y(new, new$y + eps * drop(root %*% p))
+        if (!is.finite(new$lp)) break
+        p <- p + eps / 2 * drop(root %*% new$gy)
+      }
+      gain <- if (is.finite(new$lp)) new$ly - ch$ly + (sum(p0^2) - sum(p^2)) / 2 else -Inf
+      if (is.nan(gain)) gain <- -Inf
+      ok <- log(stats::runif(1)) < gain
+      if (ok) ch <- new
+      if (tune) {
+        ch$seen <- c(ch$seen, list(ch$x))
+        if (slow == 1) ch$b <- min(max(ch$b * exp((min(1, exp(gain)) - 0.75) / i^0.5), 0.005), 1.5)
+      } else {
+        ch$path <- c(ch$path, list(monitor(ch$x))); ch$n <- ch$n + c(1, ok)
+      }
     }
     ch
   }
-  start_chain <- function(k) {
-    p <- prop_of(sets[[k]]$V); centre <- sets[[k]]$par; hy <- sets[[k]]$hyper
-    ref <- !identical(getOption("pigauto.draw_ref"), FALSE)     # (FALSE: flat in the coordinates, for study)
-    shr <- !identical(getOption("pigauto.draw_shrunk"), FALSE)  # (for study)
-    ch <- list(centre = centre, x = centre, b = min(0.9, 2.4 / sqrt(length(centre))), n = c(0, 0), root = p$root,
-               target = function(q) -en$nll(q, hy, shr) + (if (ref) en$log_ref(q) else 0),
-               dist = function(q) sum(drop(p$half %*% (q - centre))^2))
-    if (few) {                                       # tree shares 0.05, 0.27, 0.73, 0.95
-      l <- log_vars(centre); x <- centre
-      for (j in seq_len(K)) x <- rescale(x, j, share_by(l[j], c(-3, 1, -1, 3)[(k - 1L) %% 4L + 1L]))
-      if (is.finite(ch$target(x))) ch$x <- x
-    }
-    ch$lp <- ch$target(ch$x); ch$far <- ch$dist(ch$x)
-    walk(ch, steps_tune, tune = TRUE)
+  start_chain <- function(i) {
+    x <- en$par
+    ch <- list(b = 0.5 / length(x)^0.25, n = c(0, 0))
+    l <- log_vars(x); y <- x                        # tree shares 0.05, 0.27, 0.73, 0.95
+    for (j in seq_len(K)) y <- rescale(y, j, share_by(l[j], c(-3, 1, -1, 3)[(i - 1L) %% 4L + 1L]))
+    start <- at(ch, y)
+    if (!is.finite(start$lp)) start <- at(ch, x)
+    walk(start, 100L, tune = TRUE)
   }
-  between <- max(if (few) 50L else 25L, length(en$par) %/% 4L)   # steps between draws
-  agreement <- function() .chain_agreement(lapply(Filter(Negate(is.null), chains), function(ch) do.call(rbind, ch$path)))
+  agreement <- function() {
+    if (length(chains)) .chain_agreement(lapply(chains, function(ch) do.call(rbind, ch$path)))
+  }
+  turn <- 0L
   draw_par <- function() {
-    if (is.null(chains[[1L]]) && (few || is.null(en$mix))) {
-      chains <<- lapply(seq_along(sets), start_chain)
-      # Longer, up to seven times, while the chains disagree.
-      for (more in seq_len(if (few) 6L else 0L)) {
-        if (isTRUE(agreement()$ess >= (if (is.null(en$mix)) 40 else 10))) break
+    if (is.null(chains)) {
+      chains <<- lapply(1:4, start_chain)
+      # The spread in all directions as the chains have seen it, mixed with that
+      # of the normal approximation; then the step size again.
+      Y <- do.call(rbind, lapply(chains, function(ch) {
+        do.call(rbind, lapply(ch$seen[-seq_len(length(ch$seen) %/% 2L)], to_y))
+      }))
+      w <- nrow(Y) / (nrow(Y) + ncol(Y))
+      root <<- prop_of(w * stats::cov(Y) + (1 - w) * V_y)
+      chains <<- lapply(chains, function(ch) { ch$seen <- NULL; walk(ch, 40L, tune = TRUE) })
+      # As long as they need, within limits.
+      for (more in seq_len(if (length(en$par) <= 20L) 15L else if (length(en$par) <= 110L) 6L else 3L)) {
         chains <<- lapply(chains, function(ch) {
-          ch$path <- ch$path[-seq_len(length(ch$path) %/% 2L)]; walk(ch, steps_tune)
+          ch$path <- ch$path[-seq_len(length(ch$path) %/% 2L)]; walk(ch, 60L)
         })
+        if (.chains_ok(agreement(), m)) break
       }
     }
-    k <- sample.int(length(sets), 1L)
-    if (is.null(chains[[k]])) chains[[k]] <<- start_chain(k)
-    chains[[k]] <<- walk(chains[[k]], between)
+    k <- turn %% 4L + 1L; turn <<- turn + 1L
+    chains[[k]] <<- walk(chains[[k]], 3L)
     chains[[k]]$x
   }
   sd_edge <- sqrt(top$edge_length)
@@ -1552,8 +1671,9 @@ NULL
         if (all(is.finite(b))) b else NULL }, error = function(e) NULL)
       for (try in 1:20) {
         q <- if (!is.null(en$nll)) draw_par() else {
-          s <- sets[[sample.int(length(sets), 1L)]]
-          s$par + drop(prop_of(s$V)$root %*% stats::rnorm(length(s$par)))
+          s <- if (is.null(en$mix)) list(par = en$par, V = en$V_par) else
+            en$mix[[sample.int(length(en$mix), 1L)]]
+          s$par + drop(prop_of(s$V) %*% stats::rnorm(length(s$par)))
         }
         b <- fill_of(q)
         if (!is.null(b)) { par <- q; base <- b; break }
@@ -1597,25 +1717,29 @@ NULL
   out
 }
 
-# Do the chains agree? Split R-hat (Gelman et al. 2013, section 11.4) of the
-# tree share (logit) and the total variance (log) of every trait: each chain
-# is cut in two, and the spread between the pieces is compared with the spread
-# within them. 1 is perfect. ess: how many independent draws of these
-# parameters the chains are worth together: pieces x variance within / variance
-# between, for the worst quantity. x: per chain a matrix, one column per quantity.
+# Do the chains behind the draws agree, and how many independent draws are they
+# worth? x: per chain a matrix, one column per quantity. Split R-hat and effective
+# sample size as in the posterior route (Vehtari et al. 2021), without ranks: the
+# quantities have no long tails.
+# The worst quantity counts. A chain that never moves is worth nothing.
 .chain_agreement <- function(x) {
-  piece <- unlist(lapply(x, function(m) {
-    h <- nrow(m) %/% 2L
-    if (h < 2L) return(NULL)
-    list(m[seq_len(h), , drop = FALSE], m[h + seq_len(h), , drop = FALSE])
-  }), recursive = FALSE)
-  if (length(piece) < 2L) return(NULL)
-  avg <- vapply(piece, colMeans, numeric(ncol(x[[1L]])))
-  wit <- vapply(piece, function(m) apply(m, 2L, stats::var), numeric(ncol(x[[1L]])))
-  rhat <- sqrt(1 + apply(avg, 1L, stats::var) / pmax(rowMeans(wit), 1e-300))
-  list(chains = length(x), rhat = max(rhat),
-       ess = min(length(piece) / max(rhat^2 - 1), length(piece) * nrow(piece[[1L]])))
+  n <- min(vapply(x, function(m) NROW(m), 1L), Inf)
+  if (!length(x) || n < 8L) return(NULL)
+  x <- lapply(x, function(m) m[nrow(m) - n + seq_len(n), , drop = FALSE])
+  one <- function(j) {
+    sims <- vapply(x, function(m) m[, j], numeric(n))
+    if (any(!is.finite(sims))) return(c(NA, NA))
+    if (any(apply(sims, 2L, function(v) max(v) == min(v)))) return(c(Inf, 0))
+    sp <- .mip_split_chains(sims)
+    c(.mip_rhat_basic(sp), .mip_ess_raw(sp))
+  }
+  v <- vapply(seq_len(ncol(x[[1L]])), one, numeric(2L))
+  list(chains = length(x), rhat = max(v[1L, ]), ess = min(v[2L, ]))
 }
+
+# Good enough to draw `m` datasets from: the usual limit for short chains, and
+# at least as many independent draws as datasets.
+.chains_ok <- function(a, m) !is.null(a) && isTRUE(a$rhat < 1.1) && isTRUE(a$ess >= m)
 
 # Centre and spread of the prior of a set of Fisher-z values (centre: a
 # fixed centre instead of an estimated one),
@@ -1670,11 +1794,12 @@ NULL
   if (sum(part[use] == 0L) < 3L || sum(part[use] == 1L) < 3L) part[] <- 0L
   fit <- function(centre, price) {
     m <- lapply(unique(part), function(h) .z_mix((z - centre)[part == h], v[part == h], ok[part == h]))
-    spread <- numeric(length(z)); weight <- matrix(0, length(z), length(.z_spreads))
+    spread <- numeric(length(z)); weight <- prior_weight <- matrix(0, length(z), length(.z_spreads))
     for (h in seq_along(m)) {
       w <- part == unique(part)[h]; spread[w] <- m[[h]]$spread; weight[w, ] <- m[[h]]$weight
+      prior_weight[w, ] <- rep(m[[h]]$prior, each = sum(w))
     }
-    list(centre = centre, spread = spread, weight = weight,
+    list(centre = centre, spread = spread, weight = weight, prior_weight = prior_weight,
          nll = sum(vapply(m, `[[`, 0, "nll")) + price)
   }
   best <- fit(numeric(length(z)), 0)
@@ -1721,7 +1846,7 @@ NULL
   own <- drop(r %*% s2)                                        # (pairs without a value)
   kept <- rowSums(r[ok, , drop = FALSE] * outer(v[ok], s2, function(v, s) s / (s + v)))
   own[ok] <- v[ok] * kept / (1 - kept)
-  list(spread = sqrt(own), weight = r, nll = -sum(log(pmax(drop(d[ok, , drop = FALSE] %*% w), 1e-300))))
+  list(spread = sqrt(own), weight = r, prior = w, nll = -sum(log(pmax(drop(d[ok, , drop = FALSE] %*% w), 1e-300))))
 }
 
 # One loading per column, l in (-1, 1), for groups of columns g:
@@ -1734,7 +1859,8 @@ NULL
   up <- upper.tri(diag(K)); ij <- which(up, arr.ind = TRUE)
   ok <- use & is.finite(z) & is.finite(v) & v > 0
   same <- g[ij[, 1L]] == g[ij[, 2L]]
-  on <- g %in% g[duplicated(g)]                       # (a column on its own has no loading)
+  # (a column without a usable pair in its group has no loading)
+  on <- seq_len(K) %in% ij[ok & same, ]
   if (!any(on)) return(NULL)
   centre_of <- function(a) { l <- tanh(a); same * atanh(l[ij[, 1L]] * l[ij[, 2L]]) }
   alike <- function(a) { a <- abs(a[on]); sum((a - mean(a))^2) / (2 * 0.3^2) }

@@ -1285,7 +1285,7 @@
     cell_interval <- cell_interval[!is.na(cell_interval$row), , drop = FALSE]
     rownames(cell_interval) <- NULL
     list(datasets = datasets, cell_interval = cell_interval,
-         sd_cell = apply(decoded, 1L, stats::sd))
+         sd_cell = apply(decoded, 1L, .column_sd))
   }
 
   proper <- assemble(fit$ymis)

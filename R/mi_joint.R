@@ -51,11 +51,11 @@
   draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE)
   # (about the chains of the draws; `converged` is about the fit)
   sampling <- attr(draws, "sampling")
-  sampling$ok <- !is.null(sampling) && isTRUE(sampling$ess >= 5)
+  sampling$ok <- .chains_ok(sampling, m)
   if (!sampling$ok) {
     warning("The Markov chains behind the draws did not settle",
-            if (!is.null(sampling$ess)) sprintf(" (R-hat %.2f; worth %.1f independent draws, 5 or more are needed)",
-                                                sampling$rhat, sampling$ess),
+            if (!is.null(sampling$ess)) sprintf(" (R-hat %.2f, 1.1 or less is needed; worth %.0f independent draws for %d datasets)",
+                                                sampling$rhat, sampling$ess, m),
             ": these data say little about the tree signal or the variance of some ",
             "trait. Pooled results may be off; try `draws_method = \"posterior\"` ",
             "or fewer traits.", call. = FALSE)
@@ -96,7 +96,7 @@
   se <- ifelse(is.na(traits[colnames(imputed_mask)]), NA_real_, 0)
   dimnames(se) <- dimnames(imputed_mask)
   se[cbind(in_row[ok], match(names(types)[cell_trait[ok]], colnames(se)))] <-
-    apply(dec, 1L, stats::sd)[ok]
+    apply(dec, 1L, .column_sd)[ok]
   q <- t(apply(dec, 1L, stats::quantile, probs = c(0.025, 0.5, 0.975), names = FALSE))
   cell_interval <- data.frame(row = as.integer(in_row), trait = names(types)[cell_trait],
                               lower = q[, 1L], upper = q[, 3L], median = q[, 2L],
@@ -148,7 +148,10 @@
   }
   cat("\n  Access datasets:          mi$datasets[[i]]\n")
   cat("  Per-cell 95% intervals:   mi$posterior$cell_interval\n")
-  if (converged) {
+  if (converged && isFALSE(post$sampling$ok)) {
+    cat("  Downstream inference:     not recommended: the chains did not settle.\n")
+    cat("                            Try fewer traits, or draws_method = \"posterior\"\n")
+  } else if (converged) {
     cat("  Downstream inference:     with_imputations(mi, f) then pool_mi()\n")
   } else {
     cat("  Downstream inference:     not recommended: the fit did not converge.\n")

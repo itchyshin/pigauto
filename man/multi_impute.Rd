@@ -661,21 +661,25 @@ These datasets can also be fitted with \code{\link[=with_imputations]{with_imput
 \code{\link[=pool_mi]{pool_mi()}}, under the same conditions as posterior draws, but the two routes
 are not the same method. The joint model is fitted by restricted maximum
 likelihood with priors on the correlations. Its covariances are then drawn
-anew for each dataset, by a short Markov chain, and all gaps are drawn given
+anew for each dataset, by four short Markov chains, and all gaps are drawn given
 them. The validation results under "Posterior draws" are
 for \code{draws_method = "posterior"} only. For the joint route we simulated
-2,000 tables in each of two settings (100 species, three traits, lambda 0.5,
-30\% missing completely at random, or depending on a complete trait; \code{m = 20}).
-The pooled slope of a regression between two traits was 0.009 and 0.005
-too small (true value 0.5), and its 95\% interval covered the true
-slope in 94.8\% and 94.7\% of tables (93.5\% and 93.1\% with nothing missing).
-Other settings were not tested in this simulation.
+2,000 tables in each of two settings (100 species, three traits with the same
+tree signal, lambda 0.5, all correlations 0.5; 30\% missing completely at
+random, or depending on a complete trait; \code{m = 20}). The pooled slopes of a
+regression of one trait on the two others were 0.335 to 0.338 on average (true
+value 0.333), and their 95\% intervals covered the true slope in 95.2\% to
+96.9\% of tables (93.8\% to 94.2\% with nothing missing). In 23\% of these tables a
+warning said that the chains had not settled; there the intervals covered
+it in 95.3\% to 97.7\%. The warning is more frequent with fewer species. Other
+settings were not tested in this simulation.
 
 Here \code{mi$posterior} holds only \code{cell_interval} (from the \code{m} datasets, so it
 is rough when \code{m} is small), \code{converged} (of the fit), \code{sampling} (of the
-chains behind the draws: \code{chains}, \code{rhat}, \code{ess}, the number of independent
-draws of the tree signals and variances they are worth, and \code{ok}, \code{FALSE} with a
-warning when \code{ess} is below 5), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
+chains behind the draws: \code{chains}, \code{rhat}, the largest R-hat of the tree
+signals, variances and correlations, \code{ess}, the smallest number of independent
+draws they are worth, and \code{ok}, \code{FALSE} with a warning when \code{rhat} is 1.1 or
+more or \code{ess} is below \code{m}), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
 \code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
 not draws. As above, the residual covariance of a pair of traits with 0 in
 \code{pair_counts} comes from the prior.

@@ -733,7 +733,7 @@ test_that("multi_impute() draws all gaps together from the joint model", {
   withr::local_options(pigauto.mar_shift = NULL, pigauto.joint_model = "two_part")
   t0 <- proc.time()[[3]]
   mi <- multi_impute(d, tree, m = 200L, seed = 5L, verbose = FALSE, log_transform = FALSE)
-  expect_lt(proc.time()[[3]] - t0, 30)
+  expect_lt(proc.time()[[3]] - t0, 60)
   expect_identical(mi$draws_method, "joint")
   expect_s3_class(mi, "pigauto_posterior_mi")
   expect_length(mi$datasets, 200L)

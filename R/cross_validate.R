@@ -73,7 +73,7 @@
 #'       interval whose lower bound does not exceed its upper bound; only
 #'       these enter \code{coverage}. \code{interval_method} is the rule that
 #'       made the bounds in that fold: \code{"conformal"}, or \code{"se"} for
-#'       value +/- 1.96 SE.}
+#'       value +/- 1.96 SE (on the log scale for a logged trait).}
 #'     \item{coverage_summary}{Data.frame with one row per trait and interval
 #'       method. With \code{interval_method = "se"} a trait can have both,
 #'       because each fold decides for itself whether the SE rule applies. In
@@ -567,7 +567,7 @@ print.pigauto_cv <- function(x, ...) {
   # Conformal coverage summary
   if (!is.null(x$conformal_coverage) && nrow(x$conformal_coverage) > 0L) {
     cat(if ("se" %in% x$conformal_coverage$interval_method) {
-      "\nInterval coverage (95% target; [se] = value +/- 1.96 SE):\n"
+      "\nInterval coverage (95% target; [se] = value +/- 1.96 SE, on the log scale for logged traits):\n"
     } else {
       "\nConformal coverage (95% target):\n"
     })

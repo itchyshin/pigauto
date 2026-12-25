@@ -250,7 +250,8 @@ These are stratum-specific intervals; the far-stratum score is not
 necessarily larger than the near-stratum score. See
 \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
 A fit made with \code{interval_method = "se"} instead gives eligible
-continuous traits the value plus or minus 1.96 baseline standard errors.
+continuous traits the value plus or minus 1.96 baseline standard errors, for
+a logged trait computed on the log scale and then back-transformed.
 
 \strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
 and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an

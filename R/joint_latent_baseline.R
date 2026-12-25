@@ -78,18 +78,25 @@
       row_val[[length(col)]] <<- xr
     }
   }
+  # A class that never differs between the rows of a species is fitted as
+  # one row per species. That is the limit the model with row noise goes to
+  # (the more the species values vary, the better it fits), without a finite
+  # maximum. It makes the other rows of a species certain, so it takes
+  # enough species with two or more rows. One answer for all columns of a trait.
+  one_value <- function(cls) {
+    ok <- !is.na(cls)
+    tab <- table(sp[ok], cls[ok])
+    all(rowSums(tab > 0) <= 1) && sum(rowSums(tab) > 1) >= 20L
+  }
   # Threshold column from the class (1..C) of every row.
-  classes <- function(j, cls, C, kd, ct, tm) {
+  classes <- function(j, cls, C, kd, ct, tm, fixed = one_value(cls)) {
     ok <- !is.na(cls)
     cnt <- matrix(0, n, C)
     tab <- table(factor(sp[ok], seq_len(n)), factor(cls[ok], seq_len(C)))
     cnt[] <- tab
     if (sum(rowSums(cnt) > 0) < 3L || sum(colSums(cnt) > 0) < 2L) return(invisible())
     has <- ifelse(rowSums(cnt) > 0, max.col(cnt, ties.method = "first"), NA_integer_)
-    # A class that never differs between the rows of a species is fitted as
-    # one row per species. That is the limit the model below goes to (the more
-    # the species values vary, the better it fits), without a finite maximum.
-    if (!multi || all(rowSums(cnt > 0) <= 1)) return(add(j, has, kd, ct, tm))
+    if (!multi || fixed) return(add(j, has, kd, ct, tm))
     # Rows of one species can differ, so a row is the species value plus
     # noise of variance 1 and the variance of the species value is fitted.
     add(j, has, kd, ct, tm, cnt = cnt, vw = 1)
@@ -113,8 +120,10 @@
       ct <- cummax(ct) + 1e-6 * seq_along(ct)       # strictly increasing
       classes(lc, k$lower, length(tm$levels), "ordinal", ct, tm)
     } else if (tm$type == "categorical") {
+      hot <- X[, lc, drop = FALSE]
+      whole <- ifelse(rowSums(is.na(hot)) > 0, NA, max.col(replace(hot, is.na(hot), 0), ties.method = "first"))
       for (j in lc[by_label(tm$levels)]) {
-        if (all(X[, j] %in% c(0, 1, NA))) classes(j, X[, j] + 1L, 2L, "class", 0, tm)
+        if (all(X[, j] %in% c(0, 1, NA))) classes(j, X[, j] + 1L, 2L, "class", 0, tm, one_value(whole))
       }
     } else if (tm$type == "zi_count") {
       if (all(X[, lc[1]] %in% c(0, 1, NA))) {
@@ -196,12 +205,16 @@
     } else if (kind[i] == "ordinal") {
       tm <- owner[[i]]
       # The latent fill is the expected class number, which has the smaller
-      # error. The filled class is the most likely one; `class_shift` takes
-      # predict() from the one to the other.
+      # error. The filled class is the median one: a lower and a higher class
+      # are each at most as likely as not, which puts it on average the
+      # fewest classes from the truth (the most likely class can be an outer
+      # one). `class_shift` takes predict() from the one to the other.
       P <- fit$prob[[nm]]
-      cls <- max.col(P, ties.method = "first")
+      cls <- 1 + rowSums(t(apply(P, 1L, cumsum))[, -ncol(P), drop = FALSE] < 0.5 - 1e-9)
       ev <- drop(P %*% seq_len(ncol(P)))
-      mu[, j] <- (ev - 1 - tm$mean) / tm$sd; se[, j] <- 0
+      mu[, j] <- (ev - 1 - tm$mean) / tm$sd
+      # SD of the class number
+      se[, j] <- sqrt(pmax(drop(P %*% seq_len(ncol(P))^2) - ev^2, 0)) / tm$sd
       if (is.null(class_shift)) class_shift <- matrix(0, n, p)
       class_shift[, j] <- (cls - ev) / tm$sd
     }
@@ -408,12 +421,17 @@
   df <- sum(ok) - sum(ni > 0)
   res <- v[ok] - m[sp[ok]]
   slope <- NULL; slope_var <- 0
+  # Differences between two estimable values of the covariates have a known
+  # effect; a row that needs any other has none, and so no variance.
   if (!is.null(dev) && df > qr(dev)$rank) {
     Z <- dev[ok, , drop = FALSE]
     zbar <- matrix(0, n, ncol(Z))
     zs <- rowsum(Z, sp[ok]); at <- as.integer(rownames(zs))
     zbar[at, ] <- zs / ni[at]
     Zc <- Z - zbar[sp[ok], , drop = FALSE]
+    # A covariate that varies only where this trait is not measured says
+    # nothing here; what is left of it is rounding, which qr() cannot know.
+    Zc[, colSums(Zc^2) <= 1e-16 * colSums(dev^2)] <- 0
     # The columns of a factor sum to one, so one of them is redundant here.
     # Of all equivalent slopes the smallest are taken: a level without
     # information is then the average of the others, whatever its name.
@@ -423,10 +441,15 @@
       res <- res - drop(Zc %*% slope)
       m <- m - drop(zbar %*% slope)
       df <- df - q$rank
-      k <- seq_len(q$rank)
-      at_row <- (dev - zbar[sp, , drop = FALSE])[, q$pivot[k], drop = FALSE]
-      slope_var <- colSums(backsolve(qr.R(q)[k, k, drop = FALSE], t(at_row),
+      k <- seq_len(q$rank); R <- qr.R(q)
+      at_row <- (dev - zbar[sp, , drop = FALSE])[, q$pivot, drop = FALSE]
+      slope_var <- colSums(backsolve(R[k, k, drop = FALSE], t(at_row[, k, drop = FALSE]),
                                      transpose = TRUE)^2)
+      beyond <- at_row[, -k, drop = FALSE] - at_row[, k, drop = FALSE] %*%
+        backsolve(R[k, k, drop = FALSE], R[k, -k, drop = FALSE])
+      slope_var[rowSums(abs(beyond) > 1e-6) > 0] <- NA_real_
+    } else {
+      slope_var <- ifelse(rowSums(abs(dev - zbar[sp, , drop = FALSE]) > 1e-6) > 0, NA_real_, 0)
     }
   }
   vw <- if (df >= 1L) sum(res^2) / df else 0
@@ -546,6 +569,8 @@
   mean_sp <- rowsum(C, sp) / tabulate(sp, n)
   mean_sp <- mean_sp[order(as.integer(rownames(mean_sp))), , drop = FALSE]
   dev <- C - mean_sp[sp, , drop = FALSE]
+  # (what is left of equal values after taking their mean is rounding)
+  dev[abs(dev) <= rep(8 * .Machine$double.eps * apply(abs(C), 2L, max), each = nrow(C))] <- 0
   # (what counts as constant is judged against the spread of the covariate)
   spread <- apply(C, 2L, function(v) if (max(v) > min(v)) stats::sd(v) else 0)
   level <- is.na((data$cov_means %||% rep(0, ncol(C)))[ord])

@@ -378,7 +378,7 @@ test_that("decode_ordinal_liability returns z-scored integer class", {
   dec <- decode_ordinal_liability(mu_liab = 2.0, se_liab = 0.1, tm = tm_o)
   expected_z <- (2 - tm_o$mean) / tm_o$sd
   expect_equal(dec$mu_z, expected_z, tolerance = 1e-6)
-  expect_equal(dec$se_z, 0)
+  expect_gt(dec$se_z, 0)
 
   # Extreme high liability -> highest class (K=5, 0-indexed = 4)
   dec_high <- decode_ordinal_liability(mu_liab = 100, se_liab = 0, tm = tm_o)

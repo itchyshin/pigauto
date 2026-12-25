@@ -1,5 +1,18 @@
 # pigauto 0.14.0 (in development)
 
+- The SE of an ordered trait is now the SD of its class number. It was 0 in the model with
+  thresholds, for gaps too, and in the optional joint model.
+- A trait with one measured value, or with equal ones, has no SE for its gaps (`NA`, explained in
+  `se_note`). It was 1 in the units of the data, whatever the units.
+- Traits and covariates with values above about 1e154 no longer give `NaN` fills or infinite SEs. If a
+  trait cannot be scaled, the error names it.
+- The SD across imputed datasets is no longer 0 for values below about 1e-162.
+- `evaluate_imputation()` stops when the columns of `truth`, or the rows or columns of `pred_se`,
+  are in another order than the predictions. It compared different traits.
+- With `conformal_split_val = TRUE`, the warning about few validation cells now counts the cells
+  that set the interval. It counted the other half.
+- A probability of exactly 0.5 now counts as the second class when the weights of a fit are
+  chosen, as it does in `predict()`.
 - Fixed: whole numbers declared as `"continuous"`, `"proportion"` or as part of a composition were
   filled with rounded values. A composition stored as 0/1 could be filled with shares that sum to 0.
   Measured values stay as they are; the column becomes numeric when it has fills.
@@ -104,6 +117,10 @@
   `options(pigauto.joint_model = "shared")` brings back the older model at any time. See the section
   "One joint model for all traits" in `?impute` (#379).
 
+  An ordered trait is filled with its median class, which is on average the fewest classes from the
+  truth. In 69 simulated and bird settings the filled classes were 5% closer to the true ones than in
+  0.13.0 (mean distance 0.54 against 0.57 classes).
+
   Settings that only the older model has, such as `joint_solver`, `joint_refine_iter`,
   `lambda_mode` or `predict_method = "per_column"`, select the older model, and a message says so.
   `multi_impute()` does the same with `posterior_control`, and names the other arguments
@@ -119,6 +136,8 @@
   groups of traits, 100 species, a weak tree signal and gaps that depend on another trait, numeric
   values were filled 0.06 SD too low on average with 7 mixed traits (0.13.0: 0.17 SD) and
   0.01 SD too low with 14 numeric traits (0.13.0: 0.05 SD).
+  Groups that are related to each other as well are a known limit: values were 0.085 SD too low
+  there, against 0.064 SD with `predict_method = "exact"`.
 
 - A covariate group in which a trait was never measured no longer gets a fill that depends on how
   the groups are named. The older model fills it with the average over the measured groups and
@@ -128,7 +147,8 @@
 - `multi_impute()` with the joint model: with few species and a weakly known tree signal, the
   draws of the covariances could stay near the fitted value, which biased the pooled result.
   They now cover all values the data allow. `mi$posterior$sampling` reports how well the
-  chains agree, and a warning says when they do not. With 20 traits the chains do not fully settle.
+  chains agree, and a warning says when they do not. The warning comes most often with
+  about 100 species or fewer; see the section on the joint model in `?multi_impute` for what it means.
 
 - With `safety_floor = TRUE`, the average that a class trait can be pulled towards now has the
   class frequencies of the data. Before, common classes came out too likely.
@@ -151,8 +171,10 @@
   are and predicted, and where the errors are larger than the model says, the intervals are widened.
   For the bundled birds with gaps that depend on body mass, the 95% intervals held 88% of the hidden
   values before and about 93% now, and are about 25% wider. In simulated data that follow the model,
-  with 100 or 300 species, they are 3 to 10% wider and hold 94 to 97%. Tables of about 60 species with
-  such gaps, and gaps in whole groups of species, can still have intervals that are too narrow.
+  with 100 or 300 species, they are 3 to 10% wider and hold 94 to 97%. They can still be too narrow:
+  they held 91 to 92.5% in tables of 300 to 1,000 species whose gaps depend steeply on a trait
+  or whose traits have curved relations, and single traits can be lower (91% for the birds' tarsus length).
+  The same goes for tables of about 60 species with such gaps, and for gaps in whole groups of species.
   Filled values and the joint draws of `multi_impute()` do not change (#379).
 
 - `safety_floor = TRUE` (off by default) now uses the trait average only where it has a smaller error than
@@ -160,8 +182,9 @@
   probabilities, and the difference must be larger than its standard error. Before, it
   counted right and wrong classes, and a tie in a small set of cells chose the average, so
   a good fill was sometimes replaced. With the joint model switched on, this lowered the accuracy of the
-  birds' lifestyle by 17 to 27 percentage points in 8 of 120 data sets (300 species, 30% gaps). It did not
-  happen with the new rule. In 2,000 other data sets with tree signal or related traits, the floor lowered the accuracy
+  birds' lifestyle by 17 to 27 percentage points in 8 of 120 data sets (300 species, 30% gaps). With the new rule
+  one of 40 such data sets lost more than 10 points (13), and three of 40 with 100 species did.
+  In 2,000 other data sets with tree signal or related traits, the floor lowered the accuracy
   of binary and categorical traits by 0.2 percentage points on average (before 2.5). The new rule has a small
   cost where nothing predicts a trait, because the old rule used the average more often there: binary
   traits were filled 0.4 to 1.1 percentage points less accurately, and the error of numeric traits rose by up
@@ -169,7 +192,9 @@
   `options(pigauto.safety_floor_rule = "old")` brings the old rule back.
 
   With several rows per species, a two-class, ordered or categorical trait whose class never differs
-  between the rows of a species is fitted as one value per species.
+  between the rows of a species is fitted as one value per species. This also holds for the zero / not
+  zero part of a zero-heavy count. All other rows of a species then get its seen class with near
+  certainty, so it is done only when at least 20 species have two or more measured rows.
 
 - `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
   reference tree do not share the same species. Before, it stopped with an unclear error such

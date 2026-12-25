@@ -450,11 +450,16 @@ bm_impute_col_with_cov <- function(y, X, R, nugget = 1e-6,
   ridge_diag[keep == 1L] <- 0  # don't penalise the intercept
   # (1e-8 is for rounding; less for a covariate in very small units)
   ridge_diag <- ridge_diag + 1e-8 * pmin(1, diag(XtRinvX))
+  # (each column divided by its size first, or solve() rejects small units)
+  scaled_solve <- function(A, b) {
+    A <- A + diag(ridge_diag, rank_x); size <- sqrt(diag(A))
+    solve(A / outer(size, size), b / size) / size
+  }
   beta_hat <- tryCatch(
-    solve(XtRinvX + diag(ridge_diag, rank_x), XtRinvy),
+    scaled_solve(XtRinvX, XtRinvy),
     error = function(e) {
       warning("GLS solve failed; falling back to OLS.", call. = FALSE)
-      solve(crossprod(X_o) + diag(ridge_diag, rank_x), crossprod(X_o, y_o))
+      scaled_solve(crossprod(X_o), crossprod(X_o, y_o))
     })
   beta_hat <- as.numeric(beta_hat)
 

@@ -371,10 +371,10 @@
 #'     \item{completed}{The input \code{traits} data.frame. Observed values
 #'       are preserved. Missing cells are filled when the input row is
 #'       included in the fit and a prediction is available; other missing
-#'       cells remain \code{NA}. A column stored as integers stays integer, so
-#'       its filled values are rounded, even if you declare it continuous.
-#'       Convert it with \code{as.numeric()} first to keep decimals; the
-#'       values without rounding are in \code{prediction$imputed}.
+#'       cells remain \code{NA}. A column stored as integers is read as a
+#'       count, and its filled values are whole numbers. If you declare it
+#'       continuous (or a proportion), its filled values keep their decimals
+#'       and the column is returned as a numeric one.
 #'       In a partly observed
 #'       \code{multi_proportion} row, the missing components share what the
 #'       observed ones leave (1 minus their sum), in the proportions the
@@ -506,7 +506,8 @@
 #'       two traits do not predict each other within a row. The spread within
 #'       species is taken to be the same in all species.
 #'     \item On the latent scale an ordered trait gets its expected class, which
-#'       can lie between two classes. The filled class is the most likely one.
+#'       can lie between two classes. The filled class is the median one, which is
+#'       on average the fewest classes from the truth.
 #'     \item A composition, a trait with one class only and a trait with too few
 #'       measured values are not in the model. They are filled one at a time,
 #'       and a warning names them. A warning also says when the model could not be
@@ -525,8 +526,11 @@
 #'       measured cells are hidden the way the gaps are and predicted. Where
 #'       their errors are larger than the model says, the standard errors of the
 #'       gaps are widened. They are never made smaller than the model says, and
-#'       the filled values do not change. Gaps in whole groups of species
-#'       can still have intervals that are too narrow.
+#'       the filled values do not change. The intervals can still be too
+#'       narrow: 95\% intervals held 91 to 92.5\% of the hidden values in
+#'       tables of 300 to 1,000 species where the gaps depended steeply on a
+#'       trait or the traits had curved relations, and less for some single
+#'       traits. Gaps in whole groups of species are the hardest case.
 #'     \item \code{\link{multi_impute}} draws numeric traits from this model, for
 #'       tables with continuous traits only, one row per species and no
 #'       covariates. These draws may be pooled; see its help.
@@ -550,7 +554,10 @@
 #'   An additive fixed-effect term is retained when present, so the average
 #'   is not always a pure grand mean; \code{multi_proportion} groups are
 #'   excluded. The comparison uses few cells, so it can be wrong for other
-#'   cells. The fit object stores:
+#'   cells. Large losses are possible when the gaps depend on a trait: in 3 of
+#'   40 simulated tables with 100 species a class trait lost 40 to 59
+#'   percentage points of accuracy. Conformal intervals also hold fewer of the
+#'   hidden values where the average gets weight. The fit object stores:
 #'   \code{r_cal_bm}, \code{r_cal_gnn}, \code{r_cal_mean} (each a named
 #'   numeric of length \code{p_latent}), and
 #'   \code{mean_baseline_per_col}.

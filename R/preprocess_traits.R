@@ -1081,6 +1081,11 @@ build_trait_map <- function(traits, types, log_set, center, scale,
       m <- if (center && length(vals) > 0) mean(vals) else 0
       s <- if (scale && length(vals) > 1) .column_sd(vals) else 1
       if (s == 0 || .is_flat(vals)) s <- 1
+      if (length(vals) && any(!is.finite(c(m, s, (range(vals) - m) / s)))) {
+        stop("Trait '", nm, "' could not be scaled to finite values. ",
+             "Use a larger unit for it and try again.", call. = FALSE)
+      }
+      entry$spread_known <- !.is_flat(vals)
       entry$n_latent      <- 1L
       entry$latent_cols   <- col_offset + 1L
       entry$levels        <- NULL
@@ -1119,6 +1124,7 @@ build_trait_map <- function(traits, types, log_set, center, scale,
       m <- if (center && length(vals) > 0) mean(vals) else 0
       s <- if (scale && length(vals) > 1) stats::sd(vals) else 1
       if (s == 0) s <- 1
+      entry$spread_known <- !.is_flat(vals)
       entry$n_latent      <- 1L
       entry$latent_cols   <- col_offset + 1L
       entry$levels        <- NULL
@@ -1142,6 +1148,7 @@ build_trait_map <- function(traits, types, log_set, center, scale,
       m <- if (center && length(vals) > 0) mean(vals) else 0
       s <- if (scale && length(vals) > 1) stats::sd(vals) else 1
       if (s == 0) s <- 1
+      entry$spread_known <- !.is_flat(vals)
       entry$n_latent      <- 1L
       entry$latent_cols   <- col_offset + 1L
       entry$levels        <- levels(traits[[nm]])
@@ -1191,6 +1198,7 @@ build_trait_map <- function(traits, types, log_set, center, scale,
       m <- if (center && length(vals) > 0) mean(vals) else 0
       s <- if (scale && length(vals) > 1) stats::sd(vals) else 1
       if (s == 0) s <- 1
+      entry$spread_known <- !.is_flat(vals)
       entry$n_latent      <- 1L
       entry$latent_cols   <- col_offset + 1L
       entry$levels        <- NULL
@@ -1211,6 +1219,7 @@ build_trait_map <- function(traits, types, log_set, center, scale,
       m_nz <- if (center && length(nz_log) > 0) mean(nz_log) else 0
       s_nz <- if (scale && length(nz_log) > 1) stats::sd(nz_log) else 1
       if (s_nz == 0) s_nz <- 1
+      entry$spread_known <- !.is_flat(nz_log)
       entry$n_latent      <- 2L
       entry$latent_cols   <- col_offset + 1:2
       entry$levels        <- NULL
@@ -1535,10 +1544,13 @@ print.pigauto_data <- function(x, ...) {
   length(v) < 2L || max(v) - min(v) <= 1e-13 * max(abs(v))
 }
 
-# SD of a column. The squares of very small values are zero, so divide first.
+# SD of a column. The squares of very small values are zero, and those of very
+# large ones infinite, so divide first.
 .column_sd <- function(v) {
   size <- if (length(v)) max(abs(v)) else 0
-  if (size > 0 && size < 1e-100) size * stats::sd(v / size) else stats::sd(v)
+  if (is.finite(size) && size > 0 && (size < 1e-100 || size > 1e100)) {
+    size * stats::sd(v / size)
+  } else stats::sd(v)
 }
 
 # Row names as text. rownames() can give "1e+05" for row name 100000.

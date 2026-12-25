@@ -72,7 +72,8 @@
 #' necessarily larger than the near-stratum score. See
 #' \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
 #' A fit made with \code{interval_method = "se"} instead gives eligible
-#' continuous traits the value plus or minus 1.96 baseline standard errors.
+#' continuous traits the value plus or minus 1.96 baseline standard errors, for
+#' a logged trait computed on the log scale and then back-transformed.
 #'
 #' \strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
 #' and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an
@@ -612,14 +613,14 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     se <- se[obs_to_sp, , drop = FALSE]
     r <- if (gnn_off) effective_baseline[[row_part]]
     if (is.null(r)) return(se)
-    has <- !is.na(r[1L, ])
+    has <- colSums(!is.na(r)) > 0
     se[, has] <- r[, has]
     se
   }
   row_bse <- row_sd(effective_baseline$se, "row_se")
   if (multi_obs) {
     row_se <- if (gnn_off) effective_baseline$row_se
-    has_row_se <- if (is.null(row_se)) rep(FALSE, ncol(row_bse)) else !is.na(row_se[1L, ])
+    has_row_se <- if (is.null(row_se)) rep(FALSE, ncol(row_bse)) else colSums(!is.na(row_se)) > 0
   }
   if (is.null(p) || is.na(p) || p != expected_p) {
     stop("`", baseline_label, "$mu` has ", p,
@@ -800,6 +801,12 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     # (version B: the SE of the model, not the widened one of the intervals)
     bse_mat <- row_sd(effective_baseline$se_model %||% effective_baseline$se,
                       "row_se_model")             # n x p_latent
+    # A cell without an SE is drawn with the SD of a row that needs no slope;
+    # its SE is NA below.
+    if (multi_obs && anyNA(bse_mat)) {
+      plain <- effective_baseline$se[obs_to_sp, , drop = FALSE]
+      bse_mat[is.na(bse_mat)] <- plain[is.na(bse_mat)]
+    }
     if (!gnn_off) {
       t_BM_SE <- torch::torch_tensor(
         bse_mat, dtype = torch::torch_float(), device = device
@@ -1104,6 +1111,34 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     }
   }
 
+  # Cells whose SE cannot be known.
+  if (return_se && has_trait_map && !is.null(se_mat)) {
+    one <- character(); part <- character()
+    for (tm in trait_map) {
+      if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) next
+      j <- tm$latent_cols[length(tm$latent_cols)]
+      # One value, or equal values: the data say nothing about the spread, and
+      # what the model gives is the unit it was fitted in.
+      if (isFALSE(tm$spread_known)) {
+        gone <- !is.na(row_bse[, j]) & row_bse[, j] > 0
+        if (any(gone)) one <- c(one, tm$name)
+      } else {
+        gone <- is.na(row_bse[, j])
+        if (any(gone) && !all(gone)) part <- c(part, tm$name)
+      }
+      se_mat[gone, tm$name] <- NA_real_
+      se_latent_mat[gone, j] <- NA_real_
+      row_bse[gone, j] <- NA_real_
+    }
+    se_note <- c(se_note, if (length(one)) paste0(
+      "No SE for ", paste(one, collapse = ", "), ": the measured values do not ",
+      "vary (or there is only one), so their spread is unknown."),
+      if (length(part)) paste0(
+        "Some rows of ", paste(part, collapse = ", "), " have no SE: they need the ",
+        "effect of a covariate that does not vary among the measured rows of a species."))
+    if (length(se_note)) se_note <- paste(se_note, collapse = " ")
+  }
+
   # ---- Conformal prediction intervals -----------------------------------
   conformal_lower <- NULL
   conformal_upper <- NULL
@@ -1204,7 +1239,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         conformal_lower[, nm] <- pmin(pmax(round(pred_low), 0), K - 1L)
         conformal_upper[, nm] <- pmin(pmax(round(pred_high), 0), K - 1L)
         if (!is.null(class_shift)) {
-          # The most likely class can differ from the class nearest the
+          # The median class can differ from the class nearest the
           # expected value; the interval holds it in any case.
           filled <- as.integer(imputed[[nm]]) - 1L
           conformal_lower[, nm] <- pmin(conformal_lower[, nm], filled)
@@ -1302,7 +1337,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 .se_interval_traits <- function(object, trait_map) {
   if (!identical(object$interval_method, "se")) return(character())
   # With several rows per species: only where every fit has the SD of a row.
-  row_ok <- function(b, j) is.null(b) || (is.matrix(b$row_se) && !anyNA(b$row_se[, j]))
+  row_ok <- function(b, j) is.null(b) || (is.matrix(b$row_se) && !all(is.na(b$row_se[, j])))
   keep <- vapply(trait_map, function(tm) {
     j <- tm$latent_cols[1L]
     identical(tm$type, "continuous") &&
@@ -1725,7 +1760,7 @@ compute_mc_se <- function(decode_results, trait_map, draw_se,
     } else if (tm$type == "zi_count") {
       # Between-imputation SD of expected values (before rounding)
       vals <- .draw_matrix(decode_results, function(dr) dr$expected_counts[[nm]])
-      se_mat[, nm] <- apply(vals, 1, stats::sd)
+      se_mat[, nm] <- apply(vals, 1, .column_sd)
     }
   }
   se_mat
@@ -1968,7 +2003,7 @@ print.pigauto_pred <- function(x, ...) {
   if (!is.null(x$conformal_lower)) {
     se_traits <- names(which(x$interval_method == "se"))
     if (length(se_traits) > 0L) {
-      cat("  95% intervals from value +/- 1.96 SE:",
+      cat("  95% intervals from value +/- 1.96 SE (log scale for logged traits):",
           paste(se_traits, collapse = ", "), "\n")
     }
     if (length(se_traits) == 0L || any(x$interval_method == "conformal", na.rm = TRUE)) {

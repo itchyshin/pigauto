@@ -143,7 +143,7 @@ compute_corner_loss <- function(
       blend1(mu_cal[rows, lc[1]], delta_cal[rows, lc[1]], mean_j)
     truth_j <- X_truth_r[rows, lc[1]]
     if (cells) return((expit(pred_j) - truth_j)^2)
-    pred_class <- as.numeric(pred_j > 0)
+    pred_class <- as.numeric(pred_j >= 0)         # (0 is the second class, as in predict())
     mean(pred_class != truth_j)
   } else if (tm$type == "categorical") {
     logits <- matrix(0, nrow = length(rows), ncol = length(lc))
@@ -278,7 +278,8 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
                             latent_names = NULL,
                             verbose = FALSE,
                             fixed_cal = NULL,
-                            gnn_trained = TRUE) {
+                            gnn_trained = TRUE,
+                            val_mask_conf = val_mask_mat) {
   gate_method <- match.arg(gate_method)
   if (gate_method == "cv_folds") {
     if (
@@ -344,17 +345,20 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       next
     }
 
-    # Conformal scores for zi_count use only the non-zero (finite magnitude)
-    # cells, so the warnings below must count those.
+    # The warnings below count the cells that the conformal score will use:
+    # its own half when the cells are split, and for zi_count only the
+    # non-zero (finite magnitude) ones.
+    conf_rows <- which(val_mask_conf[, lc[1]] & truth_ok)
     n_conf <- if (identical(tm$type, "zi_count")) {
-      sum(!is.na(X_truth_r[val_row_idx, lc[2]]))
+      sum(!is.na(X_truth_r[conf_rows, lc[2]]))
     } else {
-      n_val
+      length(conf_rows)
     }
 
-    if (n_conf < min_val_cells) {
-      low_val_traits <- c(low_val_traits, sprintf("%s (n=%d)", tm$name, n_conf))
-      low_val_n <- c(low_val_n, n_conf)
+    n_low <- min(n_conf, n_val)
+    if (n_low < min_val_cells) {
+      low_val_traits <- c(low_val_traits, sprintf("%s (n=%d)", tm$name, n_low))
+      low_val_n <- c(low_val_n, n_low)
     }
     # Independent of min_val_cells: split-conformal's achievable coverage
     # ceiling is n_val / (n_val + 1) (the largest quantile level <= 1

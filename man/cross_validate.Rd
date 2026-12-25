@@ -65,7 +65,7 @@ folds (if available). \code{n} counts the test cells with a finite
 interval whose lower bound does not exceed its upper bound; only
 these enter \code{coverage}. \code{interval_method} is the rule that
 made the bounds in that fold: \code{"conformal"}, or \code{"se"} for
-value +/- 1.96 SE.}
+value +/- 1.96 SE (on the log scale for a logged trait).}
 \item{coverage_summary}{Data.frame with one row per trait and interval
 method. With \code{interval_method = "se"} a trait can have both,
 because each fold decides for itself whether the SE rule applies. In

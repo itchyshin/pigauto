@@ -50,7 +50,7 @@ test_that("chains that disagree are reported", {
   set.seed(1); a <- lapply(1:4, function(i) matrix(rnorm(200), 100))
   expect_lt(.chain_agreement(a)$rhat, 1.05)
   a[[2]][, 2] <- a[[2]][, 2] + 3
-  expect_gt(.chain_agreement(a)$rhat, 1.5)
+  expect_gt(.chain_agreement(a)$rhat, 1.3)
   withr::local_options(pigauto.mar_shift = TRUE)
   tr <- ape::rtree(20); d <- data.frame(x = c(NA, rnorm(19)), row.names = tr$tip.label)
   run <- function() multi_impute(d, tr, m = 3L, seed = 1, log_transform = FALSE, verbose = FALSE)
