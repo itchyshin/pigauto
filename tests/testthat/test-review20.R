@@ -42,9 +42,13 @@ test_that("SE intervals that are not given are reported", {
   withr::local_options(pigauto.mar_shift = TRUE)
   set.seed(42); d <- data.frame(sp = rep(s20, each = 2), a = rnorm(48)); d$a[seq(26, 48, 2)] <- NA
   w <- testthat::capture_warnings(r <- impute(d, tree20, species_col = "sp", interval_method = "se", seed = 1, verbose = FALSE))
-  expect_identical(any(grepl("intervals of a are the conformal ones", w)),
-                   identical(unname(r$prediction$interval_method["a"]), "conformal"))
-  expect_true(any(grepl("intervals of a are the conformal ones", w)))
+  expect_equal(sum(grepl("1.96 SE for a: .*Conformal intervals instead: a", w)), 1L)
+  expect_identical(unname(r$prediction$interval_method["a"]), "conformal")
+  # no value set aside, so no conformal interval either
+  set.seed(42); d <- data.frame(sp = rep(s20, each = 2), a = rnorm(48), b = rnorm(48)); d$a[seq(22, 48, 2)] <- NA
+  w <- testthat::capture_warnings(r <- impute(d, tree20, species_col = "sp", interval_method = "se", missing_frac = .05,
+                                              seed = 1, verbose = FALSE))
+  if (anyNA(r$prediction$interval_method)) expect_match(paste(w, collapse = " "), "No interval at all: a", fixed = TRUE)
 })
 
 test_that("covariates lose no difference in silence", {

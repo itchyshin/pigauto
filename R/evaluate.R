@@ -199,6 +199,10 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
     # (a value that trades places with a gap differs in no cell that both have)
     rows_ok <- is.null(rownames(truth)) || is.null(rownames(fit$X_scaled)) ||
       identical(rownames(truth), rownames(fit$X_scaled))
+    # (with several rows per species the row names are numbers)
+    lab <- list(attr(truth, "row_labels"), attr(fit$X_scaled, "row_labels") %||%
+                  if (isTRUE(fit$multi_obs) && !is.null(fit$obs_species)) .row_labels(fit$obs_species))
+    rows_ok <- rows_ok && (is.null(lab[[1L]]) || is.null(lab[[2L]]) || identical(lab[[1L]], lab[[2L]]))
     same <- names_ok && rows_ok && identical(dim(truth), dim(fit$X_scaled)) &&
       isTRUE(all(abs(truth - fit$X_scaled) < 1e-6, na.rm = TRUE))
   }

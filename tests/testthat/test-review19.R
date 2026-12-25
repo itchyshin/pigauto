@@ -36,7 +36,7 @@ test_that("different values that are one value to the model are reported", {
   set.seed(9)
   tree <- ape::rtree(12); i <- c(NA, 2:12)
   prep <- function(x, type) preprocess_traits(data.frame(x, row.names = tree$tip.label), tree, trait_types = c(x = type))
-  expect_warning(prep(1e-6 * i, "proportion"), "11 different measured values of 'x' are only 1")
+  expect_warning(prep(1e-6 * i, "proportion"), "11 different measured values of 'x' .to 14 digits. are only 1")
   expect_warning(prep(1e15 + rep(0:1, 6) + 0 * i, "count"), "only 1 to the model")
   expect_warning(prep(c(NA, rep(0, 9), 1, 1e20), "continuous"), "3 different measured values of 'x' are only 2")
   expect_no_warning(prep(c(NA, .1 + .2, .3, 1:9 / 7), "continuous"))

@@ -1189,16 +1189,6 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   } else {
     character()
   }
-  if (is.null(baseline_override) && identical(object$interval_method, "se") && isTRUE(object$multi_obs)) {
-    has_se <- function(b) if (!is.matrix(b$row_se)) character() else names(Filter(function(tm)
-      tm$type == "continuous" && !all(is.na(b$row_se[, tm$latent_cols[1L]])), trait_map))
-    lost <- setdiff(has_se(object$baseline_full), c(has_se(object$baseline), se_traits))
-    if (length(lost)) {
-      warning("The intervals of ", paste(lost, collapse = ", "), " are the conformal ones, not value plus or minus ",
-              "1.96 SE: without the values set aside for checks, too few species have several rows to check the ",
-              "SE of a row.", call. = FALSE)
-    }
-  }
   interval_method <- NULL
 
   if ((!is.null(conformal_scores_out) || length(se_traits)) && has_trait_map) {
@@ -1230,6 +1220,21 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       mondrian_cell_scores(object, D_sq, trait_map, n)
     } else {
       NULL
+    }
+
+    if (is.null(baseline_override) && is.null(mask_observed_idx) && multi_obs &&
+        identical(object$interval_method, "se")) {
+      has_se <- function(b, tm) is.matrix(b$row_se) && !all(is.na(b$row_se[, tm$latent_cols[1L]]))
+      lost <- vapply(Filter(function(tm) tm$type == "continuous" && has_se(object$baseline_full, tm) &&
+                              !has_se(object$baseline, tm), trait_map), `[[`, "", "name")
+      if (length(lost)) {
+        none <- lost[is.na(unname(conformal_scores_out %||% NA)[match(lost, names(conformal_scores_out))])]
+        warning("No interval of value plus or minus 1.96 SE for ", paste(lost, collapse = ", "),
+                ": without the values set aside for checks, too few species have several rows to check the SE of ",
+                "a row. ",
+                if (length(setdiff(lost, none))) paste0("Conformal intervals instead: ", paste(setdiff(lost, none), collapse = ", "), ". "),
+                if (length(none)) paste0("No interval at all: ", paste(none, collapse = ", "), "."), call. = FALSE)
+      }
     }
 
     for (tm in trait_map) {

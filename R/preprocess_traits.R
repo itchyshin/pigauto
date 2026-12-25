@@ -706,9 +706,10 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
           stop("Column '", nm, "' in `covariates` could not be scaled to finite values. ",
                "Rescale this covariate and try again.", call. = FALSE)
         }
-        from <- length(unique(if (all(col == round(col))) col else signif(col, 14L)))
+        whole <- all(col == round(col))
+        from <- length(unique(if (whole) col else signif(col, 14L)))
         if (length(unique(scaled_col)) < from) {
-          warning("The ", from, " different values of covariate '", nm, "' are only ",
+          warning("The ", from, " different values of covariate '", nm, "'", if (!whole) " (to 14 digits)", " are only ",
                   length(unique(scaled_col)), " to the model, because some differ by too little next to the ",
                   "largest. Check the extreme values.", call. = FALSE)
         }
@@ -1628,10 +1629,11 @@ print.pigauto_data <- function(x, ...) {
     ok <- !is.na(v) & !is.na(z); v <- v[ok]; z <- z[ok]
     if (!length(v)) next
     # (without differences that are only rounding)
-    if (any(v != round(v))) v <- signif(v, 14L)
+    whole <- all(v == round(v))
+    if (!whole) v <- signif(v, 14L)
     from <- length(unique(v)); to <- length(unique(z))
     if (to >= from) next
-    warning("The ", from, " different measured values of '", tm$name, "' are only ", to, " to the model. ",
+    warning("The ", from, " different measured values of '", tm$name, "'", if (!whole) " (to 14 digits)", " are only ", to, " to the model. ",
             if (tm$type == "proportion") {
               paste0("It takes proportions below 0.001 as 0.001 and those above 0.999 as 0.999. For rare events, ",
                      "declare the trait \"continuous\" (with log_transform = TRUE if there are no zeros).")
