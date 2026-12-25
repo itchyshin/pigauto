@@ -1114,6 +1114,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         se_mat[, tm$name] <- NA_real_
         se_latent_mat[, tm$latent_cols] <- NA_real_
       }
+      # (the joint model ran: advice to switch it on would be wrong)
+      row_model <- gnn_off && !is.null((object$baseline_full %||% object$baseline)$joint_latent)
       if (length(no_se)) {
         se_note <- paste0(
           "Observation-level SEs are unavailable for repeated species rows",
@@ -1123,10 +1125,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
           "and baseline coverage_95 are NA. Binary/categorical uncertainty ",
           "scores remain available. Conformal bounds are prediction diagnostics, ",
           "not downstream coefficient confidence intervals.",
-          if (any(has_row_se)) paste0(
+          if (any(has_row_se) || row_model) paste0(
             " A numeric trait has no SE when it is the same in all rows of a ",
-            "species, or when too few species have several rows; see ?impute."),
-          if (!any(has_row_se)) paste0(
+            "species, or when too few species have several measured rows of it; see ?impute."),
+          if (!any(has_row_se) && !row_model) paste0(
             " The joint model for all traits gives numeric traits an SE for each ",
             "row: use gnn = FALSE after options(pigauto.mar_shift = TRUE); see ?impute.")
         )
@@ -1308,7 +1310,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   # ---- Stochastic completed datasets for prediction diagnostics ------------
   imputed_datasets <- if (n_imp > 1L) {
-    lapply(decode_results, .fill_likely_zeros, trait_map = trait_map)
+    lapply(decode_results, .fill_likely_zeros, trait_map = trait_map,
+           matched = identical(match_observed, "pmm"))
   }
 
   ordinal_traits <- Filter(function(tm) identical(tm$type, "ordinal"), trait_map)
@@ -1937,7 +1940,7 @@ latent_names_from_map <- function(trait_map) {
       nms <- c(nms, tm$name)
     }
   }
-  nms
+  .unique_latent(nms, trait_map)
 }
 
 
@@ -1966,8 +1969,10 @@ print.pigauto_fit <- function(x, ...) {
         paste(names(type_tab), type_tab, sep = "=", collapse = ", "), "\n")
   }
 
-  cat("  Architecture: hidden_dim =", x$model_config$hidden_dim,
-      "| k_eigen =", x$model_config$k_eigen, "\n")
+  if (!isFALSE(x$model_config$gnn)) {
+    cat("  Architecture: hidden_dim =", x$model_config$hidden_dim,
+        "| k_eigen =", x$model_config$k_eigen, "\n")
+  }
 
   if (is.finite(x$val_rmse)) {
     cat("  Best val loss :", round(x$val_rmse, 4), "\n")

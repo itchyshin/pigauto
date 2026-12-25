@@ -532,10 +532,16 @@
 #'       check is for species without any measured row of the trait; the
 #'       standard error of a gap in a species with measured rows is that of the
 #'       model. The intervals can still be too
-#'       narrow: 95\% intervals held 91 to 92.5\% of the hidden values in
+#'       narrow: 95 percent intervals held 91 to 92.5 percent of the hidden values in
 #'       tables of 300 to 1,000 species where the gaps depended steeply on a
 #'       trait or the traits had curved relations, and less for some single
 #'       traits. Gaps in whole groups of species are the hardest case.
+#'     \item A trait with very few measured values says little about its links
+#'       with other traits. They are then pulled to zero and the gaps get
+#'       values near the mean of the trait. In simulated tables with 5 to 15
+#'       values among 60 species its errors were 0 to 5 percent larger than those of the
+#'       default model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
+#'       97 percent in the default model).
 #'     \item \code{\link{multi_impute}} draws numeric traits from this model, for
 #'       tables with continuous traits only, one row per species and no
 #'       covariates. These draws may be pooled; see its help.

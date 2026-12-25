@@ -1,5 +1,25 @@
 # pigauto 0.14.0 (in development)
 
+- In the optional joint model, a trait with few measured values is no longer linked strongly to the other
+  traits by chance. With 5 of 60 species measured and no true link, its errors were 27% larger than those of the
+  default model; now 4%.
+- In the optional joint model with several rows per species, a covariate that varies only in rows without
+  measured values no longer removes the effect of another covariate.
+- `lambda_mode = "fixed_1"` now holds numeric traits at lambda = 1 also in tables with class traits or
+  zero-inflated counts, where the lambda of the classes was used for them.
+- `multi_impute(draws_method = "posterior")` gives the same result in every unit of the branch lengths, and
+  for trees with one very long branch.
+- `coverage_95` of `evaluate_imputation()` and `cross_validate()` is the share over the cells that have an SE.
+  One cell without an SE made it `NA`.
+- `evaluate_imputation()` and `cross_validate()` work for several rows per species when species are called 1, 2, ...
+- With `match_observed = "pmm"`, separate draws of a zero-inflated count hold measured values only. Some were 1.
+- `multi_impute_analysis()` no longer depends on the units of the variables.
+- A trait can have the name of a class of another trait, such as `diet=1`.
+- A trait whose values all have the same logarithm in double precision is not log-transformed, with a message.
+- `pigauto_report()` does not score a trait with fewer than two values left for training, says which traits it
+  does not score, and no longer lists network features for a fit without a network.
+- `plot_uncertainty()` accepts a table with repeated rows and row names, and shows the SE when a trait has no
+  conformal score. `plot(type = "probabilities")` leaves out traits it cannot draw.
 - In the optional joint model with several rows per species, the spread of the limits between the classes of an
   ordered trait is now estimated. It followed the variance of the trait, which was far too large at times.
 - `multi_impute(draws_method = "posterior")` no longer lengthens short branches of trees with tips at very
@@ -132,7 +152,8 @@
   model separately from posterior draws, with coverage from a simulation of 4,000 tables.
 - In the optional joint model, a covariate in the mean of the traits (a factor, one with two values, or
   any covariate when there are many for the number of species) has an effect with a weak prior (SD 2.5,
-  with the trait in SDs and a numeric covariate in SDs). Other numeric covariates enter as further traits and
+  with the trait in SDs; for the difference between two levels or two values, and for a change of one SD
+  in any other numeric covariate). Other numeric covariates enter as further traits and
   have no such prior, and neither do slopes within species. It keeps an effect finite when a trait says nothing about it or
   when a covariate separates two classes perfectly.
 - Species names given as numbers in `species_col` match the tree also when they are large and

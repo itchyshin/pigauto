@@ -64,7 +64,8 @@ coverage of downstream Rubin-pooled coefficient confidence intervals.
 \describe{
 \item{continuous}{RMSE on the latent scale, Pearson r, and
 \code{coverage_95}: empirical coverage of the symmetric
-\eqn{\hat y +/- 1.96 SE} interval on that scale, when SE is supplied}
+\eqn{\hat y +/- 1.96 SE} interval on that scale, when SE is supplied
+(over the cells that have an SE; \code{NA} when none has)}
 \item{proportion}{RMSE on the latent scale, Pearson r, and
 \code{coverage_95} on that scale, when SE is supplied}
 \item{count}{RMSE, MAE, and Pearson r on the z-scored log1p latent scale}

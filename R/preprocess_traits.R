@@ -519,6 +519,17 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     log_set <- character(0)
   }
 
+  # Values so alike that their logs are all the same number keep their own scale.
+  same_log <- vapply(log_set, function(nm) {
+    v <- traits[[nm]][!is.na(traits[[nm]])]
+    length(v) > 1L && all(v > 0) && !.is_flat(v) && .is_flat(log(v))
+  }, logical(1))
+  if (any(same_log)) {
+    message("Not log-transformed, because different values have the same logarithm in ",
+            "double precision: ", paste(log_set[same_log], collapse = ", "), ".")
+    log_set <- log_set[!same_log]
+  }
+
   # ---- Build trait map and encode to latent ---------------------------------
   # Pass multi_proportion_groups so build_trait_map can add one entry per group
   trait_map <- build_trait_map(traits, types, log_set, center, scale,
@@ -1461,7 +1472,7 @@ encode_to_latent <- function(traits, trait_map) {
   }
 
   rownames(X) <- rownames(traits)
-  colnames(X) <- lat_names
+  colnames(X) <- .unique_latent(lat_names, trait_map)
   list(X = X)
 }
 
@@ -1560,6 +1571,18 @@ print.pigauto_data <- function(x, ...) {
   if (is.finite(size) && size > 0 && (size < 1e-100 || size > 1e100)) {
     size * stats::sd(v / size)
   } else stats::sd(v)
+}
+
+# A made-up column name ("diet=1" for class 1 of trait diet) can be the name of
+# another trait. The made-up one then gets a mark, so that each column has its own.
+.unique_latent <- function(nms, trait_map) {
+  own <- unlist(lapply(trait_map, function(tm) rep(tm$n_latent == 1L, tm$n_latent)))
+  taken <- nms[own]
+  for (j in which(!own)) {
+    while (nms[j] %in% taken) nms[j] <- paste0(nms[j], "~")
+    taken <- c(taken, nms[j])
+  }
+  nms
 }
 
 # Row names as text. rownames() can give "1e+05" for row name 100000.

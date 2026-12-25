@@ -115,12 +115,14 @@
   if (!is.null(tree$edge.length)) {
     h <- ape::node.depth.edgelength(tree)[seq_along(tree$tip.label)]
     h <- h[is.finite(h) & h > 0]
-    floor_len <- if (length(h)) max(1e-6 * min(h), 1e-14 * max(h)) else 1e-6
+    # The correlations do not depend on the unit of the branches: deepest tip 1.
+    if (length(h)) { tree$edge.length <- tree$edge.length / max(h); h <- h / max(h) }
+    floor_len <- if (length(h)) max(1e-6 * min(h), 1e-14) else 1e-6
     tree$edge.length <- pmax(tree$edge.length, floor_len)
     tip_depths <- ape::node.depth.edgelength(tree)[
       seq_len(length(tree$tip.label))]
   }
-  hs <- build_henderson_S_inv(tree, tip_depths = tip_depths)
+  hs <- build_henderson_S_inv(tree, tip_depths = tip_depths, floored = !is.null(tip_depths))
   d <- c(hs$tip_sqrt_d, rep(1, hs$n_internal_nonroot))
   Dm <- Matrix::Diagonal(x = d)
   Qc <- Matrix::forceSymmetric(Dm %*% hs$Q %*% Dm, uplo = "U")

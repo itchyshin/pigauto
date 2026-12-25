@@ -140,7 +140,8 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
 
   has_conformal <- !is.null(pred_result$conformal_lower) &&
     !is.null(pred_result$conformal_upper) &&
-    trait_name %in% colnames(pred_result$conformal_lower)
+    trait_name %in% colnames(pred_result$conformal_lower) &&
+    any(is.finite(pred_result$conformal_lower[, trait_name]))
 
   if (has_conformal) {
     # The bounds of an ordered trait count its classes from 0.
@@ -219,7 +220,8 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
       }
       rownames(x)
     }
-    truth_names <- named(truth)
+    # (rows matched above: row names are then those of single animals or plants)
+    truth_names <- if (!is.null(pred_names)) named(truth)
     if (!is.null(truth_names) && !is.null(named(pred_result$imputed)) &&
         !any(pred_names %in% truth_names)) {
       stop("No row name of 'truth' is a species in the predictions. Give ",

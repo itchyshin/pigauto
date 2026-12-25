@@ -508,7 +508,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       lim <- lim + c(-pad, pad)
 
       has_int <- !is.null(x$conformal_lower) && !is.null(x$conformal_upper) &&
-        nm %in% colnames(x$conformal_lower)
+        nm %in% colnames(x$conformal_lower) && any(is.finite(x$conformal_lower[, nm]))
       ylim <- lim
       if (has_int) {
         lo <- x$conformal_lower[, nm]
@@ -604,7 +604,10 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     ylim <- range(pred_sorted, na.rm = TRUE)
 
     # Expand y-limits for conformal intervals
-    if (has_conformal && nm %in% colnames(x$conformal_lower)) {
+    # (a trait without a score has a column of NA there: no band)
+    has_band <- has_conformal && nm %in% colnames(x$conformal_lower) &&
+      any(is.finite(x$conformal_lower[, nm]))
+    if (has_band) {
       # The bounds of an ordered trait count its classes from 0.
       lo <- x$conformal_lower[ord, nm] + !is.null(classes)
       hi <- x$conformal_upper[ord, nm] + !is.null(classes)
@@ -628,7 +631,6 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     graphics::title(ylab = nm, line = line)
 
     # Conformal ribbon
-    has_band <- has_conformal && nm %in% colnames(x$conformal_lower)
     has_obs <- FALSE
     if (has_band) {
       polygon(c(xi, rev(xi)), c(lo, rev(hi)),
@@ -679,6 +681,11 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 .plot_probabilities <- function(x, data = NULL, traits = NULL, ...) {
   trait_map <- x$trait_map
   probs <- x$probabilities
+  # (zero-inflated counts and compositions have probabilities, but no plot here)
+  if (!is.null(trait_map)) {
+    drawn <- vapply(trait_map, function(tm) tm$type %in% c("binary", "categorical"), logical(1))
+    probs <- probs[names(probs) %in% vapply(trait_map[drawn], `[[`, "", "name")]
+  }
 
   if (is.null(probs) || length(probs) == 0L) {
     stop("No probability predictions available (binary/categorical traits).")

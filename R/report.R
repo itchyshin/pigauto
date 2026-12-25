@@ -256,6 +256,9 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
   trait_map <- fit_obj$trait_map
   bm <- .baseline_by_row(fit_obj)
   results <- list()
+  # (traits that evaluate() does not score either)
+  few <- if (is.null(data) || is.null(splits)) character() else
+    .few_training(fit_obj$X_scaled %||% data$X_scaled, trait_map, c(splits$val_idx, splits$test_idx))
   for (tm in trait_map) {
     nm <- tm$name
     tp <- tm$type
@@ -266,7 +269,8 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
     if (!is.null(fit_obj$conformal_scores) && nm %in% names(fit_obj$conformal_scores)) {
       entry$conformal_score <- fit_obj$conformal_scores[nm]
     }
-    if (!is.null(data) && !is.null(splits) && length(splits$test_idx) > 0) {
+    entry$few <- nm %in% few
+    if (!entry$few && !is.null(data) && !is.null(splits) && length(splits$test_idx) > 0) {
       X_truth <- data$X_scaled
       n <- nrow(X_truth)
       lc <- tm$latent_cols
@@ -357,14 +361,14 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
   type_tab  <- table(types)
   type_str  <- paste(names(type_tab), type_tab, sep = "=", collapse = ", ")
 
-  has_attention  <- isTRUE(fit_obj$model_config$use_attention)
+  gnn_off <- isFALSE(fit_obj$model_config$gnn)
+  has_attention  <- !gnn_off && isTRUE(fit_obj$model_config$use_attention)
   has_calibration <- !is.null(fit_obj$calibrated_gates)
   has_conformal   <- !is.null(fit_obj$conformal_scores)
   k_eigen <- fit_obj$model_config$k_eigen
 
   # The final prediction is a calibrated blend, not an isolated GNN prediction.
   # With gnn = FALSE the blend may still differ from the baseline.
-  gnn_off <- isFALSE(fit_obj$model_config$gnn)
   # Build metrics table rows
   trait_rows <- ""
   for (m in metrics) {
@@ -382,8 +386,11 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
 
       pct <- ""
       verdict <- '<span class="pill pill-neutral">no data</span>'
-      if (isTRUE(is.finite(m$rmse_paired_bm)) && isTRUE(is.finite(m$rmse_paired_gnn)) && m$rmse_paired_bm > 0) {
-        pct_val <- (m$rmse_paired_bm - m$rmse_paired_gnn) / m$rmse_paired_bm * 100
+      if (isTRUE(m$few)) verdict <- '<span class="pill pill-neutral">not scored: fewer than two values left for training</span>'
+      if (isTRUE(is.finite(m$rmse_paired_bm)) && isTRUE(is.finite(m$rmse_paired_gnn))) {
+        # (both without error: tied)
+        pct_val <- if (m$rmse_paired_bm > 0) (m$rmse_paired_bm - m$rmse_paired_gnn) / m$rmse_paired_bm * 100 else
+          if (m$rmse_paired_gnn > 0) -Inf else 0
         if (pct_val > 0.5) {
           pct <- sprintf('<span class="pos">+%.1f%%</span>', pct_val)
           verdict <- '<span class="pill pill-green">Blend better</span>'
@@ -417,6 +424,11 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
 
       pct <- ""
       verdict <- '<span class="pill pill-neutral">no data</span>'
+      if (isTRUE(m$few)) {
+        verdict <- '<span class="pill pill-neutral">not scored: fewer than two values left for training</span>'
+      } else if (tp %in% c("zi_count", "multi_proportion") && !is.null(m$n_test)) {
+        verdict <- '<span class="pill pill-neutral">not scored in this report: see evaluate()</span>'
+      }
       if (isTRUE(is.finite(m$accuracy_paired_bm)) && isTRUE(is.finite(m$accuracy_paired_gnn))) {
         diff <- (m$accuracy_paired_gnn - m$accuracy_paired_bm) * 100
         if (diff > 0.5) {
@@ -489,8 +501,9 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
     if (.gates_calibrated(fit_obj)) "Validation-calibrated gates",
     if (has_conformal && !any(pred$interval_method %in% "se")) "Conformal prediction intervals",
     if (any(pred$interval_method %in% "se")) "95% prediction intervals (value +/- 1.96 SE for some traits)",
-    sprintf("Adaptive spectral encoding (k=%d)", k_eigen),
-    "Phylogenetic label propagation (discrete baselines)"
+    if (!gnn_off) sprintf("Adaptive spectral encoding (k=%d)", k_eigen),
+    if (any(grepl("label_prop|_lp$", unlist((fit_obj$baseline_full %||% fit_obj$baseline)$path))))
+      "Phylogenetic label propagation (discrete baselines)"
   )
   features_html <- paste0("<li>", features, "</li>", collapse = "\n")
 
@@ -552,7 +565,7 @@ tr:hover{background:#f8f9fa;}
 <div class="card green"><div class="label">Val loss</div><div class="value">%.4f</div><div class="detail">best validation</div></div>
 <div class="card %s"><div class="label">Test loss</div><div class="value">%s</div><div class="detail">held-out</div></div>
 <div class="card blue"><div class="label">Attention</div><div class="value">%s</div><div class="detail">message passing</div></div>
-<div class="card blue"><div class="label">k_eigen</div><div class="value">%d</div><div class="detail">spectral features</div></div>
+<div class="card blue"><div class="label">k_eigen</div><div class="value">%s</div><div class="detail">spectral features</div></div>
 </div>
 
 <div class="features">
@@ -594,7 +607,7 @@ if(hEp.length>0){new Chart(document.getElementById("histChart"),{type:"line",dat
     if (is.na(fit_obj$test_rmse)) "blue" else "green",  # card 4 color
     if (is.na(fit_obj$test_rmse)) "&mdash;" else sprintf("%.4f", fit_obj$test_rmse),
     if (has_attention) "ON" else "OFF",                  # card 5
-    k_eigen,                                             # card 6
+    if (gnn_off) "OFF" else k_eigen,                      # card 6
     features_html,                                       # features
     trait_rows,                                           # table
     timestamp,                                            # footer

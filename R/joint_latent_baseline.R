@@ -451,7 +451,7 @@
   slope <- NULL; slope_var <- 0
   # Differences between two estimable values of the covariates have a known
   # effect; a row that needs any other has none, and so no variance.
-  if (!is.null(dev) && df > qr(dev)$rank) {
+  if (!is.null(dev) && df >= 1L) {
     Z <- dev[ok, , drop = FALSE]
     zbar <- matrix(0, n, ncol(Z))
     zs <- rowsum(Z, sp[ok]); at <- as.integer(rownames(zs))
@@ -465,14 +465,19 @@
     # information is then the average of the others, whatever its name.
     q <- qr(Zc)
     if (q$rank > 0L) {
-      slope <- .least_norm(q, qr.coef(q, res))
-      res <- res - drop(Zc %*% slope)
-      m <- m - drop(zbar %*% slope)
-      df <- df - q$rank
+      # (with too few rows for all slopes there are none, and what the
+      # covariates do is part of the variance within species)
+      fitted <- df > q$rank
+      if (fitted) {
+        slope <- .least_norm(q, qr.coef(q, res))
+        res <- res - drop(Zc %*% slope)
+        m <- m - drop(zbar %*% slope)
+        df <- df - q$rank
+      }
       k <- seq_len(q$rank); R <- qr.R(q)
       at_row <- (dev - zbar[sp, , drop = FALSE])[, q$pivot, drop = FALSE]
-      slope_var <- colSums(backsolve(R[k, k, drop = FALSE], t(at_row[, k, drop = FALSE]),
-                                     transpose = TRUE)^2)
+      slope_var <- if (fitted) colSums(backsolve(R[k, k, drop = FALSE], t(at_row[, k, drop = FALSE]),
+                                                 transpose = TRUE)^2) else numeric(nrow(at_row))
       beyond <- at_row[, -k, drop = FALSE] - at_row[, k, drop = FALSE] %*%
         backsolve(R[k, k, drop = FALSE], R[k, -k, drop = FALSE])
       slope_var[rowSums(abs(beyond) > 1e-6) > 0] <- NA_real_

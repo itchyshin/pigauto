@@ -25,7 +25,8 @@
 #' \describe{
 #'   \item{continuous}{RMSE on the latent scale, Pearson r, and
 #'     \code{coverage_95}: empirical coverage of the symmetric
-#'     \eqn{\hat y +/- 1.96 SE} interval on that scale, when SE is supplied}
+#'     \eqn{\hat y +/- 1.96 SE} interval on that scale, when SE is supplied
+#'     (over the cells that have an SE; \code{NA} when none has)}
 #'   \item{proportion}{RMSE on the latent scale, Pearson r, and
 #'     \code{coverage_95} on that scale, when SE is supplied}
 #'   \item{count}{RMSE, MAE, and Pearson r on the z-scored log1p latent scale}
@@ -125,6 +126,14 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
     !is.null(a) && !is.null(b) && !identical(as.character(a), as.character(b)) && any(a %in% b)
   }
   a <- rownames(pred_mat); b <- rownames(truth)
+  # Several rows per species: predictions carry the species, and the rows of the
+  # truth may be numbered. Numbers 1, 2, ... are then not species names.
+  if (anyDuplicated(a)) {
+    rows <- attr(truth, "row_labels")
+    if (length(rows) == length(a)) {
+      a <- .row_labels(a); b <- rows
+    } else if (identical(as.character(b), as.character(seq_along(a)))) b <- NULL
+  }
   if (mixed_up(a, b)) {
     stop("The rows of 'truth' are in another order than the predictions, or are other rows. ",
          "Rows are compared by position, as the cells in 'splits' are: ",
@@ -219,7 +228,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
             se_j  <- pred_se[ri, lc[1]]
             lower <- p_j - 1.96 * se_j
             upper <- p_j + 1.96 * se_j
-            cov95 <- mean((t_j[ok] >= lower[ok]) & (t_j[ok] <= upper[ok]))
+            cov95 <- .share_covered(t_j[ok], lower[ok], upper[ok])
           }
 
           rows[[length(rows) + 1L]] <- data.frame(
@@ -499,7 +508,7 @@ evaluate_continuous_legacy <- function(pred, truth, splits, pred_se) {
         se_j  <- pred_se[ri, j]
         lower <- p_j - 1.96 * se_j
         upper <- p_j + 1.96 * se_j
-        cov95 <- mean((t_j[ok] >= lower[ok]) & (t_j[ok] <= upper[ok]))
+        cov95 <- .share_covered(t_j[ok], lower[ok], upper[ok])
       }
 
       data.frame(
@@ -530,4 +539,11 @@ cor_for_scoring <- function(x, y, method = "pearson") {
   # (the products of very large or very small values are infinite or zero)
   unit <- function(v) { size <- max(abs(v)); if (is.finite(size) && size > 0) v / size else v }
   stats::cor(unit(x), unit(y), method = method)
+}
+
+# Share of the values inside their interval, over the cells that have one.
+# @noRd
+.share_covered <- function(x, lower, upper) {
+  ok <- is.finite(lower) & is.finite(upper) & lower <= upper
+  if (any(ok)) mean(x[ok] >= lower[ok] & x[ok] <= upper[ok]) else NA_real_
 }

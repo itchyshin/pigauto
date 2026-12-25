@@ -1078,6 +1078,12 @@ NULL
         Rt[a, b] <- Rt[b, a] <- stats::cov2cor(m$Sp + m$Sr)[1, 2]
         vp[a, b] <- m$Sp[1, 1]; vp[b, a] <- m$Sp[2, 2]; vr[a, b] <- m$Sr[1, 1]; vr[b, a] <- m$Sr[2, 2]
       }
+      # The curvature of a likelihood of a few values can be sharp by chance. No
+      # correlation is better known than from independent species: variance of
+      # its Fisher z 1 / (n - 3), with n the values of the rarer trait.
+      n_obs <- colSums(!is.na(L))
+      least <- 1 / pmax(outer(n_obs, n_obs, pmin)[up] - 3, 1)
+      vt <- pmax(vt, least); vd <- pmax(vd, least)
       if (sum(!is.na(vt)) < 3L) stop("pairs")
       v1 <- eigen(Rt, symmetric = TRUE)$vectors[, 1L]; v1 <- ifelse(v1 < 0, -1, 1)
       wy <- tcrossprod(v1)[up]
@@ -1847,9 +1853,11 @@ NULL
     list(centre = centre, spread = spread, weight = weight, prior_weight = prior_weight,
          nll = sum(vapply(m, `[[`, 0, "nll")) + price)
   }
+  # (the centres count as far as the data say which way each column points)
+  sure <- function(f, price) fit(f$centre * .z_way(z, v, ok, K, f$centre, f$spread), price)
   best <- fit(numeric(length(z)), 0)
   m <- stats::optimize(function(m) fit(way * m, 0)$nll, c(0, 2), tol = 1e-3)$minimum
-  one <- fit(way * m, (K - 1) * log(2))
+  one <- sure(fit(way * m, 0), (K - 1) * log(2))
   if (one$nll < best$nll) best <- one
   traits <- unique(trait); n_trait <- length(traits)
   if (sum(ok) >= 2L * K) {
@@ -1863,11 +1871,34 @@ NULL
       g <- stats::cutree(tree, G)[match(trait, traits)]
       ld <- .z_loadings(z, v, ok, K, g)
       if (is.null(ld)) next
-      f <- fit(ld$centre, ld$price + n_trait * log(G))
+      f <- sure(fit(ld$centre, 0), ld$price + n_trait * log(G))
       if (f$nll < best$nll) best <- c(f, list(load = ld$load, group = g))
     }
   }
   best
+}
+
+# How far the centre of each pair can be trusted, 0 to 1. A column with few
+# measured values has pairs that all point one way by chance, and with the
+# size of the other loadings such a column would get a strong link of unknown
+# sign. For each column three cases are weighed, equally likely beforehand: it
+# points as in `centre`, the other way, or it has no link. Its weight is
+# P(as in centre) - P(other way), the average over the cases; a pair has the
+# product of its two columns. The pairs of one column share its values, so
+# their errors are correlated like the other columns are.
+.z_way <- function(z, v, ok, K, centre, spread) {
+  up <- upper.tri(diag(K)); full <- function(x) { M <- matrix(0, K, K); M[up] <- x; M + t(M) }
+  Z <- full(ifelse(ok, z, 0)); V <- full(ifelse(ok, v, 0)); S <- full(spread^2); C <- full(centre); Ok <- full(ok) > 0
+  R <- tanh(C); diag(R) <- 1
+  w <- vapply(seq_len(K), function(k) {
+    j <- which(Ok[, k] & C[, k] != 0)
+    if (!length(j)) return(1)
+    W <- solve(R[j, j, drop = FALSE] * sqrt(tcrossprod(V[j, k])) + diag(S[j, k], length(j)), C[j, k])
+    a <- sum(W * Z[j, k]); none <- sum(W * C[j, k]) / 2
+    top <- max(abs(a), none)
+    (exp(a - top) - exp(-a - top)) / (exp(a - top) + exp(-a - top) + exp(none - top))
+  }, 0)
+  tcrossprod(pmax(w, 0))[up]
 }
 
 # Distances e of fitted z from their centres (sampling variances v): a mixture

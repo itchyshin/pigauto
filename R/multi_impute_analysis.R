@@ -427,8 +427,14 @@ multi_impute_analysis <- function(data, formula, missing,
     stop("The Bayesian Normal imputation design matrix is rank deficient.",
          call. = FALSE)
   }
-  # (columns brought to length 1: the units of a predictor do not matter)
-  condition_number <- kappa(sweep(X_observed, 2L, sqrt(colSums(X_observed^2)), "/"), exact = TRUE)
+  # Columns brought to length 1, and the values to their largest size: units do
+  # not matter, and squares of very large or small numbers stay finite.
+  top <- apply(abs(X_observed), 2L, max)
+  length_of <- top * sqrt(colSums(sweep(X_observed, 2L, top, "/")^2))
+  X_observed <- sweep(X_observed, 2L, length_of, "/"); X <- sweep(X, 2L, length_of, "/")
+  x_size <- max(abs(x[observed])); if (!is.finite(x_size) || x_size == 0) x_size <- 1
+  x <- x / x_size
+  condition_number <- kappa(X_observed, exact = TRUE)
   if (!is.finite(condition_number) || condition_number > 1e8) {
     stop("The Bayesian Normal imputation design matrix is ill-conditioned.",
          call. = FALSE)
@@ -451,7 +457,7 @@ multi_impute_analysis <- function(data, formula, missing,
     draw <- as.numeric(X_missing %*% beta) +
       stats::rnorm(sum(!observed), sd = sqrt(sigma2))
     completed <- data
-    completed[[missing]][!observed] <- draw
+    completed[[missing]][!observed] <- draw * x_size
     completed
   })
 }

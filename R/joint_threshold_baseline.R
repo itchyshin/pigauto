@@ -536,6 +536,7 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
                             predict_method = predict_method,
                             joint_refine_iter = joint_refine_iter,
                             lambda = lam_arg, lambda_cols = lam_cols_arg,
+                            hold_one = is.null(lambda_fixed) && !identical(lambda_mode, "estimate") && length(lambda_family_idx) > 0L,
                             predict_method_explicit = predict_method_explicit)
 
     tip_rows <- match(spp, rownames(fit$anc_recon))

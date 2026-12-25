@@ -54,7 +54,7 @@
   sampling$ok <- .chains_ok(sampling, m)
   if (!sampling$ok) {
     warning("The Markov chains behind the draws did not settle",
-            if (!is.null(sampling$ess)) sprintf(" (R-hat %.2f, 1.1 or less is needed; worth %.0f independent draws for %d datasets)",
+            if (!is.null(sampling$ess)) sprintf(" (R-hat %.3f, must be below 1.1; worth %.0f independent draws for %d datasets)",
                                                 sampling$rhat, sampling$ess, m),
             ": these data say little about the tree signal or the variance of some ",
             "trait. Pooled results may be off; try `draws_method = \"posterior\"` ",
