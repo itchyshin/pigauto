@@ -131,18 +131,8 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   # those same test cells (docs/dev-log/arc/2026-09-18-gnn-off-contract.md).
   baseline_rows <- NULL
   if (!is.null(fit$baseline)) {
-    mu_species <- fit$baseline$mu
-    multi_obs  <- isTRUE(fit$multi_obs)
-    if (multi_obs) {
-      obs_to_sp <- fit$obs_to_species
-      mu <- mu_species[obs_to_sp, , drop = FALSE]
-      rownames(mu) <- NULL
-      if (!is.null(fit$baseline$row_shift)) mu <- mu + fit$baseline$row_shift
-    } else {
-      mu <- mu_species
-    }
     baseline_rows <- eval_test_cells(
-      pred_latent  = mu,
+      pred_latent  = .baseline_by_row(fit),
       pred_obj     = NULL,
       truth_latent = truth_latent,
       row_i        = row_i,
@@ -161,6 +151,32 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
 
 
 # ---- Internal: evaluate test cells for a single method -----------------------
+
+# Latent prediction of the held-out baseline for each row of the data. With
+# repeated records of a species, a record can differ from its species mean.
+# @noRd
+.baseline_by_row <- function(fit) {
+  mu <- fit$baseline$mu
+  if (is.null(mu) || !isTRUE(fit$multi_obs)) return(mu)
+  mu <- mu[fit$obs_to_species, , drop = FALSE]
+  rownames(mu) <- NULL
+  if (!is.null(fit$baseline$row_shift)) mu <- mu + fit$baseline$row_shift
+  mu
+}
+
+# Observed (`truth`) and filled values of a zero-inflated count. The fill
+# follows the rules of predict(): the product of P(non-zero) and the count size,
+# rounded, and 0 where zero is the more likely outcome.
+# @noRd
+.zi_count_truth <- function(latent, tm) {
+  size <- count_from_latent(latent[, tm$latent_cols[2L]], tm)
+  ifelse(latent[, tm$latent_cols[1L]] > 0.5 & is.finite(size), size, 0)
+}
+.zi_count_fill <- function(latent, tm) {
+  decoded <- decode_from_latent(latent, list(tm),
+                                as.character(seq_len(nrow(latent))))
+  as.numeric(.fill_likely_zeros(decoded, list(tm))[[tm$name]])
+}
 
 # Stop if `truth` does not line up with the matrix the fit was made from. Cells
 # present in both must agree, which catches another column or row order and
@@ -397,7 +413,7 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
       if (sum(ok_gate) == 0L) next
       n_ok <- sum(ok_gate)
 
-      # Predicted expected value (from pred_obj or latent decode)
+      # Probability of a non-zero count
       if (!is.null(pred_obj) && !is.null(pred_obj$probabilities[[nm]])) {
         p_nz <- pred_obj$probabilities[[nm]][ri]
       } else {
@@ -412,32 +428,17 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
       # Brier score on the gate
       brier_val <- brier_vec(t_gate[ok_gate], p_nz[ok_gate])
 
-      # RMSE on expected value (latent scale is less interpretable for ZI)
-      # Use column 1 presence + column 2 magnitude to compute EV
-      pred_ev <- rep(0, length(ri))
-      truth_ev <- rep(0, length(ri))
-      # Truth: reconstruct integer values
-      for (idx in seq_along(ri)) {
-        if (ok_gate[idx]) {
-          if (truth_latent[ri[idx], lc[1]] > 0.5) {
-            # Non-zero: reconstruct count
-            mag_val <- truth_latent[ri[idx], lc[2]]
-            if (is.finite(mag_val)) {
-              truth_ev[idx] <- expm1(mag_val * tm$sd + tm$mean)
-            }
-          }
-          # Predicted EV
-          mag_pred <- pred_latent[ri[idx], lc[2]]
-          if (is.finite(mag_pred)) {
-            count_hat <- pmax(expm1(mag_pred * tm$sd + tm$mean), 0)
-            pred_ev[idx] <- p_nz[idx] * count_hat
-          }
-        }
+      # Errors compare observed with filled counts
+      truth_n <- .zi_count_truth(truth_latent[ri, , drop = FALSE], tm)
+      fill_n  <- if (is.null(pred_obj$imputed[[nm]])) {
+        .zi_count_fill(pred_latent[ri, , drop = FALSE], tm)
+      } else {
+        as.numeric(pred_obj$imputed[[nm]][ri])
       }
-      rmse_val <- rmse_vec(truth_ev[ok_gate], pred_ev[ok_gate])
-      mae_val  <- mae_vec(truth_ev[ok_gate], pred_ev[ok_gate])
+      rmse_val <- rmse_vec(truth_n[ok_gate], fill_n[ok_gate])
+      mae_val  <- mae_vec(truth_n[ok_gate], fill_n[ok_gate])
       r_val    <- if (n_ok > 2L) {
-        cor_for_scoring(truth_ev[ok_gate], pred_ev[ok_gate])
+        cor_for_scoring(truth_n[ok_gate], fill_n[ok_gate])
       } else {
         NA_real_
       }
@@ -479,13 +480,16 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
 
       # Aitchison distance = Euclidean distance in CLR space (per cell).
       # We report the average Aitchison distance across held-out rows,
-      # calculated on the un-z-scored CLR values.
+      # calculated on the un-z-scored CLR values. A shift shared by all parts
+      # leaves the composition as it is, so it is taken out first.
       pred_clr_un  <- pred_clr
       truth_clr_un <- truth_clr
       for (k in seq_len(tm$n_latent)) {
         pred_clr_un[, k]  <- pred_clr[, k]  * tm$sd[k] + tm$mean[k]
         truth_clr_un[, k] <- truth_clr[, k] * tm$sd[k] + tm$mean[k]
       }
+      pred_clr_un <- pred_clr_un - rowMeans(pred_clr_un)
+      truth_clr_un <- truth_clr_un - rowMeans(truth_clr_un)
       aitch <- sqrt(rowSums((pred_clr_un - truth_clr_un)^2))
       aitch_mean <- mean(aitch)
 
@@ -494,8 +498,6 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
 
       # MAE on the simplex after softmax decode
       #   pred probabilities:
-      pred_clr_un <- pred_clr_un - rowMeans(pred_clr_un)
-      truth_clr_un <- truth_clr_un - rowMeans(truth_clr_un)
       ex_p <- exp(pred_clr_un  - apply(pred_clr_un,  1, max))
       ex_t <- exp(truth_clr_un - apply(truth_clr_un, 1, max))
       prop_pred  <- ex_p / rowSums(ex_p)
@@ -638,6 +640,7 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
   if (!inherits(tree, "phylo")) {
     stop("'tree' must be a phylo object.")
   }
+  .check_no_decimals(list(epochs = epochs, seeds = seeds))
   if (is.null(seeds)) {
     seeds <- list(NULL)
   } else {
@@ -873,7 +876,8 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
 
   # ---- Gate calibration ---------------------------------------------------
   if (!is.null(object$calibrated_gates)) {
-    cat("Gate Calibration:\n")
+    cat(if (.gates_calibrated(object)) "Gate Calibration:\n" else
+      "Gate Calibration: none (no validation cells; default weights)\n")
 
     gates <- object$calibrated_gates
     if (!is.null(trait_map)) {

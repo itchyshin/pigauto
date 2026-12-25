@@ -40,7 +40,8 @@ test_that("held-out discrete and compositional metrics match known values", {
   expect_equal(value("cat", "accuracy"), 1)
   expect_equal(value("cat", "accuracy_b"), 1)
   expect_equal(value("zi", "zero_accuracy"), 2/3)
-  expect_equal(value("zi", "rmse"), sqrt((.4^2 + .4^2 + 3.2^2)/3))
+  # Filled counts 0, 2 and 0 against 0, 2 and 4.
+  expect_equal(value("zi", "rmse"), sqrt(4^2/3))
   expect_equal(value("comp", "aitchison"), sqrt(2) * log(2))
   expect_equal(value("comp", "rmse_clr"), log(2))
   expect_equal(value("comp", "simplex_mae"), .3)
@@ -166,7 +167,8 @@ test_that("wide evaluation scores each held-out trait and legacy matrix", {
   expect_equal(row("ord")$spearman_rho, .5)
   expect_equal(row("bin")$accuracy, 2/3)
   expect_equal(row("cat")$accuracy, 2/3)
-  expect_equal(row("zi")$rmse, sqrt((.4^2 + .4^2 + 3.2^2)/3))
+  # Filled counts 0, 2 and 0 against 0, 2 and 4.
+  expect_equal(row("zi")$rmse, sqrt(4^2/3))
   expect_equal(row("comp")$simplex_mae, .3)
   legacy <- evaluate_imputation(pred[, 1:2], truth[, 1:2], list(val_idx=1:3, test_idx=4:6), matrix(1, 3, 2))
   expect_equal(legacy$trait, c("x", "cnt"))
@@ -706,7 +708,8 @@ test_that("test-cell scoring omits missing truth across mixed trait types", {
   supplied <- list(probabilities = list(zi_count = c(.8, .2)))
   out <- eval_test_cells(pred, supplied, truth, 1L, 5L, map, 2L, "fixture")
   expect_equal(out$value[out$metric == "brier"], .04)
-  expect_equal(out$value[out$metric == "rmse"], .6)
+  # The filled count is round(0.8 * 3) = 2; the true count is 3.
+  expect_equal(out$value[out$metric == "rmse"], 1)
   expect_equal(unique(out$n_test), 1L)
 })
 

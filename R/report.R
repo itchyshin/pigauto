@@ -254,7 +254,7 @@ pigauto_report <- function(fit, data = NULL, splits = NULL,
 
 collect_report_metrics <- function(fit_obj, pred, data, splits) {
   trait_map <- fit_obj$trait_map
-  baseline <- fit_obj$baseline
+  bm <- .baseline_by_row(fit_obj)
   results <- list()
   for (tm in trait_map) {
     nm <- tm$name
@@ -275,10 +275,6 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
       test_rows <- which(test_mat[, lc[1]])
       if (length(test_rows) > 0) {
         entry$n_test <- length(test_rows)
-        bm <- baseline$mu
-        if (!is.null(bm) && isTRUE(fit_obj$multi_obs)) {
-          bm <- bm[fit_obj$obs_to_species, , drop = FALSE]
-        }
         if (tp %in% c("continuous", "count", "ordinal", "proportion")) {
           truth <- X_truth[test_rows, lc[1]]
           gnn <- if (is.null(pred$imputed_latent)) rep(NA_real_, length(test_rows)) else pred$imputed_latent[test_rows, lc[1]]
@@ -306,7 +302,7 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
             high <- pred$conformal_upper[test_rows, nm]
             truth_orig <- truth * tm$sd + tm$mean
             if (tp == "continuous" && isTRUE(tm$log_transform)) truth_orig <- exp(truth_orig)
-            if (tp == "count") truth_orig <- round(expm1(truth_orig))
+            if (tp == "count") truth_orig <- count_from_latent(truth, tm)
             if (tp == "ordinal") truth_orig <- round(truth_orig)
             if (tp == "proportion") truth_orig <- stats::plogis(truth_orig)
             valid <- is.finite(low) & is.finite(high) & is.finite(truth_orig) & low <= high
@@ -488,7 +484,7 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
   features <- c(
     if (gnn_off) "GNN off: phylogenetic baseline only (no torch)" else
       if (has_attention) "Attention message passing" else "Standard message passing",
-    if (has_calibration) "Validation-calibrated gates",
+    if (.gates_calibrated(fit_obj)) "Validation-calibrated gates",
     if (has_conformal && !any(pred$interval_method %in% "se")) "Conformal prediction intervals",
     if (any(pred$interval_method %in% "se")) "95% prediction intervals (value +/- 1.96 SE for some traits)",
     sprintf("Adaptive spectral encoding (k=%d)", k_eigen),

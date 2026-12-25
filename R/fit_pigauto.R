@@ -169,8 +169,11 @@
 #' @param clip_norm numeric. Gradient clip norm (default \code{1.0}).
 #' @param conformal_method character. How the conformal residual score is
 #'   estimated from held-out validation cells. \code{"split"} (default,
-#'   backward-compatible) takes a sample quantile; \code{"bootstrap"}
-#'   averages quantiles from \code{conformal_bootstrap_B} bootstrap resamples;
+#'   backward-compatible) takes the absolute error of rank
+#'   \eqn{\lceil 0.95 (n + 1) \rceil}{ceiling(0.95 * (n + 1))} among the \eqn{n}
+#'   validation cells, which is the largest error with 38 or fewer cells;
+#'   \code{"bootstrap"} averages that error over \code{conformal_bootstrap_B}
+#'   bootstrap resamples;
 #'   and \code{"mondrian"} stratifies validation cells by phylogenetic
 #'   sampling locality before estimating a score per stratum. These choices
 #'   support nominal held-out diagnostics, not package-certified coverage.
@@ -385,8 +388,9 @@
 #'   stream.
 #' @section Calibration at small n:
 #'
-#' Conformal bounds use the empirical \code{(1 - alpha)} quantile of
-#' \eqn{|y - \hat y|} on held-out validation cells. They are nominal
+#' Conformal bounds use the \eqn{|y - \hat y|} of rank
+#' \eqn{\lceil (1 - \alpha)(n + 1) \rceil}{ceiling((1 - alpha) * (n + 1))} among
+#' the \eqn{n} held-out validation cells. They are nominal
 #' held-out diagnostics and do not certify package-wide coverage.
 #'
 #' Small validation sets make both the residual quantile and gate selection
@@ -481,6 +485,14 @@ fit_pigauto <- function(
   predict_method      <- match.arg(predict_method)
   gate_method         <- match.arg(gate_method)
   phylo_signal_method <- match.arg(phylo_signal_method)
+  .check_no_decimals(list(
+    hidden_dim = hidden_dim, k_eigen = k_eigen, n_gnn_layers = n_gnn_layers,
+    n_heads = n_heads, ffn_mult = ffn_mult, n_trait_heads = n_trait_heads,
+    trait_embed_dim = trait_embed_dim, epochs = epochs,
+    corruption_ramp = corruption_ramp, refine_steps = refine_steps,
+    warmup_epochs = warmup_epochs, eval_every = eval_every, patience = patience,
+    conformal_bootstrap_B = conformal_bootstrap_B, gate_splits_B = gate_splits_B,
+    min_val_cells = min_val_cells, seed = seed))
   if (!is.numeric(joint_refine_iter) || length(joint_refine_iter) != 1L ||
       !is.finite(joint_refine_iter) ||
       joint_refine_iter != as.integer(joint_refine_iter) ||
@@ -551,6 +563,11 @@ fit_pigauto <- function(
                               joint_refine_iter = joint_refine_iter,
                               predict_method_explicit = predict_method_explicit,
                               seed = seed, final = !isFALSE(gnn))
+  } else if (.baseline_saw_holdout(baseline, data, splits)) {
+    warning("The supplied 'baseline' was fitted to the values that 'splits' ",
+            "hides, so the errors and intervals of this fit are too small. ",
+            "Fit it with fit_baseline(data, tree, splits = splits).",
+            call. = FALSE)
   }
 
   # ---- Trait map ------------------------------------------------------------
@@ -1011,7 +1028,7 @@ fit_pigauto <- function(
   }
   t_X_loss <- torch::torch_tensor(X_loss, dtype = torch::torch_float(),
                                   device = device)
-  # Same idea for the validation / test truth below: NaN -> 0 must not
+  # Same idea for the validation truth below: NaN -> 0 must not
   # turn an undefined zi_count magnitude into a finite target of 0.
   zi_mag_cols <- integer(0)
   if (has_trait_map) {
@@ -1643,39 +1660,32 @@ fit_pigauto <- function(
     NULL
   }
 
-  # ---- Final test loss -------------------------------------------------------
-  test_loss <- NA_real_
+  # ---- Final test predictions ------------------------------------------------
+  # Refined and blended as in predict(), with the held-out cells hidden. The
+  # test loss is computed from them once probabilities have been rescaled.
+  test_pred <- NULL
   if (!is.null(splits) && length(splits$test_idx) > 0L) {
-    test_mat <- matrix(FALSE, n, p); test_mat[splits$test_idx] <- TRUE
-    t_test   <- torch::torch_tensor(test_mat, dtype = torch::torch_bool(),
-                                    device = device)
     model$eval()
-    torch::with_no_grad({
-      mask_ind0 <- torch::torch_zeros(c(n, 1L), device = device)
-      covs0     <- make_covs_tensor(t_MU, mask_ind0, t_covariates)
-      # Use t_X_eval so held-out test cells are not leaked to the model.
-      out0      <- model(t_X_eval, t_coords, covs0, t_adj, t_obs_to_sp,
-                         D_sq = t_D_sq)
-      pred0     <- (1 - out0$rs) * t_MU + out0$rs * out0$delta
-      if (!is.null(out0$fixed_effects)) {
-        pred0 <- pred0 + out0$fixed_effects
-      }
-      t_truth_f <- torch::torch_tensor(X_truth, dtype = torch::torch_float(),
-                                       device = device)
-      t_truth_f[t_truth_f$isnan()] <- 0
-      for (mag_j in zi_mag_cols) {
-        t_truth_f[, mag_j] <- torch::torch_tensor(
-          X_truth[, mag_j], dtype = torch::torch_float(), device = device
-        )
-      }
-    })
-    if (has_trait_map) {
-      test_loss <- composite_val_loss(pred0, t_truth_f, t_test, trait_map)
-    } else {
-      test_loss <- as.numeric(
-        rmse_torch(pred0, t_truth_f, t_test)$cpu()$item()
-      )
+    weights <- if (!is.null(calibrated_gates_list)) {
+      lapply(list(bm = calibrated_gates_list$r_cal_bm,
+                  gnn = calibrated_gates_list$r_cal_gnn,
+                  mean = calibrated_gates_list$r_cal_mean,
+                  mean_baseline = mean_vec_cal),
+             function(w) torch::torch_tensor(as.numeric(w),
+                                             dtype = torch::torch_float(),
+                                             device = device)$unsqueeze(1L))
     }
+    refined_test <- pigauto_refine_forward(
+      model = model, X_init = t_X_eval, t_coords = t_coords, t_adj = t_adj,
+      t_obs_to_sp = t_obs_to_sp, t_D_sq = t_D_sq, t_MU = t_MU,
+      t_covariates = t_covariates, pin_mask = t_M_obs,
+      refine_steps = refine_steps, device = device,
+      blend = if (is.null(weights)) "learned_rs" else "calibrated",
+      t_w_bm = weights$bm, t_w_gnn = weights$gnn, t_w_mean = weights$mean,
+      t_mean_baseline = weights$mean_baseline
+    )
+    test_pred <- as.matrix(refined_test$pred$cpu())
+    rm(refined_test, weights)
   }
 
   # ---- Build result object ---------------------------------------------------
@@ -1748,7 +1758,7 @@ fit_pigauto <- function(
   # (graph$D was stripped earlier, right after tensor creation, so the
   # graph stored here is already the slim version without the cophenetic
   # distance matrix.)
-  .pigauto_add_probability_calibration(build_pigauto_fit(
+  fit <- .pigauto_add_probability_calibration(build_pigauto_fit(
     model_state    = model_state_cpu,
     model_config   = model_config,
     graph          = graph,
@@ -1778,7 +1788,7 @@ fit_pigauto <- function(
     splits         = splits,
     history        = history,
     val_rmse         = best_val,
-    test_rmse        = test_loss,
+    test_rmse        = NA_real_,
     calibrated_gates = calibrated_gates,
     r_cal      = if (!is.null(calibrated_gates_list))
                    calibrated_gates_list$r_cal_gnn else NULL,
@@ -1803,6 +1813,23 @@ fit_pigauto <- function(
     cov_sds          = data$cov_sds,
     cov_names        = data$cov_names
   ), calibrate_probabilities)
+  if (!is.null(test_pred)) fit$test_rmse <- .pigauto_test_loss(test_pred, fit)
+  fit
+}
+
+# TRUE when a baseline returns every hidden value of a numeric trait exactly, as
+# it does for the values it was fitted to.
+.baseline_saw_holdout <- function(baseline, data, splits) {
+  X <- data$X_scaled
+  hidden <- c(splits$val_idx, splits$test_idx)
+  if (!length(hidden) || !identical(dim(baseline$mu), dim(X))) return(FALSE)
+  for (tm in data$trait_map) {
+    if (!tm$type %in% c("continuous", "count", "proportion")) next
+    i <- hidden[(hidden - 1L) %/% nrow(X) + 1L == tm$latent_cols]
+    if (length(unique(X[i])) > 1L &&
+        isTRUE(all(abs(baseline$mu[i] - X[i]) < 1e-8))) return(TRUE)
+  }
+  FALSE
 }
 
 .has_covariates <- function(covariates) {

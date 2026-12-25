@@ -54,6 +54,35 @@ mae_vec <- function(truth, pred) {
   mean(abs(truth[ok] - pred[ok]))
 }
 
+# Counts from their latent values. Rounding error is taken off whole numbers, so
+# that a count does not move off a bound; counts with decimals keep their value.
+count_from_latent <- function(latent, tm) {
+  x <- expm1(latent * tm$sd + tm$mean)
+  whole <- round(x)
+  snap <- which(abs(x - whole) < 1e-6 * pmax(1, abs(whole)))
+  x[snap] <- whole[snap]
+  x
+}
+
+# Stop when an argument that counts something has decimals, which as.integer()
+# would drop without a word. `args` is a named list.
+.check_no_decimals <- function(args) {
+  for (nm in names(args)) {
+    x <- args[[nm]]
+    if (is.numeric(x) && any(is.finite(x) & x != round(x))) {
+      stop("'", nm, "' must be a whole number, not ",
+           paste(x[x != round(x)], collapse = ", "), ".", call. = FALSE)
+    }
+  }
+  invisible(NULL)
+}
+
+# TRUE when validation cells set the blend weights of a fit. Without them the
+# stored weights are defaults.
+.gates_calibrated <- function(fit) {
+  !is.null(fit$calibrated_gates) && length(fit$splits$val_idx) > 0L
+}
+
 # Helper: get trait type for a given latent column index
 get_trait_for_latent_col <- function(j, trait_map) {
   for (tm in trait_map) {

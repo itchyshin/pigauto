@@ -41,8 +41,8 @@
 #' For binary, categorical and multi_proportion traits, use a
 #' \code{pigauto_pred} object to score the returned probabilities or
 #' composition, including averages across stochastic predictions. For a
-#' composition this holds for the MAE and the accuracy of the largest
-#' component. With a raw matrix, scores are based on the latent predictions.
+#' composition this holds for the Aitchison distance, the MAE and the accuracy
+#' of the largest component. With a raw matrix, scores are based on the latent predictions.
 #' In a raw matrix, give binary predictions and the zero/nonzero column of a \code{zi_count} trait as log-odds, for example
 #' \code{qlogis(p)}. The true values stay 0 and 1. Cells without a prediction
 #' are not scored and not counted in \code{n}.
@@ -91,7 +91,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
     }
     trait_map <- pred$trait_map
     probs     <- pred$probabilities
-    expected  <- pred$expected_counts
+    filled    <- pred$imputed
     pred_mat  <- pred$imputed_latent
     # Use latent-scale SE for coverage computation (matches truth scale)
     if (is.null(pred_se) && !is.null(pred$se_latent)) {
@@ -100,7 +100,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   } else {
     pred_mat <- pred
     probs    <- NULL
-    expected <- NULL
+    filled   <- NULL
   }
 
   if (!is.matrix(pred_mat) || !is.matrix(truth)) {
@@ -115,7 +115,8 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
 
   # ---- Legacy: no trait_map, all-continuous --------------------------------
   if (is.null(trait_map)) {
-    return(evaluate_continuous_legacy(pred_mat, truth, splits, pred_se))
+    return(evaluate_continuous_legacy(pred_mat, truth, splits, pred_se) %||%
+             .no_scores())
   }
 
   # Predictions for yes/no columns are log-odds. Several values that all lie
@@ -298,32 +299,18 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         # Brier score on the gate
         brier_val <- brier_vec(t_gate[ok_gate], p_nz[ok_gate])
 
-        # RMSE / MAE / Pearson r on expected value (original count scale)
-        pred_ev  <- rep(0, length(ri))
-        truth_ev <- rep(0, length(ri))
-        for (idx in seq_along(ri)) {
-          if (ok_gate[idx]) {
-            # Truth EV
-            if (truth[ri[idx], lc[1]] > 0.5) {
-              mag_val <- truth[ri[idx], lc[2]]
-              if (is.finite(mag_val)) {
-                truth_ev[idx] <- expm1(mag_val * tm$sd + tm$mean)
-              }
-            }
-            # Predicted EV: as returned by predict(), else p(non-zero) * count_hat
-            mag_pred <- pred_mat[ri[idx], lc[2]]
-            if (is.finite(mag_pred)) {
-              count_hat <- pmax(expm1(mag_pred * tm$sd + tm$mean), 0)
-              pred_ev[idx] <- p_nz[idx] * count_hat
-            }
-            if (!is.null(expected[[nm]])) pred_ev[idx] <- expected[[nm]][ri[idx]]
-          }
+        # Errors compare observed with filled counts
+        truth_n <- .zi_count_truth(truth[ri, , drop = FALSE], tm)
+        fill_n  <- if (is.null(filled[[nm]])) {
+          .zi_count_fill(pred_mat[ri, , drop = FALSE], tm)
+        } else {
+          as.numeric(filled[[nm]][ri])
         }
 
-        rmse_val <- rmse_vec(truth_ev[ok_gate], pred_ev[ok_gate])
-        mae_val  <- mae_vec(truth_ev[ok_gate], pred_ev[ok_gate])
+        rmse_val <- rmse_vec(truth_n[ok_gate], fill_n[ok_gate])
+        mae_val  <- mae_vec(truth_n[ok_gate], fill_n[ok_gate])
         r_val    <- if (n_ok > 2L) {
-          cor_for_scoring(truth_ev[ok_gate], pred_ev[ok_gate])
+          cor_for_scoring(truth_n[ok_gate], fill_n[ok_gate])
         } else {
           NA_real_
         }
@@ -354,12 +341,25 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         pred_clr  <- pred_mat[ri_ok, lc, drop = FALSE]
         truth_clr <- truth_clr[ok, , drop = FALSE]
 
-        # Aitchison distance on UN-z-scored CLR values
+        # Aitchison distance on UN-z-scored CLR values, without the shift shared
+        # by all parts, which leaves the composition as it is
         pred_un  <- pred_clr
         truth_un <- truth_clr
         for (k in seq_len(tm$n_latent)) {
           pred_un[, k]  <- pred_clr[, k]  * tm$sd[k] + tm$mean[k]
           truth_un[, k] <- truth_clr[, k] * tm$sd[k] + tm$mean[k]
+        }
+        pred_un  <- pred_un  - rowMeans(pred_un)
+        truth_un <- truth_un - rowMeans(truth_un)
+        ex_p <- exp(pred_un  - apply(pred_un,  1, max))
+        ex_t <- exp(truth_un - apply(truth_un, 1, max))
+        prop_p <- ex_p / rowSums(ex_p)
+        prop_t <- ex_t / rowSums(ex_t)
+        if (!is.null(probs[[nm]])) {
+          # Several draws: the returned composition is the mean of the decoded draws.
+          prop_p  <- probs[[nm]][ri_ok, , drop = FALSE]
+          pred_un <- log(pmax(prop_p, .Machine$double.xmin))
+          pred_un <- pred_un - rowMeans(pred_un)
         }
         aitch_mean <- mean(sqrt(rowSums((pred_un - truth_un)^2)))
 
@@ -367,14 +367,6 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         rmse_val <- rmse_vec(as.vector(truth_clr), as.vector(pred_clr))
 
         # Simplex MAE + argmax accuracy after softmax decode.
-        pred_un  <- pred_un  - rowMeans(pred_un)
-        truth_un <- truth_un - rowMeans(truth_un)
-        ex_p <- exp(pred_un  - apply(pred_un,  1, max))
-        ex_t <- exp(truth_un - apply(truth_un, 1, max))
-        prop_p <- ex_p / rowSums(ex_p)
-        prop_t <- ex_t / rowSums(ex_t)
-        # Several draws: the returned composition is the mean of the decoded draws.
-        if (!is.null(probs[[nm]])) prop_p <- probs[[nm]][ri_ok, , drop = FALSE]
         simplex_mae <- mean(abs(prop_p - prop_t))
 
         # Argmax accuracy: fraction of rows where the predicted dominant
@@ -409,17 +401,21 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   }
 
   out <- do.call(rbind, result[!sapply(result, is.null)])
-  if (is.null(out)) {
-    out <- data.frame(
-      split = character(0), trait = character(0), type = character(0),
-      n = integer(0), rmse = double(0), pearson_r = double(0),
-      coverage_95 = double(0), mae = double(0), spearman_rho = double(0),
-      accuracy = double(0), brier = double(0), zero_accuracy = double(0),
-      stringsAsFactors = FALSE
-    )
-  }
+  if (is.null(out)) out <- .no_scores()
   rownames(out) <- NULL
   out
+}
+
+# The result when no cell was scored: all columns, no rows.
+.no_scores <- function() {
+  data.frame(
+    split = character(0), trait = character(0), type = character(0),
+    n = integer(0), rmse = double(0), pearson_r = double(0),
+    coverage_95 = double(0), mae = double(0), spearman_rho = double(0),
+    accuracy = double(0), brier = double(0), zero_accuracy = double(0),
+    aitchison = double(0), rmse_clr = double(0), simplex_mae = double(0),
+    stringsAsFactors = FALSE
+  )
 }
 
 

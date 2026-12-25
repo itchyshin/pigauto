@@ -137,7 +137,8 @@ Prints requested replicates and aggregate metrics from surviving result rows. Th
 \section{Summary method}{
 
 \code{summary()} prints scenario metrics and relative RMSE changes using the
-surviving rows. Relative changes can be undefined for a zero baseline RMSE.
+surviving rows. The value after +/- is the SD, across replicates, of the
+average over traits; SDs of single traits are in \code{object$summary}. Relative changes can be undefined for a zero baseline RMSE.
 Its \code{...} argument is unused.
 }
 
