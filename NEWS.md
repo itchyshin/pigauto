@@ -15,8 +15,11 @@
   and printed draws are not recommended for pooling.
 
   The joint model takes longer than the older one. On one core, 20 numeric traits and 1,000 species
-  took about 1 minute, and 20 traits of all types about 5 minutes. A message gives an estimate
+  took up to 1 minute, and 20 traits of all types about 2 minutes. A message gives an estimate
   before a fit of more than 5 minutes.
+
+  With several rows per species, a two-class, ordered or categorical trait whose class never differs
+  between the rows of a species is fitted as one value per species.
 
 - `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
   reference tree do not share the same species. Before, it stopped with an unclear error such

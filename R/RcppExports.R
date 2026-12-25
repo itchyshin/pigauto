@@ -21,3 +21,7 @@ tree_reml2_score_cpp <- function(y, A, E, noise, nfull, X, parent, child, edge, 
     .Call(`_pigauto_tree_reml2_score_cpp`, y, A, E, noise, nfull, X, parent, child, edge, depth)
 }
 
+tree_reml2_info_cpp <- function(y, A, E, noise, nfull, X, parent, child, edge, depth, D, fills, expected) {
+    .Call(`_pigauto_tree_reml2_info_cpp`, y, A, E, noise, nfull, X, parent, child, edge, depth, D, fills, expected)
+}
+

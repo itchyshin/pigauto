@@ -4,6 +4,7 @@
 #include <RcppEigen.h>
 #include <vector>
 #include <cmath>
+#include <random>
 using Eigen::MatrixXd;
 using Eigen::VectorXd;
 
@@ -543,4 +544,236 @@ Rcpp::List tree_reml2_score_cpp(Eigen::Map<Eigen::MatrixXd> y,
   if(y.cols()==2 && X.cols()==1)
     return reml2_score<2>(y,A,E,noise,nfull,X,parent,child,edge,depth);
   return reml2_score<Eigen::Dynamic>(y,A,E,noise,nfull,X,parent,child,edge,depth);
+}
+
+// Curvature of the likelihood in all parameters at once, for about the price
+// of a few dozen score passes (differences of scores take one pass for each
+// parameter: 812 with 28 traits).
+//
+// Parameter j changes the two covariances by dP_j and dE_j: column j of D
+// holds the lower triangle of dP_j, column by column, and below it that of
+// dE_j. With u = P y (P the inverse covariance after the means are taken
+// out) and v the tree-weighted sums of u, the data move as if by
+// r_j = v dP_j + u dE_j. Returned:
+//   H  1/2 r_i' P r_j, the average information (Gilmour, Thompson & Cullis
+//      1995): the mean of the observed and the expected information.
+//      Second derivatives of the covariances themselves are not in it.
+//   G  exact derivatives of the conditional means of the hidden cells
+//      (in the order of which(is.na(y))), when `fills`.
+// With `expected`, y says only which cells are measured: the data are drawn
+// from the model itself, so that H estimates the expected information. The
+// average information is far too small where a fitted variance is far too
+// large, as it can be at the start of a search. The draw is made of signs
+// from a generator of its own with a fixed seed, so it is always the same and
+// leaves the random numbers of R alone.
+// All r_j go through the tree together, `width` at a time.
+// [[Rcpp::export]]
+Rcpp::List tree_reml2_info_cpp(Eigen::Map<Eigen::MatrixXd> y,
+                                Eigen::Map<Eigen::MatrixXd> A,
+                                Eigen::Map<Eigen::MatrixXd> E,
+                                Eigen::Map<Eigen::MatrixXd> noise,
+                                Eigen::Map<Eigen::MatrixXd> nfull,
+                                Eigen::Map<Eigen::MatrixXd> X,
+                                Rcpp::IntegerVector parent, Rcpp::IntegerVector child,
+                                Rcpp::NumericVector edge, Rcpp::NumericVector depth,
+                                Eigen::Map<Eigen::MatrixXd> D, bool fills,
+                                bool expected) {
+  const int n=y.rows(), k=y.cols(), N=child.size()+1, r_x=X.cols(), km=k*r_x;
+  const int np=k*(k+1)/2, m_all=D.cols(), width=64;
+  const bool block=nfull.rows()>0;
+  if(n<2 || k<1 || N<=n || A.rows()!=k || A.cols()!=k || E.rows()!=k || E.cols()!=k ||
+     noise.rows()!=n || noise.cols()!=k || (block && (nfull.rows()!=n || nfull.cols()!=k*k)) ||
+     X.rows()!=n || r_x<1 || parent.size()!=N-1 || edge.size()!=N-1 || depth.size()!=n ||
+     D.rows()!=2*np)
+    Rcpp::stop("Invalid tree likelihood dimensions");
+  const MatrixXd Sp=A*A.transpose(), I=MatrixXd::Identity(k,k);
+  // Factors, once: M^-1 and M^-1 F of every tip, (I + t J)^-1 of every branch.
+  std::vector<std::vector<int> > obs(n);
+  std::vector<MatrixXd> Mi(n), FS(n), F(n), Ti(N-n), J(N-n);
+  Eigen::LLT<MatrixXd> chol;
+  for(int e=N-2;e>=0;--e) {
+    const int a=parent[e]-1, b=child[e]-1;
+    if(a<n || a>=N || b<0 || b>=N || !(edge[e]>=0)) Rcpp::stop("Invalid tree edge");
+    const double t=edge[e];
+    if(b<n) {
+      const double d2=depth[b]*depth[b];
+      std::vector<int>& o=obs[b];
+      for(int j=0;j<k;++j) if(std::isfinite(y(b,j))) o.push_back(j);
+      const int q=o.size();
+      if(!q) continue;
+      MatrixXd M(q,q); F[b].resize(q,k);
+      for(int h=0;h<q;++h) {
+        for(int i=0;i<q;++i) M(i,h)=d2*E(o[i],o[h])+t*Sp(o[i],o[h])+
+          (block && i!=h ? d2*nfull(b,o[i]+k*o[h]) : 0.0);
+        M(h,h)+=d2*noise(b,o[h]);
+        F[b].row(h)=A.row(o[h]);
+      }
+      chol.compute(M);
+      if(chol.info()!=Eigen::Success) Rcpp::stop("Singular non-tree covariance");
+      Mi[b]=chol.solve(MatrixXd::Identity(q,q));
+      FS[b].noalias()=Mi[b]*F[b];
+      if(!J[a-n].size()) J[a-n]=MatrixXd::Zero(k,k);
+      J[a-n].noalias()+=F[b].transpose()*FS[b];
+    } else if(J[b-n].size()) {
+      chol.compute(I+t*J[b-n]);
+      if(chol.info()!=Eigen::Success) Rcpp::stop("Singular branch covariance");
+      Ti[b-n]=chol.solve(I);
+      if(!J[a-n].size()) J[a-n]=MatrixXd::Zero(k,k);
+      J[a-n].noalias()+=Ti[b-n]*J[b-n];
+    }
+  }
+  // Solve for m right-hand sides. In: R, k x (m n), the cells of species b in
+  // columns b m ... b m + m - 1. Out: W = V^-1 R at measured cells (0 at
+  // others) and C, the conditional mean of the hidden cells (0 at others).
+  std::vector<MatrixXd> h(N-n);
+  auto solve=[&](const MatrixXd& R, int m, MatrixXd& W, MatrixXd& C) {
+    std::vector<char> has(N-n,0);
+    for(int a=0;a<N-n;++a) h[a].setZero(k,m);
+    MatrixXd Rb, Wb, tmp(k,m), zb;
+    auto rows=[&](int b) {
+      const std::vector<int>& o=obs[b];
+      Rb.resize(o.size(),m);
+      for(int j=0;j<m;++j) for(size_t i=0;i<o.size();++i) Rb(i,j)=depth[b]*R(o[i],(Eigen::Index)b*m+j);
+    };
+    for(int e=N-2;e>=0;--e) {
+      const int a=parent[e]-1, b=child[e]-1;
+      if(b<n) {
+        if(obs[b].empty()) continue;
+        rows(b);
+        h[a-n].noalias()+=FS[b].transpose()*Rb; has[a-n]=1;
+      } else if(has[b-n]) {
+        tmp.noalias()=Ti[b-n]*h[b-n]; h[a-n]+=tmp; has[a-n]=1;
+      }
+    }
+    // Downward: h becomes the state of the node.
+    h[0].setZero();
+    W.setZero(k,(Eigen::Index)m*n); C.setZero(k,(Eigen::Index)m*n);
+    for(int e=0;e<N-1;++e) {
+      const int a=parent[e]-1, b=child[e]-1;
+      const double t=edge[e];
+      const MatrixXd& za=h[a-n];
+      if(b>=n) {
+        if(!has[b-n]) {h[b-n]=za; continue;}
+        tmp=za+t*h[b-n]; h[b-n].noalias()=Ti[b-n]*tmp;
+        continue;
+      }
+      const std::vector<int>& o=obs[b];
+      const int q=o.size();
+      const double d=depth[b];
+      if(q) {
+        rows(b);
+        Wb.noalias()=Mi[b]*Rb; Wb.noalias()-=FS[b]*za;
+        for(int j=0;j<m;++j) for(int i=0;i<q;++i) W(o[i],(Eigen::Index)b*m+j)=d*Wb(i,j);
+      }
+      if(q==k) continue;
+      zb=za; if(q) zb.noalias()+=t*(F[b].transpose()*Wb);
+      tmp.noalias()=A*zb; tmp/=d;
+      tmp.noalias()+=E*W.middleCols((Eigen::Index)b*m,m);
+      for(int i=0;i<q;++i) tmp.row(o[i]).setZero();
+      C.middleCols((Eigen::Index)b*m,m)=tmp;
+    }
+  };
+  MatrixXd ys=y;
+  if(expected) {
+    std::mt19937 gen(1);
+    // (one more sign for each trait, from its first measured value: the draw
+    // turns round with the trait, so the coding of a trait does not matter)
+    VectorXd way=VectorXd::Ones(k);
+    for(int j=0;j<k;++j) for(int b=0;b<n;++b) if(std::isfinite(y(b,j))) {if(y(b,j)<0) way(j)=-1; break;}
+    auto sign=[&](int j) {return (gen()&1u) ? way(j) : -way(j);};
+    chol.compute(E);
+    if(chol.info()!=Eigen::Success) Rcpp::stop("Singular non-tree covariance");
+    const MatrixXd root=chol.matrixL();
+    MatrixXd z=MatrixXd::Zero(k,N); VectorXd x(k);
+    for(int e=0;e<N-1;++e) {
+      for(int j=0;j<k;++j) x(j)=std::sqrt(edge[e])*sign(j);
+      z.col(child[e]-1)=z.col(parent[e]-1)+x;
+    }
+    for(int b=0;b<n;++b) {
+      for(int j=0;j<k;++j) x(j)=sign(j);
+      const VectorXd v=A*z.col(b)/depth[b]+root*x;
+      for(int j=0;j<k;++j) if(std::isfinite(ys(b,j))) ys(b,j)=v(j)+std::sqrt(noise(b,j))*sign(j);
+    }
+  }
+  // The means: W_x = V^-1 [y, design], then P r = V^-1 r - W_x (..)^-1 W_x' r.
+  const int m1=km+1;
+  MatrixXd R=MatrixXd::Zero(k,(Eigen::Index)m1*n), Wx, Cx;
+  for(int b=0;b<n;++b) for(int j=0;j<k;++j) {
+    if(std::isfinite(y(b,j))) R(j,(Eigen::Index)b*m1)=ys(b,j);
+    for(int c=0;c<r_x;++c) R(j,(Eigen::Index)b*m1+1+j*r_x+c)=X(b,c);
+  }
+  solve(R,m1,Wx,Cx);
+  // (rows: cells, species within trait; columns: y and the design)
+  auto by_cell=[&](const MatrixXd& W, int m) {
+    MatrixXd O((Eigen::Index)n*k,m);
+    for(int b=0;b<n;++b) for(int c=0;c<m;++c) for(int j=0;j<k;++j)
+      O(b+(Eigen::Index)n*j,c)=W(j,(Eigen::Index)b*m+c);
+    return O;
+  };
+  const MatrixXd Vx=by_cell(Wx,m1), Gx=by_cell(Cx,m1).rightCols(km);
+  MatrixXd XtV(km,(Eigen::Index)n*k);
+  XtV=Vx.rightCols(km).transpose();
+  MatrixXd Q=MatrixXd::Zero(km,km); VectorXd Qy=VectorXd::Zero(km);
+  for(int j=0;j<k;++j) for(int c=0;c<r_x;++c) {
+    // design column (j, c): X(., c) in the measured cells of trait j
+    for(int b=0;b<n;++b) if(std::isfinite(y(b,j)))
+      {Q.col(j*r_x+c)+=X(b,c)*XtV.col(b+(Eigen::Index)n*j); Qy(j*r_x+c)+=X(b,c)*Vx(b+(Eigen::Index)n*j,0);}
+  }
+  chol.compute(Q);
+  if(chol.info()!=Eigen::Success) Rcpp::stop("Unidentified trait means");
+  const VectorXd uv=Vx.col(0)-Vx.rightCols(km)*chol.solve(Qy);
+  // [v, u] per species, v = tree-weighted sums of u.
+  MatrixXd vu=MatrixXd::Zero(n,2*k), up=MatrixXd::Zero(k,N);
+  for(int j=0;j<k;++j) for(int b=0;b<n;++b) {
+    vu(b,k+j)=uv(b+(Eigen::Index)n*j); up(j,b)=vu(b,k+j)/depth[b];
+  }
+  for(int e=N-2;e>=0;--e) up.col(parent[e]-1)+=up.col(child[e]-1);
+  up.col(n).setZero();
+  for(int e=0;e<N-1;++e) up.col(child[e]-1)=up.col(parent[e]-1)+edge[e]*up.col(child[e]-1);
+  for(int j=0;j<k;++j) for(int b=0;b<n;++b) vu(b,j)=up(j,b)/depth[b];
+  // Entries of D that are not zero: covariance (0 tree, 1 other), traits, value.
+  struct Entry {int part, i, j; double v;};
+  std::vector<std::vector<Entry> > nz(m_all);
+  for(int c=0;c<m_all;++c) for(int part=0;part<2;++part) {
+    int at=part*np;
+    for(int j=0;j<k;++j) for(int i=j;i<k;++i,++at) if(D(at,c)!=0) nz[c].push_back(Entry{part,i,j,D(at,c)});
+  }
+  std::vector<Eigen::Index> gaps;
+  if(fills) for(int j=0;j<k;++j) for(int b=0;b<n;++b) if(!std::isfinite(y(b,j))) gaps.push_back(b+(Eigen::Index)n*j);
+  MatrixXd H(m_all,m_all), G(gaps.size(),fills?m_all:0);
+  MatrixXd W, C, S(k,2*k);
+  for(int from=0;from<m_all;from+=width) {
+    Rcpp::checkUserInterrupt();
+    const int m=std::min(width,m_all-from);
+    MatrixXd Rc=MatrixXd::Zero((Eigen::Index)n*k,m);
+    for(int c=0;c<m;++c) for(const Entry& z : nz[from+c]) {
+      Rc.col(c).segment((Eigen::Index)n*z.i,n)+=z.v*vu.col(z.part*k+z.j);
+      if(z.i!=z.j) Rc.col(c).segment((Eigen::Index)n*z.j,n)+=z.v*vu.col(z.part*k+z.i);
+    }
+    R.resize(k,(Eigen::Index)m*n);
+    for(int b=0;b<n;++b) for(int c=0;c<m;++c) for(int j=0;j<k;++j)
+      R(j,(Eigen::Index)b*m+c)=Rc(b+(Eigen::Index)n*j,c);
+    solve(R,m,W,C);
+    const MatrixXd be=chol.solve(XtV*Rc);         // the means that go with each r_j
+    MatrixXd Pc=by_cell(W,m); Pc.noalias()-=Vx.rightCols(km)*be;
+    for(int c=0;c<m;++c) {
+      const Eigen::Map<const MatrixXd> Pj(Pc.data()+(Eigen::Index)n*k*c,n,k);
+      S.noalias()=Pj.transpose()*vu;              // sums of (P r_j)[., i] * [v, u][., h]
+      for(int i=0;i<m_all;++i) {
+        double s=0;
+        for(const Entry& z : nz[i]) s+=z.v*(S(z.i,z.part*k+z.j)+(z.i!=z.j ? S(z.j,z.part*k+z.i) : 0.0));
+        H(i,from+c)=.5*s;
+      }
+    }
+    if(fills) {
+      MatrixXd Cc=by_cell(C,m); Cc.noalias()-=Gx*be;
+      for(int c=0;c<m;++c) for(size_t g=0;g<gaps.size();++g) {
+        const Eigen::Index at=gaps[g]; const int b=at%n, j=at/n;
+        double mean=Cc(at,c);
+        for(int x=0;x<r_x;++x) mean+=X(b,x)*be(j*r_x+x,c);
+        G(g,from+c)=Rc(at,c)-mean;
+      }
+    }
+  }
+  return Rcpp::List::create(Rcpp::_["H"]=.5*(H+H.transpose()),Rcpp::_["G"]=G);
 }

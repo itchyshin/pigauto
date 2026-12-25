@@ -109,6 +109,29 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// tree_reml2_info_cpp
+Rcpp::List tree_reml2_info_cpp(Eigen::Map<Eigen::MatrixXd> y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E, Eigen::Map<Eigen::MatrixXd> noise, Eigen::Map<Eigen::MatrixXd> nfull, Eigen::Map<Eigen::MatrixXd> X, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, Eigen::Map<Eigen::MatrixXd> D, bool fills, bool expected);
+RcppExport SEXP _pigauto_tree_reml2_info_cpp(SEXP ySEXP, SEXP ASEXP, SEXP ESEXP, SEXP noiseSEXP, SEXP nfullSEXP, SEXP XSEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP DSEXP, SEXP fillsSEXP, SEXP expectedSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type A(ASEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type E(ESEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type nfull(nfullSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type parent(parentSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child(childSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type depth(depthSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type D(DSEXP);
+    Rcpp::traits::input_parameter< bool >::type fills(fillsSEXP);
+    Rcpp::traits::input_parameter< bool >::type expected(expectedSEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_reml2_info_cpp(y, A, E, noise, nfull, X, parent, child, edge, depth, D, fills, expected));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_tree_reml2_cpp", (DL_FUNC) &_pigauto_tree_reml2_cpp, 8},
@@ -116,6 +139,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_tree_reml2_design_cpp", (DL_FUNC) &_pigauto_tree_reml2_design_cpp, 10},
     {"_pigauto_tree_reml2_block_cpp", (DL_FUNC) &_pigauto_tree_reml2_block_cpp, 11},
     {"_pigauto_tree_reml2_score_cpp", (DL_FUNC) &_pigauto_tree_reml2_score_cpp, 10},
+    {"_pigauto_tree_reml2_info_cpp", (DL_FUNC) &_pigauto_tree_reml2_info_cpp, 13},
     {NULL, NULL, 0}
 };
 

@@ -82,7 +82,10 @@
     cnt[] <- tab
     if (sum(rowSums(cnt) > 0) < 3L || sum(colSums(cnt) > 0) < 2L) return(invisible())
     has <- ifelse(rowSums(cnt) > 0, max.col(cnt, ties.method = "first"), NA_integer_)
-    if (!multi) return(add(j, has, kd, ct, tm))
+    # A class that never differs between the rows of a species is fitted as
+    # one row per species. That is the limit the model below goes to (the more
+    # the species values vary, the better it fits), without a finite maximum.
+    if (!multi || all(rowSums(cnt > 0) <= 1)) return(add(j, has, kd, ct, tm))
     # Rows of one species can differ, so a row is the species value plus
     # noise of variance 1 and the variance of the species value is fitted.
     add(j, has, kd, ct, tm, cnt = cnt, vw = 1)
@@ -433,9 +436,10 @@
 }
 # Said before the first of `fits` fits when they will take more than five
 # minutes. The rule is from impute() runs on one core (two fits each) with 100
-# to 3000 species and 10 to 28 columns; it was within 30% of all of them.
+# to 3000 species and 7 to 28 columns; it was within 30% of nine in ten, and
+# within 41% of the others.
 .say_slow <- function(n, K, numeric, fits) {
-  mins <- fits * 0.007 * (n + 150) * (K / 10)^2.5 * (if (numeric) 0.5 else 1) / 60
+  mins <- fits * 0.0045 * (n + 400) * (K / 10)^2 * (if (numeric) 0.7 else 1) / 60
   if (mins <= 5) return(invisible())
   message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(
