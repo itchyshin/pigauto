@@ -57,6 +57,7 @@ test_that("impute() fills every missing cell and records discrete_lambda in mode
 })
 
 test_that("a lambda_fixed rebuild from the fitted lambda_per_trait reproduces the baseline", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not(joint_mvn_available())
   s <- sim_discrete_lambda(lambda = 0.2)
   pd <- preprocess_traits(s$d, s$tree)

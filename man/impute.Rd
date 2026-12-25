@@ -237,7 +237,7 @@ is recorded in \code{fit$model_config$predict_method_used}
 (\code{"exact"}, \code{"per_column"}, or \code{"auto"}) and, per
 trait, in \code{fit$model_config$predict_method_by_trait}. Under
 \code{"auto"} with real validation cells, \code{fit$model_config
-$route_val_n} / \code{$score_val_n} record, per trait, how many of
+  $route_val_n} / \code{$score_val_n} record, per trait, how many of
 its validation cells chose the route versus were reserved for gate
 calibration and conformal scoring (see \code{\link{fit_baseline}}'s
 \code{predict_method} docs). Because \code{"per_column"} predicts each
@@ -530,6 +530,46 @@ Variables that belong in \code{traits}: anything with missing values you
 care about predicting.  Variables that belong in \code{covariates}: fully
 observed, exogenous to the trait space (geography, climate, habitat,
 experimental treatment).
+}
+
+\section{One joint model for all traits (optional)}{
+
+\code{options(pigauto.mar_shift = TRUE)} switches on another baseline. It
+is off by default, and the results are then those of pigauto 0.13.0.
+The other baseline is one model for all traits. Each trait has a part
+that follows the tree and a part that does not, and both parts can be
+correlated between traits. Numeric traits are used as they are; a class or
+a count of zero is treated as a cut of an unseen numeric trait. The model
+is meant for tables where the gaps in one trait depend on another trait.
+
+What changes when it is on:
+\itemize{
+\item There is no choice between routes: \code{predict_method = "auto"}
+and \code{"exact"} mean the same.
+\item Some settings exist only in the older model:
+\code{predict_method = "per_column"}, \code{discrete_lambda = "fixed_1"},
+and \code{lambda_mode}, \code{em_iterations}, \code{joint_solver},
+\code{joint_refine_iter} and \code{multi_obs_aggregation} with a value
+other than the default. If you set one of them, pigauto uses the older
+model with that setting, and says so.
+\item Covariates are used for all traits in the model.
+\item On the latent scale an ordered trait gets its expected class, which
+can lie between two classes. The filled class is the most likely one
+for the unseen numeric trait.
+\item A composition, a trait with one class only and a trait with too few
+measured values are not in the model. They are filled one at a time,
+and a warning names them. A warning also says when the model could not be
+fitted, or did not converge.
+\item For the same \code{seed}, other cells are held out for the scores,
+because they no longer depend on the order of rows and columns.
+Do not compare the scores of one run with each model. The held-out
+cells also decide the route of each trait in the older model, so a
+setting that selects that model need not give the fills of 0.13.0.
+Only \code{options(pigauto.joint_model = "shared")} does.
+\item \code{\link{multi_impute}} draws numeric traits from this model.
+}
+\code{options(pigauto.joint_model = "shared")} brings back the older model
+and the results of 0.13.0, also when \code{pigauto.mar_shift} is on.
 }
 
 \section{Safety floor}{

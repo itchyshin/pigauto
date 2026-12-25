@@ -57,6 +57,7 @@ fit_dispatch_baseline <- function(fx, ..., splits_seed = 1L) {
 # ---- joint path under estimate --------------------------------------
 
 test_that("[lambda-dispatch] joint path under estimate", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fx <- make_lambda_dispatch_fixture()
   fit <- NULL
   expect_no_warning(
@@ -178,6 +179,7 @@ test_that("[lambda-dispatch] covariates keep lambda", {
 # ---- lambda_fixed rebuild -----------------------------------------------
 
 test_that("[lambda-dispatch] lambda_fixed rebuild", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fx <- make_lambda_dispatch_fixture()
   fit <- fit_dispatch_baseline(fx, lambda_mode = "estimate")
   pd <- fit$pd; spl <- fit$splits; bl <- fit$bl

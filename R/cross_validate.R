@@ -166,7 +166,9 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
       fold_trait_map <- fold_data$trait_map
 
       # Fit pigauto for this fold
-      fit <- fit_pigauto(
+      # Which model runs is said for the first fold only.
+      once <- if (length(all_results)) .muffle_model_notes else identity
+      fit <- once(fit_pigauto(
         data    = fold_data,
         tree    = tree,
         splits  = splits,
@@ -175,7 +177,7 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
         seed    = seed,
         verbose = FALSE,
         ...
-      )
+      ))
 
       # Predict on test fold with validation/test cells hidden from DAE
       # context, matching the held-out input used during fit/calibration.

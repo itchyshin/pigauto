@@ -468,7 +468,9 @@ run_per_tree <- function(traits, trees, m_per_tree,
     # pass is a deterministic point prediction conditional on the fitted
     # state; multiple passes add baseline perturbations, with GNN dropout
     # contributing further variation when the GNN is enabled.
-    res <- impute(
+    # Which model runs is said for the first tree only.
+    once <- if (t > 1L) .muffle_model_notes else identity
+    res <- once(impute(
       traits        = traits,
       tree          = trees[[t]],
       species_col   = species_col,
@@ -483,7 +485,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
       seed          = t_seed,
       gnn           = gnn,
       ...
-    )
+    ))
 
     pred <- res$prediction
 
@@ -627,6 +629,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
   # Per-tree Pagel's lambda from each tree's fit_baseline() (NULL only for
   # baselines built before the lambda fields existed). One entry per tree (length T_trees, not M_total).
   lambda_per_trait_by_tree <- vector("list", T_trees)
+  older <- unconverged <- integer(0)   # trees with trouble in the joint model
 
   for (t in seq_len(T_trees)) {
     if (verbose) cat(sprintf("  Tree %d/%d: baseline only...", t, T_trees))
@@ -663,7 +666,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     }
     # The reference fit has already said which traits ignore the covariates.
     quiet_routes <- if (isFALSE(gnn)) .muffle_covariate_routes else identity
-    baseline_t <- quiet_routes(fit_baseline(
+    baseline_t <- quiet_routes(.fit_baseline_dispatch(
       data_ref,
       trees[[t]],
       splits = if (isFALSE(gnn)) NULL else splits_ref,
@@ -684,8 +687,15 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       predict_method = baseline_arg("predict_method", "auto"),
       joint_refine_iter = baseline_arg("joint_refine_iter", 0L),
       predict_route = predict_route_arg,
-      seed = .offset_seed(seed, t)
+      predict_method_explicit = TRUE,
+      seed = .offset_seed(seed, t),
+      # The reference fit has already said which model ran and why.
+      earlier = fit_ref$baseline, final = FALSE
     ))
+    if (identical(baseline_t$joint_model, "fallback") &&
+        identical(fit_ref$baseline$joint_model, "two_part")) older <- c(older, t)
+    if (!is.null(baseline_t$joint_latent) &&
+        !isTRUE(baseline_t$joint_latent$converged)) unconverged <- c(unconverged, t)
     # NULL only for baselines built before lambda_per_trait existed.
     lambda_per_trait_by_tree[[t]] <- baseline_t$lambda_per_trait
     # draws_method = "conformal": a single deterministic pass per
@@ -774,6 +784,16 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       elapsed <- (proc.time() - t0)[["elapsed"]]
       cat(sprintf(" done (%.1fs)\n", elapsed))
     }
+  }
+  if (length(older)) {
+    warning("The joint model for all traits could not be fitted with tree(s) ",
+            paste(older, collapse = ", "), ". pigauto used its older method (one ",
+            "tree signal shared by the traits) there.", call. = FALSE)
+  }
+  if (length(unconverged)) {
+    warning("The joint model for all traits did not fully converge with tree(s) ",
+            paste(unconverged, collapse = ", "), ". The filled values come from ",
+            "its last step there; check them, or try fewer traits.", call. = FALSE)
   }
 
   pooled_point <- pooled_sum

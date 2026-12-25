@@ -1,3 +1,23 @@
+# pigauto 0.14.0 (in development)
+
+- New and off by default: one joint model for all traits. Switch it on with
+  `options(pigauto.mar_shift = TRUE)`. Every trait then has its own tree signal, and numeric, two-class,
+  ordered, categorical and zero-inflated traits inform each other in one fit. It is meant for tables
+  where the gaps in one trait depend on another trait. `multi_impute()` draws numeric traits
+  from the same model, without the Markov chain. Without the option, results are those of 0.13.0.
+  `options(pigauto.joint_model = "shared")` brings back the older model at any time. See the section
+  "One joint model for all traits" in `?impute` (#379).
+
+  Settings that only the older model has, such as `joint_solver`, `joint_refine_iter`,
+  `lambda_mode` or `predict_method = "per_column"`, select the older model, and a message says so.
+  `multi_impute()` does the same with `posterior_control`, and names the other arguments
+  that its joint draws do not use. If the joint model did not converge, a warning says so,
+  and printed draws are not recommended for pooling.
+
+  The joint model takes longer than the older one. On one core, 20 numeric traits and 1,000 species
+  took about 1 minute, and 20 traits of all types about 5 minutes. A message gives an estimate
+  before a fit of more than 5 minutes.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be

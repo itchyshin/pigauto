@@ -609,6 +609,21 @@ Non-continuous traits, multiple observations per species, \code{covariates}, and
 of \code{traits} (tree tips absent from \code{traits} do not count) are errors.
 }
 
+\section{Draws from one joint model (optional)}{
+
+With \code{options(pigauto.mar_shift = TRUE)}, which is off by default,
+\code{draws_method = "auto"} draws all gaps together from one joint model of the
+numeric traits, fitted once (\code{mi$draws_method} is \code{"joint"}), without
+the Markov chain. See the section on this model in
+\code{\link[=impute]{impute()}}. A message names the arguments you set that these draws do not use.
+\code{posterior_control} belongs to the Markov chain: if you set it, the
+chain runs, and a message says so. The chain also runs, with a warning, if the
+joint model cannot be fitted. If the joint model did not converge, printing
+the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
+warns. \code{draws_method = "posterior"} always runs the chain, and
+\code{options(pigauto.joint_model = "shared")} brings back the older model.
+}
+
 \section{Optional safety floor}{
 
 When \code{fit_pigauto()} is called with \code{safety_floor = TRUE}

@@ -595,6 +595,19 @@
 #' Non-continuous traits, multiple observations per species, `covariates`, and input with no missing cells in the rows
 #' of `traits` (tree tips absent from `traits` do not count) are errors.
 #'
+#' @section Draws from one joint model (optional):
+#' With `options(pigauto.mar_shift = TRUE)`, which is off by default,
+#' `draws_method = "auto"` draws all gaps together from one joint model of the
+#' numeric traits, fitted once (`mi$draws_method` is `"joint"`), without
+#' the Markov chain. See the section on this model in
+#' [impute()]. A message names the arguments you set that these draws do not use.
+#' `posterior_control` belongs to the Markov chain: if you set it, the
+#' chain runs, and a message says so. The chain also runs, with a warning, if the
+#' joint model cannot be fitted. If the joint model did not converge, printing
+#' the object says so instead of recommending to pool, and [with_imputations()]
+#' warns. `draws_method = "posterior"` always runs the chain, and
+#' `options(pigauto.joint_model = "shared")` brings back the older model.
+#'
 #' @section Optional safety floor:
 #'   When \code{fit_pigauto()} is called with \code{safety_floor = TRUE}
 #'   (opt-in; the default is \code{FALSE}), the 3-way blend
@@ -652,6 +665,7 @@ multi_impute <- function(traits, tree, m = 100L,
   if (!is.null(seed)) withr::local_preserve_seed()
 
   draws_method <- match.arg(draws_method)
+  draws_auto <- identical(draws_method, "auto")
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
@@ -668,6 +682,40 @@ multi_impute <- function(traits, tree, m = 100L,
   if (!is.finite(m) || m < 2L) {
     stop("`m` must be an integer >= 2 (stochastic diagnostics need at least ",
          "two draws). Got m = ", m, ".", call. = FALSE)
+  }
+
+  if (length(posterior_control) && draws_method != "posterior") {
+    message("`posterior_control` sets the Markov chain, so it is not used with ",
+            "draws_method = \"", draws_method, "\".")
+  }
+
+  # Issue 379, version B (opt-in): by default all gaps are drawn together
+  # from the one joint model fitted by REML (R/mi_joint.R), not by the
+  # Markov chain. An explicit draws_method = "posterior" still runs the chain,
+  # and so does posterior_control, which only the chain can follow.
+  if (draws_auto && draws_method == "posterior" &&
+      identical(.pigauto_shift_opt("model"), "two_part")) {
+    if (length(posterior_control)) {
+      message("`posterior_control` sets the Markov chain, so the chain is used ",
+              "(draws_method = \"posterior\"), not the joint model for all ",
+              "traits. It can take several minutes. Leave `posterior_control` ",
+              "out to use the joint model.")
+    } else {
+      joint <- .multi_impute_joint(
+        traits = traits, tree = tree, m = m, species_col = species_col,
+        trait_types = trait_types,
+        multi_proportion_groups = multi_proportion_groups,
+        log_transform = log_transform, seed = seed,
+        ignored_args = c(
+          .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
+                         lambda_mode = lambda_mode)),
+          .set_args(list(...), impute, fit_pigauto)))
+      if (!is.null(joint)) return(joint)
+      warning("The joint model for all traits could not be fitted to these data. ",
+              "The datasets come from the Markov chain instead ",
+              "(draws_method = \"posterior\"), which can take several minutes.",
+              call. = FALSE)
+    }
   }
 
   if (draws_method == "posterior") {
@@ -1025,7 +1073,9 @@ multi_impute <- function(traits, tree, m = 100L,
       int_mu   <- as.integer(imp[[nm]][rows]) - 1
       o_lat    <- latent_centre(tm, rows) * tm$sd + tm$mean
       use      <- !is.na(o_lat) & pmin(pmax(round_class(o_lat, tm), 0), K - 1) == int_mu
-      use[is.na(use)] <- FALSE
+      # The expected class of a species that is between two outer classes is
+      # the middle one, so version B centres the draws on the filled class.
+      use[is.na(use) | isTRUE(pred$expected_class)] <- FALSE
       int_mu[use] <- o_lat[use]
       s_orig   <- s_latent * tm$sd   # ordinal is integer-scale, no transform
       draw_i   <- pmin(pmax(round(rnorm(N, int_mu, s_orig)), 0L), K - 1L)
@@ -1103,6 +1153,9 @@ print.pigauto_mi <- function(x, ...) {
     return(.print_posterior_mi(x, n_sp, traits, p, n_imp_cells, total_cells,
                                pct))
   }
+  if (identical(x$draws_method, "joint")) {
+    return(.print_joint_mi(x, n_sp, traits, p, n_imp_cells, total_cells, pct))
+  }
   cat("pigauto experimental stochastic completion diagnostics\n")
   method_label <- switch(x$draws_method %||% "mc_dropout",
     mc_dropout = "MC dropout",
@@ -1120,6 +1173,23 @@ print.pigauto_mi <- function(x, ...) {
   cat("  Downstream inference:     unsupported for these draws\n")
   cat("  Analysis-aware MI:        multi_impute_analysis(...)\n")
   invisible(x)
+}
+
+
+# Names of the arguments in `args` that differ from the default they have in
+# multi_impute() or, for `...`, in the first of the given functions that has them.
+.set_args <- function(args, ...) {
+  funs <- list(...)
+  if (!length(funs)) funs <- list(multi_impute)
+  is_set <- vapply(names(args) %||% character(0), function(nm) {
+    for (f in funs) if (nm %in% names(formals(f))) {
+      default <- eval(formals(f)[[nm]])
+      return(!isTRUE(all.equal(args[[nm]], default)) &&
+               !identical(args[[nm]], default[1L]))
+    }
+    TRUE
+  }, logical(1))
+  names(args)[is_set]
 }
 
 
@@ -1207,7 +1277,7 @@ print.pigauto_mi <- function(x, ...) {
     }
   }
   if (is.null(reason)) {
-    if (verbose) {
+    if (verbose && !identical(.pigauto_shift_opt("model"), "two_part")) {
       message("draws_method = \"auto\": all traits are continuous and the ",
               "supplied options meet the input conditions for ",
               "\"posterior\" draws. This does not establish downstream ",

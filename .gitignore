@@ -87,3 +87,6 @@ script/validation_20261018/logs/
 noble_review.md
 pigauto_report.html
 noble-test.qmd
+
+src/*.o
+src/*.so

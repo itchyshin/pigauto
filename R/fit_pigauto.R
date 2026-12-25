@@ -550,7 +550,7 @@ fit_pigauto <- function(
                               joint_solver = joint_solver, predict_method = predict_method,
                               joint_refine_iter = joint_refine_iter,
                               predict_method_explicit = predict_method_explicit,
-                              seed = seed)
+                              seed = seed, final = !isFALSE(gnn))
   }
 
   # ---- Trait map ------------------------------------------------------------
@@ -620,6 +620,8 @@ fit_pigauto <- function(
   if (multi_obs) {
     MU <- MU_species[obs_to_sp, , drop = FALSE]
     rownames(MU) <- NULL
+    # Within-species covariate slopes (issue 379, version B).
+    if (!is.null(baseline$row_shift)) MU <- MU + baseline$row_shift
   } else {
     MU <- MU_species
   }
@@ -665,7 +667,8 @@ fit_pigauto <- function(
                                      predict_method = predict_method,
                                      joint_refine_iter = joint_refine_iter,
                                      predict_method_explicit = predict_method_explicit,
-                                     predict_route = baseline$predict_method_by_trait)
+                                     predict_route = baseline$predict_method_by_trait,
+                                     earlier = baseline)
       # A forced predict_route always reports predict_method_used = "auto"
       # (fit_baseline() has no way to tell a genuine "auto" request from a
       # uniform forced route from here); relabel with `baseline`'s own

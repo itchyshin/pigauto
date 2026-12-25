@@ -195,7 +195,20 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
                                   tree, trait_map)
   prob_vec <- if (is.null(probs)) NULL else probs[observed_trait_idx]
 
-  miss     <- sample(observed_trait_idx, n_miss, prob = prob_vec)
+  # Issue 379, version B: the cells are drawn by species and trait name, so
+  # the same cells are held out whatever the order of rows and columns.
+  rn <- rownames(X)
+  by_name <- identical(.pigauto_shift_opt("model"), "two_part") && is.null(prob_vec) &&
+    !is.null(rn) && !anyDuplicated(rn)
+  miss <- if (by_name) {
+    tn <- vapply(trait_map, function(tm) as.character(tm$name), character(1))
+    cell_row <- (observed_trait_idx - 1L) %% n + 1L
+    cell_col <- (observed_trait_idx - 1L) %/% n + 1L
+    canon <- observed_trait_idx[order(tn[cell_col], rn[cell_row], method = "radix")]
+    canon[sample.int(length(canon), n_miss)]
+  } else {
+    sample(observed_trait_idx, n_miss, prob = prob_vec)
+  }
   n_val    <- floor(val_frac * length(miss))
   val_trait   <- miss[seq_len(n_val)]
   test_trait  <- miss[seq_len(length(miss) - n_val) + n_val]

@@ -7,6 +7,7 @@
 #    n_val / (n_val + 1)); the warning must say so, not just "noisy".
 
 test_that("joint MVN baseline warning describes covariate omission", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   set.seed(42L)
   n <- 24L
   tree <- ape::rcoal(n)
@@ -45,6 +46,7 @@ test_that("joint MVN baseline is silent without covariates", {
 })
 
 test_that("threshold-joint baseline warning names its route", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   set.seed(451L)
   n <- 36L
   tree <- ape::rcoal(n)
@@ -68,6 +70,7 @@ test_that("threshold-joint baseline warning names its route", {
 })
 
 test_that("OVR-only categorical baseline omits covariates without the joint warning", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   set.seed(452L)
   n <- 36L
   tree <- ape::rcoal(n)

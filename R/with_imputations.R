@@ -125,6 +125,12 @@ with_imputations <- function(mi, .f, ...,
     stop("`with_imputations()` requires an analysis-aware object from ",
          "`multi_impute_analysis()`.", call. = FALSE)
   }
+  # Issue 379, version B: draws from the joint model for all traits.
+  if (identical(mi$draws_method, "joint") && !isTRUE(mi$posterior$converged)) {
+    warning("The joint model behind these datasets did not converge, so pooled ",
+            "estimates from them can be wrong. Try fewer traits, or ",
+            "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
+  }
   datasets <- mi$datasets
 
   M <- length(datasets)

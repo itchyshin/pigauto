@@ -229,6 +229,7 @@ test_that("threshold-joint missing binary SE is per-tip and decode is not consta
 })
 
 test_that("fit_baseline uses threshold-joint path for mixed continuous+binary", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not(joint_mvn_available())
   set.seed(1)
   tree <- ape::rtree(40)
@@ -254,6 +255,7 @@ test_that("fit_baseline uses threshold-joint path for mixed continuous+binary", 
 })
 
 test_that("fit_baseline falls back to LP when Rphylopars not installed", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not(joint_mvn_available(),
               "This test checks the fallback path; run with Rphylopars removed to exercise it.")
   # When Rphylopars IS installed, simulate absence by stubbing joint_mvn_available
@@ -424,6 +426,7 @@ test_that("ordinal falls back to per-column BM when Rphylopars unavailable", {
 # trait, exposing the choice via $ordinal_path_chosen.
 
 test_that("fit_baseline picks per-trait ordinal path and reports it", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not(joint_mvn_available())
   set.seed(2026)
   tree <- ape::rtree(40)
@@ -525,6 +528,7 @@ test_that("fit_baseline ordinal selection picks BM when threshold-joint loses on
 # the levels of Migration mirrors the baseline.
 
 test_that("[C1] AVONET-300 Migration: baseline RMSE averaged over splits stays low, in either level order", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not(joint_mvn_available())
   data("avonet300", package = "pigauto")
   data("tree300",   package = "pigauto")
@@ -561,6 +565,7 @@ test_that("[C1] AVONET-300 Migration: baseline RMSE averaged over splits stays l
 # does not cause the existing AVONET-300 regression bottle to fail.
 
 test_that("[Phase F] fit_baseline ordinal selection lists 'lp' as a valid choice", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not(joint_mvn_available())
   set.seed(2031L)
   tree <- ape::rtree(40L)
@@ -591,6 +596,7 @@ test_that("[Phase F] fit_baseline ordinal selection lists 'lp' as a valid choice
 })
 
 test_that("[Phase F] LP option produces a sensible z-scale prediction when chosen", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not(joint_mvn_available())
   # K=3 ordinal where the threshold-joint baseline is misspecified.
   # If LP wins, verify its predictions are bounded by E[class] in [1, K]

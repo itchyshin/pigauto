@@ -365,6 +365,7 @@ test_that("gnn = FALSE without a validation split falls back to pure baseline an
 
 
 test_that("gnn = FALSE explains route-dependent covariate use", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_on_cran()
   fx <- make_gnn_off_fixture()
   covs <- data.frame(temp = rnorm(nrow(fx$df)), row.names = rownames(fx$df))
@@ -387,6 +388,7 @@ test_that("gnn = FALSE explains route-dependent covariate use", {
 
 
 test_that("gnn-off single-trait numeric BM still uses covariates", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_on_cran()
   set.seed(81L)
   n <- 30L
@@ -484,6 +486,7 @@ test_that("impute() with no gnn argument equals impute(gnn = FALSE)", {
 })
 
 test_that("covariates under the default gnn = FALSE warning gives route guidance", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_on_cran()
   fx <- make_gnn_off_fixture()
   set.seed(3L)

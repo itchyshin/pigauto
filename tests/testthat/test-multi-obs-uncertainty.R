@@ -10,6 +10,7 @@ mo_uncertainty_fixture <- function() {
 }
 
 test_that("multi-obs predictions do not report species SE as record SE", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fx <- mo_uncertainty_fixture()
   for (method in c("per_column", "exact")) {
     r <- suppressWarnings(impute(

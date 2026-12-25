@@ -239,6 +239,20 @@
 #'   Ignored when \code{predict_method} is \code{"exact"} /
 #'   \code{"per_column"}, when \code{predict_route} is supplied, or when
 #'   there are no validation cells.
+#' @section One joint model for all traits (optional):
+#'   With \code{options(pigauto.mar_shift = TRUE)}, which is off by default, one
+#'   joint model gives the baseline of all traits; see the section of that name
+#'   in \code{\link{impute}}. It has no routes and estimates its own tree signals. An
+#'   argument that only the older model has (\code{predict_method = "per_column"},
+#'   \code{predict_route} with a \code{"per_column"} entry, \code{lambda_mode},
+#'   \code{lambda_fixed}, \code{discrete_lambda}, \code{em_iterations},
+#'   \code{joint_solver}, \code{joint_refine_iter} or \code{multi_obs_aggregation},
+#'   each with a value other than the default) selects the older model, with a
+#'   message. So \code{lambda_fixed} cannot replay a fit of the joint model.
+#'   The result then has \code{path = "two_part"}, \code{joint_model} and
+#'   \code{joint_latent}: the two covariance matrices, the tree signal of each trait,
+#'   \code{converged}, and the traits that are not in the model.
+#'   \code{options(pigauto.joint_model = "shared")} brings back the older model.
 #' @return A list with:
 #'   \describe{
 #'     \item{mu}{Numeric matrix (n_species x p_latent), baseline means in
@@ -377,11 +391,66 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                          joint_refine_iter = 0L,
                          predict_method_explicit = NULL,
                          predict_route = NULL,
-                         seed = NULL) {
+                         seed = NULL, earlier = NULL, final = TRUE) {
   if (is.null(predict_method_explicit)) {
     predict_method_explicit <- !missing(predict_method)
   }
   predict_method <- match.arg(predict_method)
+
+  # Issue 379, version B (opt-in): one latent multivariate normal with a
+  # tree part and a non-tree part for all trait types. One fit on all
+  # measured cells; no choice between routes, so "auto" means the same as
+  # "exact" here. A setting that only the older model has selects the older
+  # model, with a message.
+  # `earlier`: the baseline of the same table with the check cells hidden,
+  # when this call makes the fit that fills the table. `final`: does this fit
+  # fill the table? Messages about the model come from that fit only.
+  if (identical(.pigauto_shift_opt("model"), "two_part") &&
+      inherits(data, "pigauto_data") && inherits(tree, "phylo")) {
+    set <- .older_model_args(
+      data = data, lambda_mode = lambda_mode, lambda_fixed = lambda_fixed,
+      discrete_lambda = discrete_lambda, em_iterations = em_iterations,
+      joint_solver = joint_solver, predict_method = predict_method,
+      joint_refine_iter = joint_refine_iter,
+      multi_obs_aggregation = multi_obs_aggregation,
+      # The routes of the earlier fit are not a request of the user.
+      predict_route = if (is.null(earlier)) predict_route)
+    if (!length(set)) {
+      core_args <- list(
+        data = data, tree = tree, splits = splits, model = model, graph = graph,
+        multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,
+        lambda_fixed = lambda_fixed, discrete_lambda = discrete_lambda,
+        em_iterations = em_iterations, em_tol = em_tol,
+        em_offdiag = em_offdiag, joint_solver = joint_solver,
+        predict_method = "per_column", joint_refine_iter = joint_refine_iter,
+        predict_method_explicit = FALSE)
+      out <- .fit_baseline_two_part(data, tree, splits, core_args,
+                                    auto = identical(predict_method, "auto") &&
+                                      is.null(earlier),
+                                    fits = if (!is.null(earlier)) 0L else if (final) 1L else 2L)
+      if (final) .warn_two_part(out, earlier, data)
+      if (!is.null(out)) return(out)
+    }
+    old_opt <- options(pigauto.joint_model = "shared")
+    on.exit(options(old_opt), add = TRUE)
+    # Routes chosen by the joint model say nothing about the older one.
+    if (identical(earlier$joint_model, "two_part")) predict_route <- NULL
+    out <- .fit_baseline_dispatch(
+      data = data, tree = tree, splits = splits, model = model, graph = graph,
+      multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,
+      lambda_fixed = lambda_fixed, discrete_lambda = discrete_lambda,
+      em_iterations = em_iterations, em_tol = em_tol,
+      em_offdiag = em_offdiag, joint_solver = joint_solver,
+      predict_method = predict_method, joint_refine_iter = joint_refine_iter,
+      predict_method_explicit = predict_method_explicit,
+      predict_route = predict_route, seed = seed)
+    if (length(set)) {
+      if (final) .say_older_model(set)
+    } else {
+      out$joint_model <- "fallback"
+    }
+    return(out)
+  }
 
   if (!is.null(predict_route)) {
     if (!is.character(predict_route) || is.null(names(predict_route)) ||
@@ -1466,7 +1535,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
 }
 
 #' @noRd
-.pigauto_choose_predict_route <- function(data, splits, fit_exact, fit_pc) {
+.pigauto_choose_predict_route <- function(data, splits, fit_exact, fit_pc,
+                                          margin_se = 0, curve_R = NULL) {
   trait_map   <- data$trait_map
   trait_names <- vapply(trait_map, function(tm) tm$name, character(1))
   # S5c (rose-review.md, "Edge case B"): default each trait to whatever
@@ -1489,6 +1559,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   val_row <- ((val_idx - 1L) %% n_obs) + 1L
   multi_obs   <- isTRUE(data$multi_obs)
   species_row <- if (multi_obs) data$obs_to_species[val_row] else val_row
+  curved_traits <- character(0)
 
   for (tm in trait_map) {
     keep <- val_col %in% tm$latent_cols
@@ -1502,8 +1573,43 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         isTRUE(all.equal(res_exact$loss, res_pc$loss))) {
       next  # tie / insufficient evidence -> whatever fit_exact actually ran
     }
-    route[[tm$name]] <- if (res_pc$loss < res_exact$loss) "per_column" else "exact"
+    # Issue 379 (off by default, margin_se = 0): validation cells are
+    # measured cells, so they cannot show a shift in the cells that are
+    # missing. The joint route is the one that uses the other traits, so the
+    # per-column route must beat it by `margin_se` paired standard errors.
+    # A trait that is curved in the other traits keeps the plain rule,
+    # because a straight line fitted to the measured range is then not safer.
+    margin <- 0
+    if (margin_se > 0 &&
+        tm$type %in% c("continuous", "count", "ordinal", "proportion")) {
+      col <- tm$latent_cols[1]
+      curved <- FALSE
+      if (!is.null(curve_R) && !multi_obs) {
+        Xc <- X_truth
+        Xc[c(splits$val_idx, splits$test_idx)] <- NA
+        other <- unlist(lapply(trait_map, function(o) {
+          if (o$name != tm$name &&
+              o$type %in% c("continuous", "count", "proportion")) o$latent_cols[1]
+        }))
+        curved <- .pigauto_curve_flag(Xc, col, other, curve_R,
+                                      fit_pc$lambda_per_trait[col])
+      }
+      curved_traits <- c(curved_traits, if (curved) tm$name)
+      if (!curved) {
+        e_ex <- (fit_exact$mu[sr, col] - X_truth[vr, col])^2
+        e_pc <- (fit_pc$mu[sr, col] - X_truth[vr, col])^2
+        d <- (e_ex - e_pc)[is.finite(e_ex) & is.finite(e_pc)]
+        margin <- margin_se * stats::sd(d) / sqrt(length(d))
+        if (!is.finite(margin)) margin <- 0
+      }
+    }
+    route[[tm$name]] <- if (res_pc$loss < res_exact$loss - margin) {
+      "per_column"
+    } else {
+      "exact"
+    }
   }
+  if (margin_se > 0) attr(route, "curved") <- curved_traits
   route
 }
 
@@ -1670,7 +1776,16 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     unit_of_row = if (isTRUE(data$multi_obs)) data$obs_to_species else NULL)
   splits_route <- splits
   splits_route$val_idx <- rsplit$route_idx
-  route <- .pigauto_choose_predict_route(data, splits_route, fit_exact, fit_pc)
+  route <- if (.pigauto_shift_opt("margin") > 0) {
+    .pigauto_choose_predict_route(
+      data, splits_route, fit_exact, fit_pc,
+      margin_se = .pigauto_shift_opt("margin"),
+      curve_R = if (.pigauto_shift_opt("guard") && !isTRUE(data$multi_obs)) {
+        phylo_cor_matrix(tree)[data$species_names, data$species_names]
+      })
+  } else {
+    .pigauto_choose_predict_route(data, splits_route, fit_exact, fit_pc)
+  }
 
   mu   <- fit_exact$mu
   se   <- fit_exact$se

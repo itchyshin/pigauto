@@ -577,6 +577,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     n_species <- object$n_species
     MU <- MU_species[obs_to_sp, , drop = FALSE]
     rownames(MU) <- NULL
+    if (!is.null(effective_baseline$row_shift) &&
+        identical(dim(effective_baseline$row_shift), dim(MU))) {
+      MU <- MU + effective_baseline$row_shift
+    }
   } else {
     n_obs     <- nrow(MU_species)
     n_species <- n_obs
@@ -934,7 +938,16 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
                           trait_map = trait_map,
                           slopes = object$probability_calibration)
   }
+  # Issue 379, version B: an ordered class has its expected value as latent
+  # prediction; the class itself is decoded from the class of the baseline.
+  class_shift <- effective_baseline$class_shift
+  if (!is.null(class_shift)) {
+    if (multi_obs) class_shift <- class_shift[obs_to_sp, , drop = FALSE]
+    class_shift <- sweep(class_shift, 2L,
+                         if (use_calibrated) r_bm_vec else 1 - rs_val, `*`)
+  }
   decode_results <- lapply(latent_runs, function(lat) {
+    if (!is.null(class_shift)) lat <- lat + class_shift
     decode_from_latent(lat, trait_map, row_labels,
                         clamp_outliers = clamp_outliers,
                         clamp_factor   = clamp_factor)
@@ -1130,6 +1143,13 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         K <- length(tm$levels)
         conformal_lower[, nm] <- pmax(round(pred_low), 0)
         conformal_upper[, nm] <- pmin(round(pred_high), K - 1L)
+        if (!is.null(class_shift)) {
+          # The most likely class can differ from the class nearest the
+          # expected value; the interval holds it in any case.
+          filled <- as.integer(imputed[[nm]]) - 1L
+          conformal_lower[, nm] <- pmin(conformal_lower[, nm], filled)
+          conformal_upper[, nm] <- pmax(conformal_upper[, nm], filled)
+        }
 
       } else if (tm$type == "proportion") {
         pred_latent <- latent_pred[, lc[1]]
@@ -1176,7 +1196,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     as.character((effective_baseline$path %||% character())[ordinal_names]), ordinal_names
   )
 
-  structure(
+  out <- structure(
     list(
       imputed          = imputed,
       imputed_latent   = latent_pred,
@@ -1206,6 +1226,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     ),
     class = "pigauto_pred"
   )
+  # Version B: the latent value of an ordered class is its expected class.
+  if (!is.null(class_shift)) out$expected_class <- TRUE
+  out
 }
 
 

@@ -64,6 +64,7 @@ test_that("[lambda-default] impute(gnn = FALSE) stores model_config$lambda_mode 
 }
 
 test_that("[lambda-default] predict rebuild: predict() reproduces the fit-time baseline at estimated lambda", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fx  <- .lambda_default_fixture(seed = 60L, n = 60L)
   pd  <- preprocess_traits(fx$df, fx$tree)
   spl <- make_missing_splits(pd$X_scaled, missing_frac = 0.2, seed = 60L,
