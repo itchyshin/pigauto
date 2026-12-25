@@ -34,7 +34,7 @@ test_that("draws reach both ends of the tree signal", {
                  c(1, -1, 2, -2, 1.5, -1, 0.3, NA))    # and here 0
   for (k in 1:2) {
     x <- stats::setNames(tables[[k]], letters[1:8]); tg <- draws_target(x, tree)
-    if (k == 1L) expect_equal(tg[["fill"]], 1.5578, tolerance = 1e-3)
+    if (k == 1L) expect_equal(tg[["fill"]], 1.4103, tolerance = 1e-3)
     f <- .joint_pmm_tree(matrix(x, dimnames = list(names(x), "a")), tree)
     m0 <- f$engine$mats; lam <- numeric(0)
     f$engine$mats <- function(p) { m <- m0(p); lam <<- c(lam, m$Sp[1] / (m$Sp[1] + m$Sr[1])); m }

@@ -44,7 +44,11 @@ test_that("covariates in other units, in another order or depending on each othe
     expect_equal(lv_fit(d, tr, data.frame(q = w, w = q)), a, tolerance = 1e-4)
     expect_equal(lv_fit(d, tr, data.frame(w = 1e-14 * w, q = 1e12 * q)), a, tolerance = 1e-4)
     a <- lv_fit(d, tr, data.frame(w, q, s = w + q))
-    expect_equal(lv_fit(d, tr, data.frame(s = w, b = q, a = w + q)), a, tolerance = 1e-4)
+    # (as further columns these three make the covariances singular but for
+    # the prior, so the SE is known less exactly)
+    b <- lv_fit(d, tr, data.frame(s = w, b = q, a = w + q))
+    expect_equal(b[1], a[1], tolerance = 1e-4)
+    expect_equal(b[2], a[2], tolerance = 0.01)
     expect_true(all(is.finite(lv_fit(d, tr, data.frame(w, q, w2 = w)))))
   }
 })
