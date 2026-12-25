@@ -144,3 +144,34 @@ test_that("shared-path progress text reflects whether the GNN is enabled", {
   expect_true(any(grepl("GNN disabled; fitting the reference-tree baseline only", out, fixed = TRUE)))
   expect_false(any(grepl("Training GNN once", out, fixed = TRUE)))
 })
+
+test_that("shared reference checks tip sets before fitting", {
+  tree <- ape::read.tree(text = "((a:1,b:1):1,(c:1,d:1):1);")
+  shrunk <- ape::drop.tip(tree, "d")
+  traits <- data.frame(value = c(1, 2, NA, 4), row.names = tree$tip.label)
+
+  expect_error(multi_impute_trees(traits, list(tree, shrunk), reference_tree = tree),
+               "trees\\[\\[2\\]\\].*Missing tips include: d")
+  expect_error(multi_impute_trees(traits, list(tree, tree), reference_tree = shrunk),
+               "reference_tree.*Missing tips include: d")
+})
+
+test_that("shared reference predictions are invariant to tip numbering", {
+  set.seed(178)
+  tree <- ape::rtree(35)
+  permutation <- rev(seq_along(tree$tip.label))
+  reordered <- tree
+  reordered$tip.label <- tree$tip.label[permutation]
+  tip_edges <- reordered$edge[, 2L] <= length(permutation)
+  reordered$edge[tip_edges, 2L] <- match(reordered$edge[tip_edges, 2L], permutation)
+
+  traits <- data.frame(mass = rnorm(35), wing = rnorm(35), row.names = tree$tip.label)
+  traits$mass[1:3] <- NA_real_
+  traits <- traits[sample(rownames(traits)), ]
+  fit <- suppressWarnings(multi_impute_trees(
+    traits, list(tree, reordered), reference_tree = tree, share_gnn = TRUE,
+    gnn = FALSE, log_transform = FALSE, missing_frac = 0, verbose = FALSE, seed = 5L
+  ))
+  expect_identical(rownames(fit$datasets[[2L]]), rownames(traits))
+  expect_equal(fit$datasets[[1L]], fit$datasets[[2L]], tolerance = 1e-8)
+})

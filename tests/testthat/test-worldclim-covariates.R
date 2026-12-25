@@ -67,17 +67,26 @@ test_that(".wc_download_rasters is a no-op when sentinel + rasters present", {
   expect_equal(normalizePath(out), normalizePath(wc_dir))
 })
 
-test_that(".wc_download_rasters detects missing sentinel and would re-download", {
+test_that(".wc_download_rasters requests the official archive for each resolution", {
   tmp <- tempfile("wc_"); dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  # Sentinel absent -> would download; we only test the intent, not
-  # the actual HTTP call.
-  expect_error(
-    pigauto:::.wc_download_rasters(tmp, resolution = "10m",
-                                      verbose = FALSE,
-                                      .download_fn = function(...)
-                                        stop("MOCK: would download")),
-    "MOCK: would download")
+  expected <- c(
+    "10m" = "https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_10m_bio.zip",
+    "5m" = "https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_5m_bio.zip",
+    "2.5m" = "https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_2.5m_bio.zip"
+  )
+  for (resolution in names(expected)) {
+    requested <- NULL
+    expect_error(
+      pigauto:::.wc_download_rasters(tmp, resolution = resolution, verbose = FALSE,
+        .download_fn = function(url, ...) {
+          requested <<- url
+          stop("MOCK: would download")
+        }),
+      "MOCK: would download"
+    )
+    expect_identical(requested, expected[[resolution]])
+  }
 })
 
 test_that(".wc_download_rasters errors cleanly for unsupported resolution", {

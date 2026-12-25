@@ -1,5 +1,41 @@
 # pigauto 0.14.0 (in development)
 
+- `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
+  reference tree do not share the same species. Before, it stopped with an unclear error such
+  as "subscript out of bounds". With one trait it could also run when a tree had extra tips.
+  Use `share_gnn = FALSE` for such trees.
+
+- `evaluate_imputation()`, and so `impute(n_imputations = ...)$evaluation`, now scores binary and
+  categorical traits and compositions from the averages that `predict()` returns. Before, it
+  averaged several draws on another scale, so it could score another class than the one you got.
+  For binary and categorical traits we saw a difference only when the network had some weight. In
+  four simulated examples accuracy stayed the same and the Brier score changed by at most 0.001.
+  The error of composition shares changed by up to 0.003 in three simulated examples.
+  Scores of a single prediction (`n_imputations = 1`, the default) do not change (#379).
+
+- `read_tree()` now reads NEXUS files with the NEXUS reader. Before, some NEXUS files were read
+  as Newick and returned the wrong number of trees without an error.
+
+- `build_phylo_graph()` now stops with a clear message when `k_eigen` or `sigma_mult` is not a
+  valid number. Before, values such as `k_eigen = 1.5` or a negative `sigma_mult` were
+  accepted.
+
+- Building the phylogenetic graph is faster for large trees. The results are the same.
+
+- `m_per_tree` in `multi_impute_trees()`, `pmm_K` in `predict()` and `top_n` in
+  `suggest_next_observation()` must now be whole numbers. Before, values such as 1.9 were cut
+  to 1 without a message.
+
+- `read_traits()` now stops with a clear message when a species name is missing or blank.
+  Before, a row with a blank name was kept.
+
+- `check_pigauto(gnn = TRUE)` no longer reports a missing torch runtime as an error when no
+  cell needs imputation.
+
+- With `gnn = FALSE`, `impute()` no longer prints a list of zero gates. With `gnn = TRUE` it says
+  what a gate is. Printed results for tables with several rows per species now also show the
+  number of rows (#318).
+
 - A zero-inflated count is now filled with 0 where zero is the more likely outcome. Before, the
   filled value was the probability of a non-zero count times the size of the count, rounded. With
   large counts this gave 1 or more even where the probability was only a few percent, so clades in

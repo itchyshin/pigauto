@@ -622,7 +622,10 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     r_cal_mean_vec[lc] <- w_final[3]
   }
 
-  if (verbose) {
+  if (verbose && !gnn_trained) {
+    message("Calibrated gates: none. gnn = FALSE: no neural network was trained, ",
+            "so there are no network weights to show.")
+  } else if (verbose) {
     gate_summary <- round(calibrated_gates, 3)
     names(gate_summary) <- if (!is.null(latent_names)) {
       latent_names
@@ -633,9 +636,9 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       "Calibrated gates: ",
       paste(names(gate_summary), gate_summary, sep = "=", collapse = ", ")
     )
-    if (!gnn_trained) {
-      message("gnn = FALSE: no neural network was trained.")
-    } else if (all(calibrated_gates == 0, na.rm = TRUE)) {
+    message("A gate is the weight of the neural network for one column of the ",
+            "prepared data.")
+    if (all(calibrated_gates == 0, na.rm = TRUE)) {
       message("All gates are 0, so the gated GNN component has zero weight. ",
               if (!is.null(fixed_cal)) {
                 "The learned linear covariate term can still contribute. "
@@ -657,8 +660,8 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
         paste0(
           "Small validation set for ", length(low_val_traits),
           " trait(s): ", paste(low_val_traits, collapse = ", "),
-          ". Calibrated gate and conformal scores will be noisy for ",
-          "these trait(s). "
+          if (gnn_trained) ". Calibrated gate and conformal scores" else
+            ". Conformal scores", " will be noisy for these trait(s). "
         )
       } else {
         ""

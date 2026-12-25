@@ -277,6 +277,7 @@ While it runs, pigauto prints its progress. For one of our bird tables the last 
 
 ```text
 Calibrated gates: Mass=0, Wing.Length=0
+A gate is the weight of the neural network for one column of the prepared data.
 All gates are 0, so the gated GNN component has zero weight. This is not an error.
 ```
 

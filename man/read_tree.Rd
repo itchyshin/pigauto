@@ -14,9 +14,9 @@ An object of class \code{"phylo"} when the file contains one tree,
 or \code{"multiPhylo"} when it contains multiple trees.
 }
 \description{
-Reads a Newick or NEXUS tree file using \pkg{ape}. Tries
-\code{ape::read.tree} first; falls back to \code{ape::read.nexus} if that
-fails.
+Reads a Newick or NEXUS tree file using \pkg{ape}. Files with a
+\code{#NEXUS} header use \code{ape::read.nexus}. Other files are tried
+as Newick first, with NEXUS as a fallback.
 }
 \details{
 For bird phylogenies, BirdTree provides a species-subset download tool for

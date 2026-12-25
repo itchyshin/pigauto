@@ -9,16 +9,16 @@ build_phylo_graph(tree, k_eigen = "auto", sigma_mult = 0.5, cache_path = NULL)
 \arguments{
 \item{tree}{object of class \code{"phylo"}.}
 
-\item{k_eigen}{integer or \code{"auto"}. Number of Laplacian eigenvectors
+\item{k_eigen}{positive integer or \code{"auto"}. Number of Laplacian eigenvectors
 to use as node features.  When \code{"auto"} (default), scales with tree
 size using \code{min(max(ceiling(n/20), 4), 32)}, then clamps the result
 to at most \code{max(n - 1, 1)} for the tree size. For example, the
 formula gives 5 for 100 tips, 8 for 160, 15 for 300, and 32 for 640 or
 more. For a one-tip tree the clamp yields one, but the eigendecomposition
 rank guard still stops because no non-trivial eigenvector is available.
-An explicitly supplied integer is not reduced by this automatic clamp.}
+An explicit count must not exceed the number of tips minus one.}
 
-\item{sigma_mult}{numeric. Bandwidth multiplier (call it \eqn{s}):
+\item{sigma_mult}{finite positive number. Bandwidth multiplier (call it \eqn{s}):
 \eqn{\sigma = \mathrm{median}(D) \times s} (default \code{0.5}).}
 
 \item{cache_path}{character or \code{NULL}. Path to an \code{.rds} cache
