@@ -689,7 +689,7 @@ fit_pigauto <- function(
 
     if (has_val && has_trait_map) {
       if (verbose) {
-        message("Calibrating gates on validation set (baseline only)...")
+        message("Checking the baseline on the validation set...")
       }
 
       # The GNN corner degenerates to the baseline: no trained delta

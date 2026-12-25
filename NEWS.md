@@ -1,13 +1,16 @@
 # pigauto 0.14.0 (in development)
 
 - `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
-  reference tree do not share the same species. Before, it stopped with "subscript out of
-  bounds".
+  reference tree do not share the same species. Before, it stopped with an unclear error such
+  as "subscript out of bounds". With one trait it could also run when a tree had extra tips.
+  Use `share_gnn = FALSE` for such trees.
 
-- `evaluate()` and `evaluate_imputation()` now score categorical traits, and
-  `evaluate_imputation()` binary traits, from the probabilities that `predict()` returns. With
-  several draws these can differ from the averaged latent values, so accuracy and Brier score
-  may change.
+- `evaluate_imputation()`, and so `impute(n_imputations = ...)$evaluation`, now scores binary and
+  categorical traits and compositions from the averages that `predict()` returns. Before, it
+  averaged several draws on another scale, so it could score another class than the one you got.
+  For binary and categorical traits we saw a difference only when the network had some weight. In
+  four simulated examples accuracy stayed the same and the Brier score changed by at most 0.001.
+  Scores of a single prediction (`n_imputations = 1`, the default) do not change (#379).
 
 - `read_tree()` now reads NEXUS files with the NEXUS reader. Before, some NEXUS files were read
   as Newick and returned the wrong number of trees without an error.
@@ -22,11 +25,15 @@
   `suggest_next_observation()` must now be whole numbers. Before, values such as 1.9 were cut
   to 1 without a message.
 
-- `read_traits()` now stops when a species name is missing or blank. Before, such a row was
-  kept.
+- `read_traits()` now stops with a clear message when a species name is missing or blank.
+  Before, a row with a blank name was kept.
 
 - `check_pigauto(gnn = TRUE)` no longer reports a missing torch runtime as an error when no
   cell needs imputation.
+
+- With `gnn = FALSE`, `impute()` no longer prints a list of zero gates. With `gnn = TRUE` it says
+  what a gate is. Printed results for tables with several rows per species now also show the
+  number of rows (#318).
 
 # pigauto 0.13.0
 

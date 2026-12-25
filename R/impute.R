@@ -1084,6 +1084,7 @@ print.pigauto_result <- function(x, ...) {
     cat("  GNN: fitted, with zero calibrated weight for all traits\n")
   }
   cat("  Species :", length(x$data$species_names), "\n")
+  if (isTRUE(x$data$multi_obs)) cat("  Rows    :", x$data$n_obs, "\n")
   cat("  Traits  :", length(x$data$trait_map),
       "--", paste(vapply(x$data$trait_map, "[[", character(1), "name"),
                   collapse = ", "), "\n")

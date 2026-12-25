@@ -305,9 +305,9 @@ stopifnot(length(sd_mass) == 1L)
 times_wide <- exp(score_mass * sd_mass)
 ```
 
-- **`Calibrated gates: mass_g=0, ...`**: the gate is the weight of the optional
-  neural network. The network is off by default, so every gate is 0. Nothing has
-  failed.
+- **`Calibrated gates: none`**: a gate is the weight of the optional neural
+  network. The network is off by default, so there are no weights to show. Nothing
+  has failed.
 - **`Conformal scores: mass_g=`** is the half-width of the 95% prediction
   interval, in standard deviations of the logged trait. It comes from the errors on
   measured values that pigauto set aside. For mass it is
