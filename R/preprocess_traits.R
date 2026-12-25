@@ -871,15 +871,10 @@ align_covariates_to_obs <- function(covariates,
     used <- logical(n_cov)
     idx  <- integer(n_target)
     # Rows with the same name (as text) and species in both tables belong together.
-    # Numbers as text can also be the row numbers of two different tables. They say
-    # so when every row of `traits` finds its number, or all that do find their species.
-    # (rows of species outside the tree were dropped and do not count)
+    # Each pair counts by itself, whatever the other rows do; a warning names the rest.
+    # (rows of species outside the tree were dropped)
     used_names <- input_names[input_row_order[!is.na(input_row_order)]]
-    as_names <- multi_obs && !anyDuplicated(rn) && is.character(row_attr) && own_names &&
-      (all(used_names %in% rn) || !all(grepl("^[0-9]+([.][0-9]+)*$", rn)) || {
-        at <- match(input_names, rn)[input_row_order]; at_ok <- !is.na(at)
-        any(at_ok) && all(cov_sp[at[at_ok]] == target_sp[at_ok])
-      })
+    as_names <- multi_obs && !anyDuplicated(rn) && is.character(row_attr) && own_names
     if (as_names) {
       by_name <- match(input_names, rn)[input_row_order]
       other <- which(!is.na(by_name) & cov_sp[by_name] != target_sp)
@@ -1611,10 +1606,11 @@ print.pigauto_data <- function(x, ...) {
 }
 
 # The same value everywhere, up to the rounding of double precision, whatever the
-# units. (Values far from zero, such as times in seconds, can still differ.)
+# units. (Values far from zero, such as times in seconds, can still differ: next
+# to 1e15 a difference of 1 is real.)
 .is_flat <- function(v) {
   v <- as.double(v)                         # (integers can overflow)
-  length(v) < 2L || max(v) - min(v) <= 8 * .Machine$double.eps * max(abs(v))
+  length(v) < 2L || max(v) - min(v) <= 2 * .Machine$double.eps * max(abs(v))
 }
 
 # SD of a column. The squares of very small values are zero, and those of very

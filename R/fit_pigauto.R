@@ -619,8 +619,9 @@ fit_pigauto <- function(
                               predict_method_explicit = predict_method_explicit,
                               seed = seed, final = !isFALSE(gnn))
   } else if (.baseline_saw_holdout(baseline, data, splits)) {
-    warning("The supplied 'baseline' was fitted to the values that 'splits' ",
-            "hides, so the errors and intervals of this fit are too small. ",
+    warning("The supplied 'baseline' ",
+            if (is.null(attr(baseline, "hidden_cells"))) "seems to have been " else "was ",
+            "fitted to the values that 'splits' hides, so the errors and intervals of this fit are too small. ",
             "Fit it with fit_baseline(data, tree, splits = splits).",
             call. = FALSE)
   }
@@ -1880,12 +1881,14 @@ fit_pigauto <- function(
   fit
 }
 
-# TRUE when a baseline returns every hidden value of a numeric trait exactly, as
-# it does for the values it was fitted to.
+# TRUE when a baseline was fitted to values that `splits` hides: by its own record or,
+# without one, when it returns every hidden value of a numeric trait exactly.
 .baseline_saw_holdout <- function(baseline, data, splits) {
   X <- data$X_scaled
   hidden <- c(splits$val_idx, splits$test_idx)
   if (!length(hidden) || !identical(dim(baseline$mu), dim(X))) return(FALSE)
+  unseen <- attr(baseline, "hidden_cells")
+  if (!is.null(unseen)) return(any(hidden %in% setdiff(which(!is.na(X)), unseen)))
   for (tm in data$trait_map) {
     if (!tm$type %in% c("continuous", "count", "proportion")) next
     i <- hidden[(hidden - 1L) %/% nrow(X) + 1L == tm$latent_cols]

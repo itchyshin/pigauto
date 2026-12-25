@@ -492,6 +492,10 @@
 #'       \code{joint_refine_iter} and \code{multi_obs_aggregation} with a value
 #'       other than the default. If you set one of them, pigauto uses the older
 #'       model with that setting, and says so.
+#'     \item Each class of a categorical trait has its own cut, and the chances of
+#'       the classes are scaled to add up to 1. That is an approximation: they
+#'       are not the exact probabilities of one model in which a species has
+#'       a single class, and the chance of a rare class can be too high.
 #'     \item Covariates are used for all traits in the model. With several rows per
 #'       species, a covariate that varies within species also moves the
 #'       predictions of single rows for numeric traits (not for classes). This
@@ -840,7 +844,7 @@ impute <- function(traits, tree, species_col = NULL,
   if (verbose) message("Step 2 of 3: fitting the model",
                        if (!is.null(splits)) " without the values set aside for checks", ".")
   step_start <- proc.time()[["elapsed"]]
-  baseline <- quiet_routes(.fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
+  baseline <- .note_hidden(splits, quiet_routes(.fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
                            multi_obs_aggregation = multi_obs_aggregation,
                            em_iterations = em_iterations,
                            em_tol = em_tol,
@@ -850,7 +854,7 @@ impute <- function(traits, tree, species_col = NULL,
                            joint_solver = joint_solver, predict_method = predict_method,
                            joint_refine_iter = joint_refine_iter,
                            predict_method_explicit = predict_method_explicit,
-                           seed = seed, final = isTRUE(gnn)))
+                           seed = seed, final = isTRUE(gnn))))
 
   if (verbose) {
     took <- proc.time()[["elapsed"]] - step_start

@@ -1271,7 +1271,7 @@
       tm <- trait_map[[k]]
       sel <- cols == k
       v <- z[sel, , drop = FALSE] * tm$sd + tm$mean
-      if (isTRUE(tm$log_transform)) v <- exp(v)
+      if (isTRUE(tm$log_transform)) v <- .exp_fill(v, tm$name)
       out[sel, ] <- v
     }
     out

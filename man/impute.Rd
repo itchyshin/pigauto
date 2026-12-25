@@ -587,6 +587,10 @@ and \code{lambda_mode}, \code{em_iterations}, \code{joint_solver},
 \code{joint_refine_iter} and \code{multi_obs_aggregation} with a value
 other than the default. If you set one of them, pigauto uses the older
 model with that setting, and says so.
+\item Each class of a categorical trait has its own cut, and the chances of
+the classes are scaled to add up to 1. That is an approximation: they
+are not the exact probabilities of one model in which a species has
+a single class, and the chance of a rare class can be too high.
 \item Covariates are used for all traits in the model. With several rows per
 species, a covariate that varies within species also moves the
 predictions of single rows for numeric traits (not for classes). This

@@ -1124,7 +1124,7 @@ multi_impute <- function(traits, tree, m = 100L,
         gone  <- mu %in% 0                  # (too small for R to store)
         z_mu[gone] <- latent_centre(tm, rows)[gone]
         z_drw <- rnorm(N, z_mu, s_latent)
-        imp[[nm]][rows] <- exp(z_drw * tm$sd + tm$mean)
+        imp[[nm]][rows] <- .exp_fill(z_drw * tm$sd + tm$mean, nm)
       } else {
         # Non-log: draw directly in original scale (s_orig = s_latent * sd)
         imp[[nm]][rows] <- rnorm(N, mu, s_latent * tm$sd)

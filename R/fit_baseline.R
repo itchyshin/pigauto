@@ -361,7 +361,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
                         paste0("splits$", part))
   }
-  .fit_baseline_dispatch(
+  .note_hidden(splits, .fit_baseline_dispatch(
     data = data, tree = tree, splits = splits, model = model, graph = graph,
     multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,
     lambda_fixed = lambda_fixed, discrete_lambda = discrete_lambda,
@@ -369,7 +369,13 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     em_offdiag = em_offdiag, joint_solver = joint_solver,
     predict_method = predict_method, joint_refine_iter = joint_refine_iter,
     predict_method_explicit = predict_method_explicit,
-    predict_route = predict_route, seed = seed)
+    predict_route = predict_route, seed = seed))
+}
+
+# A baseline with the numbers of the cells that it did not see.
+.note_hidden <- function(splits, baseline) {
+  attr(baseline, "hidden_cells") <- sort(as.integer(c(splits$val_idx, splits$test_idx)))
+  baseline
 }
 
 # S5b/S5c: "auto" and `predict_route` are dispatcher-level concerns, handled

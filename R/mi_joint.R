@@ -85,7 +85,7 @@
     for (k in unique(cell_trait)) {
       tm <- trait_map[[k]]; sel <- cell_trait == k
       v[sel] <- v[sel] * tm$sd + tm$mean
-      if (isTRUE(tm$log_transform)) v[sel] <- exp(v[sel])
+      if (isTRUE(tm$log_transform)) v[sel] <- .exp_fill(v[sel], tm$name)
     }
     v
   }, numeric(sum(miss)))

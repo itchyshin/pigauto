@@ -320,7 +320,7 @@
 #' <tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>As for a single run, at the mean latent prediction. The SD of the baseline is taken from the model, not from the draws; only extra spread from the network is.</td></tr>
 #' <tr><td>binary</td><td><code>min(p, 1-p)</code></td><td>The same score using the probability averaged across draws.</td></tr>
 #' <tr><td>categorical</td><td><code>1 - max(p_k)</code></td><td>The same score using the class-probability vector averaged across draws.</td></tr>
-#' <tr><td>zi_count</td><td>A delta-method summary for <code>expected_counts</code>, the product of <code>P(nonzero)</code> and the back-transformed centre of the non-zero counts (not their mean), combining gate and magnitude terms.</td><td>Between-draw SD of that product, without an additional baseline-variance term.</td></tr>
+#' <tr><td>zi_count</td><td>A delta-method summary for <code>expected_counts</code>, the product of <code>P(nonzero)</code> and the back-transformed centre of the non-zero counts (not their mean), combining the spread of a yes/no outcome with the uncertainty of the size. A rough score of how uncertain the cell is: neither the SE of that product nor the SD of a new count.</td><td>Between-draw SD of that product, without an additional baseline-variance term.</td></tr>
 #' <tr><td>multi_proportion</td><td><code>NA</code></td><td><code>NA</code></td></tr>
 #' </tbody>
 #' </table>
@@ -335,8 +335,10 @@
 #'     draws when \code{n_imputations > 1}.}
 #'   \item{categorical}{\code{1 - max(p_k)}, using the mean class-probability
 #'     vector across draws when \code{n_imputations > 1}.}
-#'   \item{zi_count}{Single run: a delta-method product summary combining
-#'     gate and magnitude terms. Multiple draws: between-draw SD of
+#'   \item{zi_count}{Single run: a delta-method summary that combines the spread
+#'     of a yes/no outcome with the uncertainty of the size. A rough score of how
+#'     uncertain the cell is: neither the SE of \code{expected_counts} nor the SD
+#'     of a new count. Multiple draws: between-draw SD of
 #'     \code{expected_counts}, with no additional baseline-variance term.}
 #'   \item{multi_proportion}{\code{NA} for either setting.}
 #' }
@@ -1448,6 +1450,17 @@ decode_continuous_legacy <- function(latent_runs, object, rs_val,
 
 # ---- Internal: decode latent matrix to original-scale data.frame ---------------
 
+# Fills of a log-transformed trait. One too small for a double comes out as 0, which
+# could be read as an absence.
+.exp_fill <- function(v, name) {
+  out <- exp(v)
+  if (any(out == 0 & is.finite(v), na.rm = TRUE)) {
+    warning("A prediction of '", name, "' is above 0 but too small for the computer's numbers ",
+            "(below 5e-324), so it is given as 0. Use a smaller unit for this trait.", call. = FALSE)
+  }
+  out
+}
+
 # The trait map with the largest measured value of each capped trait taken from
 # the cells that are not hidden.
 .visible_max <- function(trait_map, X, hidden) {
@@ -1491,7 +1504,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
     if (tm$type == "continuous") {
       vals <- latent_mat[, lc] * tm$sd + tm$mean
       if (tm$log_transform) {
-        vals <- exp(vals)
+        vals <- .exp_fill(vals, nm)
         vals <- .clamp_high(vals, tm)
       }
       imputed[[nm]] <- vals

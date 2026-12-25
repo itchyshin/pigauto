@@ -352,7 +352,7 @@ traits and compositions stay \code{NA}, and \code{se_note} names them.
 <tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>As for a single run, at the mean latent prediction. The SD of the baseline is taken from the model, not from the draws; only extra spread from the network is.</td></tr>
 <tr><td>binary</td><td><code>min(p, 1-p)</code></td><td>The same score using the probability averaged across draws.</td></tr>
 <tr><td>categorical</td><td><code>1 - max(p_k)</code></td><td>The same score using the class-probability vector averaged across draws.</td></tr>
-<tr><td>zi_count</td><td>A delta-method summary for <code>expected_counts</code>, the product of <code>P(nonzero)</code> and the back-transformed centre of the non-zero counts (not their mean), combining gate and magnitude terms.</td><td>Between-draw SD of that product, without an additional baseline-variance term.</td></tr>
+<tr><td>zi_count</td><td>A delta-method summary for <code>expected_counts</code>, the product of <code>P(nonzero)</code> and the back-transformed centre of the non-zero counts (not their mean), combining the spread of a yes/no outcome with the uncertainty of the size. A rough score of how uncertain the cell is: neither the SE of that product nor the SD of a new count.</td><td>Between-draw SD of that product, without an additional baseline-variance term.</td></tr>
 <tr><td>multi_proportion</td><td><code>NA</code></td><td><code>NA</code></td></tr>
 </tbody>
 </table>
@@ -367,8 +367,10 @@ traits and compositions stay \code{NA}, and \code{se_note} names them.
     draws when \code{n_imputations > 1}.}
   \item{categorical}{\code{1 - max(p_k)}, using the mean class-probability
     vector across draws when \code{n_imputations > 1}.}
-  \item{zi_count}{Single run: a delta-method product summary combining
-    gate and magnitude terms. Multiple draws: between-draw SD of
+  \item{zi_count}{Single run: a delta-method summary that combines the spread
+    of a yes/no outcome with the uncertainty of the size. A rough score of how
+    uncertain the cell is: neither the SE of \code{expected_counts} nor the SD
+    of a new count. Multiple draws: between-draw SD of
     \code{expected_counts}, with no additional baseline-variance term.}
   \item{multi_proportion}{\code{NA} for either setting.}
 }
