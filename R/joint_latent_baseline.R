@@ -323,6 +323,11 @@
       .slope_row_var(fit, do.call(cbind, row_val[meas]), sp, slope_map[meas], cv$dev,
                      rows$W %||% diag(within[meas], length(meas)), df2, meas, !is.null(rows))
   }
+  if (multi && length(meas) && isTRUE(fit$par_var_used)) {
+    row_var[, col[meas]] <- row_var[, col[meas], drop = FALSE] - fit$par_extra[sp, meas, drop = FALSE] +
+      .par_row_var(fit, do.call(cbind, row_val[meas]), sp,
+                   rows$W %||% diag(within[meas], length(meas)), df2, meas)
+  }
   # A species value that the model is too sure of widens the SE of its rows too.
   row_wide <- row_var
   for (i in if (multi) meas) {
@@ -339,6 +344,50 @@
        covariates = !is.null(data$covariates))
 }
 
+# Weights of the measured traits of a row in the fill of its hidden ones: one
+# matrix (hidden x measured, 0 elsewhere) per pattern of measured traits.
+.row_weights <- function(pat, W, df2) {
+  m <- ncol(pat)
+  key <- apply(pat, 1L, function(z) paste(which(z), collapse = "."))
+  B <- lapply(unique(key), function(k) {
+    o <- which(pat[match(k, key), ]); b <- matrix(0, m, m)
+    for (h in setdiff(seq_len(m), o)) {
+      u <- o[is.finite(df2[h, o])]
+      if (length(u)) b[h, u] <- solve(W[u, u, drop = FALSE], W[u, h])
+    }
+    b
+  })
+  list(B = B, row_of = match(key, unique(key)))
+}
+
+# Variance that estimating the covariances between species adds to the
+# prediction of every row and measured trait (rows x length(meas)). The
+# prediction is S_h + B (row - S_o), so its derivative is that of S_h - B S_o,
+# with the species values S of the measured traits as uncertain as the others.
+# One tree pass per main axis of the covariance of the parameters, for the axes
+# that carry 99.9% of it when there are many.
+.par_row_var <- function(fit, V, sp, W, df2, meas) {
+  en <- fit$engine; back <- order(en$ord)
+  w <- .row_weights(!is.na(V), W, df2)
+  value <- function(par) {
+    p <- en$mats(par)
+    sweep(en$pass(p$A, p$Sr, TRUE)$mu[back, meas, drop = FALSE], 2L, en$scale[meas], "*")
+  }
+  eg <- eigen(en$V_par, symmetric = TRUE); d <- pmax(eg$values, 0)
+  axes <- if (length(d) <= 100L) which(d > 0) else seq_len(which(cumsum(d) >= 0.999 * sum(d))[1L])
+  S0 <- value(en$par); out <- matrix(0, nrow(V), length(meas))
+  for (j in axes) {
+    g <- ((value(en$par + 1e-4 * eg$vectors[, j]) - S0) / 1e-4)[sp, , drop = FALSE]
+    now <- g
+    for (k in seq_along(w$B)) if (any(w$B[[k]] != 0)) {
+      r <- which(w$row_of == k)
+      now[r, ] <- g[r, , drop = FALSE] - g[r, , drop = FALSE] %*% t(w$B[[k]])
+    }
+    out <- out + d[j] * now^2
+  }
+  out
+}
+
 # Variance that the estimated within-species slopes of the covariates add to the
 # prediction of every row and measured trait (rows x length(meas)).
 # A slope is used three times: it is taken out of the measured rows, which moves
@@ -352,16 +401,7 @@
   en <- fit$engine; n <- nrow(en$Y); m <- length(meas); back <- order(en$ord)
   has <- which(lengths(maps) > 0L)
   pat <- !is.na(V); mats <- en$mats(en$par)
-  key <- apply(pat, 1L, function(z) paste(which(z), collapse = "."))
-  B <- lapply(unique(key), function(k) {              # as for the fill of a row, see above
-    o <- which(pat[match(k, key), ]); b <- matrix(0, m, m)
-    for (h in setdiff(seq_len(m), o)) {
-      u <- o[is.finite(df2[h, o])]
-      if (length(u)) b[h, u] <- solve(W[u, u, drop = FALSE], W[u, h])
-    }
-    b
-  })
-  row_of <- match(key, unique(key))
+  w <- .row_weights(pat, W, df2); B <- w$B; row_of <- w$row_of
   zero <- ifelse(is.na(en$Y), NA, 0)
   D <- list(); noise <- list(); own <- integer(0)
   for (i in has) {
@@ -723,9 +763,14 @@
     v <- v / max(abs(v), 1e-300); v <- v - mean(v); v / max(sqrt(sum(v^2)), 1e-300)
   })
   # Which of several dependent covariates stay must not depend on their names:
-  # first those with the fewest different values, then by the shape of the values.
+  # first those with the fewest different values, then by the shape of the
+  # values, and when that is equal (the same values at other species) by where
+  # they are, with the species in the order of their names.
+  at <- order(order(data$obs_species %||% rownames(data$X_scaled) %||% seq_len(nrow(Z)),
+                    signif(rowSums(abs(Z)), 8), method = "radix")) / nrow(Z)
   shape <- order(apply(C, 2L, function(v) length(unique(v))), signif(colSums(abs(Z)), 8),
-                 signif(colSums(abs(Z)^3), 8))
+                 signif(colSums(abs(Z)^3), 8), signif(colSums(abs(Z) * at), 8),
+                 signif(abs(colSums(Z * at)), 8))
   copy <- logical(ncol(C)); kept <- which(level & colSums(Z^2) > 0.5)
   for (j in shape[!level[shape]]) {
     r <- if (length(kept)) qr.resid(qr(Z[, kept, drop = FALSE]), Z[, j]) else Z[, j]

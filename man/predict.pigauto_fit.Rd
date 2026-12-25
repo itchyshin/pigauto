@@ -114,7 +114,8 @@ A list of class \code{"pigauto_pred"} with:
 (observed and missing cells), on the original scale with proper R
 types (numeric, integer, factor, ordered).
 Rows here, and in \code{se}, \code{probabilities} and the conformal
-limits, follow the order of the tree, not of your input table. Match
+limits, follow the order of the tree, not of your input table. (With several
+rows per species, tree species without a row come last.) Match
 them by row name (or by name, for a probability vector) if the species
 are the row names of your table. With \code{species_col}, use
 \code{input_row_order} from the

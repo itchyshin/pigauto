@@ -46,8 +46,8 @@ test_that("the fill and SE of a row are those of the full normal model", {
   expect_equal(unname((lat$mu[sp, ] + lat$row_shift)[hid]), unname(mean_full), tolerance = 1e-5)
   # On top of that: estimated covariances (`extra`) and a spread within species
   # that is itself estimated from few rows (`more`).
-  species_var <- lat$fit$species_cov[, c(1, 4)]
-  extra <- pmax(lat$fit$var - species_var, 0)[cbind(s, k)[hid, ]]
+  # (see test-review12.R for a check of `extra` by itself)
+  extra <- .par_row_var(lat$fit, X, sp, rows$W, rows$df, 1:2)[cbind(cell[, 1], k)[hid, ]]
   q <- !is.na(X[cbind(cell[hid, 1], 3 - k[hid])])
   W <- rows$W
   own <- ifelse(q, diag(W)[k[hid]] - W[1, 2]^2 / diag(W)[3 - k[hid]], diag(W)[k[hid]])

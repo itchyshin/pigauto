@@ -235,7 +235,7 @@ far_from_relatives <- function(result, quantile = 0.9) {
                       share_closer = numeric(), far = logical(),
                       stringsAsFactors = FALSE)
   rows <- list()
-  dsq <- NULL
+  dsq <- NULL; unit <- 1
   continuous <- names(Filter(function(tm) identical(tm$type, "continuous"),
                              result$data$trait_map))
   for (nm in intersect(colnames(mask), continuous)) {
@@ -247,7 +247,10 @@ far_from_relatives <- function(result, quantile = 0.9) {
     n_f <- length(filled)
     dist <- share <- rep(NA_real_, n_f)
     if (length(measured) >= 2L) {
-      if (is.null(dsq)) dsq <- ape::cophenetic.phylo(tree)^2
+      if (is.null(dsq)) {
+        # (squared in units of the largest one, or they could overflow)
+        dsq <- ape::cophenetic.phylo(tree); unit <- max(dsq); dsq <- (dsq / unit)^2
+      }
       dist <- mondrian_locality(dsq, tip_idx[measured], tip_idx[filled], k = 5L)
       ref <- mondrian_locality(dsq, tip_idx[measured], tip_idx[measured], k = 5L)
       ref <- ref[!is.na(ref)]
@@ -259,7 +262,7 @@ far_from_relatives <- function(result, quantile = 0.9) {
     rows[[nm]] <- data.frame(
       species = ids[filled], trait = nm,
       value = col[filled],
-      distance = dist, share_closer = share,
+      distance = dist * unit, share_closer = share,
       far = share >= quantile,
       stringsAsFactors = FALSE
     )

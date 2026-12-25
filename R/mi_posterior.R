@@ -104,7 +104,7 @@
 # about the residual covariance of the pair: its value comes from the prior.
 .mip_pair_counts <- function(Y) crossprod(!is.na(Y))
 
-# Qc = D Q D (design.md 2.0). Zero-length edges are floored at 1e-6 of the depth
+# Qc = D Q D (design.md 2.0). Zero-length edges are floored at 1e-9 of the depth
 # of the shallowest tip before Q is built so that 1 / edge length stays finite
 # (of that tip, not of the tree: longer ones can matter to its relatives). The
 # tip depths are passed in from ape::node.depth.edgelength() (O(n)), so the
@@ -118,7 +118,7 @@
     # The correlations do not depend on the unit of the branches: deepest tip 1.
     if (length(h)) { tree$edge.length <- tree$edge.length / max(h); h <- h / max(h) }
     # (1e-150: 1 / length stays finite)
-    floor_len <- if (length(h)) max(1e-6 * min(h), 1e-150) else 1e-6
+    floor_len <- if (length(h)) max(1e-9 * min(h), 1e-150) else 1e-9
     tree$edge.length <- pmax(tree$edge.length, floor_len)
     tip_depths <- ape::node.depth.edgelength(tree)[
       seq_len(length(tree$tip.label))]

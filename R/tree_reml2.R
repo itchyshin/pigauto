@@ -13,6 +13,11 @@ NULL
       any(tree$edge.length < 0) || !n %in% setdiff(tree$edge[, 1L], tree$edge[, 2L]) - 1L) {
     stop("tree must be rooted with finite, nonnegative branch lengths.", call. = FALSE)
   }
+  # Only correlations are used, so the unit of the branches does not matter. In
+  # a very large or small one the products below would overflow or vanish.
+  # (a power of 4: the same digits, also of the square roots)
+  top <- max(tree$edge.length)
+  if (top > 0) tree$edge.length <- tree$edge.length / 4^round(log2(top) / 2)
   depth <- ape::node.depth.edgelength(tree)[seq_len(n)]
   if (any(depth <= 0)) stop("Every tip needs a positive root-to-tip distance.", call. = FALSE)
   list(tree = tree, n_tip = n, parent = tree$edge[, 1L], child = tree$edge[, 2L],
@@ -1465,6 +1470,11 @@ NULL
                     difference = hyper$d[c("m", "tau")],
                     df = c(total = hyper$t[["df"]], difference = hyper$d[["df"]])),
        par_var_used = !is.null(extra), cuts = cuts,
+       # (the part of var that comes from estimating the covariances)
+       par_extra = if (!is.null(extra)) {
+         e <- matrix(0, n, K); e[mis] <- extra
+         sweep(e, 2L, s^2, `*`)[back, , drop = FALSE]
+       },
        sites = if (any_site) list(tau = tau, nu = nu_s),
        engine = list(top = top, Y = Y, Xd = Xd, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
                      scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass, nll = if (!any_site) nll_at,

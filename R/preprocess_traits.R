@@ -703,9 +703,10 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
       }
     }
 
-    cov_scaled <- do.call(cbind, cov_parts)
-    cov_names  <- colnames(cov_scaled)
+    # (unnamed: cbind() would take a covariate called "deparse.level" for an option)
+    cov_scaled <- do.call(cbind, unname(cov_parts))
     cov_means  <- unlist(cov_means_list)
+    cov_names  <- colnames(cov_scaled) <- .unique_names(colnames(cov_scaled), !is.na(cov_means))
     cov_sds    <- unlist(cov_sds_list)
     names(cov_means) <- cov_names
     names(cov_sds)   <- cov_names
@@ -1099,6 +1100,13 @@ build_trait_map <- function(traits, types, log_set, center, scale,
       if (length(vals) && any(!is.finite(c(m, s, (range(vals) - m) / s)))) {
         stop("Trait '", nm, "' could not be scaled to finite values. ",
              "Use a larger unit for it and try again.", call. = FALSE)
+      }
+      # Numbers have 16 digits: next to such a value the others are all alike.
+      away <- abs(vals / s - stats::median(vals / s))
+      if (length(vals) && stats::median(away) > 0 && max(away) > 1e12 * stats::median(away)) {
+        warning("Trait '", nm, "' has a value so far from the others that these can hardly be ",
+                "told apart next to it. Check that value; if it is an error, make it missing.",
+                call. = FALSE)
       }
       size <- if (length(vals) > 1L) .column_sd(vals) / s else 1
       if (!flat && size > 0 && (size < 1e-100 || size > 1e100)) {
@@ -1578,7 +1586,10 @@ print.pigauto_data <- function(x, ...) {
 # A made-up column name ("diet=1" for class 1 of trait diet) can be the name of
 # another trait. The made-up one then gets a mark, so that each column has its own.
 .unique_latent <- function(nms, trait_map) {
-  own <- unlist(lapply(trait_map, function(tm) rep(tm$n_latent == 1L, tm$n_latent)))
+  .unique_names(nms, unlist(lapply(trait_map, function(tm) rep(tm$n_latent == 1L, tm$n_latent))))
+}
+
+.unique_names <- function(nms, own) {
   taken <- nms[own]
   for (j in which(!own)) {
     while (nms[j] %in% taken) nms[j] <- paste0(nms[j], "~")

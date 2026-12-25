@@ -205,7 +205,7 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
       truth_j <- NULL
     }
     # Pair by species when both sides carry species names; otherwise by
-    # position. Row numbers are not names, unless they were given and each is a
+    # position. Row numbers are not names, unless they were given and some are
     # species (tips called "1", "2", ...).
     pred_names <- rownames(pred_result$imputed)
     if (!is.null(input_rows) && identical(nrow(truth), n_input)) {
@@ -216,7 +216,7 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     named <- function(x) {
       if (is.data.frame(x) && !is.character(at <- attr(x, "row.names"))) {
         own <- .as_species_names(at)
-        return(if (.row_names_info(x) > 0L && all(own %in% pred_names)) own)
+        return(if (.row_names_info(x) > 0L && any(own %in% pred_names)) own)
       }
       rownames(x)
     }
@@ -241,6 +241,10 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
               "another order. Use species names as row names to pair them by species. With several ",
               "rows per species, give the result of impute(), not its prediction: ",
               "'truth' then has the rows of the table given to impute().", call. = FALSE)
+    }
+    if (!is.null(truth_j) && length(truth_j) != length(pred_j)) {
+      stop("'truth' has ", length(truth_j), " rows and there are ", length(pred_j), " predictions. ",
+           "Give 'truth' the species names as row names, so that they can be paired.", call. = FALSE)
     }
     if (!is.null(truth_j)) {
       if (zi) truth_j[truth_j %in% 0] <- NA

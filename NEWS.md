@@ -1,5 +1,16 @@
 # pigauto 0.14.0 (in development)
 
+- `plot_uncertainty()` pairs a truth table with numbered species by those numbers, also when some of them are not
+  in the predictions. It paired them by position. A table that cannot be paired is an error.
+- A covariate called `deparse.level` is used. It was dropped, because of its name.
+- `read_traits()` warns when it reads blank cells as a class of their own.
+- `preprocess_traits()` and `impute()` warn when one value is so far from the others that these can no longer be
+  told apart in the arithmetic.
+- `far_from_relatives()` works with any unit of the branch lengths.
+- `multi_impute()`: branches shorter than a millionth of the tree depth keep their length in the default sampler
+  (down to a billionth). Close relatives on them were taken to be less alike than they are.
+- In the optional joint model, the SE of a row takes in how well the covariances between species are known for all
+  the traits measured in that row, and the unit of the branch lengths never matters.
 - A covariate with the same value for every species now really changes nothing. In the default model it made
   pigauto fill traits with fewer than ten measured species with their average, without the tree.
 - In `cross_validate()` and with held-out cells, an extreme hidden value (thousands of SDs away) no longer
