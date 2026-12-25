@@ -154,6 +154,7 @@ test_that("outputs built from the bounds say which rule was used", {
 })
 
 test_that("unsupported fits warn and keep the conformal interval", {
+  withr::local_options(pigauto.joint_model = "shared")   # the joint model for all traits has row SEs
   d <- make_interval_data()
   two <- rbind(cbind(species = rownames(d$df), d$df), cbind(species = rownames(d$df), d$df))
   rownames(two) <- NULL

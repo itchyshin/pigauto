@@ -51,7 +51,8 @@ must ensure the cells were held out themselves.
 
 For predictions from fits with repeated species rows, baseline
 \code{coverage_95} is \code{NA}: species-summary SEs do not quantify
-record-level uncertainty. \code{evaluate(fit)} reports separately labelled
+record-level uncertainty. (The optional joint model for all traits has SEs for
+single rows, and then \code{coverage_95} is given; see \code{\link{impute}}.) \code{evaluate(fit)} reports separately labelled
 conformal prediction coverage where available. Neither metric measures
 coverage of downstream Rubin-pooled coefficient confidence intervals.
 

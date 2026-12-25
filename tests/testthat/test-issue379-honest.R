@@ -189,7 +189,7 @@ test_that("the note on equal predictions within a species names only the traits 
   expect_length(grep("same prediction for: f.", r$w, fixed = TRUE), 1L)
   # and it is true for f, not for a
   p <- r$value$prediction
-  expect_true(all(is.na(p$se[, c("a", "b")])))   # no standard error for a single row
+  expect_true(all(p$se[, c("a", "b")] > 0))      # a standard error for each row (#315)
   sp <- r$value$data$obs_species
   spread <- function(v) max(tapply(v, sp, function(x) diff(range(x))))
   expect_lt(spread(p$probabilities$f), 1e-12)

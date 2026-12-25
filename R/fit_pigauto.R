@@ -349,7 +349,10 @@
 #'   error} below.
 #' @section Intervals from the standard error:
 #'   \code{interval_method = "se"} applies to continuous traits (logged or not)
-#'   in fits with \code{gnn = FALSE}, one row per species and no covariates.
+#'   in fits with \code{gnn = FALSE}, one row per species and no covariates. It also
+#'   applies with several rows per species, with or without covariates, if the
+#'   optional joint model for all traits gives SEs for single rows (see
+#'   \code{\link{impute}}).
 #'   Other fits give a warning and keep the conformal intervals. Within a fit,
 #'   other trait types, and traits whose calibrated prediction is not the
 #'   baseline alone, also keep them. \code{$interval_method} of the prediction
@@ -383,6 +386,31 @@
 #'   \code{interval_method} column says which rule each trait used. The intervals of both
 #'   rules are centred on the model's prediction before
 #'   \code{clamp_outliers} or \code{match_observed} change it.
+#' @param gnn_fits positive integer: how many networks to train and average
+#'   when \code{gnn = TRUE}. Default \code{1L}. See the section
+#'   \strong{Averaging several networks}.
+#' @section Averaging several networks:
+#'   Two networks trained on the same data with different seeds can differ
+#'   clearly in single predictions. With \code{gnn_fits = 3L} pigauto trains three
+#'   networks on the same data, with the same held-out cells and the same
+#'   baseline, and averages their predictions on the model scale (for classes, the
+#'   log-odds or the logarithms of the probabilities). The time grows with the
+#'   number of networks. The first network uses \code{seed}, the others seeds
+#'   derived from it.
+#'
+#'   The conformal scores, and the slopes of \code{calibrate_probabilities}, come
+#'   from the averaged predictions of the validation cells. \code{$se} adds the
+#'   variance of the average between the networks to that of the baseline. With
+#'   \code{n_imputations} above 1, each draw comes from one of the networks in
+#'   turn, so use at least as many draws as networks. The gates and losses in the
+#'   fit are means over the networks, and \code{$history} is that of the first.
+#'
+#'   Averaging removes only the part of the seed effect that comes from the
+#'   networks. In \code{impute()} the seed also chooses the held-out cells, which
+#'   all the networks share, and in our simulations that part was the larger one.
+#'   To average over it as well, run \code{impute()} with several seeds and
+#'   average the filled values yourself; the intervals of the single runs do not
+#'   then belong to that average.
 #' @param seed optional integer. When supplied, makes stochastic training and
 #'   calibration reproducible; the default \code{NULL} uses the current RNG
 #'   stream.
@@ -469,7 +497,8 @@ fit_pigauto <- function(
     verbose           = TRUE,
     seed = NULL,
     calibrate_probabilities = FALSE,
-    interval_method   = c("conformal", "se")
+    interval_method   = c("conformal", "se"),
+    gnn_fits          = 1L
 ) {
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method
   # (see fit_baseline()'s identical comment for why order matters here but
@@ -501,6 +530,7 @@ fit_pigauto <- function(
          call. = FALSE)
   }
   joint_refine_iter <- as.integer(joint_refine_iter)
+  gnn_fits <- .check_gnn_fits(gnn_fits, gnn, conformal_split_val)
   if (!inherits(data, "pigauto_data")) {
     stop("'data' must be a pigauto_data object.")
   }
@@ -612,12 +642,15 @@ fit_pigauto <- function(
   }
 
   # interval_method = "se" has only been tested without the GNN, with one row
-  # per species and no covariates; elsewhere predict() keeps the conformal rule.
+  # per species and no covariates, or with several rows per species in the joint
+  # model for all traits; elsewhere predict() keeps the conformal rule.
   if (identical(interval_method, "se") &&
-      (isTRUE(gnn) || multi_obs || .has_covariates(data$covariates))) {
+      (isTRUE(gnn) || (is.null(baseline$row_se) &&
+                         (multi_obs || .has_covariates(data$covariates))))) {
     warning(
-      "interval_method = \"se\" needs gnn = FALSE, one row per species and no ",
-      "covariates. The conformal intervals are used for this fit.",
+      "interval_method = \"se\" needs gnn = FALSE and either one row per species ",
+      "without covariates, or several rows per species in the joint model for all ",
+      "traits (options(pigauto.mar_shift = TRUE)). The conformal intervals are used for this fit.",
       call. = FALSE
     )
     interval_method <- "conformal"
@@ -968,6 +1001,10 @@ fit_pigauto <- function(
       cov_sds          = data$cov_sds,
       cov_names        = data$cov_names
     ), calibrate_probabilities))
+  }
+
+  if (gnn_fits > 1L) {
+    return(.fit_gnn_average(mget(names(formals(fit_pigauto))), gnn_fits))
   }
 
   if (!is.null(seed)) torch::torch_manual_seed(seed)
@@ -1830,6 +1867,20 @@ fit_pigauto <- function(
         isTRUE(all(abs(baseline$mu[i] - X[i]) < 1e-8))) return(TRUE)
   }
   FALSE
+}
+
+.check_gnn_fits <- function(gnn_fits, gnn, conformal_split_val) {
+  gnn_fits <- .check_positive_integer(gnn_fits, "gnn_fits")
+  if (gnn_fits > 1L && isFALSE(gnn)) {
+    message("`gnn_fits` is the number of neural networks to average, so it has no ",
+            "effect with gnn = FALSE.")
+    gnn_fits <- 1L
+  }
+  if (gnn_fits > 1L && isTRUE(conformal_split_val)) {
+    stop("'gnn_fits' above 1 cannot be combined with conformal_split_val = TRUE: ",
+         "each network would split the validation cells in its own way.", call. = FALSE)
+  }
+  gnn_fits
 }
 
 .has_covariates <- function(covariates) {

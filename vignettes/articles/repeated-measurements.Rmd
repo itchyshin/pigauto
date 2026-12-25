@@ -110,6 +110,8 @@ sum(!is.na(default$prediction$se))
 
 None of them. A species average says nothing about how much single
 measurements scatter around it, so since version 0.12.0 pigauto returns `NA` and does not guess.
+The optional joint model for all traits, new in 0.14.0, does estimate that scatter and gives numeric
+traits a standard error for each row; see "One joint model for all traits" in `?impute`.
 
 You still get a prediction interval. pigauto logs traits that are always positive, as here,
 and on that log scale the interval has the same width for every row (e.g., a species with nine
@@ -368,7 +370,7 @@ the block above.
 
 ## What is not available for repeated rows
 
-- **Standard errors** for single rows, as shown above.
+- **Standard errors** for single rows with the default model, as shown above.
 - **A pooled regression with the tree.** Posterior draws, the route described for
   [regression with filled traits](multiple-imputation.html#choose-a-route), need one row
   per species, and by default `multi_impute()` stops otherwise. You can still ask for its

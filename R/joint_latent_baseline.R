@@ -60,11 +60,15 @@
   cv <- .latent_covariates(data, sp, n)
   row_shift <- NULL
   row_val <- list()             # rows of the measured columns (covariate slope taken out)
+  row_var <- if (multi) matrix(NA_real_, nrow(X), ncol(X))
+  row_df <- numeric(0)
   measured <- function(j, tm) {
     r <- .latent_rows(X[, j], sp, n, dev = cv$dev)
     v <- r$mean
     if (sum(!is.na(v)) >= 3L && isTRUE(stats::sd(v, na.rm = TRUE) > 0)) {
       add(j, v, "measured", NULL, tm, vw = r$within, nz = r$noise)
+      if (multi && r$within > 0) row_var[, j] <<- r$slope_var
+      row_df[length(col)] <<- r$df
       xr <- X[, j]
       if (!is.null(r$slope)) {
         if (is.null(row_shift)) row_shift <<- matrix(0, nrow(X), ncol(X))
@@ -206,8 +210,28 @@
     mu[, lc] <- log(probs / rowSums(probs)); se[, lc] <- 0
     done[lc] <- TRUE
   }
+  # Variance of a row: that of the species value, of the covariate slope and
+  # the row's own around the species value. The last comes from `df` degrees of
+  # freedom and, with q other traits of the row as predictors, is too small by
+  # the factor `few`: for the variance and the q slopes estimated from the same
+  # rows, and for the t instead of the normal distribution. No SEs for a trait
+  # with too few rows, alone or together with another trait, to know it.
+  few <- function(df, q) {
+    df <- pmax(df, q + 3)
+    df * (df - 1) / ((df - q - 1) * (df - q - 2))
+  }
+  df2 <- if (is.null(rows)) matrix(Inf, length(meas), length(meas)) else rows$df
+  diag(df2) <- row_df[meas]
+  for (i in if (multi) seq_along(meas)) {
+    j <- col[meas[i]]
+    row_var[, j] <- if (min(df2[i, ]) >= max(10, .row_se_min_df * length(meas))) {
+      row_var[, j] + fit$var[sp, meas[i]] + within[meas[i]] * few(df2[i, i], 0)
+    } else NA_real_
+  }
   # A hidden cell of a row with other traits measured: the species value
   # plus what those traits say about the row, W[h, o] W[o, o]^-1 (row - species).
+  # Its variance: with C = [1, -B], C V C' of the species values (V: their
+  # covariance) and what the measured traits leave of the row's own part.
   if (!is.null(rows)) {
     W <- rows$W; V <- do.call(cbind, row_val[meas]); S <- fit$mu[, meas, drop = FALSE]
     if (is.null(row_shift)) row_shift <- matrix(0, nrow(X), ncol(X))
@@ -220,6 +244,16 @@
       B <- W[h, o, drop = FALSE] %*% solve(W[o, o, drop = FALSE])
       row_shift[r, col[meas[h]]] <- row_shift[r, col[meas[h]]] +
         (V[r, o, drop = FALSE] - S[sp[r], o, drop = FALSE]) %*% t(B)
+      Vs <- function(a, b) fit$species_cov[sp[r], meas[a] + ncol(L) * (meas[b] - 1L), drop = FALSE]
+      for (i in seq_along(h)) {
+        b <- B[i, ]; w <- W[h[i], h[i]]; at <- c(h[i], o)
+        d <- (w - sum(b * W[o, h[i]])) * few(min(df2[at, at]), length(o)) -
+          w * few(df2[h[i], h[i]], 0)
+        for (k2 in seq_along(o)) {
+          d <- d - 2 * b[k2] * Vs(h[i], o[k2]) + b[k2] * drop(Vs(o[k2], o) %*% b)
+        }
+        row_var[r, col[meas[h[i]]]] <- row_var[r, col[meas[h[i]]]] + d
+      }
     }
   }
   lambda <- stats::setNames(rep(NA_real_, p), colnames(X))
@@ -227,16 +261,19 @@
   list(mu = mu, se = se, cols = which(done), lambda = lambda, fit = fit,
        latent_cols = col[kind != "cov"], kind = kind, within = within,
        row_shift = row_shift, class_shift = class_shift,
+       row_se = if (multi) sqrt(pmax(row_var, 0)),
        covariates = !is.null(data$covariates))
 }
 
 # Rows of one measured column to species: mean of the rows, the pooled
 # within-species variance (rows around their species mean, over all species
-# with two or more rows), and the variance of each mean.
+# with two or more rows) with its degrees of freedom, and the variance of each
+# mean.
 # dev: deviations of the covariates of each row from their species mean.
 # Then the pooled within-species slope on them is taken out: the species
 # mean is the value at the species' mean covariates, and the within-species
-# variance is what the slope leaves.
+# variance is what the slope leaves. `slope_var`: the variance that estimating
+# the slope adds to the value of each row.
 .latent_rows <- function(v, sp, n, dev = NULL) {
   ok <- !is.na(v)
   ni <- tabulate(sp[ok], n)
@@ -248,7 +285,7 @@
   }
   df <- sum(ok) - sum(ni > 0)
   res <- v[ok] - m[sp[ok]]
-  slope <- NULL
+  slope <- NULL; slope_var <- 0
   if (!is.null(dev) && df > qr(dev)$rank) {
     Z <- dev[ok, , drop = FALSE]
     zbar <- matrix(0, n, ncol(Z))
@@ -263,13 +300,23 @@
       res <- res - drop(Zc %*% slope)
       m <- m - drop(zbar %*% slope)
       df <- df - q$rank
+      k <- seq_len(q$rank)
+      at_row <- (dev - zbar[sp, , drop = FALSE])[, q$pivot[k], drop = FALSE]
+      slope_var <- colSums(backsolve(qr.R(q)[k, k, drop = FALSE], t(at_row),
+                                     transpose = TRUE)^2)
     }
   }
   vw <- if (df >= 1L) sum(res^2) / df else 0
   if (vw < 1e-10) vw <- 0                     # constant within species, up to rounding
   list(mean = m, within = vw, noise = ifelse(ni > 0, vw / pmax(ni, 1L), 0),
-       slope = slope)
+       slope = slope, slope_var = vw * slope_var, df = df)
 }
+
+# Fewest degrees of freedom of the within-species variance (rows minus species
+# with rows), for each measured trait in the model, for which SEs of single rows
+# are given; never fewer than 10. With fewer, 95% intervals held as little as 83%
+# in simulations with six traits.
+.row_se_min_df <- 5L
 
 # Rows of several measured traits to one message per species.
 # V: rows x traits (NA = not measured in that row); vw: the pooled
@@ -281,13 +328,15 @@
 # N(species value[o], W[o, o]); the product over the rows of a species is
 # one normal message with precision sum of W[o, o]^-1 (in place) and the
 # mean that goes with it. Returns per species the mean and variance for
-# each trait and the covariances (n x K^2), or NULL when no two traits go
+# each trait and the covariances (n x K^2), W, and the degrees of freedom
+# behind each correlation, or NULL when no two traits go
 # together (then the means of the rows are the message, as before).
 .latent_row_messages <- function(V, sp, n, vw) {
   K <- ncol(V)
   if (K < 2L || any(!is.finite(vw)) || all(vw <= 0)) return(NULL)
   vw <- pmax(vw, 1e-8)                        # a trait that is constant within species
   R <- diag(K)
+  df2 <- matrix(Inf, K, K)                    # df behind each correlation in use
   for (a in seq_len(K - 1L)) for (b in (a + 1L):K) {
     ok <- !is.na(V[, a]) & !is.na(V[, b])
     ni <- tabulate(sp[ok], n); df <- sum(pmax(ni - 1L, 0L))
@@ -297,7 +346,7 @@
     # A trait that is constant within species has no such correlation.
     if (min(sum(da^2), sum(db^2)) < 1e-10 * df) next
     r <- sum(da * db) / sqrt(sum(da^2) * sum(db^2))
-    if (is.finite(r)) R[a, b] <- R[b, a] <- r
+    if (is.finite(r)) { R[a, b] <- R[b, a] <- r; df2[a, b] <- df2[b, a] <- df }
   }
   if (all(abs(R[upper.tri(R)]) < 1e-8)) return(NULL)
   R <- stats::cov2cor(.mvn_ensure_pd(R, 1e-4))
@@ -333,7 +382,7 @@
     full <- matrix(0, K, K); full[s, s] <- N
     cv[b, ] <- as.vector(full)
   }
-  list(mean = m, var = v, cov = cv, W = W)
+  list(mean = m, var = v, cov = cv, W = W, df = df2)
 }
 
 # Covariates for the latent fit: species means of the numeric covariates as
@@ -540,6 +589,7 @@
       tabulate(ceiling(out$score_val_idx / nrow(data$X_scaled)), p)[first], trait_names)
   }
   out$row_shift <- lat$row_shift
+  out$row_se <- lat$row_se
   out$class_shift <- lat$class_shift
   out$joint_model <- "two_part"
   out$joint_latent <- .latent_params(

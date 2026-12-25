@@ -114,6 +114,7 @@ fit_pigauto	verbose	TRUE
 fit_pigauto	seed	NULL
 fit_pigauto	calibrate_probabilities	FALSE
 fit_pigauto	interval_method	c("conformal", "se")
+fit_pigauto	gnn_fits	1L
 get_imputed_datasets	mi	<required>
 impute	traits	<required>
 impute	tree	<required>
@@ -148,6 +149,7 @@ impute	phylo_signal_threshold	0.2
 impute	phylo_signal_method	"lambda"
 impute	conformal_split_val	FALSE
 impute	gnn	FALSE
+impute	gnn_fits	1L
 impute	...	<required>
 impute	ordinal_levels	NULL
 load_pigauto	path	<required>

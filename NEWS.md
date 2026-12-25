@@ -114,6 +114,19 @@
   took about 1 minute, and 20 traits of all types about 5 minutes. A message gives an estimate
   before a fit of more than 5 minutes.
 
+- With several rows per species and `gnn = FALSE`, the joint model for all traits (see above) now
+  gives numeric traits a standard error for each row, so `coverage_95` and
+  `interval_method = "se"` work there too. In 3,480 simulated tables (60 to 100 species with 1 to 20 rows)
+  and in 12,571 bird records, value plus or minus 1.96 standard errors held about 95% of
+  the hidden values. A trait with too few repeated rows keeps `NA`, and a note
+  names it. The older model still gives `NA`, and its note says how to get standard errors (#315).
+
+- New argument `gnn_fits` in `impute()` and `fit_pigauto()`: with `gnn = TRUE`, `gnn_fits = 3L` trains
+  three networks and averages their predictions. It takes about three times as long. The gain is
+  small: in small simulated tables predictions differed about 7 to 22% less between seeds, and
+  the error was 1 to 2% lower. The seed also chooses the held-out cells, which the networks
+  share, and that matters more. The default, one network, and its results do not change (#260).
+
 - `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
   reference tree do not share the same species. Before, it stopped with an unclear error such
   as "subscript out of bounds". With one trait it could also run when a tree had extra tips.
