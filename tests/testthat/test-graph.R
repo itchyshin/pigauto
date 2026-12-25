@@ -155,6 +155,6 @@ test_that("symmetric normalisation equals the explicit matrix product", {
   A <- exp(-(D^2) / (2 * (stats::median(D) * 0.5)^2))
   diag(A) <- 1
   S <- diag(1 / sqrt(rowSums(A) + 1e-8))
-  expect_equal(unname(pigauto:::adj_symnorm_from_D(D, 0.5)),
-               unname(S %*% A %*% S), tolerance = 1e-12)
+  expect_equal(pigauto:::adj_symnorm_from_D(D, 0.5), S %*% A %*% S,
+               tolerance = 1e-12)
 })

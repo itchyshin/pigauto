@@ -301,9 +301,8 @@ check_pigauto <- function(traits, tree, species_col = NULL,
     list(torch_package = NA, torch_is_installed = NA, device = "not_probed",
          unavailable = FALSE, detail = "torch runtime not probed (gnn = FALSE)")
   }
-  needs_imputation <- is.data.frame(trait_table) &&
-    nrow(trait_table) > 0L && any(trait_table$n_missing > 0L)
-  if (isTRUE(probe_runtime) && needs_imputation &&
+  nothing_to_fill <- nrow(trait_table) > 0L && all(trait_table$n_missing == 0L)
+  if (isTRUE(probe_runtime) && !nothing_to_fill &&
       (!isTRUE(runtime$torch_is_installed) || isTRUE(runtime$unavailable))) messages <- .check_pigauto_add(messages, "error", "torch_unavailable", "runtime", runtime$detail, "Install or repair torch before fitting.")
   n_species <- if (!is.null(prepared)) prepared$n_species else length(matched)
   n_obs <- if (!is.null(prepared)) prepared$n_obs else sum(ids %in% matched)

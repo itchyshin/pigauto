@@ -92,7 +92,7 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
   # D^{-1/2} A D^{-1/2}. The outer factors are diagonal, so this is an
   # element-wise scaling: O(n^2), not two dense O(n^3) matrix products.
   v <- 1 / sqrt(rowSums(A) + 1e-8)
-  outer(v, v) * A
+  unname(outer(v, v) * A)
 }
 
 

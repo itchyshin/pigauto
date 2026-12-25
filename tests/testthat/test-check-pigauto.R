@@ -377,4 +377,8 @@ test_that("runtime absence is not an error when no cells need imputation", {
   expect_identical(check$status, "not_needed")
   expect_false(any(check$messages$code == "torch_unavailable"))
   expect_false(check$runtime$torch_is_installed)
+
+  # Unknown gaps (a broken input) must not hide the runtime problem.
+  broken <- check_pigauto(data.frame(x = 1:2, row.names = c("no", "match")), tree, gnn = TRUE)
+  expect_true("torch_unavailable" %in% broken$messages$code)
 })
