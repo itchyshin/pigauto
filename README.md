@@ -248,11 +248,12 @@ result <- impute(traits, tree, multi_proportion_groups = list(
 ```
 
 If a row has some components and not others, the observed ones are kept and the
-missing ones share the remainder. A composition stops most other traits in the
-same call from informing each other, so fill compositions in a separate call
+missing ones share the remainder. With the default settings, a composition stops most
+other traits in the same call from informing each other, so fill compositions in a separate call
 ([how compositions affect other traits](https://itchyshin.github.io/pigauto/articles/mixed-types.html#compositions)).
 The exception is a category without an order, which can still use the numeric, yes/no
-and ordered traits.
+and ordered traits. With `options(pigauto.mar_shift = TRUE)` the other traits keep informing
+each other; the composition itself is always filled from relatives alone.
 
 The [guide to trait types](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
 works through each type.
@@ -312,7 +313,9 @@ network gives an SE for each row, if enough species have several rows. See
   proportions it is a model-based standard deviation. For binary and categorical
   traits it is an uncertainty score (0 means certain) and not a standard error,
   so use `result$prediction$probabilities` for those traits. For ordered
-  states `se` can be a placeholder 0, so use the prediction limits instead.
+  states it is the standard deviation of the position of the state (1, 2, 3, ...).
+  One of the older methods does not calculate it and gives 0 for a gap, which does not
+  mean certain; the prediction limits are then the better guide.
 
 ### How far can you trust the 95%?
 

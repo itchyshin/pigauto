@@ -1539,10 +1539,11 @@ print.pigauto_data <- function(x, ...) {
   invisible(NULL)
 }
 
-# The same value everywhere, up to rounding, whatever the units.
+# The same value everywhere, up to the rounding of double precision, whatever the
+# units. (Values far from zero, such as times in seconds, can still differ.)
 .is_flat <- function(v) {
   v <- as.double(v)                         # (integers can overflow)
-  length(v) < 2L || max(v) - min(v) <= 1e-13 * max(abs(v))
+  length(v) < 2L || max(v) - min(v) <= 8 * .Machine$double.eps * max(abs(v))
 }
 
 # SD of a column. The squares of very small values are zero, and those of very

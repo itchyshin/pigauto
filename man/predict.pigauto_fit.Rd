@@ -274,7 +274,7 @@ They are \strong{not} an interval for the mean count. The value in
 \code{imputed} is 0 where zero is the more likely outcome
 (\code{P(nonzero)} below 0.5). Elsewhere, in a single run, it is
 \code{P(nonzero)} times the back-transformed centre of the count given that
-it is not zero, rounded. \code{expected_counts} has this product for every
+it is not zero (never below 1), rounded, and at least 1. \code{expected_counts} has this product for every
 row, without rounding: use it, not \code{imputed}, for totals and means.
 That centre is not necessarily the mean of the non-zero counts, so the
 product is not necessarily the mean count. Multiplying the interval limits by \code{P(nonzero)} does

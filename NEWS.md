@@ -5,8 +5,16 @@
 - In the optional joint model, a covariate with the same value everywhere no longer changes the fit.
 - In the optional joint model with several rows per species, a gap is filled from the other traits in its
   row with the same correlations as the species values. A correlation through a third trait was left out.
-- `cross_validate()` and `evaluate()` no longer score a numeric trait with fewer than two values left
-  for training. Its error could be zero, because the scaling had used the hidden value.
+- `cross_validate()`, `evaluate()`, `evaluate_imputation()` (for a prediction of pigauto) and the errors in a
+  fit no longer score a numeric trait with fewer than two values left for training. Its error could be
+  zero, because the scaling had used the hidden value.
+- The size of a zero-inflated count, given that it is not zero, is no longer predicted or drawn below 1. A count
+  that is more likely present than absent is filled with 1 or more.
+- `plot_uncertainty()` without conformal limits shows the uncertainty of the size of a zero-inflated count,
+  not that of size times chance.
+- Traits and covariates far from zero that vary little, such as times in seconds, are no longer taken as constant.
+- `evaluate_imputation()` refuses negative standard errors.
+- With `safety_floor = TRUE`, a tie no longer gives the class average all the weight through rounding.
 - Diagnostic draws of `multi_impute(draws_method = "conformal")` no longer depend on the unit for
   log-transformed traits with values below about 1e-16.
 - A constant trait no longer stops the diagnostic draws of a composition in the same table.

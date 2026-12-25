@@ -105,7 +105,10 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   p <- ncol(truth_latent)
 
   # Linear indices for test cells
-  test_idx <- .scorable_cells(truth_latent, trait_map, splits)
+  # (`splits` can be a part of the cells hidden at fitting, so count from both)
+  few <- .few_training(fit$X_scaled %||% truth_latent, trait_map,
+                       c(fit$splits$val_idx, fit$splits$test_idx, splits$val_idx, splits$test_idx))
+  test_idx <- .scorable_cells(splits$test_idx, nrow(truth_latent), trait_map, few)
 
   # Convert linear indices to (row, col)
   row_i <- ((test_idx - 1L) %% n) + 1L
@@ -145,6 +148,10 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   }
 
   out <- rbind(pigauto_rows, baseline_rows)
+  if (is.null(out)) {
+    out <- data.frame(method = character(), trait = character(), type = character(),
+                      metric = character(), value = numeric(), n_test = integer())
+  }
   rownames(out) <- NULL
   out
 }
@@ -199,29 +206,40 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
 }
 
 
-# Test cells that can be scored. The scaling of the data comes from the whole
-# table. A numeric trait with fewer than two values outside the held-out cells is
-# filled with the centre of that scaling, which the hidden values themselves
-# have set: its error would be too small, even zero.
+# Numeric traits that a fit cannot be scored for. The scaling of the data comes
+# from the whole table. A trait with fewer than two values outside the held-out
+# cells (`held`) is filled with the centre of that scaling, which the hidden values
+# themselves have set: its error would be too small, even zero.
 # @noRd
-.scorable_cells <- function(X, trait_map, splits) {
-  test <- splits$test_idx
-  held <- c(splits$val_idx, test)
+.few_training <- function(X, trait_map, held) {
+  if (is.null(X)) return(character())
   X[held] <- NA
   few <- vapply(trait_map %||% list(), function(tm) {
     !tm$type %in% c("binary", "categorical") &&
       sum(!is.na(X[, tm$latent_cols[length(tm$latent_cols)]])) < 2L
   }, logical(1L))
-  cols <- unlist(lapply(trait_map[few], `[[`, "latent_cols"))
-  out <- (test - 1L) %/% nrow(X) + 1L
-  gone <- out %in% cols
-  if (any(gone)) {
-    hit <- vapply(trait_map[few], function(tm) any(tm$latent_cols %in% out), logical(1L))
+  as.character(vapply(trait_map[few], `[[`, "", "name"))
+}
+
+# Conformal scores without those traits: their errors say nothing.
+# @noRd
+.drop_few <- function(scores, X, trait_map, splits) {
+  few <- .few_training(X, trait_map, c(splits$val_idx, splits$test_idx))
+  scores[names(scores) %in% few] <- NA_real_
+  scores
+}
+
+# The cells `idx` without those of the traits `few`, with a warning that names them.
+# @noRd
+.scorable_cells <- function(idx, n, trait_map, few, say = TRUE) {
+  if (!length(few) || !length(idx)) return(idx)
+  out <- (idx - 1L) %/% n + 1L
+  hit <- Filter(function(tm) tm$name %in% few && any(tm$latent_cols %in% out), trait_map)
+  if (length(hit) && say) {
     warning("Not scored, because fewer than two measured values are left for training: ",
-            paste(vapply(trait_map[few][hit], `[[`, "", "name"), collapse = ", "), ".",
-            call. = FALSE)
+            paste(vapply(hit, `[[`, "", "name"), collapse = ", "), ".", call. = FALSE)
   }
-  test[!gone]
+  idx[!out %in% unlist(lapply(hit, `[[`, "latent_cols"))]
 }
 
 # Stop if `splits$test_idx` includes cells that were used to train the fit.

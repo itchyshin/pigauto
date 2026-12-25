@@ -40,6 +40,7 @@
       method = fit$conformal_method, bootstrap_B = args$conformal_bootstrap_B,
       D_sq = fit$graph$D_sq, obs_mask_mat = !is.na(fit$X_scaled) & !held,
       verbose = args$verbose)
+    fit$conformal_scores <- .drop_few(fit$conformal_scores, fit$X_scaled, fit$trait_map, fit$splits)
     fit["conformal_mondrian"] <- list(attr(fit$conformal_scores, "mondrian"))
   }
   .pigauto_add_probability_calibration(fit, calibrate)

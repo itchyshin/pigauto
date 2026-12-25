@@ -141,7 +141,11 @@ count_from_latent <- function(latent, tm) {
 
 # Root mean squared error over the latent cells `idx`. Yes/no and class columns
 # are compared as probabilities with their 0/1 values, all others as they are.
-.pigauto_split_rmse <- function(latent, truth, trait_map, idx) {
+.pigauto_split_rmse <- function(latent, truth, trait_map, idx, splits = NULL) {
+  if (!is.null(splits)) {              # (without traits that cannot be scored)
+    few <- .few_training(truth, trait_map, c(splits$val_idx, splits$test_idx))
+    idx <- .scorable_cells(idx, nrow(truth), trait_map, few, say = FALSE)
+  }
   for (tm in trait_map) {
     lc <- tm$latent_cols
     if (tm$type %in% c("binary", "zi_count")) {
@@ -341,4 +345,11 @@ calibration_df <- function(truth, prob, n_bins = 10L) {
   if (!is.finite(pct)) return("NA%")
   if (pct > 0 && pct < 0.1) return("<0.1%")
   sprintf("%.1f%%", pct)
+}
+
+# Size of a zero-inflated count, given that it is not zero, from its latent value:
+# never below 1 (or the smallest measured size, for data with decimals).
+.zi_size <- function(latent, tm) {
+  low <- min(1, tm$obs_min, na.rm = TRUE)
+  pmax(expm1(latent * tm$sd + tm$mean), low)
 }

@@ -176,7 +176,7 @@ compute_corner_loss <- function(
     mag_pred <- fixed_mat[rows, lc[2]] +
       blend1(mu_cal[rows, lc[2]], delta_cal[rows, lc[2]], mean_mag)
     p_nz <- expit(gate_pred)
-    count_hat <- pmax(expm1(mag_pred * tm$sd + tm$mean), 0)
+    count_hat <- .zi_size(mag_pred, tm)
     pred_ev <- p_nz * count_hat
     truth_gate <- X_truth_r[rows, lc[1]]
     truth_mag <- X_truth_r[rows, lc[2]]
@@ -226,7 +226,9 @@ average_weight <- function(type, w_model, cell_loss, step = 0.05) {
   } else {
     0
   }
-  if (!all(is.finite(risk)) || !isTRUE(mean(gain) > max(need, 0))) return(0)
+  # (more than rounding: one cell that differs gives a gain equal to its error)
+  slack <- 1e-9 * (need + mean(abs(gain)))
+  if (!all(is.finite(risk)) || !isTRUE(mean(gain) - need > slack)) return(0)
   m[which.min(n_cells * risk + min(risk) * m^2)]
 }
 

@@ -97,6 +97,9 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
       }
     }
     trait_map <- pred$trait_map
+    for (part in c("val_idx", "test_idx")) {
+      splits[[part]] <- .scorable_cells(splits[[part]], nrow(truth), trait_map, pred$few_training)
+    }
     probs     <- pred$probabilities
     filled    <- pred$imputed
     pred_mat  <- pred$imputed_latent
@@ -131,6 +134,9 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
     stop("The columns of 'truth' are in another order than the predictions, or are other columns. ",
          "Columns are compared by position, as the cells in 'splits' are: ",
          "use the same order in both, for example data$X_scaled of the fit.", call. = FALSE)
+  }
+  if (is.numeric(pred_se) && any(pred_se < 0, na.rm = TRUE)) {
+    stop("'pred_se' has negative values. Use NA where a standard error is unknown.", call. = FALSE)
   }
   if (is.matrix(pred_se)) {
     if (!identical(dim(pred_se), dim(truth))) {

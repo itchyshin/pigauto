@@ -280,8 +280,11 @@ error. See \code{\link[=impute]{impute()}} / \code{\link[=read_traits]{read_trai
 An object of class \code{"pigauto_mi"} with components:
 \describe{
 \item{\code{datasets}}{A list of length \code{m}. Each element is a
-data.frame with the same shape and column types as the input
-\code{traits}; observed cells are preserved. Missing cells are filled
+data.frame with the same shape as the input \code{traits}; observed cells
+are preserved. Columns keep their type, except that whole numbers
+declared as \code{"continuous"}, \code{"proportion"} or part of a composition become
+\code{double}, as do counts too large for an integer, and a trait declared
+\code{"ordinal"} becomes an ordered factor. Missing cells are filled
 with stochastic draws where available. A cell marked for imputation
 can remain \code{NA} if no prediction is available. These datasets are
 for prediction diagnostics, not downstream inference, except those of

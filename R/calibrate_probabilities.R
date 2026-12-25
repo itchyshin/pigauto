@@ -77,7 +77,7 @@
     if (length(fit$probability_calibration) && isFALSE(fit$model_config$gnn)) {
       latent <- stats::predict(fit, evaluation = TRUE)$imputed_latent
       rmse <- function(idx) {
-        .pigauto_split_rmse(latent, fit$X_scaled, fit$trait_map, idx)
+        .pigauto_split_rmse(latent, fit$X_scaled, fit$trait_map, idx, fit$splits)
       }
       fit$val_rmse  <- rmse(fit$splits$val_idx)
       fit$test_rmse <- rmse(fit$splits$test_idx)
@@ -92,7 +92,8 @@
   pred <- .pigauto_scale_latent(pred, fit$trait_map, fit$probability_calibration)
   truth <- fit$X_scaled
   mask <- matrix(FALSE, nrow(truth), ncol(truth))
-  mask[fit$splits$test_idx] <- TRUE
+  few <- .few_training(truth, fit$trait_map, c(fit$splits$val_idx, fit$splits$test_idx))
+  mask[.scorable_cells(fit$splits$test_idx, nrow(truth), fit$trait_map, few, say = FALSE)] <- TRUE
   # The size of a zero-inflated count is undefined (NA) where the count is 0.
   mask[is.na(truth)] <- FALSE
   pred  <- torch::torch_tensor(unname(pred), dtype = torch::torch_float())

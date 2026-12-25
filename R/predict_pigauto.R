@@ -95,7 +95,7 @@
 #' \code{imputed} is 0 where zero is the more likely outcome
 #' (\code{P(nonzero)} below 0.5). Elsewhere, in a single run, it is
 #' \code{P(nonzero)} times the back-transformed centre of the count given that
-#' it is not zero, rounded. \code{expected_counts} has this product for every
+#' it is not zero (never below 1), rounded, and at least 1. \code{expected_counts} has this product for every
 #' row, without rounding: use it, not \code{imputed}, for totals and means.
 #' That centre is not necessarily the mean of the non-zero counts, so the
 #' product is not necessarily the mean count. Multiplying the interval limits by \code{P(nonzero)} does
@@ -1062,7 +1062,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   }
 
   if (n_imp == 1L) {
-    imputed     <- .fill_likely_zeros(decode_results[[1]], trait_map)
+    imputed     <- .fill_likely_zeros(decode_results[[1]], trait_map, identical(match_observed, "pmm"))
     probs       <- decode_results[[1]]$probabilities
     expected    <- decode_results[[1]]$expected_counts
     latent_pred <- latent_runs[[1]]
@@ -1070,7 +1070,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     pool <- pool_imputations(decode_results, latent_runs, trait_map,
                               pool_method = pool_method,
                               matched = identical(match_observed, "pmm"))
-    imputed     <- .fill_likely_zeros(pool, trait_map)
+    imputed     <- .fill_likely_zeros(pool, trait_map, identical(match_observed, "pmm"))
     probs       <- pool$probabilities
     expected    <- pool$expected_counts
     latent_pred <- pool$latent_mean
@@ -1300,10 +1300,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         # see the "Conformal intervals" details above and pred$probabilities
         # for the gate probability P(nonzero).
         pred_latent <- latent_pred[, score_col]
-        pred_low  <- (pred_latent - q_vec) * tm$sd + tm$mean
-        pred_high <- (pred_latent + q_vec) * tm$sd + tm$mean
-        conformal_lower[, nm] <- pmax(expm1(pred_low), 0)
-        conformal_upper[, nm] <- pmax(expm1(pred_high), 0)
+        conformal_lower[, nm] <- .zi_size(pred_latent - q_vec, tm)
+        conformal_upper[, nm] <- .zi_size(pred_latent + q_vec, tm)
       }
     }
   }
@@ -1326,6 +1324,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       se               = se_mat,
       se_latent        = se_latent_mat,
       se_note          = se_note,
+      few_training     = .few_training(object$X_scaled, trait_map,
+                                       c(object$splits$val_idx, object$splits$test_idx)),
       ordinal_baseline_routes = ordinal_routes,
       probabilities    = probs,
       expected_counts  = expected,
@@ -1512,9 +1512,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
     } else if (tm$type == "zi_count") {
       # Expected value: E[X] = P(non-zero) * E[count | non-zero]
       p_nz <- expit(latent_mat[, lc[1]])
-      count_logscale <- latent_mat[, lc[2]] * tm$sd + tm$mean
-      count_hat <- expm1(count_logscale)
-      count_hat <- pmax(count_hat, 0)
+      count_hat <- .zi_size(latent_mat[, lc[2]], tm)
       count_hat <- .clamp_high(count_hat, tm)
       ev <- p_nz * count_hat
       imputed[[nm]] <- .count_storage(pmax(round(ev), 0))
@@ -1733,14 +1731,17 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
 # P(non-zero) times the size of the count rounds to 1 or more as soon as
 # P(non-zero) is above 0.5 / size. A clade in which every measured count is
 # zero was then filled with small counts when the other counts were large. The
-# filled value is 0 where zero is the more likely outcome; the product stays
-# in `expected_counts`.
+# filled value is 0 where zero is the more likely outcome, and at least 1
+# elsewhere; the product stays in `expected_counts`.
 
-.fill_likely_zeros <- function(decoded, trait_map) {
+.fill_likely_zeros <- function(decoded, trait_map, matched = FALSE) {
   imputed <- decoded$imputed
   for (tm in trait_map) {
     if (identical(tm$type, "zi_count")) {
-      imputed[[tm$name]][which(decoded$probabilities[[tm$name]] < 0.5)] <- 0L
+      p <- decoded$probabilities[[tm$name]]
+      imputed[[tm$name]][which(p < 0.5)] <- 0L
+      # (a donor of match_observed = "pmm" stays a measured value)
+      if (!matched) imputed[[tm$name]][which(p >= 0.5 & imputed[[tm$name]] == 0)] <- 1L
     }
   }
   imputed
@@ -1865,7 +1866,7 @@ compute_single_se <- function(latent_mat, probs, trait_map, baseline_se,
       # Magnitude SE from baseline
       se_mag_latent <- baseline_se[, lc[2]]
       pred_log1p <- latent_mat[, lc[2]] * tm$sd + tm$mean
-      count_hat <- pmax(expm1(pred_log1p), 0)
+      count_hat <- .zi_size(latent_mat[, lc[2]], tm)
       se_mag_orig <- exp(pred_log1p) * se_mag_latent * tm$sd
       # Combined SE: delta method for product p_nz * count_hat
       se_mat[, nm] <- .hypot(count_hat * se_gate, p_nz * se_mag_orig)

@@ -291,8 +291,11 @@
 #' @return An object of class `"pigauto_mi"` with components:
 #'   \describe{
 #'     \item{`datasets`}{A list of length `m`. Each element is a
-#'       data.frame with the same shape and column types as the input
-#'       `traits`; observed cells are preserved. Missing cells are filled
+#'       data.frame with the same shape as the input `traits`; observed cells
+#'       are preserved. Columns keep their type, except that whole numbers
+#'       declared as `"continuous"`, `"proportion"` or part of a composition become
+#'       `double`, as do counts too large for an integer, and a trait declared
+#'       `"ordinal"` becomes an ordered factor. Missing cells are filled
 #'       with stochastic draws where available. A cell marked for imputation
 #'       can remain `NA` if no prediction is available. These datasets are
 #'       for prediction diagnostics, not downstream inference, except those of
@@ -1193,7 +1196,8 @@ multi_impute <- function(traits, tree, m = 100L,
         s_latent <- 0
       }
       z_drw  <- stats::rnorm(N, z_mu, s_latent)
-      draw_c <- .count_storage(pmax(round(expm1(z_drw * tm$sd + tm$mean)), 0L))
+      # (a count that is not zero is at least 1)
+      draw_c <- .count_storage(pmax(round(expm1(z_drw * tm$sd + tm$mean)), 1L))
       draw_c[gate == 0L] <- 0L
       imp[[nm]][rows] <- draw_c
     }

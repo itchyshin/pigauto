@@ -129,8 +129,8 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
   # the filled value is not: so show that count with its interval.
   zi <- identical(tm_info$type, "zi_count") && !is.null(pred_result$imputed_latent)
   if (zi) {
-    pred_j <- pmax(expm1(pred_result$imputed_latent[, tm_info$latent_cols[2L]] *
-                           tm_info$sd + tm_info$mean), 0)
+    size <- pred_result$imputed_latent[, tm_info$latent_cols[2L]]
+    pred_j <- .zi_size(size, tm_info)
   }
 
   has_conformal <- !is.null(pred_result$conformal_lower) &&
@@ -147,9 +147,16 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
         !trait_name %in% colnames(pred_result$se)) {
       stop("No SE available for trait '", trait_name, "'.", call. = FALSE)
     }
-    se_j <- pred_result$se[, trait_name]
-    lower_j <- pred_j - 1.96 * se_j
-    upper_j <- pred_j + 1.96 * se_j
+    if (zi) {
+      # (`se` is for the chance times the size)
+      se_j <- pred_result$se_latent[, tm_info$latent_cols[2L]]
+      lower_j <- .zi_size(size - 1.96 * se_j, tm_info)
+      upper_j <- .zi_size(size + 1.96 * se_j, tm_info)
+    } else {
+      se_j <- pred_result$se[, trait_name]
+      lower_j <- pred_j - 1.96 * se_j
+      upper_j <- pred_j + 1.96 * se_j
+    }
   }
 
   idx <- order(pred_j)

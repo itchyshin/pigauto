@@ -271,7 +271,7 @@ test_that("fit_baseline falls back to LP when Rphylopars not installed", {
   # Stub joint_mvn_available to FALSE for this test
   orig <- pigauto:::joint_mvn_available
   assignInNamespace("joint_mvn_available", function() FALSE, ns = "pigauto")
-  on.exit(assignInNamespace("joint_mvn_available", orig, ns = "pigauto"))
+  on.exit(assignInNamespace("joint_mvn_available", orig, ns = "pigauto"), add = TRUE)
 
   bl <- fit_baseline(pd, tree, splits = NULL)
 
@@ -408,7 +408,7 @@ test_that("ordinal falls back to per-column BM when Rphylopars unavailable", {
   # Stub joint_mvn_available to FALSE
   orig <- pigauto:::joint_mvn_available
   assignInNamespace("joint_mvn_available", function() FALSE, ns = "pigauto")
-  on.exit(assignInNamespace("joint_mvn_available", orig, ns = "pigauto"))
+  on.exit(assignInNamespace("joint_mvn_available", orig, ns = "pigauto"), add = TRUE)
 
   bl <- fit_baseline(pd, tree, splits = NULL)
 

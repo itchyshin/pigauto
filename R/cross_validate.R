@@ -222,7 +222,10 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
       pred <- predict(fit, return_se = TRUE,
                       .mask_observed_idx = c(splits$val_idx, splits$test_idx))
 
-      splits$test_idx <- .scorable_cells(fold_truth, fold_trait_map, splits)
+      few <- .few_training(fold_truth, fold_trait_map, c(val_idx, test_idx))
+      splits$test_idx <- .scorable_cells(test_idx, n, fold_trait_map, few)
+      splits$val_idx <- .scorable_cells(val_idx, n, fold_trait_map, few, say = FALSE)
+      pred$few_training <- NULL                 # (said here)
 
       # Evaluate using evaluate_imputation (test split)
       eval_df <- evaluate_imputation(

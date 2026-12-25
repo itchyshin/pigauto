@@ -872,6 +872,7 @@ fit_pigauto <- function(
         bootstrap_B      = conformal_bootstrap_B,
         verbose          = verbose
       )
+      conformal_scores <- .drop_few(conformal_scores, data$X_scaled, trait_map, splits)
       # GNN-off Mondrian requests are rejected before this branch.
       conformal_mondrian <- NULL
 
@@ -884,8 +885,8 @@ fit_pigauto <- function(
       pred_mat <- sweep(MU, 2, calibrated_gates_list$r_cal_bm, `*`) +
         matrix(calibrated_gates_list$r_cal_mean * mean_vec,
                nrow = n, ncol = p, byrow = TRUE)
-      val_rmse  <- .pigauto_split_rmse(pred_mat, X_truth, trait_map, splits$val_idx)
-      test_rmse <- .pigauto_split_rmse(pred_mat, X_truth, trait_map, splits$test_idx)
+      val_rmse  <- .pigauto_split_rmse(pred_mat, X_truth, trait_map, splits$val_idx, splits)
+      test_rmse <- .pigauto_split_rmse(pred_mat, X_truth, trait_map, splits$test_idx, splits)
     }
 
     # No validation split (missing_frac = 0, splits = NULL) or no trait_map:
@@ -1708,6 +1709,9 @@ fit_pigauto <- function(
       obs_mask_mat     = M_obs_mat,
       verbose          = verbose
     )
+  }
+  if (!is.null(conformal_scores)) {
+    conformal_scores <- .drop_few(conformal_scores, data$X_scaled, trait_map, splits)
   }
   conformal_mondrian <- if (identical(conformal_method, "mondrian")) {
     attr(conformal_scores, "mondrian")

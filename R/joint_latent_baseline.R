@@ -196,17 +196,19 @@
   # The size of a zero-inflated count is wanted for a count that is not zero,
   # so the latent size is conditioned on a latent gate above 0 (both normal):
   # what that adds to the mean, and takes from the variance.
-  zi_mean <- zi_var <- matrix(0, n, length(kind))
+  # A gate that is measured and has no spread between rows is in the fit already.
+  zi_mean <- zi_var <- matrix(0, n, length(kind)); zi <- list()
   for (i in which(kind == "measured")) {
     if (owner[[i]]$type != "zi_count" || is.null(fit$species_cov)) next
     g <- match(owner[[i]]$latent_cols[1L], col)
     if (is.na(g)) next
-    vg <- fit$var[, g] + within[g]; a <- fit$mu[, g] / sqrt(vg)
+    v <- fit$var[, g] + within[g]; a <- fit$mu[, g] / sqrt(v)
     m <- exp(stats::dnorm(a, log = TRUE) - stats::pnorm(a, log.p = TRUE))
-    cv_mg <- fit$species_cov[, i + length(kind) * (g - 1L)]
-    use <- vg > 0 & (multi | is.na(L[, g]))      # (a measured gate is in the fit already)
-    zi_mean[use, i] <- (cv_mg / sqrt(vg) * m)[use]
-    zi_var[use, i] <- (cv_mg^2 / vg * m * (m + a))[use]
+    use <- v > 0 & (is.na(L[, g]) | within[g] > 0)
+    z <- list(g = g, cov = fit$species_cov[, i + length(kind) * (g - 1L)],
+              mean = ifelse(use, m / sqrt(v), 0), var = ifelse(use, m * (m + a) / v, 0))
+    zi_mean[, i] <- z$cov * z$mean; zi_var[, i] <- z$cov^2 * z$var
+    zi[[as.character(i)]] <- z
   }
   for (i in which(kind != "cov")) {
     j <- col[i]; nm <- colnames(L)[i]
@@ -298,6 +300,15 @@
           w * few(df2[h[i], h[i]], 0)
         for (k2 in which(b != 0)) {       # (all zero: the species values are not needed)
           d <- d - 2 * b[k2] * Vs(h[i], o[k2]) + b[k2] * drop(Vs(o[k2], o) %*% b)
+        }
+        z <- zi[[as.character(meas[h[i]])]]
+        if (!is.null(z)) {
+          # The size in this row is species value + b (row - species), and the
+          # species values of the other traits go with the gate too.
+          other <- drop(fit$species_cov[sp[r], meas[o] + ncol(L) * (z$g - 1L), drop = FALSE] %*% b)
+          to <- z$cov[sp[r]] - other
+          row_shift[r, col[meas[h[i]]]] <- row_shift[r, col[meas[h[i]]]] - other * z$mean[sp[r]]
+          d <- d - (to^2 - z$cov[sp[r]]^2) * z$var[sp[r]]
         }
         row_var[r, col[meas[h[i]]]] <- row_var[r, col[meas[h[i]]]] + d
       }

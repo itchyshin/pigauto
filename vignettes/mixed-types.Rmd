@@ -264,7 +264,8 @@ yes/no and ordered traits.) When we added a composition to the bird table at the
 the tinamou went from `r round(three_calls$mass[2])` g back to
 `r round(three_calls$mass[3])` g, because its wing length no longer
 counted. The same happened in the example with all eight types above. If you want your other traits to inform each other, fill the composition
-in a separate call. Its own predictions stay the same.
+in a separate call. Its own predictions stay the same. This does not hold with
+`options(pigauto.mar_shift = TRUE)`: there the other traits keep informing each other.
 
 </blockquote>
 
@@ -343,7 +344,7 @@ depends on the trait type.
 | Trait type | 95% interval (`conformal_lower`, `conformal_upper`) | Uncertainty (`se`) | `probabilities` |
 |:-----------|:-----------------------------|:-------------------|:----------------|
 | Continuous, count, proportion | Yes, on the original scale | Model-based standard deviation, `NA` with several rows per species | None |
-| Ordinal | Yes, as class positions counted from 0 | Can be 0 as a placeholder, which does not mean certainty | None |
+| Ordinal | Yes, as class positions counted from 0 | Standard deviation of the class position. One older method gives 0 for gaps, which does not mean certainty | None |
 | Zero-inflated count | Yes, for the size of a non-zero count | Combines both parts of the model | Probability that the count is above 0 |
 | Binary | None | Uncertainty score, 0 to 0.5 | Probability of the second level (or of a 1) |
 | Categorical | None | Uncertainty score, 1 minus the largest probability | One column per class |
