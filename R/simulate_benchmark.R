@@ -122,8 +122,7 @@ simulate_benchmark <- function(
 
     for (rep in seq_len(n_reps)) {
       n_attempted <- n_attempted + 1L
-      rep_seed <- if (is.null(seed)) NULL else as.integer(seed) +
-        rep * 100L + match(scen, all_scenarios)
+      rep_seed <- .offset_seed(seed, rep * 100L + match(scen, all_scenarios))
       if (verbose) message("  Rep ", rep, "/", n_reps,
                            if (is.null(rep_seed)) "" else paste0(" (seed ", rep_seed, ")"))
 

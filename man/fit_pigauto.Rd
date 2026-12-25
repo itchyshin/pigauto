@@ -69,7 +69,9 @@ fit_pigauto(
 \item{tree}{object of class \code{"phylo"}.}
 
 \item{splits}{list (output of \code{\link{make_missing_splits}}) or
-\code{NULL}.}
+\code{NULL}. In splits of your own, hold out all latent columns of a
+categorical, \code{zi_count} or \code{multi_proportion} trait together;
+a split with only some of them is refused.}
 
 \item{graph}{list (output of \code{\link{build_phylo_graph}}) or
 \code{NULL}.}
@@ -428,7 +430,18 @@ error} below.}
 generic.}
 }
 \value{
-An object of class \code{"pigauto_fit"}.
+An object of class \code{"pigauto_fit"}. Its elements
+\code{val_rmse} and \code{test_rmse} sum up the errors on the validation
+and test cells of \code{splits} in one number. With \code{gnn = FALSE} this
+is a root mean squared error in which every hidden latent cell counts once.
+Numeric traits are compared on the standardised latent scale. The yes/no
+column of a binary or \code{zi_count} trait and the class columns of a
+categorical trait are compared as probabilities with 0 and 1. In a table
+of mixed types the number therefore combines two scales; use it to compare
+fits of the same table and splits, and \code{\link{evaluate}()} for the
+errors of each trait. With \code{gnn = TRUE} the two elements hold the loss
+used in training instead, averaged over traits: the mean squared error of
+numeric traits and the log loss of binary and categorical traits.
 
 The print method returns \code{x} invisibly.
 }

@@ -144,7 +144,8 @@ test_that("stored errors describe the rescaled predictions", {
   f <- rs_quiet(fit_pigauto(p, d$tree, s, calibrate_probabilities = TRUE,
                             predict_method = "per_column", seed = 1, verbose = FALSE))
   expect_false(isTRUE(all.equal(f$probability_calibration$a, 1)))
-  err <- predict(f, evaluation = TRUE)$imputed_latent - f$X_scaled
+  prob <- predict(f, evaluation = TRUE)$probabilities$a
+  err <- prob - f$X_scaled[, "a"]
   expect_equal(f$test_rmse, sqrt(mean(err[s$test_idx]^2)))
   expect_equal(f$val_rmse, sqrt(mean(err[s$val_idx]^2)))
 })

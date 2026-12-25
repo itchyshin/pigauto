@@ -69,9 +69,13 @@
 #'     \item{conformal_coverage}{Data.frame of coverage per trait across
 #'       folds (if available). \code{n} counts the test cells with a finite
 #'       interval whose lower bound does not exceed its upper bound; only
-#'       these enter \code{coverage}.}
-#'     \item{coverage_summary}{Data.frame with one row per trait. In
-#'       \code{mean} and \code{sd} every fold with intervals for the trait
+#'       these enter \code{coverage}. \code{interval_method} is the rule that
+#'       made the bounds in that fold: \code{"conformal"}, or \code{"se"} for
+#'       value +/- 1.96 SE.}
+#'     \item{coverage_summary}{Data.frame with one row per trait and interval
+#'       method. With \code{interval_method = "se"} a trait can have both,
+#'       because each fold decides for itself whether the SE rule applies. In
+#'       \code{mean} and \code{sd} every fold with such intervals for the trait
 #'       counts equally, and \code{n_folds} is their number over all
 #'       replicates. In \code{weighted} every test value counts equally, and
 #'       \code{n} is their number, counted again in each replicate.}
@@ -457,27 +461,31 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
       type     = tm$type,
       coverage = coverage,
       n        = sum(valid),
+      # The rule that made the bounds; it can differ between folds.
+      interval_method = if (nm %in% names(pred$interval_method)) {
+        pred$interval_method[[nm]]
+      } else "conformal",
       stringsAsFactors = FALSE
     )
   }
 
   if (length(rows) == 0L) return(NULL)
-  out <- do.call(rbind, rows)
-  # Say which rule made the bounds when they are not all conformal.
-  if (any(pred$interval_method %in% "se")) {
-    out$interval_method <- unname(pred$interval_method[out$trait])
-  }
-  out
+  do.call(rbind, rows)
 }
 
 
-# One row per trait: every fold counts equally in `mean` and `sd`, and every
-# test value counts equally in `weighted`.
+# One row per trait and interval method: every fold counts equally in `mean`
+# and `sd`, and every test value counts equally in `weighted`.
 .cv_coverage_summary <- function(coverage) {
   if (is.null(coverage) || !nrow(coverage)) return(NULL)
-  out <- do.call(rbind, lapply(unique(coverage$trait), function(tr) {
-    d <- coverage[coverage$trait == tr, , drop = FALSE]
-    data.frame(trait = tr, type = d$type[1L], mean = mean(d$coverage),
+  # Results saved by an older version may not name the method.
+  if (is.null(coverage$interval_method)) coverage$interval_method <- "conformal"
+  keys <- unique(coverage[c("trait", "interval_method")])
+  out <- do.call(rbind, lapply(seq_len(nrow(keys)), function(i) {
+    d <- coverage[coverage$trait == keys$trait[i] &
+                    coverage$interval_method == keys$interval_method[i], , drop = FALSE]
+    data.frame(trait = keys$trait[i], type = d$type[1L],
+               interval_method = keys$interval_method[i], mean = mean(d$coverage),
                sd = stats::sd(d$coverage),
                weighted = sum(d$coverage * d$n) / sum(d$n), n = sum(d$n),
                n_folds = nrow(d),
@@ -523,7 +531,8 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
 #' count. This count includes rows with missing metric values; means and
 #' SDs omit those values. When available, a separate conformal block shows
 #' mean coverage and its SD over folds against a nominal 95% target, and
-#' the coverage when every test value counts equally; the target is
+#' the coverage when every test value counts equally. If the SE rule made
+#' some of the intervals, each line names its interval method. The target is
 #' not a guarantee. Empty summaries print \dQuote{No results.} The method
 #' ignores \code{...} and returns \code{x} invisibly.
 #' @export
@@ -556,14 +565,17 @@ print.pigauto_cv <- function(x, ...) {
   # Conformal coverage summary
   if (!is.null(x$conformal_coverage) && nrow(x$conformal_coverage) > 0L) {
     cat(if ("se" %in% x$conformal_coverage$interval_method) {
-      "\nInterval coverage (95% target; interval_method = \"se\" where it applies):\n"
+      "\nInterval coverage (95% target; [se] = value +/- 1.96 SE):\n"
     } else {
       "\nConformal coverage (95% target):\n"
     })
     cov <- .cv_coverage_summary(x$conformal_coverage)
+    label <- if ("se" %in% cov$interval_method) {
+      sprintf("%s [%s]", cov$trait, cov$interval_method)
+    } else cov$trait
     for (i in seq_len(nrow(cov))) {
       cat(sprintf("  %-25s %.3f +/- %.3f  (n=%d; %.3f when all %d test values%s count equally)\n",
-                  cov$trait[i], cov$mean[i], cov$sd[i], cov$n_folds[i], cov$weighted[i], cov$n[i],
+                  label[i], cov$mean[i], cov$sd[i], cov$n_folds[i], cov$weighted[i], cov$n[i],
                   if (isTRUE(x$n_reps > 1L)) sprintf(" of the %d replicates", x$n_reps) else ""))
     }
   }

@@ -133,7 +133,7 @@ apply_pmm_to_decoded <- function(decode_results, trait_map, X_orig,
       }
       decode_results[[m]]$imputed[[nm]] <-
         pmm_impute_one_trait(preds, truth, K = K,
-                             seed = if (is.null(base_seed)) NULL else base_seed + m)
+                             seed = .offset_seed(base_seed, m))
       if (tm$type %in% c("count", "zi_count")) {
         decode_results[[m]]$imputed[[nm]] <-
           .count_storage(decode_results[[m]]$imputed[[nm]])
