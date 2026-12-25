@@ -328,6 +328,11 @@ as record-level predictive SDs, including for wholly unobserved species.
 Binary/categorical probability-based uncertainty scores are retained.
 \code{se_note} explains this limitation. Conformal bounds remain available
 as prediction diagnostics subject to their calibration assumptions.
+The exception is the optional joint model for all traits with
+\code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
+within species, so continuous, count, proportion and zero-inflated count traits
+have SEs for single rows, unless too few species have several rows. Ordinal
+traits and compositions stay \code{NA}, and \code{se_note} names them.
 
 \ifelse{html}{\out{
 <table>

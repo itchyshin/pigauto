@@ -32,7 +32,9 @@
 #'   names. Default \code{NULL} uses row names (one row per species).
 #'   When species have repeated rows, numeric observation-level SEs are unavailable: prediction
 #'   \code{se}, \code{se_latent}, and baseline \code{coverage_95} are
-#'   \code{NA}; binary/categorical uncertainty scores are retained.
+#'   \code{NA}; binary/categorical uncertainty scores are retained. The optional
+#'   joint model for all traits does give numeric traits an SE for each row (see
+#'   the section on that model below).
 #'   Conformal prediction bounds remain diagnostic and are not confidence
 #'   intervals for downstream coefficients. See \code{\link{multi_impute}}.
 
@@ -299,6 +301,12 @@
 #'   20 to 90 times longer to fit (see the
 #'   \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
 #'   for that study). These results do not establish performance on new data.
+#' @param gnn_fits positive integer. With \code{gnn = TRUE}, how many networks to
+#'   train and average. Default \code{1L}. Predictions with a network can depend
+#'   clearly on \code{seed}. An average of 3 networks depends on it a little less
+#'   and takes about 3 times as long; most of the difference between seeds comes
+#'   from the held-out cells, which the networks share. See \strong{Averaging several networks} in
+#'   \code{\link{fit_pigauto}}.
 #' @param clamp_outliers logical. When \code{TRUE}, cap back-transformed
 #'   predictions for log-transformed continuous, count, and zi_count
 #'   magnitude traits at \code{tm$obs_max * clamp_factor}, where
@@ -463,6 +471,15 @@
 #'       other than the default. If you set one of them, pigauto uses the older
 #'       model with that setting, and says so.
 #'     \item Covariates are used for all traits in the model.
+#'     \item With several rows per species and \code{gnn = FALSE}, numeric traits
+#'       get an SE for each row. It covers the uncertainty of the species value
+#'       and the spread of rows within a species, given the other traits measured
+#'       in that row. For a measured cell it is the SE of a further row like it.
+#'       A trait has \code{NA} when too few species have two or more rows: its
+#'       rows minus its species, counted also for the rows shared with each other
+#'       trait, must be at least 10, and at least 5 times the number of
+#'       numeric traits. The spread within species is taken to be the same in all
+#'       species.
 #'     \item On the latent scale an ordered trait gets its expected class, which
 #'       can lie between two classes. The filled class is the most likely one
 #'       for the unseen numeric trait.
@@ -577,6 +594,7 @@ impute <- function(traits, tree, species_col = NULL,
                    phylo_signal_method = "lambda",
                    conformal_split_val = FALSE,
                    gnn = FALSE,
+                   gnn_fits = 1L,
                    ..., ordinal_levels = NULL) {
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method.
   predict_method_explicit <- !missing(predict_method)
@@ -596,6 +614,7 @@ impute <- function(traits, tree, species_col = NULL,
   if (!is.logical(gnn) || length(gnn) != 1L || is.na(gnn)) {
     stop("'gnn' must be TRUE or FALSE.", call. = FALSE)
   }
+  gnn_fits <- .check_gnn_fits(gnn_fits, gnn, conformal_split_val)
   if (!is.numeric(clamp_factor) || length(clamp_factor) != 1L ||
       !is.finite(clamp_factor) || clamp_factor < 1) {
     stop("'clamp_factor' must be a single finite numeric >= 1.",
@@ -783,6 +802,7 @@ impute <- function(traits, tree, species_col = NULL,
     graph                  = graph,
     baseline               = baseline,
     gnn                    = gnn,
+    gnn_fits               = gnn_fits,
     baseline_full          = baseline_full,
     epochs                 = as.integer(epochs),
     verbose                = verbose,

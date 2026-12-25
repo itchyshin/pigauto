@@ -58,7 +58,8 @@ fit_pigauto(
   verbose = TRUE,
   seed = NULL,
   calibrate_probabilities = FALSE,
-  interval_method = c("conformal", "se")
+  interval_method = c("conformal", "se"),
+  gnn_fits = 1L
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -419,6 +420,10 @@ and grows for species with few measured relatives. It assumes that the
 evolutionary model is right. See \strong{Intervals from the standard
 error} below.}
 
+\item{gnn_fits}{positive integer: how many networks to train and average
+when \code{gnn = TRUE}. Default \code{1L}. See the section
+\strong{Averaging several networks}.}
+
 \item{x}{A fitted pigauto model.}
 
 \item{...}{Ignored. Included for compatibility with the base \code{print()}
@@ -480,7 +485,10 @@ plus MSE for the conditional magnitude}
 \section{Intervals from the standard error}{
 
 \code{interval_method = "se"} applies to continuous traits (logged or not)
-in fits with \code{gnn = FALSE}, one row per species and no covariates.
+in fits with \code{gnn = FALSE}, one row per species and no covariates. It also
+applies with several rows per species, with or without covariates, if the
+optional joint model for all traits gives SEs for single rows (see
+\code{\link{impute}}).
 Other fits give a warning and keep the conformal intervals. Within a fit,
 other trait types, and traits whose calibrated prediction is not the
 baseline alone, also keep them. \code{$interval_method} of the prediction
@@ -514,6 +522,31 @@ share of hidden values inside the bounds, and the
 \code{interval_method} column says which rule each trait used. The intervals of both
 rules are centred on the model's prediction before
 \code{clamp_outliers} or \code{match_observed} change it.
+}
+
+\section{Averaging several networks}{
+
+Two networks trained on the same data with different seeds can differ
+clearly in single predictions. With \code{gnn_fits = 3L} pigauto trains three
+networks on the same data, with the same held-out cells and the same
+baseline, and averages their predictions on the model scale (for classes, the
+log-odds or the logarithms of the probabilities). The time grows with the
+number of networks. The first network uses \code{seed}, the others seeds
+derived from it.
+
+The conformal scores, and the slopes of \code{calibrate_probabilities}, come
+from the averaged predictions of the validation cells. \code{$se} adds the
+variance of the average between the networks to that of the baseline. With
+\code{n_imputations} above 1, each draw comes from one of the networks in
+turn, so use at least as many draws as networks. The gates and losses in the
+fit are means over the networks, and \code{$history} is that of the first.
+
+Averaging removes only the part of the seed effect that comes from the
+networks. In \code{impute()} the seed also chooses the held-out cells, which
+all the networks share, and in our simulations that part was the larger one.
+To average over it as well, run \code{impute()} with several seeds and
+average the filled values yourself; the intervals of the single runs do not
+then belong to that average.
 }
 
 \section{Calibration at small n}{

@@ -39,6 +39,7 @@ impute(
   phylo_signal_method = "lambda",
   conformal_split_val = FALSE,
   gnn = FALSE,
+  gnn_fits = 1L,
   ...,
   ordinal_levels = NULL
 )
@@ -62,7 +63,9 @@ are supported. A column with one row per species works exactly like row
 names. Default \code{NULL} uses row names (one row per species).
 When species have repeated rows, numeric observation-level SEs are unavailable: prediction
 \code{se}, \code{se_latent}, and baseline \code{coverage_95} are
-\code{NA}; binary/categorical uncertainty scores are retained.
+\code{NA}; binary/categorical uncertainty scores are retained. The optional
+joint model for all traits does give numeric traits an SE for each row (see
+the section on that model below).
 Conformal prediction bounds remain diagnostic and are not confidence
 intervals for downstream coefficients. See \code{\link{multi_impute}}.}
 
@@ -390,6 +393,13 @@ baseline settings, GNN-on did not lower imputation error and took
 \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
 for that study). These results do not establish performance on new data.}
 
+\item{gnn_fits}{positive integer. With \code{gnn = TRUE}, how many networks to
+train and average. Default \code{1L}. Predictions with a network can depend
+clearly on \code{seed}. An average of 3 networks depends on it a little less
+and takes about 3 times as long; most of the difference between seeds comes
+from the held-out cells, which the networks share. See \strong{Averaging several networks} in
+\code{\link{fit_pigauto}}.}
+
 \item{...}{Additional arguments passed by \code{impute()} to \code{fit_pigauto()},
 such as \code{calibrate_probabilities = TRUE}, or \code{interval_method = "se"}
 for intervals made from the standard error; ignored by \code{print.pigauto_result()}.}
@@ -556,6 +566,15 @@ and \code{lambda_mode}, \code{em_iterations}, \code{joint_solver},
 other than the default. If you set one of them, pigauto uses the older
 model with that setting, and says so.
 \item Covariates are used for all traits in the model.
+\item With several rows per species and \code{gnn = FALSE}, numeric traits
+get an SE for each row. It covers the uncertainty of the species value
+and the spread of rows within a species, given the other traits measured
+in that row. For a measured cell it is the SE of a further row like it.
+A trait has \code{NA} when too few species have two or more rows: its
+rows minus its species, counted also for the rows shared with each other
+trait, must be at least 10, and at least 5 times the number of
+numeric traits. The spread within species is taken to be the same in all
+species.
 \item On the latent scale an ordered trait gets its expected class, which
 can lie between two classes. The filled class is the most likely one
 for the unseen numeric trait.

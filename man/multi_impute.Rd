@@ -61,7 +61,9 @@ conformal score is available, pigauto uses the latent-scale standard
 error (\code{pred$se_latent}) and converts draws back to the trait scale.
 With repeated observations,
 unavailable observation-level scales are never replaced with zero:
-a missing conformal score for a numeric trait stops diagnostic draws.
+a missing conformal score for a numeric trait stops diagnostic draws,
+unless the optional joint model for all traits gives an SE for each
+row (see \code{\link{impute}}).
 Fitted point predictions are
 unchanged. Binary and
 categorical traits use Bernoulli /

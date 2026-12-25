@@ -176,7 +176,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Use of `covariates` by the default model when continuous traits are modelled together | [Add the variable as a trait column](covariates.html) |
 | Covariates with gaps | Put the variable in the trait table |
 | Different predictions for rows of one species without the neural network | [Use a mixed model, or turn the network on](repeated-measurements.html) |
-| A standard error for a single record when species have repeated rows | Use the prediction interval |
+| A standard error for a single record when species have repeated rows, from the default model | Use the prediction interval, or the optional joint model for all traits (see `?impute`) |
 | An interval for a yes/no trait, a category or a composition | For a yes/no trait or a category, use the class probabilities |
 | An Ornstein-Uhlenbeck model (`model = "OU"` is accepted, but it is fitted as Brownian motion) | [Rphylopars lets you choose the model](overview.html#other-packages) |
 | Hiding groups that you define yourself, such as one laboratory, in `cross_validate()` | Set those values to `NA`, run `impute()`, and compare |

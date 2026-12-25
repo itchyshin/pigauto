@@ -296,6 +296,11 @@
 #' Binary/categorical probability-based uncertainty scores are retained.
 #' \code{se_note} explains this limitation. Conformal bounds remain available
 #' as prediction diagnostics subject to their calibration assumptions.
+#' The exception is the optional joint model for all traits with
+#' \code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
+#' within species, so continuous, count, proportion and zero-inflated count traits
+#' have SEs for single rows, unless too few species have several rows. Ordinal
+#' traits and compositions stay \code{NA}, and \code{se_note} names them.
 #'
 #' \ifelse{html}{\out{
 #' <table>
@@ -379,7 +384,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
                                 pmm_K = 5L, evaluation = FALSE,
                                 ...) {
   dots <- list(...)
-  unused <- setdiff(names(dots), ".mask_observed_idx")
+  unused <- setdiff(names(dots), c(".mask_observed_idx", ".runs_only"))
   if (length(unused) || (length(dots) &&
       (is.null(names(dots)) || any(!nzchar(names(dots)))))) {
     stop("Unused argument(s) in predict(): ",
@@ -594,6 +599,17 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   n <- n_obs   # rows in output
   p <- ncol(MU)
+
+  # Baseline SD of every row. With several rows per species this is the SD of
+  # the species value, except for the columns where the joint model for all
+  # traits gives the SD of a single row (`row_se`; not with a network on top).
+  row_bse <- effective_baseline$se
+  if (multi_obs) {
+    row_bse <- row_bse[obs_to_sp, , drop = FALSE]
+    row_se <- if (gnn_off) effective_baseline$row_se
+    has_row_se <- if (is.null(row_se)) rep(FALSE, ncol(row_bse)) else !is.na(row_se[1L, ])
+    row_bse[, has_row_se] <- row_se[, has_row_se]
+  }
   if (is.null(p) || is.na(p) || p != expected_p) {
     stop("`", baseline_label, "$mu` has ", p,
          " latent column(s), but the model expects ", expected_p, ".",
@@ -770,8 +786,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # perturbed baseline matrix is held fixed across refinement steps; GNN
   # dropout adds further variation when enabled.
   if (n_imp > 1L) {
-    bse_mat <- effective_baseline$se            # n_species x p_latent
-    if (multi_obs) bse_mat <- bse_mat[obs_to_sp, , drop = FALSE]
+    bse_mat <- row_bse                          # n x p_latent
     if (!gnn_off) {
       t_BM_SE <- torch::torch_tensor(
         bse_mat, dtype = torch::torch_float(), device = device
@@ -779,7 +794,13 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     }
   }
 
-  if (gnn_off) {
+  if (length(object$networks)) {
+    runs <- .gnn_average_runs(object, n_imp, baseline_override = baseline_override,
+                              .mask_observed_idx = mask_observed_idx)
+    latent_runs <- runs$latent
+    noise_runs  <- runs$noise
+    rs_val      <- runs$rs
+  } else if (gnn_off) {
     # ---- Plain-R blend (no GNN): pred = r_bm * MU_m + r_mean * mean_baseline
     # (r_gnn = 0, since there is no GNN delta under gnn = FALSE). There is no
     # refine loop either -- with no GNN correction to refine, one pass per
@@ -920,10 +941,16 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     rs_val <- as.numeric(out$rs$cpu()$squeeze())
   }
 
+  if (isTRUE(dots[[".runs_only"]])) {
+    return(list(latent = latent_runs, noise = noise_runs, rs = rs_val))
+  }
+
   # Latent SD of each prediction: the baseline SD for one run, and from the
   # draws themselves for several (they already carry the baseline noise).
-  latent_sd <- effective_baseline$se
-  if (multi_obs) latent_sd <- latent_sd[obs_to_sp, , drop = FALSE]
+  latent_sd <- row_bse
+  if (length(object$networks) && n_imp == 1L) {
+    latent_sd <- sqrt(latent_sd^2 + runs$var)     # and that of the average of the networks
+  }
   if (n_imp > 1L) {
     latent_sd <- .draw_latent_se(latent_runs, noise_runs, latent_sd,
                                  if (use_calibrated) r_bm_vec else 1 - rs_val)
@@ -1034,19 +1061,29 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       # Species-summary SE omits within-species variation and uncertainty in
       # estimated species means. It is not an observation-level predictive SD,
       # even for species with no observed values. More diagnostic draws do not
-      # supply the missing variance components (#315).
-      for (tm in trait_map) {
-        if (!tm$type %in% c("binary", "categorical")) {
-          se_mat[, tm$name] <- NA_real_
-        }
+      # supply the missing variance components (#315). Only the joint model for
+      # all traits has them, for the traits in `has_row_se`.
+      no_se <- Filter(function(tm) !tm$type %in% c("binary", "categorical") &&
+                        !all(has_row_se[if (tm$type == "zi_count") tm$latent_cols[2L] else
+                          tm$latent_cols]), trait_map)
+      for (tm in no_se) {
+        se_mat[, tm$name] <- NA_real_
+        se_latent_mat[, tm$latent_cols] <- NA_real_
       }
-      se_latent_mat[,] <- NA_real_
-      se_note <- paste0(
-        "Observation-level SEs are unavailable for repeated species rows; numeric SEs ",
-        "and baseline coverage_95 are NA. Binary/categorical uncertainty ",
-        "scores remain available. Conformal bounds are prediction diagnostics, ",
-        "not downstream coefficient confidence intervals."
-      )
+      if (length(no_se)) {
+        se_note <- paste0(
+          "Observation-level SEs are unavailable for repeated species rows",
+          if (any(has_row_se)) paste0(" (", paste(vapply(no_se, `[[`, "", "name"),
+                                                  collapse = ", "), ")"),
+          "; numeric SEs ",
+          "and baseline coverage_95 are NA. Binary/categorical uncertainty ",
+          "scores remain available. Conformal bounds are prediction diagnostics, ",
+          "not downstream coefficient confidence intervals.",
+          if (!any(has_row_se)) paste0(
+            " The joint model for all traits gives numeric traits an SE for each ",
+            "row: use gnn = FALSE after options(pigauto.mar_shift = TRUE); see ?impute.")
+        )
+      }
     }
   }
 
@@ -1115,7 +1152,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       # interval_method = "se" uses the baseline SE of each cell instead. It
       # reads the baseline SE itself: se_latent also holds between-draw spread.
       q_vec <- if (use_se) {
-        1.96 * effective_baseline$se[, score_col]
+        1.96 * row_bse[, score_col]
       } else if (!is.null(cell_scores) && !is.na(cell_scores$scores[1L, nm])) {
         cell_scores$scores[, nm]
       } else {
@@ -1247,11 +1284,15 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
 .se_interval_traits <- function(object, trait_map) {
   if (!identical(object$interval_method, "se")) return(character())
+  # With several rows per species: only where every fit has the SD of a row.
+  row_ok <- function(b, j) is.null(b) || (is.matrix(b$row_se) && !anyNA(b$row_se[, j]))
   keep <- vapply(trait_map, function(tm) {
     j <- tm$latent_cols[1L]
     identical(tm$type, "continuous") &&
       isTRUE(all.equal(unname(object$r_cal_bm[j]), 1)) &&
-      isTRUE(all.equal(unname(object$r_cal_mean[j]), 0))
+      isTRUE(all.equal(unname(object$r_cal_mean[j]), 0)) &&
+      (!isTRUE(object$multi_obs) ||
+         (row_ok(object$baseline, j) && row_ok(object$baseline_full, j)))
   }, logical(1L))
   vapply(trait_map[keep], "[[", character(1L), "name")
 }
@@ -1792,6 +1833,7 @@ latent_names_from_map <- function(trait_map) {
 print.pigauto_fit <- function(x, ...) {
   cat("pigauto_fit\n")
   if (isFALSE(x$model_config$gnn)) cat("  GNN     : off (baseline only)\n")
+  if (length(x$networks)) cat("  GNN     : average of", length(x$networks), "networks\n")
   cat("  Species :", length(x$species_names), "\n")
   cat("  Traits  :", length(x$trait_names),
       "--", paste(x$trait_names, collapse = ", "), "\n")
