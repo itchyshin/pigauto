@@ -1237,3 +1237,10 @@ test_that("[CV] cv_folds requires gate_cv_folds >= 2", {
   )
 })
 skip_if_no_libtorch()
+
+test_that("the average of a class trait has the class frequencies of the data", {
+  cls <- rep(1:3, c(70, 20, 10)); X <- outer(cls, 1:3, `==`) + 0
+  mb <- apply(X, 2L, mean_baseline_scalar, train_mask = rep(TRUE, 100), trait_type = "categorical")
+  expect_equal(drop(softmax_rows(t(mb))), c(0.7, 0.2, 0.1))
+  expect_equal(plogis(mean_baseline_scalar(X[, 1], rep(TRUE, 100), "binary")), 0.7)
+})

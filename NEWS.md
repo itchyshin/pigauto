@@ -111,7 +111,7 @@
   and printed draws are not recommended for pooling.
 
   The joint model takes longer than the older one. On one core, 20 numeric traits and 1,000 species
-  took about 1 minute, and 20 traits of all types about 5 minutes. A message gives an estimate
+  took up to 1 minute, and 20 traits of all types about 2 minutes. A message gives an estimate
   before a fit of more than 5 minutes.
   Before the joint fit, the relations between traits are pulled towards what most pairs of traits
   show, so that chance relations do no harm. The fit looks for groups of related traits, and
@@ -119,6 +119,9 @@
   groups of traits, 100 species, a weak tree signal and gaps that depend on another trait, numeric
   values were filled 0.06 SD too low on average with 7 mixed traits (0.13.0: 0.17 SD) and
   0.01 SD too low with 14 numeric traits (0.13.0: 0.05 SD).
+
+- With `safety_floor = TRUE`, the average that a class trait can be pulled towards now has the
+  class frequencies of the data. Before, common classes came out too likely.
 
 - With several rows per species and `gnn = FALSE`, the joint model for all traits (see above) now
   gives numeric traits a standard error for each row, so `coverage_95` and
@@ -154,6 +157,9 @@
   traits were filled 0.4 to 1.1 percentage points less accurately, and the error of numeric traits rose by up
   to 0.2%. Results with the default `safety_floor = FALSE` do not change.
   `options(pigauto.safety_floor_rule = "old")` brings the old rule back.
+
+  With several rows per species, a two-class, ordered or categorical trait whose class never differs
+  between the rows of a species is fitted as one value per species.
 
 - `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
   reference tree do not share the same species. Before, it stopped with an unclear error such

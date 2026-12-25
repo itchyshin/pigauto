@@ -115,6 +115,8 @@ NULL
 # trait: optional, the trait each column belongs to (several class columns, or
 #   the zero/not-zero column and the size, are one trait). Used by the penalty
 #   for many traits and to put traits into groups for the prior.
+# sites: optional start of the sites, a list with one entry (tau, nu) per
+#   threshold column, as `sites` of an earlier fit of that column.
 # Returns NULL when it cannot fit. mu and var: conditional mean and variance
 # of the latent value (hidden cells; measured threshold cells too). prob:
 # for each threshold trait the class probabilities of every species.
@@ -124,7 +126,7 @@ NULL
                             par_var = TRUE, cuts = NULL, max_outer = 50L,
                             tol = 1e-5, obs_noise = NULL, counts = NULL,
                             within = NULL, design = NULL, obs_cov = NULL,
-                            trait = NULL) {
+                            trait = NULL, sites = NULL) {
   n <- nrow(L); K <- ncol(L)
   if (K < 1L || any(colSums(!is.na(L)) < 3L)) return(NULL)
   thr <- if (is.null(cuts)) rep(FALSE, K) else !vapply(cuts, is.null, TRUE)
@@ -214,14 +216,26 @@ NULL
     Y[cells] <<- M[, 1L] / P[, 1L]; noise[cells] <<- 1 / P[, 1L]
     last <<- NULL
   }
-  set_sites <- function(m_cav, v_cav, damp = 1) {
+  new_sites <- function(m_cav, v_cav) {
     vr <- v_cav + u_vw
     tm <- .tn_moments(m_cav, sqrt(vr), u_lo, u_hi)
-    t_new <- pmax(1 / tm$var - 1 / vr, 1e-8)
-    n_new <- tm$mean / tm$var - m_cav / vr
-    tau <<- (1 - damp) * tau + damp * t_new
-    nu_s <<- (1 - damp) * nu_s + damp * n_new
+    list(tau = pmax(1 / tm$var - 1 / vr, 1e-8), nu = tm$mean / tm$var - m_cav / vr)
+  }
+  set_sites <- function(m_cav, v_cav, damp = 1) {
+    new <- new_sites(m_cav, v_cav)
+    tau <<- (1 - damp) * tau + damp * new$tau
+    nu_s <<- (1 - damp) * nu_s + damp * new$nu
     push_sites()
+  }
+  # What the rest of the model says about each row: conditional mean and
+  # variance of a tree pass with the row's own site taken out.
+  cavity <- function(r) {
+    v <- r$var[u_cell]; m <- r$mu[u_cell]
+    pr <- u_prec()
+    t_cav <- 1 / v - pr
+    okc <- is.finite(t_cav) & t_cav > 1e-8
+    v_cav <- ifelse(okc, 1 / t_cav, 1)
+    list(m = ifelse(okc, v_cav * (m / v - pr * nu_s / tau), 0), v = v_cav)
   }
   n_cell <- sum(!hidden)
   lam <- rep_len(pmin(pmax(ifelse(is.finite(lambda), lambda, 0.5), 0.05), 0.95), K)
@@ -320,15 +334,15 @@ NULL
   way <- rep(1, sum(up))
   off <- rep(0, sum(up))      # centre of each pair, from the pair estimates (way is then 1 and m 0)
   # Minus log prior: value, and derivatives with respect to the two covariances.
-  prior <- function(Sp, Sr) {
+  prior <- function(Sp, Sr, pairs = TRUE) {
     if (K < 2L) return(list(v = 0, gp = matrix(0, K, K), gr = matrix(0, K, K)))
     zp <- zmat(Sp); zr <- zmat(Sr); zt <- zmat(Sp + Sr)
     a <- psi((way * zt$z - off)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L], hyper$t[["df"]])
     b <- psi((zp$z - zr$z)[inp], hyper$d[["tau"]], sd0[2L], hyper$d[["df"]])
-    dzt <- dzd <- numeric(length(inp)); dzt[inp] <- way[inp] * a$d; dzd[inp] <- b$d
+    dzt <- dzd <- numeric(length(inp)); if (pairs) { dzt[inp] <- way[inp] * a$d; dzd[inp] <- b$d }
     lt <- df_total(Sp + Sr, zt)
     gt <- zgrad(zt, dzt) + lt$g; lp <- off_edge(Sp, zp); lr <- off_edge(Sr, zr)
-    list(v = a$v + b$v + lp$v + lr$v + lt$v,
+    list(v = (if (pairs) a$v + b$v else 0) + lp$v + lr$v + lt$v,
          gp = gt + zgrad(zp, dzd) + lp$g, gr = gt + zgrad(zr, -dzd) + lr$g)
   }
   Xd <- NULL
@@ -377,34 +391,86 @@ NULL
     r <- tryCatch(score_pass(A, Sr), error = function(e) NULL)
     out <- list(par = par, mu = r$mu, var = r$var, f = Inf, g = rep(0, p_all))
     if (!is.null(r) && is.finite(r$nll)) {
-      pq <- tryCatch(prior(Sp, Sr), error = function(e) NULL)
-      if (is.null(pq)) { last <<- out; return(out) }
-      gA <- (r$grad_A + 2 * pq$gp %*% A) * low
-      gC <- (2 * (r$grad_E + pq$gr) %*% C) * low
-      # Shares of the tree part away from 0 and 1: -1/2 log(share (1 - share))
-      # for every trait. It does not act on the total variance. One trait
-      # alone has no correlations to protect and is plain REML. (On a star
-      # tree the shares are not in the data: this alone then sets them.)
-      dp <- diag(Sp); dr <- diag(Sr); wb <- if (K > 1L || star) 0.5 else 0
-      bar_p <- diag(wb * (2 / (dp + dr) - 1 / dp), K); bar_r <- diag(wb * (2 / (dp + dr) - 1 / dr), K)
-      gA <- gA + (2 * bar_p %*% A) * low; gC <- gC + (2 * bar_r %*% C) * low
-      f <- r$nll + pq$v + wb * (2 * sum(log(dp + dr)) - sum(log(dp) + log(dr)))
-      if (any(unit)) {
-        # chain rule through the row lengths, and a ridge that pins the
-        # (otherwise free) raw length at 1
-        along <- rowSums(gA * A) + rowSums(gC * C)
-        u <- log(fc$len^2)
-        gA <- (gA - along * A * unit) / fc$len + (2 * u / fc$len^2) * fc$A0 * unit
-        gC <- (gC - along * C * unit) / fc$len + (2 * u / fc$len^2) * fc$C0 * unit
-        f <- f + sum(u^2) / 2
+      fg <- tryCatch(objective(fc, Sp, Sr, r$nll, r$grad_A, r$grad_E), error = function(e) NULL)
+      if (!is.null(fg) && is.finite(fg$f) && all(is.finite(fg$g))) {
+        out$f <- fg$f; out$g <- fg$g; out$grad_A <- r$grad_A; out$grad_E <- r$grad_E
       }
-      gA <- gA[low]; gC <- gC[low]
-      gA[dg] <- gA[dg] * fc$A0[low][dg]; gC[dg] <- gC[dg] * fc$C0[low][dg]
-      out$f <- f; out$g <- c(gA, gC)
-      if (!is.finite(out$f) || any(!is.finite(out$g))) { out$f <- Inf; out$g <- rep(0, p_all) }
     }
     last <<- out
     out
+  }
+  # Objective and score from the likelihood and its scores: the priors, the
+  # shares of the tree part, and the chain rule to par.
+  objective <- function(fc, Sp, Sr, nll, grad_A, grad_E, pairs = TRUE) {
+    A <- fc$A; C <- fc$C
+    pq <- prior(Sp, Sr, pairs)
+    gA <- (grad_A + 2 * pq$gp %*% A) * low
+    gC <- (2 * (grad_E + pq$gr) %*% C) * low
+    # Shares of the tree part away from 0 and 1: -1/2 log(share (1 - share))
+    # for every trait. It does not act on the total variance. One trait
+    # alone has no correlations to protect and is plain REML. (On a star
+    # tree the shares are not in the data: this alone then sets them.)
+    dp <- diag(Sp); dr <- diag(Sr); wb <- if (K > 1L || star) 0.5 else 0
+    bar_p <- diag(wb * (2 / (dp + dr) - 1 / dp), K); bar_r <- diag(wb * (2 / (dp + dr) - 1 / dr), K)
+    gA <- gA + (2 * bar_p %*% A) * low; gC <- gC + (2 * bar_r %*% C) * low
+    f <- nll + pq$v + wb * (2 * sum(log(dp + dr)) - sum(log(dp) + log(dr)))
+    if (any(unit)) {
+      # chain rule through the row lengths, and a ridge that pins the
+      # (otherwise free) raw length at 1
+      along <- rowSums(gA * A) + rowSums(gC * C)
+      u <- log(fc$len^2)
+      gA <- (gA - along * A * unit) / fc$len + (2 * u / fc$len^2) * fc$A0 * unit
+      gC <- (gC - along * C * unit) / fc$len + (2 * u / fc$len^2) * fc$C0 * unit
+      f <- f + sum(u^2) / 2
+    }
+    gA <- gA[low]; gC <- gC[low]
+    gA[dg] <- gA[dg] * fc$A0[low][dg]; gC[dg] <- gC[dg] * fc$C0[low][dg]
+    list(f = f, g = c(gA, gC))
+  }
+  # How the two covariances (lower triangles, one below the other) move with
+  # each parameter. Parameter (i, j) of a factor moves row i of it, and with a
+  # threshold trait the length of row i, so of both factors.
+  cov_at <- matrix(0L, K, K); cov_at[low] <- seq_len(np); cov_at <- cov_at + t(cov_at) - diag(diag(cov_at), K)
+  cov_ij <- which(low, arr.ind = TRUE)
+  cov_jac <- function(fc) {
+    D <- matrix(0, p_all, p_all)
+    for (part in 0:1) for (h in seq_len(np)) {
+      i <- cov_ij[h, 1L]; j <- cov_ij[h, 2L]
+      raw_ij <- if (part) fc$C0[i, j] else fc$A0[i, j]
+      by <- if (i == j) raw_ij else 1
+      a <- cc <- numeric(K)
+      if (part) cc[j] <- by / fc$len[i] else a[j] <- by / fc$len[i]
+      if (unit[i]) {
+        dl <- raw_ij * by / fc$len[i]^2
+        a <- a - fc$A[i, ] * dl; cc <- cc - fc$C[i, ] * dl
+      }
+      dS <- drop(fc$A %*% a); dS[i] <- 2 * dS[i]; D[cov_at[i, ], part * np + h] <- dS
+      dS <- drop(fc$C %*% cc); dS[i] <- 2 * dS[i]; D[np + cov_at[i, ], part * np + h] <- dS
+    }
+    D
+  }
+  # Curvature of the objective at par, with the sites held fixed, and the
+  # derivatives of the hidden cells' means (`fills`), without a tree pass for
+  # every parameter. The likelihood gives its average information (see
+  # tree_reml2_info_cpp()). All the rest (priors, second derivatives of the
+  # covariances) is by differences of the score with the two covariance scores
+  # of the likelihood held fixed, which need no tree pass.
+  average_info <- function(par, fills = FALSE, expected = FALSE, pairs = TRUE) {
+    fc <- factors(par)
+    if (expected) gP <- gE <- matrix(0, K, K) else {
+      e <- evaluate(par); gP <- e$grad_A %*% solve(fc$A) / 2; gE <- e$grad_E
+    }
+    rest <- function(q) {
+      fq <- factors(q)
+      objective(fq, tcrossprod(fq$A), tcrossprod(fq$C), 0, 2 * gP %*% fq$A, gE, pairs)$g
+    }
+    g0 <- rest(par)
+    R <- vapply(seq_len(p_all), function(j) { q <- par; q[j] <- q[j] + 1e-6; (rest(q) - g0) / 1e-6 }, numeric(p_all))
+    D <- cov_jac(fc)
+    nf <- if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off
+    r <- tree_reml2_info_cpp(Y, fc$A, tcrossprod(fc$C), noise, nf, X1, top$parent, top$child,
+                             top$edge_length, top$sqrt_depth, D, fills, expected)
+    list(H = r$H + (R + t(R)) / 2, G = r$G)
   }
   par0 <- tryCatch(if (is.null(start)) {
     c(to_par(.mvn_ensure_pd(Sigma * tcrossprod(sqrt(lam)), eps)),
@@ -416,24 +482,23 @@ NULL
   if (is.null(par0)) return(NULL)
   # Start of the sites: the truncated moments under N(0, 1).
   if (any_site) set_sites(rep(0, length(u_cell)), rep(1, length(u_cell)))
+  if (any_site && length(st <- unlist(lapply(sites, `[[`, "tau"))) == length(tau)) {
+    tau <- st; nu_s <- unlist(lapply(sites, `[[`, "nu"))
+    rescale_cuts(par0); push_sites()
+  }
   if (!is.finite(evaluate(par0)$f)) return(NULL)
   # Site updates at fixed covariances (parallel, damped).
-  ep <- function(par, sweeps = 40L) {
+  ep <- function(par, sweeps = 40L, near = tol) {
     fc <- factors(par); A <- fc$A; Sr <- tcrossprod(fc$C)
     for (i in seq_len(sweeps)) {
       # (the likelihood at par, with these sites, has just made this pass)
       r <- if (i == 1L && !is.null(last$mu) && identical(last$par, par)) last else
         tryCatch(score_pass(A, Sr), error = function(e) NULL)
       if (is.null(r)) return(FALSE)
-      v <- r$var[u_cell]; m <- r$mu[u_cell]
-      pr <- u_prec()
-      t_cav <- 1 / v - pr
-      okc <- is.finite(t_cav) & t_cav > 1e-8
-      v_cav <- ifelse(okc, 1 / t_cav, 1)
-      m_cav <- ifelse(okc, v_cav * (m / v - pr * nu_s / tau), 0)
+      cav <- cavity(r)
       old <- Y[site]
-      set_sites(m_cav, v_cav, damp = 0.6)
-      if (max(abs(Y[site] - old) / (1 + abs(old))) < tol) break
+      set_sites(cav$m, cav$v, damp = 0.6)
+      if (max(abs(Y[site] - old) / (1 + abs(old))) < near) break
     }
     TRUE
   }
@@ -446,7 +511,130 @@ NULL
                   lower = bound(-7, -50), upper = bound(4, 50),
                   control = list(iter.max = iters, eval.max = 2L * iters, rel.tol = 1e-11)),
     error = function(e) NULL)
-  # With sites: one quasi-Newton search in which the sites follow the
+  # Inverse curvature for the searches. Where the objective curves the wrong
+  # way (heavy-tailed priors do, far out) the size of the curvature counts, so that
+  # every step goes down and none is very long. `mu` shortens them further.
+  search_curv <- function(x, mu = 0) tryCatch({
+    eg <- eigen(average_info(x)$H, symmetric = TRUE)
+    ev <- abs(eg$values) + mu
+    eg$vectors %*% (t(eg$vectors) / pmax(ev, 1e-6 * max(ev)))
+  }, error = function(e) NULL)
+  # With sites, first choice: parameters and sites move together. Every tree
+  # pass gives a Newton step for the parameters (curvature from
+  # average_info()) and new values for the sites; both are taken at once and
+  # the sequence is speeded up with the last few steps (Anderson 1965). It
+  # ends where the slower search below ends: no score, sites that reproduce
+  # themselves. FALSE when it does not get there; the next search
+  # then starts from the best place it saw.
+  together_search <- function(max_it = 60L) {
+    lo <- bound(-7, -50); hi <- bound(4, 50)
+    x <- pmin(pmax(hat, lo), hi)
+    keep_sites <- list(tau, nu_s)
+    w <- 1 / sqrt(length(tau)); ip <- seq_len(p_all)
+    Z <- Fr <- Hi <- NULL; best <- Inf; back <- NULL; short <- 1; since <- 0L
+    done <- tryCatch({
+      rescale_cuts(x)
+      ok <- FALSE
+      for (it in seq_len(max_it)) {
+        e <- evaluate(x)
+        if (!is.finite(e$f)) stop("objective")
+        if (is.null(Hi) || it %in% c(10L, 25L, 40L)) {
+          Hi <- search_curv(x, if (it < 10L) 10 else 0)
+          Z <- Fr <- back <- NULL; best <- Inf; short <- 1
+        }
+        held <- (x <= lo + 1e-12 & e$g > 0) | (x >= hi - 1e-12 & e$g < 0)
+        g <- e$g; g[held] <- 0
+        dir <- -drop(Hi %*% g); dir[held] <- 0
+        dir <- dir * min(1, 0.3 / max(abs(dir), 1e-12))
+        cav <- cavity(e); new <- new_sites(cav$m, cav$v)
+        fr <- c(dir, w * (new$tau - tau), w * (new$nu - nu_s))
+        if (!all(is.finite(fr))) stop("step")
+        left <- max(abs(dir), abs(fr[-ip]) / w)
+        z <- c(x, w * tau, w * nu_s)
+        size <- sqrt(sum(fr^2))
+        since <- since + 1L
+        if ((size > 3 * best || since > 12L) && !is.null(back)) {
+          since <- 0L
+          # It went astray: back to the best place so far, forget the steps
+          # in between, and go on with shorter ones.
+          x <- back$x; tau <<- back$tau; nu_s <<- back$nu
+          rescale_cuts(x); push_sites()
+          fr <- back$fr; z <- back$z; Z <- Fr <- NULL
+          short <- short / 2; best <- Inf
+          if (short < 0.05) stop("steps")
+        } else if (size < best) {
+          since <- 0L; best <- size; back <- list(x = x, tau = tau, nu = nu_s, fr = fr, z = z)
+        }
+        Z <- cbind(Z, z); Fr <- cbind(Fr, fr)
+        if (ncol(Z) > 6L) { Z <- Z[, -1L]; Fr <- Fr[, -1L] }
+        step <- short * fr
+        if (ncol(Z) > 1L) {
+          dF <- Fr[, -1L, drop = FALSE] - Fr[, -ncol(Fr), drop = FALSE]
+          dZ <- Z[, -1L, drop = FALSE] - Z[, -ncol(Z), drop = FALSE]
+          a <- qr.coef(qr(dF), fr); a[is.na(a)] <- 0
+          step <- step - drop((dZ + short * dF) %*% a)
+        }
+        # Done: nothing moves, nor would it further along the way it came
+        # (on a flat ridge every step is small, far from the end).
+        # One or two traits: closer, their ridges are the flattest.
+        near <- if (K > 2L) 10 * tol else 0.1 * tol
+        if (left < near && max(abs(step[ip])) < 10 * max(near, tol)) { ok <- TRUE; break }
+        z <- z + step
+        x <- pmin(pmax(z[ip], lo), hi)
+        tau <<- pmax(z[p_all + seq_along(tau)] / w, 1e-8); nu_s <<- z[p_all + length(tau) + seq_along(tau)] / w
+        rescale_cuts(x); push_sites()
+      }
+      n_iter <<- n_iter + it
+      ok
+    }, error = function(e) FALSE)
+    if (done) hat <<- x else {
+      if (is.null(back)) back <- list(x = hat, tau = keep_sites[[1L]], nu = keep_sites[[2L]])
+      hat <<- back$x; tau <<- back$tau; nu_s <<- back$nu
+      rescale_cuts(hat); push_sites()
+    }
+    done
+  }
+  # With sites, second choice: a quasi-Newton search with the sites settled
+  # after every step, so that the scores are those of one smooth function of
+  # the parameters. Its curvature can be far smaller than at fixed sites (a
+  # zero-inflated count: whether it is zero, and its size when it is not), and
+  # then the other searches circle round the solution. The function itself is
+  # not at hand, so a step is judged by the slope along it.
+  settled_search <- function(max_it = 60L) {
+    # (not when cut points follow the variance: the scores leave that out)
+    if (any(u_vw > 0 & is.finite(u_lo0) & u_lo0 != 0)) return(FALSE)
+    lo <- bound(-7, -50); hi <- bound(4, 50)
+    at <- function(x) {
+      rescale_cuts(x)
+      if (!ep(x, 100L, 0.01 * tol)) return(NULL)
+      e <- evaluate(x)
+      g <- e$g; g[(x <= lo + 1e-12 & g > 0) | (x >= hi - 1e-12 & g < 0)] <- 0
+      if (is.finite(e$f)) list(x = x, g = g, tau = tau, nu = nu_s)
+    }
+    now <- at(pmin(pmax(hat, lo), hi)); Hi <- if (!is.null(now)) search_curv(now$x)
+    for (it in seq_len(max_it)) {
+      if (is.null(now) || is.null(Hi)) return(FALSE)
+      dir <- -drop(Hi %*% now$g); slope <- sum(dir * now$g)
+      if (max(abs(dir)) < tol) { hat <<- now$x; n_iter <<- n_iter + it; return(TRUE) }
+      t <- min(1, 0.5 / max(abs(dir)))
+      repeat {
+        new <- at(pmin(pmax(now$x + t * dir, lo), hi))
+        if (!is.null(new) && sum(new$g * dir) < -0.9 * slope) break     # (not far beyond the lowest point)
+        t <- t / 3
+        if (t < 1e-3) return(FALSE)
+        tau <<- now$tau; nu_s <<- now$nu
+        push_sites()
+      }
+      sv <- new$x - now$x; yv <- new$g - now$g; sy <- sum(sv * yv)
+      if (sy > 0.1 * t * -slope * t) {
+        Hy <- drop(Hi %*% yv)
+        Hi <- Hi + ((sy + sum(yv * Hy)) / sy^2) * tcrossprod(sv) - (tcrossprod(Hy, sv) + tcrossprod(sv, Hy)) / sy
+      } else Hi <- Hi + 2 * tcrossprod(sv) / (t * -slope * t)      # (hardly curved here: go further next time)
+      now <- new
+    }
+    FALSE
+  }
+  # With sites, otherwise: one quasi-Newton search in which the sites follow the
   # covariances. After every step the sites are brought up to date (a few
   # sweeps; they are close already), and the curvature learned so far is
   # kept (differences of scores are taken at the same sites). Alternating
@@ -460,7 +648,10 @@ NULL
     if (!ep(x)) return(NULL)
     e <- evaluate(x)
     if (!is.finite(e$f)) return(NULL)
-    Hi <- H_keep; fresh <- is.null(Hi)
+    # The inverse curvature starts from the average information; the updates
+    # below then learn what the moving sites add to it.
+    Hi <- H_keep %||% search_curv(x)
+    fresh <- is.null(Hi)
     if (fresh) Hi <- diag(p_all)
     done <- FALSE; it <- 0L
     while (it < max_it) {
@@ -511,20 +702,30 @@ NULL
   # Search under an estimated prior, without sites. The priors are stiff
   # (a spread of 0.05 on the z scale is a precision of 400) and a
   # quasi-Newton search learns that slowly, pair by pair. Here the
-  # curvature is put together: that of the data, by differences of the
-  # scores at the start (H_data), plus that of the priors at the current
-  # values, which needs no tree pass: each prior term is a function of one
-  # z, and the z are functions of the parameters (Jacobian by differences).
+  # curvature is put together: that of the data, as expected at the start
+  # (H_data), plus that of the priors at the current values, which needs no
+  # tree pass: each prior term is a function of one z, and the z are
+  # functions of the parameters (prior_jac()).
   prior_parts <- function(par) {
     m <- raw(par)
     c((way * zmat(m$Sp + m$Sr)$z - off)[inp] - hyper$t[["m"]], (zmat(m$Sp)$z - zmat(m$Sr)$z)[inp])
   }
+  # Derivatives of prior_parts(): one row for each of its values.
+  prior_jac <- function(par) {
+    fc <- factors(par); D <- cov_jac(fc)
+    at <- which(up, arr.ind = TRUE)[inp, , drop = FALSE]
+    dz <- function(S, D) {
+      d <- 1 / diag(S); r <- zmat(S)$r[at]
+      (sqrt(d[at[, 1L]] * d[at[, 2L]]) * D[cov_at[at], , drop = FALSE] -
+         r / 2 * (d[at[, 1L]] * D[dg[at[, 1L]], , drop = FALSE] + d[at[, 2L]] * D[dg[at[, 2L]], , drop = FALSE])) / (1 - r^2)
+    }
+    Sp <- tcrossprod(fc$A); Sr <- tcrossprod(fc$C)
+    Dp <- D[seq_len(np), , drop = FALSE]; Dr <- D[np + seq_len(np), , drop = FALSE]
+    rbind(way[inp] * dz(Sp + Sr, Dp + Dr), dz(Sp, Dp) - dz(Sr, Dr))
+  }
   prior_curv <- function(par) {
     e0 <- prior_parts(par)
-    J <- vapply(seq_len(p_all), function(j) {
-      q <- par; q[j] <- q[j] + 1e-6; (prior_parts(q) - e0) / 1e-6
-    }, numeric(length(e0)))
-    J <- matrix(J, nrow = length(e0))
+    J <- prior_jac(par)
     h <- seq_len(sum(inp))
     # weight of each term: its curvature, or for a t term that of the
     # normal that touches it and lies above it
@@ -535,23 +736,24 @@ NULL
     }
     crossprod(J * sqrt(c(wt(e0[h], hyper$t, sd0[1L]), wt(e0[-h], hyper$d, sd0[2L]))))
   }
-  H_data <- NULL; H_last <- NULL
+  H_last <- NULL
   newton_search <- function(max_it = 60L) {
     lo <- bound(-7, -50); hi <- bound(4, 50)
     x <- pmin(pmax(hat, lo), hi)
     e <- evaluate(x)
     if (!is.finite(e$f)) return(FALSE)
-    # (the curvature of the data: by differences of the scores, at the start and again later)
-    curv <- function() {
-      H <- vapply(seq_len(p_all), function(j) {
-        q <- x; q[j] <- q[j] + 1e-4; (evaluate(q)$g - e$g) / 1e-4
-      }, numeric(p_all))
-      H_data <<- (H + t(H)) / 2 - prior_curv(x)
-    }
-    if (is.null(H_data)) curv()
+    H_data <- average_info(x, expected = TRUE, pairs = FALSE)$H
     done <- FALSE
     for (it in seq_len(max_it)) {
-      if (it %in% c(8L, 20L, 40L)) curv()          # (far from the start by now: take it again)
+      # (nearer by now: take it again; if still not there, by differences of
+      # the scores, a tree pass for every parameter)
+      if (it == 5L) H_data <- average_info(x, pairs = FALSE)$H
+      if (it %in% c(18L, 30L, 45L)) {
+        H <- vapply(seq_len(p_all), function(j) {
+          q <- x; q[j] <- q[j] + 1e-4; (evaluate(q)$g - e$g) / 1e-4
+        }, numeric(p_all))
+        H_data <- (H + t(H)) / 2 - prior_curv(x)
+      }
       held <- (x <= lo + 1e-12 & e$g > 0) | (x >= hi - 1e-12 & e$g < 0)
       g <- e$g; g[held] <- 0
       B <- H_data + prior_curv(x)
@@ -577,6 +779,41 @@ NULL
     hat <<- x
     done
   }
+  # The same with sites, from far away: damped steps (Levenberg-Marquardt),
+  # each followed by one update of the sites, until a step promises less than
+  # half a unit of the objective.
+  approach <- function(max_it = 40L) {
+    lo <- bound(-7, -50); hi <- bound(4, 50)
+    x <- pmin(pmax(hat, lo), hi)
+    rescale_cuts(x)
+    if (!ep(x)) return(FALSE)
+    e <- evaluate(x); mu <- 1
+    for (it in seq_len(max_it)) {
+      if (!is.finite(e$f)) return(FALSE)
+      if (it %in% c(1L, 8L, 20L)) H_data <- average_info(x, expected = TRUE, pairs = FALSE)$H
+      held <- (x <= lo + 1e-12 & e$g > 0) | (x >= hi - 1e-12 & e$g < 0)
+      g <- e$g; g[held] <- 0
+      B <- H_data + prior_curv(x)
+      ok <- FALSE
+      for (try in 1:20) {
+        Bi <- tryCatch(chol2inv(chol(B + diag(mu, p_all))), error = function(e) NULL)
+        if (!is.null(Bi)) {
+          dir <- -drop(Bi %*% g); dir[held] <- 0
+          q <- pmin(pmax(x + dir, lo), hi); eq <- evaluate(q)
+          if (is.finite(eq$f) && eq$f <= e$f + 0.1 * sum(g * dir)) { ok <- TRUE; break }
+        }
+        mu <- 5 * mu
+      }
+      if (!ok) return(FALSE)
+      x <- q; n_iter <<- n_iter + 1L
+      rescale_cuts(x)
+      if (!ep(x, 1L)) return(FALSE)
+      e <- evaluate(x)
+      if (try == 1L) mu <- mu / 5
+      if (-sum(dir * g) < 0.5) { hat <<- x; return(TRUE) }
+    }
+    FALSE
+  }
   mis <- which(hidden); dfill <- NULL
   hat <- par0; n_iter <- 0L; conv <- iter_max < 1L; n_outer <- 0L; msg <- ""
   f_hat <- NA_real_; V_par <- NULL
@@ -591,14 +828,22 @@ NULL
   }
   joint <- !identical(getOption("pigauto.joint_search"), FALSE)   # (FALSE: the older alternating search, for study)
   fit_once <- function(hess = TRUE, search_first = TRUE) {
+    there <- FALSE         # (one or two traits: parameters and sites at the solution)
     if (!search_first) {
       conv <<- TRUE
     } else if (iter_max >= 1L && any_site && joint) {
       n_outer <<- n_outer + 1L
-      opt <- joint_search(max(iter_max, 25L * max_outer))
-      if (is.null(opt)) return(FALSE)
-      hat <<- opt$par; n_iter <<- n_iter + opt$iterations
-      conv <<- opt$converged; msg <<- "joint search"
+      near <- approach()
+      if (near && (if (K > 2L) together_search(60L) else together_search(30L) || settled_search())) {
+        conv <<- TRUE; there <- K <= 2L
+      } else {
+        H_keep <<- NULL
+        opt <- joint_search(max(iter_max, 25L * max_outer))
+        if (is.null(opt)) return(FALSE)
+        hat <<- opt$par; n_iter <<- n_iter + opt$iterations
+        conv <<- opt$converged
+      }
+      msg <<- "joint search"
     } else if (iter_max >= 1L) {
       # (without sites: the search is started again, up to three times,
       # when it stops at its iteration limit)
@@ -646,16 +891,20 @@ NULL
         H_last <<- (H + t(H)) / 2
         inv_floor(H_last)
       }, error = function(e) NULL)
+      many <- p_all > 100L
+      if (many) info <- function() tryCatch(inv_floor(average_info(hat)$H), error = function(e) NULL)
       V_par <<- info()
       far <- 0
       # With sites the steps and the site updates take turns until neither
       # moves, so that the answer does not depend on the path of the search.
-      for (turn in seq_len(if (any_site) 12L else 1L)) {
+      # Not for one or two traits whose search got there: on a flat ridge the
+      # turns can lead away from the solution again, each further than the last.
+      for (turn in seq_len(if (there) 0L else if (any_site) 12L else 1L)) {
         went <- 0
         if (!is.null(V_par)) for (step in seq_len(8L)) {
           g <- evaluate(hat)$g
           dir <- drop(V_par %*% g)
-          if (sum(g * dir) < (if (any_site) 1e-10 else 1e-6)) break
+          if (sum(g * dir) < (if (any_site) tol^2 else 1e-6)) break
           moved <- FALSE
           for (half in 0:6) {
             q <- pmin(pmax(hat - dir / 2^half, bound(-7, -50)), bound(4, 50))
@@ -673,6 +922,22 @@ NULL
         if (!ep(hat, 200L)) return(FALSE)
         f_hat <<- evaluate(hat)$f
       }
+      # With many parameters one tree pass for each is the slowest part of the
+      # fit. The steps above then use the average information, and the matrix
+      # reported is that one, corrected by differences of the scores along the
+      # directions the data say least about (more of them with few species).
+      if (many) V_par <<- tryCatch({
+        ai <- average_info(hat, isTRUE(par_var))
+        H <- ai$H; m <- min(max(50L, ceiling(3e4 / n)), p_all)
+        Q <- eigen(H, symmetric = TRUE)$vectors[, p_all + 1L - seq_len(m), drop = FALSE]
+        g0 <- evaluate(hat)$g
+        B <- vapply(seq_len(m), function(j) (evaluate(hat + 1e-4 * Q[, j])$g - g0) / 1e-4, g0) - H %*% Q
+        BQ <- crossprod(Q, B); BQ <- (BQ + t(BQ)) / 2
+        H <- H + tcrossprod(B, Q) + tcrossprod(Q, B) - Q %*% BQ %*% t(Q)
+        if (isTRUE(par_var)) dfill <<- list(par = hat, G = ai$G)
+        H_last <<- H
+        inv_floor(H)
+      }, error = function(e) NULL)
     }
     TRUE
   }
@@ -701,9 +966,26 @@ NULL
       pr <- which(in_prior, arr.ind = TRUE)
       zt <- zd <- vt <- vd <- rep(NA_real_, sum(up)); pos <- matrix(0L, K, K); pos[up] <- seq_len(sum(up))
       Rp <- Rr <- Rt <- diag(K); vp <- vr <- matrix(NA_real_, K, K)
+      # Every trait alone first: its variance, tree signal and sites are
+      # where the search of each of its pairs starts, without correlation.
+      alone <- lapply(seq_len(K), function(a) {
+        f <- .joint_pmm_tree(L[, a, drop = FALSE], tree, shrink = FALSE, par_var = FALSE, tol = 1e-3,
+                             iter_max = iter_max, eps = eps,
+                             obs_noise = if (!is.null(obs_noise)) obs_noise[, a, drop = FALSE],
+                             design = design, cuts = if (!is.null(cuts)) cuts[a],
+                             counts = if (!is.null(counts)) counts[a],
+                             within = if (!is.null(within)) within[a])
+        if (is.null(f)) return(NULL)
+        list(total = f$Sigma_phy[1L] + f$Sigma_res[1L],
+             lambda = min(max(f$lambda[[1L]], 0.05), 0.95), sites = f$sites)
+      })
       for (i in seq_len(nrow(pr))) {
         ab <- pr[i, ]
+        one <- alone[ab]; known <- !vapply(one, is.null, TRUE)
         f <- .joint_pmm_tree(L[, ab, drop = FALSE], tree, shrink = FALSE, par_var = FALSE,
+                             Sigma = if (all(known)) diag(vapply(one, `[[`, 0, "total")),
+                             lambda = if (all(known)) vapply(one, `[[`, 0, "lambda") else 0.5,
+                             sites = if (all(known)) lapply(one[thr[ab]], `[[`, "sites"),
                              iter_max = iter_max, eps = eps,
                              obs_noise = if (!is.null(obs_noise)) obs_noise[, ab, drop = FALSE],
                              obs_cov = if (!is.null(obs_cov)) obs_cov[, c(ab[1L] + K * (ab - 1L), ab[2L] + K * (ab - 1L))[c(1L, 3L, 2L, 4L)], drop = FALSE],
@@ -771,7 +1053,18 @@ NULL
       dp <- sqrt(pmax(rowMeans(vp, na.rm = TRUE), 1e-4)); dr <- sqrt(pmax(rowMeans(vr, na.rm = TRUE), 1e-4))
       centre <- diag(K); centre[up] <- tanh(pp$centre)
       centre[low] <- t(centre)[low]
-      mix <- function(R, d) .mvn_ensure_pd(((1 - pull) * R + pull * centre) * tcrossprod(d), eps = 1e-6)
+      # Only one of the C classes of an unordered trait can hold, so its
+      # columns start with a correlation near the lowest possible, -1 / (C - 1).
+      apart <- matrix(NA_real_, K, K)
+      if (!is.null(prior_group)) for (g in unique(prior_group[!is.na(prior_group)])) {
+        at <- which(prior_group == g); apart[at, at] <- -0.9 / max(length(at) - 1, 1)
+      }
+      diag(apart) <- NA
+      mix <- function(R, d) {
+        R <- (1 - pull) * R + pull * centre
+        R[!is.na(apart)] <- apart[!is.na(apart)]
+        stats::cov2cor(.mvn_ensure_pd(R, eps = 0.05)) * tcrossprod(d)
+      }
       if (isTRUE(getOption("pigauto.trace"))) message("  pair stage done, pull ", round(pull, 3))
       list(hyper = hy, off = pp$centre, weight = pp$weight[inp, , drop = FALSE], pull = pull, floor = fl,
            stat = list(zd = zd[inp], vd = vd[inp]),
@@ -916,10 +1209,7 @@ NULL
       !identical(getOption("pigauto.hyper_mix"), FALSE)) mix <- tryCatch({
     st <- ps$stat; nd <- 16L
     e0 <- prior_parts(hat)
-    J <- vapply(seq_len(p_all), function(j) {
-      q <- hat; q[j] <- q[j] + 1e-6; (prior_parts(q) - e0) / 1e-6
-    }, numeric(length(e0)))
-    J <- matrix(J, nrow = length(e0)); h <- seq_len(sum(inp))
+    J <- prior_jac(hat); h <- seq_len(sum(inp))
     zt_hat <- e0[h]; zd_hat <- e0[-h]
     wt <- function(e, tau, df) if (is.infinite(df)) rep_len(1 / tau^2, length(e)) else (df + 1) / (df * tau^2 + e^2)
     H0 <- H_last - crossprod(J * sqrt(c(wt(e0[h], hyper$t[["tau"]], hyper$t[["df"]]),
@@ -1083,6 +1373,7 @@ NULL
                     difference = hyper$d[c("m", "tau")],
                     df = c(total = hyper$t[["df"]], difference = hyper$d[["df"]])),
        par_var_used = !is.null(extra), cuts = cuts,
+       sites = if (any_site) list(tau = tau, nu = nu_s),
        engine = list(top = top, Y = Y, Xd = Xd, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
                      scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass, nll = if (!any_site) nll_at,
                      # log of the reference prior of the two covariance matrices,

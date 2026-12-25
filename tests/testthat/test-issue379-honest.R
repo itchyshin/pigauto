@@ -426,8 +426,8 @@ test_that("posterior_control is named when the chosen draws do not use it", {
 
 test_that("a very slow fit is announced, and only that", {
   expect_silent(.say_slow(1000, 20, TRUE, 2L))
-  expect_message(.say_slow(3000, 28, FALSE, 2L), "28 columns.*3,000 species.*roughly (9|10) minutes")
-  expect_message(.say_slow(3000, 28, FALSE, 2L), class = "pigauto_model_note")
+  expect_message(.say_slow(10000, 28, FALSE, 2L), "28 columns.*10,000 species.*roughly (12|13) minutes")
+  expect_message(.say_slow(10000, 28, FALSE, 2L), class = "pigauto_model_note")
 })
 
 test_that("a trait that is constant within species does not stop the fit", {
