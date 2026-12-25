@@ -83,3 +83,25 @@ test_that("the two small regressions are at the top of their penalised likelihoo
   expect_equal(unname(.gamma_slope(x, r)), stats::optim(c(0, 0), f, method = "BFGS",
                                                 control = list(reltol = 1e-14))$par, tolerance = 1e-4)
 })
+
+test_that("with several rows per species the widening reaches the SE of each row", {
+  skip_on_cran()
+  set.seed(12); n <- 80L
+  tree <- ape::rcoal(n); C <- t(chol(ape::vcv(tree, corr = TRUE)))
+  x <- drop(C %*% rnorm(n)); y <- 0.6 * x + drop(C %*% rnorm(n)) * exp(0.6 * x) + rnorm(n, 0, 0.2)
+  sp <- rep(seq_len(n), rep_len(1:4, n)); N <- length(sp)
+  d <- data.frame(species = tree$tip.label[sp], x = x[sp] + rnorm(N, 0, 0.2), y = y[sp] + rnorm(N, 0, 0.2))
+  d$y[sp %in% order(-x)[1:25]] <- NA
+  withr::local_options(pigauto.mar_shift = TRUE, pigauto.joint_model = NULL)
+  r <- suppressWarnings(impute(d, tree, species_col = "species", log_transform = FALSE,
+                               missing_frac = 0, seed = 1, verbose = FALSE))
+  b <- r$fit$baseline
+  expect_true(all(b$row_se[, "y"] >= b$row_se_model[, "y"] - 1e-12))
+  k <- r$data$obs_to_species
+  # by as much as the SE of the species value
+  expect_equal(b$row_se^2 - b$row_se_model^2, (b$se^2 - b$se_model^2)[k, ], tolerance = 1e-8,
+               ignore_attr = TRUE)
+  expect_gt(max(b$row_se[, "y"] / b$row_se_model[, "y"]), 1.01)
+  # and draws around the fills do not use it
+  expect_equal(predict(r$fit, n_imputations = 1L)$se, r$prediction$se)
+})

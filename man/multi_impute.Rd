@@ -653,6 +653,9 @@ joint model cannot be fitted. If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
 warns. \code{draws_method = "posterior"} always runs the chain, and
 \code{options(pigauto.joint_model = "shared")} brings back the older model.
+The draws keep the spread of the model itself: the widening of the standard
+errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
+trait towards zero.
 
 These datasets can also be fitted with \code{\link[=with_imputations]{with_imputations()}} and pooled with
 \code{\link[=pool_mi]{pool_mi()}}, under the same conditions as posterior draws, but the two routes
@@ -674,10 +677,6 @@ diagnostics), \code{pair_counts}, \code{wall_s} and \code{params}: single estima
 \code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
 not draws. As above, the residual covariance of a pair of traits with 0 in
 \code{pair_counts} comes from the prior.
-
-The draws keep the spread of the model itself: the widening of the standard
-errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
-trait towards zero.
 }
 
 \section{Optional safety floor}{
