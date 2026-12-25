@@ -1090,6 +1090,9 @@ test_that("[#157] full-val BM floor corrects a half-B fallback corner (continuou
 })
 
 test_that("[#157] within-margin corner survives the BM floor (no over-correction)", {
+  # A corner taken from half of the cells belongs to the rule of 0.13.0. The
+  # present rule keeps the baseline here, which has the smaller error.
+  withr::local_options(pigauto.safety_floor_rule = "old")
   # Same fallback construction, but the returned MEAN corner is only
   # ~0.2% worse than pure BM on the full val set -- inside the
   # cal_min_rel_gain / 2 (1%) margin.  The floor must NOT fire; this
@@ -1127,6 +1130,87 @@ test_that("[#157] within-margin corner survives the BM floor (no over-correction
     latent_names = "x1", verbose = FALSE, seed = seed)
   expect_equal(as.numeric(res$r_cal_mean), 1)
   expect_equal(as.numeric(res$r_cal_bm), 0)
+})
+
+# ---- Weight of the average: average_weight() ----
+
+floor_weights <- function(type, mu, truth, mean_col, delta = mu, ...) {
+  mu <- as.matrix(mu)
+  tm <- list(list(name = "v", type = type, latent_cols = seq_len(ncol(mu)),
+                  mean = 0, sd = 1))
+  res <- suppressWarnings(pigauto:::calibrate_gates(
+    trait_map = tm, mu_cal = mu, delta_cal = as.matrix(delta),
+    X_truth_r = as.matrix(truth), val_mask_mat = mu == mu,
+    gate_grid = seq(0, 0.8, 0.1), gate_cap = 0.8, safety_floor = TRUE,
+    mean_baseline_per_col = mean_col, gate_method = "cv_folds", seed = 1L, ...))
+  c(res$r_cal_bm[1], res$r_cal_gnn[1], res$r_cal_mean[1])
+}
+
+test_that("a tie in right and wrong classes does not choose the average", {
+  # Three of twelve cells are class 1. The model fills class 0 everywhere, as
+  # the average does, but gives the three cells a higher probability.
+  truth <- rep(c(1, 0, 0, 0), 3)
+  mu <- ifelse(truth == 1, -0.2, -3)
+  expect_equal(floor_weights("binary", mu, truth, qlogis(0.25))[3], 0)
+
+  # The same for a categorical trait whose first class is the most common.
+  y <- rep(c(1, 1, 1, 2, 3), 3)
+  Y <- diag(3)[y, ]
+  L <- cbind(2, ifelse(y == 2, 1.8, -2), ifelse(y == 3, 1.8, -2))
+  expect_equal(floor_weights("categorical", L, Y, qlogis(c(0.6, 0.2, 0.2)))[3], 0)
+
+  withr::local_options(pigauto.safety_floor_rule = "old")
+  expect_equal(floor_weights("binary", mu, truth, qlogis(0.25))[3], 1)
+})
+
+test_that("a fill much worse than the average moves to the average", {
+  truth <- rep(c(1, 0, 0, 0), 10)
+  expect_gt(floor_weights("binary", ifelse(truth == 1, -4, 4), truth, qlogis(0.25))[3], 0.8)
+  Y <- diag(3)[rep(c(1, 1, 1, 2, 3), 8), ]
+  expect_gt(floor_weights("categorical", 6 * Y[, 3:1], Y, qlogis(c(0.6, 0.2, 0.2)))[3], 0.6)
+  z <- rep(c(-1, 1), 20)
+  for (type in c("continuous", "count", "ordinal", "proportion")) {
+    expect_gt(floor_weights(type, -3 * z, z, 0)[3], 0.9)
+  }
+  zi <- cbind(rep(c(0, 1), 20), rep(c(NA, 2), 20))
+  expect_gt(floor_weights("zi_count", cbind(ifelse(zi[, 1] == 1, -4, 4), 5), zi, c(0, 2))[3], 0.6)
+})
+
+test_that("few validation cells keep the fill closer to the model", {
+  z <- c(-1, 1, -1, 1)
+  mu <- -0.1 * z
+  few  <- floor_weights("continuous", mu, z, 0)[3]
+  many <- floor_weights("continuous", rep(mu, 20), rep(z, 20), 0)[3]
+  expect_gt(few, 0)
+  expect_lt(few, many)
+  # An average that is no better than the model gets no weight.
+  expect_equal(pigauto:::average_weight("count", c(1, 0), function(w) c(1, 1)), 0)
+  expect_equal(pigauto:::average_weight("count", c(1, 0), function(w) rep(NA_real_, 2)), 0)
+})
+
+test_that("classes need an advantage of the average beyond its standard error", {
+  # The average is better by 0.1 per cell on average; the cells differ by +-0.5.
+  loss <- function(w) 1 - w[3] * (0.1 + rep(c(-0.5, 0.5), 5))
+  expect_gt(pigauto:::average_weight("continuous", c(1, 0), loss), 0)
+  expect_equal(pigauto:::average_weight("binary", c(1, 0), loss), 0)
+  expect_equal(pigauto:::average_weight("categorical", c(1, 0), loss), 0)
+  # The same difference is clear with 1,000 cells. One cell is never enough.
+  many <- function(w) rep(loss(w), 100)
+  expect_gt(pigauto:::average_weight("binary", c(1, 0), many), 0)
+  expect_equal(pigauto:::average_weight("binary", c(1, 0), function(w) 1 - w[3]), 0)
+})
+
+test_that("the baseline and network weights are those without the floor", {
+  z <- rep(c(-1, 1, -2, 2), 10)
+  mu <- 0.2 * z + 1
+  delta <- z + rep(c(0.1, -0.1), 20)
+  w <- floor_weights("continuous", mu, z, 0, delta = delta)
+  tm <- list(list(name = "v", type = "continuous", latent_cols = 1L))
+  off <- pigauto:::calibrate_gates(
+    tm, matrix(mu), matrix(delta), matrix(z), matrix(TRUE, 40, 1),
+    gate_grid = seq(0, 0.8, 0.1), gate_cap = 0.8, gate_method = "cv_folds", seed = 1L)
+  expect_gt(off$r_cal_gnn, 0)
+  expect_equal(w, c(off$r_cal_bm, off$r_cal_gnn, 0))
 })
 
 test_that("[CV] cv_folds requires gate_cv_folds >= 2", {

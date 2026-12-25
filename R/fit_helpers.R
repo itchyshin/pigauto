@@ -64,6 +64,10 @@ make_covs_tensor <- function(t_MU, mask_ind, t_covariates) {
 #                              z-score for zi_count, K log-probs for
 #                              categorical, etc.) -- callers must NOT
 #                              substitute one column's mean for another.
+# @param cells                 logical; TRUE returns one loss per row instead
+#                              of the mean, and scores probabilities: Brier
+#                              score for binary and categorical, squared error
+#                              of log1p(expected count) for zi_count.
 # @return numeric scalar (Inf for zero-row, multi_proportion under
 #         safety_floor, or unsupported types).
 compute_corner_loss <- function(
@@ -75,7 +79,8 @@ compute_corner_loss <- function(
   X_truth_r,
   safety_floor,
   mean_baseline_per_col = NULL,
-  fixed_cal = NULL
+  fixed_cal = NULL,
+  cells = FALSE
 ) {
   if (length(rows) == 0L) {
     return(Inf)
@@ -118,7 +123,8 @@ compute_corner_loss <- function(
     mean_j <- if (safety_floor) mean_baseline_per_col[lc[1]] else NA_real_
     pred_j <- fixed_mat[rows, lc[1]] +
       blend1(mu_cal[rows, lc[1]], delta_cal[rows, lc[1]], mean_j)
-    mean((pred_j - X_truth_r[rows, lc[1]])^2)
+    loss <- (pred_j - X_truth_r[rows, lc[1]])^2
+    if (cells) loss else mean(loss)
   } else if (tm$type == "multi_proportion") {
     # multi_proportion NOT supported in safety_floor (requires per-component
     # mean vector; out of scope for this spec).
@@ -135,8 +141,9 @@ compute_corner_loss <- function(
     mean_j <- if (safety_floor) mean_baseline_per_col[lc[1]] else NA_real_
     pred_j <- fixed_mat[rows, lc[1]] +
       blend1(mu_cal[rows, lc[1]], delta_cal[rows, lc[1]], mean_j)
-    pred_class <- as.numeric(pred_j > 0)
     truth_j <- X_truth_r[rows, lc[1]]
+    if (cells) return((expit(pred_j) - truth_j)^2)
+    pred_class <- as.numeric(pred_j > 0)
     mean(pred_class != truth_j)
   } else if (tm$type == "categorical") {
     logits <- matrix(0, nrow = length(rows), ncol = length(lc))
@@ -149,8 +156,9 @@ compute_corner_loss <- function(
           mean_scalar = mean_k
         )
     }
-    pred_class <- max.col(logits, ties.method = "first")
     truth_mat <- X_truth_r[rows, lc, drop = FALSE]
+    if (cells) return(rowSums((softmax_rows(logits) - truth_mat)^2))
+    pred_class <- max.col(logits, ties.method = "first")
     truth_class <- max.col(truth_mat, ties.method = "first")
     mean(pred_class != truth_class)
   } else if (tm$type == "zi_count") {
@@ -175,10 +183,51 @@ compute_corner_loss <- function(
     truth_ev <- rep(0, length(rows))
     nz <- which(truth_gate > 0.5 & is.finite(truth_mag))
     truth_ev[nz] <- expm1(truth_mag[nz] * tm$sd + tm$mean)
+    if (cells) return((log1p(pred_ev) - log1p(truth_ev))^2)
     mean((pred_ev - truth_ev)^2)
   } else {
     Inf
   }
+}
+
+# Which rule gives the trait average its weight (safety_floor = TRUE)?
+# TRUE: average_weight() below. FALSE: the search of version 0.13.0, brought
+# back by options(pigauto.safety_floor_rule = "old").
+use_average_weight <- function() {
+  !identical(getOption("pigauto.safety_floor_rule"), "old")
+}
+
+# ---------------------------------------------------------------------------
+# average_weight()
+# ---------------------------------------------------------------------------
+#
+# Weight of the trait average in the fill of one trait (safety_floor = TRUE).
+# The model keeps the whole weight unless the average has the smaller mean
+# loss on the validation cells. For binary and categorical traits, where a
+# wrong move changes whole classes, the difference must also be larger than
+# its standard error. Otherwise the weight m minimises
+#   sum of losses + (smallest mean loss) * m^2,
+# so with few validation cells the fill stays closer to the model.
+#
+# @param type trait type.
+# @param w_model numeric, length 2: weights of baseline and GNN, sum 1.
+# @param cell_loss function of a weight vector (baseline, GNN, average) that
+#   returns one loss per validation cell.
+# @param step grid step for m.
+# @return the weight m, between 0 and 1.
+average_weight <- function(type, w_model, cell_loss, step = 0.05) {
+  m <- seq(0, 1, by = step)
+  loss <- lapply(m, function(x) cell_loss(c((1 - x) * w_model, x)))
+  n_cells <- length(loss[[1L]])
+  risk <- vapply(loss, mean, numeric(1L))
+  gain <- loss[[1L]] - loss[[length(m)]]
+  need <- if (type %in% c("binary", "categorical")) {
+    stats::sd(gain) / sqrt(n_cells)
+  } else {
+    0
+  }
+  if (!all(is.finite(risk)) || !isTRUE(mean(gain) > max(need, 0))) return(0)
+  m[which.min(n_cells * risk + min(risk) * m^2)]
 }
 
 # ---------------------------------------------------------------------------
@@ -201,6 +250,9 @@ compute_corner_loss <- function(
 # @param delta_cal        numeric matrix (n_obs × p) — GNN predictions
 # @param fixed_cal        optional numeric matrix (n_obs × p) — fixed-effect
 #                         predictions added outside the blend.
+# @param safety_floor     logical. TRUE: the baseline/GNN weights are chosen as
+#                         with FALSE, then average_weight() decides how much
+#                         weight the trait average gets.
 # @param X_truth_r        numeric matrix (n_obs × p) — original data with NAs
 # @param val_mask_mat     logical matrix (n_obs × p) — TRUE = validation cell
 # @param gate_grid        numeric vector — candidate gate values (9-pt grid)
@@ -244,6 +296,7 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     }
     gate_cv_folds <- as.integer(gate_cv_folds)
   }
+  add_average <- safety_floor && use_average_weight()
   if (safety_floor) {
     if (is.null(mean_baseline_per_col)) {
       stop(
@@ -251,10 +304,10 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       )
     }
     stopifnot(length(mean_baseline_per_col) == ncol(mu_cal))
-    simplex <- simplex_grid(step = simplex_step)
-  } else {
-    simplex <- NULL
   }
+  # Below, `safety_floor` stands for the three-way search of the old rule.
+  if (add_average) safety_floor <- FALSE
+  simplex <- if (safety_floor) simplex_grid(step = simplex_step) else NULL
   p <- ncol(mu_cal)
   calibrated_gates <- numeric(p)
   r_cal_bm_vec <- numeric(p)
@@ -614,7 +667,23 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
         # On ties, BM wins via `<=`.
         w_final <- if (lm_bm <= lm_mean) c(1, 0, 0) else c(0, 0, 1)
       }
+      # Present rule: the average enters only here. The comparisons with
+      # pure-MEAN above belong to the old rule.
+      if (add_average) {
+        m <- average_weight(tm$type, w_final[1:2], function(w) {
+          compute_corner_loss(
+            w, val_row_idx, tm, mu_cal, delta_cal, X_truth_r,
+            safety_floor = TRUE,
+            mean_baseline_per_col = mean_baseline_per_col,
+            fixed_cal = fixed_cal, cells = TRUE
+          )
+        }, step = simplex_step)
+        w_final <- c((1 - m) * w_final[1:2], m)
+      }
     }
+
+    # Compositions stay at the pure baseline with safety_floor = TRUE.
+    if (add_average && tm$type == "multi_proportion") w_final <- c(1, 0, 0)
 
     calibrated_gates[lc] <- w_final[2] # legacy scalar = r_gnn
     r_cal_bm_vec[lc] <- w_final[1]
