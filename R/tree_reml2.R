@@ -428,9 +428,9 @@ NULL
     # species than independent coefficients.
     if (any(colSums(!is.na(L)) < qr(Xd)$rank + 2L)) return(NULL)
   }
-  pass <- function(A, E, predict = FALSE, y = Y, nz = noise) {
-    if (!is.null(noise_off)) {
-      nf <- noise_off; nf[, dgK] <- nz
+  pass <- function(A, E, predict = FALSE, y = Y, nz = noise, nf = noise_off) {
+    if (!is.null(nf)) {
+      nf[, dgK] <- nz
       tree_reml2_block_cpp(y, A, E, nz, nf, if (is.null(Xd)) matrix(1, n, 1L) else Xd,
                            top$parent, top$child, top$edge_length, top$sqrt_depth, predict)
     } else if (is.null(Xd)) {
@@ -1892,7 +1892,7 @@ NULL
   R <- tanh(C); diag(R) <- 1
   w <- vapply(seq_len(K), function(k) {
     j <- which(Ok[, k] & C[, k] != 0)
-    if (!length(j)) return(1)
+    if (!length(j)) return(0)                      # nothing says which way it points
     W <- solve(R[j, j, drop = FALSE] * sqrt(tcrossprod(V[j, k])) + diag(S[j, k], length(j)), C[j, k])
     a <- sum(W * Z[j, k]); none <- sum(W * C[j, k]) / 2
     top <- max(abs(a), none)

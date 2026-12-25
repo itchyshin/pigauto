@@ -104,6 +104,9 @@ trait_signal <- function(traits, tree, trait_types = NULL, log_transform = FALSE
       result$status <- if (length(values) < 20L) "too_few_tips" else "constant"
       return(result)
     }
+    # (lambda has no unit; squares of very large or small numbers would not fit)
+    if (!binary) { values <- values / max(abs(values)); values <- values - mean(values) }
+    if (!binary && any(values != 0)) values <- values / max(abs(values))
     data <- data.frame(value = values, row.names = species[observed])
     .fit_trait_signal(data, tree, binary, result)
   }))

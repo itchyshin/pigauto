@@ -372,12 +372,12 @@ traits and compositions stay \code{NA}, and \code{se_note} names them.
 }
 }
 
-With more than one draw, each source of uncertainty is counted once. The
-draws already carry the baseline noise, weighted by the baseline's blend
-weight, so \code{se_latent} is that share plus any extra spread from the
-network. Without a GNN it is the blend weight times the baseline SD for any
-number of draws, and zero if the baseline has no weight, which does not
-indicate certainty. The SD of a few draws can differ much from it.
+With more than one draw, each source of uncertainty is counted once:
+\code{se_latent} combines the baseline SD, as for a single run, with any extra
+spread that the network gives the draws. The blend weight of the baseline
+does not lower it, because a value pulled towards an average is not better
+known. Without a GNN it is therefore the same for any number of draws,
+and the SD of the draws themselves can differ much from it.
 As for a single run, clamping and PMM do not change
 these SEs.
 

@@ -130,7 +130,7 @@ to you, check each class separately, as shown in
 
 Your table needs one species in each row, `NA` for each missing value, and the
 same species names as the tree. If the missing cells in your CSV file are blank, read it with
-`read_traits(read.csv("traits.csv", na.strings = c("", "NA")))`, because a blank in a text
+`read_traits("traits.csv", na.strings = c("", "NA"))`, because a blank in a text
 column otherwise counts as a class of its own and is not filled. `read_traits()` moves the
 species column into the row names.
 

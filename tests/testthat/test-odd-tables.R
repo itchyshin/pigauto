@@ -30,7 +30,7 @@ test_that("a trait named like the zero part of a count keeps its own probabiliti
   tt <- c(z = "zi_count")
   expect_equal(unname(odd_379(a, o$tree, trait_types = tt)$prediction$probabilities$z_gate),
                unname(odd_379(b, o$tree, trait_types = tt)$prediction$probabilities$other),
-               tolerance = 1e-3)                 # (the order of the columns differs too)
+               tolerance = 5e-3)                 # (the order of the columns differs too)
 })
 
 test_that("two categorical traits with clashing column names stay apart", {

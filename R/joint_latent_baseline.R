@@ -62,12 +62,14 @@
   row_val <- list()             # rows of the measured columns (covariate slope taken out)
   row_var <- if (multi) matrix(NA_real_, nrow(X), ncol(X))
   row_df <- numeric(0)
+  slope_map <- list()
   measured <- function(j, tm) {
     r <- .latent_rows(X[, j], sp, n, dev = cv$dev)
     v <- r$mean
     if (sum(!is.na(v)) >= 3L && isTRUE(stats::sd(v, na.rm = TRUE) > 0)) {
       add(j, v, "measured", NULL, tm, vw = r$within, nz = r$noise)
-      if (multi && r$within > 0) row_var[, j] <<- r$slope_var
+      if (multi && r$within > 0) row_var[, j] <<- ifelse(is.na(r$slope_var), NA, 0)
+      slope_map[length(col)] <<- list(r$slope_map)
       row_df[length(col)] <<- r$df
       xr <- X[, j]
       if (!is.null(r$slope)) {
@@ -186,7 +188,9 @@
   if (is.null(fit)) return(NULL)
 
   p <- ncol(X)
-  spread <- .latent_spread(fit, kind == "measured")
+  spread <- .latent_spread(fit, kind == "measured", if (!is.null(rows)) {
+    list(V = do.call(cbind, row_val[meas]), sp = sp, W = rows$W, at = meas)
+  })
   mu <- se <- se_model <- matrix(NA_real_, n, p, dimnames = list(spp, colnames(X)))
   class_shift <- NULL
   done <- logical(p)
@@ -314,6 +318,11 @@
       }
     }
   }
+  if (multi && any(lengths(slope_map[meas]) > 0L)) {
+    row_var[, col[meas]] <- row_var[, col[meas], drop = FALSE] +
+      .slope_row_var(fit, do.call(cbind, row_val[meas]), sp, slope_map[meas], cv$dev,
+                     rows$W %||% diag(within[meas], length(meas)), df2, meas, !is.null(rows))
+  }
   # A species value that the model is too sure of widens the SE of its rows too.
   row_wide <- row_var
   for (i in if (multi) meas) {
@@ -328,6 +337,63 @@
        row_se = if (multi) sqrt(pmax(row_wide, 0)),
        row_se_model = if (multi) sqrt(pmax(row_var, 0)),
        covariates = !is.null(data$covariates))
+}
+
+# Variance that the estimated within-species slopes of the covariates add to the
+# prediction of every row and measured trait (rows x length(meas)).
+# A slope is used three times: it is taken out of the measured rows, which moves
+# the species values (also those of relatives and of other traits); it is put
+# back for the row to predict; and it is taken out of the other traits of that
+# row. The prediction is linear in the slopes, with the fitted covariances fixed,
+# so one tree pass per trait and direction of its slopes gives the derivative.
+# The slopes of two traits share rows, so their errors go together: covariance
+# W[i, k] A_i' A_k, with slope_i = A_i' v_i.
+.slope_row_var <- function(fit, V, sp, maps, dev, W, df2, meas, joint) {
+  en <- fit$engine; n <- nrow(en$Y); m <- length(meas); back <- order(en$ord)
+  has <- which(lengths(maps) > 0L)
+  pat <- !is.na(V); mats <- en$mats(en$par)
+  key <- apply(pat, 1L, function(z) paste(which(z), collapse = "."))
+  B <- lapply(unique(key), function(k) {              # as for the fill of a row, see above
+    o <- which(pat[match(k, key), ]); b <- matrix(0, m, m)
+    for (h in setdiff(seq_len(m), o)) {
+      u <- o[is.finite(df2[h, o])]
+      if (length(u)) b[h, u] <- solve(W[u, u, drop = FALSE], W[u, h])
+    }
+    b
+  })
+  row_of <- match(key, unique(key))
+  zero <- ifelse(is.na(en$Y), NA, 0)
+  D <- list(); noise <- list(); own <- integer(0)
+  for (i in has) {
+    s <- svd(maps[[i]])
+    for (q in which(s$d > 1e-9 * s$d[1L])) {
+      z <- drop(dev %*% s$v[, q])
+      d <- ifelse(pat, 0, NA); d[pat[, i], i] <- -z[pat[, i]]
+      # (without correlations within a row the message is the mean of the rows)
+      msg <- if (joint) .row_message(d, sp, n, W)$mean else {
+        s1 <- rowsum(ifelse(pat, d, 0), sp) / rowsum(+pat, sp)
+        s1[match(seq_len(n), as.integer(rownames(s1))), , drop = FALSE]
+      }
+      y <- zero
+      y[, meas] <- ifelse(is.na(zero[, meas]), NA, sweep(msg, 2L, en$scale[meas], "/")[en$ord, ])
+      S <- sweep(en$pass(mats$A, mats$Sr, TRUE, y = y)$mu[back, meas, drop = FALSE], 2L, en$scale[meas], "*")
+      g <- S[sp, , drop = FALSE]
+      rest <- ifelse(pat, d, 0) - g * pat                 # (row - species) of the measured traits
+      for (k in seq_along(B)) {
+        r <- which(row_of == k)
+        if (any(B[[k]] != 0)) g[r, ] <- g[r, , drop = FALSE] + rest[r, , drop = FALSE] %*% t(B[[k]])
+      }
+      g[, i] <- g[, i] + z
+      D[[length(D) + 1L]] <- g; noise[[length(noise) + 1L]] <- s$d[q] * s$u[, q]; own <- c(own, i)
+    }
+  }
+  C <- crossprod(do.call(cbind, noise)) * W[own, own, drop = FALSE]
+  out <- matrix(0, nrow(V), m)
+  for (h in seq_len(m)) {
+    g <- vapply(D, function(x) x[, h], numeric(nrow(V)))
+    out[, h] <- rowSums((g %*% C) * g)
+  }
+  pmax(out, 0)
 }
 
 # How much wider the errors of the gaps are than the model says: one factor
@@ -351,9 +417,13 @@
 # The factor is the root of the ratio at the likeness of the gap, times the t
 # quantile over the normal one, with as many degrees of freedom as there are
 # measured cells like the gaps (effective number, plus the twenty).
+# With several correlated traits per row (`rows`), the message of a species mixes
+# its traits, so cells are hidden in the rows and the message is made again; the
+# hidden value to compare with is the mean of the rows of that trait alone.
 # No random numbers are used, and the filled values do not change. Species take
-# turns by name, so the order of the rows or of the tree does not matter.
-.latent_spread <- function(fit, measured) {
+# turns by their likeness to the species with gaps (by name when equal), so the
+# order of the rows or of the tree does not matter, and names hardly do.
+.latent_spread <- function(fit, measured, rows = NULL) {
   en <- fit$engine; hid <- en$hidden
   n <- nrow(hid); K <- ncol(hid)
   out <- matrix(1, n, K)
@@ -365,12 +435,22 @@
     like[, j] <- .ridge_logit(cbind(1, Z[, -j, drop = FALSE]), hid[, j], max(1, K / 2))
   }
   near <- rowMeans(like[, gaps, drop = FALSE])
-  turn <- order(order((rownames(en$L) %||% seq_len(n))[en$ord], method = "radix"))
+  turn <- order(order(signif(near, 8), (rownames(en$L) %||% seq_len(n))[en$ord], method = "radix"))
   donor <- which(rowSums(hid) > 0)
   donor <- vapply(seq_len(n), function(i) {
     donor[order(abs(near[donor] - near[i]), turn[donor])[rep_len(seq_len(min(3L, length(donor))), 3L)]]
   }, integer(3))
   m <- en$mats(en$par)
+  truth <- en$Y; truth_var <- en$noise
+  if (!is.null(rows)) {
+    at <- rows$at; s <- en$scale[at]
+    seen <- !is.na(rows$V); own <- matrix(0, n, length(at)); cnt <- own
+    sums <- rowsum(ifelse(seen, rows$V, 0), rows$sp); cnts <- rowsum(+seen, rows$sp)
+    i <- as.integer(rownames(sums)); own[i, ] <- sums; cnt[i, ] <- cnts
+    truth[, at] <- sweep(sweep(own / cnt, 2L, en$centre[at]), 2L, s, "/")[en$ord, ]
+    truth_var[, at] <- sweep(1 / cnt, 2L, diag(rows$W) / s^2, "*")[en$ord, ]
+    cells <- as.vector(outer(at, at, function(i, j) i + K * (j - 1L)))
+  }
   ratio <- times <- matrix(0, n, K)
   for (r in 1:3) for (k in 0:9) {
     now <- which(turn %% 10L == k)
@@ -381,9 +461,19 @@
     if (!length(w)) next
     y <- en$Y; y[hide] <- NA
     nz <- en$noise; nz[hide] <- 0
-    q <- tryCatch(en$pass(m$A, m$Sr, TRUE, y = y, nz = nz), error = function(e) NULL)
+    nf <- en$noise_off
+    if (!is.null(rows)) {
+      tip <- which(rowSums(hide[, at, drop = FALSE]) > 0); one <- en$ord[tip]
+      i <- which(rows$sp %in% one); V <- rows$V[i, , drop = FALSE]
+      V[hide[tip, at, drop = FALSE][match(rows$sp[i], one), , drop = FALSE]] <- NA
+      g <- .row_message(V, match(rows$sp[i], one), length(one), rows$W)
+      y[tip, at] <- sweep(sweep(g$mean, 2L, en$centre[at]), 2L, s, "/")
+      v <- g$var; v[is.na(v)] <- 0; nz[tip, at] <- sweep(v, 2L, s^2, "/")
+      if (!is.null(nf)) nf[tip, cells] <- sweep(g$cov, 2L, as.vector(tcrossprod(s)), "/")
+    }
+    q <- tryCatch(en$pass(m$A, m$Sr, TRUE, y = y, nz = nz, nf = nf), error = function(e) NULL)
     if (is.null(q)) next
-    r2 <- (en$Y[w] - q$mu[w])^2 / (q$var[w] + en$noise[w])
+    r2 <- (truth[w] - q$mu[w])^2 / (q$var[w] + truth_var[w])
     ok <- is.finite(r2); w <- w[ok]
     ratio[w] <- ratio[w] + r2[ok]; times[w] <- times[w] + 1
   }
@@ -436,7 +526,8 @@
 # Then the pooled within-species slope on them is taken out: the species
 # mean is the value at the species' mean covariates, and the within-species
 # variance is what the slope leaves. `slope_var`: the variance that estimating
-# the slope adds to the value of each row.
+# the slope adds to the value of each row when its species mean is kept as it is
+# (NA: the row needs an effect that is not known); see .slope_row_var().
 .latent_rows <- function(v, sp, n, dev = NULL) {
   ok <- !is.na(v)
   ni <- tabulate(sp[ok], n)
@@ -448,7 +539,7 @@
   }
   df <- sum(ok) - sum(ni > 0)
   res <- v[ok] - m[sp[ok]]
-  slope <- NULL; slope_var <- 0
+  slope <- NULL; slope_var <- 0; slope_map <- NULL
   # Differences between two estimable values of the covariates have a known
   # effect; a row that needs any other has none, and so no variance.
   if (!is.null(dev) && df >= 1L) {
@@ -470,6 +561,10 @@
       fitted <- df > q$rank
       if (fitted) {
         slope <- .least_norm(q, qr.coef(q, res))
+        # slope = t(slope_map) %*% v, with a row for every row of the table
+        slope_map <- matrix(0, length(v), ncol(dev))
+        sv <- svd(Zc); big <- sv$d > 1e-7 * sv$d[1L]
+        slope_map[ok, ] <- sv$u[, big, drop = FALSE] %*% (t(sv$v[, big, drop = FALSE]) / sv$d[big])
         res <- res - drop(Zc %*% slope)
         m <- m - drop(zbar %*% slope)
         df <- df - q$rank
@@ -488,7 +583,7 @@
   vw <- if (df >= 1L) sum(res^2) / df else 0
   if (!isTRUE(vw > 1e-10 * stats::var(v[ok]))) vw <- 0   # constant within species, up to rounding
   list(mean = m, within = vw, noise = ifelse(ni > 0, vw / pmax(ni, 1L), 0),
-       slope = slope, slope_var = vw * slope_var, df = df)
+       slope = slope, slope_var = vw * slope_var, slope_map = slope_map, df = df)
 }
 
 # Fewest degrees of freedom of the within-species variance (rows minus species
@@ -560,6 +655,13 @@
     }
   }
   W <- R * tcrossprod(sqrt(vw))
+  c(.row_message(V, sp, n, W), list(W = W, df = df2))
+}
+
+# One normal message per species (mean, variances, covariances of the traits)
+# from its rows, for a known covariance W within a row. Linear in V.
+.row_message <- function(V, sp, n, W) {
+  K <- ncol(V)
   # Inverse on the correlation scale: a trait that hardly varies within
   # species has a variance many orders of magnitude below the others.
   inv <- function(M) {
@@ -591,7 +693,7 @@
     full <- matrix(0, K, K); full[s, s] <- N
     cv[b, ] <- as.vector(full)
   }
-  list(mean = m, var = v, cov = cv, W = W, df = df2)
+  list(mean = m, var = v, cov = cv)
 }
 
 # Covariates for the latent fit: species means of the numeric covariates as
@@ -608,6 +710,18 @@
   # By name, so that the order of the covariates does not matter.
   ord <- order(colnames(C) %||% seq_len(ncol(C)), method = "radix")
   C <- C[, ord, drop = FALSE]
+  # A numeric covariate that is a linear function of those before it (a copy in
+  # another unit) adds nothing. The columns of a factor stay: no level is special.
+  level <- is.na((data$cov_means %||% rep(0, ncol(C)))[ord])
+  Z <- apply(C, 2L, function(v) {
+    v <- v / max(abs(v), 1e-300); v <- v - mean(v); v / max(sqrt(sum(v^2)), 1e-300)
+  })
+  copy <- logical(ncol(C)); kept <- integer(0)
+  for (j in which(!level)) {
+    r <- if (length(kept)) qr.resid(qr(Z[, kept, drop = FALSE]), Z[, j]) else Z[, j]
+    if (sum(Z[, j]^2) > 0.5 && sum(r^2) < 1e-16) copy[j] <- TRUE else if (sum(Z[, j]^2) > 0.5) kept <- c(kept, j)
+  }
+  ord <- ord[!copy]; C <- C[, !copy, drop = FALSE]; level <- level[!copy]
   mean_sp <- rowsum(C, sp) / tabulate(sp, n)
   mean_sp <- mean_sp[order(as.integer(rownames(mean_sp))), , drop = FALSE]
   dev <- C - mean_sp[sp, , drop = FALSE]
@@ -615,7 +729,6 @@
   dev[abs(dev) <= rep(8 * .Machine$double.eps * apply(abs(C), 2L, max), each = nrow(C))] <- 0
   # (what counts as constant is judged against the spread of the covariate)
   spread <- apply(C, 2L, function(v) if (max(v) > min(v)) stats::sd(v) else 0)
-  level <- is.na((data$cov_means %||% rep(0, ncol(C)))[ord])
   unit <- ifelse(level, sqrt(2), spread)
   inside <- spread > 0 & colSums(dev^2) > 1e-16 * spread^2 * nrow(C)
   dev <- sweep(dev, 2L, unit, `/`)[, inside, drop = FALSE]

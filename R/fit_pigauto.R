@@ -121,7 +121,8 @@
 #' @param n_heads integer. Number of attention heads when
 #'   \code{use_transformer_blocks = TRUE} (default \code{4}). Each head
 #'   learns its own bandwidth for a Gaussian phylogenetic-distance bias
-#'   added to the attention scores.
+#'   added to the attention scores. Distances are relative to the median
+#'   distance, so the unit of the branch lengths does not matter.
 #' @param ffn_mult integer. Feed-forward width multiplier inside each
 #'   transformer block (default \code{4}, giving \code{hidden_dim * 4}).
 #' @param use_trait_attention logical. Opt-in within-row cross-trait
@@ -420,7 +421,8 @@
 #'   is another set of filled values with other errors.
 #' @param seed optional integer. When supplied, makes stochastic training and
 #'   calibration reproducible; the default \code{NULL} uses the current RNG
-#'   stream.
+#'   stream. On the graphics processor of a Mac the network still differs a little
+#'   between runs; \code{options(pigauto.device = "cpu")} makes it repeat exactly.
 #' @section Calibration at small n:
 #'
 #' Conformal bounds use the \eqn{|y - \hat y|} of rank
@@ -1095,8 +1097,9 @@ fit_pigauto <- function(
   # graph$D_sq is set by build_phylo_graph() and is NOT freed in impute.R's
   # cleanup block (only D and R_phy are freed there), so it is available here.
   # Falls back to NULL if the graph was built before B2.1 (old cache).
+  graph$attention_unit <- .attention_unit(graph$D_sq)
   t_D_sq <- if (!is.null(graph$D_sq)) {
-    torch::torch_tensor(graph$D_sq, dtype = torch::torch_float(),
+    torch::torch_tensor(graph$D_sq / graph$attention_unit^2, dtype = torch::torch_float(),
                         device = device)
   } else {
     NULL

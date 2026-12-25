@@ -257,8 +257,8 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
   bm <- .baseline_by_row(fit_obj)
   results <- list()
   # (traits that evaluate() does not score either)
-  few <- if (is.null(data) || is.null(splits)) character() else
-    .few_training(fit_obj$X_scaled %||% data$X_scaled, trait_map, c(splits$val_idx, splits$test_idx))
+  few <- if (is.null(fit_obj$X_scaled) || is.null(splits)) character() else
+    .few_training(fit_obj$X_scaled, trait_map, c(splits$val_idx, splits$test_idx))
   for (tm in trait_map) {
     nm <- tm$name
     tp <- tm$type

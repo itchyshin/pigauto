@@ -340,12 +340,12 @@
 #' }
 #' }
 #'
-#' With more than one draw, each source of uncertainty is counted once. The
-#' draws already carry the baseline noise, weighted by the baseline's blend
-#' weight, so \code{se_latent} is that share plus any extra spread from the
-#' network. Without a GNN it is the blend weight times the baseline SD for any
-#' number of draws, and zero if the baseline has no weight, which does not
-#' indicate certainty. The SD of a few draws can differ much from it.
+#' With more than one draw, each source of uncertainty is counted once:
+#' \code{se_latent} combines the baseline SD, as for a single run, with any extra
+#' spread that the network gives the draws. The blend weight of the baseline
+#' does not lower it, because a value pulled towards an average is not better
+#' known. Without a GNN it is therefore the same for any number of draws,
+#' and the SD of the draws themselves can differ much from it.
 #' As for a single run, clamping and PMM do not change
 #' these SEs.
 #'
@@ -681,7 +681,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     # Squared cophenetic distances for B2 rate-aware attention.
     # NULL for old pigauto_fit objects saved before B2.1 — backward compat.
     t_D_sq <- if (!is.null(D_sq)) {
-      torch::torch_tensor(D_sq, dtype = torch::torch_float(), device = device)
+      # (fits saved before 0.14.0 have no unit and used the distances as they are)
+      torch::torch_tensor(D_sq / (object$graph$attention_unit %||% 1)^2,
+                          dtype = torch::torch_float(), device = device)
     } else {
       NULL
     }
@@ -1911,9 +1913,11 @@ compute_latent_se <- function(latent_runs, trait_map, latent_se,
 
 # ---- Internal: latent SD from several draws --------------------------------------
 #
-# A draw is w * (mu + baseline noise) + network. Its spread already holds the
-# baseline share, so only the sampled variance of the noise is replaced by the
-# known one. Without a network this is w * baseline SD exactly, for any M.
+# A draw is w * (mu + baseline noise) + network. The spread of the network is
+# what is left without the noise. To it comes the full variance of the
+# baseline, as for one run: a value pulled from the baseline towards an average
+# is not better known than the baseline, so the weight w does not lower it.
+# Without a network this is the baseline SD exactly, for any M.
 
 .draw_latent_se <- function(latent_runs, noise_runs, baseline_se, w) {
   run_var <- function(runs) {
@@ -1921,8 +1925,7 @@ compute_latent_se <- function(latent_runs, trait_map, latent_se,
     Reduce("+", lapply(runs, function(x) (x - centre)^2)) / (length(runs) - 1L)
   }
   w <- rep_len(w, ncol(baseline_se))
-  v <- run_var(latent_runs) +
-    sweep(baseline_se^2 - run_var(noise_runs), 2L, w^2, "*")
+  v <- pmax(run_var(latent_runs) - sweep(run_var(noise_runs), 2L, w^2, "*"), 0) + baseline_se^2
   sqrt(pmax(v, 0))
 }
 

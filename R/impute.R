@@ -146,7 +146,9 @@
 #' @param seed optional integer. When supplied, makes the stochastic fitting
 #'   and prediction steps reproducible; the default \code{NULL} uses the
 #'   current RNG stream. An explicit seed preserves the caller's R RNG state. Predictions can vary between seeds; a fixed seed
-#'   supports reproducibility, not a measure of predictive uncertainty.
+#'   supports reproducibility, not a measure of predictive uncertainty. With
+#'   \code{gnn = TRUE} on the graphics processor of a Mac, results still differ a little
+#'   between runs; \code{options(pigauto.device = "cpu")} makes them repeat exactly.
 #' @param multi_obs_aggregation character. How to aggregate multiple
 #'   observations per species before a joint baseline of binary,
 #'   categorical and zero-inflated traits. With \code{"hard"} (default), the

@@ -90,20 +90,20 @@ speed379 <- function() {
 
 test_that("fills stay the same when only the speed changes", {
   # Fills of the first hidden cells, taken when the prior of the correlations
-  # got a centre and a spread for each pair. They change when the model or its
+  # got weights for the direction of each pair. They change when the model or its
   # priors are changed on purpose; then take them from the new model.
   s <- speed379()
   num <- .joint_pmm_tree(s$num, s$tree)
   mix <- .joint_pmm_tree(s$mix, s$tree, cuts = s$cuts)
   h <- which(is.na(s$num))[seq(1, 40, by = 5)]
-  expect_equal(num$mu[h], c(0.02308172, 1.231724, 0.268692, 0.03414993, -0.3695097,
-                                -0.9089533, 0.3992521, 0.2162012), tolerance = 1e-4)
-  expect_equal(sqrt(num$var[h]), c(0.6078092, 0.6823958, 0.6258339, 0.4525574, 0.4579566,
-                                      0.589099, 0.6264854, 0.5262699), tolerance = 1e-3)
-  expect_equal(mix$mu[h], c(0.2211463, 1.225273, 0.4241204, -0.4588073, -0.006384695,
-                                -1.159351, 0.2634303, -0.4953561), tolerance = 1e-4)
-  expect_equal(sqrt(mix$var[h]), c(0.6198336, 0.6586786, 0.6424751, 0.6030657, 0.5796628,
-                                      0.8310672, 0.913079, 0.6469481), tolerance = 5e-3)
+  expect_equal(num$mu[h], c(0.007501817, 1.222576, 0.2718972, 0.03609533, -0.3736973,
+                            -0.8764056, 0.4034902, 0.229715), tolerance = 1e-4)
+  expect_equal(sqrt(num$var[h]), c(0.6200655, 0.6938416, 0.6383598, 0.4521884, 0.458365,
+                                   0.5881334, 0.6230564, 0.5222771), tolerance = 1e-3)
+  expect_equal(mix$mu[h], c(0.187473, 1.192505, 0.3845327, -0.4787466, -0.02323314,
+                            -1.027325, 0.3588555, -0.5076497), tolerance = 1e-4)
+  expect_equal(sqrt(mix$var[h]), c(0.6317043, 0.6724539, 0.6543794, 0.6123461, 0.5898752,
+                                   0.8615402, 0.9417108, 0.6795263), tolerance = 5e-3)
 })
 
 test_that("the variance of the fills carries the uncertainty of the covariances", {

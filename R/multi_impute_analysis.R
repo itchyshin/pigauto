@@ -430,8 +430,9 @@ multi_impute_analysis <- function(data, formula, missing,
   # Columns brought to length 1, and the values to their largest size: units do
   # not matter, and squares of very large or small numbers stay finite.
   top <- apply(abs(X_observed), 2L, max)
-  length_of <- top * sqrt(colSums(sweep(X_observed, 2L, top, "/")^2))
-  X_observed <- sweep(X_observed, 2L, length_of, "/"); X <- sweep(X, 2L, length_of, "/")
+  X_observed <- sweep(X_observed, 2L, top, "/"); X <- sweep(X, 2L, top, "/")
+  size <- sqrt(colSums(X_observed^2))
+  X_observed <- sweep(X_observed, 2L, size, "/"); X <- sweep(X, 2L, size, "/")
   x_size <- max(abs(x[observed])); if (!is.finite(x_size) || x_size == 0) x_size <- 1
   x <- x / x_size
   condition_number <- kappa(X_observed, exact = TRUE)
@@ -512,6 +513,19 @@ multi_impute_analysis <- function(data, formula, missing,
   engine_data <- data[, columns, drop = FALSE]
   engine_data[[group]] <- factor(engine_data[[group]])
   level <- rep(1L, ncol(engine_data))
+  # The priors of jomo have a fixed size, so the predictors enter in units of
+  # their SD. A linear mixed model with a free intercept stays the same.
+  centre <- 0; size <- 1
+  for (v in setdiff(columns, c(all.vars(formula)[1L], group))) {
+    x <- engine_data[[v]]
+    if (!is.numeric(x)) next
+    top <- max(abs(x), na.rm = TRUE)
+    mid <- mean(x / top, na.rm = TRUE) * top
+    s <- stats::sd(x / top - mid / top, na.rm = TRUE) * top
+    if (!is.finite(s) || s <= 0) next
+    engine_data[[v]] <- (x - mid) / s
+    if (v == missing) { centre <- mid; size <- s }
+  }
 
   if (!is.null(seed)) set.seed(seed)
   long <- jomo::jomo.smc(
@@ -533,7 +547,7 @@ multi_impute_analysis <- function(data, formula, missing,
     one <- one[order(one$id), , drop = FALSE]
     completed <- data
     rows <- is.na(data[[missing]])
-    completed[[missing]][rows] <- as.numeric(one[[missing]][rows])
+    completed[[missing]][rows] <- centre + size * as.numeric(one[[missing]][rows])
     completed
   })
 }

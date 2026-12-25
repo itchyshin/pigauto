@@ -8,7 +8,9 @@
 #' called \code{"X"}. A name used twice is an error. (\code{read.csv()} itself
 #' changes such names, unless you set \code{check.names = FALSE}.) A blank cell in a text column is
 #' then read as a class of its own, not as missing; if your file has such cells,
-#' use \code{read_traits(read.csv(path, na.strings = c("", "NA")))}. All species identifiers must be
+#' use \code{na.strings = c("", "NA")}. Labels such as \code{01} stay as they are in the
+#' species column and in columns named in \code{factor_cols} or \code{ordered_cols}; elsewhere
+#' they are read as numbers. All species identifiers must be
 #' present and unique because row names identify one trait row per species. For
 #' repeated observations, use \code{read.csv()} and pass the resulting data
 #' frame with \code{species_col} to \code{check_pigauto()} and \code{impute()}.
@@ -27,6 +29,8 @@
 #'   levels, for example \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.
 #'   Each named column is converted to an ordered factor. Unlisted observed
 #'   values are an error, so a misspelling cannot silently become missing.
+#' @param na.strings character. Cell contents that mean a missing value when \code{x} is a
+#'   file, as in \code{\link[utils]{read.csv}}. Not used for a \code{data.frame}.
 #' @return A \code{data.frame} with unique species names as row names.
 #' @examples
 #' df <- data.frame(species = c("Sp_a", "Sp_b"), mass = c(10, 20))
@@ -35,11 +39,11 @@
 #' @export
 read_traits <- function(x, species_col = "species", trait_cols = NULL,
                         factor_cols = NULL, ordered_cols = NULL,
-                        ordinal_levels = NULL) {
+                        ordinal_levels = NULL, na.strings = "NA") {
   if (is.character(x)) {
     if (!file.exists(x)) stop("Trait file not found: ", x)
     path <- x
-    x <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE)
+    x <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, na.strings = na.strings)
     header <- names(x)
     names(x) <- .name_blank_columns(header)
     # Identifiers and class labels such as 001 are text, not the number 1.
@@ -48,7 +52,8 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
     as_text <- match(as_text[!vapply(x[as_text], is.character, TRUE)], names(x))
     if (length(as_text)) {
       kind <- rep(NA_character_, length(x)); kind[as_text] <- "character"
-      text <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, colClasses = kind)
+      text <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, colClasses = kind,
+                       na.strings = na.strings)
       x[as_text] <- lapply(text[as_text], function(v) { v <- trimws(v); v[!nzchar(v)] <- NA; v })
     }
   }

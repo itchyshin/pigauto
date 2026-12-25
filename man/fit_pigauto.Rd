@@ -150,7 +150,8 @@ learnable alpha gate per layer).
 \item{n_heads}{integer. Number of attention heads when
 \code{use_transformer_blocks = TRUE} (default \code{4}). Each head
 learns its own bandwidth for a Gaussian phylogenetic-distance bias
-added to the attention scores.}
+added to the attention scores. Distances are relative to the median
+distance, so the unit of the branch lengths does not matter.}
 
 \item{ffn_mult}{integer. Feed-forward width multiplier inside each
 transformer block (default \code{4}, giving \code{hidden_dim * 4}).}
@@ -401,7 +402,8 @@ cells from the intended data.}
 
 \item{seed}{optional integer. When supplied, makes stochastic training and
 calibration reproducible; the default \code{NULL} uses the current RNG
-stream.}
+stream. On the graphics processor of a Mac the network still differs a little
+between runs; \code{options(pigauto.device = "cpu")} makes it repeat exactly.}
 
 \item{calibrate_probabilities}{logical. If \code{TRUE}, rescale binary and
 categorical probabilities with one slope per trait fitted on the

@@ -963,7 +963,7 @@ plot_comparison <- function(results, metric = NULL,
   # Aggregate across replicates (mean)
   agg <- stats::aggregate(value ~ trait + type + method, data = d, FUN = mean)
 
-  traits <- unique(agg$trait)
+  traits <- unique(as.character(agg$trait))
   n_traits <- length(traits)
 
   if (n_traits == 0L) {
@@ -975,8 +975,7 @@ plot_comparison <- function(results, metric = NULL,
   # Build comparison table
   comp <- data.frame(trait = traits, stringsAsFactors = FALSE)
   comp$type <- vapply(traits, function(tr) {
-    tp <- unique(agg$type[agg$trait == tr])
-    tp[1]
+    as.character(agg$type[agg$trait == tr][1])
   }, character(1))
   comp$baseline <- vapply(traits, function(tr) {
     v <- agg$value[agg$trait == tr & agg$method == methods[1]]

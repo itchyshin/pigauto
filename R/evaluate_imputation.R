@@ -127,14 +127,17 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   }
   a <- rownames(pred_mat); b <- rownames(truth)
   # Several rows per species: predictions carry the species, and the rows of the
-  # truth may be numbered. Numbers 1, 2, ... are then not species names.
+  # truth are numbered. Numbers 1, 2, ... are then not species names, and in
+  # another order they are other rows.
+  wrong <- NA
   if (anyDuplicated(a)) {
     rows <- attr(truth, "row_labels")
     if (length(rows) == length(a)) {
-      a <- .row_labels(a); b <- rows
-    } else if (identical(as.character(b), as.character(seq_along(a)))) b <- NULL
+      wrong <- !identical(.row_labels(a), as.character(rows))
+    } else if (setequal(b, seq_along(a))) wrong <- !identical(as.character(b), as.character(seq_along(a)))
+    if (!is.na(wrong)) b <- NULL
   }
-  if (mixed_up(a, b)) {
+  if (isTRUE(wrong) || mixed_up(a, b)) {
     stop("The rows of 'truth' are in another order than the predictions, or are other rows. ",
          "Rows are compared by position, as the cells in 'splits' are: ",
          "use truth[rownames(prediction), ], or data$X_scaled of the fit.", call. = FALSE)

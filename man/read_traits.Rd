@@ -10,7 +10,8 @@ read_traits(
   trait_cols = NULL,
   factor_cols = NULL,
   ordered_cols = NULL,
-  ordinal_levels = NULL
+  ordinal_levels = NULL,
+  na.strings = "NA"
 )
 }
 \arguments{
@@ -31,6 +32,9 @@ Without \code{ordinal_levels}, levels follow R's default sorting order.}
 levels, for example \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.
 Each named column is converted to an ordered factor. Unlisted observed
 values are an error, so a misspelling cannot silently become missing.}
+
+\item{na.strings}{character. Cell contents that mean a missing value when \code{x} is a
+file, as in \code{\link[utils]{read.csv}}. Not used for a \code{data.frame}.}
 }
 \value{
 A \code{data.frame} with unique species names as row names.
@@ -44,7 +48,9 @@ are in the file, also with spaces (\code{"body mass"}), so use them that way in
 called \code{"X"}. A name used twice is an error. (\code{read.csv()} itself
 changes such names, unless you set \code{check.names = FALSE}.) A blank cell in a text column is
 then read as a class of its own, not as missing; if your file has such cells,
-use \code{read_traits(read.csv(path, na.strings = c("", "NA")))}. All species identifiers must be
+use \code{na.strings = c("", "NA")}. Labels such as \code{01} stay as they are in the
+species column and in columns named in \code{factor_cols} or \code{ordered_cols}; elsewhere
+they are read as numbers. All species identifiers must be
 present and unique because row names identify one trait row per species. For
 repeated observations, use \code{read.csv()} and pass the resulting data
 frame with \code{species_col} to \code{check_pigauto()} and \code{impute()}.

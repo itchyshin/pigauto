@@ -614,7 +614,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # Reorder to match species order
   D_phylo  <- D_phylo[spp, spp]
   sigma_lp <- stats::median(D_phylo) * 0.5
-  sim_phylo <- exp(-(D_phylo^2) / (2 * sigma_lp^2))
+  sim_phylo <- exp(-(D_phylo / sigma_lp)^2 / 2)
   diag(sim_phylo) <- 0  # exclude self for label propagation
 
   # Mask val + test cells before fitting
@@ -1835,10 +1835,21 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
               route_val_n = rsplit$n_route,
               score_val_n = rsplit$n_score)
   out$covariates_used <- covariates_used
-  if (!is.null(fit_exact$ordinal_path_chosen)) {
-    out$ordinal_path_chosen <- fit_exact$ordinal_path_chosen
-  }
+  out$ordinal_path_chosen <- .ordinal_paths(trait_map, route,
+                                            list(exact = fit_exact, per_column = fit_pc))
   out
+}
+
+# The path of every ordinal trait, from the fit that its values are taken from.
+.ordinal_paths <- function(trait_map, route, fits) {
+  out <- character(0)
+  for (tm in trait_map) if (tm$type == "ordinal") {
+    r <- if (identical(route[[tm$name]], "per_column")) "per_column" else "exact"
+    col <- as.character(tm$latent_cols)
+    here <- fits[[r]]$ordinal_path_chosen
+    if (col %in% names(here)) out[col] <- here[[col]]
+  }
+  if (length(out)) out
 }
 
 #' @noRd
@@ -1910,8 +1921,6 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
               predict_method_used = "auto",
               predict_method_by_trait = resolved)
   out$covariates_used <- covariates_used
-  if (!is.null(base$ordinal_path_chosen)) {
-    out$ordinal_path_chosen <- base$ordinal_path_chosen
-  }
+  out$ordinal_path_chosen <- .ordinal_paths(trait_map, resolved, fits)
   out
 }

@@ -61,7 +61,8 @@ test_that("tip depths from node.depth.edgelength() match diag(vcv()) and Qc avoi
                         .package = "ape")
   expect_error(ape::vcv(tree), "dense vcv formed")
   qc <- .mip_build_Qc(tree)
-  expect_lt(max(abs(qc$tip_sqrt_d - h_dense$tip_sqrt_d)), 1e-12)
+  # (in units of the deepest tip)
+  expect_lt(max(abs(qc$tip_sqrt_d - h_dense$tip_sqrt_d / max(h_dense$tip_sqrt_d))), 1e-12)
   expect_identical(qc$Qc, ref$Qc)
 })
 

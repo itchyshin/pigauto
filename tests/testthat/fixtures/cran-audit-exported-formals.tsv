@@ -257,6 +257,7 @@ read_traits	trait_cols	NULL
 read_traits	factor_cols	NULL
 read_traits	ordered_cols	NULL
 read_traits	ordinal_levels	NULL
+read_traits	na.strings	"NA"
 read_tree	path	<required>
 save_pigauto	fit	<required>
 save_pigauto	path	<required>

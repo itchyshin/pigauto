@@ -7,9 +7,9 @@ rmse_vec <- function(truth, pred) .rms(.difference(truth, pred))
 .difference <- function(a, b) {
   ok <- !is.na(a) & !is.na(b)
   a <- as.double(a[ok]); b <- as.double(b[ok])
-  size <- if (length(a)) max(abs(a), abs(b)) else 0
-  if (is.finite(size) && size > 1e100) list(e = a / size - b / size, size = size) else
-    list(e = a - b, size = 1)
+  if (all(is.finite(a - b)) || !all(is.finite(c(a, b)))) return(list(e = a - b, size = 1))
+  size <- max(abs(a), abs(b))
+  list(e = a / size - b / size, size = size)
 }
 
 # Root mean square. The squares of very large values are infinite and those of

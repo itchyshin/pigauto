@@ -117,7 +117,8 @@
     h <- h[is.finite(h) & h > 0]
     # The correlations do not depend on the unit of the branches: deepest tip 1.
     if (length(h)) { tree$edge.length <- tree$edge.length / max(h); h <- h / max(h) }
-    floor_len <- if (length(h)) max(1e-6 * min(h), 1e-14) else 1e-6
+    # (1e-150: 1 / length stays finite)
+    floor_len <- if (length(h)) max(1e-6 * min(h), 1e-150) else 1e-6
     tree$edge.length <- pmax(tree$edge.length, floor_len)
     tip_depths <- ape::node.depth.edgelength(tree)[
       seq_len(length(tree$tip.label))]

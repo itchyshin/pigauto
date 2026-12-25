@@ -625,7 +625,7 @@ suggest_next_observation <- function(result, top_n = 10L,
     D_phylo <- ape::cophenetic.phylo(result$tree)
     D_phylo <- D_phylo[spp, spp]
     sigma_lp <- stats::median(D_phylo) * 0.5
-    sim_phylo <- exp(-(D_phylo^2) / (2 * sigma_lp^2))
+    sim_phylo <- exp(-(D_phylo / sigma_lp)^2 / 2)
     diag(sim_phylo) <- 0   # LP convention: exclude self
   }
 

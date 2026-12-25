@@ -1,5 +1,22 @@
 # pigauto 0.14.0 (in development)
 
+- `multi_impute_analysis(model = "lmer")` gives the same imputations in every unit of the predictors. With an
+  incomplete predictor in small units (SD far below 1), draws were far too wide and pooled slopes too small.
+- With `gnn = TRUE`, results no longer depend on the unit of the branch lengths. They change for trees whose
+  height is not about 1. Fits saved by an earlier version predict as before.
+- The SE of several draws (`n_imputations` above 1) is now that of a single prediction plus the spread that the
+  network adds. It was too small when validation pulled the fills towards an average.
+- `evaluate_imputation()` notices reordered rows of `truth` or `pred_se` when species have several rows.
+- `read_traits()` has an argument `na.strings`, so that blank cells can be read as missing without changing
+  labels such as `001`.
+- In the optional joint model with several rows per species, the SE of a gap counts the uncertainty of the
+  covariate slopes correctly. It was too small or too large for rows with covariate values far from the others.
+- In the optional joint model, two traits that were never measured in the same species or in relatives are not
+  linked, a copy of a covariate in another unit changes nothing, and SEs do not depend on the species names.
+- `ordinal_path_chosen` of `fit_baseline()` names the path that the values come from.
+- Very long or short branch lengths, and values near the limits of double precision, no longer stop
+  `build_phylo_graph()`, `trait_signal()`, `multi_impute_analysis()` or the error measures.
+- `plot_comparison()` accepts factors for the trait types.
 - In the optional joint model, a trait with few measured values is no longer linked strongly to the other
   traits by chance. With 5 of 60 species measured and no true link, its errors were 27% larger than those of the
   default model; now 4%.
