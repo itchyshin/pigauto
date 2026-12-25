@@ -1,9 +1,9 @@
 # Results after the repairs, 25 December 2026
 
-Version B after thirteen outside reviews and their repairs, against 0.13.0 and `predict_method = "exact"`;
+Version B after twenty-two outside reviews and their repairs, against 0.13.0 and `predict_method = "exact"`;
 202 settings, 40 data sets each (blocks 201 to 204). Settings with a result that was not a clear pass got 120
 other data sets (blocks 205 to 216), judged by themselves. No fit failed. The run was made at commit 2d291e60; 80 of
-its runs, repeated at 5686b74f, gave the same numbers to 0.000001. All numbers: `results-blocks-201-204.csv`
+its runs, repeated at the final code (a14a4a79), gave the same numbers to 0.000002. All numbers: `results-blocks-201-204.csv`
 and `results-blocks-205-216.csv`.
 
 | Rule | 40 data sets: numeric tables | mixed tables | The 120 others: numeric | mixed |
@@ -13,7 +13,7 @@ and `results-blocks-205-216.csv`.
 | "se" intervals, 93 to 97% | 96 of 96 pass | 49 of 50 pass, 1 unclear | 2 of 2 pass | 5 of 5 pass |
 | Shift of zero-heavy counts (see README) | | 63 of 66 pass, 3 unclear | | 12 of 14 pass, 2 unclear |
 
-20 mixed traits x 1,000 species took 96 s on one core in each of three tables (limit 300 s).
+20 mixed traits x 1,000 species took 95 to 110 s on one core in three tables (limit 300 s).
 
 - The two errors that failed at first (a categorical trait, 100 species) pass with the 120 other data sets.
 - The shifts that stay unclear are at most 0.091 SD (exact 0.078) for traits other than zero-heavy counts, and
