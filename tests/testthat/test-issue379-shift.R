@@ -817,20 +817,29 @@ test_that("traits measured in the same row inform each other (within-row covaria
 
 # ---- version B: correlations in tables with class traits --------------------
 
-test_that("one loading per column gives each pair its own centre", {
-  # pairs of columns linked by one factor, weakly for the last three
-  l <- c(0.8, 0.75, 0.8, 0.7, 0.45, -0.4, -0.35); K <- length(l)
-  up <- upper.tri(diag(K)); z <- atanh(tcrossprod(l))[up]
-  v <- rep(0.02, length(z)); noise <- sqrt(v) * rep_len(c(1, -1, 0.5, -0.5), length(z))
-  ld <- .z_loadings(z + noise, v, rep(TRUE, length(z)), K)
-  expect_lt(max(abs(ld$centre - z)), 0.12)
-  # better than one common value, whose price is counted in the same way
-  way <- tcrossprod(sign(l))[up]
-  common <- .z_prior_choose(way * (z + noise), v, turn_price = (K - 1) * log(2))
-  expect_lt(ld$nll, attr(common, "nll"))
-  # unrelated columns: the loadings are not worth their price
-  none <- .z_prior_choose(noise, v, turn_price = (K - 1) * log(2))
-  expect_gt(.z_loadings(noise, v, rep(TRUE, length(z)), K)$nll, attr(none, "nll"))
+test_that("the centres of the correlations follow one factor, groups of traits, or zero", {
+  prior_of <- function(C, way = sign(C[1, ]), v = 0.02) {
+    K <- ncol(C); up <- upper.tri(C)
+    noise <- sqrt(v) * rep_len(c(1, -1, 0.5, -0.5), sum(up))
+    way[way == 0] <- 1
+    p <- .z_prior_pairs(atanh(C[up]) + noise, rep(v, sum(up)), rep(TRUE, sum(up)), K, tcrossprod(way)[up])
+    c(p, list(far = max(abs(p$centre - atanh(C[up])))))
+  }
+  # linked by one factor, weakly for the last three: each pair has its own centre
+  l <- c(0.8, 0.75, 0.8, 0.7, 0.45, -0.4, -0.35)
+  C <- tcrossprod(l); diag(C) <- 1
+  p <- prior_of(C)
+  expect_length(unique(p$group), 1L); expect_lt(p$far, 0.12)
+  # two groups of related traits: the groups are found, and zero is the centre between them
+  g <- c(1, 1, 1, 2, 2, 2, 2); C <- 0.6 * outer(g, g, "=="); diag(C) <- 1
+  p <- prior_of(C)
+  expect_equal(unname(p$group), g); expect_lt(p$far, 0.12)
+  # unrelated columns: the centre is zero
+  expect_equal(prior_of(diag(7))$centre, numeric(21))
+  # one strong pair among unrelated ones keeps its value, the others are pulled to zero
+  C <- diag(7); C[1, 2] <- C[2, 1] <- 0.8
+  p <- prior_of(C)
+  expect_gt(p$spread[1L], 0.4); expect_lt(max(p$spread[-1L]), 0.15)
 })
 
 test_that("class columns do not pull the correlation of measured traits down", {
