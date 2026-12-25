@@ -10,6 +10,8 @@ r3_one <- function() {
 }
 
 test_that("cross-validation runs when folds use different interval methods", {
+  # with the first rule of the safety floor three of these folds use the average
+  withr::local_options(pigauto.safety_floor_rule = "old")
   d <- r3_one()
   cv <- function(...) r3_quiet(cross_validate(d$data, d$tree, k = 4, seeds = 1,
                                               safety_floor = TRUE, verbose = FALSE, ...))

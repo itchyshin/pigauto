@@ -244,8 +244,8 @@ test_that("a truth in another order is matched by name or refused", {
   p <- plot_uncertainty(r$prediction, truth, "y")
   shown <- subset(ggplot2::layer_data(p, length(p$layers)), is.finite(y))
   expect_equal(sort(shown$y), sort(full$y))
-  # drawn in the order of the predictions, which are the measured values here
-  expect_gt(stats::cor(shown$x, shown$y, method = "spearman"), 0.9)
+  # drawn in the order of the predictions, which are the measured values but for 15 gaps
+  expect_gt(stats::cor(shown$x, shown$y, method = "spearman"), 0.7)
   # matrices
   X <- r$data$X_scaled; pred <- X; pred[is.na(pred)] <- 0
   split <- list(val_idx = 20L, test_idx = 21L)
