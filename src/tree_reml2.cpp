@@ -10,7 +10,9 @@ using Eigen::VectorXd;
 // Covariate effects (all columns of the design but the first) have the prior
 // N(0, 2.5^2). With traits and covariates in SDs it is weak, but it keeps an
 // effect finite that the measured cells of a trait say nothing about, or that
-// separates the classes of a trait perfectly. Adds its precision to the block
+// separates the classes of a trait perfectly. A factor has a column for every
+// level, 1/sqrt(2) in place of 1, so the difference between any two levels has
+// this prior too. Adds its precision to the block
 // of the normal equations that starts at row `from`.
 template<class M> static void add_effect_prior(M& G, int from, int k, int r_x) {
   for(int j=0;j<k;++j) for(int c=1;c<r_x;++c) G(from+j*r_x+c,from+j*r_x+c)+=1/6.25;

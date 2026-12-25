@@ -659,8 +659,10 @@ slope in 94.8\% and 94.7\% of tables (93.5\% and 93.1\% with nothing missing).
 Other settings were not tested in this simulation.
 
 Here \code{mi$posterior} holds only \code{cell_interval} (from the \code{m} datasets, so it
-is rough when \code{m} is small), \code{converged} (of the fit; there are no chain
-diagnostics), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
+is rough when \code{m} is small), \code{converged} (of the fit), \code{sampling} (of the
+chains behind the draws: \code{chains}, \code{rhat}, \code{ess}, the number of independent
+draws of the tree signals and variances they are worth, and \code{ok}, \code{FALSE} with a
+warning when \code{ess} is below 5), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
 \code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
 not draws. As above, the residual covariance of a pair of traits with 0 in
 \code{pair_counts} comes from the prior.

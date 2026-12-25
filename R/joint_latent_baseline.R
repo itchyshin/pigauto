@@ -151,7 +151,7 @@
     if (multi) {
       .joint_pmm_tree(L, tree, cuts = cuts, obs_noise = noise,
                       counts = counts, within = within, design = design,
-                      prior_group = grp, trait = trait,
+                      design_scale = cv$design_scale, prior_group = grp, trait = trait,
                       obs_cov = if (!is.null(rows)) {
                         K <- ncol(L); oc <- matrix(0, n, K * K)
                         at <- as.vector(outer(meas, meas, function(i, j) i + K * (j - 1L)))
@@ -159,6 +159,7 @@
                         oc
                       })
     } else .joint_pmm_tree(L, tree, cuts = cuts, design = design,
+                           design_scale = cv$design_scale,
                            prior_group = grp, trait = trait),
     error = function(e) NULL)
   if (is.null(fit)) return(NULL)
@@ -255,11 +256,12 @@
     zs <- rowsum(Z, sp[ok]); at <- as.integer(rownames(zs))
     zbar[at, ] <- zs / ni[at]
     Zc <- Z - zbar[sp[ok], , drop = FALSE]
-    # The columns of a factor sum to one, so one of them is redundant here:
-    # its slope is 0 and the others are relative to it.
+    # The columns of a factor sum to one, so one of them is redundant here.
+    # Of all equivalent slopes the smallest are taken: a level without
+    # information is then the average of the others, whatever its name.
     q <- qr(Zc)
     if (q$rank > 0L) {
-      slope <- qr.coef(q, res); slope[is.na(slope)] <- 0
+      slope <- .least_norm(q, qr.coef(q, res))
       res <- res - drop(Zc %*% slope)
       m <- m - drop(zbar %*% slope)
       df <- df - q$rank
@@ -338,9 +340,11 @@
 
 # Covariates for the latent fit: species means of the numeric covariates as
 # further columns, the columns of factors and of covariates with two values
-# as a design for the means (made full rank with the column of ones), and,
-# with several rows per species, the deviations of each row from its species
-# mean.
+# as a design for the means, and, with several rows per species, the
+# deviations of each row from its species mean. design_scale: the unit of the
+# effect of each design column. For the columns of a factor sqrt(2): then the
+# difference between any two levels has the prior SD that the effect of a
+# covariate with two values has, and no level is special.
 .latent_covariates <- function(data, sp, n, K = 0L) {
   C <- data$covariates
   if (is.null(C)) return(list(columns = NULL, design = NULL, dev = NULL))
@@ -351,10 +355,15 @@
   mean_sp <- rowsum(C, sp) / tabulate(sp, n)
   mean_sp <- mean_sp[order(as.integer(rownames(mean_sp))), , drop = FALSE]
   dev <- C - mean_sp[sp, , drop = FALSE]
-  dev <- dev[, colSums(dev^2) > 1e-10, drop = FALSE]
+  # (what counts as constant is judged against the spread of the covariate)
+  spread <- apply(C, 2L, function(v) if (max(v) > min(v)) stats::sd(v) else 0)
+  level <- is.na((data$cov_means %||% rep(0, ncol(C)))[ord])
+  unit <- ifelse(level, sqrt(2), spread)
+  inside <- spread > 0 & colSums(dev^2) > 1e-16 * spread^2 * nrow(C)
+  dev <- sweep(dev, 2L, unit, `/`)[, inside, drop = FALSE]
   # A covariate with two values is the same thing as a factor with two
   # levels or as 0/1, so both go into the mean.
-  is_factor <- is.na((data$cov_means %||% rep(0, ncol(C)))[ord]) |
+  is_factor <- level |
     apply(C, 2L, function(v) length(unique(v)) == 2L)
   # Many covariates for the number of species: as columns they would add
   # more covariance parameters than the data can carry, so all go into the
@@ -364,15 +373,13 @@
   if (identical(route, "a") || (identical(route, "auto") && q * (q + 1) > n / 2)) {
     is_factor[] <- TRUE
   }
-  varies <- apply(mean_sp, 2L, stats::sd) > 1e-8
+  varies <- spread > 0 & apply(mean_sp, 2L, stats::sd) > 1e-8 * spread
   columns <- mean_sp[, !is_factor & varies, drop = FALSE]
-  design <- mean_sp[, is_factor & varies, drop = FALSE]
-  if (ncol(design)) {
-    q <- qr(cbind(1, design))
-    keep <- q$pivot[seq_len(q$rank)]
-    design <- design[, setdiff(keep, 1L) - 1L, drop = FALSE]
-  }
+  in_mean <- is_factor & varies
+  design <- mean_sp[, in_mean, drop = FALSE]
+  unit <- ifelse(level, sqrt(2), apply(mean_sp, 2L, .effect_unit))[in_mean]
   list(columns = if (ncol(columns)) columns, design = if (ncol(design)) design,
+       design_scale = if (ncol(design)) unit,
        dev = if (ncol(dev)) dev)
 }
 

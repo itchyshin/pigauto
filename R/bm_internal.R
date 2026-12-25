@@ -265,6 +265,22 @@ ml_lambda_and_mu_for_col <- function(y, R, nugget = 1e-6,
   if (q$rank == 0L) integer(0) else sort(q$pivot[seq_len(q$rank)])
 }
 
+# The smallest of all coefficients that give the same fit. q: qr() of the
+# columns, b: coefficients that fit (NA or 0 where a column was left out). With
+# every level of a factor in it, a level without data gets the average of the
+# others, not the value of whichever level happened to be left out.
+.least_norm <- function(q, b) {
+  b[is.na(b)] <- 0
+  r <- q$rank; p <- length(b)
+  if (r == p) return(b)
+  if (r == 0L) return(0 * b)
+  R <- qr.R(q); kept <- seq_len(r)
+  N <- matrix(0, p, p - r)                   # changes that leave the fit as it is
+  N[q$pivot[kept], ] <- -backsolve(R[kept, kept, drop = FALSE], R[kept, -kept, drop = FALSE])
+  N[q$pivot[-kept], ] <- diag(p - r)
+  b - drop(N %*% qr.solve(N, b))
+}
+
 #' Univariate BM conditional imputation with covariates as fixed effects.
 #'
 #' Extends \code{\link{bm_impute_col}} to a GLS regression model
@@ -377,18 +393,22 @@ bm_impute_col_with_cov <- function(y, X, R, nugget = 1e-6,
     return(out)
   }
 
-  # Aliased coefficients are set to zero. If the observed-row alias does
-  # not also hold for missing rows (e.g. an unseen factor level), the
-  # resulting predictions are basis-dependent and the effect is unidentified.
+  # Aliased coefficients are left out. If the observed-row alias does not
+  # also hold for a missing row (e.g. an unseen factor level), its fill would
+  # depend on which column was left out: `unseen` marks these rows.
   dropped <- setdiff(seq_len(p_x), keep)
+  unseen <- rep(FALSE, n_m)
   if (length(dropped)) {
     alias <- qr.coef(qr(X[obs_idx, keep, drop = FALSE]),
                      X[obs_idx, dropped, drop = FALSE])
     predicted <- X[miss_idx, keep, drop = FALSE] %*% alias
     actual <- X[miss_idx, dropped, drop = FALSE]
-    if (any(abs(actual - predicted) > 1e-7 * pmax(1, abs(actual)))) {
-      warning("Some covariate effects are not identifiable from observed traits; ",
-              "aliased coefficients are set to zero and predictions depend on the retained basis.",
+    size <- apply(abs(X[, dropped, drop = FALSE]), 2L, max)
+    unseen <- rowSums(abs(actual - predicted) > 1e-7 * rep(size, each = n_m)) > 0
+    if (any(unseen)) {
+      warning("Some species have covariate values (such as a group) for which this ",
+              "trait was never measured, so their effect cannot be estimated. These ",
+              "species are filled as an average over the measured groups. Check them.",
               call. = FALSE)
     }
   }
@@ -428,11 +448,13 @@ bm_impute_col_with_cov <- function(y, X, R, nugget = 1e-6,
   XtRinvy <- crossprod(X_o, Rinv_y)
   ridge_diag <- rep(ridge, rank_x)
   ridge_diag[keep == 1L] <- 0  # don't penalise the intercept
+  # (1e-8 is for rounding; less for a covariate in very small units)
+  ridge_diag <- ridge_diag + 1e-8 * pmin(1, diag(XtRinvX))
   beta_hat <- tryCatch(
-    solve(XtRinvX + diag(ridge_diag + 1e-8, rank_x), XtRinvy),
+    solve(XtRinvX + diag(ridge_diag, rank_x), XtRinvy),
     error = function(e) {
       warning("GLS solve failed; falling back to OLS.", call. = FALSE)
-      solve(crossprod(X_o) + diag(ridge_diag + 1e-8, rank_x), crossprod(X_o, y_o))
+      solve(crossprod(X_o) + diag(ridge_diag, rank_x), crossprod(X_o, y_o))
     })
   beta_hat <- as.numeric(beta_hat)
 
@@ -469,7 +491,16 @@ bm_impute_col_with_cov <- function(y, X, R, nugget = 1e-6,
   }
 
   # Conditional mean for missing species: fixed-effects + residual BLUP
+  beta_full <- numeric(p_x)
+  beta_full[keep] <- beta_hat
   fixed_m <- as.numeric(X_m %*% beta_hat)
+  if (any(unseen)) {
+    # (the first column is the intercept; it takes up the change in the average)
+    Z <- X[obs_idx, -1L, drop = FALSE]
+    b <- .least_norm(qr(sweep(Z, 2L, colMeans(Z)), tol = 1e-7), beta_full[-1L])
+    beta_full <- c(beta_full[1L] + sum(colMeans(Z) * (beta_full[-1L] - b)), b)
+    fixed_m[unseen] <- drop(X[miss_idx[unseen], , drop = FALSE] %*% beta_full)
+  }
   mu_m    <- fixed_m + as.numeric(R_mo %*% e_cov_solve)
 
   # Conditional variance (residual phylo only; ignores fixed-effects uncertainty)
@@ -481,8 +512,6 @@ bm_impute_col_with_cov <- function(y, X, R, nugget = 1e-6,
   mu_out[miss_idx] <- mu_m
   se_out[miss_idx] <- sqrt(cond_var)
 
-  beta_full <- numeric(p_x)
-  beta_full[keep] <- beta_hat
   out <- list(mu = mu_out, se = se_out, beta_hat = beta_full, used_cov = used_cov)
   if (!is.null(lambda_hat)) out$lambda_hat <- lambda_hat
   out

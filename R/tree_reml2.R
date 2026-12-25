@@ -41,6 +41,10 @@ NULL
   list(logZ = logZ, mean = m + ifelse(flip, -1, 1) * s * d1, var = s^2 * v)
 }
 
+# The change in a covariate that its effect is for: from one value to the other
+# when it has two, else one SD.
+.effect_unit <- function(v) if (length(unique(v)) == 2L) diff(range(v)) else stats::sd(v)
+
 # One latent multivariate normal for measured and threshold traits, with a
 # tree part and a non-tree part (Hadfield & Nakagawa 2010):
 #
@@ -116,7 +120,12 @@ NULL
 #   probit model with a species effect. Cut points other than 0 are given
 #   for a row with total variance 1 and are rescaled to the fitted variance.
 # design: covariates in the mean of every trait; a numeric matrix with one
-#   row per species (row names as in L), without the column of ones.
+#   row per species (row names as in L), without the column of ones. A
+#   factor comes with one column for every level, none left out; the prior of
+#   the effects makes them identified and treats all levels alike.
+# design_scale: per column of design, the change its effect is for (its prior
+#   is N(0, 2.5^2) trait SDs). NULL: from one value to the other for a covariate
+#   with two values, else one SD.
 # trait: optional, the trait each column belongs to (several class columns, or
 #   the zero/not-zero column and the size, are one trait). Only the penalty
 #   for many traits uses it.
@@ -129,7 +138,7 @@ NULL
                             par_var = TRUE, cuts = NULL, max_outer = 50L,
                             tol = 1e-5, obs_noise = NULL, counts = NULL,
                             within = NULL, design = NULL, obs_cov = NULL,
-                            trait = NULL) {
+                            trait = NULL, design_scale = NULL) {
   n <- nrow(L); K <- ncol(L)
   if (K < 1L || any(colSums(!is.na(L)) < 3L)) return(NULL)
   thr <- if (is.null(cuts)) rep(FALSE, K) else !vapply(cuts, is.null, TRUE)
@@ -337,18 +346,18 @@ NULL
   }
   Xd <- NULL
   if (!is.null(design)) {
-    # In SDs (a covariate with two values: from 0 to 1), for the prior of the
-    # effects (add_effect_prior() in src/tree_reml2.cpp).
+    # In the units of the prior of the effects (add_effect_prior() in
+    # src/tree_reml2.cpp). Columns that depend on each other are all kept:
+    # only the intercept has no prior, so the effects are always identified,
+    # and leaving one out would treat it differently from the others.
     Xs <- as.matrix(design)
-    Xs <- scale(Xs, scale = apply(Xs, 2L, function(v) {
-      if (length(unique(v)) == 2L) diff(range(v)) else stats::sd(v)
-    }))
-    # The prior is no replacement for data: a trait needs more measured
-    # species than coefficients.
-    if (any(colSums(!is.na(L)) < ncol(Xs) + 3L)) return(NULL)
+    Xs <- scale(Xs, scale = design_scale %||% apply(Xs, 2L, .effect_unit))
     Xd <- cbind(1, Xs[ord, , drop = FALSE])
     storage.mode(Xd) <- "double"
-    if (anyNA(Xd) || qr(Xd)$rank < ncol(Xd)) return(NULL)
+    if (anyNA(Xd)) return(NULL)
+    # The prior is no replacement for data: a trait needs more measured
+    # species than independent coefficients.
+    if (any(colSums(!is.na(L)) < qr(Xd)$rank + 2L)) return(NULL)
   }
   pass <- function(A, E, predict = FALSE, y = Y, nz = noise) {
     if (!is.null(noise_off)) {
@@ -711,7 +720,7 @@ NULL
                              iter_max = iter_max, eps = eps,
                              obs_noise = if (!is.null(obs_noise)) obs_noise[, ab, drop = FALSE],
                              obs_cov = if (!is.null(obs_cov)) obs_cov[, c(ab[1L] + K * (ab - 1L), ab[2L] + K * (ab - 1L))[c(1L, 3L, 2L, 4L)], drop = FALSE],
-                             design = design, cuts = if (!is.null(cuts)) cuts[ab],
+                             design = design, design_scale = design_scale, cuts = if (!is.null(cuts)) cuts[ab],
                              counts = if (!is.null(counts)) counts[ab],
                              within = if (!is.null(within)) within[ab])
         if (is.null(f) || is.null(f$engine$V_par)) next
@@ -1150,34 +1159,110 @@ NULL
     list(root = eg$vectors %*% (sqrt(ev) * t(eg$vectors)),
          half = t(eg$vectors[, keep, drop = FALSE]) / sqrt(ev[keep]))    # for the proposal density
   }
-  # One chain for each set of prior settings in the mixture.
-  sets <- if (is.null(en$mix)) list(list(par = en$par, V = en$V_par, hyper = NULL)) else en$mix
+  # Where the data hardly tell the tree part of a trait from its non-tree part,
+  # the posterior has a long, bent arm towards a share of 0 or 1, and the steps
+  # above, made for a nearly normal posterior, take very long to walk along it.
+  # So they take turns with steps for one trait at a time, small and large
+  # ones, that need no approximation: a new tree share or total variance at
+  # the same correlations, and a turn of its row in one of the two factors (new
+  # correlations at the same variance). log_jac: what these changes of
+  # coordinates add to the acceptance ratio.
+  low <- lower.tri(diag(K), diag = TRUE); np <- sum(low); at_row <- row(low)[low]
+  dg <- which(diag(K)[low] == 1)
+  row_at <- function(k, part) (part - 1L) * np + which(at_row == k)  # (the last one: log of the diagonal)
+  # Logit of the tree share, then log of the total variance, of every trait.
+  log_vars <- function(x) {
+    x[c(dg, np + dg)] <- exp(x[c(dg, np + dg)])
+    v <- log(rowsum(x^2, at_row + rep(c(0L, K), each = np)))
+    vp <- v[seq_len(K)]; vr <- v[K + seq_len(K)]
+    c(vp - vr, pmax(vp, vr) + log1p(exp(-abs(vp - vr))))
+  }
+  # Row k of the two factors times exp(by).
+  rescale <- function(x, k, by) {
+    for (part in 1:2) {
+      i <- row_at(k, part)
+      x[i[-k]] <- x[i[-k]] * exp(by[part]); x[i[k]] <- x[i[k]] + by[part]
+    }
+    x
+  }
+  # From one logit share to another at the same total variance.
+  share_by <- function(from, to) {
+    c(diff(stats::plogis(c(from, to), log.p = TRUE)), diff(stats::plogis(-c(from, to), log.p = TRUE))) / 2
+  }
+  n_seen <- colSums(!mis)
+  trait_step <- function(x) {
+    k <- sample.int(K, 1L); kind <- sample.int(if (k == 1L) 2L else 3L, 1L)
+    if (kind == 3L) {
+      i <- row_at(k, sample.int(2L, 1L)); r <- x[i]; r[k] <- exp(r[k]); size <- sqrt(sum(r^2))
+      u <- r / size + sample(c(0.1, 0.5), 1L) * stats::rnorm(k); u <- u / sqrt(sum(u^2))
+      if (u[k] <= 0) return(NULL)
+      x[i] <- c(size * u[-k], log(size * u[k]))
+      return(list(x = x, log_jac = log(r[k] / size) - log(u[k])))
+    }
+    by <- if (kind == 1L) {
+      l <- log_vars(x)[k]; share_by(l, l + sample(c(1, 4, 15), 1L) * stats::rnorm(1L))
+    } else rep(sample(c(1, 4), 1L) * stats::rnorm(1L) / sqrt(2 * n_seen[k]), 2L)
+    list(x = rescale(x, k, by), log_jac = (k - 1) * sum(by))
+  }
+  # One chain for each set of prior settings in the mixture; four with one
+  # set. With few parameters steps cost little, and chains start far apart.
+  sets <- if (is.null(en$mix)) rep(list(list(par = en$par, V = en$V_par, hyper = NULL)), 4L) else en$mix
+  few <- length(en$par) <= 20L
+  steps_tune <- if (few) 500L else 150L
   chains <- vector("list", length(sets))
   walk <- function(ch, steps, tune = FALSE) {
     for (i in seq_len(steps)) {
-      q <- ch$centre + sqrt(1 - ch$b^2) * (ch$x - ch$centre) +
-        ch$b * drop(ch$root %*% stats::rnorm(length(ch$centre)))
-      l <- ch$lw(q)
-      ok <- is.finite(l) && log(stats::runif(1)) < l - ch$l
-      if (ok) { ch$x <- q; ch$l <- l }
+      if (i %% 5L == 1L && (!tune || i > steps / 2)) ch$path <- c(ch$path, list(log_vars(ch$x)))
+      own <- i %% (if (few) 2L else 4L) == 0L
+      if (own) {
+        s <- trait_step(ch$x)
+        if (is.null(s)) next
+        q <- s$x
+      } else {
+        q <- ch$centre + sqrt(1 - ch$b^2) * (ch$x - ch$centre) +
+          ch$b * drop(ch$root %*% stats::rnorm(length(ch$centre)))
+      }
+      lp <- ch$target(q); far <- ch$dist(q)
+      gain <- lp - ch$lp + if (own) s$log_jac else (far - ch$far) / 2
+      ok <- is.finite(lp) && log(stats::runif(1)) < gain
+      if (ok) { ch$x <- q; ch$lp <- lp; ch$far <- far }
+      if (own) next
       if (tune) ch$b <- min(max(ch$b * exp((ok - 0.3) / i^0.4), 0.01), 0.9)
       else ch$n <- ch$n + c(1, ok)
     }
     ch
   }
-  draw_par <- function() {
-    k <- sample.int(length(sets), 1L); ch <- chains[[k]]
-    if (is.null(ch)) {
-      p <- prop_of(sets[[k]]$V); centre <- sets[[k]]$par; hy <- sets[[k]]$hyper
-      ref <- !identical(getOption("pigauto.draw_ref"), FALSE)     # (FALSE: flat in the coordinates, for study)
-      shr <- !identical(getOption("pigauto.draw_shrunk"), FALSE)  # (for study)
-      ch <- list(centre = centre, x = centre, b = min(0.9, 2.4 / sqrt(length(centre))), n = c(0, 0), root = p$root,
-                 lw = function(q) -en$nll(q, hy, shr) + (if (ref) en$log_ref(q) else 0) +
-                   0.5 * sum(drop(p$half %*% (q - centre))^2))
-      ch$l <- ch$lw(ch$x)
-      ch <- walk(ch, 150L, tune = TRUE)
+  start_chain <- function(k) {
+    p <- prop_of(sets[[k]]$V); centre <- sets[[k]]$par; hy <- sets[[k]]$hyper
+    ref <- !identical(getOption("pigauto.draw_ref"), FALSE)     # (FALSE: flat in the coordinates, for study)
+    shr <- !identical(getOption("pigauto.draw_shrunk"), FALSE)  # (for study)
+    ch <- list(centre = centre, x = centre, b = min(0.9, 2.4 / sqrt(length(centre))), n = c(0, 0), root = p$root,
+               target = function(q) -en$nll(q, hy, shr) + (if (ref) en$log_ref(q) else 0),
+               dist = function(q) sum(drop(p$half %*% (q - centre))^2))
+    if (few) {                                       # tree shares 0.05, 0.27, 0.73, 0.95
+      l <- log_vars(centre); x <- centre
+      for (j in seq_len(K)) x <- rescale(x, j, share_by(l[j], c(-3, 1, -1, 3)[(k - 1L) %% 4L + 1L]))
+      if (is.finite(ch$target(x))) ch$x <- x
     }
-    chains[[k]] <<- walk(ch, max(25L, length(ch$x) %/% 4L))   # (steps between draws)
+    ch$lp <- ch$target(ch$x); ch$far <- ch$dist(ch$x)
+    walk(ch, steps_tune, tune = TRUE)
+  }
+  between <- max(if (few) 50L else 25L, length(en$par) %/% 4L)   # steps between draws
+  agreement <- function() .chain_agreement(lapply(Filter(Negate(is.null), chains), function(ch) do.call(rbind, ch$path)))
+  draw_par <- function() {
+    if (is.null(chains[[1L]]) && (few || is.null(en$mix))) {
+      chains <<- lapply(seq_along(sets), start_chain)
+      # Longer, up to seven times, while the chains disagree.
+      for (more in seq_len(if (few) 6L else 0L)) {
+        if (isTRUE(agreement()$ess >= (if (is.null(en$mix)) 40 else 10))) break
+        chains <<- lapply(chains, function(ch) {
+          ch$path <- ch$path[-seq_len(length(ch$path) %/% 2L)]; walk(ch, steps_tune)
+        })
+      }
+    }
+    k <- sample.int(length(sets), 1L)
+    if (is.null(chains[[k]])) chains[[k]] <<- start_chain(k)
+    chains[[k]] <<- walk(chains[[k]], between)
     chains[[k]]$x
   }
   sd_edge <- sqrt(top$edge_length)
@@ -1229,7 +1314,28 @@ NULL
   if (isTRUE(getOption("pigauto.trace"))) for (ch in Filter(Negate(is.null), chains)) {
     message(sprintf("  chain: step size %.3f, accepted %.0f of %.0f", ch$b, ch$n[2], ch$n[1]))
   }
+  attr(out, "sampling") <- agreement()
   out
+}
+
+# Do the chains agree? Split R-hat (Gelman et al. 2013, section 11.4) of the
+# tree share (logit) and the total variance (log) of every trait: each chain
+# is cut in two, and the spread between the pieces is compared with the spread
+# within them. 1 is perfect. ess: how many independent draws of these
+# parameters the chains are worth together: pieces x variance within / variance
+# between, for the worst quantity. x: per chain a matrix, one column per quantity.
+.chain_agreement <- function(x) {
+  piece <- unlist(lapply(x, function(m) {
+    h <- nrow(m) %/% 2L
+    if (h < 2L) return(NULL)
+    list(m[seq_len(h), , drop = FALSE], m[h + seq_len(h), , drop = FALSE])
+  }), recursive = FALSE)
+  if (length(piece) < 2L) return(NULL)
+  avg <- vapply(piece, colMeans, numeric(ncol(x[[1L]])))
+  wit <- vapply(piece, function(m) apply(m, 2L, stats::var), numeric(ncol(x[[1L]])))
+  rhat <- sqrt(1 + apply(avg, 1L, stats::var) / pmax(rowMeans(wit), 1e-300))
+  list(chains = length(x), rhat = max(rhat),
+       ess = min(length(piece) / max(rhat^2 - 1), length(piece) * nrow(piece[[1L]])))
 }
 
 # Centre and spread of the prior of a set of Fisher-z values (centre: a

@@ -644,8 +644,10 @@
 #' Other settings were not tested in this simulation.
 #'
 #' Here `mi$posterior` holds only `cell_interval` (from the `m` datasets, so it
-#' is rough when `m` is small), `converged` (of the fit; there are no chain
-#' diagnostics), `pair_counts`, `wall_s` and `params`: single estimates
+#' is rough when `m` is small), `converged` (of the fit), `sampling` (of the
+#' chains behind the draws: `chains`, `rhat`, `ess`, the number of independent
+#' draws of the tree signals and variances they are worth, and `ok`, `FALSE` with a
+#' warning when `ess` is below 5), `pair_counts`, `wall_s` and `params`: single estimates
 #' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,
 #' not draws. As above, the residual covariance of a pair of traits with 0 in
 #' `pair_counts` comes from the prior.
