@@ -140,5 +140,5 @@ test_that("a pair of traits never measured together is counted as such", {
 test_that("fractions are refused where a whole number is needed", {
   o <- odd_table()
   expect_error(multi_impute(o$d, o$tree, m = 2.9), "'m' must be a whole number")
-  expect_error(odd_379(o$d, o$tree, epochs = 2.5), "'epochs' must be a whole number")
+  expect_error(impute(o$d, o$tree, seed = 1.5), "'seed' must be a whole number")
 })

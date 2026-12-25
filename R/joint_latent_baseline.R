@@ -535,7 +535,7 @@
     # No route is chosen, so every held-out cell is free for calibration.
     out$score_val_idx <- if (is.null(splits)) integer(0) else splits$val_idx
     out$route_val_n <- stats::setNames(integer(length(trait_names)), trait_names)
-    first <- vapply(trait_map, function(tm) tm$latent_cols[1L], integer(1))
+    first <- vapply(data$trait_map, function(tm) as.integer(tm$latent_cols[1L]), 1L)
     out$score_val_n <- stats::setNames(
       tabulate(ceiling(out$score_val_idx / nrow(data$X_scaled)), p)[first], trait_names)
   }

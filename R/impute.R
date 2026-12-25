@@ -603,7 +603,7 @@ impute <- function(traits, tree, species_col = NULL,
          call. = FALSE)
   }
   pmm_K <- .check_positive_integer(pmm_K, "pmm_K")
-  .check_no_decimals(list(epochs = epochs, seed = seed))
+  .check_no_decimals(list(seed = seed))
   if (!is.numeric(joint_refine_iter) || length(joint_refine_iter) != 1L ||
       !is.finite(joint_refine_iter) ||
       joint_refine_iter != as.integer(joint_refine_iter) ||
