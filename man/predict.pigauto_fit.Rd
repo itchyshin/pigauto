@@ -70,6 +70,9 @@ observed cells whose own predictions are closest to the missing
 cell's prediction, samples one, and returns its observed
 value.  Imputed values are guaranteed to lie in the observed
 data range -- no extrapolation is possible by construction.
+With several draws, the pooled value is the draw nearest to the
+median (or mean) of the draws, and the smaller of two equally near
+draws, so it is an observed value too.
 
 \strong{When to use:} PMM is a niche feature in pigauto.  The
 package already provides conformal prediction intervals
@@ -117,7 +120,9 @@ are the row names of your table. With \code{species_col}, use
 \code{input_row_order} from the
 \code{pigauto_data} object, which gives the input row of each
 prediction. Observed values are not
-retained in this component. Use \code{impute()} and its
+retained in this component. Counts are integers; a count column with a
+prediction above \code{.Machine$integer.max} is stored as double.
+Use \code{impute()} and its
 \code{$completed} component for a data.frame that preserves observed
 values and fills missing cells when predictions are available.}
 \item{imputed_latent}{Numeric matrix (n x p_latent) of predictions in
@@ -146,11 +151,9 @@ rounded. With \code{n_imputations > 1}, the mean over the draws.}
 \item{conformal_lower, conformal_upper}{Matrices of lower and upper
 conformal limits when the fitted model has conformal scores. Values
 are on the original trait scale except for ordinal traits, whose
-bounds are rounded zero-based indices. The lower limit is floored at
-0 and the upper limit capped at K - 1; these one-sided limits do not
-guarantee both endpoints are in range or that the interval is
-non-empty. Check bounds before mapping an index to a label using the
-corresponding ordered factor levels (index + 1 in R). Entries can be
+bounds are rounded zero-based indices between 0 and K - 1. Index + 1
+gives the position in the ordered factor levels. Limits of counts are
+never below 0. Entries can be
 \code{NA} for
 unsupported traits or unavailable scores; both are \code{NULL} when
 scores are absent.}

@@ -37,7 +37,8 @@ A \code{data.frame} with unique species names as row names.
 }
 \description{
 Loads trait data and sets species names as row names. If a CSV path is
-supplied, it is read with \code{read.csv}. A blank cell in a text column is
+supplied, it is read with \code{read.csv}, with the species column as text, so
+that an identifier such as \code{001} keeps its zeros. A blank cell in a text column is
 then read as a class of its own, not as missing; if your file has such cells,
 use \code{read_traits(read.csv(path, na.strings = c("", "NA")))}. All species identifiers must be
 present and unique because row names identify one trait row per species. For

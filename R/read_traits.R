@@ -1,7 +1,8 @@
 #' Read trait data from a CSV file or data frame
 #'
 #' Loads trait data and sets species names as row names. If a CSV path is
-#' supplied, it is read with \code{read.csv}. A blank cell in a text column is
+#' supplied, it is read with \code{read.csv}, with the species column as text, so
+#' that an identifier such as \code{001} keeps its zeros. A blank cell in a text column is
 #' then read as a class of its own, not as missing; if your file has such cells,
 #' use \code{read_traits(read.csv(path, na.strings = c("", "NA")))}. All species identifiers must be
 #' present and unique because row names identify one trait row per species. For
@@ -33,18 +34,36 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
                         ordinal_levels = NULL) {
   if (is.character(x)) {
     if (!file.exists(x)) stop("Trait file not found: ", x)
-    x <- read.csv(x, stringsAsFactors = FALSE)
+    path <- x
+    x <- read.csv(path, stringsAsFactors = FALSE)
+    if (length(species_col) == 1L && species_col %in% names(x) &&
+        !is.character(x[[species_col]])) {
+      # Identifiers such as 001 are text, not the number 1.
+      x <- read.csv(path, stringsAsFactors = FALSE,
+                    colClasses = stats::setNames("character", species_col))
+      x[[species_col]] <- trimws(x[[species_col]])
+    }
   }
   if (!is.data.frame(x)) {
     stop("'x' must be a data.frame or a path to a CSV file.")
   }
   x <- as.data.frame(x)   # a tibble would drop the species row names later
+  if (anyDuplicated(names(x))) {
+    stop("'x' has more than one column named '",
+         names(x)[anyDuplicated(names(x))],
+         "'. Rename the columns so that each name is used once.", call. = FALSE)
+  }
   if (!(species_col %in% names(x))) {
     stop("Column '", species_col, "' not found. Available columns: ",
          paste(names(x), collapse = ", "))
   }
 
   species <- as.character(x[[species_col]])
+  if (is.numeric(x[[species_col]])) {
+    # as.character() gives "1e+05" for the number 100000.
+    whole <- which(x[[species_col]] == trunc(x[[species_col]]))
+    species[whole] <- sprintf("%.0f", x[[species_col]][whole])
+  }
   if (anyNA(species) || any(!nzchar(trimws(species)))) {
     stop("Species identifiers cannot be missing or blank in column '",
          species_col, "'.", call. = FALSE)
@@ -65,6 +84,18 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
     missing_cols <- setdiff(trait_cols, names(x))
     if (length(missing_cols) > 0) {
       stop("Trait columns not found: ", paste(missing_cols, collapse = ", "))
+    }
+  }
+
+  if (anyDuplicated(trait_cols)) {
+    stop("'trait_cols' names column '", trait_cols[anyDuplicated(trait_cols)],
+         "' more than once.", call. = FALSE)
+  }
+  for (arg in c("factor_cols", "ordered_cols")) {
+    unknown <- setdiff(get(arg), names(x))
+    if (length(unknown)) {
+      stop("'", arg, "' names not found in the columns: ",
+           paste(unknown, collapse = ", "), ".", call. = FALSE)
     }
   }
 

@@ -1066,7 +1066,7 @@ multi_impute <- function(traits, tree, m = 100L,
       z_mu[use] <- z_lat[use]
       z_drw <- rnorm(N, z_mu, s_latent)
       draw  <- pmax(round(expm1(z_drw * tm$sd + tm$mean)), 0L)
-      imp[[nm]][rows] <- as.integer(draw)
+      imp[[nm]][rows] <- .count_storage(draw)
 
     } else if (tm$type == "ordinal") {
       K        <- length(tm$levels)
@@ -1086,6 +1086,9 @@ multi_impute <- function(traits, tree, m = 100L,
       # logit transform: draw on z-score scale, back via plogis
       mu       <- imp[[nm]][rows]
       p_mu     <- pmin(pmax(mu, 1e-6), 1 - 1e-6)
+      # A donor of 0 or 1 (match_observed = "pmm") as preprocessing encodes it.
+      p_mu[mu == 0] <- 0.001
+      p_mu[mu == 1] <- 0.999
       logit_mu <- stats::qlogis(p_mu)
       z_mu     <- (logit_mu - tm$mean) / tm$sd
       z_drw    <- rnorm(N, z_mu, s_latent)
@@ -1122,7 +1125,7 @@ multi_impute <- function(traits, tree, m = 100L,
         s_latent <- 0
       }
       z_drw  <- stats::rnorm(N, z_mu, s_latent)
-      draw_c <- as.integer(pmax(round(expm1(z_drw * tm$sd + tm$mean)), 0L))
+      draw_c <- .count_storage(pmax(round(expm1(z_drw * tm$sd + tm$mean)), 0L))
       draw_c[gate == 0L] <- 0L
       imp[[nm]][rows] <- draw_c
     }

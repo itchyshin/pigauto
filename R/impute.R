@@ -314,7 +314,9 @@
 #'   \code{\link{predict.pigauto_fit}}.  When \code{"pmm"}, uses
 #'   Predictive Mean Matching for log-transformed continuous, count,
 #'   zi_count magnitude, and proportion traits: imputed values are
-#'   drawn from the observed value pool, never extrapolated.
+#'   drawn from the observed value pool, never extrapolated. With
+#'   \code{n_imputations > 1}, the completed value is the draw nearest to
+#'   the pooled value, so it is an observed value too.
 #'
 #'   \strong{When to use:} PMM is a niche feature.  pigauto already
 #'   provides conformal prediction intervals calibrated against held-out
@@ -600,10 +602,7 @@ impute <- function(traits, tree, species_col = NULL,
     stop("'clamp_factor' must be a single finite numeric >= 1.",
          call. = FALSE)
   }
-  pmm_K <- as.integer(pmm_K)
-  if (length(pmm_K) != 1L || is.na(pmm_K) || pmm_K < 1L) {
-    stop("'pmm_K' must be a single positive integer.", call. = FALSE)
-  }
+  pmm_K <- .check_positive_integer(pmm_K, "pmm_K")
   if (!is.numeric(joint_refine_iter) || length(joint_refine_iter) != 1L ||
       !is.finite(joint_refine_iter) ||
       joint_refine_iter != as.integer(joint_refine_iter) ||
@@ -1084,7 +1083,7 @@ build_completed <- function(original, imputed, species_col = NULL,
     } else if (is.integer(obs_col) && !(nm %in% real_valued)) {
       new_col <- obs_col
       if (any(missing_i)) {
-        new_col[missing_i] <- as.integer(round(.imp_as_numeric(imp_col)[missing_i]))
+        new_col[missing_i] <- .count_storage(round(.imp_as_numeric(imp_col)[missing_i]))
       }
       completed[[nm]] <- new_col
 
