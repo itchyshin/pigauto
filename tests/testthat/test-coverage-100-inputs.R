@@ -155,7 +155,7 @@ test_that("wide evaluation scores each held-out trait and legacy matrix", {
               list(name="zi", type="zi_count", latent_cols=7:8, mean=0, sd=1),
               list(name="comp", type="multi_proportion", latent_cols=9:10,
                    n_latent=2L, mean=c(0,0), sd=c(1,1)))
-  idx <- unlist(lapply(c(1,2,3,4,5,7,9), function(j) (j-1)*3 + 1:3))
+  idx <- unlist(lapply(1:10, function(j) (j-1)*3 + 1:3))
   splits <- list(val_idx=idx, test_idx=idx)
   out <- evaluate_imputation(pred, truth, splits, pred_se=matrix(1, 3, 10), trait_map=map)
   val <- out[out$split == "val", ]

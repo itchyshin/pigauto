@@ -340,10 +340,10 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     # so each fold has at least 1 cell.
     # ------------------------------------------------------------------
     split_seeds <- if (gate_method == "single_split") {
-      if (is.null(seed)) list(NULL) else (seed + 17L)
+      if (is.null(seed)) list(NULL) else .offset_seed(seed, 17L)
     } else {
       if (is.null(seed)) rep(list(NULL), gate_splits_B) else
-        as.integer(seed + 17L + seq_len(gate_splits_B) - 1L)
+        vapply(seq_len(gate_splits_B), function(b) .offset_seed(seed, 16L + b), 1L)
     }
 
     resolve_best_g_one_split <- function(ss) {
@@ -364,9 +364,9 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       K_eff <- min(gate_cv_folds, n_val)
       if (K_eff < 2L) {
         # CV ill-defined at n_val < 2; fall back to a single split.
-        list(resolve_best_g_one_split(if (is.null(seed)) NULL else seed + 17L))
+        list(resolve_best_g_one_split(if (is.null(seed)) NULL else .offset_seed(seed, 17L)))
       } else {
-        if (!is.null(seed)) set.seed(seed + 17L)
+        if (!is.null(seed)) set.seed(.offset_seed(seed, 17L))
         # rep(seq_len(K_eff), length.out = n_val) gives a balanced fold
         # assignment (within +/- 1 cell across folds); sample() randomises
         # which val_row gets which fold id, fixed by the seed above.

@@ -53,7 +53,11 @@
 #'   from \code{\link{predict.pigauto_fit}}.
 #' @param truth numeric matrix of true values in latent scale (from
 #'   \code{pigauto_data$X_scaled}).
-#' @param splits list (output of \code{\link{make_missing_splits}}).
+#' @param splits list (output of \code{\link{make_missing_splits}}). All
+#'   latent columns of a categorical, \code{zi_count} or
+#'   \code{multi_proportion} trait must have been hidden together. For a
+#'   \code{pigauto_pred} this is read from its record of hidden cells; for a
+#'   matrix, a split that lists only some of the measured columns is an error.
 #' @param pred_se numeric matrix of prediction SEs on the scale of the
 #'   predictions being evaluated. For a \code{pigauto_pred}, this means
 #'   the latent predictions in \code{pred$imputed_latent}; it does not
@@ -84,7 +88,9 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   # Extract from pigauto_pred if supplied
   if (inherits(pred, "pigauto_pred")) {
     if (!is.null(pred$evaluation_safe_idx)) {
-      scored <- unique(c(splits$val_idx, splits$test_idx))
+      # All columns of a trait count: one that was not hidden gives it away.
+      scored <- .whole_trait_cells(c(splits$val_idx, splits$test_idx),
+                                   nrow(truth), pred$trait_map)
       if (length(setdiff(scored, pred$evaluation_safe_idx))) {
         stop("Predictions include cells not held out for evaluation. Use ",
              "predict(fit, evaluation = TRUE) or evaluate(fit).", call. = FALSE)
@@ -118,6 +124,14 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   if (is.null(trait_map)) {
     return(evaluate_continuous_legacy(pred_mat, truth, splits, pred_se) %||%
              .no_scores())
+  }
+
+  # Without a record of the hidden cells, the split itself must show that all
+  # columns of a trait were hidden together.
+  if (!inherits(pred, "pigauto_pred") || is.null(pred$evaluation_safe_idx)) {
+    for (part in c("val_idx", "test_idx")) {
+      .check_whole_traits(splits[[part]], truth, trait_map, paste0("splits$", part))
+    }
   }
 
   # Predictions for yes/no columns are log-odds. Several values that all lie

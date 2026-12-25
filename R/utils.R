@@ -56,10 +56,14 @@ mae_vec <- function(truth, pred) {
 
 # Counts from their latent values. Rounding error is taken off whole numbers, so
 # that a count does not move off a bound; counts with decimals keep their value.
+# The tolerance is the rounding error of the scaling in double precision, which
+# expm1() multiplies by x + 1.
 count_from_latent <- function(latent, tm) {
   x <- expm1(latent * tm$sd + tm$mean)
   whole <- round(x)
-  snap <- which(abs(x - whole) < 1e-6 * pmax(1, abs(whole)))
+  tol <- 8 * .Machine$double.eps *
+    (1 + abs(latent * tm$sd) + abs(tm$mean)) * (1 + abs(x))
+  snap <- which(abs(x - whole) <= tol)
   x[snap] <- whole[snap]
   x
 }
@@ -75,6 +79,55 @@ count_from_latent <- function(latent, tm) {
     }
   }
   invisible(NULL)
+}
+
+# `idx` and the other latent columns of the same traits in the same rows.
+.whole_trait_cells <- function(idx, n, trait_map) {
+  out <- idx
+  for (tm in trait_map) {
+    in_trait <- ((idx - 1L) %/% n + 1L) %in% tm$latent_cols
+    rows <- unique((idx[in_trait] - 1L) %% n + 1L)
+    out <- c(out, outer(rows, (tm$latent_cols - 1L) * n, `+`))
+  }
+  unique(out)
+}
+
+# Stop when `idx` holds out only some of the latent columns of a trait: the
+# columns left in training give the hidden value away. A cell that is NA in `X`
+# was never measured (the size of a count of zero), so it need not be listed.
+.check_whole_traits <- function(idx, X, trait_map, what) {
+  hidden <- matrix(FALSE, nrow(X), ncol(X))
+  hidden[idx] <- TRUE
+  for (tm in trait_map) {
+    lc <- tm$latent_cols
+    if (length(lc) < 2L) next
+    h <- hidden[, lc, drop = FALSE]
+    part <- which(rowSums(h) > 0L & rowSums(!h & !is.na(X[, lc, drop = FALSE])) > 0L)
+    if (length(part)) {
+      stop("'", what, "' holds out only some of the ", length(lc), " columns ",
+           "of trait '", tm$name, "' in ", length(part), " row(s), the first ",
+           "being row ", part[1L], ". Hold out all of them together, as ",
+           "make_missing_splits() does when it is given 'trait_map'.",
+           call. = FALSE)
+    }
+  }
+  invisible(NULL)
+}
+
+# Root mean squared error over the latent cells `idx`. Yes/no and class columns
+# are compared as probabilities with their 0/1 values, all others as they are.
+.pigauto_split_rmse <- function(latent, truth, trait_map, idx) {
+  for (tm in trait_map) {
+    lc <- tm$latent_cols
+    if (tm$type %in% c("binary", "zi_count")) {
+      latent[, lc[1L]] <- expit(latent[, lc[1L]])
+    } else if (tm$type == "categorical") {
+      latent[, lc] <- softmax_rows(latent[, lc, drop = FALSE])
+    }
+  }
+  e <- (latent - truth)[idx]
+  e <- e[is.finite(e)]
+  if (length(e)) sqrt(mean(e^2)) else NA_real_
 }
 
 # Species names as text. as.character() gives "1e+05" for the number 100000.

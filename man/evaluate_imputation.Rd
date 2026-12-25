@@ -14,7 +14,11 @@ from \code{\link{predict.pigauto_fit}}.}
 \item{truth}{numeric matrix of true values in latent scale (from
 \code{pigauto_data$X_scaled}).}
 
-\item{splits}{list (output of \code{\link{make_missing_splits}}).}
+\item{splits}{list (output of \code{\link{make_missing_splits}}). All
+latent columns of a categorical, \code{zi_count} or
+\code{multi_proportion} trait must have been hidden together. For a
+\code{pigauto_pred} this is read from its record of hidden cells; for a
+matrix, a split that lists only some of the measured columns is an error.}
 
 \item{pred_se}{numeric matrix of prediction SEs on the scale of the
 predictions being evaluated. For a \code{pigauto_pred}, this means

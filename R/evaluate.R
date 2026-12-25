@@ -207,17 +207,10 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   observed <- which(!is.na(if (is.null(fit$X_scaled)) truth_latent else
                              fit$X_scaled))
   trained <- setdiff(observed, c(fit$splits$val_idx, fit$splits$test_idx))
-  # A class or composition fills several latent columns, which must all be
-  # held out: one column left in training gives the answer away.
-  test_cells <- splits$test_idx
-  n_rows <- nrow(truth_latent)
-  for (tm in fit$trait_map) {
-    if (!tm$type %in% c("categorical", "multi_proportion")) next
-    in_trait <- ((splits$test_idx - 1L) %/% n_rows + 1L) %in% tm$latent_cols
-    rows <- unique((splits$test_idx[in_trait] - 1L) %% n_rows + 1L)
-    test_cells <- c(test_cells,
-                    outer(rows, (tm$latent_cols - 1L) * n_rows, `+`))
-  }
+  # A class, composition or zero-inflated count fills several latent columns,
+  # which must all be held out: one left in training gives the answer away.
+  test_cells <- .whole_trait_cells(splits$test_idx, nrow(truth_latent),
+                                   fit$trait_map)
   if (any(test_cells %in% trained)) {
     if (is.null(fit$X_scaled)) {
       stop("This fit comes from an older version and does not record which ",

@@ -50,7 +50,9 @@
 #' @param data object of class \code{"pigauto_data"}.
 #' @param tree object of class \code{"phylo"}.
 #' @param splits list (output of \code{\link{make_missing_splits}}) or
-#'   \code{NULL}.
+#'   \code{NULL}. In splits of your own, hold out all latent columns of a
+#'   categorical, \code{zi_count} or \code{multi_proportion} trait together;
+#'   a split with only some of them is refused.
 #' @param graph list (output of \code{\link{build_phylo_graph}}) or
 #'   \code{NULL}.
 #' @param baseline list (output of \code{\link{fit_baseline}}) or \code{NULL}.
@@ -429,7 +431,18 @@
 #' intended data and report the resulting held-out diagnostics rather than
 #' treating an interval target as certified.
 #'
-#' @return An object of class \code{"pigauto_fit"}.
+#' @return An object of class \code{"pigauto_fit"}. Its elements
+#'   \code{val_rmse} and \code{test_rmse} sum up the errors on the validation
+#'   and test cells of \code{splits} in one number. With \code{gnn = FALSE} this
+#'   is a root mean squared error in which every hidden latent cell counts once.
+#'   Numeric traits are compared on the standardised latent scale. The yes/no
+#'   column of a binary or \code{zi_count} trait and the class columns of a
+#'   categorical trait are compared as probabilities with 0 and 1. In a table
+#'   of mixed types the number therefore combines two scales; use it to compare
+#'   fits of the same table and splits, and \code{\link{evaluate}()} for the
+#'   errors of each trait. With \code{gnn = TRUE} the two elements hold the loss
+#'   used in training instead, averaged over traits: the mean squared error of
+#'   numeric traits and the log loss of binary and categorical traits.
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -533,6 +546,10 @@ fit_pigauto <- function(
   gnn_fits <- .check_gnn_fits(gnn_fits, gnn, conformal_split_val)
   if (!inherits(data, "pigauto_data")) {
     stop("'data' must be a pigauto_data object.")
+  }
+  for (part in c("val_idx", "test_idx")) {
+    .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
+                        paste0("splits$", part))
   }
 
   if (!is.null(seed)) set.seed(seed)
@@ -861,27 +878,8 @@ fit_pigauto <- function(
       pred_mat <- sweep(MU, 2, calibrated_gates_list$r_cal_bm, `*`) +
         matrix(calibrated_gates_list$r_cal_mean * mean_vec,
                nrow = n, ncol = p, byrow = TRUE)
-      resid_all <- pred_mat - X_truth
-
-      val_cells <- resid_all[val_mask_mat]
-      val_cells <- val_cells[is.finite(val_cells)]
-      val_rmse  <- if (length(val_cells) == 0L) {
-        NA_real_
-      } else {
-        sqrt(mean(val_cells^2))
-      }
-
-      if (!is.null(splits) && length(splits$test_idx) > 0L) {
-        test_mask_mat <- matrix(FALSE, n, p)
-        test_mask_mat[splits$test_idx] <- TRUE
-        test_cells <- resid_all[test_mask_mat]
-        test_cells <- test_cells[is.finite(test_cells)]
-        test_rmse  <- if (length(test_cells) == 0L) {
-          NA_real_
-        } else {
-          sqrt(mean(test_cells^2))
-        }
-      }
+      val_rmse  <- .pigauto_split_rmse(pred_mat, X_truth, trait_map, splits$val_idx)
+      test_rmse <- .pigauto_split_rmse(pred_mat, X_truth, trait_map, splits$test_idx)
     }
 
     # No validation split (missing_frac = 0, splits = NULL) or no trait_map:
@@ -2015,7 +2013,7 @@ split_val_cal_conf <- function(val_mask_mat, conformal_split_val,
   if (!isTRUE(conformal_split_val)) {
     return(list(val_mask_cal = val_mask_mat, val_mask_conf = val_mask_mat))
   }
-  if (!is.null(seed)) set.seed(seed + 23L)
+  if (!is.null(seed)) set.seed(.offset_seed(seed, 23L))
   val_mask_cal    <- matrix(FALSE, n, p)
   val_mask_conf   <- matrix(FALSE, n, p)
   split_threshold <- 2L * as.integer(min_val_cells)

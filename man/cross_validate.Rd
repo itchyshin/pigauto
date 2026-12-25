@@ -61,9 +61,13 @@ each trait + metric.}
 \item{conformal_coverage}{Data.frame of coverage per trait across
 folds (if available). \code{n} counts the test cells with a finite
 interval whose lower bound does not exceed its upper bound; only
-these enter \code{coverage}.}
-\item{coverage_summary}{Data.frame with one row per trait. In
-\code{mean} and \code{sd} every fold with intervals for the trait
+these enter \code{coverage}. \code{interval_method} is the rule that
+made the bounds in that fold: \code{"conformal"}, or \code{"se"} for
+value +/- 1.96 SE.}
+\item{coverage_summary}{Data.frame with one row per trait and interval
+method. With \code{interval_method = "se"} a trait can have both,
+because each fold decides for itself whether the SE rule applies. In
+\code{mean} and \code{sd} every fold with such intervals for the trait
 counts equally, and \code{n_folds} is their number over all
 replicates. In \code{weighted} every test value counts equally, and
 \code{n} is their number, counted again in each replicate.}
@@ -139,7 +143,8 @@ number of represented fold-by-replicate metric rows, not just the fold
 count. This count includes rows with missing metric values; means and
 SDs omit those values. When available, a separate conformal block shows
 mean coverage and its SD over folds against a nominal 95\% target, and
-the coverage when every test value counts equally; the target is
+the coverage when every test value counts equally. If the SE rule made
+some of the intervals, each line names its interval method. The target is
 not a guarantee. Empty summaries print \dQuote{No results.} The method
 ignores \code{...} and returns \code{x} invisibly.
 }

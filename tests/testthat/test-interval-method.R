@@ -143,7 +143,7 @@ test_that("outputs built from the bounds say which rule was used", {
     preprocess_traits(d$df, d$tree), d$tree, k = 3L, gnn = FALSE, seeds = 1L,
     verbose = FALSE, ...)))
   a <- cv(); b <- cv(interval_method = "se")
-  expect_false("interval_method" %in% names(a$conformal_coverage))
+  expect_identical(unique(a$conformal_coverage$interval_method), "conformal")
   expect_output(print(a), "Conformal coverage")
   expect_setequal(b$conformal_coverage$interval_method, c("se", "conformal"))
   expect_output(print(b), "Interval coverage")

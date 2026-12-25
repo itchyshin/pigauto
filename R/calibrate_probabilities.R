@@ -75,10 +75,9 @@
     fit$probability_calibration <- .pigauto_probability_calibration(fit)
     # The stored errors are those of the rescaled predictions.
     if (length(fit$probability_calibration) && isFALSE(fit$model_config$gnn)) {
-      err <- stats::predict(fit, evaluation = TRUE)$imputed_latent - fit$X_scaled
+      latent <- stats::predict(fit, evaluation = TRUE)$imputed_latent
       rmse <- function(idx) {
-        e <- err[idx][is.finite(err[idx])]
-        if (length(e)) sqrt(mean(e^2)) else NA_real_
+        .pigauto_split_rmse(latent, fit$X_scaled, fit$trait_map, idx)
       }
       fit$val_rmse  <- rmse(fit$splits$val_idx)
       fit$test_rmse <- rmse(fit$splits$test_idx)

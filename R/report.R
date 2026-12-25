@@ -298,6 +298,7 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
           entry$n_coverage <- 0L
           if (!is.null(pred$conformal_lower) && !is.null(pred$conformal_upper) &&
               nm %in% colnames(pred$conformal_lower) && nm %in% colnames(pred$conformal_upper)) {
+            entry$interval_method <- if (nm %in% names(pred$interval_method)) pred$interval_method[[nm]]
             low <- pred$conformal_lower[test_rows, nm]
             high <- pred$conformal_upper[test_rows, nm]
             truth_orig <- truth * tm$sd + tm$mean
@@ -400,7 +401,8 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
       cov <- "&mdash;"
       if (isTRUE(is.finite(m$conformal_coverage))) {
         cov_val <- m$conformal_coverage * 100
-        cov <- sprintf('%.1f%% (coverage n=%d)', cov_val, m$n_coverage)
+        cov <- sprintf('%.1f%% (coverage n=%d%s)', cov_val, m$n_coverage,
+                       if (identical(m$interval_method, "se")) ", value +/- 1.96 SE" else "")
       }
 
       trait_rows <- paste0(trait_rows, sprintf(
