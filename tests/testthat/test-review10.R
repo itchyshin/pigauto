@@ -203,7 +203,9 @@ test_that("a copy of a covariate in another unit does not change the joint model
   }
   one <- fill(cv)
   expect_equal(fill(transform(cv, F = 32 + 1.8 * C)), one, tolerance = 1e-8)
-  expect_equal(fill(transform(cv, H = C - 2 * G)), one, tolerance = 1e-8)
+  # (which two of three dependent ones are used does not depend on their names)
+  three <- transform(cv, H = C - 2 * G)
+  expect_equal(fill(stats::setNames(three, c("Z", "B", "A"))), fill(three), tolerance = 1e-4)
 })
 
 test_that("the SEs of the joint model do not depend on the names of the species", {

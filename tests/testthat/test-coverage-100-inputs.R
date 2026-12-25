@@ -374,7 +374,7 @@ test_that("preprocessing encodes covariates and reports malformed inputs", {
   pd <- preprocess_traits(dat, tree, covariates=cov, log_cols="x")
   expect_true(pd$trait_map$x$log_transform)
   expect_equal(pd$trait_map$flag$type, "binary")
-  expect_true(all(pd$covariates[, "constant"] == 0))
+  expect_identical(colnames(pd$covariates), c("group.a", "group.b"))
   expect_equal(rowSums(pd$covariates[, c("group.a", "group.b")]), rep(1,3))
   expect_error(preprocess_traits(dat, tree, multi_proportion_groups=list(c("x", "flag"))), "named list")
   expect_error(preprocess_traits(dat, tree, multi_proportion_groups=list(g=c("x", "flag"))), "non-numeric")

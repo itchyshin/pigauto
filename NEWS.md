@@ -1,5 +1,12 @@
 # pigauto 0.14.0 (in development)
 
+- A covariate with the same value for every species now really changes nothing. In the default model it made
+  pigauto fill traits with fewer than ten measured species with their average, without the tree.
+- In `cross_validate()` and with held-out cells, an extreme hidden value (thousands of SDs away) no longer
+  changes its own prediction.
+- `preprocess_traits()` and `impute()` name the column when it holds a table of several columns, or is a factor
+  with a level `NA`. They stopped with an unclear error.
+- In the optional joint model, two groups of traits that nothing links to each other stay unlinked.
 - `multi_impute_analysis(model = "lmer")` gives the same imputations in every unit of the predictors. With an
   incomplete predictor in small units (SD far below 1), draws were far too wide and pooled slopes too small.
 - With `gnn = TRUE`, results no longer depend on the unit of the branch lengths. They change for trees whose
@@ -12,7 +19,7 @@
 - In the optional joint model with several rows per species, the SE of a gap counts the uncertainty of the
   covariate slopes correctly. It was too small or too large for rows with covariate values far from the others.
 - In the optional joint model, two traits that were never measured in the same species or in relatives are not
-  linked, a copy of a covariate in another unit changes nothing, and SEs do not depend on the species names.
+  linked, a covariate that others already determine is left out, and SEs do not depend on the species names.
 - `ordinal_path_chosen` of `fit_baseline()` names the path that the values come from.
 - Very long or short branch lengths, and values near the limits of double precision, no longer stop
   `build_phylo_graph()`, `trait_signal()`, `multi_impute_analysis()` or the error measures.

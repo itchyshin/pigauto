@@ -16,7 +16,7 @@ test_that("finite covariates that overflow scaling get a useful error", {
   expect_true(all(is.finite(preprocess_traits(traits, tree, covariates = extreme_sd)$covariates)))
 })
 
-test_that("ordinary and constant numeric covariate encodings are unchanged", {
+test_that("ordinary covariates are encoded and constant ones left out", {
   tree <- ape::read.tree(text = paste0(
     "(((a:1,b:1):1,(c:1,d:1):1):1,",
     "((e:1,f:1):1,(g:1,h:1):1):1);"
@@ -29,9 +29,9 @@ test_that("ordinary and constant numeric covariate encodings are unchanged", {
                  "Not used.*constant")
   expect_s3_class(result, "pigauto_data")
   expect_equal(unname(result$covariates[, "z"]), (seq_len(8) - 4.5) / sqrt(6))
-  expect_equal(unname(result$covariates[, "constant"]), rep(0, 8))
-  expect_equal(unname(result$cov_means[c("z", "constant")]), c(4.5, 5))
-  expect_equal(unname(result$cov_sds[c("z", "constant")]), c(sqrt(6), 1))
+  expect_identical(colnames(result$covariates), c("z", "group.a", "group.b"))
+  expect_equal(result$cov_means[["z"]], 4.5)
+  expect_equal(result$cov_sds[["z"]], sqrt(6))
   expect_equal(unname(result$covariates[, "z"] * result$cov_sds[["z"]] +
                         result$cov_means[["z"]]), as.numeric(seq_len(8)))
   expect_equal(unname(result$covariates[, "group.a"]), rep(c(1, 0), 4))
@@ -57,7 +57,7 @@ test_that("a covariate that is constant up to rounding is left out, and named", 
                     row.names = tree$tip.label)
   expect_warning(result <- preprocess_traits(traits, tree, covariates = cov),
                  "Not used.*same value.*big, one\\.")
-  expect_identical(unname(result$covariates[, "big"]), c(0, 0, 0))
+  expect_identical(colnames(result$covariates), "v")
   expect_no_warning(preprocess_traits(traits, tree, covariates = cov["v"]))
 })
 

@@ -1886,19 +1886,39 @@ NULL
 # P(as in centre) - P(other way), the average over the cases; a pair has the
 # product of its two columns. The pairs of one column share its values, so
 # their errors are correlated like the other columns are.
+# Two groups of columns can each be tied inside and still not say how they point
+# to each other. So the columns are also joined step by step, by their best
+# known links, and at every step the same question is asked for all pairs
+# between the two groups at once. A pair gets the smaller of the two weights.
 .z_way <- function(z, v, ok, K, centre, spread) {
   up <- upper.tri(diag(K)); full <- function(x) { M <- matrix(0, K, K); M[up] <- x; M + t(M) }
   Z <- full(ifelse(ok, z, 0)); V <- full(ifelse(ok, v, 0)); S <- full(spread^2); C <- full(centre); Ok <- full(ok) > 0
   R <- tanh(C); diag(R) <- 1
-  w <- vapply(seq_len(K), function(k) {
-    j <- which(Ok[, k] & C[, k] != 0)
-    if (!length(j)) return(0)                      # nothing says which way it points
-    W <- solve(R[j, j, drop = FALSE] * sqrt(tcrossprod(V[j, k])) + diag(S[j, k], length(j)), C[j, k])
-    a <- sum(W * Z[j, k]); none <- sum(W * C[j, k]) / 2
+  known <- ifelse(Ok, C^2 / (V + S), 0)
+  weight <- function(A, B) {
+    p <- as.matrix(expand.grid(A, B)); p <- p[Ok[p] & C[p] != 0, , drop = FALSE]
+    if (!nrow(p)) return(0)                        # nothing says which way they point
+    if (nrow(p) > 300L) p <- p[order(-known[p])[1:300], ]
+    i <- p[, 1L]; j <- p[, 2L]
+    W <- solve(R[i, i, drop = FALSE] * R[j, j, drop = FALSE] * sqrt(tcrossprod(V[p])) +
+                 diag(S[p], length(i)), C[p])
+    a <- sum(W * Z[p]); none <- sum(W * C[p]) / 2
     top <- max(abs(a), none)
-    (exp(a - top) - exp(-a - top)) / (exp(a - top) + exp(-a - top) + exp(none - top))
-  }, 0)
-  tcrossprod(pmax(w, 0))[up]
+    max((exp(a - top) - exp(-a - top)) / (exp(a - top) + exp(-a - top) + exp(none - top)), 0)
+  }
+  w <- tcrossprod(vapply(seq_len(K), function(k) weight(k, seq_len(K)[-k]), 0))
+  if (K > 3L) {
+    steps <- stats::hclust(stats::as.dist(max(known) - known), "single")$merge
+    set <- list()
+    for (h in seq_len(K - 1L)) {
+      g <- lapply(steps[h, ], function(x) if (x < 0) -x else set[[x]])
+      both <- weight(g[[1L]], g[[2L]])
+      w[g[[1L]], g[[2L]]] <- pmin(w[g[[1L]], g[[2L]]], both)
+      w[g[[2L]], g[[1L]]] <- t(w[g[[1L]], g[[2L]]])
+      set[[h]] <- unlist(g)
+    }
+  }
+  w[up]
 }
 
 # Distances e of fitted z from their centres (sampling variances v): a mixture

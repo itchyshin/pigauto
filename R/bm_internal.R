@@ -266,12 +266,12 @@ ml_lambda_and_mu_for_col <- function(y, R, nugget = 1e-6,
 }
 
 # The smallest of all coefficients that give the same fit. q: qr() of the
-# columns, b: coefficients that fit (NA or 0 where a column was left out). With
+# columns, b: coefficients (a vector, or one set per column) that fit (NA or 0 where a column was left out). With
 # every level of a factor in it, a level without data gets the average of the
 # others, not the value of whichever level happened to be left out.
 .least_norm <- function(q, b) {
   b[is.na(b)] <- 0
-  r <- q$rank; p <- length(b)
+  r <- q$rank; p <- NROW(b)
   if (r == p) return(b)
   if (r == 0L) return(0 * b)
   R <- qr.R(q); kept <- seq_len(r)

@@ -1586,7 +1586,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     res_pc    <- .pigauto_route_val_loss(tm, vr, sr, X_truth, fit_pc$mu)
     n_total <- max(res_exact$n, res_pc$n)
     if (n_total < 5L || !is.finite(res_exact$loss) || !is.finite(res_pc$loss) ||
-        isTRUE(all.equal(res_exact$loss, res_pc$loss))) {
+        # (equal up to rounding, for its own size: a trait can vary little in its unit)
+        abs(res_exact$loss - res_pc$loss) <= 1.5e-8 * abs(res_exact$loss)) {
       next  # tie / insufficient evidence -> whatever fit_exact actually ran
     }
     # Issue 379 (off by default, margin_se = 0): validation cells are
@@ -1681,7 +1682,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     if (!is.null(mu_exact) && !is.null(mu_pc)) {
       cells <- cbind(base_row[keep], val_col[keep])
       d <- abs(mu_exact[cells] - mu_pc[cells])
-      differs <- any(is.finite(d) & d > 1e-10)
+      mu_j <- mu_exact[, tm$latent_cols]
+      differs <- any(is.finite(d) & d > 1e-10 * min(1, stats::sd(mu_j[is.finite(mu_j)]), na.rm = TRUE))
     }
 
     if (!differs || n_j < 38L) {

@@ -125,7 +125,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   mixed_up <- function(a, b) {
     !is.null(a) && !is.null(b) && !identical(as.character(a), as.character(b)) && any(a %in% b)
   }
-  a <- rownames(pred_mat); b <- rownames(truth)
+  a <- rownames(pred_mat); b <- given <- rownames(truth)
   # Several rows per species: predictions carry the species, and the rows of the
   # truth are numbered. Numbers 1, 2, ... are then not species names, and in
   # another order they are other rows.
@@ -158,7 +158,9 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
     }
     r <- rownames(pred_se)
     if (other_columns(pred_se, truth) || other_columns(pred_se, pred_mat) ||
-        mixed_up(r, a) || mixed_up(r, b)) {
+        mixed_up(r, a) || mixed_up(r, b) ||
+        # (the rows of the truth are numbered, and so can those of the SEs be)
+        (!anyDuplicated(r) && mixed_up(r, given))) {
       stop("The rows or columns of 'pred_se' are in another order than the predictions or 'truth', ",
            "or are other rows or columns. ",
            "They are compared by position.", call. = FALSE)

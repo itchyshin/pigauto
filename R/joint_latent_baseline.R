@@ -365,9 +365,11 @@
   zero <- ifelse(is.na(en$Y), NA, 0)
   D <- list(); noise <- list(); own <- integer(0)
   for (i in has) {
-    s <- svd(maps[[i]])
+    # (each covariate in the unit of its slope's error, so that none is lost)
+    unit <- sqrt(colSums(maps[[i]]^2)); unit[unit == 0] <- 1
+    s <- svd(sweep(maps[[i]], 2L, unit, "/")); dev_i <- sweep(dev, 2L, unit, "*")
     for (q in which(s$d > 1e-9 * s$d[1L])) {
-      z <- drop(dev %*% s$v[, q])
+      z <- drop(dev_i %*% s$v[, q])
       d <- ifelse(pat, 0, NA); d[pat[, i], i] <- -z[pat[, i]]
       # (without correlations within a row the message is the mean of the rows)
       msg <- if (joint) .row_message(d, sp, n, W)$mean else {
@@ -421,8 +423,8 @@
 # its traits, so cells are hidden in the rows and the message is made again; the
 # hidden value to compare with is the mean of the rows of that trait alone.
 # No random numbers are used, and the filled values do not change. Species take
-# turns by their likeness to the species with gaps (by name when equal), so the
-# order of the rows or of the tree does not matter, and names hardly do.
+# turns by their likeness to the species with gaps, and when that is equal by
+# the size of their values, so names and the order of the rows do not matter.
 .latent_spread <- function(fit, measured, rows = NULL) {
   en <- fit$engine; hid <- en$hidden
   n <- nrow(hid); K <- ncol(hid)
@@ -435,7 +437,9 @@
     like[, j] <- .ridge_logit(cbind(1, Z[, -j, drop = FALSE]), hid[, j], max(1, K / 2))
   }
   near <- rowMeans(like[, gaps, drop = FALSE])
-  turn <- order(order(signif(near, 8), (rownames(en$L) %||% seq_len(n))[en$ord], method = "radix"))
+  size <- rowSums(abs(en$Y), na.rm = TRUE)
+  turn <- order(order(signif(near, 8), signif(size, 8), (rownames(en$L) %||% seq_len(n))[en$ord],
+                      method = "radix"))
   donor <- which(rowSums(hid) > 0)
   donor <- vapply(seq_len(n), function(i) {
     donor[order(abs(near[donor] - near[i]), turn[donor])[rep_len(seq_len(min(3L, length(donor))), 3L)]]
@@ -562,9 +566,11 @@
       if (fitted) {
         slope <- .least_norm(q, qr.coef(q, res))
         # slope = t(slope_map) %*% v, with a row for every row of the table
-        slope_map <- matrix(0, length(v), ncol(dev))
-        sv <- svd(Zc); big <- sv$d > 1e-7 * sv$d[1L]
-        slope_map[ok, ] <- sv$u[, big, drop = FALSE] %*% (t(sv$v[, big, drop = FALSE]) / sv$d[big])
+        # (from the same decomposition, so that no direction is used without its error)
+        slope_map <- matrix(0, length(v), ncol(dev)); i <- seq_len(q$rank)
+        B <- matrix(0, ncol(dev), nrow(Zc))
+        B[q$pivot[i], ] <- backsolve(qr.R(q)[i, i, drop = FALSE], t(qr.Q(q)[, i, drop = FALSE]))
+        slope_map[ok, ] <- t(.least_norm(q, B))
         res <- res - drop(Zc %*% slope)
         m <- m - drop(zbar %*% slope)
         df <- df - q$rank
@@ -716,8 +722,12 @@
   Z <- apply(C, 2L, function(v) {
     v <- v / max(abs(v), 1e-300); v <- v - mean(v); v / max(sqrt(sum(v^2)), 1e-300)
   })
-  copy <- logical(ncol(C)); kept <- integer(0)
-  for (j in which(!level)) {
+  # Which of several dependent covariates stay must not depend on their names:
+  # first those with the fewest different values, then by the shape of the values.
+  shape <- order(apply(C, 2L, function(v) length(unique(v))), signif(colSums(abs(Z)), 8),
+                 signif(colSums(abs(Z)^3), 8))
+  copy <- logical(ncol(C)); kept <- which(level & colSums(Z^2) > 0.5)
+  for (j in shape[!level[shape]]) {
     r <- if (length(kept)) qr.resid(qr(Z[, kept, drop = FALSE]), Z[, j]) else Z[, j]
     if (sum(Z[, j]^2) > 0.5 && sum(r^2) < 1e-16) copy[j] <- TRUE else if (sum(Z[, j]^2) > 0.5) kept <- c(kept, j)
   }

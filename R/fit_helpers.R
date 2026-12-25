@@ -512,7 +512,7 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
           # evaluate; admit the candidate (the half-B verification step
           # is the safety net).
           if (pure_bm_is_finite) {
-            rel <- (loss_a_pure_bm - la) / max(loss_a_pure_bm, 1e-12)
+            rel <- (loss_a_pure_bm - la) / max(loss_a_pure_bm, 1e-300)
             abs_gain <- loss_a_pure_bm - la
             if (rel < cal_min_rel_gain || abs_gain < min_abs_a) next
           }
@@ -528,7 +528,7 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       # by the discrete absolute cell floor.
       loss_b_pure_bm <- cal_mean_loss(ref_w, hb)
       loss_b_best <- cal_mean_loss(best_w, hb)
-      rel_gain_b <- (loss_b_pure_bm - loss_b_best) / max(loss_b_pure_bm, 1e-12)
+      rel_gain_b <- (loss_b_pure_bm - loss_b_best) / max(loss_b_pure_bm, 1e-300)
       abs_gain_b <- loss_b_pure_bm - loss_b_best
       rel_gain_threshold <- if (safety_floor) {
         cal_min_rel_gain
@@ -662,6 +662,7 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       # gate).
       bm_corner <- if (safety_floor) c(1, 0, 0) else 0
       lm_bm <- coerce_loss(cal_mean_loss(bm_corner, val_row_idx))
+      tol <- tol * min(1, lm_bm)
       # Continuous-family BM comparison is margin-based (see POLICY
       # above, issue #157); discrete stays strict at float tolerance.
       bm_threshold <- if (is_continuous_family) {

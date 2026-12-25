@@ -1665,7 +1665,7 @@ fit_pigauto <- function(
       lm_bm <- corner_loss(if (safety_floor) c(1, 0, 0) else 0)
       lm_mn <- if (safety_floor && !add_average) corner_loss(c(0, 0, 1)) else Inf
       bm_threshold <- if (is_cont) lm_bm * (1 + post_refine_bm_margin) else lm_bm + 1e-12
-      lost <- lb > bm_threshold || lb > lm_mn + 1e-12
+      lost <- lb > bm_threshold || lb > lm_mn + 1e-12 * min(1, lm_bm)
       # On ties, BM wins via `<=` (same rule as calibrate_gates()).
       w_new <- if (!lost) w_tm else if (lm_bm <= lm_mn) c(1, 0, 0) else c(0, 0, 1)
       if (add_average) {

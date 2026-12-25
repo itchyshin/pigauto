@@ -253,6 +253,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
          "'. Rename the columns so that each name is used once.",
          call. = FALSE)
   }
+  .check_columns(traits, "traits")
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
 
   # Keep input identity before dropping data-only species.  Internal rows are
@@ -594,6 +595,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
            "'. Rename the columns so that each name is used once.",
            call. = FALSE)
     }
+    .check_columns(covariates, "covariates")
 
     covariates <- align_covariates_to_obs(
       covariates       = covariates,
@@ -642,6 +644,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
       warning("Not used, because every row has the same value: covariate(s) ",
               paste(names(covariates)[constant], collapse = ", "), ".",
               call. = FALSE)
+      covariates <- covariates[, !constant, drop = FALSE]
     }
 
     # Encode each covariate column -----------------------------------------
@@ -682,8 +685,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
           stop("Column '", nm, "' in `covariates` could not be scaled to finite values. ",
                "Rescale this covariate and try again.", call. = FALSE)
         }
-        if (constant[[j]]) csd <- 1.0
-        scaled_col <- if (constant[[j]]) rep(0, length(col)) else (col - cmean) / csd
+        scaled_col <- (col - cmean) / csd
         if (any(!is.finite(scaled_col))) {
           stop("Column '", nm, "' in `covariates` could not be scaled to finite values. ",
                "Rescale this covariate and try again.", call. = FALSE)
@@ -1595,4 +1597,23 @@ print.pigauto_data <- function(x, ...) {
 .row_labels <- function(sp) {
   paste(sp, sprintf("%09d", stats::ave(seq_along(sp), sp, FUN = seq_along)),
         sep = "\r")
+}
+
+
+# Columns that a table can hold but a trait or covariate cannot be: a matrix or
+# table inside one column, and a factor with a level NA.
+.check_columns <- function(x, what) {
+  for (j in seq_along(x)) {
+    v <- x[[j]]; nm <- names(x)[j]
+    if (NCOL(v) > 1L || length(dim(v)) > 2L) {
+      stop("Column '", nm, "' in `", what, "` holds a table with ", NCOL(v),
+           " columns. Give each of them as a column of its own.", call. = FALSE)
+    }
+    if (is.factor(v) && anyNA(levels(v))) {
+      stop("Column '", nm, "' in `", what, "` is a factor with a level NA, as addNA() makes. ",
+           "Give that level a name, such as \"unknown\", or use factor(as.character(x)) ",
+           "to have these cells missing.", call. = FALSE)
+    }
+  }
+  invisible(NULL)
 }

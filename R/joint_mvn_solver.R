@@ -1140,6 +1140,25 @@ fit_joint_solver <- function(L, tree, joint_solver = "inhouse",
   if (is.null(predict_method_explicit)) {
     predict_method_explicit <- !missing(predict_method)
   }
+  # Columns are in the units of the whole trait, held-out cells too. When one of
+  # those is far out, the others hardly vary in that unit and would drown in the
+  # constants that keep the matrices stable: give such a column its own unit.
+  s <- apply(L, 2L, stats::sd, na.rm = TRUE)
+  small <- is.finite(s) & s > 0 & s < 0.01
+  if (any(small)) {
+    s[!small] <- 1
+    centre <- ifelse(small, colMeans(L, na.rm = TRUE), 0)
+    fit <- fit_joint_solver(sweep(sweep(L, 2L, centre), 2L, s, "/"), tree,
+                            joint_solver = joint_solver, predict_method = predict_method,
+                            sigma_method = sigma_method, joint_refine_iter = joint_refine_iter,
+                            lambda = lambda, lambda_cols = lambda_cols, hold_one = hold_one,
+                            exact_centre = exact_centre,
+                            predict_method_explicit = predict_method_explicit)
+    fit$anc_recon <- sweep(sweep(fit$anc_recon, 2L, s, "*"), 2L, centre, "+")
+    fit$anc_var <- sweep(fit$anc_var, 2L, s^2, "*")
+    if (!is.null(fit$pars$phylocov)) fit$pars$phylocov <- fit$pars$phylocov * tcrossprod(s)
+    return(fit)
+  }
   if (identical(joint_solver, "inhouse")) {
     return(fit_mvn_bm_inhouse(L = L, tree = tree, sigma_method = sigma_method,
                               predict_method = predict_method,
