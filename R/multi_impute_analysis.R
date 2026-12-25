@@ -427,7 +427,8 @@ multi_impute_analysis <- function(data, formula, missing,
     stop("The Bayesian Normal imputation design matrix is rank deficient.",
          call. = FALSE)
   }
-  condition_number <- kappa(X_observed, exact = TRUE)
+  # (columns brought to length 1: the units of a predictor do not matter)
+  condition_number <- kappa(sweep(X_observed, 2L, sqrt(colSums(X_observed^2)), "/"), exact = TRUE)
   if (!is.finite(condition_number) || condition_number > 1e8) {
     stop("The Bayesian Normal imputation design matrix is ill-conditioned.",
          call. = FALSE)

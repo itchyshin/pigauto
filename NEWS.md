@@ -120,6 +120,16 @@
   values were filled 0.06 SD too low on average with 7 mixed traits (0.13.0: 0.17 SD) and
   0.01 SD too low with 14 numeric traits (0.13.0: 0.05 SD).
 
+- A covariate group in which a trait was never measured no longer gets a fill that depends on how
+  the groups are named. The older model fills it with the average over the measured groups and
+  says so in a warning. The joint model treats all groups alike and gives such a species a wide
+  standard error. Covariates in very small or very large units give the same fills as in ordinary units.
+
+- `multi_impute()` with the joint model: with few species and a weakly known tree signal, the
+  draws of the covariances could stay near the fitted value, which biased the pooled result.
+  They now cover all values the data allow. `mi$posterior$sampling` reports how well the
+  chains agree, and a warning says when they do not. With 20 traits the chains do not fully settle.
+
 - With `safety_floor = TRUE`, the average that a class trait can be pulled towards now has the
   class frequencies of the data. Before, common classes came out too likely.
 

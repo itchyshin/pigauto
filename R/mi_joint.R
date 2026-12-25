@@ -49,6 +49,17 @@
             paste(ignored_args, collapse = ", "), ".")
   }
   draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE)
+  # (about the chains of the draws; `converged` is about the fit)
+  sampling <- attr(draws, "sampling")
+  sampling$ok <- !is.null(sampling) && isTRUE(sampling$ess >= 5)
+  if (!sampling$ok) {
+    warning("The Markov chains behind the draws did not settle",
+            if (!is.null(sampling$ess)) sprintf(" (R-hat %.2f; worth %.1f independent draws, 5 or more are needed)",
+                                                sampling$rhat, sampling$ess),
+            ": these data say little about the tree signal or the variance of some ",
+            "trait. Pooled results may be off; try `draws_method = \"posterior\"` ",
+            "or fewer traits.", call. = FALSE)
+  }
   miss <- is.na(X)
   lat_draw <- lapply(draws, function(d) {
     Xk <- X
@@ -108,6 +119,7 @@
       posterior    = list(
         cell_interval = cell_interval,
         converged     = isTRUE(lat$fit$converged),
+        sampling      = sampling,
         params        = .latent_params(lat$fit, colnames(X), c("lambda", "mean", "prior")),
         pair_counts   = .mip_pair_counts(X),
         wall_s        = proc.time()[[3L]] - t0)
@@ -129,6 +141,11 @@
               paste(sprintf("%s = %.2f", names(lam), lam), collapse = ", ")))
   converged <- isTRUE(post$converged)
   cat(sprintf("  Converged: %s\n", if (converged) "yes" else "NO"))
+  if (!is.null(post$sampling$rhat)) {
+    cat(sprintf("  Chains   : R-hat %.2f, worth %.0f independent draws (%s)\n",
+                post$sampling$rhat, post$sampling$ess,
+                if (isTRUE(post$sampling$ok)) "good enough" else "POOR: read pooled results with care"))
+  }
   cat("\n  Access datasets:          mi$datasets[[i]]\n")
   cat("  Per-cell 95% intervals:   mi$posterior$cell_interval\n")
   if (converged) {
