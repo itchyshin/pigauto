@@ -660,8 +660,8 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
         paste0(
           "Small validation set for ", length(low_val_traits),
           " trait(s): ", paste(low_val_traits, collapse = ", "),
-          ". Calibrated gate and conformal scores will be noisy for ",
-          "these trait(s). "
+          if (gnn_trained) ". Calibrated gate and conformal scores" else
+            ". Conformal scores", " will be noisy for these trait(s). "
         )
       } else {
         ""
