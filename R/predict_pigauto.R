@@ -1189,6 +1189,16 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   } else {
     character()
   }
+  if (is.null(baseline_override) && identical(object$interval_method, "se") && isTRUE(object$multi_obs)) {
+    has_se <- function(b) if (!is.matrix(b$row_se)) character() else names(Filter(function(tm)
+      tm$type == "continuous" && !all(is.na(b$row_se[, tm$latent_cols[1L]])), trait_map))
+    lost <- setdiff(has_se(object$baseline_full), c(has_se(object$baseline), se_traits))
+    if (length(lost)) {
+      warning("The intervals of ", paste(lost, collapse = ", "), " are the conformal ones, not value plus or minus ",
+              "1.96 SE: without the values set aside for checks, too few species have several rows to check the ",
+              "SE of a row.", call. = FALSE)
+    }
+  }
   interval_method <- NULL
 
   if ((!is.null(conformal_scores_out) || length(se_traits)) && has_trait_map) {

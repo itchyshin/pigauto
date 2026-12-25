@@ -300,10 +300,9 @@ network gives an SE for each row, if enough species have several rows. See
   values and the order of your rows are unchanged. `result$imputed_mask` marks
   the cells that were missing, for species that are also in the tree.
 - **`result$prediction`** holds the values below. Its rows follow the tree, not
-  your table, so look a species up by name, as in the first example. If some of your species
-  are not in the tree, find the rows with
-  `i <- match(rownames(traits), rownames(result$prediction$imputed))` and then use
-  `result$prediction$imputed[i, ]`, which gives `NA` for those species.
+  your table, so look a species up by name, as in the first example. For the order of your
+  table, use `i <- match(seq_len(nrow(traits)), result$data$input_row_order)` and then
+  `result$prediction$imputed[i, ]`, which gives `NA` for species that are not in the tree.
 - **`result$prediction$conformal_lower` and `conformal_upper`** are the 95%
   prediction limits. You get them for measurements, counts, ordered states and
   proportions. For `zi_count` traits they describe the count when it is not

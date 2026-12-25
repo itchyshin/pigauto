@@ -802,7 +802,18 @@
     code <- max.col(C[, at_b, drop = FALSE], ties.method = "first"); code <- match(code, unique(code))
     if (length(at_b) > 1L && list(code) %in% parts) copy[at_b] <- TRUE else parts <- c(parts, list(code))
   }
-  kept <- which(!copy & level & colSums(Z^2) > 0.5)
+  # A factor with two groups is the same thing as 0/1, so it follows the rule for
+  # numbers. (More groups inside larger ones, as genera in families, all stay: the
+  # larger group helps where the smaller one has no data.)
+  groups <- vapply(split(seq_along(block), block), function(i)
+    sum(colSums(Z[, i, drop = FALSE]^2) > 0.5), 1L)[as.character(block)]
+  pair <- level & groups == 2L
+  kept <- which(!copy & level & !pair & colSums(Z^2) > 0.5)
+  for (b in unique(block[shape][pair[shape] & !copy[shape]])) {
+    at_b <- which(block == b); j <- at_b[colSums(Z[, at_b, drop = FALSE]^2) > 0.5]
+    r <- if (length(kept)) qr.resid(qr(Z[, kept, drop = FALSE]), Z[, j[1L]]) else Z[, j[1L]]
+    if (sum(r^2) < 1e-16) copy[at_b] <- TRUE else kept <- c(kept, j)
+  }
   for (j in shape[!level[shape]]) {
     r <- if (length(kept)) qr.resid(qr(Z[, kept, drop = FALSE]), Z[, j]) else Z[, j]
     if (sum(Z[, j]^2) > 0.5 && sum(r^2) < 1e-16) copy[j] <- TRUE else if (sum(Z[, j]^2) > 0.5) kept <- c(kept, j)

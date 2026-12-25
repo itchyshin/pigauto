@@ -55,8 +55,8 @@ test_that("a covariate that is constant up to rounding is left out, and named", 
   traits <- data.frame(x = c(1, 2, 3), row.names = tree$tip.label)
   cov <- data.frame(big = 1e8 * c(0.1 + 0.2, 0.3, 0.3), one = "yes", v = 1:3,
                     row.names = tree$tip.label)
-  expect_warning(result <- preprocess_traits(traits, tree, covariates = cov),
-                 "Not used.*same value.*big, one\\.")
+  expect_warning(expect_warning(result <- preprocess_traits(traits, tree, covariates = cov),
+                                "Not used.*same value.*one\\."), "Not used.*rounding.*big\\.")
   expect_identical(colnames(result$covariates), "v")
   expect_no_warning(preprocess_traits(traits, tree, covariates = cov["v"]))
 })

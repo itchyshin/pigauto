@@ -108,7 +108,9 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   # (`splits` can be a part of the cells hidden at fitting, so count from both)
   few <- .few_training(fit$X_scaled %||% truth_latent, trait_map,
                        c(fit$splits$val_idx, fit$splits$test_idx, splits$val_idx, splits$test_idx))
-  test_idx <- .scorable_cells(splits$test_idx, nrow(truth_latent), trait_map, few)
+  # (one latent column of a class, composition or zero-inflated count stands for all)
+  test_idx <- .whole_trait_cells(.scorable_cells(splits$test_idx, nrow(truth_latent), trait_map, few),
+                                 nrow(truth_latent), trait_map)
 
   # Convert linear indices to (row, col)
   row_i <- ((test_idx - 1L) %% n) + 1L
@@ -194,7 +196,10 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
     identical(colnames(truth), as.character(fit$latent_names))
   same <- names_ok
   if (!is.null(fit$X_scaled)) {
-    same <- names_ok && identical(dim(truth), dim(fit$X_scaled)) &&
+    # (a value that trades places with a gap differs in no cell that both have)
+    rows_ok <- is.null(rownames(truth)) || is.null(rownames(fit$X_scaled)) ||
+      identical(rownames(truth), rownames(fit$X_scaled))
+    same <- names_ok && rows_ok && identical(dim(truth), dim(fit$X_scaled)) &&
       isTRUE(all(abs(truth - fit$X_scaled) < 1e-6, na.rm = TRUE))
   }
   if (!same) {

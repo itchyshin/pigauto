@@ -1144,7 +1144,8 @@ fit_joint_solver <- function(L, tree, joint_solver = "inhouse",
   # those is far out, the others hardly vary in that unit and would drown in the
   # constants that keep the matrices stable: give such a column its own unit.
   s <- apply(L, 2L, stats::sd, na.rm = TRUE)
-  small <- is.finite(s) & s > 0 & s < 0.01
+  # (without scaling, a column in a small unit has a large spread)
+  small <- is.finite(s) & s > 0 & (s < 0.01 | s > 100)
   if (any(small)) {
     s[!small] <- 1
     centre <- ifelse(small, colMeans(L, na.rm = TRUE), 0)

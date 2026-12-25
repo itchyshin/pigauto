@@ -357,7 +357,7 @@
 #'   in fits with \code{gnn = FALSE}, one row per species and no covariates. It also
 #'   applies with several rows per species, with or without covariates, if the
 #'   optional joint model for all traits gives SEs for single rows (see
-#'   \code{\link{impute}}).
+#'   \code{\link{impute}}), also without the values set aside for checks.
 #'   Other fits give a warning and keep the conformal intervals. Within a fit,
 #'   other trait types, and traits whose calibrated prediction is not the
 #'   baseline alone, also keep them. \code{$interval_method} of the prediction

@@ -650,9 +650,16 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
         length(unique(v)) < 2L
     }, logical(1))
     if (any(constant)) {
-      warning("Not used, because every row has the same value: covariate(s) ",
-              paste(names(covariates)[constant], collapse = ", "), ".",
-              call. = FALSE)
+      near <- constant & vapply(covariates, function(v) length(unique(v)) > 1L, logical(1))
+      if (any(constant & !near)) {
+        warning("Not used, because every row has the same value: covariate(s) ",
+                paste(names(covariates)[constant & !near], collapse = ", "), ".", call. = FALSE)
+      }
+      if (any(near)) {
+        warning("Not used, because the values differ by no more than the rounding of numbers of their size: ",
+                "covariate(s) ", paste(names(covariates)[near], collapse = ", "),
+                ". If the differences are real, subtract a constant first.", call. = FALSE)
+      }
       covariates <- covariates[, !constant, drop = FALSE]
     }
 
@@ -698,6 +705,12 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
         if (any(!is.finite(scaled_col))) {
           stop("Column '", nm, "' in `covariates` could not be scaled to finite values. ",
                "Rescale this covariate and try again.", call. = FALSE)
+        }
+        from <- length(unique(if (all(col == round(col))) col else signif(col, 14L)))
+        if (length(unique(scaled_col)) < from) {
+          warning("The ", from, " different values of covariate '", nm, "' are only ",
+                  length(unique(scaled_col)), " to the model, because some differ by too little next to the ",
+                  "largest. Check the extreme values.", call. = FALSE)
         }
         mat <- matrix(scaled_col, ncol = 1, dimnames = list(NULL, nm))
         cov_parts[[nm]]      <- mat

@@ -212,6 +212,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   # ---- Mixed-type evaluation -----------------------------------------------
   eval_split <- function(idx_latent, label) {
     # Convert latent linear indices to (row, col)
+    idx_latent <- .whole_trait_cells(idx_latent, n, trait_map)
     row_i <- ((idx_latent - 1L) %% n) + 1L
     col_j <- ceiling(idx_latent / n)
 
