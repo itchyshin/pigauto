@@ -130,7 +130,7 @@ to you, check each class separately, as shown in
 
 Your table needs one species in each row, `NA` for each missing value, and the
 same species names as the tree. If the missing cells in your CSV file are blank, read it with
-`read_traits(read.csv("traits.csv", na.strings = c("", "NA")))`, because a blank in a text
+`read_traits("traits.csv", na.strings = c("", "NA"))`, because a blank in a text
 column otherwise counts as a class of its own and is not filled. `read_traits()` moves the
 species column into the row names.
 
@@ -176,7 +176,15 @@ check$species$tree_only$names  # only in the tree: no row in the output
 Correct the `data_only` names and run the check again
 ([prepR4pcm can help](https://itchyshin.github.io/pigauto/articles/species-names.html)).
 To predict a species that
-is only in the tree, add a row for it with `NA` in every trait.
+is only in the tree, add a row for it with `NA` in every trait:
+
+```r
+new <- c("Species_a", "Species_b")   # names as in the tree
+traits[new, ] <- NA
+```
+
+You do not need rows for the other tips
+([which species to include](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#few-targets)).
 
 ## Tell pigauto what each trait is
 
@@ -240,11 +248,12 @@ result <- impute(traits, tree, multi_proportion_groups = list(
 ```
 
 If a row has some components and not others, the observed ones are kept and the
-missing ones share the remainder. A composition stops most other traits in the
-same call from informing each other, so fill compositions in a separate call
+missing ones share the remainder. With the default settings, a composition stops most
+other traits in the same call from informing each other, so fill compositions in a separate call
 ([how compositions affect other traits](https://itchyshin.github.io/pigauto/articles/mixed-types.html#compositions)).
 The exception is a category without an order, which can still use the numeric, yes/no
-and ordered traits.
+and ordered traits. With `options(pigauto.mar_shift = TRUE)` the other traits keep informing
+each other. The composition itself is always filled separately, from relatives and any covariates.
 
 The [guide to trait types](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
 works through each type.
@@ -271,9 +280,18 @@ one recorded so in all 10. How certain depends on how often rows of one species
 agree in your table.
 
 If the rows differ in something you measured, such as test temperature, supply it
-through `covariates`. You also need `gnn = TRUE` for predictions to differ among
-rows of a species. Without the network, covariates are at best averaged within
-species, and they are left out when traits are modelled together. See
+through `covariates`. By default they are at best averaged within species, and they are
+left out when traits are modelled together. For predictions that differ among the rows of a
+species, you have two choices:
+
+- `gnn = TRUE` adds the network, which reads covariates row by row.
+- `options(pigauto.mar_shift = TRUE)` switches on the
+  [joint model for all traits](https://itchyshin.github.io/pigauto/reference/impute.html).
+  It needs no network. It fits a straight line within species for each number (a
+  measurement, count or proportion). Classes still get one prediction per species.
+
+With the network, numeric `se` stays `NA` for repeated rows. The joint model without the
+network gives an SE for each row, if enough species have several rows. See
 [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
 
 ## Read the result
@@ -282,10 +300,9 @@ species, and they are left out when traits are modelled together. See
   values and the order of your rows are unchanged. `result$imputed_mask` marks
   the cells that were missing, for species that are also in the tree.
 - **`result$prediction`** holds the values below. Its rows follow the tree, not
-  your table, so look a species up by name, as in the first example. If some of your species
-  are not in the tree, find the rows with
-  `i <- match(rownames(traits), rownames(result$prediction$imputed))` and then use
-  `result$prediction$imputed[i, ]`, which gives `NA` for those species.
+  your table, so look a species up by name, as in the first example. For the order of your
+  table, use `i <- match(seq_len(nrow(traits)), result$data$input_row_order)` and then
+  `result$prediction$imputed[i, ]`, which gives `NA` for species that are not in the tree.
 - **`result$prediction$conformal_lower` and `conformal_upper`** are the 95%
   prediction limits. You get them for measurements, counts, ordered states and
   proportions. For `zi_count` traits they describe the count when it is not
@@ -295,7 +312,9 @@ species, and they are left out when traits are modelled together. See
   proportions it is a model-based standard deviation. For binary and categorical
   traits it is an uncertainty score (0 means certain) and not a standard error,
   so use `result$prediction$probabilities` for those traits. For ordered
-  states `se` can be a placeholder 0, so use the prediction limits instead.
+  states it is the standard deviation of the position of the state (1, 2, 3, ...).
+  One of the older methods does not calculate it and gives 0 for a gap, which does not
+  mean certain; the prediction limits are then the better guide.
 
 ### How far can you trust the 95%?
 
@@ -337,8 +356,8 @@ and your estimates biased.
 
 *Multiple imputation* deals with this by making several completed tables, each
 with different plausible values. You fit the same model to each table, then
-combine the estimates with Rubin's rules. Of the tables `multi_impute()` can
-make, only those from *posterior draws* may be combined this way. These are
+combine the estimates with Rubin's rules. With the default settings, only the tables that
+`multi_impute()` makes from *posterior draws* may be combined this way. These are
 values sampled from a Bayesian phylogenetic model, and they carry the
 uncertainty in its parameters. `multi_impute(traits, tree, m = 20, draws_method = "posterior")`
 makes them when
@@ -351,6 +370,12 @@ Otherwise it stops and tells you why. It stops on the bundled bird table, for
 example, because that table has categories and ordered states. The
 [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
 runs the whole route on its four measurements (about ten minutes).
+
+The optional joint model gives a second kind that may be combined, for the same tables. After
+`options(pigauto.mar_shift = TRUE)`, `draws_method = "auto"` draws from it, and
+`mi$draws_method` is `"joint"`. It is fitted by restricted maximum likelihood, and only its covariances are
+drawn anew for each table. We tested its pooled slopes in two simulated settings only, and the
+results below are not about it (see "Draws from one joint model" in `?multi_impute`).
 
 Two other kinds of draw (`draws_method = "conformal"` and `"mc_dropout"`) are
 only for looking at the spread of predictions. In simulations of a phylogenetic

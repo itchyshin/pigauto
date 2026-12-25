@@ -40,8 +40,8 @@
 #'   \code{"gates"}: bar plot of calibrated gate values per trait,
 #'     coloured by trait type (green = continuous, blue = count,
 #'     orange = ordinal, red = binary, purple = categorical). When
-#'     \code{gnn = FALSE}, gate values are zero, so no bars may be visible;
-#'     that is expected for a baseline-only fit.
+#'     \code{gnn = FALSE}, every weight is zero, so there are no bars
+#'     and the plot says so.
 #'   \code{"conformal"}: bar plot of conformal prediction scores per
 #'     trait with a dashed median line and its value labelled above the bars.
 #' @param ... Additional arguments passed to base plotting functions.
@@ -197,6 +197,11 @@ plot.pigauto_result <- function(x, ...) {
                 main = "Blend gate per trait",
                 ylim = c(0, max(gate_vals, 0.01) * 1.15), ...)
 
+  if (isFALSE(x$model_config$gnn)) {
+    text(mean(par("usr")[1:2]), mean(par("usr")[3:4]),
+         "No neural network was trained (gnn = FALSE),\nso every weight is zero.")
+  }
+
   # Reference line at gate_cap
   cap <- x$model_config$gate_cap %||% 0.8
   abline(h = cap, lty = 2, col = "#636363", lwd = 0.8)
@@ -299,8 +304,9 @@ plot.pigauto_result <- function(x, ...) {
 #'     available. An interval covers the observed value when its line crosses
 #'     the 1:1 line.
 #'   \code{"intervals"}: for each trait, species sorted by predicted
-#'     value with conformal-interval ribbon; observed values shown in
-#'     red where available.
+#'     value with conformal-interval ribbon; observed values shown as
+#'     crosses where available. The axis of an ordinal trait shows its
+#'     ordered classes.
 #'   \code{"probabilities"}: for binary traits, the probability of the
 #'     second class level is shown in boxplots grouped by observed class when
 #'     usable labels are present; otherwise a histogram shows the
@@ -386,7 +392,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       stop("`species_col` must name one column of a data.frame `data`.",
            call. = FALSE)
     }
-    key <- as.character(data[[species_col]])
+    key <- .as_species_names(data[[species_col]])
     known <- key[key %in% pred]
     if (!length(known)) {
       stop("No value in column '", species_col, "' matches a predicted ",
@@ -432,8 +438,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
 # Room, in margin lines, for a y-axis title beside horizontal tick labels, so
 # that long numbers do not run into the title.
-.y_title_line <- function(lim) {
-  labels <- format(pretty(lim), trim = TRUE)
+.y_title_line <- function(lim, labels = format(pretty(lim), trim = TRUE)) {
   width <- max(graphics::strwidth(labels, units = "inches", cex = par("cex.axis")))
   max(3, 1.6 + width / par("csi"))
 }
@@ -484,9 +489,9 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     obs_vals <- NULL
     if (!is.null(data)) {
       obs_vals <- if (is.data.frame(data)) {
-        as.numeric(data[[nm]])
+        .plot_numbers(data[[nm]])
       } else if (nm %in% colnames(data)) {
-        as.numeric(data[, nm])
+        .plot_numbers(data[, nm])
       }
     }
 
@@ -503,7 +508,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       lim <- lim + c(-pad, pad)
 
       has_int <- !is.null(x$conformal_lower) && !is.null(x$conformal_upper) &&
-        nm %in% colnames(x$conformal_lower)
+        nm %in% colnames(x$conformal_lower) && any(is.finite(x$conformal_lower[, nm]))
       ylim <- lim
       if (has_int) {
         lo <- x$conformal_lower[, nm]
@@ -533,7 +538,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
       # Correlation annotation
       if (sum(ok) > 2L) {
-        r_val <- stats::cor(obs_vals[ok], pred_vals[ok])
+        r_val <- cor_for_scoring(obs_vals[ok], pred_vals[ok])
         mtext(paste0("r = ", round(r_val, 3)), side = 3, adj = 1,
               cex = 0.75, col = "#636363", line = 0.2)
       }
@@ -590,33 +595,55 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
   for (nm in avail_names) {
     pred_vals <- if (is.data.frame(imp)) as.numeric(imp[[nm]]) else imp[, nm]
+    classes <- if (is.data.frame(imp) && is.ordered(imp[[nm]])) levels(imp[[nm]])
     n <- length(pred_vals)
     ord <- order(pred_vals)
     pred_sorted <- pred_vals[ord]
     xi <- seq_len(n)
 
-    ylim <- range(pred_sorted, na.rm = TRUE)
+    obs_vals <- if (is.data.frame(data)) {
+      .plot_numbers(data[[nm]], classes)
+    } else if (nm %in% colnames(data)) {
+      .plot_numbers(data[, nm], classes)
+    }
+    obs_sorted <- if (length(obs_vals) == n) obs_vals[ord]
+
+    # (with the supplied values, so that a bad miss is on the plot)
+    ylim <- range(c(pred_sorted, obs_sorted), finite = TRUE)
 
     # Expand y-limits for conformal intervals
-    if (has_conformal && nm %in% colnames(x$conformal_lower)) {
-      lo <- x$conformal_lower[ord, nm]
-      hi <- x$conformal_upper[ord, nm]
-      ylim <- range(c(ylim, lo, hi), na.rm = TRUE)
+    # (a trait without a score has a column of NA there: no band)
+    has_band <- has_conformal && nm %in% colnames(x$conformal_lower) &&
+      any(is.finite(x$conformal_lower[, nm]))
+    if (has_band) {
+      # The bounds of an ordered trait count its classes from 0.
+      lo <- x$conformal_lower[ord, nm] + !is.null(classes)
+      hi <- x$conformal_upper[ord, nm] + !is.null(classes)
+      ylim <- range(c(ylim, lo, hi), finite = TRUE)
     }
 
     pad <- diff(ylim) * 0.05
     if (pad == 0) pad <- 0.5
     ylim <- ylim + c(-pad, pad)
+    if (has_band) {
+      # An unbounded interval runs to the edge of the plot.
+      lo[lo %in% -Inf] <- ylim[1L]
+      hi[hi %in% Inf] <- ylim[2L]
+    }
 
-    line <- .y_title_line(ylim)
+    line <- if (is.null(classes)) .y_title_line(ylim) else
+      .y_title_line(ylim, classes)
     par(mar = c(4, line + 1.5, 2.5, 1))
     plot(xi, pred_sorted, type = "n",
          xlab = "Species (sorted by prediction)", ylab = "",
-         main = nm, ylim = ylim, las = 1, bty = "l", ...)
+         main = nm, ylim = ylim, las = 1, bty = "l",
+         yaxt = if (is.null(classes)) "s" else "n", ...)
+    if (!is.null(classes)) {
+      axis(2, at = seq_along(classes), labels = classes, las = 1)
+    }
     graphics::title(ylab = nm, line = line)
 
     # Conformal ribbon
-    has_band <- has_conformal && nm %in% colnames(x$conformal_lower)
     has_obs <- FALSE
     if (has_band) {
       polygon(c(xi, rev(xi)), c(lo, rev(hi)),
@@ -626,23 +653,10 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     lines(xi, pred_sorted, col = col_line, lwd = 1.5)
 
     # Overlay observed values
-    if (!is.null(data)) {
-      obs_vals <- if (is.data.frame(data)) {
-        as.numeric(data[[nm]])
-      } else if (nm %in% colnames(data)) {
-        as.numeric(data[, nm])
-      } else {
-        NULL
-      }
-
-      if (!is.null(obs_vals) && length(obs_vals) == n) {
-        obs_sorted <- obs_vals[ord]
-        ok <- is.finite(obs_sorted)
-        if (any(ok)) {
-          has_obs <- TRUE
-          points(xi[ok], obs_sorted[ok], pch = 4, cex = 0.9, lwd = 1.5)
-        }
-      }
+    ok <- which(is.finite(obs_sorted))
+    if (length(ok)) {
+      has_obs <- TRUE
+      points(xi[ok], obs_sorted[ok], pch = 4, cex = 0.9, lwd = 1.5)
     }
 
     # Predictions rise from left to right, so the top left corner is free.
@@ -667,6 +681,11 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 .plot_probabilities <- function(x, data = NULL, traits = NULL, ...) {
   trait_map <- x$trait_map
   probs <- x$probabilities
+  # (zero-inflated counts and compositions have probabilities, but no plot here)
+  if (!is.null(trait_map)) {
+    drawn <- vapply(trait_map, function(tm) tm$type %in% c("binary", "categorical"), logical(1))
+    probs <- probs[names(probs) %in% vapply(trait_map[drawn], `[[`, "", "name")]
+  }
 
   if (is.null(probs) || length(probs) == 0L) {
     stop("No probability predictions available (binary/categorical traits).")
@@ -944,7 +963,7 @@ plot_comparison <- function(results, metric = NULL,
   # Aggregate across replicates (mean)
   agg <- stats::aggregate(value ~ trait + type + method, data = d, FUN = mean)
 
-  traits <- unique(agg$trait)
+  traits <- unique(as.character(agg$trait))
   n_traits <- length(traits)
 
   if (n_traits == 0L) {
@@ -956,8 +975,7 @@ plot_comparison <- function(results, metric = NULL,
   # Build comparison table
   comp <- data.frame(trait = traits, stringsAsFactors = FALSE)
   comp$type <- vapply(traits, function(tr) {
-    tp <- unique(agg$type[agg$trait == tr])
-    tp[1]
+    as.character(agg$type[agg$trait == tr][1])
   }, character(1))
   comp$baseline <- vapply(traits, function(tr) {
     v <- agg$value[agg$trait == tr & agg$method == methods[1]]

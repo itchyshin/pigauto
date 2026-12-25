@@ -70,6 +70,9 @@ observed cells whose own predictions are closest to the missing
 cell's prediction, samples one, and returns its observed
 value.  Imputed values are guaranteed to lie in the observed
 data range -- no extrapolation is possible by construction.
+With several draws, the pooled value is the draw nearest to the
+median (or mean) of the draws, and the smaller of two equally near
+draws, so it is an observed value too.
 
 \strong{When to use:} PMM is a niche feature in pigauto.  The
 package already provides conformal prediction intervals
@@ -111,13 +114,16 @@ A list of class \code{"pigauto_pred"} with:
 (observed and missing cells), on the original scale with proper R
 types (numeric, integer, factor, ordered).
 Rows here, and in \code{se}, \code{probabilities} and the conformal
-limits, follow the order of the tree, not of your input table. Match
+limits, follow the order of the tree, not of your input table. (With several
+rows per species, tree species without a row come last.) Match
 them by row name (or by name, for a probability vector) if the species
 are the row names of your table. With \code{species_col}, use
 \code{input_row_order} from the
 \code{pigauto_data} object, which gives the input row of each
 prediction. Observed values are not
-retained in this component. Use \code{impute()} and its
+retained in this component. Counts are integers; a count column with a
+prediction above \code{.Machine$integer.max} is stored as double.
+Use \code{impute()} and its
 \code{$completed} component for a data.frame that preserves observed
 values and fills missing cells when predictions are available.}
 \item{imputed_latent}{Numeric matrix (n x p_latent) of predictions in
@@ -133,8 +139,9 @@ per latent trait column. Returned when \code{return_se = TRUE} for
 current trait-map fits; otherwise \code{NULL}. Binary and categorical
 entries are \code{NA}; for \code{zi_count}, only the magnitude
 column has a summary.}
-\item{se_note}{Explanation of unavailable observation-level uncertainty
-for repeated-observation fits; otherwise \code{NULL}.}
+\item{se_note}{Explanation of standard errors that are unavailable: for
+single rows of repeated-observation fits, and for traits whose measured
+values do not vary. Otherwise \code{NULL}.}
 \item{probabilities}{Named list. Binary traits: numeric probability
 vector; categorical traits: n x K class-probability matrix;
 zi_count traits: probability of nonzero. A single-run
@@ -146,11 +153,9 @@ rounded. With \code{n_imputations > 1}, the mean over the draws.}
 \item{conformal_lower, conformal_upper}{Matrices of lower and upper
 conformal limits when the fitted model has conformal scores. Values
 are on the original trait scale except for ordinal traits, whose
-bounds are rounded zero-based indices. The lower limit is floored at
-0 and the upper limit capped at K - 1; these one-sided limits do not
-guarantee both endpoints are in range or that the interval is
-non-empty. Check bounds before mapping an index to a label using the
-corresponding ordered factor levels (index + 1 in R). Entries can be
+bounds are rounded zero-based indices between 0 and K - 1. Index + 1
+gives the position in the ordered factor levels. Limits of counts are
+never below 0. Entries can be
 \code{NA} for
 unsupported traits or unavailable scores; both are \code{NULL} when
 scores are absent.}
@@ -233,7 +238,10 @@ draws. The \code{gnn = FALSE} path has no GNN-dropout contribution.
 larger)}
 \item{binary}{\code{sigmoid(latent)} to probability, round to 0/1}
 \item{count}{reverse z-score of log1p, \code{expm1()}, round, clip >= 0}
-\item{ordinal}{reverse z-score, round to nearest valid integer level}
+\item{ordinal}{reverse z-score, round to nearest valid integer level. With
+\code{options(pigauto.mar_shift = TRUE)} the latent value is the expected
+class number, and the filled class is the median one, which can differ
+from the rounded value}
 \item{categorical}{\code{softmax()} over K latent columns, argmax}
 }
 
@@ -247,7 +255,8 @@ These are stratum-specific intervals; the far-stratum score is not
 necessarily larger than the near-stratum score. See
 \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
 A fit made with \code{interval_method = "se"} instead gives eligible
-continuous traits the value plus or minus 1.96 baseline standard errors.
+continuous traits the value plus or minus 1.96 baseline standard errors, for
+a logged trait computed on the log scale and then back-transformed.
 
 \strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
 and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an
@@ -261,15 +270,16 @@ values as they cover the stored ones. An interval lying wholly below 0.001
 count \emph{given it is non-zero}) plus/minus the conformal half-width
 that was calibrated on that same magnitude column
 (\code{\link{fit_pigauto}}'s \code{compute_conformal_scores()} scores
-zi_count on \code{latent_cols[2]}, never on the decoded \code{E[X]}).
+zi_count on \code{latent_cols[2]}, never on the decoded product).
 They are \strong{not} an interval for the mean count. The value in
 \code{imputed} is 0 where zero is the more likely outcome
 (\code{P(nonzero)} below 0.5). Elsewhere, in a single run, it is
 \code{P(nonzero)} times the back-transformed centre of the count given that
-it is not zero, rounded. \code{expected_counts} has this product for every
-row, without rounding: use it, not \code{imputed}, for totals and means.
-That centre is not necessarily the mean of the non-zero counts, so the
-product is not necessarily the mean count. Multiplying the interval limits by \code{P(nonzero)} does
+it is not zero (never below 1), rounded, and at least 1. \code{expected_counts} has this product for every
+row, without rounding: it is closer to a mean than \code{imputed} is, which is 0 in many rows.
+That centre is a kind of median and not the mean of the non-zero counts. The product
+is then too small as a mean count, by much when the counts are very skewed, so
+sums of it are too small as well. Multiplying the interval limits by \code{P(nonzero)} does
 not give a calibrated interval either. The probability is in
 \code{pred$probabilities[[nm]]}; report it beside the conditional interval.
 }
@@ -328,15 +338,21 @@ as record-level predictive SDs, including for wholly unobserved species.
 Binary/categorical probability-based uncertainty scores are retained.
 \code{se_note} explains this limitation. Conformal bounds remain available
 as prediction diagnostics subject to their calibration assumptions.
+The exception is the optional joint model for all traits with
+\code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
+within species, so continuous, count, proportion and zero-inflated count traits
+have SEs for single rows, unless too few species have several rows or the
+trait is the same in all rows of a species. Ordinal
+traits and compositions stay \code{NA}, and \code{se_note} names them.
 
 \ifelse{html}{\out{
 <table>
 <thead><tr><th scope="col">Type</th><th scope="col">Single run</th><th scope="col">More than one draw</th></tr></thead>
 <tbody>
-<tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>The latent SD of the draws, back-transformed as for a single run at the mean latent prediction.</td></tr>
+<tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>As for a single run, at the mean latent prediction. The SD of the baseline is taken from the model, not from the draws; only extra spread from the network is.</td></tr>
 <tr><td>binary</td><td><code>min(p, 1-p)</code></td><td>The same score using the probability averaged across draws.</td></tr>
 <tr><td>categorical</td><td><code>1 - max(p_k)</code></td><td>The same score using the class-probability vector averaged across draws.</td></tr>
-<tr><td>zi_count</td><td>A delta-method product summary for <code>P(nonzero) * E[count | nonzero]</code>, combining gate and magnitude terms.</td><td>Between-draw SD of decoded expected counts, without an additional baseline-variance term.</td></tr>
+<tr><td>zi_count</td><td>A delta-method summary for <code>expected_counts</code>, the product of <code>P(nonzero)</code> and the back-transformed centre of the non-zero counts (not their mean), combining the spread of a yes/no outcome with the uncertainty of the size. A rough score of how uncertain the cell is: neither the SE of that product nor the SD of a new count.</td><td>Between-draw SD of that product, without an additional baseline-variance term.</td></tr>
 <tr><td>multi_proportion</td><td><code>NA</code></td><td><code>NA</code></td></tr>
 </tbody>
 </table>
@@ -344,25 +360,29 @@ as prediction diagnostics subject to their calibration assumptions.
 \describe{
   \item{continuous/count/ordinal/proportion}{Single run: selected-baseline
     latent uncertainty scaled/back-transformed to the original scale.
-    Multiple draws: the latent SD of the draws, back-transformed as for a
-    single run at the mean latent prediction.}
+    Multiple draws: as for a single run, at the mean latent prediction.
+    The SD of the baseline is taken from the model, not from the draws;
+    only extra spread from the network is.}
   \item{binary}{\code{min(p, 1-p)}, using the mean probability across
     draws when \code{n_imputations > 1}.}
   \item{categorical}{\code{1 - max(p_k)}, using the mean class-probability
     vector across draws when \code{n_imputations > 1}.}
-  \item{zi_count}{Single run: a delta-method product summary combining
-    gate and magnitude terms. Multiple draws: between-draw SD of decoded
-    expected counts, with no additional baseline-variance term.}
+  \item{zi_count}{Single run: a delta-method summary that combines the spread
+    of a yes/no outcome with the uncertainty of the size. A rough score of how
+    uncertain the cell is: neither the SE of \code{expected_counts} nor the SD
+    of a new count. Multiple draws: between-draw SD of
+    \code{expected_counts}, with no additional baseline-variance term.}
   \item{multi_proportion}{\code{NA} for either setting.}
 }
 }
 
-With more than one draw, each source of uncertainty is counted once. The
-draws already carry the baseline noise, weighted by the baseline's blend
-weight, so \code{se_latent} is that share plus any extra spread from the
-network. Without a GNN it is the blend weight times the baseline SD for any
-number of draws, and zero if the baseline has no weight, which does not
-indicate certainty. As for a single run, clamping and PMM do not change
+With more than one draw, each source of uncertainty is counted once:
+\code{se_latent} combines the baseline SD, as for a single run, with any extra
+spread that the network gives the draws. The blend weight of the baseline
+does not lower it, because a value pulled towards an average is not better
+known. Without a GNN it is therefore the same for any number of draws,
+and the SD of the draws themselves can differ much from it.
+As for a single run, clamping and PMM do not change
 these SEs.
 
 For a BM Gaussian baseline, the single-run continuous-family source is a

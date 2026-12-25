@@ -51,9 +51,9 @@ test_that("zi_count warns on the number of non-zero validation cells", {
     gate_grid = seq(0, 0.8, by = 0.1), gate_cap = 0.8,
     latent_names = c("z_gate", "z_mag")))
   w <- run(truth)
-  expect_true(any(grepl("NOT achievable.*z \\(n=9\\)", w)))
+  expect_true(any(grepl("cannot be guaranteed.*z \\(n=9\\)", w)))
   none <- truth; none[, 1L] <- 0; none[, 2L] <- NA
-  expect_true(any(grepl("NOT achievable.*z \\(n=0\\)", run(none))))
+  expect_true(any(grepl("cannot be guaranteed.*z \\(n=0\\)", run(none))))
 })
 
 test_that("partly observed compositions are validated like complete ones", {

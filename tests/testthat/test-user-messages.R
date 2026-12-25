@@ -42,7 +42,7 @@ test_that("gnn = FALSE says that no network was trained", {
   expect_match(msg, "Calibrated gates:", fixed = TRUE)
   expect_match(msg, "no neural network was trained", fixed = TRUE)
   expect_false(grepl("zero weight", msg, fixed = TRUE))
-  expect_false(grepl("size=0", msg, fixed = TRUE))
+  expect_false(grepl("size=0([^.]|$)", msg))    # a weight; size=0.37 is a score
 })
 
 test_that("zero gates speak only of the gated GNN component", {
@@ -120,4 +120,38 @@ test_that("results with repeated species rows show the number of rows", {
     traits, tree, species_col = "sp", m = 2L, draws_method = "conformal",
     seed = 3L, verbose = FALSE)))
   expect_match(paste(capture.output(print(mi)), collapse = "\n"), "Rows     : 60", fixed = TRUE)
+})
+
+test_that("impute() prints its steps, and verbose = FALSE stays silent about them", {
+  tree <- msg_tree(30L)
+  set.seed(2)
+  traits <- data.frame(size = stats::rnorm(30), row.names = tree$tip.label)
+  traits$size[1:3] <- NA
+  say <- function(verbose) paste(capture_messages(suppressWarnings(
+    impute(traits, tree, seed = 3L, verbose = verbose))), collapse = "")
+  loud <- say(TRUE)
+  expect_match(loud, "Step 1 of 3: preparing the tree (30 species).", fixed = TRUE)
+  expect_match(loud, "Step 2 of 3: .*Step 3 of 3: ")
+  expect_false(grepl("Step", say(FALSE), fixed = TRUE))
+})
+
+test_that("the no-overlap error names the column that holds the species", {
+  tree <- msg_tree()
+  traits <- data.frame(taxon = tree$tip.label, size = 1:12)
+  err <- tryCatch(suppressWarnings(preprocess_traits(traits, tree)),
+                  error = conditionMessage)
+  expect_match(err, "Column `taxon` holds names from the tree", fixed = TRUE)
+  expect_match(err, 'species_col = "taxon"', fixed = TRUE)
+})
+
+test_that("rows added with NA for tips without data are filled", {
+  tree <- msg_tree(30L)
+  set.seed(2)
+  traits <- data.frame(size = stats::rnorm(28), diet = factor(rep(c("a", "b"), 14)),
+                       row.names = tree$tip.label[1:28])
+  new <- tree$tip.label[29:30]
+  traits[new, ] <- NA
+  out <- completed_data(suppressWarnings(
+    impute(traits, tree, seed = 3L, verbose = FALSE)))
+  expect_false(anyNA(out[new, ]))
 })

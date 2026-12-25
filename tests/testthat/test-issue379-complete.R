@@ -49,6 +49,7 @@ i379_rows <- function(within, seed = 11) {
 }
 
 test_that("repeated rows: probabilities are free of the old limits and not too sure", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   steady <- i379_rows(within = 0)
   p <- steady$p()
   expect_lt(min(p), 0.1)
@@ -127,6 +128,7 @@ test_that("a categorical trait measured in one species still informs the others"
 })
 
 test_that("a species far from every measured one gets the overall share", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   withr::local_seed(2)
   near <- ape::rcoal(40, tip.label = paste0("n", 1:40))
   far <- ape::rcoal(3, tip.label = paste0("f", 1:3))

@@ -354,6 +354,10 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
 
   # ---- Validate inputs -------------------------------------------------------
   m_per_tree <- .check_positive_integer(m_per_tree, "m_per_tree")
+  epochs <- .check_positive_integer(epochs, "epochs")
+  if (!is.null(seed)) {
+    seed <- .analysis_mi_integer(seed, "seed", lower = -.Machine$integer.max)
+  }
 
   if (!is.list(trees)) {
     stop("`trees` must be a list of phylo objects (multiPhylo or plain list).",
@@ -374,6 +378,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
          "indices: ", paste(head(bad, 5), collapse = ", "),
          if (length(bad) > 5) ", ...", call. = FALSE)
   }
+  for (i in seq_len(T_trees)) .mip_check_branches(trees[[i]], paste0("trees[[", i, "]]"))
 
   if (isTRUE(share_gnn)) {
     common_tips <- trees[[1L]]$tip.label
@@ -414,7 +419,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
       species_col = species_col, trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, missing_frac = missing_frac,
-      covariates = covariates, epochs = as.integer(epochs),
+      covariates = covariates, epochs = epochs,
       verbose = verbose, seed = seed,
       reference_tree = reference_tree,
       draws_method = draws_method,
@@ -427,7 +432,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
       species_col = species_col, trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, missing_frac = missing_frac,
-      covariates = covariates, epochs = as.integer(epochs),
+      covariates = covariates, epochs = epochs,
       verbose = verbose, seed = seed, draws_method = draws_method,
       gnn = gnn, ...
     )
@@ -455,7 +460,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
   tree_index   <- integer(M_total)
   all_fits     <- vector("list", T_trees)
   imputed_mask <- NULL
-  pooled_sum   <- NULL
+  pooled_mean   <- NULL
   pooled_n     <- 0L
   trait_cols   <- setdiff(names(traits), species_col)
   use_conformal <- identical(draws_method, "conformal")
@@ -482,8 +487,10 @@ run_per_tree <- function(traits, trees, m_per_tree,
     # pass is a deterministic point prediction conditional on the fitted
     # state; multiple passes add baseline perturbations, with GNN dropout
     # contributing further variation when the GNN is enabled.
+    # Which model runs is said for the first tree only.
+    once <- if (t > 1L) .muffle_model_notes else identity
     # Say only once what is not logged; trees with other species can differ.
-    res <- withCallingHandlers(impute(
+    res <- once(withCallingHandlers(impute(
       traits        = traits,
       tree          = trees[[t]],
       species_col   = species_col,
@@ -493,7 +500,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
       missing_frac  = missing_frac,
       n_imputations = if (use_conformal) 1L else m_per_tree,
       covariates    = covariates,
-      epochs        = as.integer(epochs),
+      epochs        = epochs,
       verbose       = FALSE,
       seed          = t_seed,
       gnn           = gnn,
@@ -510,7 +517,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
         if (trait %in% log_notes) invokeRestart("muffleMessage")
         log_notes <<- c(log_notes, trait)
       }
-    })
+    }))
 
     pred <- res$prediction
 
@@ -557,17 +564,17 @@ run_per_tree <- function(traits, trees, m_per_tree,
         imputed_mask <- res$imputed_mask
       }
 
-      if (is.null(pooled_sum)) {
-        pooled_sum <- completed_i
+      if (is.null(pooled_mean)) {
+        pooled_mean <- completed_i
         for (nm in trait_cols) {
           if (is.numeric(completed_i[[nm]])) {
-            pooled_sum[[nm]] <- as.numeric(completed_i[[nm]])
+            pooled_mean[[nm]] <- as.numeric(completed_i[[nm]])
           }
         }
       } else {
         for (nm in trait_cols) {
           if (is.numeric(completed_i[[nm]])) {
-            pooled_sum[[nm]] <- pooled_sum[[nm]] + as.numeric(completed_i[[nm]])
+            pooled_mean[[nm]] <- .add_to_mean(pooled_mean[[nm]], as.numeric(completed_i[[nm]]), pooled_n)
           }
         }
       }
@@ -583,14 +590,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
     }
   }
 
-  pooled_point <- pooled_sum
-  if (!is.null(pooled_point) && pooled_n > 0L) {
-    for (nm in trait_cols) {
-      if (is.numeric(pooled_point[[nm]])) {
-        pooled_point[[nm]] <- pooled_point[[nm]] / pooled_n
-      }
-    }
-  }
+  pooled_point <- pooled_mean
 
   list(
     datasets     = all_datasets,
@@ -635,8 +635,8 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     multi_proportion_groups = multi_proportion_groups,
     log_transform = log_transform, missing_frac = missing_frac,
     n_imputations = m_per_tree, covariates = covariates,
-    epochs = as.integer(epochs), verbose = FALSE,
-    seed = if (is.null(seed)) NULL else as.integer(seed),
+    epochs = epochs, verbose = FALSE,
+    seed = seed,
     gnn = gnn, ...
   )
   fit_ref    <- res_ref$fit
@@ -646,14 +646,15 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
   all_datasets <- vector("list", M_total)
   tree_index   <- integer(M_total)
   imputed_mask <- NULL
-  se_sum       <- NULL
-  pooled_sum   <- NULL
+  se_mean       <- NULL
+  pooled_mean   <- NULL
   pooled_n     <- 0L
   trait_cols   <- setdiff(names(traits), species_col)
   idx <- 0L
   # Per-tree Pagel's lambda from each tree's fit_baseline() (NULL only for
   # baselines built before the lambda fields existed). One entry per tree (length T_trees, not M_total).
   lambda_per_trait_by_tree <- vector("list", T_trees)
+  older <- unconverged <- integer(0)   # trees with trouble in the joint model
 
   for (t in seq_len(T_trees)) {
     if (verbose) cat(sprintf("  Tree %d/%d: baseline only...", t, T_trees))
@@ -690,7 +691,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     }
     # The reference fit has already said which traits ignore the covariates.
     quiet_routes <- if (isFALSE(gnn)) .muffle_covariate_routes else identity
-    baseline_t <- quiet_routes(fit_baseline(
+    baseline_t <- quiet_routes(.fit_baseline_dispatch(
       data_ref,
       trees[[t]],
       splits = if (isFALSE(gnn)) NULL else splits_ref,
@@ -711,8 +712,15 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       predict_method = baseline_arg("predict_method", "auto"),
       joint_refine_iter = baseline_arg("joint_refine_iter", 0L),
       predict_route = predict_route_arg,
-      seed = .offset_seed(seed, t)
+      predict_method_explicit = TRUE,
+      seed = .offset_seed(seed, t),
+      # The reference fit has already said which model ran and why.
+      earlier = fit_ref$baseline, final = FALSE
     ))
+    if (identical(baseline_t$joint_model, "fallback") &&
+        identical(fit_ref$baseline$joint_model, "two_part")) older <- c(older, t)
+    if (!is.null(baseline_t$joint_latent) &&
+        !isTRUE(baseline_t$joint_latent$converged)) unconverged <- c(unconverged, t)
     # NULL only for baselines built before lambda_per_trait existed.
     lambda_per_trait_by_tree[[t]] <- baseline_t$lambda_per_trait
     # draws_method = "conformal": a single deterministic pass per
@@ -727,6 +735,11 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     fit_t <- fit_ref
     if (!is.null(seed)) {
       fit_t$model_config$seed <- .offset_seed(seed, (t - 1L) * m_per_tree)
+      # Several networks (`gnn_fits`): each keeps a seed of its own.
+      fit_t$networks <- lapply(fit_t$networks, function(f) {
+        f$model_config$seed <- .offset_seed(f$model_config$seed, (t - 1L) * m_per_tree)
+        f
+      })
     }
     pred_t <- stats::predict(fit_t, return_se = TRUE,
                               n_imputations = if (use_conformal) 1L else m_per_tree,
@@ -768,17 +781,17 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       # Pool from the user-facing completed datasets, not raw pred_t$imputed:
       # completed_i is already in input row order, preserves species_col and
       # observed cells, and represents each of the m_per_tree draws.
-      if (is.null(pooled_sum)) {
-        pooled_sum <- completed_i
+      if (is.null(pooled_mean)) {
+        pooled_mean <- completed_i
         for (nm in trait_cols) {
           if (is.numeric(completed_i[[nm]])) {
-            pooled_sum[[nm]] <- as.numeric(completed_i[[nm]])
+            pooled_mean[[nm]] <- as.numeric(completed_i[[nm]])
           }
         }
       } else {
         for (nm in trait_cols) {
           if (is.numeric(completed_i[[nm]])) {
-            pooled_sum[[nm]] <- pooled_sum[[nm]] + as.numeric(completed_i[[nm]])
+            pooled_mean[[nm]] <- .add_to_mean(pooled_mean[[nm]], as.numeric(completed_i[[nm]]), pooled_n)
           }
         }
       }
@@ -794,7 +807,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
         m_se <- m_se[row_idx, , drop = FALSE]
         rownames(m_se) <- rownames(traits)
       }
-      se_sum <- if (is.null(se_sum)) m_se else se_sum + m_se
+      se_mean <- if (is.null(se_mean)) m_se else .add_to_mean(se_mean, m_se, t - 1L)
     }
 
     if (verbose) {
@@ -802,16 +815,19 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       cat(sprintf(" done (%.1fs)\n", elapsed))
     }
   }
-
-  pooled_point <- pooled_sum
-  if (!is.null(pooled_point) && pooled_n > 0L) {
-    for (nm in trait_cols) {
-      if (is.numeric(pooled_point[[nm]])) {
-        pooled_point[[nm]] <- pooled_point[[nm]] / pooled_n
-      }
-    }
+  if (length(older)) {
+    warning("The joint model for all traits could not be fitted with tree(s) ",
+            paste(older, collapse = ", "), ". pigauto used its older method (one ",
+            "tree signal shared by the traits) there.", call. = FALSE)
   }
-  pooled_se    <- if (!is.null(se_sum))    se_sum / T_trees                   else NULL
+  if (length(unconverged)) {
+    warning("The joint model for all traits did not fully converge with tree(s) ",
+            paste(unconverged, collapse = ", "), ". The filled values come from ",
+            "its last step there; check them, or try fewer traits.", call. = FALSE)
+  }
+
+  pooled_point <- pooled_mean
+  pooled_se <- se_mean
 
   list(
     datasets     = all_datasets,
@@ -880,4 +896,14 @@ print.pigauto_mi_trees <- function(x, ...) {
   cat("  Tree index for dataset i: mi$tree_index[i]\n")
   cat("  Downstream inference:     unsupported for this path\n")
   invisible(x)
+}
+
+# Mean of n + 1 values from the mean of the first n and the next one. A sum could be
+# infinite when the mean is not, and a measured value (the same in every table)
+# stays exactly as it is.
+.add_to_mean <- function(mean, x, n) {
+  new <- mean * (n / (n + 1)) + x / (n + 1)
+  same <- which(mean == x)
+  new[same] <- mean[same]
+  new
 }

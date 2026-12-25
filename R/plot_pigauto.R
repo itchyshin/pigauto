@@ -52,7 +52,8 @@ plot_history_gg <- function(x, ...) {
 #' @description
 #' For continuous, count, and ordinal traits, plots conformal prediction
 #' intervals when present; otherwise it shows an approximate
-#' \code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value.
+#' \code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value. The axis of
+#' an ordinal trait shows its ordered classes.
 #' If \code{truth} is supplied, observed values are overlaid as points.
 #' Binary and categorical predictions are refused because their uncertainty
 #' scores are not standard errors. Their probability plots are available
@@ -66,7 +67,11 @@ plot_history_gg <- function(x, ...) {
 #'   \code{pred_result$imputed}), or \code{NULL}. When \code{truth} has
 #'   row names and \code{pred_result$imputed} has species row names, rows
 #'   are matched by name, so the order may differ and species absent from
-#'   \code{truth} are not drawn. Otherwise rows are paired by position.
+#'   \code{truth} are not drawn. Names that match no species are an error;
+#'   row numbers left from a larger table are ignored, with a warning.
+#'   Without row names, rows are paired by position. With several rows per
+#'   species and a \code{pigauto_result}, \code{truth} has the rows of the
+#'   table given to \code{\link{impute}}, in that order.
 #' @param trait_name character. Which trait to plot (must match column name).
 #'   Binary and categorical traits are not supported by this interval plot:
 #'   their uncertainty scores are not Gaussian standard errors. Use
@@ -87,11 +92,15 @@ plot_history_gg <- function(x, ...) {
 #' plot_uncertainty(pred, trait_name = "mass")
 #' @export
 plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
+  input_rows <- NULL
   if (inherits(pred_result, "pigauto_result")) {
+    if (isTRUE(pred_result$data$multi_obs)) input_rows <- pred_result$data$input_row_order
+    n_input <- nrow(pred_result$completed)
     pred_result <- pred_result$prediction
   }
   # Determine trait type from trait_map if available
   tm_info <- NULL
+  classes <- NULL
   if (!is.null(pred_result$trait_map)) {
     for (tm in pred_result$trait_map) {
       if (tm$name == trait_name) { tm_info <- tm; break }
@@ -113,6 +122,7 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     if (is.null(pred_j)) {
       stop("'", trait_name, "' not found in pred_result$imputed.")
     }
+    classes <- if (is.ordered(pred_j)) levels(pred_j)
     pred_j <- as.numeric(pred_j)
   } else {
     if (!trait_name %in% colnames(pred_result$imputed)) {
@@ -121,21 +131,39 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     pred_j <- pred_result$imputed[, trait_name]
   }
 
+  # The interval of a zero-inflated count is for the count if it is not zero, and
+  # the filled value is not: so show that count with its interval.
+  zi <- identical(tm_info$type, "zi_count") && !is.null(pred_result$imputed_latent)
+  if (zi) {
+    size <- pred_result$imputed_latent[, tm_info$latent_cols[2L]]
+    pred_j <- .zi_size(size, tm_info)
+  }
+
   has_conformal <- !is.null(pred_result$conformal_lower) &&
     !is.null(pred_result$conformal_upper) &&
-    trait_name %in% colnames(pred_result$conformal_lower)
+    trait_name %in% colnames(pred_result$conformal_lower) &&
+    any(is.finite(pred_result$conformal_lower[, trait_name]))
 
   if (has_conformal) {
-    lower_j <- pred_result$conformal_lower[, trait_name]
-    upper_j <- pred_result$conformal_upper[, trait_name]
+    # The bounds of an ordered trait count its classes from 0.
+    from0 <- as.numeric(identical(tm_info$type, "ordinal"))
+    lower_j <- pred_result$conformal_lower[, trait_name] + from0
+    upper_j <- pred_result$conformal_upper[, trait_name] + from0
   } else {
     if (is.null(pred_result$se) || is.null(dim(pred_result$se)) ||
         !trait_name %in% colnames(pred_result$se)) {
       stop("No SE available for trait '", trait_name, "'.", call. = FALSE)
     }
-    se_j <- pred_result$se[, trait_name]
-    lower_j <- pred_j - 1.96 * se_j
-    upper_j <- pred_j + 1.96 * se_j
+    if (zi) {
+      # (`se` is for the chance times the size)
+      se_j <- pred_result$se_latent[, tm_info$latent_cols[2L]]
+      lower_j <- .zi_size(size - 1.96 * se_j, tm_info)
+      upper_j <- .zi_size(size + 1.96 * se_j, tm_info)
+    } else {
+      se_j <- pred_result$se[, trait_name]
+      lower_j <- pred_j - 1.96 * se_j
+      upper_j <- pred_j + 1.96 * se_j
+    }
   }
 
   idx <- order(pred_j)
@@ -159,39 +187,89 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
                        colour = "#1f78b4", linewidth = 0.8) +
     ggplot2::theme_minimal() +
     ggplot2::labs(
-      title = paste("Imputation uncertainty:", trait_name),
+      title = paste0("Imputation uncertainty: ", trait_name, if (zi) ", if not zero"),
+      subtitle = if (zi) "The chance that it is not zero is in prediction$probabilities.",
       x = "Species (sorted by prediction)", y = y_label
     )
 
+  if (!is.null(classes)) {
+    p <- p + ggplot2::scale_y_continuous(breaks = seq_along(classes),
+                                         labels = classes)
+  }
+
   if (!is.null(truth)) {
+    if (length(dim(truth)) == 2L && !is.null(colnames(truth)) && !trait_name %in% colnames(truth)) {
+      warning("'truth' has no column '", trait_name, "', so its values are not shown.", call. = FALSE)
+      truth <- NULL
+    }
+  }
+  if (!is.null(truth)) {
+    if (is.matrix(truth) && is.null(colnames(truth))) {
+      if (ncol(truth) != 1L) stop("Give 'truth' column names, so that the trait can be found.", call. = FALSE)
+      colnames(truth) <- trait_name
+    }
     if (is.data.frame(truth)) {
-      truth_j <- as.numeric(truth[[trait_name]])
+      truth_j <- .plot_numbers(truth[[trait_name]], classes)
     } else if (is.matrix(truth) && trait_name %in% colnames(truth)) {
-      truth_j <- truth[, trait_name]
+      truth_j <- .plot_numbers(truth[, trait_name], classes)
     } else {
       truth_j <- NULL
     }
     # Pair by species when both sides carry species names; otherwise by
-    # position, as before.
-    truth_names <- if (is.data.frame(truth)) {
-      if (.row_names_info(truth) > 0L) rownames(truth) else NULL
-    } else {
-      rownames(truth)
-    }
+    # position. Row numbers are not names, unless they were given and some are
+    # species (tips called "1", "2", ...).
     pred_names <- rownames(pred_result$imputed)
-    if (!is.null(truth_j) && !is.null(truth_names) && !is.null(pred_names) &&
-        any(pred_names %in% truth_names)) {
-      truth_j <- truth_j[match(pred_names, truth_names)]
-    } else if (is.data.frame(truth) && !is.null(pred_names) &&
-               any(vapply(truth, function(v) {
-                 (is.character(v) || is.factor(v)) &&
-                   any(as.character(v) %in% pred_names)
-               }, logical(1)))) {
-      warning("Rows of 'truth' are paired with predictions by position. ",
-              "Use species names as row names to pair them by species.",
+    if (!is.null(input_rows) && identical(nrow(truth), n_input)) {
+      # Several rows per species: `truth` has the rows of the table given to impute().
+      truth_j <- truth_j[input_rows]
+      pred_names <- NULL
+    }
+    named <- function(x) {
+      if (is.data.frame(x) && !is.character(at <- attr(x, "row.names"))) {
+        own <- .as_species_names(at)
+        # (when the species are numbers too, given row numbers are species)
+        return(if (.row_names_info(x) > 0L &&
+                   (any(own %in% pred_names) || all(grepl("^[0-9]+$", pred_names)))) own)
+      }
+      rownames(x)
+    }
+    # (rows matched above: row names are then those of single animals or plants)
+    truth_names <- if (!is.null(pred_names)) named(truth)
+    if (is.data.frame(truth) && is.null(truth_names) && !is.null(pred_names) && .row_names_info(truth) > 0L) {
+      warning("The row names of 'truth' are numbers and no species, so its rows are paired with the ",
+              "predictions by position. Give 'truth' the species names as row names to pair by species.",
               call. = FALSE)
     }
+    if (!is.null(truth_names) && !is.null(named(pred_result$imputed)) &&
+        !any(pred_names %in% truth_names)) {
+      stop("No row name of 'truth' is a species in the predictions. Give ",
+           "'truth' the species names as row names, or remove its row names ",
+           "to pair the rows by position.", call. = FALSE)
+    }
+    if (!is.null(truth_j) && !is.null(truth_names) && !is.null(pred_names) &&
+        any(pred_names %in% truth_names)) {
+      twice <- intersect(truth_names[duplicated(truth_names)], pred_names)
+      if (length(twice)) {
+        stop("'truth' has more than one row for ", twice[1L], ". Give one row per species.", call. = FALSE)
+      }
+      truth_j <- truth_j[match(pred_names, truth_names)]
+    } else if (is.data.frame(truth) && !is.null(pred_names) &&
+               any(vapply(truth[setdiff(names(truth), trait_name)], function(v) {
+                 v <- as.character(v)
+                 length(v) == length(pred_names) && !anyNA(v) && all(v %in% pred_names) &&
+                   !identical(v, pred_names)
+               }, logical(1)))) {
+      warning("Rows of 'truth' are paired with predictions by position, but its species are in ",
+              "another order. Use species names as row names to pair them by species. With several ",
+              "rows per species, give the result of impute(), not its prediction: ",
+              "'truth' then has the rows of the table given to impute().", call. = FALSE)
+    }
+    if (!is.null(truth_j) && length(truth_j) != length(pred_j)) {
+      stop("'truth' has ", length(truth_j), " rows and there are ", length(pred_j), " predictions. ",
+           "Give 'truth' the species names as row names, so that they can be paired.", call. = FALSE)
+    }
     if (!is.null(truth_j)) {
+      if (zi) truth_j[truth_j %in% 0] <- NA
       df$truth <- truth_j[idx]
       p <- p + ggplot2::geom_point(
         data = df[is.finite(df$truth), ],
@@ -202,4 +280,21 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
   }
 
   p
+}
+
+# Values as numbers for a plot. With `classes`, the levels of an ordered trait,
+# the number of the class, found by its label.
+.plot_numbers <- function(x, classes = NULL) {
+  if (is.null(x)) return(NULL)
+  if (is.null(classes)) {
+    if (!is.factor(x) && !is.character(x)) return(as.numeric(x))
+    # numbers stored as text or as the labels of a factor
+    n <- suppressWarnings(as.numeric(as.character(x)))
+    if (any(is.na(n) & !is.na(x))) {
+      stop("The values supplied for a numeric trait include text that is not a number.", call. = FALSE)
+    }
+    return(n)
+  }
+  code <- match(as.character(x), classes)
+  if (is.numeric(x) && all(is.na(code))) as.numeric(x) else as.numeric(code)
 }

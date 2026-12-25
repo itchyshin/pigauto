@@ -62,6 +62,7 @@ test_that("[route] auto chooses exact for all continuous traits when exact clear
 # ---- (c) independent traits at true lambda = 1 + low-signal count ------
 
 test_that("[route] auto chooses per_column for at least one continuous trait when a low-signal count pulls lambda_block below 1, without hurting its validation MSE", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not_installed("Matrix")
   set.seed(7)
   n <- 300L
@@ -149,6 +150,7 @@ test_that("[route] auto chooses per_column for at least one continuous trait whe
 # ---- (d) predict_route forces the route -------------------------------
 
 test_that("[route] predict_route forces the route and reproduces a forced-route fit within 1e-10", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not_installed("Matrix")
   set.seed(11)
   n <- 60L
@@ -251,6 +253,7 @@ test_that("[route] splits = NULL gives every trait 'exact'", {
 # ---- (g) route split and score split are disjoint, and reused downstream
 
 test_that("[route] under auto, the route half and score half of each trait's validation cells are disjoint and partition it", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not_installed("Matrix")
   set.seed(41)
   n <- 200L
@@ -313,6 +316,7 @@ test_that("[route] under auto, the route half and score half of each trait's val
 # ---- (h) mixed-route auto baseline reproduces exactly via lambda_fixed ---
 
 test_that("[route] a mixed-route auto baseline reproduces mu/se exactly when rebuilt with lambda_fixed (12 seeds)", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not_installed("Matrix")
   n <- 150L
   mixed_seeds <- integer(0)
@@ -360,6 +364,7 @@ test_that("[route] a mixed-route auto baseline reproduces mu/se exactly when reb
 # ---- (i) a single OVR class fallback reports per_column only for its trait
 
 test_that("[route] a single joint fit's fallback reports per_column only for the traits it covers", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not_installed("Matrix")
   pigauto:::.pigauto_exact_fallback_reset()
   real_ecm <- pigauto:::exact_conditional_mvn

@@ -305,6 +305,9 @@ stopifnot(length(sd_mass) == 1L)
 times_wide <- exp(score_mass * sd_mass)
 ```
 
+- **`Step 1 of 3`** to **`Step 3 of 3`** tell you where pigauto is. It fits the model
+  twice. The first time it leaves out some measured values, to check itself. The
+  second time it uses them all.
 - **`Calibrated gates: none`**: a gate is the weight of the optional neural
   network. The network is off by default, so there are no weights to show. Nothing
   has failed.
@@ -327,7 +330,7 @@ times_wide <- exp(score_mass * sd_mass)
   accuracy is the share of birds given the right code. We use our own test above
   instead, because it follows where the real gaps sit in the tree (but not their
   range size, see the limits below).
-- **`does not authorize inference`** means that you should not fit a regression
+- **`This is one filled table`** reminds you not to fit a regression
   to this one table as if every value had been measured. The model would treat 33
   guesses as facts.
 

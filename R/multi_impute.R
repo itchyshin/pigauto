@@ -4,6 +4,13 @@
 #' With `draws_method = "auto"`, eligible continuous traits use posterior
 #' draws. Inputs outside that route's scope raise an error.
 #'
+#' Use this function when filled traits go into a regression. Put the response
+#' and all predictors in `traits`, wherever the gaps are, then use
+#' [with_imputations()] and [pool_mi()]. If you want one filled table, for
+#' example for a map or a plot, use [impute()]. Its help page also says which
+#' species and traits to include, and how to add a species without any
+#' measurement.
+#'
 #' The explicit `"conformal"` and `"mc_dropout"` methods produce
 #' completed tables for prediction diagnostics only. Do not fit and pool
 #' downstream estimates from those tables.
@@ -75,7 +82,9 @@
 #'       error (`pred$se_latent`) and converts draws back to the trait scale.
 #'       With repeated observations,
 #'       unavailable observation-level scales are never replaced with zero:
-#'       a missing conformal score for a numeric trait stops diagnostic draws.
+#'       a missing conformal score for a numeric trait stops diagnostic draws,
+#'       unless the optional joint model for all traits gives an SE for each
+#'       row (see \code{\link{impute}}).
 #'       Fitted point predictions are
 #'       unchanged. Binary and
 #'       categorical traits use Bernoulli /
@@ -174,7 +183,8 @@
 #'   threshold-joint baselines omit them and emit a separate baseline warning.
 #'   One-versus-rest categorical baselines also omit them but do not trigger that
 #'   warning themselves. In a mixed fit, another selected joint route can still
-#'   trigger it. With
+#'   trigger it. The optional joint model of [impute()] uses them for all its
+#'   traits. With
 #'   \code{gnn = TRUE}, they also
 #'   enter the GNN and additive linear component. Choosing
 #'   \code{predict_method = "per_column"} within a joint fit does not enable
@@ -184,8 +194,10 @@
 #' @param verbose logical. Print progress (default `TRUE`).
 #' @param seed optional integer. When supplied, makes fitting and imputation
 #'   draws reproducible; the default `NULL` uses the current RNG stream.
-#'   Draw `i` uses `seed + i`, so runs whose seeds are less than `m` apart
-#'   share draws. For independent repeats, use seeds at least `m` apart.
+#'   With `draws_method = "conformal"`, draw `i` uses `seed + i`, so runs whose
+#'   seeds are less than `m` apart share draws: for independent repeats, use seeds
+#'   at least `m` apart. Posterior and joint draws come from chains that start from
+#'   `seed` itself, so any two seeds give other draws.
 #' @param gnn logical. Passed through to [impute()] / [fit_pigauto()]. When
 #'   `TRUE`, the usual GNN correction is trained. When `FALSE` (default),
 #'   no GNN is used (baseline-only fit; see [fit_pigauto()]). With
@@ -281,11 +293,15 @@
 #' @return An object of class `"pigauto_mi"` with components:
 #'   \describe{
 #'     \item{`datasets`}{A list of length `m`. Each element is a
-#'       data.frame with the same shape and column types as the input
-#'       `traits`; observed cells are preserved. Missing cells are filled
+#'       data.frame with the same shape as the input `traits`; observed cells
+#'       are preserved. Columns keep their type, except that whole numbers
+#'       declared as `"continuous"`, `"proportion"` or part of a composition become
+#'       `double`, as do counts too large for an integer, and a trait declared
+#'       `"ordinal"` becomes an ordered factor. Missing cells are filled
 #'       with stochastic draws where available. A cell marked for imputation
 #'       can remain `NA` if no prediction is available. These datasets are
-#'       for prediction diagnostics, not downstream inference, except with
+#'       for prediction diagnostics, not downstream inference, except those of
+#'       the optional joint model (see "Draws from one joint model") and with
 #'       `draws_method = "posterior"` (unless
 #'       `posterior_control$param_uncertainty = "none"`), whose datasets are
 #'       posterior imputations: fit the analysis to them with
@@ -303,7 +319,10 @@
 #'     \item{`se`}{Matrix of per-cell uncertainty summaries. For the
 #'       conformal and MC-dropout routes, these come from the prediction step;
 #'       for posterior draws, they are original-scale posterior predictive
-#'       standard deviations calculated from all retained draws. Their
+#'       standard deviations calculated from all retained draws (from the `m`
+#'       datasets with `draws_method` `"joint"`). On these two routes a measured
+#'       cell has 0, and a gap without draws, such as that of a species that is
+#'       not in the tree, has `NA`. Their
 #'       meaning depends on the method and trait type, and they need not
 #'       describe the spread among the returned datasets. They are
 #'       descriptive, not Rubin's-rules pooled standard errors, and must not
@@ -340,7 +359,10 @@
 #'       conformal and MC-dropout draws use `"pigauto_diagnostic_mi"`.
 #'       Eligible posterior draws with parameter uncertainty use
 #'       `"pigauto_posterior_mi_v1"` and can enter [with_imputations()] and
-#'       [pool_mi()] under the documented posterior-route conditions.
+#'       [pool_mi()] under the documented posterior-route conditions. Draws
+#'       from the optional joint model carry the same marker, because the same
+#'       analyses can be fitted to them; it does not mean that both routes have
+#'       the same statistical properties.
 #'       Posterior draws with `param_uncertainty = "none"` use
 #'       `"pigauto_posterior_plugin_diagnostic"`: covariance matrices are
 #'       fixed while trait means and missing cells are drawn, and these
@@ -357,7 +379,9 @@
 #'     \item{`tree`}{The input phylogeny.}
 #'     \item{`species_col`}{Passed-through species-column name or
 #'       `NULL`.}
-#'     \item{`posterior`}{`draws_method = "posterior"` only. A list with
+#'     \item{`posterior`}{`draws_method = "posterior"`, and with fewer
+#'       elements the optional joint model (see "Draws from one joint model").
+#'       A list with
 #'       `cell_interval` (data.frame: `row` (row of `traits`), `trait`,
 #'       `lower`, `upper`, `median`; 95% posterior predictive interval on
 #'       the original scale), `diagnostics` (data.frame: `parameter`, `rhat`,
@@ -366,6 +390,8 @@
 #'       sweeps after burn-in per chain that the diagnostics use)), `params`
 #'       (list: `Sigma_P` and `Sigma_E` as `K x K x draws` arrays, `lambda` and `mu`
 #'       as `draws x K` matrices, on the latent scale), `converged`,
+#'       `pair_counts` (`K x K` matrix: the number of species in which both
+#'       traits of a pair were measured; see "Posterior draws"),
 #'       `control`, `hyper` (priors), `start` (REML lambda and chain-1 start
 #'       lambda, before clamping to \[0.02, 0.98\]), `draw_index` (kept
 #'       sweeps used for the `m` datasets),
@@ -585,7 +611,18 @@
 #' Each imputed trait must also have at least two observed values among the
 #' rows being fitted; otherwise posterior mode stops and names the affected
 #' traits. This minimum is a software requirement, not evidence that two
-#' observations are enough for reliable estimation.
+#' observations are enough for reliable estimation. A trait with the same
+#' value in every measured species is an error too, because the residual prior
+#' takes its scale from the spread of the measured values. Branch lengths of the
+#' tree must be finite and not negative, and not all zero.
+#'
+#' The data inform the residual covariance of two traits only through species
+#' in which both were measured. `mi$posterior$pair_counts` gives the number of
+#' these species for each pair (on the diagonal, the number in which the trait
+#' was measured). Where it is 0, no species shows the residual covariance of the
+#' pair directly: it rests on the prior and on what the correlations of both
+#' traits with other traits allow, also when the chains converged. Where it is
+#' small, it depends strongly on the prior.
 #' Not covered: covariates from outside the imputed traits, because the
 #' imputation model does not contain them; nonlinear terms (such as squares)
 #' or interactions among imputed traits; and analysing a log-transformed
@@ -594,6 +631,52 @@
 #' arguments are ignored (a message lists any that were supplied).
 #' Non-continuous traits, multiple observations per species, `covariates`, and input with no missing cells in the rows
 #' of `traits` (tree tips absent from `traits` do not count) are errors.
+#'
+#' @section Draws from one joint model (optional):
+#' With `options(pigauto.mar_shift = TRUE)`, which is off by default,
+#' `draws_method = "auto"` draws all gaps together from one joint model of the
+#' numeric traits, fitted once (`mi$draws_method` is `"joint"`), without
+#' the Markov chain of the posterior route. See the section on this model in
+#' [impute()]. A message names the arguments you set that these draws do not use.
+#' `posterior_control` belongs to the Markov chain: if you set it, the
+#' chain runs, and a message says so. The chain also runs, with a warning, if the
+#' joint model cannot be fitted. If the joint model did not converge, printing
+#' the object says so instead of recommending to pool, and [with_imputations()]
+#' warns. `draws_method = "posterior"` always runs the chain, and
+#' `options(pigauto.joint_model = "shared")` brings back the older model.
+#' The draws keep the spread of the model itself: the widening of the standard
+#' errors that [impute()] does is not used, because it pulls slopes on a filled
+#' trait towards zero.
+#'
+#' These datasets can also be fitted with [with_imputations()] and pooled with
+#' [pool_mi()], under the same conditions as posterior draws, but the two routes
+#' are not the same method. The joint model is fitted by restricted maximum
+#' likelihood with priors on the correlations. Its covariances are then drawn
+#' anew for each dataset, by four short Markov chains, and all gaps are drawn given
+#' them. The validation results under "Posterior draws" are
+#' for `draws_method = "posterior"` only. For the joint route we simulated
+#' 2,000 tables in each of two settings (100 species, three traits with the same
+#' tree signal, lambda 0.5, all correlations 0.5; 30% missing completely at
+#' random, or depending on a complete trait; `m = 20`). The pooled slopes of a
+#' regression of one trait on the two others were 0.333 to 0.337 on average (true
+#' value 0.333), and their 95% intervals covered the true slope in 95.4% to
+#' 96.8% of tables (93.8% to 94.2% with nothing missing). In 27% of these tables a
+#' warning said that the chains had not settled; there the intervals covered
+#' it in 95.4% to 96.4%. The warning is more frequent with fewer species. Other
+#' settings were not tested in this simulation.
+#'
+#' Here `mi$posterior` holds only `cell_interval` (from the `m` datasets, so it
+#' is rough when `m` is small), `converged` (of the fit), `sampling` (of the
+#' chains behind the draws: `chains`, `rhat`, the largest R-hat of the tree
+#' signals, log variances and correlations (each in total and as the parts that the tree
+#' does and does not make, not the correlation inside a part) over the kept part of the chains (split and
+#' rank-normalised, for centre and spread), `ess`, the smallest number of independent
+#' draws which that part is worth (not a number for the `m` datasets, which are taken
+#' from the chains a few steps apart), and `ok`, `FALSE` with a warning when `rhat` is 1.1 or
+#' more or `ess` is below `m`), `pair_counts`, `wall_s` and `params`: single estimates
+#' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,
+#' not draws. As above, no species shows the residual covariance of a pair of
+#' traits with 0 in `pair_counts` directly.
 #'
 #' @section Optional safety floor:
 #'   When \code{fit_pigauto()} is called with \code{safety_floor = TRUE}
@@ -652,6 +735,7 @@ multi_impute <- function(traits, tree, m = 100L,
   if (!is.null(seed)) withr::local_preserve_seed()
 
   draws_method <- match.arg(draws_method)
+  draws_auto <- identical(draws_method, "auto")
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
@@ -664,10 +748,45 @@ multi_impute <- function(traits, tree, m = 100L,
       log_transform = log_transform, covariates = covariates,
       verbose = verbose)
   }
+  .check_no_decimals(list(m = m, epochs = epochs, seed = seed))
   m <- as.integer(m)
   if (!is.finite(m) || m < 2L) {
     stop("`m` must be an integer >= 2 (stochastic diagnostics need at least ",
          "two draws). Got m = ", m, ".", call. = FALSE)
+  }
+
+  if (length(posterior_control) && draws_method != "posterior") {
+    message("`posterior_control` sets the Markov chain, so it is not used with ",
+            "draws_method = \"", draws_method, "\".")
+  }
+
+  # Issue 379, version B (opt-in): by default all gaps are drawn together
+  # from the one joint model fitted by REML (R/mi_joint.R), not by the
+  # Markov chain. An explicit draws_method = "posterior" still runs the chain,
+  # and so does posterior_control, which only the chain can follow.
+  if (draws_auto && draws_method == "posterior" &&
+      identical(.pigauto_shift_opt("model"), "two_part")) {
+    if (length(posterior_control)) {
+      message("`posterior_control` sets the Markov chain, so the chain is used ",
+              "(draws_method = \"posterior\"), not the joint model for all ",
+              "traits. It can take several minutes. Leave `posterior_control` ",
+              "out to use the joint model.")
+    } else {
+      joint <- .multi_impute_joint(
+        traits = traits, tree = tree, m = m, species_col = species_col,
+        trait_types = trait_types,
+        multi_proportion_groups = multi_proportion_groups,
+        log_transform = log_transform, seed = seed,
+        ignored_args = c(
+          .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
+                         lambda_mode = lambda_mode)),
+          .set_args(list(...), impute, fit_pigauto)))
+      if (!is.null(joint)) return(joint)
+      warning("The joint model for all traits could not be fitted to these data. ",
+              "The datasets come from the Markov chain instead ",
+              "(draws_method = \"posterior\"), which can take several minutes.",
+              call. = FALSE)
+    }
   }
 
   if (draws_method == "posterior") {
@@ -932,14 +1051,14 @@ multi_impute <- function(traits, tree, m = 100L,
       rows <- to_internal(which(missing_rows))
       if (length(rows) == 0L) next
 
-      if (!is.null(pred$se_note)) {
-        stop("Observation-level draw scales are unavailable for repeated-observation ",
-             "compositions; diagnostic draws cannot be generated.", call. = FALSE)
-      }
       lc <- tm$latent_cols
+      if (anyNA(pred$se_latent[rows, lc])) {
+        stop("Draw scales are unavailable for the composition '", nm, "'",
+             if (anyDuplicated(rownames(pred$se_latent))) " with repeated observations",
+             "; diagnostic draws cannot be generated.", call. = FALSE)
+      }
       latent_mu <- pred$imputed_latent[rows, lc, drop = FALSE]
       s_latent <- pred$se_latent[rows, lc, drop = FALSE]
-      s_latent[!is.finite(s_latent)] <- 0
 
       latent_draw <- latent_mu +
         matrix(stats::rnorm(length(rows) * length(lc)), nrow = length(rows)) *
@@ -983,11 +1102,13 @@ multi_impute <- function(traits, tree, m = 100L,
             NULL
           }
 
-    if (!is.null(pred$se_note) && is.null(cs) &&
-        !tm$type %in% c("binary", "categorical")) {
-      stop("No finite conformal score for repeated-observation trait '", nm,
-           "'; observation-level SE is unavailable, so diagnostic draws ",
-           "cannot be generated. Do not substitute zero uncertainty.", call. = FALSE)
+    if (is.null(cs) && !tm$type %in% c("binary", "categorical") &&
+        anyNA(pred$se_latent[rows, rev(tm$latent_cols)[1L]])) {
+      stop("No finite conformal score for ",
+           "trait '", nm,
+           "'; its SE is unavailable for some gaps too, so diagnostic draws ",
+           "cannot be generated. Do not substitute zero uncertainty. ",
+           pred$se_note, call. = FALSE)
     }
 
     # Transformed draws need the latent SE. The reported SE already
@@ -999,9 +1120,11 @@ multi_impute <- function(traits, tree, m = 100L,
     if (tm$type == "continuous") {
       mu       <- imp[[nm]][rows]           # original-scale point estimate
       if (isTRUE(tm$log_transform)) {
-        z_mu  <- (log(pmax(mu, .Machine$double.eps)) - tm$mean) / tm$sd
+        z_mu  <- (log(mu) - tm$mean) / tm$sd
+        gone  <- mu %in% 0                  # (too small for R to store)
+        z_mu[gone] <- latent_centre(tm, rows)[gone]
         z_drw <- rnorm(N, z_mu, s_latent)
-        imp[[nm]][rows] <- exp(z_drw * tm$sd + tm$mean)
+        imp[[nm]][rows] <- .exp_fill(z_drw * tm$sd + tm$mean, nm)
       } else {
         # Non-log: draw directly in original scale (s_orig = s_latent * sd)
         imp[[nm]][rows] <- rnorm(N, mu, s_latent * tm$sd)
@@ -1018,14 +1141,16 @@ multi_impute <- function(traits, tree, m = 100L,
       z_mu[use] <- z_lat[use]
       z_drw <- rnorm(N, z_mu, s_latent)
       draw  <- pmax(round(expm1(z_drw * tm$sd + tm$mean)), 0L)
-      imp[[nm]][rows] <- as.integer(draw)
+      imp[[nm]][rows] <- .count_storage(draw)
 
     } else if (tm$type == "ordinal") {
       K        <- length(tm$levels)
       int_mu   <- as.integer(imp[[nm]][rows]) - 1
       o_lat    <- latent_centre(tm, rows) * tm$sd + tm$mean
       use      <- !is.na(o_lat) & pmin(pmax(round_class(o_lat, tm), 0), K - 1) == int_mu
-      use[is.na(use)] <- FALSE
+      # The expected class of a species that is between two outer classes is
+      # the middle one, so version B centres the draws on the filled class.
+      use[is.na(use) | isTRUE(pred$expected_class)] <- FALSE
       int_mu[use] <- o_lat[use]
       s_orig   <- s_latent * tm$sd   # ordinal is integer-scale, no transform
       draw_i   <- pmin(pmax(round(rnorm(N, int_mu, s_orig)), 0L), K - 1L)
@@ -1035,7 +1160,10 @@ multi_impute <- function(traits, tree, m = 100L,
     } else if (tm$type == "proportion") {
       # logit transform: draw on z-score scale, back via plogis
       mu       <- imp[[nm]][rows]
-      p_mu     <- pmin(pmax(mu, 1e-6), 1 - 1e-6)
+      p_mu     <- mu
+      # A donor of 0 or 1 (match_observed = "pmm") as preprocessing encodes it.
+      p_mu[mu == 0] <- 0.001
+      p_mu[mu == 1] <- 0.999
       logit_mu <- stats::qlogis(p_mu)
       z_mu     <- (logit_mu - tm$mean) / tm$sd
       z_drw    <- rnorm(N, z_mu, s_latent)
@@ -1072,7 +1200,8 @@ multi_impute <- function(traits, tree, m = 100L,
         s_latent <- 0
       }
       z_drw  <- stats::rnorm(N, z_mu, s_latent)
-      draw_c <- as.integer(pmax(round(expm1(z_drw * tm$sd + tm$mean)), 0L))
+      # (a count that is not zero is at least 1)
+      draw_c <- .count_storage(pmax(round(expm1(z_drw * tm$sd + tm$mean)), 1L))
       draw_c[gate == 0L] <- 0L
       imp[[nm]][rows] <- draw_c
     }
@@ -1103,6 +1232,9 @@ print.pigauto_mi <- function(x, ...) {
     return(.print_posterior_mi(x, n_sp, traits, p, n_imp_cells, total_cells,
                                pct))
   }
+  if (identical(x$draws_method, "joint")) {
+    return(.print_joint_mi(x, n_sp, traits, p, n_imp_cells, total_cells, pct))
+  }
   cat("pigauto experimental stochastic completion diagnostics\n")
   method_label <- switch(x$draws_method %||% "mc_dropout",
     mc_dropout = "MC dropout",
@@ -1121,6 +1253,23 @@ print.pigauto_mi <- function(x, ...) {
   cat("  Downstream inference:     unsupported for these draws\n")
   cat("  Analysis-aware MI:        multi_impute_analysis(...)\n")
   invisible(x)
+}
+
+
+# Names of the arguments in `args` that differ from the default they have in
+# multi_impute() or, for `...`, in the first of the given functions that has them.
+.set_args <- function(args, ...) {
+  funs <- list(...)
+  if (!length(funs)) funs <- list(multi_impute)
+  is_set <- vapply(names(args) %||% character(0), function(nm) {
+    for (f in funs) if (nm %in% names(formals(f))) {
+      default <- eval(formals(f)[[nm]])
+      return(!isTRUE(all.equal(args[[nm]], default)) &&
+               !identical(args[[nm]], default[1L]))
+    }
+    TRUE
+  }, logical(1))
+  names(args)[is_set]
 }
 
 
@@ -1157,7 +1306,7 @@ print.pigauto_mi <- function(x, ...) {
   cat(sprintf(paste0("  Converged: %s (max R-hat %.3f, needs < 1.05; ",
                      "min bulk ESS %.0f, needs > 400)\n"),
               if (isTRUE(post$converged)) "yes" else "NO",
-              max(dg$rhat, na.rm = TRUE), min(dg$ess_bulk, na.rm = TRUE)))
+              .worst(dg$rhat, max), .worst(dg$ess_bulk, min)))
   if (!isTRUE(post$converged)) {
     cat("             Increase posterior_control$n_iter before using these draws.\n")
   }
@@ -1189,7 +1338,7 @@ print.pigauto_mi <- function(x, ...) {
     reason <- "`covariates` were supplied"
   } else if (!is.null(species_col) &&
              anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
-                                  as.character(traits[[species_col]])))) {
+                                  .as_species_names(traits[[species_col]])))) {
     reason <- "`species_col` names species with more than one row"
   } else if (!is.null(multi_proportion_groups)) {
     reason <- "`multi_proportion_groups` were supplied"
@@ -1208,7 +1357,7 @@ print.pigauto_mi <- function(x, ...) {
     }
   }
   if (is.null(reason)) {
-    if (verbose) {
+    if (verbose && !identical(.pigauto_shift_opt("model"), "two_part")) {
       message("draws_method = \"auto\": all traits are continuous and the ",
               "supplied options meet the input conditions for ",
               "\"posterior\" draws. This does not establish downstream ",
@@ -1217,11 +1366,13 @@ print.pigauto_mi <- function(x, ...) {
     }
     return("posterior")
   }
-  stop("draws_method = \"auto\" cannot provide posterior multiple imputations because ",
-       reason, ". No diagnostic fallback was used. ",
-       "For prediction diagnostics only, explicitly set draws_method = \"conformal\" ",
-       "or \"mc_dropout\"; those draws cannot be used for downstream inference. ",
-       "For inference, use an imputation model that supports your observation ",
-       "structure and analysis, or see ?multi_impute_analysis for its narrow ",
-       "non-phylogenetic scope.", call. = FALSE)
+  stop("multi_impute() cannot make tables for a regression here, because ",
+       reason, ". It needs continuous measurements only (no counts, classes ",
+       "or proportions), one row per species, no ",
+       "covariates and no compositions. No diagnostic fallback was used. ",
+       "If your regression does not use the columns that are in the way, leave ",
+       "them out. To see only how much the predictions vary, set ",
+       "draws_method = \"conformal\"; those tables are not for a regression. ",
+       "For one filled table, use impute(). Other routes are in the article ",
+       "'Regression with filled traits'.", call. = FALSE)
 }

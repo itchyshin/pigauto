@@ -10,7 +10,9 @@
 #'   uses one fold for testing, the next for validation and the rest for
 #'   training.
 #' @param seeds optional integer vector. Seeds for replicate runs. The default
-#'   \code{NULL} performs one run using the current RNG stream.
+#'   \code{NULL} performs one run using the current RNG stream. Cells are
+#'   assigned to folds by position, so the folds of a seed also depend on the
+#'   order of the tree tips.
 #' @param epochs integer.  Training epochs per fold (default 500).
 #' @param verbose logical.  Print progress (default TRUE).
 #' @param holdout One of \code{"cell"} (default), \code{"species"},
@@ -54,7 +56,10 @@
 #' any supplied covariates remain available for held-out species. Grouped
 #' modes require data freshly constructed by the current preprocess_traits().
 #' Cell-mode
-#' preprocessing retains its existing whole-data behaviour.
+#' preprocessing retains its existing whole-data behaviour: the centre and SD of a
+#' trait include the hidden values. This matters little with many values. A
+#' numeric trait with fewer than two values left for training in a fold is not
+#' scored there, and a warning names it.
 #' Interpret each metric on its documented scale in
 #' \code{\link{evaluate_imputation}}; continuous and count RMSE use latent
 #' scales. Conformal coverage is calculated separately after predictions are
@@ -69,9 +74,13 @@
 #'     \item{conformal_coverage}{Data.frame of coverage per trait across
 #'       folds (if available). \code{n} counts the test cells with a finite
 #'       interval whose lower bound does not exceed its upper bound; only
-#'       these enter \code{coverage}.}
-#'     \item{coverage_summary}{Data.frame with one row per trait. In
-#'       \code{mean} and \code{sd} every fold with intervals for the trait
+#'       these enter \code{coverage}. \code{interval_method} is the rule that
+#'       made the bounds in that fold: \code{"conformal"}, or \code{"se"} for
+#'       value +/- 1.96 SE (on the log scale for a logged trait).}
+#'     \item{coverage_summary}{Data.frame with one row per trait and interval
+#'       method. With \code{interval_method = "se"} a trait can have both,
+#'       because each fold decides for itself whether the SE rule applies. In
+#'       \code{mean} and \code{sd} every fold with such intervals for the trait
 #'       counts equally, and \code{n_folds} is their number over all
 #'       replicates. In \code{weighted} every test value counts equally, and
 #'       \code{n} is their number, counted again in each replicate.}
@@ -113,10 +122,18 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
     stop("'data' must be a pigauto_data object (output of preprocess_traits).")
   }
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
-  k <- as.integer(k)
-  if (k < 3L) {
+  .check_no_decimals(list(k = k, epochs = epochs, seeds = seeds))
+  if (!is.numeric(k) || length(k) != 1L || !is.finite(k) || k < 3) {
     stop("cross_validate() needs k >= 3, so that folds remain for training ",
          "after the test and validation folds.", call. = FALSE)
+  }
+  k <- as.integer(k)
+  given <- intersect(names(list(...)), c("baseline", "baseline_full"))
+  if (length(given)) {
+    stop("cross_validate() does not accept '", given[1L], "': each fold needs a ",
+         "baseline that has not seen the fold's hidden values, so ",
+         "cross_validate() fits one per fold. Leave the argument out.",
+         call. = FALSE)
   }
   if (is.null(seeds)) {
     seeds <- list(NULL)
@@ -187,7 +204,9 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
       fold_trait_map <- fold_data$trait_map
 
       # Fit pigauto for this fold
-      fit <- fit_pigauto(
+      # Which model runs is said for the first fold only.
+      once <- if (length(all_results)) .muffle_model_notes else identity
+      fit <- once(fit_pigauto(
         data    = fold_data,
         tree    = tree,
         splits  = splits,
@@ -196,12 +215,17 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
         seed    = seed,
         verbose = FALSE,
         ...
-      )
+      ))
 
       # Predict on test fold with validation/test cells hidden from DAE
       # context, matching the held-out input used during fit/calibration.
       pred <- predict(fit, return_se = TRUE,
                       .mask_observed_idx = c(splits$val_idx, splits$test_idx))
+
+      few <- .few_training(fold_truth, fold_trait_map, c(val_idx, test_idx))
+      splits$test_idx <- .scorable_cells(test_idx, n, fold_trait_map, few)
+      splits$val_idx <- .scorable_cells(val_idx, n, fold_trait_map, few, say = FALSE)
+      pred$few_training <- NULL                 # (said here)
 
       # Evaluate using evaluate_imputation (test split)
       eval_df <- evaluate_imputation(
@@ -424,12 +448,7 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
       truth_orig <- truth_latent[ok] * tm$sd + tm$mean
       if (isTRUE(tm$log_transform)) truth_orig <- exp(truth_orig)
     } else if (tm$type == "count") {
-      # Rounding error must not move an integer count off a bound. Counts
-      # recorded with decimals keep their value.
-      truth_orig <- expm1(truth_latent[ok] * tm$sd + tm$mean)
-      whole <- round(truth_orig)
-      snap <- abs(truth_orig - whole) < 1e-6 * pmax(1, abs(whole))
-      truth_orig[snap] <- whole[snap]
+      truth_orig <- count_from_latent(truth_latent[ok], tm)
     } else if (tm$type == "proportion") {
       truth_orig <- stats::plogis(truth_latent[ok] * tm$sd + tm$mean)
     } else {
@@ -442,7 +461,7 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
     # Only finite, ordered intervals count towards coverage and n
     valid <- is.finite(lower) & is.finite(upper) & lower <= upper
     if (!any(valid)) next
-    covered <- (truth_orig >= lower) & (truth_orig <= upper)
+    covered <- .inside_trait(truth_orig, lower, upper, tm)
     coverage <- mean(covered[valid])
 
     rows[[length(rows) + 1L]] <- data.frame(
@@ -452,27 +471,31 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
       type     = tm$type,
       coverage = coverage,
       n        = sum(valid),
+      # The rule that made the bounds; it can differ between folds.
+      interval_method = if (nm %in% names(pred$interval_method)) {
+        pred$interval_method[[nm]]
+      } else "conformal",
       stringsAsFactors = FALSE
     )
   }
 
   if (length(rows) == 0L) return(NULL)
-  out <- do.call(rbind, rows)
-  # Say which rule made the bounds when they are not all conformal.
-  if (any(pred$interval_method %in% "se")) {
-    out$interval_method <- unname(pred$interval_method[out$trait])
-  }
-  out
+  do.call(rbind, rows)
 }
 
 
-# One row per trait: every fold counts equally in `mean` and `sd`, and every
-# test value counts equally in `weighted`.
+# One row per trait and interval method: every fold counts equally in `mean`
+# and `sd`, and every test value counts equally in `weighted`.
 .cv_coverage_summary <- function(coverage) {
   if (is.null(coverage) || !nrow(coverage)) return(NULL)
-  out <- do.call(rbind, lapply(unique(coverage$trait), function(tr) {
-    d <- coverage[coverage$trait == tr, , drop = FALSE]
-    data.frame(trait = tr, type = d$type[1L], mean = mean(d$coverage),
+  # Results saved by an older version may not name the method.
+  if (is.null(coverage$interval_method)) coverage$interval_method <- "conformal"
+  keys <- unique(coverage[c("trait", "interval_method")])
+  out <- do.call(rbind, lapply(seq_len(nrow(keys)), function(i) {
+    d <- coverage[coverage$trait == keys$trait[i] &
+                    coverage$interval_method == keys$interval_method[i], , drop = FALSE]
+    data.frame(trait = keys$trait[i], type = d$type[1L],
+               interval_method = keys$interval_method[i], mean = mean(d$coverage),
                sd = stats::sd(d$coverage),
                weighted = sum(d$coverage * d$n) / sum(d$n), n = sum(d$n),
                n_folds = nrow(d),
@@ -518,7 +541,8 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
 #' count. This count includes rows with missing metric values; means and
 #' SDs omit those values. When available, a separate conformal block shows
 #' mean coverage and its SD over folds against a nominal 95% target, and
-#' the coverage when every test value counts equally; the target is
+#' the coverage when every test value counts equally. If the SE rule made
+#' some of the intervals, each line names its interval method. The target is
 #' not a guarantee. Empty summaries print \dQuote{No results.} The method
 #' ignores \code{...} and returns \code{x} invisibly.
 #' @export
@@ -551,14 +575,17 @@ print.pigauto_cv <- function(x, ...) {
   # Conformal coverage summary
   if (!is.null(x$conformal_coverage) && nrow(x$conformal_coverage) > 0L) {
     cat(if ("se" %in% x$conformal_coverage$interval_method) {
-      "\nInterval coverage (95% target; interval_method = \"se\" where it applies):\n"
+      "\nInterval coverage (95% target; [se] = value +/- 1.96 SE, on the log scale for logged traits):\n"
     } else {
       "\nConformal coverage (95% target):\n"
     })
     cov <- .cv_coverage_summary(x$conformal_coverage)
+    label <- if ("se" %in% cov$interval_method) {
+      sprintf("%s [%s]", cov$trait, cov$interval_method)
+    } else cov$trait
     for (i in seq_len(nrow(cov))) {
       cat(sprintf("  %-25s %.3f +/- %.3f  (n=%d; %.3f when all %d test values%s count equally)\n",
-                  cov$trait[i], cov$mean[i], cov$sd[i], cov$n_folds[i], cov$weighted[i], cov$n[i],
+                  label[i], cov$mean[i], cov$sd[i], cov$n_folds[i], cov$weighted[i], cov$n[i],
                   if (isTRUE(x$n_reps > 1L)) sprintf(" of the %d replicates", x$n_reps) else ""))
     }
   }
@@ -574,6 +601,8 @@ print.pigauto_cv <- function(x, ...) {
 #' @param object A \code{pigauto_cv} object returned by
 #'   \code{cross_validate()}.
 #' @param ... Additional arguments forwarded by \code{cross_validate()} to \code{fit_pigauto()}; ignored by the print and summary methods.
+#'   \code{baseline} and \code{baseline_full} are refused: each fold fits its
+#'   own baseline without the hidden values.
 #' @return Invisibly returns the summary data frame stored in
 #'   \code{object$summary}.
 #' @section Summary method:

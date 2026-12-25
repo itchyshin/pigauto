@@ -10,6 +10,7 @@ mo_uncertainty_fixture <- function() {
 }
 
 test_that("multi-obs predictions do not report species SE as record SE", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fx <- mo_uncertainty_fixture()
   for (method in c("per_column", "exact")) {
     r <- suppressWarnings(impute(
@@ -52,6 +53,7 @@ test_that("single-observation baseline uncertainty is retained", {
 })
 
 test_that("multi-obs diagnostics cannot replace unavailable draw scales with zero", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fx <- mo_uncertainty_fixture()
   expect_error(multi_impute(fx$data, fx$tree, species_col = "species",
                             m = 2, verbose = FALSE), "No diagnostic fallback")
@@ -59,7 +61,7 @@ test_that("multi-obs diagnostics cannot replace unavailable draw scales with zer
     fx$data, fx$tree, species_col = "species", m = 2,
     draws_method = "conformal", missing_frac = 0,
     log_transform = FALSE, gnn = FALSE, verbose = FALSE, seed = 315
-  ), "No finite conformal score.*observation-level SE is unavailable")
+  ), "No finite conformal score.*SE is unavailable")
   mi <- suppressWarnings(multi_impute(
     fx$data, fx$tree, species_col = "species", m = 2,
     draws_method = "conformal", log_transform = FALSE,
@@ -69,6 +71,7 @@ test_that("multi-obs diagnostics cannot replace unavailable draw scales with zer
 })
 
 test_that("probability-based scores survive multi-obs numeric SE suppression", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fx <- mo_uncertainty_fixture()
   fx$data$binary <- factor(rep(c("yes", "no"), 36))
   fx$data$category <- factor(rep(c("a", "b", "c"), 24))

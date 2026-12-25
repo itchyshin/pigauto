@@ -34,6 +34,7 @@ test_that("recalibration is off unless asked for", {
 })
 
 test_that("binary probabilities leave the cap without changing classes", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   # The slope matters where the earlier decoding rule applies.
   withr::local_options(pigauto.binary_decode = "probit")
   d <- pc_data(1)
@@ -53,6 +54,7 @@ test_that("binary probabilities leave the cap without changing classes", {
 })
 
 test_that("categorical probabilities are sharpened and still sum to one", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   # The slope matters where the earlier decoding rule applies.
   withr::local_options(pigauto.binary_decode = "probit")
   d <- pc_data(2, K = 5L)
@@ -88,6 +90,7 @@ test_that("a table without discrete traits is unaffected", {
 # (they are the only draw method that accepts discrete traits). This checks
 # that draws follow the recalibrated probabilities, not that they can be pooled.
 test_that("multi_impute conformal draws (diagnostic only) follow recalibrated probabilities", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   # The slope matters where the earlier decoding rule applies.
   withr::local_options(pigauto.binary_decode = "probit")
   d <- pc_data(1, K = 5L)

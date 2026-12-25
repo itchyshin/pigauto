@@ -239,6 +239,20 @@
 #'   Ignored when \code{predict_method} is \code{"exact"} /
 #'   \code{"per_column"}, when \code{predict_route} is supplied, or when
 #'   there are no validation cells.
+#' @section One joint model for all traits (optional):
+#'   With \code{options(pigauto.mar_shift = TRUE)}, which is off by default, one
+#'   joint model gives the baseline of all traits; see the section of that name
+#'   in \code{\link{impute}}. It has no routes and estimates its own tree signals. An
+#'   argument that only the older model has (\code{predict_method = "per_column"},
+#'   \code{predict_route} with a \code{"per_column"} entry, \code{lambda_mode},
+#'   \code{lambda_fixed}, \code{discrete_lambda}, \code{em_iterations},
+#'   \code{joint_solver}, \code{joint_refine_iter} or \code{multi_obs_aggregation},
+#'   each with a value other than the default) selects the older model, with a
+#'   message. So \code{lambda_fixed} cannot replay a fit of the joint model.
+#'   The result then has \code{path = "two_part"}, \code{joint_model} and
+#'   \code{joint_latent}: the two covariance matrices, the tree signal of each trait,
+#'   \code{converged}, and the traits that are not in the model.
+#'   \code{options(pigauto.joint_model = "shared")} brings back the older model.
 #' @return A list with:
 #'   \describe{
 #'     \item{mu}{Numeric matrix (n_species x p_latent), baseline means in
@@ -342,7 +356,12 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     stop("'model' must be \"BM\" or \"OU\" (OU currently falls back to BM).",
          call. = FALSE)
   }
-  .fit_baseline_dispatch(
+  .check_splits(splits, cells = if (inherits(data, "pigauto_data")) length(data$X_scaled) else Inf)
+  if (inherits(data, "pigauto_data")) for (part in c("val_idx", "test_idx")) {
+    .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
+                        paste0("splits$", part))
+  }
+  .note_hidden(splits, .fit_baseline_dispatch(
     data = data, tree = tree, splits = splits, model = model, graph = graph,
     multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,
     lambda_fixed = lambda_fixed, discrete_lambda = discrete_lambda,
@@ -350,7 +369,13 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     em_offdiag = em_offdiag, joint_solver = joint_solver,
     predict_method = predict_method, joint_refine_iter = joint_refine_iter,
     predict_method_explicit = predict_method_explicit,
-    predict_route = predict_route, seed = seed)
+    predict_route = predict_route, seed = seed))
+}
+
+# A baseline with the numbers of the cells that it did not see.
+.note_hidden <- function(splits, baseline) {
+  attr(baseline, "hidden_cells") <- sort(as.integer(c(splits$val_idx, splits$test_idx)))
+  baseline
 }
 
 # S5b/S5c: "auto" and `predict_route` are dispatcher-level concerns, handled
@@ -377,18 +402,74 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                          joint_refine_iter = 0L,
                          predict_method_explicit = NULL,
                          predict_route = NULL,
-                         seed = NULL) {
+                         seed = NULL, earlier = NULL, final = TRUE) {
   if (is.null(predict_method_explicit)) {
     predict_method_explicit <- !missing(predict_method)
   }
   predict_method <- match.arg(predict_method)
 
+  # Issue 379, version B (opt-in): one latent multivariate normal with a
+  # tree part and a non-tree part for all trait types. One fit on all
+  # measured cells; no choice between routes, so "auto" means the same as
+  # "exact" here. A setting that only the older model has selects the older
+  # model, with a message.
+  # `earlier`: the baseline of the same table with the check cells hidden,
+  # when this call makes the fit that fills the table. `final`: does this fit
+  # fill the table? Messages about the model come from that fit only.
+  if (identical(.pigauto_shift_opt("model"), "two_part") &&
+      inherits(data, "pigauto_data") && inherits(tree, "phylo")) {
+    set <- .older_model_args(
+      data = data, lambda_mode = lambda_mode, lambda_fixed = lambda_fixed,
+      discrete_lambda = discrete_lambda, em_iterations = em_iterations,
+      joint_solver = joint_solver, predict_method = predict_method,
+      joint_refine_iter = joint_refine_iter,
+      multi_obs_aggregation = multi_obs_aggregation,
+      # The routes of the earlier fit are not a request of the user.
+      predict_route = if (is.null(earlier)) predict_route)
+    if (!length(set)) {
+      core_args <- list(
+        data = data, tree = tree, splits = splits, model = model, graph = graph,
+        multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,
+        lambda_fixed = lambda_fixed, discrete_lambda = discrete_lambda,
+        em_iterations = em_iterations, em_tol = em_tol,
+        em_offdiag = em_offdiag, joint_solver = joint_solver,
+        predict_method = "per_column", joint_refine_iter = joint_refine_iter,
+        predict_method_explicit = FALSE)
+      out <- .fit_baseline_two_part(data, tree, splits, core_args,
+                                    auto = identical(predict_method, "auto") &&
+                                      is.null(earlier),
+                                    fits = if (!is.null(earlier)) 0L else if (final) 1L else 2L)
+      if (final) .warn_two_part(out, earlier, data)
+      if (!is.null(out)) return(out)
+    }
+    old_opt <- options(pigauto.joint_model = "shared")
+    on.exit(options(old_opt), add = TRUE)
+    # Routes chosen by the joint model say nothing about the older one.
+    if (identical(earlier$joint_model, "two_part")) predict_route <- NULL
+    out <- .fit_baseline_dispatch(
+      data = data, tree = tree, splits = splits, model = model, graph = graph,
+      multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,
+      lambda_fixed = lambda_fixed, discrete_lambda = discrete_lambda,
+      em_iterations = em_iterations, em_tol = em_tol,
+      em_offdiag = em_offdiag, joint_solver = joint_solver,
+      predict_method = predict_method, joint_refine_iter = joint_refine_iter,
+      predict_method_explicit = predict_method_explicit,
+      predict_route = predict_route, seed = seed)
+    if (length(set)) {
+      if (final) .say_older_model(set)
+    } else {
+      out$joint_model <- "fallback"
+    }
+    return(out)
+  }
+
   if (!is.null(predict_route)) {
     if (!is.character(predict_route) || is.null(names(predict_route)) ||
         any(!nzchar(names(predict_route))) ||
+        anyDuplicated(names(predict_route)) ||
         !all(predict_route %in% c("exact", "per_column"))) {
       stop("'predict_route' must be a named character vector (names = ",
-           "trait names) with values 'exact' or 'per_column'.",
+           "trait names, each used once) with values 'exact' or 'per_column'.",
            call. = FALSE)
     }
     return(.fit_baseline_route(
@@ -472,7 +553,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   )
   if (!is.null(lambda_fixed)) {
     if (!is.numeric(lambda_fixed) || is.null(names(lambda_fixed)) ||
-        any(!nzchar(names(lambda_fixed)))) {
+        anyNA(names(lambda_fixed)) || any(!nzchar(names(lambda_fixed)))) {
       stop("'lambda_fixed' must be a named numeric vector (names = latent ",
            "column names).", call. = FALSE)
     }
@@ -481,12 +562,23 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
       stop("'lambda_fixed' entries must be finite and in [0, 1].",
            call. = FALSE)
     }
+    # A repeated name is harmless only if it repeats the value: two latent
+    # columns can share a name, and a fit returns one value for each column.
+    entries <- unique(data.frame(name = names(lambda_fixed),
+                                 value = as.numeric(lambda_fixed)))
+    if (anyDuplicated(entries$name)) {
+      stop("'lambda_fixed' has different values for the same name: ",
+           entries$name[anyDuplicated(entries$name)], ".", call. = FALSE)
+    }
+  }
+  if (!is.numeric(em_iterations) || length(em_iterations) != 1L ||
+      !is.finite(em_iterations) || em_iterations < 0 ||
+      em_iterations > .Machine$integer.max ||
+      em_iterations != trunc(em_iterations)) {
+    stop("'em_iterations' must be a non-negative integer.", call. = FALSE)
   }
   em_iterations <- as.integer(em_iterations)
   em_offdiag    <- isTRUE(em_offdiag)
-  if (!is.finite(em_iterations) || em_iterations < 0L) {
-    stop("'em_iterations' must be a non-negative integer.", call. = FALSE)
-  }
   if (em_offdiag && em_iterations < 2L) {
     # Silent: em_offdiag has no effect at em=0 (no EM at all) or em=1
     # (plug-in path; no previous Σ to condition on).
@@ -529,7 +621,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # Reorder to match species order
   D_phylo  <- D_phylo[spp, spp]
   sigma_lp <- stats::median(D_phylo) * 0.5
-  sim_phylo <- exp(-(D_phylo^2) / (2 * sigma_lp^2))
+  sim_phylo <- exp(-(D_phylo / sigma_lp)^2 / 2)
   diag(sim_phylo) <- 0  # exclude self for label propagation
 
   # Mask val + test cells before fitting
@@ -837,7 +929,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                                         se_liab = jt$se_liab[, idx],
                                         tm = tm_ord)
       mu[, col] <- dec$mu_z
-      se[, col] <- 0
+      se[, col] <- if (multi_obs) dec$se_z else ifelse(is.na(X[, col]), dec$se_z, 0)
       populated_cols <- c(populated_cols, col)
       ordinal_threshold_populated <- c(ordinal_threshold_populated, col)
       col_path[col] <- "threshold_joint"
@@ -1129,7 +1221,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         # beta_hat is all NA when too few values were observed to fit it. NA
         # marks a trait whose gaps then got the average of its measured values.
         covariates_used[bm_cols[j]] <-
-          if (isTRUE(res_j$mean_fallback)) NA else !all(is.na(res_j$beta_hat))
+          if (isTRUE(res_j$mean_fallback)) NA else {
+            # (FALSE too when they explained too little to be kept)
+            !all(is.na(res_j$beta_hat)) && !isFALSE(res_j$used_cov)
+          }
       }
       mu[, bm_cols[j]] <- res_j$mu
       se[, bm_cols[j]] <- res_j$se
@@ -1466,7 +1561,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
 }
 
 #' @noRd
-.pigauto_choose_predict_route <- function(data, splits, fit_exact, fit_pc) {
+.pigauto_choose_predict_route <- function(data, splits, fit_exact, fit_pc,
+                                          margin_se = 0, curve_R = NULL) {
   trait_map   <- data$trait_map
   trait_names <- vapply(trait_map, function(tm) tm$name, character(1))
   # S5c (rose-review.md, "Edge case B"): default each trait to whatever
@@ -1489,6 +1585,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   val_row <- ((val_idx - 1L) %% n_obs) + 1L
   multi_obs   <- isTRUE(data$multi_obs)
   species_row <- if (multi_obs) data$obs_to_species[val_row] else val_row
+  curved_traits <- character(0)
 
   for (tm in trait_map) {
     keep <- val_col %in% tm$latent_cols
@@ -1499,11 +1596,47 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     res_pc    <- .pigauto_route_val_loss(tm, vr, sr, X_truth, fit_pc$mu)
     n_total <- max(res_exact$n, res_pc$n)
     if (n_total < 5L || !is.finite(res_exact$loss) || !is.finite(res_pc$loss) ||
-        isTRUE(all.equal(res_exact$loss, res_pc$loss))) {
+        # (equal up to rounding, for its own size: a trait can vary little in its unit)
+        abs(res_exact$loss - res_pc$loss) <= 1.5e-8 * abs(res_exact$loss)) {
       next  # tie / insufficient evidence -> whatever fit_exact actually ran
     }
-    route[[tm$name]] <- if (res_pc$loss < res_exact$loss) "per_column" else "exact"
+    # Issue 379 (off by default, margin_se = 0): validation cells are
+    # measured cells, so they cannot show a shift in the cells that are
+    # missing. The joint route is the one that uses the other traits, so the
+    # per-column route must beat it by `margin_se` paired standard errors.
+    # A trait that is curved in the other traits keeps the plain rule,
+    # because a straight line fitted to the measured range is then not safer.
+    margin <- 0
+    if (margin_se > 0 &&
+        tm$type %in% c("continuous", "count", "ordinal", "proportion")) {
+      col <- tm$latent_cols[1]
+      curved <- FALSE
+      if (!is.null(curve_R) && !multi_obs) {
+        Xc <- X_truth
+        Xc[c(splits$val_idx, splits$test_idx)] <- NA
+        other <- unlist(lapply(trait_map, function(o) {
+          if (o$name != tm$name &&
+              o$type %in% c("continuous", "count", "proportion")) o$latent_cols[1]
+        }))
+        curved <- .pigauto_curve_flag(Xc, col, other, curve_R,
+                                      fit_pc$lambda_per_trait[col])
+      }
+      curved_traits <- c(curved_traits, if (curved) tm$name)
+      if (!curved) {
+        e_ex <- (fit_exact$mu[sr, col] - X_truth[vr, col])^2
+        e_pc <- (fit_pc$mu[sr, col] - X_truth[vr, col])^2
+        d <- (e_ex - e_pc)[is.finite(e_ex) & is.finite(e_pc)]
+        margin <- margin_se * stats::sd(d) / sqrt(length(d))
+        if (!is.finite(margin)) margin <- 0
+      }
+    }
+    route[[tm$name]] <- if (res_pc$loss < res_exact$loss - margin) {
+      "per_column"
+    } else {
+      "exact"
+    }
   }
+  if (margin_se > 0) attr(route, "curved") <- curved_traits
   route
 }
 
@@ -1559,7 +1692,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     if (!is.null(mu_exact) && !is.null(mu_pc)) {
       cells <- cbind(base_row[keep], val_col[keep])
       d <- abs(mu_exact[cells] - mu_pc[cells])
-      differs <- any(is.finite(d) & d > 1e-10)
+      mu_j <- mu_exact[, tm$latent_cols]
+      differs <- any(is.finite(d) & d > 1e-10 * min(1, stats::sd(mu_j[is.finite(mu_j)]), na.rm = TRUE))
     }
 
     if (!differs || n_j < 38L) {
@@ -1569,8 +1703,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
       n_score[[tm$name]] <- n_j
       next
     }
-    if (!is.null(seed)) set.seed(seed + 29L + i)
-    route_u <- sample(units, ceiling(n_j / 2))
+    if (!is.null(seed)) set.seed(.offset_seed(seed, 29L + i))
+    route_u <- .pick(units, ceiling(n_j / 2))
     in_route <- val_unit[keep] %in% route_u
     route_idx <- c(route_idx, idx_j[in_route])
     score_idx <- c(score_idx, idx_j[!in_route])
@@ -1670,7 +1804,16 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     unit_of_row = if (isTRUE(data$multi_obs)) data$obs_to_species else NULL)
   splits_route <- splits
   splits_route$val_idx <- rsplit$route_idx
-  route <- .pigauto_choose_predict_route(data, splits_route, fit_exact, fit_pc)
+  route <- if (.pigauto_shift_opt("margin") > 0) {
+    .pigauto_choose_predict_route(
+      data, splits_route, fit_exact, fit_pc,
+      margin_se = .pigauto_shift_opt("margin"),
+      curve_R = if (.pigauto_shift_opt("guard") && !isTRUE(data$multi_obs)) {
+        phylo_cor_matrix(tree)[data$species_names, data$species_names]
+      })
+  } else {
+    .pigauto_choose_predict_route(data, splits_route, fit_exact, fit_pc)
+  }
 
   mu   <- fit_exact$mu
   se   <- fit_exact$se
@@ -1704,10 +1847,21 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
               route_val_n = rsplit$n_route,
               score_val_n = rsplit$n_score)
   out$covariates_used <- covariates_used
-  if (!is.null(fit_exact$ordinal_path_chosen)) {
-    out$ordinal_path_chosen <- fit_exact$ordinal_path_chosen
-  }
+  out$ordinal_path_chosen <- .ordinal_paths(trait_map, route,
+                                            list(exact = fit_exact, per_column = fit_pc))
   out
+}
+
+# The path of every ordinal trait, from the fit that its values are taken from.
+.ordinal_paths <- function(trait_map, route, fits) {
+  out <- character(0)
+  for (tm in trait_map) if (tm$type == "ordinal") {
+    r <- if (identical(route[[tm$name]], "per_column")) "per_column" else "exact"
+    col <- as.character(tm$latent_cols)
+    here <- fits[[r]]$ordinal_path_chosen
+    if (col %in% names(here)) out[col] <- here[[col]]
+  }
+  if (length(out)) out
 }
 
 #' @noRd
@@ -1779,8 +1933,6 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
               predict_method_used = "auto",
               predict_method_by_trait = resolved)
   out$covariates_used <- covariates_used
-  if (!is.null(base$ordinal_path_chosen)) {
-    out$ordinal_path_chosen <- base$ordinal_path_chosen
-  }
+  out$ordinal_path_chosen <- .ordinal_paths(trait_map, resolved, fits)
   out
 }

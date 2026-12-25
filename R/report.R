@@ -254,8 +254,11 @@ pigauto_report <- function(fit, data = NULL, splits = NULL,
 
 collect_report_metrics <- function(fit_obj, pred, data, splits) {
   trait_map <- fit_obj$trait_map
-  baseline <- fit_obj$baseline
+  bm <- .baseline_by_row(fit_obj)
   results <- list()
+  # (traits that evaluate() does not score either)
+  few <- if (is.null(fit_obj$X_scaled) || is.null(splits)) character() else
+    .few_training(fit_obj$X_scaled, trait_map, c(splits$val_idx, splits$test_idx))
   for (tm in trait_map) {
     nm <- tm$name
     tp <- tm$type
@@ -266,7 +269,8 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
     if (!is.null(fit_obj$conformal_scores) && nm %in% names(fit_obj$conformal_scores)) {
       entry$conformal_score <- fit_obj$conformal_scores[nm]
     }
-    if (!is.null(data) && !is.null(splits) && length(splits$test_idx) > 0) {
+    entry$few <- nm %in% few
+    if (!entry$few && !is.null(data) && !is.null(splits) && length(splits$test_idx) > 0) {
       X_truth <- data$X_scaled
       n <- nrow(X_truth)
       lc <- tm$latent_cols
@@ -275,10 +279,6 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
       test_rows <- which(test_mat[, lc[1]])
       if (length(test_rows) > 0) {
         entry$n_test <- length(test_rows)
-        bm <- baseline$mu
-        if (!is.null(bm) && isTRUE(fit_obj$multi_obs)) {
-          bm <- bm[fit_obj$obs_to_species, , drop = FALSE]
-        }
         if (tp %in% c("continuous", "count", "ordinal", "proportion")) {
           truth <- X_truth[test_rows, lc[1]]
           gnn <- if (is.null(pred$imputed_latent)) rep(NA_real_, length(test_rows)) else pred$imputed_latent[test_rows, lc[1]]
@@ -288,30 +288,31 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
           paired <- valid_gnn & valid_bm
           entry$n_gnn <- sum(valid_gnn); entry$n_bm <- sum(valid_bm); entry$n_paired <- sum(paired)
           if (entry$n_gnn) {
-            entry$rmse_gnn <- sqrt(mean((truth[valid_gnn] - gnn[valid_gnn])^2))
-            if (entry$n_gnn >= 2L) entry$r_gnn <- suppressWarnings(stats::cor(truth[valid_gnn], gnn[valid_gnn]))
+            entry$rmse_gnn <- rmse_vec(truth[valid_gnn], gnn[valid_gnn])
+            if (entry$n_gnn >= 2L) entry$r_gnn <- cor_for_scoring(truth[valid_gnn], gnn[valid_gnn])
           }
           if (entry$n_bm) {
-            entry$rmse_bm <- sqrt(mean((truth[valid_bm] - base[valid_bm])^2))
-            if (entry$n_bm >= 2L) entry$r_bm <- suppressWarnings(stats::cor(truth[valid_bm], base[valid_bm]))
+            entry$rmse_bm <- rmse_vec(truth[valid_bm], base[valid_bm])
+            if (entry$n_bm >= 2L) entry$r_bm <- cor_for_scoring(truth[valid_bm], base[valid_bm])
           }
           if (entry$n_paired) {
-            entry$rmse_paired_bm <- sqrt(mean((truth[paired] - base[paired])^2))
-            entry$rmse_paired_gnn <- sqrt(mean((truth[paired] - gnn[paired])^2))
+            entry$rmse_paired_bm <- rmse_vec(truth[paired], base[paired])
+            entry$rmse_paired_gnn <- rmse_vec(truth[paired], gnn[paired])
           }
           entry$n_coverage <- 0L
           if (!is.null(pred$conformal_lower) && !is.null(pred$conformal_upper) &&
               nm %in% colnames(pred$conformal_lower) && nm %in% colnames(pred$conformal_upper)) {
+            entry$interval_method <- if (nm %in% names(pred$interval_method)) pred$interval_method[[nm]]
             low <- pred$conformal_lower[test_rows, nm]
             high <- pred$conformal_upper[test_rows, nm]
             truth_orig <- truth * tm$sd + tm$mean
             if (tp == "continuous" && isTRUE(tm$log_transform)) truth_orig <- exp(truth_orig)
-            if (tp == "count") truth_orig <- round(expm1(truth_orig))
+            if (tp == "count") truth_orig <- count_from_latent(truth, tm)
             if (tp == "ordinal") truth_orig <- round(truth_orig)
             if (tp == "proportion") truth_orig <- stats::plogis(truth_orig)
             valid <- is.finite(low) & is.finite(high) & is.finite(truth_orig) & low <= high
             entry$n_coverage <- sum(valid)
-            if (entry$n_coverage) entry$conformal_coverage <- mean(truth_orig[valid] >= low[valid] & truth_orig[valid] <= high[valid])
+            if (entry$n_coverage) entry$conformal_coverage <- mean(.inside_trait(truth_orig[valid], low[valid], high[valid], tm))
           }
         } else if (tp %in% c("binary", "categorical")) {
           if (tp == "binary") {
@@ -360,14 +361,14 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
   type_tab  <- table(types)
   type_str  <- paste(names(type_tab), type_tab, sep = "=", collapse = ", ")
 
-  has_attention  <- isTRUE(fit_obj$model_config$use_attention)
+  gnn_off <- isFALSE(fit_obj$model_config$gnn)
+  has_attention  <- !gnn_off && isTRUE(fit_obj$model_config$use_attention)
   has_calibration <- !is.null(fit_obj$calibrated_gates)
   has_conformal   <- !is.null(fit_obj$conformal_scores)
   k_eigen <- fit_obj$model_config$k_eigen
 
   # The final prediction is a calibrated blend, not an isolated GNN prediction.
   # With gnn = FALSE the blend may still differ from the baseline.
-  gnn_off <- isFALSE(fit_obj$model_config$gnn)
   # Build metrics table rows
   trait_rows <- ""
   for (m in metrics) {
@@ -385,8 +386,11 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
 
       pct <- ""
       verdict <- '<span class="pill pill-neutral">no data</span>'
-      if (isTRUE(is.finite(m$rmse_paired_bm)) && isTRUE(is.finite(m$rmse_paired_gnn)) && m$rmse_paired_bm > 0) {
-        pct_val <- (m$rmse_paired_bm - m$rmse_paired_gnn) / m$rmse_paired_bm * 100
+      if (isTRUE(m$few)) verdict <- '<span class="pill pill-neutral">not scored: fewer than two values left for training</span>'
+      if (isTRUE(is.finite(m$rmse_paired_bm)) && isTRUE(is.finite(m$rmse_paired_gnn))) {
+        # (both without error: tied)
+        pct_val <- if (m$rmse_paired_bm > 0) (m$rmse_paired_bm - m$rmse_paired_gnn) / m$rmse_paired_bm * 100 else
+          if (m$rmse_paired_gnn > 0) -Inf else 0
         if (pct_val > 0.5) {
           pct <- sprintf('<span class="pos">+%.1f%%</span>', pct_val)
           verdict <- '<span class="pill pill-green">Blend better</span>'
@@ -404,7 +408,8 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
       cov <- "&mdash;"
       if (isTRUE(is.finite(m$conformal_coverage))) {
         cov_val <- m$conformal_coverage * 100
-        cov <- sprintf('%.1f%% (coverage n=%d)', cov_val, m$n_coverage)
+        cov <- sprintf('%.1f%% (coverage n=%d%s)', cov_val, m$n_coverage,
+                       if (identical(m$interval_method, "se")) ", value +/- 1.96 SE" else "")
       }
 
       trait_rows <- paste0(trait_rows, sprintf(
@@ -419,6 +424,11 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
 
       pct <- ""
       verdict <- '<span class="pill pill-neutral">no data</span>'
+      if (isTRUE(m$few)) {
+        verdict <- '<span class="pill pill-neutral">not scored: fewer than two values left for training</span>'
+      } else if (tp %in% c("zi_count", "multi_proportion") && !is.null(m$n_test)) {
+        verdict <- '<span class="pill pill-neutral">not scored in this report: see evaluate()</span>'
+      }
       if (isTRUE(is.finite(m$accuracy_paired_bm)) && isTRUE(is.finite(m$accuracy_paired_gnn))) {
         diff <- (m$accuracy_paired_gnn - m$accuracy_paired_bm) * 100
         if (diff > 0.5) {
@@ -488,11 +498,12 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
   features <- c(
     if (gnn_off) "GNN off: phylogenetic baseline only (no torch)" else
       if (has_attention) "Attention message passing" else "Standard message passing",
-    if (has_calibration) "Validation-calibrated gates",
+    if (.gates_calibrated(fit_obj)) "Validation-calibrated gates",
     if (has_conformal && !any(pred$interval_method %in% "se")) "Conformal prediction intervals",
     if (any(pred$interval_method %in% "se")) "95% prediction intervals (value +/- 1.96 SE for some traits)",
-    sprintf("Adaptive spectral encoding (k=%d)", k_eigen),
-    "Phylogenetic label propagation (discrete baselines)"
+    if (!gnn_off) sprintf("Adaptive spectral encoding (k=%d)", k_eigen),
+    if (any(grepl("label_prop|_lp$", unlist((fit_obj$baseline_full %||% fit_obj$baseline)$path))))
+      "Phylogenetic label propagation (discrete baselines)"
   )
   features_html <- paste0("<li>", features, "</li>", collapse = "\n")
 
@@ -554,7 +565,7 @@ tr:hover{background:#f8f9fa;}
 <div class="card green"><div class="label">Val loss</div><div class="value">%.4f</div><div class="detail">best validation</div></div>
 <div class="card %s"><div class="label">Test loss</div><div class="value">%s</div><div class="detail">held-out</div></div>
 <div class="card blue"><div class="label">Attention</div><div class="value">%s</div><div class="detail">message passing</div></div>
-<div class="card blue"><div class="label">k_eigen</div><div class="value">%d</div><div class="detail">spectral features</div></div>
+<div class="card blue"><div class="label">k_eigen</div><div class="value">%s</div><div class="detail">spectral features</div></div>
 </div>
 
 <div class="features">
@@ -566,7 +577,7 @@ tr:hover{background:#f8f9fa;}
 <p>The baseline column shows the fitted baseline; the calibrated blend may include neural and other baseline contributions. This comparison does not isolate the neural component.</p>
 <p>Held-out cells are known values hidden during fitting. The root mean squared error (RMSE) measures prediction error on the transformed, standardised scale; lower is better. Accuracy is the percentage of held-out binary or categorical values predicted correctly. Each metric shows the number of finite values scored. Differences compare only cells scored by both methods. Coverage is the percentage of held-out values within the prediction bounds; its count may differ from the prediction counts.</p>
 <table>
-<thead><tr><th>Trait</th><th>Type</th><th class="num">n held out</th><th class="num">Baseline</th><th class="num">ARM_LABEL</th><th class="num">%%&Delta;</th><th class="num">r (Baseline)</th><th class="num">r (ARM_LABEL)</th><th class="num">Held-out coverage (diagnostic)</th><th>Verdict</th></tr></thead>
+<thead><tr><th>Trait</th><th>Type</th><th class="num">n held out</th><th class="num">Baseline</th><th class="num">@@pigauto-arm@@</th><th class="num">%%&Delta;</th><th class="num">r (Baseline)</th><th class="num">r (@@pigauto-arm@@)</th><th class="num">Held-out coverage (diagnostic)</th><th>Verdict</th></tr></thead>
 <tbody>%s</tbody>
 </table>
 
@@ -596,7 +607,7 @@ if(hEp.length>0){new Chart(document.getElementById("histChart"),{type:"line",dat
     if (is.na(fit_obj$test_rmse)) "blue" else "green",  # card 4 color
     if (is.na(fit_obj$test_rmse)) "&mdash;" else sprintf("%.4f", fit_obj$test_rmse),
     if (has_attention) "ON" else "OFF",                  # card 5
-    k_eigen,                                             # card 6
+    if (gnn_off) "OFF" else k_eigen,                      # card 6
     features_html,                                       # features
     trait_rows,                                           # table
     timestamp,                                            # footer
@@ -611,7 +622,7 @@ if(hEp.length>0){new Chart(document.getElementById("histChart"),{type:"line",dat
     script <- regexpr('<script>\nChart.defaults', html)[1]
     if (script > 0L) html <- paste0(substr(html, 1, script - 1L), '</body></html>')
   }
-  gsub("ARM_LABEL", if (gnn_off) "Calibrated blend (GNN off)" else "Calibrated blend",
+  gsub("@@pigauto-arm@@", if (gnn_off) "Calibrated blend (GNN off)" else "Calibrated blend",
        html, fixed = TRUE)
 }
 

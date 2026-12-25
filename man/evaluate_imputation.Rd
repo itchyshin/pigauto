@@ -14,12 +14,18 @@ from \code{\link{predict.pigauto_fit}}.}
 \item{truth}{numeric matrix of true values in latent scale (from
 \code{pigauto_data$X_scaled}).}
 
-\item{splits}{list (output of \code{\link{make_missing_splits}}).}
+\item{splits}{list (output of \code{\link{make_missing_splits}}). All
+latent columns of a categorical, \code{zi_count} or
+\code{multi_proportion} trait must have been hidden together. For a
+\code{pigauto_pred} this is read from its record of hidden cells; for a
+matrix, a split that lists only some of the measured columns is an error.}
 
 \item{pred_se}{numeric matrix of prediction SEs on the scale of the
 predictions being evaluated. For a \code{pigauto_pred}, this means
 the latent predictions in \code{pred$imputed_latent}; it does not
-accept original-scale SEs as an override. Used for empirical coverage of the symmetric
+accept original-scale SEs as an override. Only \code{pred$se} itself (also
+when rounded) is recognised and refused; other SEs in the wrong units give a
+wrong coverage without a message. Used for empirical coverage of the symmetric
 \eqn{\hat y +/- 1.96 SE} interval on the latent scale for continuous
 and proportion traits. This \code{coverage_95} is distinct from the
 conformal bound coverage metric reported by \code{evaluate()}. When
@@ -51,7 +57,8 @@ must ensure the cells were held out themselves.
 
 For predictions from fits with repeated species rows, baseline
 \code{coverage_95} is \code{NA}: species-summary SEs do not quantify
-record-level uncertainty. \code{evaluate(fit)} reports separately labelled
+record-level uncertainty. (The optional joint model for all traits has SEs for
+single rows, and then \code{coverage_95} is given; see \code{\link{impute}}.) \code{evaluate(fit)} reports separately labelled
 conformal prediction coverage where available. Neither metric measures
 coverage of downstream Rubin-pooled coefficient confidence intervals.
 
@@ -59,7 +66,8 @@ coverage of downstream Rubin-pooled coefficient confidence intervals.
 \describe{
 \item{continuous}{RMSE on the latent scale, Pearson r, and
 \code{coverage_95}: empirical coverage of the symmetric
-\eqn{\hat y +/- 1.96 SE} interval on that scale, when SE is supplied}
+\eqn{\hat y +/- 1.96 SE} interval on that scale, when SE is supplied
+(over the cells that have an SE; \code{NA} when none has)}
 \item{proportion}{RMSE on the latent scale, Pearson r, and
 \code{coverage_95} on that scale, when SE is supplied}
 \item{count}{RMSE, MAE, and Pearson r on the z-scored log1p latent scale}
@@ -76,8 +84,8 @@ z-scored CLR latent scale, and MAE on the decoded simplex}
 For binary, categorical and multi_proportion traits, use a
 \code{pigauto_pred} object to score the returned probabilities or
 composition, including averages across stochastic predictions. For a
-composition this holds for the MAE and the accuracy of the largest
-component. With a raw matrix, scores are based on the latent predictions.
+composition this holds for the Aitchison distance, the MAE and the accuracy
+of the largest component. With a raw matrix, scores are based on the latent predictions.
 In a raw matrix, give binary predictions and the zero/nonzero column of a \code{zi_count} trait as log-odds, for example
 \code{qlogis(p)}. The true values stay 0 and 1. Cells without a prediction
 are not scored and not counted in \code{n}.

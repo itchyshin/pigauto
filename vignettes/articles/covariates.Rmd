@@ -36,7 +36,7 @@ the covariate table. If your tree has more species than your table, cut the tree
 
 Covariates go in their own table, with the species as row names, so that pigauto
 can match them to the traits. If the row names are missing, pigauto assumes that the rows
-are in the same order as the trait table and gives no warning, so one species can get the climate of
+are in the same order as the trait table and usually cannot warn you, so one species can get the climate of
 another. Check the row names just before you fit, because `merge()` drops them. If the names are in a column, run
 `rownames(climate) <- climate$species` and then `climate$species <- NULL`. Spell the names exactly as
 in the trait table (underscores included). Numbers are standardised for you, and text or
@@ -58,6 +58,8 @@ the predictions.
 The reason is that pigauto predicts several numeric traits together, in one joint
 model that learns from their correlations. That model has no place for covariates.
 Only traits predicted one at a time (a single number, or a composition) use them with the default settings.
+(An optional model, switched on with `options(pigauto.mar_shift = TRUE)`, uses covariates for all traits that it
+predicts together. This page is about the default; see "One joint model for all traits" in `?impute`.)
 
 ## Set up a small example
 

@@ -16,7 +16,8 @@
 #'
 #' For predictions from fits with repeated species rows, baseline
 #' \code{coverage_95} is \code{NA}: species-summary SEs do not quantify
-#' record-level uncertainty. \code{evaluate(fit)} reports separately labelled
+#' record-level uncertainty. (The optional joint model for all traits has SEs for
+#' single rows, and then \code{coverage_95} is given; see \code{\link{impute}}.) \code{evaluate(fit)} reports separately labelled
 #' conformal prediction coverage where available. Neither metric measures
 #' coverage of downstream Rubin-pooled coefficient confidence intervals.
 #'
@@ -24,7 +25,8 @@
 #' \describe{
 #'   \item{continuous}{RMSE on the latent scale, Pearson r, and
 #'     \code{coverage_95}: empirical coverage of the symmetric
-#'     \eqn{\hat y +/- 1.96 SE} interval on that scale, when SE is supplied}
+#'     \eqn{\hat y +/- 1.96 SE} interval on that scale, when SE is supplied
+#'     (over the cells that have an SE; \code{NA} when none has)}
 #'   \item{proportion}{RMSE on the latent scale, Pearson r, and
 #'     \code{coverage_95} on that scale, when SE is supplied}
 #'   \item{count}{RMSE, MAE, and Pearson r on the z-scored log1p latent scale}
@@ -41,8 +43,8 @@
 #' For binary, categorical and multi_proportion traits, use a
 #' \code{pigauto_pred} object to score the returned probabilities or
 #' composition, including averages across stochastic predictions. For a
-#' composition this holds for the MAE and the accuracy of the largest
-#' component. With a raw matrix, scores are based on the latent predictions.
+#' composition this holds for the Aitchison distance, the MAE and the accuracy
+#' of the largest component. With a raw matrix, scores are based on the latent predictions.
 #' In a raw matrix, give binary predictions and the zero/nonzero column of a \code{zi_count} trait as log-odds, for example
 #' \code{qlogis(p)}. The true values stay 0 and 1. Cells without a prediction
 #' are not scored and not counted in \code{n}.
@@ -52,11 +54,17 @@
 #'   from \code{\link{predict.pigauto_fit}}.
 #' @param truth numeric matrix of true values in latent scale (from
 #'   \code{pigauto_data$X_scaled}).
-#' @param splits list (output of \code{\link{make_missing_splits}}).
+#' @param splits list (output of \code{\link{make_missing_splits}}). All
+#'   latent columns of a categorical, \code{zi_count} or
+#'   \code{multi_proportion} trait must have been hidden together. For a
+#'   \code{pigauto_pred} this is read from its record of hidden cells; for a
+#'   matrix, a split that lists only some of the measured columns is an error.
 #' @param pred_se numeric matrix of prediction SEs on the scale of the
 #'   predictions being evaluated. For a \code{pigauto_pred}, this means
 #'   the latent predictions in \code{pred$imputed_latent}; it does not
-#'   accept original-scale SEs as an override. Used for empirical coverage of the symmetric
+#'   accept original-scale SEs as an override. Only \code{pred$se} itself (also
+#'   when rounded) is recognised and refused; other SEs in the wrong units give a
+#'   wrong coverage without a message. Used for empirical coverage of the symmetric
 #'   \eqn{\hat y +/- 1.96 SE} interval on the latent scale for continuous
 #'   and proportion traits. This \code{coverage_95} is distinct from the
 #'   conformal bound coverage metric reported by \code{evaluate()}. When
@@ -83,14 +91,20 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   # Extract from pigauto_pred if supplied
   if (inherits(pred, "pigauto_pred")) {
     if (!is.null(pred$evaluation_safe_idx)) {
-      scored <- unique(c(splits$val_idx, splits$test_idx))
+      # All columns of a trait count: one that was not hidden gives it away.
+      scored <- .whole_trait_cells(c(splits$val_idx, splits$test_idx),
+                                   nrow(truth), pred$trait_map)
       if (length(setdiff(scored, pred$evaluation_safe_idx))) {
         stop("Predictions include cells not held out for evaluation. Use ",
              "predict(fit, evaluation = TRUE) or evaluate(fit).", call. = FALSE)
       }
     }
     trait_map <- pred$trait_map
+    for (part in c("val_idx", "test_idx")) {
+      splits[[part]] <- .scorable_cells(splits[[part]], nrow(truth), trait_map, pred$few_training)
+    }
     probs     <- pred$probabilities
+    filled    <- pred$imputed
     pred_mat  <- pred$imputed_latent
     # Use latent-scale SE for coverage computation (matches truth scale)
     if (is.null(pred_se) && !is.null(pred$se_latent)) {
@@ -99,6 +113,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   } else {
     pred_mat <- pred
     probs    <- NULL
+    filled   <- NULL
   }
 
   if (!is.matrix(pred_mat) || !is.matrix(truth)) {
@@ -107,13 +122,76 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   if (!identical(dim(pred_mat), dim(truth))) {
     stop("Prediction and truth matrices must have identical dimensions.")
   }
+  # Rows and columns are compared by position. Names that are partly the same
+  # must be the same throughout; two unrelated sets of names say nothing.
+  mixed_up <- function(a, b) {
+    !is.null(a) && !is.null(b) && !identical(as.character(a), as.character(b)) && any(a %in% b)
+  }
+  a <- rownames(pred_mat); b <- given <- rownames(truth)
+  # Several rows per species: predictions carry the species, and the rows of the
+  # truth are numbered. Numbers 1, 2, ... are then not species names, and in
+  # another order they are other rows.
+  wrong <- NA
+  if (anyDuplicated(a)) {
+    rows <- attr(truth, "row_labels")
+    if (length(rows) == length(a)) {
+      wrong <- !identical(.row_labels(a), as.character(rows))
+    } else if (setequal(b, seq_along(a))) wrong <- !identical(as.character(b), as.character(seq_along(a)))
+    if (!is.na(wrong)) b <- NULL
+  }
+  if (isTRUE(wrong) || mixed_up(a, b)) {
+    stop("The rows of 'truth' are in another order than the predictions, or are other rows. ",
+         "Rows are compared by position, as the cells in 'splits' are: ",
+         "use truth[rownames(prediction), ], or data$X_scaled of the fit.", call. = FALSE)
+  }
+  # Columns too are compared by position.
+  other_columns <- function(x, y) mixed_up(colnames(x), colnames(y))
+  if (other_columns(pred_mat, truth)) {
+    stop("The columns of 'truth' are in another order than the predictions, or are other columns. ",
+         "Columns are compared by position, as the cells in 'splits' are: ",
+         "use the same order in both, for example data$X_scaled of the fit.", call. = FALSE)
+  }
+  .check_splits(splits, apart = FALSE, cells = length(truth))
+  if (is.numeric(pred_se) && any(pred_se < 0, na.rm = TRUE)) {
+    stop("'pred_se' has negative values. Use NA where a standard error is unknown.", call. = FALSE)
+  }
+  same <- function(a, b, tol) isTRUE(all.equal(unname(a), unname(b), tolerance = tol, check.attributes = FALSE))
+  if (is.list(pred) && is.matrix(pred_se) && !is.null(pred$se_latent) && is.matrix(pred$se) &&
+      identical(dim(pred_se), dim(pred$se)) && !same(pred_se, pred$se_latent, 0) &&
+      (same(pred_se, pred$se, 0) || (same(pred_se, pred$se, .01) && !same(pred_se, pred$se_latent, .01)))) {
+    stop("'pred_se' is `se` of the prediction, in the units of the traits. The comparison is on the ",
+         "scale of the model: leave 'pred_se' out, or use `se_latent`.", call. = FALSE)
+  }
+  if (is.matrix(pred_se)) {
+    if (!identical(dim(pred_se), dim(truth))) {
+      stop("'pred_se' must have the dimensions of the predictions.", call. = FALSE)
+    }
+    r <- rownames(pred_se)
+    if (other_columns(pred_se, truth) || other_columns(pred_se, pred_mat) ||
+        mixed_up(r, a) || mixed_up(r, b) ||
+        # (the rows of the truth are numbered, and so can those of the SEs be)
+        (!anyDuplicated(r) && mixed_up(r, given))) {
+      stop("The rows or columns of 'pred_se' are in another order than the predictions or 'truth', ",
+           "or are other rows or columns. ",
+           "They are compared by position.", call. = FALSE)
+    }
+  }
 
   n <- nrow(truth)
   p <- ncol(truth)
 
   # ---- Legacy: no trait_map, all-continuous --------------------------------
   if (is.null(trait_map)) {
-    return(evaluate_continuous_legacy(pred_mat, truth, splits, pred_se))
+    return(evaluate_continuous_legacy(pred_mat, truth, splits, pred_se) %||%
+             .no_scores())
+  }
+
+  # Without a record of the hidden cells, the split itself must show that all
+  # columns of a trait were hidden together.
+  if (!inherits(pred, "pigauto_pred") || is.null(pred$evaluation_safe_idx)) {
+    for (part in c("val_idx", "test_idx")) {
+      .check_whole_traits(splits[[part]], truth, trait_map, paste0("splits$", part))
+    }
   }
 
   # Predictions for yes/no columns are log-odds. Several values that all lie
@@ -134,6 +212,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   # ---- Mixed-type evaluation -----------------------------------------------
   eval_split <- function(idx_latent, label) {
     # Convert latent linear indices to (row, col)
+    idx_latent <- .whole_trait_cells(idx_latent, n, trait_map)
     row_i <- ((idx_latent - 1L) %% n) + 1L
     col_j <- ceiling(idx_latent / n)
 
@@ -165,7 +244,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
             se_j  <- pred_se[ri, lc[1]]
             lower <- p_j - 1.96 * se_j
             upper <- p_j + 1.96 * se_j
-            cov95 <- mean((t_j[ok] >= lower[ok]) & (t_j[ok] <= upper[ok]))
+            cov95 <- .share_covered(t_j[ok], lower[ok], upper[ok])
           }
 
           rows[[length(rows) + 1L]] <- data.frame(
@@ -296,31 +375,18 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         # Brier score on the gate
         brier_val <- brier_vec(t_gate[ok_gate], p_nz[ok_gate])
 
-        # RMSE / MAE / Pearson r on expected value (original count scale)
-        pred_ev  <- rep(0, length(ri))
-        truth_ev <- rep(0, length(ri))
-        for (idx in seq_along(ri)) {
-          if (ok_gate[idx]) {
-            # Truth EV
-            if (truth[ri[idx], lc[1]] > 0.5) {
-              mag_val <- truth[ri[idx], lc[2]]
-              if (is.finite(mag_val)) {
-                truth_ev[idx] <- expm1(mag_val * tm$sd + tm$mean)
-              }
-            }
-            # Predicted EV = p(non-zero) * count_hat
-            mag_pred <- pred_mat[ri[idx], lc[2]]
-            if (is.finite(mag_pred)) {
-              count_hat <- pmax(expm1(mag_pred * tm$sd + tm$mean), 0)
-              pred_ev[idx] <- p_nz[idx] * count_hat
-            }
-          }
+        # Errors compare observed with filled counts
+        truth_n <- .zi_count_truth(truth[ri, , drop = FALSE], tm)
+        fill_n  <- if (is.null(filled[[nm]])) {
+          .zi_count_fill(pred_mat[ri, , drop = FALSE], tm)
+        } else {
+          as.numeric(filled[[nm]][ri])
         }
 
-        rmse_val <- rmse_vec(truth_ev[ok_gate], pred_ev[ok_gate])
-        mae_val  <- mae_vec(truth_ev[ok_gate], pred_ev[ok_gate])
+        rmse_val <- rmse_vec(truth_n[ok_gate], fill_n[ok_gate])
+        mae_val  <- mae_vec(truth_n[ok_gate], fill_n[ok_gate])
         r_val    <- if (n_ok > 2L) {
-          cor_for_scoring(truth_ev[ok_gate], pred_ev[ok_gate])
+          cor_for_scoring(truth_n[ok_gate], fill_n[ok_gate])
         } else {
           NA_real_
         }
@@ -351,12 +417,25 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         pred_clr  <- pred_mat[ri_ok, lc, drop = FALSE]
         truth_clr <- truth_clr[ok, , drop = FALSE]
 
-        # Aitchison distance on UN-z-scored CLR values
+        # Aitchison distance on UN-z-scored CLR values, without the shift shared
+        # by all parts, which leaves the composition as it is
         pred_un  <- pred_clr
         truth_un <- truth_clr
         for (k in seq_len(tm$n_latent)) {
           pred_un[, k]  <- pred_clr[, k]  * tm$sd[k] + tm$mean[k]
           truth_un[, k] <- truth_clr[, k] * tm$sd[k] + tm$mean[k]
+        }
+        pred_un  <- pred_un  - rowMeans(pred_un)
+        truth_un <- truth_un - rowMeans(truth_un)
+        ex_p <- exp(pred_un  - apply(pred_un,  1, max))
+        ex_t <- exp(truth_un - apply(truth_un, 1, max))
+        prop_p <- ex_p / rowSums(ex_p)
+        prop_t <- ex_t / rowSums(ex_t)
+        if (!is.null(probs[[nm]])) {
+          # Several draws: the returned composition is the mean of the decoded draws.
+          prop_p  <- probs[[nm]][ri_ok, , drop = FALSE]
+          pred_un <- log(pmax(prop_p, .Machine$double.xmin))
+          pred_un <- pred_un - rowMeans(pred_un)
         }
         aitch_mean <- mean(sqrt(rowSums((pred_un - truth_un)^2)))
 
@@ -364,14 +443,6 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         rmse_val <- rmse_vec(as.vector(truth_clr), as.vector(pred_clr))
 
         # Simplex MAE + argmax accuracy after softmax decode.
-        pred_un  <- pred_un  - rowMeans(pred_un)
-        truth_un <- truth_un - rowMeans(truth_un)
-        ex_p <- exp(pred_un  - apply(pred_un,  1, max))
-        ex_t <- exp(truth_un - apply(truth_un, 1, max))
-        prop_p <- ex_p / rowSums(ex_p)
-        prop_t <- ex_t / rowSums(ex_t)
-        # Several draws: the returned composition is the mean of the decoded draws.
-        if (!is.null(probs[[nm]])) prop_p <- probs[[nm]][ri_ok, , drop = FALSE]
         simplex_mae <- mean(abs(prop_p - prop_t))
 
         # Argmax accuracy: fraction of rows where the predicted dominant
@@ -406,17 +477,21 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   }
 
   out <- do.call(rbind, result[!sapply(result, is.null)])
-  if (is.null(out)) {
-    out <- data.frame(
-      split = character(0), trait = character(0), type = character(0),
-      n = integer(0), rmse = double(0), pearson_r = double(0),
-      coverage_95 = double(0), mae = double(0), spearman_rho = double(0),
-      accuracy = double(0), brier = double(0), zero_accuracy = double(0),
-      stringsAsFactors = FALSE
-    )
-  }
+  if (is.null(out)) out <- .no_scores()
   rownames(out) <- NULL
   out
+}
+
+# The result when no cell was scored: all columns, no rows.
+.no_scores <- function() {
+  data.frame(
+    split = character(0), trait = character(0), type = character(0),
+    n = integer(0), rmse = double(0), pearson_r = double(0),
+    coverage_95 = double(0), mae = double(0), spearman_rho = double(0),
+    accuracy = double(0), brier = double(0), zero_accuracy = double(0),
+    aitchison = double(0), rmse_clr = double(0), simplex_mae = double(0),
+    stringsAsFactors = FALSE
+  )
 }
 
 
@@ -449,7 +524,7 @@ evaluate_continuous_legacy <- function(pred, truth, splits, pred_se) {
         se_j  <- pred_se[ri, j]
         lower <- p_j - 1.96 * se_j
         upper <- p_j + 1.96 * se_j
-        cov95 <- mean((t_j[ok] >= lower[ok]) & (t_j[ok] <= upper[ok]))
+        cov95 <- .share_covered(t_j[ok], lower[ok], upper[ok])
       }
 
       data.frame(
@@ -477,5 +552,34 @@ cor_for_scoring <- function(x, y, method = "pearson") {
       (length(unique(x)) < 2L || length(unique(y)) < 2L)) {
     return(NA_real_)
   }
-  stats::cor(x, y, method = method)
+  # (the products of very large or very small values are infinite or zero)
+  unit <- function(v) { size <- max(abs(v)); if (is.finite(size) && size > 0) v / size else v }
+  stats::cor(unit(x), unit(y), method = method)
+}
+
+# Share of the values inside their interval, over the cells that have one.
+# @noRd
+.share_covered <- function(x, lower, upper) {
+  ok <- is.finite(lower) & is.finite(upper) & lower <= upper
+  if (any(ok)) mean(.inside(x[ok], lower[ok], upper[ok])) else NA_real_
+}
+
+# Values on a bound are inside. Bounds come from a prediction plus or minus a width,
+# so a tie can miss by the rounding of a double, which has the size of the bound
+# and, for bounds at equal distances (`even`), of the width. No fixed amount: any
+# would be large in some unit.
+.inside <- function(x, lower, upper, even = FALSE) {
+  eps <- .Machine$double.eps
+  width <- upper - lower
+  extra <- if (even) 4 * eps * ifelse(is.finite(width), width, 0) else 0
+  tol <- function(b) extra + 2 * eps * ifelse(is.finite(b), pmax(abs(b), abs(x)), 0)
+  x >= lower - tol(lower) & x <= upper + tol(upper)
+}
+
+# The same for a trait in its own units, from bounds decoded from the latent scale.
+.inside_trait <- function(x, lower, upper, tm) {
+  if (tm$type == "continuous" && isTRUE(tm$log_transform)) {
+    return(.inside(log(x), log(lower), log(upper), even = TRUE))
+  }
+  .inside(x, lower, upper, even = tm$type %in% c("continuous", "proportion"))
 }

@@ -63,7 +63,7 @@ test_that("fit_baseline produces BM predictions for K CLR columns", {
   pd   <- preprocess_traits(df, tree,
                             multi_proportion_groups = list(comp = names(df)))
   splits   <- make_missing_splits(pd$X_scaled, missing_frac = 0.2,
-                                  val_frac = 0.25, seed = 1)
+                                  val_frac = 0.25, seed = 1, trait_map = pd$trait_map)
   graph    <- build_phylo_graph(tree, k_eigen = 4L)
   baseline <- fit_baseline(pd, tree, splits = splits, graph = graph)
 

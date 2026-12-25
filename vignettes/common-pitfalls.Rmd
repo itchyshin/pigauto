@@ -380,13 +380,20 @@ conditions, every gap in a species is filled with the same value.
 
 The default model, which we call the baseline, averages the rows of a species and
 their covariates, so with the default `gnn = FALSE` it cannot tell a measurement at
-15 °C from one at 33 °C. Only the optional network reads covariates row by row. With two
+15 °C from one at 33 °C. With two
 or more numeric traits in the table, the baseline leaves covariates out completely.
 
-The intervals of a trait also have the same width in every row (on the log scale, for a
+Two options read covariates row by row: the network (`gnn = TRUE`), and the joint model for all traits,
+which you switch on with `options(pigauto.mar_shift = TRUE)`. The joint model needs no network. It fits a
+straight line within species for each number (a measurement, count or proportion), and uses covariates
+with any number of traits. Classes still get one prediction per species. See "One joint model for all
+traits" in `?impute`.
+
+The default intervals of a trait also have the same width in every row (on the log scale, for a
 logged trait), because pigauto sets one width per trait from its errors on the values it
 set aside. We should therefore read them as an average for the trait (e.g., a species
-with ten measurements gets the same width as one with two).
+with ten measurements gets the same width as one with two). With `interval_method = "se"` and the
+joint model, each row has its own width.
 
 ### Start with a mixed model {#fix-start-with-a-mixed-model}
 

@@ -55,7 +55,7 @@
 # posterior sampler, R/mi_posterior.R) pass
 # ape::node.depth.edgelength(tree)[seq_len(n_tips)] instead. The default
 # path is unchanged because this is a shared kernel (joint baseline).
-build_henderson_S_inv <- function(tree, eps = 1e-12, tip_depths = NULL) {
+build_henderson_S_inv <- function(tree, eps = 1e-12, tip_depths = NULL, floored = FALSE) {
   stopifnot(inherits(tree, "phylo"))
   if (!requireNamespace("Matrix", quietly = TRUE)) {
     stop("build_henderson_S_inv requires the 'Matrix' package.",
@@ -80,7 +80,8 @@ build_henderson_S_inv <- function(tree, eps = 1e-12, tip_depths = NULL) {
     }
     tip_depths <- stats::setNames(as.numeric(tip_depths), tree$tip.label)
   }
-  tip_sqrt_d <- sqrt(pmax(tip_depths, eps))
+  # (eps relative to the deepest tip: the unit of the branches does not matter)
+  tip_sqrt_d <- sqrt(if (floored) tip_depths else pmax(tip_depths, eps * max(tip_depths)))
 
   n_tips <- length(tree$tip.label)
   # ape stores internal node count in tree$Nnode (this INCLUDES the root)
@@ -113,7 +114,8 @@ build_henderson_S_inv <- function(tree, eps = 1e-12, tip_depths = NULL) {
   # lose precision in the determinants.
   fs <- tree$edge.length
   height <- max(tip_depths)
-  zero <- fs <= 1e-12 * height
+  # (floored: the caller did this, and `tip_depths` belong to these branches.)
+  zero <- !floored & fs <= 1e-12 * height
   fs[zero] <- min(1e-8 * height, fs[!zero])
   inv_fs <- 1 / fs
 
@@ -161,7 +163,7 @@ build_henderson_S_inv <- function(tree, eps = 1e-12, tip_depths = NULL) {
 
   # Tip labels go in the first n_tips rows/cols, in ape's native order.
   tip_labels <- tree$tip.label
-  rownames(Q) <- colnames(Q) <- c(tip_labels, paste0("int_", all_internals_nonroot))
+  rownames(Q) <- colnames(Q) <- c(tip_labels, sprintf("int_%d", all_internals_nonroot))
 
   list(
     Q = Q,

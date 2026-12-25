@@ -58,7 +58,8 @@ fit_pigauto(
   verbose = TRUE,
   seed = NULL,
   calibrate_probabilities = FALSE,
-  interval_method = c("conformal", "se")
+  interval_method = c("conformal", "se"),
+  gnn_fits = 1L
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -69,7 +70,9 @@ fit_pigauto(
 \item{tree}{object of class \code{"phylo"}.}
 
 \item{splits}{list (output of \code{\link{make_missing_splits}}) or
-\code{NULL}.}
+\code{NULL}. In splits of your own, hold out all latent columns of a
+categorical, \code{zi_count} or \code{multi_proportion} trait together;
+a split with only some of them is refused.}
 
 \item{graph}{list (output of \code{\link{build_phylo_graph}}) or
 \code{NULL}.}
@@ -147,7 +150,8 @@ learnable alpha gate per layer).
 \item{n_heads}{integer. Number of attention heads when
 \code{use_transformer_blocks = TRUE} (default \code{4}). Each head
 learns its own bandwidth for a Gaussian phylogenetic-distance bias
-added to the attention scores.}
+added to the attention scores. Distances are relative to the median
+distance, so the unit of the branch lengths does not matter.}
 
 \item{ffn_mult}{integer. Feed-forward width multiplier inside each
 transformer block (default \code{4}, giving \code{hidden_dim * 4}).}
@@ -221,8 +225,11 @@ Set to \code{0} to disable.}
 
 \item{conformal_method}{character. How the conformal residual score is
 estimated from held-out validation cells. \code{"split"} (default,
-backward-compatible) takes a sample quantile; \code{"bootstrap"}
-averages quantiles from \code{conformal_bootstrap_B} bootstrap resamples;
+backward-compatible) takes the absolute error of rank
+\eqn{\lceil 0.95 (n + 1) \rceil}{ceiling(0.95 * (n + 1))} among the \eqn{n}
+validation cells, which is the largest error with 38 or fewer cells;
+\code{"bootstrap"} averages that error over \code{conformal_bootstrap_B}
+bootstrap resamples;
 and \code{"mondrian"} stratifies validation cells by phylogenetic
 sampling locality before estimating a score per stratum. These choices
 support nominal held-out diagnostics, not package-certified coverage.
@@ -270,11 +277,12 @@ least 1 cell.  When effective K \code{< 2} (e.g. \code{n_val = 1}),
 the code falls back to a single split.}
 
 \item{safety_floor}{logical. Default \code{FALSE}. When \code{TRUE},
-calibration searches a three-way convex combination of phylogenetic
-baseline, GNN, and grand-mean candidates. The selected candidate is no
-worse than the mean-corner candidate on the validation cells under
-the calibration metric. An additive fixed-effect term remains when
-present, so that corner is not always a pure grand mean;
+the trait average (the mean, or the class frequencies) can take part in
+the fill. The weights of the baseline and the GNN are chosen as with
+\code{FALSE}. The average then gets weight only if its mean loss on the
+validation cells is smaller than that of the model; see the section
+"Safety floor" in \code{\link{impute}}. An additive fixed-effect term
+remains when present, so the average is not always a pure grand mean;
 \code{multi_proportion} groups are excluded. This is a validation-set
 safeguard, not a guarantee for future data. With \code{FALSE},
 calibration uses the baseline/GNN line with \code{r_cal_mean = 0}.}
@@ -394,7 +402,8 @@ cells from the intended data.}
 
 \item{seed}{optional integer. When supplied, makes stochastic training and
 calibration reproducible; the default \code{NULL} uses the current RNG
-stream.}
+stream. On the graphics processor of a Mac the network still differs a little
+between runs; \code{options(pigauto.device = "cpu")} makes it repeat exactly.}
 
 \item{calibrate_probabilities}{logical. If \code{TRUE}, rescale binary and
 categorical probabilities with one slope per trait fitted on the
@@ -414,10 +423,15 @@ probability calibration on separate holdouts.}
 \code{conformal_lower} and \code{conformal_upper}. \code{"conformal"}
 (default) gives every value of a trait the same width on the model scale,
 set by errors on held-out values. \code{"se"} uses the filled value plus
-or minus 1.96 baseline standard errors, so the width differs among cells
+or minus 1.96 baseline standard errors (on the log scale for a logged
+trait), so the width differs among cells
 and grows for species with few measured relatives. It assumes that the
 evolutionary model is right. See \strong{Intervals from the standard
 error} below.}
+
+\item{gnn_fits}{positive integer: how many networks to train and average
+when \code{gnn = TRUE}. Default \code{1L}. See the section
+\strong{Averaging several networks}.}
 
 \item{x}{A fitted pigauto model.}
 
@@ -425,7 +439,18 @@ error} below.}
 generic.}
 }
 \value{
-An object of class \code{"pigauto_fit"}.
+An object of class \code{"pigauto_fit"}. Its elements
+\code{val_rmse} and \code{test_rmse} sum up the errors on the validation
+and test cells of \code{splits} in one number. With \code{gnn = FALSE} this
+is a root mean squared error in which every hidden latent cell counts once.
+Numeric traits are compared on the standardised latent scale. The yes/no
+column of a binary or \code{zi_count} trait and the class columns of a
+categorical trait are compared as probabilities with 0 and 1. In a table
+of mixed types the number therefore combines two scales; use it to compare
+fits of the same table and splits, and \code{\link{evaluate}()} for the
+errors of each trait. With \code{gnn = TRUE} the two elements hold the loss
+used in training instead, averaged over traits: the mean squared error of
+numeric traits and the log loss of binary and categorical traits.
 
 The print method returns \code{x} invisibly.
 }
@@ -480,12 +505,17 @@ plus MSE for the conditional magnitude}
 \section{Intervals from the standard error}{
 
 \code{interval_method = "se"} applies to continuous traits (logged or not)
-in fits with \code{gnn = FALSE}, one row per species and no covariates.
+in fits with \code{gnn = FALSE}, one row per species and no covariates. It also
+applies with several rows per species, with or without covariates, if the
+optional joint model for all traits gives SEs for single rows (see
+\code{\link{impute}}), also without the values set aside for checks.
 Other fits give a warning and keep the conformal intervals. Within a fit,
 other trait types, and traits whose calibrated prediction is not the
 baseline alone, also keep them. \code{$interval_method} of the prediction
-says which rule each trait got. A measured value has a standard error of 0,
-so its interval has no width.
+says which rule each trait got. With one row per
+species a measured value has a standard error of 0, so its interval has no
+width. With several rows per species the interval of a measured value is
+that for a further row of the species with the same covariates.
 
 We compared the two rules on the bundled 300-species bird data (four
 continuous traits, 30\% of values hidden, 200 sets of gaps of each kind).
@@ -516,11 +546,38 @@ rules are centred on the model's prediction before
 \code{clamp_outliers} or \code{match_observed} change it.
 }
 
+\section{Averaging several networks}{
+
+Two networks trained on the same data with different seeds can differ
+clearly in single predictions. With \code{gnn_fits = 3L} pigauto trains three
+networks on the same data, with the same held-out cells and the same
+baseline, and averages their predictions on the model scale (for classes, the
+log-odds or the logarithms of the probabilities). The time grows with the
+number of networks. The first network uses \code{seed}, the others seeds
+derived from it.
+
+The conformal scores, and the slopes of \code{calibrate_probabilities}, come
+from the averaged predictions of the validation cells. \code{$se} adds the
+variance of the average between the networks to that of the baseline. With
+\code{n_imputations} above 1, each draw comes from one of the networks in
+turn, so use at least as many draws as networks. The gates and losses in the
+fit are means over the networks, and \code{$history} is that of the first.
+
+Averaging removes only the part of the seed effect that comes from the
+networks. In \code{impute()} the seed also chooses the held-out cells, which
+all the networks share, and in our simulations that part was the larger one.
+To average over it as well, average the filled values of several
+\code{impute()} runs yourself. Such an average has no intervals: those of a
+run belong to the filled values of that run, and the average of several runs
+is another set of filled values with other errors.
+}
+
 \section{Calibration at small n}{
 
 
-Conformal bounds use the empirical \code{(1 - alpha)} quantile of
-\eqn{|y - \hat y|} on held-out validation cells. They are nominal
+Conformal bounds use the \eqn{|y - \hat y|} of rank
+\eqn{\lceil (1 - \alpha)(n + 1) \rceil}{ceiling((1 - alpha) * (n + 1))} among
+the \eqn{n} held-out validation cells. They are nominal
 held-out diagnostics and do not certify package-wide coverage.
 
 Small validation sets make both the residual quantile and gate selection

@@ -9,7 +9,9 @@
 
 # prob: matrix (cells x classes) of predicted probabilities; truth: class index.
 # Targets are smoothed as in Platt (1999), so a perfectly predicted validation
-# set cannot push probabilities to 0 or 1. Returns 1 with under 10 cells.
+# set cannot push probabilities to 0 or 1. Returns 1 with under 10 cells, and when
+# no slope fits better than 1: with equal probabilities for all classes every
+# slope gives the same loss, and the cells say nothing about it.
 .pigauto_fit_slope <- function(prob, truth, min_cells = 10L) {
   n <- length(truth)
   if (n < min_cells) return(1)
@@ -23,7 +25,9 @@
     z <- z - apply(z, 1L, max)
     -sum(target * (z - log(rowSums(exp(z)))))
   }
-  exp(stats::optimize(loss, log(c(0.25, 20)))$minimum)
+  best <- stats::optimize(loss, log(c(0.25, 20)))
+  if (loss(0) - best$objective < 1e-8) return(1)
+  exp(best$minimum)
 }
 
 # Slopes from the fit's own held-out predictions on its validation cells.
@@ -69,6 +73,34 @@
 .pigauto_add_probability_calibration <- function(fit, calibrate) {
   if (isTRUE(calibrate)) {
     fit$probability_calibration <- .pigauto_probability_calibration(fit)
+    # The stored errors are those of the rescaled predictions.
+    if (length(fit$probability_calibration) && isFALSE(fit$model_config$gnn)) {
+      latent <- stats::predict(fit, evaluation = TRUE)$imputed_latent
+      rmse <- function(idx) {
+        .pigauto_split_rmse(latent, fit$X_scaled, fit$trait_map, idx, fit$splits)
+      }
+      fit$val_rmse  <- rmse(fit$splits$val_idx)
+      fit$test_rmse <- rmse(fit$splits$test_idx)
+    }
   }
   fit
+}
+
+# Test loss of a fit with a network. `pred` holds its latent predictions made
+# with the held-out cells hidden, before probabilities are rescaled.
+.pigauto_test_loss <- function(pred, fit) {
+  pred <- .pigauto_scale_latent(pred, fit$trait_map, fit$probability_calibration)
+  truth <- fit$X_scaled
+  mask <- matrix(FALSE, nrow(truth), ncol(truth))
+  few <- .few_training(truth, fit$trait_map, c(fit$splits$val_idx, fit$splits$test_idx))
+  mask[.scorable_cells(fit$splits$test_idx, nrow(truth), fit$trait_map, few, say = FALSE)] <- TRUE
+  # The size of a zero-inflated count is undefined (NA) where the count is 0.
+  mask[is.na(truth)] <- FALSE
+  pred  <- torch::torch_tensor(unname(pred), dtype = torch::torch_float())
+  truth <- torch::torch_tensor(unname(truth), dtype = torch::torch_float())
+  mask  <- torch::torch_tensor(mask, dtype = torch::torch_bool())
+  if (is.null(fit$trait_map)) {
+    return(as.numeric(rmse_torch(pred, truth, mask)$item()))
+  }
+  composite_val_loss(pred, truth, mask, fit$trait_map)
 }

@@ -60,7 +60,8 @@ get_imputed_datasets <- function(mi) {
              "Predictions are all-cell diagnostic outputs, not a second completed dataset.",
              "Uncertainty is type-dependent; discrete values are not Gaussian standard errors.",
              "Conformal bounds are nominal diagnostic bounds and do not make a broad certification claim.",
-             "A pigauto_result does not authorize inference; use multi_impute_analysis() only in its documented narrow route."),
+             paste("This is one filled table. A regression on it treats filled values as measured,",
+                   "so its standard errors are usually too small. See ?multi_impute.")),
     stringsAsFactors = FALSE
   )
 }
@@ -92,7 +93,7 @@ summary.pigauto_result <- function(object, ...) {
   target_rows <- rep(TRUE, nrow(object$completed))
   if (inherits(object$check, "pigauto_check")) {
     data_only <- object$check$species$data_only$names
-    ids <- if (is.null(object$check$species$species_col)) rownames(object$completed) else as.character(object$completed[[object$check$species$species_col]])
+    ids <- if (is.null(object$check$species$species_col)) .row_names_text(object$completed) else .as_species_names(object$completed[[object$check$species$species_col]])
     target_rows <- !(ids %in% data_only)
   }
   completed_traits <- if (length(trait_cols)) object$completed[, trait_cols, drop = FALSE] else NULL
@@ -135,7 +136,9 @@ print.summary_pigauto_result <- function(x, ...) {
   cat("  filled cells:", x$counts$filled, "\n")
   cat("  unresolved cells:", x$counts$unresolved, "\n")
   cat("  not-modeled cells:", x$counts$not_modeled %||% 0L, "\n")
-  if (is.data.frame(x$output_roles)) cat("  roles: completed=filled data; prediction=diagnostic; inference=not authorized\n")
+  if (is.data.frame(x$output_roles)) {
+    cat("  One filled table: use it for a map or a plot, not for a regression (see ?multi_impute).\n")
+  }
   invisible(x)
 }
 
@@ -220,7 +223,7 @@ far_from_relatives <- function(result, quantile = 0.9) {
          "and the tree.", call. = FALSE)
   }
   species_col <- result$check$species$species_col
-  ids <- if (is.null(species_col)) rownames(completed) else as.character(completed[[species_col]])
+  ids <- if (is.null(species_col)) .row_names_text(completed) else .as_species_names(completed[[species_col]])
   tip_idx <- match(ids, tree$tip.label)
   if (all(is.na(tip_idx))) {
     stop("No row of the completed data matches a tip of the tree. A result saved ",
@@ -232,7 +235,7 @@ far_from_relatives <- function(result, quantile = 0.9) {
                       share_closer = numeric(), far = logical(),
                       stringsAsFactors = FALSE)
   rows <- list()
-  dsq <- NULL
+  dsq <- NULL; unit <- 1
   continuous <- names(Filter(function(tm) identical(tm$type, "continuous"),
                              result$data$trait_map))
   for (nm in intersect(colnames(mask), continuous)) {
@@ -244,7 +247,10 @@ far_from_relatives <- function(result, quantile = 0.9) {
     n_f <- length(filled)
     dist <- share <- rep(NA_real_, n_f)
     if (length(measured) >= 2L) {
-      if (is.null(dsq)) dsq <- ape::cophenetic.phylo(tree)^2
+      if (is.null(dsq)) {
+        # (squared in units of the largest one, or they could overflow)
+        dsq <- ape::cophenetic.phylo(tree); unit <- max(dsq); dsq <- (dsq / unit)^2
+      }
       dist <- mondrian_locality(dsq, tip_idx[measured], tip_idx[filled], k = 5L)
       ref <- mondrian_locality(dsq, tip_idx[measured], tip_idx[measured], k = 5L)
       ref <- ref[!is.na(ref)]
@@ -256,7 +262,7 @@ far_from_relatives <- function(result, quantile = 0.9) {
     rows[[nm]] <- data.frame(
       species = ids[filled], trait = nm,
       value = col[filled],
-      distance = dist, share_closer = share,
+      distance = dist * unit, share_closer = share,
       far = share >= quantile,
       stringsAsFactors = FALSE
     )

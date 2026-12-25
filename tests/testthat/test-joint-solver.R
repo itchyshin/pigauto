@@ -71,6 +71,7 @@ test_that("joint_solver = 'rphylopars' output shape/colnames match the in-house 
 })
 
 test_that("joint_solver = 'rphylopars' falls back to in-house with a warning on failure", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_on_cran()
   skip_if_not_installed("Rphylopars")
   testthat::local_mocked_bindings(

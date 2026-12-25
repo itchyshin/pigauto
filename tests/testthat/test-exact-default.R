@@ -70,6 +70,7 @@ test_that("[exact-default] model_config$predict_method_used is 'exact' on a smal
 })
 
 test_that("[exact-default] oversized/mocked exact under the default: message, per_column, predict_method_used", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not_installed("Matrix")
   pigauto:::.pigauto_exact_fallback_reset()
   testthat::local_mocked_bindings(exact_conditional_mvn = function(...) NULL,
@@ -109,6 +110,7 @@ test_that("[exact-default] oversized/mocked exact under the default: message, pe
 })
 
 test_that("[exact-default] explicit predict_method = 'exact' on the same mock still warns", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_if_not_installed("Matrix")
   pigauto:::.pigauto_exact_fallback_reset()
   testthat::local_mocked_bindings(exact_conditional_mvn = function(...) NULL,

@@ -13,7 +13,7 @@ test_that("CV calibration handles one, capped and uneven validation folds", {
     expect_warning(result <- calibrate_gates(
       tm, mu, delta, truth, mask, gate_grid = c(0, 1), gate_cap = 1,
       gate_method = method, gate_cv_folds = k, min_val_cells = 0, seed = seed),
-      "95% split-conformal coverage")
+      "95% coverage of the split-conformal intervals")
     result
   }
   one_cv <- run_cal(1L, 5L)

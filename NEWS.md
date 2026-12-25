@@ -1,5 +1,329 @@
 # pigauto 0.14.0 (in development)
 
+- `plot_uncertainty()` pairs a truth table with numbered species by those numbers, also when some of them are not
+  in the predictions. It paired them by position. A table that cannot be paired is an error.
+- A covariate called `deparse.level` is used. It was dropped, because of its name.
+- `read_traits()` warns when it reads blank cells as a class of their own.
+- `preprocess_traits()` and `impute()` warn when one value is so far from the others that these can no longer be
+  told apart in the arithmetic.
+- `far_from_relatives()` works with any unit of the branch lengths.
+- `multi_impute()`: branches shorter than a millionth of the tree depth keep their length in the default sampler
+  (down to a billionth). Close relatives on them were taken to be less alike than they are.
+- `multi_impute()` and `impute()` stop when a fill is too large for the computer's numbers (above 1.8e308), and name
+  the trait. It came back as `Inf`.
+- `check_pigauto()` and `impute()` accept traits called `deparse.level` or `stringsAsFactors`.
+- The posterior sampler reports no effective sample size for chains shorter than 12 sweeps. It gave a large number.
+- With several rows per species, a covariate row with the same text name and species as a row of `traits` now always goes with it. An extra species in the tree turned this off, and rows were paired in order without a message.
+- With `clamp_outliers = TRUE`, scores no longer use a cap that includes the hidden values.
+- `pool_mi()` gives the right standard error for estimates of any size (it was 0 or infinite below about 1e-160 and above 1e150).
+- Models refuse splits with a cell listed twice, one cell for both validation and test, or a number that is not whole.
+- With `conformal_split_val = TRUE` and one validation cell of a trait, calibration could draw any cell of that trait, also a test cell. It now uses the validation cell.
+- A covariate matrix with a repeated row name is refused, and a warning says when row names such as `"1"`, `"2"` are no species, so that rows are paired by position.
+- A covariate or trait far from zero, such as values next to 1e15 that differ by 1, is no longer taken as constant.
+- A warning says when a prediction of a log-transformed trait is too small for the computer's numbers and is given as 0.
+- The warning that a baseline has seen the hidden values rests on a record of its splits. It also appeared when covariates explained a trait exactly.
+- A warning says when different measured values are one value to the model: proportions below 0.001 or above 0.999, and values that differ by less than 16 digits can show next to the largest.
+- `evaluate()` refuses data with the species in another order, also with several rows per species, and both scoring functions count a class, composition or zero-inflated count when any of its columns is given.
+- With `scale = FALSE`, traits in a small unit (large numbers) no longer lose the joint baseline.
+- Intervals of counts hold values on their bounds. An upper bound of 4 could be stored as 3.9999999999999996, so that measured counts of 4 were scored as missed.
+- `make_missing_splits()`: clade weights keep their ratio when both are small, several rows per species are refused for clades also when species are numbers, and value-dependent gaps no longer change with the unit for values near 1e200 or 1e-200.
+- In the optional joint model, a copy of a factor covariate changes nothing.
+- Interval plots show all supplied values, also far outside the intervals. Numbers stored as a factor are drawn as numbers, not as codes.
+- `integer64` columns are refused, with advice. Fills of such a trait lost their decimals.
+- `suggest_next_observation()` no longer suggests a composition whose missing part follows from the measured ones.
+- A numeric trait whose covariates explained too little to be used is now named in the warning on unused covariates.
+- `evaluate_imputation()` refuses `pred_se = prediction$se`, which is in other units than the comparison.
+- `plot_uncertainty()` refuses a truth table with two rows for one species, and takes a matrix of one unnamed column.
+- Reports keep a trait called `ARM_LABEL`. Trees with branch lengths near 1e308 are refused, with advice.
+- In the optional joint model, a trait whose species have equal means but whose rows follow a covariate is
+  filled from that covariate. It was left out of the model.
+- In the optional joint model, the SE of a row takes in how well the covariances between species are known for all
+  the traits measured in that row, and the unit of the branch lengths never matters.
+- A covariate with the same value for every species now really changes nothing. In the default model it made
+  pigauto fill traits with fewer than ten measured species with their average, without the tree.
+- In `cross_validate()` and with held-out cells, an extreme hidden value (thousands of SDs away) no longer
+  changes its own prediction.
+- `preprocess_traits()` and `impute()` name the column when it holds a table of several columns, or is a factor
+  with a level `NA`. They stopped with an unclear error.
+- In the optional joint model, two groups of traits that nothing links to each other stay unlinked.
+- `multi_impute_analysis(model = "lmer")` gives the same imputations in every unit of the predictors. With an
+  incomplete predictor in small units (SD far below 1), draws were far too wide and pooled slopes too small.
+- With `gnn = TRUE`, results no longer depend on the unit of the branch lengths. They change for trees whose
+  height is not about 1. Fits saved by an earlier version predict as before.
+- The SE of several draws (`n_imputations` above 1) is now that of a single prediction plus the spread that the
+  network adds. It was too small when validation pulled the fills towards an average.
+- `evaluate_imputation()` notices reordered rows of `truth` or `pred_se` when species have several rows.
+- `read_traits()` has an argument `na.strings`, so that blank cells can be read as missing without changing
+  labels such as `001`.
+- In the optional joint model with several rows per species, the SE of a gap counts the uncertainty of the
+  covariate slopes correctly. It was too small or too large for rows with covariate values far from the others.
+- In the optional joint model, two traits that were never measured in the same species or in relatives are not
+  linked, a covariate that others already determine is left out, and SEs do not depend on the species names.
+- `ordinal_path_chosen` of `fit_baseline()` names the path that the values come from.
+- Very long or short branch lengths, and values near the limits of double precision, no longer stop
+  `build_phylo_graph()`, `trait_signal()`, `multi_impute_analysis()` or the error measures.
+- `plot_comparison()` accepts factors for the trait types.
+- In the optional joint model, a trait with few measured values is no longer linked strongly to the other
+  traits by chance. With 5 of 60 species measured and no true link, its errors were 27% larger than those of the
+  default model; now 4%.
+- In the optional joint model with several rows per species, a covariate that varies only in rows without
+  measured values no longer removes the effect of another covariate.
+- `lambda_mode = "fixed_1"` now holds numeric traits at lambda = 1 also in tables with class traits or
+  zero-inflated counts, where the lambda of the classes was used for them.
+- `multi_impute(draws_method = "posterior")` gives the same result in every unit of the branch lengths, and
+  for trees with one very long branch.
+- `coverage_95` of `evaluate_imputation()` and `cross_validate()` is the share over the cells that have an SE.
+  One cell without an SE made it `NA`.
+- `evaluate_imputation()` and `cross_validate()` work for several rows per species when species are called 1, 2, ...
+- With `match_observed = "pmm"`, separate draws of a zero-inflated count hold measured values only. Some were 1.
+- `multi_impute_analysis()` no longer depends on the units of the variables.
+- A trait can have the name of a class of another trait, such as `diet=1`.
+- A trait whose values all have the same logarithm in double precision is not log-transformed, with a message.
+- `pigauto_report()` does not score a trait with fewer than two values left for training, says which traits it
+  does not score, and no longer lists network features for a fit without a network.
+- `plot_uncertainty()` accepts a table with repeated rows and row names, and shows the SE when a trait has no
+  conformal score. `plot(type = "probabilities")` leaves out traits it cannot draw.
+- In the optional joint model with several rows per species, the spread of the limits between the classes of an
+  ordered trait is now estimated. It followed the variance of the trait, which was far too large at times.
+- `multi_impute(draws_method = "posterior")` no longer lengthens short branches of trees with tips at very
+  different depths, which made close relatives look unrelated.
+- `multi_impute(draws_method = "posterior")` works with a star tree (all branches from the root). It stopped with an error.
+- `read_traits()` keeps the labels of declared factors as they are in the file: `01` and `1` are two classes.
+- A log-transformed trait with little variation keeps its SE in any unit.
+- `preprocess_traits(scale = FALSE)` stops when values are too small or too large to compute with. The SE was 0 or infinite.
+- `multi_impute_trees()`: measured values stay exactly as they are in `pooled_point`, also very large ones.
+- `plot_uncertainty()` pairs repeated rows of `truth` with their own predictions when it gets the result of
+  `impute()`, and otherwise warns, also when species are numbers.
+- `evaluate_imputation()` now notices standard errors of `predict()` whose columns were put in another order.
+- In the optional joint model, the size of a zero-inflated count is now predicted for a count that is
+  not zero. It was predicted for any count, so fills were off when size and presence go together.
+- In the optional joint model, a covariate with the same value everywhere no longer changes the fit.
+- In the optional joint model with several rows per species, a gap is filled from the other traits in its
+  row with the same correlations as the species values. A correlation through a third trait was left out.
+- `cross_validate()`, `evaluate()`, `evaluate_imputation()` (for a prediction of pigauto) and the errors in a
+  fit no longer score a numeric trait with fewer than two values left for training. Its error could be
+  zero, because the scaling had used the hidden value.
+- The size of a zero-inflated count, given that it is not zero, is no longer predicted or drawn below 1. A count
+  that is more likely present than absent is filled with 1 or more.
+- `plot_uncertainty()` without conformal limits shows the uncertainty of the size of a zero-inflated count,
+  not that of size times chance.
+- Traits and covariates far from zero that vary little, such as times in seconds, are no longer taken as constant.
+- `evaluate_imputation()` refuses negative standard errors.
+- With `safety_floor = TRUE`, a tie no longer gives the class average all the weight through rounding.
+- Diagnostic draws of `multi_impute(draws_method = "conformal")` no longer depend on the unit for
+  log-transformed traits with values below about 1e-16.
+- A constant trait no longer stops the diagnostic draws of a composition in the same table.
+- With `preprocess_traits(scale = FALSE)`, a trait in very small units keeps its SE.
+- Pearson correlations no longer fail for very large or very small values.
+- The number of independent draws reported for the joint draws now also covers their spread.
+- The SE of an ordered trait is now the SD of its class number. It was 0 in the model with
+  thresholds, for gaps too, and in the optional joint model.
+- A trait with one measured value, or with equal ones, has no SE for its gaps (`NA`, explained in
+  `se_note`), and no `interval_method = "se"` interval. It was 0, or 1 in the units of the data. The
+  same holds when only the held-out cells of a trait differ from the rest.
+- Traits and covariates with values above about 1e154 no longer give `NaN` fills or infinite SEs. If a
+  trait cannot be scaled, the error names it.
+- The SD across imputed datasets is no longer 0 for values below about 1e-162.
+- `evaluate_imputation()` stops when the columns of `truth`, or the rows or columns of `pred_se`,
+  are in another order than the predictions. It compared different traits or species.
+- RMSE values, and the SE of zero-inflated counts, are no longer infinite or zero for very large
+  or very small values. Whole-number covariates that span more than 2 billion no longer stop with an error.
+- `confusion_matrix()` gives a class that is never predicted rightly an F1 of 0. It was `NA`.
+- `plot_uncertainty()` shows a zero-inflated count as the count if it is not zero, which is what its
+  interval is about. It drew that interval around another value.
+- The warning about few validation cells no longer names class traits when there is nothing to
+  calibrate for them, and says what cannot be guaranteed: 95% coverage of conformal intervals.
+- With `conformal_split_val = TRUE`, the warning about few validation cells now counts the cells
+  that set the interval. It counted the other half.
+- A probability of exactly 0.5 now counts as the second class when the weights of a fit are
+  chosen, as it does in `predict()`.
+- Fixed: whole numbers declared as `"continuous"`, `"proportion"` or as part of a composition were
+  filled with rounded values. A composition stored as 0/1 could be filled with shares that sum to 0.
+  Measured values stay as they are; the column becomes numeric when it has fills.
+- Fixed: the SE of a zero-inflated count from several prediction draws was computed from rounded
+  counts, not from the expected counts as documented.
+- `evaluate()`, `evaluate_imputation()`, `cross_validate()` and `compare_methods()` now score
+  the filled value of a zero-inflated count. They scored the expected count, which is not what
+  `impute()` returns.
+- The Aitchison distance of identical compositions is now zero. The log-ratios are centred
+  first, and `evaluate_imputation()` uses the returned composition.
+- The conformal score is now the absolute error of rank `ceiling(0.95 * (n + 1))` among the `n`
+  validation cells. It was interpolated between two errors. Intervals of traits with 39 or more
+  validation cells are slightly narrower (about 0.5% or less in simulations with normal errors);
+  others do not change.
+- `test_rmse` of a fit with a network, and `val_rmse` and `test_rmse` of a fit with
+  `calibrate_probabilities = TRUE`, now describe the predictions that `predict()` returns.
+- `calibrate_probabilities = TRUE` keeps a slope of 1 when the validation cells cannot identify
+  one. It could return a slope near 20.
+- `cross_validate()` refuses `baseline` and `baseline_full`, because a baseline fitted to all
+  values has seen the values that each fold hides. `fit_pigauto()` warns when a supplied baseline
+  reproduces the hidden values.
+- `fit_pigauto()`, `cross_validate()`, `compare_methods()` and `simulate_benchmark()` give an
+  error for a decimal in an argument that must be a whole number, such as `k = 3.9`.
+- Plots of an ordinal trait now show classes, intervals and truth on one scale, with the class
+  names on the axis.
+- `plot_uncertainty()` gives an error when the row names of `truth` match no species. It paired
+  them by position.
+- `pigauto_report()` scores the baseline of each record as `evaluate()` does, and keeps the
+  decimals of a count when it checks coverage.
+- `summary()` and `pigauto_report()` no longer say that gates were calibrated when there were no
+  validation cells.
+- The summary of `simulate_benchmark()` shows the SD across replicates of the average over
+  traits.
+- `evaluate_imputation()` returns a table with all columns and no rows when a split is empty.
+- A filled count above R's integer range (2,147,483,647) is now returned as a whole number of type
+  double. It was `NA`.
+- `match_observed = "pmm"` now works for column names with spaces or other special characters,
+  returns measured proportions of 0 and 1 unchanged, and gives a measured value also when several
+  draws are pooled.
+- Both limits of an interval for a count are now zero or more, and both limits for an ordered
+  trait lie within its classes. Far from the data, the upper limit could be below the lower one.
+- Pooling several draws no longer fails when there is only one row.
+- `read_traits()` keeps species identifiers such as `001` as they are written, and stops if a
+  column name occurs twice or if `factor_cols` or `ordered_cols` names an unknown column.
+- Repeated names in `covariates`, `trait_types` and `predict_route`, and repeated names with
+  different values in `lambda_fixed`, are now errors. Before, one of the entries was used without
+  a message.
+- `log_cols` stops with a clear message for an unknown trait or for a trait with zero or negative
+  values.
+- `em_iterations` and `pmm_K` must be whole numbers; fractions were cut off without a message.
+- `multi_impute(draws_method = "posterior")` stops and names a trait whose measured values are all
+  the same. Before, such a trait could freeze the residual covariance of all traits, and its gaps
+  were filled with other values.
+- `multi_impute()` (posterior draws and the optional joint model) and `multi_impute_trees()` stop
+  when a tree has missing, negative or only zero branch lengths, as `impute()` does.
+- `multi_impute()` with posterior draws or the optional joint model gives a standard error of
+  `NA`, not 0, for a gap that has no draws, such as that of a species that is not in the tree.
+- `mi$posterior$pair_counts` gives the number of species in which each pair of traits was
+  measured. Where it is 0, no species shows the residual covariance of the pair directly; the help
+  now says so.
+- `pool_mi()` reads a covariance matrix without names in the order of the coefficients of its own
+  fit. Before, standard errors could go to the wrong coefficient when fits listed their
+  coefficients in different orders.
+- `multi_impute_analysis()` accepts column names that need quotes, such as `body mass`, and stops
+  when column names are repeated or empty.
+- `pull_worldclim_per_species()` keeps the values of each resolution apart and never uses the
+  occurrence records of another species whose name differs only in punctuation. Extracts from
+  earlier versions are made again.
+- `pull_gbif_centroids()` keeps separate cache files for such names. Both functions stop at once
+  when species names are repeated or missing.
+- Settings in `posterior_control`, `epochs` and `seed` in `multi_impute_trees()`, and
+  `occurrence_limit` and `sleep_ms` in `pull_gbif_centroids()` must be whole numbers; fractions
+  were cut off without a message.
+- `suggest_next_observation()` stops when `types` contains an unknown trait type.
+- The help of `multi_impute()` and `with_imputations()` describes draws from the optional joint
+  model separately from posterior draws, with coverage from a simulation of 4,000 tables.
+- In the optional joint model, a covariate in the mean of the traits (a factor, one with two values, or
+  any covariate when there are many for the number of species) has an effect with a weak prior (SD 2.5,
+  with the trait in SDs; for the difference between two levels or two values, and for a change of one SD
+  in any other numeric covariate). Other numeric covariates enter as further traits and
+  have no such prior, and neither do slopes within species. It keeps an effect finite when a trait says nothing about it or
+  when a covariate separates two classes perfectly.
+- Species names given as numbers in `species_col` match the tree also when they are large and
+  round: 100000 was read as `1e+05` and not filled.
+
+- Clearer guidance for a first table (#318, #320, #257). `?impute` and `?multi_impute` now say which
+  function to use, which species and traits to include, and how to fill a species that has no
+  measurement. The article "Large trees" shows what to leave out when you need a few species of a
+  large tree. The article on plots shows a tree with its gaps marked.
+
+- `impute()` now prints its three steps as they start, so a long run no longer looks stuck. When no
+  species name matches the tree but a column holds the names, the error names that column. The
+  messages about one filled table and about data that `multi_impute()` cannot use are in plain words.
+
+- `plot_missingness()` prints numbers of gaps. Before, a pair of traits that were both missing in 1
+  of 300 rows showed 0.00. Long trait names are no longer cut off, and the numbers are left out when
+  there are too many traits. `plot()` of a fit without the neural network says why it has no bars.
+
+- New and off by default: one joint model for all traits. Switch it on with
+  `options(pigauto.mar_shift = TRUE)`. Every trait then has its own tree signal, and numeric, two-class,
+  ordered, categorical and zero-inflated traits inform each other in one fit. It is meant for tables
+  where the gaps in one trait depend on another trait. `multi_impute()` draws numeric traits
+  from the same model, in much less time than the "posterior" route. Without the option, the baseline is
+  that of 0.13.0; the other entries below list what else changed.
+  `options(pigauto.joint_model = "shared")` brings back the older model at any time. See the section
+  "One joint model for all traits" in `?impute` (#379).
+
+  An ordered trait is filled with its median class, which is on average the fewest classes from the
+  truth. In 69 simulated and bird settings the filled classes were 5% closer to the true ones than in
+  0.13.0 (mean distance 0.54 against 0.57 classes).
+
+  Settings that only the older model has, such as `joint_solver`, `joint_refine_iter`,
+  `lambda_mode` or `predict_method = "per_column"`, select the older model, and a message says so.
+  `multi_impute()` does the same with `posterior_control`, and names the other arguments
+  that its joint draws do not use. If the joint model did not converge, a warning says so,
+  and printed draws are not recommended for pooling.
+
+  The joint model takes longer than the older one. On one core, 20 numeric traits and 1,000 species
+  took up to 1 minute, and 20 traits of all types about 2 minutes. A message gives an estimate
+  before a fit of more than 5 minutes.
+  Before the joint fit, the relations between traits are pulled towards what most pairs of traits
+  show, so that chance relations do no harm. The fit looks for groups of related traits, and
+  a strong relation among many weak ones keeps its strength. In simulations with two separate
+  groups of traits, 100 species, a weak tree signal and gaps that depend on another trait, numeric
+  values were filled 0.06 SD too low on average with 7 mixed traits (0.13.0: 0.17 SD) and
+  0.01 SD too low with 14 numeric traits (0.13.0: 0.05 SD).
+  Groups that are related to each other as well are a known limit: values were 0.085 SD too low
+  there, against 0.064 SD with `predict_method = "exact"`.
+
+- A covariate group in which a trait was never measured no longer gets a fill that depends on how
+  the groups are named. The older model fills it with the average over the measured groups and
+  says so in a warning. The joint model treats all groups alike and gives such a species a wide
+  standard error. Covariates in very small or very large units give the same fills as in ordinary units.
+
+- `multi_impute()` with the joint model: with few species and a weakly known tree signal, the
+  draws of the covariances could stay near the fitted value, which biased the pooled result.
+  They now follow the posterior given the data, within wide numerical limits. `mi$posterior$sampling` reports how well the
+  chains agree, and a warning says when they do not. The warning comes most often with
+  about 100 species or fewer; see the section on the joint model in `?multi_impute` for what it means.
+
+- With `safety_floor = TRUE`, the average that a class trait can be pulled towards now has the
+  class frequencies of the data (each taken as at least 1% and at most 99%). Before, common classes came out too likely.
+
+- With several rows per species and `gnn = FALSE`, the joint model for all traits (see above) now
+  gives numeric traits a standard error for each row, so `coverage_95` and
+  `interval_method = "se"` work there too. In 3,480 simulated tables (60 to 100 species with 1 to 20 rows)
+  and in 12,571 bird records, value plus or minus 1.96 standard errors held about 95% of
+  the hidden values. A trait with too few repeated rows keeps `NA`, and a note
+  names it. The older model still gives `NA`, and its note says how to get standard errors (#315).
+
+- New argument `gnn_fits` in `impute()` and `fit_pigauto()`: with `gnn = TRUE`, `gnn_fits = 3L` trains
+  three networks and averages their predictions. It takes about three times as long. The gain is
+  small: in small simulated tables predictions differed about 5 to 20% less between seeds, and
+  the error hardly changed. The seed also chooses the held-out cells, which the networks
+  share, and that matters more. The default, one network, and its results do not change (#260).
+
+- With `options(pigauto.mar_shift = TRUE)`, standard errors and `interval_method = "se"` intervals of
+  numeric traits are now checked against the data. Some measured cells are hidden the way the gaps
+  are and predicted, and where the errors are larger than the model says, the intervals are widened.
+  (With several rows per species: only for species without a measured row of the trait.)
+  For the bundled birds with gaps that depend on body mass, the 95% intervals held 88% of the hidden
+  values before and about 93% now, and are about 25% wider. In simulated data that follow the model,
+  with 100 or 300 species, they are 3 to 10% wider and hold 94 to 97%. They can still be too narrow:
+  they held 91 to 92.5% in tables of 300 to 1,000 species whose gaps depend steeply on a trait
+  or whose traits have curved relations, and single traits can be lower (91% for the birds' tarsus length).
+  The same goes for tables of about 60 species with such gaps, and for gaps in whole groups of species.
+  Filled values and the joint draws of `multi_impute()` do not change (#379).
+
+- `safety_floor = TRUE` (off by default) now uses the trait average only where it has a smaller error than
+  the model on the validation cells. For binary and categorical traits it compares predicted
+  probabilities, and the difference must be larger than its standard error. Before, it
+  counted right and wrong classes, and a tie in a small set of cells chose the average, so
+  a good fill was sometimes replaced. With the joint model switched on, this lowered the accuracy of the
+  birds' lifestyle by 17 to 27 percentage points in 8 of 120 data sets (300 species, 30% gaps). With the new rule
+  one of 40 such data sets lost more than 10 points (13), and three of 40 with 100 species did.
+  In 2,000 other data sets with tree signal or related traits, the floor lowered the accuracy
+  of binary and categorical traits by 0.2 percentage points on average (before 2.5). The new rule has a small
+  cost where nothing predicts a trait, because the old rule used the average more often there: binary
+  traits were filled 0.4 to 1.1 percentage points less accurately, and the error of numeric traits rose by up
+  to 0.2%. Results with the default `safety_floor = FALSE` do not change.
+  `options(pigauto.safety_floor_rule = "old")` brings the old rule back.
+
+  With several rows per species, a two-class, ordered or categorical trait whose class never differs
+  between the rows of a species is fitted as one value per species. This also holds for the zero / not
+  zero part of a zero-heavy count. All other rows of a species then get its seen class with near
+  certainty, so it is done only when at least 20 species have two or more measured rows.
+
 - `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
   reference tree do not share the same species. Before, it stopped with an unclear error such
   as "subscript out of bounds". With one trait it could also run when a tree had extra tips.
@@ -77,6 +401,67 @@
   tutorial gets another prediction for the same bird (#379).
 
 - The help page of `fit_pigauto()` lost text after some percent signs. It is complete again.
+
+- `cross_validate(interval_method = "se")` stopped with "numbers of columns of arguments do not
+  match" when some folds used the SE interval and others the conformal one. The coverage tables
+  now always have a column `interval_method`, and `coverage_summary` has one row per trait and
+  method.
+
+- A split made by hand could hide the zero/non-zero part of a zero-inflated count and leave its
+  size in the training data, and the count was then scored as if it had been hidden.
+  `fit_pigauto()` now refuses splits that hide only some of the columns of a class, a composition
+  or a zero-inflated count, and `evaluate()` and `evaluate_imputation()` refuse to score such
+  cells.
+
+- `val_rmse` and `test_rmse` of a fit without the network subtracted 0/1 from a log-odds value for
+  binary, categorical and zero-inflated traits, so they changed with the order of the factor
+  levels. These traits are now compared as probabilities. Values for tables of numeric traits are
+  unchanged. `?fit_pigauto` says what the two numbers mean.
+
+- Very large seeds, up to `.Machine$integer.max`, stopped some fits with "supplied seed is not a
+  valid integer".
+
+- Counts with decimals were rounded to whole numbers for scoring when they were large (about half
+  a million or more). Only rounding error is removed now.
+
+- Covariates are matched to species by name when their row names are species called "1", "2", ...
+  and were given as text. Before, such names were taken for row numbers and the rows were paired
+  by position, so a trait table in another order gave species the wrong covariates without a
+  warning. Such names can also be row numbers, which `model.matrix()` and `as.matrix()` keep. If the
+  two readings give different pairs, a warning says so, and with `species_col` it is an error: add
+  the species column to `covariates`. Tables with only automatic row numbers are still paired by
+  position, and a warning now says when the row numbers show another order.
+
+- With several rows per species, covariate rows are paired by row name if both tables have the
+  same row names, given as text. A warning says when a species has more covariate rows than trait
+  rows.
+
+- `impute()` and `check_pigauto()` say so when `traits` has no row names of its own and its row
+  numbers were taken as species names.
+
+- Covariates and measurements are standardised whatever their units. Before, a covariate with an
+  SD below 1e-12 was treated as constant. A covariate with the same value in every row is not
+  used, and a warning names it.
+
+- Species identifiers that are large numbers, such as 100000, now also match in the covariate
+  table and in integer row names.
+
+- `read_traits()` keeps the column names of a CSV file as they are (`"body mass"`, not
+  `body.mass`) and stops if a name is used twice. If your script used the changed names, use the
+  names in the file.
+
+- With `options(pigauto.mar_shift = TRUE)` and several rows per species, the held-out cells no
+  longer depend on the order of the tree tips or of the species. The order of the rows within a
+  species still matters. Scores and intervals of such fits change; filled values do not.
+
+- The README, articles and help now describe both models: the optional joint model predicts single
+  rows of a species from covariates without the network (numeric traits only), and its multiple
+  imputations may be pooled for the same tables as posterior draws, with less testing behind them.
+
+- `evaluate_imputation()` stops when the row names show that the truth is in another order than
+  the predictions; before, it compared them by position without a word. `plot_uncertainty()`
+  matches the truth by row name also when the species are called "1", "2", ... `fit_baseline()`
+  refuses splits that hide only part of a class, a composition or a zero-inflated count.
 
 # pigauto 0.13.0
 

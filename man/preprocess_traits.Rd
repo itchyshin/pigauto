@@ -54,7 +54,9 @@ match any column in \code{traits}.  Default \code{NULL}.}
 
 \item{log_cols}{character vector of continuous trait names to
 log-transform.  Default \code{NULL} means auto-detect (log if all
-observed values are positive).  Set to \code{character(0)} to disable.}
+observed values are positive).  Set to \code{character(0)} to disable.
+A name that is not a trait, or a trait with a zero or negative value, is
+an error.}
 
 \item{log_transform}{logical.  Legacy parameter: if \code{TRUE} and
 \code{log_cols} is \code{NULL}, log-transform all continuous traits
@@ -83,12 +85,15 @@ are matched to the tree.  Single-obs: rownames should match
 include the same \code{species_col} and keep observations in the same
 order within each species in both frames. Repeated species labels alone
 do not identify individual observations: matching takes the next unused
-covariate row for each species. Align by an explicit observation ID before
-calling if within-species rows were shuffled independently.
+covariate row for each species. If within-species rows were shuffled
+independently, give both frames the same row names as text (an observation
+ID); the rows are then paired by those.
 One row per species: a \code{species_col} column in \code{covariates}
 also works.
 Unnamed covariates are assumed to share the input-row order of
-\code{traits} and receive the same drop / reorder.  They need exactly one
+\code{traits} and receive the same drop / reorder. Row numbers made by R
+count as no names. Names given as text count, also \code{"1"}, \code{"2"}, ...
+A warning says when position and row numbers disagree.  They need exactly one
 row for each row of \code{traits}, counted before species outside the
 tree are dropped.  With \code{species_col} and one row per species, text
 row names must be species names or the row names of \code{traits}.  Matching
@@ -96,7 +101,9 @@ row names must be species names or the row names of \code{traits}.  Matching
 Every species in the tree needs a covariate row; if the tree has more
 species, cut it first with \code{ape::keep.tip()}.
 \describe{
-\item{Numeric / integer columns}{z-scored automatically.}
+\item{Numeric / integer columns}{z-scored automatically, whatever their
+units. A column with the same value in every row is not used, and a
+warning names it.}
 \item{Factor / ordered columns}{one-hot encoded (K binary columns per
 factor with K levels).  Column names become \code{"var.level"}.}
 \item{Character / logical columns}{coerced to factor, then one-hot.}
@@ -211,7 +218,8 @@ distinguished from their R class alone:
 \item{\code{"proportion"}}{A \code{numeric} column bounded 0–1 looks
 identical to continuous.  Declare it explicitly:
 \code{trait_types = c(SurvivalRate = "proportion")}.
-Encoded via \code{qlogis(clamp(x, 0.001, 0.999))}.}
+Encoded via \code{qlogis(clamp(x, 0.001, 0.999))}, so smaller and larger values are
+all alike to the model; a warning says so. For rare events, use \code{"continuous"}.}
 \item{\code{"zi_count"}}{An \code{integer} column with excess zeros
 looks identical to count.  Declare it explicitly:
 \code{trait_types = c(Parasites = "zi_count")}.

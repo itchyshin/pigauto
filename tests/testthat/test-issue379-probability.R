@@ -54,6 +54,7 @@ test_that("the earlier decoding is still available", {
 })
 
 test_that("a rare trait keeps its frequency beside an unrelated column", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   r <- p379_rare()
   prob <- function() p379_fit(r$d, r$tree)$prediction$probabilities$y[r$hidden]
   withr::local_options(pigauto.binary_decode = "probit")
@@ -79,6 +80,7 @@ test_that("a clade of zeros is filled with zeros", {
 })
 
 test_that("class probabilities of a categorical trait leave the cap", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   set.seed(2)
   tree <- ape::rcoal(150)
   y <- letters[stats::cutree(stats::as.hclust(tree), 4)]

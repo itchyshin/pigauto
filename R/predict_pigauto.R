@@ -58,7 +58,10 @@
 #'     larger)}
 #'   \item{binary}{\code{sigmoid(latent)} to probability, round to 0/1}
 #'   \item{count}{reverse z-score of log1p, \code{expm1()}, round, clip >= 0}
-#'   \item{ordinal}{reverse z-score, round to nearest valid integer level}
+#'   \item{ordinal}{reverse z-score, round to nearest valid integer level. With
+#'     \code{options(pigauto.mar_shift = TRUE)} the latent value is the expected
+#'     class number, and the filled class is the median one, which can differ
+#'     from the rounded value}
 #'   \item{categorical}{\code{softmax()} over K latent columns, argmax}
 #' }
 #'
@@ -72,7 +75,8 @@
 #' necessarily larger than the near-stratum score. See
 #' \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
 #' A fit made with \code{interval_method = "se"} instead gives eligible
-#' continuous traits the value plus or minus 1.96 baseline standard errors.
+#' continuous traits the value plus or minus 1.96 baseline standard errors, for
+#' a logged trait computed on the log scale and then back-transformed.
 #'
 #' \strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
 #' and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an
@@ -86,15 +90,16 @@
 #' count \emph{given it is non-zero}) plus/minus the conformal half-width
 #' that was calibrated on that same magnitude column
 #' (\code{\link{fit_pigauto}}'s \code{compute_conformal_scores()} scores
-#' zi_count on \code{latent_cols[2]}, never on the decoded \code{E[X]}).
+#' zi_count on \code{latent_cols[2]}, never on the decoded product).
 #' They are \strong{not} an interval for the mean count. The value in
 #' \code{imputed} is 0 where zero is the more likely outcome
 #' (\code{P(nonzero)} below 0.5). Elsewhere, in a single run, it is
 #' \code{P(nonzero)} times the back-transformed centre of the count given that
-#' it is not zero, rounded. \code{expected_counts} has this product for every
-#' row, without rounding: use it, not \code{imputed}, for totals and means.
-#' That centre is not necessarily the mean of the non-zero counts, so the
-#' product is not necessarily the mean count. Multiplying the interval limits by \code{P(nonzero)} does
+#' it is not zero (never below 1), rounded, and at least 1. \code{expected_counts} has this product for every
+#' row, without rounding: it is closer to a mean than \code{imputed} is, which is 0 in many rows.
+#' That centre is a kind of median and not the mean of the non-zero counts. The product
+#' is then too small as a mean count, by much when the counts are very skewed, so
+#' sums of it are too small as well. Multiplying the interval limits by \code{P(nonzero)} does
 #' not give a calibrated interval either. The probability is in
 #' \code{pred$probabilities[[nm]]}; report it beside the conditional interval.
 #'
@@ -137,6 +142,9 @@
 #'   cell's prediction, samples one, and returns its observed
 #'   value.  Imputed values are guaranteed to lie in the observed
 #'   data range -- no extrapolation is possible by construction.
+#'   With several draws, the pooled value is the draw nearest to the
+#'   median (or mean) of the draws, and the smaller of two equally near
+#'   draws, so it is an observed value too.
 #'
 #'   \strong{When to use:} PMM is a niche feature in pigauto.  The
 #'   package already provides conformal prediction intervals
@@ -171,13 +179,16 @@
 #'       (observed and missing cells), on the original scale with proper R
 #'       types (numeric, integer, factor, ordered).
 #'       Rows here, and in \code{se}, \code{probabilities} and the conformal
-#'       limits, follow the order of the tree, not of your input table. Match
+#'       limits, follow the order of the tree, not of your input table. (With several
+#'       rows per species, tree species without a row come last.) Match
 #'       them by row name (or by name, for a probability vector) if the species
 #'       are the row names of your table. With \code{species_col}, use
 #'       \code{input_row_order} from the
 #'       \code{pigauto_data} object, which gives the input row of each
 #'       prediction. Observed values are not
-#'       retained in this component. Use \code{impute()} and its
+#'       retained in this component. Counts are integers; a count column with a
+#'       prediction above \code{.Machine$integer.max} is stored as double.
+#'       Use \code{impute()} and its
 #'       \code{$completed} component for a data.frame that preserves observed
 #'       values and fills missing cells when predictions are available.}
 #'     \item{imputed_latent}{Numeric matrix (n x p_latent) of predictions in
@@ -193,8 +204,9 @@
 #'       current trait-map fits; otherwise \code{NULL}. Binary and categorical
 #'       entries are \code{NA}; for \code{zi_count}, only the magnitude
 #'       column has a summary.}
-#'     \item{se_note}{Explanation of unavailable observation-level uncertainty
-#'       for repeated-observation fits; otherwise \code{NULL}.}
+#'     \item{se_note}{Explanation of standard errors that are unavailable: for
+#'       single rows of repeated-observation fits, and for traits whose measured
+#'       values do not vary. Otherwise \code{NULL}.}
 #'     \item{probabilities}{Named list. Binary traits: numeric probability
 #'       vector; categorical traits: n x K class-probability matrix;
 #'       zi_count traits: probability of nonzero. A single-run
@@ -206,11 +218,9 @@
 #'     \item{conformal_lower, conformal_upper}{Matrices of lower and upper
 #'       conformal limits when the fitted model has conformal scores. Values
 #'       are on the original trait scale except for ordinal traits, whose
-#'       bounds are rounded zero-based indices. The lower limit is floored at
-#'       0 and the upper limit capped at K - 1; these one-sided limits do not
-#'       guarantee both endpoints are in range or that the interval is
-#'       non-empty. Check bounds before mapping an index to a label using the
-#'       corresponding ordered factor levels (index + 1 in R). Entries can be
+#'       bounds are rounded zero-based indices between 0 and K - 1. Index + 1
+#'       gives the position in the ordered factor levels. Limits of counts are
+#'       never below 0. Entries can be
 #'       \code{NA} for
 #'       unsupported traits or unavailable scores; both are \code{NULL} when
 #'       scores are absent.}
@@ -296,15 +306,21 @@
 #' Binary/categorical probability-based uncertainty scores are retained.
 #' \code{se_note} explains this limitation. Conformal bounds remain available
 #' as prediction diagnostics subject to their calibration assumptions.
+#' The exception is the optional joint model for all traits with
+#' \code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
+#' within species, so continuous, count, proportion and zero-inflated count traits
+#' have SEs for single rows, unless too few species have several rows or the
+#' trait is the same in all rows of a species. Ordinal
+#' traits and compositions stay \code{NA}, and \code{se_note} names them.
 #'
 #' \ifelse{html}{\out{
 #' <table>
 #' <thead><tr><th scope="col">Type</th><th scope="col">Single run</th><th scope="col">More than one draw</th></tr></thead>
 #' <tbody>
-#' <tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>The latent SD of the draws, back-transformed as for a single run at the mean latent prediction.</td></tr>
+#' <tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>As for a single run, at the mean latent prediction. The SD of the baseline is taken from the model, not from the draws; only extra spread from the network is.</td></tr>
 #' <tr><td>binary</td><td><code>min(p, 1-p)</code></td><td>The same score using the probability averaged across draws.</td></tr>
 #' <tr><td>categorical</td><td><code>1 - max(p_k)</code></td><td>The same score using the class-probability vector averaged across draws.</td></tr>
-#' <tr><td>zi_count</td><td>A delta-method product summary for <code>P(nonzero) * E[count | nonzero]</code>, combining gate and magnitude terms.</td><td>Between-draw SD of decoded expected counts, without an additional baseline-variance term.</td></tr>
+#' <tr><td>zi_count</td><td>A delta-method summary for <code>expected_counts</code>, the product of <code>P(nonzero)</code> and the back-transformed centre of the non-zero counts (not their mean), combining the spread of a yes/no outcome with the uncertainty of the size. A rough score of how uncertain the cell is: neither the SE of that product nor the SD of a new count.</td><td>Between-draw SD of that product, without an additional baseline-variance term.</td></tr>
 #' <tr><td>multi_proportion</td><td><code>NA</code></td><td><code>NA</code></td></tr>
 #' </tbody>
 #' </table>
@@ -312,25 +328,29 @@
 #' \describe{
 #'   \item{continuous/count/ordinal/proportion}{Single run: selected-baseline
 #'     latent uncertainty scaled/back-transformed to the original scale.
-#'     Multiple draws: the latent SD of the draws, back-transformed as for a
-#'     single run at the mean latent prediction.}
+#'     Multiple draws: as for a single run, at the mean latent prediction.
+#'     The SD of the baseline is taken from the model, not from the draws;
+#'     only extra spread from the network is.}
 #'   \item{binary}{\code{min(p, 1-p)}, using the mean probability across
 #'     draws when \code{n_imputations > 1}.}
 #'   \item{categorical}{\code{1 - max(p_k)}, using the mean class-probability
 #'     vector across draws when \code{n_imputations > 1}.}
-#'   \item{zi_count}{Single run: a delta-method product summary combining
-#'     gate and magnitude terms. Multiple draws: between-draw SD of decoded
-#'     expected counts, with no additional baseline-variance term.}
+#'   \item{zi_count}{Single run: a delta-method summary that combines the spread
+#'     of a yes/no outcome with the uncertainty of the size. A rough score of how
+#'     uncertain the cell is: neither the SE of \code{expected_counts} nor the SD
+#'     of a new count. Multiple draws: between-draw SD of
+#'     \code{expected_counts}, with no additional baseline-variance term.}
 #'   \item{multi_proportion}{\code{NA} for either setting.}
 #' }
 #' }
 #'
-#' With more than one draw, each source of uncertainty is counted once. The
-#' draws already carry the baseline noise, weighted by the baseline's blend
-#' weight, so \code{se_latent} is that share plus any extra spread from the
-#' network. Without a GNN it is the blend weight times the baseline SD for any
-#' number of draws, and zero if the baseline has no weight, which does not
-#' indicate certainty. As for a single run, clamping and PMM do not change
+#' With more than one draw, each source of uncertainty is counted once:
+#' \code{se_latent} combines the baseline SD, as for a single run, with any extra
+#' spread that the network gives the draws. The blend weight of the baseline
+#' does not lower it, because a value pulled towards an average is not better
+#' known. Without a GNN it is therefore the same for any number of draws,
+#' and the SD of the draws themselves can differ much from it.
+#' As for a single run, clamping and PMM do not change
 #' these SEs.
 #'
 #' For a BM Gaussian baseline, the single-run continuous-family source is a
@@ -379,7 +399,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
                                 pmm_K = 5L, evaluation = FALSE,
                                 ...) {
   dots <- list(...)
-  unused <- setdiff(names(dots), ".mask_observed_idx")
+  unused <- setdiff(names(dots), c(".mask_observed_idx", ".runs_only"))
   if (length(unused) || (length(dots) &&
       (is.null(names(dots)) || any(!nzchar(names(dots)))))) {
     stop("Unused argument(s) in predict(): ",
@@ -581,6 +601,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     n_species <- object$n_species
     MU <- MU_species[obs_to_sp, , drop = FALSE]
     rownames(MU) <- NULL
+    if (!is.null(effective_baseline$row_shift) &&
+        identical(dim(effective_baseline$row_shift), dim(MU))) {
+      MU <- MU + effective_baseline$row_shift
+    }
   } else {
     n_obs     <- nrow(MU_species)
     n_species <- n_obs
@@ -590,6 +614,24 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   n <- n_obs   # rows in output
   p <- ncol(MU)
+
+  # Baseline SD of every row. With several rows per species this is the SD of
+  # the species value, except for the columns where the joint model for all
+  # traits gives the SD of a single row (`row_se`; not with a network on top).
+  row_sd <- function(se, row_part) {
+    if (!multi_obs) return(se)
+    se <- se[obs_to_sp, , drop = FALSE]
+    r <- if (gnn_off) effective_baseline[[row_part]]
+    if (is.null(r)) return(se)
+    has <- colSums(!is.na(r)) > 0
+    se[, has] <- r[, has]
+    se
+  }
+  row_bse <- row_sd(effective_baseline$se, "row_se")
+  if (multi_obs) {
+    row_se <- if (gnn_off) effective_baseline$row_se
+    has_row_se <- if (is.null(row_se)) rep(FALSE, ncol(row_bse)) else colSums(!is.na(row_se)) > 0
+  }
   if (is.null(p) || is.na(p) || p != expected_p) {
     stop("`", baseline_label, "$mu` has ", p,
          " latent column(s), but the model expects ", expected_p, ".",
@@ -643,7 +685,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     # Squared cophenetic distances for B2 rate-aware attention.
     # NULL for old pigauto_fit objects saved before B2.1 — backward compat.
     t_D_sq <- if (!is.null(D_sq)) {
-      torch::torch_tensor(D_sq, dtype = torch::torch_float(), device = device)
+      # (fits saved before 0.14.0 have no unit and used the distances as they are)
+      torch::torch_tensor(D_sq / (object$graph$attention_unit %||% 1)^2,
+                          dtype = torch::torch_float(), device = device)
     } else {
       NULL
     }
@@ -759,6 +803,22 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
          call. = FALSE)
   }
 
+  # The cells that this baseline was fitted to, and the numeric columns that do
+  # not vary in them: the data say nothing about their spread.
+  used <- object$X_scaled
+  if (!is.null(used) && !(gnn_off && is.null(mask_observed_idx) && is.null(baseline_override))) {
+    used[c(object$splits$val_idx, object$splits$test_idx)] <- NA
+  }
+  if (!identical(dim(used), dim(row_bse))) used <- NULL
+  no_spread <- vapply(trait_map %||% list(), function(tm) {
+    if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) return(NA_integer_)
+    j <- tm$latent_cols[length(tm$latent_cols)]
+    seen <- if (!is.null(used)) used[!is.na(used[, j]), j]
+    if (isFALSE(tm$spread_known) ||
+        (!is.null(used) && .is_flat(seen))) as.integer(j) else NA_integer_
+  }, 1L)
+  no_spread <- no_spread[!is.na(no_spread)]
+
   # Baseline SD (latent / z-score scale) for stochastic prediction diagnostics.
   # Independent Gaussian perturbations are added per latent cell, not drawn
   # jointly from the phylogenetic BM posterior. Cells with zero selected
@@ -766,8 +826,16 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # perturbed baseline matrix is held fixed across refinement steps; GNN
   # dropout adds further variation when enabled.
   if (n_imp > 1L) {
-    bse_mat <- effective_baseline$se            # n_species x p_latent
-    if (multi_obs) bse_mat <- bse_mat[obs_to_sp, , drop = FALSE]
+    # (version B: the SE of the model, not the widened one of the intervals)
+    bse_mat <- row_sd(effective_baseline$se_model %||% effective_baseline$se,
+                      "row_se_model")             # n x p_latent
+    # A cell without an SE is drawn with the SD of a row that needs no slope;
+    # its SE is NA below.
+    if (multi_obs && anyNA(bse_mat)) {
+      plain <- effective_baseline$se[obs_to_sp, , drop = FALSE]
+      bse_mat[is.na(bse_mat)] <- plain[is.na(bse_mat)]
+    }
+    bse_mat[, no_spread] <- 0           # (the draws repeat the fill; the SE is NA below)
     if (!gnn_off) {
       t_BM_SE <- torch::torch_tensor(
         bse_mat, dtype = torch::torch_float(), device = device
@@ -775,7 +843,13 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     }
   }
 
-  if (gnn_off) {
+  if (length(object$networks)) {
+    runs <- .gnn_average_runs(object, n_imp, baseline_override = baseline_override,
+                              .mask_observed_idx = mask_observed_idx)
+    latent_runs <- runs$latent
+    noise_runs  <- runs$noise
+    rs_val      <- runs$rs
+  } else if (gnn_off) {
     # ---- Plain-R blend (no GNN): pred = r_bm * MU_m + r_mean * mean_baseline
     # (r_gnn = 0, since there is no GNN delta under gnn = FALSE). There is no
     # refine loop either -- with no GNN correction to refine, one pass per
@@ -916,10 +990,16 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     rs_val <- as.numeric(out$rs$cpu()$squeeze())
   }
 
+  if (isTRUE(dots[[".runs_only"]])) {
+    return(list(latent = latent_runs, noise = noise_runs, rs = rs_val))
+  }
+
   # Latent SD of each prediction: the baseline SD for one run, and from the
   # draws themselves for several (they already carry the baseline noise).
-  latent_sd <- effective_baseline$se
-  if (multi_obs) latent_sd <- latent_sd[obs_to_sp, , drop = FALSE]
+  latent_sd <- row_bse
+  if (length(object$networks) && n_imp == 1L) {
+    latent_sd <- sqrt(latent_sd^2 + runs$var)     # and that of the average of the networks
+  }
   if (n_imp > 1L) {
     latent_sd <- .draw_latent_se(latent_runs, noise_runs, latent_sd,
                                  if (use_calibrated) r_bm_vec else 1 - rs_val)
@@ -938,8 +1018,21 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
                           trait_map = trait_map,
                           slopes = object$probability_calibration)
   }
+  # Issue 379, version B: an ordered class has its expected value as latent
+  # prediction; the class itself is decoded from the class of the baseline.
+  class_shift <- effective_baseline$class_shift
+  if (!is.null(class_shift)) {
+    if (multi_obs) class_shift <- class_shift[obs_to_sp, , drop = FALSE]
+    class_shift <- sweep(class_shift, 2L,
+                         if (use_calibrated) r_bm_vec else 1 - rs_val, `*`)
+  }
+  # Hidden cells must not set the cap of their own predictions.
+  decode_map <- if (clamp_outliers && length(mask_observed_idx) && !is.null(object$X_scaled)) {
+    .visible_max(trait_map, object$X_scaled, mask_observed_idx)
+  } else trait_map
   decode_results <- lapply(latent_runs, function(lat) {
-    decode_from_latent(lat, trait_map, row_labels,
+    if (!is.null(class_shift)) lat <- lat + class_shift
+    decode_from_latent(lat, decode_map, row_labels,
                         clamp_outliers = clamp_outliers,
                         clamp_factor   = clamp_factor)
   })
@@ -979,14 +1072,15 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   }
 
   if (n_imp == 1L) {
-    imputed     <- .fill_likely_zeros(decode_results[[1]], trait_map)
+    imputed     <- .fill_likely_zeros(decode_results[[1]], trait_map, identical(match_observed, "pmm"))
     probs       <- decode_results[[1]]$probabilities
     expected    <- decode_results[[1]]$expected_counts
     latent_pred <- latent_runs[[1]]
   } else {
     pool <- pool_imputations(decode_results, latent_runs, trait_map,
-                              pool_method = pool_method)
-    imputed     <- .fill_likely_zeros(pool, trait_map)
+                              pool_method = pool_method,
+                              matched = identical(match_observed, "pmm"))
+    imputed     <- .fill_likely_zeros(pool, trait_map, identical(match_observed, "pmm"))
     probs       <- pool$probabilities
     expected    <- pool$expected_counts
     latent_pred <- pool$latent_mean
@@ -1021,20 +1115,69 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       # Species-summary SE omits within-species variation and uncertainty in
       # estimated species means. It is not an observation-level predictive SD,
       # even for species with no observed values. More diagnostic draws do not
-      # supply the missing variance components (#315).
-      for (tm in trait_map) {
-        if (!tm$type %in% c("binary", "categorical")) {
-          se_mat[, tm$name] <- NA_real_
-        }
+      # supply the missing variance components (#315). Only the joint model for
+      # all traits has them, for the traits in `has_row_se`.
+      no_se <- Filter(function(tm) !tm$type %in% c("binary", "categorical") &&
+                        !all(has_row_se[if (tm$type == "zi_count") tm$latent_cols[2L] else
+                          tm$latent_cols]), trait_map)
+      for (tm in no_se) {
+        se_mat[, tm$name] <- NA_real_
+        se_latent_mat[, tm$latent_cols] <- NA_real_
       }
-      se_latent_mat[,] <- NA_real_
-      se_note <- paste0(
-        "Observation-level SEs are unavailable for repeated species rows; numeric SEs ",
-        "and baseline coverage_95 are NA. Binary/categorical uncertainty ",
-        "scores remain available. Conformal bounds are prediction diagnostics, ",
-        "not downstream coefficient confidence intervals."
-      )
+      # (the joint model ran: advice to switch it on would be wrong)
+      row_model <- gnn_off && !is.null((object$baseline_full %||% object$baseline)$joint_latent)
+      if (length(no_se)) {
+        se_note <- paste0(
+          "Observation-level SEs are unavailable for repeated species rows",
+          if (any(has_row_se)) paste0(" (", paste(vapply(no_se, `[[`, "", "name"),
+                                                  collapse = ", "), ")"),
+          "; numeric SEs ",
+          "and baseline coverage_95 are NA. Binary/categorical uncertainty ",
+          "scores remain available. Conformal bounds are prediction diagnostics, ",
+          "not downstream coefficient confidence intervals.",
+          if (any(has_row_se) || row_model) paste0(
+            " A numeric trait has no SE when it is the same in all rows of a ",
+            "species, or when too few species have several measured rows of it for the number of traits and ",
+            "covariates; see ?impute."),
+          if (!any(has_row_se) && !row_model) paste0(
+            " The joint model for all traits gives numeric traits an SE for each ",
+            "row: use gnn = FALSE after options(pigauto.mar_shift = TRUE); see ?impute.")
+        )
+      }
     }
+  }
+
+  # Cells whose SE cannot be known.
+  if (has_trait_map) {
+    one <- character(); part <- character()
+    for (tm in trait_map) {
+      if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) next
+      j <- tm$latent_cols[length(tm$latent_cols)]
+      # One value, or equal values: the data say nothing about the spread, and
+      # what the model gives is the unit it was fitted in.
+      if (j %in% no_spread) {
+        gone <- (!is.na(row_bse[, j]) & row_bse[, j] > 0) | (if (is.null(used)) FALSE else is.na(used[, j]))
+        if (any(gone)) one <- c(one, tm$name)
+      } else {
+        gone <- is.na(row_bse[, j])
+        if (any(gone) && !all(gone)) part <- c(part, tm$name)
+      }
+      if (!is.null(se_mat)) {
+        se_mat[gone, tm$name] <- NA_real_
+        se_latent_mat[gone, j] <- NA_real_
+      }
+      row_bse[gone, j] <- NA_real_
+    }
+    if (!return_se && (!is.null(baseline_override) || !length(.se_interval_traits(object, trait_map)))) {
+      one <- part <- character()
+    }
+    se_note <- c(se_note, if (length(one)) paste0(
+      "No SE for ", paste(one, collapse = ", "), ": the measured values do not ",
+      "vary (or there is only one), so their spread is unknown."),
+      if (length(part)) paste0(
+        "Some rows of ", paste(part, collapse = ", "), " have no SE: they need the ",
+        "effect of a covariate that does not vary among the measured rows of a species."))
+    if (length(se_note)) se_note <- paste(se_note, collapse = " ")
   }
 
   # ---- Conformal prediction intervals -----------------------------------
@@ -1079,6 +1222,21 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       NULL
     }
 
+    if (is.null(baseline_override) && is.null(mask_observed_idx) && multi_obs &&
+        identical(object$interval_method, "se")) {
+      has_se <- function(b, tm) is.matrix(b$row_se) && !all(is.na(b$row_se[, tm$latent_cols[1L]]))
+      lost <- vapply(Filter(function(tm) tm$type == "continuous" && has_se(object$baseline_full, tm) &&
+                              !has_se(object$baseline, tm), trait_map), `[[`, "", "name")
+      if (length(lost)) {
+        none <- lost[is.na(unname(conformal_scores_out %||% NA)[match(lost, names(conformal_scores_out))])]
+        warning("No interval of value plus or minus 1.96 SE for ", paste(lost, collapse = ", "),
+                ": without the values set aside for checks, too few repeated rows are left to estimate how rows ",
+                "vary within a species. ",
+                if (length(setdiff(lost, none))) paste0("Conformal intervals instead: ", paste(setdiff(lost, none), collapse = ", "), ". "),
+                if (length(none)) paste0("No interval at all: ", paste(none, collapse = ", "), "."), call. = FALSE)
+      }
+    }
+
     for (tm in trait_map) {
       nm <- tm$name
       lc <- tm$latent_cols
@@ -1102,7 +1260,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       # interval_method = "se" uses the baseline SE of each cell instead. It
       # reads the baseline SE itself: se_latent also holds between-draw spread.
       q_vec <- if (use_se) {
-        1.96 * effective_baseline$se[, score_col]
+        1.96 * row_bse[, score_col]
       } else if (!is.null(cell_scores) && !is.na(cell_scores$scores[1L, nm])) {
         cell_scores$scores[, nm]
       } else {
@@ -1123,19 +1281,25 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         }
 
       } else if (tm$type == "count") {
+        # (a bound that is a whole number up to rounding is one: 4 is in [1, 4])
         pred_latent <- latent_pred[, lc[1]]
-        pred_low  <- (pred_latent - q_vec) * tm$sd + tm$mean
-        pred_high <- (pred_latent + q_vec) * tm$sd + tm$mean
-        conformal_lower[, nm] <- pmax(expm1(pred_low), 0)
-        conformal_upper[, nm] <- expm1(pred_high)
+        conformal_lower[, nm] <- pmax(count_from_latent(pred_latent - q_vec, tm), 0)
+        conformal_upper[, nm] <- pmax(count_from_latent(pred_latent + q_vec, tm), 0)
 
       } else if (tm$type == "ordinal") {
         pred_latent <- latent_pred[, lc[1]]
         pred_low  <- (pred_latent - q_vec) * tm$sd + tm$mean
         pred_high <- (pred_latent + q_vec) * tm$sd + tm$mean
         K <- length(tm$levels)
-        conformal_lower[, nm] <- pmax(round(pred_low), 0)
-        conformal_upper[, nm] <- pmin(round(pred_high), K - 1L)
+        conformal_lower[, nm] <- pmin(pmax(round(pred_low), 0), K - 1L)
+        conformal_upper[, nm] <- pmin(pmax(round(pred_high), 0), K - 1L)
+        if (!is.null(class_shift)) {
+          # The median class can differ from the class nearest the
+          # expected value; the interval holds it in any case.
+          filled <- as.integer(imputed[[nm]]) - 1L
+          conformal_lower[, nm] <- pmin(conformal_lower[, nm], filled)
+          conformal_upper[, nm] <- pmax(conformal_upper[, nm], filled)
+        }
 
       } else if (tm$type == "proportion") {
         pred_latent <- latent_pred[, lc[1]]
@@ -1163,17 +1327,16 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         # see the "Conformal intervals" details above and pred$probabilities
         # for the gate probability P(nonzero).
         pred_latent <- latent_pred[, score_col]
-        pred_low  <- (pred_latent - q_vec) * tm$sd + tm$mean
-        pred_high <- (pred_latent + q_vec) * tm$sd + tm$mean
-        conformal_lower[, nm] <- pmax(expm1(pred_low), 0)
-        conformal_upper[, nm] <- expm1(pred_high)
+        conformal_lower[, nm] <- .zi_size(pred_latent - q_vec, tm)
+        conformal_upper[, nm] <- .zi_size(pred_latent + q_vec, tm)
       }
     }
   }
 
   # ---- Stochastic completed datasets for prediction diagnostics ------------
   imputed_datasets <- if (n_imp > 1L) {
-    lapply(decode_results, .fill_likely_zeros, trait_map = trait_map)
+    lapply(decode_results, .fill_likely_zeros, trait_map = trait_map,
+           matched = identical(match_observed, "pmm"))
   }
 
   ordinal_traits <- Filter(function(tm) identical(tm$type, "ordinal"), trait_map)
@@ -1182,13 +1345,15 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     as.character((effective_baseline$path %||% character())[ordinal_names]), ordinal_names
   )
 
-  structure(
+  out <- structure(
     list(
       imputed          = imputed,
       imputed_latent   = latent_pred,
       se               = se_mat,
       se_latent        = se_latent_mat,
       se_note          = se_note,
+      few_training     = .few_training(object$X_scaled, trait_map,
+                                       c(object$splits$val_idx, object$splits$test_idx)),
       ordinal_baseline_routes = ordinal_routes,
       probabilities    = probs,
       expected_counts  = expected,
@@ -1213,6 +1378,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     ),
     class = "pigauto_pred"
   )
+  # Version B: the latent value of an ordered class is its expected class.
+  if (!is.null(class_shift)) out$expected_class <- TRUE
+  out
 }
 
 
@@ -1224,11 +1392,15 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
 .se_interval_traits <- function(object, trait_map) {
   if (!identical(object$interval_method, "se")) return(character())
+  # With several rows per species: only where every fit has the SD of a row.
+  row_ok <- function(b, j) is.null(b) || (is.matrix(b$row_se) && !all(is.na(b$row_se[, j])))
   keep <- vapply(trait_map, function(tm) {
     j <- tm$latent_cols[1L]
     identical(tm$type, "continuous") &&
       isTRUE(all.equal(unname(object$r_cal_bm[j]), 1)) &&
-      isTRUE(all.equal(unname(object$r_cal_mean[j]), 0))
+      isTRUE(all.equal(unname(object$r_cal_mean[j]), 0)) &&
+      (!isTRUE(object$multi_obs) ||
+         (row_ok(object$baseline, j) && row_ok(object$baseline_full, j)))
   }, logical(1L))
   vapply(trait_map[keep], "[[", character(1L), "name")
 }
@@ -1275,7 +1447,48 @@ decode_continuous_legacy <- function(latent_runs, object, rs_val,
 }
 
 
+# ---- Internal: storage type of counts -------------------------------------------
+#
+# Counts are stored as integers. If one of them is above R's integer range,
+# they stay whole numbers of type double.
+
+.count_storage <- function(x) {
+  if (any(is.infinite(x))) {
+    warning("A predicted count is too large for R to store. It is returned as NA.",
+            call. = FALSE)
+    x[is.infinite(x)] <- NA
+  }
+  fits <- is.na(x) | (abs(x) <= .Machine$integer.max & x == trunc(x))
+  if (all(fits)) as.integer(x) else as.numeric(x)
+}
+
+
 # ---- Internal: decode latent matrix to original-scale data.frame ---------------
+
+# Fills of a log-transformed trait. One too small for a double comes out as 0, which
+# could be read as an absence.
+.exp_fill <- function(v, name) {
+  out <- exp(v)
+  if (any(out == 0 & is.finite(v), na.rm = TRUE)) {
+    warning("A prediction of '", name, "' is above 0 but too small for the computer's numbers ",
+            "(below 5e-324), so it is given as 0. Use a smaller unit for this trait.", call. = FALSE)
+  }
+  out
+}
+
+# The trait map with the largest measured value of each capped trait taken from
+# the cells that are not hidden.
+.visible_max <- function(trait_map, X, hidden) {
+  X[hidden] <- NA
+  lapply(trait_map, function(tm) {
+    if (is.null(tm$obs_max) || !is.finite(tm$obs_max)) return(tm)
+    z <- X[, tm$latent_cols[length(tm$latent_cols)]] * tm$sd + tm$mean
+    top <- if (all(is.na(z))) NA_real_ else max(z, na.rm = TRUE)
+    # (never above the maximum of all cells, which rounding could do)
+    tm$obs_max <- min(tm$obs_max, if (tm$type == "continuous") exp(top) else round(expm1(top)))
+    tm
+  })
+}
 
 decode_from_latent <- function(latent_mat, trait_map, species_names,
                                 clamp_outliers = FALSE, clamp_factor = 5) {
@@ -1306,7 +1519,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
     if (tm$type == "continuous") {
       vals <- latent_mat[, lc] * tm$sd + tm$mean
       if (tm$log_transform) {
-        vals <- exp(vals)
+        vals <- .exp_fill(vals, nm)
         vals <- .clamp_high(vals, tm)
       }
       imputed[[nm]] <- vals
@@ -1315,8 +1528,8 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
       vals <- latent_mat[, lc] * tm$sd + tm$mean
       vals <- expm1(vals)
       vals <- pmax(round(vals), 0)
-      vals <- .clamp_high(vals, tm)
-      imputed[[nm]] <- as.integer(vals)
+      vals <- floor(.clamp_high(vals, tm))
+      imputed[[nm]] <- .count_storage(vals)
 
     } else if (tm$type == "ordinal") {
       vals <- latent_mat[, lc] * tm$sd + tm$mean
@@ -1350,14 +1563,12 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
       imputed[[nm]] <- vals
 
     } else if (tm$type == "zi_count") {
-      # Expected value: E[X] = P(non-zero) * E[count | non-zero]
+      # P(non-zero) * back-transformed centre of the non-zero counts (not their mean)
       p_nz <- expit(latent_mat[, lc[1]])
-      count_logscale <- latent_mat[, lc[2]] * tm$sd + tm$mean
-      count_hat <- expm1(count_logscale)
-      count_hat <- pmax(count_hat, 0)
+      count_hat <- .zi_size(latent_mat[, lc[2]], tm)
       count_hat <- .clamp_high(count_hat, tm)
       ev <- p_nz * count_hat
-      imputed[[nm]] <- as.integer(pmax(round(ev), 0L))
+      imputed[[nm]] <- .count_storage(pmax(round(ev), 0))
       names(p_nz) <- species_names
       probs[[nm]] <- p_nz  # probability of non-zero
       expected[[nm]] <- stats::setNames(ev, species_names)
@@ -1386,10 +1597,21 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
 }
 
 
+# ---- Internal: one column per draw, also for a single row ------------------------
+
+.draw_matrix <- function(decode_results, value) {
+  do.call(cbind, lapply(decode_results, value))
+}
+
+
 # ---- Internal: aggregate stochastic prediction draws ----------------------------
 
 pool_imputations <- function(decode_results, latent_runs, trait_map,
-                              pool_method = c("median", "mean", "mode")) {
+                              pool_method = c("median", "mean", "mode"),
+                              matched = FALSE) {
+  # `matched`: the draws hold donor values (match_observed = "pmm"), so the
+  # pooled value has to be one of them; see nearest_draw() below.
+  #
   # `pool_method`:
   #   "median" — per-cell median across M decoded draws for count /
   #     proportion / zi_count magnitude.  Robust to dropout-noisy draws
@@ -1420,10 +1642,22 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
   # critical for log-transformed continuous, count, zi_count, and
   # proportion traits at large n where a few outlier draws dominate the
   # mean pool. See the FishBase n=10,654 bench for the reproducer.
+  decoded_draws <- function(nm) {
+    .draw_matrix(decode_results, function(dr) as.numeric(dr$imputed[[nm]]))
+  }
   row_median_decoded <- function(nm) {
-    mat <- sapply(decode_results, function(dr) as.numeric(dr$imputed[[nm]]))
-    if (!is.matrix(mat)) mat <- matrix(mat, ncol = M)
-    apply(mat, 1L, stats::median, na.rm = TRUE)
+    apply(decoded_draws(nm), 1L, stats::median, na.rm = TRUE)
+  }
+
+  # The draw nearest to the pooled value; the smaller one of two equally near.
+  nearest_draw <- function(nm, pooled) {
+    mat <- decoded_draws(nm)
+    vapply(seq_along(pooled), function(i) {
+      v <- sort(mat[i, ])
+      if (is.na(pooled[i]) || !length(v)) return(NA_real_)
+      d <- abs(v - pooled[i])
+      v[which(d <= min(d) * (1 + 1e-8))[1L]]
+    }, numeric(1))
   }
 
   for (tm in trait_map) {
@@ -1433,11 +1667,11 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       if (isTRUE(tm$log_transform)) {
         # Log-transformed continuous: median pool to avoid expm1
         # amplification of dropout-noisy draws.
-        imputed[[nm]] <- row_median_decoded(nm)
+        vals <- row_median_decoded(nm)
+        imputed[[nm]] <- if (matched) nearest_draw(nm, vals) else vals
       } else {
         # Untransformed continuous: mean pool (backward-compat default).
-        vals <- rowMeans(sapply(decode_results,
-                                 function(dr) dr$imputed[[nm]]))
+        vals <- rowMeans(decoded_draws(nm))
         imputed[[nm]] <- vals
       }
 
@@ -1461,8 +1695,9 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       # contaminates the whole cell.  Median-pool to stay robust
       # (Issue #40).
       vals <- if (pool_method %in% c("median", "mode")) row_median_decoded(nm) else
-        rowMeans(sapply(decode_results, function(dr) as.numeric(dr$imputed[[nm]])))
-      imputed[[nm]] <- as.integer(pmax(round(vals), 0L))
+        rowMeans(decoded_draws(nm))
+      imputed[[nm]] <- .count_storage(
+        if (matched) nearest_draw(nm, vals) else pmax(round(vals), 0))
 
     } else if (tm$type == "ordinal") {
       K <- length(tm$levels)
@@ -1472,10 +1707,9 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
         # integer-mean+round when dropout spreads predictions across
         # adjacent classes.  See useful/MEMO_2026-05-01_phase_f_smoke_results.md
         # for the diagnostic that motivated this path.
-        int_mat <- sapply(decode_results, function(dr) {
+        int_mat <- .draw_matrix(decode_results, function(dr) {
           as.integer(dr$imputed[[nm]]) - 1L
         })
-        if (!is.matrix(int_mat)) int_mat <- matrix(int_mat, ncol = M)
         int_vals <- apply(int_mat, 1L, function(row) {
           row <- row[!is.na(row)]
           if (length(row) == 0L) return(NA_integer_)
@@ -1487,7 +1721,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       } else {
         # Default: per-cell mean of integer class indices, rounded.
         # Backward-compatible with v0.9.1 behaviour.
-        int_vals <- rowMeans(sapply(decode_results, function(dr) {
+        int_vals <- rowMeans(.draw_matrix(decode_results, function(dr) {
           as.integer(dr$imputed[[nm]]) - 1L
         }))
         int_vals <- as.integer(pmin(pmax(round_class(int_vals, tm), 0), K - 1L))
@@ -1496,7 +1730,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
                               levels = tm$levels, ordered = TRUE)
 
     } else if (tm$type == "binary") {
-      avg_prob <- rowMeans(sapply(decode_results, function(dr) {
+      avg_prob <- rowMeans(.draw_matrix(decode_results, function(dr) {
         dr$probabilities[[nm]]
       }))
       probs[[nm]] <- avg_prob
@@ -1517,8 +1751,8 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       # pooling contaminates the cell.  Median-pool for robustness
       # (Issue #40).
       vals <- if (pool_method %in% c("median", "mode")) row_median_decoded(nm) else
-        rowMeans(sapply(decode_results, function(dr) dr$imputed[[nm]]))
-      imputed[[nm]] <- vals
+        rowMeans(decoded_draws(nm))
+      imputed[[nm]] <- if (matched) nearest_draw(nm, vals) else vals
 
     } else if (tm$type == "zi_count") {
       # Magnitude col is expm1-decoded -- same hazard as "count".  Default
@@ -1527,13 +1761,14 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       # decoder probabilities (always probability-pool, independent of
       # pool_method).
       vals <- if (pool_method %in% c("median", "mode")) row_median_decoded(nm) else
-        rowMeans(sapply(decode_results, function(dr) as.numeric(dr$imputed[[nm]])))
-      imputed[[nm]] <- as.integer(pmax(round(vals), 0L))
-      avg_pnz <- rowMeans(sapply(decode_results, function(dr) {
+        rowMeans(decoded_draws(nm))
+      imputed[[nm]] <- .count_storage(
+        if (matched) nearest_draw(nm, vals) else pmax(round(vals), 0))
+      avg_pnz <- rowMeans(.draw_matrix(decode_results, function(dr) {
         dr$probabilities[[nm]]
       }))
       probs[[nm]] <- avg_pnz
-      expected[[nm]] <- rowMeans(sapply(decode_results, function(dr) {
+      expected[[nm]] <- rowMeans(.draw_matrix(decode_results, function(dr) {
         dr$expected_counts[[nm]]
       }))
     }
@@ -1549,14 +1784,17 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
 # P(non-zero) times the size of the count rounds to 1 or more as soon as
 # P(non-zero) is above 0.5 / size. A clade in which every measured count is
 # zero was then filled with small counts when the other counts were large. The
-# filled value is 0 where zero is the more likely outcome; the product stays
-# in `expected_counts`.
+# filled value is 0 where zero is the more likely outcome, and at least 1
+# elsewhere; the product stays in `expected_counts`.
 
-.fill_likely_zeros <- function(decoded, trait_map) {
+.fill_likely_zeros <- function(decoded, trait_map, matched = FALSE) {
   imputed <- decoded$imputed
   for (tm in trait_map) {
     if (identical(tm$type, "zi_count")) {
-      imputed[[tm$name]][which(decoded$probabilities[[tm$name]] < 0.5)] <- 0L
+      p <- decoded$probabilities[[tm$name]]
+      imputed[[tm$name]][which(p < 0.5)] <- 0L
+      # (a donor of match_observed = "pmm" stays a measured value)
+      if (!matched) imputed[[tm$name]][which(p >= 0.5 & imputed[[tm$name]] == 0)] <- 1L
     }
   }
   imputed
@@ -1591,7 +1829,7 @@ compute_mc_se <- function(decode_results, trait_map, draw_se,
       # Uncertainty = min(p, 1-p) of the mean probability across MC runs.
       # Between-imputation SD of probabilities is also available but
       # min(p, 1-p) is more interpretable (probability of being wrong).
-      prob_vals <- sapply(decode_results, function(dr) dr$probabilities[[nm]])
+      prob_vals <- .draw_matrix(decode_results, function(dr) dr$probabilities[[nm]])
       avg_prob  <- rowMeans(prob_vals)
       se_mat[, nm] <- pmin(avg_prob, 1 - avg_prob)
 
@@ -1602,9 +1840,9 @@ compute_mc_se <- function(decode_results, trait_map, draw_se,
       se_mat[, nm] <- 1 - apply(avg_prob, 1, max)
 
     } else if (tm$type == "zi_count") {
-      # Between-imputation SD of expected values
-      vals <- sapply(decode_results, function(dr) as.numeric(dr$imputed[[nm]]))
-      se_mat[, nm] <- apply(vals, 1, stats::sd)
+      # Between-imputation SD of expected values (before rounding)
+      vals <- .draw_matrix(decode_results, function(dr) dr$expected_counts[[nm]])
+      se_mat[, nm] <- apply(vals, 1, .column_sd)
     }
   }
   se_mat
@@ -1681,10 +1919,10 @@ compute_single_se <- function(latent_mat, probs, trait_map, baseline_se,
       # Magnitude SE from baseline
       se_mag_latent <- baseline_se[, lc[2]]
       pred_log1p <- latent_mat[, lc[2]] * tm$sd + tm$mean
-      count_hat <- pmax(expm1(pred_log1p), 0)
+      count_hat <- .zi_size(latent_mat[, lc[2]], tm)
       se_mag_orig <- exp(pred_log1p) * se_mag_latent * tm$sd
       # Combined SE: delta method for product p_nz * count_hat
-      se_mat[, nm] <- sqrt((count_hat * se_gate)^2 + (p_nz * se_mag_orig)^2)
+      se_mat[, nm] <- .hypot(count_hat * se_gate, p_nz * se_mag_orig)
     }
   }
   se_mat
@@ -1703,7 +1941,7 @@ compute_latent_se <- function(latent_runs, trait_map, latent_se,
   p_latent <- ncol(latent_runs[[1]])
 
   se_lat <- matrix(NA_real_, nrow = n, ncol = p_latent)
-  rownames(se_lat) <- species_names
+  dimnames(se_lat) <- list(species_names, colnames(latent_runs[[1]]))
 
   for (tm in trait_map) {
     lc <- tm$latent_cols
@@ -1723,9 +1961,11 @@ compute_latent_se <- function(latent_runs, trait_map, latent_se,
 
 # ---- Internal: latent SD from several draws --------------------------------------
 #
-# A draw is w * (mu + baseline noise) + network. Its spread already holds the
-# baseline share, so only the sampled variance of the noise is replaced by the
-# known one. Without a network this is w * baseline SD exactly, for any M.
+# A draw is w * (mu + baseline noise) + network. The spread of the network is
+# what is left without the noise. To it comes the full variance of the
+# baseline, as for one run: a value pulled from the baseline towards an average
+# is not better known than the baseline, so the weight w does not lower it.
+# Without a network this is the baseline SD exactly, for any M.
 
 .draw_latent_se <- function(latent_runs, noise_runs, baseline_se, w) {
   run_var <- function(runs) {
@@ -1733,8 +1973,7 @@ compute_latent_se <- function(latent_runs, trait_map, latent_se,
     Reduce("+", lapply(runs, function(x) (x - centre)^2)) / (length(runs) - 1L)
   }
   w <- rep_len(w, ncol(baseline_se))
-  v <- run_var(latent_runs) +
-    sweep(baseline_se^2 - run_var(noise_runs), 2L, w^2, "*")
+  v <- pmax(run_var(latent_runs) - sweep(run_var(noise_runs), 2L, w^2, "*"), 0) + baseline_se^2
   sqrt(pmax(v, 0))
 }
 
@@ -1752,7 +1991,7 @@ latent_names_from_map <- function(trait_map) {
       nms <- c(nms, tm$name)
     }
   }
-  nms
+  .unique_latent(nms, trait_map)
 }
 
 
@@ -1769,6 +2008,7 @@ latent_names_from_map <- function(trait_map) {
 print.pigauto_fit <- function(x, ...) {
   cat("pigauto_fit\n")
   if (isFALSE(x$model_config$gnn)) cat("  GNN     : off (baseline only)\n")
+  if (length(x$networks)) cat("  GNN     : average of", length(x$networks), "networks\n")
   cat("  Species :", length(x$species_names), "\n")
   cat("  Traits  :", length(x$trait_names),
       "--", paste(x$trait_names, collapse = ", "), "\n")
@@ -1780,8 +2020,10 @@ print.pigauto_fit <- function(x, ...) {
         paste(names(type_tab), type_tab, sep = "=", collapse = ", "), "\n")
   }
 
-  cat("  Architecture: hidden_dim =", x$model_config$hidden_dim,
-      "| k_eigen =", x$model_config$k_eigen, "\n")
+  if (!isFALSE(x$model_config$gnn)) {
+    cat("  Architecture: hidden_dim =", x$model_config$hidden_dim,
+        "| k_eigen =", x$model_config$k_eigen, "\n")
+  }
 
   if (is.finite(x$val_rmse)) {
     cat("  Best val loss :", round(x$val_rmse, 4), "\n")
@@ -1790,7 +2032,7 @@ print.pigauto_fit <- function(x, ...) {
     cat("  Test loss     :", round(x$test_rmse, 4), "\n")
   }
   if (!is.null(x$calibrated_gates)) {
-    cat("  Gate calibration: yes\n")
+    cat("  Gate calibration:", if (.gates_calibrated(x)) "yes" else "none (no validation cells)", "\n")
   }
   if (!is.null(x$conformal_scores)) {
     cs <- x$conformal_scores[!is.na(x$conformal_scores)]
@@ -1846,7 +2088,7 @@ print.pigauto_pred <- function(x, ...) {
   if (!is.null(x$conformal_lower)) {
     se_traits <- names(which(x$interval_method == "se"))
     if (length(se_traits) > 0L) {
-      cat("  95% intervals from value +/- 1.96 SE:",
+      cat("  95% intervals from value +/- 1.96 SE (log scale for logged traits):",
           paste(se_traits, collapse = ", "), "\n")
     }
     if (length(se_traits) == 0L || any(x$interval_method == "conformal", na.rm = TRUE)) {

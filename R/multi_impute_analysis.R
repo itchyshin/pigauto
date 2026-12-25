@@ -82,6 +82,9 @@ multi_impute_analysis <- function(data, formula, missing,
   )
   # A supplied seed fixes the imputations without moving the caller's stream.
   if (!is.null(validated$seed)) withr::local_preserve_seed()
+  # The engines build formulas from column names, so they see syntactic ones.
+  original <- validated$data
+  validated <- .analysis_mi_syntactic(validated)
 
   captured <- switch(
     model,
@@ -118,7 +121,8 @@ multi_impute_analysis <- function(data, formula, missing,
   }
 
   datasets <- .analysis_mi_validate_datasets(
-    captured$value, validated$data, validated$missing, validated$m
+    lapply(captured$value, stats::setNames, names(original)),
+    original, missing, validated$m
   )
   engine <- switch(model, lm = "bayes_norm", glm = "smcfcs", lmer = "jomo")
   dependency_versions <- switch(
@@ -145,8 +149,8 @@ multi_impute_analysis <- function(data, formula, missing,
       model = model,
       engine = engine,
       formula = formula,
-      missing = validated$missing,
-      auxiliary = validated$auxiliary,
+      missing = missing,
+      auxiliary = as.character(auxiliary),
       control = validated$control,
       seed = validated$seed,
       engine_version = engine_version,
@@ -160,18 +164,45 @@ multi_impute_analysis <- function(data, formula, missing,
         messages = captured$messages,
         output = captured$output
       ),
-      imputed_mask = is.na(validated$data[[validated$missing]]),
-      data_original = validated$data,
+      imputed_mask = is.na(original[[missing]]),
+      data_original = original,
       call = match.call()
     ),
     class = c("pigauto_analysis_mi", "pigauto_mi", "list")
   )
 }
 
+# Data, formulas and column names with syntactic names; unchanged when all names
+# are syntactic already.
+.analysis_mi_syntactic <- function(v) {
+  old <- names(v$data)
+  new <- make.names(old, unique = TRUE)
+  if (identical(old, new)) return(v)
+  symbols <- stats::setNames(lapply(new, as.name), old)
+  rename <- function(f) {
+    stats::as.formula(do.call(substitute, list(f, symbols)), env = environment(f))
+  }
+  v$formula <- rename(v$formula)
+  v$fixed_formula <- rename(v$fixed_formula)
+  names(v$data) <- new
+  for (nm in c("missing", "auxiliary", "group")) {
+    if (!is.null(v[[nm]])) v[[nm]] <- new[match(v[[nm]], old)]
+  }
+  v
+}
+
 .analysis_mi_validate <- function(data, formula, missing, model, m, auxiliary,
                                   seed, control) {
   if (!is.data.frame(data) || nrow(data) < 2L) {
     stop("`data` must be a data frame with at least two rows.", call. = FALSE)
+  }
+  if (anyNA(names(data)) || any(!nzchar(names(data)))) {
+    stop("Every column of `data` needs a name.", call. = FALSE)
+  }
+  if (anyDuplicated(names(data))) {
+    stop("Column names of `data` must be unique; repeated: ",
+         paste(unique(names(data)[duplicated(names(data))]), collapse = ", "),
+         ".", call. = FALSE)
   }
   if (!inherits(formula, "formula") || length(formula) != 3L) {
     stop("`formula` must be a two-sided model formula.", call. = FALSE)
@@ -306,6 +337,11 @@ multi_impute_analysis <- function(data, formula, missing,
   tt <- stats::terms(formula, data = data)
   labels <- attr(tt, "term.labels")
   orders <- attr(tt, "order")
+  # terms() puts names such as `body mass` in backticks.
+  labels <- vapply(labels, function(l) {
+    e <- str2lang(l)
+    if (is.symbol(e)) as.character(e) else l
+  }, character(1), USE.NAMES = FALSE)
   if (length(labels) == 0L || attr(tt, "intercept") != 1L ||
       any(orders != 1L) || any(labels == ".") ||
       any(!(labels %in% names(data)))) {
@@ -391,6 +427,14 @@ multi_impute_analysis <- function(data, formula, missing,
     stop("The Bayesian Normal imputation design matrix is rank deficient.",
          call. = FALSE)
   }
+  # Columns brought to length 1, and the values to their largest size: units do
+  # not matter, and squares of very large or small numbers stay finite.
+  top <- apply(abs(X_observed), 2L, max)
+  X_observed <- sweep(X_observed, 2L, top, "/"); X <- sweep(X, 2L, top, "/")
+  size <- sqrt(colSums(X_observed^2))
+  X_observed <- sweep(X_observed, 2L, size, "/"); X <- sweep(X, 2L, size, "/")
+  x_size <- max(abs(x[observed])); if (!is.finite(x_size) || x_size == 0) x_size <- 1
+  x <- x / x_size
   condition_number <- kappa(X_observed, exact = TRUE)
   if (!is.finite(condition_number) || condition_number > 1e8) {
     stop("The Bayesian Normal imputation design matrix is ill-conditioned.",
@@ -414,7 +458,7 @@ multi_impute_analysis <- function(data, formula, missing,
     draw <- as.numeric(X_missing %*% beta) +
       stats::rnorm(sum(!observed), sd = sqrt(sigma2))
     completed <- data
-    completed[[missing]][!observed] <- draw
+    completed[[missing]][!observed] <- draw * x_size
     completed
   })
 }
@@ -469,6 +513,19 @@ multi_impute_analysis <- function(data, formula, missing,
   engine_data <- data[, columns, drop = FALSE]
   engine_data[[group]] <- factor(engine_data[[group]])
   level <- rep(1L, ncol(engine_data))
+  # The priors of jomo have a fixed size, so the predictors enter in units of
+  # their SD. A linear mixed model with a free intercept stays the same.
+  centre <- 0; size <- 1
+  for (v in setdiff(columns, c(all.vars(formula)[1L], group))) {
+    x <- engine_data[[v]]
+    if (!is.numeric(x)) next
+    top <- max(abs(x), na.rm = TRUE)
+    mid <- mean(x / top, na.rm = TRUE) * top
+    s <- stats::sd(x / top - mid / top, na.rm = TRUE) * top
+    if (!is.finite(s) || s <= 0) next
+    engine_data[[v]] <- (x - mid) / s
+    if (v == missing) { centre <- mid; size <- s }
+  }
 
   if (!is.null(seed)) set.seed(seed)
   long <- jomo::jomo.smc(
@@ -490,7 +547,7 @@ multi_impute_analysis <- function(data, formula, missing,
     one <- one[order(one$id), , drop = FALSE]
     completed <- data
     rows <- is.na(data[[missing]])
-    completed[[missing]][rows] <- as.numeric(one[[missing]][rows])
+    completed[[missing]][rows] <- centre + size * as.numeric(one[[missing]][rows])
     completed
   })
 }

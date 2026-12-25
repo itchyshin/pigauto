@@ -16,6 +16,27 @@
   key
 }
 
+# Cache file of one species. Different names can share a key ("A b", "A.b").
+# The first keeps `<key>.rds`; another one gets a file with its exact bytes in
+# the name, so that neither reads nor overwrites the other's records.
+#
+# @noRd
+.species_cache_path <- function(dir, sp, key = .gbif_cache_key(sp)) {
+  path <- file.path(dir, paste0(key, ".rds"))
+  if (!file.exists(path)) return(path)
+  owner <- tryCatch(readRDS(path)$species, error = function(e) NULL)
+  if (is.null(owner) || identical(owner, sp)) return(path)
+  file.path(dir, paste0(key, "_", paste(charToRaw(enc2utf8(sp)), collapse = ""), ".rds"))
+}
+
+.check_species_names <- function(species) {
+  if (!is.character(species) || !length(species) || anyNA(species) ||
+      any(!nzchar(species)) || anyDuplicated(species)) {
+    stop("`species` must be a character vector of unique species names, none ",
+         "missing or empty.", call. = FALSE)
+  }
+}
+
 # Aggregate a GBIF occurrence data.frame to a single centroid.
 #
 # Input must have at least these columns:
@@ -84,7 +105,7 @@
   # Cache lookup
   cache_path <- if (!is.null(cache_dir)) {
     dir.create(cache_dir, showWarnings = FALSE, recursive = TRUE)
-    file.path(cache_dir, paste0(.gbif_cache_key(sp), ".rds"))
+    .species_cache_path(cache_dir, sp)
   } else {
     NA_character_
   }
@@ -306,7 +327,9 @@ pull_gbif_centroids <- function(species, cache_dir = NULL,
                                  verbose = TRUE,
                                  refresh_cache = FALSE,
                                  store_points = FALSE) {
-  stopifnot(is.character(species), length(species) >= 1L)
+  .check_species_names(species)
+  occurrence_limit <- .analysis_mi_integer(occurrence_limit, "occurrence_limit", lower = 1L)
+  sleep_ms <- .analysis_mi_integer(sleep_ms, "sleep_ms", lower = 0L)
   n_sp <- length(species)
   rows <- vector("list", n_sp)
   n_success <- 0L

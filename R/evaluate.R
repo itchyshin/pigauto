@@ -92,6 +92,10 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
       stop("'data' must be a pigauto_data object.")
     }
     truth_latent <- data$X_scaled
+    if (isTRUE(data$multi_obs) != isTRUE(fit$multi_obs)) {
+      stop("'data' does not match the data used for this fit: only one of them has several rows ",
+           "per species.", call. = FALSE)
+    }
   } else if (!is.null(fit$X_scaled)) {
     truth_latent <- fit$X_scaled
   } else {
@@ -105,7 +109,12 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   p <- ncol(truth_latent)
 
   # Linear indices for test cells
-  test_idx <- splits$test_idx
+  # (`splits` can be a part of the cells hidden at fitting, so count from both)
+  few <- .few_training(fit$X_scaled %||% truth_latent, trait_map,
+                       c(fit$splits$val_idx, fit$splits$test_idx, splits$val_idx, splits$test_idx))
+  # (one latent column of a class, composition or zero-inflated count stands for all)
+  test_idx <- .whole_trait_cells(.scorable_cells(splits$test_idx, nrow(truth_latent), trait_map, few),
+                                 nrow(truth_latent), trait_map)
 
   # Convert linear indices to (row, col)
   row_i <- ((test_idx - 1L) %% n) + 1L
@@ -131,17 +140,8 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   # those same test cells (docs/dev-log/arc/2026-09-18-gnn-off-contract.md).
   baseline_rows <- NULL
   if (!is.null(fit$baseline)) {
-    mu_species <- fit$baseline$mu
-    multi_obs  <- isTRUE(fit$multi_obs)
-    if (multi_obs) {
-      obs_to_sp <- fit$obs_to_species
-      mu <- mu_species[obs_to_sp, , drop = FALSE]
-      rownames(mu) <- NULL
-    } else {
-      mu <- mu_species
-    }
     baseline_rows <- eval_test_cells(
-      pred_latent  = mu,
+      pred_latent  = .baseline_by_row(fit),
       pred_obj     = NULL,
       truth_latent = truth_latent,
       row_i        = row_i,
@@ -154,12 +154,42 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   }
 
   out <- rbind(pigauto_rows, baseline_rows)
+  if (is.null(out)) {
+    out <- data.frame(method = character(), trait = character(), type = character(),
+                      metric = character(), value = numeric(), n_test = integer())
+  }
   rownames(out) <- NULL
   out
 }
 
 
 # ---- Internal: evaluate test cells for a single method -----------------------
+
+# Latent prediction of the held-out baseline for each row of the data. With
+# repeated records of a species, a record can differ from its species mean.
+# @noRd
+.baseline_by_row <- function(fit) {
+  mu <- fit$baseline$mu
+  if (is.null(mu) || !isTRUE(fit$multi_obs)) return(mu)
+  mu <- mu[fit$obs_to_species, , drop = FALSE]
+  rownames(mu) <- NULL
+  if (!is.null(fit$baseline$row_shift)) mu <- mu + fit$baseline$row_shift
+  mu
+}
+
+# Observed (`truth`) and filled values of a zero-inflated count. The fill
+# follows the rules of predict(): the product of P(non-zero) and the count size,
+# rounded, and 0 where zero is the more likely outcome.
+# @noRd
+.zi_count_truth <- function(latent, tm) {
+  size <- count_from_latent(latent[, tm$latent_cols[2L]], tm)
+  ifelse(latent[, tm$latent_cols[1L]] > 0.5 & is.finite(size), size, 0)
+}
+.zi_count_fill <- function(latent, tm) {
+  decoded <- decode_from_latent(latent, list(tm),
+                                as.character(seq_len(nrow(latent))))
+  as.numeric(.fill_likely_zeros(decoded, list(tm))[[tm$name]])
+}
 
 # Stop if `truth` does not line up with the matrix the fit was made from. Cells
 # present in both must agree, which catches another column or row order and
@@ -170,7 +200,14 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
     identical(colnames(truth), as.character(fit$latent_names))
   same <- names_ok
   if (!is.null(fit$X_scaled)) {
-    same <- names_ok && identical(dim(truth), dim(fit$X_scaled)) &&
+    # (a value that trades places with a gap differs in no cell that both have)
+    rows_ok <- is.null(rownames(truth)) || is.null(rownames(fit$X_scaled)) ||
+      identical(rownames(truth), rownames(fit$X_scaled))
+    # (with several rows per species the row names are numbers)
+    lab <- list(attr(truth, "row_labels"), attr(fit$X_scaled, "row_labels") %||%
+                  if (isTRUE(fit$multi_obs) && !is.null(fit$obs_species)) .row_labels(fit$obs_species))
+    rows_ok <- rows_ok && (is.null(lab[[1L]]) || is.null(lab[[2L]]) || identical(lab[[1L]], lab[[2L]]))
+    same <- names_ok && rows_ok && identical(dim(truth), dim(fit$X_scaled)) &&
       isTRUE(all(abs(truth - fit$X_scaled) < 1e-6, na.rm = TRUE))
   }
   if (!same) {
@@ -182,25 +219,55 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
 }
 
 
+# Numeric traits that a fit cannot be scored for. The scaling of the data comes
+# from the whole table. A trait with fewer than two values outside the held-out
+# cells (`held`) is filled with the centre of that scaling, which the hidden values
+# themselves have set: its error would be too small, even zero.
+# @noRd
+.few_training <- function(X, trait_map, held) {
+  if (is.null(X)) return(character())
+  X[held] <- NA
+  few <- vapply(trait_map %||% list(), function(tm) {
+    !tm$type %in% c("binary", "categorical") &&
+      sum(!is.na(X[, tm$latent_cols[length(tm$latent_cols)]])) < 2L
+  }, logical(1L))
+  as.character(vapply(trait_map[few], `[[`, "", "name"))
+}
+
+# Conformal scores without those traits: their errors say nothing.
+# @noRd
+.drop_few <- function(scores, X, trait_map, splits) {
+  few <- .few_training(X, trait_map, c(splits$val_idx, splits$test_idx))
+  scores[names(scores) %in% few] <- NA_real_
+  scores
+}
+
+# The cells `idx` without those of the traits `few`, with a warning that names them.
+# @noRd
+.scorable_cells <- function(idx, n, trait_map, few, say = TRUE) {
+  if (!length(few) || !length(idx)) return(idx)
+  out <- (idx - 1L) %/% n + 1L
+  hit <- Filter(function(tm) tm$name %in% few && any(tm$latent_cols %in% out), trait_map)
+  if (length(hit) && say) {
+    warning("Not scored, because fewer than two measured values are left for training: ",
+            paste(vapply(hit, `[[`, "", "name"), collapse = ", "), ".", call. = FALSE)
+  }
+  idx[!out %in% unlist(lapply(hit, `[[`, "latent_cols"))]
+}
+
 # Stop if `splits$test_idx` includes cells that were used to train the fit.
 # @noRd
 .check_scored_cells <- function(fit, splits, truth_latent) {
+  .check_splits(splits, apart = FALSE, cells = length(truth_latent))
   # Cells observed at fitting and outside the stored splits were training cells.
   # Older fits have no X_scaled, so the supplied data shows what was observed.
   observed <- which(!is.na(if (is.null(fit$X_scaled)) truth_latent else
                              fit$X_scaled))
   trained <- setdiff(observed, c(fit$splits$val_idx, fit$splits$test_idx))
-  # A class or composition fills several latent columns, which must all be
-  # held out: one column left in training gives the answer away.
-  test_cells <- splits$test_idx
-  n_rows <- nrow(truth_latent)
-  for (tm in fit$trait_map) {
-    if (!tm$type %in% c("categorical", "multi_proportion")) next
-    in_trait <- ((splits$test_idx - 1L) %/% n_rows + 1L) %in% tm$latent_cols
-    rows <- unique((splits$test_idx[in_trait] - 1L) %% n_rows + 1L)
-    test_cells <- c(test_cells,
-                    outer(rows, (tm$latent_cols - 1L) * n_rows, `+`))
-  }
+  # A class, composition or zero-inflated count fills several latent columns,
+  # which must all be held out: one left in training gives the answer away.
+  test_cells <- .whole_trait_cells(splits$test_idx, nrow(truth_latent),
+                                   fit$trait_map)
   if (any(test_cells %in% trained)) {
     if (is.null(fit$X_scaled)) {
       stop("This fit comes from an older version and does not record which ",
@@ -306,7 +373,7 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
         q <- conformal_scores[nm]
         lower <- p_j[ok] - q
         upper <- p_j[ok] + q
-        cov <- mean(t_j[ok] >= lower & t_j[ok] <= upper)
+        cov <- mean(.inside(t_j[ok], lower, upper, even = TRUE))
         rows <- c(rows, list(
           data.frame(method = method, trait = nm, type = tp,
                      metric = "conformal_coverage_95",
@@ -396,7 +463,7 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
       if (sum(ok_gate) == 0L) next
       n_ok <- sum(ok_gate)
 
-      # Predicted expected value (from pred_obj or latent decode)
+      # Probability of a non-zero count
       if (!is.null(pred_obj) && !is.null(pred_obj$probabilities[[nm]])) {
         p_nz <- pred_obj$probabilities[[nm]][ri]
       } else {
@@ -411,32 +478,17 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
       # Brier score on the gate
       brier_val <- brier_vec(t_gate[ok_gate], p_nz[ok_gate])
 
-      # RMSE on expected value (latent scale is less interpretable for ZI)
-      # Use column 1 presence + column 2 magnitude to compute EV
-      pred_ev <- rep(0, length(ri))
-      truth_ev <- rep(0, length(ri))
-      # Truth: reconstruct integer values
-      for (idx in seq_along(ri)) {
-        if (ok_gate[idx]) {
-          if (truth_latent[ri[idx], lc[1]] > 0.5) {
-            # Non-zero: reconstruct count
-            mag_val <- truth_latent[ri[idx], lc[2]]
-            if (is.finite(mag_val)) {
-              truth_ev[idx] <- expm1(mag_val * tm$sd + tm$mean)
-            }
-          }
-          # Predicted EV
-          mag_pred <- pred_latent[ri[idx], lc[2]]
-          if (is.finite(mag_pred)) {
-            count_hat <- pmax(expm1(mag_pred * tm$sd + tm$mean), 0)
-            pred_ev[idx] <- p_nz[idx] * count_hat
-          }
-        }
+      # Errors compare observed with filled counts
+      truth_n <- .zi_count_truth(truth_latent[ri, , drop = FALSE], tm)
+      fill_n  <- if (is.null(pred_obj$imputed[[nm]])) {
+        .zi_count_fill(pred_latent[ri, , drop = FALSE], tm)
+      } else {
+        as.numeric(pred_obj$imputed[[nm]][ri])
       }
-      rmse_val <- rmse_vec(truth_ev[ok_gate], pred_ev[ok_gate])
-      mae_val  <- mae_vec(truth_ev[ok_gate], pred_ev[ok_gate])
+      rmse_val <- rmse_vec(truth_n[ok_gate], fill_n[ok_gate])
+      mae_val  <- mae_vec(truth_n[ok_gate], fill_n[ok_gate])
       r_val    <- if (n_ok > 2L) {
-        cor_for_scoring(truth_ev[ok_gate], pred_ev[ok_gate])
+        cor_for_scoring(truth_n[ok_gate], fill_n[ok_gate])
       } else {
         NA_real_
       }
@@ -478,13 +530,16 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
 
       # Aitchison distance = Euclidean distance in CLR space (per cell).
       # We report the average Aitchison distance across held-out rows,
-      # calculated on the un-z-scored CLR values.
+      # calculated on the un-z-scored CLR values. A shift shared by all parts
+      # leaves the composition as it is, so it is taken out first.
       pred_clr_un  <- pred_clr
       truth_clr_un <- truth_clr
       for (k in seq_len(tm$n_latent)) {
         pred_clr_un[, k]  <- pred_clr[, k]  * tm$sd[k] + tm$mean[k]
         truth_clr_un[, k] <- truth_clr[, k] * tm$sd[k] + tm$mean[k]
       }
+      pred_clr_un <- pred_clr_un - rowMeans(pred_clr_un)
+      truth_clr_un <- truth_clr_un - rowMeans(truth_clr_un)
       aitch <- sqrt(rowSums((pred_clr_un - truth_clr_un)^2))
       aitch_mean <- mean(aitch)
 
@@ -493,8 +548,6 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
 
       # MAE on the simplex after softmax decode
       #   pred probabilities:
-      pred_clr_un <- pred_clr_un - rowMeans(pred_clr_un)
-      truth_clr_un <- truth_clr_un - rowMeans(truth_clr_un)
       ex_p <- exp(pred_clr_un  - apply(pred_clr_un,  1, max))
       ex_t <- exp(truth_clr_un - apply(truth_clr_un, 1, max))
       prop_pred  <- ex_p / rowSums(ex_p)
@@ -637,6 +690,7 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
   if (!inherits(tree, "phylo")) {
     stop("'tree' must be a phylo object.")
   }
+  .check_no_decimals(list(epochs = epochs, seeds = seeds))
   if (is.null(seeds)) {
     seeds <- list(NULL)
   } else {
@@ -872,7 +926,8 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
 
   # ---- Gate calibration ---------------------------------------------------
   if (!is.null(object$calibrated_gates)) {
-    cat("Gate Calibration:\n")
+    cat(if (.gates_calibrated(object)) "Gate Calibration:\n" else
+      "Gate Calibration: none (no validation cells; default weights)\n")
 
     gates <- object$calibrated_gates
     if (!is.null(trait_map)) {

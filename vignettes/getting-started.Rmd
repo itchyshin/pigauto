@@ -183,7 +183,7 @@ Now we fill the gaps in your own table. It needs one row per species, a `species
 the same names as the tree's tip labels, and `NA` for each missing measurement. In the code
 below, replace the file names with your CSV and Newick files (Newick is the usual text format for
 trees). If the missing cells in your CSV are blank, use
-`read_traits(read.csv("traits.csv", na.strings = c("", "NA")))` in that code, because a blank in a
+`read_traits("traits.csv", na.strings = c("", "NA"))` in that code, because a blank in a
 text column is otherwise read as a class of its own and never filled.
 
 Before you run the code, please check whether your table needs one more step:

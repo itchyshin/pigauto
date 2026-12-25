@@ -344,8 +344,8 @@ details.
 - For binary and categorical traits, `se` is an uncertainty score and not a standard error. It is
   $\min(p, 1-p)$ for binary traits and $1 - \max_k p_k$ for categorical traits, where $p$ is a predicted probability and $k$ a
   class. Use it to rank cells, never in Rubin's rules.
-- For ordinal traits, `se` can be exactly zero because one of the baseline methods does not calculate it.
-  This zero does not mean certainty.
+- For ordinal traits, `se` is the standard deviation of the class position. One of the baseline methods
+  does not calculate it and gives zero for gaps. This zero does not mean certainty.
 - With one prediction run (`n_imputations = 1`), log and logit transformations are handled by the delta
   method (an approximation). With several runs, `se` also includes the variation that the
   neural network adds. Without the network (the default), the number of runs does not change `se` for numeric traits.
@@ -356,9 +356,9 @@ details.
 
 If you want to use the filled traits in a regression, one completed table is not enough, because the regression would treat the
 filled values as measured. Multiple imputation fits the regression to several filled tables and pools the results with
-Rubin's rules (Rubin, 1987). Which draws may we pool in this way? From `multi_impute()`, only the posterior draws, and only with continuous traits,
+Rubin's rules (Rubin, 1987). Which draws may we pool in this way? From `multi_impute()`, the posterior draws, and only with continuous traits,
 one row per species and no covariates. These draws come from a separate phylogenetic model, not from the network, and this route is still
-experimental. The other draws (conformal and MC dropout) are diagnostics and must not be pooled. See
+experimental. The draws of the [optional joint model](multiple-imputation.html#draw-methods-by-build) may be pooled for the same tables, but we have tested them less. The other draws (conformal and MC dropout) are diagnostics and must not be pooled. See
 [which imputations can be pooled](multiple-imputation.html#choose-a-route) before you use it. For wider background on
 missing data in ecology, see Nakagawa and Freckleton (2008, 2011).
 

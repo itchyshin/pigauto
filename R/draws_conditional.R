@@ -22,16 +22,18 @@
 # draw_conditional_bm() fixes both by sampling the missing latent cells
 # JOINTLY (across tips AND traits at once) from the EXACT Gaussian
 # conditional of vec(L) ~ MVN(0, Sigma %x% R) given all observed cells,
-# where Sigma is pigauto's own joint-MVN trait-covariance estimate
-# (fit_mvn_bm_inhouse(), R/joint_mvn_solver.R -- read-only reuse, not
-# re-estimated here) and R = cov2cor(vcv(tree)) via the sparse
-# Henderson-Nakagawa precision (R/henderson_s_inv.R).
+# where Sigma is by default the EM maximum-likelihood estimate of
+# .dcb_sigma_em() below (sigma_method = "inhouse" takes the estimate of
+# fit_mvn_bm_inhouse(), R/joint_mvn_solver.R, instead) and
+# R = cov2cor(vcv(tree)) via the sparse Henderson-Nakagawa precision
+# (R/henderson_s_inv.R).
 #
-# This is explicitly the r_cal = 0 (baseline-only) proper draw: no GNN
-# correction is applied. pigauto's r_cal = 0 fallback is deliberately
-# preserved as a safety net elsewhere in the package (see fit_pigauto.R /
-# AGENTS.md); this prototype is that same fallback used as the reference
-# "proper MI" baseline for the attenuation investigation, NOT a general
+# No GNN correction is applied, and nothing is taken from the fit but its
+# data and tree: the draws come from this one fixed Gaussian model (Pagel's
+# lambda 1, latent means 0). Its conditional mean is therefore close to, but
+# not the same as, the fitted baseline that impute() uses when the gate is
+# closed (r_cal = 0), which estimates lambda and the means. This prototype is
+# the reference "proper MI" for the attenuation investigation, NOT a general
 # replacement for multi_impute(). It is NOT wired into multi_impute().
 #
 # The mean computation mirrors exact_conditional_mvn() (R/exact_conditional.R)
@@ -109,11 +111,11 @@
 #'     \item{`latent_draws`}{list of `m` `n_species x K` z-scored latent
 #'       matrices (pre-decode); useful for testing/diagnostics against the
 #'       exact Gaussian conditional directly.}
-#'     \item{`mu_cond`}{`n_species x K` conditional mean (z-scored latent;
-#'       the r_cal = 0 baseline-only point prediction); observed cells
-#'       echoed.}
-#'     \item{`sigma_hat`}{the `K x K` trait covariance estimate used
-#'       (pigauto's own `fit_mvn_bm_inhouse()` estimate).}
+#'     \item{`mu_cond`}{`n_species x K` conditional mean of this Gaussian
+#'       model (z-scored latent), not the baseline fitted by [impute()];
+#'       observed cells echoed.}
+#'     \item{`sigma_hat`}{the `K x K` trait covariance estimate used (by
+#'       `sigma_method`).}
 #'     \item{`imputed_mask`}{`n_species x K` logical, `TRUE` where a cell
 #'       was originally missing.}
 #'     \item{`m`}{number of draws.}
@@ -127,10 +129,7 @@ draw_conditional_bm <- function(fit_or_result, m = 20L, seed = NULL,
   if (!requireNamespace("Matrix", quietly = TRUE)) {
     stop("draw_conditional_bm() requires the 'Matrix' package.", call. = FALSE)
   }
-  m <- as.integer(m)
-  if (!is.finite(m) || m < 1L) {
-    stop("`m` must be a positive integer. Got m = ", m, ".", call. = FALSE)
-  }
+  m <- .check_positive_integer(m, "m")
 
   dt   <- .dcb_extract_data_tree(fit_or_result)
   data <- dt$data
@@ -232,7 +231,7 @@ draw_conditional_bm <- function(fit_or_result, m = 20L, seed = NULL,
     datasets <- lapply(latent_list, function(Xk) {
       decoded <- .dcb_decode_latent(Xk, trait_map)
       build_completed(data$X_original, decoded, species_col = NULL,
-                      input_row_order = NULL)$completed
+                      input_row_order = NULL, trait_map = data$trait_map)$completed
     })
     return(structure(
       list(datasets = datasets, latent_draws = latent_list, mu_cond = mu_full,
@@ -300,7 +299,7 @@ draw_conditional_bm <- function(fit_or_result, m = 20L, seed = NULL,
   datasets <- lapply(latent_list, function(Xk) {
     decoded <- .dcb_decode_latent(Xk, trait_map)
     build_completed(data$X_original, decoded, species_col = NULL,
-                    input_row_order = NULL)$completed
+                    input_row_order = NULL, trait_map = data$trait_map)$completed
   })
 
   imputed_mask <- matrix(FALSE, n, K, dimnames = dimnames(X))

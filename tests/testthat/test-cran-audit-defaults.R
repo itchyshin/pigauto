@@ -153,6 +153,7 @@ test_that("default mixed imputation preserves observations and masks composition
 })
 
 test_that("transformation and baseline route overrides are recorded", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fx <- cran_defaults_fixture()
   result <- suppressWarnings(impute(
     fx$traits[, c("continuous", "proportion"), drop = FALSE], fx$tree,
@@ -345,6 +346,7 @@ test_that("automatic multiple-imputation route resolves without sampling", {
 })
 
 test_that("multi_impute actually dispatches the automatic route", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fx <- cran_defaults_fixture(n = 12L, seed = 1114L)
   reached <- NULL
   seen <- NULL

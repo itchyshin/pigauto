@@ -209,7 +209,7 @@ cells from the intended data.}
 
 \item{predict_route}{optional named character vector (names = trait
 names, i.e. \code{vapply(data$trait_map, function(tm) tm$name,
-character(1))}; values \code{"exact"} or \code{"per_column"}). Forces
+  character(1))}; values \code{"exact"} or \code{"per_column"}). Forces
 the prediction route for each named trait, bypassing the
 \code{"auto"} validation-loss comparison entirely (and overriding
 \code{predict_method}, if a value other than \code{"auto"} was also
@@ -347,6 +347,23 @@ one-vs-rest routes have additional reporting limits. Covariance estimates
 alone do not imply that returned predictions used cross-trait conditioning;
 see \code{predict_method} below.
 }
+\section{One joint model for all traits (optional)}{
+
+With \code{options(pigauto.mar_shift = TRUE)}, which is off by default, one
+joint model gives the baseline of all traits; see the section of that name
+in \code{\link{impute}}. It has no routes and estimates its own tree signals. An
+argument that only the older model has (\code{predict_method = "per_column"},
+\code{predict_route} with a \code{"per_column"} entry, \code{lambda_mode},
+\code{lambda_fixed}, \code{discrete_lambda}, \code{em_iterations},
+\code{joint_solver}, \code{joint_refine_iter} or \code{multi_obs_aggregation},
+each with a value other than the default) selects the older model, with a
+message. So \code{lambda_fixed} cannot replay a fit of the joint model.
+The result then has \code{path = "two_part"}, \code{joint_model} and
+\code{joint_latent}: the two covariance matrices, the tree signal of each trait,
+\code{converged}, and the traits that are not in the model.
+\code{options(pigauto.joint_model = "shared")} brings back the older model.
+}
+
 \examples{
 \donttest{
 data(avonet300, tree300, package = "pigauto")

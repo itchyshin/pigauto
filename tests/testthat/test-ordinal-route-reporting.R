@@ -19,6 +19,7 @@ ordinal_reporting_fit <- function(seed, missing_frac = .25) {
 }
 
 test_that("ordinal route reporting follows the two actual prediction calls", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fit <- ordinal_reporting_fit(32L)
   expect_identical(fit$ordinal_routes, data.frame(
     trait = "o", scored_route = "per_column_bm",
@@ -34,6 +35,7 @@ test_that("ordinal route reporting follows the two actual prediction calls", {
 })
 
 test_that("matching and unscored ordinal routes are reported separately", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   matching <- ordinal_reporting_fit(31L)
   expect_identical(matching$ordinal_routes$scored_route, "threshold_joint")
   expect_identical(matching$ordinal_routes$prediction_route, "threshold_joint")
@@ -51,6 +53,7 @@ test_that("matching and unscored ordinal routes are reported separately", {
 })
 
 test_that("other traits' scores do not mark an ordinal trait as scored", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   evaluate_all <- evaluate_imputation
   local_mocked_bindings(
     evaluate_imputation = function(...) {

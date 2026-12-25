@@ -52,7 +52,9 @@ cannot do this job because R does not allow the same row name twice.
 
 If you use covariates, there are two more rules. Keep the species column in the covariate table too, so
 that pigauto pairs the rows by species, in order within each species. Without that column it pairs them by
-position, and usually cannot tell whether the order is right. Every species in the tree must also have a row in the
+position, and usually cannot tell whether the order is right. If the rows within a species are not in the
+same order in both tables, give both tables the same row names (e.g., the specimen number, as text), and pigauto
+pairs the rows by them. Every species in the tree must also have a row in the
 table. If your tree has more species, cut it first:
 `my_tree <- ape::keep.tip(my_tree, intersect(my_tree$tip.label, my_traits$species))`.
 
@@ -94,7 +96,9 @@ data.frame(temperature = temperature$acclim_temp, measured = traits$CTmax,
 Every gap in this species gets the same value, `r sprintf("%.1f", filled[warbler[2]])` °C. The
 default averages the rows of a species, and their temperatures, and predicts one value
 for the whole species. It cannot tell a measurement at 15 °C from one at 33 °C, even
-though we gave it the temperatures. The warning says the same. (In the second gap,
+though we gave it the temperatures. The warning says the same. (After `options(pigauto.mar_shift = TRUE)`,
+pigauto uses another model, which fits a straight line within species for each number and so gives these gaps
+different values. We do not use it on this page; see "One joint model for all traits" in `?impute`.) (In the second gap,
 `hidden` is also `NA`, because the value is missing in the data themselves.)
 
 Over the 100 hidden values, the error is `r sprintf("%.1f", rmse(filled[hidden]))` °C. One value per
@@ -110,6 +114,8 @@ sum(!is.na(default$prediction$se))
 
 None of them. A species average says nothing about how much single
 measurements scatter around it, so since version 0.12.0 pigauto returns `NA` and does not guess.
+The optional joint model for all traits, new in 0.14.0, does estimate that scatter and gives numeric
+traits a standard error for each row; see "One joint model for all traits" in `?impute`.
 
 You still get a prediction interval. pigauto logs traits that are always positive, as here,
 and on that log scale the interval has the same width for every row (e.g., a species with nine
@@ -368,7 +374,7 @@ the block above.
 
 ## What is not available for repeated rows
 
-- **Standard errors** for single rows, as shown above.
+- **Standard errors** for single rows with the default model, as shown above.
 - **A pooled regression with the tree.** Posterior draws, the route described for
   [regression with filled traits](multiple-imputation.html#choose-a-route), need one row
   per species, and by default `multi_impute()` stops otherwise. You can still ask for its
@@ -383,7 +389,9 @@ the block above.
 
 Keep the species column, one row per measurement, and `NA` for each missing value. If the missing
 cells in your file are blank, use `read.csv("measurements.csv", na.strings = c("", "NA"))` in the code
-below. Otherwise a blank in a text column is read as a class of its own and never filled. Every
+below. Otherwise a blank in a text column is read as a class of its own and never filled. If species
+names or class labels are written as numbers with leading zeros, such as `001`, also read those columns
+as text, for example with `colClasses = c(species = "character")`. Every
 covariate must be complete. Replace the file names and the column name `trait` with your own.
 
 ```{r own-data, eval=FALSE, purl=FALSE}

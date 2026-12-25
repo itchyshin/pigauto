@@ -536,6 +536,7 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
                             predict_method = predict_method,
                             joint_refine_iter = joint_refine_iter,
                             lambda = lam_arg, lambda_cols = lam_cols_arg,
+                            hold_one = is.null(lambda_fixed) && !identical(lambda_mode, "estimate") && length(lambda_family_idx) > 0L,
                             predict_method_explicit = predict_method_explicit)
 
     tip_rows <- match(spp, rownames(fit$anc_recon))
@@ -659,7 +660,14 @@ decode_ordinal_liability <- function(mu_liab, se_liab, tm) {
   class_idx <- pmax(1L, pmin(K, class_idx))
   # Convert to z-scored integer: (class_0indexed - mean) / sd
   mu_z <- (class_idx - 1 - tm$mean) / tm$sd
-  list(mu_z = mu_z, se_z = rep(0, length(mu_liab)))
+  # SD of the class number when the liability is N(mu_liab, se_liab^2)
+  above <- vapply(thresholds, function(cut) {
+    stats::pnorm(cut, mu_liab, se_liab, lower.tail = FALSE)
+  }, numeric(length(mu_liab)))
+  above <- matrix(above, length(mu_liab))      # column k: P(class number > k - 1)
+  ev <- rowSums(above)
+  ev2 <- drop(above %*% (2 * seq_len(K - 1L) - 1))
+  list(mu_z = mu_z, se_z = sqrt(pmax(ev2 - ev^2, 0)) / tm$sd)
 }
 
 # Extract per-column BM rate variance from an Rphylopars fit.

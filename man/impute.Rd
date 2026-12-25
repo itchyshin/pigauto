@@ -39,6 +39,7 @@ impute(
   phylo_signal_method = "lambda",
   conformal_split_val = FALSE,
   gnn = FALSE,
+  gnn_fits = 1L,
   ...,
   ordinal_levels = NULL
 )
@@ -62,7 +63,9 @@ are supported. A column with one row per species works exactly like row
 names. Default \code{NULL} uses row names (one row per species).
 When species have repeated rows, numeric observation-level SEs are unavailable: prediction
 \code{se}, \code{se_latent}, and baseline \code{coverage_95} are
-\code{NA}; binary/categorical uncertainty scores are retained.
+\code{NA}; binary/categorical uncertainty scores are retained. The optional
+joint model for all traits does give numeric traits an SE for each row (see
+the section on that model below).
 Conformal prediction bounds remain diagnostic and are not confidence
 intervals for downstream coefficients. See \code{\link{multi_impute}}.}
 
@@ -125,11 +128,16 @@ With one row per species, put the species names in the row names of
 \code{covariates}; rows are then matched by name, and names that match
 no species are an error. If you pass \code{species_col}, include that
 column in \code{covariates} too, and rows are matched by species, in order
-within each species. If \code{covariates} has only default row numbers and
+within each species (or by row name, for rows with the same name in both tables,
+given as text). If \code{covariates} has only default row numbers and
 cannot be matched by \code{species_col}, it must have one row for each row
 of \code{traits}, and the rows are paired by
 position. A table in another order then gives species the wrong values.
-pigauto warns only if the row names show it. Every species in the tree needs a covariate row, including
+pigauto warns only if the row names show it. If your species are called
+\code{"1"}, \code{"2"} and so on, give the row names as text, for example
+\code{rownames(covariates) <- as.character(id)}.
+A covariate with the same value in every row is not used, and a warning
+names it. Every species in the tree needs a covariate row, including
 tips that are not in \code{traits}; if the tree has more species, cut it
 first with \code{ape::keep.tip()}.
 Leave out columns that identify species. A text column becomes one column
@@ -151,17 +159,26 @@ selects predictions within a joint fit; it does not activate
 covariate regression. In multi-observation data the baseline aggregates
 observations and covariates to species level; with \code{gnn = FALSE}
 it does not predict observation-specific covariate effects within a
-species. Default \code{NULL} (no covariates).}
+species. The optional joint model (see below) differs: it uses covariates for
+all its traits, and with several rows per species it fits a straight line
+within species for each numeric trait, so the gaps of one species get
+different values without the GNN. Classes get one prediction per species.
+Only the joint model without the GNN gives numeric standard errors of
+repeated rows; otherwise they are \code{NA}.
+Default \code{NULL} (no covariates).}
 
 \item{epochs}{integer. Maximum GNN training epochs (default \code{2000}).
 Must be a positive integer.}
 
-\item{verbose}{logical. Print progress (default \code{TRUE}).}
+\item{verbose}{logical. Print each step as it starts, and notes about the
+fit (default \code{TRUE}). When step 2 took ten seconds or more, its time is shown.}
 
 \item{seed}{optional integer. When supplied, makes the stochastic fitting
 and prediction steps reproducible; the default \code{NULL} uses the
 current RNG stream. An explicit seed preserves the caller's R RNG state. Predictions can vary between seeds; a fixed seed
-supports reproducibility, not a measure of predictive uncertainty.}
+supports reproducibility, not a measure of predictive uncertainty. With
+\code{gnn = TRUE} on the graphics processor of a Mac, results still differ a little
+between runs; \code{options(pigauto.device = "cpu")} makes them repeat exactly.}
 
 \item{multi_obs_aggregation}{character. How to aggregate multiple
 observations per species before a joint baseline of binary,
@@ -321,7 +338,9 @@ Pass-through to
 \code{\link{predict.pigauto_fit}}.  When \code{"pmm"}, uses
 Predictive Mean Matching for log-transformed continuous, count,
 zi_count magnitude, and proportion traits: imputed values are
-drawn from the observed value pool, never extrapolated.
+drawn from the observed value pool, never extrapolated. With
+\code{n_imputations > 1}, the completed value is the draw nearest to
+the pooled value, so it is an observed value too.
 
 \strong{When to use:} PMM is a niche feature.  pigauto already
 provides conformal prediction intervals calibrated against held-out
@@ -340,11 +359,12 @@ Default \code{"none"} leaves predictions unmatched.}
 \code{match_observed = "none"}.}
 
 \item{safety_floor}{logical. Default \code{FALSE}. When \code{TRUE},
-calibration searches a three-way convex combination of phylogenetic
-baseline, GNN, and grand-mean candidates. The selected candidate is no
-worse than the mean-corner candidate on the validation cells under
-the calibration metric. An additive fixed-effect term remains when
-present, so that corner is not always a pure grand mean;
+the trait average (the mean, or the class frequencies) can take part in
+the fill. The weights of the baseline and the GNN are chosen as with
+\code{FALSE}. The average then gets weight only if its mean loss on the
+validation cells is smaller than that of the model; see the section
+"Safety floor" in \code{\link{impute}}. An additive fixed-effect term
+remains when present, so the average is not always a pure grand mean;
 \code{multi_proportion} groups are excluded. This is a validation-set
 safeguard, not a guarantee for future data. With \code{FALSE},
 calibration uses the baseline/GNN line with \code{r_cal_mean = 0}.}
@@ -390,6 +410,13 @@ baseline settings, GNN-on did not lower imputation error and took
 \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
 for that study). These results do not establish performance on new data.}
 
+\item{gnn_fits}{positive integer. With \code{gnn = TRUE}, how many networks to
+train and average. Default \code{1L}. Predictions with a network can depend
+clearly on \code{seed}. An average of 3 networks depends on it a little less
+and takes about 3 times as long; most of the difference between seeds comes
+from the held-out cells, which the networks share. See \strong{Averaging several networks} in
+\code{\link{fit_pigauto}}.}
+
 \item{...}{Additional arguments passed by \code{impute()} to \code{fit_pigauto()},
 such as \code{calibrate_probabilities = TRUE}, or \code{interval_method = "se"}
 for intervals made from the standard error; ignored by \code{print.pigauto_result()}.}
@@ -411,10 +438,10 @@ An object of class \code{"pigauto_result"} with components:
 \item{completed}{The input \code{traits} data.frame. Observed values
 are preserved. Missing cells are filled when the input row is
 included in the fit and a prediction is available; other missing
-cells remain \code{NA}. A column stored as integers stays integer, so
-its filled values are rounded, even if you declare it continuous.
-Convert it with \code{as.numeric()} first to keep decimals; the
-values without rounding are in \code{prediction$imputed}.
+cells remain \code{NA}. A column stored as integers is read as a
+count, and its filled values are whole numbers. If you declare it
+continuous (or a proportion), its filled values keep their decimals
+and the column is returned as a numeric one.
 In a partly observed
 \code{multi_proportion} row, the missing components share what the
 observed ones leave (1 minus their sum), in the proportions the
@@ -468,6 +495,11 @@ completed table. The default uses the phylogenetic baseline. Set
 \code{gnn = TRUE} to train the optional neural network.
 }
 \details{
+Use \code{impute()} when you want one filled table: to look up a value, to
+draw a map or a plot. Use \code{\link{multi_impute}} when the filled traits
+go into a regression, whether the gaps are in the response, in a predictor
+or in both.
+
 A single completed data set is useful for point prediction, but analysing
 it as if its imputed values were observed ignores imputation uncertainty and
 can also change estimates. See \code{\link{multi_impute}} and the
@@ -535,22 +567,121 @@ observed, exogenous to the trait space (geography, climate, habitat,
 experimental treatment).
 }
 
+\section{One joint model for all traits (optional)}{
+
+\code{options(pigauto.mar_shift = TRUE)} switches on another baseline. It
+is off by default, and the baseline is then that of pigauto 0.13.0.
+The other baseline is one model for all traits. Each trait has a part
+that follows the tree and a part that does not, and both parts can be
+correlated between traits. Numeric traits are used as they are; a class or
+a count of zero is treated as a cut of an unseen numeric trait. The model
+is meant for tables where the gaps in one trait depend on another trait.
+
+What changes when it is on:
+\itemize{
+\item There is no choice between routes: \code{predict_method = "auto"}
+and \code{"exact"} mean the same.
+\item Some settings exist only in the older model:
+\code{predict_method = "per_column"}, \code{discrete_lambda = "fixed_1"},
+and \code{lambda_mode}, \code{em_iterations}, \code{joint_solver},
+\code{joint_refine_iter} and \code{multi_obs_aggregation} with a value
+other than the default. If you set one of them, pigauto uses the older
+model with that setting, and says so.
+\item Each class of a categorical trait has its own cut, and the chances of
+the classes are scaled to add up to 1. That is an approximation: they
+are not the exact probabilities of one model in which a species has
+a single class, and the chance of a rare class can be too high.
+\item Covariates are used for all traits in the model. With several rows per
+species, a covariate that varies within species also moves the
+predictions of single rows for numeric traits (not for classes). This
+needs no GNN.
+\item With several rows per species and \code{gnn = FALSE}, numeric traits
+get an SE for each row. It covers the uncertainty of the species value
+and the spread of rows within a species, given the other traits measured
+in that row. For a measured cell it is the SE of a further row of the species
+with the same covariates, of which no other trait is known.
+A trait has \code{NA} when it is the same in all rows of a species, and
+when too few species have two or more rows: its rows minus its species,
+and minus the covariate effects estimated within species,
+must be at least 10, and at least 5 times the number of numeric traits.
+The same count for the rows that it shares with another trait must reach
+5 times the number of numeric traits, directly or through a third trait that
+shares enough rows with both; the smaller of its two counts is then used. That
+relies on the model, as few or no rows show the two together. Two traits with
+fewer than 10 and no such link do not predict each other within a row. The spread within
+species is taken to be the same in all species.
+\item On the latent scale an ordered trait gets its expected class, which
+can lie between two classes. The filled class is the median one, which is
+on average the fewest classes from the truth.
+\item A composition, a trait with one class only and a trait with too few
+measured values are not in the model. The older model fills them one at a time
+(the strength of their tree signal can still come from several traits),
+and a warning names them. A warning also says when the model could not be
+fitted, or did not converge.
+\item For the same \code{seed}, other cells are held out for the scores,
+because they no longer depend on the order of species, tree tips and
+columns. With several rows per species, a row is known by its species and
+its place among the rows of that species, so another order of the rows
+within a species still changes the held-out cells.
+Do not compare the scores of one run with each model. The held-out
+cells also decide the route of each trait in the older model, so a
+setting that selects that model need not give the fills of 0.13.0.
+Only \code{options(pigauto.joint_model = "shared")} does.
+\item The standard errors of numeric fills, and so the intervals of
+\code{interval_method = "se"}, are checked against the data. Some
+measured cells are hidden the way the gaps are and predicted. Where
+their errors are larger than the model says, the standard errors of the
+gaps are widened. They are never made smaller than the model says, and
+the filled values do not change. With several rows per species, this
+check is for species without any measured row of the trait; the
+standard error of a gap in a species with measured rows is that of the
+model. The intervals can still be too
+narrow: 95 percent intervals held 91 to 92.5 percent of the hidden values in
+tables of 300 to 1,000 species where the gaps depended steeply on a
+trait or the traits had curved relations, and less for some single
+traits. Gaps in whole groups of species are the hardest case.
+\item A trait with very few measured values says little about its links
+with other traits. They are then pulled to zero and the gaps get
+values near the mean of the trait. In simulated tables with 5 to 15
+values among 60 species its errors were 0 to 5 percent larger than those of the
+default model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
+97 percent in the default model).
+\item \code{\link{multi_impute}} draws numeric traits from this model, for
+tables with continuous traits only, one row per species and no
+covariates. These draws may be pooled; see its help.
+}
+\code{options(pigauto.joint_model = "shared")} brings back the older model
+and the results of 0.13.0, also when \code{pigauto.mar_shift} is on.
+}
+
 \section{Safety floor}{
 
-With \code{safety_floor = TRUE}, post-training
-calibration grid searches a 3-way convex combination of the
-Brownian-motion baseline, the GNN delta, and the mean baseline.
-The simplex is sampled at step 0.05 (231 candidates per latent
-column). Because the corner \code{(0, 0, 1)} is always in the grid,
-the selected candidate cannot be worse than
-the mean-corner candidate on the validation cells under the calibration
-metric. An additive fixed-effect term is retained when present, so this
+With \code{safety_floor = TRUE}, the trait average can take part in the
+fill. The weights of the baseline and the GNN are first chosen as with
+\code{safety_floor = FALSE}. This fill is then compared with the average
+on the validation cells: by the Brier score for binary and categorical
+traits, by the squared error of \code{log1p(expected_counts)} for
+zero-inflated counts, and by the squared error on the latent scale for
+other traits. If the model has the smaller mean loss, or both are equal,
+the fill does not change. For binary and categorical traits the advantage
+of the average must also be larger than its standard error. Otherwise the
+average gets the weight (in steps of 0.05) that has the smallest loss on
+these cells, with a penalty that keeps the fill closer to the model when
+there are few cells.
+An additive fixed-effect term is retained when present, so the average
 is not always a pure grand mean; \code{multi_proportion} groups are
-excluded. This safeguard applies only to the validation cells used for
-calibration. The fit object stores:
+excluded. The comparison uses few cells, so it can be wrong for other
+cells. Large losses are possible when the gaps depend on a trait: in 3 of
+40 simulated tables with 100 species a class trait lost 40 to 59
+percentage points of accuracy. Conformal intervals also hold fewer of the
+hidden values where the average gets weight. The fit object stores:
 \code{r_cal_bm}, \code{r_cal_gnn}, \code{r_cal_mean} (each a named
 numeric of length \code{p_latent}), and
 \code{mean_baseline_per_col}.
+
+Up to version 0.13.0 the average was chosen by a three-way search that
+counted right and wrong classes and gave ties to the average.
+\code{options(pigauto.safety_floor_rule = "old")} brings that rule back.
 
 With the default \code{safety_floor = FALSE}, calibration uses no
 mean term: \code{r_cal_mean = 0} and
@@ -595,6 +726,35 @@ everywhere. Compare candidate settings, including
 intended trait table rather than applying a generic setting.
 }
 
+\section{Which species and traits to include}{
+
+\strong{Species.} Keep every species that has a measured value in one of the
+traits, even if you do not need it yourself: pigauto predicts from
+relatives. Species without any measurement add almost nothing. Keep only
+those that you want a value for. Leaving out the others, from the table and
+from the tree, saves time and memory.
+
+\strong{A species without any measurement} can be filled from its relatives,
+but it needs a row. For species that are in the tree and not in the table,
+add rows with \code{NA} in every trait:
+\preformatted{
+  new <- c("Species_a", "Species_b")   # names as in the tree
+  traits[new, ] <- NA
+  }
+With a species column, fill that column in the new rows. Such a value rests
+on relatives only, so read its interval and see
+\code{\link{far_from_relatives}}.
+
+\strong{Traits.} Another trait can help only if it is measured on species
+that lack the trait you want, and if the two go together. A trait with few
+values, or one that is missing in the same species, adds time and little
+else. To choose between two sets of traits, hide some known values and see
+which set predicts them better.
+
+The article \href{https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html}{Large trees}
+has an example with few wanted species and a large tree.
+}
+
 \section{Printing}{
 
 \code{print.pigauto_result()} reports species, traits and types, the
@@ -628,5 +788,12 @@ rownames(df) <- tree$tip.label
 df$Mass[seq_len(3L)] <- NA_real_
 result <- impute(df, tree, epochs = 5L, verbose = FALSE)
 head(result$completed)
+
+# Two species that are in the tree but not in the table
+small <- df[4:28, ]
+new <- setdiff(tree$tip.label, rownames(small))[1:2]
+small[new, ] <- NA
+filled <- impute(small, tree, verbose = FALSE, seed = 1)
+completed_data(filled)[new, ]
 }
 }
