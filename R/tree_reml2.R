@@ -337,9 +337,15 @@ NULL
   }
   Xd <- NULL
   if (!is.null(design)) {
-    # In SDs, for the prior of the effects (add_effect_prior() in
-    # src/tree_reml2.cpp).
-    Xs <- scale(as.matrix(design))
+    # In SDs (a covariate with two values: from 0 to 1), for the prior of the
+    # effects (add_effect_prior() in src/tree_reml2.cpp).
+    Xs <- as.matrix(design)
+    Xs <- scale(Xs, scale = apply(Xs, 2L, function(v) {
+      if (length(unique(v)) == 2L) diff(range(v)) else stats::sd(v)
+    }))
+    # The prior is no replacement for data: a trait needs more measured
+    # species than coefficients.
+    if (any(colSums(!is.na(L)) < ncol(Xs) + 3L)) return(NULL)
     Xd <- cbind(1, Xs[ord, , drop = FALSE])
     storage.mode(Xd) <- "double"
     if (anyNA(Xd) || qr(Xd)$rank < ncol(Xd)) return(NULL)

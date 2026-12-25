@@ -557,10 +557,11 @@ test_that("the tree pass with covariates in the mean agrees with a dense calcula
   o <- which(is.finite(Y)); m <- which(!is.finite(Y))
   V <- kronecker(Sp, R) + kronecker(Se, diag(n)); XX <- kronecker(diag(K), X)
   Vi <- solve(V[o, o]); Xo <- XX[o, ]
-  Vb <- solve(t(Xo) %*% Vi %*% Xo); beta <- drop(Vb %*% t(Xo) %*% Vi %*% Y[o])
+  # (the effects of the covariate have the prior N(0, 2.5^2))
+  Vb <- solve(t(Xo) %*% Vi %*% Xo + diag(c(0, 1, 0, 1) / 2.5^2)); beta <- drop(Vb %*% t(Xo) %*% Vi %*% Y[o])
   res <- Y[o] - Xo %*% beta
   ll <- -0.5 * (as.numeric(determinant(V[o, o])$modulus) - as.numeric(determinant(Vb)$modulus) +
-                  sum(res * (Vi %*% res)) + (length(o) - 2 * K) * log(2 * pi))
+                  sum(Y[o] * (Vi %*% res)) + (length(o) - 2 * K) * log(2 * pi))
   W <- V[m, o] %*% Vi; D <- XX[m, ] - W %*% Xo
   a <- tree_reml2_design_cpp(Y, t(chol(Sp)), Se, 0 * Y, X, top$parent, top$child,
                              top$edge_length, top$sqrt_depth, TRUE)

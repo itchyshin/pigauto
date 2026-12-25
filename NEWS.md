@@ -76,6 +76,9 @@
 - `suggest_next_observation()` stops when `types` contains an unknown trait type.
 - The help of `multi_impute()` and `with_imputations()` describes draws from the optional joint
   model separately from posterior draws, with coverage from a simulation of 4,000 tables.
+- In the optional joint model, the effect of each covariate has a weak prior (SD 2.5, with the trait in
+  SDs and a numeric covariate in SDs). It keeps an effect finite when a trait says nothing about it or
+  when a covariate separates two classes perfectly.
 - Species names given as numbers in `species_col` match the tree also when they are large and
   round: 100000 was read as `1e+05` and not filled.
 
