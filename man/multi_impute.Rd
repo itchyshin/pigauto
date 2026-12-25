@@ -680,7 +680,8 @@ settings were not tested in this simulation.
 Here \code{mi$posterior} holds only \code{cell_interval} (from the \code{m} datasets, so it
 is rough when \code{m} is small), \code{converged} (of the fit), \code{sampling} (of the
 chains behind the draws: \code{chains}, \code{rhat}, the largest R-hat of the tree
-signals, log variances and correlations over the kept part of the chains (split and
+signals, log variances and correlations (each in total and as the parts that the tree
+does and does not make, not the correlation inside a part) over the kept part of the chains (split and
 rank-normalised, for centre and spread), \code{ess}, the smallest number of independent
 draws which that part is worth (not a number for the \code{m} datasets, which are taken
 from the chains a few steps apart), and \code{ok}, \code{FALSE} with a warning when \code{rhat} is 1.1 or

@@ -121,7 +121,9 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   }
   # Rows and columns are compared by position. Names that are partly the same
   # must be the same throughout; two unrelated sets of names say nothing.
-  mixed_up <- function(a, b) !is.null(a) && !is.null(b) && !identical(a, b) && any(a %in% b)
+  mixed_up <- function(a, b) {
+    !is.null(a) && !is.null(b) && !identical(as.character(a), as.character(b)) && any(a %in% b)
+  }
   a <- rownames(pred_mat); b <- rownames(truth)
   if (mixed_up(a, b)) {
     stop("The rows of 'truth' are in another order than the predictions, or are other rows. ",

@@ -253,7 +253,7 @@ other traits in the same call from informing each other, so fill compositions in
 ([how compositions affect other traits](https://itchyshin.github.io/pigauto/articles/mixed-types.html#compositions)).
 The exception is a category without an order, which can still use the numeric, yes/no
 and ordered traits. With `options(pigauto.mar_shift = TRUE)` the other traits keep informing
-each other; the composition itself is always filled from relatives alone.
+each other. The composition itself is always filled separately, from relatives and any covariates.
 
 The [guide to trait types](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
 works through each type.

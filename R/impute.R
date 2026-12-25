@@ -503,7 +503,9 @@
 #'       must be at least 10, and at least 5 times the number of numeric traits.
 #'       The same count for the rows that it shares with another trait must reach
 #'       5 times the number of numeric traits, unless it is below 10: then the
-#'       two traits do not predict each other within a row. The spread within
+#'       two traits predict each other within a row only through a third trait that shares
+#'       enough rows with both, if there is one. That relies on the model: no row shows
+#'       the two together. The spread within
 #'       species is taken to be the same in all species.
 #'     \item On the latent scale an ordered trait gets its expected class, which
 #'       can lie between two classes. The filled class is the median one, which is

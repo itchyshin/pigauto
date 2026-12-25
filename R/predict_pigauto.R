@@ -1888,7 +1888,7 @@ compute_latent_se <- function(latent_runs, trait_map, latent_se,
   p_latent <- ncol(latent_runs[[1]])
 
   se_lat <- matrix(NA_real_, nrow = n, ncol = p_latent)
-  rownames(se_lat) <- species_names
+  dimnames(se_lat) <- list(species_names, colnames(latent_runs[[1]]))
 
   for (tm in trait_map) {
     lc <- tm$latent_cols

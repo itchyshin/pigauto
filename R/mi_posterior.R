@@ -104,16 +104,18 @@
 # about the residual covariance of the pair: its value comes from the prior.
 .mip_pair_counts <- function(Y) crossprod(!is.na(Y))
 
-# Qc = D Q D (design.md 2.0). Zero-length edges are floored at 1e-6 of the
-# tree height before Q is built so that 1 / edge length stays finite. The
+# Qc = D Q D (design.md 2.0). Zero-length edges are floored at 1e-6 of the depth
+# of the shallowest tip before Q is built so that 1 / edge length stays finite
+# (of that tip, not of the tree: longer ones can matter to its relatives). The
 # tip depths are passed in from ape::node.depth.edgelength() (O(n)), so the
 # dense n x n vcv(tree) is never formed here; the values are the same as
 # diag(vcv(tree)).
 .mip_build_Qc <- function(tree) {
   tip_depths <- NULL
   if (!is.null(tree$edge.length)) {
-    h <- max(ape::node.depth.edgelength(tree))
-    floor_len <- 1e-6 * if (is.finite(h) && h > 0) h else 1
+    h <- ape::node.depth.edgelength(tree)[seq_along(tree$tip.label)]
+    h <- h[is.finite(h) & h > 0]
+    floor_len <- if (length(h)) max(1e-6 * min(h), 1e-14 * max(h)) else 1e-6
     tree$edge.length <- pmax(tree$edge.length, floor_len)
     tip_depths <- ape::node.depth.edgelength(tree)[
       seq_len(length(tree$tip.label))]

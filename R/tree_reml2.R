@@ -78,8 +78,9 @@ NULL
 # so the two parts are taken to be alike unless the data say otherwise (they
 # can still have opposite signs).
 # Every pair of traits is first fitted alone, with normal priors (mean 0; SD 1
-# for z_T, 0.5 for the difference). Their effect is then taken out of each
-# fitted value and its variance, the prior is estimated from all pairs
+# for z_T, 0.5 for the difference). The prior of each value is then taken out of
+# its own fitted value and variance (1 / v - 1 / sd^2: exactly the likelihood of
+# that value with the other one averaged over its prior), the prior is estimated from all pairs
 # together, as in a random-effects meta-analysis, and all traits are fitted
 # together under that prior (df = Inf). For z_T every pair has its own centre
 # m_ij and spread tau_ij (.z_prior_pairs()): unrelated traits are shrunk to no
@@ -113,7 +114,7 @@ NULL
 #   are cut from species value + N(0, within). The repeated rows then fix
 #   the scale, so the variance of the species value is free (not 1), as in a
 #   probit model with a species effect. Cut points other than 0 are given
-#   for a row with total variance 1 and are rescaled to the fitted variance.
+#   for a row with total variance 1; their scale is fitted (cut_scale).
 # design: covariates in the mean of every trait; a numeric matrix with one
 #   row per species (row names as in L), without the column of ones. A
 #   factor comes with one column for every level, none left out; the prior of
@@ -208,12 +209,22 @@ NULL
   }
   any_site <- length(u_cell) > 0L
   u_lo0 <- u_lo; u_hi0 <- u_hi; cut_scale <- rep(1, K)
-  # Cut points of a free-scale trait follow the fitted variance of a row.
+  # Cut points of a free-scale trait: given for a row of variance 1. With one
+  # cut point the free mean of the trait takes care of it, so any scale will do and
+  # it follows the fitted variance of a row. With more, their spread is a parameter
+  # of its own (cut_scale), at its most likely value (fit_cuts()). Tied to
+  # the fitted variance it would be too wide: relatives are alike, so the rows differ
+  # less from each other than that variance says.
+  own_scale <- thr & !unit & vapply(seq_len(K), function(j) thr[j] && length(unique(cuts[[j]])) > 1L, TRUE)
+  own_scale <- own_scale & seq_len(K) %in% u_col
+  cuts_set <- FALSE
   rescale_cuts <- function(par) {
-    if (!any(thr & !unit)) return(invisible())
+    follow <- thr & !unit & !(own_scale & cuts_set)
+    if (!any(follow)) return(invisible())
     fc <- factors(par)
     tot <- rowSums(fc$A^2) + rowSums(fc$C^2)
-    cut_scale <<- ifelse(thr & !unit, sqrt(tot + vw_col), 1)
+    cut_scale[follow] <<- sqrt(tot + vw_col)[follow]
+    cuts_set <<- TRUE
     u_lo <<- u_lo0 * cut_scale[u_col]; u_hi <<- u_hi0 * cut_scale[u_col]
   }
   tau <- nu_s <- numeric(length(u_cell))
@@ -226,12 +237,39 @@ NULL
     Y[cells] <<- M[, 1L] / P[, 1L]; noise[cells] <<- 1 / P[, 1L]
     last <<- NULL
   }
+  # One Newton step for cut_scale, on the likelihood of the classes with what the
+  # rest of the model says about each row held fixed. At the solution its slope is
+  # zero, so the scores of the covariances need no term for it. Returns its size.
+  cut_slope <- NULL
+  fit_cuts <- function(m_cav, v_cav) {
+    if (!any(own_scale) || !cuts_set) return(0)
+    sdv <- sqrt(v_cav + u_vw)
+    a <- (u_lo - m_cav) / sdv; b <- (u_hi - m_cav) / sdv
+    logZ <- .tn_moments(m_cav, sdv, u_lo, u_hi)$logZ
+    d <- function(z, by) {
+      ok <- is.finite(z); v <- numeric(length(z))
+      v[ok] <- (by / sdv)[ok] * exp(stats::dnorm(z[ok], log = TRUE) - logZ[ok])
+      cbind(v, ifelse(ok, z * by / sdv * v, 0))
+    }
+    lo <- d(a, u_lo0); hi <- d(b, u_hi0)
+    v <- u_mult * cbind(lo[, 1L] - hi[, 1L], hi[, 2L] - lo[, 2L] + (hi[, 1L] - lo[, 1L])^2)
+    v[!is.finite(v)] <- 0
+    v <- rowsum(rbind(v, matrix(0, K, 2L)), c(u_col, seq_len(K)))
+    cut_slope <<- unname(v[, 1L])
+    to <- cut_scale * pmin(pmax(1 - v[, 1L] / pmax(v[, 2L], 1e-8) / cut_scale, 0.8), 1.25)
+    to[!own_scale] <- cut_scale[!own_scale]
+    by <- max(abs(log(to / cut_scale)))
+    cut_scale <<- unname(to)
+    u_lo <<- u_lo0 * cut_scale[u_col]; u_hi <<- u_hi0 * cut_scale[u_col]
+    by
+  }
   new_sites <- function(m_cav, v_cav) {
     vr <- v_cav + u_vw
     tm <- .tn_moments(m_cav, sqrt(vr), u_lo, u_hi)
     list(tau = pmax(1 / tm$var - 1 / vr, 1e-8), nu = tm$mean / tm$var - m_cav / vr)
   }
   set_sites <- function(m_cav, v_cav, damp = 1) {
+    fit_cuts(m_cav, v_cav)
     new <- new_sites(m_cav, v_cav)
     tau <<- (1 - damp) * tau + damp * new$tau
     nu_s <<- (1 - damp) * nu_s + damp * new$nu
@@ -576,10 +614,10 @@ NULL
         g <- e$g; g[held] <- 0
         dir <- -drop(Hi %*% g); dir[held] <- 0
         dir <- dir * min(1, 0.3 / max(abs(dir), 1e-12))
-        cav <- cavity(e); new <- new_sites(cav$m, cav$v)
+        cav <- cavity(e); by <- fit_cuts(cav$m, cav$v); new <- new_sites(cav$m, cav$v)
         fr <- c(dir, w * (new$tau - tau), w * (new$nu - nu_s))
         if (!all(is.finite(fr))) stop("step")
-        left <- max(abs(dir), abs(fr[-ip]) / w)
+        left <- max(abs(dir), abs(fr[-ip]) / w, by)
         z <- c(x, w * tau, w * nu_s)
         size <- sqrt(sum(fr^2))
         since <- since + 1L
@@ -631,8 +669,6 @@ NULL
   # then the other searches circle round the solution. The function itself is
   # not at hand, so a step is judged by the slope along it.
   settled_search <- function(max_it = 60L) {
-    # (not when cut points follow the variance: the scores leave that out)
-    if (any(u_vw > 0 & is.finite(u_lo0) & u_lo0 != 0)) return(FALSE)
     lo <- bound(-7, -50); hi <- bound(4, 50)
     at <- function(x) {
       rescale_cuts(x)
@@ -1501,12 +1537,12 @@ NULL
   }
   # What is followed along a chain: the tree share and log total variance of
   # each trait and, for each pair, the correlation and the part of it that the
-  # tree makes. Not the correlation inside the tree part: where the tree has
-  # hardly a share, it can be anything and changes no draw.
+  # tree makes, and the part it does not. Not the correlation inside either part:
+  # where that part is hardly there, it can be anything and changes no draw.
   at_z <- which(upper.tri(diag(K)))
   monitor <- function(x) {
     m <- en$mats(x); v <- diag(m$Sp + m$Sr); u <- sqrt(outer(v, v))
-    c(diag(m$Sp) / v, log(v), (m$Sp / u)[at_z], ((m$Sp + m$Sr) / u)[at_z])
+    c(diag(m$Sp) / v, log(v), (m$Sp / u)[at_z], (m$Sr / u)[at_z], ((m$Sp + m$Sr) / u)[at_z])
   }
   # Row k of the two factors times exp(by).
   rescale <- function(x, k, by) {

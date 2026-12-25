@@ -1080,12 +1080,19 @@ build_trait_map <- function(traits, types, log_set, center, scale,
       vals <- if (do_log) log(x) else as.numeric(x)
       m <- if (center && length(vals) > 0) mean(vals) else 0
       s <- if (scale && length(vals) > 1) .column_sd(vals) else 1
-      if (s == 0 || .is_flat(vals)) s <- 1
+      # (the values themselves: the log of a unit must not decide)
+      flat <- .is_flat(x)
+      if (s == 0 || flat) s <- 1
       if (length(vals) && any(!is.finite(c(m, s, (range(vals) - m) / s)))) {
         stop("Trait '", nm, "' could not be scaled to finite values. ",
              "Use a larger unit for it and try again.", call. = FALSE)
       }
-      entry$spread_known <- !.is_flat(vals)
+      size <- if (length(vals) > 1L) .column_sd(vals) / s else 1
+      if (!flat && size > 0 && (size < 1e-100 || size > 1e100)) {
+        stop("Without scaling, the squares of trait '", nm, "' are too small or too large to compute ",
+             "with. Use scale = TRUE or another unit.", call. = FALSE)
+      }
+      entry$spread_known <- !flat
       entry$n_latent      <- 1L
       entry$latent_cols   <- col_offset + 1L
       entry$levels        <- NULL

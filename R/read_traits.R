@@ -42,14 +42,14 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
     x <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE)
     header <- names(x)
     names(x) <- .name_blank_columns(header)
-    if (length(species_col) == 1L && species_col %in% names(x) &&
-        !is.character(x[[species_col]])) {
-      # Identifiers such as 001 are text, not the number 1.
-      id <- match(species_col, names(x))
-      x <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE,
-                    colClasses = stats::setNames("character", header[id]))
-      names(x) <- .name_blank_columns(header)
-      x[[species_col]] <- trimws(x[[species_col]])
+    # Identifiers and class labels such as 001 are text, not the number 1.
+    as_text <- intersect(c(if (length(species_col) == 1L) species_col, factor_cols, ordered_cols,
+                           names(ordinal_levels)), names(x))
+    as_text <- match(as_text[!vapply(x[as_text], is.character, TRUE)], names(x))
+    if (length(as_text)) {
+      kind <- rep(NA_character_, length(x)); kind[as_text] <- "character"
+      text <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, colClasses = kind)
+      x[as_text] <- lapply(text[as_text], function(v) { v <- trimws(v); v[!nzchar(v)] <- NA; v })
     }
   }
   if (!is.data.frame(x)) {

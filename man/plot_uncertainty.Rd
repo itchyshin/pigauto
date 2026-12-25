@@ -16,7 +16,9 @@ from \code{\link{impute}} (its \code{$prediction} is used).}
 row names and \code{pred_result$imputed} has species row names, rows
 are matched by name, so the order may differ and species absent from
 \code{truth} are not drawn. Row names that match no species are an error.
-Without row names, rows are paired by position.}
+Without row names, rows are paired by position. With several rows per
+species and a \code{pigauto_result}, \code{truth} has the rows of the
+table given to \code{\link{impute}}, in that order.}
 
 \item{trait_name}{character. Which trait to plot (must match column name).
 Binary and categorical traits are not supported by this interval plot:

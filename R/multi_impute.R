@@ -665,7 +665,8 @@
 #' Here `mi$posterior` holds only `cell_interval` (from the `m` datasets, so it
 #' is rough when `m` is small), `converged` (of the fit), `sampling` (of the
 #' chains behind the draws: `chains`, `rhat`, the largest R-hat of the tree
-#' signals, log variances and correlations over the kept part of the chains (split and
+#' signals, log variances and correlations (each in total and as the parts that the tree
+#' does and does not make, not the correlation inside a part) over the kept part of the chains (split and
 #' rank-normalised, for centre and spread), `ess`, the smallest number of independent
 #' draws which that part is worth (not a number for the `m` datasets, which are taken
 #' from the chains a few steps apart), and `ok`, `FALSE` with a warning when `rhat` is 1.1 or

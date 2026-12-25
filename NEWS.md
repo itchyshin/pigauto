@@ -1,5 +1,17 @@
 # pigauto 0.14.0 (in development)
 
+- In the optional joint model with several rows per species, the spread of the limits between the classes of an
+  ordered trait is now estimated. It followed the variance of the trait, which was far too large at times.
+- `multi_impute(draws_method = "posterior")` no longer lengthens short branches of trees with tips at very
+  different depths, which made close relatives look unrelated.
+- `multi_impute(draws_method = "posterior")` works with a star tree (all branches from the root). It stopped with an error.
+- `read_traits()` keeps the labels of declared factors as they are in the file: `01` and `1` are two classes.
+- A log-transformed trait with little variation keeps its SE in any unit.
+- `preprocess_traits(scale = FALSE)` stops when values are too small or too large to compute with. The SE was 0 or infinite.
+- `multi_impute_trees()`: measured values stay exactly as they are in `pooled_point`, also very large ones.
+- `plot_uncertainty()` pairs repeated rows of `truth` with their own predictions when it gets the result of
+  `impute()`, and otherwise warns, also when species are numbers.
+- `evaluate_imputation()` now notices standard errors of `predict()` whose columns were put in another order.
 - In the optional joint model, the size of a zero-inflated count is now predicted for a count that is
   not zero. It was predicted for any count, so fills were off when size and presence go together.
 - In the optional joint model, a covariate with the same value everywhere no longer changes the fit.

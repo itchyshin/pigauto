@@ -460,7 +460,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
   tree_index   <- integer(M_total)
   all_fits     <- vector("list", T_trees)
   imputed_mask <- NULL
-  pooled_sum   <- NULL
+  pooled_mean   <- NULL
   pooled_n     <- 0L
   trait_cols   <- setdiff(names(traits), species_col)
   use_conformal <- identical(draws_method, "conformal")
@@ -564,17 +564,17 @@ run_per_tree <- function(traits, trees, m_per_tree,
         imputed_mask <- res$imputed_mask
       }
 
-      if (is.null(pooled_sum)) {
-        pooled_sum <- completed_i
+      if (is.null(pooled_mean)) {
+        pooled_mean <- completed_i
         for (nm in trait_cols) {
           if (is.numeric(completed_i[[nm]])) {
-            pooled_sum[[nm]] <- as.numeric(completed_i[[nm]])
+            pooled_mean[[nm]] <- as.numeric(completed_i[[nm]])
           }
         }
       } else {
         for (nm in trait_cols) {
           if (is.numeric(completed_i[[nm]])) {
-            pooled_sum[[nm]] <- pooled_sum[[nm]] + as.numeric(completed_i[[nm]])
+            pooled_mean[[nm]] <- .add_to_mean(pooled_mean[[nm]], as.numeric(completed_i[[nm]]), pooled_n)
           }
         }
       }
@@ -590,14 +590,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
     }
   }
 
-  pooled_point <- pooled_sum
-  if (!is.null(pooled_point) && pooled_n > 0L) {
-    for (nm in trait_cols) {
-      if (is.numeric(pooled_point[[nm]])) {
-        pooled_point[[nm]] <- pooled_point[[nm]] / pooled_n
-      }
-    }
-  }
+  pooled_point <- pooled_mean
 
   list(
     datasets     = all_datasets,
@@ -653,8 +646,8 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
   all_datasets <- vector("list", M_total)
   tree_index   <- integer(M_total)
   imputed_mask <- NULL
-  se_sum       <- NULL
-  pooled_sum   <- NULL
+  se_mean       <- NULL
+  pooled_mean   <- NULL
   pooled_n     <- 0L
   trait_cols   <- setdiff(names(traits), species_col)
   idx <- 0L
@@ -788,17 +781,17 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       # Pool from the user-facing completed datasets, not raw pred_t$imputed:
       # completed_i is already in input row order, preserves species_col and
       # observed cells, and represents each of the m_per_tree draws.
-      if (is.null(pooled_sum)) {
-        pooled_sum <- completed_i
+      if (is.null(pooled_mean)) {
+        pooled_mean <- completed_i
         for (nm in trait_cols) {
           if (is.numeric(completed_i[[nm]])) {
-            pooled_sum[[nm]] <- as.numeric(completed_i[[nm]])
+            pooled_mean[[nm]] <- as.numeric(completed_i[[nm]])
           }
         }
       } else {
         for (nm in trait_cols) {
           if (is.numeric(completed_i[[nm]])) {
-            pooled_sum[[nm]] <- pooled_sum[[nm]] + as.numeric(completed_i[[nm]])
+            pooled_mean[[nm]] <- .add_to_mean(pooled_mean[[nm]], as.numeric(completed_i[[nm]]), pooled_n)
           }
         }
       }
@@ -814,7 +807,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
         m_se <- m_se[row_idx, , drop = FALSE]
         rownames(m_se) <- rownames(traits)
       }
-      se_sum <- if (is.null(se_sum)) m_se else se_sum + m_se
+      se_mean <- if (is.null(se_mean)) m_se else .add_to_mean(se_mean, m_se, t - 1L)
     }
 
     if (verbose) {
@@ -833,15 +826,8 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
             "its last step there; check them, or try fewer traits.", call. = FALSE)
   }
 
-  pooled_point <- pooled_sum
-  if (!is.null(pooled_point) && pooled_n > 0L) {
-    for (nm in trait_cols) {
-      if (is.numeric(pooled_point[[nm]])) {
-        pooled_point[[nm]] <- pooled_point[[nm]] / pooled_n
-      }
-    }
-  }
-  pooled_se    <- if (!is.null(se_sum))    se_sum / T_trees                   else NULL
+  pooled_point <- pooled_mean
+  pooled_se <- se_mean
 
   list(
     datasets     = all_datasets,
@@ -910,4 +896,14 @@ print.pigauto_mi_trees <- function(x, ...) {
   cat("  Tree index for dataset i: mi$tree_index[i]\n")
   cat("  Downstream inference:     unsupported for this path\n")
   invisible(x)
+}
+
+# Mean of n + 1 values from the mean of the first n and the next one. A sum could be
+# infinite when the mean is not, and a measured value (the same in every table)
+# stays exactly as it is.
+.add_to_mean <- function(mean, x, n) {
+  new <- mean * (n / (n + 1)) + x / (n + 1)
+  same <- which(mean == x)
+  new[same] <- mean[same]
+  new
 }

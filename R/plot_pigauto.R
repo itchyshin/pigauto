@@ -68,7 +68,9 @@ plot_history_gg <- function(x, ...) {
 #'   row names and \code{pred_result$imputed} has species row names, rows
 #'   are matched by name, so the order may differ and species absent from
 #'   \code{truth} are not drawn. Row names that match no species are an error.
-#'   Without row names, rows are paired by position.
+#'   Without row names, rows are paired by position. With several rows per
+#'   species and a \code{pigauto_result}, \code{truth} has the rows of the
+#'   table given to \code{\link{impute}}, in that order.
 #' @param trait_name character. Which trait to plot (must match column name).
 #'   Binary and categorical traits are not supported by this interval plot:
 #'   their uncertainty scores are not Gaussian standard errors. Use
@@ -89,7 +91,10 @@ plot_history_gg <- function(x, ...) {
 #' plot_uncertainty(pred, trait_name = "mass")
 #' @export
 plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
+  input_rows <- NULL
   if (inherits(pred_result, "pigauto_result")) {
+    if (isTRUE(pred_result$data$multi_obs)) input_rows <- pred_result$data$input_row_order
+    n_input <- nrow(pred_result$completed)
     pred_result <- pred_result$prediction
   }
   # Determine trait type from trait_map if available
@@ -202,6 +207,11 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     # position. Row numbers are not names, unless they were given and each is a
     # species (tips called "1", "2", ...).
     pred_names <- rownames(pred_result$imputed)
+    if (!is.null(input_rows) && identical(nrow(truth), n_input)) {
+      # Several rows per species: `truth` has the rows of the table given to impute().
+      truth_j <- truth_j[input_rows]
+      pred_names <- NULL
+    }
     named <- function(x) {
       if (is.data.frame(x) && !is.character(at <- attr(x, "row.names"))) {
         own <- .as_species_names(at)
@@ -220,13 +230,15 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
         any(pred_names %in% truth_names)) {
       truth_j <- truth_j[match(pred_names, truth_names)]
     } else if (is.data.frame(truth) && !is.null(pred_names) &&
-               any(vapply(truth, function(v) {
-                 (is.character(v) || is.factor(v)) &&
-                   any(as.character(v) %in% pred_names)
+               any(vapply(truth[setdiff(names(truth), trait_name)], function(v) {
+                 v <- as.character(v)
+                 length(v) == length(pred_names) && !anyNA(v) && all(v %in% pred_names) &&
+                   !identical(v, pred_names)
                }, logical(1)))) {
-      warning("Rows of 'truth' are paired with predictions by position. ",
-              "Use species names as row names to pair them by species.",
-              call. = FALSE)
+      warning("Rows of 'truth' are paired with predictions by position, but its species are in ",
+              "another order. Use species names as row names to pair them by species. With several ",
+              "rows per species, give the result of impute(), not its prediction: ",
+              "'truth' then has the rows of the table given to impute().", call. = FALSE)
     }
     if (!is.null(truth_j)) {
       if (zi) truth_j[truth_j %in% 0] <- NA

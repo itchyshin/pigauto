@@ -161,7 +161,7 @@ build_henderson_S_inv <- function(tree, eps = 1e-12, tip_depths = NULL) {
 
   # Tip labels go in the first n_tips rows/cols, in ape's native order.
   tip_labels <- tree$tip.label
-  rownames(Q) <- colnames(Q) <- c(tip_labels, paste0("int_", all_internals_nonroot))
+  rownames(Q) <- colnames(Q) <- c(tip_labels, sprintf("int_%d", all_internals_nonroot))
 
   list(
     Q = Q,
