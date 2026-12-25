@@ -140,6 +140,9 @@ vector; categorical traits: n x K class-probability matrix;
 zi_count traits: probability of nonzero. A single-run
 multi_proportion prediction includes its n x K simplex matrix; with
 \code{n_imputations > 1} this is the mean of the decoded draws.}
+\item{expected_counts}{Named list with one numeric vector per zi_count
+trait: the probability of nonzero times the size of the count, not
+rounded. With \code{n_imputations > 1}, the mean over the draws.}
 \item{conformal_lower, conformal_upper}{Matrices of lower and upper
 conformal limits when the fitted model has conformal scores. Values
 are on the original trait scale except for ordinal traits, whose
@@ -259,11 +262,14 @@ count \emph{given it is non-zero}) plus/minus the conformal half-width
 that was calibrated on that same magnitude column
 (\code{\link{fit_pigauto}}'s \code{compute_conformal_scores()} scores
 zi_count on \code{latent_cols[2]}, never on the decoded \code{E[X]}).
-They are \strong{not} an interval for the mean count. In a single run the
-value in \code{imputed} is \code{P(nonzero)} times the back-transformed
-centre of the count given that it is not zero, rounded. That centre is not
-necessarily the mean of the non-zero counts, so the value is not necessarily
-the mean count. Multiplying the interval limits by \code{P(nonzero)} does
+They are \strong{not} an interval for the mean count. The value in
+\code{imputed} is 0 where zero is the more likely outcome
+(\code{P(nonzero)} below 0.5). Elsewhere, in a single run, it is
+\code{P(nonzero)} times the back-transformed centre of the count given that
+it is not zero, rounded. \code{expected_counts} has this product for every
+row, without rounding: use it, not \code{imputed}, for totals and means.
+That centre is not necessarily the mean of the non-zero counts, so the
+product is not necessarily the mean count. Multiplying the interval limits by \code{P(nonzero)} does
 not give a calibrated interval either. The probability is in
 \code{pred$probabilities[[nm]]}; report it beside the conditional interval.
 }
@@ -297,7 +303,8 @@ These rules apply to \code{n_imputations > 1}, on the decoded scale.
 }
 }
 Counts and zi_count values are rounded and clipped to nonnegative integers;
-the zi_count nonzero probability is always averaged separately. A
+the zi_count nonzero probability is always averaged separately, and the
+value is 0 where this average is below 0.5. A
 multi_proportion composition is pooled as the mean of the decoded
 compositions of the draws, whatever \code{pool_method} is, so the pooled
 rows stay non-negative and sum to 1. This is the arithmetic mean on the

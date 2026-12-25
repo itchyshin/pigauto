@@ -36,6 +36,48 @@
   what a gate is. Printed results for tables with several rows per species now also show the
   number of rows (#318).
 
+- A zero-inflated count is now filled with 0 where zero is the more likely outcome. Before, the
+  filled value was the probability of a non-zero count times the size of the count, rounded. With
+  large counts this gave 1 or more even where the probability was only a few percent, so clades in
+  which every measured count was zero got small counts. In 720 simulated data sets with such a
+  clade (120 or 300 species), 58% of its gaps were filled above zero. The change has a cost where
+  zeros are scattered over the tree: in 480 simulated data sets of that kind (200 species), 31% of the
+  true non-zero counts are now filled with 0 (before 1%), the squared error (RMSE) rose by about 7%, and
+  the absolute error fell by about 15%. The filled values are therefore too low on average. For
+  totals and means use `prediction$expected_counts`, a new entry with the earlier product without
+  rounding. The probabilities, `$se` and the intervals did not change (#379).
+
+- `cross_validate(holdout = "clade")` now makes folds of similar size. Before, five folds of the
+  300 bundled birds held 3, 9, 12, 56 and 220 species. They now hold about 60 each. pigauto cuts the
+  tree into many complete clades, each at most half as large as a fold, and hides several of them
+  together. Other seeds now give other folds. Results of this function change, and because the
+  hidden clades are smaller than the largest ones before, the scores can look better. The
+  printout shows the species per fold and also the interval coverage when every value counts
+  equally (`$coverage_summary`). `$fold_assignments` says which species were hidden as one clade
+  (reported by Ayumi Mizuno, #387).
+
+- `impute()`, `multi_impute()` and `check_pigauto()` now say when a continuous trait is not log-transformed only
+  because of one or a few zero or negative values (up to 5% of the values), and name the species.
+  In one test with the bundled birds (60 body masses hidden, `interval_method = "se"`), one zero
+  body mass widened the median 95% interval from 31 g to
+  3,463 g without a message. The transformation itself does not change (reported by Ayumi Mizuno,
+  #387).
+
+- `impute()` now says when filled values of a trait have lower limits below zero although all, or
+  nearly all, of its measured values are positive. This can happen with `log_transform = FALSE`,
+  or when a zero prevents the log transformation. The limits do not change (suggested by Ayumi
+  Mizuno, #387).
+
+- When filled values are far from measured relatives, the printed result now mentions
+  `interval_method = "se"`, if that option can be used. Trees of more than 2,000 species, for which
+  pigauto does not check the distances, now get a short note instead of nothing (reported by Ayumi
+  Mizuno, #387).
+
+- The website home page shows the numbers of version 0.13.0 in its example, and says why the first
+  tutorial gets another prediction for the same bird (#379).
+
+- The help page of `fit_pigauto()` lost text after some percent signs. It is complete again.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be

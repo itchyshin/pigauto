@@ -87,7 +87,10 @@ scales the dimension to tree size; an integer overrides that choice.}
 
 \item{log_transform}{logical. Log-transform every continuous trait whose
 observed values are all positive
-(default \code{TRUE}), then back-transform the imputations. Set it to
+(default \code{TRUE}), then back-transform the imputations. If only a few
+zero or negative values (one, or up to 5\%) prevent this, a message names
+their species. Another message says when a trait with positive values gets
+lower limits below zero. Set it to
 \code{FALSE} when traits are already on a log scale (for example log body
 mass): otherwise they are logged a second time and imputed on a
 log(log) scale, which can bias analyses done on the log scale. With a
@@ -237,7 +240,7 @@ is recorded in \code{fit$model_config$predict_method_used}
 (\code{"exact"}, \code{"per_column"}, or \code{"auto"}) and, per
 trait, in \code{fit$model_config$predict_method_by_trait}. Under
 \code{"auto"} with real validation cells, \code{fit$model_config
-$route_val_n} / \code{$score_val_n} record, per trait, how many of
+  $route_val_n} / \code{$score_val_n} record, per trait, how many of
 its validation cells chose the route versus were reserved for gate
 calibration and conformal scoring (see \code{\link{fit_baseline}}'s
 \code{predict_method} docs). Because \code{"per_column"} predicts each
@@ -609,7 +612,9 @@ were scored for that trait.
 Completed values are stored in \code{result$completed}. Some targeted
 cells can remain \code{NA} when a prediction is unavailable.
 When some filled continuous values are far from any measured relative, one
-extra line says how many (trees of up to 2,000 species); see \code{\link{far_from_relatives}}.
+note says how many; see \code{\link{far_from_relatives}}. For trees of more than
+2,000 species the note says that this was not checked. Where it applies, the note
+also mentions \code{interval_method = "se"}.
 The method ignores \code{...} and returns \code{x} invisibly.
 }
 
