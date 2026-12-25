@@ -137,6 +137,9 @@
 #'   cell's prediction, samples one, and returns its observed
 #'   value.  Imputed values are guaranteed to lie in the observed
 #'   data range -- no extrapolation is possible by construction.
+#'   With several draws, the pooled value is the draw nearest to the
+#'   median (or mean) of the draws, and the smaller of two equally near
+#'   draws, so it is an observed value too.
 #'
 #'   \strong{When to use:} PMM is a niche feature in pigauto.  The
 #'   package already provides conformal prediction intervals
@@ -177,7 +180,9 @@
 #'       \code{input_row_order} from the
 #'       \code{pigauto_data} object, which gives the input row of each
 #'       prediction. Observed values are not
-#'       retained in this component. Use \code{impute()} and its
+#'       retained in this component. Counts are integers; a count column with a
+#'       prediction above \code{.Machine$integer.max} is stored as double.
+#'       Use \code{impute()} and its
 #'       \code{$completed} component for a data.frame that preserves observed
 #'       values and fills missing cells when predictions are available.}
 #'     \item{imputed_latent}{Numeric matrix (n x p_latent) of predictions in
@@ -206,11 +211,9 @@
 #'     \item{conformal_lower, conformal_upper}{Matrices of lower and upper
 #'       conformal limits when the fitted model has conformal scores. Values
 #'       are on the original trait scale except for ordinal traits, whose
-#'       bounds are rounded zero-based indices. The lower limit is floored at
-#'       0 and the upper limit capped at K - 1; these one-sided limits do not
-#'       guarantee both endpoints are in range or that the interval is
-#'       non-empty. Check bounds before mapping an index to a label using the
-#'       corresponding ordered factor levels (index + 1 in R). Entries can be
+#'       bounds are rounded zero-based indices between 0 and K - 1. Index + 1
+#'       gives the position in the ordered factor levels. Limits of counts are
+#'       never below 0. Entries can be
 #'       \code{NA} for
 #'       unsupported traits or unavailable scores; both are \code{NULL} when
 #'       scores are absent.}
@@ -998,7 +1001,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     latent_pred <- latent_runs[[1]]
   } else {
     pool <- pool_imputations(decode_results, latent_runs, trait_map,
-                              pool_method = pool_method)
+                              pool_method = pool_method,
+                              matched = identical(match_observed, "pmm"))
     imputed     <- .fill_likely_zeros(pool, trait_map)
     probs       <- pool$probabilities
     expected    <- pool$expected_counts
@@ -1140,15 +1144,15 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         pred_low  <- (pred_latent - q_vec) * tm$sd + tm$mean
         pred_high <- (pred_latent + q_vec) * tm$sd + tm$mean
         conformal_lower[, nm] <- pmax(expm1(pred_low), 0)
-        conformal_upper[, nm] <- expm1(pred_high)
+        conformal_upper[, nm] <- pmax(expm1(pred_high), 0)
 
       } else if (tm$type == "ordinal") {
         pred_latent <- latent_pred[, lc[1]]
         pred_low  <- (pred_latent - q_vec) * tm$sd + tm$mean
         pred_high <- (pred_latent + q_vec) * tm$sd + tm$mean
         K <- length(tm$levels)
-        conformal_lower[, nm] <- pmax(round(pred_low), 0)
-        conformal_upper[, nm] <- pmin(round(pred_high), K - 1L)
+        conformal_lower[, nm] <- pmin(pmax(round(pred_low), 0), K - 1L)
+        conformal_upper[, nm] <- pmin(pmax(round(pred_high), 0), K - 1L)
         if (!is.null(class_shift)) {
           # The most likely class can differ from the class nearest the
           # expected value; the interval holds it in any case.
@@ -1186,7 +1190,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         pred_low  <- (pred_latent - q_vec) * tm$sd + tm$mean
         pred_high <- (pred_latent + q_vec) * tm$sd + tm$mean
         conformal_lower[, nm] <- pmax(expm1(pred_low), 0)
-        conformal_upper[, nm] <- expm1(pred_high)
+        conformal_upper[, nm] <- pmax(expm1(pred_high), 0)
       }
     }
   }
@@ -1298,6 +1302,22 @@ decode_continuous_legacy <- function(latent_runs, object, rs_val,
 }
 
 
+# ---- Internal: storage type of counts -------------------------------------------
+#
+# Counts are stored as integers. If one of them is above R's integer range,
+# they stay whole numbers of type double.
+
+.count_storage <- function(x) {
+  if (any(is.infinite(x))) {
+    warning("A predicted count is too large for R to store. It is returned as NA.",
+            call. = FALSE)
+    x[is.infinite(x)] <- NA
+  }
+  fits <- is.na(x) | (abs(x) <= .Machine$integer.max & x == trunc(x))
+  if (all(fits)) as.integer(x) else as.numeric(x)
+}
+
+
 # ---- Internal: decode latent matrix to original-scale data.frame ---------------
 
 decode_from_latent <- function(latent_mat, trait_map, species_names,
@@ -1338,8 +1358,8 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
       vals <- latent_mat[, lc] * tm$sd + tm$mean
       vals <- expm1(vals)
       vals <- pmax(round(vals), 0)
-      vals <- .clamp_high(vals, tm)
-      imputed[[nm]] <- as.integer(vals)
+      vals <- floor(.clamp_high(vals, tm))
+      imputed[[nm]] <- .count_storage(vals)
 
     } else if (tm$type == "ordinal") {
       vals <- latent_mat[, lc] * tm$sd + tm$mean
@@ -1380,7 +1400,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
       count_hat <- pmax(count_hat, 0)
       count_hat <- .clamp_high(count_hat, tm)
       ev <- p_nz * count_hat
-      imputed[[nm]] <- as.integer(pmax(round(ev), 0L))
+      imputed[[nm]] <- .count_storage(pmax(round(ev), 0))
       names(p_nz) <- species_names
       probs[[nm]] <- p_nz  # probability of non-zero
       expected[[nm]] <- stats::setNames(ev, species_names)
@@ -1409,10 +1429,21 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
 }
 
 
+# ---- Internal: one column per draw, also for a single row ------------------------
+
+.draw_matrix <- function(decode_results, value) {
+  do.call(cbind, lapply(decode_results, value))
+}
+
+
 # ---- Internal: aggregate stochastic prediction draws ----------------------------
 
 pool_imputations <- function(decode_results, latent_runs, trait_map,
-                              pool_method = c("median", "mean", "mode")) {
+                              pool_method = c("median", "mean", "mode"),
+                              matched = FALSE) {
+  # `matched`: the draws hold donor values (match_observed = "pmm"), so the
+  # pooled value has to be one of them; see nearest_draw() below.
+  #
   # `pool_method`:
   #   "median" — per-cell median across M decoded draws for count /
   #     proportion / zi_count magnitude.  Robust to dropout-noisy draws
@@ -1443,10 +1474,22 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
   # critical for log-transformed continuous, count, zi_count, and
   # proportion traits at large n where a few outlier draws dominate the
   # mean pool. See the FishBase n=10,654 bench for the reproducer.
+  decoded_draws <- function(nm) {
+    .draw_matrix(decode_results, function(dr) as.numeric(dr$imputed[[nm]]))
+  }
   row_median_decoded <- function(nm) {
-    mat <- sapply(decode_results, function(dr) as.numeric(dr$imputed[[nm]]))
-    if (!is.matrix(mat)) mat <- matrix(mat, ncol = M)
-    apply(mat, 1L, stats::median, na.rm = TRUE)
+    apply(decoded_draws(nm), 1L, stats::median, na.rm = TRUE)
+  }
+
+  # The draw nearest to the pooled value; the smaller one of two equally near.
+  nearest_draw <- function(nm, pooled) {
+    mat <- decoded_draws(nm)
+    vapply(seq_along(pooled), function(i) {
+      v <- sort(mat[i, ])
+      if (is.na(pooled[i]) || !length(v)) return(NA_real_)
+      d <- abs(v - pooled[i])
+      v[which(d <= min(d) * (1 + 1e-8))[1L]]
+    }, numeric(1))
   }
 
   for (tm in trait_map) {
@@ -1456,11 +1499,11 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       if (isTRUE(tm$log_transform)) {
         # Log-transformed continuous: median pool to avoid expm1
         # amplification of dropout-noisy draws.
-        imputed[[nm]] <- row_median_decoded(nm)
+        vals <- row_median_decoded(nm)
+        imputed[[nm]] <- if (matched) nearest_draw(nm, vals) else vals
       } else {
         # Untransformed continuous: mean pool (backward-compat default).
-        vals <- rowMeans(sapply(decode_results,
-                                 function(dr) dr$imputed[[nm]]))
+        vals <- rowMeans(decoded_draws(nm))
         imputed[[nm]] <- vals
       }
 
@@ -1484,8 +1527,9 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       # contaminates the whole cell.  Median-pool to stay robust
       # (Issue #40).
       vals <- if (pool_method %in% c("median", "mode")) row_median_decoded(nm) else
-        rowMeans(sapply(decode_results, function(dr) as.numeric(dr$imputed[[nm]])))
-      imputed[[nm]] <- as.integer(pmax(round(vals), 0L))
+        rowMeans(decoded_draws(nm))
+      imputed[[nm]] <- .count_storage(
+        if (matched) nearest_draw(nm, vals) else pmax(round(vals), 0))
 
     } else if (tm$type == "ordinal") {
       K <- length(tm$levels)
@@ -1495,10 +1539,9 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
         # integer-mean+round when dropout spreads predictions across
         # adjacent classes.  See useful/MEMO_2026-05-01_phase_f_smoke_results.md
         # for the diagnostic that motivated this path.
-        int_mat <- sapply(decode_results, function(dr) {
+        int_mat <- .draw_matrix(decode_results, function(dr) {
           as.integer(dr$imputed[[nm]]) - 1L
         })
-        if (!is.matrix(int_mat)) int_mat <- matrix(int_mat, ncol = M)
         int_vals <- apply(int_mat, 1L, function(row) {
           row <- row[!is.na(row)]
           if (length(row) == 0L) return(NA_integer_)
@@ -1510,7 +1553,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       } else {
         # Default: per-cell mean of integer class indices, rounded.
         # Backward-compatible with v0.9.1 behaviour.
-        int_vals <- rowMeans(sapply(decode_results, function(dr) {
+        int_vals <- rowMeans(.draw_matrix(decode_results, function(dr) {
           as.integer(dr$imputed[[nm]]) - 1L
         }))
         int_vals <- as.integer(pmin(pmax(round_class(int_vals, tm), 0), K - 1L))
@@ -1519,7 +1562,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
                               levels = tm$levels, ordered = TRUE)
 
     } else if (tm$type == "binary") {
-      avg_prob <- rowMeans(sapply(decode_results, function(dr) {
+      avg_prob <- rowMeans(.draw_matrix(decode_results, function(dr) {
         dr$probabilities[[nm]]
       }))
       probs[[nm]] <- avg_prob
@@ -1540,8 +1583,8 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       # pooling contaminates the cell.  Median-pool for robustness
       # (Issue #40).
       vals <- if (pool_method %in% c("median", "mode")) row_median_decoded(nm) else
-        rowMeans(sapply(decode_results, function(dr) dr$imputed[[nm]]))
-      imputed[[nm]] <- vals
+        rowMeans(decoded_draws(nm))
+      imputed[[nm]] <- if (matched) nearest_draw(nm, vals) else vals
 
     } else if (tm$type == "zi_count") {
       # Magnitude col is expm1-decoded -- same hazard as "count".  Default
@@ -1550,13 +1593,14 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       # decoder probabilities (always probability-pool, independent of
       # pool_method).
       vals <- if (pool_method %in% c("median", "mode")) row_median_decoded(nm) else
-        rowMeans(sapply(decode_results, function(dr) as.numeric(dr$imputed[[nm]])))
-      imputed[[nm]] <- as.integer(pmax(round(vals), 0L))
-      avg_pnz <- rowMeans(sapply(decode_results, function(dr) {
+        rowMeans(decoded_draws(nm))
+      imputed[[nm]] <- .count_storage(
+        if (matched) nearest_draw(nm, vals) else pmax(round(vals), 0))
+      avg_pnz <- rowMeans(.draw_matrix(decode_results, function(dr) {
         dr$probabilities[[nm]]
       }))
       probs[[nm]] <- avg_pnz
-      expected[[nm]] <- rowMeans(sapply(decode_results, function(dr) {
+      expected[[nm]] <- rowMeans(.draw_matrix(decode_results, function(dr) {
         dr$expected_counts[[nm]]
       }))
     }
@@ -1614,7 +1658,7 @@ compute_mc_se <- function(decode_results, trait_map, draw_se,
       # Uncertainty = min(p, 1-p) of the mean probability across MC runs.
       # Between-imputation SD of probabilities is also available but
       # min(p, 1-p) is more interpretable (probability of being wrong).
-      prob_vals <- sapply(decode_results, function(dr) dr$probabilities[[nm]])
+      prob_vals <- .draw_matrix(decode_results, function(dr) dr$probabilities[[nm]])
       avg_prob  <- rowMeans(prob_vals)
       se_mat[, nm] <- pmin(avg_prob, 1 - avg_prob)
 
@@ -1626,7 +1670,7 @@ compute_mc_se <- function(decode_results, trait_map, draw_se,
 
     } else if (tm$type == "zi_count") {
       # Between-imputation SD of expected values (before rounding)
-      vals <- sapply(decode_results, function(dr) dr$expected_counts[[nm]])
+      vals <- .draw_matrix(decode_results, function(dr) dr$expected_counts[[nm]])
       se_mat[, nm] <- apply(vals, 1, stats::sd)
     }
   }

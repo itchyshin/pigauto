@@ -137,6 +137,8 @@
 #' @param log_cols character vector of continuous trait names to
 #'   log-transform.  Default \code{NULL} means auto-detect (log if all
 #'   observed values are positive).  Set to \code{character(0)} to disable.
+#'   A name that is not a trait, or a trait with a zero or negative value, is
+#'   an error.
 #' @param log_transform logical.  Legacy parameter: if \code{TRUE} and
 #'   \code{log_cols} is \code{NULL}, log-transform all continuous traits
 #'   with all-positive values.  Overridden by \code{log_cols} when both
@@ -467,7 +469,22 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   cont_names <- names(types)[types == "continuous"]
   if (!is.null(log_cols)) {
     # Explicit list overrides everything
+    unknown <- setdiff(log_cols, names(traits))
+    if (length(unknown)) {
+      stop("'log_cols' names not found in trait columns: ",
+           paste(unknown, collapse = ", "), ".", call. = FALSE)
+    }
     log_set <- intersect(log_cols, cont_names)
+    for (nm in log_set) {
+      low <- which(traits[[nm]] <= 0)
+      if (length(low)) {
+        stop("Trait '", nm, "' is in 'log_cols' but has ", length(low),
+             " value(s) that are zero or negative (smallest: ",
+             min(traits[[nm]][low]), "). Only positive values have a ",
+             "logarithm. Leave the trait out of 'log_cols', or correct the ",
+             "value(s).", call. = FALSE)
+      }
+    }
   } else if (log_transform) {
     # Legacy: log all continuous traits with all-positive observed values
     log_set <- vapply(cont_names, function(nm) {
@@ -536,6 +553,12 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     # Coerce matrix to data.frame so column classes are preserved
     if (is.matrix(covariates)) {
       covariates <- as.data.frame(covariates)
+    }
+    if (anyDuplicated(names(covariates))) {
+      stop("`covariates` has more than one column named '",
+           names(covariates)[anyDuplicated(names(covariates))],
+           "'. Rename the columns so that each name is used once.",
+           call. = FALSE)
     }
 
     covariates <- align_covariates_to_obs(
@@ -844,6 +867,11 @@ detect_trait_types <- function(traits, overrides = NULL) {
     if (is.null(names(overrides)) || any(!nzchar(names(overrides)))) {
       stop("'trait_types' must be a named character vector.", call. = FALSE)
     }
+    if (anyDuplicated(names(overrides))) {
+      stop("'trait_types' names trait '",
+           names(overrides)[anyDuplicated(names(overrides))],
+           "' more than once. Give one type for each trait.", call. = FALSE)
+    }
     unknown <- setdiff(names(overrides), colnames(traits))
     if (length(unknown)) {
       stop("'trait_types' names not found in trait columns: ",
@@ -1096,6 +1124,9 @@ build_trait_map <- function(traits, types, log_set, center, scale,
         entry$obs_min <- NA_real_
       }
     }
+
+    # Measured values, one for each row, for donor matching (R/pmm.R).
+    if (pmm_is_eligible(entry)) entry$observed <- as.numeric(traits[[nm]])
 
     col_offset <- col_offset + entry$n_latent
     tmap[[nm]] <- entry

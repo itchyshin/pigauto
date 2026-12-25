@@ -455,9 +455,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   if (!is.null(predict_route)) {
     if (!is.character(predict_route) || is.null(names(predict_route)) ||
         any(!nzchar(names(predict_route))) ||
+        anyDuplicated(names(predict_route)) ||
         !all(predict_route %in% c("exact", "per_column"))) {
       stop("'predict_route' must be a named character vector (names = ",
-           "trait names) with values 'exact' or 'per_column'.",
+           "trait names, each used once) with values 'exact' or 'per_column'.",
            call. = FALSE)
     }
     return(.fit_baseline_route(
@@ -541,7 +542,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   )
   if (!is.null(lambda_fixed)) {
     if (!is.numeric(lambda_fixed) || is.null(names(lambda_fixed)) ||
-        any(!nzchar(names(lambda_fixed)))) {
+        anyNA(names(lambda_fixed)) || any(!nzchar(names(lambda_fixed)))) {
       stop("'lambda_fixed' must be a named numeric vector (names = latent ",
            "column names).", call. = FALSE)
     }
@@ -550,12 +551,23 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
       stop("'lambda_fixed' entries must be finite and in [0, 1].",
            call. = FALSE)
     }
+    # A repeated name is harmless only if it repeats the value: two latent
+    # columns can share a name, and a fit returns one value for each column.
+    entries <- unique(data.frame(name = names(lambda_fixed),
+                                 value = as.numeric(lambda_fixed)))
+    if (anyDuplicated(entries$name)) {
+      stop("'lambda_fixed' has different values for the same name: ",
+           entries$name[anyDuplicated(entries$name)], ".", call. = FALSE)
+    }
+  }
+  if (!is.numeric(em_iterations) || length(em_iterations) != 1L ||
+      !is.finite(em_iterations) || em_iterations < 0 ||
+      em_iterations > .Machine$integer.max ||
+      em_iterations != trunc(em_iterations)) {
+    stop("'em_iterations' must be a non-negative integer.", call. = FALSE)
   }
   em_iterations <- as.integer(em_iterations)
   em_offdiag    <- isTRUE(em_offdiag)
-  if (!is.finite(em_iterations) || em_iterations < 0L) {
-    stop("'em_iterations' must be a non-negative integer.", call. = FALSE)
-  }
   if (em_offdiag && em_iterations < 2L) {
     # Silent: em_offdiag has no effect at em=0 (no EM at all) or em=1
     # (plug-in path; no previous Σ to condition on).

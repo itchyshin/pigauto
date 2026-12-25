@@ -54,7 +54,9 @@ match any column in \code{traits}.  Default \code{NULL}.}
 
 \item{log_cols}{character vector of continuous trait names to
 log-transform.  Default \code{NULL} means auto-detect (log if all
-observed values are positive).  Set to \code{character(0)} to disable.}
+observed values are positive).  Set to \code{character(0)} to disable.
+A name that is not a trait, or a trait with a zero or negative value, is
+an error.}
 
 \item{log_transform}{logical.  Legacy parameter: if \code{TRUE} and
 \code{log_cols} is \code{NULL}, log-transform all continuous traits

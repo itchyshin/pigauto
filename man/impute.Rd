@@ -321,7 +321,9 @@ Pass-through to
 \code{\link{predict.pigauto_fit}}.  When \code{"pmm"}, uses
 Predictive Mean Matching for log-transformed continuous, count,
 zi_count magnitude, and proportion traits: imputed values are
-drawn from the observed value pool, never extrapolated.
+drawn from the observed value pool, never extrapolated. With
+\code{n_imputations > 1}, the completed value is the draw nearest to
+the pooled value, so it is an observed value too.
 
 \strong{When to use:} PMM is a niche feature.  pigauto already
 provides conformal prediction intervals calibrated against held-out
