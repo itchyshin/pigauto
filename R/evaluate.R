@@ -360,7 +360,7 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
         q <- conformal_scores[nm]
         lower <- p_j[ok] - q
         upper <- p_j[ok] + q
-        cov <- mean(.inside(t_j[ok], lower, upper))
+        cov <- mean(.inside(t_j[ok], lower, upper, abs = 1e-13))
         rows <- c(rows, list(
           data.frame(method = method, trait = nm, type = tp,
                      metric = "conformal_coverage_95",

@@ -145,7 +145,7 @@
   meas <- which(kind == "measured")
   if (multi && length(meas) >= 2L) {
     rows <- .latent_row_messages(do.call(cbind, row_val[meas]), sp, n, within[meas],
-                                 row_df[meas])
+                                 row_df[meas], if (!is.null(row_shift)) cv$dev)
     if (!is.null(rows)) {
       L[, meas] <- rows$mean; noise[, meas] <- rows$var; within[meas] <- diag(rows$W)
     }
@@ -676,7 +676,7 @@
 # each trait and the covariances (n x K^2), W, and the degrees of freedom
 # behind each correlation (Inf where there is no chain), or NULL when no two
 # traits go together (then the means of the rows are the message, as before).
-.latent_row_messages <- function(V, sp, n, vw, df1 = NULL) {
+.latent_row_messages <- function(V, sp, n, vw, df1 = NULL, dev = NULL) {
   K <- ncol(V)
   if (K < 2L || any(!is.finite(vw)) || all(vw <= 0)) return(NULL)
   size <- apply(V, 2L, stats::var, na.rm = TRUE)
@@ -685,6 +685,13 @@
   for (a in seq_len(K - 1L)) for (b in (a + 1L):K) {
     ok <- !is.na(V[, a]) & !is.na(V[, b])
     ni <- tabulate(sp[ok], n); df <- sum(pmax(ni - 1L, 0L))
+    # (covariate slopes within species take their degrees of freedom here too)
+    if (!is.null(dev) && df >= 10L) {
+      Z <- dev[ok, , drop = FALSE]
+      Z <- Z - (rowsum(Z, sp[ok]) / ni[ni > 0])[as.character(sp[ok]), , drop = FALSE]
+      Z[, colSums(Z^2) <= 1e-16 * colSums(dev^2)] <- 0
+      df <- df - qr(Z)$rank
+    }
     if (df < 10L) next
     dv <- function(x) x - (rowsum(x, sp[ok]) / ni[ni > 0])[as.character(sp[ok]), 1L]
     da <- dv(V[ok, a]); db <- dv(V[ok, b])

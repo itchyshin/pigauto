@@ -171,8 +171,10 @@ see its eligibility requirements below. Default \code{NULL}.}
 
 \item{seed}{optional integer. When supplied, makes fitting and imputation
 draws reproducible; the default \code{NULL} uses the current RNG stream.
-Draw \code{i} uses \code{seed + i}, so runs whose seeds are less than \code{m} apart
-share draws. For independent repeats, use seeds at least \code{m} apart.}
+With \code{draws_method = "conformal"}, draw \code{i} uses \code{seed + i}, so runs whose
+seeds are less than \code{m} apart share draws: for independent repeats, use seeds
+at least \code{m} apart. Posterior and joint draws come from chains that start from
+\code{seed} itself, so any two seeds give other draws.}
 
 \item{gnn}{logical. Passed through to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pigauto()}}. When
 \code{TRUE}, the usual GNN correction is trained. When \code{FALSE} (default),

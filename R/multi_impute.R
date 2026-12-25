@@ -194,8 +194,10 @@
 #' @param verbose logical. Print progress (default `TRUE`).
 #' @param seed optional integer. When supplied, makes fitting and imputation
 #'   draws reproducible; the default `NULL` uses the current RNG stream.
-#'   Draw `i` uses `seed + i`, so runs whose seeds are less than `m` apart
-#'   share draws. For independent repeats, use seeds at least `m` apart.
+#'   With `draws_method = "conformal"`, draw `i` uses `seed + i`, so runs whose
+#'   seeds are less than `m` apart share draws: for independent repeats, use seeds
+#'   at least `m` apart. Posterior and joint draws come from chains that start from
+#'   `seed` itself, so any two seeds give other draws.
 #' @param gnn logical. Passed through to [impute()] / [fit_pigauto()]. When
 #'   `TRUE`, the usual GNN correction is trained. When `FALSE` (default),
 #'   no GNN is used (baseline-only fit; see [fit_pigauto()]). With

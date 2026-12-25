@@ -90,15 +90,16 @@
 #' count \emph{given it is non-zero}) plus/minus the conformal half-width
 #' that was calibrated on that same magnitude column
 #' (\code{\link{fit_pigauto}}'s \code{compute_conformal_scores()} scores
-#' zi_count on \code{latent_cols[2]}, never on the decoded \code{E[X]}).
+#' zi_count on \code{latent_cols[2]}, never on the decoded product).
 #' They are \strong{not} an interval for the mean count. The value in
 #' \code{imputed} is 0 where zero is the more likely outcome
 #' (\code{P(nonzero)} below 0.5). Elsewhere, in a single run, it is
 #' \code{P(nonzero)} times the back-transformed centre of the count given that
 #' it is not zero (never below 1), rounded, and at least 1. \code{expected_counts} has this product for every
-#' row, without rounding: use it, not \code{imputed}, for totals and means.
-#' That centre is not necessarily the mean of the non-zero counts, so the
-#' product is not necessarily the mean count. Multiplying the interval limits by \code{P(nonzero)} does
+#' row, without rounding: it is closer to a mean than \code{imputed} is, which is 0 in many rows.
+#' That centre is a kind of median and not the mean of the non-zero counts. The product
+#' is then too small as a mean count, by much when the counts are very skewed, so
+#' sums of it are too small as well. Multiplying the interval limits by \code{P(nonzero)} does
 #' not give a calibrated interval either. The probability is in
 #' \code{pred$probabilities[[nm]]}; report it beside the conditional interval.
 #'
@@ -319,7 +320,7 @@
 #' <tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>As for a single run, at the mean latent prediction. The SD of the baseline is taken from the model, not from the draws; only extra spread from the network is.</td></tr>
 #' <tr><td>binary</td><td><code>min(p, 1-p)</code></td><td>The same score using the probability averaged across draws.</td></tr>
 #' <tr><td>categorical</td><td><code>1 - max(p_k)</code></td><td>The same score using the class-probability vector averaged across draws.</td></tr>
-#' <tr><td>zi_count</td><td>A delta-method product summary for <code>P(nonzero) * E[count | nonzero]</code>, combining gate and magnitude terms.</td><td>Between-draw SD of decoded expected counts, without an additional baseline-variance term.</td></tr>
+#' <tr><td>zi_count</td><td>A delta-method summary for <code>expected_counts</code>, the product of <code>P(nonzero)</code> and the back-transformed centre of the non-zero counts (not their mean), combining gate and magnitude terms.</td><td>Between-draw SD of that product, without an additional baseline-variance term.</td></tr>
 #' <tr><td>multi_proportion</td><td><code>NA</code></td><td><code>NA</code></td></tr>
 #' </tbody>
 #' </table>
@@ -335,8 +336,8 @@
 #'   \item{categorical}{\code{1 - max(p_k)}, using the mean class-probability
 #'     vector across draws when \code{n_imputations > 1}.}
 #'   \item{zi_count}{Single run: a delta-method product summary combining
-#'     gate and magnitude terms. Multiple draws: between-draw SD of decoded
-#'     expected counts, with no additional baseline-variance term.}
+#'     gate and magnitude terms. Multiple draws: between-draw SD of
+#'     \code{expected_counts}, with no additional baseline-variance term.}
 #'   \item{multi_proportion}{\code{NA} for either setting.}
 #' }
 #' }
@@ -1534,7 +1535,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
       imputed[[nm]] <- vals
 
     } else if (tm$type == "zi_count") {
-      # Expected value: E[X] = P(non-zero) * E[count | non-zero]
+      # P(non-zero) * back-transformed centre of the non-zero counts (not their mean)
       p_nz <- expit(latent_mat[, lc[1]])
       count_hat <- .zi_size(latent_mat[, lc[2]], tm)
       count_hat <- .clamp_high(count_hat, tm)

@@ -2044,7 +2044,7 @@ split_val_cal_conf <- function(val_mask_mat, conformal_split_val,
   if (!is.null(seed)) set.seed(.offset_seed(seed, 23L))
   val_mask_cal    <- matrix(FALSE, n, p)
   val_mask_conf   <- matrix(FALSE, n, p)
-  split_threshold <- 2L * as.integer(min_val_cells)
+  split_threshold <- max(2L, 2L * as.integer(min_val_cells))   # (one cell cannot be split)
   for (jcol in seq_len(p)) {
     idx_j <- which(val_mask_mat[, jcol])
     n_j   <- length(idx_j)
@@ -2060,7 +2060,7 @@ split_val_cal_conf <- function(val_mask_mat, conformal_split_val,
       next
     }
     cal_n   <- ceiling(n_j / 2)
-    cal_idx <- sample(idx_j, cal_n)
+    cal_idx <- .pick(idx_j, cal_n)
     val_mask_cal[cal_idx, jcol]                  <- TRUE
     val_mask_conf[setdiff(idx_j, cal_idx), jcol] <- TRUE
   }

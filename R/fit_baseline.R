@@ -1698,7 +1698,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
       next
     }
     if (!is.null(seed)) set.seed(.offset_seed(seed, 29L + i))
-    route_u <- sample(units, ceiling(n_j / 2))
+    route_u <- .pick(units, ceiling(n_j / 2))
     in_route <- val_unit[keep] %in% route_u
     route_idx <- c(route_idx, idx_j[in_route])
     score_idx <- c(score_idx, idx_j[!in_route])

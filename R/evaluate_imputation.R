@@ -564,9 +564,17 @@ cor_for_scoring <- function(x, y, method = "pearson") {
 }
 
 # Values on a bound are inside. Bounds come from a prediction plus or minus a width,
-# so a tie can miss by rounding.
-.inside <- function(x, lower, upper) {
-  width <- upper - lower
-  tol <- 1e-9 * ifelse(is.finite(width), width, 0) + 1e-13 * abs(x)
-  x >= lower - tol & x <= upper + tol
+# so a tie can miss by the rounding of a double: `rel` of the bound itself, never
+# of the other one, plus `abs` in units of a scale that the caller knows.
+.inside <- function(x, lower, upper, abs = 0, rel = 8 * .Machine$double.eps) {
+  tol <- function(b) abs + rel * ifelse(is.finite(b), pmax(base::abs(b), base::abs(x)), 0)
+  x >= lower - tol(lower) & x <= upper + tol(upper)
+}
+
+# The same for a trait in its own units, from bounds decoded from the latent scale.
+.inside_trait <- function(x, lower, upper, tm) {
+  if (tm$type == "continuous" && isTRUE(tm$log_transform)) {
+    return(.inside(log(x), log(lower), log(upper), abs = 1e-13 * tm$sd))
+  }
+  .inside(x, lower, upper, abs = switch(tm$type, continuous = 1e-13 * tm$sd, proportion = 1e-15, 0))
 }

@@ -312,7 +312,7 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
             if (tp == "proportion") truth_orig <- stats::plogis(truth_orig)
             valid <- is.finite(low) & is.finite(high) & is.finite(truth_orig) & low <= high
             entry$n_coverage <- sum(valid)
-            if (entry$n_coverage) entry$conformal_coverage <- mean(.inside(truth_orig[valid], low[valid], high[valid]))
+            if (entry$n_coverage) entry$conformal_coverage <- mean(.inside_trait(truth_orig[valid], low[valid], high[valid], tm))
           }
         } else if (tp %in% c("binary", "categorical")) {
           if (tp == "binary") {

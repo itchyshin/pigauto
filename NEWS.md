@@ -17,6 +17,8 @@
 - With `clamp_outliers = TRUE`, scores no longer use a cap that includes the hidden values.
 - `pool_mi()` gives the right standard error for estimates of any size (it was 0 or infinite below about 1e-160 and above 1e150).
 - Models refuse splits with a cell listed twice, one cell for both validation and test, or a number that is not whole.
+- With `conformal_split_val = TRUE` and one validation cell of a trait, calibration could draw any cell of that trait, also a test cell. It now uses the validation cell.
+- A covariate matrix with a repeated row name is refused, and a warning says when row names such as `"1"`, `"2"` are no species, so that rows are paired by position.
 - Intervals of counts hold values on their bounds. An upper bound of 4 could be stored as 3.9999999999999996, so that measured counts of 4 were scored as missed.
 - `make_missing_splits()`: clade weights keep their ratio when both are small, several rows per species are refused for clades also when species are numbers, and value-dependent gaps no longer change with the unit for values near 1e200 or 1e-200.
 - In the optional joint model, a copy of a factor covariate changes nothing.

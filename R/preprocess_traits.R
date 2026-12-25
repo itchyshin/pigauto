@@ -588,6 +588,12 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     }
     # Coerce matrix to data.frame so column classes are preserved
     if (is.matrix(covariates)) {
+      # (a data frame cannot repeat a row name: R would change "finch" to "finch.1")
+      twice <- rownames(covariates)[anyDuplicated(rownames(covariates))]
+      if (length(twice)) {
+        stop("`covariates` has more than one row named '", twice, "'. Give each row its own name. With several ",
+             "rows per species, use a data frame with a species column and `species_col`.", call. = FALSE)
+      }
       covariates <- as.data.frame(covariates)
     }
     if (anyDuplicated(names(covariates))) {
@@ -776,6 +782,13 @@ align_covariates_to_obs <- function(covariates,
     (identical(rn, .as_species_names(seq_len(n_cov))) &&
        (multi_obs || !given || !any(rn %in% target_sp)))
 
+  if (trivial_rn && !automatic && !multi_obs && is.null(species_col) && !identical(rn, input_names) &&
+      is.character(row_attr)) {
+    warning("The row names of `covariates` (", .first_names(rn, 3L), ") are no species, so its rows were paired ",
+            "with the rows of `traits` by position. Give `covariates` the species names as row names, ",
+            "or, if the order is right, remove its row names with rownames(covariates) <- NULL.", call. = FALSE)
+  }
+
   id_col <- NULL
   if (!is.null(species_col) && species_col %in% names(covariates)) {
     id_col <- species_col
@@ -858,11 +871,15 @@ align_covariates_to_obs <- function(covariates,
     used <- logical(n_cov)
     idx  <- integer(n_target)
     # Rows with the same name (as text) and species in both tables belong together.
-    # Numbers as text say so only when every row of `traits` finds its number.
+    # Numbers as text can also be the row numbers of two different tables. They say
+    # so when every row of `traits` finds its number, or all that do find their species.
     # (rows of species outside the tree were dropped and do not count)
     used_names <- input_names[input_row_order[!is.na(input_row_order)]]
     as_names <- multi_obs && !anyDuplicated(rn) && is.character(row_attr) && own_names &&
-      (all(used_names %in% rn) || !all(grepl("^[0-9]+([.][0-9]+)*$", rn)))
+      (all(used_names %in% rn) || !all(grepl("^[0-9]+([.][0-9]+)*$", rn)) || {
+        at <- match(input_names, rn)[input_row_order]; at_ok <- !is.na(at)
+        any(at_ok) && all(cov_sp[at[at_ok]] == target_sp[at_ok])
+      })
     if (as_names) {
       by_name <- match(input_names, rn)[input_row_order]
       other <- which(!is.na(by_name) & cov_sp[by_name] != target_sp)

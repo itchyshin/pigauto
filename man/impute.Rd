@@ -656,7 +656,7 @@ With \code{safety_floor = TRUE}, the trait average can take part in the
 fill. The weights of the baseline and the GNN are first chosen as with
 \code{safety_floor = FALSE}. This fill is then compared with the average
 on the validation cells: by the Brier score for binary and categorical
-traits, by the squared error of \code{log1p(expected count)} for
+traits, by the squared error of \code{log1p(expected_counts)} for
 zero-inflated counts, and by the squared error on the latent scale for
 other traits. If the model has the smaller mean loss, or both are equal,
 the fill does not change. For binary and categorical traits the advantage

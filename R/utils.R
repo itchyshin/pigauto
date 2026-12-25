@@ -120,6 +120,9 @@ count_from_latent <- function(latent, tm) {
 # Stop when `idx` holds out only some of the latent columns of a trait: the
 # columns left in training give the hidden value away. A cell that is NA in `X`
 # was never measured (the size of a count of zero), so it need not be listed.
+# `n` of the elements of x. (sample(24, 1) would choose from 1 to 24.)
+.pick <- function(x, n, prob = NULL) x[sample.int(length(x), n, prob = prob)]
+
 # No cell twice in a split, and none in both when `apart`.
 # `cells`: the number of cells of the table.
 .check_splits <- function(splits, apart = TRUE, cells = Inf) {

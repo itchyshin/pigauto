@@ -142,7 +142,7 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
                                     tree, trait_map = NULL)
     prob_vec <- if (is.null(probs)) NULL else probs[observed_idx]
 
-    miss     <- sample(observed_idx, n_miss, prob = prob_vec)
+    miss     <- .pick(observed_idx, n_miss, prob_vec)
     n_val    <- floor(val_frac * length(miss))
     val_idx  <- miss[seq_len(n_val)]
     test_idx <- miss[seq_len(length(miss) - n_val) + n_val]
@@ -211,7 +211,7 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
     canon <- observed_trait_idx[order(tn[cell_col], rn[cell_row], method = "radix")]
     canon[sample.int(length(canon), n_miss)]
   } else {
-    sample(observed_trait_idx, n_miss, prob = prob_vec)
+    .pick(observed_trait_idx, n_miss, prob_vec)
   }
   n_val    <- floor(val_frac * length(miss))
   val_trait   <- miss[seq_len(n_val)]
