@@ -30,6 +30,16 @@ test_that("a trait named like the zero part of a count keeps its own probabiliti
                tolerance = 1e-4)
 })
 
+test_that("two categorical traits with clashing column names stay apart", {
+  o <- odd_table(30L)
+  d <- data.frame(a = factor(rep(c("b=c", "d", "e"), 10)), `a=b` = factor(rep(c("f", "c", "g"), 10)),
+                  row.names = o$tree$tip.label, check.names = FALSE)
+  d[1, 2] <- NA
+  e <- setNames(d, c("a", "ab"))
+  expect_equal(unname(odd_379(d, o$tree)$prediction$probabilities[["a=b"]]),
+               unname(odd_379(e, o$tree)$prediction$probabilities[["ab"]]), tolerance = 1e-4)
+})
+
 test_that("a composition stored as whole numbers is completed to a sum of 1", {
   o <- odd_table()
   k <- transform(o$d, k = rep(c(0L, 1L, 0L, NA), 6), j = rep(c(1L, 0L, 0L, NA), 6),
@@ -59,7 +69,7 @@ test_that("the SE of a zero-inflated count is the spread of its expected counts"
     list(imputed = data.frame(z = 0L), probabilities = list(z = 0.3),
          expected_counts = list(z = e))
   })
-  expect_equal(unname(compute_mc_se(dr, tm, "sp")[1, "z"]), sd(c(0.2, 0.4, 0.45)))
+  expect_equal(unname(compute_mc_se(dr, tm, matrix(0, 1, 2), matrix(0, 1, 2), "sp")[1, "z"]), sd(c(0.2, 0.4, 0.45)))
 })
 
 test_that("a star tree has no tree signal to report, and its fit is unique", {
