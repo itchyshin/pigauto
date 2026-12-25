@@ -354,6 +354,10 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
 
   # ---- Validate inputs -------------------------------------------------------
   m_per_tree <- .check_positive_integer(m_per_tree, "m_per_tree")
+  epochs <- .check_positive_integer(epochs, "epochs")
+  if (!is.null(seed)) {
+    seed <- .analysis_mi_integer(seed, "seed", lower = -.Machine$integer.max)
+  }
 
   if (!is.list(trees)) {
     stop("`trees` must be a list of phylo objects (multiPhylo or plain list).",
@@ -374,6 +378,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
          "indices: ", paste(head(bad, 5), collapse = ", "),
          if (length(bad) > 5) ", ...", call. = FALSE)
   }
+  for (i in seq_len(T_trees)) .mip_check_branches(trees[[i]], paste0("trees[[", i, "]]"))
 
   if (isTRUE(share_gnn)) {
     common_tips <- trees[[1L]]$tip.label
@@ -414,7 +419,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
       species_col = species_col, trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, missing_frac = missing_frac,
-      covariates = covariates, epochs = as.integer(epochs),
+      covariates = covariates, epochs = epochs,
       verbose = verbose, seed = seed,
       reference_tree = reference_tree,
       draws_method = draws_method,
@@ -427,7 +432,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
       species_col = species_col, trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, missing_frac = missing_frac,
-      covariates = covariates, epochs = as.integer(epochs),
+      covariates = covariates, epochs = epochs,
       verbose = verbose, seed = seed, draws_method = draws_method,
       gnn = gnn, ...
     )
@@ -495,7 +500,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
       missing_frac  = missing_frac,
       n_imputations = if (use_conformal) 1L else m_per_tree,
       covariates    = covariates,
-      epochs        = as.integer(epochs),
+      epochs        = epochs,
       verbose       = FALSE,
       seed          = t_seed,
       gnn           = gnn,
@@ -637,8 +642,8 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     multi_proportion_groups = multi_proportion_groups,
     log_transform = log_transform, missing_frac = missing_frac,
     n_imputations = m_per_tree, covariates = covariates,
-    epochs = as.integer(epochs), verbose = FALSE,
-    seed = if (is.null(seed)) NULL else as.integer(seed),
+    epochs = epochs, verbose = FALSE,
+    seed = seed,
     gnn = gnn, ...
   )
   fit_ref    <- res_ref$fit

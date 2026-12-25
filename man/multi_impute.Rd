@@ -281,7 +281,8 @@ data.frame with the same shape and column types as the input
 \code{traits}; observed cells are preserved. Missing cells are filled
 with stochastic draws where available. A cell marked for imputation
 can remain \code{NA} if no prediction is available. These datasets are
-for prediction diagnostics, not downstream inference, except with
+for prediction diagnostics, not downstream inference, except those of
+the optional joint model (see "Draws from one joint model") and with
 \code{draws_method = "posterior"} (unless
 \code{posterior_control$param_uncertainty = "none"}), whose datasets are
 posterior imputations: fit the analysis to them with
@@ -299,7 +300,10 @@ posterior predictive draws, not necessarily the \code{m} returned datasets.}
 \item{\code{se}}{Matrix of per-cell uncertainty summaries. For the
 conformal and MC-dropout routes, these come from the prediction step;
 for posterior draws, they are original-scale posterior predictive
-standard deviations calculated from all retained draws. Their
+standard deviations calculated from all retained draws (from the \code{m}
+datasets with \code{draws_method} \code{"joint"}). On these two routes a measured
+cell has 0, and a gap without draws, such as that of a species that is
+not in the tree, has \code{NA}. Their
 meaning depends on the method and trait type, and they need not
 describe the spread among the returned datasets. They are
 descriptive, not Rubin's-rules pooled standard errors, and must not
@@ -336,7 +340,10 @@ route \code{se} uses original input row order.}
 conformal and MC-dropout draws use \code{"pigauto_diagnostic_mi"}.
 Eligible posterior draws with parameter uncertainty use
 \code{"pigauto_posterior_mi_v1"} and can enter \code{\link[=with_imputations]{with_imputations()}} and
-\code{\link[=pool_mi]{pool_mi()}} under the documented posterior-route conditions.
+\code{\link[=pool_mi]{pool_mi()}} under the documented posterior-route conditions. Draws
+from the optional joint model carry the same marker, because the same
+analyses can be fitted to them; it does not mean that both routes have
+the same statistical properties.
 Posterior draws with \code{param_uncertainty = "none"} use
 \code{"pigauto_posterior_plugin_diagnostic"}: covariance matrices are
 fixed while trait means and missing cells are drawn, and these
@@ -353,7 +360,9 @@ fitted data. New-species prediction is not implemented.}
 \item{\code{tree}}{The input phylogeny.}
 \item{\code{species_col}}{Passed-through species-column name or
 \code{NULL}.}
-\item{\code{posterior}}{\code{draws_method = "posterior"} only. A list with
+\item{\code{posterior}}{\code{draws_method = "posterior"}, and with fewer
+elements the optional joint model (see "Draws from one joint model").
+A list with
 \code{cell_interval} (data.frame: \code{row} (row of \code{traits}), \code{trait},
 \code{lower}, \code{upper}, \code{median}; 95\% posterior predictive interval on
 the original scale), \code{diagnostics} (data.frame: \code{parameter}, \code{rhat},
@@ -362,6 +371,8 @@ number of automatic extensions made) and \code{"sweeps_per_chain"} (the
 sweeps after burn-in per chain that the diagnostics use)), \code{params}
 (list: \code{Sigma_P} and \code{Sigma_E} as \verb{K x K x draws} arrays, \code{lambda} and \code{mu}
 as \verb{draws x K} matrices, on the latent scale), \code{converged},
+\code{pair_counts} (\verb{K x K} matrix: the number of species in which both
+traits of a pair were measured; see "Posterior draws"),
 \code{control}, \code{hyper} (priors), \code{start} (REML lambda and chain-1 start
 lambda, before clamping to [0.02, 0.98]), \code{draw_index} (kept
 sweeps used for the \code{m} datasets),
@@ -598,7 +609,17 @@ and \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#i
 Each imputed trait must also have at least two observed values among the
 rows being fitted; otherwise posterior mode stops and names the affected
 traits. This minimum is a software requirement, not evidence that two
-observations are enough for reliable estimation.
+observations are enough for reliable estimation. A trait with the same
+value in every measured species is an error too, because the residual prior
+takes its scale from the spread of the measured values. Branch lengths of the
+tree must be finite and not negative, and not all zero.
+
+The data inform the residual covariance of two traits only through species
+in which both were measured. \code{mi$posterior$pair_counts} gives the number of
+these species for each pair (on the diagonal, the number in which the trait
+was measured). Where it is 0, the residual covariance and correlation of the
+pair come from the prior and not from the data, also when the chains
+converged; where it is small, they depend strongly on the prior.
 Not covered: covariates from outside the imputed traits, because the
 imputation model does not contain them; nonlinear terms (such as squares)
 or interactions among imputed traits; and analysing a log-transformed
@@ -614,7 +635,7 @@ of \code{traits} (tree tips absent from \code{traits} do not count) are errors.
 With \code{options(pigauto.mar_shift = TRUE)}, which is off by default,
 \code{draws_method = "auto"} draws all gaps together from one joint model of the
 numeric traits, fitted once (\code{mi$draws_method} is \code{"joint"}), without
-the Markov chain. See the section on this model in
+the Markov chain of the posterior route. See the section on this model in
 \code{\link[=impute]{impute()}}. A message names the arguments you set that these draws do not use.
 \code{posterior_control} belongs to the Markov chain: if you set it, the
 chain runs, and a message says so. The chain also runs, with a warning, if the
@@ -622,6 +643,27 @@ joint model cannot be fitted. If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
 warns. \code{draws_method = "posterior"} always runs the chain, and
 \code{options(pigauto.joint_model = "shared")} brings back the older model.
+
+These datasets can also be fitted with \code{\link[=with_imputations]{with_imputations()}} and pooled with
+\code{\link[=pool_mi]{pool_mi()}}, under the same conditions as posterior draws, but the two routes
+are not the same method. The joint model is fitted by restricted maximum
+likelihood with priors on the correlations. Its covariances are then drawn
+anew for each dataset, by a short Markov chain, and all gaps are drawn given
+them. The validation results under "Posterior draws" are
+for \code{draws_method = "posterior"} only. For the joint route we simulated
+2,000 tables in each of two settings (100 species, three traits, lambda 0.5,
+30\% missing completely at random, or depending on a complete trait; \code{m = 20}).
+The pooled slope of a regression between two traits was 0.009 and 0.005
+too small (true value 0.5), and its 95\% interval covered the true
+slope in 94.8\% and 94.7\% of tables (93.5\% and 93.1\% with nothing missing).
+Other settings were not tested in this simulation.
+
+Here \code{mi$posterior} holds only \code{cell_interval} (from the \code{m} datasets, so it
+is rough when \code{m} is small), \code{converged} (of the fit; there are no chain
+diagnostics), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
+\code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
+not draws. As above, the residual covariance of a pair of traits with 0 in
+\code{pair_counts} comes from the prior.
 }
 
 \section{Optional safety floor}{

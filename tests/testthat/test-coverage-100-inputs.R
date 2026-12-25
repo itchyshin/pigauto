@@ -590,7 +590,7 @@ test_that("WorldClim raster failure falls back to cached extraction", {
     paths <- file.path(wc, sprintf("wc2.1_10m_bio_%d.tif", 1:19))
     invisible(vapply(paths, function(path) { writeLines("invalid raster", path); TRUE }, logical(1)))
     file.create(file.path(wc, ".wc_complete"))
-    extracts <- file.path(root, "extracts"); dir.create(extracts)
+    extracts <- file.path(root, "extracts", "wc2.1_10m"); dir.create(extracts, recursive = TRUE)
     med <- setNames(as.numeric(1:19), paste0("bio", 1:19))
     cached <- list(species = "bird", bio_median = med, bio_iqr = med / 2, n_extracted = 3L)
     saveRDS(cached, file.path(extracts, "bird.rds"))

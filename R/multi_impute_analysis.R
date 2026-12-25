@@ -82,6 +82,9 @@ multi_impute_analysis <- function(data, formula, missing,
   )
   # A supplied seed fixes the imputations without moving the caller's stream.
   if (!is.null(validated$seed)) withr::local_preserve_seed()
+  # The engines build formulas from column names, so they see syntactic ones.
+  original <- validated$data
+  validated <- .analysis_mi_syntactic(validated)
 
   captured <- switch(
     model,
@@ -118,7 +121,8 @@ multi_impute_analysis <- function(data, formula, missing,
   }
 
   datasets <- .analysis_mi_validate_datasets(
-    captured$value, validated$data, validated$missing, validated$m
+    lapply(captured$value, stats::setNames, names(original)),
+    original, missing, validated$m
   )
   engine <- switch(model, lm = "bayes_norm", glm = "smcfcs", lmer = "jomo")
   dependency_versions <- switch(
@@ -145,8 +149,8 @@ multi_impute_analysis <- function(data, formula, missing,
       model = model,
       engine = engine,
       formula = formula,
-      missing = validated$missing,
-      auxiliary = validated$auxiliary,
+      missing = missing,
+      auxiliary = as.character(auxiliary),
       control = validated$control,
       seed = validated$seed,
       engine_version = engine_version,
@@ -160,18 +164,45 @@ multi_impute_analysis <- function(data, formula, missing,
         messages = captured$messages,
         output = captured$output
       ),
-      imputed_mask = is.na(validated$data[[validated$missing]]),
-      data_original = validated$data,
+      imputed_mask = is.na(original[[missing]]),
+      data_original = original,
       call = match.call()
     ),
     class = c("pigauto_analysis_mi", "pigauto_mi", "list")
   )
 }
 
+# Data, formulas and column names with syntactic names; unchanged when all names
+# are syntactic already.
+.analysis_mi_syntactic <- function(v) {
+  old <- names(v$data)
+  new <- make.names(old, unique = TRUE)
+  if (identical(old, new)) return(v)
+  symbols <- stats::setNames(lapply(new, as.name), old)
+  rename <- function(f) {
+    stats::as.formula(do.call(substitute, list(f, symbols)), env = environment(f))
+  }
+  v$formula <- rename(v$formula)
+  v$fixed_formula <- rename(v$fixed_formula)
+  names(v$data) <- new
+  for (nm in c("missing", "auxiliary", "group")) {
+    if (!is.null(v[[nm]])) v[[nm]] <- new[match(v[[nm]], old)]
+  }
+  v
+}
+
 .analysis_mi_validate <- function(data, formula, missing, model, m, auxiliary,
                                   seed, control) {
   if (!is.data.frame(data) || nrow(data) < 2L) {
     stop("`data` must be a data frame with at least two rows.", call. = FALSE)
+  }
+  if (anyNA(names(data)) || any(!nzchar(names(data)))) {
+    stop("Every column of `data` needs a name.", call. = FALSE)
+  }
+  if (anyDuplicated(names(data))) {
+    stop("Column names of `data` must be unique; repeated: ",
+         paste(unique(names(data)[duplicated(names(data))]), collapse = ", "),
+         ".", call. = FALSE)
   }
   if (!inherits(formula, "formula") || length(formula) != 3L) {
     stop("`formula` must be a two-sided model formula.", call. = FALSE)
@@ -306,6 +337,11 @@ multi_impute_analysis <- function(data, formula, missing,
   tt <- stats::terms(formula, data = data)
   labels <- attr(tt, "term.labels")
   orders <- attr(tt, "order")
+  # terms() puts names such as `body mass` in backticks.
+  labels <- vapply(labels, function(l) {
+    e <- str2lang(l)
+    if (is.symbol(e)) as.character(e) else l
+  }, character(1), USE.NAMES = FALSE)
   if (length(labels) == 0L || attr(tt, "intercept") != 1L ||
       any(orders != 1L) || any(labels == ".") ||
       any(!(labels %in% names(data)))) {

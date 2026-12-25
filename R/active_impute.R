@@ -539,6 +539,11 @@ suggest_next_observation <- function(result, top_n = 10L,
          call. = FALSE)
   }
   top_n <- .check_positive_integer(top_n, "top_n")
+  bad_types <- setdiff(types, eval(formals()$types))
+  if (length(bad_types)) {
+    stop("Unknown trait type in `types`: ", paste(bad_types, collapse = ", "),
+         ".", call. = FALSE)
+  }
 
   data <- result$data
   fit  <- result$fit
