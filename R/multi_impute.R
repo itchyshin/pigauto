@@ -607,6 +607,9 @@
 #' the object says so instead of recommending to pool, and [with_imputations()]
 #' warns. `draws_method = "posterior"` always runs the chain, and
 #' `options(pigauto.joint_model = "shared")` brings back the older model.
+#' The draws keep the spread of the model itself: the widening of the standard
+#' errors that [impute()] does is not used, because it pulls slopes on a filled
+#' trait towards zero.
 #'
 #' @section Optional safety floor:
 #'   When \code{fit_pigauto()} is called with \code{safety_floor = TRUE}

@@ -770,7 +770,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # perturbed baseline matrix is held fixed across refinement steps; GNN
   # dropout adds further variation when enabled.
   if (n_imp > 1L) {
-    bse_mat <- effective_baseline$se            # n_species x p_latent
+    # (version B: the SE of the model, not the widened one of the intervals)
+    bse_mat <- effective_baseline$se_model %||% effective_baseline$se  # n_species x p_latent
     if (multi_obs) bse_mat <- bse_mat[obs_to_sp, , drop = FALSE]
     if (!gnn_off) {
       t_BM_SE <- torch::torch_tensor(

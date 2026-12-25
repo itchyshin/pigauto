@@ -622,6 +622,9 @@ joint model cannot be fitted. If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
 warns. \code{draws_method = "posterior"} always runs the chain, and
 \code{options(pigauto.joint_model = "shared")} brings back the older model.
+The draws keep the spread of the model itself: the widening of the standard
+errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
+trait towards zero.
 }
 
 \section{Optional safety floor}{

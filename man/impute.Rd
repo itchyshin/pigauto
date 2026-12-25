@@ -569,6 +569,13 @@ Do not compare the scores of one run with each model. The held-out
 cells also decide the route of each trait in the older model, so a
 setting that selects that model need not give the fills of 0.13.0.
 Only \code{options(pigauto.joint_model = "shared")} does.
+\item The standard errors of numeric fills, and so the intervals of
+\code{interval_method = "se"}, are checked against the data. Some
+measured cells are hidden the way the gaps are and predicted. Where
+their errors are larger than the model says, the standard errors of the
+gaps are widened. They are never made smaller than the model says, and
+the filled values do not change. Gaps in whole groups of species
+can still have intervals that are too narrow.
 \item \code{\link{multi_impute}} draws numeric traits from this model.
 }
 \code{options(pigauto.joint_model = "shared")} brings back the older model
