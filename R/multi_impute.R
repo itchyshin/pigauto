@@ -720,6 +720,7 @@ multi_impute <- function(traits, tree, m = 100L,
       log_transform = log_transform, covariates = covariates,
       verbose = verbose)
   }
+  .check_no_decimals(list(m = m, epochs = epochs, seed = seed))
   m <- as.integer(m)
   if (!is.finite(m) || m < 2L) {
     stop("`m` must be an integer >= 2 (stochastic diagnostics need at least ",
@@ -1304,7 +1305,7 @@ print.pigauto_mi <- function(x, ...) {
     reason <- "`covariates` were supplied"
   } else if (!is.null(species_col) &&
              anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
-                                  as.character(traits[[species_col]])))) {
+                                  .as_species_names(traits[[species_col]])))) {
     reason <- "`species_col` names species with more than one row"
   } else if (!is.null(multi_proportion_groups)) {
     reason <- "`multi_proportion_groups` were supplied"

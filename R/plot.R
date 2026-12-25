@@ -387,7 +387,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       stop("`species_col` must name one column of a data.frame `data`.",
            call. = FALSE)
     }
-    key <- as.character(data[[species_col]])
+    key <- .as_species_names(data[[species_col]])
     known <- key[key %in% pred]
     if (!length(known)) {
       stop("No value in column '", species_col, "' matches a predicted ",

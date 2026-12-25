@@ -680,20 +680,19 @@ the probabilities on the set-aside values. It is off by default and needs at lea
 #### Conformal calibration {#technical-details-conformal-calibration}
 
 A conformal interval takes its width from errors on values that were set aside. Let $n_\mathrm{val}$ be the number of set-aside values with a usable error for one
-trait, and let $1 - \alpha$ be the level you ask for (0.95 by default, so $\alpha = 0.05$). The half-width $q$ is a high quantile of the absolute errors, at probability
+trait, and let $1 - \alpha$ be the level you ask for (0.95 by default, so $\alpha = 0.05$). Sort the absolute errors from small to large.
+The half-width $q$ is the error in position
 
 $$
-\min\left\{\frac{\lceil(1-\alpha)(n_\mathrm{val}+1)\rceil}{n_\mathrm{val}},\ 1\right\},
+\lceil(1-\alpha)(n_\mathrm{val}+1)\rceil .
 $$
 
-calculated with the default (type 7) `stats::quantile()`. The brackets $\lceil\,\rceil$ round up. For general background,
-see Vovk et al. (2005).
+The brackets $\lceil\,\rceil$ round up. For general background, see Vovk et al. (2005).
 
-The number of set-aside values matters. At 95%, with 19 or more, this quantile is at
-least as large as the ordered error that split-conformal theory asks for (Lei et
-al., 2018, Theorem 2). With 18 or fewer, theory asks for an infinitely wide interval.
-pigauto uses the largest error instead, so the interval is finite but the 95%
-guarantee is lost.
+The number of set-aside values matters. At 95%, with 19 or more, this is the ordered error
+that split-conformal theory asks for (Lei et al., 2018, Theorem 2). With 18 or fewer, theory
+asks for an infinitely wide interval. pigauto uses the largest error instead, so the interval
+is finite but the 95% guarantee is lost.
 
 The theorem has two further conditions: (1) exchangeable cells (loosely, either could have been the missing one) and (2) one fixed
 model that never saw the set-aside values. Gaps that cover a whole clade break the first. pigauto does not fully meet the second.

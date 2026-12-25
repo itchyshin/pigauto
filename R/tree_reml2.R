@@ -1154,7 +1154,7 @@ NULL
       l <- ch$lw(q)
       ok <- is.finite(l) && log(stats::runif(1)) < l - ch$l
       if (ok) { ch$x <- q; ch$l <- l }
-      if (tune) ch$b <- min(max(ch$b * exp((ok - 0.3) / i^0.4), 0.01), 1)
+      if (tune) ch$b <- min(max(ch$b * exp((ok - 0.3) / i^0.4), 0.01), 0.9)
       else ch$n <- ch$n + c(1, ok)
     }
     ch
@@ -1165,7 +1165,7 @@ NULL
       p <- prop_of(sets[[k]]$V); centre <- sets[[k]]$par; hy <- sets[[k]]$hyper
       ref <- !identical(getOption("pigauto.draw_ref"), FALSE)     # (FALSE: flat in the coordinates, for study)
       shr <- !identical(getOption("pigauto.draw_shrunk"), FALSE)  # (for study)
-      ch <- list(centre = centre, x = centre, b = min(1, 2.4 / sqrt(length(centre))), n = c(0, 0), root = p$root,
+      ch <- list(centre = centre, x = centre, b = min(0.9, 2.4 / sqrt(length(centre))), n = c(0, 0), root = p$root,
                  lw = function(q) -en$nll(q, hy, shr) + (if (ref) en$log_ref(q) else 0) +
                    0.5 * sum(drop(p$half %*% (q - centre))^2))
       ch$l <- ch$lw(ch$x)

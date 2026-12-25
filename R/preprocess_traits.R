@@ -319,7 +319,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     if (!species_col %in% names(traits)) {
       stop("species_col '", species_col, "' not found in traits.")
     }
-    obs_species_raw <- as.character(traits[[species_col]])
+    obs_species_raw <- .as_species_names(traits[[species_col]])
     traits[[species_col]] <- NULL  # remove from trait columns
     if (anyNA(obs_species_raw)) {
       stop("species_col '", species_col, "' has missing species names. ",

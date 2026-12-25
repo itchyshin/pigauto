@@ -58,12 +58,7 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
          paste(names(x), collapse = ", "))
   }
 
-  species <- as.character(x[[species_col]])
-  if (is.numeric(x[[species_col]])) {
-    # as.character() gives "1e+05" for the number 100000.
-    whole <- which(x[[species_col]] == trunc(x[[species_col]]))
-    species[whole] <- sprintf("%.0f", x[[species_col]][whole])
-  }
+  species <- .as_species_names(x[[species_col]])
   if (anyNA(species) || any(!nzchar(trimws(species)))) {
     stop("Species identifiers cannot be missing or blank in column '",
          species_col, "'.", call. = FALSE)

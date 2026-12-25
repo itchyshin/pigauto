@@ -1857,7 +1857,7 @@ print.pigauto_fit <- function(x, ...) {
     cat("  Test loss     :", round(x$test_rmse, 4), "\n")
   }
   if (!is.null(x$calibrated_gates)) {
-    cat("  Gate calibration: yes\n")
+    cat("  Gate calibration:", if (.gates_calibrated(x)) "yes" else "none (no validation cells)", "\n")
   }
   if (!is.null(x$conformal_scores)) {
     cs <- x$conformal_scores[!is.na(x$conformal_scores)]

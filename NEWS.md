@@ -4,8 +4,80 @@
   filled with rounded values. A composition stored as 0/1 could be filled with shares that sum to 0.
   Measured values stay as they are; the column becomes numeric when it has fills.
 - Fixed: the SE of a zero-inflated count from several prediction draws was computed from rounded
-  counts, not from the expected counts as documented. Scores of these counts now use
-  `prediction$expected_counts` too.
+  counts, not from the expected counts as documented.
+- `evaluate()`, `evaluate_imputation()`, `cross_validate()` and `compare_methods()` now score
+  the filled value of a zero-inflated count. They scored the expected count, which is not what
+  `impute()` returns.
+- The Aitchison distance of identical compositions is now zero. The log-ratios are centred
+  first, and `evaluate_imputation()` uses the returned composition.
+- The conformal score is now the absolute error of rank `ceiling(0.95 * (n + 1))` among the `n`
+  validation cells. It was interpolated between two errors. Intervals of traits with 39 or more
+  validation cells are slightly narrower (about 0.5% or less in simulations with normal errors);
+  others do not change.
+- `test_rmse` of a fit with a network, and `val_rmse` and `test_rmse` of a fit with
+  `calibrate_probabilities = TRUE`, now describe the predictions that `predict()` returns.
+- `calibrate_probabilities = TRUE` keeps a slope of 1 when the validation cells cannot identify
+  one. It could return a slope near 20.
+- `cross_validate()` refuses `baseline` and `baseline_full`, because a baseline fitted to all
+  values has seen the values that each fold hides. `fit_pigauto()` warns when a supplied baseline
+  reproduces the hidden values.
+- `fit_pigauto()`, `cross_validate()`, `compare_methods()` and `simulate_benchmark()` give an
+  error for a decimal in an argument that must be a whole number, such as `k = 3.9`.
+- Plots of an ordinal trait now show classes, intervals and truth on one scale, with the class
+  names on the axis.
+- `plot_uncertainty()` gives an error when the row names of `truth` match no species. It paired
+  them by position.
+- `pigauto_report()` scores the baseline of each record as `evaluate()` does, and keeps the
+  decimals of a count when it checks coverage.
+- `summary()` and `pigauto_report()` no longer say that gates were calibrated when there were no
+  validation cells.
+- The summary of `simulate_benchmark()` shows the SD across replicates of the average over
+  traits.
+- `evaluate_imputation()` returns a table with all columns and no rows when a split is empty.
+- A filled count above R's integer range (2,147,483,647) is now returned as a whole number of type
+  double. It was `NA`.
+- `match_observed = "pmm"` now works for column names with spaces or other special characters,
+  returns measured proportions of 0 and 1 unchanged, and gives a measured value also when several
+  draws are pooled.
+- Both limits of an interval for a count are now zero or more, and both limits for an ordered
+  trait lie within its classes. Far from the data, the upper limit could be below the lower one.
+- Pooling several draws no longer fails when there is only one row.
+- `read_traits()` keeps species identifiers such as `001` as they are written, and stops if a
+  column name occurs twice or if `factor_cols` or `ordered_cols` names an unknown column.
+- Repeated names in `covariates`, `trait_types` and `predict_route`, and repeated names with
+  different values in `lambda_fixed`, are now errors. Before, one of the entries was used without
+  a message.
+- `log_cols` stops with a clear message for an unknown trait or for a trait with zero or negative
+  values.
+- `em_iterations` and `pmm_K` must be whole numbers; fractions were cut off without a message.
+- `multi_impute(draws_method = "posterior")` stops and names a trait whose measured values are all
+  the same. Before, such a trait could freeze the residual covariance of all traits, and its gaps
+  were filled with other values.
+- `multi_impute()` (posterior draws and the optional joint model) and `multi_impute_trees()` stop
+  when a tree has missing, negative or only zero branch lengths, as `impute()` does.
+- `multi_impute()` with posterior draws or the optional joint model gives a standard error of
+  `NA`, not 0, for a gap that has no draws, such as that of a species that is not in the tree.
+- `mi$posterior$pair_counts` gives the number of species in which each pair of traits was
+  measured. Where it is 0, the residual covariance of the pair comes from the prior; the help now
+  says so.
+- `pool_mi()` reads a covariance matrix without names in the order of the coefficients of its own
+  fit. Before, standard errors could go to the wrong coefficient when fits listed their
+  coefficients in different orders.
+- `multi_impute_analysis()` accepts column names that need quotes, such as `body mass`, and stops
+  when column names are repeated or empty.
+- `pull_worldclim_per_species()` keeps the values of each resolution apart and never uses the
+  occurrence records of another species whose name differs only in punctuation. Extracts from
+  earlier versions are made again.
+- `pull_gbif_centroids()` keeps separate cache files for such names. Both functions stop at once
+  when species names are repeated or missing.
+- Settings in `posterior_control`, `epochs` and `seed` in `multi_impute_trees()`, and
+  `occurrence_limit` and `sleep_ms` in `pull_gbif_centroids()` must be whole numbers; fractions
+  were cut off without a message.
+- `suggest_next_observation()` stops when `types` contains an unknown trait type.
+- The help of `multi_impute()` and `with_imputations()` describes draws from the optional joint
+  model separately from posterior draws, with coverage from a simulation of 4,000 tables.
+- Species names given as numbers in `species_col` match the tree also when they are large and
+  round: 100000 was read as `1e+05` and not filled.
 
 - New and off by default: one joint model for all traits. Switch it on with
   `options(pigauto.mar_shift = TRUE)`. Every trait then has its own tree signal, and numeric, two-class,

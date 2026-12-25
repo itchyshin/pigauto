@@ -77,6 +77,16 @@ count_from_latent <- function(latent, tm) {
   invisible(NULL)
 }
 
+# Species names as text. as.character() gives "1e+05" for the number 100000.
+.as_species_names <- function(x) {
+  out <- as.character(x)
+  if (is.numeric(x)) {
+    whole <- which(x == trunc(x))
+    out[whole] <- sprintf("%.0f", x[whole])
+  }
+  out
+}
+
 # TRUE when validation cells set the blend weights of a fit. Without them the
 # stored weights are defaults.
 .gates_calibrated <- function(fit) {

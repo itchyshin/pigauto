@@ -535,7 +535,9 @@
     # No route is chosen, so every held-out cell is free for calibration.
     out$score_val_idx <- if (is.null(splits)) integer(0) else splits$val_idx
     out$route_val_n <- stats::setNames(integer(length(trait_names)), trait_names)
-    out$score_val_n <- stats::setNames(integer(length(trait_names)), trait_names)
+    first <- vapply(trait_map, function(tm) tm$latent_cols[1L], integer(1))
+    out$score_val_n <- stats::setNames(
+      tabulate(ceiling(out$score_val_idx / nrow(data$X_scaled)), p)[first], trait_names)
   }
   out$row_shift <- lat$row_shift
   out$class_shift <- lat$class_shift
@@ -543,6 +545,10 @@
   out$joint_latent <- .latent_params(
     lat$fit, colnames(data$X_scaled),
     c("lambda", "mean", "prior", "converged", "n_outer", "n_iter", "score"))
+  # Species in which each pair of columns was measured: with none, the
+  # non-tree covariance of the pair comes from the prior.
+  seen <- !is.na(lat$fit$engine$L[, names(out$joint_latent$lambda), drop = FALSE])
+  out$joint_latent$pair_counts <- crossprod(seen)
   out$joint_latent$traits_not_in_model <- unname(trait_names[!covered])
   out
 }

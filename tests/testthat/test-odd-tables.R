@@ -120,3 +120,25 @@ test_that("draws of the covariance parameters follow the posterior", {
   d <- vapply(.joint_pmm_tree_draws(f, 3000L), function(z) z[8, 1], 0)
   expect_equal(quantile(abs(d), c(0.5, 0.9), names = FALSE), target, tolerance = 0.12)
 })
+
+test_that("species given as large round numbers match the tree", {
+  o <- odd_table(); id <- seq_len(24) * 100000
+  tr <- o$tree; tr$tip.label <- sprintf("%.0f", id)
+  d <- data.frame(id = id, x = o$d$x, y = o$d$y)
+  expect_false(anyNA(odd_379(d, tr, species_col = "id")$completed$x))
+  expect_true(check_pigauto(d, tr, species_col = "id")$ready)
+})
+
+test_that("a pair of traits never measured together is counted as such", {
+  o <- odd_table(); d <- o$d; d$x[1:12] <- NA; d$y[13:24] <- NA
+  f <- odd_379(d, o$tree)$fit
+  pc <- f$baseline_full$joint_latent$pair_counts
+  expect_equal(unname(pc), matrix(c(12, 0, 0, 12), 2))
+  expect_equal(sum(f$baseline$score_val_n), length(f$splits$val_idx))
+})
+
+test_that("fractions are refused where a whole number is needed", {
+  o <- odd_table()
+  expect_error(multi_impute(o$d, o$tree, m = 2.9), "'m' must be a whole number")
+  expect_error(odd_379(o$d, o$tree, epochs = 2.5), "'epochs' must be a whole number")
+})
