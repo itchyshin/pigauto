@@ -1,5 +1,6 @@
 # R/calibration_three_way.R
-# Safety-floor (three-way mean-gate) calibration helpers.
+# Safety-floor (three-way mean-gate) calibration helpers. The simplex grid
+# belongs to the rule of 0.13.0, options(pigauto.safety_floor_rule = "old").
 # See specs/2026-04-23-safety-floor-mean-gate-design.md.
 
 # Build the 3-simplex grid at resolution `step`.

@@ -212,11 +212,12 @@
 #'   least 1 cell.  When effective K \code{< 2} (e.g. \code{n_val = 1}),
 #'   the code falls back to a single split.
 #' @param safety_floor logical. Default \code{FALSE}. When \code{TRUE},
-#'   calibration searches a three-way convex combination of phylogenetic
-#'   baseline, GNN, and grand-mean candidates. The selected candidate is no
-#'   worse than the mean-corner candidate on the validation cells under
-#'   the calibration metric. An additive fixed-effect term remains when
-#'   present, so that corner is not always a pure grand mean;
+#'   the trait average (the mean, or the class frequencies) can take part in
+#'   the fill. The weights of the baseline and the GNN are chosen as with
+#'   \code{FALSE}. The average then gets weight only if its mean loss on the
+#'   validation cells is smaller than that of the model; see the section
+#'   "Safety floor" in \code{\link{impute}}. An additive fixed-effect term
+#'   remains when present, so the average is not always a pure grand mean;
 #'   \code{multi_proportion} groups are excluded. This is a validation-set
 #'   safeguard, not a guarantee for future data. With \code{FALSE},
 #'   calibration uses the baseline/GNN line with \code{r_cal_mean = 0}.
@@ -1568,7 +1569,10 @@ fit_pigauto <- function(
     # Traits forced by the B2 phylo-signal override are skipped — that
     # gate already made its own decision.  No extra forward pass is
     # needed: a closed gate multiplies delta by zero downstream.
+    # With safety_floor = TRUE the check first compares the baseline/GNN part
+    # with pure BM, then average_weight() sets the weight of the average again.
     post_refine_bm_margin <- 0.01  # = calibrate_gates() cal_min_rel_gain / 2
+    add_average <- safety_floor && use_average_weight()
     for (tm in trait_map) {
       lc <- tm$latent_cols
       if (length(gated_latent_cols) > 0L && any(lc %in% gated_latent_cols)) next
@@ -1581,31 +1585,41 @@ fit_pigauto <- function(
                 calibrated_gates_list$r_cal_gnn[lc[1]],
                 calibrated_gates_list$r_cal_mean[lc[1]])
       if (w_tm[2] == 0) next  # gate already closed; corners are refine-invariant
-      corner_loss <- function(g) {
-        out <- compute_corner_loss(
+      cell_loss <- function(g, cells = TRUE) {
+        compute_corner_loss(
           g, rows, tm, mu_cal, delta_cal, X_truth_r,
           safety_floor = safety_floor,
           mean_baseline_per_col = mean_baseline_per_col,
-          fixed_cal = fixed_cal
+          fixed_cal = fixed_cal, cells = cells
         )
+      }
+      corner_loss <- function(g) {
+        out <- cell_loss(g, cells = FALSE)
         if (is.finite(out)) out else Inf
       }
+      w_old <- w_tm
+      if (add_average) w_tm <- c(w_tm[1:2] / sum(w_tm[1:2]), 0)
       lb    <- corner_loss(w_tm)
       lm_bm <- corner_loss(if (safety_floor) c(1, 0, 0) else 0)
-      lm_mn <- if (safety_floor) corner_loss(c(0, 0, 1)) else Inf
+      lm_mn <- if (safety_floor && !add_average) corner_loss(c(0, 0, 1)) else Inf
       bm_threshold <- if (is_cont) lm_bm * (1 + post_refine_bm_margin) else lm_bm + 1e-12
-      if (lb > bm_threshold || lb > lm_mn + 1e-12) {
-        # On ties, BM wins via `<=` (same rule as calibrate_gates()).
-        w_new <- if (lm_bm <= lm_mn) c(1, 0, 0) else c(0, 0, 1)
+      lost <- lb > bm_threshold || lb > lm_mn + 1e-12
+      # On ties, BM wins via `<=` (same rule as calibrate_gates()).
+      w_new <- if (!lost) w_tm else if (lm_bm <= lm_mn) c(1, 0, 0) else c(0, 0, 1)
+      if (add_average) {
+        m <- average_weight(tm$type, w_new[1:2], cell_loss)
+        w_new <- c((1 - m) * w_new[1:2], m)
+      }
+      if (lost || !identical(w_new, w_old)) {
         calibrated_gates_list$r_cal_bm[lc]   <- w_new[1]
         calibrated_gates_list$r_cal_gnn[lc]  <- w_new[2]
         calibrated_gates_list$r_cal_mean[lc] <- w_new[3]
         calibrated_gates[lc] <- w_new[2]
-        if (verbose) {
+        if (verbose && lost) {
           message(sprintf(
             "Post-refine floor (#157): trait %s blend lost to %s on the refined val surface (%.4g > %.4g); gate closed.",
-            tm$name, if (w_new[1] == 1) "pure BM" else "pure MEAN", lb,
-            if (w_new[1] == 1) lm_bm else lm_mn))
+            tm$name, if (lm_bm <= lm_mn) "pure BM" else "pure MEAN", lb,
+            min(lm_bm, lm_mn)))
         }
       }
     }

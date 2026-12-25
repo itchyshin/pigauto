@@ -253,11 +253,12 @@
 #'   always pool by probability average; unaffected by this argument.  See
 #'   \href{https://github.com/itchyshin/pigauto/issues/40}{issue #40}.
 #' @param safety_floor logical. Default \code{FALSE}. When \code{TRUE},
-#'   calibration searches a three-way convex combination of phylogenetic
-#'   baseline, GNN, and grand-mean candidates. The selected candidate is no
-#'   worse than the mean-corner candidate on the validation cells under
-#'   the calibration metric. An additive fixed-effect term remains when
-#'   present, so that corner is not always a pure grand mean;
+#'   the trait average (the mean, or the class frequencies) can take part in
+#'   the fill. The weights of the baseline and the GNN are chosen as with
+#'   \code{FALSE}. The average then gets weight only if its mean loss on the
+#'   validation cells is smaller than that of the model; see the section
+#'   "Safety floor" in \code{\link{impute}}. An additive fixed-effect term
+#'   remains when present, so the average is not always a pure grand mean;
 #'   \code{multi_proportion} groups are excluded. This is a validation-set
 #'   safeguard, not a guarantee for future data. With \code{FALSE},
 #'   calibration uses the baseline/GNN line with \code{r_cal_mean = 0}.
@@ -482,20 +483,29 @@
 #'   and the results of 0.13.0, also when \code{pigauto.mar_shift} is on.
 #'
 #' @section Safety floor:
-#'   With \code{safety_floor = TRUE}, post-training
-#'   calibration grid searches a 3-way convex combination of the
-#'   Brownian-motion baseline, the GNN delta, and the mean baseline.
-#'   The simplex is sampled at step 0.05 (231 candidates per latent
-#'   column). Because the corner \code{(0, 0, 1)} is always in the grid,
-#'   the selected candidate cannot be worse than
-#'   the mean-corner candidate on the validation cells under the calibration
-#'   metric. An additive fixed-effect term is retained when present, so this
+#'   With \code{safety_floor = TRUE}, the trait average can take part in the
+#'   fill. The weights of the baseline and the GNN are first chosen as with
+#'   \code{safety_floor = FALSE}. This fill is then compared with the average
+#'   on the validation cells: by the Brier score for binary and categorical
+#'   traits, by the squared error of \code{log1p(expected count)} for
+#'   zero-inflated counts, and by the squared error on the latent scale for
+#'   other traits. If the model has the smaller mean loss, or both are equal,
+#'   the fill does not change. For binary and categorical traits the advantage
+#'   of the average must also be larger than its standard error. Otherwise the
+#'   average gets the weight (in steps of 0.05) that has the smallest loss on
+#'   these cells, with a penalty that keeps the fill closer to the model when
+#'   there are few cells.
+#'   An additive fixed-effect term is retained when present, so the average
 #'   is not always a pure grand mean; \code{multi_proportion} groups are
-#'   excluded. This safeguard applies only to the validation cells used for
-#'   calibration. The fit object stores:
+#'   excluded. The comparison uses few cells, so it can be wrong for other
+#'   cells. The fit object stores:
 #'   \code{r_cal_bm}, \code{r_cal_gnn}, \code{r_cal_mean} (each a named
 #'   numeric of length \code{p_latent}), and
 #'   \code{mean_baseline_per_col}.
+#'
+#'   Up to version 0.13.0 the average was chosen by a three-way search that
+#'   counted right and wrong classes and gave ties to the average.
+#'   \code{options(pigauto.safety_floor_rule = "old")} brings that rule back.
 #'
 #'   With the default \code{safety_floor = FALSE}, calibration uses no
 #'   mean term: \code{r_cal_mean = 0} and

@@ -636,7 +636,8 @@ z_i = w_{\mathrm{BM}}\,\mu_i + w_{\mathrm{GNN}}\,\delta_i +
 $$
 
 The three weights are zero or positive and sum to one. The overall mean
-$\bar{y}$ is a candidate only with `safety_floor = TRUE`. The error is the
+$\bar{y}$ takes part only with `safety_floor = TRUE`, and only for traits where it has a
+smaller error than the model on the values set aside. For the other two weights the error is the
 misclassification rate for binary and categorical traits and the mean squared
 error for the others.
 

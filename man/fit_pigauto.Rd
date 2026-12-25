@@ -270,11 +270,12 @@ least 1 cell.  When effective K \code{< 2} (e.g. \code{n_val = 1}),
 the code falls back to a single split.}
 
 \item{safety_floor}{logical. Default \code{FALSE}. When \code{TRUE},
-calibration searches a three-way convex combination of phylogenetic
-baseline, GNN, and grand-mean candidates. The selected candidate is no
-worse than the mean-corner candidate on the validation cells under
-the calibration metric. An additive fixed-effect term remains when
-present, so that corner is not always a pure grand mean;
+the trait average (the mean, or the class frequencies) can take part in
+the fill. The weights of the baseline and the GNN are chosen as with
+\code{FALSE}. The average then gets weight only if its mean loss on the
+validation cells is smaller than that of the model; see the section
+"Safety floor" in \code{\link{impute}}. An additive fixed-effect term
+remains when present, so the average is not always a pure grand mean;
 \code{multi_proportion} groups are excluded. This is a validation-set
 safeguard, not a guarantee for future data. With \code{FALSE},
 calibration uses the baseline/GNN line with \code{r_cal_mean = 0}.}

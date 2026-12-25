@@ -18,6 +18,19 @@
   took about 1 minute, and 20 traits of all types about 5 minutes. A message gives an estimate
   before a fit of more than 5 minutes.
 
+- `safety_floor = TRUE` (off by default) now uses the trait average only where it has a smaller error than
+  the model on the validation cells. For binary and categorical traits it compares predicted
+  probabilities, and the difference must be larger than its standard error. Before, it
+  counted right and wrong classes, and a tie in a small set of cells chose the average, so
+  a good fill was sometimes replaced. With the joint model switched on, this lowered the accuracy of the
+  birds' lifestyle by 17 to 27 percentage points in 8 of 120 data sets (300 species, 30% gaps). It did not
+  happen with the new rule. In 2,000 other data sets with tree signal or related traits, the floor lowered the accuracy
+  of binary and categorical traits by 0.2 percentage points on average (before 2.5). The new rule has a small
+  cost where nothing predicts a trait, because the old rule used the average more often there: binary
+  traits were filled 0.4 to 1.1 percentage points less accurately, and the error of numeric traits rose by up
+  to 0.2%. Results with the default `safety_floor = FALSE` do not change.
+  `options(pigauto.safety_floor_rule = "old")` brings the old rule back.
+
 - `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
   reference tree do not share the same species. Before, it stopped with an unclear error such
   as "subscript out of bounds". With one trait it could also run when a tree had extra tips.
