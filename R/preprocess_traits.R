@@ -163,12 +163,15 @@
 #'   include the same \code{species_col} and keep observations in the same
 #'   order within each species in both frames. Repeated species labels alone
 #'   do not identify individual observations: matching takes the next unused
-#'   covariate row for each species. Align by an explicit observation ID before
-#'   calling if within-species rows were shuffled independently.
+#'   covariate row for each species. If within-species rows were shuffled
+#'   independently, give both frames the same row names as text (an observation
+#'   ID); the rows are then paired by those.
 #'   One row per species: a \code{species_col} column in \code{covariates}
 #'   also works.
 #'   Unnamed covariates are assumed to share the input-row order of
-#'   \code{traits} and receive the same drop / reorder.  They need exactly one
+#'   \code{traits} and receive the same drop / reorder. Row numbers made by R
+#'   count as no names. Names given as text count, also \code{"1"}, \code{"2"}, ...
+#'   A warning says when position and row numbers disagree.  They need exactly one
 #'   row for each row of \code{traits}, counted before species outside the
 #'   tree are dropped.  With \code{species_col} and one row per species, text
 #'   row names must be species names or the row names of \code{traits}.  Matching
@@ -176,7 +179,9 @@
 #'   Every species in the tree needs a covariate row; if the tree has more
 #'   species, cut it first with \code{ape::keep.tip()}.
 #'   \describe{
-#'     \item{Numeric / integer columns}{z-scored automatically.}
+#'     \item{Numeric / integer columns}{z-scored automatically, whatever their
+#'       units. A column with the same value in every row is not used, and a
+#'       warning names it.}
 #'     \item{Factor / ordered columns}{one-hot encoded (K binary columns per
 #'       factor with K levels).  Column names become \code{"var.level"}.}
 #'     \item{Character / logical columns}{coerced to factor, then one-hot.}
@@ -254,7 +259,8 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   # later reordered to tree order, while build_completed() must always target
   # the user's original rows.  Synthetic tree-only rows receive NA below.
   n_input <- nrow(traits)
-  input_names <- rownames(traits)
+  input_names <- .row_names_text(traits)
+  input_row_attr <- .row_names_info(traits, 0L)
   original_row_id <- seq_len(n_input)
 
   # Phylogenetic imputation needs >= 2 tips to define any signal.  A
@@ -334,7 +340,13 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     if (is.null(rownames(traits))) {
       stop("'traits' must have species as row names (or supply species_col).")
     }
-    obs_species_raw <- rownames(traits)
+    obs_species_raw <- input_names
+    if (.row_names_info(traits) < 0L &&
+        any(obs_species_raw %in% tree$tip.label)) {
+      message("`traits` has no row names of its own, so row 1 was taken as the ",
+              "species named \"1\" in the tree, row 2 as \"2\", and so on. If ",
+              "that is wrong, use species names as row names, or `species_col`.")
+    }
   }
 
   # ---- Align species to tree ------------------------------------------------
@@ -416,7 +428,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     obs_species <- obs_species_raw
   } else {
     # Single-obs path: reorder rows to match tree$tip.label exactly
-    idx <- match(tree$tip.label, rownames(traits))
+    idx <- match(tree$tip.label, obs_species_raw)
     # `input_row_order[k]` = original input-row index that was placed at
     # internal position k.  `idx[k]` is the row of `traits` (= input row
     # index, since rownames are preserved at this point) that maps to
@@ -569,7 +581,8 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
       species_col      = species_col,
       input_row_order  = input_row_order,
       n_input          = n_input,
-      input_names      = input_names
+      input_names      = input_names,
+      input_row_attr   = input_row_attr
     )
 
     if (nrow(covariates) != n_obs) {
@@ -596,6 +609,17 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
       stop("Column '", nm, "' in `covariates` contains a non-finite value (",
            col[[bad[[1L]]]], "). Covariates must be finite.",
            call. = FALSE)
+    }
+
+    # Constant for its own size, whatever the units.
+    constant <- vapply(covariates, function(v) {
+      if (is.numeric(v)) max(v) - min(v) <= 1e-13 * max(abs(v)) else
+        length(unique(v)) < 2L
+    }, logical(1))
+    if (any(constant)) {
+      warning("Not used, because every row has the same value: covariate(s) ",
+              paste(names(covariates)[constant], collapse = ", "), ".",
+              call. = FALSE)
     }
 
     # Encode each covariate column -----------------------------------------
@@ -631,13 +655,16 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
       } else if (is.numeric(col) || is.integer(col)) {
         col   <- as.double(col)
         cmean <- mean(col)
-        csd   <- stats::sd(col)
+        size  <- max(abs(col))
+        # The squares of very small values are zero, so divide first.
+        csd   <- if (size > 0 && size < 1e-100) size * stats::sd(col / size) else
+          stats::sd(col)
         if (!is.finite(cmean) || (length(col) > 1L && !is.finite(csd))) {
           stop("Column '", nm, "' in `covariates` could not be scaled to finite values. ",
                "Rescale this covariate and try again.", call. = FALSE)
         }
-        if (!is.finite(csd) || csd < 1e-12) csd <- 1.0  # constant column
-        scaled_col <- (col - cmean) / csd
+        if (constant[[j]]) csd <- 1.0
+        scaled_col <- if (constant[[j]]) rep(0, length(col)) else (col - cmean) / csd
         if (any(!is.finite(scaled_col))) {
           stop("Column '", nm, "' in `covariates` could not be scaled to finite values. ",
                "Rescale this covariate and try again.", call. = FALSE)
@@ -698,7 +725,8 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
 # Named single-obs covariates → match species_names (tree tip order).
 # Multi-obs + species_col → match obs_species, consuming rows per species.
 # Unnamed → same input_row_order permutation as traits, and one row for each
-# input row (n_input).
+# input row (n_input). Row names that R made (row numbers) count as unnamed;
+# names that the user gave count as names, also when they are "1", "2", ...
 align_covariates_to_obs <- function(covariates,
                                     species_names,
                                     obs_species,
@@ -706,12 +734,19 @@ align_covariates_to_obs <- function(covariates,
                                     species_col,
                                     input_row_order,
                                     n_input,
-                                    input_names = NULL) {
+                                    input_names = NULL,
+                                    input_row_attr = NULL) {
   target_sp <- if (is.null(obs_species)) species_names else obs_species
   n_target  <- length(target_sp)
   n_cov     <- nrow(covariates)
-  rn        <- rownames(covariates)
-  trivial_rn <- is.null(rn) || identical(rn, as.character(seq_len(n_cov)))
+  rn        <- .row_names_text(covariates)
+  row_attr  <- .row_names_info(covariates, 0L)
+  automatic <- .row_names_info(covariates) < 0L
+  # Given as text, or kept as numbers in a table whose row names are species.
+  given <- is.character(row_attr) || (!automatic && is.null(species_col))
+  trivial_rn <- automatic ||
+    (identical(rn, .as_species_names(seq_len(n_cov))) &&
+       (multi_obs || !given || !any(rn %in% target_sp)))
 
   id_col <- NULL
   if (!is.null(species_col) && species_col %in% names(covariates)) {
@@ -746,14 +781,17 @@ align_covariates_to_obs <- function(covariates,
   # With `species_col`, row numbers left over from subsetting say nothing about
   # species; those tables follow row order below. as.matrix(), scale() and
   # rbind() turn the numbers into text such as "7" or "7.1".
-  numbered <- !trivial_rn && (is.integer(attr(covariates, "row.names")) ||
+  numbered <- !trivial_rn && (is.integer(row_attr) ||
     (all(grepl("^[0-9]+([.][0-9]+)*$", rn)) && !any(rn %in% target_sp)))
   # Row names shared with `traits`, as when both come from one table. They
   # count only if `traits` has names of its own, and species names come first.
-  shared <- !is.null(species_col) && !trivial_rn && is.null(id_col) &&
-    !identical(input_names, as.character(seq_len(n_input))) &&
-    !any(rn %in% target_sp) &&
-    !anyDuplicated(rn) && setequal(rn, input_names)
+  # With several rows per species they say which row is which.
+  same_names <- !anyDuplicated(rn) && setequal(rn, input_names)
+  own_names <- is.character(input_row_attr) ||
+    !identical(input_names, .as_species_names(seq_len(n_input)))
+  shared <- !is.null(species_col) && same_names && own_names &&
+    if (is.null(id_col)) !trivial_rn && !any(rn %in% target_sp) else
+      multi_obs && is.character(row_attr)
   if (shared) {
     covariates <- covariates[match(input_names, rn), , drop = FALSE]
   }
@@ -768,7 +806,7 @@ align_covariates_to_obs <- function(covariates,
   }
 
   if (!is.null(id_col)) {
-    cov_sp <- as.character(covariates[[id_col]])
+    cov_sp <- .as_species_names(covariates[[id_col]])
     cov_data <- drop_id_col(covariates, id_col)
     used <- logical(n_cov)
     idx  <- integer(n_target)
@@ -779,6 +817,23 @@ align_covariates_to_obs <- function(covariates,
       }
       idx[[i]] <- hit[[1L]]
       used[[idx[[i]]]] <- TRUE
+    }
+    extra <- unique(cov_sp[!used & cov_sp %in% target_sp])
+    if (length(extra)) {
+      warning("`covariates` has more rows than `traits` for: ",
+              .first_names(extra), ". The first rows of each species were ",
+              "used and the others left out.", call. = FALSE)
+    }
+    # The row numbers of two tables cut from one can show another pairing.
+    if (multi_obs && !shared && same_names && !anyNA(input_row_order)) {
+      by_number <- match(input_names, rn)[input_row_order]
+      if (identical(cov_sp[by_number], target_sp) && !identical(by_number, idx)) {
+        warning("Rows of `covariates` were paired with the rows of `traits` in ",
+                "order within each species, but the row names of the two tables ",
+                "show another order. If the rows were sorted, sort both tables ",
+                "in the same way. If the order is right, remove the row names ",
+                "with rownames(covariates) <- NULL.", call. = FALSE)
+      }
     }
     return(cov_data[idx, , drop = FALSE])
   }
@@ -798,6 +853,7 @@ align_covariates_to_obs <- function(covariates,
   # Rows are now paired by position. Row names that show another order, or
   # that belong to nothing in `traits`, deserve a warning: the caller may have
   # sorted the table, or may expect a match by name.
+  in_order <- TRUE
   if (!trivial_rn && !shared && !identical(rn, input_names)) {
     input_sp <- character(n_input)
     input_sp[input_row_order] <- target_sp
@@ -806,18 +862,35 @@ align_covariates_to_obs <- function(covariates,
     } else {
       identical(sub("[.][0-9]+$", "", rn), input_sp)
     }
-    if (!isTRUE(in_order)) {
-      warning("The row names of `covariates` (",
-              paste(utils::head(rn, 3L), collapse = ", "), ", ...) ",
-              if (numbered) "are not in increasing order" else
-                "do not match `traits`",
-              ", so its rows were paired with the rows of `traits` by ",
-              "position. If the two tables are not in the same order, species ",
-              "get the wrong covariates. To pair them by species, add the '",
-              species_col, "' column to `covariates`. If the order is right, ",
-              "remove the row names with rownames(covariates) <- NULL.",
-              call. = FALSE)
-    }
+  }
+  # Both tables cut from one keep the same row numbers.
+  one_table <- !automatic && identical(row_attr, input_row_attr)
+  other_order <- !shared && !one_table &&
+    ((same_names && !identical(rn, input_names)) ||
+       (!multi_obs && all(target_sp %in% rn) &&
+          !identical(rn[input_row_order], target_sp)))
+  if (!isTRUE(in_order)) {
+    warning("The row names of `covariates` (",
+            paste(utils::head(rn, 3L), collapse = ", "), ", ...) ",
+            if (numbered) "are not in increasing order" else
+              "do not match `traits`",
+            ", so its rows were paired with the rows of `traits` by ",
+            "position. If the two tables are not in the same order, species ",
+            "get the wrong covariates. To pair them by species, add the '",
+            species_col, "' column to `covariates`. If the order is right, ",
+            "remove the row names with rownames(covariates) <- NULL.",
+            call. = FALSE)
+  } else if (other_order) {
+    warning("The rows of `covariates` were paired with the rows of `traits` by ",
+            "position, but `traits` has the row numbers of `covariates` in ",
+            "another order, as row names or as species. If the two tables are ",
+            "not in the same order, species get the wrong covariates. To pair ",
+            "them by species, ",
+            if (is.null(species_col)) {
+              "give `covariates` the species as row names, as text."
+            } else {
+              paste0("add the '", species_col, "' column to `covariates`.")
+            }, call. = FALSE)
   }
   covariates[input_row_order, , drop = FALSE]
 }
@@ -940,8 +1013,8 @@ detect_trait_types <- function(traits, overrides = NULL) {
     message("Auto-detected trait type \"count\" (log1p-encoded) for integer ",
             "column(s): ", paste(auto_count_cols, collapse = ", "),
             ". If any is a continuous measurement stored as whole numbers ",
-            "(common after read.csv), override it: trait_types = c(",
-            auto_count_cols[1], " = \"continuous\").")
+            "(common after read.csv), override it: ",
+            .check_pigauto_trait_action(auto_count_cols[1], "continuous"), ".")
   }
   if (length(neg_int_cols)) {
     message("Integer column(s) with negative values treated as continuous, ",
@@ -1007,7 +1080,7 @@ build_trait_map <- function(traits, types, log_set, center, scale,
         stop("Trait '", nm, "' is typed \"count\" but contains negative ",
              "value(s) (min = ", min(xnum, na.rm = TRUE), "). Counts cannot ",
              "be negative and are log1p-encoded, which would produce NaN. ",
-             "Use trait_types = c(", nm, " = \"continuous\") instead.",
+             "Use ", .check_pigauto_trait_action(nm, "continuous"), " instead.",
              call. = FALSE)
       }
       vals <- log1p(xnum)
@@ -1423,4 +1496,20 @@ print.pigauto_data <- function(x, ...) {
             call. = FALSE)
   }
   invisible(NULL)
+}
+
+# Row names as text. rownames() can give "1e+05" for row name 100000.
+.row_names_text <- function(x) {
+  .as_species_names(attr(x, "row.names"))
+}
+
+# One label for each row of data with several rows per species, for
+# make_missing_splits(): the species and the place of the row among the rows of
+# that species in the user's table. NULL with one row per species, where the row
+# names are the species.
+.row_labels <- function(data) {
+  if (!isTRUE(data$multi_obs)) return(NULL)
+  sp <- as.character(data$obs_species)
+  paste(sp, sprintf("%09d", stats::ave(seq_along(sp), sp, FUN = seq_along)),
+        sep = "\r")
 }

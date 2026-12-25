@@ -174,7 +174,8 @@
 #'   threshold-joint baselines omit them and emit a separate baseline warning.
 #'   One-versus-rest categorical baselines also omit them but do not trigger that
 #'   warning themselves. In a mixed fit, another selected joint route can still
-#'   trigger it. With
+#'   trigger it. The optional joint model of [impute()] uses them for all its
+#'   traits. With
 #'   \code{gnn = TRUE}, they also
 #'   enter the GNN and additive linear component. Choosing
 #'   \code{predict_method = "per_column"} within a joint fit does not enable

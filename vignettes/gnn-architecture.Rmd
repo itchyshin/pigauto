@@ -356,9 +356,9 @@ details.
 
 If you want to use the filled traits in a regression, one completed table is not enough, because the regression would treat the
 filled values as measured. Multiple imputation fits the regression to several filled tables and pools the results with
-Rubin's rules (Rubin, 1987). Which draws may we pool in this way? From `multi_impute()`, only the posterior draws, and only with continuous traits,
+Rubin's rules (Rubin, 1987). Which draws may we pool in this way? From `multi_impute()`, the posterior draws, and only with continuous traits,
 one row per species and no covariates. These draws come from a separate phylogenetic model, not from the network, and this route is still
-experimental. The other draws (conformal and MC dropout) are diagnostics and must not be pooled. See
+experimental. The draws of the [optional joint model](multiple-imputation.html#draw-methods-by-build) may be pooled for the same tables, but we have tested them less. The other draws (conformal and MC dropout) are diagnostics and must not be pooled. See
 [which imputations can be pooled](multiple-imputation.html#choose-a-route) before you use it. For wider background on
 missing data in ecology, see Nakagawa and Freckleton (2008, 2011).
 

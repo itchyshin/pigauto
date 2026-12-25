@@ -450,7 +450,8 @@ to each, and combine the results with Rubin's rules.
 
 For mixed traits, pigauto does not support this yet. `multi_impute()` can draw
 from the posterior (the range of values that remain plausible given the data)
-only for continuous traits with one row per species, and only those draws may
+only for continuous traits with one row per species. Only those draws, and the draws of the
+optional joint model for the same kind of table, may
 be pooled. Its other draws are for looking at predictions. The
 [multiple-imputation guide](multiple-imputation.html#choose-a-route) gives the
 requirements and the test results.

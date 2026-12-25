@@ -2,7 +2,11 @@
 #'
 #' Loads trait data and sets species names as row names. If a CSV path is
 #' supplied, it is read with \code{read.csv}, with the species column as text, so
-#' that an identifier such as \code{001} keeps its zeros. A blank cell in a text column is
+#' that an identifier such as \code{001} keeps its zeros. Column names stay as they
+#' are in the file, also with spaces (\code{"body mass"}), so use them that way in
+#' \code{trait_cols}, \code{trait_types} and the like. A column without a name is
+#' called \code{"X"}. A name used twice is an error. (\code{read.csv()} itself
+#' changes such names, unless you set \code{check.names = FALSE}.) A blank cell in a text column is
 #' then read as a class of its own, not as missing; if your file has such cells,
 #' use \code{read_traits(read.csv(path, na.strings = c("", "NA")))}. All species identifiers must be
 #' present and unique because row names identify one trait row per species. For
@@ -35,12 +39,16 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
   if (is.character(x)) {
     if (!file.exists(x)) stop("Trait file not found: ", x)
     path <- x
-    x <- read.csv(path, stringsAsFactors = FALSE)
+    x <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE)
+    header <- names(x)
+    names(x) <- .name_blank_columns(header)
     if (length(species_col) == 1L && species_col %in% names(x) &&
         !is.character(x[[species_col]])) {
       # Identifiers such as 001 are text, not the number 1.
-      x <- read.csv(path, stringsAsFactors = FALSE,
-                    colClasses = stats::setNames("character", species_col))
+      id <- match(species_col, names(x))
+      x <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE,
+                    colClasses = stats::setNames("character", header[id]))
+      names(x) <- .name_blank_columns(header)
       x[[species_col]] <- trimws(x[[species_col]])
     }
   }
@@ -108,6 +116,19 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
   out <- .apply_ordinal_levels(out, ordinal_levels)
 
   out
+}
+
+
+# A column without a name in the file, such as the row names that write.csv()
+# saves, is called "X" as read.csv() does ("X.1", ... if that is taken).
+.name_blank_columns <- function(nm) {
+  blank <- which(is.na(nm) | !nzchar(nm))
+  if (!length(blank)) return(nm)
+  nm[blank] <- "X"
+  o <- c(setdiff(seq_along(nm), blank), blank)      # given names stay as they are
+  fixed <- make.unique(nm[o])[match(blank, o)]
+  nm[blank] <- fixed
+  nm
 }
 
 

@@ -94,11 +94,16 @@
 #'   \code{covariates}; rows are then matched by name, and names that match
 #'   no species are an error. If you pass \code{species_col}, include that
 #'   column in \code{covariates} too, and rows are matched by species, in order
-#'   within each species. If \code{covariates} has only default row numbers and
+#'   within each species (or by row name, if both tables have the same row names,
+#'   given as text). If \code{covariates} has only default row numbers and
 #'   cannot be matched by \code{species_col}, it must have one row for each row
 #'   of \code{traits}, and the rows are paired by
 #'   position. A table in another order then gives species the wrong values.
-#'   pigauto warns only if the row names show it. Every species in the tree needs a covariate row, including
+#'   pigauto warns only if the row names show it. If your species are called
+#'   \code{"1"}, \code{"2"} and so on, give the row names as text, for example
+#'   \code{rownames(covariates) <- as.character(id)}.
+#'   A covariate with the same value in every row is not used, and a warning
+#'   names it. Every species in the tree needs a covariate row, including
 #'   tips that are not in \code{traits}; if the tree has more species, cut it
 #'   first with \code{ape::keep.tip()}.
 #'   Leave out columns that identify species. A text column becomes one column
@@ -120,7 +125,12 @@
 #'   covariate regression. In multi-observation data the baseline aggregates
 #'   observations and covariates to species level; with \code{gnn = FALSE}
 #'   it does not predict observation-specific covariate effects within a
-#'   species. Default \code{NULL} (no covariates).
+#'   species. The optional joint model (see below) differs: it uses covariates for
+#'   all its traits, and with several rows per species it fits a straight line
+#'   within species for each numeric trait, so the gaps of one species get
+#'   different values without the GNN. Classes get one prediction per species.
+#'   Numeric standard errors of repeated rows are \code{NA} in both models.
+#'   Default \code{NULL} (no covariates).
 #' @param epochs integer. Maximum GNN training epochs (default \code{2000}).
 #'   Must be a positive integer.
 #' @param verbose logical. Print progress (default \code{TRUE}).
@@ -464,7 +474,10 @@
 #'       \code{joint_refine_iter} and \code{multi_obs_aggregation} with a value
 #'       other than the default. If you set one of them, pigauto uses the older
 #'       model with that setting, and says so.
-#'     \item Covariates are used for all traits in the model.
+#'     \item Covariates are used for all traits in the model. With several rows per
+#'       species, a covariate that varies within species also moves the
+#'       predictions of single rows for numeric traits (not for classes). This
+#'       needs no GNN.
 #'     \item On the latent scale an ordered trait gets its expected class, which
 #'       can lie between two classes. The filled class is the most likely one.
 #'     \item A composition, a trait with one class only and a trait with too few
@@ -472,12 +485,17 @@
 #'       and a warning names them. A warning also says when the model could not be
 #'       fitted, or did not converge.
 #'     \item For the same \code{seed}, other cells are held out for the scores,
-#'       because they no longer depend on the order of species and columns.
+#'       because they no longer depend on the order of species, tree tips and
+#'       columns. With several rows per species, a row is known by its species and
+#'       its place among the rows of that species, so another order of the rows
+#'       within a species still changes the held-out cells.
 #'       Do not compare the scores of one run with each model. The held-out
 #'       cells also decide the route of each trait in the older model, so a
 #'       setting that selects that model need not give the fills of 0.13.0.
 #'       Only \code{options(pigauto.joint_model = "shared")} does.
-#'     \item \code{\link{multi_impute}} draws numeric traits from this model.
+#'     \item \code{\link{multi_impute}} draws numeric traits from this model, for
+#'       tables with continuous traits only, one row per species and no
+#'       covariates. These draws may be pooled; see its help.
 #'   }
 #'   \code{options(pigauto.joint_model = "shared")} brings back the older model
 #'   and the results of 0.13.0, also when \code{pigauto.mar_shift} is on.
@@ -700,7 +718,8 @@ impute <- function(traits, tree, species_col = NULL,
   if (missing_frac > 0) {
     splits <- make_missing_splits(pd$X_scaled, missing_frac = missing_frac,
                                   val_frac = 0.5,
-                                  seed = seed, trait_map = pd$trait_map)
+                                  seed = seed, trait_map = pd$trait_map,
+                                  row_labels = .row_labels(pd))
   } else {
     splits <- NULL
   }
