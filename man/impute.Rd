@@ -556,7 +556,7 @@ experimental treatment).
 \section{One joint model for all traits (optional)}{
 
 \code{options(pigauto.mar_shift = TRUE)} switches on another baseline. It
-is off by default, and the results are then those of pigauto 0.13.0.
+is off by default, and the baseline is then that of pigauto 0.13.0.
 The other baseline is one model for all traits. Each trait has a part
 that follows the tree and a part that does not, and both parts can be
 correlated between traits. Numeric traits are used as they are; a class or
@@ -578,20 +578,21 @@ model with that setting, and says so.
 get an SE for each row. It covers the uncertainty of the species value
 and the spread of rows within a species, given the other traits measured
 in that row. For a measured cell it is the SE of a further row like it.
-A trait has \code{NA} when too few species have two or more rows: its
-rows minus its species, counted also for the rows shared with each other
-trait, must be at least 10, and at least 5 times the number of
-numeric traits. The spread within species is taken to be the same in all
+A trait has \code{NA} when it is the same in all rows of a species, and
+when too few species have two or more rows: its rows minus its species
+must be at least 10, and at least 5 times the number of numeric traits.
+The same count for the rows that it shares with another trait must reach
+5 times the number of numeric traits, unless it is below 10: then the
+two traits do not predict each other within a row. The spread within species is taken to be the same in all
 species.
 \item On the latent scale an ordered trait gets its expected class, which
-can lie between two classes. The filled class is the most likely one
-for the unseen numeric trait.
+can lie between two classes. The filled class is the most likely one.
 \item A composition, a trait with one class only and a trait with too few
 measured values are not in the model. They are filled one at a time,
 and a warning names them. A warning also says when the model could not be
 fitted, or did not converge.
 \item For the same \code{seed}, other cells are held out for the scores,
-because they no longer depend on the order of rows and columns.
+because they no longer depend on the order of species and columns.
 Do not compare the scores of one run with each model. The held-out
 cells also decide the route of each trait in the older model, so a
 setting that selects that model need not give the fills of 0.13.0.
@@ -666,7 +667,7 @@ intended trait table rather than applying a generic setting.
 
 \strong{Species.} Keep every species that has a measured value in one of the
 traits, even if you do not need it yourself: pigauto predicts from
-relatives. Species without any measurement tell the model nothing. Keep only
+relatives. Species without any measurement add almost nothing. Keep only
 those that you want a value for. Leaving out the others, from the table and
 from the tree, saves time and memory.
 

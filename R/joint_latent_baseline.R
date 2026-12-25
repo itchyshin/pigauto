@@ -129,8 +129,11 @@
   rows <- NULL
   meas <- which(kind == "measured")
   if (multi && length(meas) >= 2L) {
-    rows <- .latent_row_messages(do.call(cbind, row_val[meas]), sp, n, within[meas])
-    if (!is.null(rows)) { L[, meas] <- rows$mean; noise[, meas] <- rows$var }
+    rows <- .latent_row_messages(do.call(cbind, row_val[meas]), sp, n, within[meas],
+                                 row_df[meas])
+    if (!is.null(rows)) {
+      L[, meas] <- rows$mean; noise[, meas] <- rows$var; within[meas] <- diag(rows$W)
+    }
   }
   cv <- .latent_covariates(data, sp, n, K = length(col))
   nm_l <- colnames(X)[col]
@@ -241,13 +244,19 @@
       o <- which(pat[match(k, key), ]); h <- setdiff(seq_along(meas), o)
       if (!length(o) || !length(h)) next
       r <- which(key == k)
-      B <- W[h, o, drop = FALSE] %*% solve(W[o, o, drop = FALSE])
+      # from the traits that share enough rows with the hidden one
+      B <- matrix(0, length(h), length(o))
+      for (i in seq_along(h)) {
+        u <- which(is.finite(df2[h[i], o]))
+        if (length(u)) B[i, u] <- solve(W[o[u], o[u], drop = FALSE], W[o[u], h[i]])
+      }
       row_shift[r, col[meas[h]]] <- row_shift[r, col[meas[h]]] +
         (V[r, o, drop = FALSE] - S[sp[r], o, drop = FALSE]) %*% t(B)
       Vs <- function(a, b) fit$species_cov[sp[r], meas[a] + ncol(L) * (meas[b] - 1L), drop = FALSE]
       for (i in seq_along(h)) {
-        b <- B[i, ]; w <- W[h[i], h[i]]; at <- c(h[i], o)
-        d <- (w - sum(b * W[o, h[i]])) * few(min(df2[at, at]), length(o)) -
+        b <- B[i, ]; w <- W[h[i], h[i]]
+        u <- o[is.finite(df2[h[i], o])]; at <- c(h[i], u)
+        d <- (w - sum(b * W[o, h[i]])) * few(min(df2[at, at]), length(u)) -
           w * few(df2[h[i], h[i]], 0)
         for (k2 in seq_along(o)) {
           d <- d - 2 * b[k2] * Vs(h[i], o[k2]) + b[k2] * drop(Vs(o[k2], o) %*% b)
@@ -318,24 +327,31 @@
 # in simulations with six traits.
 .row_se_min_df <- 5L
 
+# Weight, in rows, of "no correlation" in the estimate of the correlations
+# within a row. It keeps the estimate away from a singular matrix.
+.row_prior <- 0.3
+
 # Rows of several measured traits to one message per species.
 # V: rows x traits (NA = not measured in that row); vw: the pooled
-# within-species variance of each trait (from .latent_rows()).
-# The correlation of two traits within a row comes from the rows that have
-# both, around the species means of those rows (species with two or more
-# such rows; at least 10 degrees of freedom, else taken as 0). With W the
+# within-species variance of each trait and `df1` its degrees of freedom (from
+# .latent_rows()).
+# The correlations of the traits within a row come from all rows of species
+# with two or more rows at once, gaps and all (within_rows_cpp()). Taken pair by
+# pair they need not go together, and a matrix that has to be repaired is nearly
+# singular: SEs then came out many times too small. No two traits with at least 10
+# degrees of freedom in the rows they share: no correlations. With W the
 # covariance within a row, a row that measured the traits o says
 # N(species value[o], W[o, o]); the product over the rows of a species is
 # one normal message with precision sum of W[o, o]^-1 (in place) and the
 # mean that goes with it. Returns per species the mean and variance for
 # each trait and the covariances (n x K^2), W, and the degrees of freedom
-# behind each correlation, or NULL when no two traits go
+# behind each correlation (Inf where the two traits share too few rows to
+# predict one from the other), or NULL when no two traits go
 # together (then the means of the rows are the message, as before).
-.latent_row_messages <- function(V, sp, n, vw) {
+.latent_row_messages <- function(V, sp, n, vw, df1 = NULL) {
   K <- ncol(V)
   if (K < 2L || any(!is.finite(vw)) || all(vw <= 0)) return(NULL)
   vw <- pmax(vw, 1e-8)                        # a trait that is constant within species
-  R <- diag(K)
   df2 <- matrix(Inf, K, K)                    # df behind each correlation in use
   for (a in seq_len(K - 1L)) for (b in (a + 1L):K) {
     ok <- !is.na(V[, a]) & !is.na(V[, b])
@@ -345,11 +361,25 @@
     da <- dv(V[ok, a]); db <- dv(V[ok, b])
     # A trait that is constant within species has no such correlation.
     if (min(sum(da^2), sum(db^2)) < 1e-10 * df) next
-    r <- sum(da * db) / sqrt(sum(da^2) * sum(db^2))
-    if (is.finite(r)) { R[a, b] <- R[b, a] <- r; df2[a, b] <- df2[b, a] <- df }
+    df2[a, b] <- df2[b, a] <- df
   }
-  if (all(abs(R[upper.tri(R)]) < 1e-8)) return(NULL)
-  R <- stats::cov2cor(.mvn_ensure_pd(R, 1e-4))
+  on <- which(rowSums(is.finite(df2)) > 0)
+  if (!length(on)) return(NULL)
+  R <- diag(K)
+  many <- which(sp %in% which(tabulate(sp[rowSums(!is.na(V[, on, drop = FALSE])) > 0], n) > 1L))
+  Z <- V[many, on, drop = FALSE]; at <- match(sp[many], unique(sp[many]))
+  Z <- sweep(Z, 2L, sqrt(vw[on]), "/")
+  # around a value of each species, for the precision of the sums
+  Z <- Z - apply(Z, 2L, function(z) stats::ave(z, at, FUN = function(x) mean(x, na.rm = TRUE)))
+  seen <- !is.na(Z); Z[!seen] <- 0; storage.mode(seen) <- "integer"
+  est <- within_rows_cpp(Z, seen, at - 1L, max(at), diag(length(on)), .row_prior, 500L, 1e-5)
+  if (all(is.finite(est$W))) {
+    R[on, on] <- stats::cov2cor(est$W)
+    # The variances too: those of the measured cells alone are off when the gaps
+    # of a trait depend on another one. Covariate slopes cost degrees of freedom.
+    raw <- colSums(!is.na(V)) - colSums(rowsum(+!is.na(V), sp) > 0)
+    vw[on] <- vw[on] * diag(est$W) * if (is.null(df1)) 1 else (raw / pmax(df1, 1))[on]
+  }
   W <- R * tcrossprod(sqrt(vw))
   # Inverse on the correlation scale: a trait that hardly varies within
   # species has a variance many orders of magnitude below the others.

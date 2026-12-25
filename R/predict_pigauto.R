@@ -302,7 +302,8 @@
 #' The exception is the optional joint model for all traits with
 #' \code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
 #' within species, so continuous, count, proportion and zero-inflated count traits
-#' have SEs for single rows, unless too few species have several rows. Ordinal
+#' have SEs for single rows, unless too few species have several rows or the
+#' trait is the same in all rows of a species. Ordinal
 #' traits and compositions stay \code{NA}, and \code{se_note} names them.
 #'
 #' \ifelse{html}{\out{
@@ -1083,6 +1084,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
           "and baseline coverage_95 are NA. Binary/categorical uncertainty ",
           "scores remain available. Conformal bounds are prediction diagnostics, ",
           "not downstream coefficient confidence intervals.",
+          if (any(has_row_se)) paste0(
+            " A numeric trait has no SE when it is the same in all rows of a ",
+            "species, or when too few species have several rows; see ?impute."),
           if (!any(has_row_se)) paste0(
             " The joint model for all traits gives numeric traits an SE for each ",
             "row: use gnn = FALSE after options(pigauto.mar_shift = TRUE); see ?impute.")

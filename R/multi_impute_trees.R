@@ -742,6 +742,11 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     fit_t <- fit_ref
     if (!is.null(seed)) {
       fit_t$model_config$seed <- .offset_seed(seed, (t - 1L) * m_per_tree)
+      # Several networks (`gnn_fits`): each keeps a seed of its own.
+      fit_t$networks <- lapply(fit_t$networks, function(f) {
+        f$model_config$seed <- .offset_seed(f$model_config$seed, (t - 1L) * m_per_tree)
+        f
+      })
     }
     pred_t <- stats::predict(fit_t, return_se = TRUE,
                               n_imputations = if (use_conformal) 1L else m_per_tree,

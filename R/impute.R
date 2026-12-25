@@ -483,10 +483,12 @@
 #'       get an SE for each row. It covers the uncertainty of the species value
 #'       and the spread of rows within a species, given the other traits measured
 #'       in that row. For a measured cell it is the SE of a further row like it.
-#'       A trait has \code{NA} when too few species have two or more rows: its
-#'       rows minus its species, counted also for the rows shared with each other
-#'       trait, must be at least 10, and at least 5 times the number of
-#'       numeric traits. The spread within species is taken to be the same in all
+#'       A trait has \code{NA} when it is the same in all rows of a species, and
+#'       when too few species have two or more rows: its rows minus its species
+#'       must be at least 10, and at least 5 times the number of numeric traits.
+#'       The same count for the rows that it shares with another trait must reach
+#'       5 times the number of numeric traits, unless it is below 10: then the
+#'       two traits do not predict each other within a row. The spread within species is taken to be the same in all
 #'       species.
 #'     \item On the latent scale an ordered trait gets its expected class, which
 #'       can lie between two classes. The filled class is the most likely one.
@@ -564,7 +566,7 @@
 #' @section Which species and traits to include:
 #'   \strong{Species.} Keep every species that has a measured value in one of the
 #'   traits, even if you do not need it yourself: pigauto predicts from
-#'   relatives. Species without any measurement tell the model nothing. Keep only
+#'   relatives. Species without any measurement add almost nothing. Keep only
 #'   those that you want a value for. Leaving out the others, from the table and
 #'   from the tree, saves time and memory.
 #'

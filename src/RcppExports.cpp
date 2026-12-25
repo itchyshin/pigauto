@@ -109,6 +109,24 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// within_rows_cpp
+Rcpp::List within_rows_cpp(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXi> seen, const Rcpp::IntegerVector sp, int n, Eigen::MatrixXd W, double prior, int maxit, double tol);
+RcppExport SEXP _pigauto_within_rows_cpp(SEXP XSEXP, SEXP seenSEXP, SEXP spSEXP, SEXP nSEXP, SEXP WSEXP, SEXP priorSEXP, SEXP maxitSEXP, SEXP tolSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXi> >::type seen(seenSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector >::type sp(spSEXP);
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< Eigen::MatrixXd >::type W(WSEXP);
+    Rcpp::traits::input_parameter< double >::type prior(priorSEXP);
+    Rcpp::traits::input_parameter< int >::type maxit(maxitSEXP);
+    Rcpp::traits::input_parameter< double >::type tol(tolSEXP);
+    rcpp_result_gen = Rcpp::wrap(within_rows_cpp(X, seen, sp, n, W, prior, maxit, tol));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_tree_reml2_cpp", (DL_FUNC) &_pigauto_tree_reml2_cpp, 8},
@@ -116,6 +134,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_tree_reml2_design_cpp", (DL_FUNC) &_pigauto_tree_reml2_design_cpp, 10},
     {"_pigauto_tree_reml2_block_cpp", (DL_FUNC) &_pigauto_tree_reml2_block_cpp, 11},
     {"_pigauto_tree_reml2_score_cpp", (DL_FUNC) &_pigauto_tree_reml2_score_cpp, 10},
+    {"_pigauto_within_rows_cpp", (DL_FUNC) &_pigauto_within_rows_cpp, 8},
     {NULL, NULL, 0}
 };
 

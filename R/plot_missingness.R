@@ -40,20 +40,21 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
   column_width <- graphics::par("fin")[1] * 0.8 / ncol(miss)
   flat <- max(graphics::strwidth(labels, units = "inches")) < 0.95 * column_width
   if (!flat) labels <- paste0(colnames(miss), " (", types, ")")
-  label_axis <- function(side) {
+  label_axis <- function(side, at = seq_along(labels), tick = !flat) {
     turn <- if (side == 1) !flat else TRUE
-    graphics::axis(side, seq_along(labels), labels, las = if (turn) 2 else 1,
-                   tick = !flat, line = if (flat && side == 1) 0.5 else NA,
-                   cex.axis = label_cex)
+    for (i in seq_along(labels)) {            # one at a time: each label has its own size
+      graphics::axis(side, at[i], labels[i], las = if (turn) 2 else 1, tick = tick,
+                     line = if (flat && side == 1) 0.5 else NA, cex.axis = label_cex[i])
+    }
   }
   # Reserve room for rotated trait labels, and restore the caller's graphics state.
   old_par <- graphics::par(no.readonly = TRUE)
   on.exit(graphics::par(old_par), add = TRUE)
   label_lines <- max(5, min(12, ceiling(max(graphics::strwidth(labels, units = "inches")) /
                                               graphics::par("cin")[2]) + 2))
-  # Labels too long for that room are drawn smaller, so that none is cut off.
-  label_cex <- if (flat) 1 else {
-    min(1, 10 * graphics::par("cin")[2] / max(graphics::strwidth(labels, units = "inches")))
+  # A label too long for that room is drawn smaller, so that it is not cut off.
+  label_cex <- if (flat) rep(1, length(labels)) else {
+    pmin(1, 10 * graphics::par("cin")[2] / graphics::strwidth(labels, units = "inches"))
   }
   margins <- graphics::par("mar")
   margins[1] <- if (flat) max(margins[1], 4) else max(margins[1], label_lines)
@@ -61,8 +62,9 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
   graphics::par(mar = margins)
   if (type == "summary") {
     bars <- as.vector(graphics::barplot(
-      colMeans(miss), names.arg = labels, las = if (flat) 1 else 2, cex.names = label_cex,
+      colMeans(miss), names.arg = rep("", ncol(miss)), las = if (flat) 1 else 2,
       ylim = c(0, 1), ylab = "Fraction missing", col = "#397a9b"))
+    label_axis(1, bars, tick = FALSE)
     # The number of gaps, because a small fraction gives no visible bar.
     n_miss <- colSums(miss)
     if (max(graphics::strwidth(n_miss)) < min(diff(bars), 1)) {

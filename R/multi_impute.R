@@ -1344,7 +1344,8 @@ print.pigauto_mi <- function(x, ...) {
     return("posterior")
   }
   stop("multi_impute() cannot make tables for a regression here, because ",
-       reason, ". It needs numeric measurements only, one row per species, no ",
+       reason, ". It needs continuous measurements only (no counts, classes ",
+       "or proportions), one row per species, no ",
        "covariates and no compositions. No diagnostic fallback was used. ",
        "If your regression does not use the columns that are in the way, leave ",
        "them out. To see only how much the predictions vary, set ",

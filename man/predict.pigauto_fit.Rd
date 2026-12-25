@@ -334,7 +334,8 @@ as prediction diagnostics subject to their calibration assumptions.
 The exception is the optional joint model for all traits with
 \code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
 within species, so continuous, count, proportion and zero-inflated count traits
-have SEs for single rows, unless too few species have several rows. Ordinal
+have SEs for single rows, unless too few species have several rows or the
+trait is the same in all rows of a species. Ordinal
 traits and compositions stay \code{NA}, and \code{se_note} names them.
 
 \ifelse{html}{\out{

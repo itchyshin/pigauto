@@ -77,3 +77,16 @@ test_that("draws use every network, and the fit can be saved", {
   suppressMessages(save_pigauto(fit, path))
   expect_equal(predict(load_pigauto(path))$imputed_latent, predict(fit)$imputed_latent)
 })
+
+test_that("each tree of a shared fit has random numbers of its own", {
+  skip_if_no_libtorch()
+  skip_on_cran()
+  g <- gnn_fits_data()
+  d <- g$d
+  r <- suppressMessages(suppressWarnings(multi_impute_trees(d, list(g$tree, g$tree), m_per_tree = 2L,
+    share_gnn = TRUE, gnn = TRUE, gnn_fits = 2L, draws_method = "mc_dropout",
+    epochs = 20L, eval_every = 10L, seed = 3L, verbose = FALSE)))
+  gaps <- is.na(d$a); expect_true(any(gaps))
+  a <- vapply(r$datasets, function(x) x$a[gaps][1], 0)
+  expect_length(unique(a), 4L)
+})

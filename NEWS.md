@@ -123,8 +123,8 @@
 
 - New argument `gnn_fits` in `impute()` and `fit_pigauto()`: with `gnn = TRUE`, `gnn_fits = 3L` trains
   three networks and averages their predictions. It takes about three times as long. The gain is
-  small: in small simulated tables predictions differed about 7 to 22% less between seeds, and
-  the error was 1 to 2% lower. The seed also chooses the held-out cells, which the networks
+  small: in small simulated tables predictions differed about 5 to 20% less between seeds, and
+  the error hardly changed. The seed also chooses the held-out cells, which the networks
   share, and that matters more. The default, one network, and its results do not change (#260).
 
 - `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the

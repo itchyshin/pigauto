@@ -111,3 +111,59 @@ test_that("too few repeated rows, the network and the older model keep NA", {
   expect_match(old$prediction$se_note, "pigauto.mar_shift = TRUE", fixed = TRUE)
   expect_false("se" %in% old$prediction$interval_method)
 })
+
+test_that("the covariance within rows is the restricted maximum likelihood one", {
+  set.seed(7); n <- 25L; K <- 3L
+  W0 <- matrix(c(1, 0.8, 0.5, 0.8, 1, 0.6, 0.5, 0.6, 1), K)
+  sp <- rep(seq_len(n), sample(2:5, n, replace = TRUE)); N <- length(sp)
+  V <- matrix(rnorm(n * K), n)[sp, ] + matrix(rnorm(N * K), N) %*% chol(W0)
+  V[sample(length(V), 40)] <- NA
+  seen <- !is.na(V); Z <- V; Z[!seen] <- 0; storage.mode(seen) <- "integer"
+  est <- within_rows_cpp(Z, seen, sp - 1L, n, diag(K), 0, 2000L, 1e-9)
+  expect_true(est$converged)
+  # -2 log restricted likelihood of all measured cells, with a free mean per
+  # species and trait, from its definition
+  cell <- which(!is.na(V), arr.ind = TRUE); y <- V[cell]
+  D <- model.matrix(~ 0 + factor(paste(sp[cell[, 1]], cell[, 2])))
+  same <- outer(cell[, 1], cell[, 1], "==")
+  dev <- function(W) {
+    S <- W[cell[, 2], cell[, 2]] * same; Si <- solve(S); G <- t(D) %*% Si %*% D
+    r <- y - D %*% solve(G, t(D) %*% Si %*% y)
+    drop(determinant(S)$modulus + determinant(G)$modulus + t(r) %*% Si %*% r)
+  }
+  # flat at the estimate: every direction, forward and back
+  at <- which(upper.tri(diag(K), diag = TRUE), arr.ind = TRUE); h <- 1e-4
+  slope <- apply(at, 1, function(k) {
+    E <- matrix(0, K, K); E[k[1], k[2]] <- E[k[2], k[1]] <- h
+    (dev(est$W + E) - dev(est$W - E)) / (2 * h)
+  })
+  expect_lt(max(abs(slope)), 1e-3)
+})
+
+test_that("SEs of rows hold when correlations taken pair by pair do not go together", {
+  skip_on_cran()
+  # head, trunk and tail add up to the total length, and gaps are scattered
+  hit <- vapply(1:6, function(seed) {
+    set.seed(4100 + seed); n <- 60L
+    tree <- ape::rcoal(n); sp <- rep(seq_len(n), sample(1:8, n, replace = TRUE)); N <- length(sp)
+    part <- exp(sweep(0.25 * matrix(rnorm(n * 3), n)[sp, ] + 0.08 * matrix(rnorm(N * 3), N), 2,
+                      log(c(20, 60, 50)), "+"))
+    y <- log(cbind(part, rowSums(part)))
+    d <- data.frame(species = tree$tip.label[sp], y); names(d)[-1] <- c("head", "trunk", "tail", "total")
+    gap <- matrix(runif(N * 4) < 0.2, N); d[-1][gap] <- NA
+    r <- row_se_fill(list(d = d, tree = tree), missing_frac = 0)
+    se <- r$prediction$se; se[r$data$input_row_order, ] <- se
+    mean((abs(as.matrix(r$completed[-1]) - y) < 1.96 * as.matrix(se))[gap], na.rm = TRUE)
+  }, 0)
+  expect_gt(min(hit), 0.88)
+  expect_gt(mean(hit), 0.92)
+})
+
+test_that("the note says why a trait constant within species has no SE", {
+  skip_on_cran()
+  g <- row_se_data()
+  g$d$size <- rnorm(40)[match(g$d$species, g$tree$tip.label)]; g$d$size[c(2, 9)] <- NA
+  p <- row_se_fill(g)$prediction
+  expect_true(all(is.na(p$se[, "size"]))); expect_true(all(is.finite(p$se[, "x"])))
+  expect_match(p$se_note, "same in all rows of a species", fixed = TRUE)
+})

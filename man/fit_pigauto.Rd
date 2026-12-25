@@ -547,9 +547,9 @@ fit are means over the networks, and \code{$history} is that of the first.
 Averaging removes only the part of the seed effect that comes from the
 networks. In \code{impute()} the seed also chooses the held-out cells, which
 all the networks share, and in our simulations that part was the larger one.
-To average over it as well, run \code{impute()} with several seeds and
-average the filled values yourself; the intervals of the single runs do not
-then belong to that average.
+To average over it as well, average the filled values of several
+\code{impute()} runs yourself. The intervals of a run belong to that run
+and not to such an average.
 }
 
 \section{Calibration at small n}{
