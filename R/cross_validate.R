@@ -461,7 +461,7 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
     # Only finite, ordered intervals count towards coverage and n
     valid <- is.finite(lower) & is.finite(upper) & lower <= upper
     if (!any(valid)) next
-    covered <- (truth_orig >= lower) & (truth_orig <= upper)
+    covered <- .inside(truth_orig, lower, upper)
     coverage <- mean(covered[valid])
 
     rows[[length(rows) + 1L]] <- data.frame(

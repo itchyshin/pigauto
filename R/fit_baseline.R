@@ -356,7 +356,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     stop("'model' must be \"BM\" or \"OU\" (OU currently falls back to BM).",
          call. = FALSE)
   }
-  .check_splits(splits)
+  .check_splits(splits, cells = if (inherits(data, "pigauto_data")) length(data$X_scaled) else Inf)
   if (inherits(data, "pigauto_data")) for (part in c("val_idx", "test_idx")) {
     .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
                         paste0("splits$", part))

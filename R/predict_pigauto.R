@@ -1134,7 +1134,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
           "not downstream coefficient confidence intervals.",
           if (any(has_row_se) || row_model) paste0(
             " A numeric trait has no SE when it is the same in all rows of a ",
-            "species, or when too few species have several measured rows of it; see ?impute."),
+            "species, or when too few species have several measured rows of it for the number of traits and ",
+            "covariates; see ?impute."),
           if (!any(has_row_se) && !row_model) paste0(
             " The joint model for all traits gives numeric traits an SE for each ",
             "row: use gnn = FALSE after options(pigauto.mar_shift = TRUE); see ?impute.")
@@ -1262,11 +1263,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         }
 
       } else if (tm$type == "count") {
+        # (a bound that is a whole number up to rounding is one: 4 is in [1, 4])
         pred_latent <- latent_pred[, lc[1]]
-        pred_low  <- (pred_latent - q_vec) * tm$sd + tm$mean
-        pred_high <- (pred_latent + q_vec) * tm$sd + tm$mean
-        conformal_lower[, nm] <- pmax(expm1(pred_low), 0)
-        conformal_upper[, nm] <- pmax(expm1(pred_high), 0)
+        conformal_lower[, nm] <- pmax(count_from_latent(pred_latent - q_vec, tm), 0)
+        conformal_upper[, nm] <- pmax(count_from_latent(pred_latent + q_vec, tm), 0)
 
       } else if (tm$type == "ordinal") {
         pred_latent <- latent_pred[, lc[1]]

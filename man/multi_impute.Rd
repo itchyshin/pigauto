@@ -630,9 +630,10 @@ tree must be finite and not negative, and not all zero.
 The data inform the residual covariance of two traits only through species
 in which both were measured. \code{mi$posterior$pair_counts} gives the number of
 these species for each pair (on the diagonal, the number in which the trait
-was measured). Where it is 0, the residual covariance and correlation of the
-pair come from the prior and not from the data, also when the chains
-converged; where it is small, they depend strongly on the prior.
+was measured). Where it is 0, no species shows the residual covariance of the
+pair directly: it rests on the prior and on what the correlations of both
+traits with other traits allow, also when the chains converged. Where it is
+small, it depends strongly on the prior.
 Not covered: covariates from outside the imputed traits, because the
 imputation model does not contain them; nonlinear terms (such as squares)
 or interactions among imputed traits; and analysing a log-transformed
@@ -687,8 +688,8 @@ draws which that part is worth (not a number for the \code{m} datasets, which ar
 from the chains a few steps apart), and \code{ok}, \code{FALSE} with a warning when \code{rhat} is 1.1 or
 more or \code{ess} is below \code{m}), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
 \code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
-not draws. As above, the residual covariance of a pair of traits with 0 in
-\code{pair_counts} comes from the prior.
+not draws. As above, no species shows the residual covariance of a pair of
+traits with 0 in \code{pair_counts} directly.
 }
 
 \section{Optional safety floor}{

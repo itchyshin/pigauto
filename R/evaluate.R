@@ -245,7 +245,7 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
 # Stop if `splits$test_idx` includes cells that were used to train the fit.
 # @noRd
 .check_scored_cells <- function(fit, splits, truth_latent) {
-  .check_splits(splits, apart = FALSE)
+  .check_splits(splits, apart = FALSE, cells = length(truth_latent))
   # Cells observed at fitting and outside the stored splits were training cells.
   # Older fits have no X_scaled, so the supplied data shows what was observed.
   observed <- which(!is.na(if (is.null(fit$X_scaled)) truth_latent else
@@ -360,7 +360,7 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
         q <- conformal_scores[nm]
         lower <- p_j[ok] - q
         upper <- p_j[ok] + q
-        cov <- mean(t_j[ok] >= lower & t_j[ok] <= upper)
+        cov <- mean(.inside(t_j[ok], lower, upper))
         rows <- c(rows, list(
           data.frame(method = method, trait = nm, type = tp,
                      metric = "conformal_coverage_95",

@@ -56,7 +56,8 @@ when interpreting the design as MAR.
 \code{p_clade} (numeric, relative selection weight for cells
 within selected clades; default 0.7),
 \code{p_base} (numeric, relative selection weight for other cells;
-default 0.1). The fixed overall holdout count is sampled without
+default 0.1). Only the ratio of the two counts; the smaller is taken as
+at least 1 percent of the larger. The fixed overall holdout count is sampled without
 replacement using these weights.
 }
 \item{For \code{"MNAR"}:}{

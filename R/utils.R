@@ -121,10 +121,17 @@ count_from_latent <- function(latent, tm) {
 # columns left in training give the hidden value away. A cell that is NA in `X`
 # was never measured (the size of a count of zero), so it need not be listed.
 # No cell twice in a split, and none in both when `apart`.
-.check_splits <- function(splits, apart = TRUE) {
-  for (part in c("val_idx", "test_idx")) if (anyDuplicated(splits[[part]])) {
-    stop("'splits$", part, "' lists a cell more than once (",
-         splits[[part]][anyDuplicated(splits[[part]])], ").", call. = FALSE)
+# `cells`: the number of cells of the table.
+.check_splits <- function(splits, apart = TRUE, cells = Inf) {
+  for (part in c("val_idx", "test_idx")) {
+    i <- splits[[part]]
+    if (length(i) && !(is.numeric(i) && all(is.finite(i)) && all(i == round(i)) && all(i >= 1) && all(i <= cells))) {
+      stop("'splits$", part, "' must hold cell numbers: whole numbers from 1 to ",
+           if (is.finite(cells)) cells else "the number of cells", ".", call. = FALSE)
+    }
+    if (anyDuplicated(i)) {
+      stop("'splits$", part, "' lists a cell more than once (", i[anyDuplicated(i)], ").", call. = FALSE)
+    }
   }
   both <- intersect(splits$val_idx, splits$test_idx)
   if (apart && length(both)) {
@@ -365,5 +372,5 @@ calibration_df <- function(truth, prob, n_bins = 10L) {
 # never below 1 (or the smallest measured size, for data with decimals).
 .zi_size <- function(latent, tm) {
   low <- min(1, tm$obs_min, na.rm = TRUE)
-  pmax(expm1(latent * tm$sd + tm$mean), low)
+  pmax(count_from_latent(latent, tm), low)
 }

@@ -786,7 +786,16 @@
   shape <- order(apply(C, 2L, function(v) length(unique(v))), signif(colSums(abs(Z)), 8),
                  signif(colSums(abs(Z)^3), 8), signif(colSums(abs(Z) * at), 8),
                  signif(abs(colSums(Z * at)), 8))
-  copy <- logical(ncol(C)); kept <- which(level & colSums(Z^2) > 0.5)
+  copy <- logical(ncol(C))
+  # A factor that divides the rows as an earlier one does is a copy as well.
+  block <- (data$cov_block %||% seq_len(ncol(C)))[ord]
+  parts <- list()
+  for (b in unique(block[level])) {
+    at_b <- which(block == b)
+    code <- max.col(C[, at_b, drop = FALSE], ties.method = "first"); code <- match(code, unique(code))
+    if (length(at_b) > 1L && list(code) %in% parts) copy[at_b] <- TRUE else parts <- c(parts, list(code))
+  }
+  kept <- which(!copy & level & colSums(Z^2) > 0.5)
   for (j in shape[!level[shape]]) {
     r <- if (length(kept)) qr.resid(qr(Z[, kept, drop = FALSE]), Z[, j]) else Z[, j]
     if (sum(Z[, j]^2) > 0.5 && sum(r^2) < 1e-16) copy[j] <- TRUE else if (sum(Z[, j]^2) > 0.5) kept <- c(kept, j)

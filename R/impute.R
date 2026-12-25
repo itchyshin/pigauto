@@ -499,9 +499,11 @@
 #'     \item With several rows per species and \code{gnn = FALSE}, numeric traits
 #'       get an SE for each row. It covers the uncertainty of the species value
 #'       and the spread of rows within a species, given the other traits measured
-#'       in that row. For a measured cell it is the SE of a further row like it.
+#'       in that row. For a measured cell it is the SE of a further row of the species
+#'       with the same covariates, of which no other trait is known.
 #'       A trait has \code{NA} when it is the same in all rows of a species, and
-#'       when too few species have two or more rows: its rows minus its species
+#'       when too few species have two or more rows: its rows minus its species,
+#'       and minus the covariate effects estimated within species,
 #'       must be at least 10, and at least 5 times the number of numeric traits.
 #'       The same count for the rows that it shares with another trait must reach
 #'       5 times the number of numeric traits, directly or through a third trait that

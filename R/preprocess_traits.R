@@ -580,6 +580,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   cov_means  <- NULL
   cov_sds    <- NULL
   cov_names  <- NULL
+  cov_block  <- NULL
 
   if (!is.null(covariates)) {
     if (!is.data.frame(covariates) && !is.matrix(covariates)) {
@@ -708,6 +709,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     cov_means  <- unlist(cov_means_list)
     cov_names  <- colnames(cov_scaled) <- .unique_names(colnames(cov_scaled), !is.na(cov_means))
     cov_sds    <- unlist(cov_sds_list)
+    cov_block  <- rep(seq_along(cov_parts), vapply(cov_parts, ncol, 1L))   # the covariate of each column
     names(cov_means) <- cov_names
     names(cov_sds)   <- cov_names
   }
@@ -739,7 +741,8 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
       covariates     = cov_scaled,
       cov_means      = cov_means,
       cov_sds        = cov_sds,
-      cov_names      = cov_names
+      cov_names      = cov_names,
+      cov_block      = cov_block
     ),
     class = "pigauto_data"
   )
@@ -856,8 +859,10 @@ align_covariates_to_obs <- function(covariates,
     idx  <- integer(n_target)
     # Rows with the same name (as text) and species in both tables belong together.
     # Numbers as text say so only when every row of `traits` finds its number.
+    # (rows of species outside the tree were dropped and do not count)
+    used_names <- input_names[input_row_order[!is.na(input_row_order)]]
     as_names <- multi_obs && !anyDuplicated(rn) && is.character(row_attr) && own_names &&
-      (all(input_names %in% rn) || !all(grepl("^[0-9]+([.][0-9]+)*$", rn)))
+      (all(used_names %in% rn) || !all(grepl("^[0-9]+([.][0-9]+)*$", rn)))
     if (as_names) {
       by_name <- match(input_names, rn)[input_row_order]
       other <- which(!is.na(by_name) & cov_sp[by_name] != target_sp)
@@ -891,7 +896,7 @@ align_covariates_to_obs <- function(covariates,
               } else ". The first rows of each species were used and the others left out.", call. = FALSE)
     }
     # The row numbers of two tables cut from one can show another pairing.
-    if (multi_obs && !as_names && !anyDuplicated(rn) && all(input_names %in% rn)) {
+    if (multi_obs && !as_names && !anyDuplicated(rn) && all(used_names %in% rn)) {
       row <- !is.na(input_row_order)       # (species of the tree without a row have none)
       by_number <- match(input_names, rn)[input_row_order[row]]
       if (identical(cov_sp[by_number], target_sp[row]) && !identical(by_number, idx[row])) {

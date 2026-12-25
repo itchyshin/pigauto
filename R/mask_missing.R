@@ -69,7 +69,8 @@ mask_missing <- function(X) {
 #'       \code{p_clade} (numeric, relative selection weight for cells
 #'         within selected clades; default 0.7),
 #'       \code{p_base} (numeric, relative selection weight for other cells;
-#'         default 0.1). The fixed overall holdout count is sampled without
+#'         default 0.1). Only the ratio of the two counts; the smaller is taken as
+#'         at least 1 percent of the larger. The fixed overall holdout count is sampled without
 #'       replacement using these weights.
 #'     }
 #'     \item{For \code{"MNAR"}:}{
@@ -304,8 +305,7 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
       # Not enough observed values in driver — fall back to MCAR
       return(NULL)
     }
-    z <- (driver - mean(driver[obs], na.rm = TRUE)) /
-         stats::sd(driver[obs], na.rm = TRUE)
+    z <- .plain_z(driver)
     z[is.na(z)] <- 0  # missing driver values get neutral weight
 
     # Logistic transform: higher driver values → higher miss probability
@@ -347,8 +347,9 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
     row_probs <- rep(p_base, n)
     # Match tip labels to rows of X (rownames of X if available)
     rn <- rownames(X)
-    if (!is.null(rn)) {
-      if (!any(rn %in% tips)) {
+    # (rows of several per species have numbers, which can look like species)
+    if (!is.null(rn) || n != n_tips) {
+      if (!any(rn %in% tips) || n > n_tips || !is.null(attr(X, "row_labels"))) {
         stop("mechanism = \"MAR_phylo\" needs species names as the row names ",
              "of the data, to find the members of a clade. With several rows ",
              "per species the rows have no species names, so use another ",
@@ -359,7 +360,14 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
       # Assume rows are in tree$tip.label order
       clade_rows <- which(tips %in% clade_tips)
     }
+    # Only their ratio counts, so the floor is relative too.
+    size <- max(p_clade, p_base)
+    if (!is.numeric(c(p_clade, p_base)) || length(c(p_clade, p_base)) != 2L ||
+        any(!is.finite(c(p_clade, p_base))) || min(p_clade, p_base) < 0 || size == 0) {
+      stop("'p_clade' and 'p_base' must be single numbers of 0 or more, and not both 0.", call. = FALSE)
+    }
     row_probs[clade_rows] <- p_clade
+    row_probs <- pmax(row_probs, 0.01 * size)
 
     prob_mat <- matrix(row_probs, nrow = n, ncol = n_cols)
 
@@ -381,8 +389,7 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
           prob_mat[, j] <- 1  # uniform fallback
           next
         }
-        z <- (v - mean(v[obs], na.rm = TRUE)) /
-             stats::sd(v[obs], na.rm = TRUE)
+        z <- .plain_z(v)
         z[is.na(z)] <- 0
         prob_mat[, j] <- stats::plogis(beta * abs(z))
       }
@@ -396,8 +403,7 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
           prob_mat[, j] <- 1
           next
         }
-        z <- (v - mean(v[obs], na.rm = TRUE)) /
-             stats::sd(v[obs], na.rm = TRUE)
+        z <- .plain_z(v)
         z[is.na(z)] <- 0
         prob_mat[, j] <- stats::plogis(beta * abs(z))
       }
@@ -407,10 +413,21 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
   }
 
   # Apply a floor to prevent degenerate zero-weight cells
-  prob_mat <- pmax(prob_mat, 0.01)
+  if (mechanism != "MAR_phylo") prob_mat <- pmax(prob_mat, 0.01)
+  # (without the last digits, so that equal weights are equal in any unit)
+  prob_mat <- signif(prob_mat, 10L)
 
   # Return as a vector (column-major, matching linear indexing)
   as.vector(prob_mat)
+}
+
+
+# (v - mean) / SD for values in any unit: the squares of very large or small
+# numbers do not fit in a double, so a power of two is taken out first.
+.plain_z <- function(v) {
+  size <- max(abs(v), na.rm = TRUE)
+  if (is.finite(size) && size > 0) v <- v / 2^floor(log2(size))
+  (v - mean(v, na.rm = TRUE)) / stats::sd(v, na.rm = TRUE)
 }
 
 

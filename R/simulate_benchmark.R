@@ -34,7 +34,8 @@
 #'     tree and offset; bimodality is not guaranteed.}
 #'   \item{\code{"nonlinear"}}{Traits are generated with non-linear
 #'     inter-trait relationships. Any difference in predictive performance
-#'     is an empirical outcome, not a guaranteed advantage for either method.}
+#'     is an empirical outcome, not a guaranteed advantage for either method.
+#'     It has at least two traits, also with \code{n_traits = 1}.}
 #'   \item{\code{"mixed"}}{Mixed trait types: 2 continuous + 1 binary +
 #'     1 categorical trait (3 levels). This scenario exercises these three
 #'     types together; it does not cover every supported trait type.}

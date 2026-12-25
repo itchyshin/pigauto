@@ -16,7 +16,10 @@
 - With several rows per species, a covariate row with the same text name as a row of `traits` now always goes with it. An extra species in the tree turned this off, and rows were paired in order without a message.
 - With `clamp_outliers = TRUE`, scores no longer use a cap that includes the hidden values.
 - `pool_mi()` gives the right standard error for estimates of any size (it was 0 or infinite below about 1e-160 and above 1e150).
-- Splits that list a cell twice, or one cell for both validation and test, are refused.
+- Models refuse splits with a cell listed twice, one cell for both validation and test, or a number that is not whole.
+- Intervals of counts hold values on their bounds. An upper bound of 4 could be stored as 3.9999999999999996, so that measured counts of 4 were scored as missed.
+- `make_missing_splits()`: clade weights keep their ratio when both are small, several rows per species are refused for clades also when species are numbers, and value-dependent gaps no longer change with the unit for values near 1e200 or 1e-200.
+- In the optional joint model, a copy of a factor covariate changes nothing.
 - Interval plots show all supplied values, also far outside the intervals. Numbers stored as a factor are drawn as numbers, not as codes.
 - `integer64` columns are refused, with advice. Fills of such a trait lost their decimals.
 - `suggest_next_observation()` no longer suggests a composition whose missing part follows from the measured ones.
@@ -184,8 +187,8 @@
 - `multi_impute()` with posterior draws or the optional joint model gives a standard error of
   `NA`, not 0, for a gap that has no draws, such as that of a species that is not in the tree.
 - `mi$posterior$pair_counts` gives the number of species in which each pair of traits was
-  measured. Where it is 0, the residual covariance of the pair comes from the prior; the help now
-  says so.
+  measured. Where it is 0, no species shows the residual covariance of the pair directly; the help
+  now says so.
 - `pool_mi()` reads a covariance matrix without names in the order of the coefficients of its own
   fit. Before, standard errors could go to the wrong coefficient when fits listed their
   coefficients in different orders.

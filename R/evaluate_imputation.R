@@ -151,14 +151,14 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
          "Columns are compared by position, as the cells in 'splits' are: ",
          "use the same order in both, for example data$X_scaled of the fit.", call. = FALSE)
   }
-  .check_splits(splits, apart = FALSE)
+  .check_splits(splits, apart = FALSE, cells = length(truth))
   if (is.numeric(pred_se) && any(pred_se < 0, na.rm = TRUE)) {
     stop("'pred_se' has negative values. Use NA where a standard error is unknown.", call. = FALSE)
   }
-  if (is.list(pred) && is.matrix(pred_se) && !is.null(pred$se_latent) &&
-      is.matrix(pred$se) && identical(dim(pred_se), dim(pred$se)) &&
-      isTRUE(all.equal(unname(pred_se), unname(pred$se), tolerance = .01, check.attributes = FALSE)) &&
-      !isTRUE(all.equal(unname(pred_se), unname(pred$se_latent), tolerance = .01, check.attributes = FALSE))) {
+  same <- function(a, b, tol) isTRUE(all.equal(unname(a), unname(b), tolerance = tol, check.attributes = FALSE))
+  if (is.list(pred) && is.matrix(pred_se) && !is.null(pred$se_latent) && is.matrix(pred$se) &&
+      identical(dim(pred_se), dim(pred$se)) && !same(pred_se, pred$se_latent, 0) &&
+      (same(pred_se, pred$se, 0) || (same(pred_se, pred$se, .01) && !same(pred_se, pred$se_latent, .01)))) {
     stop("'pred_se' is `se` of the prediction, in the units of the traits. The comparison is on the ",
          "scale of the model: leave 'pred_se' out, or use `se_latent`.", call. = FALSE)
   }
@@ -560,5 +560,13 @@ cor_for_scoring <- function(x, y, method = "pearson") {
 # @noRd
 .share_covered <- function(x, lower, upper) {
   ok <- is.finite(lower) & is.finite(upper) & lower <= upper
-  if (any(ok)) mean(x[ok] >= lower[ok] & x[ok] <= upper[ok]) else NA_real_
+  if (any(ok)) mean(.inside(x[ok], lower[ok], upper[ok])) else NA_real_
+}
+
+# Values on a bound are inside. Bounds come from a prediction plus or minus a width,
+# so a tie can miss by rounding.
+.inside <- function(x, lower, upper) {
+  width <- upper - lower
+  tol <- 1e-9 * ifelse(is.finite(width), width, 0) + 1e-13 * abs(x)
+  x >= lower - tol & x <= upper + tol
 }
