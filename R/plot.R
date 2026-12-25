@@ -299,8 +299,9 @@ plot.pigauto_result <- function(x, ...) {
 #'     available. An interval covers the observed value when its line crosses
 #'     the 1:1 line.
 #'   \code{"intervals"}: for each trait, species sorted by predicted
-#'     value with conformal-interval ribbon; observed values shown in
-#'     red where available.
+#'     value with conformal-interval ribbon; observed values shown as
+#'     crosses where available. The axis of an ordinal trait shows its
+#'     ordered classes.
 #'   \code{"probabilities"}: for binary traits, the probability of the
 #'     second class level is shown in boxplots grouped by observed class when
 #'     usable labels are present; otherwise a histogram shows the
@@ -432,8 +433,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
 # Room, in margin lines, for a y-axis title beside horizontal tick labels, so
 # that long numbers do not run into the title.
-.y_title_line <- function(lim) {
-  labels <- format(pretty(lim), trim = TRUE)
+.y_title_line <- function(lim, labels = format(pretty(lim), trim = TRUE)) {
   width <- max(graphics::strwidth(labels, units = "inches", cex = par("cex.axis")))
   max(3, 1.6 + width / par("csi"))
 }
@@ -590,6 +590,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
   for (nm in avail_names) {
     pred_vals <- if (is.data.frame(imp)) as.numeric(imp[[nm]]) else imp[, nm]
+    classes <- if (is.data.frame(imp) && is.ordered(imp[[nm]])) levels(imp[[nm]])
     n <- length(pred_vals)
     ord <- order(pred_vals)
     pred_sorted <- pred_vals[ord]
@@ -599,8 +600,9 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
     # Expand y-limits for conformal intervals
     if (has_conformal && nm %in% colnames(x$conformal_lower)) {
-      lo <- x$conformal_lower[ord, nm]
-      hi <- x$conformal_upper[ord, nm]
+      # The bounds of an ordered trait count its classes from 0.
+      lo <- x$conformal_lower[ord, nm] + !is.null(classes)
+      hi <- x$conformal_upper[ord, nm] + !is.null(classes)
       ylim <- range(c(ylim, lo, hi), na.rm = TRUE)
     }
 
@@ -608,11 +610,16 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     if (pad == 0) pad <- 0.5
     ylim <- ylim + c(-pad, pad)
 
-    line <- .y_title_line(ylim)
+    line <- if (is.null(classes)) .y_title_line(ylim) else
+      .y_title_line(ylim, classes)
     par(mar = c(4, line + 1.5, 2.5, 1))
     plot(xi, pred_sorted, type = "n",
          xlab = "Species (sorted by prediction)", ylab = "",
-         main = nm, ylim = ylim, las = 1, bty = "l", ...)
+         main = nm, ylim = ylim, las = 1, bty = "l",
+         yaxt = if (is.null(classes)) "s" else "n", ...)
+    if (!is.null(classes)) {
+      axis(2, at = seq_along(classes), labels = classes, las = 1)
+    }
     graphics::title(ylab = nm, line = line)
 
     # Conformal ribbon
@@ -628,9 +635,9 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     # Overlay observed values
     if (!is.null(data)) {
       obs_vals <- if (is.data.frame(data)) {
-        as.numeric(data[[nm]])
+        .plot_numbers(data[[nm]], classes)
       } else if (nm %in% colnames(data)) {
-        as.numeric(data[, nm])
+        .plot_numbers(data[, nm], classes)
       } else {
         NULL
       }

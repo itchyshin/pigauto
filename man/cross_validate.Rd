@@ -42,7 +42,9 @@ or \code{"clade"}. Species and clade modes mask every trait and
 every observation of each held-out species. They retain the full tree,
 including held-out tips.}
 
-\item{...}{Additional arguments forwarded by \code{cross_validate()} to \code{fit_pigauto()}; ignored by the print and summary methods.}
+\item{...}{Additional arguments forwarded by \code{cross_validate()} to \code{fit_pigauto()}; ignored by the print and summary methods.
+\code{baseline} and \code{baseline_full} are refused: each fold fits its
+own baseline without the hidden values.}
 
 \item{x}{A \code{pigauto_cv} object returned by \code{cross_validate()}.}
 

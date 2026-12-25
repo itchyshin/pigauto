@@ -15,7 +15,8 @@ from \code{\link{impute}} (its \code{$prediction} is used).}
 \code{pred_result$imputed}), or \code{NULL}. When \code{truth} has
 row names and \code{pred_result$imputed} has species row names, rows
 are matched by name, so the order may differ and species absent from
-\code{truth} are not drawn. Otherwise rows are paired by position.}
+\code{truth} are not drawn. Row names that match no species are an error.
+Without row names, rows are paired by position.}
 
 \item{trait_name}{character. Which trait to plot (must match column name).
 Binary and categorical traits are not supported by this interval plot:
@@ -28,7 +29,8 @@ A \code{ggplot} object.
 \description{
 For continuous, count, and ordinal traits, plots conformal prediction
 intervals when present; otherwise it shows an approximate
-\code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value.
+\code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value. The axis of
+an ordinal trait shows its ordered classes.
 If \code{truth} is supplied, observed values are overlaid as points.
 Binary and categorical predictions are refused because their uncertainty
 scores are not standard errors. Their probability plots are available

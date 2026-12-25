@@ -52,7 +52,8 @@ plot_history_gg <- function(x, ...) {
 #' @description
 #' For continuous, count, and ordinal traits, plots conformal prediction
 #' intervals when present; otherwise it shows an approximate
-#' \code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value.
+#' \code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value. The axis of
+#' an ordinal trait shows its ordered classes.
 #' If \code{truth} is supplied, observed values are overlaid as points.
 #' Binary and categorical predictions are refused because their uncertainty
 #' scores are not standard errors. Their probability plots are available
@@ -66,7 +67,8 @@ plot_history_gg <- function(x, ...) {
 #'   \code{pred_result$imputed}), or \code{NULL}. When \code{truth} has
 #'   row names and \code{pred_result$imputed} has species row names, rows
 #'   are matched by name, so the order may differ and species absent from
-#'   \code{truth} are not drawn. Otherwise rows are paired by position.
+#'   \code{truth} are not drawn. Row names that match no species are an error.
+#'   Without row names, rows are paired by position.
 #' @param trait_name character. Which trait to plot (must match column name).
 #'   Binary and categorical traits are not supported by this interval plot:
 #'   their uncertainty scores are not Gaussian standard errors. Use
@@ -92,6 +94,7 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
   }
   # Determine trait type from trait_map if available
   tm_info <- NULL
+  classes <- NULL
   if (!is.null(pred_result$trait_map)) {
     for (tm in pred_result$trait_map) {
       if (tm$name == trait_name) { tm_info <- tm; break }
@@ -113,6 +116,7 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     if (is.null(pred_j)) {
       stop("'", trait_name, "' not found in pred_result$imputed.")
     }
+    classes <- if (is.ordered(pred_j)) levels(pred_j)
     pred_j <- as.numeric(pred_j)
   } else {
     if (!trait_name %in% colnames(pred_result$imputed)) {
@@ -126,8 +130,10 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     trait_name %in% colnames(pred_result$conformal_lower)
 
   if (has_conformal) {
-    lower_j <- pred_result$conformal_lower[, trait_name]
-    upper_j <- pred_result$conformal_upper[, trait_name]
+    # The bounds of an ordered trait count its classes from 0.
+    from0 <- as.numeric(identical(tm_info$type, "ordinal"))
+    lower_j <- pred_result$conformal_lower[, trait_name] + from0
+    upper_j <- pred_result$conformal_upper[, trait_name] + from0
   } else {
     if (is.null(pred_result$se) || is.null(dim(pred_result$se)) ||
         !trait_name %in% colnames(pred_result$se)) {
@@ -163,22 +169,33 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
       x = "Species (sorted by prediction)", y = y_label
     )
 
+  if (!is.null(classes)) {
+    p <- p + ggplot2::scale_y_continuous(breaks = seq_along(classes),
+                                         labels = classes)
+  }
+
   if (!is.null(truth)) {
     if (is.data.frame(truth)) {
-      truth_j <- as.numeric(truth[[trait_name]])
+      truth_j <- .plot_numbers(truth[[trait_name]], classes)
     } else if (is.matrix(truth) && trait_name %in% colnames(truth)) {
-      truth_j <- truth[, trait_name]
+      truth_j <- .plot_numbers(truth[, trait_name], classes)
     } else {
       truth_j <- NULL
     }
     # Pair by species when both sides carry species names; otherwise by
-    # position, as before.
-    truth_names <- if (is.data.frame(truth)) {
-      if (.row_names_info(truth) > 0L) rownames(truth) else NULL
-    } else {
-      rownames(truth)
+    # position. Row numbers are not names.
+    named <- function(x) {
+      if (is.data.frame(x) && !is.character(attr(x, "row.names"))) NULL else
+        rownames(x)
     }
+    truth_names <- named(truth)
     pred_names <- rownames(pred_result$imputed)
+    if (!is.null(truth_names) && !is.null(named(pred_result$imputed)) &&
+        !any(pred_names %in% truth_names)) {
+      stop("No row name of 'truth' is a species in the predictions. Give ",
+           "'truth' the species names as row names, or remove its row names ",
+           "to pair the rows by position.", call. = FALSE)
+    }
     if (!is.null(truth_j) && !is.null(truth_names) && !is.null(pred_names) &&
         any(pred_names %in% truth_names)) {
       truth_j <- truth_j[match(pred_names, truth_names)]
@@ -202,4 +219,12 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
   }
 
   p
+}
+
+# Values as numbers for a plot. With `classes`, the levels of an ordered trait,
+# the number of the class, found by its label.
+.plot_numbers <- function(x, classes = NULL) {
+  if (is.null(classes) || is.null(x)) return(as.numeric(x))
+  code <- match(as.character(x), classes)
+  if (is.numeric(x) && all(is.na(code))) as.numeric(x) else as.numeric(code)
 }

@@ -221,8 +221,11 @@ Set to \code{0} to disable.}
 
 \item{conformal_method}{character. How the conformal residual score is
 estimated from held-out validation cells. \code{"split"} (default,
-backward-compatible) takes a sample quantile; \code{"bootstrap"}
-averages quantiles from \code{conformal_bootstrap_B} bootstrap resamples;
+backward-compatible) takes the absolute error of rank
+\eqn{\lceil 0.95 (n + 1) \rceil}{ceiling(0.95 * (n + 1))} among the \eqn{n}
+validation cells, which is the largest error with 38 or fewer cells;
+\code{"bootstrap"} averages that error over \code{conformal_bootstrap_B}
+bootstrap resamples;
 and \code{"mondrian"} stratifies validation cells by phylogenetic
 sampling locality before estimating a score per stratum. These choices
 support nominal held-out diagnostics, not package-certified coverage.
@@ -519,8 +522,9 @@ rules are centred on the model's prediction before
 \section{Calibration at small n}{
 
 
-Conformal bounds use the empirical \code{(1 - alpha)} quantile of
-\eqn{|y - \hat y|} on held-out validation cells. They are nominal
+Conformal bounds use the \eqn{|y - \hat y|} of rank
+\eqn{\lceil (1 - \alpha)(n + 1) \rceil}{ceiling((1 - alpha) * (n + 1))} among
+the \eqn{n} held-out validation cells. They are nominal
 held-out diagnostics and do not certify package-wide coverage.
 
 Small validation sets make both the residual quantile and gate selection

@@ -76,8 +76,8 @@ z-scored CLR latent scale, and MAE on the decoded simplex}
 For binary, categorical and multi_proportion traits, use a
 \code{pigauto_pred} object to score the returned probabilities or
 composition, including averages across stochastic predictions. For a
-composition this holds for the MAE and the accuracy of the largest
-component. With a raw matrix, scores are based on the latent predictions.
+composition this holds for the Aitchison distance, the MAE and the accuracy
+of the largest component. With a raw matrix, scores are based on the latent predictions.
 In a raw matrix, give binary predictions and the zero/nonzero column of a \code{zi_count} trait as log-odds, for example
 \code{qlogis(p)}. The true values stay 0 and 1. Cells without a prediction
 are not scored and not counted in \code{n}.

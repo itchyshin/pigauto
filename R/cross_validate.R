@@ -113,10 +113,18 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
     stop("'data' must be a pigauto_data object (output of preprocess_traits).")
   }
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
-  k <- as.integer(k)
-  if (k < 3L) {
+  .check_no_decimals(list(k = k, epochs = epochs, seeds = seeds))
+  if (!is.numeric(k) || length(k) != 1L || !is.finite(k) || k < 3) {
     stop("cross_validate() needs k >= 3, so that folds remain for training ",
          "after the test and validation folds.", call. = FALSE)
+  }
+  k <- as.integer(k)
+  given <- intersect(names(list(...)), c("baseline", "baseline_full"))
+  if (length(given)) {
+    stop("cross_validate() does not accept '", given[1L], "': each fold needs a ",
+         "baseline that has not seen the fold's hidden values, so ",
+         "cross_validate() fits one per fold. Leave the argument out.",
+         call. = FALSE)
   }
   if (is.null(seeds)) {
     seeds <- list(NULL)
@@ -426,12 +434,7 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
       truth_orig <- truth_latent[ok] * tm$sd + tm$mean
       if (isTRUE(tm$log_transform)) truth_orig <- exp(truth_orig)
     } else if (tm$type == "count") {
-      # Rounding error must not move an integer count off a bound. Counts
-      # recorded with decimals keep their value.
-      truth_orig <- expm1(truth_latent[ok] * tm$sd + tm$mean)
-      whole <- round(truth_orig)
-      snap <- abs(truth_orig - whole) < 1e-6 * pmax(1, abs(whole))
-      truth_orig[snap] <- whole[snap]
+      truth_orig <- count_from_latent(truth_latent[ok], tm)
     } else if (tm$type == "proportion") {
       truth_orig <- stats::plogis(truth_latent[ok] * tm$sd + tm$mean)
     } else {
@@ -576,6 +579,8 @@ print.pigauto_cv <- function(x, ...) {
 #' @param object A \code{pigauto_cv} object returned by
 #'   \code{cross_validate()}.
 #' @param ... Additional arguments forwarded by \code{cross_validate()} to \code{fit_pigauto()}; ignored by the print and summary methods.
+#'   \code{baseline} and \code{baseline_full} are refused: each fold fits its
+#'   own baseline without the hidden values.
 #' @return Invisibly returns the summary data frame stored in
 #'   \code{object$summary}.
 #' @section Summary method:

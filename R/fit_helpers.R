@@ -909,20 +909,16 @@ compute_conformal_scores <- function(
       next
     }
 
-    q_level <- min(ceiling((1 - alpha) * (n_val + 1)) / n_val, 1)
-
     if (method == "split") {
-      conformal_scores[tm$name] <- as.numeric(
-        stats::quantile(residuals, q_level, na.rm = TRUE)
-      )
+      conformal_scores[tm$name] <- conformal_rank_score(residuals, 1 - alpha)
     } else if (method == "bootstrap") {
-      # bootstrap: average the split quantile over B resamples
+      # bootstrap: average the split score over B resamples
       B <- as.integer(bootstrap_B)
       qs <- vapply(
         seq_len(B),
         function(b) {
           idx <- sample.int(n_val, n_val, replace = TRUE)
-          as.numeric(stats::quantile(residuals[idx], q_level, na.rm = TRUE))
+          conformal_rank_score(residuals[idx], 1 - alpha)
         },
         numeric(1)
       )
@@ -930,9 +926,7 @@ compute_conformal_scores <- function(
     } else {
       # mondrian: global (split) score is always computed first, both as
       # the base named-vector value and as the fallback score.
-      global_score <- as.numeric(
-        stats::quantile(residuals, q_level, na.rm = TRUE)
-      )
+      global_score <- conformal_rank_score(residuals, 1 - alpha)
       conformal_scores[tm$name] <- global_score
 
       obs_idx <- which(obs_mask_mat[, score_col])
@@ -968,14 +962,8 @@ compute_conformal_scores <- function(
           if (n_near < 19L || n_far < 19L) {
             fallback <- TRUE
           } else {
-            q_near <- min(ceiling((1 - alpha) * (n_near + 1)) / n_near, 1)
-            q_far  <- min(ceiling((1 - alpha) * (n_far  + 1)) / n_far,  1)
-            near_score <- as.numeric(
-              stats::quantile(residuals[near], q_near, na.rm = TRUE)
-            )
-            far_score <- as.numeric(
-              stats::quantile(residuals[far], q_far, na.rm = TRUE)
-            )
+            near_score <- conformal_rank_score(residuals[near], 1 - alpha)
+            far_score  <- conformal_rank_score(residuals[far], 1 - alpha)
           }
         }
       }
@@ -1021,6 +1009,14 @@ compute_conformal_scores <- function(
   }
 
   conformal_scores
+}
+
+# Split-conformal score: the absolute residual of rank ceiling((n + 1) * level),
+# or the largest one when n is too small for that rank. The tolerance keeps
+# floating-point error from moving a whole rank up by one.
+conformal_rank_score <- function(residuals, level) {
+  n <- length(residuals)
+  sort(residuals)[min(ceiling((n + 1) * level - 1e-8), n)]
 }
 
 # Mean cophenetic distance from each target species to its `k` nearest
