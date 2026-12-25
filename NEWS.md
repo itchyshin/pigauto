@@ -127,6 +127,15 @@
   the error hardly changed. The seed also chooses the held-out cells, which the networks
   share, and that matters more. The default, one network, and its results do not change (#260).
 
+- With `options(pigauto.mar_shift = TRUE)`, standard errors and `interval_method = "se"` intervals of
+  numeric traits are now checked against the data. Some measured cells are hidden the way the gaps
+  are and predicted, and where the errors are larger than the model says, the intervals are widened.
+  For the bundled birds with gaps that depend on body mass, the 95% intervals held 88% of the hidden
+  values before and about 93% now, and are about 25% wider. In simulated data that follow the model,
+  with 100 or 300 species, they are 3 to 10% wider and hold 94 to 97%. Tables of about 60 species with
+  such gaps, and gaps in whole groups of species, can still have intervals that are too narrow.
+  Filled values and the joint draws of `multi_impute()` do not change (#379).
+
 - `multi_impute_trees(share_gnn = TRUE)` now says which tips differ when the trees or the
   reference tree do not share the same species. Before, it stopped with an unclear error such
   as "subscript out of bounds". With one trait it could also run when a tree had extra tips.

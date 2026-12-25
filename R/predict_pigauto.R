@@ -607,12 +607,19 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # Baseline SD of every row. With several rows per species this is the SD of
   # the species value, except for the columns where the joint model for all
   # traits gives the SD of a single row (`row_se`; not with a network on top).
-  row_bse <- effective_baseline$se
+  row_sd <- function(se, row_part) {
+    if (!multi_obs) return(se)
+    se <- se[obs_to_sp, , drop = FALSE]
+    r <- if (gnn_off) effective_baseline[[row_part]]
+    if (is.null(r)) return(se)
+    has <- !is.na(r[1L, ])
+    se[, has] <- r[, has]
+    se
+  }
+  row_bse <- row_sd(effective_baseline$se, "row_se")
   if (multi_obs) {
-    row_bse <- row_bse[obs_to_sp, , drop = FALSE]
     row_se <- if (gnn_off) effective_baseline$row_se
     has_row_se <- if (is.null(row_se)) rep(FALSE, ncol(row_bse)) else !is.na(row_se[1L, ])
-    row_bse[, has_row_se] <- row_se[, has_row_se]
   }
   if (is.null(p) || is.na(p) || p != expected_p) {
     stop("`", baseline_label, "$mu` has ", p,
@@ -790,7 +797,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # perturbed baseline matrix is held fixed across refinement steps; GNN
   # dropout adds further variation when enabled.
   if (n_imp > 1L) {
-    bse_mat <- row_bse                          # n x p_latent
+    # (version B: the SE of the model, not the widened one of the intervals)
+    bse_mat <- row_sd(effective_baseline$se_model %||% effective_baseline$se,
+                      "row_se_model")             # n x p_latent
     if (!gnn_off) {
       t_BM_SE <- torch::torch_tensor(
         bse_mat, dtype = torch::torch_float(), device = device

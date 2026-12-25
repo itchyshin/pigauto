@@ -637,7 +637,8 @@ explains them for the regular package.
 The plausible tables must be draws from the *posterior* (i.e., the range of values that remain
 credible once the model has seen your data), and we ask for them with `draws_method = "posterior"`.
 **Pool only posterior draws, only when the traits you fill are continuous, and only with one row
-per species.** The other draw methods are for exploring predictions
+per species.** (The draws of the [optional joint model](multiple-imputation.html#draw-methods-by-build)
+may be pooled for the same tables, with less testing behind them.) The other draw methods are for exploring predictions
 ([draw methods by build](multiple-imputation.html#draw-methods-by-build)).
 
 The regular package requires every trait in the table to be continuous, whereas here a binary trait

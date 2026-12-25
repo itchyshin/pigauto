@@ -171,7 +171,8 @@
   if (is.null(fit)) return(NULL)
 
   p <- ncol(X)
-  mu <- se <- matrix(NA_real_, n, p, dimnames = list(spp, colnames(X)))
+  spread <- .latent_spread(fit, kind == "measured")
+  mu <- se <- se_model <- matrix(NA_real_, n, p, dimnames = list(spp, colnames(X)))
   class_shift <- NULL
   done <- logical(p)
   # Probabilities stay inside (0, 1) for the logit and log scales, without
@@ -181,8 +182,11 @@
     j <- col[i]; nm <- colnames(L)[i]
     if (kind[i] == "measured") {
       # With several rows per species: the species value, and the spread
-      # of a further row around it.
-      mu[, j] <- fit$mu[, i]; se[, j] <- sqrt(fit$var[, i] + within[i])
+      # of a further row around it. `spread` widens the SE of a gap where
+      # the model errs more than it says.
+      mu[, j] <- fit$mu[, i]
+      se[, j] <- sqrt(fit$var[, i] * spread[, i]^2 + within[i])
+      se_model[, j] <- sqrt(fit$var[, i] + within[i])
     } else if (kind[i] == "binary") {
       mu[, j] <- stats::qlogis(clip(fit$prob[[nm]][, 2L])); se[, j] <- 0
     } else if (kind[i] == "ordinal") {
@@ -265,13 +269,118 @@
       }
     }
   }
+  # A species value that the model is too sure of widens the SE of its rows too.
+  row_wide <- row_var
+  for (i in if (multi) meas) {
+    row_wide[, col[i]] <- row_var[, col[i]] + (fit$var[, i] * (spread[, i]^2 - 1))[sp]
+  }
   lambda <- stats::setNames(rep(NA_real_, p), colnames(X))
   lambda[col[kind != "cov"]] <- fit$lambda[kind != "cov"]
-  list(mu = mu, se = se, cols = which(done), lambda = lambda, fit = fit,
+  no <- is.na(se_model); se_model[no] <- se[no]
+  list(mu = mu, se = se, se_model = se_model, cols = which(done), lambda = lambda, fit = fit,
        latent_cols = col[kind != "cov"], kind = kind, within = within,
        row_shift = row_shift, class_shift = class_shift,
-       row_se = if (multi) sqrt(pmax(row_var, 0)),
+       row_se = if (multi) sqrt(pmax(row_wide, 0)),
+       row_se_model = if (multi) sqrt(pmax(row_var, 0)),
        covariates = !is.null(data$covariates))
+}
+
+# How much wider the errors of the gaps are than the model says: one factor
+# (1 or more) per species and column for the SE of a gap; 1 elsewhere.
+#
+# The SE of the model is right when the data follow the model. In real data the
+# errors can be larger in one part of the table (large birds, say), and when
+# the gaps lie in that part the intervals are too narrow. Leaving out one
+# measured cell at a time does not show this: such cells sit where the
+# measured cells are, and their species keep their other measurements. So
+# measured cells are hidden the way the gaps are:
+#   1. a ridge logistic regression per trait says how alike a species is to
+#      those with a gap in that trait, from the values of the other traits;
+#   2. each species in turn (a tenth of them at a time) gets the gaps of one
+#      of the three species with gaps most like it, and these cells are
+#      predicted from the fitted model (one tree pass each time, 30 in all);
+#   3. squared error / variance is regressed on the likeness of step 1 (gamma,
+#      log link). Twenty extra cells with ratio 1 and a penalty on the slope
+#      pull the result to the model where there is little to learn from. The
+#      ratio is not taken below 1.
+# The factor is the root of the ratio at the likeness of the gap, times the t
+# quantile over the normal one, with as many degrees of freedom as there are
+# measured cells like the gaps (effective number, plus the twenty).
+# No random numbers are used, and the filled values do not change. Species take
+# turns by name, so the order of the rows or of the tree does not matter.
+.latent_spread <- function(fit, measured) {
+  en <- fit$engine; hid <- en$hidden
+  n <- nrow(hid); K <- ncol(hid)
+  out <- matrix(1, n, K)
+  gaps <- which(measured & colSums(hid) > 0)
+  if (!length(gaps)) return(out)
+  Z <- scale(fit$mu[en$ord, , drop = FALSE]); Z[!is.finite(Z)] <- 0   # tip order, as in engine
+  like <- matrix(0, n, K)
+  for (j in gaps) {
+    like[, j] <- .ridge_logit(cbind(1, Z[, -j, drop = FALSE]), hid[, j], max(1, K / 2))
+  }
+  near <- rowMeans(like[, gaps, drop = FALSE])
+  turn <- order(order((rownames(en$L) %||% seq_len(n))[en$ord], method = "radix"))
+  donor <- which(rowSums(hid) > 0)
+  donor <- vapply(seq_len(n), function(i) {
+    donor[order(abs(near[donor] - near[i]), turn[donor])[rep_len(seq_len(min(3L, length(donor))), 3L)]]
+  }, integer(3))
+  m <- en$mats(en$par)
+  ratio <- times <- matrix(0, n, K)
+  for (r in 1:3) for (k in 0:9) {
+    now <- which(turn %% 10L == k)
+    hide <- matrix(FALSE, n, K)
+    hide[now, ] <- hid[donor[r, now], ]
+    hide <- hide & !hid
+    w <- which(hide & measured[col(hide)])
+    if (!length(w)) next
+    y <- en$Y; y[hide] <- NA
+    nz <- en$noise; nz[hide] <- 0
+    q <- tryCatch(en$pass(m$A, m$Sr, TRUE, y = y, nz = nz), error = function(e) NULL)
+    if (is.null(q)) next
+    r2 <- (en$Y[w] - q$mu[w])^2 / (q$var[w] + en$noise[w])
+    ok <- is.finite(r2); w <- w[ok]
+    ratio[w] <- ratio[w] + r2[ok]; times[w] <- times[w] + 1
+  }
+  for (j in gaps) {
+    i <- which(times[, j] > 0)
+    x <- like[, j] - mean(like[, j])
+    odds <- exp(x[i])
+    b <- .gamma_slope(c(x[i], numeric(20)), c(ratio[i, j] / times[i, j], rep(1, 20)))
+    h <- which(hid[, j])
+    at <- pmin(pmax(x[h], min(x[i], 0) - 1), max(x[i], 0) + 1)
+    df <- 20 + if (length(i)) sum(odds)^2 / sum(odds^2) else 0
+    out[h, j] <- sqrt(pmax(exp(b[1L] + b[2L] * at), 1)) * stats::qt(0.975, df) / stats::qnorm(0.975)
+  }
+  out[order(en$ord), , drop = FALSE]
+}
+
+# Linear predictor of a logistic regression with a ridge penalty on all
+# coefficients but the first.
+.ridge_logit <- function(X, y, ridge) {
+  P <- diag(c(0, rep(ridge, ncol(X) - 1L)), ncol(X))
+  b <- c(stats::qlogis(mean(y)), numeric(ncol(X) - 1L))
+  for (i in 1:25) {
+    p <- stats::plogis(pmin(pmax(drop(X %*% b), -12), 12)); w <- p * (1 - p)
+    step <- drop(solve(crossprod(X * sqrt(w)) + P, crossprod(X, y - p) - P %*% b))
+    b <- b + step
+    if (max(abs(step)) < 1e-8) break
+  }
+  drop(X %*% b)
+}
+
+# Intercept and slope of log E(r) on x for squared standardised errors r
+# (gamma with shape 1/2), with a normal prior on the slope (variance 1/2).
+.gamma_slope <- function(x, r) {
+  X <- cbind(1, x); b <- c(log(mean(r)), 0); P <- c(0, 2)
+  for (i in 1:50) {
+    u <- r / exp(drop(X %*% b)) / 2
+    step <- drop(solve(crossprod(X * sqrt(u)) + diag(P), crossprod(X, u - 0.5) - P * b))
+    step <- step / max(1, abs(step))
+    b <- b + step
+    if (max(abs(step)) < 1e-8) break
+  }
+  b
 }
 
 # Rows of one measured column to species: mean of the rows, the pooled
@@ -606,6 +715,10 @@
                                                           trait_names),
                 covariates_used = if (lat$covariates) rep(TRUE, p))
   }
+  # Random draws around the fills keep the spread of the model itself: a wider
+  # one would add noise to fills averaged over draws, and to pooled slopes.
+  out$se_model <- out$se
+  out$se_model[, lat$cols] <- lat$se_model[, lat$cols]
   known <- lat$latent_cols
   out$lambda_per_trait[known] <- lat$lambda[known]
   out$lambda_block <- NA_real_
@@ -620,6 +733,7 @@
   }
   out$row_shift <- lat$row_shift
   out$row_se <- lat$row_se
+  out$row_se_model <- lat$row_se_model
   out$class_shift <- lat$class_shift
   out$joint_model <- "two_part"
   out$joint_latent <- .latent_params(

@@ -674,6 +674,10 @@ diagnostics), \code{pair_counts}, \code{wall_s} and \code{params}: single estima
 \code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
 not draws. As above, the residual covariance of a pair of traits with 0 in
 \code{pair_counts} comes from the prior.
+
+The draws keep the spread of the model itself: the widening of the standard
+errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
+trait towards zero.
 }
 
 \section{Optional safety floor}{
