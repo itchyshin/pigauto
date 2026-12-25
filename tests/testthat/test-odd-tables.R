@@ -1,0 +1,85 @@
+# Single unusual tables whose right answer is known. Averages over many
+# simulated tables do not show faults of this kind.
+
+odd_379 <- function(d, tree, ..., on = TRUE) {
+  withr::local_options(pigauto.mar_shift = on)
+  suppressMessages(suppressWarnings(
+    impute(d, tree, seed = 52, gnn = FALSE, verbose = FALSE, ...)))
+}
+odd_table <- function(n = 24L) {
+  set.seed(30)
+  tr <- ape::rtree(n); x <- rnorm(n); y <- rnorm(n); x[1:2] <- NA
+  list(tree = tr, d = data.frame(x, y, row.names = tr$tip.label))
+}
+
+test_that("an ordered trait is filled with its most likely class", {
+  o <- odd_table()
+  d <- data.frame(k = ordered(c(rep(c("low", "hi"), 10), "mid", NA, NA, NA),
+                              levels = c("low", "mid", "hi")), row.names = o$tree$tip.label)
+  expect_false(any(odd_379(d, o$tree)$completed$k[22:24] == "mid"))
+})
+
+test_that("a trait named like the zero part of a count keeps its own probabilities", {
+  o <- odd_table()
+  z <- rep(c(0L, 0L, 0L, 20L, 40L, 0L), 4); z[1:3] <- NA
+  a <- transform(o$d, z = z, z_gate = factor(rep(c(NA, 1, 1, 1, 0, 1), 4)))
+  b <- a; names(b)[4] <- "other"
+  tt <- c(z = "zi_count")
+  expect_equal(unname(odd_379(a, o$tree, trait_types = tt)$prediction$probabilities$z_gate),
+               unname(odd_379(b, o$tree, trait_types = tt)$prediction$probabilities$other),
+               tolerance = 1e-4)
+})
+
+test_that("a composition stored as whole numbers is completed to a sum of 1", {
+  o <- odd_table()
+  k <- transform(o$d, k = rep(c(0L, 1L, 0L, NA), 6), j = rep(c(1L, 0L, 0L, NA), 6),
+                 h = rep(c(0L, 0L, 1L, NA), 6))
+  for (on in c(TRUE, FALSE)) {
+    r <- odd_379(k, o$tree, on = on, multi_proportion_groups = list(g = c("k", "j", "h")))
+    expect_equal(unname(rowSums(r$completed[, c("k", "j", "h")])), rep(1, 24))
+  }
+})
+
+test_that("a measurement stored as whole numbers is not rounded, a count is", {
+  o <- odd_table()
+  d <- transform(o$d, i = as.integer(round(100 + y * 10))); d$i[4:6] <- NA
+  r <- odd_379(d, o$tree, trait_types = c(i = "continuous"))$completed$i
+  expect_true(any(r[4:6] != round(r[4:6])))
+  expect_identical(as.integer(r[-(4:6)]), d$i[-(4:6)])
+  expect_type(odd_379(d, o$tree, trait_types = c(i = "count"))$completed$i, "integer")
+  withr::local_options(pigauto.mar_shift = TRUE)
+  m <- suppressMessages(multi_impute(d, o$tree, m = 3L, seed = 1, verbose = FALSE,
+                                     trait_types = c(i = "continuous")))
+  expect_true(any(vapply(m$datasets, function(q) any(q$i != round(q$i)), NA)))
+})
+
+test_that("the SE of a zero-inflated count is the spread of its expected counts", {
+  tm <- list(list(name = "z", type = "zi_count", latent_cols = 1:2))
+  dr <- lapply(c(0.2, 0.4, 0.45), function(e) {
+    list(imputed = data.frame(z = 0L), probabilities = list(z = 0.3),
+         expected_counts = list(z = e))
+  })
+  expect_equal(unname(compute_mc_se(dr, tm, "sp")[1, "z"]), sd(c(0.2, 0.4, 0.45)))
+})
+
+test_that("a star tree has no tree signal to report, and its fit is unique", {
+  st <- ape::stree(8); st$edge.length <- rep(1, 8)
+  L <- matrix(c(-3:3, NA), 8, dimnames = list(st$tip.label, "a"))
+  a <- .joint_pmm_tree(L, st, lambda = 0.5); b <- .joint_pmm_tree(L, st, lambda = 0.1)
+  expect_true(is.na(a$lambda) && is.na(b$lambda))
+  expect_equal(a$Sigma_phy, b$Sigma_phy, tolerance = 1e-3)
+})
+
+test_that("draws of the covariance parameters follow the posterior", {
+  # One trait on a star tree: the target can be computed on a grid.
+  st <- ape::stree(8); st$edge.length <- rep(1, 8)
+  f <- .joint_pmm_tree(matrix(c(-3:3, NA), 8, dimnames = list(st$tip.label, "a")), st)
+  en <- f$engine; g <- seq(-12, 7, length.out = 201)
+  lw <- outer(g, g, Vectorize(function(a, b) en$log_ref(c(a, b)) - en$nll(c(a, b), NULL, TRUE)))
+  w <- exp(lw - max(lw)); w[!is.finite(w)] <- 0
+  set.seed(4)
+  v <- outer(exp(2 * g), exp(2 * g), "+")[sample(length(w), 1e5, TRUE, w)] * en$scale^2 * 8 / 7
+  target <- quantile(abs(rnorm(1e5, 0, sqrt(v))), c(0.5, 0.9), names = FALSE)
+  d <- vapply(.joint_pmm_tree_draws(f, 3000L), function(z) z[8, 1], 0)
+  expect_equal(quantile(abs(d), c(0.5, 0.9), names = FALSE), target, tolerance = 0.12)
+})

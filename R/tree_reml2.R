@@ -314,6 +314,9 @@ NULL
            dfc * (diag(1 / d2, K) - Si %*% ((1 / di) * Si)))
   }
   inp <- in_prior[up]
+  # A star tree: all branches go from the root to a tip, so that the tree part
+  # and the non-tree part are the same thing.
+  star <- all(top$edge_length[top$child > n] == 0)
   # Which way each trait points (+1 or -1); the centre m is for the
   # correlations after every trait is turned the same way. Set from the
   # pair estimates, so that the answer does not depend on how a trait is coded
@@ -375,8 +378,9 @@ NULL
       gC <- (2 * (r$grad_E + pq$gr) %*% C) * low
       # Shares of the tree part away from 0 and 1: -1/2 log(share (1 - share))
       # for every trait. It does not act on the total variance. One trait
-      # alone has no correlations to protect and is plain REML.
-      dp <- diag(Sp); dr <- diag(Sr); wb <- if (K > 1L) 0.5 else 0
+      # alone has no correlations to protect and is plain REML. (On a star
+      # tree the shares are not in the data: this alone then sets them.)
+      dp <- diag(Sp); dr <- diag(Sr); wb <- if (K > 1L || star) 0.5 else 0
       bar_p <- diag(wb * (2 / (dp + dr) - 1 / dp), K); bar_r <- diag(wb * (2 / (dp + dr) - 1 / dr), K)
       gA <- gA + (2 * bar_p %*% A) * low; gC <- gC + (2 * bar_r %*% C) * low
       f <- r$nll + pq$v + wb * (2 * sum(log(dp + dr)) - sum(log(dp) + log(dr)))
@@ -1071,13 +1075,19 @@ NULL
   }
   list(mu = mu, var = var, mean = cf, species_cov = row_cov,
        Sigma_phy = Sp, Sigma_res = Sr,
-       lambda = stats::setNames(diag(Sp) / (diag(Sp) + diag(Sr)), nm),
+       lambda = stats::setNames(if (star) rep(NA_real_, K) else diag(Sp) / (diag(Sp) + diag(Sr)), nm),
        prob = prob, n_iter = n_iter, message = msg,
        converged = conv || score < 1e-3 || isTRUE(decrement < 1e-3),
        decrement = decrement, n_outer = n_outer,
        objective = -f_hat, n_eval = n_eval, score = score,
-       # centre: of each pair, when it differs by pair (total m is then 0)
-      prior = list(total = hyper$t[c("m", "tau")], centre = if (any(off != 0)) off, difference = hyper$d[c("m", "tau")],
+       # centre: of the Fisher z of each pair of traits, with its sign
+       prior = list(total = hyper$t[c("m", "tau")],
+                    centre = if (K > 1L) {
+                      M <- matrix(0, K, K, dimnames = list(nm, nm))
+                      M[up] <- ifelse(inp, way * (hyper$t[["m"]] + off), NA)
+                      M + t(M)
+                    },
+                    difference = hyper$d[c("m", "tau")],
                     df = c(total = hyper$t[["df"]], difference = hyper$d[["df"]])),
        par_var_used = !is.null(extra), cuts = cuts,
        engine = list(top = top, Y = Y, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
@@ -1109,12 +1119,14 @@ NULL
   site <- en$noise > 0
   back <- order(en$ord)
   par_draw <- isTRUE(par_draw) && !is.null(en$V_par)
-  # A normal draw of the covariance parameters around the fit is a proposal
-  # only: where the data say little, the normal approximation has long arms
-  # that the real posterior does not have (a variance drawn a thousand
-  # times too large). Each draw is therefore the end of a short chain that
-  # starts at the fit and accepts a proposal by the ratio of the real
-  # posterior to the proposal (independence sampler; one tree pass a step).
+  # A normal draw of the covariance parameters around the fit is not enough:
+  # where the data say little, the normal approximation has long arms that the
+  # real posterior does not have (a variance drawn a thousand times too large).
+  # The draws are therefore states of a Markov chain with the real posterior as
+  # its target. A step goes part of the way (`b`) from the present state towards
+  # a new normal draw, which leaves the normal approximation as it is, so that
+  # the step is accepted by the ratio of posterior to approximation. The size
+  # of the steps is set in the first steps, which are not used.
   # The posterior needs a prior of the covariances: flat in the coordinates
   # of the search would depend on the order of the traits and pulls slopes
   # towards zero. The reference prior |S|^(-(K + 1) / 2) of each matrix does
@@ -1126,49 +1138,49 @@ NULL
     list(root = eg$vectors %*% (sqrt(ev) * t(eg$vectors)),
          half = t(eg$vectors[, keep, drop = FALSE]) / sqrt(ev[keep]))    # for the proposal density
   }
-  props <- NULL
-  if (par_draw && is.null(en$mix)) prop <- prop_of(en$V_par)
-  if (par_draw && !is.null(en$mix)) props <- vector("list", length(en$mix))
+  # One chain for each set of prior settings in the mixture.
+  sets <- if (is.null(en$mix)) list(list(par = en$par, V = en$V_par, hyper = NULL)) else en$mix
+  chains <- vector("list", length(sets))
+  walk <- function(ch, steps, tune = FALSE) {
+    for (i in seq_len(steps)) {
+      q <- ch$centre + sqrt(1 - ch$b^2) * (ch$x - ch$centre) +
+        ch$b * drop(ch$root %*% stats::rnorm(length(ch$centre)))
+      l <- ch$lw(q)
+      ok <- is.finite(l) && log(stats::runif(1)) < l - ch$l
+      if (ok) { ch$x <- q; ch$l <- l }
+      if (tune) ch$b <- min(max(ch$b * exp((ok - 0.3) / i^0.4), 0.01), 1)
+      else ch$n <- ch$n + c(1, ok)
+    }
+    ch
+  }
+  draw_par <- function() {
+    k <- sample.int(length(sets), 1L); ch <- chains[[k]]
+    if (is.null(ch)) {
+      p <- prop_of(sets[[k]]$V); centre <- sets[[k]]$par; hy <- sets[[k]]$hyper
+      ref <- !identical(getOption("pigauto.draw_ref"), FALSE)     # (FALSE: flat in the coordinates, for study)
+      shr <- !identical(getOption("pigauto.draw_shrunk"), FALSE)  # (for study)
+      ch <- list(centre = centre, x = centre, b = min(1, 2.4 / sqrt(length(centre))), n = c(0, 0), root = p$root,
+                 lw = function(q) -en$nll(q, hy, shr) + (if (ref) en$log_ref(q) else 0) +
+                   0.5 * sum(drop(p$half %*% (q - centre))^2))
+      ch$l <- ch$lw(ch$x)
+      ch <- walk(ch, 150L, tune = TRUE)
+    }
+    chains[[k]] <<- walk(ch, max(25L, length(ch$x) %/% 4L))   # (steps between draws)
+    chains[[k]]$x
+  }
   sd_edge <- sqrt(top$edge_length)
-  lapply(seq_len(m), function(i) {
+  out <- lapply(seq_len(m), function(i) {
     par <- en$par; base <- en$fill
     if (par_draw) {
-      centre <- en$par; hy <- NULL
-      if (!is.null(props)) {
-        k <- sample.int(length(props), 1L)
-        if (is.null(props[[k]])) props[[k]] <<- prop_of(en$mix[[k]]$V)
-        prop <- props[[k]]; centre <- en$mix[[k]]$par; hy <- en$mix[[k]]$hyper
-      }
       fill_of <- function(q) tryCatch({ mm <- en$mats(q); b <- en$pass(mm$A, mm$Sr, TRUE)$mu
         if (all(is.finite(b))) b else NULL }, error = function(e) NULL)
-      if (!is.null(en$nll)) {
-        ref <- !identical(getOption("pigauto.draw_ref"), FALSE)     # (FALSE: flat in the coordinates, for study)
-        shr <- !identical(getOption("pigauto.draw_shrunk"), FALSE)  # (for study)
-        lw <- function(q) -en$nll(q, hy, shr) + (if (ref) en$log_ref(q) else 0) + 0.5 * sum(drop(prop$half %*% (q - centre))^2)
-        cur <- centre; lw_cur <- lw(cur); spare <- NULL
-        f_c <- en$nll(centre, hy, shr); room <- stats::qchisq(0.999, length(centre)) / 2
-        for (step in 1:6) {
-          q <- centre + drop(prop$root %*% stats::rnorm(length(centre)))
-          f_q <- en$nll(q, hy, shr)
-          lw_q <- -f_q + (if (ref) en$log_ref(q) else 0) + 0.5 * sum(drop(prop$half %*% (q - centre))^2)
-          if (is.finite(lw_q) && log(stats::runif(1)) < lw_q - lw_cur) { cur <- q; lw_cur <- lw_q }
-          else if (is.finite(f_q) && f_q - f_c < room) spare <- q
+      for (try in 1:20) {
+        q <- if (!is.null(en$nll)) draw_par() else {
+          s <- sets[[sample.int(length(sets), 1L)]]
+          s$par + drop(prop_of(s$V)$root %*% stats::rnorm(length(s$par)))
         }
-        # With hundreds of parameters such a chain seldom moves although
-        # the proposals are reasonable. Then the last proposal is taken that
-        # the objective does not rule out (a rise no normal draw would
-        # show once in a thousand times), so that the draws keep their
-        # spread; the long arms are still cut.
-        if (identical(cur, centre) && !is.null(spare)) cur <- spare
-        if (isTRUE(getOption("pigauto.trace"))) message("  draw ", i, ": moved ", !identical(cur, centre))
-        b <- fill_of(cur)
-        if (!is.null(b)) { par <- cur; base <- b }
-      } else {
-        for (try in 1:20) {
-          q <- centre + drop(prop$root %*% stats::rnorm(length(centre)))
-          b <- fill_of(q)
-          if (!is.null(b)) { par <- q; base <- b; break }
-        }
+        b <- fill_of(q)
+        if (!is.null(b)) { par <- q; base <- b; break }
       }
     }
     mm <- en$mats(par); A <- mm$A
@@ -1199,6 +1211,10 @@ NULL
     attr(d, "latent") <- lat
     d
   })
+  if (isTRUE(getOption("pigauto.trace"))) for (ch in Filter(Negate(is.null), chains)) {
+    message(sprintf("  chain: step size %.3f, accepted %.0f of %.0f", ch$b, ch$n[2], ch$n[1]))
+  }
+  out
 }
 
 # Centre and spread of the prior of a set of Fisher-z values (centre: a

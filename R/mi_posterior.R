@@ -1243,7 +1243,8 @@
       Xk[miss] <- ymis[, d]
       dec <- .dcb_decode_latent(Xk, trait_map)
       build_completed(traits, dec, species_col = species_col,
-                      input_row_order = input_row_order)$completed
+                      input_row_order = input_row_order,
+                      trait_map = trait_map)$completed
     })
     q <- t(apply(decoded, 1L, stats::quantile, probs = c(0.025, 0.5, 0.975),
                  names = FALSE))
@@ -1266,7 +1267,8 @@
   Xbar[miss] <- rowMeans(fit$ymis)
   pooled <- build_completed(traits, .dcb_decode_latent(Xbar, trait_map),
                             species_col = species_col,
-                            input_row_order = input_row_order)
+                            input_row_order = input_row_order,
+                            trait_map = trait_map)
   imputed_mask <- pooled$imputed_mask
 
   se <- matrix(0, nrow(imputed_mask), ncol(imputed_mask),

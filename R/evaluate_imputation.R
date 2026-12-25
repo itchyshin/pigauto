@@ -91,6 +91,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
     }
     trait_map <- pred$trait_map
     probs     <- pred$probabilities
+    expected  <- pred$expected_counts
     pred_mat  <- pred$imputed_latent
     # Use latent-scale SE for coverage computation (matches truth scale)
     if (is.null(pred_se) && !is.null(pred$se_latent)) {
@@ -99,6 +100,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   } else {
     pred_mat <- pred
     probs    <- NULL
+    expected <- NULL
   }
 
   if (!is.matrix(pred_mat) || !is.matrix(truth)) {
@@ -308,12 +310,13 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
                 truth_ev[idx] <- expm1(mag_val * tm$sd + tm$mean)
               }
             }
-            # Predicted EV = p(non-zero) * count_hat
+            # Predicted EV: as returned by predict(), else p(non-zero) * count_hat
             mag_pred <- pred_mat[ri[idx], lc[2]]
             if (is.finite(mag_pred)) {
               count_hat <- pmax(expm1(mag_pred * tm$sd + tm$mean), 0)
               pred_ev[idx] <- p_nz[idx] * count_hat
             }
+            if (!is.null(expected[[nm]])) pred_ev[idx] <- expected[[nm]][ri[idx]]
           }
         }
 

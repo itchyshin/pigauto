@@ -136,7 +136,9 @@
   }
   design <- cv$design
   if (!is.null(design)) rownames(design) <- spp
-  dimnames(L) <- list(spp, nm_l)
+  # Two columns can have the same name: the zero part of a count `z` is
+  # called z_gate, and so may be another trait.
+  dimnames(L) <- list(spp, make.unique(nm_l))
   # The class columns of one unordered trait are tied to each other by
   # construction, so their pairs stay out of the prior of the correlations.
   grp <- rep(NA_integer_, length(kind))
@@ -178,12 +180,11 @@
       mu[, j] <- stats::qlogis(clip(fit$prob[[nm]][, 2L])); se[, j] <- 0
     } else if (kind[i] == "ordinal") {
       tm <- owner[[i]]
-      cls <- findInterval(fit$mu[, i], fit$cuts[[i]]) + 1L
-      if (!multi) { seen <- !is.na(L[, i]); cls[seen] <- L[seen, i] }
       # The latent fill is the expected class number, which has the smaller
-      # error. The filled class is still the one that holds the latent mean;
-      # `class_shift` takes predict() from the one to the other.
+      # error. The filled class is the most likely one; `class_shift` takes
+      # predict() from the one to the other.
       P <- fit$prob[[nm]]
+      cls <- max.col(P, ties.method = "first")
       ev <- drop(P %*% seq_len(ncol(P)))
       mu[, j] <- (ev - 1 - tm$mean) / tm$sd; se[, j] <- 0
       if (is.null(class_shift)) class_shift <- matrix(0, n, p)

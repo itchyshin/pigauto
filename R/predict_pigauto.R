@@ -1625,8 +1625,8 @@ compute_mc_se <- function(decode_results, trait_map, draw_se,
       se_mat[, nm] <- 1 - apply(avg_prob, 1, max)
 
     } else if (tm$type == "zi_count") {
-      # Between-imputation SD of expected values
-      vals <- sapply(decode_results, function(dr) as.numeric(dr$imputed[[nm]]))
+      # Between-imputation SD of expected values (before rounding)
+      vals <- sapply(decode_results, function(dr) dr$expected_counts[[nm]])
       se_mat[, nm] <- apply(vals, 1, stats::sd)
     }
   }

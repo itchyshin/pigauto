@@ -232,7 +232,7 @@ draw_conditional_bm <- function(fit_or_result, m = 20L, seed = NULL,
     datasets <- lapply(latent_list, function(Xk) {
       decoded <- .dcb_decode_latent(Xk, trait_map)
       build_completed(data$X_original, decoded, species_col = NULL,
-                      input_row_order = NULL)$completed
+                      input_row_order = NULL, trait_map = data$trait_map)$completed
     })
     return(structure(
       list(datasets = datasets, latent_draws = latent_list, mu_cond = mu_full,
@@ -300,7 +300,7 @@ draw_conditional_bm <- function(fit_or_result, m = 20L, seed = NULL,
   datasets <- lapply(latent_list, function(Xk) {
     decoded <- .dcb_decode_latent(Xk, trait_map)
     build_completed(data$X_original, decoded, species_col = NULL,
-                    input_row_order = NULL)$completed
+                    input_row_order = NULL, trait_map = data$trait_map)$completed
   })
 
   imputed_mask <- matrix(FALSE, n, K, dimnames = dimnames(X))

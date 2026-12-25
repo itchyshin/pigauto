@@ -4,8 +4,8 @@
 # All hidden cells of all traits and species are drawn together from their
 # joint conditional distribution (.joint_pmm_tree_draws()); the covariance
 # parameters of every draw come from their approximate sampling
-# distribution, so the draws carry that uncertainty too. No Markov chain:
-# seconds, not minutes.
+# distribution, so the draws carry that uncertainty too (a short Markov chain
+# for these parameters only).
 #
 # Scope of this first version: the tables the "posterior" route takes
 # (continuous traits, one row per species, no covariates). Returns NULL when
@@ -57,7 +57,8 @@
   complete <- function(Xk) {
     build_completed(traits, .dcb_decode_latent(Xk, trait_map),
                     species_col = species_col,
-                    input_row_order = data$input_row_order)
+                    input_row_order = data$input_row_order,
+                    trait_map = trait_map)
   }
   datasets <- lapply(lat_draw, function(Xk) complete(Xk)$completed)
   pooled <- complete(Reduce(`+`, lat_draw) / length(lat_draw))

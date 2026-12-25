@@ -1,10 +1,18 @@
 # pigauto 0.14.0 (in development)
 
+- Fixed: whole numbers declared as `"continuous"`, `"proportion"` or as part of a composition were
+  filled with rounded values. A composition stored as 0/1 could be filled with shares that sum to 0.
+  Measured values stay as they are; the column becomes numeric when it has fills.
+- Fixed: the SE of a zero-inflated count from several prediction draws was computed from rounded
+  counts, not from the expected counts as documented. Scores of these counts now use
+  `prediction$expected_counts` too.
+
 - New and off by default: one joint model for all traits. Switch it on with
   `options(pigauto.mar_shift = TRUE)`. Every trait then has its own tree signal, and numeric, two-class,
   ordered, categorical and zero-inflated traits inform each other in one fit. It is meant for tables
   where the gaps in one trait depend on another trait. `multi_impute()` draws numeric traits
-  from the same model, without the Markov chain. Without the option, results are those of 0.13.0.
+  from the same model, in much less time than the "posterior" route. Without the option, the baseline is
+  that of 0.13.0; the other entries below list what else changed.
   `options(pigauto.joint_model = "shared")` brings back the older model at any time. See the section
   "One joint model for all traits" in `?impute` (#379).
 

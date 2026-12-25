@@ -445,7 +445,7 @@
 #'
 #' @section One joint model for all traits (optional):
 #'   \code{options(pigauto.mar_shift = TRUE)} switches on another baseline. It
-#'   is off by default, and the results are then those of pigauto 0.13.0.
+#'   is off by default, and the baseline is then that of pigauto 0.13.0.
 #'   The other baseline is one model for all traits. Each trait has a part
 #'   that follows the tree and a part that does not, and both parts can be
 #'   correlated between traits. Numeric traits are used as they are; a class or
@@ -464,14 +464,13 @@
 #'       model with that setting, and says so.
 #'     \item Covariates are used for all traits in the model.
 #'     \item On the latent scale an ordered trait gets its expected class, which
-#'       can lie between two classes. The filled class is the most likely one
-#'       for the unseen numeric trait.
+#'       can lie between two classes. The filled class is the most likely one.
 #'     \item A composition, a trait with one class only and a trait with too few
 #'       measured values are not in the model. They are filled one at a time,
 #'       and a warning names them. A warning also says when the model could not be
 #'       fitted, or did not converge.
 #'     \item For the same \code{seed}, other cells are held out for the scores,
-#'       because they no longer depend on the order of rows and columns.
+#'       because they no longer depend on the order of species and columns.
 #'       Do not compare the scores of one run with each model. The held-out
 #'       cells also decide the route of each trait in the older model, so a
 #'       setting that selects that model need not give the fills of 0.13.0.
@@ -1040,6 +1039,13 @@ build_completed <- function(original, imputed, species_col = NULL,
     }
   }
 
+  # Whole numbers in the data, but declared as a measurement, a proportion or
+  # part of a composition: their fills are not rounded.
+  real_valued <- unlist(lapply(trait_map, function(tm) {
+    if (tm$type %in% c("continuous", "proportion")) tm$name
+    else if (identical(tm$type, "multi_proportion")) tm$input_cols %||% tm$levels
+  }))
+
   for (nm in trait_cols) {
     if (!(nm %in% names(imputed))) next
     obs_col <- original[[nm]]
@@ -1075,7 +1081,7 @@ build_completed <- function(original, imputed, species_col = NULL,
       }
       completed[[nm]] <- new_col
 
-    } else if (is.integer(obs_col)) {
+    } else if (is.integer(obs_col) && !(nm %in% real_valued)) {
       new_col <- obs_col
       if (any(missing_i)) {
         new_col[missing_i] <- as.integer(round(.imp_as_numeric(imp_col)[missing_i]))
