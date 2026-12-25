@@ -19,7 +19,8 @@ with_imputations(
 \item{mi}{A \code{pigauto_analysis_mi} object returned by
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, or a \code{pigauto_posterior_mi} object returned
 by \code{\link[=multi_impute]{multi_impute()}} with \code{draws_method = "posterior"} (and
-\code{param_uncertainty = "full"}, the default, or \code{"both"}). Legacy
+\code{param_uncertainty = "full"}, the default, or \code{"both"}) or from its
+optional joint model. Legacy
 \code{pigauto_mi} objects, diagnostic completions, tree-sensitivity
 completions, plug-in posterior draws, and bare dataset lists are not
 supported fitting inputs.}
@@ -89,6 +90,12 @@ log-transformed trait on its raw scale. The formula passed to \code{.f} is not
 checked; this is the analyst's responsibility. Plug-in draws from
 \code{posterior_control$param_uncertainty = "none"} (validation only) are
 refused.
+
+Datasets from the optional joint model of \code{\link[=multi_impute]{multi_impute()}}
+(\code{options(pigauto.mar_shift = TRUE)}, \code{mi$draws_method} is \code{"joint"}) are
+accepted under the same conditions. They come from another method, so the
+validation results above do not apply to them; see "Draws from one joint
+model" in \code{\link[=multi_impute]{multi_impute()}}.
 }
 
 \section{Printing}{

@@ -19,6 +19,7 @@
     traits, tree, species_col = species_col, trait_types = trait_types,
     multi_proportion_groups = multi_proportion_groups,
     log_transform = log_transform))
+  .mip_check_branches(tree)
   if (isTRUE(data$multi_obs)) return(NULL)
   trait_map <- data$trait_map
   types <- vapply(trait_map, `[[`, character(1), "type")
@@ -80,7 +81,9 @@
   if (!is.matrix(dec)) dec <- matrix(dec, nrow = 1L)
   in_row <- data$input_row_order[cells[, 1L]]
   ok <- !is.na(in_row)
-  se <- matrix(0, nrow(imputed_mask), ncol(imputed_mask), dimnames = dimnames(imputed_mask))
+  # 0 for a measured cell, NA for a gap without draws (species not in the tree).
+  se <- ifelse(is.na(traits[colnames(imputed_mask)]), NA_real_, 0)
+  dimnames(se) <- dimnames(imputed_mask)
   se[cbind(in_row[ok], match(names(types)[cell_trait[ok]], colnames(se)))] <-
     apply(dec, 1L, stats::sd)[ok]
   q <- t(apply(dec, 1L, stats::quantile, probs = c(0.025, 0.5, 0.975), names = FALSE))
@@ -106,6 +109,7 @@
         cell_interval = cell_interval,
         converged     = isTRUE(lat$fit$converged),
         params        = .latent_params(lat$fit, colnames(X), c("lambda", "mean", "prior")),
+        pair_counts   = .mip_pair_counts(X),
         wall_s        = proc.time()[[3L]] - t0)
     ),
     class = c("pigauto_posterior_mi", "pigauto_mi", "list"))

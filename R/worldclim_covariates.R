@@ -125,8 +125,7 @@
                               refresh_cache = FALSE) {
   stopifnot(is.character(sp), length(sp) == 1L, nzchar(sp))
   dir.create(wc_extracts_dir, showWarnings = FALSE, recursive = TRUE)
-  key <- .wc_cache_key(sp)
-  cache_path <- file.path(wc_extracts_dir, paste0(key, ".rds"))
+  cache_path <- .species_cache_path(wc_extracts_dir, sp, .wc_cache_key(sp))
   if (!refresh_cache && file.exists(cache_path)) {
     cached <- tryCatch(readRDS(cache_path), error = function(e) NULL)
     if (!is.null(cached) && identical(cached$species, sp)) {
@@ -137,23 +136,24 @@
     }
   }
   # Need to extract from raster.  Read GBIF cache.
-  gbif_key <- .gbif_cache_key(sp)
-  gbif_path <- file.path(gbif_cache_dir, paste0(gbif_key, ".rds"))
+  gbif_path <- .species_cache_path(gbif_cache_dir, sp)
   # Placeholder bio column names -- will be overwritten by actual extraction
   bio_names <- paste0("bio", 1:19)
   na_med <- setNames(rep(NA_real_, 19L), bio_names)
   na_iqr <- setNames(rep(NA_real_, 19L), bio_names)
-  if (!file.exists(gbif_path)) {
-    # No GBIF cache file -- return NA row. Not cached: a missing file can be
-    # a wrong path or a pull that has not run yet, and a later call should
-    # read the GBIF cache once it exists.
+  gbif_cached <- if (file.exists(gbif_path)) {
+    tryCatch(readRDS(gbif_path), error = function(e) NULL)
+  }
+  other <- !is.null(gbif_cached$species) && !identical(gbif_cached$species, sp)
+  if (is.null(gbif_cached) || other) {
+    # No GBIF records of this species -- return NA row. Not cached: a missing
+    # or unreadable file can be a wrong path or a pull that has not run yet,
+    # and a later call should read the GBIF cache once it exists.
     out <- list(species = sp, bio_median = na_med, bio_iqr = na_iqr,
                  n_extracted = 0L)
     return(out)
   }
-  gbif_cached <- tryCatch(readRDS(gbif_path), error = function(e) NULL)
-  if (is.null(gbif_cached) ||
-      is.na(gbif_cached$centroid_lat) ||
+  if (is.na(gbif_cached$centroid_lat) ||
       gbif_cached$n_occurrences == 0L) {
     # GBIF cache exists but has no valid points
     out <- list(species = sp, bio_median = na_med, bio_iqr = na_iqr,
@@ -215,10 +215,10 @@
 #' Rasters are checked and loaded for the requested \code{resolution}; if
 #' its cache lacks the completion marker or any of the 19 raster files, the
 #' function attempts to download the stack. Per-species extracts are cached
-#' by species name, not resolution. When changing resolution, use a separate
-#' \code{worldclim_cache_dir} or set \code{refresh_cache = TRUE} to avoid
-#' reusing extracts made at another resolution. Refreshing extracts does not
-#' force raster downloads. If loading the stack fails, existing cached
+#' by species and resolution, so a change of \code{resolution} never reuses
+#' values from another one. Extracts written by pigauto 0.13.0 or earlier did
+#' not record their resolution; they are not used and are made again. Refreshing
+#' extracts does not force raster downloads. If loading the stack fails, existing cached
 #' extracts can still be used; a new extraction at usable GBIF locations
 #' needs a readable raster stack.
 #'
@@ -301,8 +301,8 @@ pull_worldclim_per_species <- function(species,
                                          resolution = "10m",
                                          verbose = TRUE,
                                          refresh_cache = FALSE) {
-  stopifnot(is.character(species), length(species) >= 1L,
-            is.character(gbif_cache_dir), length(gbif_cache_dir) == 1L,
+  .check_species_names(species)
+  stopifnot(is.character(gbif_cache_dir), length(gbif_cache_dir) == 1L,
             is.character(worldclim_cache_dir),
             length(worldclim_cache_dir) == 1L)
   if (!requireNamespace("terra", quietly = TRUE)) {
@@ -313,7 +313,8 @@ pull_worldclim_per_species <- function(species,
   rast_dir <- .wc_download_rasters(worldclim_cache_dir,
                                       resolution = resolution,
                                       verbose = verbose)
-  extracts_dir <- file.path(worldclim_cache_dir, "extracts")
+  # Extracts of each WorldClim version and resolution have their own folder.
+  extracts_dir <- file.path(worldclim_cache_dir, "extracts", basename(rast_dir))
   dir.create(extracts_dir, showWarnings = FALSE, recursive = TRUE)
   rast_paths <- file.path(rast_dir,
                             sprintf("wc2.1_%s_bio_%d.tif", resolution, 1:19))

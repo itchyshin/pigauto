@@ -285,7 +285,8 @@
 #'       `traits`; observed cells are preserved. Missing cells are filled
 #'       with stochastic draws where available. A cell marked for imputation
 #'       can remain `NA` if no prediction is available. These datasets are
-#'       for prediction diagnostics, not downstream inference, except with
+#'       for prediction diagnostics, not downstream inference, except those of
+#'       the optional joint model (see "Draws from one joint model") and with
 #'       `draws_method = "posterior"` (unless
 #'       `posterior_control$param_uncertainty = "none"`), whose datasets are
 #'       posterior imputations: fit the analysis to them with
@@ -303,7 +304,10 @@
 #'     \item{`se`}{Matrix of per-cell uncertainty summaries. For the
 #'       conformal and MC-dropout routes, these come from the prediction step;
 #'       for posterior draws, they are original-scale posterior predictive
-#'       standard deviations calculated from all retained draws. Their
+#'       standard deviations calculated from all retained draws (from the `m`
+#'       datasets with `draws_method` `"joint"`). On these two routes a measured
+#'       cell has 0, and a gap without draws, such as that of a species that is
+#'       not in the tree, has `NA`. Their
 #'       meaning depends on the method and trait type, and they need not
 #'       describe the spread among the returned datasets. They are
 #'       descriptive, not Rubin's-rules pooled standard errors, and must not
@@ -340,7 +344,10 @@
 #'       conformal and MC-dropout draws use `"pigauto_diagnostic_mi"`.
 #'       Eligible posterior draws with parameter uncertainty use
 #'       `"pigauto_posterior_mi_v1"` and can enter [with_imputations()] and
-#'       [pool_mi()] under the documented posterior-route conditions.
+#'       [pool_mi()] under the documented posterior-route conditions. Draws
+#'       from the optional joint model carry the same marker, because the same
+#'       analyses can be fitted to them; it does not mean that both routes have
+#'       the same statistical properties.
 #'       Posterior draws with `param_uncertainty = "none"` use
 #'       `"pigauto_posterior_plugin_diagnostic"`: covariance matrices are
 #'       fixed while trait means and missing cells are drawn, and these
@@ -357,7 +364,9 @@
 #'     \item{`tree`}{The input phylogeny.}
 #'     \item{`species_col`}{Passed-through species-column name or
 #'       `NULL`.}
-#'     \item{`posterior`}{`draws_method = "posterior"` only. A list with
+#'     \item{`posterior`}{`draws_method = "posterior"`, and with fewer
+#'       elements the optional joint model (see "Draws from one joint model").
+#'       A list with
 #'       `cell_interval` (data.frame: `row` (row of `traits`), `trait`,
 #'       `lower`, `upper`, `median`; 95% posterior predictive interval on
 #'       the original scale), `diagnostics` (data.frame: `parameter`, `rhat`,
@@ -366,6 +375,8 @@
 #'       sweeps after burn-in per chain that the diagnostics use)), `params`
 #'       (list: `Sigma_P` and `Sigma_E` as `K x K x draws` arrays, `lambda` and `mu`
 #'       as `draws x K` matrices, on the latent scale), `converged`,
+#'       `pair_counts` (`K x K` matrix: the number of species in which both
+#'       traits of a pair were measured; see "Posterior draws"),
 #'       `control`, `hyper` (priors), `start` (REML lambda and chain-1 start
 #'       lambda, before clamping to \[0.02, 0.98\]), `draw_index` (kept
 #'       sweeps used for the `m` datasets),
@@ -585,7 +596,17 @@
 #' Each imputed trait must also have at least two observed values among the
 #' rows being fitted; otherwise posterior mode stops and names the affected
 #' traits. This minimum is a software requirement, not evidence that two
-#' observations are enough for reliable estimation.
+#' observations are enough for reliable estimation. A trait with the same
+#' value in every measured species is an error too, because the residual prior
+#' takes its scale from the spread of the measured values. Branch lengths of the
+#' tree must be finite and not negative, and not all zero.
+#'
+#' The data inform the residual covariance of two traits only through species
+#' in which both were measured. `mi$posterior$pair_counts` gives the number of
+#' these species for each pair (on the diagonal, the number in which the trait
+#' was measured). Where it is 0, the residual covariance and correlation of the
+#' pair come from the prior and not from the data, also when the chains
+#' converged; where it is small, they depend strongly on the prior.
 #' Not covered: covariates from outside the imputed traits, because the
 #' imputation model does not contain them; nonlinear terms (such as squares)
 #' or interactions among imputed traits; and analysing a log-transformed
@@ -599,7 +620,7 @@
 #' With `options(pigauto.mar_shift = TRUE)`, which is off by default,
 #' `draws_method = "auto"` draws all gaps together from one joint model of the
 #' numeric traits, fitted once (`mi$draws_method` is `"joint"`), without
-#' the Markov chain. See the section on this model in
+#' the Markov chain of the posterior route. See the section on this model in
 #' [impute()]. A message names the arguments you set that these draws do not use.
 #' `posterior_control` belongs to the Markov chain: if you set it, the
 #' chain runs, and a message says so. The chain also runs, with a warning, if the
@@ -607,6 +628,27 @@
 #' the object says so instead of recommending to pool, and [with_imputations()]
 #' warns. `draws_method = "posterior"` always runs the chain, and
 #' `options(pigauto.joint_model = "shared")` brings back the older model.
+#'
+#' These datasets can also be fitted with [with_imputations()] and pooled with
+#' [pool_mi()], under the same conditions as posterior draws, but the two routes
+#' are not the same method. The joint model is fitted by restricted maximum
+#' likelihood with priors on the correlations. Its covariances are then drawn
+#' anew for each dataset, by a short Markov chain, and all gaps are drawn given
+#' them. The validation results under "Posterior draws" are
+#' for `draws_method = "posterior"` only. For the joint route we simulated
+#' 2,000 tables in each of two settings (100 species, three traits, lambda 0.5,
+#' 30% missing completely at random, or depending on a complete trait; `m = 20`).
+#' The pooled slope of a regression between two traits was 0.009 and 0.005
+#' too small (true value 0.5), and its 95% interval covered the true
+#' slope in 94.8% and 94.7% of tables (93.5% and 93.1% with nothing missing).
+#' Other settings were not tested in this simulation.
+#'
+#' Here `mi$posterior` holds only `cell_interval` (from the `m` datasets, so it
+#' is rough when `m` is small), `converged` (of the fit; there are no chain
+#' diagnostics), `pair_counts`, `wall_s` and `params`: single estimates
+#' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,
+#' not draws. As above, the residual covariance of a pair of traits with 0 in
+#' `pair_counts` comes from the prior.
 #'
 #' @section Optional safety floor:
 #'   When \code{fit_pigauto()} is called with \code{safety_floor = TRUE}

@@ -39,7 +39,9 @@
 #' @param vcov_fun Optional function extracting the fixed-effect covariance
 #'   matrix. `NULL` uses the automatic class adapter. Base matrices and
 #'   `Matrix` objects are accepted; the selected covariance block must be
-#'   square, finite, symmetric, and have non-negative diagonal entries.
+#'   square, finite, symmetric, and have non-negative diagonal entries. A matrix
+#'   without row and column names is read in the order of the coefficients of
+#'   its own fit.
 #' @param df_fun Optional function returning the complete-data residual
 #'   degrees of freedom `nu_com`. Called once on the first retained fit after
 #'   failures are removed; it must return one finite positive number assumed
@@ -382,7 +384,8 @@ pool_mi <- function(fits,
     }))
   } else {
     for (i in seq_len(M)) {
-      V <- .pool_mi_validate_vcov(vcov_extractor(fits[[i]]), nm_ref, i)
+      V <- .pool_mi_validate_vcov(vcov_extractor(fits[[i]]), nm_ref, i,
+                                  fit_terms = names(coefs[[i]]))
       vars_mat[i, ] <- diag(V)
     }
   }
@@ -623,7 +626,9 @@ pool_mi <- function(fits,
 }
 
 
-.pool_mi_validate_vcov <- function(V, terms, fit_index) {
+# terms: the order wanted. fit_terms: the order of the coefficients of this fit,
+# which is the order of a covariance matrix without names.
+.pool_mi_validate_vcov <- function(V, terms, fit_index, fit_terms = terms) {
   if (!is.matrix(V) && !inherits(V, "Matrix")) {
     stop("The covariance extractor must return a base matrix or Matrix ",
          "object for fit ", fit_index, ".", call. = FALSE)
@@ -651,7 +656,8 @@ pool_mi <- function(fits,
     stop("An unnamed covariance matrix must have exactly one row per ",
          "coefficient for fit ", fit_index, ".", call. = FALSE)
   } else {
-    dimnames(V) <- list(terms, terms)
+    dimnames(V) <- list(fit_terms, fit_terms)
+    V <- V[terms, terms, drop = FALSE]
   }
 
   if (any(!is.finite(V))) {

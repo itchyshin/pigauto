@@ -81,6 +81,29 @@
 # Problem set-up
 # ---------------------------------------------------------------------------
 
+# Posterior and joint draws take the same trees as impute(): the numerical
+# floor of .mip_build_Qc() is for branches of length zero, not for bad ones.
+.mip_check_branches <- function(tree, name = "tree") {
+  len <- tree$edge.length
+  if (is.null(len) || length(len) != nrow(tree$edge)) {
+    stop("`", name, "` needs one branch length for every branch.", call. = FALSE)
+  }
+  if (any(!is.finite(len)) || any(len < 0)) {
+    stop("`", name, "` has missing, infinite or negative branch lengths. ",
+         "Repair them first.", call. = FALSE)
+  }
+  if (all(len == 0)) {
+    stop("All branch lengths of `", name, "` are zero. Supply positive branch ",
+         "lengths.", call. = FALSE)
+  }
+  invisible(tree)
+}
+
+# Number of species in which both traits of each pair were measured (diagonal:
+# in which the trait was measured). Where it is zero, the data say nothing
+# about the residual covariance of the pair: its value comes from the prior.
+.mip_pair_counts <- function(Y) crossprod(!is.na(Y))
+
 # Qc = D Q D (design.md 2.0). Zero-length edges are floored at 1e-6 of the
 # tree height before Q is built so that 1 / edge length stays finite. The
 # tip depths are passed in from ape::node.depth.edgelength() (O(n)), so the
@@ -133,6 +156,13 @@
     stop("draws_method = \"posterior\" needs at least 2 observed values per ",
          "trait; too few in: ",
          paste(colnames(Y)[n_obs_k < 2L], collapse = ", "), ".", call. = FALSE)
+  }
+  # The residual prior takes its scale from the spread of the measured values.
+  constant <- apply(Y, 2L, function(y) diff(range(y, na.rm = TRUE))) == 0
+  if (any(constant)) {
+    stop("draws_method = \"posterior\" needs traits that vary; every measured ",
+         "value is the same in: ", paste(colnames(Y)[constant], collapse = ", "),
+         ". Leave such traits out.", call. = FALSE)
   }
   pats <- .mip_patterns(Y)
   miss <- which(is.na(Y), arr.ind = TRUE)
@@ -907,7 +937,6 @@
 .mip_starts <- function(prob, lambda0, n_chains) {
   K <- prob$K
   s2 <- prob$obs_var
-  s2[!is.finite(s2) | s2 <= 0] <- 1
   C <- if (K > 1L) {
     cc <- suppressWarnings(stats::cor(prob$Y, use = "pairwise.complete.obs"))
     cc[!is.finite(cc)] <- 0
@@ -960,10 +989,14 @@
   ctl$param_uncertainty <- match.arg(ctl$param_uncertainty,
                                      c("full", "none", "both"))
   ctl$residual_prior <- match.arg(ctl$residual_prior, c("sep", "iw"))
-  ctl$n_chains <- as.integer(ctl$n_chains)
-  if (!is.finite(ctl$n_chains) || ctl$n_chains < 1L) {
-    stop("`posterior_control$n_chains` must be a positive integer.",
-         call. = FALSE)
+  # Whole numbers only: 2.9 chains would otherwise run as 2. NULL: the default.
+  whole <- c(n_chains = 1L, n_iter = 1L, burnin = 0L, thin = 1L, keep_draws = 1L,
+             seed = -.Machine$integer.max)
+  for (nm in names(whole)) {
+    if (!is.null(ctl[[nm]])) {
+      ctl[[nm]] <- .analysis_mi_integer(ctl[[nm]], paste0("posterior_control$", nm),
+                                        lower = whole[[nm]])
+    }
   }
   # Automatic chain extension (design.md 5e); see .mip_fit().
   ae <- ctl$auto_extend %||% TRUE
@@ -979,8 +1012,7 @@
   }
   ctl$auto_extend <- ae
   ctl$max_extend <- as.integer(me)
-  ctl$keep_draws <- as.integer(ctl$keep_draws)
-  if (!is.finite(ctl$keep_draws) || ctl$keep_draws < m) {
+  if (ctl$keep_draws < m) {
     stop("`posterior_control$keep_draws` must be at least m (", m, ").",
          call. = FALSE)
   }
@@ -990,16 +1022,11 @@
   # >= 1,495 at lambda = 1. Defaults: 1,000 burn-in (adaptation) and 5,000
   # kept-phase sweeps per chain; thin so that the chains together keep
   # keep_draws.
-  ctl$burnin <- as.integer(ctl$burnin %||% 1000L)
-  ctl$n_iter <- as.integer(ctl$n_iter %||% 5000L)
+  ctl$burnin <- ctl$burnin %||% 1000L
+  ctl$n_iter <- ctl$n_iter %||% 5000L
   per_chain <- ceiling(ctl$keep_draws / ctl$n_chains)
   if (is.null(ctl$thin)) {
     ctl$thin <- max(1L, as.integer(ctl$n_iter %/% per_chain))
-  }
-  ctl$thin <- as.integer(ctl$thin)
-  if (ctl$burnin < 0L || ctl$n_iter < 1L || ctl$thin < 1L) {
-    stop("`posterior_control`: burnin >= 0, n_iter >= 1 and thin >= 1 are ",
-         "required.", call. = FALSE)
   }
   n_kept <- ctl$n_chains * (ctl$n_iter %/% ctl$thin)
   if (n_kept < m) {
@@ -1173,6 +1200,7 @@
                             trait_types = trait_types,
                             multi_proportion_groups = multi_proportion_groups,
                             log_transform = log_transform)
+  .mip_check_branches(tree)
   if (isTRUE(log_transform)) {
     for (note in .log_blocked_notes(traits, data, species_col, trait_types)) message(note$text)
   }
@@ -1271,8 +1299,9 @@
                             trait_map = trait_map)
   imputed_mask <- pooled$imputed_mask
 
-  se <- matrix(0, nrow(imputed_mask), ncol(imputed_mask),
-               dimnames = dimnames(imputed_mask))
+  # 0 for a measured cell, NA for a gap without draws (species not in the tree).
+  se <- ifelse(is.na(traits[colnames(imputed_mask)]), NA_real_, 0)
+  dimnames(se) <- dimnames(imputed_mask)
   ok <- !is.na(in_row)
   se[cbind(in_row[ok], match(names(types)[cell_trait[ok]], colnames(se)))] <-
     proper$sd_cell[ok]
@@ -1331,6 +1360,7 @@
         diagnostics   = diagnostics,
         params        = fit$params,
         converged     = isTRUE(attr(diagnostics, "converged")),
+        pair_counts   = .mip_pair_counts(X),
         control       = ctl,
         hyper         = fit$hyper,
         start         = fit$start,

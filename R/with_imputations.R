@@ -35,10 +35,17 @@
 #' `posterior_control$param_uncertainty = "none"` (validation only) are
 #' refused.
 #'
+#' Datasets from the optional joint model of [multi_impute()]
+#' (`options(pigauto.mar_shift = TRUE)`, `mi$draws_method` is `"joint"`) are
+#' accepted under the same conditions. They come from another method, so the
+#' validation results above do not apply to them; see "Draws from one joint
+#' model" in [multi_impute()].
+#'
 #' @param mi A `pigauto_analysis_mi` object returned by
 #'   [multi_impute_analysis()], or a `pigauto_posterior_mi` object returned
 #'   by [multi_impute()] with `draws_method = "posterior"` (and
-#'   `param_uncertainty = "full"`, the default, or `"both"`). Legacy
+#'   `param_uncertainty = "full"`, the default, or `"both"`) or from its
+#'   optional joint model. Legacy
 #'   `pigauto_mi` objects, diagnostic completions, tree-sensitivity
 #'   completions, plug-in posterior draws, and bare dataset lists are not
 #'   supported fitting inputs.

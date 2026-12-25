@@ -436,6 +436,13 @@ pigauto and only posterior draws are meant for pooling.
 The default, `"auto"`, uses posterior draws from version 0.12.0, or stops and says why it cannot. In other builds it can give draws that you
 cannot pool, which is why we name the method.
 
+One option changes this. After `options(pigauto.mar_shift = TRUE)`, `"auto"` draws from one
+joint model of all traits, fitted by restricted maximum likelihood, and `mi$draws_method`
+is `"joint"`. `with_imputations()` and `pool_mi()` accept these tables too, but they come
+from another method: the December results on this page do not cover them, and
+`mi$posterior` has no chain diagnostics. See "Draws from one joint model" in
+`?multi_impute`.
+
 <details>
 <summary>Other builds: release 0.11.1 and the two Sparse Joint previews</summary>
 
