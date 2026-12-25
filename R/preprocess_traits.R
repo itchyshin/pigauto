@@ -801,8 +801,12 @@ align_covariates_to_obs <- function(covariates,
   own_names <- is.character(input_row_attr) ||
     !identical(input_names, .as_species_names(seq_len(n_input)))
   shared <- !is.null(species_col) && same_names && own_names &&
-    if (is.null(id_col)) !trivial_rn && !any(rn %in% target_sp) else
+    if (is.null(id_col)) {
+      !any(rn %in% target_sp) && (!trivial_rn ||
+        (multi_obs && is.character(row_attr) && is.character(input_row_attr)))
+    } else {
       multi_obs && is.character(row_attr)
+    }
   if (shared) {
     covariates <- covariates[match(input_names, rn), , drop = FALSE]
   }
@@ -812,6 +816,23 @@ align_covariates_to_obs <- function(covariates,
     if (!by_row) {
       idx <- match(target_sp, rn)
       if (anyNA(idx)) stop_unmatched(target_sp[is.na(idx)], "species")
+      # Species called "1", "2", ...: such names can also be the row numbers of
+      # another table, as model.matrix() and as.matrix() keep them. When the
+      # order of the rows gives other pairs, one of the two readings is wrong.
+      if (all(grepl("^[0-9]+$", rn)) && n_cov == n_input && !anyNA(input_row_order) &&
+          any(idx != input_row_order)) {
+        if (!is.null(species_col)) {
+          stop("The row names of `covariates` (", .first_names(rn, 3L), ") can be ",
+               "species or row numbers, and the two give species different ",
+               "covariates. Add the '", species_col, "' column to `covariates`. ",
+               "It must be a data frame.", call. = FALSE)
+        }
+        warning("The row names of `covariates` (", .first_names(rn, 3L), ") were taken ",
+                "as species, and its rows are in another order than those of ",
+                "`traits`. If they are row numbers, species get the wrong ",
+                "covariates: then give `covariates` the row names of `traits`.",
+                call. = FALSE)
+      }
       return(covariates[idx, , drop = FALSE])
     }
   }

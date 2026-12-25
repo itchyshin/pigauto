@@ -34,13 +34,22 @@ test_that("species names given as \"1\"..\"n\" pair covariates by name", {
   shuffled <- a[c(16:9, 1:8), , drop = FALSE]
   for (covs in list(cv, as.matrix(cv), cv[16:1, , drop = FALSE],
                     data.frame(v = as.numeric(u), row.names = u))) {
-    expect_no_warning(pd <- r3_pd(shuffled, tree, covariates = covs))
+    expect_warning(pd <- r3_pd(shuffled, tree, covariates = covs), "were taken as species")
+    expect_no_warning(r3_pd(a, tree, covariates = cv))
     expect_equal(r3_v(pd), stats::setNames(as.numeric(u), u))
   }
   # with a species column in `traits` only
   by_col <- data.frame(id = as.integer(rownames(shuffled)), x = shuffled$x)
-  expect_no_warning(pd <- r3_pd(by_col, tree, species_col = "id", covariates = cv))
+  expect_error(r3_pd(by_col, tree, species_col = "id", covariates = cv),
+               "Add the 'id' column")
+  expect_no_warning(pd <- r3_pd(by_col, tree, species_col = "id",
+                                covariates = data.frame(id = u, v = as.numeric(u))))
   expect_equal(r3_v(pd), stats::setNames(as.numeric(u), u))
+  # model.matrix() keeps the row numbers of the table as text
+  by_col$v <- as.numeric(by_col$id)
+  mm <- stats::model.matrix(~v, by_col)[, "v", drop = FALSE]
+  expect_error(r3_pd(by_col[c("id", "x")], tree, species_col = "id", covariates = mm),
+               "species or row numbers")
   # a species without its row is an error, not a pairing by position
   tree$tip.label[16] <- "17"
   rownames(shuffled)[rownames(shuffled) == "16"] <- "17"
@@ -99,6 +108,13 @@ test_that("row names that both tables share pair repeated rows", {
   expect_no_warning(pd <- r3_pd(d[c("sp", "x")], tree, species_col = "sp",
                                 covariates = d[o, c("sp", "v")]))
   expect_equal(unname(r3_v(pd)), want)
+  # the same row names as text, whichever table is in another order
+  e <- d; rownames(e) <- as.character(1:32); attr(e, "row.names") <- as.character(1:32)
+  for (k in 1:2) {
+    pd <- r3_pd(e[if (k == 1) o else 1:32, c("sp", "x")], tree, species_col = "sp",
+                covariates = e[if (k == 2) o else 1:32, "v", drop = FALSE])
+    expect_equal(pd$X_original$x, sin(r3_v(pd)), ignore_attr = TRUE)
+  }
   # row numbers may come from two files, so only a warning
   rownames(d) <- NULL
   expect_warning(r3_pd(d[c("sp", "x")], tree, species_col = "sp",
@@ -225,10 +241,11 @@ test_that("a truth in another order is matched by name or refused", {
   truth <- full[order(as.integer(rownames(full))), ]
   attr(truth, "row.names") <- as.integer(rownames(truth))
   if (.row_names_info(truth) < 0L) truth <- truth[c(2, 1, 3:60), ]
-  p <- plot_uncertainty(r$prediction, "y", truth = truth)
-  shown <- p$data[is.finite(p$data$truth), ]
-  expect_equal(sort(shown$truth), sort(full$y))
-  expect_gt(stats::cor(shown$truth, shown[[grep("pred", names(shown), value = TRUE)[1]]]), 0.9)
+  p <- plot_uncertainty(r$prediction, truth, "y")
+  shown <- subset(ggplot2::layer_data(p, length(p$layers)), is.finite(y))
+  expect_equal(sort(shown$y), sort(full$y))
+  # drawn in the order of the predictions, which are the measured values here
+  expect_gt(stats::cor(shown$x, shown$y, method = "spearman"), 0.9)
   # matrices
   X <- r$data$X_scaled; pred <- X; pred[is.na(pred)] <- 0
   split <- list(val_idx = 20L, test_idx = 21L)

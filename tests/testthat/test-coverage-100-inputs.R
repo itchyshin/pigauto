@@ -899,7 +899,9 @@ test_that("cross-validation with the default seed runs one full replicate", {
                                            verbose = FALSE, k_eigen = 3L),
     warning = function(w) { warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning") })
   expect_true(length(warnings) > 0L)
-  expect_true(all(grepl("Small validation set", warnings)))
+  # with 8 species the joint model for all traits, if switched on, may also say
+  # that it could not be fitted without the check cells
+  expect_true(all(grepl("Small validation set|with the check cells hidden", warnings)))
   expect_equal(cv$n_reps, 1L)
   expect_setequal(unique(cv$results$fold), 1:3)
   expect_identical(unique(cv$results$rep), 1L)

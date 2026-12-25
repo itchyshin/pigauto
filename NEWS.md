@@ -230,8 +230,10 @@
 - Covariates are matched to species by name when their row names are species called "1", "2", ...
   and were given as text. Before, such names were taken for row numbers and the rows were paired
   by position, so a trait table in another order gave species the wrong covariates without a
-  warning. Tables with only automatic row numbers are still paired by position, and a warning now
-  says when the row numbers show another order.
+  warning. Such names can also be row numbers, which `model.matrix()` and `as.matrix()` keep. If the
+  two readings give different pairs, a warning says so, and with `species_col` it is an error: add
+  the species column to `covariates`. Tables with only automatic row numbers are still paired by
+  position, and a warning now says when the row numbers show another order.
 
 - With several rows per species, covariate rows are paired by row name if both tables have the
   same row names, given as text. A warning says when a species has more covariate rows than trait
