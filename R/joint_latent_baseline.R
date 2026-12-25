@@ -363,8 +363,8 @@
   dev <- sweep(dev, 2L, unit, `/`)[, inside, drop = FALSE]
   # A covariate with two values is the same thing as a factor with two
   # levels or as 0/1, so both go into the mean.
-  is_factor <- level |
-    apply(C, 2L, function(v) length(unique(v)) == 2L)
+  two <- apply(C, 2L, function(v) length(unique(v)) == 2L)
+  is_factor <- level | two
   # Many covariates for the number of species: as columns they would add
   # more covariance parameters than the data can carry, so all go into the
   # mean. (pigauto.joint_cov_route = "a" or "b" forces one route; for study.)
@@ -377,7 +377,8 @@
   columns <- mean_sp[, !is_factor & varies, drop = FALSE]
   in_mean <- is_factor & varies
   design <- mean_sp[, in_mean, drop = FALSE]
-  unit <- ifelse(level, sqrt(2), apply(mean_sp, 2L, .effect_unit))[in_mean]
+  # (species means of rows with two values can have more than two)
+  unit <- ifelse(level, sqrt(2), ifelse(two, apply(C, 2L, .effect_unit), apply(mean_sp, 2L, stats::sd)))[in_mean]
   list(columns = if (ncol(columns)) columns, design = if (ncol(design)) design,
        design_scale = if (ncol(design)) unit,
        dev = if (ncol(dev)) dev)
