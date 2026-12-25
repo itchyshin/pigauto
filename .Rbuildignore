@@ -44,3 +44,5 @@
 noble_review.md
 ^vignettes/[^/]*\.R$
 ^vignettes/[^/]*\.json$
+^graft$
+^\.ignore$
