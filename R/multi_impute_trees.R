@@ -446,6 +446,7 @@ run_per_tree <- function(traits, trees, m_per_tree,
   pooled_n     <- 0L
   trait_cols   <- setdiff(names(traits), species_col)
   use_conformal <- identical(draws_method, "conformal")
+  log_notes    <- character()
 
   for (t in seq_len(T_trees)) {
     t_seed <- .offset_seed(seed, t - 1L)
@@ -468,7 +469,8 @@ run_per_tree <- function(traits, trees, m_per_tree,
     # pass is a deterministic point prediction conditional on the fitted
     # state; multiple passes add baseline perturbations, with GNN dropout
     # contributing further variation when the GNN is enabled.
-    res <- impute(
+    # Say only once what is not logged; trees with other species can differ.
+    res <- withCallingHandlers(impute(
       traits        = traits,
       tree          = trees[[t]],
       species_col   = species_col,
@@ -483,7 +485,19 @@ run_per_tree <- function(traits, trees, m_per_tree,
       seed          = t_seed,
       gnn           = gnn,
       ...
-    )
+    ), message = function(m) {
+      text <- conditionMessage(m)
+      if (grepl("is not log-transformed because", text, fixed = TRUE)) {
+        if (text %in% log_notes) invokeRestart("muffleMessage")
+        log_notes <<- c(log_notes, text)
+      }
+      # The number of limits differs between trees; say it once for each trait.
+      if (grepl("a lower limit below zero", text, fixed = TRUE)) {
+        trait <- sub("': [0-9]+ of [0-9]+ filled values .*", "", text)
+        if (trait %in% log_notes) invokeRestart("muffleMessage")
+        log_notes <<- c(log_notes, trait)
+      }
+    })
 
     pred <- res$prediction
 

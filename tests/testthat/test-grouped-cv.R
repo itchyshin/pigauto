@@ -85,7 +85,7 @@ test_that("grouped folds expose the held-out species", {
   cv <- suppressWarnings(cross_validate(pd, tree, k = 4L, seeds = 1L,
                                         holdout = "clade", gnn = FALSE,
                                         verbose = FALSE))
-  expect_named(cv$fold_assignments, c("rep", "fold", "species"))
+  expect_named(cv$fold_assignments, c("rep", "fold", "species", "clade"))
   expect_setequal(cv$fold_assignments$species, tree$tip.label)
   expect_equal(nrow(cv$fold_assignments), length(tree$tip.label))
 })
@@ -265,10 +265,14 @@ test_that("sparse mixed folds exclude missing latent entries but preserve observ
   expect_setequal(unlist(attr(folds, "species_folds")), seq_len(16))
 })
 
-test_that("greedy clade partition reports its limitation honestly", {
+test_that("a tree with polytomies can always be cut into k clade folds", {
   tree <- ape::read.tree(text = "((a:1,(b:1,c:1,d:1):1):1,(e:1,f:1,g:1):1);")
   d <- data.frame(x = seq_along(tree$tip.label) + 0.5, row.names = tree$tip.label)
   pd <- preprocess_traits(d, tree, log_transform = FALSE)
-  expect_error(pigauto:::make_grouped_cv_folds(pd, tree, 4L, 1L, "clade"),
-               "greedy clade partition did not find")
+  for (k in 3:7) {
+    sp <- attr(pigauto:::make_grouped_cv_folds(pd, tree, k, 1L, "clade"), "species_folds")
+    expect_length(sp, k)
+    expect_true(all(lengths(sp) > 0L))
+    expect_setequal(unlist(sp), seq_len(7))
+  }
 })
