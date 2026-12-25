@@ -66,7 +66,8 @@
   measured <- function(j, tm) {
     r <- .latent_rows(X[, j], sp, n, dev = cv$dev)
     v <- r$mean
-    if (sum(!is.na(v)) >= 3L && isTRUE(stats::sd(v, na.rm = TRUE) > 0)) {
+    # (with rows that differ, species with equal means are data like any other)
+    if (sum(!is.na(v)) >= 3L && (isTRUE(stats::sd(v, na.rm = TRUE) > 0) || isTRUE(r$within > 0))) {
       add(j, v, "measured", NULL, tm, vw = r$within, nz = r$noise)
       if (multi && r$within > 0) row_var[, j] <<- ifelse(is.na(r$slope_var), NA, 0)
       slope_map[length(col)] <<- list(r$slope_map)
@@ -323,8 +324,12 @@
       .slope_row_var(fit, do.call(cbind, row_val[meas]), sp, slope_map[meas], cv$dev,
                      rows$W %||% diag(within[meas], length(meas)), df2, meas, !is.null(rows))
   }
-  if (multi && length(meas) && isTRUE(fit$par_var_used)) {
-    row_var[, col[meas]] <- row_var[, col[meas], drop = FALSE] - fit$par_extra[sp, meas, drop = FALSE] +
+  if (multi && length(meas) && !is.null(fit$engine$V_par)) {
+    # (fit$var has this part already, for species without any value of a trait)
+    if (!is.null(fit$par_extra)) {
+      row_var[, col[meas]] <- row_var[, col[meas], drop = FALSE] - fit$par_extra[sp, meas, drop = FALSE]
+    }
+    row_var[, col[meas]] <- row_var[, col[meas], drop = FALSE] +
       .par_row_var(fit, do.call(cbind, row_val[meas]), sp,
                    rows$W %||% diag(within[meas], length(meas)), df2, meas)
   }
@@ -464,7 +469,8 @@
 # hidden value to compare with is the mean of the rows of that trait alone.
 # No random numbers are used, and the filled values do not change. Species take
 # turns by their likeness to the species with gaps, and when that is equal by
-# the size of their values, so names and the order of the rows do not matter.
+# the size of their values and by their place in the tree, so names and the
+# order of the rows do not matter.
 .latent_spread <- function(fit, measured, rows = NULL) {
   en <- fit$engine; hid <- en$hidden
   n <- nrow(hid); K <- ncol(hid)
@@ -478,8 +484,9 @@
   }
   near <- rowMeans(like[, gaps, drop = FALSE])
   size <- rowSums(abs(en$Y), na.rm = TRUE)
-  turn <- order(order(signif(near, 8), signif(size, 8), (rownames(en$L) %||% seq_len(n))[en$ord],
-                      method = "radix"))
+  place <- .tree_place(en$top, ifelse(is.na(en$Y), 0, en$Y))
+  turn <- order(order(signif(near, 8), signif(size, 8), signif(place[, 1L], 8),
+                      signif(rowSums(abs(place[, -1L, drop = FALSE])), 8), method = "radix"))
   donor <- which(rowSums(hid) > 0)
   donor <- vapply(seq_len(n), function(i) {
     donor[order(abs(near[donor] - near[i]), turn[donor])[rep_len(seq_len(min(3L, length(donor))), 3L)]]
@@ -993,4 +1000,20 @@
   out$joint_latent$pair_counts <- crossprod(seen)
   out$joint_latent$traits_not_in_model <- unname(trait_names[!covered])
   out
+}
+
+# For every tip the shared path with all tips (first column), and the same
+# weighted by each column of Y: the tree covariance times (1, Y), without making
+# that matrix. Two tips have the same only when they can change places.
+.tree_place <- function(top, Y) {
+  n <- top$n_tip; N <- length(top$child) + 1L
+  sums <- matrix(0, N, ncol(Y) + 1L); sums[seq_len(n), ] <- cbind(1, Y)
+  for (e in rev(seq_along(top$child))) {
+    sums[top$parent[e], ] <- sums[top$parent[e], ] + sums[top$child[e], ]
+  }
+  path <- matrix(0, N, ncol(sums))
+  for (e in seq_along(top$child)) {
+    path[top$child[e], ] <- path[top$parent[e], ] + top$edge_length[e] * sums[top$child[e], ]
+  }
+  path[seq_len(n), , drop = FALSE]
 }

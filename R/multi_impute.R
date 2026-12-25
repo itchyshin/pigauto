@@ -1303,7 +1303,7 @@ print.pigauto_mi <- function(x, ...) {
   cat(sprintf(paste0("  Converged: %s (max R-hat %.3f, needs < 1.05; ",
                      "min bulk ESS %.0f, needs > 400)\n"),
               if (isTRUE(post$converged)) "yes" else "NO",
-              max(dg$rhat, na.rm = TRUE), min(dg$ess_bulk, na.rm = TRUE)))
+              .worst(dg$rhat, max), .worst(dg$ess_bulk, min)))
   if (!isTRUE(post$converged)) {
     cat("             Increase posterior_control$n_iter before using these draws.\n")
   }

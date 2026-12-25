@@ -843,7 +843,8 @@
 
 .mip_ess_raw <- function(sims) {
   chains <- ncol(sims); n <- nrow(sims)
-  if (n < 4L) return(NA_real_)
+  # (with fewer the sum below has no term, and the answer would not depend on the chains)
+  if (n < 6L) return(NA_real_)
   acov <- vapply(seq_len(chains), function(c) .mip_autocov(sims[, c]),
                  numeric(n))
   acov <- matrix(acov, n, chains)
@@ -892,7 +893,13 @@
   bulk <- .mip_rhat_basic(.mip_rank_normalise(sp))
   fold <- abs(sp - stats::median(sp))
   tail <- .mip_rhat_basic(.mip_rank_normalise(fold))
-  max(bulk, tail, na.rm = TRUE)
+  .worst(c(bulk, tail), max)
+}
+
+# max or min of the known values (Inf: chains that do not overlap), NA when there are none
+.worst <- function(x, f) {
+  x <- x[!is.na(x)]
+  if (length(x)) f(x) else NA_real_
 }
 
 .mip_ess_bulk <- function(sims) {
@@ -1091,8 +1098,8 @@
       message(sprintf(paste0(
         "posterior: not converged (max R-hat %.3f, min bulk ESS %.0f); ",
         "extending each chain by %d sweeps (extension %d of at most %d)"),
-        max(diagnostics$rhat, na.rm = TRUE),
-        min(diagnostics$ess_bulk, na.rm = TRUE), ctl$n_iter, n_ext, max_ext))
+        .worst(diagnostics$rhat, max),
+        .worst(diagnostics$ess_bulk, min), ctl$n_iter, n_ext, max_ext))
     }
     chains <- lapply(chains, function(ch) {
       .mip_join_segments(ch, .mip_run_chain(prob, NULL, hyper, ctl$burnin,
@@ -1337,8 +1344,8 @@
         "draws_method = \"posterior\": chains did not meet the convergence ",
         "rule (max R-hat %.3f, needs < 1.05; min bulk ESS %.0f, needs > 400)",
         "%s. Increase posterior_control$n_iter / burnin."),
-        max(diagnostics$rhat, na.rm = TRUE),
-        min(diagnostics$ess_bulk, na.rm = TRUE), ext_txt), call. = FALSE)
+        .worst(diagnostics$rhat, max),
+        .worst(diagnostics$ess_bulk, min), ext_txt), call. = FALSE)
     }
   }
 

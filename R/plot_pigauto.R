@@ -197,6 +197,12 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
   }
 
   if (!is.null(truth)) {
+    if (length(dim(truth)) == 2L && !is.null(colnames(truth)) && !trait_name %in% colnames(truth)) {
+      warning("'truth' has no column '", trait_name, "', so its values are not shown.", call. = FALSE)
+      truth <- NULL
+    }
+  }
+  if (!is.null(truth)) {
     if (is.data.frame(truth)) {
       truth_j <- .plot_numbers(truth[[trait_name]], classes)
     } else if (is.matrix(truth) && trait_name %in% colnames(truth)) {
@@ -216,7 +222,9 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     named <- function(x) {
       if (is.data.frame(x) && !is.character(at <- attr(x, "row.names"))) {
         own <- .as_species_names(at)
-        return(if (.row_names_info(x) > 0L && any(own %in% pred_names)) own)
+        # (when the species are numbers too, given row numbers are species)
+        return(if (.row_names_info(x) > 0L &&
+                   (any(own %in% pred_names) || all(grepl("^[0-9]+$", pred_names)))) own)
       }
       rownames(x)
     }

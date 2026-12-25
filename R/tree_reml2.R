@@ -17,7 +17,7 @@ NULL
   # a very large or small one the products below would overflow or vanish.
   # (a power of 4: the same digits, also of the square roots)
   top <- max(tree$edge.length)
-  if (top > 0) tree$edge.length <- tree$edge.length / 4^round(log2(top) / 2)
+  if (top > 0) tree$edge.length <- tree$edge.length / 4^floor(log2(top) / 2)
   depth <- ape::node.depth.edgelength(tree)[seq_len(n)]
   if (any(depth <= 0)) stop("Every tip needs a positive root-to-tip distance.", call. = FALSE)
   list(tree = tree, n_tip = n, parent = tree$edge[, 1L], child = tree$edge[, 2L],
@@ -158,6 +158,12 @@ NULL
   # Measured traits are also centred, so that fills do not depend on the
   # units or on a large offset.
   s <- apply(L, 2L, stats::sd, na.rm = TRUE); s[thr] <- 1
+  # Species means that are (nearly) equal, of rows that differ: the unit comes
+  # from the error of the means.
+  if (!is.null(obs_noise)) {
+    err <- sqrt(colMeans(ifelse(is.na(L), NA, obs_noise), na.rm = TRUE)); err[!is.finite(err) | thr] <- 0
+    s <- pmax(s, 1e-3 * err)
+  }
   if (any(!is.finite(s) | s <= 0)) return(NULL)
   ctr <- colMeans(L, na.rm = TRUE); ctr[thr] <- 0
   Lo <- L[ord, , drop = FALSE]

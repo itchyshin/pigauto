@@ -9,6 +9,12 @@
 - `far_from_relatives()` works with any unit of the branch lengths.
 - `multi_impute()`: branches shorter than a millionth of the tree depth keep their length in the default sampler
   (down to a billionth). Close relatives on them were taken to be less alike than they are.
+- `multi_impute()` and `impute()` stop when a fill is too large for the computer's numbers (above 1.8e308), and name
+  the trait. It came back as `Inf`.
+- `check_pigauto()` and `impute()` accept traits called `deparse.level` or `stringsAsFactors`.
+- The posterior sampler reports no effective sample size for chains shorter than 12 sweeps. It gave a large number.
+- In the optional joint model, a trait whose species have equal means but whose rows follow a covariate is
+  filled from that covariate. It was left out of the model.
 - In the optional joint model, the SE of a row takes in how well the covariances between species are known for all
   the traits measured in that row, and the unit of the branch lengths never matters.
 - A covariate with the same value for every species now really changes nothing. In the default model it made

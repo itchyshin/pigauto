@@ -1130,7 +1130,8 @@ mondrian_locality <- function(D_sq, obs_idx, target_idx, k = 5L) {
     kk <- min(as.integer(k), length(d))
     out[i] <- mean(sort(d)[seq_len(kk)])
   }
-  out
+  # Equal distances summed along different branches differ in the last digits.
+  signif(out, 10)
 }
 
 # ---------------------------------------------------------------------------

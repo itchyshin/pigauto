@@ -331,7 +331,8 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 .check_pigauto_traits_table <- function(traits, pd, species_col, trait_types, groups, matched) {
   source <- function(nm, type) if (type == "multi_proportion") "group" else if (!is.null(trait_types) && nm %in% names(trait_types)) "override" else "auto"
   target <- if (is.null(species_col)) .row_names_text(traits) %in% matched else .as_species_names(traits[[species_col]]) %in% matched
-  do.call(rbind, lapply(pd$trait_map, function(tm) {
+  # (unnamed: rbind() would take a trait called "deparse.level" for an option)
+  do.call(rbind, lapply(unname(pd$trait_map), function(tm) {
     cols <- tm$input_cols %||% tm$name
     observed <- traits[target, cols, drop = FALSE]
     usable <- if (length(cols) > 1L) stats::complete.cases(observed) else !is.na(observed[[1L]])

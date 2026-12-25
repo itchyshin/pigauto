@@ -37,7 +37,10 @@ test_that("the SE of a row counts the slope once for the row and once for its sp
   P <- W - W %*% one %*% solve(t(one) %*% W %*% one) %*% t(one) %*% W
   H <- diag(n) - N %*% P                                 # from species means to species values
   se <- sqrt((N - N %*% P %*% N)[1, 1] + w * 45 / 43 +
-               (z[2:3] - 100 * H[1, 1])^2 * w / sum(z[-(1:3)]^2))
+               (z[2:3] - 100 * H[1, 1])^2 * w / sum(z[-(1:3)]^2) +
+               # estimated covariances between species (see test-review12.R)
+               .par_row_var(l$fit, matrix(NA_real_, 3 * n, 1), r$data$obs_to_species, matrix(l$within),
+                            matrix(Inf), 1L)[2:3] * s^2)
   expect_equal(unname(r$prediction$se[2:3, 1]), se, tolerance = 1e-4)
 })
 

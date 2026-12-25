@@ -7,7 +7,8 @@
 #' \code{trait_cols}, \code{trait_types} and the like. A column without a name is
 #' called \code{"X"}. A name used twice is an error. (\code{read.csv()} itself
 #' changes such names, unless you set \code{check.names = FALSE}.) A blank cell in a text column is
-#' then read as a class of its own, with a warning, not as missing; if your file has such cells,
+#' then read as a class of its own, with a warning, not as missing, unless all other
+#' cells of the column are numbers. If your file has blank cells for missing values,
 #' use \code{na.strings = c("", "NA")}. Labels such as \code{01} stay as they are in the
 #' species column and in columns named in \code{factor_cols} or \code{ordered_cols}; elsewhere
 #' they are read as numbers. All species identifiers must be

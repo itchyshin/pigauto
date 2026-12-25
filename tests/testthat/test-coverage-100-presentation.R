@@ -268,7 +268,7 @@ test_that("continuous uncertainty fallback uses matching SEs and matrix truth", 
 test_that("uncertainty plots omit truth overlays for an unrelated matrix column", {
   pred <- .p100_pred()
   truth <- matrix(c(30, 10, 20), 3, dimnames = list(NULL, "other_trait"))
-  p <- plot_uncertainty(pred, truth = truth, trait_name = "mass")
+  expect_warning(p <- plot_uncertainty(pred, truth = truth, trait_name = "mass"), "no column 'mass'")
   expect_length(p$layers, 2L)
   expect_equal(p$data$pred, c(1, 2, 3))
   expect_equal(p$data$lower, c(0, 1, 2))
