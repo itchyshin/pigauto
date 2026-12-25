@@ -411,8 +411,9 @@
 #'   networks. In \code{impute()} the seed also chooses the held-out cells, which
 #'   all the networks share, and in our simulations that part was the larger one.
 #'   To average over it as well, average the filled values of several
-#'   \code{impute()} runs yourself. The intervals of a run belong to that run
-#'   and not to such an average.
+#'   \code{impute()} runs yourself. Such an average has no intervals: those of a
+#'   run belong to the filled values of that run, and the average of several runs
+#'   is another set of filled values with other errors.
 #' @param seed optional integer. When supplied, makes stochastic training and
 #'   calibration reproducible; the default \code{NULL} uses the current RNG
 #'   stream.
