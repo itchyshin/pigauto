@@ -373,7 +373,7 @@ is recorded in \code{$model_config$predict_method_used}
 (\code{"exact"}, \code{"per_column"}, or \code{"auto"}) and, per
 trait, in \code{$model_config$predict_method_by_trait}. Under
 \code{"auto"} with real validation cells, \code{$model_config
-$route_val_n} / \code{$score_val_n} record, per trait, how many of
+  $route_val_n} / \code{$score_val_n} record, per trait, how many of
 its validation cells chose the route versus were reserved for gate
 calibration and conformal scoring (see \code{\link{fit_baseline}}'s
 \code{predict_method} docs); both are \code{NULL} under an explicit
@@ -410,7 +410,7 @@ valid for downstream inference. Validation metrics are optimistic
 when this is on, because the slopes are fitted to those cells. Judge
 probability calibration on separate holdouts.}
 
-\item{interval_method}{character. Which rule makes the 95\\% intervals in
+\item{interval_method}{character. Which rule makes the 95\% intervals in
 \code{conformal_lower} and \code{conformal_upper}. \code{"conformal"}
 (default) gives every value of a trait the same width on the model scale,
 set by errors on held-out values. \code{"se"} uses the filled value plus
@@ -488,19 +488,19 @@ says which rule each trait got. A measured value has a standard error of 0,
 so its interval has no width.
 
 We compared the two rules on the bundled 300-species bird data (four
-continuous traits, 30\\% of values hidden, 200 sets of gaps of each kind).
-With scattered gaps, \code{"se"} covered 96\\% of the hidden values and
-\code{"conformal"} 98\\%, and the \code{"se"} intervals were about 40\\%
+continuous traits, 30\% of values hidden, 200 sets of gaps of each kind).
+With scattered gaps, \code{"se"} covered 96\% of the hidden values and
+\code{"conformal"} 98\%, and the \code{"se"} intervals were about 40\%
 narrower. When all traits were missing for whole groups of species,
-\code{"se"} covered 92\\% and \code{"conformal"} 69\\%.
+\code{"se"} covered 92\% and \code{"conformal"} 69\%.
 
 The \code{"se"} intervals can still be too narrow. For species far from
-measured relatives they covered 82\\% in those whole-group gaps
-(\code{"conformal"}: 46\\%). In simulated data with a lambda of 1 and
-different groups missing for each trait, they covered 85\\% to 95\\% of the
+measured relatives they covered 82\% in those whole-group gaps
+(\code{"conformal"}: 46\%). In simulated data with a lambda of 1 and
+different groups missing for each trait, they covered 85\% to 95\% of the
 hidden values, depending on the number of species and the noise. When the
-missing groups had evolved twice as fast as the rest, they covered 81\\%
-(\code{"conformal"}: 59\\%). Use \code{\link{far_from_relatives}} to find such species.
+missing groups had evolved twice as fast as the rest, they covered 81\%
+(\code{"conformal"}: 59\%). Use \code{\link{far_from_relatives}} to find such species.
 
 The choice changes the bounds and any coverage calculated from them, in
 \code{cross_validate()} and \code{pigauto_report()}. Filled values,
