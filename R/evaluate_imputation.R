@@ -38,11 +38,12 @@
 #'     z-scored CLR latent scale, and MAE on the decoded simplex}
 #' }
 #'
-#' For binary and categorical traits, use a \code{pigauto_pred} object to
-#' score the returned probabilities, including probability averages across
-#' stochastic predictions. With a raw matrix, or when probabilities are
-#' unavailable, scores are based on the latent predictions. In a raw matrix, give binary predictions and
-#' the zero/nonzero column of a \code{zi_count} trait as log-odds, for example
+#' For binary, categorical and multi_proportion traits, use a
+#' \code{pigauto_pred} object to score the returned probabilities or
+#' composition, including averages across stochastic predictions. For a
+#' composition this holds for the MAE and the accuracy of the largest
+#' component. With a raw matrix, scores are based on the latent predictions.
+#' In a raw matrix, give binary predictions and the zero/nonzero column of a \code{zi_count} trait as log-odds, for example
 #' \code{qlogis(p)}. The true values stay 0 and 1. Cells without a prediction
 #' are not scored and not counted in \code{n}.
 #'
@@ -363,21 +364,20 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         rmse_val <- rmse_vec(as.vector(truth_clr), as.vector(pred_clr))
 
         # Simplex MAE + argmax accuracy after softmax decode.
-        # argmax in CLR space = argmax of softmax-decoded proportions
-        # (monotonic transform), so we can compute argmax accuracy directly
-        # on the CLR predictions without materialising softmax.
         pred_un  <- pred_un  - rowMeans(pred_un)
         truth_un <- truth_un - rowMeans(truth_un)
         ex_p <- exp(pred_un  - apply(pred_un,  1, max))
         ex_t <- exp(truth_un - apply(truth_un, 1, max))
         prop_p <- ex_p / rowSums(ex_p)
         prop_t <- ex_t / rowSums(ex_t)
+        # Several draws: the returned composition is the mean of the decoded draws.
+        if (!is.null(probs[[nm]])) prop_p <- probs[[nm]][ri_ok, , drop = FALSE]
         simplex_mae <- mean(abs(prop_p - prop_t))
 
         # Argmax accuracy: fraction of rows where the predicted dominant
         # component matches the true dominant component. Interpretable like
         # a categorical accuracy — useful when rows have a clear mode.
-        pred_argmax  <- max.col(pred_un,  ties.method = "first")
+        pred_argmax  <- max.col(prop_p, ties.method = "first")
         truth_argmax <- max.col(truth_un, ties.method = "first")
         argmax_acc   <- mean(pred_argmax == truth_argmax)
 
