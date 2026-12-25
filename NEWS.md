@@ -113,6 +113,12 @@
   The joint model takes longer than the older one. On one core, 20 numeric traits and 1,000 species
   took about 1 minute, and 20 traits of all types about 5 minutes. A message gives an estimate
   before a fit of more than 5 minutes.
+  Before the joint fit, the relations between traits are pulled towards what most pairs of traits
+  show, so that chance relations do no harm. The fit looks for groups of related traits, and
+  a strong relation among many weak ones keeps its strength. In simulations with two separate
+  groups of traits, 100 species, a weak tree signal and gaps that depend on another trait, numeric
+  values were filled 0.06 SD too low on average with 7 mixed traits (0.13.0: 0.17 SD) and
+  0.01 SD too low with 14 numeric traits (0.13.0: 0.05 SD).
 
 - With several rows per species and `gnn = FALSE`, the joint model for all traits (see above) now
   gives numeric traits a standard error for each row, so `coverage_95` and

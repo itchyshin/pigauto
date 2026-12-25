@@ -67,27 +67,21 @@ NULL
 # Regulariser (inside the likelihood; one for both covariances). No penalty
 # on the size of the variances. For every pair of traits, on the Fisher z
 # scale:
-#   total correlation (tree + non-tree covariance)  z_T ~ m + tau * t_df
+#   total correlation (tree + non-tree covariance)  z_T ~ m_ij + tau_ij * t_df
 #   tree minus non-tree correlation                 z_P - z_E ~ tau_d * t_df
-# exchangeable over the pairs. The total correlation is what the data know
-# best, so a real link is seen there; the split of a link between the two
-# parts is known much less well, so the two parts are taken to be alike
-# unless the data say otherwise (they can still have opposite signs).
+# The total correlation is what the data know best, so a real link is seen
+# there; the split of a link between the two parts is known much less well,
+# so the two parts are taken to be alike unless the data say otherwise (they
+# can still have opposite signs).
 # Every pair of traits is first fitted alone, with normal priors (mean 0; SD 1
 # for z_T, 0.5 for the difference). Their effect is then taken out of each
-# fitted value and its variance, m, tau and tau_d are estimated from all pairs
-# together, as in a random-effects meta-analysis (.z_prior_fit()), and all
-# traits are fitted together under that prior. Heavy tails (df = 1) leave a
-# strong pair among weak ones almost untouched; unrelated traits give tau
-# near its floor and are shrunk to no correlation; traits that are all
-# correlated are shrunk to their common value, not to zero (the traits are
-# first turned the same way along the main axis of the pair estimates, so the
-# coding of a trait does not matter). A centre away from zero is used only when it gains more
-# than (K - 1) log 2 in log likelihood, the price of choosing the ways.
-# With threshold traits one common value does not fit: a class against the
-# rest, or a yes/no column, is related more weakly to the other columns than
-# two measurements are to each other. There the centre may differ by pair:
-# m_ij = atanh(l_i * l_j), one loading per column (.z_loadings()).
+# fitted value and its variance, the prior is estimated from all pairs
+# together, as in a random-effects meta-analysis, and all traits are fitted
+# together under that prior (df = Inf). For z_T every pair has its own centre
+# m_ij and spread tau_ij (.z_prior_pairs()): unrelated traits are shrunk to no
+# correlation, related traits to what one factor per group of traits would
+# give, not to zero, and a strong pair among weak ones is left almost
+# untouched. Which way a trait points does not matter. tau_d is one value.
 # 0.01 * trace(R^-1) for each correlation matrix R keeps the covariances
 # away from singular, and -1/2 log(share (1 - share)) keeps the tree share
 # of each trait away from 0 and 1 (not for one trait alone: plain REML).
@@ -100,10 +94,11 @@ NULL
 # cuts: NULL (all measured) or a list with one entry per column: NULL for a
 # measured trait, the C - 1 increasing cut points for a threshold trait.
 # Sigma, lambda: start values; for threshold traits the start is variance 1.
-# shrink: FALSE keeps the prior of the first fit (no estimated m and tau).
+# shrink: FALSE keeps the prior of the first fit (no estimated prior).
 # prior_group: optional integer per column; pairs of columns in the same
 #   group (the class columns of one unordered trait) are left out of the
-#   exchangeable prior and only get the envelope.
+#   prior and only get the envelope. The columns in such a group are treated as
+#   classes of an unordered trait.
 # Repeated rows per species (all optional):
 # obs_noise: matrix like L; a measured cell holds the mean of its rows and
 #   obs_noise the variance of that mean (within-species variance / rows).
@@ -118,8 +113,8 @@ NULL
 # design: covariates in the mean of every trait; a numeric matrix with one
 #   row per species (row names as in L), without the column of ones.
 # trait: optional, the trait each column belongs to (several class columns, or
-#   the zero/not-zero column and the size, are one trait). Only the penalty
-#   for many traits uses it.
+#   the zero/not-zero column and the size, are one trait). Used by the penalty
+#   for many traits and to put traits into groups for the prior.
 # Returns NULL when it cannot fit. mu and var: conditional mean and variance
 # of the latent value (hidden cells; measured threshold cells too). prob:
 # for each threshold trait the class probabilities of every species.
@@ -233,7 +228,7 @@ NULL
   if (is.null(Sigma)) Sigma <- diag(s^2, K)
   Sigma <- .mvn_ensure_pd((Sigma + t(Sigma)) / 2 / tcrossprod(s), eps = eps)
   if (any(thr)) { d <- rep(1, K); d[thr] <- 1 / sqrt(diag(Sigma)[thr]); Sigma <- Sigma * tcrossprod(d) }
-  # Pairs of traits under the exchangeable prior, and its current values.
+  # Pairs of traits under the estimated prior, and its current values.
   up <- upper.tri(diag(K))
   in_prior <- up
   if (!is.null(prior_group)) {
@@ -271,10 +266,11 @@ NULL
     diag(G) <- -rowSums(W * zm$r) / (2 * zm$d^2)
     G
   }
-  # Minus log density of e: normal with SD sd when tau is NA, else tau * t_df.
+  # Minus log density of e: normal with SD sd when tau is NA, else tau * t_df
+  # (tau: one value, or one for each e).
   psi <- function(e, tau, sd, df = prior_df) {
-    if (is.na(tau)) return(list(v = sum(e^2) / (2 * sd^2), d = e / sd^2))
-    if (is.infinite(df)) return(list(v = sum(e^2) / (2 * tau^2), d = e / tau^2))
+    if (anyNA(tau)) return(list(v = sum(e^2) / (2 * sd^2), d = e / sd^2))
+    if (is.infinite(df)) return(list(v = sum(e^2 / (2 * tau^2)), d = e / tau^2))
     t2 <- df * tau^2
     list(v = sum(0.5 * (df + 1) * log1p(e^2 / t2)), d = (df + 1) * e / (t2 + e^2))
   }
@@ -322,7 +318,7 @@ NULL
   # pair estimates, so that the answer does not depend on how a trait is coded
   # (yes/no swapped, or a measurement taken with the other sign).
   way <- rep(1, sum(up))
-  off <- rep(0, sum(up))      # centre of each pair, when it differs by pair (m is then 0)
+  off <- rep(0, sum(up))      # centre of each pair, from the pair estimates (way is then 1 and m 0)
   # Minus log prior: value, and derivatives with respect to the two covariances.
   prior <- function(Sp, Sr) {
     if (K < 2L) return(list(v = 0, gp = matrix(0, K, K), gr = matrix(0, K, K)))
@@ -533,8 +529,8 @@ NULL
     # weight of each term: its curvature, or for a t term that of the
     # normal that touches it and lies above it
     wt <- function(e, hy, sd) {
-      if (is.na(hy[["tau"]])) return(rep(1 / sd^2, length(e)))
-      if (is.infinite(hy[["df"]])) return(rep(1 / hy[["tau"]]^2, length(e)))
+      if (anyNA(hy[["tau"]])) return(rep(1 / sd^2, length(e)))
+      if (is.infinite(hy[["df"]])) return(rep_len(1 / hy[["tau"]]^2, length(e)))
       (hy[["df"]] + 1) / (hy[["df"]] * hy[["tau"]]^2 + e^2)
     }
     crossprod(J * sqrt(c(wt(e0[h], hyper$t, sd0[1L]), wt(e0[-h], hyper$d, sd0[2L]))))
@@ -737,28 +733,16 @@ NULL
       if (sum(!is.na(vt)) < 3L) stop("pairs")
       v1 <- eigen(Rt, symmetric = TRUE)$vectors[, 1L]; v1 <- ifelse(v1 < 0, -1, 1)
       wy <- tcrossprod(v1)[up]
-      hy_t <- .z_prior_choose((wy * zt)[inp], vt[inp], prior_df, turn_price = if (isTRUE(getOption("pigauto.no_centre"))) Inf else (K - 1) * log(2))
-      hy <- list(t = c(hy_t),
-                 # Tree minus non-tree: the spread from a fit with heavy
-                 # tails (the variances of these differences are rough, and
-                 # a normal fit takes the rough ones for spread), the prior
-                 # itself normal with that spread.
+      pp <- .z_prior_pairs(zt, vt, inp, K, wy, if (is.null(trait)) seq_len(K) else trait,
+                           if (is.null(prior_group)) rep(FALSE, K) else !is.na(prior_group))
+      # Tree minus non-tree: the spread from a fit with heavy tails (the
+      # variances of these differences are rough, and a normal fit takes the
+      # rough ones for spread), the prior itself normal with that spread.
+      hy <- list(t = list(m = 0, tau = pp$spread[inp], df = Inf),
                  d = c(.z_prior_fit(zd[inp], vd[inp], 1, centre = 0), df = getOption("pigauto.diff_df", Inf)))
-      # Threshold traits: one loading per column in place of the common
-      # centre, when that describes the pairs better.
-      centres <- rep(0, sum(up)); lost <- if (hy$t[["m"]] == 0) 2 else 3
-      if (any_site && sum(is.finite(vt[inp])) >= 2L * K) {
-        ld <- .z_loadings(zt, vt, inp, K, prior_df)
-        if (!is.null(ld) && ld$nll < attr(hy_t, "nll")) {
-          v1 <- ifelse(ld$load < 0, -1, 1); wy <- tcrossprod(v1)[up]
-          hy$t <- ld$prior; centres <- wy * ld$centre; lost <- K + 2
-        }
-      }
-      zt <- wy * zt - centres                       # from here on: turned, around its centre
-      # The spread is not known exactly, least of all from a handful of
+      # That spread is not known exactly, least of all from a handful of
       # pairs, and its most likely value is then too small as often as not
-      # (it can be zero when the true one is not), which pulls correlations
-      # together and biases slopes computed from them. In place of the most
+      # (it can be zero when the true one is not). In place of the most
       # likely value: its mean over the marginal likelihood, with every
       # spread from 0 to 1 equally likely beforehand (Gelman 2006, for
       # the same problem with few groups). With many pairs the two agree.
@@ -768,22 +752,15 @@ NULL
         w <- exp(-(nl - min(nl))) * tg            # (equal steps of log tau: weight tau for a flat prior of tau)
         sum(w * tg) / sum(w)
       }
-      hy$t[["tau"]] <- mean_tau(zt[inp], vt[inp], hy$t[["df"]], hy$t[["m"]])
       hy$d[["tau"]] <- mean_tau(zd[inp], vd[inp], 1, 0)
-      # A spread estimated from p pairs is itself uncertain, and with few
-      # pairs a small one is found by chance: three correlations that happen
-      # to be alike would be pulled together, which biases slopes computed
-      # from them. As in the James-Stein estimator, the share of the prior
-      # in a typical pair is at most (p - 3) / (p - 1) with an estimated
-      # centre, (p - 2) / p with centre zero: no pull at all with three
-      # pairs, nearly a full one with hundreds. v typical = median variance.
-      floor_of <- function(v, lost) {
-        v <- v[is.finite(v)]; p <- length(v)
-        if (p - lost <= 0) return(1)
-        min(1, sqrt(2 * stats::median(v) / (p - lost)))
-      }
-      fl <- c(t = floor_of(vt[inp], lost), d = floor_of(vd[inp], 2))
-      hy$t[["tau"]] <- max(hy$t[["tau"]], fl[["t"]]); hy$d[["tau"]] <- max(hy$d[["tau"]], fl[["d"]])
+      # With few pairs a small spread is also found by chance. As in the
+      # James-Stein estimator, the share of the prior in a typical pair is
+      # at most (p - 2) / p with p pairs (v typical = median variance), but
+      # it never gets wider than for a pair fitted alone: a difference is
+      # poorly known, and traits that are not related lose by a wide one.
+      p <- sum(is.finite(vd[inp]))
+      fl <- if (p <= 2L) sd0[2L] else min(sd0[2L], sqrt(2 * stats::median(vd[inp], na.rm = TRUE) / (p - 2)))
+      hy$d[["tau"]] <- max(hy$d[["tau"]], fl)
       if (!is.null(hf <- getOption("pigauto.hyper_fix"))) hy <- hf            # (for study)
       # Start: variances as the pairs give them on average; correlations
       # of the pairs, pulled towards the centre as a normal prior of the
@@ -792,12 +769,12 @@ NULL
                      (1 / hy$d[["tau"]]^2) / (1 / vd[inp] + 1 / hy$d[["tau"]]^2)), na.rm = TRUE)
       if (!is.finite(pull)) pull <- 1
       dp <- sqrt(pmax(rowMeans(vp, na.rm = TRUE), 1e-4)); dr <- sqrt(pmax(rowMeans(vr, na.rm = TRUE), 1e-4))
-      centre <- diag(K); centre[up] <- wy * tanh(hy$t[["m"]] + centres)
+      centre <- diag(K); centre[up] <- tanh(pp$centre)
       centre[low] <- t(centre)[low]
       mix <- function(R, d) .mvn_ensure_pd(((1 - pull) * R + pull * centre) * tcrossprod(d), eps = 1e-6)
       if (isTRUE(getOption("pigauto.trace"))) message("  pair stage done, pull ", round(pull, 3))
-      list(hyper = hy, way = wy, off = centres, pull = pull, floor = fl,
-           stat = list(zt = zt[inp], vt = vt[inp], zd = zd[inp], vd = vd[inp]),
+      list(hyper = hy, off = pp$centre, weight = pp$weight[inp, , drop = FALSE], pull = pull, floor = fl,
+           stat = list(zd = zd[inp], vd = vd[inp]),
            start = c(to_par(mix(Rp, dp)), to_par(mix(Rr, dr))),
            # the same correlations in both parts, each trait with its own
            # tree signal: the model of one correlation matrix
@@ -805,7 +782,7 @@ NULL
            flat = c(to_par(diag(dp^2, K)), to_par(diag(dr^2, K))))
     }, error = function(e) NULL)
     if (!is.null(ps)) {
-      way <- ps$way; off <- ps$off
+      off <- ps$off
       tight <- min(ps$hyper$t[["tau"]], ps$hyper$d[["tau"]]) < 0.1
       best <- NULL
       which_start <- getOption("pigauto.pair_starts", "both")       # (for study)
@@ -854,7 +831,7 @@ NULL
         staged <- fit_once(search_first = !isTRUE(best$settled))
       }
       if (!staged) {
-        hyper <- list(t = c(m = 0, tau = NA, df = prior_df), d = c(m = 0, tau = NA, df = prior_df)); way[] <- 1; off[] <- 0
+        hyper <- list(t = c(m = 0, tau = NA, df = prior_df), d = c(m = 0, tau = NA, df = prior_df)); off[] <- 0
         hat <- par0; last <- NULL; V_par <- NULL; H_keep <- NULL; dfill <- NULL
       }
     }
@@ -943,8 +920,8 @@ NULL
       q <- hat; q[j] <- q[j] + 1e-6; (prior_parts(q) - e0) / 1e-6
     }, numeric(length(e0)))
     J <- matrix(J, nrow = length(e0)); h <- seq_len(sum(inp))
-    zt_hat <- e0[h] + hyper$t[["m"]]; zd_hat <- e0[-h]
-    wt <- function(e, tau, df) if (is.infinite(df)) rep(1 / tau^2, length(e)) else (df + 1) / (df * tau^2 + e^2)
+    zt_hat <- e0[h]; zd_hat <- e0[-h]
+    wt <- function(e, tau, df) if (is.infinite(df)) rep_len(1 / tau^2, length(e)) else (df + 1) / (df * tau^2 + e^2)
     H0 <- H_last - crossprod(J * sqrt(c(wt(e0[h], hyper$t[["tau"]], hyper$t[["df"]]),
                                         wt(e0[-h], hyper$d[["tau"]], hyper$d[["df"]]))))
     # (the curvature of the data alone can have directions that curve the
@@ -955,24 +932,26 @@ NULL
     g0 <- c(wt(e0[h], hyper$t[["tau"]], hyper$t[["df"]]) * e0[h],
             wt(e0[-h], hyper$d[["tau"]], hyper$d[["df"]]) * e0[-h])
     taus <- exp(seq(log(0.05), 0, length.out = 12L))
-    ms <- if (hyper$t[["m"]] == 0) 0 else hyper$t[["m"]] + seq(-0.5, 0.5, by = 0.1)
-    gt <- expand.grid(m = ms, tau = taus)
     # (weights: marginal likelihood times a flat prior of the spread; the
     # grid has equal steps of its logarithm, hence the factor tau)
     wgt <- function(nll, tau) { w <- exp(-(nll - min(nll))) * tau; w / sum(w) }
-    w_t <- wgt(vapply(seq_len(nrow(gt)), function(i) .z_prior_nll(st$zt, st$vt, hyper$t[["df"]], gt$m[i], gt$tau[i]), 0), gt$tau)
     w_d <- wgt(vapply(taus, function(t) .z_prior_nll(st$zd, st$vd, 1, 0, t), 0), taus)
-    gt$tau <- pmax(gt$tau, ps$floor[["t"]]); taus <- pmax(taus, ps$floor[["d"]])
+    taus <- pmax(taus, ps$floor)
     pick <- function(w, u) findInterval(u, cumsum(w), rightmost.closed = TRUE) + 1L
-    it <- pmin(pick(w_t, (seq_len(nd) - 0.5) / nd), nrow(gt))
+    # one spread per pair for each value, by the probabilities of the spreads
+    # of that pair; the pairs start at different places of the sequence
+    at <- outer(seq_along(h), seq_len(nd), function(p, i) (p * 0.618034 + (i - 0.5) / nd) %% 1)
+    n_s <- length(.z_spreads)
+    cum <- t(apply(ps$weight, 1L, cumsum))
+    tau_t <- vapply(seq_len(nd), function(i) .z_spreads[pmin(rowSums(cum < at[, i]) + 1L, n_s)], numeric(length(h)))
+    tau_t <- matrix(tau_t, nrow = length(h))
     id <- pmin(pick(w_d, (((seq_len(nd) * 7L) %% nd) + 0.5) / nd), length(taus))
     lo <- bound(-7, -50); hi <- bound(4, 50)
     parts <- lapply(seq_len(nd), function(i) {
-      et <- zt_hat - gt$m[it[i]]
-      w1 <- c(wt(et, gt$tau[it[i]], hyper$t[["df"]]), wt(zd_hat, taus[id[i]], hyper$d[["df"]]))
+      w1 <- c(wt(zt_hat, tau_t[, i], Inf), wt(zd_hat, taus[id[i]], hyper$d[["df"]]))
       V <- inv_floor(H0 + crossprod(J * sqrt(w1)))
-      shift <- drop(V %*% crossprod(J, w1 * c(et, zd_hat) - g0))
-      hy <- list(t = c(m = gt$m[it[i]], tau = gt$tau[it[i]], df = hyper$t[["df"]]),
+      shift <- drop(V %*% crossprod(J, w1 * c(zt_hat, zd_hat) - g0))
+      hy <- list(t = list(m = 0, tau = tau_t[, i], df = Inf),
                  d = c(m = 0, tau = taus[id[i]], df = hyper$d[["df"]]))
       # The step is kept only as far as it lowers the objective under this
       # prior: halved until it does, and not taken at all otherwise.
@@ -985,7 +964,7 @@ NULL
     })
     P <- vapply(parts, `[[`, numeric(p_all), "par")
     V_all <- Reduce(`+`, lapply(parts, `[[`, "V")) / nd + tcrossprod(P - rowMeans(P)) / nd
-    list(parts = parts, V = V_all, hyper = cbind(gt[it, ], tau_d = taus[id]))
+    list(parts = parts, V = V_all)
   }, error = function(e) NULL)
   V_fit <- V_par
   if (!is.null(mix)) V_par <- mix$V
@@ -1092,8 +1071,10 @@ NULL
        converged = conv || score < 1e-3 || isTRUE(decrement < 1e-3),
        decrement = decrement, n_outer = n_outer,
        objective = -f_hat, n_eval = n_eval, score = score,
-       # centre: of the Fisher z of each pair of traits, with its sign
-       prior = list(total = hyper$t[c("m", "tau")],
+       # total: typical size and spread; centre: of the Fisher z of each pair of
+       # traits, with its sign
+       prior = list(total = c(m = if (staged) stats::median(abs(off[inp])) else hyper$t[["m"]],
+                              tau = stats::median(hyper$t[["tau"]])),
                     centre = if (K > 1L) {
                       M <- matrix(0, K, K, dimnames = list(nm, nm))
                       M[up] <- ifelse(inp, way * (hyper$t[["m"]] + off), NA)
@@ -1259,59 +1240,117 @@ NULL
             nll = o$objective)
 }
 
-# The same with the weight of the tails chosen as well. Tails are normal
-# unless the pairs say otherwise: a heavier tail (t with 8, 3, `df_min`
-# degrees of freedom, in that order) is taken when it gains more than one
-# unit of log-likelihood over the choice so far. Without that, traits that
-# are not related at all keep a few chance correlations under a t prior,
-# and filling them is then worse than filling each trait alone. With one
-# strong pair among weak ones the heavy tail wins clearly and the strong
-# pair is left alone. turn_price: what a centre away from zero has to gain
-# (NULL: the centre is zero).
-.z_prior_choose <- function(z, v, df_min = 1, turn_price = NULL) {
-  best <- NULL
-  for (df in c(Inf, 8, 3, 1)[c(Inf, 8, 3, 1) >= df_min]) {
-    f <- .z_prior_fit(z, v, df, centre = 0)
-    if (!is.null(turn_price)) {
-      f1 <- .z_prior_fit(z, v, df)
-      if (attr(f1, "nll") + turn_price < attr(f, "nll")) {
-        f <- structure(c(f1), nll = attr(f1, "nll") + turn_price)
-      }
+# Prior of the correlations of all pairs of columns, from the fitted Fisher z
+# of the pairs and their sampling variances v (upper triangle, by column).
+# Each true z is taken as normal around the centre of its pair, with the spread
+# of its pair. Centres, whichever of these describes the pairs best:
+#   zero;
+#   one common value, after the columns are turned the same way (`way`);
+#   one to four groups of traits: inside a group atanh(l_i * l_j) with one
+#   loading l per column, as if one factor linked the group; zero between groups.
+# Each choice pays its price: log 2 for each way a column can point, 0.75 for
+# a loading (loadings are pulled together, so each is less than one free
+# parameter), log G per trait for being put into one of G groups.
+# Spreads: the distances from the centres are a mixture of normals around zero
+# (.z_mix()), as in adaptive shrinkage (Stephens 2017). A pair that is well
+# known and far from its centre so keeps its own value, although most pairs are
+# pulled close to theirs. Pairs with a class of an unordered trait have a
+# mixture of their own: a class against the rest is related more weakly than
+# two measurements.
+# use: pairs to use; trait: the trait of each column; one_class: columns that
+# are one class of an unordered trait.
+.z_prior_pairs <- function(z, v, use, K, way, trait = seq_len(K), one_class = rep(FALSE, K)) {
+  up <- upper.tri(diag(K)); ij <- which(up, arr.ind = TRUE)
+  ok <- use & is.finite(z) & is.finite(v) & v > 0
+  part <- as.integer(one_class[ij[, 1L]] | one_class[ij[, 2L]])
+  if (sum(part[use] == 0L) < 3L || sum(part[use] == 1L) < 3L) part[] <- 0L
+  fit <- function(centre, price) {
+    m <- lapply(unique(part), function(h) .z_mix((z - centre)[part == h], v[part == h], ok[part == h]))
+    spread <- numeric(length(z)); weight <- matrix(0, length(z), length(.z_spreads))
+    for (h in seq_along(m)) {
+      w <- part == unique(part)[h]; spread[w] <- m[[h]]$spread; weight[w, ] <- m[[h]]$weight
     }
-    if (is.null(best) || attr(f, "nll") < attr(best, "nll") - 1) best <- structure(c(f, df = df), nll = attr(f, "nll"))
+    list(centre = centre, spread = spread, weight = weight,
+         nll = sum(vapply(m, `[[`, 0, "nll")) + price)
+  }
+  best <- fit(numeric(length(z)), 0)
+  m <- stats::optimize(function(m) fit(way * m, 0)$nll, c(0, 2), tol = 1e-3)$minimum
+  one <- fit(way * m, (K - 1) * log(2))
+  if (one$nll < best$nll) best <- one
+  traits <- unique(trait); n_trait <- length(traits)
+  if (sum(ok) >= 2L * K) {
+    # how strongly two traits are linked: the strongest of their pairs of columns
+    link <- matrix(0, n_trait, n_trait)
+    a <- match(trait[ij[, 1L]], traits); b <- match(trait[ij[, 2L]], traits)
+    for (p in which(ok)) link[a[p], b[p]] <- link[b[p], a[p]] <- max(link[a[p], b[p]], z[p]^2 - v[p])
+    link <- sqrt(link)
+    tree <- stats::hclust(stats::as.dist(max(link) - link), "average")
+    for (G in seq_len(min(4L, n_trait - 1L))) {
+      g <- stats::cutree(tree, G)[match(trait, traits)]
+      ld <- .z_loadings(z, v, ok, K, g)
+      if (is.null(ld)) next
+      f <- fit(ld$centre, ld$price + n_trait * log(G))
+      if (f$nll < best$nll) best <- c(f, list(load = ld$load, group = g))
+    }
   }
   best
 }
 
-# A centre for every pair of columns from one loading per column:
-# z_ij ~ N(atanh(l_i * l_j), v_ij + tau^2), as if one common factor linked the
-# columns. z, v: per pair (upper triangle), use: pairs to use. The sizes of
-# the loadings (atanh scale) are themselves taken as alike, normal around
-# their mean with SD 0.3, so that a few poorly known pairs cannot send one
-# away. The spread around the centres, and its tails, are then chosen as for a
-# common centre. nll is comparable with .z_prior_choose(): it includes that
-# normal term, the price of the ways and one unit for each loading. NULL when
-# the search fails.
-.z_loadings <- function(z, v, use, K, df_min = 1) {
+# Distances e of fitted z from their centres (sampling variances v): a mixture
+# of normals around zero with the spreads .z_spreads, its weights by the EM
+# algorithm. weight: for every pair the probability of each spread given its
+# e. spread: the one normal spread per pair that pulls e by as much as the mixture
+# does on average (posterior mean). Pairs not in `ok` get the average over all
+# pairs. One extra pair is counted for the smallest spread, so that unrelated
+# traits are not linked by chance.
+.z_spreads <- c(0.05, 0.1, 0.2, 0.4, 0.8)
+.z_mix <- function(e, v, ok) {
+  s2 <- .z_spreads^2; add <- c(1, 0, 0, 0, 0); w <- rep(0.2, 5L)
+  d <- matrix(1, length(e), 5L)
+  d[ok, ] <- vapply(s2, function(s) stats::dnorm(e[ok], 0, sqrt(s + v[ok])), numeric(sum(ok)))
+  post <- function() { r <- sweep(d, 2L, w, `*`); r / pmax(rowSums(r), 1e-300) }
+  for (i in seq_len(200L)) {
+    w0 <- w; w <- colSums(post()[ok, , drop = FALSE]) + add; w <- w / sum(w)
+    if (max(abs(w - w0)) < 1e-5) break
+  }
+  r <- post()
+  own <- drop(r %*% s2)                                        # (pairs without a value)
+  kept <- rowSums(r[ok, , drop = FALSE] * outer(v[ok], s2, function(v, s) s / (s + v)))
+  own[ok] <- v[ok] * kept / (1 - kept)
+  list(spread = sqrt(own), weight = r, nll = -sum(log(pmax(drop(d[ok, , drop = FALSE] %*% w), 1e-300))))
+}
+
+# One loading per column, l in (-1, 1), for groups of columns g:
+# z_ij ~ N(atanh(l_i * l_j), v_ij + tau^2) inside a group, centre 0 between groups.
+# The sizes of the loadings (atanh scale) are themselves taken as alike, normal
+# around their mean with SD 0.3, so that a few poorly known pairs cannot send
+# one away. price: that normal term, the ways and 0.75 for each loading.
+# NULL when the search fails.
+.z_loadings <- function(z, v, use, K, g = rep(1L, K)) {
   up <- upper.tri(diag(K)); ij <- which(up, arr.ind = TRUE)
   ok <- use & is.finite(z) & is.finite(v) & v > 0
-  centre_of <- function(a) { l <- tanh(a); atanh(l[ij[, 1L]] * l[ij[, 2L]]) }
-  alike <- function(a) sum((abs(a) - mean(abs(a)))^2) / (2 * 0.3^2)
-  R <- diag(K); R[up][ok] <- tanh(z[ok]); R[lower.tri(R)] <- t(R)[lower.tri(R)]
-  eg <- eigen(R, symmetric = TRUE)
-  l0 <- eg$vectors[, 1L] * sqrt(max(eg$values[1L] - 1, 0.1))
+  same <- g[ij[, 1L]] == g[ij[, 2L]]
+  on <- g %in% g[duplicated(g)]                       # (a column on its own has no loading)
+  if (!any(on)) return(NULL)
+  centre_of <- function(a) { l <- tanh(a); same * atanh(l[ij[, 1L]] * l[ij[, 2L]]) }
+  alike <- function(a) { a <- abs(a[on]); sum((a - mean(a))^2) / (2 * 0.3^2) }
+  R <- diag(K); R[up][ok & same] <- tanh(z[ok & same]); R[lower.tri(R)] <- t(R)[lower.tri(R)]
+  l0 <- numeric(K)
+  for (h in unique(g[on])) {
+    i <- g == h; eg <- eigen(R[i, i], symmetric = TRUE)
+    l0[i] <- eg$vectors[, 1L] * sqrt(max(eg$values[1L] - 1, 0.1))
+  }
   o <- tryCatch(stats::nlminb(
     c(atanh(pmin(pmax(l0, -0.9), 0.9)), log(0.15)),
     function(q) {
-      a <- q[seq_len(K)]
+      a <- q[seq_len(K)] * on
       alike(a) - sum(stats::dnorm(z[ok], centre_of(a)[ok], sqrt(exp(2 * q[K + 1L]) + v[ok]), log = TRUE))
     },
     lower = c(rep(-2.5, K), log(0.02)), upper = c(rep(2.5, K), 0)), error = function(e) NULL)
   if (is.null(o) || !all(is.finite(o$par))) return(NULL)
-  a <- o$par[seq_len(K)]; centre <- centre_of(a)
-  h <- .z_prior_choose((z - centre)[ok], v[ok], df_min)
-  list(load = tanh(a), centre = centre, prior = c(h),
-       nll = attr(h, "nll") + alike(a) + (K - 1) * log(2) + K)
+  a <- o$par[seq_len(K)] * on
+  list(load = tanh(a), centre = centre_of(a),
+       price = alike(a) + (sum(on) - length(unique(g[on]))) * log(2) + 0.75 * sum(on))
 }
 
 # Minus log marginal likelihood of fitted z (variances v) under centre m and

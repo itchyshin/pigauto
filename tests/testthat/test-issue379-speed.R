@@ -46,22 +46,22 @@ speed379 <- function() {
   list(tree = tree, num = Z, mix = classes, cuts = list(NULL, NULL, 0, c(-0.6, 0.6)))
 }
 
-test_that("fills are those of the slower code", {
-  # Fills of the first hidden cells from the code without the fast pass
-  # (commit ababcabf). They also change when the model or its priors are
-  # changed on purpose; then take them from the new model.
+test_that("fills stay the same when only the speed changes", {
+  # Fills of the first hidden cells, taken when the prior of the correlations
+  # got a centre and a spread for each pair. They change when the model or its
+  # priors are changed on purpose; then take them from the new model.
   s <- speed379()
   num <- .joint_pmm_tree(s$num, s$tree)
   mix <- .joint_pmm_tree(s$mix, s$tree, cuts = s$cuts)
   h <- which(is.na(s$num))[seq(1, 40, by = 5)]
-  expect_equal(num$mu[h], c(0.07602543, 1.163238, 0.1822197, 0.07122577, -0.3788196,
-                                -0.8432608, 0.4049871, 0.3289984), tolerance = 1e-4)
-  expect_equal(sqrt(num$var[h]), c(0.64526, 0.7162904, 0.6570018, 0.4338286, 0.4302917,
-                                      0.613602, 0.6207698, 0.5113902), tolerance = 1e-3)
-  expect_equal(mix$mu[h], c(0.223451, 1.230303, 0.3356562, -0.466972, -0.03112012,
-                                -1.097382, 0.2887682, -0.4886382), tolerance = 1e-4)
-  expect_equal(sqrt(mix$var[h]), c(0.6411405, 0.7152696, 0.6666952, 0.6477965, 0.5749148,
-                                      0.9072035, 0.9270874, 0.7013492), tolerance = 5e-3)
+  expect_equal(num$mu[h], c(0.02308172, 1.231724, 0.268692, 0.03414993, -0.3695097,
+                                -0.9089533, 0.3992521, 0.2162012), tolerance = 1e-4)
+  expect_equal(sqrt(num$var[h]), c(0.6078092, 0.6823958, 0.6258339, 0.4525574, 0.4579566,
+                                      0.589099, 0.6264854, 0.5262699), tolerance = 1e-3)
+  expect_equal(mix$mu[h], c(0.2211463, 1.225273, 0.4241204, -0.4588073, -0.006384695,
+                                -1.159351, 0.2634303, -0.4953561), tolerance = 1e-4)
+  expect_equal(sqrt(mix$var[h]), c(0.6198336, 0.6586786, 0.6424751, 0.6030657, 0.5796628,
+                                      0.8310672, 0.913079, 0.6469481), tolerance = 5e-3)
 })
 
 test_that("the variance of the fills carries the uncertainty of the covariances", {
