@@ -236,7 +236,10 @@ draws. The \code{gnn = FALSE} path has no GNN-dropout contribution.
 larger)}
 \item{binary}{\code{sigmoid(latent)} to probability, round to 0/1}
 \item{count}{reverse z-score of log1p, \code{expm1()}, round, clip >= 0}
-\item{ordinal}{reverse z-score, round to nearest valid integer level}
+\item{ordinal}{reverse z-score, round to nearest valid integer level. With
+\code{options(pigauto.mar_shift = TRUE)} the latent value is the expected
+class number, and the filled class is the median one, which can differ
+from the rounded value}
 \item{categorical}{\code{softmax()} over K latent columns, argmax}
 }
 

@@ -356,16 +356,16 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     }
 
     n_low <- min(n_conf, n_val)
-    if (n_low < min_val_cells) {
+    # (a class trait has no conformal score, and no gate without a network)
+    if (n_low < min_val_cells && (gnn_trained || !tm$type %in% c("binary", "categorical"))) {
       low_val_traits <- c(low_val_traits, sprintf("%s (n=%d)", tm$name, n_low))
       low_val_n <- c(low_val_n, n_low)
     }
-    # Independent of min_val_cells: split-conformal's achievable coverage
-    # ceiling is n_val / (n_val + 1) (the largest quantile level <= 1
-    # reachable with n_val residuals). That ceiling is < 0.95 whenever
-    # n_val < 19, so below 19 val cells the 95% target is not merely
-    # "noisy" -- it is arithmetically unreachable, regardless of model
-    # quality. Conformal scores are only computed for non-discrete types.
+    # Independent of min_val_cells: whatever the distribution of the errors,
+    # split-conformal intervals can guarantee a coverage of n_val / (n_val + 1)
+    # at most, with the largest residual as score. That is below 0.95 with fewer
+    # than 19 cells. (The coverage itself can be higher, for example with ties.)
+    # Conformal scores are only computed for non-discrete types.
     if (n_conf < 19L && !tm$type %in% c("binary", "categorical")) {
       conf_unreachable_traits <- c(conf_unreachable_traits,
                                    sprintf("%s (n=%d)", tm$name, n_conf))
@@ -733,7 +733,7 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
         paste0(
           "Small validation set for ", length(low_val_traits),
           " trait(s): ", paste(low_val_traits, collapse = ", "),
-          if (gnn_trained) ". Calibrated gate and conformal scores" else
+          if (gnn_trained) ". Calibrated gates, and conformal scores of numeric and ordered traits," else
             ". Conformal scores", " will be noisy for these trait(s). "
         )
       } else {
@@ -741,12 +741,11 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       },
       if (length(conf_unreachable_traits) > 0L) {
         paste0(
-          "95% split-conformal coverage is NOT achievable for ",
+          "95% coverage of the split-conformal intervals cannot be guaranteed for ",
           length(conf_unreachable_traits), " trait(s) with fewer than 19 ",
           "validation cells (", paste(conf_unreachable_traits,
                                       collapse = ", "),
-          "): the achievable ceiling is n_val / (n_val + 1), which only ",
-          "reaches 0.95 at n_val >= 19. "
+          "): with n cells the guarantee is n / (n + 1) at most. "
         )
       } else {
         ""

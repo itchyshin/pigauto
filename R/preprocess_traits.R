@@ -1541,6 +1541,7 @@ print.pigauto_data <- function(x, ...) {
 
 # The same value everywhere, up to rounding, whatever the units.
 .is_flat <- function(v) {
+  v <- as.double(v)                         # (integers can overflow)
   length(v) < 2L || max(v) - min(v) <= 1e-13 * max(abs(v))
 }
 

@@ -37,8 +37,9 @@ Compute a confusion matrix for categorical or binary predictions
 Pairs with a missing truth or prediction are omitted from the
 confusion table and accuracy denominator. If no complete pairs remain,
 accuracy is \code{NaN} (undefined). Per-class precision or recall is
-\code{NA} when its denominator is zero. F1 is \code{NA} when precision
-or recall is \code{NA}, or when both are zero.
+\code{NA} when its denominator is zero. F1 is zero for a class that is never
+predicted rightly, and \code{NA} only for one that is neither in the truth
+nor predicted.
 }
 \examples{
 confusion_matrix(

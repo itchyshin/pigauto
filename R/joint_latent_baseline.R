@@ -279,7 +279,7 @@
         u <- o[is.finite(df2[h[i], o])]; at <- c(h[i], u)
         d <- (w - sum(b * W[o, h[i]])) * few(min(df2[at, at]), length(u)) -
           w * few(df2[h[i], h[i]], 0)
-        for (k2 in seq_along(o)) {
+        for (k2 in which(b != 0)) {       # (all zero: the species values are not needed)
           d <- d - 2 * b[k2] * Vs(h[i], o[k2]) + b[k2] * drop(Vs(o[k2], o) %*% b)
         }
         row_var[r, col[meas[h[i]]]] <- row_var[r, col[meas[h[i]]]] + d

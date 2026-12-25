@@ -137,9 +137,10 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
       stop("'pred_se' must have the dimensions of the predictions.", call. = FALSE)
     }
     r <- rownames(pred_se)
-    if (other_columns(pred_se, truth) ||
-        (!is.null(r) && !is.null(b) && !identical(r, b) && identical(sort(r), sort(b)))) {
-      stop("The rows or columns of 'pred_se' are in another order than 'truth'. ",
+    other_rows <- function(b) !is.null(r) && !is.null(b) && !identical(r, b) && identical(sort(r), sort(b))
+    if (other_columns(pred_se, truth) || other_columns(pred_se, pred_mat) ||
+        other_rows(a) || other_rows(b)) {
+      stop("The rows or columns of 'pred_se' are in another order than the predictions or 'truth'. ",
            "They are compared by position.", call. = FALSE)
     }
   }

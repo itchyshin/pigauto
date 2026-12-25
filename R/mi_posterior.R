@@ -820,6 +820,8 @@
   cv <- apply(sims, 2L, stats::var)
   W <- mean(cv)
   B <- n * stats::var(cm)
+  # (each chain constant, at another value: no agreement at all)
+  if (is.finite(W) && W <= 0 && isTRUE(B > 0)) return(Inf)
   if (!is.finite(W) || W <= 0) return(NA_real_)
   sqrt(((n - 1) / n * W + B / n) / W)
 }

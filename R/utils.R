@@ -1,7 +1,20 @@
 # Internal utility functions -- not exported
 
-rmse_vec <- function(truth, pred) {
-  sqrt(mean((truth - pred)^2, na.rm = TRUE))
+rmse_vec <- function(truth, pred) .rms(truth - pred)
+
+# Root mean square. The squares of very large values are infinite and those of
+# very small ones zero, so divide first.
+.rms <- function(e) {
+  e <- e[!is.na(e)]
+  size <- if (length(e)) max(abs(e)) else 0
+  if (!is.finite(size) || size == 0) return(sqrt(mean(e^2)))
+  size * sqrt(mean((e / size)^2))
+}
+
+# sqrt(a^2 + b^2) for values of any size.
+.hypot <- function(a, b) {
+  size <- pmax(abs(a), abs(b))
+  ifelse(is.finite(size) & size > 0, size * sqrt((a / size)^2 + (b / size)^2), size)
 }
 
 all_grads_finite <- function(parameters) {
@@ -127,7 +140,7 @@ count_from_latent <- function(latent, tm) {
   }
   e <- (latent - truth)[idx]
   e <- e[is.finite(e)]
-  if (length(e)) sqrt(mean(e^2)) else NA_real_
+  if (length(e)) .rms(e) else NA_real_
 }
 
 # Species names as text. as.character() gives "1e+05" for the number 100000.
@@ -181,8 +194,9 @@ get_latent_cols_by_type <- function(trait_map, type) {
 #' @details Pairs with a missing truth or prediction are omitted from the
 #'   confusion table and accuracy denominator. If no complete pairs remain,
 #'   accuracy is \code{NaN} (undefined). Per-class precision or recall is
-#'   \code{NA} when its denominator is zero. F1 is \code{NA} when precision
-#'   or recall is \code{NA}, or when both are zero.
+#'   \code{NA} when its denominator is zero. F1 is zero for a class that is never
+#'   predicted rightly, and \code{NA} only for one that is neither in the truth
+#'   nor predicted.
 #' @return A list with:
 #'   \describe{
 #'     \item{table}{Confusion matrix (rows = truth, columns = predicted).}
@@ -222,13 +236,8 @@ confusion_matrix <- function(truth, predicted, levels = NULL) {
     per_class$tp[i]        <- tp
     per_class$precision[i] <- if ((tp + fp) > 0) tp / (tp + fp) else NA_real_
     per_class$recall[i]    <- if ((tp + fn) > 0) tp / (tp + fn) else NA_real_
-    p <- per_class$precision[i]
-    r <- per_class$recall[i]
-    per_class$f1[i] <- if (!is.na(p) && !is.na(r) && (p + r) > 0) {
-      2 * p * r / (p + r)
-    } else {
-      NA_real_
-    }
+    # (0 for a class that is never right; NA only for one that never occurs)
+    per_class$f1[i] <- if ((tp + fp + fn) > 0) 2 * tp / (2 * tp + fp + fn) else NA_real_
   }
 
   list(table = tab, accuracy = acc, per_class = per_class)

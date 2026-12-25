@@ -284,16 +284,16 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
           paired <- valid_gnn & valid_bm
           entry$n_gnn <- sum(valid_gnn); entry$n_bm <- sum(valid_bm); entry$n_paired <- sum(paired)
           if (entry$n_gnn) {
-            entry$rmse_gnn <- sqrt(mean((truth[valid_gnn] - gnn[valid_gnn])^2))
+            entry$rmse_gnn <- rmse_vec(truth[valid_gnn], gnn[valid_gnn])
             if (entry$n_gnn >= 2L) entry$r_gnn <- suppressWarnings(stats::cor(truth[valid_gnn], gnn[valid_gnn]))
           }
           if (entry$n_bm) {
-            entry$rmse_bm <- sqrt(mean((truth[valid_bm] - base[valid_bm])^2))
+            entry$rmse_bm <- rmse_vec(truth[valid_bm], base[valid_bm])
             if (entry$n_bm >= 2L) entry$r_bm <- suppressWarnings(stats::cor(truth[valid_bm], base[valid_bm]))
           }
           if (entry$n_paired) {
-            entry$rmse_paired_bm <- sqrt(mean((truth[paired] - base[paired])^2))
-            entry$rmse_paired_gnn <- sqrt(mean((truth[paired] - gnn[paired])^2))
+            entry$rmse_paired_bm <- rmse_vec(truth[paired], base[paired])
+            entry$rmse_paired_gnn <- rmse_vec(truth[paired], gnn[paired])
           }
           entry$n_coverage <- 0L
           if (!is.null(pred$conformal_lower) && !is.null(pred$conformal_upper) &&

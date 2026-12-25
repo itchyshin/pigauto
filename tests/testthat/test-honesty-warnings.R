@@ -146,7 +146,7 @@ test_that("[conformal-ceiling] calibrate_gates names the n_val < 19 ceiling", {
       mean_baseline_per_col = c(x = 0),
       simplex_step = 0.1,
       latent_names = "x", verbose = FALSE, seed = 2033L),
-    regexp = "NOT achievable.*n_val / \\(n_val \\+ 1\\)"
+    regexp = "cannot be guaranteed.*n / \\(n \\+ 1\\)"
   )
 })
 

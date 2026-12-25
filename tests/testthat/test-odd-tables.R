@@ -12,11 +12,14 @@ odd_table <- function(n = 24L) {
   list(tree = tr, d = data.frame(x, y, row.names = tr$tip.label))
 }
 
-test_that("an ordered trait is filled with its most likely class", {
+test_that("an ordered trait is filled with its median class", {
+  # two in three low: the mean is near "mid", the median is low
   o <- odd_table()
-  d <- data.frame(k = ordered(c(rep(c("low", "hi"), 10), "mid", NA, NA, NA),
+  d <- data.frame(k = ordered(c(rep("low", 13), rep("hi", 7), "mid", NA, NA, NA),
                               levels = c("low", "mid", "hi")), row.names = o$tree$tip.label)
-  expect_false(any(odd_379(d, o$tree)$completed$k[22:24] == "mid"))
+  d$k[1:21] <- d$k[order(rep(1:7, 3))]
+  p <- odd_379(d, o$tree)
+  expect_false(any(p$completed$k[22:24] == "mid"))
 })
 
 test_that("a trait named like the zero part of a count keeps its own probabilities", {

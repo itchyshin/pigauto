@@ -705,8 +705,23 @@ Rcpp::List tree_reml2_info_cpp(Eigen::Map<Eigen::MatrixXd> y,
     for(int b=0;b<n;++b) {
       for(int j=0;j<k;++j) x(j)=sign(j);
       const VectorXd v=A*z.col(b)/depth[b]+root*x;
-      for(int j=0;j<k;++j) if(std::isfinite(ys(b,j))) ys(b,j)=v(j)+std::sqrt(noise(b,j))*sign(j);
+      for(int j=0;j<k;++j) x(j)=sign(j);
+      const std::vector<int>& o=obs[b]; const int q=o.size();
+      if(block && q>1) {
+        // errors of one species that go together: the root of their covariance
+        MatrixXd Nb(q,q); VectorXd xo(q);
+        for(int h=0;h<q;++h) {
+          for(int i=0;i<q;++i) Nb(i,h)=(i==h) ? noise(b,o[h]) : nfull(b,o[i]+k*o[h]);
+          xo(h)=x(o[h]);
+        }
+        Eigen::SelfAdjointEigenSolver<MatrixXd> eg(Nb);
+        const VectorXd er=eg.eigenvectors()*(eg.eigenvalues().cwiseMax(0.0).cwiseSqrt().asDiagonal()*(eg.eigenvectors().transpose()*xo));
+        for(int h=0;h<q;++h) ys(b,o[h])=v(o[h])+er(h);
+      } else for(int j : o) ys(b,j)=v(j)+std::sqrt(noise(b,j))*x(j);
     }
+    // The effects of covariates are left at zero. They are fitted, so P takes them
+    // out of the response but for the share of their weak prior: next to nothing.
+    // Random effects here would make the search depend on the coding of a covariate.
   }
   // The means: W_x = V^-1 [y, design], then P r = V^-1 r - W_x (..)^-1 W_x' r.
   const int m1=km+1;

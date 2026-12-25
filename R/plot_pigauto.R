@@ -125,6 +125,14 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     pred_j <- pred_result$imputed[, trait_name]
   }
 
+  # The interval of a zero-inflated count is for the count if it is not zero, and
+  # the filled value is not: so show that count with its interval.
+  zi <- identical(tm_info$type, "zi_count") && !is.null(pred_result$imputed_latent)
+  if (zi) {
+    pred_j <- pmax(expm1(pred_result$imputed_latent[, tm_info$latent_cols[2L]] *
+                           tm_info$sd + tm_info$mean), 0)
+  }
+
   has_conformal <- !is.null(pred_result$conformal_lower) &&
     !is.null(pred_result$conformal_upper) &&
     trait_name %in% colnames(pred_result$conformal_lower)
@@ -165,7 +173,8 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
                        colour = "#1f78b4", linewidth = 0.8) +
     ggplot2::theme_minimal() +
     ggplot2::labs(
-      title = paste("Imputation uncertainty:", trait_name),
+      title = paste0("Imputation uncertainty: ", trait_name, if (zi) ", if not zero"),
+      subtitle = if (zi) "The chance that it is not zero is in prediction$probabilities.",
       x = "Species (sorted by prediction)", y = y_label
     )
 
@@ -213,6 +222,7 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
               call. = FALSE)
     }
     if (!is.null(truth_j)) {
+      if (zi) truth_j[truth_j %in% 0] <- NA
       df$truth <- truth_j[idx]
       p <- p + ggplot2::geom_point(
         data = df[is.finite(df$truth), ],

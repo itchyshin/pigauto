@@ -3,12 +3,20 @@
 - The SE of an ordered trait is now the SD of its class number. It was 0 in the model with
   thresholds, for gaps too, and in the optional joint model.
 - A trait with one measured value, or with equal ones, has no SE for its gaps (`NA`, explained in
-  `se_note`). It was 1 in the units of the data, whatever the units.
+  `se_note`), and no `interval_method = "se"` interval. It was 0, or 1 in the units of the data. The
+  same holds when only the held-out cells of a trait differ from the rest.
 - Traits and covariates with values above about 1e154 no longer give `NaN` fills or infinite SEs. If a
   trait cannot be scaled, the error names it.
 - The SD across imputed datasets is no longer 0 for values below about 1e-162.
 - `evaluate_imputation()` stops when the columns of `truth`, or the rows or columns of `pred_se`,
-  are in another order than the predictions. It compared different traits.
+  are in another order than the predictions. It compared different traits or species.
+- RMSE values, and the SE of zero-inflated counts, are no longer infinite or zero for very large
+  or very small values. Whole-number covariates that span more than 2 billion no longer stop with an error.
+- `confusion_matrix()` gives a class that is never predicted rightly an F1 of 0. It was `NA`.
+- `plot_uncertainty()` shows a zero-inflated count as the count if it is not zero, which is what its
+  interval is about. It drew that interval around another value.
+- The warning about few validation cells no longer names class traits when there is nothing to
+  calibrate for them, and says what cannot be guaranteed: 95% coverage of conformal intervals.
 - With `conformal_split_val = TRUE`, the warning about few validation cells now counts the cells
   that set the interval. It counted the other half.
 - A probability of exactly 0.5 now counts as the second class when the weights of a fit are
@@ -146,12 +154,12 @@
 
 - `multi_impute()` with the joint model: with few species and a weakly known tree signal, the
   draws of the covariances could stay near the fitted value, which biased the pooled result.
-  They now cover all values the data allow. `mi$posterior$sampling` reports how well the
+  They now follow the posterior given the data, within wide numerical limits. `mi$posterior$sampling` reports how well the
   chains agree, and a warning says when they do not. The warning comes most often with
   about 100 species or fewer; see the section on the joint model in `?multi_impute` for what it means.
 
 - With `safety_floor = TRUE`, the average that a class trait can be pulled towards now has the
-  class frequencies of the data. Before, common classes came out too likely.
+  class frequencies of the data (each taken as at least 1% and at most 99%). Before, common classes came out too likely.
 
 - With several rows per species and `gnn = FALSE`, the joint model for all traits (see above) now
   gives numeric traits a standard error for each row, so `coverage_95` and

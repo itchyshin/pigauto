@@ -58,7 +58,10 @@
 #'     larger)}
 #'   \item{binary}{\code{sigmoid(latent)} to probability, round to 0/1}
 #'   \item{count}{reverse z-score of log1p, \code{expm1()}, round, clip >= 0}
-#'   \item{ordinal}{reverse z-score, round to nearest valid integer level}
+#'   \item{ordinal}{reverse z-score, round to nearest valid integer level. With
+#'     \code{options(pigauto.mar_shift = TRUE)} the latent value is the expected
+#'     class number, and the filled class is the median one, which can differ
+#'     from the rounded value}
 #'   \item{categorical}{\code{softmax()} over K latent columns, argmax}
 #' }
 #'
@@ -1112,23 +1115,35 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   }
 
   # Cells whose SE cannot be known.
-  if (return_se && has_trait_map && !is.null(se_mat)) {
+  if (has_trait_map) {
     one <- character(); part <- character()
+    # The cells that this baseline was fitted to.
+    used <- object$X_scaled
+    if (!is.null(used) && !(gnn_off && is.null(mask_observed_idx) && is.null(baseline_override))) {
+      used[c(object$splits$val_idx, object$splits$test_idx)] <- NA
+    }
+    if (!identical(dim(used), dim(row_bse))) used <- NULL
     for (tm in trait_map) {
       if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) next
       j <- tm$latent_cols[length(tm$latent_cols)]
       # One value, or equal values: the data say nothing about the spread, and
       # what the model gives is the unit it was fitted in.
-      if (isFALSE(tm$spread_known)) {
-        gone <- !is.na(row_bse[, j]) & row_bse[, j] > 0
+      u <- used[, j]; seen <- u[!is.na(u)]
+      if (isFALSE(tm$spread_known) || (!is.null(used) && (length(seen) < 2L || diff(range(seen)) < 1e-10))) {
+        gone <- (!is.na(row_bse[, j]) & row_bse[, j] > 0) | (if (is.null(used)) FALSE else is.na(u))
         if (any(gone)) one <- c(one, tm$name)
       } else {
         gone <- is.na(row_bse[, j])
         if (any(gone) && !all(gone)) part <- c(part, tm$name)
       }
-      se_mat[gone, tm$name] <- NA_real_
-      se_latent_mat[gone, j] <- NA_real_
+      if (!is.null(se_mat)) {
+        se_mat[gone, tm$name] <- NA_real_
+        se_latent_mat[gone, j] <- NA_real_
+      }
       row_bse[gone, j] <- NA_real_
+    }
+    if (!return_se && (!is.null(baseline_override) || !length(.se_interval_traits(object, trait_map)))) {
+      one <- part <- character()
     }
     se_note <- c(se_note, if (length(one)) paste0(
       "No SE for ", paste(one, collapse = ", "), ": the measured values do not ",
@@ -1840,7 +1855,7 @@ compute_single_se <- function(latent_mat, probs, trait_map, baseline_se,
       count_hat <- pmax(expm1(pred_log1p), 0)
       se_mag_orig <- exp(pred_log1p) * se_mag_latent * tm$sd
       # Combined SE: delta method for product p_nz * count_hat
-      se_mat[, nm] <- sqrt((count_hat * se_gate)^2 + (p_nz * se_mag_orig)^2)
+      se_mat[, nm] <- .hypot(count_hat * se_gate, p_nz * se_mag_orig)
     }
   }
   se_mat

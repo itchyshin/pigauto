@@ -1216,10 +1216,12 @@ NULL
   }
   # The objective at other parameters, under the fitted prior or one of the
   # mixture (for the draws, which correct their normal proposals with it).
+  # The limits here are only for the arithmetic, and wider than those of the
+  # search: the prior of the tree shares leaves next to nothing beyond them.
   hyper_fit <- hyper
   dfc_fit <- dfc
   nll_at <- function(par, hy = NULL, shrunk = TRUE) {
-    if (any(par < bound(-7, -50)) || any(par > bound(4, 50))) return(Inf)
+    if (any(par < bound(-15, -100)) || any(par > bound(6, 100))) return(Inf)
     hyper <<- if (is.null(hy)) hyper_fit else hy; last <<- NULL
     if (!shrunk) dfc <<- 0
     v <- tryCatch(evaluate(par)$f, error = function(e) Inf)
@@ -1228,7 +1230,7 @@ NULL
   }
   # The same with the score.
   score_at <- function(par, hy = NULL, shrunk = TRUE) {
-    if (any(par < bound(-7, -50)) || any(par > bound(4, 50))) return(list(f = Inf))
+    if (any(par < bound(-15, -100)) || any(par > bound(6, 100))) return(list(f = Inf))
     hyper <<- if (is.null(hy)) hyper_fit else hy; last <<- NULL
     if (!shrunk) dfc <<- 0
     v <- tryCatch(evaluate(par)[c("f", "g")], error = function(e) list(f = Inf))
@@ -1719,8 +1721,8 @@ NULL
 
 # Do the chains behind the draws agree, and how many independent draws are they
 # worth? x: per chain a matrix, one column per quantity. Split R-hat and effective
-# sample size as in the posterior route (Vehtari et al. 2021), without ranks: the
-# quantities have no long tails.
+# sample size of ranks, and of the distances from the median (chains with the
+# same centre but another spread), as in the posterior route (Vehtari et al. 2021).
 # The worst quantity counts. A chain that never moves is worth nothing.
 .chain_agreement <- function(x) {
   n <- min(vapply(x, function(m) NROW(m), 1L), Inf)
@@ -1730,8 +1732,7 @@ NULL
     sims <- vapply(x, function(m) m[, j], numeric(n))
     if (any(!is.finite(sims))) return(c(NA, NA))
     if (any(apply(sims, 2L, function(v) max(v) == min(v)))) return(c(Inf, 0))
-    sp <- .mip_split_chains(sims)
-    c(.mip_rhat_basic(sp), .mip_ess_raw(sp))
+    c(.mip_rhat(sims), .mip_ess_bulk(sims))
   }
   v <- vapply(seq_len(ncol(x[[1L]])), one, numeric(2L))
   list(chains = length(x), rhat = max(v[1L, ]), ess = min(v[2L, ]))
