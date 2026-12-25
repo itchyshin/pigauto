@@ -84,7 +84,7 @@ test_that("zero-inflated count correlations handle constant predictions", {
   predicted <- cbind(gate = rep(0, 4), magnitude = rep(log(2), 4))
   map <- list(list(name = "trait", type = "zi_count", latent_cols = 1:2,
                    mean = 0, sd = 1))
-  split <- list(val_idx = 1:4, test_idx = integer())
+  split <- list(val_idx = 1:8, test_idx = integer())
   expect_no_warning(out <- evaluate_imputation(predicted, truth, split,
                                                trait_map = map))
   expect_true(is.na(out$pearson_r))
@@ -118,7 +118,7 @@ test_that("zero-inflated constant truth also has undefined correlation", {
   predicted <- cbind(gate = rep(0, 4), magnitude = log1p(1:4))
   map <- list(list(name = "trait", type = "zi_count", latent_cols = 1:2,
                    mean = 0, sd = 1))
-  split <- list(val_idx = 1:4, test_idx = integer())
+  split <- list(val_idx = 1:8, test_idx = integer())
   expect_no_warning(out <- evaluate_imputation(predicted, truth, split,
                                                trait_map = map))
   expect_true(is.na(out$pearson_r))
