@@ -129,7 +129,10 @@ they would otherwise be inferred from held-out values. The phylogeny and
 any supplied covariates remain available for held-out species. Grouped
 modes require data freshly constructed by the current preprocess_traits().
 Cell-mode
-preprocessing retains its existing whole-data behaviour.
+preprocessing retains its existing whole-data behaviour: the centre and SD of a
+trait include the hidden values. This matters little with many values. A
+numeric trait with fewer than two values left for training in a fold is not
+scored there, and a warning names it.
 Interpret each metric on its documented scale in
 \code{\link{evaluate_imputation}}; continuous and count RMSE use latent
 scales. Conformal coverage is calculated separately after predictions are

@@ -526,7 +526,10 @@
 #'       measured cells are hidden the way the gaps are and predicted. Where
 #'       their errors are larger than the model says, the standard errors of the
 #'       gaps are widened. They are never made smaller than the model says, and
-#'       the filled values do not change. The intervals can still be too
+#'       the filled values do not change. With several rows per species, this
+#'       check is for species without any measured row of the trait; the
+#'       standard error of a gap in a species with measured rows is that of the
+#'       model. The intervals can still be too
 #'       narrow: 95\% intervals held 91 to 92.5\% of the hidden values in
 #'       tables of 300 to 1,000 species where the gaps depended steeply on a
 #'       trait or the traits had curved relations, and less for some single

@@ -116,19 +116,19 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   if (!identical(dim(pred_mat), dim(truth))) {
     stop("Prediction and truth matrices must have identical dimensions.")
   }
+  # Rows and columns are compared by position. Names that are partly the same
+  # must be the same throughout; two unrelated sets of names say nothing.
+  mixed_up <- function(a, b) !is.null(a) && !is.null(b) && !identical(a, b) && any(a %in% b)
   a <- rownames(pred_mat); b <- rownames(truth)
-  if (!is.null(a) && !is.null(b) && !identical(a, b) && identical(sort(a), sort(b))) {
-    stop("The rows of 'truth' are in another order than the predictions. ",
+  if (mixed_up(a, b)) {
+    stop("The rows of 'truth' are in another order than the predictions, or are other rows. ",
          "Rows are compared by position, as the cells in 'splits' are: ",
          "use truth[rownames(prediction), ], or data$X_scaled of the fit.", call. = FALSE)
   }
   # Columns too are compared by position.
-  other_columns <- function(x, y) {
-    a <- colnames(x); b <- colnames(y)
-    !is.null(a) && !is.null(b) && !identical(a, b) && identical(sort(a), sort(b))
-  }
+  other_columns <- function(x, y) mixed_up(colnames(x), colnames(y))
   if (other_columns(pred_mat, truth)) {
-    stop("The columns of 'truth' are in another order than the predictions. ",
+    stop("The columns of 'truth' are in another order than the predictions, or are other columns. ",
          "Columns are compared by position, as the cells in 'splits' are: ",
          "use the same order in both, for example data$X_scaled of the fit.", call. = FALSE)
   }
@@ -137,10 +137,10 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
       stop("'pred_se' must have the dimensions of the predictions.", call. = FALSE)
     }
     r <- rownames(pred_se)
-    other_rows <- function(b) !is.null(r) && !is.null(b) && !identical(r, b) && identical(sort(r), sort(b))
     if (other_columns(pred_se, truth) || other_columns(pred_se, pred_mat) ||
-        other_rows(a) || other_rows(b)) {
-      stop("The rows or columns of 'pred_se' are in another order than the predictions or 'truth'. ",
+        mixed_up(r, a) || mixed_up(r, b)) {
+      stop("The rows or columns of 'pred_se' are in another order than the predictions or 'truth', ",
+           "or are other rows or columns. ",
            "They are compared by position.", call. = FALSE)
     }
   }
@@ -519,5 +519,7 @@ cor_for_scoring <- function(x, y, method = "pearson") {
       (length(unique(x)) < 2L || length(unique(y)) < 2L)) {
     return(NA_real_)
   }
-  stats::cor(x, y, method = method)
+  # (the products of very large or very small values are infinite or zero)
+  unit <- function(v) { size <- max(abs(v)); if (is.finite(size) && size > 0) v / size else v }
+  stats::cor(unit(x), unit(y), method = method)
 }

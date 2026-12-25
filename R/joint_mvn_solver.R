@@ -454,7 +454,7 @@
   # degenerate and would swamp the others in the sum below.
   informative <- vapply(lambda_cols_idx, function(j) {
     v <- L[!is.na(L[, j]), j]
-    length(v) >= 2L && diff(range(v)) > 1e-8
+    !.is_flat(v)
   }, logical(1L))
   lambda_block <- if (!any(informative)) {
     1.0

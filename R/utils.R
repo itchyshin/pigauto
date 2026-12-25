@@ -1,14 +1,25 @@
 # Internal utility functions -- not exported
 
-rmse_vec <- function(truth, pred) .rms(truth - pred)
+rmse_vec <- function(truth, pred) .rms(.difference(truth, pred))
+
+# a - b, as list(e, size) with the difference e * size: the difference of two
+# values near the largest number is infinite.
+.difference <- function(a, b) {
+  ok <- !is.na(a) & !is.na(b)
+  a <- as.double(a[ok]); b <- as.double(b[ok])
+  size <- if (length(a)) max(abs(a), abs(b)) else 0
+  if (is.finite(size) && size > 1e100) list(e = a / size - b / size, size = size) else
+    list(e = a - b, size = 1)
+}
 
 # Root mean square. The squares of very large values are infinite and those of
 # very small ones zero, so divide first.
-.rms <- function(e) {
-  e <- e[!is.na(e)]
+.rms <- function(d) {
+  if (!is.list(d)) d <- list(e = d, size = 1)
+  e <- d$e[!is.na(d$e)]
   size <- if (length(e)) max(abs(e)) else 0
-  if (!is.finite(size) || size == 0) return(sqrt(mean(e^2)))
-  size * sqrt(mean((e / size)^2))
+  if (!is.finite(size) || size == 0) return(d$size * sqrt(mean(e^2)))
+  d$size * (size * sqrt(mean((e / size)^2)))
 }
 
 # sqrt(a^2 + b^2) for values of any size.
@@ -64,7 +75,8 @@ brier_vec <- function(truth_binary, pred_prob) {
 mae_vec <- function(truth, pred) {
   ok <- is.finite(truth) & is.finite(pred)
   if (sum(ok) == 0) return(NA_real_)
-  mean(abs(truth[ok] - pred[ok]))
+  d <- .difference(truth[ok], pred[ok])
+  d$size * mean(abs(d$e))
 }
 
 # Counts from their latent values. Rounding error is taken off whole numbers, so
@@ -138,9 +150,9 @@ count_from_latent <- function(latent, tm) {
       latent[, lc] <- softmax_rows(latent[, lc, drop = FALSE])
     }
   }
-  e <- (latent - truth)[idx]
-  e <- e[is.finite(e)]
-  if (length(e)) .rms(e) else NA_real_
+  a <- latent[idx]; b <- truth[idx]
+  ok <- is.finite(a) & is.finite(b)
+  if (any(ok)) rmse_vec(b[ok], a[ok]) else NA_real_
 }
 
 # Species names as text. as.character() gives "1e+05" for the number 100000.

@@ -202,8 +202,9 @@
 #'       current trait-map fits; otherwise \code{NULL}. Binary and categorical
 #'       entries are \code{NA}; for \code{zi_count}, only the magnitude
 #'       column has a summary.}
-#'     \item{se_note}{Explanation of unavailable observation-level uncertainty
-#'       for repeated-observation fits; otherwise \code{NULL}.}
+#'     \item{se_note}{Explanation of standard errors that are unavailable: for
+#'       single rows of repeated-observation fits, and for traits whose measured
+#'       values do not vary. Otherwise \code{NULL}.}
 #'     \item{probabilities}{Named list. Binary traits: numeric probability
 #'       vector; categorical traits: n x K class-probability matrix;
 #'       zi_count traits: probability of nonzero. A single-run
@@ -314,7 +315,7 @@
 #' <table>
 #' <thead><tr><th scope="col">Type</th><th scope="col">Single run</th><th scope="col">More than one draw</th></tr></thead>
 #' <tbody>
-#' <tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>The latent SD of the draws, back-transformed as for a single run at the mean latent prediction.</td></tr>
+#' <tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>As for a single run, at the mean latent prediction. The SD of the baseline is taken from the model, not from the draws; only extra spread from the network is.</td></tr>
 #' <tr><td>binary</td><td><code>min(p, 1-p)</code></td><td>The same score using the probability averaged across draws.</td></tr>
 #' <tr><td>categorical</td><td><code>1 - max(p_k)</code></td><td>The same score using the class-probability vector averaged across draws.</td></tr>
 #' <tr><td>zi_count</td><td>A delta-method product summary for <code>P(nonzero) * E[count | nonzero]</code>, combining gate and magnitude terms.</td><td>Between-draw SD of decoded expected counts, without an additional baseline-variance term.</td></tr>
@@ -325,8 +326,9 @@
 #' \describe{
 #'   \item{continuous/count/ordinal/proportion}{Single run: selected-baseline
 #'     latent uncertainty scaled/back-transformed to the original scale.
-#'     Multiple draws: the latent SD of the draws, back-transformed as for a
-#'     single run at the mean latent prediction.}
+#'     Multiple draws: as for a single run, at the mean latent prediction.
+#'     The SD of the baseline is taken from the model, not from the draws;
+#'     only extra spread from the network is.}
 #'   \item{binary}{\code{min(p, 1-p)}, using the mean probability across
 #'     draws when \code{n_imputations > 1}.}
 #'   \item{categorical}{\code{1 - max(p_k)}, using the mean class-probability
@@ -343,7 +345,8 @@
 #' weight, so \code{se_latent} is that share plus any extra spread from the
 #' network. Without a GNN it is the blend weight times the baseline SD for any
 #' number of draws, and zero if the baseline has no weight, which does not
-#' indicate certainty. As for a single run, clamping and PMM do not change
+#' indicate certainty. The SD of a few draws can differ much from it.
+#' As for a single run, clamping and PMM do not change
 #' these SEs.
 #'
 #' For a BM Gaussian baseline, the single-run continuous-family source is a
@@ -806,7 +809,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     j <- tm$latent_cols[length(tm$latent_cols)]
     seen <- if (!is.null(used)) used[!is.na(used[, j]), j]
     if (isFALSE(tm$spread_known) ||
-        (!is.null(used) && (length(seen) < 2L || diff(range(seen)) < 1e-10))) as.integer(j) else NA_integer_
+        (!is.null(used) && .is_flat(seen))) as.integer(j) else NA_integer_
   }, 1L)
   no_spread <- no_spread[!is.na(no_spread)]
 

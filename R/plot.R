@@ -538,7 +538,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
       # Correlation annotation
       if (sum(ok) > 2L) {
-        r_val <- stats::cor(obs_vals[ok], pred_vals[ok])
+        r_val <- cor_for_scoring(obs_vals[ok], pred_vals[ok])
         mtext(paste0("r = ", round(r_val, 3)), side = 3, adj = 1,
               cex = 0.75, col = "#636363", line = 0.2)
       }

@@ -166,11 +166,13 @@
   trait <- colnames(L)
   own <- which(kind != "cov")
   trait[own] <- vapply(owner[own], function(tm) tm$name, "")
+  any_zi <- any(vapply(owner[own], function(tm) tm$type == "zi_count", NA))
   fit <- tryCatch(
     if (multi) {
       .joint_pmm_tree(L, tree, cuts = cuts, obs_noise = noise,
                       counts = counts, within = within, design = design,
                       design_scale = cv$design_scale, prior_group = grp, trait = trait,
+                      need_cov = any_zi,
                       obs_cov = if (!is.null(rows)) {
                         K <- ncol(L); oc <- matrix(0, n, K * K)
                         at <- as.vector(outer(meas, meas, function(i, j) i + K * (j - 1L)))
@@ -179,7 +181,7 @@
                       })
     } else .joint_pmm_tree(L, tree, cuts = cuts, design = design,
                            design_scale = cv$design_scale,
-                           prior_group = grp, trait = trait),
+                           prior_group = grp, trait = trait, need_cov = any_zi),
     error = function(e) NULL)
   if (is.null(fit)) return(NULL)
 
@@ -191,15 +193,30 @@
   # Probabilities stay inside (0, 1) for the logit and log scales, without
   # the 1% floor of the older routes, which gave rare classes too much.
   clip <- function(q) pmin(pmax(q, 1e-4), 1 - 1e-4)
+  # The size of a zero-inflated count is wanted for a count that is not zero,
+  # so the latent size is conditioned on a latent gate above 0 (both normal):
+  # what that adds to the mean, and takes from the variance.
+  zi_mean <- zi_var <- matrix(0, n, length(kind))
+  for (i in which(kind == "measured")) {
+    if (owner[[i]]$type != "zi_count" || is.null(fit$species_cov)) next
+    g <- match(owner[[i]]$latent_cols[1L], col)
+    if (is.na(g)) next
+    vg <- fit$var[, g] + within[g]; a <- fit$mu[, g] / sqrt(vg)
+    m <- exp(stats::dnorm(a, log = TRUE) - stats::pnorm(a, log.p = TRUE))
+    cv_mg <- fit$species_cov[, i + length(kind) * (g - 1L)]
+    use <- vg > 0 & (multi | is.na(L[, g]))      # (a measured gate is in the fit already)
+    zi_mean[use, i] <- (cv_mg / sqrt(vg) * m)[use]
+    zi_var[use, i] <- (cv_mg^2 / vg * m * (m + a))[use]
+  }
   for (i in which(kind != "cov")) {
     j <- col[i]; nm <- colnames(L)[i]
     if (kind[i] == "measured") {
       # With several rows per species: the species value, and the spread
       # of a further row around it. `spread` widens the SE of a gap where
       # the model errs more than it says.
-      mu[, j] <- fit$mu[, i]
-      se[, j] <- sqrt(fit$var[, i] * spread[, i]^2 + within[i])
-      se_model[, j] <- sqrt(fit$var[, i] + within[i])
+      mu[, j] <- fit$mu[, i] + zi_mean[, i]
+      se[, j] <- sqrt(pmax(fit$var[, i] * spread[, i]^2 + within[i] - zi_var[, i], 0))
+      se_model[, j] <- sqrt(pmax(fit$var[, i] + within[i] - zi_var[, i], 0))
     } else if (kind[i] == "binary") {
       mu[, j] <- stats::qlogis(clip(fit$prob[[nm]][, 2L])); se[, j] <- 0
     } else if (kind[i] == "ordinal") {
@@ -249,7 +266,7 @@
   for (i in if (multi) seq_along(meas)) {
     j <- col[meas[i]]
     row_var[, j] <- if (min(df2[i, ]) >= max(10, .row_se_min_df * length(meas))) {
-      row_var[, j] + fit$var[sp, meas[i]] + within[meas[i]] * few(df2[i, i], 0)
+      row_var[, j] + fit$var[sp, meas[i]] - zi_var[sp, meas[i]] + within[meas[i]] * few(df2[i, i], 0)
     } else NA_real_
   }
   # A hidden cell of a row with other traits measured: the species value
@@ -453,7 +470,7 @@
     }
   }
   vw <- if (df >= 1L) sum(res^2) / df else 0
-  if (vw < 1e-10) vw <- 0                     # constant within species, up to rounding
+  if (!isTRUE(vw > 1e-10 * stats::var(v[ok]))) vw <- 0   # constant within species, up to rounding
   list(mean = m, within = vw, noise = ifelse(ni > 0, vw / pmax(ni, 1L), 0),
        slope = slope, slope_var = vw * slope_var, df = df)
 }
@@ -480,15 +497,19 @@
 # covariance within a row, a row that measured the traits o says
 # N(species value[o], W[o, o]); the product over the rows of a species is
 # one normal message with precision sum of W[o, o]^-1 (in place) and the
-# mean that goes with it. Returns per species the mean and variance for
+# mean that goes with it. Two traits that share too few rows can still be tied
+# through a third one; their correlation then rests on the weakest link of the
+# best chain of traits between them. Without any chain it is zero. The same W
+# serves the species values and the prediction of a cell from its row.
+# Returns per species the mean and variance for
 # each trait and the covariances (n x K^2), W, and the degrees of freedom
-# behind each correlation (Inf where the two traits share too few rows to
-# predict one from the other), or NULL when no two traits go
-# together (then the means of the rows are the message, as before).
+# behind each correlation (Inf where there is no chain), or NULL when no two
+# traits go together (then the means of the rows are the message, as before).
 .latent_row_messages <- function(V, sp, n, vw, df1 = NULL) {
   K <- ncol(V)
   if (K < 2L || any(!is.finite(vw)) || all(vw <= 0)) return(NULL)
-  vw <- pmax(vw, 1e-8)                        # a trait that is constant within species
+  size <- apply(V, 2L, stats::var, na.rm = TRUE)
+  vw <- pmax(vw, 1e-8 * size)                 # a trait that is constant within species
   df2 <- matrix(Inf, K, K)                    # df behind each correlation in use
   for (a in seq_len(K - 1L)) for (b in (a + 1L):K) {
     ok <- !is.na(V[, a]) & !is.na(V[, b])
@@ -497,25 +518,30 @@
     dv <- function(x) x - (rowsum(x, sp[ok]) / ni[ni > 0])[as.character(sp[ok]), 1L]
     da <- dv(V[ok, a]); db <- dv(V[ok, b])
     # A trait that is constant within species has no such correlation.
-    if (min(sum(da^2), sum(db^2)) < 1e-10 * df) next
+    if (min(sum(da^2) / size[a], sum(db^2) / size[b]) < 1e-10 * df) next
     df2[a, b] <- df2[b, a] <- df
   }
   on <- which(rowSums(is.finite(df2)) > 0)
   if (!length(on)) return(NULL)
+  link <- ifelse(is.finite(df2), df2, 0)
+  for (k in on) link <- pmax(link, outer(link[, k], link[k, ], pmin))   # weakest link of the best chain
+  df2 <- ifelse(link > 0, link, Inf); diag(df2) <- Inf
   R <- diag(K)
-  many <- which(sp %in% which(tabulate(sp[rowSums(!is.na(V[, on, drop = FALSE])) > 0], n) > 1L))
-  Z <- V[many, on, drop = FALSE]; at <- match(sp[many], unique(sp[many]))
-  Z <- sweep(Z, 2L, sqrt(vw[on]), "/")
-  # around a value of each species, for the precision of the sums
-  Z <- Z - apply(Z, 2L, function(z) stats::ave(z, at, FUN = function(x) mean(x, na.rm = TRUE)))
-  seen <- !is.na(Z); Z[!seen] <- 0; storage.mode(seen) <- "integer"
-  est <- within_rows_cpp(Z, seen, at - 1L, max(at), diag(length(on)), .row_prior, 500L, 1e-5)
-  if (all(is.finite(est$W))) {
-    R[on, on] <- stats::cov2cor(est$W)
-    # The variances too: those of the measured cells alone are off when the gaps
-    # of a trait depend on another one. Covariate slopes cost degrees of freedom.
-    raw <- colSums(!is.na(V)) - colSums(rowsum(+!is.na(V), sp) > 0)
-    vw[on] <- vw[on] * diag(est$W) * if (is.null(df1)) 1 else (raw / pmax(df1, 1))[on]
+  raw <- colSums(!is.na(V)) - colSums(rowsum(+!is.na(V), sp) > 0)
+  for (on in unique(lapply(on, function(a) sort(unique(c(a, which(link[a, ] > 0))))))) {
+    many <- which(sp %in% which(tabulate(sp[rowSums(!is.na(V[, on, drop = FALSE])) > 0], n) > 1L))
+    Z <- V[many, on, drop = FALSE]; at <- match(sp[many], unique(sp[many]))
+    Z <- sweep(Z, 2L, sqrt(vw[on]), "/")
+    # around a value of each species, for the precision of the sums
+    Z <- Z - apply(Z, 2L, function(z) stats::ave(z, at, FUN = function(x) mean(x, na.rm = TRUE)))
+    seen <- !is.na(Z); Z[!seen] <- 0; storage.mode(seen) <- "integer"
+    est <- within_rows_cpp(Z, seen, at - 1L, max(at), diag(length(on)), .row_prior, 500L, 1e-5)
+    if (all(is.finite(est$W))) {
+      R[on, on] <- stats::cov2cor(est$W)
+      # The variances too: those of the measured cells alone are off when the gaps
+      # of a trait depend on another one. Covariate slopes cost degrees of freedom.
+      vw[on] <- vw[on] * diag(est$W) * if (is.null(df1)) 1 else (raw / pmax(df1, 1))[on]
+    }
   }
   W <- R * tcrossprod(sqrt(vw))
   # Inverse on the correlation scale: a trait that hardly varies within
@@ -585,11 +611,12 @@
   # more covariance parameters than the data can carry, so all go into the
   # mean. (pigauto.joint_cov_route = "a" or "b" forces one route; for study.)
   route <- getOption("pigauto.joint_cov_route", "auto")
-  q <- K + sum(!is_factor)
+  # (one without differences between species is not used, so it does not count)
+  varies <- spread > 0 & apply(mean_sp, 2L, stats::sd) > 1e-8 * spread
+  q <- K + sum(!is_factor & varies)
   if (identical(route, "a") || (identical(route, "auto") && q * (q + 1) > n / 2)) {
     is_factor[] <- TRUE
   }
-  varies <- spread > 0 & apply(mean_sp, 2L, stats::sd) > 1e-8 * spread
   columns <- mean_sp[, !is_factor & varies, drop = FALSE]
   in_mean <- is_factor & varies
   design <- mean_sp[, in_mean, drop = FALSE]

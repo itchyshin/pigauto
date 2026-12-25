@@ -120,7 +120,7 @@ compute_phylo_signal_per_trait <- function(data, tree,
   obs <- !is.na(x)
   if (sum(obs) < min_tips) return(NA_real_)
   # Standard deviation guard
-  if (stats::sd(x[obs], na.rm = TRUE) < 1e-10) return(NA_real_)
+  if (.is_flat(x[obs])) return(NA_real_)
   # phylosig needs a named vector keyed by tip label
   sp_names <- if (multi_obs) {
     names(x)[obs]

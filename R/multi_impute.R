@@ -1044,14 +1044,14 @@ multi_impute <- function(traits, tree, m = 100L,
       rows <- to_internal(which(missing_rows))
       if (length(rows) == 0L) next
 
-      if (!is.null(pred$se_note)) {
-        stop("Observation-level draw scales are unavailable for repeated-observation ",
-             "compositions; diagnostic draws cannot be generated.", call. = FALSE)
-      }
       lc <- tm$latent_cols
+      if (anyNA(pred$se_latent[rows, lc])) {
+        stop("Draw scales are unavailable for the composition '", nm, "'",
+             if (anyDuplicated(rownames(pred$se_latent))) " with repeated observations",
+             "; diagnostic draws cannot be generated.", call. = FALSE)
+      }
       latent_mu <- pred$imputed_latent[rows, lc, drop = FALSE]
       s_latent <- pred$se_latent[rows, lc, drop = FALSE]
-      s_latent[!is.finite(s_latent)] <- 0
 
       latent_draw <- latent_mu +
         matrix(stats::rnorm(length(rows) * length(lc)), nrow = length(rows)) *
@@ -1113,7 +1113,9 @@ multi_impute <- function(traits, tree, m = 100L,
     if (tm$type == "continuous") {
       mu       <- imp[[nm]][rows]           # original-scale point estimate
       if (isTRUE(tm$log_transform)) {
-        z_mu  <- (log(pmax(mu, .Machine$double.eps)) - tm$mean) / tm$sd
+        z_mu  <- (log(mu) - tm$mean) / tm$sd
+        gone  <- mu %in% 0                  # (too small for R to store)
+        z_mu[gone] <- latent_centre(tm, rows)[gone]
         z_drw <- rnorm(N, z_mu, s_latent)
         imp[[nm]][rows] <- exp(z_drw * tm$sd + tm$mean)
       } else {
@@ -1151,7 +1153,7 @@ multi_impute <- function(traits, tree, m = 100L,
     } else if (tm$type == "proportion") {
       # logit transform: draw on z-score scale, back via plogis
       mu       <- imp[[nm]][rows]
-      p_mu     <- pmin(pmax(mu, 1e-6), 1 - 1e-6)
+      p_mu     <- mu
       # A donor of 0 or 1 (match_observed = "pmm") as preprocessing encodes it.
       p_mu[mu == 0] <- 0.001
       p_mu[mu == 1] <- 0.999

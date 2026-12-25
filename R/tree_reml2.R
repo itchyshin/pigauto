@@ -135,7 +135,8 @@ NULL
                             par_var = TRUE, cuts = NULL, max_outer = 50L,
                             tol = 1e-5, obs_noise = NULL, counts = NULL,
                             within = NULL, design = NULL, obs_cov = NULL,
-                            trait = NULL, sites = NULL, design_scale = NULL) {
+                            trait = NULL, sites = NULL, design_scale = NULL,
+                            need_cov = FALSE) {
   n <- nrow(L); K <- ncol(L)
   if (K < 1L || any(colSums(!is.na(L)) < 3L)) return(NULL)
   thr <- if (is.null(cuts)) rep(FALSE, K) else !vapply(cuts, is.null, TRUE)
@@ -1394,6 +1395,12 @@ NULL
   }
   # Covariance of the values of one species between traits (given the
   # fitted covariances), when the errors of a species go together.
+  if (need_cov && !length(out$lat_cov)) {
+    nf <- matrix(0, n, K * K); nf[, dgK] <- noise
+    out$lat_cov <- tryCatch(
+      tree_reml2_block_cpp(Y, m$A, m$Sr, noise, nf, X1, top$parent, top$child, top$edge_length,
+                           top$sqrt_depth, TRUE)$lat_cov, error = function(e) NULL)
+  }
   row_cov <- if (!is.null(out$lat_cov) && length(out$lat_cov)) {
     sweep(out$lat_cov, 2L, as.vector(tcrossprod(s)), `*`)[back, , drop = FALSE]
   }
@@ -1732,7 +1739,8 @@ NULL
     sims <- vapply(x, function(m) m[, j], numeric(n))
     if (any(!is.finite(sims))) return(c(NA, NA))
     if (any(apply(sims, 2L, function(v) max(v) == min(v)))) return(c(Inf, 0))
-    c(.mip_rhat(sims), .mip_ess_bulk(sims))
+    away <- .mip_ess_bulk(abs(sims - stats::median(sims)))
+    c(.mip_rhat(sims), min(.mip_ess_bulk(sims), away, na.rm = TRUE))
   }
   v <- vapply(seq_len(ncol(x[[1L]])), one, numeric(2L))
   list(chains = length(x), rhat = max(v[1L, ]), ess = min(v[2L, ]))

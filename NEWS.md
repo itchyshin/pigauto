@@ -1,5 +1,18 @@
 # pigauto 0.14.0 (in development)
 
+- In the optional joint model, the size of a zero-inflated count is now predicted for a count that is
+  not zero. It was predicted for any count, so fills were off when size and presence go together.
+- In the optional joint model, a covariate with the same value everywhere no longer changes the fit.
+- In the optional joint model with several rows per species, a gap is filled from the other traits in its
+  row with the same correlations as the species values. A correlation through a third trait was left out.
+- `cross_validate()` and `evaluate()` no longer score a numeric trait with fewer than two values left
+  for training. Its error could be zero, because the scaling had used the hidden value.
+- Diagnostic draws of `multi_impute(draws_method = "conformal")` no longer depend on the unit for
+  log-transformed traits with values below about 1e-16.
+- A constant trait no longer stops the diagnostic draws of a composition in the same table.
+- With `preprocess_traits(scale = FALSE)`, a trait in very small units keeps its SE.
+- Pearson correlations no longer fail for very large or very small values.
+- The number of independent draws reported for the joint draws now also covers their spread.
 - The SE of an ordered trait is now the SD of its class number. It was 0 in the model with
   thresholds, for gaps too, and in the optional joint model.
 - A trait with one measured value, or with equal ones, has no SE for its gaps (`NA`, explained in
@@ -97,8 +110,10 @@
 - `suggest_next_observation()` stops when `types` contains an unknown trait type.
 - The help of `multi_impute()` and `with_imputations()` describes draws from the optional joint
   model separately from posterior draws, with coverage from a simulation of 4,000 tables.
-- In the optional joint model, the effect of each covariate has a weak prior (SD 2.5, with the trait in
-  SDs and a numeric covariate in SDs). It keeps an effect finite when a trait says nothing about it or
+- In the optional joint model, a covariate in the mean of the traits (a factor, one with two values, or
+  any covariate when there are many for the number of species) has an effect with a weak prior (SD 2.5,
+  with the trait in SDs and a numeric covariate in SDs). Other numeric covariates enter as further traits and
+  have no such prior, and neither do slopes within species. It keeps an effect finite when a trait says nothing about it or
   when a covariate separates two classes perfectly.
 - Species names given as numbers in `species_col` match the tree also when they are large and
   round: 100000 was read as `1e+05` and not filled.
@@ -177,6 +192,7 @@
 - With `options(pigauto.mar_shift = TRUE)`, standard errors and `interval_method = "se"` intervals of
   numeric traits are now checked against the data. Some measured cells are hidden the way the gaps
   are and predicted, and where the errors are larger than the model says, the intervals are widened.
+  (With several rows per species: only for species without a measured row of the trait.)
   For the bundled birds with gaps that depend on body mass, the 95% intervals held 88% of the hidden
   values before and about 93% now, and are about 25% wider. In simulated data that follow the model,
   with 100 or 300 species, they are 3 to 10% wider and hold 94 to 97%. They can still be too narrow:

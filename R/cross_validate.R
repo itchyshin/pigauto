@@ -56,7 +56,10 @@
 #' any supplied covariates remain available for held-out species. Grouped
 #' modes require data freshly constructed by the current preprocess_traits().
 #' Cell-mode
-#' preprocessing retains its existing whole-data behaviour.
+#' preprocessing retains its existing whole-data behaviour: the centre and SD of a
+#' trait include the hidden values. This matters little with many values. A
+#' numeric trait with fewer than two values left for training in a fold is not
+#' scored there, and a warning names it.
 #' Interpret each metric on its documented scale in
 #' \code{\link{evaluate_imputation}}; continuous and count RMSE use latent
 #' scales. Conformal coverage is calculated separately after predictions are
@@ -218,6 +221,8 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
       # context, matching the held-out input used during fit/calibration.
       pred <- predict(fit, return_se = TRUE,
                       .mask_observed_idx = c(splits$val_idx, splits$test_idx))
+
+      splits$test_idx <- .scorable_cells(fold_truth, fold_trait_map, splits)
 
       # Evaluate using evaluate_imputation (test split)
       eval_df <- evaluate_imputation(
