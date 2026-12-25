@@ -1,5 +1,16 @@
 # pigauto 0.14.0 (in development)
 
+- A zero-inflated count is now filled with 0 where zero is the more likely outcome. Before, the
+  filled value was the probability of a non-zero count times the size of the count, rounded. With
+  large counts this gave 1 or more even where the probability was only a few percent, so clades in
+  which every measured count was zero got small counts. In 720 simulated data sets with such a
+  clade (120 or 300 species), 58% of its gaps were filled above zero. The change has a cost where
+  zeros are scattered over the tree: in 480 simulated data sets of that kind (200 species), 31% of the
+  true non-zero counts are now filled with 0 (before 1%), the squared error (RMSE) rose by about 7%, and
+  the absolute error fell by about 15%. The filled values are therefore too low on average. For
+  totals and means use `prediction$expected_counts`, a new entry with the earlier product without
+  rounding. The probabilities, `$se` and the intervals did not change (#379).
+
 - `cross_validate(holdout = "clade")` now makes folds of similar size. Before, five folds of the
   300 bundled birds held 3, 9, 12, 56 and 220 species. They now hold about 60 each. pigauto cuts the
   tree into many complete clades, each at most half as large as a fold, and hides several of them
