@@ -120,6 +120,20 @@ count_from_latent <- function(latent, tm) {
 # Stop when `idx` holds out only some of the latent columns of a trait: the
 # columns left in training give the hidden value away. A cell that is NA in `X`
 # was never measured (the size of a count of zero), so it need not be listed.
+# No cell twice in a split, and none in both when `apart`.
+.check_splits <- function(splits, apart = TRUE) {
+  for (part in c("val_idx", "test_idx")) if (anyDuplicated(splits[[part]])) {
+    stop("'splits$", part, "' lists a cell more than once (",
+         splits[[part]][anyDuplicated(splits[[part]])], ").", call. = FALSE)
+  }
+  both <- intersect(splits$val_idx, splits$test_idx)
+  if (apart && length(both)) {
+    stop("'splits$val_idx' and 'splits$test_idx' share ", length(both), " cell(s), the first ",
+         "being ", both[1L], ". Test cells must play no part in calibration.", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 .check_whole_traits <- function(idx, X, trait_map, what) {
   hidden <- matrix(FALSE, nrow(X), ncol(X))
   hidden[idx] <- TRUE

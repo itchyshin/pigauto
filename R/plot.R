@@ -489,9 +489,9 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     obs_vals <- NULL
     if (!is.null(data)) {
       obs_vals <- if (is.data.frame(data)) {
-        as.numeric(data[[nm]])
+        .plot_numbers(data[[nm]])
       } else if (nm %in% colnames(data)) {
-        as.numeric(data[, nm])
+        .plot_numbers(data[, nm])
       }
     }
 
@@ -601,7 +601,15 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     pred_sorted <- pred_vals[ord]
     xi <- seq_len(n)
 
-    ylim <- range(pred_sorted, na.rm = TRUE)
+    obs_vals <- if (is.data.frame(data)) {
+      .plot_numbers(data[[nm]], classes)
+    } else if (nm %in% colnames(data)) {
+      .plot_numbers(data[, nm], classes)
+    }
+    obs_sorted <- if (length(obs_vals) == n) obs_vals[ord]
+
+    # (with the supplied values, so that a bad miss is on the plot)
+    ylim <- range(c(pred_sorted, obs_sorted), finite = TRUE)
 
     # Expand y-limits for conformal intervals
     # (a trait without a score has a column of NA there: no band)
@@ -611,12 +619,17 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       # The bounds of an ordered trait count its classes from 0.
       lo <- x$conformal_lower[ord, nm] + !is.null(classes)
       hi <- x$conformal_upper[ord, nm] + !is.null(classes)
-      ylim <- range(c(ylim, lo, hi), na.rm = TRUE)
+      ylim <- range(c(ylim, lo, hi), finite = TRUE)
     }
 
     pad <- diff(ylim) * 0.05
     if (pad == 0) pad <- 0.5
     ylim <- ylim + c(-pad, pad)
+    if (has_band) {
+      # An unbounded interval runs to the edge of the plot.
+      lo[lo %in% -Inf] <- ylim[1L]
+      hi[hi %in% Inf] <- ylim[2L]
+    }
 
     line <- if (is.null(classes)) .y_title_line(ylim) else
       .y_title_line(ylim, classes)
@@ -640,23 +653,10 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     lines(xi, pred_sorted, col = col_line, lwd = 1.5)
 
     # Overlay observed values
-    if (!is.null(data)) {
-      obs_vals <- if (is.data.frame(data)) {
-        .plot_numbers(data[[nm]], classes)
-      } else if (nm %in% colnames(data)) {
-        .plot_numbers(data[, nm], classes)
-      } else {
-        NULL
-      }
-
-      if (!is.null(obs_vals) && length(obs_vals) == n) {
-        obs_sorted <- obs_vals[ord]
-        ok <- is.finite(obs_sorted)
-        if (any(ok)) {
-          has_obs <- TRUE
-          points(xi[ok], obs_sorted[ok], pch = 4, cex = 0.9, lwd = 1.5)
-        }
-      }
+    ok <- which(is.finite(obs_sorted))
+    if (length(ok)) {
+      has_obs <- TRUE
+      points(xi[ok], obs_sorted[ok], pch = 4, cex = 0.9, lwd = 1.5)
     }
 
     # Predictions rise from left to right, so the top left corner is free.

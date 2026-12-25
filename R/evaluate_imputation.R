@@ -62,7 +62,9 @@
 #' @param pred_se numeric matrix of prediction SEs on the scale of the
 #'   predictions being evaluated. For a \code{pigauto_pred}, this means
 #'   the latent predictions in \code{pred$imputed_latent}; it does not
-#'   accept original-scale SEs as an override. Used for empirical coverage of the symmetric
+#'   accept original-scale SEs as an override. Only \code{pred$se} itself (also
+#'   when rounded) is recognised and refused; other SEs in the wrong units give a
+#'   wrong coverage without a message. Used for empirical coverage of the symmetric
 #'   \eqn{\hat y +/- 1.96 SE} interval on the latent scale for continuous
 #'   and proportion traits. This \code{coverage_95} is distinct from the
 #'   conformal bound coverage metric reported by \code{evaluate()}. When
@@ -149,11 +151,14 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
          "Columns are compared by position, as the cells in 'splits' are: ",
          "use the same order in both, for example data$X_scaled of the fit.", call. = FALSE)
   }
+  .check_splits(splits, apart = FALSE)
   if (is.numeric(pred_se) && any(pred_se < 0, na.rm = TRUE)) {
     stop("'pred_se' has negative values. Use NA where a standard error is unknown.", call. = FALSE)
   }
   if (is.list(pred) && is.matrix(pred_se) && !is.null(pred$se_latent) &&
-      identical(unname(pred_se), unname(pred$se)) && !identical(unname(pred_se), unname(pred$se_latent))) {
+      is.matrix(pred$se) && identical(dim(pred_se), dim(pred$se)) &&
+      isTRUE(all.equal(unname(pred_se), unname(pred$se), tolerance = .01, check.attributes = FALSE)) &&
+      !isTRUE(all.equal(unname(pred_se), unname(pred$se_latent), tolerance = .01, check.attributes = FALSE))) {
     stop("'pred_se' is `se` of the prediction, in the units of the traits. The comparison is on the ",
          "scale of the model: leave 'pred_se' out, or use `se_latent`.", call. = FALSE)
   }

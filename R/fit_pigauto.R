@@ -554,6 +554,7 @@ fit_pigauto <- function(
   if (!inherits(data, "pigauto_data")) {
     stop("'data' must be a pigauto_data object.")
   }
+  .check_splits(splits)
   for (part in c("val_idx", "test_idx")) {
     .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
                         paste0("splits$", part))

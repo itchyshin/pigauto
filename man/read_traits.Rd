@@ -48,7 +48,7 @@ are in the file, also with spaces (\code{"body mass"}), so use them that way in
 called \code{"X"}. A name used twice is an error. (\code{read.csv()} itself
 changes such names, unless you set \code{check.names = FALSE}.) A blank cell in a text column is
 then read as a class of its own, with a warning, not as missing, unless all other
-cells of the column are numbers. If your file has blank cells for missing values,
+cells of the column are numbers or all are \code{TRUE}, \code{FALSE}, \code{T} or \code{F}. If your file has blank cells for missing values,
 use \code{na.strings = c("", "NA")}. Labels such as \code{01} stay as they are in the
 species column and in columns named in \code{factor_cols} or \code{ordered_cols}; elsewhere
 they are read as numbers. All species identifiers must be

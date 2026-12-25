@@ -245,6 +245,7 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
 # Stop if `splits$test_idx` includes cells that were used to train the fit.
 # @noRd
 .check_scored_cells <- function(fit, splits, truth_latent) {
+  .check_splits(splits, apart = FALSE)
   # Cells observed at fitting and outside the stored splits were training cells.
   # Older fits have no X_scaled, so the supplied data shows what was observed.
   observed <- which(!is.na(if (is.null(fit$X_scaled)) truth_latent else

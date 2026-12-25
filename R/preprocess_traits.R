@@ -818,9 +818,7 @@ align_covariates_to_obs <- function(covariates,
     if (is.null(id_col)) {
       !any(rn %in% target_sp) && (!trivial_rn ||
         (multi_obs && is.character(row_attr) && is.character(input_row_attr)))
-    } else {
-      multi_obs && is.character(row_attr)
-    }
+    } else FALSE   # (names are used below, together with the species)
   if (shared) {
     covariates <- covariates[match(input_names, rn), , drop = FALSE]
   }
@@ -856,7 +854,28 @@ align_covariates_to_obs <- function(covariates,
     cov_data <- drop_id_col(covariates, id_col)
     used <- logical(n_cov)
     idx  <- integer(n_target)
-    for (i in seq_len(n_target)) {
+    # Rows with the same name (as text) and species in both tables belong together.
+    # Numbers as text say so only when every row of `traits` finds its number.
+    as_names <- multi_obs && !anyDuplicated(rn) && is.character(row_attr) && own_names &&
+      (all(input_names %in% rn) || !all(grepl("^[0-9]+([.][0-9]+)*$", rn)))
+    if (as_names) {
+      by_name <- match(input_names, rn)[input_row_order]
+      other <- which(!is.na(by_name) & cov_sp[by_name] != target_sp)
+      if (length(other)) {
+        warning("Row '", rn[by_name[other[1L]]], "' belongs to ", target_sp[other[1L]], " in `traits` and to ",
+                cov_sp[by_name[other[1L]]], " in `covariates`. Such rows (", length(other), ") were paired in ",
+                "order within each species.", call. = FALSE)
+      }
+      same <- which(!is.na(by_name) & cov_sp[by_name] == target_sp)
+      idx[same] <- by_name[same]
+      used[by_name[same]] <- TRUE
+      lost <- which(is.na(by_name) & !is.na(input_row_order))
+      if (length(same) && length(lost)) {
+        warning("Rows of `traits` without a row of the same name in `covariates` (", length(lost), ", the first is '",
+                input_names[input_row_order[lost[1L]]], "') were paired in order within each species.", call. = FALSE)
+      }
+    }
+    for (i in which(idx == 0L)) {
       hit <- which(!used & cov_sp == target_sp[[i]])
       if (!length(hit)) {
         stop_unmatched(target_sp[[i]], "observations")
@@ -867,13 +886,15 @@ align_covariates_to_obs <- function(covariates,
     extra <- unique(cov_sp[!used & cov_sp %in% target_sp])
     if (length(extra)) {
       warning("`covariates` has more rows than `traits` for: ",
-              .first_names(extra), ". The first rows of each species were ",
-              "used and the others left out.", call. = FALSE)
+              .first_names(extra), if (as_names && length(same)) {
+                ". Rows were paired by their names and the others left out."
+              } else ". The first rows of each species were used and the others left out.", call. = FALSE)
     }
     # The row numbers of two tables cut from one can show another pairing.
-    if (multi_obs && !shared && same_names && !anyNA(input_row_order)) {
-      by_number <- match(input_names, rn)[input_row_order]
-      if (identical(cov_sp[by_number], target_sp) && !identical(by_number, idx)) {
+    if (multi_obs && !as_names && !anyDuplicated(rn) && all(input_names %in% rn)) {
+      row <- !is.na(input_row_order)       # (species of the tree without a row have none)
+      by_number <- match(input_names, rn)[input_row_order[row]]
+      if (identical(cov_sp[by_number], target_sp[row]) && !identical(by_number, idx[row])) {
         warning("Rows of `covariates` were paired with the rows of `traits` in ",
                 "order within each species, but the row names of the two tables ",
                 "show another order. If the rows were sorted, sort both tables ",

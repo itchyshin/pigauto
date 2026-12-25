@@ -13,6 +13,11 @@
   the trait. It came back as `Inf`.
 - `check_pigauto()` and `impute()` accept traits called `deparse.level` or `stringsAsFactors`.
 - The posterior sampler reports no effective sample size for chains shorter than 12 sweeps. It gave a large number.
+- With several rows per species, a covariate row with the same text name as a row of `traits` now always goes with it. An extra species in the tree turned this off, and rows were paired in order without a message.
+- With `clamp_outliers = TRUE`, scores no longer use a cap that includes the hidden values.
+- `pool_mi()` gives the right standard error for estimates of any size (it was 0 or infinite below about 1e-160 and above 1e150).
+- Splits that list a cell twice, or one cell for both validation and test, are refused.
+- Interval plots show all supplied values, also far outside the intervals. Numbers stored as a factor are drawn as numbers, not as codes.
 - `integer64` columns are refused, with advice. Fills of such a trait lost their decimals.
 - `suggest_next_observation()` no longer suggests a composition whose missing part follows from the measured ones.
 - A numeric trait whose covariates explained too little to be used is now named in the warning on unused covariates.

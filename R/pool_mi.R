@@ -375,20 +375,29 @@ pool_mi <- function(fits,
 
   # M x p matrix of coefficients
   coef_mat <- do.call(rbind, lapply(coefs, function(x) unname(x[nm_ref])))
+  # Each coefficient in units of its own size (a power of two, so without
+  # rounding): squares of very small or large numbers do not fit in a double.
+  unit <- function(size) { size[!(size > 0)] <- 1; 2^pmin(floor(log2(size)), 1023) }
 
   # Per-fit diagonal of vcov (within-imputation variance of each coef)
   vars_mat <- matrix(NA_real_, nrow = M, ncol = length(nm_ref))
   if (!is.null(tidy_fun)) {
-    vars_mat[,] <- do.call(rbind, lapply(tidy_tables, function(x) {
-      stats::setNames(x$std.error^2, x$term)[nm_ref]
+    se_mat <- do.call(rbind, lapply(tidy_tables, function(x) {
+      unname(stats::setNames(x$std.error, x$term)[nm_ref])
     }))
+    size <- unit(pmax(apply(abs(coef_mat), 2L, max), apply(se_mat, 2L, max)))
+    vars_mat[,] <- sweep(se_mat, 2L, size, "/")^2
   } else {
     for (i in seq_len(M)) {
       V <- .pool_mi_validate_vcov(vcov_extractor(fits[[i]]), nm_ref, i,
                                   fit_terms = names(coefs[[i]]))
       vars_mat[i, ] <- diag(V)
     }
+    size <- unit(pmax(apply(abs(coef_mat), 2L, max), sqrt(apply(vars_mat, 2L, max))))
+    vars_mat <- sweep(sweep(vars_mat, 2L, size, "/"), 2L, size, "/")
   }
+
+  coef_mat <- sweep(coef_mat, 2L, size, "/")
 
   # ---- Rubin's rules ----
   theta_bar <- colMeans(coef_mat)
@@ -453,6 +462,8 @@ pool_mi <- function(fits,
   q <- stats::qt(1 - alpha / 2, df = v_bar)
   conf_lo <- theta_bar - q * se_pool
   conf_hi <- theta_bar + q * se_pool
+  theta_bar <- theta_bar * size; se_pool <- se_pool * size   # back to the units given
+  conf_lo <- conf_lo * size; conf_hi <- conf_hi * size
 
   out <- data.frame(
     term      = nm_ref,

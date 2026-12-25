@@ -67,7 +67,8 @@ plot_history_gg <- function(x, ...) {
 #'   \code{pred_result$imputed}), or \code{NULL}. When \code{truth} has
 #'   row names and \code{pred_result$imputed} has species row names, rows
 #'   are matched by name, so the order may differ and species absent from
-#'   \code{truth} are not drawn. Row names that match no species are an error.
+#'   \code{truth} are not drawn. Names that match no species are an error;
+#'   row numbers left from a larger table are ignored, with a warning.
 #'   Without row names, rows are paired by position. With several rows per
 #'   species and a \code{pigauto_result}, \code{truth} has the rows of the
 #'   table given to \code{\link{impute}}, in that order.
@@ -234,6 +235,11 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     }
     # (rows matched above: row names are then those of single animals or plants)
     truth_names <- if (!is.null(pred_names)) named(truth)
+    if (is.data.frame(truth) && is.null(truth_names) && !is.null(pred_names) && .row_names_info(truth) > 0L) {
+      warning("The row names of 'truth' are numbers and no species, so its rows are paired with the ",
+              "predictions by position. Give 'truth' the species names as row names to pair by species.",
+              call. = FALSE)
+    }
     if (!is.null(truth_names) && !is.null(named(pred_result$imputed)) &&
         !any(pred_names %in% truth_names)) {
       stop("No row name of 'truth' is a species in the predictions. Give ",
@@ -279,7 +285,16 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
 # Values as numbers for a plot. With `classes`, the levels of an ordered trait,
 # the number of the class, found by its label.
 .plot_numbers <- function(x, classes = NULL) {
-  if (is.null(classes) || is.null(x)) return(as.numeric(x))
+  if (is.null(x)) return(NULL)
+  if (is.null(classes)) {
+    if (!is.factor(x) && !is.character(x)) return(as.numeric(x))
+    # numbers stored as text or as the labels of a factor
+    n <- suppressWarnings(as.numeric(as.character(x)))
+    if (any(is.na(n) & !is.na(x))) {
+      stop("The values supplied for a numeric trait include text that is not a number.", call. = FALSE)
+    }
+    return(n)
+  }
   code <- match(as.character(x), classes)
   if (is.numeric(x) && all(is.na(code))) as.numeric(x) else as.numeric(code)
 }

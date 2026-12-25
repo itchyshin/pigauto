@@ -23,7 +23,9 @@ matrix, a split that lists only some of the measured columns is an error.}
 \item{pred_se}{numeric matrix of prediction SEs on the scale of the
 predictions being evaluated. For a \code{pigauto_pred}, this means
 the latent predictions in \code{pred$imputed_latent}; it does not
-accept original-scale SEs as an override. Used for empirical coverage of the symmetric
+accept original-scale SEs as an override. Only \code{pred$se} itself (also
+when rounded) is recognised and refused; other SEs in the wrong units give a
+wrong coverage without a message. Used for empirical coverage of the symmetric
 \eqn{\hat y +/- 1.96 SE} interval on the latent scale for continuous
 and proportion traits. This \code{coverage_95} is distinct from the
 conformal bound coverage metric reported by \code{evaluate()}. When

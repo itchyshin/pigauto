@@ -15,7 +15,8 @@ from \code{\link{impute}} (its \code{$prediction} is used).}
 \code{pred_result$imputed}), or \code{NULL}. When \code{truth} has
 row names and \code{pred_result$imputed} has species row names, rows
 are matched by name, so the order may differ and species absent from
-\code{truth} are not drawn. Row names that match no species are an error.
+\code{truth} are not drawn. Names that match no species are an error;
+row numbers left from a larger table are ignored, with a warning.
 Without row names, rows are paired by position. With several rows per
 species and a \code{pigauto_result}, \code{truth} has the rows of the
 table given to \code{\link{impute}}, in that order.}

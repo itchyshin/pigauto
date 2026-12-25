@@ -1023,9 +1023,13 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     class_shift <- sweep(class_shift, 2L,
                          if (use_calibrated) r_bm_vec else 1 - rs_val, `*`)
   }
+  # Hidden cells must not set the cap of their own predictions.
+  decode_map <- if (clamp_outliers && length(mask_observed_idx) && !is.null(object$X_scaled)) {
+    .visible_max(trait_map, object$X_scaled, mask_observed_idx)
+  } else trait_map
   decode_results <- lapply(latent_runs, function(lat) {
     if (!is.null(class_shift)) lat <- lat + class_shift
-    decode_from_latent(lat, trait_map, row_labels,
+    decode_from_latent(lat, decode_map, row_labels,
                         clamp_outliers = clamp_outliers,
                         clamp_factor   = clamp_factor)
   })
@@ -1442,6 +1446,20 @@ decode_continuous_legacy <- function(latent_runs, object, rs_val,
 
 
 # ---- Internal: decode latent matrix to original-scale data.frame ---------------
+
+# The trait map with the largest measured value of each capped trait taken from
+# the cells that are not hidden.
+.visible_max <- function(trait_map, X, hidden) {
+  X[hidden] <- NA
+  lapply(trait_map, function(tm) {
+    if (is.null(tm$obs_max) || !is.finite(tm$obs_max)) return(tm)
+    z <- X[, tm$latent_cols[length(tm$latent_cols)]] * tm$sd + tm$mean
+    top <- if (all(is.na(z))) NA_real_ else max(z, na.rm = TRUE)
+    # (never above the maximum of all cells, which rounding could do)
+    tm$obs_max <- min(tm$obs_max, if (tm$type == "continuous") exp(top) else round(expm1(top)))
+    tm
+  })
+}
 
 decode_from_latent <- function(latent_mat, trait_map, species_names,
                                 clamp_outliers = FALSE, clamp_factor = 5) {

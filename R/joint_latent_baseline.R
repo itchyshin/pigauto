@@ -69,7 +69,7 @@
     # (with rows that differ, species with equal means are data like any other)
     if (sum(!is.na(v)) >= 3L && (isTRUE(stats::sd(v, na.rm = TRUE) > 0) || isTRUE(r$within > 0))) {
       add(j, v, "measured", NULL, tm, vw = r$within, nz = r$noise)
-      if (multi && r$within > 0) row_var[, j] <<- ifelse(is.na(r$slope_var), NA, 0)
+      if (multi && (r$within > 0 || r$explained)) row_var[, j] <<- ifelse(is.na(r$slope_var), NA, 0)
       slope_map[length(col)] <<- list(r$slope_map)
       row_df[length(col)] <<- r$df
       xr <- X[, j]
@@ -590,6 +590,7 @@
   }
   df <- sum(ok) - sum(ni > 0)
   res <- v[ok] - m[sp[ok]]
+  raw <- if (df >= 1L) sum(res^2) / df else 0
   slope <- NULL; slope_var <- 0; slope_map <- NULL
   # Differences between two estimable values of the covariates have a known
   # effect; a row that needs any other has none, and so no variance.
@@ -634,13 +635,15 @@
     }
   }
   vw <- if (df >= 1L) sum(res^2) / df else 0
+  # `explained`: rows of a species differ, and the covariates say all about it
+  explained <- !is.null(slope) && isTRUE(raw > 1e-10 * stats::var(v[ok]))
   if (!isTRUE(vw > 1e-10 * stats::var(v[ok]))) vw <- 0   # constant within species, up to rounding
   # Covariates explain everything: rows and species alike. The model needs some
   # variance; the least that counts is taken, so that the slopes are still used.
   if (vw == 0 && !is.null(slope) &&
       isTRUE(stats::var(m, na.rm = TRUE) <= 1e-10 * stats::var(v[ok]))) vw <- 1e-10 * stats::var(v[ok])
   list(mean = m, within = vw, noise = ifelse(ni > 0, vw / pmax(ni, 1L), 0),
-       slope = slope, slope_var = vw * slope_var, slope_map = slope_map, df = df)
+       slope = slope, slope_var = vw * slope_var, slope_map = slope_map, df = df, explained = explained)
 }
 
 # Fewest degrees of freedom of the within-species variance (rows minus species
@@ -686,7 +689,8 @@
     dv <- function(x) x - (rowsum(x, sp[ok]) / ni[ni > 0])[as.character(sp[ok]), 1L]
     da <- dv(V[ok, a]); db <- dv(V[ok, b])
     # A trait that is constant within species has no such correlation.
-    if (min(sum(da^2) / size[a], sum(db^2) / size[b]) < 1e-10 * df) next
+    # (nor has one that the covariates explain altogether: size 0)
+    if (!isTRUE(min(sum(da^2) / size[a], sum(db^2) / size[b]) >= 1e-10 * df)) next
     df2[a, b] <- df2[b, a] <- df
   }
   on <- which(rowSums(is.finite(df2)) > 0)
@@ -831,6 +835,7 @@
                 Sigma_res = fit$Sigma_res[o, o, drop = FALSE]), fit[keep])
   out$lambda <- by_trait(out$lambda)
   out$mean <- by_trait(out$mean)
+  if (is.matrix(out$prior$centre)) out$prior$centre <- out$prior$centre[o, o, drop = FALSE]
   out
 }
 

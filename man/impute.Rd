@@ -128,7 +128,7 @@ With one row per species, put the species names in the row names of
 \code{covariates}; rows are then matched by name, and names that match
 no species are an error. If you pass \code{species_col}, include that
 column in \code{covariates} too, and rows are matched by species, in order
-within each species (or by row name, if both tables have the same row names,
+within each species (or by row name, for rows with the same name in both tables,
 given as text). If \code{covariates} has only default row numbers and
 cannot be matched by \code{species_col}, it must have one row for each row
 of \code{traits}, and the rows are paired by
