@@ -60,7 +60,8 @@ get_imputed_datasets <- function(mi) {
              "Predictions are all-cell diagnostic outputs, not a second completed dataset.",
              "Uncertainty is type-dependent; discrete values are not Gaussian standard errors.",
              "Conformal bounds are nominal diagnostic bounds and do not make a broad certification claim.",
-             "A pigauto_result does not authorize inference; use multi_impute_analysis() only in its documented narrow route."),
+             paste("This is one filled table. A regression on it treats filled values as measured,",
+                   "so its standard errors are usually too small. See ?multi_impute.")),
     stringsAsFactors = FALSE
   )
 }
@@ -135,7 +136,9 @@ print.summary_pigauto_result <- function(x, ...) {
   cat("  filled cells:", x$counts$filled, "\n")
   cat("  unresolved cells:", x$counts$unresolved, "\n")
   cat("  not-modeled cells:", x$counts$not_modeled %||% 0L, "\n")
-  if (is.data.frame(x$output_roles)) cat("  roles: completed=filled data; prediction=diagnostic; inference=not authorized\n")
+  if (is.data.frame(x$output_roles)) {
+    cat("  One filled table: use it for a map or a plot, not for a regression (see ?multi_impute).\n")
+  }
   invisible(x)
 }
 

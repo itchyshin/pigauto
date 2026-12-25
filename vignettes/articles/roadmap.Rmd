@@ -156,7 +156,10 @@ linked issues.
    ([issue 315 on repeated records](https://github.com/itchyshin/pigauto/issues/315)).
 7. How do you fill a few traits for a few thousand species when the tree is far larger? One
    reader ran out of memory with this design in the regular package
-   ([issue 320 on first use](https://github.com/itchyshin/pigauto/issues/320)). Sparse Joint
+   ([issue 320 on first use](https://github.com/itchyshin/pigauto/issues/320)). You can leave out
+   the species that have no measurement and that you do not need
+   ([how to do this](large-tree-imputation.html#few-targets)), but the measured ones can still be
+   too many. Sparse Joint
    can return only the species you ask for, but with seven traits its sampler needed very long
    runs.
 8. Do these pages and the R messages make sense to a new reader? Two readers told us where

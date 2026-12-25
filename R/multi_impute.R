@@ -4,6 +4,13 @@
 #' With `draws_method = "auto"`, eligible continuous traits use posterior
 #' draws. Inputs outside that route's scope raise an error.
 #'
+#' Use this function when filled traits go into a regression. Put the response
+#' and all predictors in `traits`, wherever the gaps are, then use
+#' [with_imputations()] and [pool_mi()]. If you want one filled table, for
+#' example for a map or a plot, use [impute()]. Its help page also says which
+#' species and traits to include, and how to add a species without any
+#' measurement.
+#'
 #' The explicit `"conformal"` and `"mc_dropout"` methods produce
 #' completed tables for prediction diagnostics only. Do not fit and pool
 #' downstream estimates from those tables.
@@ -1333,11 +1340,12 @@ print.pigauto_mi <- function(x, ...) {
     }
     return("posterior")
   }
-  stop("draws_method = \"auto\" cannot provide posterior multiple imputations because ",
-       reason, ". No diagnostic fallback was used. ",
-       "For prediction diagnostics only, explicitly set draws_method = \"conformal\" ",
-       "or \"mc_dropout\"; those draws cannot be used for downstream inference. ",
-       "For inference, use an imputation model that supports your observation ",
-       "structure and analysis, or see ?multi_impute_analysis for its narrow ",
-       "non-phylogenetic scope.", call. = FALSE)
+  stop("multi_impute() cannot make tables for a regression here, because ",
+       reason, ". It needs numeric measurements only, one row per species, no ",
+       "covariates and no compositions. No diagnostic fallback was used. ",
+       "If your regression does not use the columns that are in the way, leave ",
+       "them out. To see only how much the predictions vary, set ",
+       "draws_method = \"conformal\"; those tables are not for a regression. ",
+       "For one filled table, use impute(). Other routes are in the article ",
+       "'Regression with filled traits'.", call. = FALSE)
 }

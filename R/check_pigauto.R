@@ -268,7 +268,8 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       prepared <- NULL
     } else {
       for (w in prep_warnings) messages <- .check_pigauto_add(messages, "warning", "preprocess_warning", "traits", w, "Review the affected input rows.")
-      for (m in prep_messages) messages <- .check_pigauto_add(messages, "info", "preprocess_message", "traits", m, "Review the declared input.")
+      for (m in prep_messages) messages <- .check_pigauto_add(messages, "info", "preprocess_message", "traits", trimws(m),
+                                                                      if (grepl("no row in `traits`", m, fixed = TRUE)) "Nothing to fix if you do not need these species." else "Review the declared input.")
       trait_table <- .check_pigauto_traits_table(traits, prepared, species_col, trait_types, multi_proportion_groups, matched)
       if (isTRUE(log_transform)) {
         for (note in .log_blocked_notes(traits, prepared, species_col, trait_types)) {

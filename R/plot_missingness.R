@@ -1,13 +1,17 @@
 #' Plot observed missingness patterns
 #'
 #' Display missingness by trait, observation and phylogenetic tip order, or
-#' display the fraction of observations missing both traits. Patterns can
+#' count the rows in which two traits are both missing. Patterns can
 #' suggest structure to investigate; they cannot establish whether data are
 #' missing completely at random. Trait groups expanded into multiple latent
 #' columns count as missing when all their columns are missing.
 #'
 #' @param x A preprocessed `pigauto_data` object.
-#' @param type One of `"summary"`, `"matrix"`, `"phylo"`, or `"co_missing"`.
+#' @param type `"summary"`: a bar per trait, with the number of gaps above it.
+#'   `"matrix"`: a grid of rows by traits. `"phylo"`: the same grid in the order
+#'   of the tree. `"co_missing"`: for each pair of traits, the number of rows in
+#'   which both are missing (on the diagonal, the gaps of one trait). Numbers
+#'   are left out when there are too many traits to print them.
 #' @param tree A `phylo` tree, required for `type = "phylo"`. Rows are
 #'   ordered by its tip order; repeated observations appear together.
 #' @return Invisibly, a logical observation-by-trait missingness matrix.
@@ -39,20 +43,33 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
   label_axis <- function(side) {
     turn <- if (side == 1) !flat else TRUE
     graphics::axis(side, seq_along(labels), labels, las = if (turn) 2 else 1,
-                   tick = !flat, line = if (flat && side == 1) 0.5 else NA)
+                   tick = !flat, line = if (flat && side == 1) 0.5 else NA,
+                   cex.axis = label_cex)
   }
   # Reserve room for rotated trait labels, and restore the caller's graphics state.
   old_par <- graphics::par(no.readonly = TRUE)
   on.exit(graphics::par(old_par), add = TRUE)
   label_lines <- max(5, min(12, ceiling(max(graphics::strwidth(labels, units = "inches")) /
                                               graphics::par("cin")[2]) + 2))
+  # Labels too long for that room are drawn smaller, so that none is cut off.
+  label_cex <- if (flat) 1 else {
+    min(1, 10 * graphics::par("cin")[2] / max(graphics::strwidth(labels, units = "inches")))
+  }
   margins <- graphics::par("mar")
   margins[1] <- if (flat) max(margins[1], 4) else max(margins[1], label_lines)
   if (type == "co_missing") margins[2] <- max(margins[2], label_lines)
   graphics::par(mar = margins)
   if (type == "summary") {
-    graphics::barplot(colMeans(miss), names.arg = labels, las = if (flat) 1 else 2,
-                      ylim = c(0, 1), ylab = "Fraction missing", col = "#397a9b")
+    bars <- as.vector(graphics::barplot(
+      colMeans(miss), names.arg = labels, las = if (flat) 1 else 2, cex.names = label_cex,
+      ylim = c(0, 1), ylab = "Fraction missing", col = "#397a9b"))
+    # The number of gaps, because a small fraction gives no visible bar.
+    n_miss <- colSums(miss)
+    if (max(graphics::strwidth(n_miss)) < min(diff(bars), 1)) {
+      graphics::text(bars, colMeans(miss), n_miss, pos = 3, offset = 0.3, xpd = NA)
+      graphics::mtext(paste("Number of gaps above each bar;", nrow(miss), "rows in all"),
+                      side = 3, line = 1)
+    }
   } else if (type == "co_missing") {
     joint <- crossprod(miss) / nrow(miss)
     graphics::image(seq_len(ncol(miss)), seq_len(ncol(miss)), joint,
@@ -60,13 +77,13 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
                     axes = FALSE, xlab = "", ylab = "")
     label_axis(1)
     label_axis(2)
-    for (i in seq_len(ncol(miss))) {
-      for (j in seq_len(ncol(miss))) {
-        graphics::text(i, j, sprintf("%.2f", joint[i, j]),
-                       col = if (joint[i, j] > 0.5) "white" else "black")
-      }
+    # Counts, because a small fraction would round to 0.00. Many traits leave no room.
+    n_joint <- crossprod(miss)
+    if (max(graphics::strwidth(n_joint)) < 0.9 && graphics::strheight("0") < 0.9) {
+      graphics::text(row(n_joint), col(n_joint), n_joint,
+                     col = ifelse(joint > 0.5, "white", "black"))
     }
-    graphics::title("Fraction jointly missing")
+    graphics::title(paste("Rows with both traits missing, of", nrow(miss)))
   } else {
     if (type == "phylo") {
       if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object for phylo ordering.")

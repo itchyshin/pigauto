@@ -82,6 +82,19 @@
 - Species names given as numbers in `species_col` match the tree also when they are large and
   round: 100000 was read as `1e+05` and not filled.
 
+- Clearer guidance for a first table (#318, #320, #257). `?impute` and `?multi_impute` now say which
+  function to use, which species and traits to include, and how to fill a species that has no
+  measurement. The article "Large trees" shows what to leave out when you need a few species of a
+  large tree. The article on plots shows a tree with its gaps marked.
+
+- `impute()` now prints its three steps as they start, so a long run no longer looks stuck. When no
+  species name matches the tree but a column holds the names, the error names that column. The
+  messages about one filled table and about data that `multi_impute()` cannot use are in plain words.
+
+- `plot_missingness()` prints numbers of gaps. Before, a pair of traits that were both missing in 1
+  of 300 rows showed 0.00. Long trait names are no longer cut off, and the numbers are left out when
+  there are too many traits. `plot()` of a fit without the neural network says why it has no bars.
+
 - New and off by default: one joint model for all traits. Switch it on with
   `options(pigauto.mar_shift = TRUE)`. Every trait then has its own tree signal, and numeric, two-class,
   ordered, categorical and zero-inflated traits inform each other in one fit. It is meant for tables
