@@ -613,7 +613,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
 
     # Constant for its own size, whatever the units.
     constant <- vapply(covariates, function(v) {
-      if (is.numeric(v)) max(v) - min(v) <= 1e-13 * max(abs(v)) else
+      if (is.numeric(v)) .is_flat(v) else
         length(unique(v)) < 2L
     }, logical(1))
     if (any(constant)) {
@@ -655,10 +655,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
       } else if (is.numeric(col) || is.integer(col)) {
         col   <- as.double(col)
         cmean <- mean(col)
-        size  <- max(abs(col))
-        # The squares of very small values are zero, so divide first.
-        csd   <- if (size > 0 && size < 1e-100) size * stats::sd(col / size) else
-          stats::sd(col)
+        csd   <- .column_sd(col)
         if (!is.finite(cmean) || (length(col) > 1L && !is.finite(csd))) {
           stop("Column '", nm, "' in `covariates` could not be scaled to finite values. ",
                "Rescale this covariate and try again.", call. = FALSE)
@@ -689,6 +686,9 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     names(cov_means) <- cov_names
     names(cov_sds)   <- cov_names
   }
+
+  # For make_missing_splits(); with one row per species the row names do this.
+  if (multi_obs) attr(latent$X, "row_labels") <- .row_labels(obs_species)
 
   structure(
     list(
@@ -1047,8 +1047,8 @@ build_trait_map <- function(traits, types, log_set, center, scale,
       do_log <- nm %in% log_set
       vals <- if (do_log) log(x) else as.numeric(x)
       m <- if (center && length(vals) > 0) mean(vals) else 0
-      s <- if (scale && length(vals) > 1) stats::sd(vals) else 1
-      if (s == 0) s <- 1
+      s <- if (scale && length(vals) > 1) .column_sd(vals) else 1
+      if (s == 0 || .is_flat(vals)) s <- 1
       entry$n_latent      <- 1L
       entry$latent_cols   <- col_offset + 1L
       entry$levels        <- NULL
@@ -1498,18 +1498,25 @@ print.pigauto_data <- function(x, ...) {
   invisible(NULL)
 }
 
+# The same value everywhere, up to rounding, whatever the units.
+.is_flat <- function(v) {
+  length(v) < 2L || max(v) - min(v) <= 1e-13 * max(abs(v))
+}
+
+# SD of a column. The squares of very small values are zero, so divide first.
+.column_sd <- function(v) {
+  size <- if (length(v)) max(abs(v)) else 0
+  if (size > 0 && size < 1e-100) size * stats::sd(v / size) else stats::sd(v)
+}
+
 # Row names as text. rownames() can give "1e+05" for row name 100000.
 .row_names_text <- function(x) {
   .as_species_names(attr(x, "row.names"))
 }
 
-# One label for each row of data with several rows per species, for
-# make_missing_splits(): the species and the place of the row among the rows of
-# that species in the user's table. NULL with one row per species, where the row
-# names are the species.
-.row_labels <- function(data) {
-  if (!isTRUE(data$multi_obs)) return(NULL)
-  sp <- as.character(data$obs_species)
+# One label for each row, for data with several rows per species: the species and
+# the place of the row among the rows of that species in the user's table.
+.row_labels <- function(sp) {
   paste(sp, sprintf("%09d", stats::ave(seq_along(sp), sp, FUN = seq_along)),
         sep = "\r")
 }

@@ -718,8 +718,7 @@ impute <- function(traits, tree, species_col = NULL,
   if (missing_frac > 0) {
     splits <- make_missing_splits(pd$X_scaled, missing_frac = missing_frac,
                                   val_frac = 0.5,
-                                  seed = seed, trait_map = pd$trait_map,
-                                  row_labels = .row_labels(pd))
+                                  seed = seed, trait_map = pd$trait_map)
   } else {
     splits <- NULL
   }

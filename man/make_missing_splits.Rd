@@ -12,8 +12,7 @@ make_missing_splits(
   trait_map = NULL,
   mechanism = c("MCAR", "MAR_trait", "MAR_phylo", "MNAR"),
   mechanism_args = list(),
-  tree = NULL,
-  row_labels = NULL
+  tree = NULL
 )
 }
 \arguments{
@@ -65,11 +64,6 @@ replacement using these weights.
 
 \item{tree}{object of class \code{"phylo"}.  Required for
 \code{mechanism = "MAR_phylo"}, ignored otherwise.}
-
-\item{row_labels}{character vector with one unique label for each row of
-\code{X}. Used only with \code{options(pigauto.mar_shift = TRUE)}, where
-cells are drawn by name so that the order of the rows does not matter.
-Default \code{NULL} uses the row names of \code{X}.}
 }
 \value{
 A list with:

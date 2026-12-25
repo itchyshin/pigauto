@@ -76,10 +76,6 @@ mask_missing <- function(X) {
 #'   }
 #' @param tree object of class \code{"phylo"}.  Required for
 #'   \code{mechanism = "MAR_phylo"}, ignored otherwise.
-#' @param row_labels character vector with one unique label for each row of
-#'   \code{X}. Used only with \code{options(pigauto.mar_shift = TRUE)}, where
-#'   cells are drawn by name so that the order of the rows does not matter.
-#'   Default \code{NULL} uses the row names of \code{X}.
 #' @return A list with:
 #'   \describe{
 #'     \item{val_idx}{Integer vector of linear indices (latent space).}
@@ -111,7 +107,7 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
                                 mechanism = c("MCAR", "MAR_trait",
                                               "MAR_phylo", "MNAR"),
                                 mechanism_args = list(),
-                                tree = NULL, row_labels = NULL) {
+                                tree = NULL) {
   if (!is.null(seed)) withr::local_preserve_seed()
 
   mechanism <- match.arg(mechanism)
@@ -201,7 +197,8 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
 
   # Issue 379, version B: the cells are drawn by species and trait name, so
   # the same cells are held out whatever the order of rows and columns.
-  rn <- row_labels %||% rownames(X)
+  # preprocess_traits() labels the rows when species have several.
+  rn <- attr(X, "row_labels") %||% rownames(X)
   by_name <- identical(.pigauto_shift_opt("model"), "two_part") && is.null(prob_vec) &&
     !is.null(rn) && !anyDuplicated(rn)
   miss <- if (by_name) {

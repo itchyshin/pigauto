@@ -123,7 +123,7 @@ test_that("held-out cells of repeated rows do not depend on the tip order", {
   held <- function(tree, b) {
     pd <- r3_pd(b, tree, species_col = "sp")
     s <- make_missing_splits(pd$X_scaled, val_frac = 0.5, seed = 3,
-                             trait_map = pd$trait_map, row_labels = .row_labels(pd))
+                             trait_map = pd$trait_map)
     lapply(s[c("val_idx", "test_idx")], function(i) sort(pd$X_original$x[i]))
   }
   other <- r3_tip_order(tree)

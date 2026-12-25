@@ -60,3 +60,15 @@ test_that("a covariate that is constant up to rounding is left out, and named", 
   expect_identical(unname(result$covariates[, "big"]), c(0, 0, 0))
   expect_no_warning(preprocess_traits(traits, tree, covariates = cov["v"]))
 })
+
+test_that("a measurement is scaled whatever its units", {
+  tree <- ape::read.tree(text = "((a:1,b:1):1,c:2);")
+  scaled <- function(x) {
+    pd <- preprocess_traits(data.frame(x = x, row.names = tree$tip.label), tree,
+                            log_transform = FALSE)
+    unname(pd$X_scaled[, "x"])
+  }
+  for (k in c(1, 1e-170, 1e-300)) expect_equal(scaled(k * c(-1, 0, 1)), c(-1, 0, 1))
+  # constant up to rounding
+  expect_lt(max(abs(scaled(c(0.1 + 0.2, 0.3, 0.3)))), 1e-12)
+})
