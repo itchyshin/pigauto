@@ -53,7 +53,7 @@ test_that("the fill and SE of a row are those of the full normal model", {
   own <- ifelse(q, diag(W)[k[hid]] - W[1, 2]^2 / diag(W)[3 - k[hid]], diag(W)[k[hid]])
   df <- ifelse(q, min(rows$df[1, 2], r[[1]]$df, r[[2]]$df), c(r[[1]]$df, r[[2]]$df)[k[hid]])
   more <- own * (df * (df - 1) / ((df - q - 1) * (df - q - 2)) - 1)
-  expect_equal(unname(lat$row_se[hid]^2), unname(var_full + extra + more), tolerance = 1e-4)
+  expect_equal(unname(lat$row_se_model[hid]^2), unname(var_full + extra + more), tolerance = 1e-4)
 })
 
 test_that("numeric traits have SEs, coverage and SE intervals for single rows", {

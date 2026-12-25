@@ -120,7 +120,10 @@ test_that("species with numbers for names are matched by name", {
   traits <- data.frame(species = sp, y = d$by_col$y)
   temp <- as.numeric(sp)
   covs <- data.frame(temp = temp, row.names = sp)[rev(seq_along(sp)), , drop = FALSE]
-  pd <- i379_pd(traits, tree, species_col = "species", covariates = covs)
+  # They could be the numbers of rows too, so the species have to be named.
+  expect_error(i379_pd(traits, tree, species_col = "species", covariates = covs), "Add the 'species' column")
+  pd <- i379_pd(traits, tree, species_col = "species",
+                covariates = data.frame(species = rownames(covs), covs))
   expect_equal(i379_temp(pd), as.numeric(pd$species_names))
 
   # numbers shared with traits, in another order

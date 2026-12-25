@@ -72,9 +72,9 @@ test_that("mean_baseline_scalar binary clips degenerate all-1 to qlogis(0.99)", 
   expect_equal(got, expected, tolerance = 1e-12)
 })
 
-test_that("mean_baseline_scalar categorical column = qlogis(clip(mean(Y_k), 0.01, 0.99))", {
+test_that("mean_baseline_scalar categorical column = log(clip(mean(Y_k), 0.01, 0.99))", {
   Y_k <- c(rep(1, 20), rep(0, 80))
-  expected <- qlogis(0.20)
+  expected <- log(0.20)                          # read by softmax() with the other classes
   got <- pigauto:::mean_baseline_scalar(Y_k, rep(TRUE, 100),
                                           trait_type = "categorical")
   expect_equal(got, expected, tolerance = 1e-12)

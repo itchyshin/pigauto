@@ -96,6 +96,7 @@ test_that("with several rows per species the widening reaches the SE of each row
   r <- suppressWarnings(impute(d, tree, species_col = "species", log_transform = FALSE,
                                missing_frac = 0, seed = 1, verbose = FALSE))
   b <- r$fit$baseline
+  colnames(b$row_se) <- colnames(b$row_se_model) <- colnames(b$se)
   expect_true(all(b$row_se[, "y"] >= b$row_se_model[, "y"] - 1e-12))
   k <- r$data$obs_to_species
   # by as much as the SE of the species value
