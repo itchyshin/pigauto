@@ -92,6 +92,10 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
       stop("'data' must be a pigauto_data object.")
     }
     truth_latent <- data$X_scaled
+    if (isTRUE(data$multi_obs) != isTRUE(fit$multi_obs)) {
+      stop("'data' does not match the data used for this fit: only one of them has several rows ",
+           "per species.", call. = FALSE)
+    }
   } else if (!is.null(fit$X_scaled)) {
     truth_latent <- fit$X_scaled
   } else {

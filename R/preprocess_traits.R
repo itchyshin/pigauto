@@ -707,10 +707,10 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
                "Rescale this covariate and try again.", call. = FALSE)
         }
         whole <- all(col == round(col))
-        from <- length(unique(if (whole) col else signif(col, 14L)))
-        if (length(unique(scaled_col)) < from) {
-          warning("The ", from, " different values of covariate '", nm, "'", if (!whole) " (to 14 digits)", " are only ",
-                  length(unique(scaled_col)), " to the model, because some differ by too little next to the ",
+        n_val <- .n_values(col, scaled_col)
+        if (n_val[2L] < n_val[1L]) {
+          warning("The ", n_val[1L], " different values of covariate '", nm, "'", if (!whole) " (to 14 digits)", " are only ",
+                  n_val[2L], " to the model, because some differ by too little next to the ",
                   "largest. Check the extreme values.", call. = FALSE)
         }
         mat <- matrix(scaled_col, ncol = 1, dimnames = list(NULL, nm))
@@ -1621,6 +1621,15 @@ print.pigauto_data <- function(x, ...) {
   invisible(NULL)
 }
 
+# The number of different values in v and how many of them z keeps apart. (Without
+# differences that are only rounding, so to 14 digits, except for whole numbers.)
+.n_values <- function(v, z) {
+  if (any(v != round(v))) v <- signif(v, 14L)
+  v <- match(v, unique(v)); z <- match(z, unique(z))
+  lost <- length(unique(paste(v, z))) - length(unique(z))
+  c(length(unique(v)), length(unique(v)) - lost)
+}
+
 # Different measured values can be one value on the scale of the model.
 .warn_merged <- function(traits, X, trait_map) {
   for (tm in trait_map) {
@@ -1629,9 +1638,7 @@ print.pigauto_data <- function(x, ...) {
     ok <- !is.na(v) & !is.na(z); v <- v[ok]; z <- z[ok]
     if (!length(v)) next
     # (without differences that are only rounding)
-    whole <- all(v == round(v))
-    if (!whole) v <- signif(v, 14L)
-    from <- length(unique(v)); to <- length(unique(z))
+    n_val <- .n_values(v, z); from <- n_val[1L]; to <- n_val[2L]; whole <- all(v == round(v))
     if (to >= from) next
     warning("The ", from, " different measured values of '", tm$name, "'", if (!whole) " (to 14 digits)", " are only ", to, " to the model. ",
             if (tm$type == "proportion") {

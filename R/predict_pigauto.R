@@ -1230,8 +1230,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       if (length(lost)) {
         none <- lost[is.na(unname(conformal_scores_out %||% NA)[match(lost, names(conformal_scores_out))])]
         warning("No interval of value plus or minus 1.96 SE for ", paste(lost, collapse = ", "),
-                ": without the values set aside for checks, too few species have several rows to check the SE of ",
-                "a row. ",
+                ": without the values set aside for checks, too few repeated rows are left to estimate how rows ",
+                "vary within a species. ",
                 if (length(setdiff(lost, none))) paste0("Conformal intervals instead: ", paste(setdiff(lost, none), collapse = ", "), ". "),
                 if (length(none)) paste0("No interval at all: ", paste(none, collapse = ", "), "."), call. = FALSE)
       }

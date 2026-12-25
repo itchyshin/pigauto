@@ -784,21 +784,22 @@
   Z <- apply(C, 2L, function(v) {
     v <- v / max(abs(v), 1e-300); v <- v - mean(v); v / max(sqrt(sum(v^2)), 1e-300)
   })
-  # Which of several dependent covariates stay must not depend on their names:
-  # first those with the fewest different values, then by the shape of the
-  # values, and when that is equal (the same values at other species) by where
-  # they are, with the species in the order of their names.
-  at <- order(order(data$obs_species %||% rownames(data$X_scaled) %||% seq_len(nrow(Z)),
-                    signif(rowSums(abs(Z)), 8), method = "radix")) / nrow(Z)
-  # (the last word: the whole column, read in the order of the species)
-  by_sp <- order(at)
-  pattern <- apply(Z, 2L, function(v) {
-    v <- round(v[by_sp], 6); first <- v[v != 0]
+  # Which of several dependent covariates stay must not depend on their names or on
+  # the order of the rows: first those with the fewest different values, then by the
+  # shape of the values and, when that is equal (the same values at other species),
+  # by where they are, with the species in the order of their names.
+  who <- as.character(data$obs_species %||% rownames(data$X_scaled) %||% seq_len(nrow(Z)))
+  at <- match(who, sort(unique(who), method = "radix")) / nrow(Z)
+  # The last word: the sum in every species, without the sign, and then how the
+  # covariate goes with each of the others.
+  pattern <- apply(round(rowsum(Z, at), 6), 2L, function(v) {
+    first <- v[v != 0]
     paste(v * (if (length(first)) sign(first[1L]) else 1) + 0, collapse = " ")
   })
+  with_others <- apply(signif(abs(crossprod(Z, Z * at)), 6), 1L, function(v) paste(sort(v), collapse = " "))
   shape <- order(apply(C, 2L, function(v) length(unique(v))), signif(colSums(abs(Z)), 8),
                  signif(colSums(abs(Z)^3), 8), signif(colSums(abs(Z) * at), 8),
-                 signif(abs(colSums(Z * at)), 8), pattern, method = "radix")
+                 signif(abs(colSums(Z * at)), 8), pattern, with_others, method = "radix")
   copy <- logical(ncol(C))
   # A factor that divides the rows as an earlier one does is a copy as well.
   block <- (data$cov_block %||% seq_len(ncol(C)))[ord]
