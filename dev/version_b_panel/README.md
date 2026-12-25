@@ -19,8 +19,10 @@ How `verdict.R` reads them, because every number has a simulation error:
 - **pass**: the estimate keeps the limit.
 
 The error of a zero-inflated count is scored on `expected_counts`, because the filled value is 0
-where zero is more likely, which costs squared error on purpose. Its shift is not judged: errors are
-taken on the log scale, where an expected count is shifted for any model.
+where zero is more likely, which costs squared error on purpose. Its shift is not judged by `verdict.R`:
+errors are taken on the log scale, where an expected count is shifted for any model. `verdict_zero_heavy.R`
+judges it by the same limit with a fair measure, added on 25 December 2026: the expected log count (chance of a count
+above zero times the mean log size) minus the true log count.
 
 One trial of 10 data sets (block 1) was run before the rules were used, only to test the scripts.
 

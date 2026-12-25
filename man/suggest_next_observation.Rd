@@ -200,6 +200,9 @@ simplex components simultaneously.  Per-component variance
 reductions are computed via BM Sherman-Morrison on each CLR-z
 latent column, summed across components.  \code{metric} is
 \code{"variance"}; \code{delta_var_total} is the K-component sum.
+The score takes the whole row as unknown, so it is too high for a row with
+some components measured. A row whose measured components already fix the
+missing one is not suggested.
 }
 \section{Printing}{
 

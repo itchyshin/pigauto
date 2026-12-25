@@ -13,6 +13,12 @@
   the trait. It came back as `Inf`.
 - `check_pigauto()` and `impute()` accept traits called `deparse.level` or `stringsAsFactors`.
 - The posterior sampler reports no effective sample size for chains shorter than 12 sweeps. It gave a large number.
+- `integer64` columns are refused, with advice. Fills of such a trait lost their decimals.
+- `suggest_next_observation()` no longer suggests a composition whose missing part follows from the measured ones.
+- A numeric trait whose covariates explained too little to be used is now named in the warning on unused covariates.
+- `evaluate_imputation()` refuses `pred_se = prediction$se`, which is in other units than the comparison.
+- `plot_uncertainty()` refuses a truth table with two rows for one species, and takes a matrix of one unnamed column.
+- Reports keep a trait called `ARM_LABEL`. Trees with branch lengths near 1e308 are refused, with advice.
 - In the optional joint model, a trait whose species have equal means but whose rows follow a covariate is
   filled from that covariate. It was left out of the model.
 - In the optional joint model, the SE of a row takes in how well the covariances between species are known for all

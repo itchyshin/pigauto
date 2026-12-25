@@ -203,6 +203,10 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     }
   }
   if (!is.null(truth)) {
+    if (is.matrix(truth) && is.null(colnames(truth))) {
+      if (ncol(truth) != 1L) stop("Give 'truth' column names, so that the trait can be found.", call. = FALSE)
+      colnames(truth) <- trait_name
+    }
     if (is.data.frame(truth)) {
       truth_j <- .plot_numbers(truth[[trait_name]], classes)
     } else if (is.matrix(truth) && trait_name %in% colnames(truth)) {
@@ -238,6 +242,10 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     }
     if (!is.null(truth_j) && !is.null(truth_names) && !is.null(pred_names) &&
         any(pred_names %in% truth_names)) {
+      twice <- intersect(truth_names[duplicated(truth_names)], pred_names)
+      if (length(twice)) {
+        stop("'truth' has more than one row for ", twice[1L], ". Give one row per species.", call. = FALSE)
+      }
       truth_j <- truth_j[match(pred_names, truth_names)]
     } else if (is.data.frame(truth) && !is.null(pred_names) &&
                any(vapply(truth[setdiff(names(truth), trait_name)], function(v) {

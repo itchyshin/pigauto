@@ -577,7 +577,7 @@ tr:hover{background:#f8f9fa;}
 <p>The baseline column shows the fitted baseline; the calibrated blend may include neural and other baseline contributions. This comparison does not isolate the neural component.</p>
 <p>Held-out cells are known values hidden during fitting. The root mean squared error (RMSE) measures prediction error on the transformed, standardised scale; lower is better. Accuracy is the percentage of held-out binary or categorical values predicted correctly. Each metric shows the number of finite values scored. Differences compare only cells scored by both methods. Coverage is the percentage of held-out values within the prediction bounds; its count may differ from the prediction counts.</p>
 <table>
-<thead><tr><th>Trait</th><th>Type</th><th class="num">n held out</th><th class="num">Baseline</th><th class="num">ARM_LABEL</th><th class="num">%%&Delta;</th><th class="num">r (Baseline)</th><th class="num">r (ARM_LABEL)</th><th class="num">Held-out coverage (diagnostic)</th><th>Verdict</th></tr></thead>
+<thead><tr><th>Trait</th><th>Type</th><th class="num">n held out</th><th class="num">Baseline</th><th class="num">@@pigauto-arm@@</th><th class="num">%%&Delta;</th><th class="num">r (Baseline)</th><th class="num">r (@@pigauto-arm@@)</th><th class="num">Held-out coverage (diagnostic)</th><th>Verdict</th></tr></thead>
 <tbody>%s</tbody>
 </table>
 
@@ -622,7 +622,7 @@ if(hEp.length>0){new Chart(document.getElementById("histChart"),{type:"line",dat
     script <- regexpr('<script>\nChart.defaults', html)[1]
     if (script > 0L) html <- paste0(substr(html, 1, script - 1L), '</body></html>')
   }
-  gsub("ARM_LABEL", if (gnn_off) "Calibrated blend (GNN off)" else "Calibrated blend",
+  gsub("@@pigauto-arm@@", if (gnn_off) "Calibrated blend (GNN off)" else "Calibrated blend",
        html, fixed = TRUE)
 }
 

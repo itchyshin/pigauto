@@ -513,7 +513,8 @@
 #'       can lie between two classes. The filled class is the median one, which is
 #'       on average the fewest classes from the truth.
 #'     \item A composition, a trait with one class only and a trait with too few
-#'       measured values are not in the model. They are filled one at a time,
+#'       measured values are not in the model. The older model fills them one at a time
+#'       (the strength of their tree signal can still come from several traits),
 #'       and a warning names them. A warning also says when the model could not be
 #'       fitted, or did not converge.
 #'     \item For the same \code{seed}, other cells are held out for the scores,
@@ -1080,8 +1081,9 @@ impute <- function(traits, tree, species_col = NULL,
       "`covariates` were not used to predict: ",
       paste(name[unused], collapse = ", "),
       ". With `gnn = FALSE`, they are used only for a numeric trait that is ",
-      "predicted on its own and has enough measured values (about ten or ",
-      "more). To use them here, add each covariate to `traits` as a column, ",
+      "predicted on its own, has enough measured values (about ten or ",
+      "more) and is clearly explained by them (at least 2% less residual ",
+      "variance). To use them here, add each covariate to `traits` as a column, ",
       "or impute one numeric trait at a time."),
     if (length(counts)) paste0(
       "`covariates` were used for the size of the count, but not for whether ",

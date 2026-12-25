@@ -152,6 +152,11 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   if (is.numeric(pred_se) && any(pred_se < 0, na.rm = TRUE)) {
     stop("'pred_se' has negative values. Use NA where a standard error is unknown.", call. = FALSE)
   }
+  if (is.list(pred) && is.matrix(pred_se) && !is.null(pred$se_latent) &&
+      identical(unname(pred_se), unname(pred$se)) && !identical(unname(pred_se), unname(pred$se_latent))) {
+    stop("'pred_se' is `se` of the prediction, in the units of the traits. The comparison is on the ",
+         "scale of the model: leave 'pred_se' out, or use `se_latent`.", call. = FALSE)
+  }
   if (is.matrix(pred_se)) {
     if (!identical(dim(pred_se), dim(truth))) {
       stop("'pred_se' must have the dimensions of the predictions.", call. = FALSE)

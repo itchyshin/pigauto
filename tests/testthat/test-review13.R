@@ -106,7 +106,7 @@ test_that("very large branch lengths keep the joint model", {
   set.seed(2)
   tree <- ape::stree(24); tree$edge.length <- c(1, rep(.1, 23))
   d <- data.frame(a = rnorm(24), b = rnorm(24), row.names = tree$tip.label); d$a[1:3] <- NA
-  one <- on13(quiet13(d, tree)); tree$edge.length <- tree$edge.length * 1e308
+  one <- on13(quiet13(d, tree)); tree$edge.length <- tree$edge.length * 1e306
   big <- on13(quiet13(d, tree))
   expect_equal(big$completed, one$completed, tolerance = 1e-6)
   expect_equal(big$fit$baseline_full$path, one$fit$baseline_full$path)

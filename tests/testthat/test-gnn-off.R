@@ -394,8 +394,9 @@ test_that("gnn-off single-trait numeric BM still uses covariates", {
   n <- 30L
   tree <- ape::rcoal(n)
   df <- data.frame(x = stats::rnorm(n), row.names = tree$tip.label)
-  df$x[c(2L, 8L, 14L)] <- NA_real_
   covs <- data.frame(temp = stats::rnorm(n), row.names = tree$tip.label)
+  df$x <- df$x + 2 * covs$temp                 # (one that explains nothing is named in a warning)
+  df$x[c(2L, 8L, 14L)] <- NA_real_
   cov_fit_calls <- 0L
   trace("bm_impute_col_with_cov",
         tracer = function() cov_fit_calls <<- cov_fit_calls + 1L,

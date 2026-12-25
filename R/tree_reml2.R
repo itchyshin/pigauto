@@ -1791,14 +1791,14 @@ NULL
 # The worst quantity counts. A chain that never moves is worth nothing.
 .chain_agreement <- function(x) {
   n <- min(vapply(x, function(m) NROW(m), 1L), Inf)
-  if (!length(x) || n < 8L) return(NULL)
+  if (!length(x) || n < 12L) return(NULL)     # (fewer have no effective sample size)
   x <- lapply(x, function(m) m[nrow(m) - n + seq_len(n), , drop = FALSE])
   one <- function(j) {
     sims <- vapply(x, function(m) m[, j], numeric(n))
     if (any(!is.finite(sims))) return(c(NA, NA))
     if (any(apply(sims, 2L, function(v) max(v) == min(v)))) return(c(Inf, 0))
     away <- .mip_ess_bulk(abs(sims - stats::median(sims)))
-    c(.mip_rhat(sims), min(.mip_ess_bulk(sims), away, na.rm = TRUE))
+    c(.mip_rhat(sims), .worst(c(.mip_ess_bulk(sims), away), min))
   }
   v <- vapply(seq_len(ncol(x[[1L]])), one, numeric(2L))
   list(chains = length(x), rhat = max(v[1L, ]), ess = min(v[2L, ]))
@@ -1806,7 +1806,7 @@ NULL
 
 # Good enough to draw `m` datasets from: the usual limit for short chains, and
 # at least as many independent draws as datasets.
-.chains_ok <- function(a, m) !is.null(a) && isTRUE(a$rhat < 1.1) && isTRUE(a$ess >= m)
+.chains_ok <- function(a, m) !is.null(a) && isTRUE(a$rhat < 1.1) && is.finite(a$ess) && a$ess >= m
 
 # Centre and spread of the prior of a set of Fisher-z values (centre: a
 # fixed centre instead of an estimated one),

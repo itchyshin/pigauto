@@ -635,6 +635,10 @@
   }
   vw <- if (df >= 1L) sum(res^2) / df else 0
   if (!isTRUE(vw > 1e-10 * stats::var(v[ok]))) vw <- 0   # constant within species, up to rounding
+  # Covariates explain everything: rows and species alike. The model needs some
+  # variance; the least that counts is taken, so that the slopes are still used.
+  if (vw == 0 && !is.null(slope) &&
+      isTRUE(stats::var(m, na.rm = TRUE) <= 1e-10 * stats::var(v[ok]))) vw <- 1e-10 * stats::var(v[ok])
   list(mean = m, within = vw, noise = ifelse(ni > 0, vw / pmax(ni, 1L), 0),
        slope = slope, slope_var = vw * slope_var, slope_map = slope_map, df = df)
 }
@@ -901,7 +905,7 @@
 .warn_two_part <- function(out, earlier, data) {
   left_out <- function(who) warning(
     "Not in the joint model for all traits (a composition, one class only, ",
-    "or too few measured values), so filled one trait at a time: ",
+    "or too few measured values), so filled by the older model, one trait at a time: ",
     paste0("'", who, "'", collapse = ", "), ".", call. = FALSE)
   if (is.null(out)) {
     # Nothing to fit: only compositions and traits with one measured class.

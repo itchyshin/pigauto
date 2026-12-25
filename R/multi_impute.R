@@ -655,11 +655,11 @@
 #' 2,000 tables in each of two settings (100 species, three traits with the same
 #' tree signal, lambda 0.5, all correlations 0.5; 30% missing completely at
 #' random, or depending on a complete trait; `m = 20`). The pooled slopes of a
-#' regression of one trait on the two others were 0.335 to 0.338 on average (true
-#' value 0.333), and their 95% intervals covered the true slope in 95.2% to
-#' 96.9% of tables (93.8% to 94.2% with nothing missing). In 23% of these tables a
+#' regression of one trait on the two others were 0.333 to 0.337 on average (true
+#' value 0.333), and their 95% intervals covered the true slope in 95.4% to
+#' 96.8% of tables (93.8% to 94.2% with nothing missing). In 27% of these tables a
 #' warning said that the chains had not settled; there the intervals covered
-#' it in 95.3% to 97.7%. The warning is more frequent with fewer species. Other
+#' it in 95.4% to 96.4%. The warning is more frequent with fewer species. Other
 #' settings were not tested in this simulation.
 #'
 #' Here `mi$posterior` holds only `cell_interval` (from the `m` datasets, so it

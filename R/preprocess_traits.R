@@ -1620,6 +1620,10 @@ print.pigauto_data <- function(x, ...) {
       stop("Column '", nm, "' in `", what, "` holds a table with ", NCOL(v),
            " columns. Give each of them as a column of its own.", call. = FALSE)
     }
+    if (inherits(v, "integer64")) {
+      stop("Column '", nm, "' in `", what, "` holds 64-bit integers (class integer64), which cannot ",
+           "take fills with decimals. Convert it first, for example with as.numeric().", call. = FALSE)
+    }
     if (is.factor(v) && anyNA(levels(v))) {
       stop("Column '", nm, "' in `", what, "` is a factor with a level NA, as addNA() makes. ",
            "Give that level a name, such as \"unknown\", or use factor(as.character(x)) ",

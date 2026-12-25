@@ -92,6 +92,10 @@
     stop("`", name, "` has missing, infinite or negative branch lengths. ",
          "Repair them first.", call. = FALSE)
   }
+  if (!is.finite(4 * sum(len))) {
+    stop("The branch lengths of `", name, "` are too large for the computer's numbers. ",
+         "Divide them all by the same number.", call. = FALSE)
+  }
   if (all(len == 0)) {
     stop("All branch lengths of `", name, "` are zero. Supply positive branch ",
          "lengths.", call. = FALSE)

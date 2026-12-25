@@ -21,6 +21,13 @@ score <- function(o, p) {
       sdv <- sd(g(o$truth[[j]]), na.rm = TRUE)
       e <- (g(fill) - g(truth)) / sdv
       m <- c(error = sqrt(mean(e^2)), shift = mean(e))
+      if (type == "zi_count") {
+        # log1p(mean) is above mean(log1p), so compare with the mean of log1p(count)
+        tm <- p$trait_map[[which(vapply(p$trait_map, `[[`, "", "name") == j)]]
+        size <- p$imputed_latent[h, tm$latent_cols[2]] * tm$sd[1] + tm$mean[1]
+        e2 <- (pr[h] * size - g(truth)) / sdv
+        m <- c(m, error_log = sqrt(mean(e2^2)), shift_log = mean(e2), shift_zero = mean(pr[h] - (truth > 0)))
+      }
       if (type == "continuous") {
         tm <- p$trait_map[[which(vapply(p$trait_map, `[[`, "", "name") == j)]]
         k <- tm$latent_cols[1]

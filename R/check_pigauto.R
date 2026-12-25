@@ -216,6 +216,9 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   } else if (any(!is.finite(edge_length)) || any(edge_length < 0)) {
     messages <- .check_pigauto_add(messages, "error", "branch_length_invalid", "tree$edge.length",
                                     "Tree branch lengths must be finite and non-negative.", "Repair branch lengths.")
+  } else if (!is.finite(4 * sum(edge_length))) {
+    messages <- .check_pigauto_add(messages, "error", "branch_length_too_large", "tree$edge.length",
+                                    "The branch lengths are too large for the computer's numbers.", "Divide them all by the same number.")
   } else if (all(edge_length == 0)) {
     messages <- .check_pigauto_add(messages, "error", "branch_length_all_zero", "tree$edge.length",
                                     "All branch lengths are zero.", "Supply positive branch lengths.")

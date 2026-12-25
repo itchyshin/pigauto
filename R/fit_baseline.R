@@ -1214,7 +1214,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         # beta_hat is all NA when too few values were observed to fit it. NA
         # marks a trait whose gaps then got the average of its measured values.
         covariates_used[bm_cols[j]] <-
-          if (isTRUE(res_j$mean_fallback)) NA else !all(is.na(res_j$beta_hat))
+          if (isTRUE(res_j$mean_fallback)) NA else {
+            # (FALSE too when they explained too little to be kept)
+            !all(is.na(res_j$beta_hat)) && !isFALSE(res_j$used_cov)
+          }
       }
       mu[, bm_cols[j]] <- res_j$mu
       se[, bm_cols[j]] <- res_j$se
