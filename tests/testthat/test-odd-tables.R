@@ -81,6 +81,32 @@ test_that("a star tree has no tree signal to report, and its fit is unique", {
   expect_equal(a$Sigma_phy, b$Sigma_phy, tolerance = 1e-3)
 })
 
+test_that("covariate effects without information stay finite", {
+  set.seed(6)
+  tr <- ape::rtree(12); z <- rep(c(-1, 1), each = 6)
+  # The trait is measured only where the covariate has one value.
+  y <- matrix(c(rnorm(6), rep(NA, 6)), 12, dimnames = list(tr$tip.label, "a"))
+  f <- .joint_pmm_tree(y, tr, design = cbind(z = z))
+  expect_true(f$converged)
+  expect_lt(max(f$var), 100 * var(y, na.rm = TRUE))
+  # The covariate separates the two classes perfectly.
+  b <- matrix(c(rep(1, 6), rep(2, 5), NA), 12, dimnames = list(tr$tip.label, "b"))
+  f <- .joint_pmm_tree(b, tr, cuts = list(0), design = cbind(z = z))
+  expect_true(f$converged)
+  expect_lt(max(abs(f$mean)), 20)
+  expect_gt(f$prob$b[12, 2], 0.8)
+})
+
+test_that("the prior of covariate effects is weak and ignores their units", {
+  o <- odd_table(60L); z <- rnorm(60)
+  L <- cbind(a = o$d$x + z, b = o$d$y); rownames(L) <- o$tree$tip.label
+  f <- .joint_pmm_tree(L, o$tree, design = cbind(z = z))
+  g <- .joint_pmm_tree(L, o$tree, design = cbind(z = 1000 * z + 5))
+  expect_equal(f$mu, g$mu, tolerance = 1e-5)
+  expect_equal(f$mean["z", ], 1000 * g$mean["z", ], tolerance = 1e-4)
+  expect_equal(f$mean["z", "a"], 1, tolerance = 0.5)
+})
+
 test_that("draws of the covariance parameters follow the posterior", {
   # One trait on a star tree: the target can be computed on a grid.
   st <- ape::stree(8); st$edge.length <- rep(1, 8)

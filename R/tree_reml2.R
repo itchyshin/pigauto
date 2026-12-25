@@ -337,7 +337,10 @@ NULL
   }
   Xd <- NULL
   if (!is.null(design)) {
-    Xd <- cbind(1, as.matrix(design)[ord, , drop = FALSE])
+    # In SDs, for the prior of the effects (add_effect_prior() in
+    # src/tree_reml2.cpp).
+    Xs <- scale(as.matrix(design))
+    Xd <- cbind(1, Xs[ord, , drop = FALSE])
     storage.mode(Xd) <- "double"
     if (anyNA(Xd) || qr(Xd)$rank < ncol(Xd)) return(NULL)
   }
@@ -1063,7 +1066,10 @@ NULL
   # With a design: one column of coefficients per trait (first row the
   # intercept).
   cf <- if (is.null(Xd)) stats::setNames(drop(out$beta) * s + ctr, nm) else {
-    b <- sweep(matrix(out$beta, ncol(Xd), K,
+    b <- matrix(out$beta, ncol(Xd), K)
+    b[-1L, ] <- b[-1L, , drop = FALSE] / attr(Xs, "scaled:scale")
+    b[1L, ] <- b[1L, ] - attr(Xs, "scaled:center") %*% b[-1L, , drop = FALSE]
+    b <- sweep(matrix(b, ncol(Xd), K,
                       dimnames = list(c("(Intercept)", colnames(design)), nm)), 2L, s, `*`)
     b[1L, ] <- b[1L, ] + ctr
     b
@@ -1090,7 +1096,7 @@ NULL
                     difference = hyper$d[c("m", "tau")],
                     df = c(total = hyper$t[["df"]], difference = hyper$d[["df"]])),
        par_var_used = !is.null(extra), cuts = cuts,
-       engine = list(top = top, Y = Y, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
+       engine = list(top = top, Y = Y, Xd = Xd, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
                      scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass, nll = if (!any_site) nll_at,
                      # log of the reference prior of the two covariance matrices,
                      # |S|^(-(K + 1) / 2) each, in the coordinates of par (the
@@ -1189,6 +1195,9 @@ NULL
     for (e in seq_len(N - 1L)) z[top$child[e], ] <- z[top$parent[e], ] + step[e, ]
     full <- (z[seq_len(n), , drop = FALSE] %*% t(A)) / top$sqrt_depth +
       matrix(stats::rnorm(n * K), n, K) %*% t(mm$C)   # the factor itself: Sr may be singular to rounding
+    if (!is.null(en$Xd)) {                            # covariate effects from their prior
+      full <- full + en$Xd[, -1L, drop = FALSE] %*% matrix(stats::rnorm((ncol(en$Xd) - 1L) * K, 0, 2.5), ncol = K)
+    }
     seen <- full
     if (is.null(en$noise_off)) {
       seen[site] <- seen[site] + sqrt(en$noise[site]) * stats::rnorm(sum(site))
