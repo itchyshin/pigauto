@@ -119,3 +119,13 @@ test_that("few validation cells: class traits are not said to have conformal sco
   w <- testthat::capture_warnings(impute(d, o$tree, seed = 2, missing_frac = 0.4, gnn = FALSE, verbose = FALSE))
   expect_false(any(grepl("onformal", w)))
 })
+
+test_that("prediction draws of a trait without spread repeat the fill", {
+  o <- rev5(); d <- o$d; d$x <- c(rep(7, 23), NA)
+  for (on in c(FALSE, TRUE)) {
+    r <- fill5(d, o$tree, on, n_imputations = 3L)
+    x <- vapply(r$prediction$imputed_datasets, function(z) z$x[24], 0)
+    expect_equal(x, rep(7, 3))
+    expect_true(is.na(r$prediction$se[24, "x"]))
+  }
+})

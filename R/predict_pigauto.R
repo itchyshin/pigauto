@@ -794,6 +794,22 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
          call. = FALSE)
   }
 
+  # The cells that this baseline was fitted to, and the numeric columns that do
+  # not vary in them: the data say nothing about their spread.
+  used <- object$X_scaled
+  if (!is.null(used) && !(gnn_off && is.null(mask_observed_idx) && is.null(baseline_override))) {
+    used[c(object$splits$val_idx, object$splits$test_idx)] <- NA
+  }
+  if (!identical(dim(used), dim(row_bse))) used <- NULL
+  no_spread <- vapply(trait_map %||% list(), function(tm) {
+    if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) return(NA_integer_)
+    j <- tm$latent_cols[length(tm$latent_cols)]
+    seen <- if (!is.null(used)) used[!is.na(used[, j]), j]
+    if (isFALSE(tm$spread_known) ||
+        (!is.null(used) && (length(seen) < 2L || diff(range(seen)) < 1e-10))) as.integer(j) else NA_integer_
+  }, 1L)
+  no_spread <- no_spread[!is.na(no_spread)]
+
   # Baseline SD (latent / z-score scale) for stochastic prediction diagnostics.
   # Independent Gaussian perturbations are added per latent cell, not drawn
   # jointly from the phylogenetic BM posterior. Cells with zero selected
@@ -810,6 +826,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       plain <- effective_baseline$se[obs_to_sp, , drop = FALSE]
       bse_mat[is.na(bse_mat)] <- plain[is.na(bse_mat)]
     }
+    bse_mat[, no_spread] <- 0           # (the draws repeat the fill; the SE is NA below)
     if (!gnn_off) {
       t_BM_SE <- torch::torch_tensor(
         bse_mat, dtype = torch::torch_float(), device = device
@@ -1117,20 +1134,13 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # Cells whose SE cannot be known.
   if (has_trait_map) {
     one <- character(); part <- character()
-    # The cells that this baseline was fitted to.
-    used <- object$X_scaled
-    if (!is.null(used) && !(gnn_off && is.null(mask_observed_idx) && is.null(baseline_override))) {
-      used[c(object$splits$val_idx, object$splits$test_idx)] <- NA
-    }
-    if (!identical(dim(used), dim(row_bse))) used <- NULL
     for (tm in trait_map) {
       if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) next
       j <- tm$latent_cols[length(tm$latent_cols)]
       # One value, or equal values: the data say nothing about the spread, and
       # what the model gives is the unit it was fitted in.
-      u <- used[, j]; seen <- u[!is.na(u)]
-      if (isFALSE(tm$spread_known) || (!is.null(used) && (length(seen) < 2L || diff(range(seen)) < 1e-10))) {
-        gone <- (!is.na(row_bse[, j]) & row_bse[, j] > 0) | (if (is.null(used)) FALSE else is.na(u))
+      if (j %in% no_spread) {
+        gone <- (!is.na(row_bse[, j]) & row_bse[, j] > 0) | (if (is.null(used)) FALSE else is.na(used[, j]))
         if (any(gone)) one <- c(one, tm$name)
       } else {
         gone <- is.na(row_bse[, j])
