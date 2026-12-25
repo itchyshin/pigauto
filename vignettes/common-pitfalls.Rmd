@@ -389,10 +389,11 @@ straight line within species for each number (a measurement, count or proportion
 with any number of traits. Classes still get one prediction per species. See "One joint model for all
 traits" in `?impute`.
 
-The intervals of a trait also have the same width in every row (on the log scale, for a
+The default intervals of a trait also have the same width in every row (on the log scale, for a
 logged trait), because pigauto sets one width per trait from its errors on the values it
 set aside. We should therefore read them as an average for the trait (e.g., a species
-with ten measurements gets the same width as one with two).
+with ten measurements gets the same width as one with two). With `interval_method = "se"` and the
+joint model, each row has its own width.
 
 ### Start with a mixed model {#fix-start-with-a-mixed-model}
 

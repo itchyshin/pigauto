@@ -1557,14 +1557,15 @@ NULL
     vp <- v[seq_len(K)]; vr <- v[K + seq_len(K)]
     c(vp - vr, pmax(vp, vr) + log1p(exp(-abs(vp - vr))))
   }
-  # What is followed along a chain: the tree share of each trait, its variance in
-  # total and in both parts (only ranks count, so without logs) and, for each pair, the correlation and the part of it that the
+  # What is followed along a chain: the tree share of each trait, its log variance in
+  # total and in both parts and, for each pair, the correlation and the part of it that the
   # tree makes, and the part it does not. Not the correlation inside either part:
   # where that part is hardly there, it can be anything and changes no draw.
   at_z <- which(upper.tri(diag(K)))
   monitor <- function(x) {
     m <- en$mats(x); v <- diag(m$Sp + m$Sr); u <- sqrt(outer(v, v))
-    c(diag(m$Sp) / v, v, diag(m$Sp), diag(m$Sr), (m$Sp / u)[at_z], (m$Sr / u)[at_z], ((m$Sp + m$Sr) / u)[at_z])
+    lg <- function(z) log(pmax(z, 1e-300))
+    c(diag(m$Sp) / v, lg(v), lg(diag(m$Sp)), lg(diag(m$Sr)), (m$Sp / u)[at_z], (m$Sr / u)[at_z], ((m$Sp + m$Sr) / u)[at_z])
   }
   # Row k of the two factors times exp(by).
   rescale <- function(x, k, by) {

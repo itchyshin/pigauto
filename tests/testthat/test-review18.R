@@ -16,7 +16,7 @@ test_that("chains are compared in the parts of each variance too", {
   })
   expect_true(.chains_ok(.chain_agreement(x), 20))
   expect_false(.chains_ok(.chain_agreement(lapply(x, function(m) cbind(m, m[, 1] * m[, 2], (1 - m[, 1]) * m[, 2]))), 20))
-  expect_match(paste(deparse(body(.joint_pmm_tree_draws)), collapse = " "), "diag(m$Sp), diag(m$Sr)", fixed = TRUE)
+  expect_match(paste(deparse(body(.joint_pmm_tree_draws)), collapse = " "), "lg(diag(m$Sp)), lg(diag(m$Sr))", fixed = TRUE)
 })
 
 test_that("every pair of rows with the same name and species goes together", {

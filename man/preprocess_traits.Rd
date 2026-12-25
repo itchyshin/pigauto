@@ -218,7 +218,8 @@ distinguished from their R class alone:
 \item{\code{"proportion"}}{A \code{numeric} column bounded 0–1 looks
 identical to continuous.  Declare it explicitly:
 \code{trait_types = c(SurvivalRate = "proportion")}.
-Encoded via \code{qlogis(clamp(x, 0.001, 0.999))}.}
+Encoded via \code{qlogis(clamp(x, 0.001, 0.999))}, so smaller and larger values are
+all alike to the model; a warning says so. For rare events, use \code{"continuous"}.}
 \item{\code{"zi_count"}}{An \code{integer} column with excess zeros
 looks identical to count.  Declare it explicitly:
 \code{trait_types = c(Parasites = "zi_count")}.

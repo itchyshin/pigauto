@@ -564,17 +564,21 @@ cor_for_scoring <- function(x, y, method = "pearson") {
 }
 
 # Values on a bound are inside. Bounds come from a prediction plus or minus a width,
-# so a tie can miss by the rounding of a double: `rel` of the bound itself, never
-# of the other one, plus `abs` in units of a scale that the caller knows.
-.inside <- function(x, lower, upper, abs = 0, rel = 2 * .Machine$double.eps) {
-  tol <- function(b) abs + rel * ifelse(is.finite(b), pmax(base::abs(b), base::abs(x)), 0)
+# so a tie can miss by the rounding of a double, which has the size of the bound
+# and, for bounds at equal distances (`even`), of the width. No fixed amount: any
+# would be large in some unit.
+.inside <- function(x, lower, upper, even = FALSE) {
+  eps <- .Machine$double.eps
+  width <- upper - lower
+  extra <- if (even) 4 * eps * ifelse(is.finite(width), width, 0) else 0
+  tol <- function(b) extra + 2 * eps * ifelse(is.finite(b), pmax(abs(b), abs(x)), 0)
   x >= lower - tol(lower) & x <= upper + tol(upper)
 }
 
 # The same for a trait in its own units, from bounds decoded from the latent scale.
 .inside_trait <- function(x, lower, upper, tm) {
   if (tm$type == "continuous" && isTRUE(tm$log_transform)) {
-    return(.inside(log(x), log(lower), log(upper), abs = 1e-13 * tm$sd))
+    return(.inside(log(x), log(lower), log(upper), even = TRUE))
   }
-  .inside(x, lower, upper, abs = switch(tm$type, continuous = 1e-13 * tm$sd, proportion = 1e-15, 0))
+  .inside(x, lower, upper, even = tm$type %in% c("continuous", "proportion"))
 }

@@ -22,6 +22,7 @@
 - A covariate or trait far from zero, such as values next to 1e15 that differ by 1, is no longer taken as constant.
 - A warning says when a prediction of a log-transformed trait is too small for the computer's numbers and is given as 0.
 - The warning that a baseline has seen the hidden values rests on a record of its splits. It also appeared when covariates explained a trait exactly.
+- A warning says when different measured values are one value to the model: proportions below 0.001 or above 0.999, and values that differ by less than 16 digits can show next to the largest.
 - Intervals of counts hold values on their bounds. An upper bound of 4 could be stored as 3.9999999999999996, so that measured counts of 4 were scored as missed.
 - `make_missing_splits()`: clade weights keep their ratio when both are small, several rows per species are refused for clades also when species are numbers, and value-dependent gaps no longer change with the unit for values near 1e200 or 1e-200.
 - In the optional joint model, a copy of a factor covariate changes nothing.

@@ -53,7 +53,8 @@
 #'   \item{\code{"proportion"}}{A \code{numeric} column bounded 0–1 looks
 #'     identical to continuous.  Declare it explicitly:
 #'     \code{trait_types = c(SurvivalRate = "proportion")}.
-#'     Encoded via \code{qlogis(clamp(x, 0.001, 0.999))}.}
+#'     Encoded via \code{qlogis(clamp(x, 0.001, 0.999))}, so smaller and larger values are
+#'     all alike to the model; a warning says so. For rare events, use \code{"continuous"}.}
 #'   \item{\code{"zi_count"}}{An \code{integer} column with excess zeros
 #'     looks identical to count.  Declare it explicitly:
 #'     \code{trait_types = c(Parasites = "zi_count")}.
@@ -536,6 +537,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   trait_map <- build_trait_map(traits, types, log_set, center, scale,
                                multi_proportion_groups = multi_proportion_groups)
   latent    <- encode_to_latent(traits, trait_map)
+  .warn_merged(traits, latent$X, trait_map)
 
   # ---- Backward-compat X_raw (continuous traits only) -----------------------
   cont_cols <- which(types[colnames(traits)] == "continuous")
@@ -1605,11 +1607,34 @@ print.pigauto_data <- function(x, ...) {
   invisible(NULL)
 }
 
+# Different measured values can be one value on the scale of the model.
+.warn_merged <- function(traits, X, trait_map) {
+  for (tm in trait_map) {
+    if (!tm$type %in% c("continuous", "count", "proportion", "zi_count")) next
+    v <- as.double(traits[[tm$name]]); z <- X[, tm$latent_cols[length(tm$latent_cols)]]
+    ok <- !is.na(v) & !is.na(z); v <- v[ok]; z <- z[ok]
+    if (!length(v)) next
+    # (without differences that are only rounding)
+    if (any(v != round(v))) v <- signif(v, 14L)
+    from <- length(unique(v)); to <- length(unique(z))
+    if (to >= from) next
+    warning("The ", from, " different measured values of '", tm$name, "' are only ", to, " to the model. ",
+            if (tm$type == "proportion") {
+              paste0("It takes proportions below 0.001 as 0.001 and those above 0.999 as 0.999. For rare events, ",
+                     "declare the trait \"continuous\" (with log_transform = TRUE if there are no zeros).")
+            } else {
+              paste0("Numbers have 16 digits, and some of these differ by less, for their size or next to the ",
+                     "largest. Check the extreme values, or subtract a constant from all.")
+            }, call. = FALSE)
+  }
+}
+
 # The same value everywhere, up to the rounding of double precision, whatever the
 # units. (Values far from zero, such as times in seconds, can still differ: next
 # to 1e15 a difference of 1 is real.)
 .is_flat <- function(v) {
   v <- as.double(v)                         # (integers can overflow)
+  if (length(v) > 1L && all(v == round(v))) return(max(v) == min(v))   # (whole numbers are exact)
   length(v) < 2L || max(v) - min(v) <= 2 * .Machine$double.eps * max(abs(v))
 }
 

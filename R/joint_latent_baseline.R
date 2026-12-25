@@ -988,7 +988,7 @@
     if (identical(core_args$model, "OU")) message("OU is not yet supported; using BM.")
     out <- list(mu = lat$mu, se = lat$se,
                 path = stats::setNames(rep("two_part", length(trait_names)), trait_names),
-                lambda_per_trait = stats::setNames(rep(1, p), colnames(data$X_scaled)),
+                lambda_per_trait = stats::setNames(rep(NA_real_, p), colnames(data$X_scaled)),
                 lambda_block = NA_real_, lambda_mode = "estimate",
                 discrete_lambda = core_args$discrete_lambda[1L],
                 predict_method_by_trait = stats::setNames(rep("exact", length(trait_names)),
@@ -1000,6 +1000,7 @@
   out$se_model <- out$se
   out$se_model[, lat$cols] <- lat$se_model[, lat$cols]
   known <- lat$latent_cols
+  out$lambda_per_trait[setdiff(lat$cols, known)] <- NA_real_   # (a class that was never seen)
   out$lambda_per_trait[known] <- lat$lambda[known]
   out$lambda_block <- NA_real_
   out$predict_method_used <- if (auto) "auto" else "exact"
