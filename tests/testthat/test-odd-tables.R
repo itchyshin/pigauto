@@ -66,10 +66,11 @@ test_that("a measurement stored as whole numbers is not rounded, a count is", {
 test_that("the SE of a zero-inflated count is the spread of its expected counts", {
   tm <- list(list(name = "z", type = "zi_count", latent_cols = 1:2))
   dr <- lapply(c(0.2, 0.4, 0.45), function(e) {
-    list(imputed = data.frame(z = 0L), probabilities = list(z = 0.3),
-         expected_counts = list(z = e))
+    list(imputed = data.frame(z = c(0L, 0L)), probabilities = list(z = c(0.3, 0.3)),
+         expected_counts = list(z = c(e, 2 * e)))
   })
-  expect_equal(unname(compute_mc_se(dr, tm, matrix(0, 1, 2), matrix(0, 1, 2), "sp")[1, "z"]), sd(c(0.2, 0.4, 0.45)))
+  expect_equal(unname(compute_mc_se(dr, tm, matrix(0, 2, 2), matrix(0, 2, 2), c("s", "t"))[, "z"]),
+               sd(c(0.2, 0.4, 0.45)) * 1:2)
 })
 
 test_that("a star tree has no tree signal to report, and its fit is unique", {
