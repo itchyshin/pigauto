@@ -347,6 +347,13 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
             "impute() keeps their input rows unchanged in completed data. ",
             "Not found: ", .first_names(unmatched), ". ", .match_names_hint,
             call. = FALSE)
+    # With no match at all, the tree's names may sit in an ordinary column.
+    if (!any(in_tree)) {
+      name_cols <- names(which(vapply(as.data.frame(traits), function(v) {
+        (is.character(v) || is.factor(v)) &&
+          any(as.character(v) %in% tree$tip.label)
+      }, logical(1))))
+    }
     keep_rows <- obs_species_raw %in% tree$tip.label
     traits <- traits[keep_rows, , drop = FALSE]
     obs_species_raw <- obs_species_raw[keep_rows]
@@ -365,6 +372,10 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     stop("No overlap between trait row names and tree tip labels: ",
          "0 species in common. Check that rownames(traits) match ",
          "tree$tip.label (or pass `species_col` if rows are not species). ",
+         if (length(name_cols)) {
+           paste0("Column `", name_cols[1L], "` holds names from the tree: use ",
+                  "species_col = \"", name_cols[1L], "\". ")
+         },
          "Not found: ", .first_names(unmatched), ". ", .match_names_hint,
          call. = FALSE)
   }

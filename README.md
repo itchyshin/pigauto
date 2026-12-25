@@ -176,7 +176,15 @@ check$species$tree_only$names  # only in the tree: no row in the output
 Correct the `data_only` names and run the check again
 ([prepR4pcm can help](https://itchyshin.github.io/pigauto/articles/species-names.html)).
 To predict a species that
-is only in the tree, add a row for it with `NA` in every trait.
+is only in the tree, add a row for it with `NA` in every trait:
+
+```r
+new <- c("Species_a", "Species_b")   # names as in the tree
+traits[new, ] <- NA
+```
+
+You do not need rows for the other tips
+([which species to include](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#few-targets)).
 
 ## Tell pigauto what each trait is
 

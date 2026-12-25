@@ -1010,7 +1010,7 @@ compute_conformal_scores <- function(
   if (verbose) {
     cs_print <- round(conformal_scores[!is.na(conformal_scores)], 4)
     message(sprintf(
-      "Conformal scores (latent scale, method=%s): %s",
+      "Conformal scores (latent scale, method=%s): %s. They set the width of the 95%% intervals.",
       method,
       paste(names(cs_print), cs_print, sep = "=", collapse = ", ")
     ))

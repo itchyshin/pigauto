@@ -40,8 +40,8 @@
 #'   \code{"gates"}: bar plot of calibrated gate values per trait,
 #'     coloured by trait type (green = continuous, blue = count,
 #'     orange = ordinal, red = binary, purple = categorical). When
-#'     \code{gnn = FALSE}, gate values are zero, so no bars may be visible;
-#'     that is expected for a baseline-only fit.
+#'     \code{gnn = FALSE}, every weight is zero, so there are no bars
+#'     and the plot says so.
 #'   \code{"conformal"}: bar plot of conformal prediction scores per
 #'     trait with a dashed median line and its value labelled above the bars.
 #' @param ... Additional arguments passed to base plotting functions.
@@ -196,6 +196,11 @@ plot.pigauto_result <- function(x, ...) {
                 ylab = "Calibrated gate value", border = NA,
                 main = "Blend gate per trait",
                 ylim = c(0, max(gate_vals, 0.01) * 1.15), ...)
+
+  if (isFALSE(x$model_config$gnn)) {
+    text(mean(par("usr")[1:2]), mean(par("usr")[3:4]),
+         "No neural network was trained (gnn = FALSE),\nso every weight is zero.")
+  }
 
   # Reference line at gate_cap
   cap <- x$model_config$gate_cap %||% 0.8

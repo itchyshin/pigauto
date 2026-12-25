@@ -5,6 +5,11 @@
 #' completed table. The default uses the phylogenetic baseline. Set
 #' \code{gnn = TRUE} to train the optional neural network.
 #'
+#' Use \code{impute()} when you want one filled table: to look up a value, to
+#' draw a map or a plot. Use \code{\link{multi_impute}} when the filled traits
+#' go into a regression, whether the gaps are in the response, in a predictor
+#' or in both.
+#'
 #' A single completed data set is useful for point prediction, but analysing
 #' it as if its imputed values were observed ignores imputation uncertainty and
 #' can also change estimates. See \code{\link{multi_impute}} and the
@@ -123,7 +128,8 @@
 #'   species. Default \code{NULL} (no covariates).
 #' @param epochs integer. Maximum GNN training epochs (default \code{2000}).
 #'   Must be a positive integer.
-#' @param verbose logical. Print progress (default \code{TRUE}).
+#' @param verbose logical. Print each step as it starts, and notes about the
+#'   fit (default \code{TRUE}). When step 2 took ten seconds or more, its time is shown.
 #' @param seed optional integer. When supplied, makes the stochastic fitting
 #'   and prediction steps reproducible; the default \code{NULL} uses the
 #'   current RNG stream. An explicit seed preserves the caller's R RNG state. Predictions can vary between seeds; a fixed seed
@@ -537,6 +543,33 @@
 #'   \code{pool_method = "mode"}, with \code{cross_validate()} on the
 #'   intended trait table rather than applying a generic setting.
 #'
+#' @section Which species and traits to include:
+#'   \strong{Species.} Keep every species that has a measured value in one of the
+#'   traits, even if you do not need it yourself: pigauto predicts from
+#'   relatives. Species without any measurement tell the model nothing. Keep only
+#'   those that you want a value for. Leaving out the others, from the table and
+#'   from the tree, saves time and memory.
+#'
+#'   \strong{A species without any measurement} can be filled from its relatives,
+#'   but it needs a row. For species that are in the tree and not in the table,
+#'   add rows with \code{NA} in every trait:
+#'   \preformatted{
+#'   new <- c("Species_a", "Species_b")   # names as in the tree
+#'   traits[new, ] <- NA
+#'   }
+#'   With a species column, fill that column in the new rows. Such a value rests
+#'   on relatives only, so read its interval and see
+#'   \code{\link{far_from_relatives}}.
+#'
+#'   \strong{Traits.} Another trait can help only if it is measured on species
+#'   that lack the trait you want, and if the two go together. A trait with few
+#'   values, or one that is missing in the same species, adds time and little
+#'   else. To choose between two sets of traits, hide some known values and see
+#'   which set predicts them better.
+#'
+#'   The article \href{https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html}{Large trees}
+#'   has an example with few wanted species and a large tree.
+#'
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -547,6 +580,13 @@
 #' df$Mass[seq_len(3L)] <- NA_real_
 #' result <- impute(df, tree, epochs = 5L, verbose = FALSE)
 #' head(result$completed)
+#'
+#' # Two species that are in the tree but not in the table
+#' small <- df[4:28, ]
+#' new <- setdiff(tree$tip.label, rownames(small))[1:2]
+#' small[new, ] <- NA
+#' filled <- impute(small, tree, verbose = FALSE, seed = 1)
+#' completed_data(filled)[new, ]
 #' }
 #' @export
 impute <- function(traits, tree, species_col = NULL,
@@ -710,12 +750,17 @@ impute <- function(traits, tree, species_col = NULL,
   #    The graph object carries the cophenetic distance matrix in
   #    graph$D; we pass it to fit_baseline() below so that it is
   #    computed exactly once for the whole pipeline.
+  if (verbose) message("Step 1 of 3: preparing the tree (",
+                       format(length(tree$tip.label), big.mark = ","), " species).")
   graph <- build_phylo_graph(tree, k_eigen = k_eigen)
 
   # 4. Fit phylogenetic baseline (reuses graph$D for label propagation).
   #    With gnn = FALSE, .warn_unused_covariates() below replaces the route
   #    warnings of fit_baseline() and fit_pigauto() with one plain warning.
   quiet_routes <- if (isFALSE(gnn)) .muffle_covariate_routes else identity
+  if (verbose) message("Step 2 of 3: fitting the model",
+                       if (!is.null(splits)) " without the values set aside for checks", ".")
+  step_start <- proc.time()[["elapsed"]]
   baseline <- quiet_routes(.fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
                            multi_obs_aggregation = multi_obs_aggregation,
                            em_iterations = em_iterations,
@@ -727,6 +772,13 @@ impute <- function(traits, tree, species_col = NULL,
                            joint_refine_iter = joint_refine_iter,
                            predict_method_explicit = predict_method_explicit,
                            seed = seed, final = isTRUE(gnn)))
+
+  if (verbose) {
+    took <- proc.time()[["elapsed"]] - step_start
+    message("Step 3 of 3: ", if (isTRUE(gnn)) "training the neural network" else
+              "fitting the model again, with all measured values",
+            if (took >= 10) sprintf(" (step 2 took %.0f s)", took), ".")
+  }
 
   # gnn = FALSE (S3, docs/dev-log/arc/2026-09-18-gnn-off-contract.md): also
   # fit the tax-free PRODUCTION baseline here (splits = NULL, so every

@@ -391,6 +391,13 @@ With \code{draws_method = "auto"}, eligible continuous traits use posterior
 draws. Inputs outside that route's scope raise an error.
 }
 \details{
+Use this function when filled traits go into a regression. Put the response
+and all predictors in \code{traits}, wherever the gaps are, then use
+\code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}}. If you want one filled table, for
+example for a map or a plot, use \code{\link[=impute]{impute()}}. Its help page also says which
+species and traits to include, and how to add a species without any
+measurement.
+
 The explicit \code{"conformal"} and \code{"mc_dropout"} methods produce
 completed tables for prediction diagnostics only. Do not fit and pool
 downstream estimates from those tables.

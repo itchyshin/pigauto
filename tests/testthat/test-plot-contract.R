@@ -244,3 +244,19 @@ test_that("missingness plots draw on wide and narrow devices and restore setting
     grDevices::dev.off()
   }
 })
+
+test_that("missingness plots print counts, not rounded fractions", {
+  d <- data.frame(a = c(NA, rep(1, 299)), b = c(NA, NA, rep(1, 298)))
+  x <- structure(list(X_scaled = as.matrix(d), trait_map = list(
+    list(name = "a", type = "continuous", latent_cols = 1L),
+    list(name = "b", type = "continuous", latent_cols = 2L))), class = "pigauto_data")
+  shown <- NULL
+  testthat::local_mocked_bindings(
+    text = function(x, y, labels, ...) shown <<- as.vector(labels), .package = "graphics")
+  grDevices::pdf(NULL, width = 7, height = 6)
+  on.exit(grDevices::dev.off())
+  plot_missingness(x, "summary")
+  expect_equal(shown, c(1, 2))
+  plot_missingness(x, "co_missing")
+  expect_equal(shown, c(1, 1, 1, 2))
+})

@@ -18,8 +18,8 @@ regularisation) and validation loss over epochs. A fit with
 \code{"gates"}: bar plot of calibrated gate values per trait,
 coloured by trait type (green = continuous, blue = count,
 orange = ordinal, red = binary, purple = categorical). When
-\code{gnn = FALSE}, gate values are zero, so no bars may be visible;
-that is expected for a baseline-only fit.
+\code{gnn = FALSE}, every weight is zero, so there are no bars
+and the plot says so.
 \code{"conformal"}: bar plot of conformal prediction scores per
 trait with a dashed median line and its value labelled above the bars.}
 

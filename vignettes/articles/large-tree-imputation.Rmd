@@ -105,6 +105,76 @@ and compare that with the memory of the computer.
 For 100,000 species the floor alone is `r round(floor_gib(1e5))` GiB, which puts Classic out of the
 question for most of us, and this is what Sparse Joint is for.
 
+## You need a few species, and the tree is large {#few-targets}
+
+Suppose you want values for a few hundred species, and your tree has many thousands. You do not
+need the whole tree. Sort the species into three groups.
+
+| Species | Keep it? |
+|:--|:--|
+| It has a measured value in at least one trait | Yes, even if it is not on your list. pigauto predicts from relatives. |
+| It has no measured value, but you want one | Yes. If it is not in your table, add a row for it. |
+| It has no measured value, and you do not need one | No. It tells the model nothing, but it takes time and memory. |
+
+Here is an example with 20 wanted species. In the first table, only 300 of the 1,000 species have
+any measurement.
+
+```{r few-targets-data}
+sparse <- traits
+unmeasured <- sample(tree$tip.label, 700)
+sparse[unmeasured, ] <- NA
+wanted <- unmeasured[1:20]
+```
+
+We keep the measured and the wanted species, and cut the table and the tree to them.
+
+```{r few-targets-trim}
+measured <- rownames(sparse)[rowSums(!is.na(sparse)) > 0]
+keep <- union(measured, wanted)
+small_tree <- ape::keep.tip(tree, keep)
+small <- sparse[small_tree$tip.label, ]
+c(species_before = nrow(sparse), species_now = nrow(small))
+```
+
+Does this change the answers? We fill both tables and compare the 20 wanted leaf areas.
+
+```{r few-targets-compare}
+fill <- function(table, tree) {
+  result <- impute(table, tree, log_transform = FALSE, seed = 227, verbose = FALSE)
+  completed_data(result)[wanted, "leaf_area"]
+}
+largest_change <- max(abs(fill(sparse, tree) - fill(small, small_tree)))
+signif(largest_change, 1)
+```
+
+The largest change was `r format(signif(largest_change, 1), scientific = FALSE)`, for a trait with
+a standard deviation of `r round(sd(traits$leaf_area, na.rm = TRUE), 2)`. The memory floor fell from
+`r signif(floor_gib(nrow(sparse)), 2)` to `r signif(floor_gib(nrow(small)), 2)` GiB. We
+tried this on numeric traits only.
+
+If a wanted species is in the tree but not in your table, give it an empty row first. (If your
+table has a species column, fill in that column too.)
+
+```{r few-targets-add-row}
+no_row <- small[setdiff(rownames(small), wanted), ]
+no_row[wanted, ] <- NA
+tail(no_row, 2)
+```
+
+**Which traits should you include?** Include the traits that you want, and those that go with them
+and are measured on species that lack them. A trait that is missing in the same species cannot help
+there. More traits take more time. If you are unsure about a trait, [hide some known
+values](check-accuracy.html) and see whether they are predicted better with it or without it.
+
+**Is it still too large?** Every measured species counts, so a table with measurements on 100,000
+species stays too large for Classic. You could then keep only the larger group (such as an order)
+that holds your wanted species. The model then learns only from that group, and we have not tested
+how much accuracy this costs. Sparse Joint is the other option.
+
+**How long will it take?** `impute()` prints each of its three steps as it starts. Steps 2 and 3
+both fit the model. If step 2 took ten seconds or more, pigauto prints its time, and you can expect
+step 3 to take about as long or somewhat longer. There is no setting for the number of processor cores.
+
 ## When to use Sparse Joint {#when-to-use-sparse-joint}
 
 Sparse Joint is worth trying if your table is too large for Classic, and if you have
