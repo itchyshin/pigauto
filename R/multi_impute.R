@@ -1164,6 +1164,7 @@ print.pigauto_mi <- function(x, ...) {
   )
   cat(sprintf("  M        : %d completion draws (%s)\n", x$m, method_label))
   cat(sprintf("  Species  : %d\n", n_sp))
+  if (isTRUE(x$data$multi_obs)) cat(sprintf("  Rows     : %d\n", x$data$n_obs))
   cat(sprintf("  Traits   : %d -- %s\n", p,
               paste(traits, collapse = ", ")))
   cat(sprintf("  Cells    : %d targeted / %d total (%s)\n",

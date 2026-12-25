@@ -42,6 +42,7 @@ test_that("gnn = FALSE says that no network was trained", {
   expect_match(msg, "Calibrated gates:", fixed = TRUE)
   expect_match(msg, "no neural network was trained", fixed = TRUE)
   expect_false(grepl("zero weight", msg, fixed = TRUE))
+  expect_false(grepl("size=0", msg, fixed = TRUE))
 })
 
 test_that("zero gates speak only of the gated GNN component", {
@@ -55,6 +56,7 @@ test_that("zero gates speak only of the gated GNN component", {
       collapse = "")
   }
   plain <- say(NULL)
+  expect_match(plain, "A gate is the weight of the neural network", fixed = TRUE)
   expect_match(plain, "gated GNN component has zero weight", fixed = TRUE)
   expect_false(grepl("covariate", plain, fixed = TRUE))
   expect_match(say(matrix(0, 20, 1)),
@@ -100,4 +102,22 @@ test_that("user-visible check text avoids internal words", {
   txt <- tryCatch(paste(capture.output(try(print(res), silent = TRUE)), collapse = "\n"),
                   error = function(e) "")
   expect_match(txt, "1 targeted / 2700 total (<0.1%)", fixed = TRUE)
+})
+
+test_that("results with repeated species rows show the number of rows", {
+  tree <- msg_tree(30L)
+  set.seed(4)
+  traits <- data.frame(sp = rep(tree$tip.label, 2), size = stats::rnorm(60))
+  traits$size[1:3] <- NA
+  shown <- function(traits) {
+    res <- suppressMessages(suppressWarnings(
+      impute(traits, tree, species_col = "sp", seed = 3L, verbose = FALSE)))
+    paste(capture.output(print(res)), collapse = "\n")
+  }
+  expect_match(shown(traits), "Rows    : 60", fixed = TRUE)
+  expect_false(grepl("Rows    :", shown(traits[1:30, ]), fixed = TRUE))
+  mi <- suppressMessages(suppressWarnings(multi_impute(
+    traits, tree, species_col = "sp", m = 2L, draws_method = "conformal",
+    seed = 3L, verbose = FALSE)))
+  expect_match(paste(capture.output(print(mi)), collapse = "\n"), "Rows     : 60", fixed = TRUE)
 })

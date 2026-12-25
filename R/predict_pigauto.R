@@ -87,11 +87,14 @@
 #' that was calibrated on that same magnitude column
 #' (\code{\link{fit_pigauto}}'s \code{compute_conformal_scores()} scores
 #' zi_count on \code{latent_cols[2]}, never on the decoded \code{E[X]}).
-#' They are \strong{not} an interval for the mean count. In a single run the
-#' value in \code{imputed} is \code{P(nonzero)} times the back-transformed
-#' centre of the count given that it is not zero, rounded. That centre is not
-#' necessarily the mean of the non-zero counts, so the value is not necessarily
-#' the mean count. Multiplying the interval limits by \code{P(nonzero)} does
+#' They are \strong{not} an interval for the mean count. The value in
+#' \code{imputed} is 0 where zero is the more likely outcome
+#' (\code{P(nonzero)} below 0.5). Elsewhere, in a single run, it is
+#' \code{P(nonzero)} times the back-transformed centre of the count given that
+#' it is not zero, rounded. \code{expected_counts} has this product for every
+#' row, without rounding: use it, not \code{imputed}, for totals and means.
+#' That centre is not necessarily the mean of the non-zero counts, so the
+#' product is not necessarily the mean count. Multiplying the interval limits by \code{P(nonzero)} does
 #' not give a calibrated interval either. The probability is in
 #' \code{pred$probabilities[[nm]]}; report it beside the conditional interval.
 #'
@@ -197,6 +200,9 @@
 #'       zi_count traits: probability of nonzero. A single-run
 #'       multi_proportion prediction includes its n x K simplex matrix; with
 #'       \code{n_imputations > 1} this is the mean of the decoded draws.}
+#'     \item{expected_counts}{Named list with one numeric vector per zi_count
+#'       trait: the probability of nonzero times the size of the count, not
+#'       rounded. With \code{n_imputations > 1}, the mean over the draws.}
 #'     \item{conformal_lower, conformal_upper}{Matrices of lower and upper
 #'       conformal limits when the fitted model has conformal scores. Values
 #'       are on the original trait scale except for ordinal traits, whose
@@ -255,7 +261,8 @@
 #' }
 #' }
 #' Counts and zi_count values are rounded and clipped to nonnegative integers;
-#' the zi_count nonzero probability is always averaged separately. A
+#' the zi_count nonzero probability is always averaged separately, and the
+#' value is 0 where this average is below 0.5. A
 #' multi_proportion composition is pooled as the mean of the decoded
 #' compositions of the draws, whatever \code{pool_method} is, so the pooled
 #' rows stay non-negative and sum to 1. This is the arithmetic mean on the
@@ -389,10 +396,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     stop("'clamp_factor' must be a single finite numeric >= 1.",
          call. = FALSE)
   }
-  pmm_K <- as.integer(pmm_K)
-  if (length(pmm_K) != 1L || is.na(pmm_K) || pmm_K < 1L) {
-    stop("'pmm_K' must be a single positive integer.", call. = FALSE)
-  }
+  pmm_K <- .check_positive_integer(pmm_K, "pmm_K")
   mask_observed_idx <- dots[[".mask_observed_idx"]]
   if (!is.logical(evaluation) || length(evaluation) != 1L || is.na(evaluation)) {
     stop("'evaluation' must be TRUE or FALSE.", call. = FALSE)
@@ -988,14 +992,16 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   }
 
   if (n_imp == 1L) {
-    imputed     <- decode_results[[1]]$imputed
+    imputed     <- .fill_likely_zeros(decode_results[[1]], trait_map)
     probs       <- decode_results[[1]]$probabilities
+    expected    <- decode_results[[1]]$expected_counts
     latent_pred <- latent_runs[[1]]
   } else {
     pool <- pool_imputations(decode_results, latent_runs, trait_map,
                               pool_method = pool_method)
-    imputed     <- pool$imputed
+    imputed     <- .fill_likely_zeros(pool, trait_map)
     probs       <- pool$probabilities
+    expected    <- pool$expected_counts
     latent_pred <- pool$latent_mean
   }
 
@@ -1187,7 +1193,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   # ---- Stochastic completed datasets for prediction diagnostics ------------
   imputed_datasets <- if (n_imp > 1L) {
-    lapply(decode_results, "[[", "imputed")
+    lapply(decode_results, .fill_likely_zeros, trait_map = trait_map)
   }
 
   ordinal_traits <- Filter(function(tm) identical(tm$type, "ordinal"), trait_map)
@@ -1205,6 +1211,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       se_note          = se_note,
       ordinal_baseline_routes = ordinal_routes,
       probabilities    = probs,
+      expected_counts  = expected,
       imputed_datasets = imputed_datasets,
       conformal_lower  = conformal_lower,
       conformal_upper  = conformal_upper,
@@ -1313,6 +1320,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
   # Use make.unique for multi-obs (species_names may have duplicates)
   imputed <- data.frame(row.names = make.unique(species_names, sep = "."))
   probs <- list()
+  expected <- list()
 
   for (tm in trait_map) {
     nm <- tm$name
@@ -1375,6 +1383,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
       imputed[[nm]] <- as.integer(pmax(round(ev), 0L))
       names(p_nz) <- species_names
       probs[[nm]] <- p_nz  # probability of non-zero
+      expected[[nm]] <- stats::setNames(ev, species_names)
 
     } else if (tm$type == "multi_proportion") {
       # K latent CLR columns -> undo z-score -> sum-to-zero projection
@@ -1396,7 +1405,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
     }
   }
 
-  list(imputed = imputed, probabilities = probs)
+  list(imputed = imputed, probabilities = probs, expected_counts = expected)
 }
 
 
@@ -1426,6 +1435,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
   sp_names <- rownames(decode_results[[1]]$imputed)
   imputed <- data.frame(row.names = sp_names)
   probs <- list()
+  expected <- list()
 
   # Helper: per-cell median of a trait's decoded values across M draws.
   # Median pooling across decoded values. Robust to dropout-noisy draws
@@ -1546,10 +1556,33 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
         dr$probabilities[[nm]]
       }))
       probs[[nm]] <- avg_pnz
+      expected[[nm]] <- rowMeans(sapply(decode_results, function(dr) {
+        dr$expected_counts[[nm]]
+      }))
     }
   }
 
-  list(imputed = imputed, probabilities = probs, latent_mean = latent_mean)
+  list(imputed = imputed, probabilities = probs, latent_mean = latent_mean,
+       expected_counts = expected)
+}
+
+
+# ---- Internal: zeros of a zero-inflated count ------------------------------------
+#
+# P(non-zero) times the size of the count rounds to 1 or more as soon as
+# P(non-zero) is above 0.5 / size. A clade in which every measured count is
+# zero was then filled with small counts when the other counts were large. The
+# filled value is 0 where zero is the more likely outcome; the product stays
+# in `expected_counts`.
+
+.fill_likely_zeros <- function(decoded, trait_map) {
+  imputed <- decoded$imputed
+  for (tm in trait_map) {
+    if (identical(tm$type, "zi_count")) {
+      imputed[[tm$name]][which(decoded$probabilities[[tm$name]] < 0.5)] <- 0L
+    }
+  }
+  imputed
 }
 
 

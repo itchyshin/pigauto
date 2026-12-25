@@ -34,6 +34,9 @@
   t0 <- proc.time()[[3L]]
   lat <- .fit_baseline_latent(data, tree)
   if (is.null(lat) || length(lat$cols) < ncol(X) || is.null(lat$fit$engine)) return(NULL)
+  if (isTRUE(log_transform)) {
+    for (note in .log_blocked_notes(traits, data, species_col, trait_types)) message(note$text)
+  }
   if (!isTRUE(lat$fit$converged)) {
     warning("The joint model for all traits did not fully converge. The draws ",
             "come from its last step; check them, or try fewer traits.",

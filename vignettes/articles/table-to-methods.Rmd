@@ -305,9 +305,9 @@ stopifnot(length(sd_mass) == 1L)
 times_wide <- exp(score_mass * sd_mass)
 ```
 
-- **`Calibrated gates: mass_g=0, ...`**: the gate is the weight of the optional
-  neural network. The network is off by default, so every gate is 0. Nothing has
-  failed.
+- **`Calibrated gates: none`**: a gate is the weight of the optional neural
+  network. The network is off by default, so there are no weights to show. Nothing
+  has failed.
 - **`Conformal scores: mass_g=`** is the half-width of the 95% prediction
   interval, in standard deviations of the logged trait. It comes from the errors on
   measured values that pigauto set aside. For mass it is
@@ -319,7 +319,8 @@ times_wide <- exp(score_mass * sd_mass)
 - **`Far from relatives: 1 of 33`** counts the filled masses whose closest measured
   relatives are further away than for 90% of the measured birds. The intervals of
   these values can be too narrow. `far_from_relatives()` lists them. A value without
-  a mark is not shown to be safe.
+  a mark is not shown to be safe. The line about `interval_method = "se"` names another way to
+  make the intervals, which held more of the true values in our tests when whole groups were missing.
 - **`Held-out test-set metrics`** are scores on measured values that pigauto hid
   at random. The RMSE (a typical error) is in standard deviations of the logged
   trait, *r* is the correlation between predicted and hidden values, and the

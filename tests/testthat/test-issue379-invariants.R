@@ -33,15 +33,17 @@ test_that("a conformal interval reaches one stored score to each side", {
                rep(half, 12), tolerance = 1e-5)
 })
 
-test_that("a zero-inflated fill is the non-zero probability times the count size", {
+test_that("a zero-inflated fill is 0, or the non-zero probability times the size", {
   r <- invariant_fit()
   tm <- r$fit$trait_map$counts
   p <- r$prediction
   rows <- paste0("s", 9:24)
   prob <- unname(p$probabilities$counts[rows])
   size <- expm1(p$imputed_latent[rows, tm$latent_cols[2L]] * tm$sd + tm$mean)
-  expect_lt(min(prob), 0.9)
-  expect_equal(unname(p$imputed[rows, "counts"]), unname(round(prob * size)))
+  expect_true(any(prob < 0.5) && any(prob >= 0.5 & prob < 0.9))
+  expect_equal(unname(p$expected_counts$counts[rows]), unname(prob * size))
+  expect_equal(unname(p$imputed[rows, "counts"]),
+               unname(ifelse(prob < 0.5, 0, round(prob * size))))
   # the check only means something if leaving the probability out matters
   expect_true(any(round(prob * size) != round(size)))
 })

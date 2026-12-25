@@ -361,3 +361,24 @@ test_that("impute retains only the small preflight check on a result", {
   expect_false(inherits(result$check$tree, "phylo"))
   expect_identical(completed_data(result), result$completed)
 })
+
+test_that("runtime absence is not an error when no cells need imputation", {
+  tree <- make_p2_tree()
+  traits <- data.frame(x = c(1, 2, 3), row.names = tree$tip.label)
+  testthat::local_mocked_bindings(
+    .check_pigauto_runtime = function() list(
+      torch_package = TRUE, torch_is_installed = FALSE,
+      device = "unavailable", unavailable = TRUE,
+      detail = "torch runtime is not installed"
+    ),
+    .package = "pigauto"
+  )
+  check <- check_pigauto(traits, tree, gnn = TRUE)
+  expect_identical(check$status, "not_needed")
+  expect_false(any(check$messages$code == "torch_unavailable"))
+  expect_false(check$runtime$torch_is_installed)
+
+  # Unknown gaps (a broken input) must not hide the runtime problem.
+  broken <- check_pigauto(data.frame(x = 1:2, row.names = c("no", "match")), tree, gnn = TRUE)
+  expect_true("torch_unavailable" %in% broken$messages$code)
+})

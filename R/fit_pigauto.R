@@ -336,7 +336,7 @@
 #'   valid for downstream inference. Validation metrics are optimistic
 #'   when this is on, because the slopes are fitted to those cells. Judge
 #'   probability calibration on separate holdouts.
-#' @param interval_method character. Which rule makes the 95\% intervals in
+#' @param interval_method character. Which rule makes the 95% intervals in
 #'   \code{conformal_lower} and \code{conformal_upper}. \code{"conformal"}
 #'   (default) gives every value of a trait the same width on the model scale,
 #'   set by errors on held-out values. \code{"se"} uses the filled value plus
@@ -354,19 +354,19 @@
 #'   so its interval has no width.
 #'
 #'   We compared the two rules on the bundled 300-species bird data (four
-#'   continuous traits, 30\% of values hidden, 200 sets of gaps of each kind).
-#'   With scattered gaps, \code{"se"} covered 96\% of the hidden values and
-#'   \code{"conformal"} 98\%, and the \code{"se"} intervals were about 40\%
+#'   continuous traits, 30% of values hidden, 200 sets of gaps of each kind).
+#'   With scattered gaps, \code{"se"} covered 96% of the hidden values and
+#'   \code{"conformal"} 98%, and the \code{"se"} intervals were about 40%
 #'   narrower. When all traits were missing for whole groups of species,
-#'   \code{"se"} covered 92\% and \code{"conformal"} 69\%.
+#'   \code{"se"} covered 92% and \code{"conformal"} 69%.
 #'
 #'   The \code{"se"} intervals can still be too narrow. For species far from
-#'   measured relatives they covered 82\% in those whole-group gaps
-#'   (\code{"conformal"}: 46\%). In simulated data with a lambda of 1 and
-#'   different groups missing for each trait, they covered 85\% to 95\% of the
+#'   measured relatives they covered 82% in those whole-group gaps
+#'   (\code{"conformal"}: 46%). In simulated data with a lambda of 1 and
+#'   different groups missing for each trait, they covered 85% to 95% of the
 #'   hidden values, depending on the number of species and the noise. When the
-#'   missing groups had evolved twice as fast as the rest, they covered 81\%
-#'   (\code{"conformal"}: 59\%). Use \code{\link{far_from_relatives}} to find such species.
+#'   missing groups had evolved twice as fast as the rest, they covered 81%
+#'   (\code{"conformal"}: 59%). Use \code{\link{far_from_relatives}} to find such species.
 #'
 #'   The choice changes the bounds and any coverage calculated from them, in
 #'   \code{cross_validate()} and \code{pigauto_report()}. Filled values,
@@ -692,7 +692,7 @@ fit_pigauto <- function(
 
     if (has_val && has_trait_map) {
       if (verbose) {
-        message("Calibrating gates on validation set (baseline only)...")
+        message("Checking the baseline on the validation set...")
       }
 
       # The GNN corner degenerates to the baseline: no trained delta
