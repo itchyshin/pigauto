@@ -58,7 +58,8 @@ trait_signal <- function(traits, tree, trait_types = NULL, log_transform = FALSE
     stop("Supply a rooted phylo tree with unique tips and positive branch lengths.",
          call. = FALSE)
   }
-  unmatched <- setdiff(rownames(traits), tree$tip.label)
+  species <- .as_species_names(attr(traits, "row.names"))
+  unmatched <- setdiff(species, tree$tip.label)
   if (length(unmatched)) {
     stop("Species missing from tree: ", paste(utils::head(unmatched, 5), collapse = ", "),
          call. = FALSE)
@@ -103,7 +104,7 @@ trait_signal <- function(traits, tree, trait_types = NULL, log_transform = FALSE
       result$status <- if (length(values) < 20L) "too_few_tips" else "constant"
       return(result)
     }
-    data <- data.frame(value = values, row.names = rownames(traits)[observed])
+    data <- data.frame(value = values, row.names = species[observed])
     .fit_trait_signal(data, tree, binary, result)
   }))
 }

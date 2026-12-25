@@ -85,12 +85,15 @@ are matched to the tree.  Single-obs: rownames should match
 include the same \code{species_col} and keep observations in the same
 order within each species in both frames. Repeated species labels alone
 do not identify individual observations: matching takes the next unused
-covariate row for each species. Align by an explicit observation ID before
-calling if within-species rows were shuffled independently.
+covariate row for each species. If within-species rows were shuffled
+independently, give both frames the same row names as text (an observation
+ID); the rows are then paired by those.
 One row per species: a \code{species_col} column in \code{covariates}
 also works.
 Unnamed covariates are assumed to share the input-row order of
-\code{traits} and receive the same drop / reorder.  They need exactly one
+\code{traits} and receive the same drop / reorder. Row numbers made by R
+count as no names. Names given as text count, also \code{"1"}, \code{"2"}, ...
+A warning says when position and row numbers disagree.  They need exactly one
 row for each row of \code{traits}, counted before species outside the
 tree are dropped.  With \code{species_col} and one row per species, text
 row names must be species names or the row names of \code{traits}.  Matching
@@ -98,7 +101,9 @@ row names must be species names or the row names of \code{traits}.  Matching
 Every species in the tree needs a covariate row; if the tree has more
 species, cut it first with \code{ape::keep.tip()}.
 \describe{
-\item{Numeric / integer columns}{z-scored automatically.}
+\item{Numeric / integer columns}{z-scored automatically, whatever their
+units. A column with the same value in every row is not used, and a
+warning names it.}
 \item{Factor / ordered columns}{one-hot encoded (K binary columns per
 factor with K levels).  Column names become \code{"var.level"}.}
 \item{Character / logical columns}{coerced to factor, then one-hot.}

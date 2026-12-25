@@ -279,9 +279,18 @@ one recorded so in all 10. How certain depends on how often rows of one species
 agree in your table.
 
 If the rows differ in something you measured, such as test temperature, supply it
-through `covariates`. You also need `gnn = TRUE` for predictions to differ among
-rows of a species. Without the network, covariates are at best averaged within
-species, and they are left out when traits are modelled together. See
+through `covariates`. By default they are at best averaged within species, and they are
+left out when traits are modelled together. For predictions that differ among the rows of a
+species, you have two choices:
+
+- `gnn = TRUE` adds the network, which reads covariates row by row.
+- `options(pigauto.mar_shift = TRUE)` switches on the
+  [joint model for all traits](https://itchyshin.github.io/pigauto/reference/impute.html).
+  It needs no network. It fits a straight line within species for each number (a
+  measurement, count or proportion). Classes still get one prediction per species.
+
+With the network, numeric `se` stays `NA` for repeated rows. The joint model without the
+network gives an SE for each row, if enough species have several rows. See
 [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
 
 ## Read the result
@@ -345,8 +354,8 @@ and your estimates biased.
 
 *Multiple imputation* deals with this by making several completed tables, each
 with different plausible values. You fit the same model to each table, then
-combine the estimates with Rubin's rules. Of the tables `multi_impute()` can
-make, only those from *posterior draws* may be combined this way. These are
+combine the estimates with Rubin's rules. With the default settings, only the tables that
+`multi_impute()` makes from *posterior draws* may be combined this way. These are
 values sampled from a Bayesian phylogenetic model, and they carry the
 uncertainty in its parameters. `multi_impute(traits, tree, m = 20, draws_method = "posterior")`
 makes them when
@@ -359,6 +368,12 @@ Otherwise it stops and tells you why. It stops on the bundled bird table, for
 example, because that table has categories and ordered states. The
 [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
 runs the whole route on its four measurements (about ten minutes).
+
+The optional joint model gives a second kind that may be combined, for the same tables. After
+`options(pigauto.mar_shift = TRUE)`, `draws_method = "auto"` draws from it, and
+`mi$draws_method` is `"joint"`. It is fitted by restricted maximum likelihood, and only its covariances are
+drawn anew for each table. We tested its pooled slopes in two simulated settings only, and the
+results below are not about it (see "Draws from one joint model" in `?multi_impute`).
 
 Two other kinds of draw (`draws_method = "conformal"` and `"mc_dropout"`) are
 only for looking at the spread of predictions. In simulations of a phylogenetic

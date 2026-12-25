@@ -356,6 +356,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     stop("'model' must be \"BM\" or \"OU\" (OU currently falls back to BM).",
          call. = FALSE)
   }
+  if (inherits(data, "pigauto_data")) for (part in c("val_idx", "test_idx")) {
+    .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
+                        paste0("splits$", part))
+  }
   .fit_baseline_dispatch(
     data = data, tree = tree, splits = splits, model = model, graph = graph,
     multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,

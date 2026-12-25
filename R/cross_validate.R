@@ -10,7 +10,9 @@
 #'   uses one fold for testing, the next for validation and the rest for
 #'   training.
 #' @param seeds optional integer vector. Seeds for replicate runs. The default
-#'   \code{NULL} performs one run using the current RNG stream.
+#'   \code{NULL} performs one run using the current RNG stream. Cells are
+#'   assigned to folds by position, so the folds of a seed also depend on the
+#'   order of the tree tips.
 #' @param epochs integer.  Training epochs per fold (default 500).
 #' @param verbose logical.  Print progress (default TRUE).
 #' @param holdout One of \code{"cell"} (default), \code{"species"},

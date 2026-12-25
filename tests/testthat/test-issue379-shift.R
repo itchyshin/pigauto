@@ -730,7 +730,7 @@ test_that("multi_impute() draws all gaps together from the joint model", {
   d <- data.frame(a = a, b = 0.8 * a + 0.6 * rnorm(n), c = rnorm(n), row.names = tree$tip.label)
   full <- d
   d$a[1:20] <- NA; d$b[11:30] <- NA                 # species 11 to 20 lack both
-  withr::local_options(pigauto.joint_model = "two_part")
+  withr::local_options(pigauto.mar_shift = NULL, pigauto.joint_model = "two_part")
   t0 <- proc.time()[[3]]
   mi <- multi_impute(d, tree, m = 200L, seed = 5L, verbose = FALSE, log_transform = FALSE)
   expect_lt(proc.time()[[3]] - t0, 30)

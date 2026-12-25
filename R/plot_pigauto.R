@@ -183,13 +183,17 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
       truth_j <- NULL
     }
     # Pair by species when both sides carry species names; otherwise by
-    # position. Row numbers are not names.
+    # position. Row numbers are not names, unless they were given and each is a
+    # species (tips called "1", "2", ...).
+    pred_names <- rownames(pred_result$imputed)
     named <- function(x) {
-      if (is.data.frame(x) && !is.character(attr(x, "row.names"))) NULL else
-        rownames(x)
+      if (is.data.frame(x) && !is.character(at <- attr(x, "row.names"))) {
+        own <- .as_species_names(at)
+        return(if (.row_names_info(x) > 0L && all(own %in% pred_names)) own)
+      }
+      rownames(x)
     }
     truth_names <- named(truth)
-    pred_names <- rownames(pred_result$imputed)
     if (!is.null(truth_names) && !is.null(named(pred_result$imputed)) &&
         !any(pred_names %in% truth_names)) {
       stop("No row name of 'truth' is a species in the predictions. Give ",

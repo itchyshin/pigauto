@@ -116,6 +116,12 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
   if (!identical(dim(pred_mat), dim(truth))) {
     stop("Prediction and truth matrices must have identical dimensions.")
   }
+  a <- rownames(pred_mat); b <- rownames(truth)
+  if (!is.null(a) && !is.null(b) && !identical(a, b) && identical(sort(a), sort(b))) {
+    stop("The rows of 'truth' are in another order than the predictions. ",
+         "Rows are compared by position, as the cells in 'splits' are: ",
+         "use truth[rownames(prediction), ], or data$X_scaled of the fit.", call. = FALSE)
+  }
 
   n <- nrow(truth)
   p <- ncol(truth)

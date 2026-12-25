@@ -32,7 +32,9 @@ from the eligible observed cells.}
 reproducible; the default \code{NULL} uses the current RNG stream.}
 
 \item{trait_map}{list of trait descriptors (from \code{pigauto_data}).
-If \code{NULL}, masking is applied per latent column (v0.1 behaviour).}
+Supply it: \code{NULL} hides cells column by column (v0.1 behaviour), so a
+class, a composition or a zero-inflated count can be hidden in part.
+\code{fit_pigauto()} and \code{fit_baseline()} refuse such splits.}
 
 \item{mechanism}{character. Missingness mechanism:
 \code{"MCAR"} (default, uniform random),

@@ -47,7 +47,9 @@ mask_missing <- function(X) {
 #' @param seed optional integer. When supplied, makes split construction
 #'   reproducible; the default \code{NULL} uses the current RNG stream.
 #' @param trait_map list of trait descriptors (from \code{pigauto_data}).
-#'   If \code{NULL}, masking is applied per latent column (v0.1 behaviour).
+#'   Supply it: \code{NULL} hides cells column by column (v0.1 behaviour), so a
+#'   class, a composition or a zero-inflated count can be hidden in part.
+#'   \code{fit_pigauto()} and \code{fit_baseline()} refuse such splits.
 #' @param mechanism character. Missingness mechanism:
 #'   \code{"MCAR"} (default, uniform random),
 #'   \code{"MAR_trait"} (trait-dependent),
@@ -197,7 +199,8 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
 
   # Issue 379, version B: the cells are drawn by species and trait name, so
   # the same cells are held out whatever the order of rows and columns.
-  rn <- rownames(X)
+  # preprocess_traits() labels the rows when species have several.
+  rn <- attr(X, "row_labels") %||% rownames(X)
   by_name <- identical(.pigauto_shift_opt("model"), "two_part") && is.null(prob_vec) &&
     !is.null(rn) && !anyDuplicated(rn)
   miss <- if (by_name) {

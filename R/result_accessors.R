@@ -93,7 +93,7 @@ summary.pigauto_result <- function(object, ...) {
   target_rows <- rep(TRUE, nrow(object$completed))
   if (inherits(object$check, "pigauto_check")) {
     data_only <- object$check$species$data_only$names
-    ids <- if (is.null(object$check$species$species_col)) rownames(object$completed) else .as_species_names(object$completed[[object$check$species$species_col]])
+    ids <- if (is.null(object$check$species$species_col)) .row_names_text(object$completed) else .as_species_names(object$completed[[object$check$species$species_col]])
     target_rows <- !(ids %in% data_only)
   }
   completed_traits <- if (length(trait_cols)) object$completed[, trait_cols, drop = FALSE] else NULL
@@ -223,7 +223,7 @@ far_from_relatives <- function(result, quantile = 0.9) {
          "and the tree.", call. = FALSE)
   }
   species_col <- result$check$species$species_col
-  ids <- if (is.null(species_col)) rownames(completed) else .as_species_names(completed[[species_col]])
+  ids <- if (is.null(species_col)) .row_names_text(completed) else .as_species_names(completed[[species_col]])
   tip_idx <- match(ids, tree$tip.label)
   if (all(is.na(tip_idx))) {
     stop("No row of the completed data matches a tip of the tree. A result saved ",

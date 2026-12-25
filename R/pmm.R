@@ -170,19 +170,15 @@ recover_X_orig <- function(X_scaled, trait_map) {
       if (isTRUE(tm$log_transform)) vals <- exp(vals)
       out[[i]] <- vals
     } else if (tm$type == "count") {
-      vals <- X_scaled[, lc[1]] * tm$sd + tm$mean
-      vals <- expm1(vals)
-      vals[!is.na(vals)] <- pmax(round(vals[!is.na(vals)]), 0)
+      vals <- pmax(count_from_latent(X_scaled[, lc[1]], tm), 0)
       out[[i]] <- .count_storage(vals)
     } else if (tm$type == "proportion") {
       vals <- X_scaled[, lc[1]] * tm$sd + tm$mean
       out[[i]] <- stats::plogis(vals)
     } else if (tm$type == "zi_count") {
       gate <- X_scaled[, lc[1]]
-      mag  <- X_scaled[, lc[2]] * tm$sd + tm$mean
-      mag  <- expm1(mag)
-      vals <- ifelse(is.na(gate) | gate == 0, 0,
-                     pmax(round(mag), 0))
+      mag  <- pmax(count_from_latent(X_scaled[, lc[2]], tm), 0)
+      vals <- ifelse(is.na(gate) | gate == 0, 0, mag)
       # NA only when gate is NA AND magnitude is NA (preserve ambiguity)
       vals[is.na(gate)] <- NA_integer_
       out[[i]] <- .count_storage(vals)

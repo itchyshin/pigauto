@@ -31,7 +31,9 @@ uses one fold for testing, the next for validation and the rest for
 training.}
 
 \item{seeds}{optional integer vector. Seeds for replicate runs. The default
-\code{NULL} performs one run using the current RNG stream.}
+\code{NULL} performs one run using the current RNG stream. Cells are
+assigned to folds by position, so the folds of a seed also depend on the
+order of the tree tips.}
 
 \item{epochs}{integer.  Training epochs per fold (default 500).}
 

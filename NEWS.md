@@ -205,6 +205,65 @@
 
 - The help page of `fit_pigauto()` lost text after some percent signs. It is complete again.
 
+- `cross_validate(interval_method = "se")` stopped with "numbers of columns of arguments do not
+  match" when some folds used the SE interval and others the conformal one. The coverage tables
+  now always have a column `interval_method`, and `coverage_summary` has one row per trait and
+  method.
+
+- A split made by hand could hide the zero/non-zero part of a zero-inflated count and leave its
+  size in the training data, and the count was then scored as if it had been hidden.
+  `fit_pigauto()` now refuses splits that hide only some of the columns of a class, a composition
+  or a zero-inflated count, and `evaluate()` and `evaluate_imputation()` refuse to score such
+  cells.
+
+- `val_rmse` and `test_rmse` of a fit without the network subtracted 0/1 from a log-odds value for
+  binary, categorical and zero-inflated traits, so they changed with the order of the factor
+  levels. These traits are now compared as probabilities. Values for tables of numeric traits are
+  unchanged. `?fit_pigauto` says what the two numbers mean.
+
+- Very large seeds, up to `.Machine$integer.max`, stopped some fits with "supplied seed is not a
+  valid integer".
+
+- Counts with decimals were rounded to whole numbers for scoring when they were large (about half
+  a million or more). Only rounding error is removed now.
+
+- Covariates are matched to species by name when their row names are species called "1", "2", ...
+  and were given as text. Before, such names were taken for row numbers and the rows were paired
+  by position, so a trait table in another order gave species the wrong covariates without a
+  warning. Tables with only automatic row numbers are still paired by position, and a warning now
+  says when the row numbers show another order.
+
+- With several rows per species, covariate rows are paired by row name if both tables have the
+  same row names, given as text. A warning says when a species has more covariate rows than trait
+  rows.
+
+- `impute()` and `check_pigauto()` say so when `traits` has no row names of its own and its row
+  numbers were taken as species names.
+
+- Covariates and measurements are standardised whatever their units. Before, a covariate with an
+  SD below 1e-12 was treated as constant. A covariate with the same value in every row is not
+  used, and a warning names it.
+
+- Species identifiers that are large numbers, such as 100000, now also match in the covariate
+  table and in integer row names.
+
+- `read_traits()` keeps the column names of a CSV file as they are (`"body mass"`, not
+  `body.mass`) and stops if a name is used twice. If your script used the changed names, use the
+  names in the file.
+
+- With `options(pigauto.mar_shift = TRUE)` and several rows per species, the held-out cells no
+  longer depend on the order of the tree tips or of the species. The order of the rows within a
+  species still matters. Scores and intervals of such fits change; filled values do not.
+
+- The README, articles and help now describe both models: the optional joint model predicts single
+  rows of a species from covariates without the network (numeric traits only), and its multiple
+  imputations may be pooled for the same tables as posterior draws, with less testing behind them.
+
+- `evaluate_imputation()` stops when the row names show that the truth is in another order than
+  the predictions; before, it compared them by position without a word. `plot_uncertainty()`
+  matches the truth by row name also when the species are called "1", "2", ... `fit_baseline()`
+  refuses splits that hide only part of a class, a composition or a zero-inflated count.
+
 # pigauto 0.13.0
 
 - When the gaps in one numeric trait depend on another measured trait, filled values could be

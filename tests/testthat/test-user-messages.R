@@ -42,7 +42,7 @@ test_that("gnn = FALSE says that no network was trained", {
   expect_match(msg, "Calibrated gates:", fixed = TRUE)
   expect_match(msg, "no neural network was trained", fixed = TRUE)
   expect_false(grepl("zero weight", msg, fixed = TRUE))
-  expect_false(grepl("size=0", msg, fixed = TRUE))
+  expect_false(grepl("size=0([^.]|$)", msg))    # a weight; size=0.37 is a score
 })
 
 test_that("zero gates speak only of the gated GNN component", {
