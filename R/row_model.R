@@ -240,13 +240,24 @@
   start <- ifelse(pr$is_sd, pmax(abs(f$par), 0.1 * pr$scale), f$par)
   sd0 <- ifelse(pr$is_sd, 0.1 * pr$scale, 0.3)
   ce0 <- if (d$G) matrix(f$b[K * p + seq_len(K * d$G)], d$G)
+  # Starts and first steps follow the curvature at the best fit: with many rows
+  # the likelihood is narrow, and a chain that starts far away may never move.
+  C0 <- local({
+    Y <- less(ce0); h <- 1e-3 * s0[own]
+    J <- vapply(seq_len(n), function(j) {
+      e <- replace(numeric(n), j, h[j]); (at(start[own] - e, Y)$g - at(start[own] + e, Y)$g) / (2 * h[j])
+    }, numeric(n))
+    if (any(!is.finite(J))) return(diag(sd0[own], n))
+    J <- matrix(J, n); e <- eigen((J + t(J)) / 2, symmetric = TRUE)
+    e$vectors %*% diag(1 / sqrt(pmax(abs(e$values), 1 / max(s0)^2)), n)
+  })
   chains <- lapply(1:4, function(i) {
     Y <- less(ce0)
-    for (k in 1:20) { x <- at(start[own] + sd0[own] * stats::rnorm(n), Y); if (is.finite(x$lp)) break }
+    for (k in 1:20) { x <- at(start[own] + 1.5 * drop(C0 %*% stats::rnorm(n)), Y); if (is.finite(x$lp)) break }
     list(x = if (is.finite(x$lp)) x else at(start[own], Y), Y = Y, tg = start[gr] + sd0[gr] * stats::rnorm(ng),
          eps = 0.3, i = 0)
   })
-  C <- diag(sd0[own], n)
+  C <- C0
   for (len in c(40L, 60L, 100L)) {
     chains <- lapply(chains, function(ch) { ch$path <- NULL; ch$i <- 0
       for (i in seq_len(len)) { ch <- step(ch, C, TRUE); ch$path <- rbind(ch$path, ch$x$th) }; ch })
@@ -254,7 +265,7 @@
     late <- lapply(chains, function(ch) ch$path[-seq_len(len %/% 3L), , drop = FALSE])
     N <- sum(vapply(late, nrow, 1L)); w <- N / (N + 5 * n)
     V <- Reduce(`+`, lapply(late, stats::cov)) / 4
-    C <- tryCatch(t(chol(w * V + (1 - w) * diag(sd0[own]^2, n) * 0.1)), error = function(e) C)
+    C <- tryCatch(t(chol(w * V + (1 - w) * tcrossprod(C0))), error = function(e) C)
   }
   chains <- lapply(chains, function(ch) { ch$i <- 0; for (i in 1:40) ch <- step(ch, C, TRUE); ch$path <- NULL; ch$acc <- NULL; ch })
   ok <- FALSE; agree <- rest <- NULL

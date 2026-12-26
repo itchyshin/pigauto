@@ -15,3 +15,23 @@ Reviewer: gpt-6.2-sol, high effort, read only. It recomputed the summary from th
 | 9 | Say when filled tables help | The first advice is now to fit the model to the measured rows |
 | 10 | Scale the tree as the package does | In the design and in the tests of step 1 |
 | 11 | Use one engine for both functions and start simple | Build steps shortened |
+
+# Codex review of the code, 26 December 2026, and what was done
+
+Same reviewer and effort, read only, on commit `062afac3`. Verdict: do not merge before fixes. It checked the target of the chains, the joint draws, the prediction variance, row alignment, scaling and results without the new arguments, and found them right by reading. It has not seen the fixes.
+
+| # | Point | What was done |
+|---|---|---|
+| 1 | The generated files that connect R to the new C++ code were not in the commit | Added |
+| 2 | With traits measured in different rows of a species, the non-tree species part was dropped | It is now dropped only when every species has one row. Test added |
+| 3 | The slice sampler for the group variances had a step limit that can bias it | One step budget, divided at random (Neal 2003). Test added |
+| 4 | A trait with very few values could stop `impute()` when its check cells were held out | Such a trait is scored with its mean. Fewer than 3 values in all gives a clear error. Test added |
+| 5 | A covariate named like the internal group column was taken for a group | The internal name now avoids all covariate names. Test added |
+| 6 | A covariate that hardly varies within species could be reported with the between-species slope | The column is followed by name. Test added |
+| 7 | The rule for the chains did not look at the variances and correlations of the rows | It does now, with a wider limit. The help says what is not checked |
+| 8 | `trait_model = "older"` was ignored in `multi_impute()`, and `slope_x` alone did nothing | An error and a warning. Tests added |
+| 9 | Help pages not built, and the claim on intervals too wide | Built; the numbers now come from the final simulation |
+
+One more change came from the first run of the final simulation (13,500 tables, before these fixes): 95% ranges of filled values held 92.9% with two traits, just below the limit of 93%. The standard error left out that the variances are estimates. It now includes this. The simulation was run again after all fixes.
+
+A table shaped like Ed's (12,098 rows, very unequal numbers per species) then showed a fault that neither review nor simulation had found: one of the four chains never moved, so `multi_impute()` refused to make tables. The starts and step sizes ignored the size of the table. They now follow the curvature of the likelihood at the best fit. Test added; it fails on the older code.

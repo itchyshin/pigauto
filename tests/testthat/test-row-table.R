@@ -140,3 +140,26 @@ test_that("filled tables work for repeated rows, covariates, slopes and groups",
   single <- suppressMessages(multi_impute(x$d[one, ], x$tree, m = 3L, species_col = "species", covariates = x$cov[one, -3], seed = 3))
   expect_false(anyNA(single$datasets[[1]]))
 })
+
+test_that("every chain moves in a table with very unequal rows", {
+  # With starts and steps that ignored the size of the table, one chain never moved here.
+  skip_on_cran()
+  set.seed(315); S <- 150L
+  tree <- ape::rphylo(S, 1, 0); tree$tip.label <- paste0("sp", 1:S); R <- t(chol(stats::cov2cor(ape::vcv(tree)) + diag(1e-10, S)))
+  sp <- rep(1:S, pmin(1 + stats::rgeom(S, 1 / 18), 200)); n <- length(sp); y0 <- stats::runif(S, 1960, 1995)
+  dec <- round(pmin(y0[sp] + stats::rexp(n, 1 / 12), 2020)) / 10; sex <- sample(c("F", "M"), n, TRUE)
+  lat <- stats::rnorm(S, 45, 10)[sp] + stats::rnorm(n, 0, 3)
+  src <- sample(paste0("museum", 1:25), n, TRUE, prob = stats::rexp(25)); g <- stats::rnorm(25, 0, 0.02)[match(src, paste0("museum", 1:25))]
+  b <- -0.010 + 0.010 * drop(R %*% stats::rnorm(S)) + 0.010 * stats::rnorm(S)
+  lev <- 4.5 + 0.4 * drop(R %*% stats::rnorm(S)) + 0.1 * stats::rnorm(S); xc <- dec - mean(dec); e <- stats::rnorm(n)
+  wing <- lev[sp] + b[sp] * xc + 0.02 * (sex == "M") + 0.0005 * (lat - 45) + g + 0.04 * e
+  mass <- 2 + 2.6 * (lev[sp] - 4.5) + 0.5 * b[sp] * xc + 0.1 * (0.6 * e + 0.8 * stats::rnorm(n))
+  d <- data.frame(species = tree$tip.label[sp], wing = exp(wing), mass = exp(mass))
+  d$wing[stats::runif(n) < 0.33] <- NA; d$mass[stats::runif(n) < 0.12] <- NA
+  cov <- data.frame(species = d$species, decade = dec, sex, lat, src)
+  ask <- .rt_ask("decade", "raw", "src", cov, seed = 1)
+  pd <- .rt_mark(preprocess_traits(d, tree, species_col = "species", covariates = .rt_covariates(cov, ask)), ask)
+  rd <- .rt_data(pd, tree); f <- .rm_fit(rd)
+  set.seed(4); ch <- .rm_chains(rd, f, max_rounds = 1L)
+  expect_true(all(vapply(ch$par, function(p) mean(abs(diff(p[, 1L])) > 0), 0) > 0.2))
+})
