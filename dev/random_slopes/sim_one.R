@@ -3,7 +3,7 @@ Sys.setenv(OMP_NUM_THREADS = 1, OPENBLAS_NUM_THREADS = 1, MKL_NUM_THREADS = 1)
 a <- commandArgs(TRUE); cell <- as.integer(a[1]); rep <- as.integer(a[2]); out <- a[3]; meth <- strsplit(a[4], ",")[[1]]; tag <- a[5]
 here <- Sys.getenv("RS_HOME", "."); .libPaths(c(file.path(here, "lib"), .libPaths()))
 suppressMessages({library(ape); library(lme4)}); Rcpp::sourceCpp(file.path(here, "slope_pass.cpp"), cacheDir = file.path(here, "cpp")); source(file.path(here, "proto.R")); source(file.path(here, "settings.R"))
-if (any(meth %in% c("default", "gnn", "joint", "jointgnn"))) suppressMessages(library(pigauto))
+if (any(meth %in% c("default", "gnn", "gnn_split", "joint", "jointgnn"))) suppressMessages(library(pigauto))
 if (any(grepl("gnn", meth))) { options(pigauto.device = "cpu"); torch::torch_set_num_threads(1L) }
 g <- settings[cell, ]; set.seed(1e4 * cell + rep); S <- g$S; K <- g$K; s2 <- .5; beta <- .5
 tree <- rphylo(S, 1, 0); tree$edge.length <- tree$edge.length / max(node.depth.edgelength(tree)); tree$tip.label <- sprintf("s%03d", 1:S)
