@@ -137,7 +137,7 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
       x.col(c) = edge[e].F * x.col(a) + edge[e].C * (M.middleCols(q * c, q) * w) + root_of(edge[e].C) * normals(D); }
     for (int i = 0; i < S; ++i)
       u.col(i) = tip[i].F * x.col(i) / depth(i) + tip[i].C * (H.middleCols(q * i, q) * w) + root_of(tip[i].C) * normals(D);
-    return Rcpp::List::create(Rcpp::_["ll"] = ll, Rcpp::_["b"] = bd, Rcpp::_["u"] = u.transpose());
+    return Rcpp::List::create(Rcpp::_["ll"] = ll, Rcpp::_["b"] = bd, Rcpp::_["u"] = MatrixXd(u.transpose()));
   }
 
   // Down the tree: mean (for every column of [X, G, y]) and variance of the
@@ -175,7 +175,7 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
       const int a = nb + k * G + g, c = nb + j * G + g; gG(k, j) += 0.5 * (s(a) * s(c) + R(a, c)); } }
   return Rcpp::List::create(Rcpp::_["ll"] = ll, Rcpp::_["b"] = b, Rcpp::_["Vb"] = MatrixXd(BL * BL.transpose()),
     Rcpp::_["gP"] = MatrixXd(gP), Rcpp::_["gS"] = MatrixXd(gS), Rcpp::_["gW"] = gW, Rcpp::_["gG"] = gG,
-    Rcpp::_["u"] = um, Rcpp::_["uv"] = uv);
+    Rcpp::_["u"] = MatrixXd(um), Rcpp::_["uv"] = uv);
 }
 
 // Y        rows x K, NaN at gaps; rows without any value are left out before

@@ -1,0 +1,267 @@
+# From the user's table to the model of R/row_model.R and back: species slopes,
+# a group effect, and filled tables for repeated rows and covariates.
+
+.rt_group_name <- ".row_group"
+.rt_types <- c("continuous", "count", "proportion")
+
+# What the user asked for, checked. NULL when neither argument is used.
+.rt_ask <- function(species_slopes, slope_x, row_group, covariates, gnn = FALSE, seed = NULL) {
+  if (is.null(species_slopes) && is.null(row_group)) return(NULL)
+  one <- function(v, arg, what) {
+    if (!is.character(v) || !length(v) || anyNA(v)) {
+      stop("`", arg, "` must be the name of a column of `covariates`.", call. = FALSE)
+    }
+    if (length(v) > 1L) {
+      stop("`", arg, "` names ", length(v), " columns (", paste(v, collapse = ", "), "). ", what, call. = FALSE)
+    }
+    if (!is.data.frame(covariates) && !is.matrix(covariates)) {
+      stop("`", arg, " = \"", v, "\"` needs `covariates` with a column '", v, "'.", call. = FALSE)
+    }
+    if (!v %in% colnames(covariates)) {
+      stop("`", arg, "`: `covariates` has no column '", v, "'.", call. = FALSE)
+    }
+  }
+  if (!is.null(species_slopes)) {
+    one(species_slopes, "species_slopes", "One covariate can have species slopes. The others keep one common slope.")
+    x <- as.data.frame(covariates)[[species_slopes]]
+    if (!is.numeric(x)) stop("`species_slopes`: covariate '", species_slopes, "' must be numeric.", call. = FALSE)
+    if (anyNA(x)) {
+      stop("`species_slopes`: covariate '", species_slopes, "' has ", sum(is.na(x)), " gaps. A covariate with species ",
+           "slopes must be complete: leave out the rows without it.", call. = FALSE)
+    }
+  }
+  if (!is.null(row_group)) {
+    one(row_group, "row_group", "One group effect is supported.")
+    g <- as.data.frame(covariates)[[row_group]]
+    if (anyNA(g)) stop("`row_group`: column '", row_group, "' has gaps. Give every row a group.", call. = FALSE)
+    if (length(unique(g)) < 3L) {
+      stop("`row_group`: column '", row_group, "' has fewer than 3 groups, too few for the variance among groups. ",
+           "Leave it in `covariates` without `row_group`.", call. = FALSE)
+    }
+    if (identical(row_group, species_slopes)) {
+      stop("`row_group` and `species_slopes` name the same column.", call. = FALSE)
+    }
+  }
+  if (!isFALSE(gnn)) {
+    stop("`species_slopes` and `row_group` need the joint model without the network: use gnn = FALSE.", call. = FALSE)
+  }
+  list(slope = species_slopes, x = slope_x, group = row_group, seed = seed)
+}
+
+# The group column as a factor under a name of its own, so that it is aligned
+# with the rows like every other covariate; .rt_mark() takes it out again.
+.rt_covariates <- function(covariates, ask) {
+  if (is.null(ask$group)) return(covariates)
+  covariates <- as.data.frame(covariates)
+  at <- match(ask$group, names(covariates))
+  covariates[[at]] <- factor(as.character(covariates[[at]])); names(covariates)[at] <- .rt_group_name
+  covariates
+}
+
+.rt_mark <- function(data, ask, rows = FALSE) {
+  if (is.null(ask) && !rows) return(data)
+  type <- vapply(data$trait_map, `[[`, "", "type"); name <- vapply(data$trait_map, `[[`, "", "name")
+  if (length(bad <- which(!type %in% .rt_types))) {
+    stop("`species_slopes` and `row_group` work for numeric traits only. Not numeric here: ",
+         paste0(name[bad], " (", type[bad], ")", collapse = ", "), ". Leave these columns out, or set `trait_types`.",
+         call. = FALSE)
+  }
+  if (!identical(.pigauto_shift_opt("model"), "two_part")) {
+    stop("`species_slopes` and `row_group` need the joint model for all traits, but the older model was chosen ",
+         "(by `trait_model` or by a setting that only the older model has).", call. = FALSE)
+  }
+  spec <- ask %||% list()
+  if (!is.null(ask$group)) {
+    own <- startsWith(colnames(data$covariates), paste0(.rt_group_name, "."))
+    g <- data$covariates[, own, drop = FALSE]
+    spec$groups <- sub(paste0(.rt_group_name, "."), "", colnames(g), fixed = TRUE)
+    spec$grp <- max.col(g, ties.method = "first")
+    keep <- which(!own)
+    data$covariates <- if (length(keep)) data$covariates[, keep, drop = FALSE]
+    for (v in c("cov_means", "cov_sds", "cov_names", "cov_block")) data[[v]] <- if (length(keep)) data[[v]][keep]
+  }
+  if (!is.null(ask$slope) && !ask$slope %in% colnames(data$covariates)) {
+    stop("`species_slopes`: covariate '", ask$slope, "' has the same value in every row.", call. = FALSE)
+  }
+  data$row_spec <- spec
+  data
+}
+
+# Can the table show how slopes differ among species? For each trait, x must
+# vary within 10 or more species, and the scatter of rows must be separable from
+# the slopes: some species with three rows, or two rows at different distances.
+.rt_can_slope <- function(Y, w, sp) {
+  few <- informative <- integer(ncol(Y)); mixed <- logical(ncol(Y))
+  for (k in seq_len(ncol(Y))) {
+    r <- !is.na(Y[, k]); s <- factor(sp[r]); v <- w[r]
+    v <- v - (rowsum(v, s) / tabulate(s))[as.integer(s), 1L]
+    ss <- rowsum(v^2, s)[, 1L]; on <- ss > 1e-8; n <- tabulate(s)
+    informative[k] <- sum(on)
+    mixed[k] <- sum(pmax(n[on] - 2L, 0L)) < 5L && (sum(on) < 2L || max(ss[on]) < 1.5 * min(ss[on]))
+  }
+  list(n = informative, few = informative < 10L, mixed = mixed)
+}
+
+# The model data for .rm_fit(): rows, design and tree in one order.
+.rt_data <- function(data, tree, splits = NULL, tell = FALSE) {
+  spec <- data$row_spec; Y <- data$X_scaled; attr(Y, "row_labels") <- NULL
+  if (!is.null(splits)) { Y[splits$val_idx] <- NA; Y[splits$test_idx] <- NA }
+  spp <- data$species_names; sp <- if (isTRUE(data$multi_obs)) as.integer(data$obs_to_species) else seq_len(nrow(Y))
+  if (length(tree$tip.label) > length(spp)) tree <- ape::keep.tip(tree, spp)
+  tip <- match(spp, tree$tip.label)
+  Cx <- data$covariates; X <- matrix(1, nrow(Y), 1L); z <- NULL; slope_col <- NULL; can <- NULL
+  if (!is.null(Cx)) {
+    first <- match(spec$slope, colnames(Cx)); Cx <- as.matrix(Cx)[, c(first, setdiff(seq_len(ncol(Cx)), first)), drop = FALSE]
+    n_i <- tabulate(sp, length(spp)); between <- (rowsum(Cx, factor(sp, seq_along(spp))) / pmax(n_i, 1))[sp, , drop = FALSE]
+    within <- Cx - between; within[abs(within) < 1e-10] <- 0
+    between <- sweep(between, 2L, colMeans(between))
+    # (columns that say the same as those before them are left out)
+    parts <- cbind(1, within[, seq_along(first), drop = FALSE], between, within[, -seq_along(first), drop = FALSE])
+    if (!length(first)) parts <- cbind(1, between, within)
+    parts <- parts[, c(TRUE, colSums(parts[, -1L, drop = FALSE]^2) > 1e-12 * nrow(Y)), drop = FALSE]
+    q <- qr(parts); X <- parts[, sort(q$pivot[seq_len(q$rank)]), drop = FALSE]
+    if (length(first) && any(within[, 1L] != 0)) slope_col <- 2L
+    if (length(first)) {
+      can <- .rt_can_slope(Y, within[, 1L], sp)
+      if (!any(can$few | can$mixed)) z <- if (identical(spec$x, "raw")) Cx[, 1L] - mean(Cx[, 1L]) else within[, 1L]
+    }
+  }
+  dimnames(X) <- NULL
+  if (tell && length(spec$slope)) .rt_tell(can, spec, colnames(Y))
+  d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp)
+  d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
+  # One measured row in every species: the part of a species that does not follow
+  # the tree and the rest of the row are one and the same.
+  d$single <- !any(apply(Y, 2L, function(v) anyDuplicated(sp[!is.na(v)]) > 0L))
+  d
+}
+
+.rt_tell <- function(can, spec, traits) {
+  if (any(can$few)) {
+    message("Species slopes on '", spec$slope, "' are left out, and every species gets the common slope: '",
+            spec$slope, "' varies within fewer than 10 species with measured rows of ",
+            paste0("'", traits[can$few], "' (", can$n[can$few], ")", collapse = ", "), ".")
+  } else if (any(can$mixed)) {
+    message("Species slopes on '", spec$slope, "' are left out, and every species gets the common slope: nearly every ",
+            "species has two rows at the same distance, so differences in slope look the same as scatter of rows. ",
+            "Traits: ", paste0("'", traits[can$mixed], "'", collapse = ", "), ".")
+  } else if (min(can$n) < 50L) {
+    message("Only ", min(can$n), " species show how a trait changes with '", spec$slope, "'. With fewer than 50, ",
+            "the variance of the species slopes is rough.")
+  }
+}
+
+# The fit in the form of .fit_baseline_latent(). `chains`: also draw, for the
+# interval of the common slope.
+.rt_baseline <- function(data, tree, splits = NULL, chains = FALSE) {
+  d <- .rt_data(data, tree, splits, tell = chains); f <- .rm_fit(d); q <- .rm_predict(d, f)
+  p <- ncol(d$Y); nm <- colnames(data$X_scaled); multi <- isTRUE(data$multi_obs); sp <- d$sp_row
+  S <- length(data$species_names)
+  mean_sp <- function(M) { m <- rowsum(M, factor(sp, seq_len(S))) / pmax(tabulate(sp, S), 1); matrix(m, S) }
+  mu <- if (multi) mean_sp(q$fit) else q$mu
+  se <- if (multi) sqrt(vapply(seq_len(p), function(k) f$uv[k + nrow(f$u) * (k - 1L), d$tip], numeric(S))) else sqrt(q$var)
+  se <- matrix(se, S)
+  dimnames(mu) <- dimnames(se) <- list(data$species_names, nm)
+  row_se <- sqrt(q$var); colnames(row_se) <- nm
+  list(mu = mu, se = se, se_model = se, cols = seq_len(p), lambda = .rt_params(f, nm)$lambda, fit = .rt_params(f, nm),
+       latent_cols = seq_len(p), row_shift = if (multi) unname(q$mu - mu[sp, , drop = FALSE]),
+       row_se = if (multi) row_se, row_se_model = if (multi) row_se, covariates = !is.null(data$covariates),
+       row_model = if (chains) .rt_summary(data, d, f, .rt_chains(data, d, f)))
+}
+
+.rt_chains <- function(data, d, f, need = 200L) {
+  if (!is.null(data$row_spec$seed)) withr::local_seed(as.integer(data$row_spec$seed))
+  .rm_chains(d, f, need = need)
+}
+
+# Covariances of the species values, named as in the model for one row per species.
+.rt_params <- function(f, nm) {
+  K <- length(nm); i <- seq_len(K); cut <- function(M) { M <- M[i, i, drop = FALSE]; dimnames(M) <- list(nm, nm); M }
+  A <- cut(f$mats$SP); B <- cut(f$mats$SS)
+  if (all(B == 0)) B <- cut(f$mats$W)
+  list(Sigma_phy = A, Sigma_res = B, lambda = stats::setNames(diag(A) / pmax(diag(A) + diag(B), 1e-12), nm),
+       mean = stats::setNames(f$b[(i - 1L) * (length(f$b) - K * f$n_group) / K + 1L], nm), prior = NULL,
+       converged = f$converged, engine = list(L = matrix(0, 1L, K, dimnames = list(NULL, nm))))
+}
+
+# Slopes and variances in the units of the data (log scale for a trait on the log scale).
+.rt_summary <- function(data, d, f, ch) {
+  spec <- data$row_spec; K <- d$K; p <- ncol(d$X); i <- seq_len(K); tm <- data$trait_map
+  name <- vapply(tm, `[[`, "", "name"); unit <- vapply(tm, function(t) t$sd %||% 1, 0)
+  logged <- vapply(tm, function(t) isTRUE(t$log_transform) || t$type %in% c("count", "proportion"), NA)
+  out <- list(slope = spec$slope, slope_x = spec$x, group = spec$group, species_slopes = d$slopes,
+              sampling = ch[c("chains", "rhat", "ess", "ok")], transformed = name[logged])
+  if (!is.null(d$slope_col)) {
+    by <- unit / data$cov_sds[[spec$slope]]; at <- (i - 1L) * p + d$slope_col
+    ci <- apply(ch$slope, 2L, stats::quantile, c(0.025, 0.975), names = FALSE)
+    if (!isTRUE(ch$ok)) ci[] <- NA
+    out$slopes <- data.frame(trait = name, slope = if (isTRUE(ch$ok)) colMeans(ch$slope) * by else f$b[at] * by,
+                             lower = ci[1L, ] * by, upper = ci[2L, ] * by)
+    if (d$slopes) {
+      v <- function(M) diag(M)[K + i]; tot <- f$mats$SP + f$mats$SS
+      out$slopes$variance <- v(tot) * by^2
+      out$slopes$variance_tree <- v(f$mats$SP) * by^2; out$slopes$variance_other <- v(f$mats$SS) * by^2
+      out$slopes$cor_level <- vapply(i, function(k) tot[k, K + k] / sqrt(max(tot[k, k] * tot[K + k, K + k], 1e-24)), 0)
+      out$slopes$species <- d$informative
+      m <- length(f$b); q <- m + 1L; D <- 2L * K; A <- array(f$u, c(D, q, d$S))
+      out$by_species <- do.call(rbind, lapply(i, function(k) {
+        g <- -t(matrix(A[K + k, seq_len(m), d$tip], m)); g[, at[k]] <- g[, at[k]] + 1
+        data.frame(row.names = NULL, species = data$species_names, trait = name[k],
+                   slope = by[k] * (A[K + k, q, d$tip] + drop(g %*% f$b)),
+                   se = by[k] * sqrt(f$uv[K + k + D * (K + k - 1L), d$tip] + rowSums((g %*% f$Vb) * g)))
+      }))
+    }
+  }
+  if (d$G) out$groups <- data.frame(trait = name, variance = diag(f$mats$SG) * unit^2, groups = length(unique(d$grp[d$use])))
+  out
+}
+
+.rt_lines <- function(x) {
+  if (is.null(x)) return(NULL)
+  n <- function(v) formatC(v, digits = 3, format = "g"); s <- x$slopes
+  c(if (!is.null(s)) c(
+      paste0("  Slope on '", x$slope, "' within species",
+             if (length(on <- intersect(s$trait, x$transformed))) paste0(" (transformed scale: ", paste(on, collapse = ", "), ")"), ":\n"),
+      paste0("    ", s$trait, ": ", n(s$slope), ifelse(is.na(s$lower), " (no interval: the draws did not settle)",
+             paste0(" (95% interval ", n(s$lower), " to ", n(s$upper), ")")), "\n"),
+      if (x$species_slopes) c("  Species slopes: variance (part that follows the tree, other part), correlation with the level\n",
+        paste0("    ", s$trait, ": ", n(s$variance), " (", n(s$variance_tree), ", ", n(s$variance_other), "), ",
+               sprintf("%.2f", s$cor_level), "; ", s$species, " species show it\n")) else
+        if (!is.null(x$slope)) "  Species slopes: left out, too little data; every species has the common slope\n"),
+    if (!is.null(x$groups)) c(paste0("  Variance among groups ('", x$group, "', ", x$groups$groups[1L], " groups):\n"),
+      paste0("    ", x$groups$trait, ": ", n(x$groups$variance), "\n")))
+}
+
+# Filled tables for repeated rows and covariates: `m` draws of every gap.
+.multi_impute_rows <- function(traits, tree, m, species_col, trait_types, log_transform, covariates, ask,
+                               seed = NULL, ignored_args = character(0)) {
+  if (!is.null(seed)) { withr::local_preserve_seed(); set.seed(seed) }
+  .hold_model("two_part")
+  t0 <- proc.time()[[3L]]
+  data <- preprocess_traits(traits, tree, species_col = species_col, trait_types = trait_types,
+                            log_transform = log_transform, covariates = .rt_covariates(covariates, ask))
+  .mip_check_branches(tree)
+  data <- .rt_mark(data, ask, rows = TRUE); X <- data$X_scaled; attr(X, "row_labels") <- NULL
+  if (!anyNA(X[!is.na(data$input_row_order), , drop = FALSE])) {
+    stop("multi_impute(): no missing cells to impute; every trait cell in `traits` is observed.", call. = FALSE)
+  }
+  if (length(ignored_args)) {
+    message("The datasets are drawn from the joint model for all traits, which does not use: ",
+            paste(ignored_args, collapse = ", "), ".")
+  }
+  d <- .rt_data(data, tree, tell = TRUE); f <- .rm_fit(d); need <- max(200L, m)
+  ch <- .rm_chains(d, f, need = need)
+  if (!isTRUE(ch$ok)) {
+    stop("multi_impute(): the draws did not settle", if (!is.null(ch$ess)) sprintf(
+           " (R-hat %.3f, must be below 1.05; worth %.0f independent draws, must be %d)", ch$rhat, ch$ess, need),
+         ", so no tables were made. These data say too little about some variance. Try fewer traits or covariates",
+         if (d$slopes) ", or leave out `species_slopes`", ".", call. = FALSE)
+  }
+  P <- .rm_pick(ch, m)
+  lat_draw <- lapply(seq_len(m), function(i) { Y <- .rm_complete(d, P[i, ], f$pr); dimnames(Y) <- dimnames(X); Y })
+  fit <- .rt_params(f, colnames(X))
+  posterior <- list(converged = TRUE, sampling = ch[c("chains", "rhat", "ess", "ok")],
+                    params = .latent_params(fit, colnames(X), c("lambda", "mean")), pair_counts = .mip_pair_counts(X),
+                    row_model = .rt_summary(data, d, f, ch))
+  .joint_mi_object(lat_draw, X, data, traits, tree, species_col, posterior, t0)
+}

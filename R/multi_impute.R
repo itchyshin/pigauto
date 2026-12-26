@@ -727,6 +727,9 @@ multi_impute <- function(traits, tree, m = 100L,
                          gnn = FALSE,
                          lambda_mode = c("estimate", "fixed_1", "cv", "bayes"),
                          posterior_control = list(),
+                         species_slopes = NULL,
+                         slope_x = c("within", "raw"),
+                         row_group = NULL,
                          ..., ordinal_levels = NULL) {
 
   # Recorded before match.arg() reassigns lambda_mode (used only by
@@ -742,6 +745,12 @@ multi_impute <- function(traits, tree, m = 100L,
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
+  slope_x <- match.arg(slope_x)
+  row_ask <- .rt_ask(species_slopes, slope_x, row_group, covariates, gnn, seed)
+  if (!is.null(row_ask) && !draws_method %in% c("auto", "joint")) {
+    stop("`species_slopes` and `row_group` need the joint model: leave out `draws_method`, or use \"joint\".", call. = FALSE)
+  }
+  rows <- FALSE
   if (draws_method %in% c("auto", "joint")) {
     # ("joint" takes the same tables as the chain)
     chain <- .mi_resolve_draws_auto(
@@ -750,6 +759,8 @@ multi_impute <- function(traits, tree, m = 100L,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, covariates = covariates,
       verbose = verbose && draws_method == "auto")
+    rows <- identical(chain, "rows")
+    if (rows) draws_method <- "joint"
     if (draws_method == "auto") draws_method <- chain
   }
   .check_no_decimals(list(m = m, epochs = epochs, seed = seed))
@@ -775,15 +786,19 @@ multi_impute <- function(traits, tree, m = 100L,
       }
       dots$trait_model <- NULL
     }
-    joint <- .multi_impute_joint(
+    ignored <- c(
+      .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
+                     lambda_mode = lambda_mode)),
+      .set_args(dots, impute, fit_pigauto))
+    joint <- if (rows) {
+      .multi_impute_rows(traits, tree, m, species_col, trait_types, log_transform, covariates,
+                         row_ask, seed = seed, ignored_args = ignored)
+    } else .multi_impute_joint(
       traits = traits, tree = tree, m = m, species_col = species_col,
       trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, seed = seed,
-      ignored_args = c(
-        .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
-                       lambda_mode = lambda_mode)),
-        .set_args(dots, impute, fit_pigauto)))
+      ignored_args = ignored)
     if (!is.null(joint)) {
       if (length(posterior_control)) {
         message("`posterior_control` sets the Markov chain, so it is not used with ",
@@ -1343,13 +1358,12 @@ print.pigauto_mi <- function(x, ...) {
                                    multi_proportion_groups, log_transform,
                                    covariates, verbose = TRUE) {
   reason <- NULL
-  if (!is.null(covariates)) {
-    reason <- "`covariates` were supplied"
-  } else if (!is.null(species_col) &&
-             anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
-                                  .as_species_names(traits[[species_col]])))) {
-    reason <- "`species_col` names species with more than one row"
-  } else if (!is.null(multi_proportion_groups)) {
+  # Covariates or several rows per species: the joint model for rows (R/row_table.R).
+  rows <- !is.null(covariates) ||
+    (!is.null(species_col) &&
+       anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
+                            .as_species_names(traits[[species_col]]))) > 0L)
+  if (!is.null(multi_proportion_groups)) {
     reason <- "`multi_proportion_groups` were supplied"
   } else {
     data <- suppressMessages(preprocess_traits(
@@ -1365,6 +1379,13 @@ print.pigauto_mi <- function(x, ...) {
                              collapse = ", "), ")")
     }
   }
+  if (is.null(reason) && rows) {
+    if (verbose) {
+      message("All gaps are drawn from the joint model for rows, which takes covariates and several ",
+              "rows per species; see ?multi_impute.")
+    }
+    return("rows")
+  }
   if (is.null(reason)) {
     if (verbose) {
       message("draws_method = \"auto\": all traits are continuous and the ",
@@ -1377,8 +1398,7 @@ print.pigauto_mi <- function(x, ...) {
   }
   stop("multi_impute() cannot make tables for a regression here, because ",
        reason, ". It needs continuous measurements only (no counts, classes ",
-       "or proportions), one row per species, no ",
-       "covariates and no compositions. No diagnostic fallback was used. ",
+       "or proportions) and no compositions. No diagnostic fallback was used. ",
        "If your regression does not use the columns that are in the way, leave ",
        "them out. To see only how much the predictions vary, set ",
        "draws_method = \"conformal\"; those tables are not for a regression. ",

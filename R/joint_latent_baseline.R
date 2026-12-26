@@ -29,6 +29,7 @@
 # Returns NULL when nothing can be fitted; otherwise mu and se for the latent
 # columns it covers (`cols`), in the conventions of fit_baseline().
 .fit_baseline_latent <- function(data, tree, splits = NULL, fits = 0L) {
+  if (!is.null(data$row_spec)) return(.rt_baseline(data, tree, splits, chains = fits == 0L))
   multi <- isTRUE(data$multi_obs)
   if (multi) {
     # Several rows per species: the model is for the species value; a row is
@@ -1160,6 +1161,7 @@
   out$row_se <- lat$row_se
   out$row_se_model <- lat$row_se_model
   out$class_shift <- lat$class_shift
+  out$row_model <- lat$row_model
   out$joint_model <- "two_part"
   out$joint_latent <- .latent_params(
     lat$fit, colnames(data$X_scaled),

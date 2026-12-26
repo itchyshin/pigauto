@@ -37,7 +37,7 @@
 # in the correlations, so the likelihood is smooth where a variance is zero.
 .rm_par <- function(d) {
   K <- d$K; D <- if (d$slopes) 2L * K else K
-  dims <- c(SP = D, SS = D, W = K, SG = if (d$G) K else 0L)
+  dims <- c(SP = D, SS = if (isTRUE(d$single)) 0L else D, W = K, SG = if (d$G) K else 0L)
   nz <- dims * (dims - 1L) / 2L; end <- cumsum(dims + nz); from <- end - dims - nz
   is_sd <- unlist(lapply(1:4, function(i) rep(c(TRUE, FALSE), c(dims[i], nz[i]))))
   sc <- c(d$sdy, if (d$slopes) d$sdy / d$sdz)
@@ -55,7 +55,9 @@
   })
   mats <- function(th) {
     x <- parts(th)
-    stats::setNames(lapply(x, function(p) p$R * tcrossprod(p$s)), names(dims))
+    x <- stats::setNames(lapply(x, function(p) p$R * tcrossprod(p$s)), names(dims))
+    if (!dims[2L]) x$SS <- matrix(0, D, D)
+    x
   }
   # scores of the matrices to scores of the parameters
   back <- function(th, g) {
@@ -103,7 +105,7 @@
   m <- pr$mats(o$par)
   g <- at(o$par)$g * pr$scale
   inside <- o$par > low + 1e-8 & abs(o$par) < ifelse(pr$is_sd, Inf, 4 - 1e-8)
-  c(list(par = o$par, mats = m, pr = pr, converged = o$convergence == 0L || max(abs(g[inside]), 0) < 0.05), .rm_pass(d, m, 1L))
+  c(list(par = o$par, mats = m, pr = pr, n_group = d$G, converged = o$convergence == 0L || max(abs(g[inside]), 0) < 0.05), .rm_pass(d, m, 1L))
 }
 
 # Fixed part of every row and trait, and species values given the effects b.

@@ -750,6 +750,9 @@ impute <- function(traits, tree, species_col = NULL,
                    gnn = FALSE,
                    gnn_fits = 1L,
                    trait_model = c("auto", "joint", "older"),
+                   species_slopes = NULL,
+                   slope_x = c("within", "raw"),
+                   row_group = NULL,
                    ..., ordinal_levels = NULL) {
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method.
   predict_method_explicit <- !missing(predict_method)
@@ -773,6 +776,9 @@ impute <- function(traits, tree, species_col = NULL,
   trait_model <- match.arg(trait_model)
   .say_older_choice(trait_model)
   .hold_model(.pick_model(trait_model, gnn))
+  slope_x <- match.arg(slope_x)
+  row_ask <- .rt_ask(species_slopes, slope_x, row_group, covariates, gnn, seed)
+  covariates <- .rt_covariates(covariates, row_ask)
   if (!is.numeric(clamp_factor) || length(clamp_factor) != 1L ||
       !is.finite(clamp_factor) || clamp_factor < 1) {
     stop("'clamp_factor' must be a single finite numeric >= 1.",
@@ -874,6 +880,7 @@ impute <- function(traits, tree, species_col = NULL,
                        em_iterations = em_iterations, joint_solver = joint_solver,
                        predict_method = predict_method, joint_refine_iter = joint_refine_iter,
                        multi_obs_aggregation = multi_obs_aggregation))
+  pd <- .rt_mark(pd, row_ask)
 
   # 2. Create val/test splits (unless user opts out).  We give the
   #    validation set a larger share (50%) than the default so that
@@ -1069,7 +1076,7 @@ impute <- function(traits, tree, species_col = NULL,
   }
 
   structure(
-    list(
+    c(list(
       completed    = completed,
       ordinal_routes = ordinal_routes,
       imputed_mask = imputed_mask,
@@ -1081,7 +1088,7 @@ impute <- function(traits, tree, species_col = NULL,
       splits       = splits,
       evaluation   = evaluation,
       check        = check
-    ),
+    ), if (!is.null(row_ask)) list(row_model = baseline_full$row_model)),
     class = "pigauto_result"
   )
 }
@@ -1379,6 +1386,7 @@ print.pigauto_result <- function(x, ...) {
   }
 
   cat(.model_lines(x), sep = "")
+  cat(.rt_lines(x$row_model), sep = "")
   if (!is.null(x$prediction$se_note)) {
     cat("  Uncertainty: ", x$prediction$se_note, "\n", sep = "")
   }
