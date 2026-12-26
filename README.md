@@ -209,7 +209,7 @@ Measurements that are all positive are logged before fitting and converted back
 afterwards. A filled value for such a trait estimates the median of the plausible values,
 not their mean, which is larger. If yours are already logged, set `log_transform = FALSE`.
 One zero or negative value switches the logging off for the whole trait. If only a few values
-do so, pigauto names their species.
+do so, the development version names their species.
 
 ### Ordered ecological states
 
