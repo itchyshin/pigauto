@@ -16,14 +16,18 @@ using Eigen::VectorXd;
 // enter as information on u_i: L = sum Z' W_oo^-1 Z and H = sum Z' W_oo^-1 [X, G, y].
 // Messages have the form (I + T P)^-1, so any covariance may be singular.
 
-typedef Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, 0, 24, 24> Small;
-
-struct Msg { Small C, F; double ld; };
-static Msg message(const Small& T, const Small& P) {
+// DD: the number of columns D when it is one of the common ones (much faster), else Dynamic.
+template<int DD> struct Types {
+  enum { Max = DD == Eigen::Dynamic ? 24 : DD };
+  typedef Eigen::Matrix<double, DD, DD, 0, Max, Max> Small;
+  typedef Eigen::Matrix<double, DD, Eigen::Dynamic> Wide;
+};
+template<class Small> struct Msg { Small C, F; double ld; };
+template<class Small> static Msg<Small> message(const Small& T, const Small& P) {
   const int D = P.rows();
   Small A = Small::Identity(D, D) + T * P;
   Eigen::PartialPivLU<Small> lu(A);
-  Msg o; o.F = lu.inverse(); o.C = o.F * T; o.C = (0.5 * (o.C + o.C.transpose())).eval();
+  Msg<Small> o; o.F = lu.inverse(); o.C = o.F * T; o.C = (0.5 * (o.C + o.C.transpose())).eval();
   o.ld = lu.matrixLU().diagonal().array().abs().log().sum();
   return o;
 }
@@ -34,15 +38,7 @@ static MatrixXd root_of(const MatrixXd& S) {            // S = A A', S may be si
 }
 static VectorXd normals(int n) { VectorXd v(n); for (int i = 0; i < n; ++i) v(i) = norm_rand(); return v; }
 
-// Y        rows x K, NaN at gaps; rows without any value are left out before
-// X        rows x p (fixed effects, first column 1); z loading of the slopes
-// sp, grp  species and group of a row, from 0 (grp of length 0: no groups)
-// parent, child, len, depth  tree as in .tree2_topology()
-// prior    precision of the fixed effects (length p)
-// what     0 log-likelihood; 1 also scores, species values and their variances;
-//          2 one draw of the fixed effects, group effects and species values
-// [[Rcpp::export]]
-Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::MatrixXd> X,
+template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::MatrixXd> X,
                          const Eigen::Map<Eigen::VectorXd> z, const Rcpp::IntegerVector& sp,
                          const Rcpp::IntegerVector& grp, int S, int G, bool slopes,
                          const Rcpp::IntegerVector& parent, const Rcpp::IntegerVector& child,
@@ -50,6 +46,7 @@ Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<E
                          const Eigen::Map<Eigen::VectorXd> prior,
                          const Eigen::Map<Eigen::MatrixXd> SP, const Eigen::Map<Eigen::MatrixXd> SS,
                          const Eigen::Map<Eigen::MatrixXd> W, const Eigen::Map<Eigen::MatrixXd> SG, int what) {
+  typedef typename Types<DD>::Small Small; typedef typename Types<DD>::Wide Wide;
   const int n = Y.rows(), K = Y.cols(), p = X.cols(), D = slopes ? 2 * K : K;
   const int nb = K * p, nc = K * G, q = nb + nc + 1, E = child.size(), N = E + 1;
   if (D > 24) Rcpp::stop("too many traits for this model");
@@ -70,7 +67,7 @@ Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<E
     pat[r] = at;
   }
   // information of every species, and the crossproduct of [X, G, y]
-  std::vector<Small> L(S, Small::Zero(D, D)); MatrixXd H = MatrixXd::Zero(D, q * S), V = MatrixXd::Zero(q, q);
+  std::vector<Small> L(S, Small::Zero(D, D)); Wide H = Wide::Zero(D, q * S); MatrixXd V = MatrixXd::Zero(q, q);
   double ld = 0;
   for (int r = 0; r < n; ++r) {
     const MatrixXd& w = Wi[pat[r]]; ld += ldw[pat[r]]; const int i = sp[r]; auto h = H.middleCols(q * i, q);
@@ -102,18 +99,18 @@ Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<E
   V.row(q - 1).head(q - 1) = V.col(q - 1).head(q - 1).transpose();
   for (int k = 0; k < K; ++k) for (int a = 0; a < p; ++a) V(k * p + a, k * p + a) += prior(a);
   // up the tree
-  const Small TS = SS;
-  std::vector<Small> P(N, Small::Zero(D, D)); MatrixXd M = MatrixXd::Zero(D, q * N);
-  std::vector<Msg> tip(S), edge(E);
+  const Small TS = SS; Wide Ch(D, q);
+  std::vector<Small> P(N, Small::Zero(D, D)); Wide M = Wide::Zero(D, q * N);
+  std::vector<Msg<Small> > tip(S), edge(E);
   for (int i = 0; i < S; ++i) {
-    auto h = H.middleCols(q * i, q); Msg o = message(TS, L[i]); MatrixXd Ch = o.C * h;
+    auto h = H.middleCols(q * i, q); Msg<Small> o = message<Small>(TS, L[i]); Ch.noalias() = o.C * h;
     V.noalias() -= h.transpose() * Ch; ld += o.ld; const double d = depth(i);
     P[i] = (L[i] - L[i] * o.C * L[i]) / (d * d); M.middleCols(q * i, q) = (h - L[i] * Ch) / d;
     if (what) tip[i] = o;
   }
   for (int e = E - 1; e >= 0; --e) {
     const int c = child[e] - 1, a = parent[e] - 1; auto h = M.middleCols(q * c, q);
-    Msg o = message(Small(len(e) * SP), P[c]); MatrixXd Ch = o.C * h;
+    Msg<Small> o = message<Small>(Small(len(e) * SP), P[c]); Ch.noalias() = o.C * h;
     V.noalias() -= h.transpose() * Ch; ld += o.ld;
     P[a] += P[c] - P[c] * o.C * P[c]; M.middleCols(q * a, q) += h - P[c] * Ch;
     if (what) edge[e] = o;
@@ -135,7 +132,7 @@ Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<E
 
   if (what == 2) {
     const VectorXd bd = b + BL * normals(m); VectorXd w(q); w.head(m) = -bd; w(m) = 1;
-    MatrixXd x = MatrixXd::Zero(D, N), u(D, S);
+    Wide x = Wide::Zero(D, N), u(D, S);
     for (int e = 0; e < E; ++e) { const int c = child[e] - 1, a = parent[e] - 1;
       x.col(c) = edge[e].F * x.col(a) + edge[e].C * (M.middleCols(q * c, q) * w) + root_of(edge[e].C) * normals(D); }
     for (int i = 0; i < S; ++i)
@@ -148,19 +145,19 @@ Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<E
   // log-likelihood of what lies below a value x, and P the information there,
   // d ll / d T = (E[s s'] - P) / 2 for the covariance T of the step to x.
   VectorXd w(q); w.head(m) = -b; w(m) = 1;
-  auto score = [&](const MatrixXd& s, const Small& P, const Small& v) {
-    const VectorXd a = s * w; const MatrixXd g = s.leftCols(m) * BL;
+  auto score = [&](const Wide& s, const Small& P, const Small& v) {
+    const Eigen::Matrix<double, DD, 1> a = s * w; const Wide g = s.leftCols(m) * BL;
     return Small(0.5 * (a * a.transpose() + g * g.transpose() + P * v * P - P));
   };
-  MatrixXd x = MatrixXd::Zero(D, q * N); std::vector<Small> v(N, Small::Zero(D, D));
+  Wide x = Wide::Zero(D, q * N); std::vector<Small> v(N, Small::Zero(D, D));
   Small gP = Small::Zero(D, D), gS = gP; MatrixXd gW = MatrixXd::Zero(K, K), gG = MatrixXd::Zero(K, K);
   for (int e = 0; e < E; ++e) { const int c = child[e] - 1, a = parent[e] - 1; auto h = M.middleCols(q * c, q);
-    MatrixXd mc = edge[e].F * x.middleCols(q * a, q) + edge[e].C * h;
+    Wide mc = edge[e].F * x.middleCols(q * a, q) + edge[e].C * h;
     v[c] = edge[e].F * v[a] * edge[e].F.transpose() + edge[e].C;
     gP += len(e) * score(h - P[c] * mc, P[c], v[c]); x.middleCols(q * c, q) = mc; }
-  MatrixXd um(D, q * S), uv(D * D, S);
+  Wide um(D, q * S); MatrixXd uv(D * D, S);
   for (int i = 0; i < S; ++i) { auto h = H.middleCols(q * i, q); const double d = depth(i);
-    MatrixXd mi = tip[i].F * x.middleCols(q * i, q) / d + tip[i].C * h;
+    Wide mi = tip[i].F * x.middleCols(q * i, q) / d + tip[i].C * h;
     Small vi = tip[i].F * v[i] * tip[i].F.transpose() / (d * d) + tip[i].C;
     gS += score(h - L[i] * mi, L[i], vi); um.middleCols(q * i, q) = mi;
     uv.col(i) = Eigen::Map<const VectorXd>(vi.data(), D * D); }
@@ -179,4 +176,30 @@ Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<E
   return Rcpp::List::create(Rcpp::_["ll"] = ll, Rcpp::_["b"] = b, Rcpp::_["Vb"] = MatrixXd(BL * BL.transpose()),
     Rcpp::_["gP"] = MatrixXd(gP), Rcpp::_["gS"] = MatrixXd(gS), Rcpp::_["gW"] = gW, Rcpp::_["gG"] = gG,
     Rcpp::_["u"] = um, Rcpp::_["uv"] = uv);
+}
+
+// Y        rows x K, NaN at gaps; rows without any value are left out before
+// X        rows x p (fixed effects, first column 1); z loading of the slopes
+// sp, grp  species and group of a row, from 0 (grp of length 0: no groups)
+// parent, child, len, depth  tree as in .tree2_topology()
+// prior    precision of the fixed effects (length p)
+// what     0 log-likelihood; 1 also scores, species values and their variances;
+//          2 one draw of the fixed effects, group effects and species values
+// [[Rcpp::export]]
+Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::MatrixXd> X,
+                         const Eigen::Map<Eigen::VectorXd> z, const Rcpp::IntegerVector& sp,
+                         const Rcpp::IntegerVector& grp, int S, int G, bool slopes,
+                         const Rcpp::IntegerVector& parent, const Rcpp::IntegerVector& child,
+                         const Eigen::Map<Eigen::VectorXd> len, const Eigen::Map<Eigen::VectorXd> depth,
+                         const Eigen::Map<Eigen::VectorXd> prior,
+                         const Eigen::Map<Eigen::MatrixXd> SP, const Eigen::Map<Eigen::MatrixXd> SS,
+                         const Eigen::Map<Eigen::MatrixXd> W, const Eigen::Map<Eigen::MatrixXd> SG, int what) {
+  switch (slopes ? 2 * Y.cols() : Y.cols()) {
+    case 1: return row_pass<1>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
+    case 2: return row_pass<2>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
+    case 3: return row_pass<3>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
+    case 4: return row_pass<4>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
+    case 6: return row_pass<6>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
+    default: return row_pass<Eigen::Dynamic>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
+  }
 }

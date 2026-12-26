@@ -75,7 +75,7 @@
   }
   start <- ifelse(is_sd, 0.5 * scale, 0)
   w_sd <- from[3L] + seq_len(K)
-  list(mats = mats, back = back, start = start, scale = scale, is_sd = is_sd, w_sd = w_sd, dims = dims)
+  list(parts = parts, mats = mats, back = back, start = start, scale = scale, is_sd = is_sd, w_sd = w_sd, dims = dims)
 }
 
 # log-likelihood and its scores at a parameter vector
@@ -159,60 +159,122 @@
 # covariate), so zero is allowed; partial correlations N(0, 1) on the Fisher
 # scale. The chains run until they agree and are worth `need` independent draws
 # for the slope variances and common slopes (levels: for the species variances).
-.rm_chains <- function(d, f, need = 200L, rhat = 1.05, max_rounds = 8L) {
-  pr <- f$pr; n <- length(f$par); K <- d$K; p <- ncol(d$X); s0 <- ifelse(pr$is_sd, 2.5 * pr$scale, 1)
-  at <- function(th) { r <- .rm_score(d, pr, th); list(th = th, lp = r$ll - 0.5 * sum((th / s0)^2), g = r$g - th / s0^2) }
-  watch <- function(th) {
-    m <- pr$mats(th); i <- if (d$slopes) K + seq_len(K) else seq_len(K)
-    fx <- .rm_pass(d, m, 1L); out <- log(diag(m$SP)[i] + diag(m$SS)[i] + 1e-12)
-    if (!is.null(d$slope_col)) {
-      j <- (seq_len(K) - 1L) * p + d$slope_col
-      out <- c(out, fx$b[j] + sqrt(diag(fx$Vb)[j]) * stats::rnorm(K))
-    }
-    c(out, if (d$G) log(diag(m$SG) + 1e-12))
+# With groups, their effects are drawn too, so that a step needs the pass
+# without group columns; their covariance is updated given the effects and given
+# the standardised effects in turn, which also works near zero.
+.rm_chains <- function(d, f, need = 200L, rhat = 1.05, max_rounds = 10L) {
+  pr <- f$pr; K <- d$K; p <- ncol(d$X); ng <- if (d$G) K * (K + 1L) / 2L else 0L
+  own <- seq_len(length(f$par) - ng); gr <- length(own) + seq_len(ng); n <- length(own)
+  s0 <- ifelse(pr$is_sd, 2.5 * pr$scale, 1)
+  d0 <- d; d0$G <- 0L; pr0 <- if (d$G) .rm_par(d0) else pr
+  at <- function(th, Y) {
+    d0$Y <- Y; r <- .rm_score(d0, pr0, th)
+    list(th = th, lp = r$ll - 0.5 * sum((th / s0[own])^2), g = r$g - th / s0[own]^2)
   }
+  less <- function(ce) if (d$G) d$Y - ce[d$grp, , drop = FALSE] else d$Y
+  slope_at <- if (!is.null(d$slope_col)) (seq_len(K) - 1L) * p + d$slope_col
   step <- function(ch, C, tune) {              # C: root of the covariance of the parameters
     L <- sample.int(8L, 1L); mom <- stats::rnorm(n); x <- ch$x
     h0 <- x$lp - 0.5 * sum(mom^2); eps <- ch$eps * stats::runif(1L, 0.8, 1.2)
     mom <- mom + eps / 2 * drop(x$g %*% C)
     for (l in seq_len(L)) {
-      x <- at(x$th + eps * drop(C %*% mom)); if (!is.finite(x$lp)) break
+      x <- at(x$th + eps * drop(C %*% mom), ch$Y); if (!is.finite(x$lp)) break
       mom <- mom + (if (l < L) eps else eps / 2) * drop(x$g %*% C)
     }
     a <- if (is.finite(x$lp)) min(1, exp(x$lp - 0.5 * sum(mom^2) - h0)) else 0
     if (is.nan(a)) a <- 0
     if (stats::runif(1L) < a) ch$x <- x
     if (tune) { ch$i <- ch$i + 1; ch$eps <- min(max(ch$eps * exp((a - 0.75) / ch$i^0.6), 1e-3), 2) }
-    ch$acc <- c(ch$acc, a); ch
+    ch$acc <- c(ch$acc, a)
+    if (d$G) ch <- group_step(ch)
+    ch
+  }
+  pats <- if (d$G) .rm_patterns(d$Y)
+  group_step <- function(ch) {
+    m <- pr0$mats(ch$x$th); dy <- d0; dy$Y <- ch$Y; g <- .rm_pass(dy, m, 2L); ch$b <- g$b
+    E <- d$Y - .rm_effects(d0, g$b) - .rm_rows(d0, g$u)
+    # what the rows of a group say about its effect: precision and right-hand side
+    prec <- array(0, c(K, K, d$G)); h <- matrix(0, d$G, K)
+    for (r in pats) {
+      o <- which(!is.na(d$Y[r[1L], ])); if (!length(o)) next
+      Wi <- solve(m$W[o, o, drop = FALSE]); s <- rowsum(E[r, o, drop = FALSE], d$grp[r]); k <- as.integer(rownames(s))
+      h[k, o] <- h[k, o] + s %*% Wi; prec[o, o, ] <- prec[o, o, ] + outer(Wi, tabulate(d$grp[r], d$G))
+    }
+    root <- function(tg) { q <- pr$parts(c(numeric(n), tg))[[4L]]; q$s * q$L }
+    prior <- function(tg) -0.5 * sum((tg / s0[gr])^2)
+    # effects given their covariance, through standardised effects
+    A <- root(ch$tg); eta <- matrix(0, d$G, K)
+    for (k in seq_len(d$G)) {
+      U <- chol(crossprod(A, prec[, , k] %*% A) + diag(1, K))
+      eta[k, ] <- backsolve(U, backsolve(U, crossprod(A, h[k, ]), transpose = TRUE) + stats::rnorm(K))
+    }
+    fits <- function(tg) { ce <- eta %*% t(root(tg)); v <- sum(h * ce)
+      for (k in seq_len(d$G)) v <- v - 0.5 * sum(ce[k, ] * (prec[, , k] %*% ce[k, ])); v + prior(tg) }
+    ch$tg <- .rm_slice(ch$tg, fits, s0[gr] / 10)
+    ce <- eta %*% t(root(ch$tg))
+    dens <- function(tg) { A <- root(tg); v <- abs(diag(A)); if (any(v < 1e-10)) return(-Inf)
+      -d$G * sum(log(v)) - 0.5 * sum(forwardsolve(A, t(ce))^2) + prior(tg) }
+    ch$tg <- .rm_slice(ch$tg, dens, s0[gr] / 10)
+    ch$Y <- less(ce); ch$x <- at(ch$x$th, ch$Y)
+    ch
+  }
+  watch <- function(ch) {
+    m <- pr0$mats(ch$x$th); i <- if (d$slopes) K + seq_len(K) else seq_len(K)
+    out <- log(diag(m$SP)[i] + diag(m$SS)[i] + 1e-12); b <- NULL
+    if (!is.null(slope_at)) {
+      b <- if (d$G) ch$b[slope_at] else { fx <- .rm_pass(d, m, 2L); fx$b[slope_at] }
+    }
+    c(b, out, if (d$G) log(abs(ch$tg[seq_len(K)]) + 1e-6))
   }
   start <- ifelse(pr$is_sd, pmax(abs(f$par), 0.1 * pr$scale), f$par)
   sd0 <- ifelse(pr$is_sd, 0.1 * pr$scale, 0.3)
+  ce0 <- if (d$G) matrix(f$b[K * p + seq_len(K * d$G)], d$G)
   chains <- lapply(1:4, function(i) {
-    for (k in 1:20) { x <- at(start + sd0 * stats::rnorm(n)); if (is.finite(x$lp)) break }
-    list(x = if (is.finite(x$lp)) x else at(start), eps = 0.3, i = 0, acc = NULL, path = NULL, seen = NULL)
+    Y <- less(ce0)
+    for (k in 1:20) { x <- at(start[own] + sd0[own] * stats::rnorm(n), Y); if (is.finite(x$lp)) break }
+    list(x = if (is.finite(x$lp)) x else at(start[own], Y), Y = Y, tg = start[gr] + sd0[gr] * stats::rnorm(ng),
+         eps = 0.3, i = 0)
   })
-  C <- diag(sd0, n)
+  C <- diag(sd0[own], n)
   for (len in c(40L, 60L, 100L)) {
     chains <- lapply(chains, function(ch) { ch$path <- NULL; ch$i <- 0
       for (i in seq_len(len)) { ch <- step(ch, C, TRUE); ch$path <- rbind(ch$path, ch$x$th) }; ch })
-    Z <- do.call(rbind, lapply(chains, function(ch) ch$path[-seq_len(len %/% 3L), , drop = FALSE]))
     # (the spread within chains, so that signs that differ between chains do not count)
-    V <- Reduce(`+`, lapply(chains, function(ch) stats::cov(ch$path[-seq_len(len %/% 3L), , drop = FALSE]))) / 4
-    w <- nrow(Z) / (nrow(Z) + 5 * n)
-    C <- tryCatch(t(chol(w * V + (1 - w) * diag(sd0^2, n) * 0.1)), error = function(e) C)
+    late <- lapply(chains, function(ch) ch$path[-seq_len(len %/% 3L), , drop = FALSE])
+    N <- sum(vapply(late, nrow, 1L)); w <- N / (N + 5 * n)
+    V <- Reduce(`+`, lapply(late, stats::cov)) / 4
+    C <- tryCatch(t(chol(w * V + (1 - w) * diag(sd0[own]^2, n) * 0.1)), error = function(e) C)
   }
   chains <- lapply(chains, function(ch) { ch$i <- 0; for (i in 1:40) ch <- step(ch, C, TRUE); ch$path <- NULL; ch$acc <- NULL; ch })
   ok <- FALSE; agree <- NULL
   for (round in seq_len(max_rounds)) {
     chains <- lapply(chains, function(ch) {
-      for (i in seq_len(100L)) { ch <- step(ch, C, FALSE); ch$path <- rbind(ch$path, ch$x$th); ch$seen <- rbind(ch$seen, watch(ch$x$th)) }
+      for (i in seq_len(100L)) { ch <- step(ch, C, FALSE); ch$path <- rbind(ch$path, c(ch$x$th, ch$tg)); ch$seen <- rbind(ch$seen, watch(ch)) }
       ch
     })
     agree <- .chain_agreement(lapply(chains, `[[`, "seen"))
     ok <- !is.null(agree) && isTRUE(agree$rhat < rhat) && isTRUE(agree$ess >= need)
     if (ok) break
   }
-  c(list(par = lapply(chains, `[[`, "path"), ok = ok, accept = mean(unlist(lapply(chains, `[[`, "acc")))), agree)
+  c(list(par = lapply(chains, `[[`, "path"), slope = if (!is.null(slope_at)) do.call(rbind, lapply(chains, function(ch) ch$seen[, seq_len(K), drop = FALSE])),
+         ok = ok, accept = mean(unlist(lapply(chains, `[[`, "acc")))), agree)
+}
+
+# One update of every coordinate by slice sampling (Neal 2003), step width w.
+.rm_slice <- function(x, lp, w) {
+  for (j in seq_along(x)) {
+    f <- function(v) lp(replace(x, j, v))
+    y <- f(x[j]) - stats::rexp(1L); lo <- x[j] - w[j] * stats::runif(1L); hi <- lo + w[j]
+    for (k in 1:50) { if (f(lo) <= y) break; lo <- lo - w[j] }
+    for (k in 1:50) { if (f(hi) <= y) break; hi <- hi + w[j] }
+    repeat {
+      v <- stats::runif(1L, lo, hi)
+      if (f(v) >= y || hi - lo < 1e-12) break
+      if (v < x[j]) lo <- v else hi <- v
+    }
+    if (f(v) >= y) x[j] <- v
+  }
+  x
 }
 
 # `m` parameter vectors, spread evenly over the chains
