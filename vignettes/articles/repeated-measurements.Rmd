@@ -18,8 +18,8 @@ an ordinary mixed model. In short: in the development version, give the default 
 well as a mixed model for species measured under other conditions, and better for species you never
 measured. With version 0.13.0, use a mixed model for the first kind of gap and combine it with pigauto for the second. The [table near the end](#use-your-own-data) sorts out your case.
 
-*For tables with several rows per species. You need version 0.13.0 or later
-([how to install it](getting-started.html#install-from-github)), and the `lme4`
+*For tables with several rows per species. You need the development version
+([how to install it](getting-started.html#install-development)), and the `lme4`
 package. The code runs in about a minute. The neural network section is optional and
 needs one more download.*
 

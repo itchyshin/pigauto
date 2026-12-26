@@ -148,7 +148,7 @@
   not zero. It was predicted for any count, so fills were off when size and presence go together.
 - In the joint model, a covariate with the same value everywhere no longer changes the fit.
 - In the joint model with several rows per species, a gap is filled from the other traits in its
-  row with the same correlations as the species values. A correlation through a third trait was left out.
+  row with the correlations between rows of a species. A correlation through a third trait was left out.
 - `cross_validate()`, `evaluate()`, `evaluate_imputation()` (for a prediction of pigauto) and the errors in a
   fit no longer score a numeric trait with fewer than two values left for training. Its error could be
   zero, because the scaling had used the hidden value.

@@ -376,3 +376,22 @@ test_that("repeated rows: saved baselines are recognised, and the filling fit de
   expect_warning(suppressMessages(fit_pigauto(pd, tree, splits = sp, baseline = b, gnn = FALSE, seed = 1, verbose = FALSE)),
                  "was fitted to the values that 'splits' hides")
 })
+
+test_that("repeated rows: the filling fit gives intervals where the check fit fails", {
+  set.seed(8)
+  tree <- ape::rphylo(30, 1, 0)
+  d <- data.frame(sp = rep(tree$tip.label, each = 2), y = stats::rnorm(60) + rep(stats::rnorm(30), each = 2))
+  d$y[7] <- NA
+  pd <- quiet(preprocess_traits(d, tree, species_col = "sp", log_transform = FALSE))
+  held <- setdiff(which(!is.na(pd$X_scaled[, 1])), which(pd$obs_species %in% tree$tip.label[1:2]))
+  f <- quiet(fit_pigauto(pd, tree, splits = list(val_idx = integer(), test_idx = held), gnn = FALSE,
+                         seed = 1, verbose = FALSE))
+  p <- quiet(predict(f))
+  gap <- which(is.na(pd$X_scaled[, 1]))
+  expect_false(is.null(f$baseline_full$row_se))
+  expect_true(all(is.finite(p$interval_lower[gap, "y"])))
+  # The fit that fills the table has seen every measured value.
+  again <- function() fit_pigauto(pd, tree, splits = list(val_idx = integer(), test_idx = held[1]),
+                                  baseline = f$baseline_full, gnn = FALSE, seed = 1, verbose = FALSE)
+  expect_warning(suppressMessages(again()), "was fitted to the values that 'splits' hides")
+})

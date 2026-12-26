@@ -932,7 +932,7 @@ impute <- function(traits, tree, species_col = NULL,
     # own to re-decide with. predict_route overrides predict_method inside
     # fit_baseline(); falls back to predict_method unchanged when
     # `baseline` predates this field.
-    baseline_full <- quiet_routes(.fit_baseline_dispatch(pd, tree, splits = NULL, graph = graph,
+    baseline_full <- .note_trained(pd, NULL, quiet_routes(.fit_baseline_dispatch(pd, tree, splits = NULL, graph = graph,
                                   multi_obs_aggregation = multi_obs_aggregation,
                                   em_iterations = em_iterations,
                                   em_tol = em_tol,
@@ -943,7 +943,7 @@ impute <- function(traits, tree, species_col = NULL,
                                   joint_refine_iter = joint_refine_iter,
                                   predict_method_explicit = predict_method_explicit,
                                   predict_route = baseline$predict_method_by_trait,
-                                  earlier = baseline))
+                                  earlier = baseline)))
     if (.has_covariates(pd$covariates)) {
       .warn_unused_covariates(baseline_full$covariates_used, pd, baseline_full)
     }

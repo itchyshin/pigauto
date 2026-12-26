@@ -40,6 +40,16 @@ pak::pak("itchyshin/pigauto@v0.13.0")
 packageVersion("pigauto")
 ```
 
+### Development version {#install-development}
+
+Some pages use the new defaults (one joint model for all traits, and an interval for each
+gap). These are not in a release yet. To follow those pages, install the development version, which
+calls itself 0.13.0.9000:
+
+```r
+pak::pak("itchyshin/pigauto")
+```
+
 ## Prepare one trait
 
 Our table has one row per species and one column, body mass in grams

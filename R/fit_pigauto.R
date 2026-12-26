@@ -704,11 +704,13 @@ fit_pigauto <- function(
   # Intervals from the SE of each gap need gnn = FALSE. The joint model for all
   # traits gives a valid SE with covariates and with several rows per species;
   # the older model only without both. "auto" takes the SE where it can, and a
-  # setting that only the conformal rule has selects that rule.
+  # setting that only the conformal rule has selects that rule. (Asked of the model,
+  # not of `baseline`: with few values left after the check values are hidden that
+  # fit can fail where the one that fills the table does not. Each trait is checked
+  # by .se_interval_traits().)
   interval_requested <- interval_method
-  se_ok <- isFALSE(gnn) && (if (multi_obs) !is.null(baseline$row_se) ||
-      (identical(interval_method, "auto") && identical(baseline$joint_model, "two_part")) else
-    identical(baseline$joint_model, "two_part") || !.has_covariates(data$covariates))
+  joint_asked <- identical(getOption("pigauto.joint_model"), "two_part")
+  se_ok <- isFALSE(gnn) && (joint_asked || (!multi_obs && !.has_covariates(data$covariates)))
   if (identical(interval_method, "auto")) {
     conformal_only <- c(
       if (!identical(conformal_method, "split")) "conformal_method",
@@ -788,7 +790,7 @@ fit_pigauto <- function(
       # evidence, via `predict_route` (which takes precedence over
       # `predict_method` inside fit_baseline()). Falls back to
       # `predict_method` unchanged when `baseline` predates this field.
-      baseline_full <- .fit_baseline_dispatch(data, tree, splits = NULL, graph = graph,
+      baseline_full <- .note_trained(data, NULL, .fit_baseline_dispatch(data, tree, splits = NULL, graph = graph,
                                      lambda_mode = lambda_mode,
                                      discrete_lambda = discrete_lambda,
                                      joint_solver = joint_solver,
@@ -796,7 +798,7 @@ fit_pigauto <- function(
                                      joint_refine_iter = joint_refine_iter,
                                      predict_method_explicit = predict_method_explicit,
                                      predict_route = baseline$predict_method_by_trait,
-                                     earlier = baseline)
+                                     earlier = baseline))
       # A forced predict_route always reports predict_method_used = "auto"
       # (fit_baseline() has no way to tell a genuine "auto" request from a
       # uniform forced route from here); relabel with `baseline`'s own
