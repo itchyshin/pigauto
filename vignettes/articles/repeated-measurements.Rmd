@@ -14,9 +14,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 You measured each species several times, under different conditions, and some
 measurements are missing. How should you fill them? We try
 three ways, compare them on values we hid, and show when pigauto adds something to
-an ordinary mixed model. In short: use a mixed model when the gaps are in species you
-measured under other conditions, and combine it with pigauto for species you never
-measured. The [table near the end](#use-your-own-data) sorts out your case.
+an ordinary mixed model. In short: in the development version, give the default your covariates. In our simulation it did as
+well as a mixed model for species measured under other conditions, and better for species you never
+measured. With version 0.13.0, use a mixed model for the first kind of gap and combine it with pigauto for the second. The [table near the end](#use-your-own-data) sorts out your case.
 
 *For tables with several rows per species. You need version 0.13.0 or later
 ([how to install it](getting-started.html#install-from-github)), and the `lme4`
@@ -157,7 +157,7 @@ The error falls from `r sprintf("%.1f", rmse(filled[hidden]))` to
 deviation of 1.5 °C to every measurement, so no method can do much better than that.
 
 If your gaps are all in species that you have measured under other conditions, and you know
-which condition matters, you can stop here, because the mixed model is the better tool.
+which condition matters, the mixed model is a better tool than the older default.
 
 ## Species with no measurements at all
 
@@ -237,6 +237,10 @@ species, the combination was better than the mixed model in
 `r sum(whole_species[, "combined"] < whole_species[, "mixed_model"])` of 10 sets. On average, the default was
 the worst of the three in both.
 
+These results are for the default up to 0.13. The new default, with `covariates = d["acclim_temp"]` and without
+`trait_model = "older"`, had an error of 1.71 °C for scattered values and 2.31 °C for whole species on
+the same ten sets.
+
 This recipe suits our simulation, where all species share one slope and relatives have
 similar heat tolerance. If the slope differs between species, taking out one common
 slope will mislead you. The slope is also treated as known, so the intervals from step 2
@@ -250,7 +254,8 @@ pigauto has an optional neural network that reads the covariates row by row. You
 tell it that temperature acts as a straight line, so it may suit
 a response with an unknown shape. It needs Torch, which you install once with
 `torch::install_torch()`. We did not run this block when building the page; the output
-below is saved from our own run.
+below is saved from our own run with an earlier version. In the development version the same seeds
+gave errors of 3.88, 3.41, 3.03, 2.95 and 2.86 °C, so the picture is the same.
 
 ```{r network, eval=FALSE, purl=FALSE}
 options(pigauto.device = "cpu")   # avoids errors on Macs with Apple silicon
@@ -281,13 +286,13 @@ The `weight` is the share of the prediction that comes from the network. pigauto
 measured values that it set aside. A weight of 0 means that it did not trust the network,
 and only a small direct effect of temperature was left.
 
-Did the network help? Compared with the default, it did, but not every fit gained much. We ran the same five seeds again on four processor
+Did the network help? Compared with the older default, it did, but not every fit gained much. We ran the same five seeds again on four processor
 threads in place of one, which gives ten fits (about 20 seconds each). Their error was between 2.9 and 3.8 °C, against 3.9 °C
-for the default. In 3 of the 10, the weight was 0 and we gained little: the error was 3.7 to 3.8 °C. No
+for the older default and 1.75 °C for the new one with the same covariates. In 3 of the 10, the weight was 0 and we gained little: the error was 3.7 to 3.8 °C. No
 fit came close to the mixed model.
 
 Some results changed with the number of threads, and in an earlier run on a Mac's
-graphics processor, one fit was slightly worse than the default (4.05 °C). A fixed seed helps you to
+graphics processor, one fit was slightly worse than the older default (4.05 °C). A fixed seed helps you to
 repeat a run, but the result can still change with the device and the number of threads.
 
 So do not judge the network from one fit. We recommend several seeds, compared on the
@@ -418,12 +423,15 @@ Which gaps do you have?
 
 | Your gaps | Start with |
 |---|---|
-| In species you measured under other conditions | A mixed model |
-| In species you never measured, and the slope is similar across species | The combination above |
+| In species you measured under other conditions | The default with `covariates`, or a mixed model |
+| In species you never measured, and the slope is similar across species | The default with `covariates` (with 0.13.0, the combination above) |
 | You only need one average per species | The default |
 | The response has an unknown shape, or many covariates act together | A mixed model, then the network with several seeds |
 
-If one average per species is enough, run the default. The result still has one row per
+To give the default your covariates, add `covariates = my_rows[c("species", "temperature")]` to the call
+below, with your own column names.
+
+If one average per species is enough, run the default without covariates. The result still has one row per
 measurement. Measured values stay as they were, and every gap in a species gets the same value.
 
 ```{r own-data-fill, eval=FALSE, purl=FALSE}

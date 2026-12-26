@@ -1234,7 +1234,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
     if (is.null(baseline_override) && is.null(mask_observed_idx) && multi_obs &&
         identical(object$interval_method, "se") &&
-        !identical(object$interval_requested, "auto")) {
+        is.null(object$interval_requested)) {
       has_se <- function(b, tm) is.matrix(b$row_se) && !all(is.na(b$row_se[, tm$latent_cols[1L]]))
       lost <- vapply(Filter(function(tm) tm$type == "continuous" && has_se(object$baseline_full, tm) &&
                               !has_se(object$baseline, tm), trait_map), `[[`, "", "name")
@@ -1434,9 +1434,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 .se_interval_traits <- function(object, trait_map,
                                 baseline = object$baseline_full %||% object$baseline) {
   if (!identical(object$interval_method, "se")) return(character())
-  # With several rows per species: only where every fit has the SD of a row.
-  # (By default the fit without the check values may lack it: predictions that
-  # use that fit then have one width, see `q_vec`.)
+  # With several rows per species: only where this fit has the SD of a row. (Fits
+  # saved before `interval_requested` existed keep their rule: both fits need it.)
   row_ok <- function(b, j) is.null(b) || (is.matrix(b$row_se) && !all(is.na(b$row_se[, j])))
   in_joint <- function(b, nm) {
     is.null(b) || identical(unname(b$path[nm]), "two_part")
@@ -1450,8 +1449,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       isTRUE(all.equal(unname(object$r_cal_bm[j]), 1)) &&
       isTRUE(all.equal(unname(object$r_cal_mean[j]), 0)) &&
       (!isTRUE(object$multi_obs) ||
-         (row_ok(object$baseline_full %||% object$baseline, j) &&
-            (row_ok(object$baseline, j) || identical(object$interval_requested, "auto"))))
+         (row_ok(baseline, j) &&
+            (row_ok(object$baseline, j) || !is.null(object$interval_requested))))
   }, logical(1L))
   vapply(trait_map[keep], "[[", character(1L), "name")
 }

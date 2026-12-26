@@ -36,7 +36,7 @@ heat tolerance. For each we give the data, the sample size and the version teste
 <dd class="col-md-8">Not always. Average coverage was about 91% to 92%. It was 96.5% with 1,000 species and gaps scattered at random, but 81.5% with 100 species and whole groups missing. See <a href="#prediction-interval-results">Prediction interval results</a>.</dd>
 
 <dt class="col-md-4">Did the optional GNN improve prediction?</dt>
-<dd class="col-md-8">Not with one row per species and no covariates: predictions were worse in all ten settings we compared. Yes, when covariates mattered and the default had to leave them out, and when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
+<dd class="col-md-8">Not with one row per species and no covariates: predictions were worse in all ten settings we compared. Yes, when covariates mattered and the default up to 0.13 had to leave them out, and when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
 
 <dt class="col-md-4">Can I trust a regression fitted to the filled data?</dt>
 <dd class="col-md-8">Sometimes, in data like those we simulated, but we cannot yet say when. In October none of 44 results met all our criteria. In December, four of six new settings did, one failed and one was too close to call. See <a href="#inferential-results">Inferential results</a> and <a href="#pooled-slope-december">the December test</a>.</dd>
@@ -273,9 +273,9 @@ gives the design and the standard errors.
 What about covariates? In the main campaign, we simulated three numeric traits for 300 species, with one row per
 species, in 12 settings (100 datasets each). In nine of them the covariates affected the traits, through straight
 lines or curves, which gives 18 comparisons. The GNN with covariates had a lower error than the
-default in 17 of the 18 (from 3% higher to 20% lower). The default leaves covariates out when it fills several
-numeric traits together, so this comparison does not show that you need a GNN. Try
-[one trait at a time with the covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) first. In the three
+default in 17 of the 18 (from 3% higher to 20% lower). The default up to 0.13 left covariates out when it filled several
+numeric traits together, so this comparison does not show that you need a GNN. The development version uses them, so try
+[the default with your covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) first. In the three
 settings where the covariates had no effect, the GNN was about 3% worse.
 
 ### Repeated measurements with covariates: the simulated data

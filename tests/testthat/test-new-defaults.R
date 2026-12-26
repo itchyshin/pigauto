@@ -345,3 +345,34 @@ test_that("draws from the joint model do not call trait_model = 'joint' unused",
   expect_false(any(grepl("trait_model", draw("joint"))))
   expect_true(any(grepl("trait_model = \"older\" is not used", draw("older"), fixed = TRUE)))
 })
+
+test_that("one value that set the width does not remove the coverage of the others", {
+  s <- two_traits()
+  r <- quiet(fill(s))
+  sp <- r$fit$splits
+  one <- quiet(evaluate(r$fit, r$data, splits = list(test_idx = c(sp$val_idx[1], sp$test_idx))))
+  all <- quiet(evaluate(r$fit, r$data))
+  get <- function(e) e[e$metric == "conformal_coverage_95", c("trait", "value", "n_test")]
+  expect_gt(nrow(get(all)), 0)
+  expect_equal(get(one), get(all), ignore_attr = TRUE)
+})
+
+test_that("repeated rows: saved baselines are recognised, and the filling fit decides the interval", {
+  set.seed(3)
+  tree <- ape::rphylo(30, 1, 0)
+  d <- data.frame(sp = rep(tree$tip.label[1:10], each = 2), y = stats::rnorm(20))
+  d <- rbind(d, data.frame(sp = tree$tip.label[11:30], y = c(stats::rnorm(12), rep(NA, 8))))
+  pd <- quiet(preprocess_traits(d, tree, species_col = "sp", log_transform = FALSE))
+  pair <- which(pd$obs_species == tree$tip.label[1])[1]
+  sp <- list(val_idx = integer(), test_idx = pair)
+  f <- quiet(fit_pigauto(pd, tree, splits = sp, gnn = FALSE, seed = 1, verbose = FALSE, interval_method = "se"))
+  p <- quiet(predict(f))
+  skip_if(all(is.na(f$baseline_full$row_se)))
+  gap <- is.na(pd$X_scaled[, 1]) & !is.na(f$baseline_full$row_se[, 1])
+  expect_true(all(is.finite(p$interval_lower[gap, "y"])))
+  # A baseline without splits, saved with the older record.
+  b <- quiet(fit_baseline(pd, tree))
+  attr(b, "trained_cells") <- NULL; attr(b, "hidden_cells") <- integer()
+  expect_warning(suppressMessages(fit_pigauto(pd, tree, splits = sp, baseline = b, gnn = FALSE, seed = 1, verbose = FALSE)),
+                 "was fitted to the values that 'splits' hides")
+})

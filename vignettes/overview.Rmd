@@ -218,10 +218,10 @@ table with the gaps filled, and every measured value stays as it was.
 The predicted mass is `r big(mass_hat)` g and the hidden mass was `r big(mass_true)` g. That is
 close, but look at the *95% prediction interval*, the range that should hold the true value
 about 95 times in 100. It runs from `r big(mass_lim[1])` g to
-`r big(mass_lim[2])` g, so pigauto is far less sure than the single number suggests. In our
-simulations such intervals held 91% to 92% of the hidden values on average, and fewer when whole
-groups of relatives were missing
-([interval results](validation-results.html#prediction-interval-results)).
+`r big(mass_lim[2])` g, so pigauto is far less sure than the single number suggests. In simulations
+with 100 species, such intervals held 95% of the hidden values when whole groups of relatives were missing, but
+only 75% in a group that varied twice as much as the rest. (The intervals of versions up to 0.13 held 91% to 92% on average;
+[results for those versions](validation-results.html#prediction-interval-results).)
 
 The diet class has no interval. You get a probability for each class instead, here
 `r round(100 * max(diet_prob))`% for `r tolower(diet_hat)`, and the prediction was right. Two good predictions do not show that pigauto is accurate. For that you need many
@@ -363,7 +363,7 @@ have not compared accuracy, except for
 |:--|:--|:--|:--|:--|
 | Uses a tree | Yes, required | Yes, required | Yes, in every model | Not by default |
 | Trait types | Continuous, count, yes/no, ordered, categories, proportion, many zeros, composition | One column per trait; its help page names no special types | Continuous, count, yes/no, ordered, categories | Continuous, yes/no, ordered, categories; general methods for other columns |
-| Several rows per species | Yes, but one predicted value per species by default | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
+| Several rows per species | Yes; numbers differ between rows of a species only if `covariates` do | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
 | Several filled tables to pool | Continuous traits only, experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
 | Where to get it | [pigauto on CRAN](https://cran.r-project.org/package=pigauto) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
 
@@ -428,8 +428,8 @@ Multiple imputation
     you do not know.
 
 Posterior draw
-:   One plausible value for a gap, sampled from a Bayesian model. In pigauto only these draws may be
-    pooled.
+:   One plausible value for a gap, sampled from a Bayesian model. In pigauto only these draws, and the draws of the joint
+    model (`draws_method = "joint"`), may be pooled.
 
 Pooling
 :   Combining the results from several filled tables into one estimate with one standard

@@ -645,16 +645,16 @@ fit_pigauto <- function(
     if (verbose) message("Fitting baseline...")
     # Pass graph through so fit_baseline can reuse graph$D instead of
     # calling ape::cophenetic.phylo() a second time on the same tree.
-    baseline <- .fit_baseline_dispatch(data, tree, splits = splits, graph = graph,
+    baseline <- .note_trained(data, splits, .fit_baseline_dispatch(data, tree, splits = splits, graph = graph,
                               lambda_mode = lambda_mode,
                               discrete_lambda = discrete_lambda,
                               joint_solver = joint_solver, predict_method = predict_method,
                               joint_refine_iter = joint_refine_iter,
                               predict_method_explicit = predict_method_explicit,
-                              seed = seed, final = !isFALSE(gnn))
+                              seed = seed, final = !isFALSE(gnn)))
   } else if (.baseline_saw_holdout(baseline, data, splits)) {
     warning("The supplied 'baseline' ",
-            if (is.null(attr(baseline, "trained_cells"))) "seems to have been " else "was ",
+            if (is.null(attr(baseline, "trained_cells") %||% attr(baseline, "hidden_cells"))) "seems to have been " else "was ",
             "fitted to the values that 'splits' hides, so the errors and intervals of this fit are too small. ",
             "Fit it with fit_baseline(data, tree, splits = splits).",
             call. = FALSE)
@@ -1957,13 +1957,17 @@ fit_pigauto <- function(
   hidden <- c(splits$val_idx, splits$test_idx)
   if (!length(hidden)) return(FALSE)
   trained <- attr(baseline, "trained_cells")
+  # (a baseline saved by an earlier development version names the hidden cells)
+  if (is.null(trained) && !is.null(attr(baseline, "hidden_cells"))) {
+    trained <- setdiff(which(!is.na(X)), attr(baseline, "hidden_cells"))
+  }
   if (!is.null(trained)) return(any(hidden %in% trained))
   if (!identical(dim(baseline$mu), dim(X))) return(FALSE)
   for (tm in data$trait_map) {
     if (!tm$type %in% c("continuous", "count", "proportion")) next
     i <- hidden[(hidden - 1L) %/% nrow(X) + 1L == tm$latent_cols]
     if (length(unique(X[i])) > 1L &&
-        isTRUE(all(abs(baseline$mu[i] - X[i]) < 1e-8))) return(TRUE)
+        isTRUE(all(abs(baseline$mu[i] - X[i]) < 1e-8 * stats::sd(X[i])))) return(TRUE)
   }
   FALSE
 }

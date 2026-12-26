@@ -19,7 +19,7 @@ find these names and pair them with the tree before you call `impute()`.
 *For tables and trees whose species names may differ. You need the `prepR4pcm` package
 (`install.packages("prepR4pcm")`), which pigauto does not install for you. The output
 below is saved from our own run with prepR4pcm 1.0.3 (installed from GitHub) and
-pigauto 0.13.0.*
+pigauto 0.13.0 (the two filled masses were updated with 0.13.0.9000).*
 
 ## A table and a tree with typical problems
 
@@ -181,10 +181,10 @@ completed_data(result)
 #> 4    Passer montanuss   24.00000   70
 #> 5       Turdus merula  100.00000  130
 #> 6       Turdus merula  105.00000  130
-#> 7   Turdus philomelos   78.16804  115
+#> 7   Turdus philomelos   69.08645  115
 #> 8    Sturnus vulgaris   80.00000  130
 #> 9        Corvus corax 1200.00000  430
-#> 10          Pica pica  305.02341  190
+#> 10          Pica pica  183.14090  190
 #> 11 Erithacus rubecula   18.00000   NA
 ```
 

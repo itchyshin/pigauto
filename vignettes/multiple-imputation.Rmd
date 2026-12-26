@@ -673,8 +673,8 @@ on what you measured. Gaps in a predictor are harder, because you need an imputa
 that keeps the variation within species. Random noise around species means is not enough,
 because it ignores the uncertainty in the means themselves.
 
-Since version 0.12.0, `impute()` returns `NA` as the standard deviation of numeric traits
-with repeated rows. Version 0.11.1 could copy a species-level value onto each row,
+In the development version, `impute()` gives numeric traits a standard deviation for each row, if enough species have
+several rows. Versions 0.12.0 and 0.13.0 return `NA` there. Version 0.11.1 could copy a species-level value onto each row,
 which does not describe a single record.
 
 <details id="one-incomplete-predictor-and-no-phylogeny">

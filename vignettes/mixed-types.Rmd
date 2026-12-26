@@ -171,9 +171,8 @@ filled <- impute(gaps, tree, trait_types = types,
 completed <- completed_data(filled)
 ```
 
-When you run this, R warns that some traits have few validation cells. This matters mainly for the intervals. pigauto sets aside some measured values of
-each trait for its own checks (validation cells), and with fewer than 19 of them
-an interval cannot be expected to hold 95% of the true values. For a real analysis you want more
+When you run this, R says that `eaten` is not in the joint model, so the older model fills it by
+itself. For a real analysis you want more
 species, or fewer gaps, than we have here.
 
 Here is each hidden value next to the value pigauto predicted.
@@ -360,9 +359,9 @@ my_result <- impute(my_traits, my_tree, trait_types = my_types, seed = 1L)
 my_completed <- completed_data(my_result)
 ```
 
-Try a few values of `seed` as well. The seed decides which measured values
-pigauto sets aside to judge its own errors, so the filled values
-often hardly move while the width of a prediction interval can change a lot.
+The `seed` decides which measured values pigauto sets aside to judge its own errors. With the default,
+the filled values and their intervals hardly depend on it, but the scores from `evaluate()` do. With
+`interval_method = "conformal"` or the neural network, the width of an interval can change a lot, so try a few seeds there.
 
 ## Step through the fit yourself {#preprocessing}
 

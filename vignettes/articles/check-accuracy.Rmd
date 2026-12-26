@@ -567,7 +567,7 @@ You do not have to hide values by hand to get a first score. `impute()` already 
 ```{r evaluate, message=FALSE}
 scores <- evaluate(class_fit$fit)
 keep <- scores$method == "pigauto" &
-  scores$metric %in% c("rmse", "accuracy", "conformal_coverage_95")
+  scores$metric %in% c("rmse", "accuracy", "interval_coverage_95")
 knitr::kable(scores[keep, c("trait", "metric", "value", "n_test")],
              digits = 2, row.names = FALSE)
 ```
@@ -584,8 +584,8 @@ come with an ordinary `predict(fit)`, because the model has already seen them.
 | Accuracy | Fraction of classes predicted correctly | Compare it with always guessing the commonest class. If that guess is right 90% of the time, 80% is poor. |
 | Brier score | Squared error of a yes/no probability | Smaller is better. Always saying 50% gives 0.25. |
 | Correlation | Whether predicted and hidden values rise together | It can be high when every prediction is shifted, so read the RMSE too. |
-| Conformal score | Half-width of the interval on the model's scale | Larger means wider intervals. It does not measure accuracy. |
-| Coverage | Fraction of hidden values inside their intervals | Read it with the number of hidden values and the interval width. Very wide intervals cover almost everything. |
+| Conformal score | Half-width of a conformal interval on the model's scale (not used by the default) | Larger means wider intervals. It does not measure accuracy. |
+| Coverage | Fraction of hidden values inside their intervals (`interval_coverage_95` for the intervals you get, `conformal_coverage_95` for the older rule) | Read it with the number of hidden values and the interval width. Very wide intervals cover almost everything. |
 
 Zero-inflated counts and compositions have their own metrics; see
 [`evaluate_imputation()`](../reference/evaluate_imputation.html). That function also scores a split you
@@ -611,7 +611,7 @@ c(off = typical_error(off$predicted, off$hidden),
   on  = typical_error(on$predicted, on$hidden))
 ```
 
-We ran it separately on a CPU. The typical error was 1.40-fold with the network off and 2.03-fold with it on, so we
+We ran it separately on a CPU. The typical error was 1.35-fold with the network off and 2.02-fold with it on, so we
 leave it off. This is one set of 60 birds, so use several for a real decision. The
 [neural network page](gnn-architecture.html#compare-the-baseline-with-the-gnn) shows five sets, and says when the
 network is worth trying.

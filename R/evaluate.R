@@ -137,7 +137,8 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
     trait_map    = trait_map,
     n            = n,
     method       = "pigauto",
-    conformal_scores = if (!seen && !any(test_idx %in% fit$splits$val_idx)) fit$conformal_scores
+    conformal_scores = if (!seen) fit$conformal_scores,
+    set_width    = test_idx %in% fit$splits$val_idx
   )
 
   # Coverage of the limits that predict() returns, whatever rule made them.
@@ -308,7 +309,8 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
 
 eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
                             row_i, col_j, trait_map, n,
-                            method, conformal_scores = NULL) {
+                            method, conformal_scores = NULL,
+                            set_width = logical(length(row_i))) {
 
   # Legacy path: no trait_map (all continuous)
   if (is.null(trait_map)) {
@@ -390,16 +392,17 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
         ))
       }
 
-      # Conformal coverage for this trait
-      if (!is.null(conformal_scores) && !is.na(conformal_scores[nm])) {
+      # Conformal coverage for this trait (not of the cells that set the width)
+      fair <- ok & !set_width[keep]
+      if (!is.null(conformal_scores) && !is.na(conformal_scores[nm]) && any(fair)) {
         q <- conformal_scores[nm]
-        lower <- p_j[ok] - q
-        upper <- p_j[ok] + q
-        cov <- mean(.inside(t_j[ok], lower, upper, even = TRUE))
+        lower <- p_j[fair] - q
+        upper <- p_j[fair] + q
+        cov <- mean(.inside(t_j[fair], lower, upper, even = TRUE))
         rows <- c(rows, list(
           data.frame(method = method, trait = nm, type = tp,
                      metric = "conformal_coverage_95",
-                     value = cov, n_test = n_ok,
+                     value = cov, n_test = sum(fair),
                      stringsAsFactors = FALSE)
         ))
       }

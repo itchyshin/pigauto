@@ -228,7 +228,7 @@ traits tell us a good deal about mass. (The "typical error" on the page about
 [checking predictions](check-accuracy.html) gives large misses more weight, so do not
 compare it with these numbers.)
 
-```{r mass-figure, echo = FALSE, fig.width = 7.5, fig.height = 9.5, fig.alt = paste0("One row for each of ", n_hidden, " birds, on a log scale of body mass in grams. A filled circle with an interval line marks the predicted mass and a cross marks the hidden mass. Most crosses lie on or close to their circle, and the largest error is ", worst, "-fold. All intervals are far wider than the errors, and ", inside, " of ", n_hidden, " crosses lie inside them.")}
+```{r mass-figure, echo = FALSE, fig.width = 7.5, fig.height = 9.5, fig.alt = paste0("One row for each of ", n_hidden, " birds, on a log scale of body mass in grams. A filled circle with an interval line marks the predicted mass and a cross marks the hidden mass. Most crosses lie on or close to their circle, and the largest error is ", worst, "-fold. Most intervals are much wider than the errors, and ", inside, " of ", n_hidden, " crosses lie inside them.")}
 library(ggplot2)
 scores$label <- gsub("_", " ", scores$species)
 scores$label <- factor(scores$label, levels = scores$label[order(scores$hidden_g)])
@@ -261,7 +261,7 @@ ggplot(scores, aes(y = label)) +
 
 </details>
 
-The 95% intervals contain `r inside` of the `r n_hidden` hidden masses, but they are
+The 95% intervals contain `r inside` of the `r n_hidden` hidden masses, but most are
 much wider than the errors. We return to this when we
 [check how steady the intervals are](#check-how-steady-the-intervals-are).
 
@@ -316,6 +316,10 @@ times_wide <- exp(score_mass * sd_mass)
 - **`Conformal scores: mass_g=`** is a typical large error on measured values that pigauto set aside,
   in standard deviations of the logged trait. It sets the width of the intervals only with
   `interval_method = "conformal"` or the network.
+- **`Curved relation between traits`** says that mass does not follow wing or tarsus length
+  in a straight line, even on the log scale. The filled masses of birds outside the usual range of
+  the other traits can then be shifted, and their intervals too narrow. This is one more reason to
+  test on hidden values, as we did above.
 - **`Cells: 51 targeted`** is the number of gaps in matched species. They are
   our 33 masses and 18 migration codes.
 - **`Far from relatives: 1 of 33`** counts the filled masses whose closest measured
@@ -351,11 +355,11 @@ round(by_seed)
 
 ```{r seed-values, include = FALSE}
 ratio <- by_seed["upper_g", ] / by_seed["lower_g", ]
-ratio_low <- sprintf("%.0f", min(ratio))
+
 ratio_high <- sprintf("%.0f", max(ratio))
 ```
 
-Across these seeds, the upper limit is between `r ratio_low` and `r ratio_high` times the lower
+All eight seeds give the same value and the same interval, whose upper limit is `r ratio_high` times the lower
 limit. The default makes each interval from the standard error of the filled value, fitted to all
 measured values. (Up to 0.13, the width came from the set-aside values and could change a lot with
 the seed.) Choose your seed before you see the result.
@@ -439,8 +443,8 @@ Here is a paragraph to adapt. The numbers come from the run above.
 > relative of a species with a gap. Half of the predicted masses were within
 > `r typical` times the measured mass, and the largest error was `r worst` times.
 > The nominal 95% prediction intervals held `r inside` of the
-> `r n_hidden` hidden masses. For one species, the upper limit was `r ratio_low`
-> to `r ratio_high` times the lower limit across eight seeds. We did not fill the 18 missing migration codes,
+> `r n_hidden` hidden masses. For one species, the filled value and its interval were
+> the same across eight seeds. We did not fill the 18 missing migration codes,
 > because the model identified only `r found` of `r n_migrants` hidden migrants.
 > Predicted masses are marked in the data file.
 

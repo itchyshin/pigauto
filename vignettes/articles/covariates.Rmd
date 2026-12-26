@@ -12,11 +12,11 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 You know the climate or the habitat of every species in your table, and you
-would like this to help fill the gaps in a trait. Will pigauto use it? That
-depends on the other traits in your table (the table is below). With two or more
-numeric traits and the default settings, it does **not**. There
-are two ways to get such a variable used, and you can check on hidden values
-whether it helped.
+would like this to help fill the gaps in a trait. Will pigauto use it? In the
+development version (0.13.0.9000), yes: the default model uses `covariates` for every trait in it. Up to
+0.13 it depended on the other traits in your table (the table is below), and with two or more numeric
+traits the answer was **no**. We show two ways round that, and how to check on hidden values
+whether the variable helped.
 
 *For tables with one row per species. You need version 0.13.0 or later
 ([how to install it](getting-started.html#install-from-github)). Everything runs in
@@ -44,7 +44,7 @@ in the trait table (underscores included). Numbers are standardised for you, and
 factor columns are turned into 0/1 columns.
 
 Will they be used? With the older model that depends on what else is in the trait table. We ran each
-combination with and without a covariate, using the default settings, and compared
+combination with and without a covariate, using the default settings of 0.13, and compared
 the predictions.
 
 | Your trait table | Is `covariates` used? |
@@ -56,10 +56,9 @@ the predictions.
 | A number with a yes/no trait or an ordered category | No, with a warning |
 | Only yes/no traits or categories | No, with a warning |
 
-The reason is that pigauto predicts several numeric traits together, in one joint
-model that learns from their correlations. That model has no place for covariates.
-Only traits predicted one at a time (a single number, or a composition) use them with the default settings.
-That was the **older model**, the default up to 0.13. The new default, one joint model for all traits,
+The reason is that the **older model**, the default up to 0.13, predicts several numeric traits together from
+their correlations, and has no place there for covariates. Only traits that it predicts one at a time
+(a single number, or a composition) use them. The new default, one joint model for all traits,
 uses `covariates` for every trait in it, so the table and the two workarounds below are no longer
 needed. See "One joint model for all traits" in `?impute`.
 
@@ -105,8 +104,8 @@ rmse <- function(result) {
 
 With a single numeric trait, we supply the covariate table and pigauto uses it. It
 fits a regression on the covariates and lets relatives share what the regression
-leaves over. The first call below prints a warning about a small validation set,
-which we explain after the code.
+leaves over. The second call gives a warning about a small validation set, which we silence here and
+explain after the code.
 
 ```{r one-trait}
 without <- impute(traits, tree300, seed = 1, verbose = FALSE, trait_model = "older")
@@ -122,8 +121,7 @@ here, because it used them.
 
 The validation set is the measured values that pigauto sets aside to calibrate itself.
 The warning concerns the prediction intervals, whose width is uncertain with so few
-measured values (we do not use them on this page). It appears again below, and
-`suppressWarnings()` hides it in other calls to keep the page short.
+measured values (we do not use them on this page). `suppressWarnings()` hides it in every call to keep the page short.
 
 ## Several traits: the older model ignores covariates
 
@@ -177,9 +175,9 @@ the order may differ, so try both.
 
 ### A habitat with three or more classes
 
-The second way does not work for every variable. With the default settings, an unordered category with
+With the older model, the second way does not work for every variable. There, an unordered category with
 three or more classes is **not** used to predict the numeric traits beside it, because the model that
-predicts numbers together leaves it out. In our test, adding a habitat with
+predicts numbers together leaves it out. (The default in the development version does use it, so you can skip this step.) In our test, adding a habitat with
 three classes as a factor left every prediction of body mass unchanged. To get it used as a column, turn it into
 0/1 columns first, one fewer than the number of classes. For lifestyle in the bundled birds:
 

@@ -32,7 +32,7 @@ It depends mainly on how many rows you have for each species and on whether your
 | Your table | What we found | Our advice |
 |---|---|---|
 | One row per species, no covariates | Worse in all ten settings, and much slower | Leave it off |
-| One row per species, several numeric traits, and covariates that matter | Error was lower than with the default in 17 of 18 simulated comparisons (from 3% higher to 20% lower), because the default leaves covariates out of such tables | First [fill one trait at a time](https://itchyshin.github.io/pigauto/articles/covariates.html) with the covariates and the network off, then compare |
+| One row per species, several numeric traits, and covariates that matter | Error was lower than with the default up to 0.13 in 17 of 18 simulated comparisons (from 3% higher to 20% lower), because that default left covariates out of such tables. The default now uses them, and we have not repeated the test | First give the default your [covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) with the network off, then compare |
 | Several rows per species, and covariates (e.g., temperature) that matter | Error fell by 17% to 25% in simulations, and by 24% in one real dataset | Try it, and compare it with a regression |
 | Several rows per species, and covariates that do not matter | Error rose slightly (0.2%) | Leave it off |
 
@@ -176,18 +176,18 @@ compare_once <- function(s) {
 t(sapply(1:5, compare_once))
 ```
 
-We ran this separately, because Torch is not available where these pages are built:
+We ran this separately with the development version (0.13.0.9000), because Torch is not available where these pages are built:
 
 | Set of 60 hidden masses | Typical error, network off | Typical error, network on | Gate for mass |
 |---|--:|--:|--:|
-| 1 | 1.40 | 2.03 | 0 |
-| 2 | 1.52 | 1.91 | 0 |
-| 3 | 1.48 | 1.87 | 0 |
-| 4 | 1.47 | 1.98 | 0.4 |
-| 5 | 1.61 | 1.97 | 0 |
+| 1 | 1.35 | 2.02 | 0 |
+| 2 | 1.40 | 1.61 | 0 |
+| 3 | 1.49 | 1.77 | 0 |
+| 4 | 1.44 | 1.90 | 0 |
+| 5 | 1.52 | 1.73 | 0 |
 
-The network lost in all five sets. A typical error of 1.40 means that a prediction is typically wrong by a
-factor of 1.4 (e.g., about 140 g or 71 g for a bird of 100 g). The network was also slow: each fit took 84 to
+The network lost in all five sets. A typical error of 1.35 means that a prediction is typically wrong by a
+factor of 1.35 (e.g., about 135 g or 74 g for a bird of 100 g). The network was also slow: each fit took 84 to
 108 seconds, against 0.2 to 1.3 seconds without it.
 
 ### Why was it worse even when the gate was 0?
@@ -197,8 +197,9 @@ measured values are used at the end. With the network off, pigauto sets some mea
 its errors, and then fills the gaps again from *all* measured values. With the network on, it skips that last
 step (by default a quarter of your measured values are then never used to fill the gaps).
 
-We checked this without the network. When we filled the same gaps from the baseline that had not seen the set-aside
-values, the errors in sets 1, 2, 3 and 5 were the same as with the network on (2.03, 1.91, 1.87 and 1.97). In our
+The network also sits on the older model (`trait_model = "older"`), not on the joint model. We checked
+that this is not the cause. The older model without the network, using all measured values, gave errors of
+1.36, 1.42, 1.49, 1.44 and 1.54 in the five sets, close to those with the network off. In our
 larger test, using all measured values removed the loss, but the network was still no better than the baseline.
 
 ### Hide what you will really be missing
@@ -237,16 +238,16 @@ The error here is the RMSE on the standardised log scale, and lower is better.
 
 | Trait | Baseline | Network |
 |---|--:|--:|
-| Body mass | 0.405 | 0.407 |
-| Wing length | 0.429 | 0.430 |
+| Body mass | 0.365 | 0.366 |
+| Wing length | 0.376 | 0.376 |
 
 This looks like a tie. But `cross_validate()` leaves the set-aside values out of *both* fits, so it does not show what
 `impute()` gains from using them when the network is off. It can tell you whether the network
 learned something, but the comparison with `impute()` above is the better guide to what you should do with your table.
 
 We used one seed and at most 100 training steps (epochs) here. The default is 500 in `cross_validate()` and
-2,000 in `impute()`. With whole species hidden (`holdout = "species"`), the error of the baseline rose to 0.508
-for body mass and 0.533 for wing length. See [`cross_validate()`](../reference/cross_validate.html) for
+2,000 in `impute()`. With whole species hidden (`holdout = "species"`), the error of the baseline rose to 0.509
+for body mass and 0.535 for wing length. See [`cross_validate()`](../reference/cross_validate.html) for
 all arguments and for what each score means.
 
 </details>
@@ -283,7 +284,7 @@ All gates are 0, so the gated GNN component has zero weight. This is not an erro
 
 A gate of 0 means that the network did not help on the values set aside. In that case, use
 `impute()` without `gnn = TRUE`, because it fills the gaps from all your measured values. A gate above 0 means that the
-network did help there. This is encouraging, but set 4 in our table had a gate of 0.4 and still lost, so trust the comparison
+network did help there. This is encouraging, but the gate comes from few set-aside values, so trust the comparison
 more than the gate.
 
 ## What the uncertainty outputs mean {#uncertainty-quantification}

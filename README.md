@@ -76,25 +76,25 @@ check_pigauto(traits, tree)
 result <- impute(traits, tree, seed = 42)
 completed <- completed_data(result)
 completed[bird, "Mass"]
-#> [1] 285.5777
+#> [1] 311.4352
 
 # A 95% prediction interval for that value, in grams
 c(result$prediction$conformal_lower[bird, "Mass"],
   result$prediction$conformal_upper[bird, "Mass"])
-#> [1]   63.23558 1289.69508
+#> [1] 141.9493 683.2852
 ```
 
-The numbers on this page came from version 0.13.0, so they are measured with the default up to 0.13.
-The development version gives different ones: it fits one joint model to all traits and gives each gap
-its own interval (also called `interval_lower` and `interval_upper`).
+The numbers in this example came from the development version (0.13.0.9000), which fits one joint model
+to all traits and gives each gap its own interval (also called `interval_lower` and `interval_upper`).
+Version 0.13.0 gives 286 g, with an interval from 63 g to 1.3 kg.
 
-pigauto predicts 286 g for a bird that weighs 301 g, using its wing, beak and leg
+pigauto predicts 311 g for a bird that weighs 301 g, using its wing, beak and leg
 lengths and the masses of its relatives. The
 [Getting started](https://itchyshin.github.io/pigauto/articles/getting-started.html) tutorial hides
 the same value but gives pigauto body mass alone, so it cannot use this bird's other measurements
 and predicts about 926 g. Is it always this close? One bird tells us
-little, and the interval is far less reassuring than the point (it runs from 63 g to
-about 1.3 kg).
+little, and the interval is far less reassuring than the point (it runs from 142 g to
+683 g).
 
 To judge accuracy we need many hidden values. `impute()` already sets aside some
 measured values while it fits, and then predicts them:
@@ -103,27 +103,29 @@ measured values while it fits, and then predicts them:
 scores <- evaluate(result$fit) # one row per trait and score
 subset(scores, trait == "Mass" & method == "pigauto")
 #>    method trait       type                metric     value n_test
-#> 1 pigauto  Mass continuous                  rmse 0.1971356     40
-#> 2 pigauto  Mass continuous             pearson_r 0.9832635     40
-#> 3 pigauto  Mass continuous                   mae 0.1476908     40
-#> 4 pigauto  Mass continuous conformal_coverage_95 1.0000000     40
+#> 1  pigauto  Mass continuous                  rmse 0.2801034     25
+#> 2  pigauto  Mass continuous             pearson_r 0.9724227     25
+#> 3  pigauto  Mass continuous                   mae 0.1945529     25
+#> 4  pigauto  Mass continuous conformal_coverage_95 0.8000000     25
+#> 30 pigauto  Mass continuous  interval_coverage_95 0.8800000     25
 
 pigauto_report(result$fit)     # the scores and plots as an HTML report
 ```
 
-Across 40 hidden birds (`n_test`), predicted and measured body mass had a
-correlation (`pearson_r`) of 0.98. The typical error (`rmse`) was 0.20 on the
-scale the model uses (standardised log mass), which is a fifth of a standard
-deviation and not 0.20 g. All 40 masses fell inside their 95% intervals
-(`conformal_coverage_95`), but 40 birds give only a rough check. The development version also
-reports the coverage of the limits it returns, as `interval_coverage_95`.
+Across 25 hidden birds (`n_test`), predicted and measured body mass had a
+correlation (`pearson_r`) of 0.97. The typical error (`rmse`) was 0.28 on the
+scale the model uses (standardised log mass), which is just over a quarter of a
+standard deviation and not 0.28 g. The intervals that you get held 22 of the 25
+masses (88%, `interval_coverage_95`), but 25 birds give only a rough check.
+`conformal_coverage_95` is for the older rule, with one width for all gaps.
 
 The full table also has rows with the method `baseline`, which score the
 phylogenetic model alone. Here they repeat the `pigauto` scores, because the
 optional neural network is off. The report is saved as `pigauto_report.html` in
 your working folder and opens in a browser.
 
-R also warns that another trait, `Migration`, may be predicted as its commonest
+R warns that the relation between mass and another trait is curved (see the
+limits in `?impute`). It also warns that another trait, `Migration`, may be predicted as its commonest
 class. This is because most of these birds are residents, so a model can be right
 most of the time by always saying "resident". If migration matters
 to you, check each class separately, as shown in
