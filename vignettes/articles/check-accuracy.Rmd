@@ -249,6 +249,7 @@ hide_groups <- function(tree, measured, n, size = c(8, 40)) {
     if (length(hidden) >= n) break
     hidden <- union(hidden, intersect(group, measured))
   }
+  if (!length(hidden)) stop("No group of this size has measured species. Change `size`.")
   hidden
 }
 ```

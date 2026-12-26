@@ -319,7 +319,8 @@ pak::pak("itchyshin/pigauto")          # development version
 In older versions a yes/no trait stored as 0/1 and declared `"binary"` came back as 1/2 or
 stopped with an error, and `multi_impute_trees()` could give values to the wrong species (the
 [changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list). So
-**for these tutorials, take version 0.13.0**.
+**for these tutorials, take version 0.13.0**. The parts about the optional joint model, and about
+`expected_counts` for zero-inflated counts, need the development version.
 
 ## How long will it take, and how much memory? {#time-and-memory}
 

@@ -31,9 +31,11 @@ frame that contains species identities.}
 \code{\link[=preprocess_traits]{preprocess_traits()}}.}
 
 \item{covariates}{Optional environmental covariates passed to
-\code{\link[=preprocess_traits]{preprocess_traits()}}. Non-finite values, row names that match no species and
-a table without names that has another number of rows than \code{traits} are
-reported as errors.}
+\code{\link[=preprocess_traits]{preprocess_traits()}}. Non-finite values are an error. With one row per
+species, put the species names in the row names: a species in \code{traits} without
+a row of its name is an error, and rows of other species are ignored. A table
+without names, or with plain row numbers, is paired by position and needs one
+row for each row of \code{traits}.}
 
 \item{gnn}{Whether the planned imputation will use the graph neural network.
 The default \code{FALSE} skips the torch runtime probe, matching \code{\link[=impute]{impute()}}'s

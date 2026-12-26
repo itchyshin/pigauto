@@ -3,7 +3,8 @@
 - The development version now has its own number, 0.13.0.9000, so that `packageVersion("pigauto")` tells it from
   release 0.13.0 (#261).
 - `preprocess_traits()` says when a few zero or negative values are the only reason that a trait is not
-  log-transformed, and names the species. Only `impute()`, `multi_impute()` and `check_pigauto()` did (#387).
+  log-transformed, and names the species. Only the `impute()` and `multi_impute()` functions
+  and `check_pigauto()` did (#387).
 - The error for a trait declared `"binary"` with a single class says how to name both classes (#379).
 - `plot_uncertainty()` pairs a truth table with numbered species by those numbers, also when some of them are not
   in the predictions. It paired them by position. A table that cannot be paired is an error.
@@ -58,8 +59,9 @@
 - With `gnn = TRUE`, results no longer depend on the unit of the branch lengths. They change for trees whose
   height is not about 1. Fits saved by an earlier version predict as before.
 - The SE of several draws (`n_imputations` above 1) is now that of a single prediction plus the spread that the
-  network adds. It was too small when validation pulled the fills towards an average. Zero-inflated counts are
-  an exception: their SE is still the spread of the draws, which is usually smaller (see `?predict.pigauto_fit`).
+  network adds. It was too small when validation pulled the fills towards an average. This holds for
+  continuous, count, ordinal and proportion traits. Zero-inflated counts still get the spread of the draws, which is
+  usually smaller, and classes get a score from their averaged probabilities (see `?predict.pigauto_fit`).
 - `evaluate_imputation()` notices reordered rows of `truth` or `pred_se` when species have several rows.
 - `read_traits()` has an argument `na.strings`, so that blank cells can be read as missing without changing
   labels such as `001`.
@@ -338,7 +340,7 @@
   Use `share_gnn = FALSE` for such trees.
 
 - `evaluate_imputation()`, and so `impute(n_imputations = ...)$evaluation`, now scores binary and
-  categorical traits and compositions from the averages that `predict()` returns. Before, it
+  categorical traits and compositions (except `rmse_clr`) from the averages that `predict()` returns. Before, it
   averaged several draws on another scale, so it could score another class than the one you got.
   For binary and categorical traits we saw a difference only when the network had some weight. In
   four simulated examples accuracy stayed the same and the Brier score changed by at most 0.001.

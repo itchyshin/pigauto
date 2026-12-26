@@ -316,3 +316,14 @@ test_that("preprocess_traits() reports a blocked log transformation once on ever
   long <- cbind(species = rownames(b$x), b$x)
   expect_identical(count(preprocess_traits(long, b$tree, species_col = "species")), 1L)
 })
+
+test_that("the log note is given only when it is the reason, and hides no other message", {
+  note <- pigauto:::.log_blocked_note
+  expect_null(note("x", c(0, 1e15, 1e15 + 1), letters[1:3]))
+  expect_match(note("x", c(0, 1, 2), letters[1:3]), "not log-transformed")
+  b <- birds387()
+  odd <- "x is not log-transformed because y"
+  b$x[[odd]] <- rep(1:3, 100)
+  chk <- check_pigauto(b$x, b$tree)
+  expect_true(any(chk$messages$code == "preprocess_message" & grepl("Auto-detected", chk$messages$text)))
+})

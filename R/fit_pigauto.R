@@ -366,6 +366,11 @@
 #'   width. With several rows per species the interval of a measured value is
 #'   that for a further row of the species with the same covariates.
 #'
+#'   With several rows per species and a weak tree signal, the default
+#'   intervals can be too narrow for species without any measured row. In 60
+#'   simulated data sets (lambda of 0.5) they covered 84% of the values of such
+#'   species, and 98% for species with some rows measured.
+#'
 #'   We compared the two rules on the bundled 300-species bird data (four
 #'   continuous traits, 30% of values hidden, 200 sets of gaps of each kind).
 #'   With scattered gaps, \code{"se"} covered 96% of the hidden values and

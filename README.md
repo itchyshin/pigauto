@@ -38,7 +38,7 @@ Compare the number that `packageVersion()` prints with this table:
 | Your version | What works |
 |---|---|
 | 0.11.1 or later | The first example, under Start here |
-| 0.12.0 or later | Everything on this page except the four features in the next row |
+| 0.12.0 or later | Everything on this page except what the next two rows add |
 | 0.13.0 or later | Also yes/no traits stored as 0/1 numbers, partly observed compositions, `calibrate_probabilities` and `trait_signal()` |
 | 0.13.0.9000 (development version) | Also the optional joint model for all traits (see `?impute`) and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
 

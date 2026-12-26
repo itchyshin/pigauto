@@ -335,7 +335,8 @@ sum to 1 (within 1%).
 - An ordered factor with only two levels is treated as binary.
 - Continuous traits with all values above zero are logged by default. Set
   `log_transform = FALSE` if yours are already on a log scale. One zero or negative value switches
-  the logging off for the whole trait. If only a few values do so, pigauto names their species.
+  the logging off for the whole trait. If only a few values do so, the development version
+  names their species.
 
 ## Read the results for each type
 
@@ -351,11 +352,12 @@ depends on the trait type.
 | Categorical | None | Uncertainty score, 1 minus the largest probability | One column per class |
 | Composition | None | `NA` | Predicted share of each part |
 
-The filled value is a best guess for one species, so be careful when you add filled values up. A gap in a
-zero-inflated count is filled with 0 whenever zero is more likely than not, so filled counts are too low on
+The filled value is a best guess for one species, so be careful when you add filled values up. In the development version
+(0.13.0.9000), a gap in a
+zero-inflated count is filled with 0 whenever zero is more likely than not, so filled counts are often too low on
 average. `filled$prediction$expected_counts` is closer to a mean, but it is also too low when the counts are very
 skewed. In the same way, counting filled classes (or filled zeros) can give a wrong share of species
-with a trait: a class with a probability of 0.3 everywhere would never be filled in. The average of the
+with a trait: a yes/no trait with a probability of 0.3 in every gap is filled with "no" each time. The average of the
 probabilities is the better estimate.
 
 The interval is a conformal one (i.e., its width comes from the errors pigauto made

@@ -432,7 +432,8 @@ In words: the update counts how uncertain each pair of gaps is, and pulls the es
 towards uncorrelated traits, as if $J + 2$ more species had been seen.
 
 The means of the columns are estimated again in each step, together with $\mathbf{\Sigma}$, and their
-uncertainty is added to the variance of each filled value.
+uncertainty is added to the variance of each filled value. An optional, experimental model that fits all
+traits together can replace this step (see "One joint model for all traits" in `?impute`).
 
 With no gaps, pigauto keeps the starting value. With the default settings, the `"per_column"` way
 does not use $\mathbf{\Sigma}$ to make its predictions.

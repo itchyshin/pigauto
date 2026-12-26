@@ -59,7 +59,9 @@ trait groups (rows summing to 1), forwarded to \code{\link[=impute]{impute()}} /
 
 \item{log_transform}{logical. Log-transform every continuous trait whose
 observed values are all positive
-(default \code{TRUE}), then back-transform the imputations. Set it to
+(default \code{TRUE}), then back-transform the imputations. One zero or negative
+value switches this off for the whole trait; if only a few values do so, a
+message names their species. Set it to
 \code{FALSE} when traits are already on a log scale (for example log body
 mass): otherwise they are logged a second time and imputed on a
 log(log) scale, which can bias analyses done on the log scale. With a
