@@ -421,8 +421,8 @@
 #'   is another set of filled values with other errors.
 #' @param seed optional integer. When supplied, makes stochastic training and
 #'   calibration reproducible; the default \code{NULL} uses the current RNG
-#'   stream. The network can differ between a graphics processor and
-#'   \code{options(pigauto.device = "cpu")}.
+#'   stream. On a graphics processor the network can still differ a little between
+#'   runs, from rounding; \code{options(pigauto.device = "cpu")} avoids that.
 #' @section Calibration at small n:
 #'
 #' Conformal bounds use the \eqn{|y - \hat y|} of rank

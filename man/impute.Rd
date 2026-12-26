@@ -177,8 +177,8 @@ fit (default \code{TRUE}). When step 2 took ten seconds or more, its time is sho
 and prediction steps reproducible; the default \code{NULL} uses the
 current RNG stream. An explicit seed preserves the caller's R RNG state. Predictions can vary between seeds; a fixed seed
 supports reproducibility, not a measure of predictive uncertainty. With
-\code{gnn = TRUE}, results can differ between a graphics processor and
-\code{options(pigauto.device = "cpu")}.}
+\code{gnn = TRUE} on a graphics processor, results can still differ a little
+between runs, from rounding; \code{options(pigauto.device = "cpu")} avoids that.}
 
 \item{multi_obs_aggregation}{character. How to aggregate multiple
 observations per species before a joint baseline of binary,

@@ -30,6 +30,9 @@ test_that("invalid gnn_fits stop, and it does nothing without the network", {
 test_that("the prediction is the mean of the networks, with its own scores and SEs", {
   skip_if_no_libtorch()
   skip_on_cran()
+  # On the CPU: this compares separate fits exactly, and the graphics processor of some
+  # Macs (seen on a virtual one) rounds a little differently from run to run.
+  withr::local_options(pigauto.device = "cpu")
   g <- gnn_fits_data()
   one <- gnn_fits_fill(g, gnn = TRUE)
   r <- gnn_fits_fill(g, gnn = TRUE, gnn_fits = 3L)

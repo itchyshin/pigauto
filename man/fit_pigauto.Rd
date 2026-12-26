@@ -402,8 +402,8 @@ cells from the intended data.}
 
 \item{seed}{optional integer. When supplied, makes stochastic training and
 calibration reproducible; the default \code{NULL} uses the current RNG
-stream. The network can differ between a graphics processor and
-\code{options(pigauto.device = "cpu")}.}
+stream. On a graphics processor the network can still differ a little between
+runs, from rounding; \code{options(pigauto.device = "cpu")} avoids that.}
 
 \item{calibrate_probabilities}{logical. If \code{TRUE}, rescale binary and
 categorical probabilities with one slope per trait fitted on the
