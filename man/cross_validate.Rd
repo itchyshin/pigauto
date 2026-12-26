@@ -31,7 +31,9 @@ uses one fold for testing, the next for validation and the rest for
 training.}
 
 \item{seeds}{optional integer vector. Seeds for replicate runs. The default
-\code{NULL} performs one run using the current RNG stream.}
+\code{NULL} performs one run using the current RNG stream. Cells are
+assigned to folds by position, so the folds of a seed also depend on the
+order of the tree tips.}
 
 \item{epochs}{integer.  Training epochs per fold (default 500).}
 
@@ -42,7 +44,9 @@ or \code{"clade"}. Species and clade modes mask every trait and
 every observation of each held-out species. They retain the full tree,
 including held-out tips.}
 
-\item{...}{Additional arguments forwarded by \code{cross_validate()} to \code{fit_pigauto()}; ignored by the print and summary methods.}
+\item{...}{Additional arguments forwarded by \code{cross_validate()} to \code{fit_pigauto()}; ignored by the print and summary methods.
+\code{baseline} and \code{baseline_full} are refused: each fold fits its
+own baseline without the hidden values.}
 
 \item{x}{A \code{pigauto_cv} object returned by \code{cross_validate()}.}
 
@@ -59,9 +63,13 @@ each trait + metric.}
 \item{conformal_coverage}{Data.frame of coverage per trait across
 folds (if available). \code{n} counts the test cells with a finite
 interval whose lower bound does not exceed its upper bound; only
-these enter \code{coverage}.}
-\item{coverage_summary}{Data.frame with one row per trait. In
-\code{mean} and \code{sd} every fold with intervals for the trait
+these enter \code{coverage}. \code{interval_method} is the rule that
+made the bounds in that fold: \code{"conformal"}, or \code{"se"} for
+value +/- 1.96 SE (on the log scale for a logged trait).}
+\item{coverage_summary}{Data.frame with one row per trait and interval
+method. With \code{interval_method = "se"} a trait can have both,
+because each fold decides for itself whether the SE rule applies. In
+\code{mean} and \code{sd} every fold with such intervals for the trait
 counts equally, and \code{n_folds} is their number over all
 replicates. In \code{weighted} every test value counts equally, and
 \code{n} is their number, counted again in each replicate.}
@@ -121,7 +129,10 @@ they would otherwise be inferred from held-out values. The phylogeny and
 any supplied covariates remain available for held-out species. Grouped
 modes require data freshly constructed by the current preprocess_traits().
 Cell-mode
-preprocessing retains its existing whole-data behaviour.
+preprocessing retains its existing whole-data behaviour: the centre and SD of a
+trait include the hidden values. This matters little with many values. A
+numeric trait with fewer than two values left for training in a fold is not
+scored there, and a warning names it.
 Interpret each metric on its documented scale in
 \code{\link{evaluate_imputation}}; continuous and count RMSE use latent
 scales. Conformal coverage is calculated separately after predictions are
@@ -137,7 +148,8 @@ number of represented fold-by-replicate metric rows, not just the fold
 count. This count includes rows with missing metric values; means and
 SDs omit those values. When available, a separate conformal block shows
 mean coverage and its SD over folds against a nominal 95\% target, and
-the coverage when every test value counts equally; the target is
+the coverage when every test value counts equally. If the SE rule made
+some of the intervals, each line names its interval method. The target is
 not a guarantee. Empty summaries print \dQuote{No results.} The method
 ignores \code{...} and returns \code{x} invisibly.
 }

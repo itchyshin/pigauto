@@ -167,7 +167,7 @@ test_that("cross_validate(holdout = 'clade') prints fold sizes and weighted cove
   out <- capture.output(print(cv))
   expect_equal(sum(grepl("^Species per fold, replicate [12]: [0-9]+, [0-9]+, [0-9]+ \\(cut into [0-9]+ clades", out)), 2L)
   expect_equal(sum(grepl("n=6; [0-9.]+ when all 600 test values of the 2 replicates count equally", out)), 2L)
-  expect_named(cv$coverage_summary, c("trait", "type", "mean", "sd", "weighted", "n", "n_folds"))
+  expect_named(cv$coverage_summary, c("trait", "type", "interval_method", "mean", "sd", "weighted", "n", "n_folds"))
   mass <- cv$conformal_coverage[cv$conformal_coverage$trait == "Mass", ]
   expect_equal(cv$coverage_summary$weighted[cv$coverage_summary$trait == "Mass"],
                sum(mass$coverage * mass$n) / sum(mass$n))

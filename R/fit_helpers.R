@@ -64,6 +64,10 @@ make_covs_tensor <- function(t_MU, mask_ind, t_covariates) {
 #                              z-score for zi_count, K log-probs for
 #                              categorical, etc.) -- callers must NOT
 #                              substitute one column's mean for another.
+# @param cells                 logical; TRUE returns one loss per row instead
+#                              of the mean, and scores probabilities: Brier
+#                              score for binary and categorical, squared error
+#                              of log1p(expected count) for zi_count.
 # @return numeric scalar (Inf for zero-row, multi_proportion under
 #         safety_floor, or unsupported types).
 compute_corner_loss <- function(
@@ -75,7 +79,8 @@ compute_corner_loss <- function(
   X_truth_r,
   safety_floor,
   mean_baseline_per_col = NULL,
-  fixed_cal = NULL
+  fixed_cal = NULL,
+  cells = FALSE
 ) {
   if (length(rows) == 0L) {
     return(Inf)
@@ -118,7 +123,8 @@ compute_corner_loss <- function(
     mean_j <- if (safety_floor) mean_baseline_per_col[lc[1]] else NA_real_
     pred_j <- fixed_mat[rows, lc[1]] +
       blend1(mu_cal[rows, lc[1]], delta_cal[rows, lc[1]], mean_j)
-    mean((pred_j - X_truth_r[rows, lc[1]])^2)
+    loss <- (pred_j - X_truth_r[rows, lc[1]])^2
+    if (cells) loss else mean(loss)
   } else if (tm$type == "multi_proportion") {
     # multi_proportion NOT supported in safety_floor (requires per-component
     # mean vector; out of scope for this spec).
@@ -135,8 +141,9 @@ compute_corner_loss <- function(
     mean_j <- if (safety_floor) mean_baseline_per_col[lc[1]] else NA_real_
     pred_j <- fixed_mat[rows, lc[1]] +
       blend1(mu_cal[rows, lc[1]], delta_cal[rows, lc[1]], mean_j)
-    pred_class <- as.numeric(pred_j > 0)
     truth_j <- X_truth_r[rows, lc[1]]
+    if (cells) return((expit(pred_j) - truth_j)^2)
+    pred_class <- as.numeric(pred_j >= 0)         # (0 is the second class, as in predict())
     mean(pred_class != truth_j)
   } else if (tm$type == "categorical") {
     logits <- matrix(0, nrow = length(rows), ncol = length(lc))
@@ -149,8 +156,9 @@ compute_corner_loss <- function(
           mean_scalar = mean_k
         )
     }
-    pred_class <- max.col(logits, ties.method = "first")
     truth_mat <- X_truth_r[rows, lc, drop = FALSE]
+    if (cells) return(rowSums((softmax_rows(logits) - truth_mat)^2))
+    pred_class <- max.col(logits, ties.method = "first")
     truth_class <- max.col(truth_mat, ties.method = "first")
     mean(pred_class != truth_class)
   } else if (tm$type == "zi_count") {
@@ -168,17 +176,60 @@ compute_corner_loss <- function(
     mag_pred <- fixed_mat[rows, lc[2]] +
       blend1(mu_cal[rows, lc[2]], delta_cal[rows, lc[2]], mean_mag)
     p_nz <- expit(gate_pred)
-    count_hat <- pmax(expm1(mag_pred * tm$sd + tm$mean), 0)
+    count_hat <- .zi_size(mag_pred, tm)
     pred_ev <- p_nz * count_hat
     truth_gate <- X_truth_r[rows, lc[1]]
     truth_mag <- X_truth_r[rows, lc[2]]
     truth_ev <- rep(0, length(rows))
     nz <- which(truth_gate > 0.5 & is.finite(truth_mag))
     truth_ev[nz] <- expm1(truth_mag[nz] * tm$sd + tm$mean)
+    if (cells) return((log1p(pred_ev) - log1p(truth_ev))^2)
     mean((pred_ev - truth_ev)^2)
   } else {
     Inf
   }
+}
+
+# Which rule gives the trait average its weight (safety_floor = TRUE)?
+# TRUE: average_weight() below. FALSE: the search of version 0.13.0, brought
+# back by options(pigauto.safety_floor_rule = "old").
+use_average_weight <- function() {
+  !identical(getOption("pigauto.safety_floor_rule"), "old")
+}
+
+# ---------------------------------------------------------------------------
+# average_weight()
+# ---------------------------------------------------------------------------
+#
+# Weight of the trait average in the fill of one trait (safety_floor = TRUE).
+# The model keeps the whole weight unless the average has the smaller mean
+# loss on the validation cells. For binary and categorical traits, where a
+# wrong move changes whole classes, the difference must also be larger than
+# its standard error. Otherwise the weight m minimises
+#   sum of losses + (smallest mean loss) * m^2,
+# so with few validation cells the fill stays closer to the model.
+#
+# @param type trait type.
+# @param w_model numeric, length 2: weights of baseline and GNN, sum 1.
+# @param cell_loss function of a weight vector (baseline, GNN, average) that
+#   returns one loss per validation cell.
+# @param step grid step for m.
+# @return the weight m, between 0 and 1.
+average_weight <- function(type, w_model, cell_loss, step = 0.05) {
+  m <- seq(0, 1, by = step)
+  loss <- lapply(m, function(x) cell_loss(c((1 - x) * w_model, x)))
+  n_cells <- length(loss[[1L]])
+  risk <- vapply(loss, mean, numeric(1L))
+  gain <- loss[[1L]] - loss[[length(m)]]
+  need <- if (type %in% c("binary", "categorical")) {
+    stats::sd(gain) / sqrt(n_cells)
+  } else {
+    0
+  }
+  # (more than rounding: one cell that differs gives a gain equal to its error)
+  slack <- 1e-9 * (need + mean(abs(gain)))
+  if (!all(is.finite(risk)) || !isTRUE(mean(gain) - need > slack)) return(0)
+  m[which.min(n_cells * risk + min(risk) * m^2)]
 }
 
 # ---------------------------------------------------------------------------
@@ -201,6 +252,9 @@ compute_corner_loss <- function(
 # @param delta_cal        numeric matrix (n_obs × p) — GNN predictions
 # @param fixed_cal        optional numeric matrix (n_obs × p) — fixed-effect
 #                         predictions added outside the blend.
+# @param safety_floor     logical. TRUE: the baseline/GNN weights are chosen as
+#                         with FALSE, then average_weight() decides how much
+#                         weight the trait average gets.
 # @param X_truth_r        numeric matrix (n_obs × p) — original data with NAs
 # @param val_mask_mat     logical matrix (n_obs × p) — TRUE = validation cell
 # @param gate_grid        numeric vector — candidate gate values (9-pt grid)
@@ -226,7 +280,8 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
                             latent_names = NULL,
                             verbose = FALSE,
                             fixed_cal = NULL,
-                            gnn_trained = TRUE) {
+                            gnn_trained = TRUE,
+                            val_mask_conf = val_mask_mat) {
   gate_method <- match.arg(gate_method)
   if (gate_method == "cv_folds") {
     if (
@@ -244,6 +299,7 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     }
     gate_cv_folds <- as.integer(gate_cv_folds)
   }
+  add_average <- safety_floor && use_average_weight()
   if (safety_floor) {
     if (is.null(mean_baseline_per_col)) {
       stop(
@@ -251,10 +307,10 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       )
     }
     stopifnot(length(mean_baseline_per_col) == ncol(mu_cal))
-    simplex <- simplex_grid(step = simplex_step)
-  } else {
-    simplex <- NULL
   }
+  # Below, `safety_floor` stands for the three-way search of the old rule.
+  if (add_average) safety_floor <- FALSE
+  simplex <- if (safety_floor) simplex_grid(step = simplex_step) else NULL
   p <- ncol(mu_cal)
   calibrated_gates <- numeric(p)
   r_cal_bm_vec <- numeric(p)
@@ -291,24 +347,27 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       next
     }
 
-    # Conformal scores for zi_count use only the non-zero (finite magnitude)
-    # cells, so the warnings below must count those.
+    # The warnings below count the cells that the conformal score will use:
+    # its own half when the cells are split, and for zi_count only the
+    # non-zero (finite magnitude) ones.
+    conf_rows <- which(val_mask_conf[, lc[1]] & truth_ok)
     n_conf <- if (identical(tm$type, "zi_count")) {
-      sum(!is.na(X_truth_r[val_row_idx, lc[2]]))
+      sum(!is.na(X_truth_r[conf_rows, lc[2]]))
     } else {
-      n_val
+      length(conf_rows)
     }
 
-    if (n_conf < min_val_cells) {
-      low_val_traits <- c(low_val_traits, sprintf("%s (n=%d)", tm$name, n_conf))
-      low_val_n <- c(low_val_n, n_conf)
+    n_low <- min(n_conf, n_val)
+    # (a class trait has no conformal score, and no gate without a network)
+    if (n_low < min_val_cells && (gnn_trained || !tm$type %in% c("binary", "categorical"))) {
+      low_val_traits <- c(low_val_traits, sprintf("%s (n=%d)", tm$name, n_low))
+      low_val_n <- c(low_val_n, n_low)
     }
-    # Independent of min_val_cells: split-conformal's achievable coverage
-    # ceiling is n_val / (n_val + 1) (the largest quantile level <= 1
-    # reachable with n_val residuals). That ceiling is < 0.95 whenever
-    # n_val < 19, so below 19 val cells the 95% target is not merely
-    # "noisy" -- it is arithmetically unreachable, regardless of model
-    # quality. Conformal scores are only computed for non-discrete types.
+    # Independent of min_val_cells: whatever the distribution of the errors,
+    # split-conformal intervals can guarantee a coverage of n_val / (n_val + 1)
+    # at most, with the largest residual as score. That is below 0.95 with fewer
+    # than 19 cells. (The coverage itself can be higher, for example with ties.)
+    # Conformal scores are only computed for non-discrete types.
     if (n_conf < 19L && !tm$type %in% c("binary", "categorical")) {
       conf_unreachable_traits <- c(conf_unreachable_traits,
                                    sprintf("%s (n=%d)", tm$name, n_conf))
@@ -340,10 +399,10 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     # so each fold has at least 1 cell.
     # ------------------------------------------------------------------
     split_seeds <- if (gate_method == "single_split") {
-      if (is.null(seed)) list(NULL) else (seed + 17L)
+      if (is.null(seed)) list(NULL) else .offset_seed(seed, 17L)
     } else {
       if (is.null(seed)) rep(list(NULL), gate_splits_B) else
-        as.integer(seed + 17L + seq_len(gate_splits_B) - 1L)
+        vapply(seq_len(gate_splits_B), function(b) .offset_seed(seed, 16L + b), 1L)
     }
 
     resolve_best_g_one_split <- function(ss) {
@@ -364,9 +423,9 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       K_eff <- min(gate_cv_folds, n_val)
       if (K_eff < 2L) {
         # CV ill-defined at n_val < 2; fall back to a single split.
-        list(resolve_best_g_one_split(if (is.null(seed)) NULL else seed + 17L))
+        list(resolve_best_g_one_split(if (is.null(seed)) NULL else .offset_seed(seed, 17L)))
       } else {
-        if (!is.null(seed)) set.seed(seed + 17L)
+        if (!is.null(seed)) set.seed(.offset_seed(seed, 17L))
         # rep(seq_len(K_eff), length.out = n_val) gives a balanced fold
         # assignment (within +/- 1 cell across folds); sample() randomises
         # which val_row gets which fold id, fixed by the seed above.
@@ -453,7 +512,7 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
           # evaluate; admit the candidate (the half-B verification step
           # is the safety net).
           if (pure_bm_is_finite) {
-            rel <- (loss_a_pure_bm - la) / max(loss_a_pure_bm, 1e-12)
+            rel <- (loss_a_pure_bm - la) / max(loss_a_pure_bm, 1e-300)
             abs_gain <- loss_a_pure_bm - la
             if (rel < cal_min_rel_gain || abs_gain < min_abs_a) next
           }
@@ -469,7 +528,7 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       # by the discrete absolute cell floor.
       loss_b_pure_bm <- cal_mean_loss(ref_w, hb)
       loss_b_best <- cal_mean_loss(best_w, hb)
-      rel_gain_b <- (loss_b_pure_bm - loss_b_best) / max(loss_b_pure_bm, 1e-12)
+      rel_gain_b <- (loss_b_pure_bm - loss_b_best) / max(loss_b_pure_bm, 1e-300)
       abs_gain_b <- loss_b_pure_bm - loss_b_best
       rel_gain_threshold <- if (safety_floor) {
         cal_min_rel_gain
@@ -603,6 +662,7 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       # gate).
       bm_corner <- if (safety_floor) c(1, 0, 0) else 0
       lm_bm <- coerce_loss(cal_mean_loss(bm_corner, val_row_idx))
+      tol <- tol * min(1, lm_bm)
       # Continuous-family BM comparison is margin-based (see POLICY
       # above, issue #157); discrete stays strict at float tolerance.
       bm_threshold <- if (is_continuous_family) {
@@ -614,7 +674,23 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
         # On ties, BM wins via `<=`.
         w_final <- if (lm_bm <= lm_mean) c(1, 0, 0) else c(0, 0, 1)
       }
+      # Present rule: the average enters only here. The comparisons with
+      # pure-MEAN above belong to the old rule.
+      if (add_average) {
+        m <- average_weight(tm$type, w_final[1:2], function(w) {
+          compute_corner_loss(
+            w, val_row_idx, tm, mu_cal, delta_cal, X_truth_r,
+            safety_floor = TRUE,
+            mean_baseline_per_col = mean_baseline_per_col,
+            fixed_cal = fixed_cal, cells = TRUE
+          )
+        }, step = simplex_step)
+        w_final <- c((1 - m) * w_final[1:2], m)
+      }
     }
+
+    # Compositions stay at the pure baseline with safety_floor = TRUE.
+    if (add_average && tm$type == "multi_proportion") w_final <- c(1, 0, 0)
 
     calibrated_gates[lc] <- w_final[2] # legacy scalar = r_gnn
     r_cal_bm_vec[lc] <- w_final[1]
@@ -660,7 +736,7 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
         paste0(
           "Small validation set for ", length(low_val_traits),
           " trait(s): ", paste(low_val_traits, collapse = ", "),
-          if (gnn_trained) ". Calibrated gate and conformal scores" else
+          if (gnn_trained) ". Calibrated gates, and conformal scores of numeric and ordered traits," else
             ". Conformal scores", " will be noisy for these trait(s). "
         )
       } else {
@@ -668,12 +744,11 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       },
       if (length(conf_unreachable_traits) > 0L) {
         paste0(
-          "95% split-conformal coverage is NOT achievable for ",
+          "95% coverage of the split-conformal intervals cannot be guaranteed for ",
           length(conf_unreachable_traits), " trait(s) with fewer than 19 ",
           "validation cells (", paste(conf_unreachable_traits,
                                       collapse = ", "),
-          "): the achievable ceiling is n_val / (n_val + 1), which only ",
-          "reaches 0.95 at n_val >= 19. "
+          "): with n cells the guarantee is n / (n + 1) at most. "
         )
       } else {
         ""
@@ -909,20 +984,16 @@ compute_conformal_scores <- function(
       next
     }
 
-    q_level <- min(ceiling((1 - alpha) * (n_val + 1)) / n_val, 1)
-
     if (method == "split") {
-      conformal_scores[tm$name] <- as.numeric(
-        stats::quantile(residuals, q_level, na.rm = TRUE)
-      )
+      conformal_scores[tm$name] <- conformal_rank_score(residuals, 1 - alpha)
     } else if (method == "bootstrap") {
-      # bootstrap: average the split quantile over B resamples
+      # bootstrap: average the split score over B resamples
       B <- as.integer(bootstrap_B)
       qs <- vapply(
         seq_len(B),
         function(b) {
           idx <- sample.int(n_val, n_val, replace = TRUE)
-          as.numeric(stats::quantile(residuals[idx], q_level, na.rm = TRUE))
+          conformal_rank_score(residuals[idx], 1 - alpha)
         },
         numeric(1)
       )
@@ -930,9 +1001,7 @@ compute_conformal_scores <- function(
     } else {
       # mondrian: global (split) score is always computed first, both as
       # the base named-vector value and as the fallback score.
-      global_score <- as.numeric(
-        stats::quantile(residuals, q_level, na.rm = TRUE)
-      )
+      global_score <- conformal_rank_score(residuals, 1 - alpha)
       conformal_scores[tm$name] <- global_score
 
       obs_idx <- which(obs_mask_mat[, score_col])
@@ -968,14 +1037,8 @@ compute_conformal_scores <- function(
           if (n_near < 19L || n_far < 19L) {
             fallback <- TRUE
           } else {
-            q_near <- min(ceiling((1 - alpha) * (n_near + 1)) / n_near, 1)
-            q_far  <- min(ceiling((1 - alpha) * (n_far  + 1)) / n_far,  1)
-            near_score <- as.numeric(
-              stats::quantile(residuals[near], q_near, na.rm = TRUE)
-            )
-            far_score <- as.numeric(
-              stats::quantile(residuals[far], q_far, na.rm = TRUE)
-            )
+            near_score <- conformal_rank_score(residuals[near], 1 - alpha)
+            far_score  <- conformal_rank_score(residuals[far], 1 - alpha)
           }
         }
       }
@@ -1010,7 +1073,7 @@ compute_conformal_scores <- function(
   if (verbose) {
     cs_print <- round(conformal_scores[!is.na(conformal_scores)], 4)
     message(sprintf(
-      "Conformal scores (latent scale, method=%s): %s",
+      "Conformal scores (latent scale, method=%s): %s. They set the width of the 95%% intervals.",
       method,
       paste(names(cs_print), cs_print, sep = "=", collapse = ", ")
     ))
@@ -1021,6 +1084,14 @@ compute_conformal_scores <- function(
   }
 
   conformal_scores
+}
+
+# Split-conformal score: the absolute residual of rank ceiling((n + 1) * level),
+# or the largest one when n is too small for that rank. The tolerance keeps
+# floating-point error from moving a whole rank up by one.
+conformal_rank_score <- function(residuals, level) {
+  n <- length(residuals)
+  sort(residuals)[min(ceiling((n + 1) * level - 1e-8), n)]
 }
 
 # Mean cophenetic distance from each target species to its `k` nearest
@@ -1059,7 +1130,8 @@ mondrian_locality <- function(D_sq, obs_idx, target_idx, k = 5L) {
     kk <- min(as.integer(k), length(d))
     out[i] <- mean(sort(d)[seq_len(kk)])
   }
-  out
+  # Equal distances summed along different branches differ in the last digits.
+  signif(out, 10)
 }
 
 # ---------------------------------------------------------------------------

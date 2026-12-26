@@ -46,7 +46,8 @@ per species. Pass the trait and the covariate separately:
 With the default \code{gnn = FALSE}, the covariate is averaged for each
 species, so every row of a species gets the same prediction and the
 within-species effect of temperature is not used. Predictions can differ among
-the rows of a species only with \code{gnn = TRUE}. The repeated-measurements
+the rows of a species with \code{gnn = TRUE}, or without it after
+\code{options(pigauto.mar_shift = TRUE)}; see \code{\link{impute}}. The repeated-measurements
 article shows how to add the effect with a mixed model.
 }
 \seealso{

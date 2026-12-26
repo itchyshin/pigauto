@@ -438,7 +438,7 @@ test_that("result printing labels each held-out metric", {
   expect_match(printed, "0.4000")
   expect_match(printed, "rho")
   expect_match(printed, "accuracy")
-  expect_match(printed, "does not authorize inference")
+  expect_match(printed, "standard errors are usually too small")
 })
 
 test_that("joint E-step pools uncertainty without changing observed cells", {

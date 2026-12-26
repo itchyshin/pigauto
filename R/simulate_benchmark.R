@@ -34,7 +34,8 @@
 #'     tree and offset; bimodality is not guaranteed.}
 #'   \item{\code{"nonlinear"}}{Traits are generated with non-linear
 #'     inter-trait relationships. Any difference in predictive performance
-#'     is an empirical outcome, not a guaranteed advantage for either method.}
+#'     is an empirical outcome, not a guaranteed advantage for either method.
+#'     It has at least two traits, also with \code{n_traits = 1}.}
 #'   \item{\code{"mixed"}}{Mixed trait types: 2 continuous + 1 binary +
 #'     1 categorical trait (3 levels). This scenario exercises these three
 #'     types together; it does not cover every supported trait type.}
@@ -106,6 +107,8 @@ simulate_benchmark <- function(
     ...
 ) {
   if (!is.null(seed)) withr::local_preserve_seed()
+  .check_no_decimals(list(n_species = n_species, n_traits = n_traits,
+                          n_reps = n_reps, epochs = epochs, seed = seed))
 
   all_scenarios <- c("BM", "OU", "regime_shift", "nonlinear", "mixed")
   scenarios <- match.arg(scenarios, all_scenarios, several.ok = TRUE)
@@ -120,8 +123,7 @@ simulate_benchmark <- function(
 
     for (rep in seq_len(n_reps)) {
       n_attempted <- n_attempted + 1L
-      rep_seed <- if (is.null(seed)) NULL else as.integer(seed) +
-        rep * 100L + match(scen, all_scenarios)
+      rep_seed <- .offset_seed(seed, rep * 100L + match(scen, all_scenarios))
       if (verbose) message("  Rep ", rep, "/", n_reps,
                            if (is.null(rep_seed)) "" else paste0(" (seed ", rep_seed, ")"))
 
@@ -241,13 +243,22 @@ print.pigauto_benchmark <- function(x, ...) {
 #' @param object A benchmark object to summarize.
 #' @section Summary method:
 #' `summary()` prints scenario metrics and relative RMSE changes using the
-#' surviving rows. Relative changes can be undefined for a zero baseline RMSE.
+#' surviving rows. The value after +/- is the SD, across replicates, of the
+#' average over traits; SDs of single traits are in `object$summary`. Relative changes can be undefined for a zero baseline RMSE.
 #' Its `...` argument is unused.
 #' @return The summary method returns `object$summary` invisibly.
 #' @export
 summary.pigauto_benchmark <- function(object, ...) {
   cat("pigauto simulation benchmark summary\n")
   cat(strrep("=", 60), "\n")
+  cat("Mean over traits (+/- SD of that mean across replicates)\n")
+
+  # Average the traits within each replicate, then take the SD of the averages.
+  spread <- function(rows) {
+    if (is.null(object$results)) return(NA_real_)
+    d <- merge(object$results, rows[c("scenario", "method", "trait", "metric")])
+    stats::sd(tapply(d$value, d$rep, mean, na.rm = TRUE))
+  }
 
   for (scen in object$scenarios) {
     sub <- object$summary[object$summary$scenario == scen, ]
@@ -262,7 +273,7 @@ summary.pigauto_benchmark <- function(object, ...) {
       rmse_rows <- ms[ms$metric == "rmse" & ms$type == "continuous", ]
       if (nrow(rmse_rows) > 0L) {
         cat(sprintf("  %8s  RMSE: %.4f (+/- %.4f)\n", m,
-                    mean(rmse_rows$mean), mean(rmse_rows$sd)))
+                    mean(rmse_rows$mean), spread(rmse_rows)))
       }
 
       # Accuracy for discrete traits
@@ -270,7 +281,7 @@ summary.pigauto_benchmark <- function(object, ...) {
                        ms$type %in% c("binary", "categorical"), ]
       if (nrow(acc_rows) > 0L) {
         cat(sprintf("  %8s  Accuracy: %.1f%% (+/- %.1f%%)\n", m,
-                    100 * mean(acc_rows$mean), 100 * mean(acc_rows$sd)))
+                    100 * mean(acc_rows$mean), 100 * spread(acc_rows)))
       }
     }
   }

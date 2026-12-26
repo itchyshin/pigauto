@@ -35,10 +35,17 @@
 #' `posterior_control$param_uncertainty = "none"` (validation only) are
 #' refused.
 #'
+#' Datasets from the optional joint model of [multi_impute()]
+#' (`options(pigauto.mar_shift = TRUE)`, `mi$draws_method` is `"joint"`) are
+#' accepted under the same conditions. They come from another method, so the
+#' validation results above do not apply to them; see "Draws from one joint
+#' model" in [multi_impute()].
+#'
 #' @param mi A `pigauto_analysis_mi` object returned by
 #'   [multi_impute_analysis()], or a `pigauto_posterior_mi` object returned
 #'   by [multi_impute()] with `draws_method = "posterior"` (and
-#'   `param_uncertainty = "full"`, the default, or `"both"`). Legacy
+#'   `param_uncertainty = "full"`, the default, or `"both"`) or from its
+#'   optional joint model. Legacy
 #'   `pigauto_mi` objects, diagnostic completions, tree-sensitivity
 #'   completions, plug-in posterior draws, and bare dataset lists are not
 #'   supported fitting inputs.
@@ -124,6 +131,17 @@ with_imputations <- function(mi, .f, ...,
       !identical(workflow, "pigauto_analysis_mi_v1"))) {
     stop("`with_imputations()` requires an analysis-aware object from ",
          "`multi_impute_analysis()`.", call. = FALSE)
+  }
+  # Issue 379, version B: draws from the joint model for all traits.
+  if (identical(mi$draws_method, "joint") && !isTRUE(mi$posterior$converged)) {
+    warning("The joint model behind these datasets did not converge, so pooled ",
+            "estimates from them can be wrong. Try fewer traits, or ",
+            "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
+  } else if (identical(mi$draws_method, "joint") && isFALSE(mi$posterior$sampling$ok)) {
+    warning("The Markov chains behind these datasets did not settle (see ",
+            "`mi$posterior$sampling`), so standard errors of pooled estimates can ",
+            "be too small. Try fewer traits, or ",
+            "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
   }
   datasets <- mi$datasets
 

@@ -462,6 +462,9 @@ lp_entropy_reduction_categorical <- function(oh, sim) {
 #' reductions are computed via BM Sherman-Morrison on each CLR-z
 #' latent column, summed across components.  \code{metric} is
 #' \code{"variance"}; \code{delta_var_total} is the K-component sum.
+#' The score takes the whole row as unknown, so it is too high for a row with
+#' some components measured. A row whose measured components already fix the
+#' missing one is not suggested.
 #'
 #' @param result A \code{pigauto_result} object returned by
 #'   \code{\link{impute}}.  Must have been produced from single-obs
@@ -539,6 +542,11 @@ suggest_next_observation <- function(result, top_n = 10L,
          call. = FALSE)
   }
   top_n <- .check_positive_integer(top_n, "top_n")
+  bad_types <- setdiff(types, eval(formals()$types))
+  if (length(bad_types)) {
+    stop("Unknown trait type in `types`: ", paste(bad_types, collapse = ", "),
+         ".", call. = FALSE)
+  }
 
   data <- result$data
   fit  <- result$fit
@@ -552,6 +560,14 @@ suggest_next_observation <- function(result, top_n = 10L,
   X <- data$X_scaled
   trait_map <- data$trait_map
   spp <- data$species_names
+
+  # Compositions whose missing components follow from the measured ones: one is
+  # missing, or the others sum to 1 already.
+  known <- function(tm) {
+    x <- data$X_original[tm$input_cols %||% tm$levels]
+    gone <- rowSums(is.na(x))
+    gone > 0L & gone < length(x) & (gone == 1L | rowSums(x, na.rm = TRUE) >= 1 - 1e-8)
+  }
 
   cont_types <- c("continuous", "count", "ordinal", "proportion")
   disc_types <- c("binary", "categorical")
@@ -620,7 +636,7 @@ suggest_next_observation <- function(result, top_n = 10L,
     D_phylo <- ape::cophenetic.phylo(result$tree)
     D_phylo <- D_phylo[spp, spp]
     sigma_lp <- stats::median(D_phylo) * 0.5
-    sim_phylo <- exp(-(D_phylo^2) / (2 * sigma_lp^2))
+    sim_phylo <- exp(-(D_phylo / sigma_lp)^2 / 2)
     diag(sim_phylo) <- 0   # LP convention: exclude self
   }
 
@@ -632,6 +648,10 @@ suggest_next_observation <- function(result, top_n = 10L,
       # components share D and their variances add up.
       posts <- lapply(tm$latent_cols, function(j) bm_missing_cov(X[, j], R_phy))
       if (is.null(posts[[1L]])) next
+      open <- if (tm$type == "multi_proportion") !known(tm)[posts[[1L]]$miss_idx] else TRUE
+      if (!any(open)) next
+      posts[[1L]]$miss_idx <- posts[[1L]]$miss_idx[open]
+      posts[[1L]]$D <- posts[[1L]]$D[open, open, drop = FALSE]
       states[[length(states) + 1L]] <- list(
         trait = tm$name, type = tm$type, species = spp[posts[[1L]]$miss_idx],
         D = posts[[1L]]$D, sigma2 = sum(vapply(posts, `[[`, numeric(1), "sigma2")))
@@ -790,7 +810,10 @@ suggest_next_observation <- function(result, top_n = 10L,
         }
       }
 
-      miss_idx <- which(!row_obs)
+      open <- !known(tm)[!row_obs]
+      miss_idx <- which(!row_obs)[open]
+      delta_v_per_component <- delta_v_per_component[open]
+      if (!length(miss_idx)) next
       cell_dfs[[length(cell_dfs) + 1L]] <- data.frame(
         species              = spp[miss_idx],
         trait                = tm$name,

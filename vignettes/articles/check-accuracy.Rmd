@@ -50,6 +50,13 @@ methods stayed 0.2 to 0.6 standard deviations too low.
 The neural network can bring the shift back: in 40 other simulated data sets, fills from
 `"exact"` were 0.03 too low without it (the default) and 0.17 too low with `gnn = TRUE`.
 
+A newer model fits all traits together. It is experimental and off by default;
+`options(pigauto.mar_shift = TRUE)` switches it on. In 200 simulated tables of each size, where
+the gaps in one trait depended on another and the tree signal was weak (lambda 0.1), its fills
+were on average 0.02 standard deviations too low with 100 species and 0.00 with 300. Those of the
+default were 0.27 and 0.11 too low in the same tables. In our wider simulations, a shift of up to
+about 0.09 was left in a few settings. See "One joint model for all traits" in `?impute`.
+
 Real gaps are often not scattered. AVONET, a trait database for all birds, marks
 805 of its 9,993 body masses as estimates. Those species have small ranges (median
 28,400 km^2^, against 624,090 km^2^ for the others). When one of them lacks a

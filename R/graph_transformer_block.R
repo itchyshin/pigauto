@@ -57,8 +57,8 @@ GraphTransformerBlock_module <- local({
     self$ln_attn <- torch::nn_layer_norm(hidden_dim)
     self$ln_ffn  <- torch::nn_layer_norm(hidden_dim)
 
-    self$attn_dropout <- torch::nn_dropout(dropout)
-    self$ffn_dropout  <- torch::nn_dropout(dropout)
+    self$attn_dropout <- seeded_dropout(dropout)
+    self$ffn_dropout  <- seeded_dropout(dropout)
 
     # Log-adjacency bias scaling: learnable per-head scalar so each head
     # can modulate how strongly it respects the phylo prior.

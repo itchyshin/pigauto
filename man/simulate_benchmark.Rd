@@ -118,7 +118,8 @@ offsets for two clades. The resulting distribution depends on the
 tree and offset; bimodality is not guaranteed.}
 \item{\code{"nonlinear"}}{Traits are generated with non-linear
 inter-trait relationships. Any difference in predictive performance
-is an empirical outcome, not a guaranteed advantage for either method.}
+is an empirical outcome, not a guaranteed advantage for either method.
+It has at least two traits, also with \code{n_traits = 1}.}
 \item{\code{"mixed"}}{Mixed trait types: 2 continuous + 1 binary +
 1 categorical trait (3 levels). This scenario exercises these three
 types together; it does not cover every supported trait type.}
@@ -137,7 +138,8 @@ Prints requested replicates and aggregate metrics from surviving result rows. Th
 \section{Summary method}{
 
 \code{summary()} prints scenario metrics and relative RMSE changes using the
-surviving rows. Relative changes can be undefined for a zero baseline RMSE.
+surviving rows. The value after +/- is the SD, across replicates, of the
+average over traits; SDs of single traits are in \code{object$summary}. Relative changes can be undefined for a zero baseline RMSE.
 Its \code{...} argument is unused.
 }
 

@@ -20,6 +20,7 @@ test_that("draws_method defaults to \"auto\"", {
 })
 
 test_that("auto resolves to posterior for continuous-only, one-row-per-species data", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   x <- da_tree_df()
   expect_message(
     out <- pigauto:::.mi_resolve_draws_auto(

@@ -27,7 +27,7 @@
 spectral_features_from_D <- function(D, k, sigma_mult,
                                      dense_threshold = 7500L) {
   sigma <- stats::median(D) * sigma_mult
-  A     <- exp(-(D^2) / (2 * sigma^2))
+  A     <- exp(-(D / sigma)^2 / 2)      # (the ratio first: squares of extreme units overflow)
   diag(A) <- 0
 
   n <- nrow(A)
@@ -82,11 +82,30 @@ spectral_features_from_D <- function(D, k, sigma_mult,
   vecs[, 2L:(k + 1L), drop = FALSE]
 }
 
+# Squared distances. With extreme branch length units (longest distance above
+# 1e15 or below 1e-15) they are relative to the longest distance, because the
+# squares would not fit in the single precision numbers of the network.
+.squared_distances <- function(D) {
+  top <- max(D)
+  if (top > 0 && (top > 1e15 || top < 1e-15)) D <- D / top
+  D * D
+}
+
+# Unit of the distances in the attention of the network: half the median
+# distance between two species, which is about the height of the tree, so that
+# trees of height 1 stay as they are. The network then gives the same result in
+# every unit of the branch lengths.
+.attention_unit <- function(D_sq) {
+  if (is.null(D_sq)) return(1)
+  u <- sqrt(stats::median(D_sq[lower.tri(D_sq)])) / 2
+  if (is.finite(u) && u > 0) u else 1
+}
+
 # Symmetric-normalised Gaussian kernel adjacency + self-loops,
 # computed from a precomputed cophenetic distance matrix.
 adj_symnorm_from_D <- function(D, sigma_mult) {
   sigma <- stats::median(D) * sigma_mult
-  A     <- exp(-(D^2) / (2 * sigma^2))
+  A     <- exp(-(D / sigma)^2 / 2)      # (the ratio first: squares of extreme units overflow)
   diag(A) <- 1  # self-loops for stability
 
   # D^{-1/2} A D^{-1/2}. The outer factors are diagonal, so this is an
@@ -229,7 +248,7 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
         cache$D <- ape::cophenetic.phylo(tree)
       }
       if (is.null(cache$D_sq)) {
-        cache$D_sq <- cache$D * cache$D
+        cache$D_sq <- .squared_distances(cache$D)
       }
       if (is.null(cache$R_phy)) {
         cache$R_phy <- phylo_cor_matrix(tree)
@@ -260,7 +279,7 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
   # learnable per-head Gaussian bandwidth (B2 rate-aware attention).
   # D_sq is NOT freed in impute.R's cleanup block because the transformer
   # needs it during training.  Only D (and R_phy) are freed there.
-  D_sq <- D * D
+  D_sq <- .squared_distances(D)
 
   result <- list(adj = adj, coords = coords, n = n, sigma = sigma,
                  D = D, D_sq = D_sq, R_phy = R_phy)

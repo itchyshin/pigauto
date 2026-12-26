@@ -164,7 +164,10 @@ test_that("evaluate() refuses a class whose other columns were used for training
   part <- list(val_idx = f$splits$val_idx,
                test_idx = which(!is.na(f$pd$X_scaled[, z[1L]]))[1:8] + (z[1L] - 1L) * n)
   part$val_idx <- setdiff(part$val_idx, part$test_idx)
-  fit <- quiet_fit(f$pd, f$tree, part)
+  expect_error(quiet_fit(f$pd, f$tree, part), "only some of the")
+  # a fit stored by an older version can still hold such a split
+  fit <- f$fit
+  fit$splits <- part
   expect_error(evaluate(fit), "used to train")
 })
 

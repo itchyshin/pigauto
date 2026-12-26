@@ -75,6 +75,7 @@ test_that("posterior route with posterior_control$seed leaves the caller's RNG a
 })
 
 test_that("fit_baseline(seed) leaves the caller's RNG alone", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   skip_on_cran()
   set.seed(3141)
   n <- 200

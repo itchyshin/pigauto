@@ -142,7 +142,8 @@ test_that("pull_worldclim_per_species returns data.frame with 38 bio cols + n_ex
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   gbif_dir <- file.path(tmp, "gbif"); dir.create(gbif_dir)
   wc_dir   <- file.path(tmp, "wc");   dir.create(wc_dir)
-  extracts_dir <- file.path(wc_dir, "extracts"); dir.create(extracts_dir)
+  extracts_dir <- file.path(wc_dir, "extracts", "wc2.1_10m")
+  dir.create(extracts_dir, recursive = TRUE)
   # Hand-write per-species extract caches for 3 species (skip GBIF + raster)
   sp_list <- c("Quercus alba", "Pinus taeda", "Acer saccharum")
   for (sp in sp_list) {

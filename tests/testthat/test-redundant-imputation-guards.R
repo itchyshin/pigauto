@@ -51,8 +51,10 @@ test_that("public active rankings retain whole-row composition and ZI fallbacks"
   for (type in names(rankings)) {
     ranking <- rankings[[type]]
     expect_s3_class(ranking, "pigauto_active")
-    expect_equal(nrow(ranking), 2L, info = type)
-    expect_setequal(ranking$species, expected_species)
+    # (tip 10 has q, so its p is known already)
+    want <- if (type == "multi_proportion") expected_species[2L] else expected_species
+    expect_equal(nrow(ranking), length(want), info = type)
+    expect_setequal(ranking$species, want)
     expect_true(all(is.finite(ranking$delta)) && all(ranking$delta >= 0), info = type)
   }
   zi <- rankings$zi_count
@@ -91,8 +93,8 @@ test_that("public active rankings retain whole-row composition and ZI fallbacks"
                unname(ref_x), tolerance = 1e-5)
   ref_comp <- Reduce(`+`, lapply(comp_cols, function(j) bm_reference(X[, j])))
   ranked_comp <- rankings$multi_proportion
-  expect_equal(unname(ranked_comp$delta[match(expected_species, ranked_comp$species)]),
-               unname(ref_comp), tolerance = 1e-5)
+  expect_equal(unname(ranked_comp$delta[match(expected_species[2L], ranked_comp$species)]),
+               unname(ref_comp)[2L], tolerance = 1e-5)
   # Older saved results can lack multi_obs and the cached correlation matrix.
   # Their valid whole-row composition mask is retained while the tree rebuilds R.
   legacy <- result

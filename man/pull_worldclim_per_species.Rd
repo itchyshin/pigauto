@@ -62,10 +62,10 @@ diagnostic, so do not include them as climate predictors.
 Rasters are checked and loaded for the requested \code{resolution}; if
 its cache lacks the completion marker or any of the 19 raster files, the
 function attempts to download the stack. Per-species extracts are cached
-by species name, not resolution. When changing resolution, use a separate
-\code{worldclim_cache_dir} or set \code{refresh_cache = TRUE} to avoid
-reusing extracts made at another resolution. Refreshing extracts does not
-force raster downloads. If loading the stack fails, existing cached
+by species and resolution, so a change of \code{resolution} never reuses
+values from another one. Extracts written by pigauto 0.13.0 or earlier did
+not record their resolution; they are not used and are made again. Refreshing
+extracts does not force raster downloads. If loading the stack fails, existing cached
 extracts can still be used; a new extraction at usable GBIF locations
 needs a readable raster stack.
 

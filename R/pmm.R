@@ -122,6 +122,10 @@ apply_pmm_to_decoded <- function(decode_results, trait_map, X_orig,
     for (tm in trait_map) {
       if (!pmm_is_eligible(tm)) next
       nm <- tm$name
+      if (!nm %in% names(X_orig)) {
+        stop("Donor matching (match_observed = \"pmm\") found no measured ",
+             "values for trait '", nm, "'.", call. = FALSE)
+      }
       preds <- as.numeric(decode_results[[m]]$imputed[[nm]])
       truth <- as.numeric(X_orig[[nm]])
       if (length(preds) != length(truth)) {
@@ -129,14 +133,10 @@ apply_pmm_to_decoded <- function(decode_results, trait_map, X_orig,
       }
       decode_results[[m]]$imputed[[nm]] <-
         pmm_impute_one_trait(preds, truth, K = K,
-                             seed = if (is.null(base_seed)) NULL else base_seed + m)
-      # Coerce back to integer for count and zi_count
-      if (tm$type == "count") {
+                             seed = .offset_seed(base_seed, m))
+      if (tm$type %in% c("count", "zi_count")) {
         decode_results[[m]]$imputed[[nm]] <-
-          as.integer(decode_results[[m]]$imputed[[nm]])
-      } else if (tm$type == "zi_count") {
-        decode_results[[m]]$imputed[[nm]] <-
-          as.integer(decode_results[[m]]$imputed[[nm]])
+          .count_storage(decode_results[[m]]$imputed[[nm]])
       }
     }
   }
@@ -149,7 +149,9 @@ apply_pmm_to_decoded <- function(decode_results, trait_map, X_orig,
 # possibly log-transformed) using the trait_map normalisation params.
 # Returns a data.frame n_obs x n_traits.  Observed cells get original
 # values; missing cells stay NA.  Used by predict.pigauto_fit() to give
-# PMM access to the donor pool.
+# PMM access to the donor pool.  The measured values kept in the trait map
+# (`tm$observed`) come first: the encoding of a proportion moves 0 and 1 to
+# 0.001 and 0.999.  Fits without them are decoded from X_scaled.
 #
 # @keywords internal
 recover_X_orig <- function(X_scaled, trait_map) {
@@ -161,34 +163,32 @@ recover_X_orig <- function(X_scaled, trait_map) {
     tm <- trait_map[[i]]
     out_names[i] <- tm$name
     lc <- tm$latent_cols
-    if (tm$type == "continuous") {
+    if (pmm_is_eligible(tm) && length(tm$observed) == n) {
+      out[[i]] <- ifelse(is.na(X_scaled[, lc[1]]), NA_real_, tm$observed)
+    } else if (tm$type == "continuous") {
       vals <- X_scaled[, lc[1]] * tm$sd + tm$mean
       if (isTRUE(tm$log_transform)) vals <- exp(vals)
       out[[i]] <- vals
     } else if (tm$type == "count") {
-      vals <- X_scaled[, lc[1]] * tm$sd + tm$mean
-      vals <- expm1(vals)
-      vals[!is.na(vals)] <- pmax(round(vals[!is.na(vals)]), 0)
-      out[[i]] <- as.integer(vals)
+      vals <- pmax(count_from_latent(X_scaled[, lc[1]], tm), 0)
+      out[[i]] <- .count_storage(vals)
     } else if (tm$type == "proportion") {
       vals <- X_scaled[, lc[1]] * tm$sd + tm$mean
       out[[i]] <- stats::plogis(vals)
     } else if (tm$type == "zi_count") {
       gate <- X_scaled[, lc[1]]
-      mag  <- X_scaled[, lc[2]] * tm$sd + tm$mean
-      mag  <- expm1(mag)
-      vals <- ifelse(is.na(gate) | gate == 0, 0,
-                     pmax(round(mag), 0))
+      mag  <- pmax(count_from_latent(X_scaled[, lc[2]], tm), 0)
+      vals <- ifelse(is.na(gate) | gate == 0, 0, mag)
       # NA only when gate is NA AND magnitude is NA (preserve ambiguity)
       vals[is.na(gate)] <- NA_integer_
-      out[[i]] <- as.integer(vals)
+      out[[i]] <- .count_storage(vals)
     } else {
       # Other types (binary, categorical, ordinal, multi_proportion) are
       # not PMM-eligible; we don't need to recover originals for them.
       out[[i]] <- rep(NA, n)
     }
   }
-  df <- as.data.frame(out, col.names = out_names, stringsAsFactors = FALSE)
+  df <- as.data.frame(out, col.names = out_names, optional = TRUE)
   rownames(df) <- rownames(X_scaled)
   df
 }

@@ -67,6 +67,7 @@ lp_reference_binary <- function(tree, X_masked, col) {
 # ---- fixed_1 regression pin -----------------------------------------------
 
 test_that("[lambda-per-type] lambda_mode = 'fixed_1' is unchanged (numerical regression)", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   # Pins the decoding rule used before issue 379.
   withr::local_options(pigauto.binary_decode = "probit")
   td  <- make_mixed_data_lpt()

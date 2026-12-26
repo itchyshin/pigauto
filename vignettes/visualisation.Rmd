@@ -91,7 +91,8 @@ knitr::kable(data.frame(
 ```
 
 We hid eight values for each trait, so the rows are equal here. For a table with
-many traits, `plot_missingness(x, "summary")` draws these percentages as bars.
+many traits, `plot_missingness(x, "summary")` draws the shares as bars, with the number of
+gaps above each bar.
 
 ### Are two traits missing together?
 
@@ -110,9 +111,40 @@ both_missing <- crossprod(missing_cells)
 Of the `r both_missing["Mass", "Mass"]` birds without a body mass,
 `r both_missing["Mass", "Wing_mm"]` also lack a wing length. For the other
 `r both_missing["Mass", "Mass"] - both_missing["Mass", "Wing_mm"]`, wing length can
-help. `plot_missingness(x, "co_missing")` prints the same table as fractions on a
-shaded grid. The shading runs from 0 to 1, so it is faint unless many
-values are missing.
+help. `plot_missingness(x, "co_missing")` prints the same counts on a shaded grid. Full shading
+means that every bird lacks both traits, so it is faint unless many values are missing.
+
+### Where in the tree are the gaps?
+
+You can also draw the tree itself and mark the gaps at its tips. Here an open circle is a bird
+without a body mass, and a filled circle is a measured one.
+
+```{r missingness-tree, fig.height=8, fig.width=7, out.width="100%", fig.alt="Tree of 80 birds with a circle at each tip. The eight open circles, birds without a body mass, sit together at one end of the tree. All other circles are filled."}
+no_mass <- is.na(traits[tree$tip.label, "Mass"])
+plot(tree, cex = 0.5, label.offset = 2, no.margin = TRUE)
+ape::tiplabels(pch = ifelse(no_mass, 1, 16), col = ifelse(no_mass, "#B85400", "grey60"),
+               cex = 0.7)
+```
+
+### Do birds with a gap differ in another trait?
+
+Are the birds without a body mass long-winged or short-winged? If they differ from the others, then
+the gaps are not spread evenly over the trait. Each point below is one bird.
+
+```{r missingness-other-trait, fig.height=4, fig.width=6, fig.alt="Wing length in millimetres on a log scale for two groups of birds: those with a measured body mass and those without. The group without a body mass has only the birds whose wing length is known."}
+group <- ifelse(is.na(traits$Mass), "Body mass missing", "Body mass measured")
+stripchart(traits$Wing_mm ~ group, method = "jitter", vertical = TRUE, log = "y",
+           pch = 1, ylab = "Wing length (mm, log scale)")
+```
+
+```{r other-trait-numbers, include=FALSE}
+shown <- sum(is.na(traits$Mass) & !is.na(traits$Wing_mm))
+stopifnot(shown == 5)
+```
+
+Only `r shown` of the eight birds without a body mass have a wing length, so only those appear on
+the right. With so few points we would not read much into a difference. The check needs a second
+trait that is measured in many of the birds with a gap.
 
 The plot and the tables show a pattern, but they cannot tell you
 [why the values are missing](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#why-are-your-values-missing).

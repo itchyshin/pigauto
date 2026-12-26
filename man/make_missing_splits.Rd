@@ -32,7 +32,9 @@ from the eligible observed cells.}
 reproducible; the default \code{NULL} uses the current RNG stream.}
 
 \item{trait_map}{list of trait descriptors (from \code{pigauto_data}).
-If \code{NULL}, masking is applied per latent column (v0.1 behaviour).}
+Supply it: \code{NULL} hides cells column by column (v0.1 behaviour), so a
+class, a composition or a zero-inflated count can be hidden in part.
+\code{fit_pigauto()} and \code{fit_baseline()} refuse such splits.}
 
 \item{mechanism}{character. Missingness mechanism:
 \code{"MCAR"} (default, uniform random),
@@ -54,7 +56,8 @@ when interpreting the design as MAR.
 \code{p_clade} (numeric, relative selection weight for cells
 within selected clades; default 0.7),
 \code{p_base} (numeric, relative selection weight for other cells;
-default 0.1). The fixed overall holdout count is sampled without
+default 0.1). Only the ratio of the two counts; the smaller is taken as
+at least 1 percent of the larger. The fixed overall holdout count is sampled without
 replacement using these weights.
 }
 \item{For \code{"MNAR"}:}{

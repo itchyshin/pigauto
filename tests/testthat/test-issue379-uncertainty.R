@@ -36,7 +36,7 @@ test_that("several draws count the baseline uncertainty once", {
     one <- predict(fit_w)
     for (m in c(2L, 7L)) {
       many <- predict(fit_w, n_imputations = m)
-      expect_equal(many$se_latent, w * one$se_latent)
+      expect_equal(many$se_latent, one$se_latent)
 
       # Numeric SEs are the latent SE back-transformed at the pooled value.
       lat <- many$imputed_latent
@@ -56,16 +56,16 @@ test_that("several draws count the baseline uncertainty once", {
   }
 })
 
-test_that("other sources of spread are added to the baseline share once", {
+test_that("other sources of spread are added to the baseline SD once", {
   set.seed(4)
   w <- 0.5
   sd_bm <- matrix(2)
   noise <- lapply(seq_len(2000L), function(i) stats::rnorm(1) * sd_bm)
   alone <- lapply(noise[1:2], function(e) 7 + w * e)
-  expect_equal(.draw_latent_se(alone, noise[1:2], sd_bm, w), w * sd_bm)
-  # An independent network spread of 3 on top of the baseline share of 1.
+  expect_equal(.draw_latent_se(alone, noise[1:2], sd_bm, w), sd_bm)
+  # An independent network spread of 3 on top of the baseline SD of 2.
   both <- lapply(noise, function(e) 7 + w * e + stats::rnorm(1, 0, 3))
-  expect_equal(.draw_latent_se(both, noise, sd_bm, w), matrix(sqrt(1 + 9)),
+  expect_equal(.draw_latent_se(both, noise, sd_bm, w), matrix(sqrt(4 + 9)),
                tolerance = 0.05)
 })
 

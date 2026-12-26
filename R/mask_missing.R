@@ -47,7 +47,9 @@ mask_missing <- function(X) {
 #' @param seed optional integer. When supplied, makes split construction
 #'   reproducible; the default \code{NULL} uses the current RNG stream.
 #' @param trait_map list of trait descriptors (from \code{pigauto_data}).
-#'   If \code{NULL}, masking is applied per latent column (v0.1 behaviour).
+#'   Supply it: \code{NULL} hides cells column by column (v0.1 behaviour), so a
+#'   class, a composition or a zero-inflated count can be hidden in part.
+#'   \code{fit_pigauto()} and \code{fit_baseline()} refuse such splits.
 #' @param mechanism character. Missingness mechanism:
 #'   \code{"MCAR"} (default, uniform random),
 #'   \code{"MAR_trait"} (trait-dependent),
@@ -67,7 +69,8 @@ mask_missing <- function(X) {
 #'       \code{p_clade} (numeric, relative selection weight for cells
 #'         within selected clades; default 0.7),
 #'       \code{p_base} (numeric, relative selection weight for other cells;
-#'         default 0.1). The fixed overall holdout count is sampled without
+#'         default 0.1). Only the ratio of the two counts; the smaller is taken as
+#'         at least 1 percent of the larger. The fixed overall holdout count is sampled without
 #'       replacement using these weights.
 #'     }
 #'     \item{For \code{"MNAR"}:}{
@@ -139,7 +142,7 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
                                     tree, trait_map = NULL)
     prob_vec <- if (is.null(probs)) NULL else probs[observed_idx]
 
-    miss     <- sample(observed_idx, n_miss, prob = prob_vec)
+    miss     <- .pick(observed_idx, n_miss, prob_vec)
     n_val    <- floor(val_frac * length(miss))
     val_idx  <- miss[seq_len(n_val)]
     test_idx <- miss[seq_len(length(miss) - n_val) + n_val]
@@ -195,7 +198,21 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
                                   tree, trait_map)
   prob_vec <- if (is.null(probs)) NULL else probs[observed_trait_idx]
 
-  miss     <- sample(observed_trait_idx, n_miss, prob = prob_vec)
+  # Issue 379, version B: the cells are drawn by species and trait name, so
+  # the same cells are held out whatever the order of rows and columns.
+  # preprocess_traits() labels the rows when species have several.
+  rn <- attr(X, "row_labels") %||% rownames(X)
+  by_name <- identical(.pigauto_shift_opt("model"), "two_part") && is.null(prob_vec) &&
+    !is.null(rn) && !anyDuplicated(rn)
+  miss <- if (by_name) {
+    tn <- vapply(trait_map, function(tm) as.character(tm$name), character(1))
+    cell_row <- (observed_trait_idx - 1L) %% n + 1L
+    cell_col <- (observed_trait_idx - 1L) %/% n + 1L
+    canon <- observed_trait_idx[order(tn[cell_col], rn[cell_row], method = "radix")]
+    canon[sample.int(length(canon), n_miss)]
+  } else {
+    .pick(observed_trait_idx, n_miss, prob_vec)
+  }
   n_val    <- floor(val_frac * length(miss))
   val_trait   <- miss[seq_len(n_val)]
   test_trait  <- miss[seq_len(length(miss) - n_val) + n_val]
@@ -288,8 +305,7 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
       # Not enough observed values in driver — fall back to MCAR
       return(NULL)
     }
-    z <- (driver - mean(driver[obs], na.rm = TRUE)) /
-         stats::sd(driver[obs], na.rm = TRUE)
+    z <- .plain_z(driver)
     z[is.na(z)] <- 0  # missing driver values get neutral weight
 
     # Logistic transform: higher driver values → higher miss probability
@@ -331,8 +347,9 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
     row_probs <- rep(p_base, n)
     # Match tip labels to rows of X (rownames of X if available)
     rn <- rownames(X)
-    if (!is.null(rn)) {
-      if (!any(rn %in% tips)) {
+    # (rows of several per species have numbers, which can look like species)
+    if (!is.null(rn) || n != n_tips) {
+      if (!any(rn %in% tips) || n > n_tips || !is.null(attr(X, "row_labels"))) {
         stop("mechanism = \"MAR_phylo\" needs species names as the row names ",
              "of the data, to find the members of a clade. With several rows ",
              "per species the rows have no species names, so use another ",
@@ -343,7 +360,14 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
       # Assume rows are in tree$tip.label order
       clade_rows <- which(tips %in% clade_tips)
     }
+    # Only their ratio counts, so the floor is relative too.
+    size <- max(p_clade, p_base)
+    if (!is.numeric(c(p_clade, p_base)) || length(c(p_clade, p_base)) != 2L ||
+        any(!is.finite(c(p_clade, p_base))) || min(p_clade, p_base) < 0 || size == 0) {
+      stop("'p_clade' and 'p_base' must be single numbers of 0 or more, and not both 0.", call. = FALSE)
+    }
     row_probs[clade_rows] <- p_clade
+    row_probs <- pmax(row_probs, 0.01 * size)
 
     prob_mat <- matrix(row_probs, nrow = n, ncol = n_cols)
 
@@ -365,8 +389,7 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
           prob_mat[, j] <- 1  # uniform fallback
           next
         }
-        z <- (v - mean(v[obs], na.rm = TRUE)) /
-             stats::sd(v[obs], na.rm = TRUE)
+        z <- .plain_z(v)
         z[is.na(z)] <- 0
         prob_mat[, j] <- stats::plogis(beta * abs(z))
       }
@@ -380,8 +403,7 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
           prob_mat[, j] <- 1
           next
         }
-        z <- (v - mean(v[obs], na.rm = TRUE)) /
-             stats::sd(v[obs], na.rm = TRUE)
+        z <- .plain_z(v)
         z[is.na(z)] <- 0
         prob_mat[, j] <- stats::plogis(beta * abs(z))
       }
@@ -391,10 +413,21 @@ generate_missing_probs <- function(X, n, p, mechanism, args, tree,
   }
 
   # Apply a floor to prevent degenerate zero-weight cells
-  prob_mat <- pmax(prob_mat, 0.01)
+  if (mechanism != "MAR_phylo") prob_mat <- pmax(prob_mat, 0.01)
+  # (without the last digits, so that equal weights are equal in any unit)
+  prob_mat <- signif(prob_mat, 10L)
 
   # Return as a vector (column-major, matching linear indexing)
   as.vector(prob_mat)
+}
+
+
+# (v - mean) / SD for values in any unit: the squares of very large or small
+# numbers do not fit in a double, so a power of two is taken out first.
+.plain_z <- function(v) {
+  size <- max(abs(v), na.rm = TRUE)
+  if (is.finite(size) && size > 0) v <- v / 2^floor(log2(size))
+  (v - mean(v, na.rm = TRUE)) / stats::sd(v, na.rm = TRUE)
 }
 
 

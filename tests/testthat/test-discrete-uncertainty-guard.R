@@ -34,5 +34,6 @@ test_that("ordered ordinal predictions retain their supported interval plot", {
     conformal_upper = matrix(c(1.5, 3.5, 2.5), dimnames = list(NULL, "x")))
   p <- plot_uncertainty(pred, trait_name = "x")
   expect_equal(p$data$pred, c(1, 2, 3))
-  expect_equal(p$data$lower, c(.5, 1.5, 2.5))
+  # The bounds count classes from 0, the plotted classes from 1.
+  expect_equal(p$data$lower, c(1.5, 2.5, 3.5))
 })

@@ -192,10 +192,10 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       messages <- .check_pigauto_add(messages, "error", "species_column_missing", "species_col",
                                       "The requested species column is absent.", "Choose an existing column.")
       ids <- character()
-    } else ids <- as.character(traits[[species_col]])
+    } else ids <- .as_species_names(traits[[species_col]])
     mode <- "species_col"
   } else {
-    ids <- rownames(traits)
+    ids <- .row_names_text(traits)
     mode <- "rownames"
     if (is.null(ids) || anyDuplicated(ids)) {
       messages <- .check_pigauto_add(messages, "error", "duplicate_or_missing_rownames", "rownames",
@@ -216,6 +216,9 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   } else if (any(!is.finite(edge_length)) || any(edge_length < 0)) {
     messages <- .check_pigauto_add(messages, "error", "branch_length_invalid", "tree$edge.length",
                                     "Tree branch lengths must be finite and non-negative.", "Repair branch lengths.")
+  } else if (!is.finite(4 * sum(edge_length))) {
+    messages <- .check_pigauto_add(messages, "error", "branch_length_too_large", "tree$edge.length",
+                                    "The branch lengths are too large for the computer's numbers.", "Divide them all by the same number.")
   } else if (all(edge_length == 0)) {
     messages <- .check_pigauto_add(messages, "error", "branch_length_all_zero", "tree$edge.length",
                                     "All branch lengths are zero.", "Supply positive branch lengths.")
@@ -268,7 +271,8 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       prepared <- NULL
     } else {
       for (w in prep_warnings) messages <- .check_pigauto_add(messages, "warning", "preprocess_warning", "traits", w, "Review the affected input rows.")
-      for (m in prep_messages) messages <- .check_pigauto_add(messages, "info", "preprocess_message", "traits", m, "Review the declared input.")
+      for (m in prep_messages) messages <- .check_pigauto_add(messages, "info", "preprocess_message", "traits", trimws(m),
+                                                                      if (grepl("no row in `traits`", m, fixed = TRUE)) "Nothing to fix if you do not need these species." else "Review the declared input.")
       trait_table <- .check_pigauto_traits_table(traits, prepared, species_col, trait_types, multi_proportion_groups, matched)
       if (isTRUE(log_transform)) {
         for (note in .log_blocked_notes(traits, prepared, species_col, trait_types)) {
@@ -289,7 +293,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       for (i in seq_len(nrow(trait_table))) {
         nm <- trait_table$trait[[i]]
         if (nm %in% names(traits) && identical(trait_table$type_source[[i]], "auto")) {
-          target <- if (is.null(species_col)) rownames(traits) %in% matched else as.character(traits[[species_col]]) %in% matched
+          target <- if (is.null(species_col)) .row_names_text(traits) %in% matched else .as_species_names(traits[[species_col]]) %in% matched
           values <- traits[[nm]][target & !is.na(traits[[nm]])]
           if (identical(trait_table$type[[i]], "continuous") && is.numeric(values) && length(values) && all(values >= 0 & values <= 1)) messages <- .check_pigauto_add(messages, "info", "bounded_numeric_may_be_proportion", nm, paste0("Bounded numeric trait `", nm, "` may represent a proportion if its 0-1 scale is semantic."), .check_pigauto_trait_action(nm, "proportion"))
           if (identical(trait_table$type[[i]], "count") && is.integer(values) && any(values == 0L)) messages <- .check_pigauto_add(messages, "info", "zero_integer_may_be_zi_count", nm, paste0("Integer trait `", nm, "` contains zeros and may be zero-inflated if zeros are a separate process."), .check_pigauto_trait_action(nm, "zi_count"))
@@ -329,8 +333,9 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 
 .check_pigauto_traits_table <- function(traits, pd, species_col, trait_types, groups, matched) {
   source <- function(nm, type) if (type == "multi_proportion") "group" else if (!is.null(trait_types) && nm %in% names(trait_types)) "override" else "auto"
-  target <- if (is.null(species_col)) rownames(traits) %in% matched else as.character(traits[[species_col]]) %in% matched
-  do.call(rbind, lapply(pd$trait_map, function(tm) {
+  target <- if (is.null(species_col)) .row_names_text(traits) %in% matched else .as_species_names(traits[[species_col]]) %in% matched
+  # (unnamed: rbind() would take a trait called "deparse.level" for an option)
+  do.call(rbind, lapply(unname(pd$trait_map), function(tm) {
     cols <- tm$input_cols %||% tm$name
     observed <- traits[target, cols, drop = FALSE]
     usable <- if (length(cols) > 1L) stats::complete.cases(observed) else !is.na(observed[[1L]])
@@ -350,7 +355,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
                transform = transform,
                n_matched_rows = nrow(observed), n_usable = sum(usable),
                n_missing = sum(!usable), missing_fraction = mean(!usable),
-               n_species_usable = length(unique((if (is.null(species_col)) rownames(traits) else traits[[species_col]])[target][usable])),
+               n_species_usable = length(unique((if (is.null(species_col)) .row_names_text(traits) else traits[[species_col]])[target][usable])),
                n_unique_observed = length(unique(vals[!is.na(vals)])),
                all_missing = !any(usable), constant = sum(usable) > 0L && length(unique(row_signatures)) <= 1L,
                correction = correction, stringsAsFactors = FALSE)
@@ -364,7 +369,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 # Integer columns are left out: without the negative values they would be counts,
 # and preprocess_traits() has its own message about them.
 .log_blocked_notes <- function(traits, prepared, species_col, trait_types) {
-  ids <- if (is.null(species_col)) rownames(traits) else as.character(traits[[species_col]])
+  ids <- if (is.null(species_col)) .row_names_text(traits) else .as_species_names(traits[[species_col]])
   target <- ids %in% prepared$species_names
   out <- lapply(prepared$trait_map, function(tm) {
     if (!identical(tm$type, "continuous") || isTRUE(tm$log_transform)) return(NULL)

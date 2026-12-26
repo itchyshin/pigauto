@@ -1,5 +1,6 @@
 # R/calibration_three_way.R
-# Safety-floor (three-way mean-gate) calibration helpers.
+# Safety-floor (three-way mean-gate) calibration helpers. The simplex grid
+# belongs to the rule of 0.13.0, options(pigauto.safety_floor_rule = "old").
 # See specs/2026-04-23-safety-floor-mean-gate-design.md.
 
 # Build the 3-simplex grid at resolution `step`.
@@ -39,7 +40,8 @@ simplex_grid <- function(step = 0.05) {
 #
 # Returns a single numeric on the same latent scale as the column's
 # bm_val / gnn_val (z-score for continuous/count/ordinal/proportion,
-# logit for binary/categorical, z-score of magnitude for zi_count).
+# logit for binary, log probability for categorical, z-score of magnitude for
+# zi_count).
 #
 # For continuous-family columns: plain training grand mean on the
 # already-z-scored `x_col`. This is approximately 0 (not exactly 0
@@ -47,7 +49,9 @@ simplex_grid <- function(step = 0.05) {
 # that later become held-out test / val).
 #
 # For binary / categorical sub-columns: class-1 frequency clipped to
-# [0.01, 0.99], then `qlogis()` to move to logit scale.
+# [0.01, 0.99]. A binary column is read by plogis(), so it gets the logit. The
+# columns of a categorical trait are read together by softmax(), so each gets the
+# log: with logits a common class came out far too likely.
 #
 # @param x_col       numeric, one latent column, length n_obs
 # @param train_mask  logical, TRUE for training-observed rows
@@ -68,7 +72,7 @@ mean_baseline_scalar <- function(x_col, train_mask, trait_type) {
   } else if (trait_type %in% c("binary", "categorical")) {
     p <- mean(x_col[keep])
     p <- pmin(pmax(p, 0.01), 0.99)
-    stats::qlogis(p)
+    if (trait_type == "binary") stats::qlogis(p) else log(p)
   } else {
     stop("mean_baseline_scalar: unsupported trait_type = ", trait_type)
   }

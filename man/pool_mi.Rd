@@ -45,7 +45,9 @@ extractor is supplied.}
 \item{vcov_fun}{Optional function extracting the fixed-effect covariance
 matrix. \code{NULL} uses the automatic class adapter. Base matrices and
 \code{Matrix} objects are accepted; the selected covariance block must be
-square, finite, symmetric, and have non-negative diagonal entries.}
+square, finite, symmetric, and have non-negative diagonal entries. A matrix
+without row and column names is read in the order of the coefficients of
+its own fit.}
 
 \item{df_fun}{Optional function returning the complete-data residual
 degrees of freedom \code{nu_com}. Called once on the first retained fit after

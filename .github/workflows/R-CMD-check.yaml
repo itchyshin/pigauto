@@ -3,6 +3,7 @@ on:
     branches: [main, master]
     paths:
       - 'R/**'
+      - 'src/**'
       - 'tests/**'
       - 'vignettes/**'
       - 'man/**'
@@ -20,6 +21,7 @@ on:
     # run cannot block a merge -- verified before adding this.
     paths:
       - 'R/**'
+      - 'src/**'
       - 'tests/**'
       - 'vignettes/**'
       - 'man/**'
@@ -48,6 +50,7 @@ jobs:
           - {os: ubuntu-latest, r: 'release'}
           - {os: ubuntu-latest, r: 'devel'}
           - {os: macos-latest, r: 'release'}
+          - {os: windows-latest, r: 'release'}
 
     runs-on: ${{ matrix.config.os }}
     timeout-minutes: 75

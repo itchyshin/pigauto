@@ -53,6 +53,10 @@ save_pigauto <- function(fit, path, compress = TRUE) {
   # Build a portable list (no torch tensors)
   portable <- fit
   portable$model_state <- serial_state
+  for (k in seq_along(fit$networks)) {
+    portable$networks[[k]]$model_state <- lapply(fit$networks[[k]]$model_state,
+                                                 torch::torch_serialize)
+  }
   portable$.pigauto_version <- as.character(utils::packageVersion("pigauto"))
 
   saveRDS(portable, file = path, compress = compress)
@@ -98,6 +102,10 @@ load_pigauto <- function(path) {
   portable$model_state <- lapply(portable$model_state, function(raw) {
     torch::torch_load(raw)
   })
+  for (k in seq_along(portable$networks)) {
+    portable$networks[[k]]$model_state <- lapply(portable$networks[[k]]$model_state,
+                                                 function(raw) torch::torch_load(raw))
+  }
 
   # Version check
   saved_ver <- portable$.pigauto_version

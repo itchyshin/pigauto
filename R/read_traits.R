@@ -1,9 +1,17 @@
 #' Read trait data from a CSV file or data frame
 #'
 #' Loads trait data and sets species names as row names. If a CSV path is
-#' supplied, it is read with \code{read.csv}. A blank cell in a text column is
-#' then read as a class of its own, not as missing; if your file has such cells,
-#' use \code{read_traits(read.csv(path, na.strings = c("", "NA")))}. All species identifiers must be
+#' supplied, it is read with \code{read.csv}, with the species column as text, so
+#' that an identifier such as \code{001} keeps its zeros. Column names stay as they
+#' are in the file, also with spaces (\code{"body mass"}), so use them that way in
+#' \code{trait_cols}, \code{trait_types} and the like. A column without a name is
+#' called \code{"X"}. A name used twice is an error. (\code{read.csv()} itself
+#' changes such names, unless you set \code{check.names = FALSE}.) A blank cell in a text column is
+#' then read as a class of its own, with a warning, not as missing, unless all other
+#' cells of the column are numbers or all are \code{TRUE}, \code{FALSE}, \code{T} or \code{F}. If your file has blank cells for missing values,
+#' use \code{na.strings = c("", "NA")}. Labels such as \code{01} stay as they are in the
+#' species column and in columns named in \code{factor_cols} or \code{ordered_cols}; elsewhere
+#' they are read as numbers. All species identifiers must be
 #' present and unique because row names identify one trait row per species. For
 #' repeated observations, use \code{read.csv()} and pass the resulting data
 #' frame with \code{species_col} to \code{check_pigauto()} and \code{impute()}.
@@ -22,6 +30,8 @@
 #'   levels, for example \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.
 #'   Each named column is converted to an ordered factor. Unlisted observed
 #'   values are an error, so a misspelling cannot silently become missing.
+#' @param na.strings character. Cell contents that mean a missing value when \code{x} is a
+#'   file, as in \code{\link[utils]{read.csv}}. Not used for a \code{data.frame}.
 #' @return A \code{data.frame} with unique species names as row names.
 #' @examples
 #' df <- data.frame(species = c("Sp_a", "Sp_b"), mass = c(10, 20))
@@ -30,21 +40,45 @@
 #' @export
 read_traits <- function(x, species_col = "species", trait_cols = NULL,
                         factor_cols = NULL, ordered_cols = NULL,
-                        ordinal_levels = NULL) {
+                        ordinal_levels = NULL, na.strings = "NA") {
   if (is.character(x)) {
     if (!file.exists(x)) stop("Trait file not found: ", x)
-    x <- read.csv(x, stringsAsFactors = FALSE)
+    path <- x
+    x <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, na.strings = na.strings)
+    header <- names(x)
+    names(x) <- .name_blank_columns(header)
+    # Identifiers and class labels such as 001 are text, not the number 1.
+    as_text <- intersect(c(if (length(species_col) == 1L) species_col, factor_cols, ordered_cols,
+                           names(ordinal_levels)), names(x))
+    as_text <- match(as_text[!vapply(x[as_text], is.character, TRUE)], names(x))
+    if (length(as_text)) {
+      kind <- rep(NA_character_, length(x)); kind[as_text] <- "character"
+      text <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE, colClasses = kind,
+                       na.strings = na.strings)
+      x[as_text] <- lapply(text[as_text], function(v) { v <- trimws(v); v[!nzchar(v)] <- NA; v })
+    }
+    used <- setdiff(if (is.null(trait_cols)) names(x) else intersect(trait_cols, names(x)), species_col)
+    blank <- used[vapply(x[used], function(v) is.character(v) && any(!nzchar(trimws(v)), na.rm = TRUE), TRUE)]
+    if (length(blank)) {
+      warning("Blank cells in ", paste(blank, collapse = ", "), " are read as a class of their own. ",
+              "If they are missing values, use na.strings = c(\"\", \"NA\").", call. = FALSE)
+    }
   }
   if (!is.data.frame(x)) {
     stop("'x' must be a data.frame or a path to a CSV file.")
   }
   x <- as.data.frame(x)   # a tibble would drop the species row names later
+  if (anyDuplicated(names(x))) {
+    stop("'x' has more than one column named '",
+         names(x)[anyDuplicated(names(x))],
+         "'. Rename the columns so that each name is used once.", call. = FALSE)
+  }
   if (!(species_col %in% names(x))) {
     stop("Column '", species_col, "' not found. Available columns: ",
          paste(names(x), collapse = ", "))
   }
 
-  species <- as.character(x[[species_col]])
+  species <- .as_species_names(x[[species_col]])
   if (anyNA(species) || any(!nzchar(trimws(species)))) {
     stop("Species identifiers cannot be missing or blank in column '",
          species_col, "'.", call. = FALSE)
@@ -68,6 +102,18 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
     }
   }
 
+  if (anyDuplicated(trait_cols)) {
+    stop("'trait_cols' names column '", trait_cols[anyDuplicated(trait_cols)],
+         "' more than once.", call. = FALSE)
+  }
+  for (arg in c("factor_cols", "ordered_cols")) {
+    unknown <- setdiff(get(arg), names(x))
+    if (length(unknown)) {
+      stop("'", arg, "' names not found in the columns: ",
+           paste(unknown, collapse = ", "), ".", call. = FALSE)
+    }
+  }
+
   out <- x[, trait_cols, drop = FALSE]
   rownames(out) <- species
 
@@ -82,6 +128,19 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
   out <- .apply_ordinal_levels(out, ordinal_levels)
 
   out
+}
+
+
+# A column without a name in the file, such as the row names that write.csv()
+# saves, is called "X" as read.csv() does ("X.1", ... if that is taken).
+.name_blank_columns <- function(nm) {
+  blank <- which(is.na(nm) | !nzchar(nm))
+  if (!length(blank)) return(nm)
+  nm[blank] <- "X"
+  o <- c(setdiff(seq_along(nm), blank), blank)      # given names stay as they are
+  fixed <- make.unique(nm[o])[match(blank, o)]
+  nm[blank] <- fixed
+  nm
 }
 
 

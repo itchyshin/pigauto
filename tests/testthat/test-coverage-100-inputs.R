@@ -40,7 +40,8 @@ test_that("held-out discrete and compositional metrics match known values", {
   expect_equal(value("cat", "accuracy"), 1)
   expect_equal(value("cat", "accuracy_b"), 1)
   expect_equal(value("zi", "zero_accuracy"), 2/3)
-  expect_equal(value("zi", "rmse"), sqrt((.4^2 + .4^2 + 3.2^2)/3))
+  # Filled counts 0, 2 and 0 against 0, 2 and 4.
+  expect_equal(value("zi", "rmse"), sqrt(4^2/3))
   expect_equal(value("comp", "aitchison"), sqrt(2) * log(2))
   expect_equal(value("comp", "rmse_clr"), log(2))
   expect_equal(value("comp", "simplex_mae"), .3)
@@ -154,7 +155,7 @@ test_that("wide evaluation scores each held-out trait and legacy matrix", {
               list(name="zi", type="zi_count", latent_cols=7:8, mean=0, sd=1),
               list(name="comp", type="multi_proportion", latent_cols=9:10,
                    n_latent=2L, mean=c(0,0), sd=c(1,1)))
-  idx <- unlist(lapply(c(1,2,3,4,5,7,9), function(j) (j-1)*3 + 1:3))
+  idx <- unlist(lapply(1:10, function(j) (j-1)*3 + 1:3))
   splits <- list(val_idx=idx, test_idx=idx)
   out <- evaluate_imputation(pred, truth, splits, pred_se=matrix(1, 3, 10), trait_map=map)
   val <- out[out$split == "val", ]
@@ -166,7 +167,8 @@ test_that("wide evaluation scores each held-out trait and legacy matrix", {
   expect_equal(row("ord")$spearman_rho, .5)
   expect_equal(row("bin")$accuracy, 2/3)
   expect_equal(row("cat")$accuracy, 2/3)
-  expect_equal(row("zi")$rmse, sqrt((.4^2 + .4^2 + 3.2^2)/3))
+  # Filled counts 0, 2 and 0 against 0, 2 and 4.
+  expect_equal(row("zi")$rmse, sqrt(4^2/3))
   expect_equal(row("comp")$simplex_mae, .3)
   legacy <- evaluate_imputation(pred[, 1:2], truth[, 1:2], list(val_idx=1:3, test_idx=4:6), matrix(1, 3, 2))
   expect_equal(legacy$trait, c("x", "cnt"))
@@ -372,7 +374,7 @@ test_that("preprocessing encodes covariates and reports malformed inputs", {
   pd <- preprocess_traits(dat, tree, covariates=cov, log_cols="x")
   expect_true(pd$trait_map$x$log_transform)
   expect_equal(pd$trait_map$flag$type, "binary")
-  expect_true(all(pd$covariates[, "constant"] == 0))
+  expect_identical(colnames(pd$covariates), c("group.a", "group.b"))
   expect_equal(rowSums(pd$covariates[, c("group.a", "group.b")]), rep(1,3))
   expect_error(preprocess_traits(dat, tree, multi_proportion_groups=list(c("x", "flag"))), "named list")
   expect_error(preprocess_traits(dat, tree, multi_proportion_groups=list(g=c("x", "flag"))), "non-numeric")
@@ -588,7 +590,7 @@ test_that("WorldClim raster failure falls back to cached extraction", {
     paths <- file.path(wc, sprintf("wc2.1_10m_bio_%d.tif", 1:19))
     invisible(vapply(paths, function(path) { writeLines("invalid raster", path); TRUE }, logical(1)))
     file.create(file.path(wc, ".wc_complete"))
-    extracts <- file.path(root, "extracts"); dir.create(extracts)
+    extracts <- file.path(root, "extracts", "wc2.1_10m"); dir.create(extracts, recursive = TRUE)
     med <- setNames(as.numeric(1:19), paste0("bio", 1:19))
     cached <- list(species = "bird", bio_median = med, bio_iqr = med / 2, n_extracted = 3L)
     saveRDS(cached, file.path(extracts, "bird.rds"))
@@ -706,7 +708,8 @@ test_that("test-cell scoring omits missing truth across mixed trait types", {
   supplied <- list(probabilities = list(zi_count = c(.8, .2)))
   out <- eval_test_cells(pred, supplied, truth, 1L, 5L, map, 2L, "fixture")
   expect_equal(out$value[out$metric == "brier"], .04)
-  expect_equal(out$value[out$metric == "rmse"], .6)
+  # The filled count is round(0.8 * 3) = 2; the true count is 3.
+  expect_equal(out$value[out$metric == "rmse"], 1)
   expect_equal(unique(out$n_test), 1L)
 })
 
@@ -896,7 +899,9 @@ test_that("cross-validation with the default seed runs one full replicate", {
                                            verbose = FALSE, k_eigen = 3L),
     warning = function(w) { warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning") })
   expect_true(length(warnings) > 0L)
-  expect_true(all(grepl("Small validation set", warnings)))
+  # with 8 species the joint model for all traits, if switched on, may also say
+  # that it could not be fitted without the check cells
+  expect_true(all(grepl("Small validation set|with the check cells hidden", warnings)))
   expect_equal(cv$n_reps, 1L)
   expect_setequal(unique(cv$results$fold), 1:3)
   expect_identical(unique(cv$results$rep), 1L)

@@ -112,6 +112,7 @@ test_that("multi_impute_trees(share_gnn=TRUE) returns a single shared fit", {
 })
 
 test_that("shared-GNN tree baselines recompute tree-specific graphs", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   set.seed(20260511)
   tips <- paste0("sp", 1:8)
   tree_ref <- ape::rcoal(8L, tip.label = tips)

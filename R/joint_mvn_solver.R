@@ -377,7 +377,7 @@
 # cut) -- lambda_bar is never imposed on a column the caller did not
 # name.
 .mvn_resolve_lambda <- function(lambda, L, R, lambda_cols_idx, eps = 1e-8,
-                                 predict_method = "per_column") {
+                                 predict_method = "per_column", hold_one = FALSE) {
   K <- ncol(L)
   col_names <- colnames(L)
   if (identical(lambda, "fixed_1")) {
@@ -454,7 +454,7 @@
   # degenerate and would swamp the others in the sum below.
   informative <- vapply(lambda_cols_idx, function(j) {
     v <- L[!is.na(L[, j]), j]
-    length(v) >= 2L && diff(range(v)) > 1e-8
+    !.is_flat(v)
   }, logical(1L))
   lambda_block <- if (!any(informative)) {
     1.0
@@ -496,7 +496,10 @@
   # `predict_method = "per_column"` this is unchanged (still 1): the
   # per-column path never uses a single shared R across columns, so
   # there is no such consistency requirement.
-  lambda_vec <- rep(if (identical(predict_method, "exact")) lambda_block else 1, K)
+  # hold_one: some of those columns are numeric traits that the user holds at
+  # lambda = 1. The one shared R is then R(1).
+  shared <- if (hold_one) 1 else lambda_block
+  lambda_vec <- rep(if (identical(predict_method, "exact")) shared else 1, K)
   mu_hat_vec <- rep(NA_real_, K)
   for (idx in seq_along(lambda_cols_idx)) {
     j <- lambda_cols_idx[idx]
@@ -511,7 +514,7 @@
   }
   names(lambda_vec) <- col_names
 
-  list(lambda_vec = lambda_vec, lambda_block = lambda_block,
+  list(lambda_vec = lambda_vec, lambda_block = shared,
        lambda_mode_used = "estimate", mu_hat_vec = mu_hat_vec)
 }
 
@@ -648,7 +651,7 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
                                                     "pooled"),
                                 predict_method = c("exact", "per_column"),
                                 lambda = "fixed_1",
-                                lambda_cols = NULL,
+                                lambda_cols = NULL, hold_one = FALSE,
                                 exact_centre = TRUE,
                                 predict_method_explicit = NULL,
                                 joint_mean = getOption("pigauto.joint_mean", TRUE)) {
@@ -691,7 +694,7 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         max_iter = max_iter, tol = tol, eps = eps,
         use_henderson = use_henderson, sigma_method = sigma_method,
         refine_variance = refine_variance, predict_method = predict_method,
-        lambda = lambda, lambda_cols = lambda_cols,
+        lambda = lambda, lambda_cols = lambda_cols, hold_one = hold_one,
         exact_centre = exact_centre,
         predict_method_explicit = predict_method_explicit,
         joint_mean = joint_mean)
@@ -709,7 +712,7 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
   # ---- Pagel's lambda resolution ------------------------------------------
   lambda_cols_idx <- .mvn_resolve_lambda_cols(lambda_cols, K)
   lam <- .mvn_resolve_lambda(lambda, L, R, lambda_cols_idx, eps = eps,
-                              predict_method = predict_method)
+                              predict_method = predict_method, hold_one = hold_one)
   lambda_vec <- lam$lambda_vec
   lambda_block <- lam$lambda_block
   lambda_mode_used <- lam$lambda_mode_used
@@ -1131,22 +1134,42 @@ fit_joint_solver <- function(L, tree, joint_solver = "inhouse",
                               sigma_method = "single_pass",
                               joint_refine_iter = 0L,
                               lambda = "fixed_1",
-                              lambda_cols = NULL,
+                              lambda_cols = NULL, hold_one = FALSE,
                               exact_centre = TRUE,
                               predict_method_explicit = NULL) {
   if (is.null(predict_method_explicit)) {
     predict_method_explicit <- !missing(predict_method)
   }
+  # Columns are in the units of the whole trait, held-out cells too. When one of
+  # those is far out, the others hardly vary in that unit and would drown in the
+  # constants that keep the matrices stable: give such a column its own unit.
+  s <- apply(L, 2L, stats::sd, na.rm = TRUE)
+  # (without scaling, a column in a small unit has a large spread)
+  small <- is.finite(s) & s > 0 & (s < 0.01 | s > 100)
+  if (any(small)) {
+    s[!small] <- 1
+    centre <- ifelse(small, colMeans(L, na.rm = TRUE), 0)
+    fit <- fit_joint_solver(sweep(sweep(L, 2L, centre), 2L, s, "/"), tree,
+                            joint_solver = joint_solver, predict_method = predict_method,
+                            sigma_method = sigma_method, joint_refine_iter = joint_refine_iter,
+                            lambda = lambda, lambda_cols = lambda_cols, hold_one = hold_one,
+                            exact_centre = exact_centre,
+                            predict_method_explicit = predict_method_explicit)
+    fit$anc_recon <- sweep(sweep(fit$anc_recon, 2L, s, "*"), 2L, centre, "+")
+    fit$anc_var <- sweep(fit$anc_var, 2L, s^2, "*")
+    if (!is.null(fit$pars$phylocov)) fit$pars$phylocov <- fit$pars$phylocov * tcrossprod(s)
+    return(fit)
+  }
   if (identical(joint_solver, "inhouse")) {
     return(fit_mvn_bm_inhouse(L = L, tree = tree, sigma_method = sigma_method,
                               predict_method = predict_method,
                                max_iter = joint_refine_iter,
-                               lambda = lambda, lambda_cols = lambda_cols,
+                               lambda = lambda, lambda_cols = lambda_cols, hold_one = hold_one,
                                exact_centre = exact_centre,
                                predict_method_explicit = predict_method_explicit))
   }
 
-  model <- if (identical(lambda, "fixed_1")) "BM" else "lambda"
+  model <- if (hold_one || identical(lambda, "fixed_1")) "BM" else "lambda"
   fit <- tryCatch(.fit_mvn_bm_rphylopars(L, tree, model = model),
                    error = function(e) e)
   ok <- !inherits(fit, "error")
@@ -1177,7 +1200,7 @@ fit_joint_solver <- function(L, tree, joint_solver = "inhouse",
             msg, "); falling back to the in-house solver.", call. = FALSE)
     return(fit_mvn_bm_inhouse(L = L, tree = tree, max_iter = joint_refine_iter,
                               predict_method = predict_method,
-                              lambda = lambda, lambda_cols = lambda_cols,
+                              lambda = lambda, lambda_cols = lambda_cols, hold_one = hold_one,
                               exact_centre = exact_centre,
                               predict_method_explicit = predict_method_explicit))
   }

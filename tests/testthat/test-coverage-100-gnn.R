@@ -656,6 +656,8 @@ test_that("GNN compositional safety floor retains a valid simplex", {
 })
 
 test_that("three distinct split winners use the safe median fallback", {
+  # The three-way search is the rule of 0.13.0.
+  withr::local_options(pigauto.safety_floor_rule = "old")
   y <- c(-1.66710909640267, 1.08876938532769, -.415842429402306,
          -.36465927826914, 1.85592940783941, .541907004893235,
          1.23523793516361, -2.45768633900871, 1.35019298381003,

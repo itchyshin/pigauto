@@ -45,7 +45,7 @@ test_that("result summary exposes the shared output-role contract", {
   expect_s3_class(out, "summary_pigauto_result")
   expect_true(is.data.frame(out$output_roles))
   expect_true(any(out$output_roles$role == "completed"))
-  expect_true(any(grepl("does not authorize inference", out$output_roles$text,
+  expect_true(any(grepl("standard errors are usually too small", out$output_roles$text,
                         fixed = TRUE)))
 })
 
@@ -56,7 +56,7 @@ test_that("summary partitions target cells into observed, filled, and unresolved
   out <- summary(structure(list(completed = completed, imputed_mask = mask, check = check, evaluation = NULL), class = "pigauto_result"))
   expect_identical(out$counts, list(filled = 1L, observed = 1L, unresolved = 1L, not_modeled = 1L))
   expect_output(print(out), "observed cells.*1")
-  expect_output(print(out), "inference=not authorized")
+  expect_output(print(out), "not for a regression")
 })
 
 test_that("summary treats an attempted but missing fill as unresolved", {
@@ -122,8 +122,8 @@ test_that("report contract handles legacy checks and escapes input messages", {
   expect_match(html, "&lt;unsafe&gt;", fixed = TRUE)
   expect_false(grepl("<unsafe>", html, fixed = TRUE))
   expect_match(html, "How to use outputs", fixed = TRUE)
-  expect_match(html, "A pigauto_result does not authorize inference", fixed = TRUE)
-  expect_match(html, "multi_impute_analysis() only in its documented narrow route", fixed = TRUE)
+  expect_match(html, "A regression on it treats filled values as measured", fixed = TRUE)
+  expect_match(html, "standard errors are usually too small. See ?multi_impute.", fixed = TRUE)
   legacy <- .report_contract_html(NULL, NULL)
   expect_match(legacy, "Input check unavailable", fixed = TRUE)
 })

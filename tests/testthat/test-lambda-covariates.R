@@ -269,7 +269,7 @@ test_that("missing-only factor levels warn that their effects are unidentified",
   y <- c(seq_len(16) / 4 + sin(seq_len(16)), NA, NA)
   expect_warning(result <- pigauto:::bm_impute_col_with_cov(y, X, diag(18),
                             lambda = "estimate", lrt_threshold = 0),
-                 "not identifiable")
+                 "cannot be estimated")
   expect_true(all(is.finite(result$mu)))
   expect_equal(result$beta_hat[4], 0)
 })

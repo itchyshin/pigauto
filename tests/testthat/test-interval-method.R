@@ -143,7 +143,7 @@ test_that("outputs built from the bounds say which rule was used", {
     preprocess_traits(d$df, d$tree), d$tree, k = 3L, gnn = FALSE, seeds = 1L,
     verbose = FALSE, ...)))
   a <- cv(); b <- cv(interval_method = "se")
-  expect_false("interval_method" %in% names(a$conformal_coverage))
+  expect_identical(unique(a$conformal_coverage$interval_method), "conformal")
   expect_output(print(a), "Conformal coverage")
   expect_setequal(b$conformal_coverage$interval_method, c("se", "conformal"))
   expect_output(print(b), "Interval coverage")
@@ -154,6 +154,7 @@ test_that("outputs built from the bounds say which rule was used", {
 })
 
 test_that("unsupported fits warn and keep the conformal interval", {
+  withr::local_options(pigauto.joint_model = "shared")   # the joint model for all traits has row SEs
   d <- make_interval_data()
   two <- rbind(cbind(species = rownames(d$df), d$df), cbind(species = rownames(d$df), d$df))
   rownames(two) <- NULL
@@ -184,6 +185,6 @@ test_that("older fits, a wrong choice and conformal draws behave as before", {
 test_that("printing says which rule made the intervals", {
   d <- make_interval_data()
   expect_output(print(fit_interval(d, interval_method = "se")$prediction),
-                "value \\+/- 1.96 SE: plain, logged")
+                "value \\+/- 1.96 SE \\(log scale for logged traits\\): plain, logged")
   expect_output(print(fit_interval(d)$prediction), "Conformal 95% intervals: yes")
 })

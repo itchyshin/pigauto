@@ -13,7 +13,11 @@ plot_missingness(
 \arguments{
 \item{x}{A preprocessed \code{pigauto_data} object.}
 
-\item{type}{One of \code{"summary"}, \code{"matrix"}, \code{"phylo"}, or \code{"co_missing"}.}
+\item{type}{\code{"summary"}: a bar per trait, with the number of gaps above it.
+\code{"matrix"}: a grid of rows by traits. \code{"phylo"}: the same grid in the order
+of the tree. \code{"co_missing"}: for each pair of traits, the number of rows in
+which both are missing (on the diagonal, the gaps of one trait). Numbers
+are left out when there are too many traits to print them.}
 
 \item{tree}{A \code{phylo} tree, required for \code{type = "phylo"}. Rows are
 ordered by its tip order; repeated observations appear together.}
@@ -23,7 +27,7 @@ Invisibly, a logical observation-by-trait missingness matrix.
 }
 \description{
 Display missingness by trait, observation and phylogenetic tip order, or
-display the fraction of observations missing both traits. Patterns can
+count the rows in which two traits are both missing. Patterns can
 suggest structure to investigate; they cannot establish whether data are
 missing completely at random. Trait groups expanded into multiple latent
 columns count as missing when all their columns are missing.

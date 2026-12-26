@@ -331,13 +331,12 @@ test_that("analysis validation rejects a single random-effect group", {
                                      model = "lmer", m = 2), "at least two groups")
 })
 
-test_that("analysis validation detects ill-conditioned inputs", {
+test_that("the units of an auxiliary variable do not matter in the Bayesian Normal route", {
   d <- mi_cov_data()
   expect_length(.analysis_mi_findbars_safe(y ~ x + (1 | group)), 1)
-  # Rescaling a non-collinear auxiliary keeps QR rank while making the
-  # design condition number exceed the numerical stability cutoff.
   d$tiny <- d$z * 1e-10
-  expect_error(.analysis_mi_bayes_norm(d, y ~ x, "x", "tiny", 2, 1), "ill-conditioned")
+  expect_equal(.analysis_mi_bayes_norm(d, y ~ x, "x", "tiny", 2, 1),
+               .analysis_mi_bayes_norm(d, y ~ x, "x", "z", 2, 1), tolerance = 1e-6, ignore_attr = TRUE)
 })
 
 test_that("pool printing highlights large missing-information fractions", {

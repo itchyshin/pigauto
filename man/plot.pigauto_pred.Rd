@@ -48,8 +48,9 @@ a vertical line for the conformal interval of each point where
 available. An interval covers the observed value when its line crosses
 the 1:1 line.
 \code{"intervals"}: for each trait, species sorted by predicted
-value with conformal-interval ribbon; observed values shown in
-red where available.
+value with conformal-interval ribbon; observed values shown as
+crosses where available. The axis of an ordinal trait shows its
+ordered classes.
 \code{"probabilities"}: for binary traits, the probability of the
 second class level is shown in boxplots grouped by observed class when
 usable labels are present; otherwise a histogram shows the

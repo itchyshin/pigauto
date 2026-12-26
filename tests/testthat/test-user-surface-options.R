@@ -24,6 +24,7 @@ surface_data <- function(n = 40L, seed = 61L) {
 # ---- covariates --------------------------------------------------------------
 
 test_that("impute() gives one plain warning when covariates are not used", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   d <- surface_data()
   got <- catch_warnings(impute(d$traits, d$tree, covariates = d$covs,
                                gnn = FALSE, verbose = FALSE, seed = 1L))
@@ -47,6 +48,7 @@ test_that("impute() is quiet about covariates it does use", {
 })
 
 test_that("the covariate warning is right about zero-inflated counts", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   d <- surface_data(60L)
   withr::local_seed(5L)
   z <- data.frame(zi = stats::rpois(60L, exp(1 + d$covs$env)) *
@@ -64,6 +66,7 @@ test_that("the covariate warning is right about zero-inflated counts", {
 })
 
 test_that("impute() warns when too few values are measured to use covariates", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   d <- surface_data(20L)
   x <- d$traits["a"]
   x$a[-(1:7)] <- NA
@@ -76,6 +79,7 @@ test_that("impute() warns when too few values are measured to use covariates", {
 })
 
 test_that("traits without gaps are not named in the covariate warning", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   d <- surface_data()
   d$traits$b[is.na(d$traits$b)] <- 0
   got <- catch_warnings(impute(d$traits, d$tree, covariates = d$covs,
@@ -84,6 +88,7 @@ test_that("traits without gaps are not named in the covariate warning", {
 })
 
 test_that("multi_impute_trees() repeats no technical covariate warning", {
+  withr::local_options(pigauto.joint_model = "shared")   # about the older model
   d <- surface_data(24L)
   got <- catch_warnings(multi_impute_trees(
     d$traits, trees = list(d$tree, d$tree), m_per_tree = 2L, gnn = FALSE,

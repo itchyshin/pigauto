@@ -56,7 +56,7 @@ test_that("impute() completes a binary column of each input class correctly", {
       as.character(as.integer(got))
     }
     want <- if (kind == "factor") {
-      ifelse(pred == "1", "yes", "no")
+      pred                       # a factor is predicted by its labels
     } else if (kind == "logical") {
       ifelse(pred %in% c("1", "TRUE"), "TRUE", "FALSE")
     } else {
