@@ -343,7 +343,7 @@ depends on the trait type.
 
 | Trait type | 95% interval (`conformal_lower`, `conformal_upper`) | Uncertainty (`se`) | `probabilities` |
 |:-----------|:-----------------------------|:-------------------|:----------------|
-| Continuous, count, proportion | Yes, on the original scale | Model-based standard deviation, `NA` with several rows per species | None |
+| Continuous, count, proportion | Yes, on the original scale | Model-based standard deviation, `NA` with several rows per species (unless you use the optional joint model, see `?impute`) | None |
 | Ordinal | Yes, as class positions counted from 0 | Standard deviation of the class position. One older method gives 0 for gaps, which does not mean certainty | None |
 | Zero-inflated count | Yes, for the size of a non-zero count | Combines both parts of the model | Probability that the count is above 0 |
 | Binary | None | Uncertainty score, 0 to 0.5 | Probability of the second level (or of a 1) |

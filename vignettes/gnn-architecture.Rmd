@@ -341,6 +341,7 @@ details.
 
 - With several rows per species, `se` is `NA` for all traits except binary and categorical ones. The baseline predicts a species, and
   its standard deviation does not describe a single row. The conformal interval is still given.
+  Without the network, the optional joint model gives numeric traits an SE for each row (see `?impute`).
 - For binary and categorical traits, `se` is an uncertainty score and not a standard error. It is
   $\min(p, 1-p)$ for binary traits and $1 - \max_k p_k$ for categorical traits, where $p$ is a predicted probability and $k$ a
   class. Use it to rank cells, never in Rubin's rules.

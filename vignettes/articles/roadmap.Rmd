@@ -107,6 +107,14 @@ tables for pooling, which is just as experimental. You can read more in
 [Large trees](large-tree-imputation.html) and in
 [issue 321 on 100,000 plant species](https://github.com/itchyshin/pigauto/issues/321).
 
+### One model for all traits
+
+`options(pigauto.mar_shift = TRUE)` switches on a model that fits all traits together. It is off by
+default. It can reduce the shift in filled values when the gaps in one trait depend on another
+([how much](check-accuracy.html)), it uses `covariates` without the network, and it gives a standard
+error for each row when species have repeated rows. It is new and has had little use outside our
+own tests. See "One joint model for all traits" in `?impute`.
+
 ### Filling on several trees
 
 We never know a phylogeny exactly, so `multi_impute_trees()` shows how much a filled value or
@@ -152,7 +160,9 @@ linked issues.
    scores are invalid. We have rerun them and will add the results (see the
    [correction](validation-results.html#what-was-tested)).
 6. How do we fit a regression when the gaps are in repeated measurements? The filled values
-   would have to keep the variation within species and any covariate effects
+   would have to keep the variation within species and any covariate effects. We plan to start with
+   filled tables for repeated rows, and then look at slopes that differ among species (random
+   slopes) and at effects of groups such as laboratories
    ([issue 315 on repeated records](https://github.com/itchyshin/pigauto/issues/315)).
 7. How do you fill a few traits for a few thousand species when the tree is far larger? One
    reader ran out of memory with this design in the regular package
@@ -176,9 +186,9 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Pooling a regression after filling with the tree, when species have repeated rows or you use `covariates` | [See the choices for repeated rows](repeated-measurements.html). A complete continuous covariate can go in as another trait column |
 | Pooling over several trees | Report the pooled slope on one tree, and beside it the range of slopes across trees. See [what you can and cannot pool](tree-uncertainty.html#what-you-can-and-cannot-pool) |
 | Pooling the other kinds of draw, `"conformal"` and `"mc_dropout"` | These draws show the spread of predictions. They are diagnostics and [must not be pooled](multiple-imputation.html#older-scripts) |
-| Use of `covariates` by the default model when continuous traits are modelled together | [Add the variable as a trait column](covariates.html) |
+| Use of `covariates` by the default model when continuous traits are modelled together | [Add the variable as a trait column](covariates.html), or use the optional joint model for all traits (see `?impute`) |
 | Covariates with gaps | Put the variable in the trait table |
-| Different predictions for rows of one species without the neural network | [Use a mixed model, or turn the network on](repeated-measurements.html) |
+| Different predictions for rows of one species without the neural network | [Use a mixed model, or turn the network on](repeated-measurements.html). The optional joint model for all traits also gives different values when `covariates` differ among the rows |
 | A standard error for a single record when species have repeated rows, from the default model | Use the prediction interval, or the optional joint model for all traits (see `?impute`) |
 | An interval for a yes/no trait, a category or a composition | For a yes/no trait or a category, use the class probabilities |
 | An Ornstein-Uhlenbeck model (`model = "OU"` is accepted, but it is fitted as Brownian motion) | [Rphylopars lets you choose the model](overview.html#other-packages) |
