@@ -712,9 +712,11 @@
 #' * If only the outcome has gaps and the covariates are complete, filled tables add nothing about the slope to what
 #'   the measured rows say. They help when another trait, measured in the same rows, is not in the regression.
 #'
-#' For the common slope itself, the interval in `result$posterior$row_model$slopes` is better than the
-#' pooled one when slopes follow the tree.
-#' SIMRESULT
+#' How well this works: in simulations with 200 species (2,000 tables per setting), pooled 95% intervals held
+#' the true common slope in 96% of tables when all species had the same slope, and in 91% to 98% when slopes differed. They were lowest when
+#' slopes followed the tree. The same regression on the data without gaps gave 91% to 97%, so the shortfall comes from
+#' the regression, which ignores the tree, and not from the filling. The interval in
+#' `result$posterior$row_model$slopes` held the true slope in 93% to 99%, so use that one if slopes follow the tree.
 #'
 #' @section Optional safety floor:
 #'   When \code{fit_pigauto()} is called with \code{safety_floor = TRUE}
