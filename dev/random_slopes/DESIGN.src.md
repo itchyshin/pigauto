@@ -97,15 +97,15 @@ If x itself has gaps, y contains slope times x, a product of two unknowns. That 
 
 ## 8. How the user asks for it
 
-    options(pigauto.mar_shift = TRUE)                       # the joint model, as now
     impute(traits, tree, species_col = "species", covariates = cov,
            species_slopes = "year", slope_x = "within",     # or "raw"
            row_group = "src")
     multi_impute(..., same arguments)
 
 - `row_group` names a column of `covariates`. That column is then taken out of the fixed covariates.
-- All three arguments are off by default. Without them `impute()` does not change. With the joint model on, `multi_impute()` gives tables for repeated rows and covariates, where it stops with an error today. No result that exists today changes.
-- With them, but without the joint model, or with a trait that is not numeric, the function stops and says why.
+- All three arguments are off by default. Without them `impute()` does not change. `multi_impute()` gives tables for repeated rows and covariates, where it stops with an error today. No result that exists today changes.
+- The joint model is needed. Another branch (`claude/new-defaults`) is making it the default (`trait_model = "joint"`). This work starts from the main branch after that one is merged.
+- With these arguments, but with the older model, or with a trait that is not numeric, the function stops and says why.
 - Printed: the common slope with SE; the slope variance (total, tree, non-tree); its correlation with the level; the number of species that carry information.
 
 ## 9. Building it
