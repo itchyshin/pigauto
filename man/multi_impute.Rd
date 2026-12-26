@@ -9,7 +9,7 @@ multi_impute(
   traits,
   tree,
   m = 100L,
-  draws_method = c("auto", "conformal", "mc_dropout", "posterior"),
+  draws_method = c("auto", "conformal", "mc_dropout", "posterior", "joint"),
   species_col = NULL,
   trait_types = NULL,
   multi_proportion_groups = NULL,
@@ -49,6 +49,8 @@ stop with the unsupported-input reason. Diagnostic draws are never
 substituted automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
 \code{draws_method = "conformal"} or \code{"mc_dropout"}.}
+\item{\code{"joint"}}{Draw all gaps from the joint model for all traits; see "Draws
+from one joint model".}
 \item{\code{"conformal"}}{Explicit opt-in for prediction diagnostics only.
 Run the model once, then sample each
 originally-missing cell from a Normal distribution centred on the
@@ -62,7 +64,7 @@ error (\code{pred$se_latent}) and converts draws back to the trait scale.
 With repeated observations,
 unavailable observation-level scales are never replaced with zero:
 a missing conformal score for a numeric trait stops diagnostic draws,
-unless the optional joint model for all traits gives an SE for each
+unless the joint model for all traits gives an SE for each
 row (see \code{\link{impute}}).
 Fitted point predictions are
 unchanged. Binary and
@@ -159,7 +161,7 @@ baseline may use them even with \code{gnn = FALSE}. Joint MVN and
 threshold-joint baselines omit them and emit a separate baseline warning.
 One-versus-rest categorical baselines also omit them but do not trigger that
 warning themselves. In a mixed fit, another selected joint route can still
-trigger it. The optional joint model of \code{\link[=impute]{impute()}} uses them for all its
+trigger it. The joint model of \code{\link[=impute]{impute()}} uses them for all its
 traits. With
 \code{gnn = TRUE}, they also
 enter the GNN and additive linear component. Choosing
@@ -292,7 +294,7 @@ declared as \code{"continuous"}, \code{"proportion"} or part of a composition be
 with stochastic draws where available. A cell marked for imputation
 can remain \code{NA} if no prediction is available. These datasets are
 for prediction diagnostics, not downstream inference, except those of
-the optional joint model (see "Draws from one joint model") and with
+the joint model (see "Draws from one joint model") and with
 \code{draws_method = "posterior"} (unless
 \code{posterior_control$param_uncertainty = "none"}), whose datasets are
 posterior imputations: fit the analysis to them with
@@ -351,7 +353,7 @@ conformal and MC-dropout draws use \code{"pigauto_diagnostic_mi"}.
 Eligible posterior draws with parameter uncertainty use
 \code{"pigauto_posterior_mi_v1"} and can enter \code{\link[=with_imputations]{with_imputations()}} and
 \code{\link[=pool_mi]{pool_mi()}} under the documented posterior-route conditions. Draws
-from the optional joint model carry the same marker, because the same
+from the joint model carry the same marker, because the same
 analyses can be fitted to them; it does not mean that both routes have
 the same statistical properties.
 Posterior draws with \code{param_uncertainty = "none"} use
@@ -371,7 +373,7 @@ fitted data. New-species prediction is not implemented.}
 \item{\code{species_col}}{Passed-through species-column name or
 \code{NULL}.}
 \item{\code{posterior}}{\code{draws_method = "posterior"}, and with fewer
-elements the optional joint model (see "Draws from one joint model").
+elements the joint model (see "Draws from one joint model").
 A list with
 \code{cell_interval} (data.frame: \code{row} (row of \code{traits}), \code{trait},
 \code{lower}, \code{upper}, \code{median}; 95\% posterior predictive interval on
@@ -648,19 +650,18 @@ Non-continuous traits, multiple observations per species, \code{covariates}, and
 of \code{traits} (tree tips absent from \code{traits} do not count) are errors.
 }
 
-\section{Draws from one joint model (optional)}{
+\section{Draws from one joint model}{
 
-With \code{options(pigauto.mar_shift = TRUE)}, which is off by default,
-\code{draws_method = "auto"} draws all gaps together from one joint model of the
-numeric traits, fitted once (\code{mi$draws_method} is \code{"joint"}), without
+\code{draws_method = "joint"} draws all gaps together from one joint model of the
+numeric traits, fitted once, without
 the Markov chain of the posterior route. See the section on this model in
 \code{\link[=impute]{impute()}}. A message names the arguments you set that these draws do not use.
-\code{posterior_control} belongs to the Markov chain: if you set it, the
-chain runs, and a message says so. The chain also runs, with a warning, if the
+It takes the same tables as the chain and is faster, but it was tested in fewer
+settings, so the chain stays the default. \code{posterior_control} belongs to the chain and
+is not used here. The chain runs, with a warning, if the
 joint model cannot be fitted. If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
-warns. \code{draws_method = "posterior"} always runs the chain, and
-\code{options(pigauto.joint_model = "shared")} brings back the older model.
+warns.
 The draws keep the spread of the model itself: the widening of the standard
 errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
 trait towards zero.

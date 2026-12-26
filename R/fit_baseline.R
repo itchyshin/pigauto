@@ -239,9 +239,11 @@
 #'   Ignored when \code{predict_method} is \code{"exact"} /
 #'   \code{"per_column"}, when \code{predict_route} is supplied, or when
 #'   there are no validation cells.
-#' @section One joint model for all traits (optional):
-#'   With \code{options(pigauto.mar_shift = TRUE)}, which is off by default, one
-#'   joint model gives the baseline of all traits; see the section of that name
+#' @param trait_model character. \code{"joint"} or \code{"auto"} (default): the joint model
+#'   for all traits. \code{"older"}: the model of version 0.13.0, to which the
+#'   other arguments about routes, lambda and solvers belong.
+#' @section One joint model for all traits:
+#'   By default one joint model gives the baseline of all traits; see the section of that name
 #'   in \code{\link{impute}}. It has no routes and estimates its own tree signals. An
 #'   argument that only the older model has (\code{predict_method = "per_column"},
 #'   \code{predict_route} with a \code{"per_column"} entry, \code{lambda_mode},
@@ -252,7 +254,7 @@
 #'   The result then has \code{path = "two_part"}, \code{joint_model} and
 #'   \code{joint_latent}: the two covariance matrices, the tree signal of each trait,
 #'   \code{converged}, and the traits that are not in the model.
-#'   \code{options(pigauto.joint_model = "shared")} brings back the older model.
+#'   \code{trait_model = "older"} brings back the older model.
 #' @return A list with:
 #'   \describe{
 #'     \item{mu}{Numeric matrix (n_species x p_latent), baseline means in
@@ -342,7 +344,11 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                          predict_method = c("auto", "exact", "per_column"),
                          joint_refine_iter = 0L,
                          predict_route = NULL,
-                         seed = NULL) {
+                         seed = NULL,
+                         trait_model = c("auto", "joint", "older")) {
+  trait_model <- match.arg(trait_model)
+  .say_older_choice(trait_model)
+  .hold_model(.pick_model(trait_model))
   # S5c (rose-review.md, required change 4): `predict_method_explicit` used
   # to be a documented-but-"internal use only" argument of this exported
   # signature. It is resolved here, from THIS call's own missing() check,
@@ -408,7 +414,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   }
   predict_method <- match.arg(predict_method)
 
-  # Issue 379, version B (opt-in): one latent multivariate normal with a
+  # Issue 379, version B (the default): one latent multivariate normal with a
   # tree part and a non-tree part for all trait types. One fit on all
   # measured cells; no choice between routes, so "auto" means the same as
   # "exact" here. A setting that only the older model has selects the older
@@ -439,7 +445,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                                     auto = identical(predict_method, "auto") &&
                                       is.null(earlier),
                                     fits = if (!is.null(earlier)) 0L else if (final) 1L else 2L)
-      if (final) .warn_two_part(out, earlier, data)
+      if (final) .warn_two_part(out, earlier, data, tree)
       if (!is.null(out)) return(out)
     }
     old_opt <- options(pigauto.joint_model = "shared")

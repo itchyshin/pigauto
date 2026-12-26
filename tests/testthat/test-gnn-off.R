@@ -275,17 +275,13 @@ test_that("multi_impute_trees(gnn = FALSE) works and calls no torch", {
   on.exit(try(untrace(torch::torch_tensor, where = asNamespace("torch")),
               silent = TRUE), add = TRUE)
 
-  # Two expected warnings on this tiny fixture, neither about the GNN-off path:
-  # "Few tree-sensitivity datasets" (T * m_per_tree = 4) and the per-trait
-  # "Small validation set" calibration warning.
+  # One expected warning on this tiny fixture, not about the GNN-off path:
+  # T * m_per_tree = 4 datasets.
   expect_warning(
-    expect_warning(
-      mi_t <- multi_impute_trees(
-        fx$df, trees, m_per_tree = 2L, gnn = FALSE, verbose = FALSE, seed = 5L
-      ),
-      "Few tree-sensitivity datasets"
+    mi_t <- multi_impute_trees(
+      fx$df, trees, m_per_tree = 2L, gnn = FALSE, verbose = FALSE, seed = 5L
     ),
-    "Small validation set"
+    "Few tree-sensitivity datasets"
   )
 
   expect_s3_class(mi_t, "pigauto_mi_trees")

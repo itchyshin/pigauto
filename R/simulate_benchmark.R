@@ -109,6 +109,8 @@ simulate_benchmark <- function(
   if (!is.null(seed)) withr::local_preserve_seed()
   .check_no_decimals(list(n_species = n_species, n_traits = n_traits,
                           n_reps = n_reps, epochs = epochs, seed = seed))
+  # One model for the splits, the baseline and the fit.
+  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn))
 
   all_scenarios <- c("BM", "OU", "regime_shift", "nonlinear", "mixed")
   scenarios <- match.arg(scenarios, all_scenarios, several.ok = TRUE)

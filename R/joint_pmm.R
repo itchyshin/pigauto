@@ -134,32 +134,69 @@
        n_iter = it, converged = converged)
 }
 
-# Options for the issue-379 shift work. All are off unless
-# `options(pigauto.mar_shift = TRUE)`, or the single option is set.
-#   pigauto.joint_model      "shared" (the older model: one lambda; the
-#                            default) or "two_part" (version B, the joint model
-#                            for all traits in R/joint_latent_baseline.R; what
-#                            mar_shift uses). Set to "shared" it also turns off
-#                            the two changes below that come with mar_shift, so
-#                            it gives the results of 0.13.0.
+# Which model fills the table, read from the options:
+#   pigauto.joint_model      "two_part" (the joint model for all traits in
+#                            R/joint_latent_baseline.R; the default) or "shared"
+#                            (the older model of 0.13.0: one lambda, or one
+#                            trait at a time)
+#   pigauto.mar_shift        the old switch: FALSE means "shared", when
+#                            pigauto.joint_model is not set
+# impute(), fit_pigauto() and the others choose the model once
+# (`.pick_model()`) and hold it for the whole call (`.hold_model()`), so the
+# held-out cells, the check fit and the filling fit cannot differ.
+# Two options of the older model, both off unless set:
 #   pigauto.route_margin_se  "auto" takes the per-column route only when its
 #                            validation loss is lower by this many paired SE
 #   pigauto.route_curve_guard  drop that margin for a trait whose relation to
 #                            the other traits is curved
 #' @noRd
 .pigauto_shift_opt <- function(name) {
-  on <- isTRUE(getOption("pigauto.mar_shift", FALSE)) &&
-    !identical(getOption("pigauto.joint_model"), "shared")
   switch(name,
     model = {
-      m <- getOption("pigauto.joint_model", if (on) "two_part" else "shared")
-      if (identical(m, "two_part")) m else "shared"
+      m <- getOption("pigauto.joint_model",
+                     if (isFALSE(getOption("pigauto.mar_shift"))) "shared" else "two_part")
+      if (identical(m, "shared")) m else "two_part"
     },
     margin = {
-      m <- getOption("pigauto.route_margin_se", if (on) 2 else 0)
+      m <- getOption("pigauto.route_margin_se", 0)
       if (is.numeric(m) && length(m) == 1L && is.finite(m) && m > 0) m else 0
     },
-    guard = isTRUE(getOption("pigauto.route_curve_guard", on)))
+    guard = isTRUE(getOption("pigauto.route_curve_guard", FALSE)))
+}
+
+# The model for one call: "two_part" (joint) or "shared" (older). An explicit
+# `trait_model` decides; then a baseline that the user supplies; then the
+# options; then the joint model, except with the neural network, which has only
+# been tested on top of the older model.
+.pick_model <- function(trait_model, gnn = FALSE, baseline = NULL) {
+  switch(trait_model, joint = return("two_part"), older = return("shared"))
+  if (!is.null(baseline)) {
+    return(if (is.null(baseline$joint_model)) "shared" else "two_part")
+  }
+  set <- !is.null(getOption("pigauto.joint_model")) || !is.null(getOption("pigauto.mar_shift"))
+  if (!is.null(getOption("pigauto.mar_shift"))) {
+    .say_once("mar_shift", "options(pigauto.mar_shift) is no longer needed: the joint model ",
+              "for all traits is the default. For the older model use trait_model = \"older\".")
+  }
+  if (!set && isTRUE(gnn)) "shared" else .pigauto_shift_opt("model")
+}
+.hold_model <- function(model, env = parent.frame()) {
+  withr::local_options(pigauto.joint_model = model, .local_envir = env)
+}
+
+# A message that is given once in a session (tests can empty `.said`).
+.said <- new.env(parent = emptyenv())
+.say_once <- function(key, ...) {
+  if (exists(key, envir = .said, inherits = FALSE)) return(invisible())
+  assign(key, TRUE, envir = .said)
+  message(...)
+}
+.say_older_choice <- function(trait_model) {
+  if (identical(trait_model, "older")) {
+    .say_once("older", "trait_model = \"older\" is kept so that results of pigauto 0.13.0 can be ",
+              "repeated. For new work leave it out: the joint model for all traits had smaller ",
+              "shifts and errors in most of our tests.")
+  }
 }
 
 # Is trait `col` curved in the other numeric traits? GLS F test of their

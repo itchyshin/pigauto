@@ -129,7 +129,7 @@ prediction comes from the baseline (plus a direct covariate effect, if you suppl
 
 <picture>
   <source srcset="figures/pigauto-workflow-overview-mobile.svg" media="(max-width: 640px)">
-  <img src="figures/pigauto-workflow-overview.svg" alt="Six steps. 1, match the table to the tree: line up species names and find the gaps. 2, prepare each trait: put it on a scale the model can use. 3, make a first prediction, the baseline, from relatives and, where possible, other traits. 4, add the neural network, which is optional and off by default, for a second prediction. 5, test on measured values that were set aside: their errors set the interval widths, and the weights if the network is on. 6, return the results: a filled table, predictions and their uncertainty." style="max-width: 100%; height: auto;">
+  <img src="figures/pigauto-workflow-overview.svg" alt="Six steps. 1, match the table to the tree: line up species names and find the gaps. 2, prepare each trait: put it on a scale the model can use. 3, make a first prediction, the baseline, from relatives and, where possible, other traits. 4, add the neural network, which is optional and off by default, for a second prediction. 5, test on measured values that were set aside: their errors show how wrong the filled values may be, and set the weights if the network is on. 6, return the results: a filled table, predictions and their uncertainty." style="max-width: 100%; height: auto;">
 </picture>
 
 *Figure 3. The six steps of a pigauto run. The network is step 4, and it is optional.*
@@ -295,12 +295,15 @@ with and without the network. Each one answers a different question, so it is be
 | Your question | Output to inspect | What it tells you |
 |---|---|---|
 | Which cells were filled? | `result$completed` and `result$imputed_mask` | The mask marks the cells that were missing. |
-| Where could one missing measurement lie? | `result$prediction$conformal_lower` and `result$prediction$conformal_upper` | A conformal interval for that cell, unless you [ask for one made from the standard error](#the-se-column). Not available for binary, categorical and composition traits. |
+| Where could one missing measurement lie? | `result$prediction$conformal_lower` and `result$prediction$conformal_upper` | A 95% interval for that cell (with the network, a [conformal interval](#conformal-intervals)). Not available for binary, categorical and composition traits. |
 | Which cells is the model least sure about? | `result$prediction$se` | A model standard deviation for numeric traits with one row per species. An uncertainty score for binary and categorical traits. |
 | How uncertain is a slope in my later analysis? | An eligible multiple-imputation analysis | See the [multiple-imputation guide](multiple-imputation.html#choose-a-route). None of the three outputs above answers this. |
 :::
 
 ### Conformal intervals
+
+With `gnn = TRUE`, pigauto gives conformal intervals. Without the network, the default gives each
+cell [its own interval from its standard error](#the-se-column).
 
 A **conformal interval** is built from past errors. pigauto predicts measured values that it set aside, and
 the size of those errors sets the width. If the cells you want to fill are like the
@@ -317,35 +320,31 @@ with many zeros (`zi_count`), it describes the size of the count given that it i
 
 ### The `se` column
 
-For numeric traits, `se` is the standard deviation that the baseline model gives to the cell. It leaves out other
-sources of error, so the conformal interval is the default prediction interval.
+For numeric traits, `se` is the standard deviation that the baseline model (the model without the
+network) gives to the cell. By default (`interval_method = "auto"`, `gnn = FALSE`), the 95% interval
+of a gap is the filled value plus or minus 1.96 standard errors (for a logged trait this is done on the
+log scale, and the limits are then converted back). This covers numbers, counts, proportions, ordered
+states and the size of zero-heavy counts, and the widths differ between species.
 
-You can ask for intervals made from `se` with `impute(..., interval_method = "se")`: the filled value plus or minus
-1.96 standard errors (for a logged trait this is done on the log scale, and the limits are then converted back). With the default baseline, pigauto uses them only when all of these hold:
+One width for all gaps of a trait (conformal) remains in these cases:
 
-1. there is one row per species,
-2. there are no covariates,
-3. `gnn = FALSE` (the default),
-4. the trait is continuous, and
-5. its prediction is the baseline alone, with no weight given to the trait mean (which `safety_floor = TRUE` can do).
+1. `gnn = TRUE`,
+2. a trait outside the joint model that has no valid standard error,
+3. a count, proportion, ordered or zero-heavy trait with several rows per species,
+4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` gave weight to
+   the trait mean, and
+5. `interval_method = "conformal"`.
 
-The optional joint model (`options(pigauto.mar_shift = TRUE)`) is an exception. When species have
-several rows, points 1 and 2 do not apply to a continuous trait that gets an SE for each row. Most do,
-but a trait with too few repeated rows does not (see `?impute`).
-
-If one of the first three fails, pigauto warns you and gives conformal intervals for the whole fit. A trait that
-fails 4 or 5 keeps its conformal interval without a warning. `result$prediction$interval_method` says which rule
-each trait got. The widths of the `se` intervals differ from species to species. In
-the bundled bird data they covered more of the hidden values when whole groups were missing (92% against 69%), but
-they were still too narrow for species far from measured relatives (82%, against 46%). The help page of `fit_pigauto()` gives the
-details.
+`result$prediction$interval_method` says which rule each trait got. The `se` intervals assume that
+groups of species evolve at the same rate. A group that varies more than the rest gets intervals that
+are too narrow (see [Check your own predictions](check-accuracy.html)).
 
 <details>
 <summary>Four cases where the se column needs care</summary>
 
-- With several rows per species, `se` is `NA` for all traits except binary and categorical ones. The baseline predicts a species, and
-  its standard deviation does not describe a single row. The conformal interval is still given.
-  Without the network, the optional joint model gives numeric traits an SE for each row (see `?impute`).
+- With several rows per species, the default gives numeric traits an SE for each row, if enough
+  species have several rows (see `?impute`). With the network or the older model, numeric `se` is `NA`,
+  and the conformal interval is given.
 - For binary and categorical traits, `se` is an uncertainty score and not a standard error. It is
   $\min(p, 1-p)$ for binary traits and $1 - \max_k p_k$ for categorical traits, where $p$ is a predicted probability and $k$ a
   class. Use it to rank cells, never in Rubin's rules.
@@ -363,7 +362,7 @@ If you want to use the filled traits in a regression, one completed table is not
 filled values as measured. Multiple imputation fits the regression to several filled tables and pools the results with
 Rubin's rules (Rubin, 1987). Which draws may we pool in this way? From `multi_impute()`, the posterior draws, and only with continuous traits,
 one row per species and no covariates. These draws come from a separate phylogenetic model, not from the network, and this route is still
-experimental. The draws of the [optional joint model](multiple-imputation.html#draw-methods-by-build) may be pooled for the same tables, but we have tested them less. The other draws (conformal and MC dropout) are diagnostics and must not be pooled. See
+experimental. The [draws of the joint model](multiple-imputation.html#draw-methods-by-build) (`draws_method = "joint"`) may be pooled for the same tables, but we have tested them less. The other draws (conformal and MC dropout) are diagnostics and must not be pooled. See
 [which imputations can be pooled](multiple-imputation.html#choose-a-route) before you use it. For wider background on
 missing data in ecology, see Nakagawa and Freckleton (2008, 2011).
 

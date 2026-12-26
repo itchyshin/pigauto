@@ -17,7 +17,7 @@ invariant_fit <- function() {
   d$counts[9:24] <- NA
   suppressWarnings(suppressMessages(
     impute(d, tree, trait_types = c(counts = "zi_count"), log_transform = FALSE,
-           gnn = FALSE, seed = 1L, verbose = FALSE)))
+           gnn = FALSE, seed = 1L, verbose = FALSE, interval_method = "conformal")))
 }
 
 test_that("a conformal interval reaches one stored score to each side", {

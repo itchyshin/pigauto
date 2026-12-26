@@ -99,7 +99,7 @@ test_that("values far from zero can vary", {
 
 test_that("the plot of a count without conformal limits shows the spread of its size", {
   tr <- rev7(); d <- data.frame(z = c(0, 1000, rep(1, 9), NA), row.names = tr$tip.label)
-  p <- fill7(d, tr, trait_types = c(z = "zi_count"))$prediction
+  p <- fill7(d, tr, trait_types = c(z = "zi_count"), interval_method = "conformal")$prediction
   expect_null(p$conformal_lower)
   u <- plot_uncertainty(p, trait_name = "z")$data; tm <- p$trait_map$z
   expect_true(all(u$lower >= 1)); expect_true(all(u$lower <= u$pred & u$pred <= u$upper))

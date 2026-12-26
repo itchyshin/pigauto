@@ -52,8 +52,7 @@ test_that("docs state the split-conformal clade assumption", {
   vis <- paste(readLines(skip_if_no_pkg_src("vignettes", "visualisation.Rmd")),
                collapse = "\n")
   expect_true(grepl("clade", rd, ignore.case = TRUE))
-  expect_match(rd, "represent errors at the predicted cells", fixed = TRUE)
-  expect_match(rd, "exchangeability", fixed = TRUE)
+  expect_match(rd, "some clades vary more than", fixed = TRUE)
   expect_match(vis, "exchangeable", fixed = TRUE)
   expect_match(vis, "tree position", fixed = TRUE)
 })

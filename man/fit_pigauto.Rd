@@ -58,8 +58,9 @@ fit_pigauto(
   verbose = TRUE,
   seed = NULL,
   calibrate_probabilities = FALSE,
-  interval_method = c("conformal", "se"),
-  gnn_fits = 1L
+  interval_method = c("auto", "se", "conformal"),
+  gnn_fits = 1L,
+  trait_model = c("auto", "joint", "older")
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -420,18 +421,24 @@ when this is on, because the slopes are fitted to those cells. Judge
 probability calibration on separate holdouts.}
 
 \item{interval_method}{character. Which rule makes the 95\% intervals in
-\code{conformal_lower} and \code{conformal_upper}. \code{"conformal"}
-(default) gives every value of a trait the same width on the model scale,
-set by errors on held-out values. \code{"se"} uses the filled value plus
-or minus 1.96 baseline standard errors (on the log scale for a logged
-trait), so the width differs among cells
-and grows for species with few measured relatives. It assumes that the
-evolutionary model is right. See \strong{Intervals from the standard
+\code{interval_lower} and \code{interval_upper} (the same numbers are also in
+\code{conformal_lower} and \code{conformal_upper}, their older names). \code{"se"}
+gives each gap its own interval: the filled value plus or minus 1.96 of its standard errors
+on the model scale (the log scale for a logged trait). The width grows
+for species with few measured relatives. It assumes that the evolutionary model is
+right. \code{"conformal"}, the rule up to version 0.13.0, gives every
+value of a trait the same width, set by errors on held-out values.
+\code{"auto"} (default) uses \code{"se"} where the standard error is valid
+and \code{"conformal"} elsewhere. See \strong{Intervals from the standard
 error} below.}
 
 \item{gnn_fits}{positive integer: how many networks to train and average
 when \code{gnn = TRUE}. Default \code{1L}. See the section
 \strong{Averaging several networks}.}
+
+\item{trait_model}{character. \code{"joint"}, \code{"older"} or \code{"auto"} (default); see
+\code{\link{impute}}. If you supply \code{baseline}, \code{"auto"} follows the model
+that made it.}
 
 \item{x}{A fitted pigauto model.}
 
@@ -504,25 +511,31 @@ plus MSE for the conditional magnitude}
 }
 \section{Intervals from the standard error}{
 
-\code{interval_method = "se"} applies to continuous traits (logged or not)
-in fits with \code{gnn = FALSE}, one row per species and no covariates. It also
-applies with several rows per species, with or without covariates, if the
-optional joint model for all traits gives SEs for single rows (see
-\code{\link{impute}}), also without the values set aside for checks.
-Other fits give a warning and keep the conformal intervals. Within a fit,
-other trait types, and traits whose calibrated prediction is not the
-baseline alone, also keep them. \code{$interval_method} of the prediction
-says which rule each trait got. With one row per
+Each gap can have its own interval in fits with \code{gnn = FALSE}. In the
+joint model for all traits (the default, see \code{\link{impute}}) this holds for
+continuous traits, also with covariates or several rows per species, and with
+one row per species for counts, proportions, ordered classes and the size of a
+zero-heavy count as well. In the older model it holds only for continuous
+traits with one row per species and no covariates. All other cases keep one width
+for each trait: fits with \code{gnn = TRUE}, traits outside the joint
+model, and traits whose calibrated prediction is not the baseline alone.
+Setting \code{conformal_method} or \code{conformal_split_val} selects that rule too, with
+a message. \code{$interval_method} of the prediction
+says which rule each trait got, and \code{print()} shows it. With one row per
 species a measured value has a standard error of 0, so its interval has no
 width. With several rows per species the interval of a measured value is
-that for a further row of the species with the same covariates.
+that for a further row of the species with the same covariates; a row without a
+standard error gets the width of its trait.
 
-With several rows per species and a weak tree signal, the default
-intervals can be too narrow for species without any measured row. In 60
-simulated data sets (lambda of 0.5) they covered 84\% of the values of such
-species, and 98\% for species with some rows measured.
+In simulated tables of the joint model with 100 or 300 species and 30\% gaps (scattered,
+dependent on another trait, or whole clades), the intervals held 95 to 96\% of the
+hidden counts, 91 to 96\% of the proportions, 93 to 96\% of the sizes of
+zero-heavy counts and 97 to 99.8\% of the ordered classes. One width for each
+trait held 78 to 96\%, 68 to 98\%, 73 to 94\% and 93 to 99.9\%. An
+interval of whole classes nearly always holds more than 95\%. The interval of a
+zero-heavy count is for its size if it is not zero.
 
-We compared the two rules on the bundled 300-species bird data (four
+We compared the two rules, in the older model, on the bundled 300-species bird data (four
 continuous traits, 30\% of values hidden, 200 sets of gaps of each kind).
 With scattered gaps, \code{"se"} covered 96\% of the hidden values and
 \code{"conformal"} 98\%, and the \code{"se"} intervals were about 40\%
@@ -540,11 +553,10 @@ missing groups had evolved twice as fast as the rest, they covered 81\%
 The choice changes the bounds and any coverage calculated from them, in
 \code{cross_validate()} and \code{pigauto_report()}. Filled values,
 \code{$se}, conformal scores and the draws of \code{multi_impute()} stay the
-same. \code{evaluate()} ignores this choice:
-\code{conformal_coverage_95} always describes the conformal score, and it
-gives no coverage for the \code{"se"} intervals. To get that, run
-\code{cross_validate(data, tree, interval_method = "se")}. The
-\code{coverage} column of its \code{$conformal_coverage} table is then the
+same. In \code{evaluate()}, \code{interval_coverage_95} describes the
+intervals that you get, and \code{conformal_coverage_95} always the conformal
+score. In \code{cross_validate()} the
+\code{coverage} column of the \code{$conformal_coverage} table is the
 share of hidden values inside the bounds, and the
 \code{interval_method} column says which rule each trait used. The intervals of both
 rules are centred on the model's prediction before

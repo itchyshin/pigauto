@@ -38,24 +38,17 @@ to gaps like the ones you hid).
 | It depends on the missing value itself | Small, shy species are never weighed | [No check can fully repair this](#when-the-missing-value-itself-is-the-reason) |
 
 In the second row, filled values can also be shifted to one side: all a little too high, or
-all too low. This happens when related species are not much alike. In our simulations with a
-weak tree signal, the default fills were on average 0.09 standard deviations too low with 300
-species and 0.30 with 100. With `impute(..., predict_method = "exact")` the shift was 0.03
-and 0.08. The default compares two methods on
-hidden values, and those come from species that were measured, so it cannot see this shift.
-The exact method is not always better. When the tree signal of your traits is very different, or
-the relation between them is curved, it had up to 12% more error than the default in our
-simulations, so compare both on hidden values. With a curved relation, the fills from both
-methods stayed 0.2 to 0.6 standard deviations too low.
-The neural network can bring the shift back: in 40 other simulated data sets, fills from
-`"exact"` were 0.03 too low without it (the default) and 0.17 too low with `gnn = TRUE`.
+all too low. This happens when related species are not much alike. The default now fits one joint
+model to all traits, which removes most of this shift when the related trait that drives the gaps is
+measured. In preliminary simulations (40 tables per setting), gaps that depended on a measured
+related trait gave fills 0.01 standard deviations too low, and 0.20 with the default up to 0.13.
 
-A newer model fits all traits together. It is experimental and off by default;
-`options(pigauto.mar_shift = TRUE)` switches it on. In 200 simulated tables of each size, where
-the gaps in one trait depended on another and the tree signal was weak (lambda 0.1), its fills
-were on average 0.02 standard deviations too low with 100 species and 0.00 with 300. Those of the
-default were 0.27 and 0.11 too low in the same tables. In our wider simulations, a shift of up to
-about 0.09 was left in a few settings. See "One joint model for all traits" in `?impute`.
+The shift stays in three cases: the related trait has gaps itself (fills were 0.17 to 0.20 standard
+deviations too low in one check), the relation between the traits is curved (`impute()` warns), and
+the gaps depend on the missing value itself. The neural network can bring the shift back too.
+
+Measured with the default up to 0.13, in simulations with a weak tree signal: its fills were on
+average 0.09 standard deviations too low with 300 species and 0.30 with 100.
 
 Real gaps are often not scattered. AVONET, a trait database for all birds, marks
 805 of its 9,993 body masses as estimates. Those species have small ranges (median
@@ -431,19 +424,20 @@ Each point is one repeat. For scattered gaps the intervals did what they promise
 whole groups the average fell to `r pct(by_pattern["Whole groups", "coverage"])`, and in the
 worst repeat only `r pct(worst_run["Whole groups"])` of the hidden masses were inside.
 
-The reason lies in how pigauto makes an interval. It sets some measured values aside (the
-**validation set**), predicts them, and turns the size of those errors into the width (a
-**conformal interval**). Its promise holds when your gaps and the set-aside values are
-**exchangeable**, that is, when either could have been the missing one. An unmeasured family
-is not exchangeable with scattered birds, so 95% is a target there and not a guarantee.
-pigauto also uses the same set-aside values to choose its settings, which weakens the
-promise even when the gaps are scattered.
+The reason lies in how pigauto makes an interval. With the default, each gap gets its own: the
+filled value plus or minus 1.96 standard errors. The width grows where less is measured near the gap,
+so a missing family gets wider intervals. In preliminary simulations, 95% intervals for a whole
+missing clade held 96% of the values (74% with the default up to 0.13).
 
-For continuous traits you can try `impute(..., interval_method = "se")`, which makes the interval from
-the standard error of each value, so it is wider for species with few measured relatives. In our tests on
-four traits of 300 bird species with whole groups missing, these intervals held 92% of the hidden values
-and the default ones 69%. They can still be too narrow for species far from any measured relative
-(`?fit_pigauto` has the details and says when you can use them).
+The width does not know that some clades vary more than others. With one clade twice as variable,
+intervals held 75% there and 98% elsewhere. A missing clade that had evolved 4 times as fast was
+covered about 70% of the time (39% to 48% up to 0.13). So 95% is a target and not a guarantee, and
+`impute()` gives a message when a whole group of relatives has no measured value.
+
+With `gnn = TRUE` or `interval_method = "conformal"`, all gaps of a trait get the same width,
+set from errors on measured values that pigauto set aside (a **conformal interval**). Its promise
+holds only when your gaps and the set-aside values are **exchangeable**, that is, when either could
+have been the missing one.
 
 ### How many hidden values are enough? {#too-few-hidden-values}
 
@@ -460,8 +454,8 @@ uncertainty is larger. So
 hide as many as you can spare, and repeat with new draws. Hiding most of a small table
 makes the model worse than the one you will use, so for small tables hide fewer and repeat more.
 
-The same goes for the validation set: with fewer than 19 values in it, a 95% interval cannot
-promise 95%, and pigauto warns you. The width matters as well, because an interval from 5 g to
+The same goes for conformal intervals: with fewer than 19 values in the validation set, a 95%
+interval cannot promise 95%, and pigauto warns you. The width matters as well, because an interval from 5 g to
 400 g for a 27 g bird covers the truth but tells you little.
 
 ## Let `cross_validate()` do the hiding {#cross-validate}

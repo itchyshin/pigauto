@@ -16,7 +16,7 @@ test_that("cross-validation runs when folds use different interval methods", {
   cv <- function(...) r3_quiet(cross_validate(d$data, d$tree, k = 4, seeds = 1,
                                               safety_floor = TRUE, verbose = FALSE, ...))
   a <- cv(interval_method = "se")
-  b <- cv()
+  b <- cv(interval_method = "conformal")
   expect_setequal(a$conformal_coverage$interval_method, c("se", "conformal"))
   expect_identical(names(a$conformal_coverage), names(b$conformal_coverage))
   # The summary keeps the two methods apart and names them.

@@ -21,7 +21,8 @@ fit_baseline(
   predict_method = c("auto", "exact", "per_column"),
   joint_refine_iter = 0L,
   predict_route = NULL,
-  seed = NULL
+  seed = NULL,
+  trait_model = c("auto", "joint", "older")
 )
 }
 \arguments{
@@ -232,6 +233,10 @@ matching this package's other optional \code{seed} arguments.
 Ignored when \code{predict_method} is \code{"exact"} /
 \code{"per_column"}, when \code{predict_route} is supplied, or when
 there are no validation cells.}
+
+\item{trait_model}{character. \code{"joint"} or \code{"auto"} (default): the joint model
+for all traits. \code{"older"}: the model of version 0.13.0, to which the
+other arguments about routes, lambda and solvers belong.}
 }
 \value{
 A list with:
@@ -347,10 +352,9 @@ one-vs-rest routes have additional reporting limits. Covariance estimates
 alone do not imply that returned predictions used cross-trait conditioning;
 see \code{predict_method} below.
 }
-\section{One joint model for all traits (optional)}{
+\section{One joint model for all traits}{
 
-With \code{options(pigauto.mar_shift = TRUE)}, which is off by default, one
-joint model gives the baseline of all traits; see the section of that name
+By default one joint model gives the baseline of all traits; see the section of that name
 in \code{\link{impute}}. It has no routes and estimates its own tree signals. An
 argument that only the older model has (\code{predict_method = "per_column"},
 \code{predict_route} with a \code{"per_column"} entry, \code{lambda_mode},
@@ -361,7 +365,7 @@ message. So \code{lambda_fixed} cannot replay a fit of the joint model.
 The result then has \code{path = "two_part"}, \code{joint_model} and
 \code{joint_latent}: the two covariance matrices, the tree signal of each trait,
 \code{converged}, and the traits that are not in the model.
-\code{options(pigauto.joint_model = "shared")} brings back the older model.
+\code{trait_model = "older"} brings back the older model.
 }
 
 \examples{

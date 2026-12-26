@@ -8,7 +8,8 @@ test_that("a count on the bound of its interval is inside", {
   d <- data.frame(y = rep(c(1L, 1L, 4L), 30), row.names = tree$tip.label)
   off_on(function(on) {
     a <- preprocess_traits(d, tree, trait_types = c(y = "count"))
-    cv <- suppressWarnings(cross_validate(a, tree, k = 3, seeds = 1L, verbose = FALSE))
+    cv <- suppressWarnings(cross_validate(a, tree, k = 3, seeds = 1L, verbose = FALSE,
+                                          interval_method = "conformal"))
     expect_true(all(cv$conformal_coverage$coverage > .9))
   })
   expect_true(all(.inside(c(0.3, 4), c(0.1 + 0.2, 1), c(1, 4 * (1 - 1e-16)))))

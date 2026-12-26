@@ -244,7 +244,7 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
       }
 
       # Conformal coverage (if available)
-      if (!is.null(fit$conformal_scores) && !is.null(trait_map)) {
+      if (!is.null(trait_map)) {
         cov_df <- compute_conformal_coverage_fold(
           pred, fold_truth, splits$test_idx, fold_trait_map, fold_i, rep_i
         )

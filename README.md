@@ -40,7 +40,7 @@ Compare the number that `packageVersion()` prints with this table:
 | 0.11.1 or later | The first example, under Start here |
 | 0.12.0 or later | Everything on this page except what the next two rows add |
 | 0.13.0 or later | Also yes/no traits stored as 0/1 numbers, partly observed compositions, `calibrate_probabilities` and `trait_signal()` |
-| 0.13.0.9000 (development version) | Also the optional joint model for all traits (see `?impute`) and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
+| 0.13.0.9000 (development version) | Also one joint model for all traits and a 95% interval for each gap, both by default, and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
 
 If your number is too low, install from GitHub:
 
@@ -84,8 +84,9 @@ c(result$prediction$conformal_lower[bird, "Mass"],
 #> [1]   63.23558 1289.69508
 ```
 
-The numbers on this page came from version 0.13.0.
-Other versions can give different ones.
+The numbers on this page came from version 0.13.0, so they are measured with the default up to 0.13.
+The development version gives different ones: it fits one joint model to all traits and gives each gap
+its own interval (also called `interval_lower` and `interval_upper`).
 
 pigauto predicts 286 g for a bird that weighs 301 g, using its wing, beak and leg
 lengths and the masses of its relatives. The
@@ -114,7 +115,8 @@ Across 40 hidden birds (`n_test`), predicted and measured body mass had a
 correlation (`pearson_r`) of 0.98. The typical error (`rmse`) was 0.20 on the
 scale the model uses (standardised log mass), which is a fifth of a standard
 deviation and not 0.20 g. All 40 masses fell inside their 95% intervals
-(`conformal_coverage_95`), but 40 birds give only a rough check.
+(`conformal_coverage_95`), but 40 birds give only a rough check. The development version also
+reports the coverage of the limits it returns, as `interval_coverage_95`.
 
 The full table also has rows with the method `baseline`, which score the
 phylogenetic model alone. Here they repeat the `pigauto` scores, because the
@@ -251,12 +253,9 @@ result <- impute(traits, tree, multi_proportion_groups = list(
 ```
 
 If a row has some components and not others, the observed ones are kept and the
-missing ones share the remainder. With the default settings, a composition stops most
-other traits in the same call from informing each other, so fill compositions in a separate call
-([how compositions affect other traits](https://itchyshin.github.io/pigauto/articles/mixed-types.html#compositions)).
-The exception is a category without an order, which can still use the numeric, yes/no
-and ordered traits. With `options(pigauto.mar_shift = TRUE)` the other traits keep informing
-each other. The composition itself is always filled separately, from relatives and any covariates.
+missing ones share the remainder. The other traits in the same call still inform each other.
+The composition itself is filled separately, from relatives and any covariates. (Up to 0.13, a
+composition stopped most other traits from informing each other.)
 
 The [guide to trait types](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
 works through each type.
@@ -273,29 +272,21 @@ check_pigauto(traits_obs, tree, species_col = "species")
 result <- impute(traits_obs, tree, species_col = "species")
 ```
 
-By default the model works with one summary per species, so every gap for the
-same trait in the same species gets the same value. Numeric `se` is `NA` for
-these data, because a species summary cannot tell us the uncertainty of a single
-record. Prediction intervals are still returned.
+pigauto estimates how much rows of one species scatter, and gives numeric traits a
+standard error (`se`) for each row, if enough species have several rows. Prediction
+intervals are returned. (Up to 0.13, the default used one summary per species, and
+numeric `se` was `NA`.)
 
 A bird recorded as migratory in 6 of 10 rows gets a less certain probability than
 one recorded so in all 10. How certain depends on how often rows of one species
 agree in your table.
 
 If the rows differ in something you measured, such as test temperature, supply it
-through `covariates`. By default they are at best averaged within species, and they are
-left out when traits are modelled together. For predictions that differ among the rows of a
-species, you have two choices:
-
-- `gnn = TRUE` adds the network, which reads covariates row by row.
-- `options(pigauto.mar_shift = TRUE)` switches on the
-  [joint model for all traits](https://itchyshin.github.io/pigauto/reference/impute.html).
-  It needs no network. It fits a straight line within species for each number (a
-  measurement, count or proportion). Classes still get one prediction per species.
-
-With the network, numeric `se` stays `NA` for repeated rows. The joint model without the
-network gives an SE for each row, if enough species have several rows. See
-[the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
+through `covariates`. The joint model fits a straight line within species for each number
+(a measurement, count or proportion), so rows of one species can get different values.
+Classes still get one prediction per species. For a curved effect, `gnn = TRUE` adds the
+network, which reads covariates row by row (numeric `se` then stays `NA` for repeated rows).
+See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
 
 ## Read the result
 
@@ -306,8 +297,9 @@ network gives an SE for each row, if enough species have several rows. See
   your table, so look a species up by name, as in the first example. For the order of your
   table, use `i <- match(seq_len(nrow(traits)), result$data$input_row_order)` and then
   `result$prediction$imputed[i, ]`, which gives `NA` for species that are not in the tree.
-- **`result$prediction$conformal_lower` and `conformal_upper`** are the 95%
-  prediction limits. You get them for measurements, counts, ordered states and
+- **`result$prediction$interval_lower` and `interval_upper`** are the 95%
+  prediction limits (`conformal_lower` and `conformal_upper` hold the same numbers
+  under the older names). You get them for measurements, counts, ordered states and
   proportions. For `zi_count` traits they describe the count when it is not
   zero, so read them with the probability that it is not zero. There are none
   for binary, categorical or compositional traits.
@@ -321,22 +313,25 @@ network gives an SE for each row, if enough species have several rows. See
 
 ### How far can you trust the 95%?
 
-Not all the way. Across 82 simulated prediction scenarios, the limits held 91% to
-92% of the hidden values on average, depending on the trait type. The lowest was 69.5%,
-for one trait in a scenario with 100 species, whole groups missing and the strongest
-phylogenetic signal
-([prediction-interval results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results)).
+Not all the way. By default each gap gets its own interval: the filled value plus or minus
+1.96 standard errors, made on the scale the model uses. It is wider where less is measured near
+the gap. In preliminary simulations (40 tables per setting, mostly 100 species), 95% intervals
+for a whole missing clade (a branch with all its species) held 96% of the hidden values (74% with
+the default up to 0.13), and 95% for counts (78% before).
 
-The limits are *conformal* (i.e., pigauto hides some known values, predicts them,
-and sets the width from its errors). This works only if those errors
-represent errors at the predicted cells (the *exchangeability* condition), and gaps that fill a whole clade can break
-it. In our tests on bird data with whole groups missing, the limits held 69% of the values of
-continuous traits. With `impute(..., interval_method = "se")` they held 92%, which is better but
-still below 95% (see `?fit_pigauto` for when you can use it).
-pigauto also uses the same hidden values to choose between prediction methods, which
-weakens the usual guarantee. If a trait has fewer than 19 hidden values to set its limits from,
-95% is out of reach, and pigauto warns you. To check your own data, hide whole species or
-clades with `cross_validate()`.
+The width shows how much is known near a gap. It does not know that some clades vary more than
+others: with one clade twice as variable, the intervals held 75% there and 98% elsewhere. A
+missing clade that had evolved 4 times as fast was covered about 70% of the time (39% to 48% up to 0.13).
+
+pigauto still uses a *conformal* interval (one width for all gaps of a trait, set from errors on
+hidden values) with `gnn = TRUE`, for a few cases without a valid standard error, and when you ask
+with `interval_method = "conformal"`.
+
+Measured with the default up to 0.13, which used conformal intervals: across 82 simulated
+prediction scenarios, the limits held 91% to 92% of the hidden values on average, and 69.5% at the
+lowest
+([prediction-interval results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results)).
+To check your own data, hide whole species or clades with `cross_validate()`.
 
 ## Which function should I use?
 
@@ -377,11 +372,12 @@ example, because that table has categories and ordered states. The
 [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
 runs the whole route on its four measurements (about ten minutes).
 
-The optional joint model gives a second kind that may be combined, for the same tables. After
-`options(pigauto.mar_shift = TRUE)`, `draws_method = "auto"` draws from it, and
-`mi$draws_method` is `"joint"`. It is fitted by restricted maximum likelihood, and only its covariances are
-drawn anew for each table. We tested its pooled slopes in two simulated settings only, and the
-results below are not about it (see "Draws from one joint model" in `?multi_impute`).
+`multi_impute(..., draws_method = "joint")` gives a second kind that may be combined, for the
+same tables. It draws from the joint model that `impute()` uses. It is fitted by restricted maximum
+likelihood, and only its covariances are drawn anew for each table. It is faster than the sampler
+and tested in fewer settings. We tested its pooled slopes in two simulated settings only, and the
+results below are not about it (see "Draws from one joint model" in `?multi_impute`). The default
+remains the posterior draws.
 
 Two other kinds of draw (`draws_method = "conformal"` and `"mc_dropout"`) are
 only for looking at the spread of predictions. In simulations of a phylogenetic
@@ -421,8 +417,8 @@ instead of using Rubin's rules.
 3. A phylogenetic model predicts the gaps. It relies on *phylogenetic signal*,
    the tendency of close relatives to have similar trait values. When traits can
    be modelled together, a bird's wing length also informs its mass.
-4. Intervals are set from the errors on the hidden values. The gaps in your table
-   are then filled using all your data.
+4. The gaps in your table are then filled using all your data, each with its own
+   interval from its standard error.
 
 ### Should you turn on the neural network?
 
@@ -455,14 +451,13 @@ these arguments first:
 ```r
 result <- impute(
   traits, tree,
-  predict_method = "exact",       # use the other traits for every prediction, if possible
   safety_floor = TRUE,            # allow the trait mean as a fallback
-  conformal_split_val = TRUE,     # separate hidden values for weights and intervals
   calibrate_probabilities = TRUE  # rescale class probabilities
 )
 ```
 
-See `?impute`, `?fit_baseline` and `?fit_pigauto` for what each one costs.
+`trait_model = "older"` and `interval_method = "conformal"` bring back the model and the
+intervals of 0.13.0. See `?impute`, `?fit_baseline` and `?fit_pigauto` for what each one costs.
 
 ## More help
 

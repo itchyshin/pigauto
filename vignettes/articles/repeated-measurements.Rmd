@@ -77,7 +77,14 @@ traits$CTmax[hidden] <- NA
 rmse <- function(predicted) sqrt(mean((predicted - hidden_values)^2))
 ```
 
-## What the default does: one value per species
+## What the older model does: one value per species
+
+The development version fits one joint model by default. It uses the temperature of each row (a
+straight line within species), so rows of one species can get different values, and each row gets its
+own standard error if enough species have several rows. See "One joint model for all traits" in
+`?impute`. The numbers on this page were measured with the default up to 0.13, so the code says
+`trait_model = "older"`. Below, "the default" means that older default. For your own data, leave the
+argument out.
 
 First, we run the default and give it the temperatures. Then we look at one species,
 *Bradypterus caudatus*. In the output, `measured` is what pigauto saw, `hidden` is the
@@ -85,7 +92,8 @@ original value, and `default` is its prediction.
 
 ```{r default}
 default <- impute(traits, tree300, species_col = "species",
-                  covariates = temperature, seed = 1, verbose = FALSE)
+                  covariates = temperature, seed = 1, verbose = FALSE,
+                  trait_model = "older")
 filled <- completed_data(default)$CTmax
 
 warbler <- which(traits$species == "Bradypterus_caudatus")
@@ -96,9 +104,7 @@ data.frame(temperature = temperature$acclim_temp, measured = traits$CTmax,
 Every gap in this species gets the same value, `r sprintf("%.1f", filled[warbler[2]])` °C. The
 default averages the rows of a species, and their temperatures, and predicts one value
 for the whole species. It cannot tell a measurement at 15 °C from one at 33 °C, even
-though we gave it the temperatures. The warning says the same. (After `options(pigauto.mar_shift = TRUE)`,
-pigauto uses another model, which fits a straight line within species for each number and so gives these gaps
-different values. We do not use it on this page; see "One joint model for all traits" in `?impute`.) (In the second gap,
+though we gave it the temperatures. The warning says the same. (In the second gap,
 `hidden` is also `NA`, because the value is missing in the data themselves.)
 
 Over the 100 hidden values, the error is `r sprintf("%.1f", rmse(filled[hidden]))` °C. One value per
@@ -114,8 +120,8 @@ sum(!is.na(default$prediction$se))
 
 None of them. A species average says nothing about how much single
 measurements scatter around it, so since version 0.12.0 pigauto returns `NA` and does not guess.
-The optional joint model for all traits, new in the development version (0.13.0.9000), does estimate that scatter and gives numeric
-traits a standard error for each row; see "One joint model for all traits" in `?impute`.
+The joint model, the default in the development version (0.13.0.9000), does estimate that scatter and
+gives numeric traits a standard error for each row.
 
 You still get a prediction interval. pigauto logs traits that are always positive, as here,
 and on that log scale the interval has the same width for every row (e.g., a species with nine
@@ -127,10 +133,9 @@ simulated data sets with a weak tree signal (80 species with four rows each, and
 species averages), the 95% intervals held 84% of the values of unmeasured species, against 98% for
 species with some rows measured. With a strong signal (lambda of 1) they held 98% and 97%.
 
-The joint model can help here. Set `options(pigauto.mar_shift = TRUE)` and use
-`impute(..., interval_method = "se")`. In 200 other simulated data sets of this size, now with two related
-traits and a lambda of 0.5, its intervals held 95% of the values of unmeasured species. The default ones
-held 92% there.
+The joint model, with an interval for each row, can help here. Both are now the default. In 200 other simulated data sets of this size, now with two related
+traits and a lambda of 0.5, its intervals held 95% of the values of unmeasured species. Those of the
+default up to 0.13 held 92% there.
 
 ## Start with a mixed model
 
@@ -172,7 +177,7 @@ at_20 <- traits
 at_20$CTmax <- traits$CTmax - shift
 
 filled_20 <- impute(at_20, tree300, species_col = "species",
-                    seed = 1, verbose = FALSE)
+                    seed = 1, verbose = FALSE, trait_model = "older")
 combined <- completed_data(filled_20)$CTmax + shift
 c(mixed_model = rmse(from_mixed[hidden]), combined = rmse(combined[hidden]))
 ```
@@ -195,7 +200,8 @@ score_once <- function(hide) {
   fill <- function(y, ...) {
     result <- suppressWarnings(
       impute(data.frame(species = d$species, CTmax = y), tree300,
-             species_col = "species", seed = 1, verbose = FALSE, ...)
+             species_col = "species", seed = 1, verbose = FALSE,
+             trait_model = "older", ...)
     )
     completed_data(result)$CTmax
   }
@@ -379,7 +385,7 @@ the block above.
 
 ## What is not available for repeated rows
 
-- **Standard errors** for single rows with the default model, as shown above.
+- **Standard errors** for single rows with the older model, as shown above.
 - **A pooled regression with the tree.** Posterior draws, the route described for
   [regression with filled traits](multiple-imputation.html#choose-a-route), need one row
   per species, and by default `multi_impute()` stops otherwise. You can still ask for its

@@ -18,13 +18,13 @@ fit_interval <- function(d, ..., seed = 1L) {
                           min_val_cells = 1L, ...))
 }
 
-test_that("the default is unchanged and only the bounds differ under \"se\"", {
+test_that("the default is \"se\", and only the bounds differ under \"conformal\"", {
   d <- make_interval_data()
-  base <- fit_interval(d)$prediction
-  explicit <- fit_interval(d, interval_method = "conformal")$prediction
+  base <- fit_interval(d, interval_method = "conformal")$prediction
+  explicit <- fit_interval(d)$prediction
   se <- fit_interval(d, interval_method = "se")$prediction
-  expect_identical(base$conformal_lower, explicit$conformal_lower)
-  expect_identical(base$conformal_upper, explicit$conformal_upper)
+  expect_identical(se$conformal_lower, explicit$conformal_lower)
+  expect_identical(se$conformal_upper, explicit$conformal_upper)
   expect_true(all(base$interval_method == "conformal"))
   for (slot in c("imputed", "se", "se_latent", "conformal_scores", "imputed_latent")) {
     expect_identical(se[[slot]], base[[slot]])
@@ -36,7 +36,7 @@ test_that("bounds equal the value plus or minus 1.96 SE on the model scale", {
   d <- make_interval_data()
   p <- fit_interval(d, interval_method = "se")$prediction
   expect_identical(unname(p$interval_method[c("plain", "logged", "number")]),
-                   c("se", "se", "conformal"))
+                   c("se", "se", "se"))
   for (nm in c("plain", "logged")) {
     tm <- p$trait_map[[which(vapply(p$trait_map, `[[`, "", "name") == nm)]]
     miss <- which(is.na(d$df[[nm]]))
@@ -50,9 +50,10 @@ test_that("bounds equal the value plus or minus 1.96 SE on the model scale", {
   expect_false(isTRUE(p$trait_map[["plain"]]$log_transform))
 })
 
-test_that("a count trait keeps its conformal interval", {
+test_that("a count trait keeps its conformal interval in the older model", {
+  withr::local_options(pigauto.joint_model = "shared")
   d <- make_interval_data()
-  a <- fit_interval(d)$prediction; b <- fit_interval(d, interval_method = "se")$prediction
+  a <- fit_interval(d, interval_method = "conformal")$prediction; b <- fit_interval(d, interval_method = "se")$prediction
   expect_identical(a$conformal_lower[, "number"], b$conformal_lower[, "number"])
   expect_identical(a$conformal_upper[, "number"], b$conformal_upper[, "number"])
 })
@@ -107,6 +108,7 @@ test_that("a baseline supplied by the caller keeps the conformal interval", {
 })
 
 test_that("the interval does not need a conformal score", {
+  withr::local_options(pigauto.joint_model = "shared")   # so that a count has no valid SE
   d <- make_interval_data()
   none <- fit_interval(d, interval_method = "se", missing_frac = 0)
   expect_null(none$fit$conformal_scores)
@@ -114,14 +116,15 @@ test_that("the interval does not need a conformal score", {
   expect_true(all(is.finite(p$conformal_lower[, c("plain", "logged")])))
   expect_true(all(is.na(p$conformal_lower[, "number"])))
   expect_identical(p$interval_method[["number"]], NA_character_)
-  expect_null(fit_interval(d, missing_frac = 0)$prediction$conformal_lower)
+  expect_null(fit_interval(d, missing_frac = 0, interval_method = "conformal")$prediction$conformal_lower)
 
   fit <- fit_interval(d, interval_method = "se")$fit
   fit$conformal_scores[["plain"]] <- NA
   expect_true(all(is.finite(predict(fit)$conformal_upper[, "plain"])))
 })
 
-test_that("only continuous traits change in a mixed table", {
+test_that("only continuous traits change in a mixed table of the older model", {
+  withr::local_options(pigauto.joint_model = "shared")
   d <- make_interval_data()
   z <- withr::with_seed(2L, stats::rnorm(nrow(d$df)))
   d$df$ord <- ordered(cut(z, 3L, labels = c("a", "b", "c")))
@@ -130,7 +133,7 @@ test_that("only continuous traits change in a mixed table", {
   d$df[30:40, c("ord", "prop", "zi")] <- NA
   run <- function(...) suppressWarnings(fit_interval(
     d, trait_types = c(prop = "proportion", zi = "zi_count"), ...))$prediction
-  a <- run(); b <- run(interval_method = "se")
+  a <- run(interval_method = "conformal"); b <- run(interval_method = "se")
   others <- c("number", "ord", "prop", "zi")
   expect_true(all(b$interval_method[others] == "conformal"))
   expect_identical(a$conformal_lower[, others], b$conformal_lower[, others])
@@ -142,7 +145,8 @@ test_that("outputs built from the bounds say which rule was used", {
   cv <- function(...) suppressWarnings(suppressMessages(cross_validate(
     preprocess_traits(d$df, d$tree), d$tree, k = 3L, gnn = FALSE, seeds = 1L,
     verbose = FALSE, ...)))
-  a <- cv(); b <- cv(interval_method = "se")
+  withr::local_options(pigauto.joint_model = "shared")   # so that a count has no valid SE
+  a <- cv(interval_method = "conformal"); b <- cv(interval_method = "se")
   expect_identical(unique(a$conformal_coverage$interval_method), "conformal")
   expect_output(print(a), "Conformal coverage")
   expect_setequal(b$conformal_coverage$interval_method, c("se", "conformal"))
@@ -172,7 +176,7 @@ test_that("unsupported fits warn and keep the conformal interval", {
 
 test_that("older fits, a wrong choice and conformal draws behave as before", {
   d <- make_interval_data()
-  res <- fit_interval(d)
+  res <- fit_interval(d, interval_method = "conformal")
   old <- res$fit; old$interval_method <- NULL
   expect_identical(predict(old)$conformal_lower, res$prediction$conformal_lower)
   expect_error(fit_interval(d, interval_method = "wrong"), "should be one of")
@@ -186,5 +190,5 @@ test_that("printing says which rule made the intervals", {
   d <- make_interval_data()
   expect_output(print(fit_interval(d, interval_method = "se")$prediction),
                 "value \\+/- 1.96 SE \\(log scale for logged traits\\): plain, logged")
-  expect_output(print(fit_interval(d)$prediction), "Conformal 95% intervals: yes")
+  expect_output(print(fit_interval(d, interval_method = "conformal")$prediction), "Conformal 95% intervals: yes")
 })

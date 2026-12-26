@@ -117,7 +117,7 @@ test_that("proportion intervals that reach a clipped value include 0 or 1", {
   split <- make_missing_splits(dat$X_scaled, missing_frac = 0.4, seed = 1,
                                trait_map = dat$trait_map)
   fit <- quietly(fit_pigauto(dat, tree, splits = split, gnn = FALSE,
-                             verbose = FALSE))
+                             verbose = FALSE, interval_method = "conformal"))
   tm <- dat$trait_map[[1]]
   measured <- d[rownames(dat$X_scaled), "p"]
   stored <- stats::plogis(dat$X_scaled[, 1] * tm$sd + tm$mean)

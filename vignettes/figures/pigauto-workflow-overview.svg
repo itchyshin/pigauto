@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="844" viewBox="0 0 720 844" role="img" aria-labelledby="title description">
   <title id="title">The six steps of a pigauto run</title>
-  <desc id="description">Six steps. 1, match the table to the tree: line up species names and find the gaps. 2, prepare each trait: put it on a scale the model can use. 3, make a first prediction, the baseline, from relatives and, where possible, other traits. 4, add the neural network, which is optional and off by default, for a second prediction. 5, test on measured values that were set aside: their errors set the interval widths, and the weights if the network is on. 6, return the results: a filled table, predictions and their uncertainty.</desc>
+  <desc id="description">Six steps. 1, match the table to the tree: line up species names and find the gaps. 2, prepare each trait: put it on a scale the model can use. 3, make a first prediction, the baseline, from relatives and, where possible, other traits. 4, add the neural network, which is optional and off by default, for a second prediction. 5, test on measured values that were set aside: their errors show how wrong the filled values may be, and set the weights if the network is on. 6, return the results: a filled table, predictions and their uncertainty.</desc>
   <style>
     text { font-family: Inter, Arial, sans-serif; fill: #26352f; }
     .heading { font-size: 33px; font-weight: 700; }
@@ -42,7 +42,7 @@
     <rect class="box" x="20" y="594" width="680" height="100" rx="8" />
     <circle class="badge" cx="55" cy="644" r="22" /><text class="number" x="55" y="650">5</text>
     <text class="step" x="92" y="637">Test on values set aside</text>
-    <text class="detail" x="92" y="671">Their errors set the interval widths.</text>
+    <text class="detail" x="92" y="671">It shows how wrong the fills may be.</text>
     <path class="arrow" d="M360 697 L360 716" marker-end="url(#arrowhead)" />
     <rect class="box" x="20" y="728" width="680" height="100" rx="8" />
     <circle class="badge" cx="55" cy="778" r="22" /><text class="number" x="55" y="784">6</text>

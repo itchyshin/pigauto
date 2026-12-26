@@ -152,8 +152,10 @@ usually harder to predict.
 ## Prediction interval results
 
 **Coverage** is the fraction of hidden values that fall inside their intervals. For a
-95% interval we hope to see 95%. The intervals tested here are conformal: their width
-comes from the errors pigauto made on values it had set aside.
+95% interval we hope to see 95%. The intervals tested here were measured with the default up to
+0.13. They are conformal: their width comes from the errors pigauto made on values it had set aside.
+The development version gives each gap its own interval by default, and these results do not
+describe it.
 
 With the default fit (`gnn = FALSE`, version 0.11.0), mean coverage over the 82
 settings was

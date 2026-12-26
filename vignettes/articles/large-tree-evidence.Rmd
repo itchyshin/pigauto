@@ -74,8 +74,8 @@ In the last row, coverage was only 57.0% to 63.8%, whichever engine we used. Thi
 clade without measurements gives the model no sign that it is more variable than the rest, so its
 intervals are far too narrow.
 
-These Classic intervals use its model-based SD. Classic also reports conformal intervals,
-which set the width from errors on held-back measurements; we did not test those here.
+These Classic intervals use its model-based SD. Up to 0.13, Classic also reported conformal intervals
+by default, which set the width from errors on held-back measurements; we did not test those here.
 
 With strong signal at 500 species, the intervals of Sparse Joint covered more than those of Classic. Were the predictions of Sparse Joint
 better too? For the continuous trait, no: the two engines were equally accurate (RMSE, the typical size of a miss, was 0.630 for scattered gaps and about 0.84 for clades).

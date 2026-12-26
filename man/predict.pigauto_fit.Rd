@@ -150,20 +150,22 @@ multi_proportion prediction includes its n x K simplex matrix; with
 \item{expected_counts}{Named list with one numeric vector per zi_count
 trait: the probability of nonzero times the size of the count, not
 rounded. With \code{n_imputations > 1}, the mean over the draws.}
-\item{conformal_lower, conformal_upper}{Matrices of lower and upper
-conformal limits when the fitted model has conformal scores. Values
+\item{interval_lower, interval_upper}{Matrices of the lower and upper
+95 percent limits; \code{interval_method} says which rule made them. Values
 are on the original trait scale except for ordinal traits, whose
 bounds are rounded zero-based indices between 0 and K - 1. Index + 1
 gives the position in the ordered factor levels. Limits of counts are
 never below 0. Entries can be
 \code{NA} for
-unsupported traits or unavailable scores; both are \code{NULL} when
-scores are absent.}
+unsupported traits or when neither a standard error nor a conformal score is
+available; both are \code{NULL} when no trait has limits.}
+\item{conformal_lower, conformal_upper}{The same two matrices under their
+names of version 0.13.0, whatever rule made the limits.}
 \item{conformal_scores}{Named numeric vector of the scores stored in
 the fitted model, or \code{NULL} when the fit has no scores.}
 \item{interval_method}{Named character vector, one entry per trait:
-\code{"conformal"} or \code{"se"} for the rule behind
-\code{conformal_lower} and \code{conformal_upper}, \code{NA} for a
+\code{"se"} (each gap has its own interval) or \code{"conformal"} (one width
+for the trait) for the rule behind the limits, \code{NA} for a
 trait without an interval. \code{NULL} when there are no bounds.}
 \item{imputed_datasets}{List of M stochastic prediction data.frames when
 \code{n_imputations > 1}; \code{NULL} otherwise. Not supported for
@@ -238,8 +240,8 @@ draws. The \code{gnn = FALSE} path has no GNN-dropout contribution.
 larger)}
 \item{binary}{\code{sigmoid(latent)} to probability, round to 0/1}
 \item{count}{reverse z-score of log1p, \code{expm1()}, round, clip >= 0}
-\item{ordinal}{reverse z-score, round to nearest valid integer level. With
-\code{options(pigauto.mar_shift = TRUE)} the latent value is the expected
+\item{ordinal}{reverse z-score, round to nearest valid integer level. In
+the joint model for all traits (the default) the latent value is the expected
 class number, and the filled class is the median one, which can differ
 from the rounded value}
 \item{categorical}{\code{softmax()} over K latent columns, argmax}
@@ -338,7 +340,7 @@ as record-level predictive SDs, including for wholly unobserved species.
 Binary/categorical probability-based uncertainty scores are retained.
 \code{se_note} explains this limitation. Conformal bounds remain available
 as prediction diagnostics subject to their calibration assumptions.
-The exception is the optional joint model for all traits with
+The exception is the joint model for all traits with
 \code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
 within species, so continuous, count, proportion and zero-inflated count traits
 have SEs for single rows, unless too few species have several rows or the

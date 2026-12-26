@@ -32,9 +32,12 @@ and comes only with the preview builds. All the data on this page are simulated.
 
 ## You may not need the preview build {#classic-times}
 
-We ran the regular package (a version just before 0.13.0), with its default settings, on
+We ran the regular package (a version just before 0.13.0), with its default settings (the default
+up to 0.13), on
 simulated tables with 30% of the values missing at random (two threads of a Linux server). Each
-time is one run of `impute()` from start to finish.
+time is one run of `impute()` from start to finish. The development version fits another model by
+default. In one preliminary comparison with 10,000 species and 2 traits, the old default took 394 s
+and the new one 48 s.
 
 | Species | Two continuous traits | Two continuous, one count and one three-class trait | Memory at most |
 |--:|--:|--:|--:|
@@ -637,7 +640,7 @@ explains them for the regular package.
 The plausible tables must be draws from the *posterior* (i.e., the range of values that remain
 credible once the model has seen your data), and we ask for them with `draws_method = "posterior"`.
 **Pool only posterior draws, only when the traits you fill are continuous, and only with one row
-per species.** (The draws of the [optional joint model](multiple-imputation.html#draw-methods-by-build)
+per species.** (The draws of the [joint model](multiple-imputation.html#draw-methods-by-build), `draws_method = "joint"`,
 may be pooled for the same tables, with less testing behind them.) The other draw methods are for exploring predictions
 ([draw methods by build](multiple-imputation.html#draw-methods-by-build)).
 

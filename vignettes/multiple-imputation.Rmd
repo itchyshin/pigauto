@@ -371,7 +371,7 @@ the gap, as the table shows.
 |:--|:--|:--|
 | A regression coefficient | `std.error`, `conf.low` and `conf.high` from `pool_mi()` | Pooled standard error and confidence interval |
 | One missing measurement, from posterior draws | `mi$se` and `mi$posterior$cell_interval` | Standard deviation of the draws, and their 95% interval |
-| One missing measurement, from `impute()` | `conformal_lower` and `conformal_upper` in the `prediction` part of its result | Conformal interval, set by the errors on measured values hidden during the fit |
+| One missing measurement, from `impute()` | `conformal_lower` and `conformal_upper` in the `prediction` part of its result | Its own 95% interval from its standard error (conformal, one width for all gaps of a trait, in a few cases; see `?impute`) |
 
 The last two describe a single missing value and do not enter the pooling. Do not divide
 `mi$se` by the square root of `m`: more tables describe the same uncertainty more
@@ -425,7 +425,7 @@ The five steps end here. The rest of this page is for looking things up.
 ## Choose a draw method {#draw-methods-by-build}
 
 Write `draws_method = "posterior"` in your script, because it works in every build of
-pigauto, and with the default settings only posterior draws are meant for pooling.
+pigauto, and only posterior draws (and joint draws, below) are meant for pooling.
 
 | `draws_method` | How the gaps are filled | Use it to |
 |:--|:--|:--|
@@ -436,14 +436,14 @@ pigauto, and with the default settings only posterior draws are meant for poolin
 The default, `"auto"`, uses posterior draws from version 0.12.0, or stops and says why it cannot. In other builds it can give draws that you
 cannot pool, which is why we name the method.
 
-One option changes this. After `options(pigauto.mar_shift = TRUE)`, `"auto"` draws from one
-joint model of all traits, fitted by restricted maximum likelihood, and `mi$draws_method`
-is `"joint"`. `with_imputations()` and `pool_mi()` accept these tables too, under the same [conditions](#choose-a-route), but they come
-from another method: the December results on this page do not cover them.
-Look at two things before you pool: `mi$posterior$converged` says whether the fit of the model
-converged, and `mi$posterior$sampling` whether the Markov chains behind the draws agree
-(`ok` must be `TRUE`). A warning says so when they do not. See "Draws from one joint model" in
-`?multi_impute`.
+The development version has one more: `draws_method = "joint"` draws from the joint model of all
+traits that `impute()` uses, fitted by restricted maximum likelihood. It is faster than the sampler
+and tested in fewer settings. `"auto"` does not choose it. `with_imputations()` and `pool_mi()` accept
+these tables too, under the same [conditions](#choose-a-route), but they come from another method:
+the December results on this page do not cover them. Look at two things before you pool:
+`mi$posterior$converged` says whether the fit of the model converged, and `mi$posterior$sampling`
+whether the Markov chains behind the draws agree (`ok` must be `TRUE`). A warning says so when they
+do not. See "Draws from one joint model" in `?multi_impute`.
 
 <details>
 <summary>Other builds: release 0.11.1 and the two Sparse Joint previews</summary>
@@ -712,7 +712,7 @@ fit the models in your own loop: it warns that it cannot check where the fits ca
 from, and pools them anyway. If you see that warning, stop. To replace an older
 analysis, use `draws_method = "posterior"` and run it again.
 
-The conformal *intervals* from `impute()` are a different output, and you can still use
+The prediction *intervals* from `impute()` are a different output, and you can still use
 them for single missing values. Their coverage can fall below 95%, for example in small
 trees or when whole *clades* (groups of relatives) lack data (see the
 [interval results](validation-results.html#prediction-interval-results)).

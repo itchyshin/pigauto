@@ -54,7 +54,8 @@ test_that("chains that disagree are reported", {
   expect_gt(.chain_agreement(a)$rhat, 1.3)
   withr::local_options(pigauto.mar_shift = TRUE)
   tr <- ape::rtree(20); d <- data.frame(x = c(NA, rnorm(19)), row.names = tr$tip.label)
-  run <- function() multi_impute(d, tr, m = 3L, seed = 1, log_transform = FALSE, verbose = FALSE)
+  run <- function() multi_impute(d, tr, m = 3L, seed = 1, log_transform = FALSE, verbose = FALSE,
+                                draws_method = "joint")
   mi <- run()
   expect_true(mi$posterior$sampling$ok)
   expect_output(print(mi), "R-hat")

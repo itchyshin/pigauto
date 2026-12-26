@@ -305,7 +305,7 @@ Type `packageVersion("pigauto")` to see what you have.
 | 0.11.1, on CRAN | Enough for Getting started |
 | 0.12.0, older GitHub release | Also accuracy checks on whole species or groups, a `seed` that leaves your other random numbers alone, and `NA` in place of a misleading standard error for repeated rows |
 | 0.13.0, latest GitHub release | Also yes/no traits stored as 0/1, partly measured compositions (parts that sum to 1), `trait_signal()`, `calibrate_probabilities`, and a correction for several trees |
-| 0.13.0.9000, development version | Also the optional joint model for all traits (see `?impute`) and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
+| 0.13.0.9000, development version | Also one joint model for all traits and a 95% interval for each gap, both by default, and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
 | 0.11.2.9001, preview build | Sparse Joint, a separate and experimental method for very large trees, without the additions of version 0.13.0. [Install a preview build](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#which-build-do-you-need) |
 
 Run one of these lines. The last two need the `pak` package (`install.packages("pak")`, once).
@@ -319,13 +319,15 @@ pak::pak("itchyshin/pigauto")          # development version
 In older versions a yes/no trait stored as 0/1 and declared `"binary"` came back as 1/2 or
 stopped with an error, and `multi_impute_trees()` could give values to the wrong species (the
 [changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list). So
-**for these tutorials, take version 0.13.0**. The parts about the optional joint model, and about
+**for these tutorials, take version 0.13.0**. The parts about the joint model and per-gap intervals, and about
 `expected_counts` for zero-inflated counts, need the development version.
 
 ## How long will it take, and how much memory? {#time-and-memory}
 
 The table gives the time for one call to `impute()` with the default settings on simulated tables
 (30% of the values hidden at random, two threads of a Linux server, one run for each time).
+These times were measured with the default up to 0.13. In one preliminary comparison with 10,000
+species and 2 traits, that default took 394 s and the new one 48 s.
 
 | Species | Two continuous traits | Two continuous, one count, one three-class trait | Memory at most |
 |--:|--:|--:|--:|
@@ -406,7 +408,8 @@ Prediction interval
 :   A range that should hold the true value of one gap, for example 95 times in 100.
 
 Conformal interval
-:   A prediction interval whose width comes from the errors made on hidden values. It works
+:   A prediction interval whose width comes from the errors made on hidden values, the same for
+    all gaps of a trait. pigauto uses it with the network, or when you ask. It works
     when your gaps resemble those hidden values. It is not guaranteed for a whole group of relatives with no
     data.
 

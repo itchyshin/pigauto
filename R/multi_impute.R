@@ -70,6 +70,8 @@
 #'       substituted automatically. The chosen method is stored in
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
+#'     \item{`"joint"`}{Draw all gaps from the joint model for all traits; see "Draws
+#'       from one joint model".}
 #'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
 #'       originally-missing cell from a Normal distribution centred on the
@@ -83,7 +85,7 @@
 #'       With repeated observations,
 #'       unavailable observation-level scales are never replaced with zero:
 #'       a missing conformal score for a numeric trait stops diagnostic draws,
-#'       unless the optional joint model for all traits gives an SE for each
+#'       unless the joint model for all traits gives an SE for each
 #'       row (see \code{\link{impute}}).
 #'       Fitted point predictions are
 #'       unchanged. Binary and
@@ -185,7 +187,7 @@
 #'   threshold-joint baselines omit them and emit a separate baseline warning.
 #'   One-versus-rest categorical baselines also omit them but do not trigger that
 #'   warning themselves. In a mixed fit, another selected joint route can still
-#'   trigger it. The optional joint model of [impute()] uses them for all its
+#'   trigger it. The joint model of [impute()] uses them for all its
 #'   traits. With
 #'   \code{gnn = TRUE}, they also
 #'   enter the GNN and additive linear component. Choosing
@@ -303,7 +305,7 @@
 #'       with stochastic draws where available. A cell marked for imputation
 #'       can remain `NA` if no prediction is available. These datasets are
 #'       for prediction diagnostics, not downstream inference, except those of
-#'       the optional joint model (see "Draws from one joint model") and with
+#'       the joint model (see "Draws from one joint model") and with
 #'       `draws_method = "posterior"` (unless
 #'       `posterior_control$param_uncertainty = "none"`), whose datasets are
 #'       posterior imputations: fit the analysis to them with
@@ -362,7 +364,7 @@
 #'       Eligible posterior draws with parameter uncertainty use
 #'       `"pigauto_posterior_mi_v1"` and can enter [with_imputations()] and
 #'       [pool_mi()] under the documented posterior-route conditions. Draws
-#'       from the optional joint model carry the same marker, because the same
+#'       from the joint model carry the same marker, because the same
 #'       analyses can be fitted to them; it does not mean that both routes have
 #'       the same statistical properties.
 #'       Posterior draws with `param_uncertainty = "none"` use
@@ -382,7 +384,7 @@
 #'     \item{`species_col`}{Passed-through species-column name or
 #'       `NULL`.}
 #'     \item{`posterior`}{`draws_method = "posterior"`, and with fewer
-#'       elements the optional joint model (see "Draws from one joint model").
+#'       elements the joint model (see "Draws from one joint model").
 #'       A list with
 #'       `cell_interval` (data.frame: `row` (row of `traits`), `trait`,
 #'       `lower`, `upper`, `median`; 95% posterior predictive interval on
@@ -634,18 +636,17 @@
 #' Non-continuous traits, multiple observations per species, `covariates`, and input with no missing cells in the rows
 #' of `traits` (tree tips absent from `traits` do not count) are errors.
 #'
-#' @section Draws from one joint model (optional):
-#' With `options(pigauto.mar_shift = TRUE)`, which is off by default,
-#' `draws_method = "auto"` draws all gaps together from one joint model of the
-#' numeric traits, fitted once (`mi$draws_method` is `"joint"`), without
+#' @section Draws from one joint model:
+#' `draws_method = "joint"` draws all gaps together from one joint model of the
+#' numeric traits, fitted once, without
 #' the Markov chain of the posterior route. See the section on this model in
 #' [impute()]. A message names the arguments you set that these draws do not use.
-#' `posterior_control` belongs to the Markov chain: if you set it, the
-#' chain runs, and a message says so. The chain also runs, with a warning, if the
+#' It takes the same tables as the chain and is faster, but it was tested in fewer
+#' settings, so the chain stays the default. `posterior_control` belongs to the chain and
+#' is not used here. The chain runs, with a warning, if the
 #' joint model cannot be fitted. If the joint model did not converge, printing
 #' the object says so instead of recommending to pool, and [with_imputations()]
-#' warns. `draws_method = "posterior"` always runs the chain, and
-#' `options(pigauto.joint_model = "shared")` brings back the older model.
+#' warns.
 #' The draws keep the spread of the model itself: the widening of the standard
 #' errors that [impute()] does is not used, because it pulls slopes on a filled
 #' trait towards zero.
@@ -715,7 +716,7 @@
 #' @export
 multi_impute <- function(traits, tree, m = 100L,
                          draws_method = c("auto", "conformal", "mc_dropout",
-                                          "posterior"),
+                                          "posterior", "joint"),
                          species_col = NULL,
                          trait_types = NULL,
                                multi_proportion_groups = NULL,
@@ -737,18 +738,19 @@ multi_impute <- function(traits, tree, m = 100L,
   if (!is.null(seed)) withr::local_preserve_seed()
 
   draws_method <- match.arg(draws_method)
-  draws_auto <- identical(draws_method, "auto")
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
-  if (draws_method == "auto") {
-    draws_method <- .mi_resolve_draws_auto(
+  if (draws_method %in% c("auto", "joint")) {
+    # ("joint" takes the same tables as the chain)
+    chain <- .mi_resolve_draws_auto(
       traits = traits, tree = tree, species_col = species_col,
       trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, covariates = covariates,
-      verbose = verbose)
+      verbose = verbose && draws_method == "auto")
+    if (draws_method == "auto") draws_method <- chain
   }
   .check_no_decimals(list(m = m, epochs = epochs, seed = seed))
   m <- as.integer(m)
@@ -762,33 +764,24 @@ multi_impute <- function(traits, tree, m = 100L,
             "draws_method = \"", draws_method, "\".")
   }
 
-  # Issue 379, version B (opt-in): by default all gaps are drawn together
-  # from the one joint model fitted by REML (R/mi_joint.R), not by the
-  # Markov chain. An explicit draws_method = "posterior" still runs the chain,
-  # and so does posterior_control, which only the chain can follow.
-  if (draws_auto && draws_method == "posterior" &&
-      identical(.pigauto_shift_opt("model"), "two_part")) {
-    if (length(posterior_control)) {
-      message("`posterior_control` sets the Markov chain, so the chain is used ",
-              "(draws_method = \"posterior\"), not the joint model for all ",
-              "traits. It can take several minutes. Leave `posterior_control` ",
-              "out to use the joint model.")
-    } else {
-      joint <- .multi_impute_joint(
-        traits = traits, tree = tree, m = m, species_col = species_col,
-        trait_types = trait_types,
-        multi_proportion_groups = multi_proportion_groups,
-        log_transform = log_transform, seed = seed,
-        ignored_args = c(
-          .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
-                         lambda_mode = lambda_mode)),
-          .set_args(list(...), impute, fit_pigauto)))
-      if (!is.null(joint)) return(joint)
-      warning("The joint model for all traits could not be fitted to these data. ",
-              "The datasets come from the Markov chain instead ",
-              "(draws_method = \"posterior\"), which can take several minutes.",
-              call. = FALSE)
-    }
+  # All gaps drawn together from the one joint model fitted by REML
+  # (R/mi_joint.R), faster than the Markov chain and tested in fewer settings.
+  if (draws_method == "joint") {
+    joint <- .multi_impute_joint(
+      traits = traits, tree = tree, m = m, species_col = species_col,
+      trait_types = trait_types,
+      multi_proportion_groups = multi_proportion_groups,
+      log_transform = log_transform, seed = seed,
+      ignored_args = c(
+        .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
+                       lambda_mode = lambda_mode)),
+        .set_args(list(...), impute, fit_pigauto)))
+    if (!is.null(joint)) return(joint)
+    warning("The joint model for all traits could not be fitted to these data. ",
+            "The datasets come from the Markov chain instead ",
+            "(draws_method = \"posterior\"), which can take several minutes.",
+            call. = FALSE)
+    draws_method <- "posterior"
   }
 
   if (draws_method == "posterior") {
@@ -1359,7 +1352,7 @@ print.pigauto_mi <- function(x, ...) {
     }
   }
   if (is.null(reason)) {
-    if (verbose && !identical(.pigauto_shift_opt("model"), "two_part")) {
+    if (verbose) {
       message("draws_method = \"auto\": all traits are continuous and the ",
               "supplied options meet the input conditions for ",
               "\"posterior\" draws. This does not establish downstream ",

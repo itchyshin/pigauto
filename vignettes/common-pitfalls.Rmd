@@ -373,33 +373,28 @@ factor you can defend for your organisms and report it (see also `?impute`,
 
 ## 5. "All rows of a species get the same prediction" {#repeated-observations-seeds-and-interval-widths}
 
-When a table has several measurements per species, taken under different
-conditions, every gap in a species is filled with the same value.
+This happens with `gnn = TRUE` without covariates, with `trait_model = "older"`, with versions
+up to 0.13, and for classes. The default now can give rows of one species different values for
+numbers, if you supply covariates that differ among the rows.
 
-### The default predicts one value per species {#why-the-default-predicts-one-value-per-species}
+### What the default does now {#why-the-default-predicts-one-value-per-species}
 
-The default model, which we call the baseline, averages the rows of a species and
-their covariates, so with the default `gnn = FALSE` it cannot tell a measurement at
-15 °C from one at 33 °C. With two
-or more numeric traits in the table, the baseline leaves covariates out completely.
+The default is one joint model for all traits. It needs no network. It fits a straight line
+within species for each number (a measurement, count or proportion), and uses `covariates` with any
+number of traits. Classes still get one prediction per species. See "One joint model for all
+traits" in `?impute`. Each row also gets its own standard error and 95% interval, if enough species
+have several rows.
 
-Two options read covariates row by row: the network (`gnn = TRUE`), and the joint model for all traits,
-which you switch on with `options(pigauto.mar_shift = TRUE)`. The joint model needs no network. It fits a
-straight line within species for each number (a measurement, count or proportion), and uses covariates
-with any number of traits. Classes still get one prediction per species. See "One joint model for all
-traits" in `?impute`.
-
-The default intervals of a trait also have the same width in every row (on the log scale, for a
-logged trait), because pigauto sets one width per trait from its errors on the values it
-set aside. We should therefore read them as an average for the trait (e.g., a species
-with ten measurements gets the same width as one with two). With `interval_method = "se"` and the
-joint model, each row has its own width.
+The older model (the default up to 0.13) averages the rows of a species and their covariates, so it
+cannot tell a measurement at 15 °C from one at 33 °C. With two or more numeric traits in the table,
+it leaves covariates out completely, and it gives all rows of a trait intervals of the same width
+(on the log scale, for a logged trait).
 
 ### Start with a mixed model {#fix-start-with-a-mixed-model}
 
 If you know which condition matters, an ordinary mixed model can use it row by row,
 so we would start there. On our simulated heat-tolerance data, the
-typical error (RMSE) for 100 hidden values was 3.9 °C with the default, 1.7 °C with a
+typical error (RMSE) for 100 hidden values was 3.9 °C with the default up to 0.13, 1.7 °C with a
 mixed model, and between 2.9 and 3.8 °C over ten fits of the network (in 3 of those 10
 fits the network gained little).
 

@@ -352,6 +352,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
 
   if (!is.null(seed)) withr::local_preserve_seed()
   draws_method <- match.arg(draws_method)
+  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn))
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
 
   # ---- Validate inputs -------------------------------------------------------

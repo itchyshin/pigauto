@@ -61,6 +61,7 @@ fit_baseline	predict_method	c("auto", "exact", "per_column")
 fit_baseline	joint_refine_iter	0L
 fit_baseline	predict_route	NULL
 fit_baseline	seed	NULL
+fit_baseline	trait_model	c("auto", "joint", "older")
 fit_pigauto	data	<required>
 fit_pigauto	tree	<required>
 fit_pigauto	splits	NULL
@@ -113,8 +114,9 @@ fit_pigauto	joint_refine_iter	0L
 fit_pigauto	verbose	TRUE
 fit_pigauto	seed	NULL
 fit_pigauto	calibrate_probabilities	FALSE
-fit_pigauto	interval_method	c("conformal", "se")
+fit_pigauto	interval_method	c("auto", "se", "conformal")
 fit_pigauto	gnn_fits	1L
+fit_pigauto	trait_model	c("auto", "joint", "older")
 get_imputed_datasets	mi	<required>
 impute	traits	<required>
 impute	tree	<required>
@@ -150,6 +152,7 @@ impute	phylo_signal_method	"lambda"
 impute	conformal_split_val	FALSE
 impute	gnn	FALSE
 impute	gnn_fits	1L
+impute	trait_model	c("auto", "joint", "older")
 impute	...	<required>
 impute	ordinal_levels	NULL
 load_pigauto	path	<required>
@@ -165,7 +168,7 @@ mask_missing	X	<required>
 multi_impute	traits	<required>
 multi_impute	tree	<required>
 multi_impute	m	100L
-multi_impute	draws_method	c("auto", "conformal", "mc_dropout", "posterior")
+multi_impute	draws_method	c("auto", "conformal", "mc_dropout", "posterior", "joint")
 multi_impute	species_col	NULL
 multi_impute	trait_types	NULL
 multi_impute	multi_proportion_groups	NULL

@@ -353,9 +353,7 @@ test_that("impute retains only the small preflight check on a result", {
   tree <- ape::rtree(12L)
   dat <- data.frame(x = seq_len(12L) + 1, row.names = tree$tip.label)
   dat$x[[4L]] <- NA_real_
-  result <- NULL
-  expect_warning(result <- impute(dat, tree, epochs = 2L, verbose = FALSE, seed = 1L),
-                 "Small validation set")
+  result <- suppressWarnings(impute(dat, tree, epochs = 2L, verbose = FALSE, seed = 1L))
   expect_s3_class(result$check, "pigauto_check")
   expect_false(any(c("prepared", "raw_traits", "matrices") %in% names(result$check)))
   expect_false(inherits(result$check$tree, "phylo"))

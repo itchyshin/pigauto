@@ -133,7 +133,7 @@ test_that("mixed public imputation preserves all eight trait contracts", {
   expect_true(all(is.finite(pred$conformal_upper[, "continuous"])))
   expect_true(all(pred$conformal_lower[, "continuous"] <=
                   pred$conformal_upper[, "continuous"]))
-  expect_true(all(pred$conformal_lower[, "count"] >= 0))
+  expect_true(all(pred$conformal_lower[, "count"] >= 0, na.rm = TRUE))
   expect_true(all(pred$conformal_lower[, "proportion"] >= 0 &
                   pred$conformal_upper[, "proportion"] <= 1))
 })

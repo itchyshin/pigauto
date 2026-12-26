@@ -223,7 +223,8 @@ if (nrow(cv)) {
 }
 ```
 
-pigauto reached 0.95 to 0.96 with 300 or more species. Its intervals are *conformal*: pigauto
+pigauto reached 0.95 to 0.96 with 300 or more species. These results were measured with the default up to
+0.13, whose intervals are *conformal*: pigauto
 hides some measured cells from itself, sees how wrong it is on them, and uses those errors to set the
 width. With 100 species there are few cells to learn from, and coverage fell to between 0.85 and 0.88.
 This recipe works when the cells you want to fill resemble the cells used for the check (see the
