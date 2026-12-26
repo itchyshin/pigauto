@@ -703,8 +703,10 @@
 #'
 #' The draws come from four Markov chains. They run until they agree on the common slopes, the variances of slopes and groups
 #' (R-hat below 1.05, worth at least 200 independent draws) and on the variances and correlations of
-#' levels and rows (1.1 and 100). If they do not get there, `multi_impute()` stops and makes no tables. How a variance
-#' divides between the tree and the rest is not checked, and few tables settle that well.
+#' levels and rows (1.1 and 100). If they do not get there, `multi_impute()` stops and makes no tables. Not checked are how a
+#' variance divides between the tree and the rest (few tables settle that well), the correlation of slope and level, the
+#' correlations of slopes or of group effects between traits, and the slopes of the other covariates. Without
+#' `species_slopes` no common slope is reported or checked.
 #'
 #' Two rules for the regression that follows:
 #' * Fill with at least the terms of the regression. If the regression has species slopes, use
@@ -712,11 +714,15 @@
 #' * If only the outcome has gaps and the covariates are complete, filled tables add nothing about the slope to what
 #'   the measured rows say. They help when another trait, measured in the same rows, is not in the regression.
 #'
-#' How well this works: in simulations with 200 species (2,000 tables per setting), pooled 95% intervals held
-#' the true common slope in 96% of tables when all species had the same slope, and in 91% to 98% when slopes differed. They were lowest when
-#' slopes followed the tree. The same regression on the data without gaps gave 91% to 97%, so the shortfall comes from
-#' the regression, which ignores the tree, and not from the filling. The interval in
-#' `result$posterior$row_model$slopes` held the true slope in 93% to 99%, so use that one if slopes follow the tree.
+#' **If slopes may follow the tree, do not trust the interval of a regression without the tree.** In our simulations with
+#' tree slopes, 95% intervals of `lme4::lmer()` held the true common slope in only 33% to 82% of tables, even
+#' without any filling. Use the interval in `result$posterior$row_model$slopes`, or a mixed model with tree slopes.
+#'
+#' How well this works: in simulations with 200 species (2,000 tables per setting) we pooled a mixed model with the tree
+#' and the terms of the truth. Its 95% intervals held the true common slope in 96% of tables when all species had the same slope, and in
+#' 91% to 98% when slopes differed. The same model on the data without gaps gave 91% to 97%, so little was lost by
+#' the filling. The low values came with slopes that follow the tree, where this model takes its variances as known. When slopes differed, the interval in
+#' `result$posterior$row_model$slopes` held the true slope in 93% to 99% (it is too wide when slopes do not follow the tree).
 #'
 #' @section Optional safety floor:
 #'   When \code{fit_pigauto()} is called with \code{safety_floor = TRUE}

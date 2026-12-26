@@ -237,7 +237,7 @@
     list(main = c(b, out, if (d$G) log(abs(ch$tg[seq_len(K)]) + 1e-6)),
          rest = c(log(diag(m$W)), log(diag(lev) + 1e-12), off(m$W), off(lev)))
   }
-  start <- ifelse(pr$is_sd, pmax(abs(f$par), 0.1 * pr$scale), f$par)
+  start <- ifelse(pr$is_sd & abs(f$par) < 0.02 * pr$scale, ifelse(f$par < 0, -0.02, 0.02) * pr$scale, f$par)
   sd0 <- ifelse(pr$is_sd, 0.1 * pr$scale, 0.3)
   ce0 <- if (d$G) matrix(f$b[K * p + seq_len(K * d$G)], d$G)
   # Starts and first steps follow the curvature at the best fit: with many rows

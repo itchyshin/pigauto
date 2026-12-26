@@ -140,9 +140,15 @@
   if (tell && length(spec$slope)) .rt_tell(can, spec, colnames(Y))
   d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp)
   d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
-  # One row in every species: the part of a species that does not follow the tree
-  # and the rest of the row are one and the same.
-  d$single <- !anyDuplicated(sp)
+  # With one row in every species, the part of a species that does not follow the
+  # tree and the rest of the row are one and the same. A few repeated species
+  # say too little to part them.
+  again <- sum(tabulate(sp[rowSums(!is.na(Y)) > 0]) > 1L)
+  d$single <- again < 10L
+  if (tell && again > 0L && d$single) {
+    message("Only ", again, " species have two or more measured rows. With fewer than 10, the difference between species ",
+            "and the scatter of rows cannot be told apart, except for what follows the tree.")
+  }
   d
 }
 
@@ -150,7 +156,8 @@
   if (any(can$few)) {
     message("Species slopes on '", spec$slope, "' are left out, and every species gets the common slope: '",
             spec$slope, "' varies within fewer than 10 species with measured rows of ",
-            paste0("'", traits[can$few], "' (", can$n[can$few], ")", collapse = ", "), ".")
+            paste0("'", traits[can$few], "' (", can$n[can$few], ")", collapse = ", "), ".",
+            if (!all(can$few | can$mixed)) " All traits share this choice. To keep slopes for the others, leave these traits out.")
   } else if (any(can$mixed)) {
     message("Species slopes on '", spec$slope, "' are left out, and every species gets the common slope: nearly every ",
             "species has two rows at the same distance, so differences in slope look the same as scatter of rows. ",
@@ -194,11 +201,14 @@
   if (chains) {
     # The variances are estimates too: their spread over the draws goes into the SE.
     ch <- .rt_chains(data, d, f); P <- .rm_pick(ch, 20L)
+    if (!ch$ok) {
+      warning("The draws of the variances did not settle, so standard errors and intervals are less sure. ",
+              "These data say too little about some variance; try fewer traits or covariates.", call. = FALSE)
+    }
     each <- lapply(seq_len(nrow(P)), function(i) {
       m <- f$pr$mats(P[i, ]); .rm_predict(d, c(list(mats = m), .rm_pass(d, m, 1L)))[c("mu", "var")]
     })
-    M <- Reduce(`+`, lapply(each, `[[`, "mu")) / length(each)
-    V <- Reduce(`+`, lapply(each, function(e) e$var + (e$mu - M)^2)) / length(each)
+    V <- Reduce(`+`, lapply(each, function(e) e$var + (e$mu - q$mu)^2)) / length(each)
     q$var <- pmax(q$var, V)
   }
   p <- ncol(d$Y); nm <- colnames(data$X_scaled); multi <- isTRUE(data$multi_obs); sp <- d$sp_row
@@ -213,6 +223,11 @@
        latent_cols = seq_len(p), row_shift = if (multi) unname(q$mu - mu[sp, , drop = FALSE]),
        row_se = if (multi) row_se, row_se_model = if (multi) row_se, covariates = !is.null(data$covariates),
        row_model = if (chains) .rt_summary(data, d, f, ch))
+}
+
+# (the worse of the two groups of values that the chains must agree on)
+.rt_sampling <- function(ch) {
+  list(chains = ch$chains, rhat = max(ch$rhat, ch$rest$rhat), ess = min(ch$ess, ch$rest$ess), ok = ch$ok)
 }
 
 .rt_enough <- function(X, data) {
@@ -244,7 +259,7 @@
   name <- vapply(tm, `[[`, "", "name"); unit <- vapply(tm, function(t) t$sd %||% 1, 0)
   logged <- vapply(tm, function(t) isTRUE(t$log_transform) || t$type %in% c("count", "proportion"), NA)
   out <- list(slope = spec$slope, slope_x = spec$x, group = spec$group, species_slopes = d$slopes,
-              sampling = ch[c("chains", "rhat", "ess", "ok")], transformed = name[logged])
+              sampling = .rt_sampling(ch), transformed = name[logged])
   if (!is.null(d$slope_col)) {
     by <- unit / data$cov_sds[[spec$slope]]; at <- (i - 1L) * p + d$slope_col
     ci <- apply(ch$slope, 2L, stats::quantile, c(0.025, 0.975), names = FALSE)
@@ -315,7 +330,7 @@
   P <- .rm_pick(ch, m)
   lat_draw <- lapply(seq_len(m), function(i) { Y <- .rm_complete(d, P[i, ], f$pr); dimnames(Y) <- dimnames(X); Y })
   fit <- .rt_params(f, colnames(X))
-  posterior <- list(converged = TRUE, sampling = ch[c("chains", "rhat", "ess", "ok")],
+  posterior <- list(converged = TRUE, sampling = .rt_sampling(ch),
                     params = .latent_params(fit, colnames(X), c("lambda", "mean")), pair_counts = .mip_pair_counts(X),
                     row_model = .rt_summary(data, d, f, ch))
   .joint_mi_object(lat_draw, X, data, traits, tree, species_col, posterior, t0)

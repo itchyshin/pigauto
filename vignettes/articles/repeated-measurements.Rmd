@@ -291,8 +291,8 @@ truth is 0.20), and its two parts. The last table has the slope of each species.
 
 A few rules:
 
-- Choose one covariate. It must be complete, and it must vary within at least 10 species, better 50 or more.
-  With less, pigauto keeps one common slope and says so.
+- Choose one covariate. It must be complete, and it must vary within at least 10 species for every trait,
+  better 50 or more. With less, pigauto keeps one common slope for all traits and says so.
 - By default the slope acts on the distance from the species mean. If your model uses the covariate itself, as in
   `lmer(wing ~ year + (year | species))`, add `slope_x = "raw"`.
 - If the rows come from several studies or observers, name that column of `covariates` in `row_group`.
@@ -314,7 +314,13 @@ fits <- with_imputations(tables, function(d) {
 pool_mi(fits)
 ```
 
-Ask yourself first whether you need them. If only the outcome has gaps, as here, the measured rows
+This regression leaves out the tree. That is fine here, because the slopes were simulated without the tree. **If slopes
+follow the tree, its interval is far too short**: in our simulations with such slopes, 95% intervals of `lmer()`
+held the true common slope in only 33% to 82% of tables, even without any filling. You cannot be sure
+which case you have, so compare with the interval in `tables$posterior$row_model$slopes`, which takes the tree
+into account. If the two differ much, use that one, or a mixed model with tree slopes.
+
+Ask yourself first whether you need filled tables. If only the outcome has gaps, as here, the measured rows
 alone say as much about the slope. The tables help when another trait, measured in the same rows, is
 not in your regression (e.g., body mass for rows without wing length). Fill with at least the terms of your regression:
 tables filled with one common slope make species look too much alike.

@@ -560,7 +560,7 @@ scale for a trait that pigauto logs. The common slope is within species: differe
 have an effect of their own. Its interval comes from draws of all variances. When slopes follow the tree, it is the
 slope at the root of the tree, not the mean of the species in the table, so the interval can be wide.
 
-The covariate must be complete, and it must vary within at least 10 species. With less, or when
+The covariate must be complete, and it must vary within at least 10 species for every trait. With less, or when
 nearly every species has two rows at the same distance, pigauto uses the common slope and says so.
 With fewer than 50 such species the variance of the slopes is rough.
 

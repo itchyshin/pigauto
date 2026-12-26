@@ -61,6 +61,23 @@ test_that("traits measured in different rows still share the species", {
   expect_false(.rt_data(pd, x$tree)$single)
 })
 
+test_that("a few repeated species do not add a part that the data cannot show", {
+  x <- rows_table(60L, per = 2L); o <- stats::ave(seq_len(nrow(x$d)), x$d$species, FUN = seq_along)
+  data_for <- function(k) {
+    keep <- o == 1 | x$d$species %in% x$tree$tip.label[seq_len(k)]
+    pd <- .rt_mark(preprocess_traits(x$full[keep, ], x$tree, species_col = "species"), NULL, rows = TRUE)
+    .rt_data(pd, x$tree, tell = TRUE)
+  }
+  expect_message(d <- data_for(1L), "Only 1 species have two or more measured rows")
+  expect_true(d$single); expect_false(data_for(20L)$single)
+})
+
+test_that("draws that did not settle give a warning in impute()", {
+  x <- rows_table(12L); real <- .rm_chains
+  testthat::local_mocked_bindings(.rm_chains = function(...) utils::modifyList(real(..., max_rounds = 1L), list(ok = FALSE)))
+  expect_warning(suppressMessages(fill_rows(x, covariates = x$cov, row_group = "src")), "did not settle")
+})
+
 test_that("a trait with few values does not stop the checks", {
   skip_on_cran()
   x <- rows_table(30L); x$d$y2[-(1:4)] <- NA

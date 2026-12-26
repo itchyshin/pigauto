@@ -35,3 +35,19 @@ Same reviewer and effort, read only, on commit `062afac3`. Verdict: do not merge
 One more change came from the first run of the final simulation (13,500 tables, before these fixes): 95% ranges of filled values held 92.9% with two traits, just below the limit of 93%. The standard error left out that the variances are estimates. It now includes this. The simulation was run again after all fixes.
 
 A table shaped like Ed's (12,098 rows, very unequal numbers per species) then showed a fault that neither review nor simulation had found: one of the four chains never moved, so `multi_impute()` refused to make tables. The starts and step sizes ignored the size of the table. They now follow the curvature of the likelihood at the best fit. Test added; it fails on the older code.
+
+# Check of the fixes by a fresh reader, 26 December 2026
+
+A helper that had not seen the work read the fixes and the claims (read only). It judged eight of the nine fixes right and the ninth (help) wrong in one claim. It found no fault in the model or the draws.
+
+| Point | What was done |
+|---|---|
+| The help said that the regression in the simulation ignored the tree. It did not | Corrected. A warning now says that `lmer()` intervals are far too short when slopes follow the tree (33% to 82% in the design simulation) |
+| One repeated species among 200 made the chains fail in 7 of 20 tables | The non-tree species part now needs 10 species with two or more measured rows. Tests added |
+| The help left out some values that the chains do not check | Added |
+| `impute()` used draws that had not settled without saying so | A warning. Test added |
+| One sparse trait switches slopes off for all traits | Said in the help, the article and the message |
+| The chains did not start exactly at the best fit (signs) | Fixed |
+| 93% to 99% was stated for all settings | Now for differing slopes only, and the 99% is called too wide |
+| The numbers of the 12 example tables had no script | `check/article_tables.R` |
+| The spread over draws was taken around their own mean | Now around the filled value |
