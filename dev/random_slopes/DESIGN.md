@@ -1,6 +1,6 @@
 # Random slopes in pigauto: design
 
-Status: for a decision (G1). No package code has been changed. Numbers in this file are filled in by `render.R` from the simulation files.
+Status: approved by Shinichi, 26 December 2026 (G1). All five steps are to be built. Numbers in this file are filled in by `render.R` from the simulation files.
 
 **In short**
 
