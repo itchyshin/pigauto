@@ -12,8 +12,8 @@ you can lean on, which parts are still being tested, and what it cannot do. We s
 package that way here, and say where to read or join the discussion. We describe pigauto as it
 is now, so we give no dates and promise no feature.
 
-*For anyone planning an analysis with pigauto. It describes version 0.13.0, on
-23 December 2026. Five minutes to read, nothing to run.*
+*For anyone planning an analysis with pigauto. It describes the development version
+(0.13.0.9000), on 26 December 2026. Five minutes to read, nothing to run.*
 
 | Your task | Which list | Where to go |
 |:--|:--|:--|
@@ -110,7 +110,7 @@ tables for pooling, which is just as experimental. You can read more in
 ### One model for all traits
 
 `options(pigauto.mar_shift = TRUE)` switches on a model that fits all traits together. It is off by
-default. It can reduce the shift in filled values when the gaps in one trait depend on another
+default, and it is only in the development version. It can reduce the shift in filled values when the gaps in one trait depend on another
 ([how much](check-accuracy.html)), it uses `covariates` without the network, and it gives a standard
 error for each row when species have repeated rows. It is new and has had little use outside our
 own tests. See "One joint model for all traits" in `?impute`.

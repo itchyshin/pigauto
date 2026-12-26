@@ -251,3 +251,25 @@ test_that("a numeric binary trait with one class keeps its values", {
     seed = 1L)))
   expect_equal(res$completed$z, rep(1, 12L))
 })
+
+test_that("a partly observed composition slightly above 1 keeps its sum", {
+  set.seed(1)
+  tree <- ape::rcoal(40)
+  p <- matrix(stats::rexp(120), 40)
+  d <- as.data.frame(p / rowSums(p))
+  names(d) <- c("a", "b", "c")
+  rownames(d) <- tree$tip.label
+  d[1, ] <- c(1.005, 0, NA)
+  res <- suppressWarnings(impute(d, tree, seed = 1, verbose = FALSE,
+                                 multi_proportion_groups = list(diet = c("a", "b", "c"))))
+  expect_equal(unlist(res$completed[1, ]), c(a = 1.005, b = 0, c = 0))
+})
+
+test_that("the error for a binary trait with one class says how to name both", {
+  set.seed(1)
+  tree <- ape::rcoal(20)
+  d <- data.frame(z = factor(rep("yes", 20)), row.names = tree$tip.label)
+  expect_error(preprocess_traits(d, tree, trait_types = c(z = "binary")), "needs two levels")
+  d$z <- factor(d$z, levels = c("no", "yes"))
+  expect_no_error(preprocess_traits(d, tree, trait_types = c(z = "binary")))
+})

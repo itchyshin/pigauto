@@ -25,7 +25,8 @@ preprocess_traits(
 \item{traits}{\code{data.frame} with species as row names (one row per
 species), or with a species column identified by \code{species_col}
 (potentially multiple rows per species).  Columns may be numeric,
-integer, factor, ordered, character, or logical.}
+integer, factor, ordered, character, or logical. Infinite values are an
+error; use \code{NA} for a missing value.}
 
 \item{tree}{object of class \code{"phylo"}.}
 
@@ -60,7 +61,9 @@ an error.}
 
 \item{log_transform}{logical.  Legacy parameter: if \code{TRUE} and
 \code{log_cols} is \code{NULL}, log-transform all continuous traits
-with all-positive values.  Overridden by \code{log_cols} when both
+with all-positive values. One zero or negative value switches this off
+for the whole trait; if only a few values do so, a message names their
+species. Overridden by \code{log_cols} when both
 are supplied.  Traits already on a log scale should not be logged
 again: set \code{log_transform = FALSE} or leave them out of
 \code{log_cols} (see \code{\link{impute}}).}
@@ -223,7 +226,8 @@ all alike to the model; a warning says so. For rare events, use \code{"continuou
 \item{\code{"zi_count"}}{An \code{integer} column with excess zeros
 looks identical to count.  Declare it explicitly:
 \code{trait_types = c(Parasites = "zi_count")}.
-Encoded as a binary zero/non-zero gate plus \code{log1p}-z magnitude.}
+Encoded as a binary zero/non-zero gate plus \code{log1p}-z magnitude.
+Negative values are an error; set missing codes such as -9 to \code{NA}.}
 }
 
 \strong{Practical examples of type assignment:}

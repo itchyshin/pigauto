@@ -7,6 +7,7 @@
 #' whether two checks were run on the same inputs. It is not a security code.
 #'
 #' @param traits A data.frame of traits, with row names or a species column.
+#'   Infinite values are an error; use `NA` for a missing value.
 #' @param tree A `phylo` tree.
 #' @param species_col Optional name of the column in the \code{traits} data
 #'   frame that contains species identities.
@@ -19,7 +20,11 @@
 #' @param multi_proportion_groups Optional named composition groups passed to
 #'   [preprocess_traits()].
 #' @param covariates Optional environmental covariates passed to
-#'   [preprocess_traits()]. Non-finite values are an error.
+#'   [preprocess_traits()]. Non-finite values are an error. With one row per
+#'   species, put the species names in the row names: a species in `traits` without
+#'   a row of its name is an error, and rows of other species are ignored. A table
+#'   without names, or with plain row numbers, is paired by position and needs one
+#'   row for each row of `traits`.
 #' @param gnn Whether the planned imputation will use the graph neural network.
 #'   The default `FALSE` skips the torch runtime probe, matching [impute()]'s
 #'   default. Set `TRUE` to also check that torch works.
@@ -28,7 +33,9 @@
 #'   messages.
 #' @section Reading the result:
 #' Printing the result shows its status and, when present, up to three
-#' message/action pairs. Inspect `check$messages` for the complete table and
+#' message/action pairs, or more if there are more than three errors. It also
+#' shows every note about a trait that is not log-transformed only because of a
+#' few zero or negative values. Inspect `check$messages` for the complete table and
 #' follow its `action` column. The four status values mean:
 #'
 #' * `"ready"`: the implemented checks found no errors or warnings.
@@ -271,6 +278,8 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       prepared <- NULL
     } else {
       for (w in prep_warnings) messages <- .check_pigauto_add(messages, "warning", "preprocess_warning", "traits", w, "Review the affected input rows.")
+      # These notes get their own code and action below.
+      prep_messages <- prep_messages[!grepl("^Trait '.*' is not log-transformed because [0-9]+ of its ", prep_messages)]
       for (m in prep_messages) messages <- .check_pigauto_add(messages, "info", "preprocess_message", "traits", trimws(m),
                                                                       if (grepl("no row in `traits`", m, fixed = TRUE)) "Nothing to fix if you do not need these species." else "Review the declared input.")
       trait_table <- .check_pigauto_traits_table(traits, prepared, species_col, trait_types, multi_proportion_groups, matched)
@@ -388,6 +397,9 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   low <- which(values <= 0)
   if (!length(low) || length(low) > max(1, 0.05 * length(values)) ||
       length(values) - length(low) < 2L) return(NULL)
+  # Without the low values it would still not be logged: see preprocess_traits().
+  high <- values[-low]
+  if (!.is_flat(high) && .is_flat(log(high))) return(NULL)
   one <- length(low) == 1L
   sprintf(paste0("Trait '%s' is not log-transformed because %d of its %d measured values %s zero or ",
                  "negative (%s). Without %s it would be. The filled values and intervals of ",

@@ -163,7 +163,9 @@
 #'   [impute()] / [preprocess_traits()]. Default `NULL`.
 #' @param log_transform logical. Log-transform every continuous trait whose
 #'   observed values are all positive
-#'   (default `TRUE`), then back-transform the imputations. Set it to
+#'   (default `TRUE`), then back-transform the imputations. One zero or negative
+#'   value switches this off for the whole trait; if only a few values do so, a
+#'   message names their species. Set it to
 #'   `FALSE` when traits are already on a log scale (for example log body
 #'   mass): otherwise they are logged a second time and imputed on a
 #'   log(log) scale, which can bias analyses done on the log scale. With a

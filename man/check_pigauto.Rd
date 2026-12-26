@@ -16,7 +16,8 @@ check_pigauto(
 )
 }
 \arguments{
-\item{traits}{A data.frame of traits, with row names or a species column.}
+\item{traits}{A data.frame of traits, with row names or a species column.
+Infinite values are an error; use \code{NA} for a missing value.}
 
 \item{tree}{A \code{phylo} tree.}
 
@@ -30,7 +31,11 @@ frame that contains species identities.}
 \code{\link[=preprocess_traits]{preprocess_traits()}}.}
 
 \item{covariates}{Optional environmental covariates passed to
-\code{\link[=preprocess_traits]{preprocess_traits()}}. Non-finite values are an error.}
+\code{\link[=preprocess_traits]{preprocess_traits()}}. Non-finite values are an error. With one row per
+species, put the species names in the row names: a species in \code{traits} without
+a row of its name is an error, and rows of other species are ignored. A table
+without names, or with plain row numbers, is paired by position and needs one
+row for each row of \code{traits}.}
 
 \item{gnn}{Whether the planned imputation will use the graph neural network.
 The default \code{FALSE} skips the torch runtime probe, matching \code{\link[=impute]{impute()}}'s
@@ -56,7 +61,9 @@ whether two checks were run on the same inputs. It is not a security code.
 \section{Reading the result}{
 
 Printing the result shows its status and, when present, up to three
-message/action pairs. Inspect \code{check$messages} for the complete table and
+message/action pairs, or more if there are more than three errors. It also
+shows every note about a trait that is not log-transformed only because of a
+few zero or negative values. Inspect \code{check$messages} for the complete table and
 follow its \code{action} column. The four status values mean:
 \itemize{
 \item \code{"ready"}: the implemented checks found no errors or warnings.

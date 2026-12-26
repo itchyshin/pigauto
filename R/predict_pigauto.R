@@ -685,7 +685,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     # Squared cophenetic distances for B2 rate-aware attention.
     # NULL for old pigauto_fit objects saved before B2.1 — backward compat.
     t_D_sq <- if (!is.null(D_sq)) {
-      # (fits saved before 0.14.0 have no unit and used the distances as they are)
+      # (fits saved by 0.13.0 or earlier have no unit and used the distances as they are)
       torch::torch_tensor(D_sq / (object$graph$attention_unit %||% 1)^2,
                           dtype = torch::torch_float(), device = device)
     } else {

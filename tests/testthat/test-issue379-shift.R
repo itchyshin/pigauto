@@ -862,3 +862,19 @@ test_that("class columns do not pull the correlation of measured traits down", {
   expect_gt(mean(c(mk(81, 0.6), mk(82, 0.6))), 0.52)              # truth 0.6 (was 0.49)
   expect_lt(abs(mean(c(mk(83, 0), mk(84, 0)))), 0.12)             # truth 0
 })
+
+test_that("the shift of default fills does not grow when gaps depend on another trait", {
+  # Known limit: the default is still shifted. This only guards its size.
+  local_shift_opts()
+  one <- function(seed, method) {
+    s <- sim379(100, c(0.1, 0.1), 0.7, seed)
+    r <- suppressMessages(suppressWarnings(impute(s$d, s$tree, seed = seed, verbose = FALSE,
+                                                  log_transform = FALSE, predict_method = method)))
+    mean(r$completed$y2[s$miss] - s$truth[s$miss])
+  }
+  shift <- function(method) mean(vapply(1:20, one, numeric(1), method = method))
+  auto <- shift("auto")
+  exact <- shift("exact")
+  expect_lt(abs(exact), 0.2)
+  expect_lt(abs(auto), 0.45)
+})
