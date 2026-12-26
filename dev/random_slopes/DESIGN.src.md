@@ -117,8 +117,8 @@ One difference between the two engines is kept open and shown to the user: today
 | Step | What |
 |---|---|
 | 1 | The model for one covariate, first as a slow and simple reference, then in C++. Tests against brute force, also with tips of different depth and shuffled rows |
-| 2 | Species slopes in `impute()`: fills, their SE, the common slope with an interval from the draws |
-| 3 | Filled tables in `multi_impute()`: the two stops for repeated rows and covariates go, the new draws come in, and gaps are filled given the other traits of the row |
+| 2 | Filled tables in `multi_impute()` for repeated rows, with one common slope: the two stops for repeated rows and covariates go, the new draws come in, and gaps are filled given the other traits of the row |
+| 3 | Species slopes: fills and their SE in `impute()`, the common slope with an interval from the draws, and filled tables with species slopes |
 | 4 | Group effect |
 | 5 | Help, article, package check, 2,000 tables in each of six settings |
 
