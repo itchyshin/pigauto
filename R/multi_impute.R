@@ -701,8 +701,10 @@
 #' go together in every part, so a gap is filled given the other traits measured in the same row. For
 #' each dataset, all variances, effects and species values are drawn anew. All traits must be continuous.
 #'
-#' The draws come from four Markov chains, which run until they agree (R-hat below 1.05) and are worth at
-#' least 200 independent draws. If they do not get there, `multi_impute()` stops and makes no tables.
+#' The draws come from four Markov chains. They run until they agree on the common slopes, the variances of slopes and groups
+#' (R-hat below 1.05, worth at least 200 independent draws) and on the variances and correlations of
+#' levels and rows (1.1 and 100). If they do not get there, `multi_impute()` stops and makes no tables. How a variance
+#' divides between the tree and the rest is not checked, and few tables settle that well.
 #'
 #' Two rules for the regression that follows:
 #' * Fill with at least the terms of the regression. If the regression has species slopes, use
@@ -778,8 +780,9 @@ multi_impute <- function(traits, tree, m = 100L,
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
+  x_given <- !missing(slope_x)
   slope_x <- match.arg(slope_x)
-  row_ask <- .rt_ask(species_slopes, slope_x, row_group, covariates, gnn, seed)
+  row_ask <- .rt_ask(species_slopes, slope_x, row_group, covariates, gnn, seed, x_given, list(...)$trait_model)
   if (!is.null(row_ask) && !draws_method %in% c("auto", "joint")) {
     stop("`species_slopes` and `row_group` need the joint model: leave out `draws_method`, or use \"joint\".", call. = FALSE)
   }

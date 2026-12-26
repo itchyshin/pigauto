@@ -102,10 +102,13 @@
   # (a second start, away from variances of zero)
   o2 <- run(ifelse(pr$is_sd, pmax(abs(o$par), 0.15 * pr$scale), o$par / 2))
   if (o2$objective < o$objective) o <- o2
-  m <- pr$mats(o$par)
+  m <- pr$mats(o$par); f <- .rm_pass(d, m, 1L)
+  if (!is.finite(f$ll)) {
+    stop("The model for several rows per species could not be fitted to these data. Try fewer traits or covariates.", call. = FALSE)
+  }
   g <- at(o$par)$g * pr$scale
   inside <- o$par > low + 1e-8 & abs(o$par) < ifelse(pr$is_sd, Inf, 4 - 1e-8)
-  c(list(par = o$par, mats = m, pr = pr, n_group = d$G, converged = o$convergence == 0L || max(abs(g[inside]), 0) < 0.05), .rm_pass(d, m, 1L))
+  c(list(par = o$par, mats = m, pr = pr, n_group = d$G, converged = o$convergence == 0L || max(abs(g[inside]), 0) < 0.05), f)
 }
 
 # Fixed part of every row and trait, and species values given the effects b.
@@ -160,7 +163,9 @@
 # half-normal with SD 2.5 times that of the trait (slopes: per SD of the
 # covariate), so zero is allowed; partial correlations N(0, 1) on the Fisher
 # scale. The chains run until they agree and are worth `need` independent draws
-# for the slope variances and common slopes (levels: for the species variances).
+# for the slope variances and common slopes (levels: for the species variances),
+# and half as many for the variances and correlations of levels and rows. How a
+# variance divides into tree and non-tree part is not part of the rule.
 # With groups, their effects are drawn too, so that a step needs the pass
 # without group columns; their covariance is updated given the effects and given
 # the standardised effects in turn, which also works near zero.
@@ -226,7 +231,11 @@
     if (!is.null(slope_at)) {
       b <- if (d$G) ch$b[slope_at] else { fx <- .rm_pass(d, m, 2L); fx$b[slope_at] }
     }
-    c(b, out, if (d$G) log(abs(ch$tg[seq_len(K)]) + 1e-6))
+    # after these: the variances and correlations of levels and rows that fill the gaps
+    lev <- m$SP[seq_len(K), seq_len(K), drop = FALSE] + m$SS[seq_len(K), seq_len(K), drop = FALSE]
+    off <- function(M) { M <- stats::cov2cor(M + diag(1e-12, K)); M[lower.tri(M)] }
+    list(main = c(b, out, if (d$G) log(abs(ch$tg[seq_len(K)]) + 1e-6)),
+         rest = c(log(diag(m$W)), log(diag(lev) + 1e-12), off(m$W), off(lev)))
   }
   start <- ifelse(pr$is_sd, pmax(abs(f$par), 0.1 * pr$scale), f$par)
   sd0 <- ifelse(pr$is_sd, 0.1 * pr$scale, 0.3)
@@ -248,18 +257,20 @@
     C <- tryCatch(t(chol(w * V + (1 - w) * diag(sd0[own]^2, n) * 0.1)), error = function(e) C)
   }
   chains <- lapply(chains, function(ch) { ch$i <- 0; for (i in 1:40) ch <- step(ch, C, TRUE); ch$path <- NULL; ch$acc <- NULL; ch })
-  ok <- FALSE; agree <- NULL
+  ok <- FALSE; agree <- rest <- NULL
   for (round in seq_len(max_rounds)) {
     chains <- lapply(chains, function(ch) {
-      for (i in seq_len(100L)) { ch <- step(ch, C, FALSE); ch$path <- rbind(ch$path, c(ch$x$th, ch$tg)); ch$seen <- rbind(ch$seen, watch(ch)) }
+      for (i in seq_len(100L)) { ch <- step(ch, C, FALSE); ch$path <- rbind(ch$path, c(ch$x$th, ch$tg)); w <- watch(ch); ch$seen <- rbind(ch$seen, w$main); ch$rest <- rbind(ch$rest, w$rest) }
       ch
     })
     agree <- .chain_agreement(lapply(chains, `[[`, "seen"))
-    ok <- !is.null(agree) && isTRUE(agree$rhat < rhat) && isTRUE(agree$ess >= need)
+    rest <- .chain_agreement(lapply(chains, `[[`, "rest"))
+    ok <- !is.null(agree) && isTRUE(agree$rhat < rhat) && isTRUE(agree$ess >= need) &&
+      isTRUE(rest$rhat < 1.1) && isTRUE(rest$ess >= need / 2)
     if (ok) break
   }
   c(list(par = lapply(chains, `[[`, "path"), slope = if (!is.null(slope_at)) do.call(rbind, lapply(chains, function(ch) ch$seen[, seq_len(K), drop = FALSE])),
-         ok = ok, accept = mean(unlist(lapply(chains, `[[`, "acc")))), agree)
+         ok = ok, rest = rest, accept = mean(unlist(lapply(chains, `[[`, "acc")))), agree)
 }
 
 # One update of every coordinate by slice sampling (Neal 2003), step width w.
@@ -267,8 +278,10 @@
   for (j in seq_along(x)) {
     f <- function(v) lp(replace(x, j, v))
     y <- f(x[j]) - stats::rexp(1L); lo <- x[j] - w[j] * stats::runif(1L); hi <- lo + w[j]
-    for (k in 1:50) { if (f(lo) <= y) break; lo <- lo - w[j] }
-    for (k in 1:50) { if (f(hi) <= y) break; hi <- hi + w[j] }
+    # (one budget of steps, divided at random: needed for the right distribution)
+    left <- floor(100 * stats::runif(1L)); right <- 99 - left
+    while (left > 0 && f(lo) > y) { lo <- lo - w[j]; left <- left - 1 }
+    while (right > 0 && f(hi) > y) { hi <- hi + w[j]; right <- right - 1 }
     repeat {
       v <- stats::runif(1L, lo, hi)
       if (f(v) >= y || hi - lo < 1e-12) break

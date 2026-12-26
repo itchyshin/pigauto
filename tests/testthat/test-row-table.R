@@ -31,6 +31,51 @@ test_that("wrong requests stop with a clear message", {
                             draws_method = "posterior"), "need the joint model")
 })
 
+test_that("requests that cannot be met are named, also in multi_impute()", {
+  x <- rows_table(12L)
+  expect_error(multi_impute(x$d, x$tree, m = 2, species_col = "species", covariates = x$cov, species_slopes = "year",
+                            trait_model = "older"), "older")
+  expect_warning(.rt_ask(NULL, "raw", NULL, x$cov, x_given = TRUE), "`slope_x` is not used")
+})
+
+test_that("a covariate with a name like the group column stays a covariate", {
+  x <- rows_table(12L); cov <- cbind(x$cov, .row_group.temperature = 5 * stats::rnorm(nrow(x$cov)))
+  ask <- .rt_ask(NULL, "within", "src", cov); pd <- preprocess_traits(x$d, x$tree, species_col = "species", covariates = .rt_covariates(cov, ask))
+  pd <- .rt_mark(pd, ask)
+  expect_identical(pd$row_spec$groups[pd$row_spec$grp], x$cov$src[pd$input_row_order])
+  expect_true(".row_group.temperature" %in% colnames(pd$covariates))
+})
+
+test_that("a covariate that hardly varies within species is not reported as a within-species slope", {
+  x <- rows_table(30L, per = 3L); i <- match(x$d$species, x$tree$tip.label)
+  cov <- data.frame(species = x$d$species, year = i + stats::ave(i, i, FUN = seq_along) * 1e-7)
+  pd <- .rt_mark(preprocess_traits(x$d, x$tree, species_col = "species", covariates = cov), .rt_ask("year", "within", NULL, cov))
+  d <- .rt_data(pd, x$tree)
+  expect_false(d$slopes); expect_null(d$slope_col)
+})
+
+test_that("traits measured in different rows still share the species", {
+  x <- rows_table(30L, per = 2L); o <- stats::ave(seq_len(nrow(x$d)), x$d$species, FUN = seq_along)
+  y <- x$full; y$y1[o == 2] <- NA; y$y2[o == 1] <- NA
+  pd <- .rt_mark(preprocess_traits(y, x$tree, species_col = "species"), NULL, rows = TRUE)
+  expect_false(.rt_data(pd, x$tree)$single)
+})
+
+test_that("a trait with few values does not stop the checks", {
+  skip_on_cran()
+  x <- rows_table(30L); x$d$y2[-(1:4)] <- NA
+  r <- NULL
+  for (s in 1:3) r <- suppressWarnings(suppressMessages(impute(x$d, x$tree, species_col = "species", covariates = x$cov[-3], row_group = NULL,
+    species_slopes = "year", missing_frac = 0.6, log_transform = FALSE, seed = s, verbose = FALSE)))
+  expect_false(anyNA(r$completed))
+})
+
+test_that("slice sampling with a long way to go keeps the distribution", {
+  set.seed(1); x <- 50; v <- numeric(6000)
+  for (i in seq_along(v)) { x <- .rm_slice(x, function(z) if (z > 0 && z < 100) 0 else -Inf, 1); v[i] <- x }
+  expect_equal(mean(v), 50, tolerance = 0.06); expect_equal(stats::sd(v), 100 / sqrt(12), tolerance = 0.06)
+})
+
 test_that("species slopes are found, in the units of the data, and give better fills", {
   skip_on_cran()
   x <- rows_table(); r <- fill_rows(x, covariates = x$cov[-3], species_slopes = "year")

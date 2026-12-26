@@ -812,8 +812,9 @@ impute <- function(traits, tree, species_col = NULL,
   trait_model <- match.arg(trait_model)
   .say_older_choice(trait_model)
   .hold_model(.pick_model(trait_model, gnn))
+  x_given <- !missing(slope_x)
   slope_x <- match.arg(slope_x)
-  row_ask <- .rt_ask(species_slopes, slope_x, row_group, covariates, gnn, seed)
+  row_ask <- .rt_ask(species_slopes, slope_x, row_group, covariates, gnn, seed, x_given, trait_model)
   covariates <- .rt_covariates(covariates, row_ask)
   if (!is.numeric(clamp_factor) || length(clamp_factor) != 1L ||
       !is.finite(clamp_factor) || clamp_factor < 1) {

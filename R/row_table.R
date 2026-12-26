@@ -1,12 +1,19 @@
 # From the user's table to the model of R/row_model.R and back: species slopes,
 # a group effect, and filled tables for repeated rows and covariates.
 
-.rt_group_name <- ".row_group"
 .rt_types <- c("continuous", "count", "proportion")
 
 # What the user asked for, checked. NULL when neither argument is used.
-.rt_ask <- function(species_slopes, slope_x, row_group, covariates, gnn = FALSE, seed = NULL) {
+.rt_ask <- function(species_slopes, slope_x, row_group, covariates, gnn = FALSE, seed = NULL, x_given = FALSE,
+                    trait_model = NULL) {
+  if (x_given && is.null(species_slopes)) {
+    warning("`slope_x` is not used, because `species_slopes` names no covariate.", call. = FALSE)
+  }
   if (is.null(species_slopes) && is.null(row_group)) return(NULL)
+  if (identical(trait_model, "older")) {
+    stop("`species_slopes` and `row_group` need the joint model for all traits, but trait_model = \"older\" was chosen.",
+         call. = FALSE)
+  }
   one <- function(v, arg, what) {
     if (!is.character(v) || !length(v) || anyNA(v)) {
       stop("`", arg, "` must be the name of a column of `covariates`.", call. = FALSE)
@@ -45,7 +52,9 @@
   if (!isFALSE(gnn)) {
     stop("`species_slopes` and `row_group` need the joint model without the network: use gnn = FALSE.", call. = FALSE)
   }
-  list(slope = species_slopes, x = slope_x, group = row_group, seed = seed)
+  # (a name for the group column that no other covariate starts with)
+  tmp <- ".row_group"; while (any(startsWith(as.character(colnames(covariates)), tmp))) tmp <- paste0(tmp, "_")
+  list(slope = species_slopes, x = slope_x, group = row_group, group_name = tmp, seed = seed)
 }
 
 # The group column as a factor under a name of its own, so that it is aligned
@@ -54,7 +63,7 @@
   if (is.null(ask$group)) return(covariates)
   covariates <- as.data.frame(covariates)
   at <- match(ask$group, names(covariates))
-  covariates[[at]] <- factor(as.character(covariates[[at]])); names(covariates)[at] <- .rt_group_name
+  covariates[[at]] <- factor(as.character(covariates[[at]])); names(covariates)[at] <- ask$group_name
   covariates
 }
 
@@ -72,9 +81,9 @@
   }
   spec <- ask %||% list()
   if (!is.null(ask$group)) {
-    own <- startsWith(colnames(data$covariates), paste0(.rt_group_name, "."))
+    own <- startsWith(colnames(data$covariates), paste0(ask$group_name, "."))
     g <- data$covariates[, own, drop = FALSE]
-    spec$groups <- sub(paste0(.rt_group_name, "."), "", colnames(g), fixed = TRUE)
+    spec$groups <- sub(paste0(ask$group_name, "."), "", colnames(g), fixed = TRUE)
     spec$grp <- max.col(g, ties.method = "first")
     keep <- which(!own)
     data$covariates <- if (length(keep)) data$covariates[, keep, drop = FALSE]
@@ -116,13 +125,14 @@
     within <- Cx - between; within[abs(within) < 1e-10] <- 0
     between <- sweep(between, 2L, colMeans(between))
     # (columns that say the same as those before them are left out)
-    parts <- cbind(1, within[, seq_along(first), drop = FALSE], between, within[, -seq_along(first), drop = FALSE])
-    if (!length(first)) parts <- cbind(1, between, within)
+    parts <- cbind(1, within[, seq_along(first), drop = FALSE], between,
+                   within[, setdiff(seq_len(ncol(Cx)), seq_along(first)), drop = FALSE])
+    colnames(parts) <- c("", if (length(first)) "slope", rep("", 2L * ncol(Cx) - length(first)))
     parts <- parts[, c(TRUE, colSums(parts[, -1L, drop = FALSE]^2) > 1e-12 * nrow(Y)), drop = FALSE]
     q <- qr(parts); X <- parts[, sort(q$pivot[seq_len(q$rank)]), drop = FALSE]
-    if (length(first) && any(within[, 1L] != 0)) slope_col <- 2L
+    if ("slope" %in% colnames(X)) slope_col <- match("slope", colnames(X))
     if (length(first)) {
-      can <- .rt_can_slope(Y, within[, 1L], sp)
+      can <- .rt_can_slope(Y, if (is.null(slope_col)) numeric(nrow(Y)) else within[, 1L], sp)
       if (!any(can$few | can$mixed)) z <- if (identical(spec$x, "raw")) Cx[, 1L] - mean(Cx[, 1L]) else within[, 1L]
     }
   }
@@ -130,9 +140,9 @@
   if (tell && length(spec$slope)) .rt_tell(can, spec, colnames(Y))
   d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp)
   d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
-  # One measured row in every species: the part of a species that does not follow
-  # the tree and the rest of the row are one and the same.
-  d$single <- !any(apply(Y, 2L, function(v) anyDuplicated(sp[!is.na(v)]) > 0L))
+  # One row in every species: the part of a species that does not follow the tree
+  # and the rest of the row are one and the same.
+  d$single <- !anyDuplicated(sp)
   d
 }
 
@@ -154,7 +164,43 @@
 # The fit in the form of .fit_baseline_latent(). `chains`: also draw, for the
 # interval of the common slope.
 .rt_baseline <- function(data, tree, splits = NULL, chains = FALSE) {
+  seen <- data$X_scaled; if (!is.null(splits)) { seen[splits$val_idx] <- NA; seen[splits$test_idx] <- NA }
+  thin <- colSums(!is.na(seen)) < 3L
+  if (any(thin) && !is.null(splits)) {
+    # Too few values of a trait are left without the check cells: they are
+    # scored with the mean of the trait, the others with the model.
+    p <- ncol(seen); nm <- colnames(seen); some <- NULL
+    hide <- seen; for (k in which(thin)) hide[, k] <- NA
+    if (!all(thin)) {
+      part <- data; part$X_scaled <- hide[, !thin, drop = FALSE]; some <- .rt_baseline(part, tree)
+    }
+    out <- list(cols = seq_len(p), latent_cols = seq_len(p), covariates = !is.null(data$covariates))
+    wide <- function(M, n, fill) { W <- matrix(fill, n, p, dimnames = list(NULL, nm)); if (!is.null(M)) W[, !thin] <- M; W }
+    S <- length(data$species_names); n <- nrow(seen)
+    out$mu <- wide(some$mu, S, 0); out$se <- out$se_model <- wide(some$se, S, 1)
+    rownames(out$mu) <- rownames(out$se) <- rownames(out$se_model) <- data$species_names
+    if (isTRUE(data$multi_obs)) {
+      out$row_shift <- unname(wide(some$row_shift, n, 0)); out$row_se <- out$row_se_model <- wide(some$row_se, n, 1)
+    }
+    out$lambda <- stats::setNames(rep(0, p), nm); if (!is.null(some)) out$lambda[!thin] <- some$lambda
+    A <- B <- diag(0.5, p); dimnames(A) <- dimnames(B) <- list(nm, nm)
+    if (!is.null(some)) { A[!thin, !thin] <- some$fit$Sigma_phy; B[!thin, !thin] <- some$fit$Sigma_res }
+    out$fit <- list(Sigma_phy = A, Sigma_res = B, lambda = out$lambda, mean = stats::setNames(rep(0, p), nm), prior = NULL,
+                    converged = TRUE, engine = list(L = matrix(0, 1L, p, dimnames = list(NULL, nm))))
+    return(out)
+  }
+  .rt_enough(seen, data)
   d <- .rt_data(data, tree, splits, tell = chains); f <- .rm_fit(d); q <- .rm_predict(d, f)
+  if (chains) {
+    # The variances are estimates too: their spread over the draws goes into the SE.
+    ch <- .rt_chains(data, d, f); P <- .rm_pick(ch, 20L)
+    each <- lapply(seq_len(nrow(P)), function(i) {
+      m <- f$pr$mats(P[i, ]); .rm_predict(d, c(list(mats = m), .rm_pass(d, m, 1L)))[c("mu", "var")]
+    })
+    M <- Reduce(`+`, lapply(each, `[[`, "mu")) / length(each)
+    V <- Reduce(`+`, lapply(each, function(e) e$var + (e$mu - M)^2)) / length(each)
+    q$var <- pmax(q$var, V)
+  }
   p <- ncol(d$Y); nm <- colnames(data$X_scaled); multi <- isTRUE(data$multi_obs); sp <- d$sp_row
   S <- length(data$species_names)
   mean_sp <- function(M) { m <- rowsum(M, factor(sp, seq_len(S))) / pmax(tabulate(sp, S), 1); matrix(m, S) }
@@ -166,7 +212,15 @@
   list(mu = mu, se = se, se_model = se, cols = seq_len(p), lambda = .rt_params(f, nm)$lambda, fit = .rt_params(f, nm),
        latent_cols = seq_len(p), row_shift = if (multi) unname(q$mu - mu[sp, , drop = FALSE]),
        row_se = if (multi) row_se, row_se_model = if (multi) row_se, covariates = !is.null(data$covariates),
-       row_model = if (chains) .rt_summary(data, d, f, .rt_chains(data, d, f)))
+       row_model = if (chains) .rt_summary(data, d, f, ch))
+}
+
+.rt_enough <- function(X, data) {
+  thin <- colSums(!is.na(X)) < 3L
+  if (any(thin)) {
+    stop("The model for several rows per species needs 3 or more measured values of every trait. Too few: ",
+         paste(vapply(data$trait_map[thin], `[[`, "", "name"), collapse = ", "), ". Leave these traits out.", call. = FALSE)
+  }
 }
 
 .rt_chains <- function(data, d, f, need = 200L) {
@@ -249,11 +303,12 @@
     message("The datasets are drawn from the joint model for all traits, which does not use: ",
             paste(ignored_args, collapse = ", "), ".")
   }
+  .rt_enough(X, data)
   d <- .rt_data(data, tree, tell = TRUE); f <- .rm_fit(d); need <- max(200L, m)
   ch <- .rm_chains(d, f, need = need)
   if (!isTRUE(ch$ok)) {
     stop("multi_impute(): the draws did not settle", if (!is.null(ch$ess)) sprintf(
-           " (R-hat %.3f, must be below 1.05; worth %.0f independent draws, must be %d)", ch$rhat, ch$ess, need),
+           " (R-hat %.3f, worth %.0f independent draws)", max(ch$rhat, ch$rest$rhat), min(ch$ess, ch$rest$ess)),
          ", so no tables were made. These data say too little about some variance. Try fewer traits or covariates",
          if (d$slopes) ", or leave out `species_slopes`", ".", call. = FALSE)
   }
