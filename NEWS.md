@@ -1,5 +1,10 @@
-# pigauto 0.14.0 (in development)
+# pigauto 0.13.0.9000 (in development)
 
+- The development version now has its own number, 0.13.0.9000, so that `packageVersion("pigauto")` tells it from
+  release 0.13.0 (#261).
+- `preprocess_traits()` says when a few zero or negative values are the only reason that a trait is not
+  log-transformed, and names the species. Only `impute()`, `multi_impute()` and `check_pigauto()` did (#387).
+- The error for a trait declared `"binary"` with a single class says how to name both classes (#379).
 - `plot_uncertainty()` pairs a truth table with numbered species by those numbers, also when some of them are not
   in the predictions. It paired them by position. A table that cannot be paired is an error.
 - A covariate called `deparse.level` is used. It was dropped, because of its name.
@@ -53,7 +58,8 @@
 - With `gnn = TRUE`, results no longer depend on the unit of the branch lengths. They change for trees whose
   height is not about 1. Fits saved by an earlier version predict as before.
 - The SE of several draws (`n_imputations` above 1) is now that of a single prediction plus the spread that the
-  network adds. It was too small when validation pulled the fills towards an average.
+  network adds. It was too small when validation pulled the fills towards an average. Zero-inflated counts are
+  an exception: their SE is still the spread of the draws, which is usually smaller (see `?predict.pigauto_fit`).
 - `evaluate_imputation()` notices reordered rows of `truth` or `pred_se` when species have several rows.
 - `read_traits()` has an argument `na.strings`, so that blank cells can be read as missing without changing
   labels such as `001`.
@@ -369,9 +375,9 @@
   clade (120 or 300 species), 58% of its gaps were filled above zero. The change has a cost where
   zeros are scattered over the tree: in 480 simulated data sets of that kind (200 species), 31% of the
   true non-zero counts are now filled with 0 (before 1%), the squared error (RMSE) rose by about 7%, and
-  the absolute error fell by about 15%. The filled values are therefore too low on average. For
-  totals and means use `prediction$expected_counts`, a new entry with the earlier product without
-  rounding. The probabilities, `$se` and the intervals did not change (#379).
+  the absolute error fell by about 15%. The filled values are therefore too low on average.
+  A new entry, `prediction$expected_counts`, has the earlier product without rounding. It is closer to a
+  mean, but it is also too low when the counts are very skewed (see `?predict.pigauto_fit`). The probabilities, `$se` and the intervals did not change (#379).
 
 - `cross_validate(holdout = "clade")` now makes folds of similar size. Before, five folds of the
   300 bundled birds held 3, 9, 12, 56 and 220 species. They now hold about 60 each. pigauto cuts the
@@ -533,7 +539,8 @@
   a share of the probability, which makes the other classes look less likely. The help page of `multi_impute()` says that runs with
   neighbouring seeds share draws (#379).
 
-- Filled classes of an ordinal trait no longer depend on the order of its levels. pigauto used
+- Filled classes of an ordinal trait no longer depend on the order of its levels (with the default
+  `gnn = FALSE`; with the network, another order can still change some of them). pigauto used
   fixed cut-points that gave the classes unequal starting probabilities, so writing the same
   levels from high to low changed 28% of the filled classes in one example with the bundled
   bird data. The cut-points now follow the class frequencies in the measured species, so
@@ -945,7 +952,8 @@ BirdTree distributes Newick files and `read_tree()` also accepts NEXUS files.
 The installed NOTICE
 distinguishes the optional `megatrees` package licence from rights to the
 underlying data, and the bundled `trees300` help documents its Ericson/Hackett
-mixture. The retired simulation study remains in the repository's history but
+mixture. The simulation study was retired because it tested an earlier version with
+other defaults. It remains in the repository's history but
 is excluded from the public site, sitemap, and search index.
 
 The package description no longer makes an unqualified claim that the current

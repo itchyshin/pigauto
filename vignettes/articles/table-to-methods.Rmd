@@ -393,13 +393,14 @@ filled$migratory <- birds$migratory          # leave these gaps empty
 is_filled <- result$imputed_mask[, "mass_g"]
 intervals <- result$prediction
 species <- rownames(filled)
+i <- match(species, rownames(intervals$conformal_lower))   # NA for a species that is not in the tree
 
 final <- data.frame(
   species      = species,
   filled,
   mass_filled  = is_filled,
-  mass_lower_g = ifelse(is_filled, intervals$conformal_lower[species, "mass_g"], NA),
-  mass_upper_g = ifelse(is_filled, intervals$conformal_upper[species, "mass_g"], NA),
+  mass_lower_g = ifelse(is_filled, intervals$conformal_lower[i, "mass_g"], NA),
+  mass_upper_g = ifelse(is_filled, intervals$conformal_upper[i, "mass_g"], NA),
   row.names    = NULL
 )
 filled_file <- tempfile(fileext = ".csv")   # use your own file name here

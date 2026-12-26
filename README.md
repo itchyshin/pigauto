@@ -38,8 +38,9 @@ Compare the number that `packageVersion()` prints with this table:
 | Your version | What works |
 |---|---|
 | 0.11.1 or later | The first example, under Start here |
-| 0.12.0 or later | Everything on this page except the four features in the last row |
+| 0.12.0 or later | Everything on this page except the four features in the next row |
 | 0.13.0 or later | Also yes/no traits stored as 0/1 numbers, partly observed compositions, `calibrate_probabilities` and `trait_signal()` |
+| 0.13.0.9000 (development version) | Also the optional joint model for all traits (see `?impute`) and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
 
 If your number is too low, install from GitHub:
 
@@ -207,6 +208,8 @@ in `check$traits`, and you declare the type when the class is not enough.
 Measurements that are all positive are logged before fitting and converted back
 afterwards. A filled value for such a trait estimates the median of the plausible values,
 not their mean, which is larger. If yours are already logged, set `log_transform = FALSE`.
+One zero or negative value switches the logging off for the whole trait. If only a few values
+do so, pigauto names their species.
 
 ### Ordered ecological states
 
@@ -327,7 +330,10 @@ phylogenetic signal
 The limits are *conformal* (i.e., pigauto hides some known values, predicts them,
 and sets the width from its errors). This works only if those errors
 represent errors at the predicted cells (the *exchangeability* condition), and gaps that fill a whole clade can break
-it. pigauto also uses the same hidden values to choose between prediction methods, which
+it. In our tests on bird data with whole groups missing, the limits held 69% of the values of
+continuous traits. With `impute(..., interval_method = "se")` they held 92%, which is better but
+still below 95% (see `?fit_pigauto` for when you can use it).
+pigauto also uses the same hidden values to choose between prediction methods, which
 weakens the usual guarantee. If a trait has fewer than 19 hidden values to set its limits from,
 95% is out of reach, and pigauto warns you. To check your own data, hide whole species or
 clades with `cross_validate()`.

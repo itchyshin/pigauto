@@ -321,13 +321,16 @@ For numeric traits, `se` is the standard deviation that the baseline model gives
 sources of error, so the conformal interval is the default prediction interval.
 
 You can ask for intervals made from `se` with `impute(..., interval_method = "se")`: the filled value plus or minus
-1.96 standard errors. pigauto uses them only when all of these hold:
+1.96 standard errors. With the default baseline, pigauto uses them only when all of these hold:
 
 1. there is one row per species,
 2. there are no covariates,
 3. `gnn = FALSE` (the default),
 4. the trait is continuous, and
 5. its prediction is the baseline alone, with no weight given to the trait mean (which `safety_floor = TRUE` can do).
+
+The optional joint model (`options(pigauto.mar_shift = TRUE)`) is an exception. It gives numeric traits an SE for
+each row, so points 1 and 2 do not apply when species have several rows (see `?fit_pigauto`).
 
 If one of the first three fails, pigauto warns you and gives conformal intervals for the whole fit. A trait that
 fails 4 or 5 keeps its conformal interval without a warning. `result$prediction$interval_method` says which rule

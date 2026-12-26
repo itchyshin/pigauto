@@ -55,7 +55,8 @@ Supported column types: \code{numeric} (continuous), \code{integer}
 \code{character} (factor → binary/categorical), \code{logical} (binary).
 See the \strong{Trait type auto-detection} section below.}
 
-\item{tree}{object of class \code{"phylo"}.}
+\item{tree}{object of class \code{"phylo"}. It need not be ultrametric: pigauto
+uses the tree as a correlation matrix, so every species has the same variance.}
 
 \item{species_col}{character. Name of the column in \code{traits} that
 identifies species.  When supplied, multiple observations per species
@@ -241,7 +242,10 @@ centred at a mean that is estimated together with those of the other
 traits. When the gaps in one trait depend on another trait and the
 tree signal is weak, \code{"exact"} gives less shifted fills than
 \code{"auto"}, which compares the two routes only on measured
-cells. Discrete
+cells. In simulations of this kind the default fills were on average 0.09
+standard deviations too low with 300 species and 0.30 with 100. See the
+article \href{https://itchyshin.github.io/pigauto/articles/check-accuracy.html}{Check
+your own predictions}, and the joint model below. Discrete
 liability columns share \code{lambda_block} under this route (see
 \code{lambda_mode} above). Falls back to \code{"per_column"} above
 roughly 20000 unknown cells (roughly 4000 species at 5 traits), on a
@@ -447,7 +451,8 @@ In a partly observed
 observed ones leave (1 minus their sum), in the proportions the
 model predicts, so the completed row sums to 1. If the observed
 components already sum to 1 or slightly more (up to the 1 percent
-tolerance), the missing ones are 0.}
+tolerance), the missing ones are 0. Measured values are never
+changed, so such a row keeps its sum (up to 1.01).}
 \item{imputed_mask}{Logical matrix in original input row order, with
 one column per input trait. The \code{species_col} column, when
 supplied, is excluded. \code{TRUE} marks an originally missing
@@ -570,7 +575,7 @@ experimental treatment).
 \section{One joint model for all traits (optional)}{
 
 \code{options(pigauto.mar_shift = TRUE)} switches on another baseline. It
-is off by default, and the baseline is then that of pigauto 0.13.0.
+is experimental and off by default, and the baseline is then that of pigauto 0.13.0.
 The other baseline is one model for all traits. Each trait has a part
 that follows the tree and a part that does not, and both parts can be
 correlated between traits. Numeric traits are used as they are; a class or

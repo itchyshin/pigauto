@@ -37,7 +37,8 @@ the covariate table. If your tree has more species than your table, cut the tree
 Covariates go in their own table, with the species as row names, so that pigauto
 can match them to the traits. If the row names are missing, pigauto assumes that the rows
 are in the same order as the trait table and usually cannot warn you, so one species can get the climate of
-another. Check the row names just before you fit, because `merge()` drops them. If the names are in a column, run
+another. A table without row names must have exactly one row for each row of the trait table, or pigauto
+stops. Check the row names just before you fit, because `merge()` drops them. If the names are in a column, run
 `rownames(climate) <- climate$species` and then `climate$species <- NULL`. Spell the names exactly as
 in the trait table (underscores included). Numbers are standardised for you, and text or
 factor columns are turned into 0/1 columns.

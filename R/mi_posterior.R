@@ -1219,9 +1219,6 @@
                             multi_proportion_groups = multi_proportion_groups,
                             log_transform = log_transform)
   .mip_check_branches(tree)
-  if (isTRUE(log_transform)) {
-    for (note in .log_blocked_notes(traits, data, species_col, trait_types)) message(note$text)
-  }
   if (isTRUE(data$multi_obs)) {
     stop("draws_method = \"posterior\" supports one observation per ",
          "species only; `traits` has multiple rows for some species. ",

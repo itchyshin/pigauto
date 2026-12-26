@@ -431,6 +431,9 @@ measured values alone, $\mathbb{1}(j = k)$ is 1 when $j = k$ and 0 otherwise, an
 In words: the update counts how uncertain each pair of gaps is, and pulls the estimate slightly
 towards uncorrelated traits, as if $J + 2$ more species had been seen.
 
+The means of the columns are estimated again in each step, together with $\mathbf{\Sigma}$, and their
+uncertainty is added to the variance of each filled value.
+
 With no gaps, pigauto keeps the starting value. With the default settings, the `"per_column"` way
 does not use $\mathbf{\Sigma}$ to make its predictions.
 
@@ -458,7 +461,8 @@ $$
 
 kept between 0.01 and 0.99. Without information from relatives or other traits, this gives
 about the share of class 1 among the measured species. An ordinal trait with $K$ levels uses $K-1$
-thresholds.
+thresholds. They follow how common each class is among the measured species, and mirror when the
+levels are given in reverse order.
 
 A categorical trait with $K$ classes is treated as $K$ yes/no questions (class
 $k$ or any other class). The $K$ probabilities are then rescaled to sum to one.

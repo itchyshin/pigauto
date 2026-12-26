@@ -290,3 +290,29 @@ test_that("multi_impute_trees() says it once for each trait, whichever tree show
   expect_equal(tree_no, 3L)
   expect_equal(sum(grepl("a lower limit below zero", said)), 1L)
 })
+
+test_that("preprocess_traits() reports a blocked log transformation once on every route", {
+  b <- birds387()
+  b$x$Mass[1:20] <- NA
+  expect_no_message(preprocess_traits(b$x, b$tree), message = "not log-transformed")
+  b$x$Mass[21] <- 0
+  count <- function(expr) {
+    n <- 0L
+    withCallingHandlers(suppressWarnings(expr), message = function(m) {
+      n <<- n + grepl("is not log-transformed because", conditionMessage(m), fixed = TRUE)
+      invokeRestart("muffleMessage")
+    })
+    n
+  }
+  expect_identical(count(preprocess_traits(b$x, b$tree)), 1L)
+  expect_identical(count(preprocess_traits(b$x, b$tree, log_transform = FALSE)), 0L)
+  expect_identical(count(preprocess_traits(b$x, b$tree, log_cols = "Wing.Length")), 0L)
+  expect_identical(count(impute(b$x, b$tree, seed = 1, verbose = FALSE)), 1L)
+  expect_identical(count(multi_impute(b$x, b$tree, m = 2L, draws_method = "conformal", seed = 1)), 1L)
+  expect_identical(count(multi_impute(b$x, b$tree, m = 2L, draws_method = "posterior", seed = 1)), 1L)
+  expect_identical(count(check_pigauto(b$x, b$tree)), 0L)
+  chk <- check_pigauto(b$x, b$tree)
+  expect_identical(sum(grepl("is not log-transformed because", chk$messages$text)), 1L)
+  long <- cbind(species = rownames(b$x), b$x)
+  expect_identical(count(preprocess_traits(long, b$tree, species_col = "species")), 1L)
+})

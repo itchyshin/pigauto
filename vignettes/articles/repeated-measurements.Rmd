@@ -114,7 +114,7 @@ sum(!is.na(default$prediction$se))
 
 None of them. A species average says nothing about how much single
 measurements scatter around it, so since version 0.12.0 pigauto returns `NA` and does not guess.
-The optional joint model for all traits, new in 0.14.0, does estimate that scatter and gives numeric
+The optional joint model for all traits, new in the development version (0.13.0.9000), does estimate that scatter and gives numeric
 traits a standard error for each row; see "One joint model for all traits" in `?impute`.
 
 You still get a prediction interval. pigauto logs traits that are always positive, as here,
@@ -126,6 +126,11 @@ rows, and most of those belong to species with other measured rows, which are ea
 simulated data sets with a weak tree signal (80 species with four rows each, and a lambda of 0.5 for the
 species averages), the 95% intervals held 84% of the values of unmeasured species, against 98% for
 species with some rows measured. With a strong signal (lambda of 1) they held 98% and 97%.
+
+The joint model can help here. Set `options(pigauto.mar_shift = TRUE)` and use
+`impute(..., interval_method = "se")`. In 200 other simulated data sets of this size, now with two related
+traits and a lambda of 0.5, its intervals held 95% of the values of unmeasured species. The default ones
+held 92% there.
 
 ## Start with a mixed model
 
