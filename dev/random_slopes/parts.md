@@ -2,9 +2,10 @@
 **In short**
 
 - **Recommended:** add species slopes to the joint model. The test version recovers slopes and their variance, and its fills are better.
-- **Not the network.** With `gnn = TRUE` the filled species slopes are further from the truth than one common slope for all species.
+- **Not the network, as it is now.** With `gnn = TRUE` the filled species slopes are further from the truth than one common slope for all species.
 - **Not BACE for now.** BACE 1.0.6 stops with an error when asked for random slopes. MCMCglmm, which BACE uses, gives the same answers as our test version when called directly, so nothing is wrong with that model.
-- **Still to solve:** when slopes follow the tree, the 95% interval of the common slope holds {{P("cc", kind="main", ty="tree", v=.2, method="proto", dg=0)}}% of the time, not 95%. The same analysis of the full data without gaps holds {{P("cc", kind="main", ty="tree", v=.2, method="full", dg=0)}}%, so the cause is the interval and not the filling.
+- **The interval of the common slope comes from draws.** When slopes follow the tree, the plain interval (estimate plus or minus 1.96 SE) holds {{P("cc", kind="main", ty="tree", v=.2, method="proto", dg=0)}}% of the time, because it treats the variances as known. The interval from draws holds {{P("cc", kind="main", ty="tree", v=.2, method="draws", dg=0)}}%. The limit is 93%.
+- **Its price:** when slopes do not follow the tree, or do not differ, the interval from draws is too wide ({{P("cc", kind="main", ty="non", v=.2, method="draws", dg=0)}}% and {{P("cc", kind="main", ty="none", method="draws", dg=0)}}%).
 @@RESULTS@@
 56 settings; 120 tables each (100 for MCMCglmm, about 20 to 30 for the network and BACE). The true common slope is 0.5. All tables: `results/tables.md`.
 
@@ -21,9 +22,25 @@
 | Common slope, 95% interval holds | {{P("cc", kind="main", ty="tree", v=.2, method="joint", dg=0)}}% (SE worked out here) | {{P("cc", kind="main", ty="tree", v=.2, method="lmer", dg=0)}}% | {{P("cc", kind="main", ty="tree", v=.2, method="proto", dg=0)}}% | {{P("cc", kind="main", ty="tree", v=.2, method="mcmc", dg=0)}}% |
 | Slope variance, mean | none | not comparable | {{M("v_tot", kind="main", ty="tree", v=.2, method="proto")}} | {{M("v_tot", kind="main", ty="tree", v=.2, method="mcmc")}} |
 
-**Slope variance 0.20, not following the tree:** the interval of the common slope holds {{P("cc", kind="main", ty="non", v=.2, method="joint", dg=0)}}% for the joint model now, {{P("cc", kind="main", ty="non", v=.2, method="lmer", dg=0)}}% for `lme4` and {{P("cc", kind="main", ty="non", v=.2, method="proto", dg=0)}}% for the joint model with slopes. Error of species slopes: {{M("fslope_rmse_old", kind="main", ty="non", v=.2, method="joint")}}, {{M("fslope_rmse_old", kind="main", ty="non", v=.2, method="lmer")}} and {{M("fslope_rmse_old", kind="main", ty="non", v=.2, method="proto")}}. Species without rows gain nothing here ({{M("fslope_rmse_new", kind="main", ty="non", v=.2, method="joint")}} against {{M("fslope_rmse_new", kind="main", ty="non", v=.2, method="proto")}}), as expected.
+**The gain depends on how slopes differ**
 
-**No slope variance:** asking for species slopes that are not there costs little. The error of fills is {{M("rmse_old", dg=3, kind="main", ty="none", method="proto")}} against {{M("rmse_old", dg=3, kind="main", ty="none", method="common")}} with one slope.
+| Slopes of species | Error of fills, measured species: one common slope, then with slopes | Error of fills, species without rows | Error of species slopes, measured species |
+|---|---|---|---|
+| Differ, follow the tree | {{M("rmse_old", 3, kind="main", ty="tree", v=.2, method="joint")}}, then {{M("rmse_old", 3, kind="main", ty="tree", v=.2, method="proto")}} | {{M("rmse_new", 3, kind="main", ty="tree", v=.2, method="joint")}}, then {{M("rmse_new", 3, kind="main", ty="tree", v=.2, method="proto")}} | {{M("fslope_rmse_old", 2, kind="main", ty="tree", v=.2, method="joint")}}, then {{M("fslope_rmse_old", 2, kind="main", ty="tree", v=.2, method="proto")}} |
+| Differ, do not follow the tree | {{M("rmse_old", 3, kind="main", ty="non", v=.2, method="joint")}}, then {{M("rmse_old", 3, kind="main", ty="non", v=.2, method="proto")}} | {{M("rmse_new", 3, kind="main", ty="non", v=.2, method="joint")}}, then {{M("rmse_new", 3, kind="main", ty="non", v=.2, method="proto")}} (no gain) | {{M("fslope_rmse_old", 2, kind="main", ty="non", v=.2, method="joint")}}, then {{M("fslope_rmse_old", 2, kind="main", ty="non", v=.2, method="proto")}} |
+| Do not differ | {{M("rmse_old", 3, kind="main", ty="none", method="joint")}}, then {{M("rmse_old", 3, kind="main", ty="none", method="proto")}} | {{M("rmse_new", 3, kind="main", ty="none", method="joint")}}, then {{M("rmse_new", 3, kind="main", ty="none", method="proto")}} | {{M("fslope_rmse_old", 2, kind="main", ty="none", method="joint")}}, then {{M("fslope_rmse_old", 2, kind="main", ty="none", method="proto")}} (worse) |
+
+**Tree part and non-tree part are both fitted.** With only a tree part, slopes that do not follow the tree get a variance of {{M("v_tot", 2, kind="main", ty="non", v=.2, method="proto_tree")}} instead of 0.20. With only a non-tree part, the plain interval of the common slope holds {{P("cc", kind="main", ty="tree", v=.2, method="proto_non", dg=0)}}% when slopes follow the tree. With both parts nothing goes badly wrong.
+
+**Interval of the common slope**
+
+| Slope variance 0.20 | Estimate plus or minus 1.96 SE | From draws |
+|---|---|---|
+| Follows the tree, 50 species | {{P("cc", kind="main", ty="tree", v=.2, S=50, method="proto", dg=0)}}% | {{P("cc", kind="main", ty="tree", v=.2, S=50, method="draws", dg=0)}}% |
+| Follows the tree, 200 species | {{P("cc", kind="main", ty="tree", v=.2, S=200, method="proto", dg=0)}}% | {{P("cc", kind="main", ty="tree", v=.2, S=200, method="draws", dg=0)}}% |
+| Does not follow the tree | {{P("cc", kind="main", ty="non", v=.2, method="proto", dg=0)}}% | {{P("cc", kind="main", ty="non", v=.2, method="draws", dg=0)}}% |
+
+Four chains per table. They agreed and were long enough in {{P("ok", kind="main", ty="tree", v=.2, method="draws", dg=0)}}% of the tables in the first two rows, and in {{P("ok", kind="rows12", S=50, method="draws", dg=0)}}% of the tables with 50 species and one or two rows. About 4 to 10 seconds per table.
 
 **Network** (12 settings with 200 species and slope variance 0.20; each method over its own tables, from the same settings):
 
@@ -45,7 +62,16 @@ The network missed its limits in all three versions (gate N1). It trains on thre
 
 With few species and few rows the variance comes out too high. Below 50 informative species the package will print a caution.
 
-**Table shaped like Ed's** (200 species, uneven rows, raw x, two traits, 20 groups): error of species slopes {{M("fslope_rmse_old", kind="ed", method="joint")}} for the joint model now and {{M("fslope_rmse_old", kind="ed", method="proto")}} for the joint model with slopes; error of fills {{M("rmse_old", kind="ed", method="joint")}} and {{M("rmse_old", kind="ed", method="proto")}}. Groups were fixed effects here. The random group effect has been tested for exactness only.
+**Table shaped like Ed's** (200 species, uneven rows, raw x, two traits, 20 groups):
+
+| | Joint model now | Joint model with slopes |
+|---|---|---|
+| Error of species slopes | {{M("fslope_rmse_old", 2, kind="ed", method="joint")}} | {{M("fslope_rmse_old", 2, kind="ed", method="proto")}} |
+| Error of fills, other trait measured in that row | {{M("rmse_with", 2, kind="ed", method="joint")}} | {{M("rmse_with", 2, kind="ed", method="proto")}} |
+| Error of fills, other trait not measured in that row | {{M("rmse_without", 2, kind="ed", method="joint")}} | {{M("rmse_without", 2, kind="ed", method="proto")}} |
+| Error of fills, species with no value of either trait | {{M("rmse_none", 2, kind="ed", method="joint")}} | {{M("rmse_none", 2, kind="ed", method="proto")}} |
+
+Groups were fixed effects here. The random group effect has been tested for exactness only.
 @@ROUTES@@
 | Route | What we found | Verdict |
 |---|---|---|
@@ -53,7 +79,7 @@ With few species and few rows the variance comes out too high. Below 50 informat
 | Network | Does not capture species slopes, takes about {{M("secs", 0, kind="main", v=.2, method="gnn")}} s, gives no slope or SE | Do not use for slopes |
 | BACE | Refuses random slopes today. The model itself works in MCMCglmm | Useful later as an outside check |
 @@TABLES@@
-20 filled tables per data set, slope variance 0.20 following the tree (8 settings):
+20 filled tables per data set, slope variance 0.20 following the tree (8 settings). Each table was analysed with estimate plus or minus 1.96 SE and pooled:
 
 | | Full data | Measured rows | Filled with species slopes | Filled with one common slope |
 |---|---|---|---|---|
@@ -61,9 +87,11 @@ With few species and few rows the variance comes out too high. Below 50 informat
 | 95% interval holds | {{P("cc", kind="main", ty="tree", v=.2, method="full", dg=0)}}% | {{P("cc", kind="main", ty="tree", v=.2, method="rows", dg=0)}}% | {{P("cc", kind="main", ty="tree", v=.2, method="mi_slopes", dg=0)}}% | {{P("cc", kind="main", ty="tree", v=.2, method="mi_common", dg=0)}}% |
 | Slope variance, mean (truth 0.20) | {{M("v_tot", kind="main", ty="tree", v=.2, method="full")}} | {{M("v_tot", kind="main", ty="tree", v=.2, method="rows")}} | {{M("v_tot", kind="main", ty="tree", v=.2, method="mi_slopes")}} | {{M("v_tot", kind="main", ty="tree", v=.2, method="mi_common")}} |
 
-Filling with one common slope loses about half of the slope variance.
+Filling with one common slope loses about half of the slope variance. Filling with species slopes does as well as the analysis allows: the full data without gaps have the same short interval. So for the common slope the help will point to the interval printed by `impute()`, which comes from draws.
 @@LIMITS@@
-- **Interval of the common slope when slopes follow the tree.** The limit set before the study is 93%. The full data without gaps do not reach it, so we cannot expect filled tables to. A likely cause is that the SE treats the estimated variances as known. MCMCglmm lets them vary and reached {{P("cc", kind="main", ty="tree", v=.2, method="mcmc", dg=0)}}%, so this helps but may not be enough. Step 3 will test intervals from the draws and intervals with fewer degrees of freedom. If they fall short, the help will say so and you will be told.
+- **Pooled filled tables can miss the 93% limit** when slopes follow the tree ({{P("cc", kind="main", ty="tree", v=.2, method="mi_slopes", dg=0)}}% here; {{P("cc", kind="main", ty="tree", v=.2, method="full", dg=0)}}% for the full data). This comes from the analysis run on each table. If it fails again in the final test, it will be reported and the help will say so.
+- **The interval from draws** was tested with one trait only. With 50 species and 3 rows it held {{P("cc", kind="main", ty="tree", v=.2, S=50, n=3, method="draws", dg=1)}}%, just under the limit.
+- **Curved responses.** If the true response is curved, the slope variance is too high and its interval holds {{P("v_cov", kind="curved", method="draws", dg=0)}}%.
 - **Filled tables with little data.** With few species or few rows the slope variance is too high in the filled tables too.
 - Numeric traits only. The covariate must be complete. Straight-line slopes only.
 - The split between tree and non-tree slope variance is less certain than the total.

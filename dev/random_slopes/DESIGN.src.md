@@ -108,7 +108,7 @@ If x itself has gaps, y contains slope times x, a product of two unknowns. That 
 - All three arguments are off by default. Without them `impute()` does not change. `multi_impute()` gives tables for repeated rows and covariates, where it stops with an error today. No result that exists today changes.
 - The joint model is needed. Another branch (`claude/new-defaults`) is making it the default (`trait_model = "joint"`). This work starts from the main branch after that one is merged.
 - With these arguments, but with the older model, or with a trait that is not numeric, the function stops and says why.
-- Printed: the common slope with SE; the slope variance (total, tree, non-tree); its correlation with the level; the number of species that carry information.
+- Printed: the common slope with its interval from draws; the slope variance (total, tree, non-tree); its correlation with the level; the number of species that carry information.
 
 ## 9. Building it
 
