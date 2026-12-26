@@ -102,6 +102,8 @@ If x itself has gaps, y contains slope times x, a product of two unknowns. That 
            row_group = "src")
     multi_impute(..., same arguments)
 
+- `species_slopes` names one covariate (decision, Shinichi, 26 December 2026). Every numeric trait gets its own species slope on it. Other covariates keep one common slope. With two names the function stops and says that one is supported.
+- The user asks for slopes; repeated rows alone do not switch them on.
 - `row_group` names a column of `covariates`. That column is then taken out of the fixed covariates.
 - All three arguments are off by default. Without them `impute()` does not change. `multi_impute()` gives tables for repeated rows and covariates, where it stops with an error today. No result that exists today changes.
 - The joint model is needed. Another branch (`claude/new-defaults`) is making it the default (`trait_model = "joint"`). This work starts from the main branch after that one is merged.
