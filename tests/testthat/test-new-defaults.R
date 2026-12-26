@@ -395,3 +395,21 @@ test_that("repeated rows: the filling fit gives intervals where the check fit fa
                                   baseline = f$baseline_full, gnn = FALSE, seed = 1, verbose = FALSE)
   expect_warning(suppressMessages(again()), "was fitted to the values that 'splits' hides")
 })
+
+test_that("SE intervals follow the model that was fitted, whichever baseline has it", {
+  set.seed(4)
+  tree <- ape::rphylo(30, 1, 0)
+  d <- data.frame(sp = rep(tree$tip.label, each = 2), y = stats::rnorm(60) + rep(stats::rnorm(30), each = 2))
+  d$y[7] <- NA
+  pd <- quiet(preprocess_traits(d, tree, species_col = "sp", log_transform = FALSE))
+  gap <- which(is.na(pd$X_scaled[, 1]))
+  # an older check fit beside a joint fit that fills the table
+  f <- quiet(fit_pigauto(pd, tree, splits = NULL, gnn = FALSE, seed = 1, verbose = FALSE,
+                         baseline = fit_baseline(pd, tree, trait_model = "older"),
+                         baseline_full = fit_baseline(pd, tree)))
+  expect_true(all(is.finite(quiet(predict(f))$interval_lower[gap, "y"])))
+  # a setting of the older model: no SE for a row, and a warning says so
+  expect_warning(suppressMessages(f <- fit_pigauto(pd, tree, lambda_mode = "fixed_1", interval_method = "se",
+                                                   gnn = FALSE, seed = 1, verbose = FALSE)), "The conformal intervals are used")
+  expect_identical(f$interval_method, "conformal")
+})

@@ -704,13 +704,13 @@ fit_pigauto <- function(
   # Intervals from the SE of each gap need gnn = FALSE. The joint model for all
   # traits gives a valid SE with covariates and with several rows per species;
   # the older model only without both. "auto" takes the SE where it can, and a
-  # setting that only the conformal rule has selects that rule. (Asked of the model,
-  # not of `baseline`: with few values left after the check values are hidden that
-  # fit can fail where the one that fills the table does not. Each trait is checked
-  # by .se_interval_traits().)
+  # setting that only the conformal rule has selects that rule. (`joint_model`
+  # is "fallback" where the joint model was tried and failed: with few values left
+  # after the check values are hidden, that fit can fail where the one that fills
+  # the table does not. Each trait is checked by .se_interval_traits().)
   interval_requested <- interval_method
-  joint_asked <- identical(getOption("pigauto.joint_model"), "two_part")
-  se_ok <- isFALSE(gnn) && (joint_asked || (!multi_obs && !.has_covariates(data$covariates)))
+  joint_tried <- !is.null(baseline$joint_model %||% baseline_full$joint_model)
+  se_ok <- isFALSE(gnn) && (joint_tried || (!multi_obs && !.has_covariates(data$covariates)))
   if (identical(interval_method, "auto")) {
     conformal_only <- c(
       if (!identical(conformal_method, "split")) "conformal_method",
