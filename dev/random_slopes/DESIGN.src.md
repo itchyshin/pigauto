@@ -91,6 +91,8 @@ The model used to fill must be at least as rich as the analysis. A table filled 
 
 ## 7. A covariate with gaps (type 5), not built
 
+Decision (Shinichi, 26 December 2026): a covariate with species slopes, such as year, is assumed to be complete. In Ed's data sex, year and latitude are complete. The rest of this section says why the assumption is needed.
+
 If x itself has gaps, y contains slope times x, a product of two unknowns. That is not normal, and x cannot simply be one more column of the table with its slope varying by species. Given the slopes it is normal again, so the way in is to alternate: draw the gaps in x given the slopes, then the slopes given x. The package will stop with a clear message when a covariate named for species slopes has gaps.
 
 ## 8. How the user asks for it
