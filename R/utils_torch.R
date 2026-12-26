@@ -19,6 +19,54 @@ get_device <- function() {
   }
 }
 
+# Random numbers of the network. torch_manual_seed() does not reach the generator of
+# the graphics processor of a Mac (torch 0.17.0), so there they are drawn on the CPU.
+.torch_random <- function(draw, shape, device) {
+  if (!identical(device$type, "mps")) {
+    return(draw(shape, dtype = torch::torch_float(), device = device))
+  }
+  draw(shape, dtype = torch::torch_float())$to(device = device)
+}
+
+# nn_dropout() that the seed reaches on every device.
+seeded_dropout_module <- local({
+  module <- NULL
+  function() {
+    if (is.null(module)) module <<- torch::nn_module(
+      "seeded_dropout",
+      initialize = function(p) {
+        if (!(p >= 0 && p <= 1)) stop("`dropout` must be between 0 and 1.", call. = FALSE)
+        self$p <- p
+      },
+      forward = function(x) {
+        if (!self$training || self$p == 0 || !identical(x$device$type, "mps")) {
+          return(torch::nnf_dropout(x, self$p, self$training))
+        }
+        if (self$p == 1) return(x * 0)
+        keep <- .torch_random(torch::torch_rand, x$shape, x$device) >= self$p
+        x * keep$to(dtype = x$dtype) / (1 - self$p)
+      })
+    module
+  }
+})
+seeded_dropout <- function(p) seeded_dropout_module()(p)
+
+# Self-attention of `attn` (torch::nn_multihead_attention, batch first) on `x`. Its own
+# dropout has the same problem, so on a Mac's graphics processor the training pass is
+# written out here with seeded_dropout().
+seeded_self_attention <- function(attn, x) {
+  if (!attn$training || attn$dropout == 0 || !identical(x$device$type, "mps")) {
+    return(attn(x, x, x)[[1]])
+  }
+  n <- x$shape[1]; len <- x$shape[2]; dim <- x$shape[3]; heads <- attn$num_heads
+  qkv <- torch::nnf_linear(x, attn$in_proj_weight, attn$in_proj_bias)$chunk(3L, dim = -1L)
+  split <- function(z) z$reshape(c(n, len, heads, dim %/% heads))$transpose(2L, 3L)
+  q <- split(qkv[[1]]); k <- split(qkv[[2]]); v <- split(qkv[[3]])
+  w <- torch::nnf_softmax(torch::torch_matmul(q, k$transpose(3L, 4L)) / sqrt(dim / heads), dim = -1L)
+  w <- seeded_dropout(attn$dropout)(w)
+  attn$out_proj(torch::torch_matmul(w, v)$transpose(2L, 3L)$reshape(c(n, len, dim)))
+}
+
 # Stop with the message for a non-finite network output. On Apple Metal the
 # device can itself return non-finite values (seen with torch 0.17.0 on an
 # M1 Ultra, also for plain torch tensors), and a lower learning rate does not

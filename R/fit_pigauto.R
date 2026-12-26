@@ -421,8 +421,8 @@
 #'   is another set of filled values with other errors.
 #' @param seed optional integer. When supplied, makes stochastic training and
 #'   calibration reproducible; the default \code{NULL} uses the current RNG
-#'   stream. On the graphics processor of a Mac the network still differs a little
-#'   between runs; \code{options(pigauto.device = "cpu")} makes it repeat exactly.
+#'   stream. The network can differ between a graphics processor and
+#'   \code{options(pigauto.device = "cpu")}.
 #' @section Calibration at small n:
 #'
 #' Conformal bounds use the \eqn{|y - \hat y|} of rank
@@ -1259,7 +1259,7 @@ fit_pigauto <- function(
 
     # ---- Edge dropout (graph regularisation) --------------------------------
     if (edge_dropout > 0 && model$training) {
-      edge_mask <- torch::torch_rand_like(t_adj) > edge_dropout
+      edge_mask <- .torch_random(torch::torch_rand, t_adj$shape, device) > edge_dropout
       t_adj_train <- t_adj * edge_mask$to(dtype = torch::torch_float())
       # Renormalise rows to maintain expected message scale
       row_sums <- t_adj_train$sum(dim = 2L, keepdim = TRUE)$clamp(min = 1e-8)
@@ -1291,7 +1291,7 @@ fit_pigauto <- function(
       masked_bool <- torch::torch_tensor(corrupt_latent, dtype = torch::torch_bool(),
                                           device = device)
     } else {
-      u           <- torch::torch_rand_like(t_X)
+      u           <- .torch_random(torch::torch_rand, t_X$shape, device)
       masked_bool <- (u < eff_corruption) & t_M_obs
     }
 

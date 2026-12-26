@@ -321,6 +321,7 @@ test_that("the prior of the correlations is estimated from all pairs", {
 })
 
 test_that("joint draws have the conditional covariance across traits and species", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   set.seed(32)
   n <- 25
   tree <- ape::rphylo(n, 1, 0)
@@ -722,6 +723,7 @@ test_that("held-out cells do not depend on the order of rows and columns", {
 
 test_that("multi_impute() draws all gaps together from the joint model", {
   skip_on_cran()
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   set.seed(94)
   n <- 80
   tree <- ape::rcoal(n)

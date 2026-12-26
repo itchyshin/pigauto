@@ -920,8 +920,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         model$train()   # activates dropout on GNN hidden layers
         # Add independent Gaussian perturbations per latent cell, scaled by
         # baseline SD. Zero SD means no Gaussian perturbation for that cell.
-        noise     <- torch::torch_randn(c(n, p), dtype = torch::torch_float(),
-                                       device = device)
+        noise     <- .torch_random(torch::torch_randn, c(n, p), device)
         t_BM_draw <- t_MU + noise * t_BM_SE   # fixed BM draw for this m
         noise_runs[[m]] <- as.matrix((noise * t_BM_SE)$cpu())
         X_iter    <- t_BM_draw$clone()          # GNN input starts from BM draw

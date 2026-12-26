@@ -29,6 +29,7 @@ draws_target <- function(x, tree) {
 }
 
 test_that("draws reach both ends of the tree signal", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   tree <- ape::read.tree(text = "((a:1,b:9):9,(c:1,d:1):9,(e:1,f:1):9,(g:1,h:1):9);")
   tables <- list(c(-1, -.5, 0, .5, 1, .5, 2, NA),      # the fit says signal 1
                  c(1, -1, 2, -2, 1.5, -1, 0.3, NA))    # and here 0

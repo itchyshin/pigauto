@@ -177,7 +177,7 @@ ResidualPhyloDAE_module <- local({
             m()
           }
         ))
-        self$attn_drop <- torch::nn_dropout(dropout)
+        self$attn_drop <- seeded_dropout(dropout)
       }
     } # end legacy path
 
@@ -206,7 +206,7 @@ ResidualPhyloDAE_module <- local({
       self$cov_encoder <- torch::nn_sequential(
         torch::nn_linear(as.integer(n_user_cov), hidden_dim),
         torch::nn_relu(),
-        torch::nn_dropout(dropout),
+        seeded_dropout(dropout),
         torch::nn_linear(hidden_dim, hidden_dim),
         torch::nn_relu()
       )
@@ -253,7 +253,7 @@ ResidualPhyloDAE_module <- local({
     }
 
     self$act  <- torch::nn_relu()
-    self$drop <- torch::nn_dropout(dropout)
+    self$drop <- seeded_dropout(dropout)
 
     # Learned mask token replaces corrupted trait values in the input
     self$mask_token <- torch::nn_parameter(torch::torch_zeros(c(1L, input_dim)))
@@ -290,7 +290,7 @@ ResidualPhyloDAE_module <- local({
       # x: (n_obs, p_latent) -> (n_obs, p_latent, 1) -> (n_obs, p_latent, E)
       tokens <- self$trait_value_proj(x$unsqueeze(-1L))
       tokens <- tokens + self$trait_pos_embed
-      attn_out <- self$trait_attn(tokens, tokens, tokens)[[1]]
+      attn_out <- seeded_self_attention(self$trait_attn, tokens)
       attn_out <- self$trait_attn_norm(tokens + attn_out)  # pre-norm-style residual
       trait_pooled <- attn_out$mean(dim = 2L)              # (n_obs, E)
       combined <- torch::torch_cat(

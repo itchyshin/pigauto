@@ -302,6 +302,7 @@ test_that("an ordered class is filled with its expected value; the class is the 
 
 test_that("AVONET Migration: the baseline is accurate, in either order of the levels", {
   skip_on_cran()
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   version_b()
   traits <- avonet300
   rownames(traits) <- traits$Species_Key
