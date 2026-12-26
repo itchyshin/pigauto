@@ -47,13 +47,13 @@ test_that("phytools-missing warning names an install step", {
   expect_true(grepl("install.packages", src, fixed = TRUE))
 })
 
-test_that("docs state the split-conformal clade assumption", {
+test_that("docs state what the intervals assume about clades", {
   rd <- paste(readLines(skip_if_no_pkg_src("README.md")), collapse = "\n")
   vis <- paste(readLines(skip_if_no_pkg_src("vignettes", "visualisation.Rmd")),
                collapse = "\n")
   expect_true(grepl("clade", rd, ignore.case = TRUE))
   expect_match(rd, "some clades vary more than", fixed = TRUE)
-  expect_match(vis, "exchangeable", fixed = TRUE)
+  expect_match(vis, "every group of birds evolved at the same rate", fixed = TRUE)
   expect_match(vis, "tree position", fixed = TRUE)
 })
 
