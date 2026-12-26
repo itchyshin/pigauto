@@ -18,9 +18,10 @@ sp <- c(sp, rep(1:S, 2)); w <- c(w, rep(c(-1, 1), each = S)); probe <- seq_along
 x <- xb[sp] + w; z <- if (g$z == "raw") x else w; W <- s2 * CK; e <- matrix(rnorm(length(sp) * K), ncol = K) %*% chol(W); grp <- NULL; fx <- 0
 if (g$kind == "ed") { grp <- factor(sample(20, length(sp), TRUE, prob = 20:1), 1:20); grp[probe] <- rep(grp[which(probe)[1:S]], 2); ge <- rnorm(20, 0, .3); ge[3] <- -1; fx <- ge[grp] }
 Y0 <- sapply(1:K, function(k) (if (k == 1) beta else .3) * w + -.3 * xb[sp] + (if (g$z == "raw") U[sp, K + k] * x else U[sp, K + k] * w) + U[sp, k] + e[, k] + fx + if (g$kind == "curved") .3 * w^2 else 0)
-gone <- sample(S, round((if (K == 2) .1 else .2) * S)); pr <- if (K == 1) .25 else plogis(-1.2 + 1.2 * drop(scale(Y0[, K])))        # two traits: gaps of trait 1 depend on trait 2
+gone <- sample(S, round((if (K == 2) .1 else .2) * S)); pr <- .25; h2 <- rep(FALSE, length(sp))
+if (K == 2) { h2 <- !probe & (runif(length(sp)) < .2 | sp %in% gone[seq_len(length(gone) / 2)]); pr <- ifelse(h2, .25, plogis(-1.2 + 1.2 * drop(scale(Y0[, K])))) }   # two traits: trait 2 gets its gaps first; gaps of trait 1 depend on trait 2 only where that is measured. Half of the unmeasured species have neither trait
 hid <- !probe & (sp %in% gone | runif(length(sp)) < pr); for (i in setdiff(1:S, gone)) { r <- which(sp == i & !probe); if (all(hid[r])) hid[r[1]] <- FALSE }
-Y <- Y0; Y[probe, ] <- NA; Y[hid, 1] <- NA; if (K == 2) Y[runif(length(sp)) < .1 & !hid, 2] <- NA
+Y <- Y0; Y[probe, ] <- NA; Y[hid, 1] <- NA; if (K == 2) Y[h2, 2] <- NA
 y0 <- Y0[, 1]; X <- cbind(1, w, xb[sp]); if (!is.null(grp)) X <- cbind(X, model.matrix(~ grp)[, -1]); X <- X[, apply(X, 2, function(v) any(v != 0)), drop = FALSE]
 d <- data.frame(y = Y[, 1], w, xb = xb[sp], x, z, sp = factor(sp, 1:S), species = tree$tip.label[sp]); if (!is.null(grp)) d$grp <- grp
 new <- hid & sp %in% gone; old <- hid & !(sp %in% gone); far <- old & abs(w) > 1.25; ts <- beta + U[, K + 1]; ms <- !(1:S %in% gone); gd <- gp_data(Y, X, z, sp, S, tree)
@@ -28,7 +29,7 @@ truth <- c(b = beta, v = g$vP + g$vS, vP = g$vP, vS = g$vS, rho = if (g$vP + g$v
 score <- function(m, fill = NULL, lo = NULL, hi = NULL, b = NA, se = NA, ci = b + c(-1.96, 1.96) * se, v = c(NA, NA), rho = NA, vci = NULL, ess = NA, gate = NA, conv = NA, vt = sum(v), t0) {
   sl <- if (is.null(fill)) rep(NA_real_, S) else (fill[probe][S + 1:S] - fill[probe][1:S]) / 2; tm <- mean(ts); rmse <- function(k) if (is.null(fill) || !any(k)) NA else sqrt(mean((fill[k] - y0[k])^2))
   cv <- function(k) if (is.null(lo) || !any(k)) NA else mean(y0[k] >= lo[k] & y0[k] <= hi[k]); r2 <- function(e) sqrt(mean(e^2))
-  data.frame(g, rep, method = m, rmse_old = rmse(old), rmse_new = rmse(new), rmse_far = rmse(far), cov_old = cv(old), cov_new = cv(new), cov_far = cv(far), width_old = if (is.null(lo)) NA else mean((hi - lo)[old]),
+  data.frame(g, rep, method = m, rmse_old = rmse(old), rmse_new = rmse(new), rmse_far = rmse(far), rmse_with = if (K == 2) rmse(old & !h2) else NA, rmse_without = if (K == 2) rmse(old & h2) else NA, rmse_none = if (K == 2) rmse(new & sp %in% gone[seq_len(length(gone) / 2)]) else NA, cov_old = cv(old), cov_new = cv(new), cov_far = cv(far), width_old = if (is.null(lo)) NA else mean((hi - lo)[old]),
     fslope = mean(sl), tslope_mean = tm, fslope_rmse_old = r2((sl - ts)[ms]), fslope_rmse_new = r2((sl - ts)[!ms]), const_rmse_old = r2(ts[ms] - tm), const_rmse_new = r2(ts[!ms] - tm),
     b, b_se = se, b_cov = ci[1] <= beta & beta <= ci[2], v_tot = vt, v_P = v[1], v_S = v[2], v_cov = if (is.null(vci)) NA else vci[1] <= truth["v"] & truth["v"] <= vci[2], rho_hat = rho, rho_true = truth["rho"], ess, gate, conv, rbar = mean(R[upper.tri(R)]), secs = proc.time()[[3]] - t0, row.names = NULL) }
 do <- function(m, f) if (m %in% meth) { t0 <- proc.time()[[3]]; r <- tryCatch(suppressWarnings(suppressMessages(f(t0))), error = function(e) { cat("FAIL", m, cell, rep, conditionMessage(e), "\n"); NULL }); if (!is.null(r)) res[[length(res) + 1]] <<- r }
@@ -42,7 +43,11 @@ pig <- function(m, gnn, joint) do(m, function(t0) { options(pigauto.mar_shift = 
 pig("default", FALSE, FALSE); pig("gnn", TRUE, FALSE); pig("gnn_split", TRUE, FALSE); pig("joint", FALSE, TRUE); pig("jointgnn", TRUE, TRUE)
 fx_rho <- function(m) { V <- m$SP + m$SS; k <- K + 1; if (V[k, k] > 1e-8) V[1, k] / sqrt(V[1, 1] * V[k, k]) else NA }; bi <- 2; M0 <- list()
 gen <- function(m, ...) do(m, function(t0) { f <- gp_fit(gd, ...); M0[[m]] <<- f; p <- gp_pred(gd, f); s <- 1.96 * sqrt(p$var[, 1]); score(m, p$mu[, 1], p$mu[, 1] - s, p$mu[, 1] + s, f$b[bi], sqrt(f$Vb[bi, bi]), v = c(f$SP[K + 1, K + 1], f$SS[K + 1, K + 1]), rho = fx_rho(f), conv = f$conv, t0 = t0) })
-gen("proto"); gen("common", slopeP = FALSE, slopeS = FALSE)                       # the general model; the same with one common slope
+gen("proto"); gen("proto_tree", slopeS = FALSE); gen("proto_non", slopeP = FALSE); gen("common", slopeP = FALSE, slopeS = FALSE)                       # the general model; the same with one common slope
+do("draws", function(t0) { f <- if (is.null(M0$proto)) gp_fit(gd) else M0$proto; D <- lapply(1:4, function(k) attr(gp_draws(gd, f, 1, burn = 3000, gap = 3000), "chain")); pr <- f$pr; V <- function(ch) { k <- apply(ch, 1, function(th) { m <- pr$mats(th); c(m$SP[K + 1, K + 1], m$SS[K + 1, K + 1]) }); t(k) }   # 4 chains
+  L <- lapply(D, function(ch) ch[seq(15, nrow(ch), 15), ]); VV <- lapply(L, V); tot <- coda::mcmc.list(lapply(VV, function(v) coda::mcmc(sqrt(rowSums(v))))); th <- do.call(rbind, lapply(L, function(l) l[seq(2, nrow(l), 2), ]))
+  B <- apply(th, 1, function(q) { m <- pr$mats(q); g <- gp_at(gd, m$SP, m$SS, m$W); c(g$b[bi], g$Vb[bi, bi]) }); b <- rnorm(10 * ncol(B), B[1, ], sqrt(B[2, ])); va <- do.call(rbind, VV)
+  score("draws", b = mean(B[1, ]), se = sd(b), ci = quantile(b, c(.025, .975)), v = c(median(va[, 1]), median(va[, 2])), vt = median(rowSums(va)), vci = quantile(rowSums(va), c(.025, .975)), ess = sum(coda::effectiveSize(tot)), gate = coda::gelman.diag(tot, autoburnin = FALSE)$psrf[1, 1], t0 = t0) })
 fm <- if (is.null(grp)) y ~ w + xb + (1 + z | sp) else y ~ w + xb + grp + (1 + z | sp)
 do("lmer", function(t0) { f <- lmer(fm, d, control = lmerControl(check.nobs.vs.nRE = "ignore", calc.derivs = FALSE)); V <- VarCorr(f)$sp; fill <- as.numeric(predict(f, d, allow.new.levels = TRUE)); lo <- hi <- NULL
   if (K == 1) { h <- gp_at(gd, matrix(0, 2, 2), matrix(as.numeric(V), 2), matrix(sigma(f)^2), 1); p <- gp_pred(gd, h); stopifnot(max(abs(p$mu[, 1] - fill)) < 1e-3); s <- 1.96 * sqrt(p$var[, 1]); lo <- fill - s; hi <- fill + s }   # variances at lme4's own estimates

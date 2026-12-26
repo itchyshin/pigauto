@@ -10,7 +10,7 @@
 
 **Slope variance 0.20, following the tree (8 settings)**
 
-| | Joint model now (one slope) | `lme4` random slopes | New model | MCMCglmm |
+| | Joint model now, one common slope | `lme4` random slopes | Joint model with slopes | MCMCglmm |
 |---|---|---|---|---|
 | Error of species slopes, measured species | {{M("fslope_rmse_old", kind="main", ty="tree", v=.2, method="joint")}} | {{M("fslope_rmse_old", kind="main", ty="tree", v=.2, method="lmer")}} | {{M("fslope_rmse_old", kind="main", ty="tree", v=.2, method="proto")}} | {{M("fslope_rmse_old", kind="main", ty="tree", v=.2, method="mcmc")}} |
 | Error of species slopes, species without rows | {{M("fslope_rmse_new", kind="main", ty="tree", v=.2, method="joint")}} | {{M("fslope_rmse_new", kind="main", ty="tree", v=.2, method="lmer")}} | {{M("fslope_rmse_new", kind="main", ty="tree", v=.2, method="proto")}} | {{M("fslope_rmse_new", kind="main", ty="tree", v=.2, method="mcmc")}} |
@@ -21,7 +21,7 @@
 | Common slope, 95% interval holds | {{P("cc", kind="main", ty="tree", v=.2, method="joint", dg=0)}}% (SE worked out here) | {{P("cc", kind="main", ty="tree", v=.2, method="lmer", dg=0)}}% | {{P("cc", kind="main", ty="tree", v=.2, method="proto", dg=0)}}% | {{P("cc", kind="main", ty="tree", v=.2, method="mcmc", dg=0)}}% |
 | Slope variance, mean | none | not comparable | {{M("v_tot", kind="main", ty="tree", v=.2, method="proto")}} | {{M("v_tot", kind="main", ty="tree", v=.2, method="mcmc")}} |
 
-**Slope variance 0.20, not following the tree:** the interval of the common slope holds {{P("cc", kind="main", ty="non", v=.2, method="joint", dg=0)}}% for the joint model now, {{P("cc", kind="main", ty="non", v=.2, method="lmer", dg=0)}}% for `lme4` and {{P("cc", kind="main", ty="non", v=.2, method="proto", dg=0)}}% for the new model. Error of species slopes: {{M("fslope_rmse_old", kind="main", ty="non", v=.2, method="joint")}}, {{M("fslope_rmse_old", kind="main", ty="non", v=.2, method="lmer")}} and {{M("fslope_rmse_old", kind="main", ty="non", v=.2, method="proto")}}. Species without rows gain nothing here ({{M("fslope_rmse_new", kind="main", ty="non", v=.2, method="joint")}} against {{M("fslope_rmse_new", kind="main", ty="non", v=.2, method="proto")}}), as expected.
+**Slope variance 0.20, not following the tree:** the interval of the common slope holds {{P("cc", kind="main", ty="non", v=.2, method="joint", dg=0)}}% for the joint model now, {{P("cc", kind="main", ty="non", v=.2, method="lmer", dg=0)}}% for `lme4` and {{P("cc", kind="main", ty="non", v=.2, method="proto", dg=0)}}% for the joint model with slopes. Error of species slopes: {{M("fslope_rmse_old", kind="main", ty="non", v=.2, method="joint")}}, {{M("fslope_rmse_old", kind="main", ty="non", v=.2, method="lmer")}} and {{M("fslope_rmse_old", kind="main", ty="non", v=.2, method="proto")}}. Species without rows gain nothing here ({{M("fslope_rmse_new", kind="main", ty="non", v=.2, method="joint")}} against {{M("fslope_rmse_new", kind="main", ty="non", v=.2, method="proto")}}), as expected.
 
 **No slope variance:** asking for species slopes that are not there costs little. The error of fills is {{M("rmse_old", dg=3, kind="main", ty="none", method="proto")}} against {{M("rmse_old", dg=3, kind="main", ty="none", method="common")}} with one slope.
 
@@ -36,7 +36,7 @@ The network missed its limits in all three versions (gate N1). It trains on thre
 
 **Little data**
 
-| Setting | True slope variance | New model, mean |
+| Setting | True slope variance | Joint model with slopes, mean |
 |---|---|---|
 | 20 species, 3 rows | 0.20 | {{M("v_tot", kind="small", v=.2, n=3, method="proto")}} |
 | 20 species, 8 rows | 0.20 | {{M("v_tot", kind="small", v=.2, n=8, method="proto")}} |
@@ -45,7 +45,7 @@ The network missed its limits in all three versions (gate N1). It trains on thre
 
 With few species and few rows the variance comes out too high. Below 50 informative species the package will print a caution.
 
-**Table shaped like Ed's** (200 species, uneven rows, raw x, two traits, 20 groups): error of species slopes {{M("fslope_rmse_old", kind="ed", method="joint")}} for the joint model now and {{M("fslope_rmse_old", kind="ed", method="proto")}} for the new one; error of fills {{M("rmse_old", kind="ed", method="joint")}} and {{M("rmse_old", kind="ed", method="proto")}}. Groups were fixed effects here. The random group effect has been tested for exactness only.
+**Table shaped like Ed's** (200 species, uneven rows, raw x, two traits, 20 groups): error of species slopes {{M("fslope_rmse_old", kind="ed", method="joint")}} for the joint model now and {{M("fslope_rmse_old", kind="ed", method="proto")}} for the joint model with slopes; error of fills {{M("rmse_old", kind="ed", method="joint")}} and {{M("rmse_old", kind="ed", method="proto")}}. Groups were fixed effects here. The random group effect has been tested for exactness only.
 @@ROUTES@@
 | Route | What we found | Verdict |
 |---|---|---|
