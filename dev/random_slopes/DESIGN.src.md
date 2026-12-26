@@ -30,7 +30,7 @@ A species slope is one more latent column of the species. Everything the joint m
 
 Split x into one part per level: species, population, individual, row. Each part gets its own fixed slope. Units nested in a species (populations, individuals) hang under the species as extra tips of the tree, each with its own covariance matrix for levels and slopes. The same pass then covers them. This follows from the algebra; it has not been coded.
 
-A non-tree slope can vary only among units above the level at which its x varies: a species has one xbar, so a non-tree slope on xbar cannot be told apart from the level. A tree slope on xbar can be estimated in principle, because relatives share it.
+A slope can be estimated well only for units above the level at which its x varies. A species has one xbar, so a non-tree slope on xbar shows up only as level variance that changes with xbar; we do not rely on that. A tree slope on xbar can be estimated in principle, because relatives share it.
 
 ## 2. How it is computed
 
