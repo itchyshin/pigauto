@@ -145,9 +145,10 @@ simulate_benchmark <- function(
       # ---- Pipeline ----------------------------------------------------------
       result <- tryCatch({
         pd  <- preprocess_traits(df, tree, log_transform = FALSE)
+        .hold_older(pd, list(...))
         spl <- make_missing_splits(pd$X_scaled, missing_frac = missing_frac,
                                    seed = rep_seed, trait_map = pd$trait_map)
-        bl  <- fit_baseline(pd, tree, splits = spl)
+        bl  <- do.call(fit_baseline, c(list(pd, tree, splits = spl), .baseline_args(list(...))))
         fit <- fit_pigauto(pd, tree, splits = spl, baseline = bl,
                            epochs = as.integer(epochs),
                            verbose = FALSE, seed = rep_seed, gnn = gnn, ...)

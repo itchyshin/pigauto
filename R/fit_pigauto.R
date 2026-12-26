@@ -366,13 +366,15 @@
 #'   traits with one row per species and no covariates. All other cases keep one width
 #'   for each trait: fits with \code{gnn = TRUE}, traits outside the joint
 #'   model, and traits whose calibrated prediction is not the baseline alone.
-#'   Setting \code{conformal_method} or \code{conformal_split_val} selects that rule too, with
+#'   A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
 #'   a message. \code{$interval_method} of the prediction
 #'   says which rule each trait got, and \code{print()} shows it. With one row per
 #'   species a measured value has a standard error of 0, so its interval has no
 #'   width. With several rows per species the interval of a measured value is
 #'   that for a further row of the species with the same covariates; a row without a
-#'   standard error gets the width of its trait.
+#'   standard error gets the width of its trait. A gap has no interval when neither
+#'   rule can be used: no standard error, and no values set aside to find a width
+#'   (\code{missing_frac = 0} or too few of them).
 #'
 #'   In simulated tables of the joint model with 100 or 300 species and 30% gaps (scattered,
 #'   dependent on another trait, or whole clades), the intervals held 95 to 96% of the
@@ -838,7 +840,13 @@ fit_pigauto <- function(
       )
 
       # The warning about few check cells is about the conformal intervals.
-      quiet_small <- if (identical(interval_method, "se") && !multi_obs) {
+      # (a trait without an SE of its own still needs them)
+      wide <- vapply(trait_map, function(tm) {
+        tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count") &&
+          !identical(unname(baseline$path[tm$name]), "two_part") &&
+          (!identical(tm$type, "continuous") || .has_covariates(data$covariates))
+      }, logical(1))
+      quiet_small <- if (identical(interval_method, "se") && !multi_obs && !any(wide)) {
         function(expr) withCallingHandlers(expr, warning = function(w) {
           if (grepl("Small validation set|split-conformal intervals", conditionMessage(w))) {
             invokeRestart("muffleWarning")
@@ -1933,9 +1941,10 @@ fit_pigauto <- function(
 .baseline_saw_holdout <- function(baseline, data, splits) {
   X <- data$X_scaled
   hidden <- c(splits$val_idx, splits$test_idx)
-  if (!length(hidden) || !identical(dim(baseline$mu), dim(X))) return(FALSE)
+  if (!length(hidden)) return(FALSE)
   unseen <- attr(baseline, "hidden_cells")
   if (!is.null(unseen)) return(any(hidden %in% setdiff(which(!is.na(X)), unseen)))
+  if (!identical(dim(baseline$mu), dim(X))) return(FALSE)
   for (tm in data$trait_map) {
     if (!tm$type %in% c("continuous", "count", "proportion")) next
     i <- hidden[(hidden - 1L) %/% nrow(X) + 1L == tm$latent_cols]

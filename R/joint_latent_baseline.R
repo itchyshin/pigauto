@@ -906,6 +906,25 @@
           !is.null(names(predict_route)))) "`predict_route`")
 }
 
+# Holds the older model for the rest of the calling function when `args` has
+# such a setting, so that the held-out cells are those of that model too.
+.hold_older <- function(data, args, env = parent.frame()) {
+  if (!identical(.pigauto_shift_opt("model"), "two_part")) return(invisible())
+  set <- .older_model_args(
+    data, lambda_mode = args$lambda_mode %||% "estimate", lambda_fixed = args$lambda_fixed,
+    discrete_lambda = args$discrete_lambda %||% "estimate",
+    em_iterations = args$em_iterations %||% 0L, joint_solver = args$joint_solver %||% "inhouse",
+    predict_method = args$predict_method %||% "auto",
+    joint_refine_iter = args$joint_refine_iter %||% 0L,
+    multi_obs_aggregation = args$multi_obs_aggregation %||% "hard",
+    predict_route = args$predict_route)
+  if (length(set)) {
+    .say_older_model(set)
+    .hold_model("shared", env)
+  }
+  invisible()
+}
+
 # Notes about which model ran carry a class, so that a function that fits many
 # times (one tree or fold after another) can say them once.
 .say_older_model <- function(set) {
@@ -993,8 +1012,8 @@
       list(message = paste0(
         "Whole groups of related species have no measured value: ",
         paste0("'", names(empty), "' (largest group: ", empty, " species)", collapse = ", "),
-        ". Their intervals are wide for that reason, but they assume that the group evolved ",
-        "at the same rate as the others. Measuring a few species in each group is the best check.\n"),
+        ". These values rest on distant relatives, and their uncertainty assumes that the group ",
+        "evolved at the same rate as the others. Measuring a few species in each group is the best check.\n"),
         call = NULL)))
   }
   invisible()
@@ -1011,12 +1030,14 @@
   col <- vapply(tms, function(tm) as.integer(tm$latent_cols[1L]), 1L)
   nm <- vapply(tms, function(tm) tm$name, "")
   X <- data$X_scaled
-  gaps <- which(colSums(is.na(X[, col, drop = FALSE])) > 0)
+  # (a trait outside the joint model has no lambda)
+  gaps <- which(colSums(is.na(X[, col, drop = FALSE])) > 0 & colnames(X)[col] %in% names(lambda))
   if (!length(gaps)) return(character())
   # One other trait at a time: tables with many gaps have few complete rows.
   p <- vapply(gaps, function(g) {
     min(1, vapply(setdiff(seq_along(col), g), function(o) {
-      .curve_p(X[, col[g]], X[, col[o]], tree, lambda[[colnames(X)[col[g]]]])
+      tryCatch(.curve_p(X[, col[g]], X[, col[o]], tree, lambda[[colnames(X)[col[g]]]]),
+               error = function(e) 1)
     }, 0) * (length(col) - 1L))
   }, 0)
   nm[gaps][p * length(gaps) < 0.01]
@@ -1039,7 +1060,7 @@
   if (!all(is.finite(D)) || !all(is.finite(r))) return(1)
   rss0 <- sum(stats::lm.fit(D[, 1L, drop = FALSE], r)$residuals^2)
   rss1 <- sum(stats::lm.fit(D, r)$residuals^2)
-  if (!is.finite(rss1) || (rss0 - rss1) < share * rss0) return(1)
+  if (!is.finite(rss1) || !(rss0 > 0) || (rss0 - rss1) < share * rss0) return(1)
   df <- length(r) - 2L
   stats::pf((rss0 - rss1) / (rss1 / df), 1, df, lower.tail = FALSE)
 }

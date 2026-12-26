@@ -155,3 +155,113 @@ test_that("multi_impute() keeps the Markov chain as its default", {
                           draws_method = "joint"))
   expect_identical(j$draws_method, "joint")
 })
+
+repeated_rows <- function(n = 40, seed = 11) {
+  s <- two_traits(n, seed)
+  set.seed(seed)
+  sp <- s$tree$tip.label[c(seq_len(n), rep(seq_len(n), length.out = n))]
+  d <- data.frame(species = sp, a = s$d[sp, "a"] + stats::rnorm(2 * n, 0, 0.5),
+                  b = s$truth[match(sp, s$tree$tip.label)] + stats::rnorm(2 * n, 0, 0.5))
+  d$b[sample(2 * n, n %/% 2)] <- NA
+  list(tree = s$tree, d = d)
+}
+
+test_that("a repeated row never gets the interval of the species mean", {
+  s <- repeated_rows()
+  r <- quiet(impute(s$d, s$tree, species_col = "species", seed = 1, verbose = FALSE,
+                    log_transform = FALSE))
+  p <- predict(r$fit, return_se = TRUE)
+  expect_true(all(p$interval_method == "se"))
+  # Take the row SEs away from some gaps, then from all of them.
+  f <- r$fit
+  gap <- which(is.na(f$X_scaled[, "b"]))
+  score <- f$conformal_scores[["b"]]
+  expect_true(is.finite(score))
+  f$baseline_full$row_se[gap[1:3], 2] <- NA
+  p <- predict(f, return_se = TRUE)
+  half <- (p$interval_upper[, "b"] - p$interval_lower[, "b"]) / 2 / r$data$trait_map[["b"]]$sd
+  expect_identical(p$interval_method[["b"]], "mixed")
+  expect_equal(unname(half[gap[1:3]]), rep(score, 3), tolerance = 1e-8)
+  r$prediction <- p
+  expect_match(utils::capture.output(print(r)), "some gaps have their own", all = FALSE)
+  f$conformal_scores[["b"]] <- NA
+  p <- predict(f, return_se = TRUE)
+  expect_true(all(is.na(p$interval_lower[gap[1:3], "b"])))
+})
+
+test_that("coverage is not given for values that the baseline saw", {
+  s <- two_traits(80, 12)
+  pd <- preprocess_traits(s$d, s$tree, log_transform = FALSE)
+  sp <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)
+  b <- quiet(fit_baseline(pd, s$tree))
+  f <- quiet(fit_pigauto(pd, s$tree, splits = sp, baseline = b, gnn = FALSE, seed = 1, verbose = FALSE))
+  expect_warning(e <- evaluate(f, pd), "was fitted to the values that are scored here")
+  expect_false("interval_coverage_95" %in% e$metric)
+  # The same with several rows per species.
+  s <- repeated_rows()
+  pd <- preprocess_traits(s$d, s$tree, species_col = "species", log_transform = FALSE)
+  sp <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)
+  b <- quiet(fit_baseline(pd, s$tree))
+  expect_match(notes_of(fit_pigauto(pd, s$tree, splits = sp, baseline = b, gnn = FALSE, seed = 1,
+                                    verbose = FALSE)), "fitted to the values that 'splits' hides", all = FALSE)
+})
+
+test_that("values that set the interval width do not count as test coverage", {
+  s <- two_traits(80, 13)
+  r <- quiet(fill(s, interval_method = "conformal"))
+  e <- evaluate(r$fit, r$data, splits = list(val_idx = integer(), test_idx = r$fit$splits$val_idx))
+  expect_false("interval_coverage_95" %in% e$metric)
+})
+
+test_that("a setting of the older model selects it before cells are held out", {
+  s <- two_traits(60, 14)
+  a <- quiet(fill(s, predict_method = "per_column"))
+  b <- quiet(fill(s, predict_method = "per_column", trait_model = "older"))
+  expect_identical(a$fit$splits, b$fit$splits)
+  expect_identical(a$prediction$imputed, b$prediction$imputed)
+  expect_length(grep("setting of the older model", notes_of(fill(s, predict_method = "per_column"))), 1L)
+})
+
+test_that("compare_methods() gives its settings to both fits", {
+  s <- two_traits(60, 15)
+  pd <- preprocess_traits(s$d, s$tree, log_transform = FALSE)
+  run <- function(...) quiet(compare_methods(pd, s$tree, seeds = 1, gnn = FALSE, verbose = FALSE, ...))
+  expect_equal(run(predict_method = "per_column"),
+               run(predict_method = "per_column", trait_model = "older"))
+})
+
+test_that("a supplied baseline decides the model, with a warning on a conflict", {
+  s <- two_traits(60, 16)
+  pd <- preprocess_traits(s$d, s$tree, log_transform = FALSE)
+  sp <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)
+  b <- quiet(fit_baseline(pd, s$tree, splits = sp, trait_model = "older"))
+  fit <- function() fit_pigauto(pd, s$tree, splits = sp, baseline = b, gnn = FALSE, seed = 1,
+                                verbose = FALSE, trait_model = "joint")
+  expect_match(notes_of(fit()), "comes from the older model", all = FALSE)
+  expect_null(quiet(fit())$baseline_full$joint_model)
+})
+
+test_that("a trait outside the joint model does not hide a curved relation", {
+  s <- two_traits(200, 5, curve = TRUE)
+  s$d$flat <- 1; s$d$flat[1:5] <- NA
+  expect_match(notes_of(fill(s)), "Curved relation between traits: 'b'", all = FALSE)
+})
+
+test_that("the warning about few check cells stays for a count in the older model", {
+  s <- two_traits(60, 8)
+  set.seed(1); s$d$n <- stats::rpois(60, 5); s$d$n[1:8] <- NA
+  expect_match(notes_of(fill(s, trait_model = "older", trait_types = c(n = "count"))),
+               "Small validation set", all = FALSE)
+})
+
+test_that("evaluate() scores the size of a zero-heavy count", {
+  s <- two_traits(200, 17)
+  set.seed(1)
+  s$d$z <- ifelse(s$truth > -0.3, 1L + stats::rpois(200, exp(1 + 0.4 * s$truth)), 0L)
+  s$d$z[1:20] <- NA
+  r <- quiet(fill(s, trait_types = c(z = "zi_count")))
+  e <- evaluate(r$fit, r$data)
+  row <- e[e$metric == "interval_coverage_95" & e$trait == "z", ]
+  expect_identical(nrow(row), 1L)
+  expect_gt(row$value, 0.7)
+})

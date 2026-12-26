@@ -40,8 +40,8 @@ to gaps like the ones you hid).
 In the second row, filled values can also be shifted to one side: all a little too high, or
 all too low. This happens when related species are not much alike. The default now fits one joint
 model to all traits, which removes most of this shift when the related trait that drives the gaps is
-measured. In preliminary simulations (40 tables per setting), gaps that depended on a measured
-related trait gave fills 0.01 standard deviations too low, and 0.20 with the default up to 0.13.
+measured. In simulations (200 tables, 100 species), gaps that depended on a measured
+related trait gave fills 0.01 standard deviations too low, and 0.19 with the default up to 0.13.
 
 The shift stays in three cases: the related trait has gaps itself (fills were 0.17 to 0.20 standard
 deviations too low in one check), the relation between the traits is curved (`impute()` warns), and
@@ -426,12 +426,12 @@ worst repeat only `r pct(worst_run["Whole groups"])` of the hidden masses were i
 
 The reason lies in how pigauto makes an interval. With the default, each gap gets its own: the
 filled value plus or minus 1.96 standard errors. The width grows where less is measured near the gap,
-so a missing family gets wider intervals. In preliminary simulations, 95% intervals for a whole
-missing clade held 96% of the values (74% with the default up to 0.13).
+so a missing family gets wider intervals. In simulations with 100 species, 95% intervals for whole
+missing clades held 95% of the values (74% with the default up to 0.13).
 
 The width does not know that some clades vary more than others. With one clade twice as variable,
 intervals held 75% there and 98% elsewhere. A missing clade that had evolved 4 times as fast was
-covered about 70% of the time (39% to 48% up to 0.13). So 95% is a target and not a guarantee, and
+covered about 70% of the time (41% to 58% up to 0.13). So 95% is a target and not a guarantee, and
 `impute()` gives a message when a whole group of relatives has no measured value.
 
 With `gnn = TRUE` or `interval_method = "conformal"`, all gaps of a trait get the same width,

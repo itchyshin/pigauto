@@ -759,7 +759,7 @@ multi_impute <- function(traits, tree, m = 100L,
          "two draws). Got m = ", m, ".", call. = FALSE)
   }
 
-  if (length(posterior_control) && draws_method != "posterior") {
+  if (length(posterior_control) && !draws_method %in% c("posterior", "joint")) {
     message("`posterior_control` sets the Markov chain, so it is not used with ",
             "draws_method = \"", draws_method, "\".")
   }
@@ -776,7 +776,13 @@ multi_impute <- function(traits, tree, m = 100L,
         .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
                        lambda_mode = lambda_mode)),
         .set_args(list(...), impute, fit_pigauto)))
-    if (!is.null(joint)) return(joint)
+    if (!is.null(joint)) {
+      if (length(posterior_control)) {
+        message("`posterior_control` sets the Markov chain, so it is not used with ",
+                "draws_method = \"joint\".")
+      }
+      return(joint)
+    }
     warning("The joint model for all traits could not be fitted to these data. ",
             "The datasets come from the Markov chain instead ",
             "(draws_method = \"posterior\"), which can take several minutes.",

@@ -665,6 +665,8 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
            legend = c("Prediction",
                       if (identical(unname(x$interval_method[nm]), "se")) {
                         "95% interval (value +/- 1.96 SE)"
+                      } else if (identical(unname(x$interval_method[nm]), "mixed")) {
+                        "95% interval"
                       } else {
                         "95% conformal interval"
                       },

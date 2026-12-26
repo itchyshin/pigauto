@@ -133,7 +133,14 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   )
 
   # Coverage of the limits that predict() returns, whatever rule made them.
-  given <- compute_conformal_coverage_fold(pred, truth_latent, test_idx, trait_map, 1L, 1L)
+  # (not for values that helped to set the limits, or that the model saw)
+  seen <- !is.null(fit$X_scaled) && .baseline_saw_holdout(fit$baseline, fit, list(test_idx = test_idx))
+  if (seen) {
+    warning("The baseline of this fit was fitted to the values that are scored here, so the errors ",
+            "are too small. The coverage of the intervals is left out.", call. = FALSE)
+  }
+  given <- if (!seen) compute_conformal_coverage_fold(
+    pred, truth_latent, setdiff(test_idx, fit$splits$val_idx), trait_map, 1L, 1L)
   if (!is.null(given)) {
     pigauto_rows <- rbind(pigauto_rows, data.frame(
       method = "pigauto", trait = given$trait, type = given$type,
@@ -197,6 +204,11 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   decoded <- decode_from_latent(latent, list(tm),
                                 as.character(seq_len(nrow(latent))))
   as.numeric(.fill_likely_zeros(decoded, list(tm))[[tm$name]])
+}
+
+# The settings in `args` that fit_baseline() has too: both fits need them.
+.baseline_args <- function(args) {
+  args[names(args) %in% setdiff(names(formals(fit_baseline)), c("data", "tree", "splits"))]
 }
 
 # Stop if `truth` does not line up with the matrix the fit was made from. Cells
@@ -701,6 +713,7 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
   .check_no_decimals(list(epochs = epochs, seeds = seeds))
   # One model for the splits, the baseline and the fit.
   .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn))
+  .hold_older(data, list(...))
   if (is.null(seeds)) {
     seeds <- list(NULL)
   } else {
@@ -728,7 +741,7 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
 
     # ---- Baseline ---------------------------------------------------------
     if (verbose) message("Fitting baseline...")
-    bl <- fit_baseline(data, tree, splits = sp)
+    bl <- do.call(fit_baseline, c(list(data, tree, splits = sp), .baseline_args(list(...))))
 
     # ---- Pigauto (attention + calibration) --------------------------------
     if (verbose) message("Fitting pigauto...")

@@ -65,7 +65,15 @@
 #'   \item{categorical}{\code{softmax()} over K latent columns, argmax}
 #' }
 #'
-#' **Conformal intervals:** \code{conformal_lower} / \code{conformal_upper}
+#' **Intervals:** by default each gap has its own limits, \code{interval_lower} and
+#' \code{interval_upper}: the predicted value plus or minus 1.96 standard errors, made on
+#' the scale of the model and then back-transformed. See "Intervals from the standard error" in
+#' \code{\link{fit_pigauto}} for the cases with one width for each trait. For ordered
+#' classes this is an approximation from the mean and spread of the class number, not from
+#' the class probabilities. The limits describe the prediction of the model, so a fill changed by
+#' \code{match_observed} or \code{clamp_outliers} can lie outside them.
+#'
+#' **Conformal intervals** (\code{interval_method = "conformal"})
 #' use whatever \code{conformal_method} the fit was trained with
 #' (\code{\link{fit_pigauto}}). For \code{"mondrian"}, the half-width is not
 #' constant across rows: each target cell's phylogenetic locality (mean
@@ -74,9 +82,6 @@
 #' These are stratum-specific intervals; the far-stratum score is not
 #' necessarily larger than the near-stratum score. See
 #' \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
-#' A fit made with \code{interval_method = "se"} instead gives eligible
-#' continuous traits the value plus or minus 1.96 baseline standard errors, for
-#' a logged trait computed on the log scale and then back-transformed.
 #'
 #' \strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
 #' and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an
@@ -230,8 +235,9 @@
 #'       the fitted model, or \code{NULL} when the fit has no scores.}
 #'     \item{interval_method}{Named character vector, one entry per trait:
 #'       \code{"se"} (each gap has its own interval) or \code{"conformal"} (one width
-#'       for the trait) for the rule behind the limits, \code{NA} for a
-#'       trait without an interval. \code{NULL} when there are no bounds.}
+#'       for the trait) for the rule behind the limits of the gaps, \code{"mixed"} when
+#'       some gaps got the one and some the other, \code{NA} for a
+#'       trait whose gaps have no interval. \code{NULL} when there are no bounds.}
 #'     \item{imputed_datasets}{List of M stochastic prediction data.frames when
 #'       \code{n_imputations > 1}; \code{NULL} otherwise. Not supported for
 #'       downstream inference.}
@@ -1251,7 +1257,6 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       use_se <- nm %in% se_traits
       if (!use_se && (is.null(conformal_scores_out) ||
                       is.na(conformal_scores_out[nm]))) next
-      interval_method[nm] <- if (use_se) "se" else "conformal"
 
       # zi_count is scored on the magnitude (log1p-z) column, not the
       # Bernoulli gate -- must match fit_helpers.R's compute_conformal_scores()
@@ -1265,7 +1270,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       # interval_method = "se" uses the baseline SE of each cell instead. It
       # reads the baseline SE itself: se_latent also holds between-draw spread.
       q_vec <- if (use_se) {
-        1.96 * row_bse[, score_col]
+        # (with several rows per species: the SE of the row itself or none, never
+        # the SE of the species value)
+        1.96 * (if (multi_obs) effective_baseline$row_se[, score_col] %||% rep(NA_real_, n) else
+          row_bse[, score_col])
       } else if (!is.null(cell_scores) && !is.na(cell_scores$scores[1L, nm])) {
         cell_scores$scores[, nm]
       } else {
@@ -1273,11 +1281,19 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
       # A row of a repeated species whose SE cannot be known keeps the width of
       # the trait, unless the user asked for SE intervals only (see `se_note`).
+      own <- use_se & !is.na(q_vec)
       if (use_se && multi_obs && identical(object$interval_requested, "auto") &&
           !is.na(conformal_scores_out[nm] %||% NA)) {
-        if (all(is.na(q_vec))) interval_method[nm] <- "conformal"
         q_vec[is.na(q_vec)] <- conformal_scores_out[nm]
       }
+      # The rule of the gaps (of all rows when there is none), named after
+      # what they got.
+      gap <- if (is.null(object$X_scaled)) rep(TRUE, n) else is.na(object$X_scaled[, lc[1L]])
+      gap[((mask_observed_idx %||% integer()) - 1L) %% n + 1L] <- TRUE
+      if (!any(gap)) gap[] <- TRUE
+      has <- gap & !is.na(q_vec)
+      interval_method[nm] <- if (!any(has)) NA_character_ else if (all(own[has])) "se" else
+        if (any(own[has])) "mixed" else "conformal"
 
       if (tm$type == "continuous") {
         # Convert conformal score from latent to original scale
@@ -2114,12 +2130,12 @@ print.pigauto_pred <- function(x, ...) {
         paste(names(x$probabilities), collapse = ", "), "\n")
   }
   if (!is.null(x$conformal_lower)) {
-    se_traits <- names(which(x$interval_method == "se"))
+    se_traits <- names(x$interval_method)[x$interval_method %in% c("se", "mixed")]
     if (length(se_traits) > 0L) {
       cat("  95% intervals from value +/- 1.96 SE (log scale for logged traits):",
           paste(se_traits, collapse = ", "), "\n")
     }
-    if (length(se_traits) == 0L || any(x$interval_method == "conformal", na.rm = TRUE)) {
+    if (length(se_traits) == 0L || any(x$interval_method %in% c("conformal", "mixed"))) {
       cat("  Conformal 95% intervals: yes\n")
     }
   }

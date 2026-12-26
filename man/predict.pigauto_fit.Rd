@@ -165,8 +165,9 @@ names of version 0.13.0, whatever rule made the limits.}
 the fitted model, or \code{NULL} when the fit has no scores.}
 \item{interval_method}{Named character vector, one entry per trait:
 \code{"se"} (each gap has its own interval) or \code{"conformal"} (one width
-for the trait) for the rule behind the limits, \code{NA} for a
-trait without an interval. \code{NULL} when there are no bounds.}
+for the trait) for the rule behind the limits of the gaps, \code{"mixed"} when
+some gaps got the one and some the other, \code{NA} for a
+trait whose gaps have no interval. \code{NULL} when there are no bounds.}
 \item{imputed_datasets}{List of M stochastic prediction data.frames when
 \code{n_imputations > 1}; \code{NULL} otherwise. Not supported for
 downstream inference.}
@@ -247,7 +248,15 @@ from the rounded value}
 \item{categorical}{\code{softmax()} over K latent columns, argmax}
 }
 
-\strong{Conformal intervals:} \code{conformal_lower} / \code{conformal_upper}
+\strong{Intervals:} by default each gap has its own limits, \code{interval_lower} and
+\code{interval_upper}: the predicted value plus or minus 1.96 standard errors, made on
+the scale of the model and then back-transformed. See "Intervals from the standard error" in
+\code{\link{fit_pigauto}} for the cases with one width for each trait. For ordered
+classes this is an approximation from the mean and spread of the class number, not from
+the class probabilities. The limits describe the prediction of the model, so a fill changed by
+\code{match_observed} or \code{clamp_outliers} can lie outside them.
+
+\strong{Conformal intervals} (\code{interval_method = "conformal"})
 use whatever \code{conformal_method} the fit was trained with
 (\code{\link{fit_pigauto}}). For \code{"mondrian"}, the half-width is not
 constant across rows: each target cell's phylogenetic locality (mean
@@ -256,9 +265,6 @@ trait) picks the near- or far-stratum score stored on the fit.
 These are stratum-specific intervals; the far-stratum score is not
 necessarily larger than the near-stratum score. See
 \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
-A fit made with \code{interval_method = "se"} instead gives eligible
-continuous traits the value plus or minus 1.96 baseline standard errors, for
-a logged trait computed on the log scale and then back-transformed.
 
 \strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
 and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an

@@ -333,7 +333,8 @@ predictions for log-transformed continuous, count, and zi_count
 magnitude traits at \code{tm$obs_max * clamp_factor}, where
 \code{tm$obs_max} is the observed maximum on the original scale,
 recorded during preprocessing. This optional cap limits extrapolation
-after \code{exp()} or \code{expm1()}; it is not an uncertainty bound.
+after \code{exp()} or \code{expm1()}; it is not an uncertainty bound,
+and a capped fill can lie below its 95\% interval.
 Default \code{FALSE} leaves these predictions uncapped.}
 
 \item{clamp_factor}{numeric scalar (>= 1). User-selected multiplier
@@ -350,8 +351,8 @@ drawn from the observed value pool, never extrapolated. With
 the pooled value, so it is an observed value too.
 
 \strong{When to use:} PMM is a niche feature.  pigauto already
-provides conformal prediction intervals calibrated against held-out
-residuals and stochastic prediction draws for diagnostics. PMM is only
+provides a 95\% interval for each gap (a matched fill can lie outside it)
+and stochastic prediction draws for diagnostics. PMM is only
 worth enabling for: (a) methodological
 comparison against mice, or (b) workflows that specifically
 require imputed values to come from the observed data pool.

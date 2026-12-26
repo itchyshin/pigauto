@@ -315,13 +315,13 @@ See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/art
 
 Not all the way. By default each gap gets its own interval: the filled value plus or minus
 1.96 standard errors, made on the scale the model uses. It is wider where less is measured near
-the gap. In preliminary simulations (40 tables per setting, mostly 100 species), 95% intervals
-for a whole missing clade (a branch with all its species) held 96% of the hidden values (74% with
+the gap. In simulations with 100 species (120 to 200 tables per setting), 95% intervals
+for whole missing clades (a branch with all its species) held 95% of the hidden values (74% with
 the default up to 0.13), and 95% for counts (78% before).
 
 The width shows how much is known near a gap. It does not know that some clades vary more than
 others: with one clade twice as variable, the intervals held 75% there and 98% elsewhere. A
-missing clade that had evolved 4 times as fast was covered about 70% of the time (39% to 48% up to 0.13).
+missing clade that had evolved 4 times as fast was covered about 70% of the time (41% to 58% up to 0.13).
 
 pigauto still uses a *conformal* interval (one width for all gaps of a trait, set from errors on
 hidden values) with `gnn = TRUE`, for a few cases without a valid standard error, and when you ask

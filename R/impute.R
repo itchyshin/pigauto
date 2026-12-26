@@ -343,7 +343,8 @@
 #'   magnitude traits at \code{tm$obs_max * clamp_factor}, where
 #'   \code{tm$obs_max} is the observed maximum on the original scale,
 #'   recorded during preprocessing. This optional cap limits extrapolation
-#'   after \code{exp()} or \code{expm1()}; it is not an uncertainty bound.
+#'   after \code{exp()} or \code{expm1()}; it is not an uncertainty bound,
+#'   and a capped fill can lie below its 95% interval.
 #'   Default \code{FALSE} leaves these predictions uncapped.
 #' @param clamp_factor numeric scalar (>= 1). User-selected multiplier
 #'   of the observed maximum for the upper cap when clamping is enabled.
@@ -358,8 +359,8 @@
 #'   the pooled value, so it is an observed value too.
 #'
 #'   \strong{When to use:} PMM is a niche feature.  pigauto already
-#'   provides conformal prediction intervals calibrated against held-out
-#'   residuals and stochastic prediction draws for diagnostics. PMM is only
+#'   provides a 95% interval for each gap (a matched fill can lie outside it)
+#'   and stochastic prediction draws for diagnostics. PMM is only
 #'   worth enabling for: (a) methodological
 #'   comparison against mice, or (b) workflows that specifically
 #'   require imputed values to come from the observed data pool.
@@ -853,6 +854,12 @@ impute <- function(traits, tree, species_col = NULL,
                                     c("preprocess_message", "log_blocked_by_few_values"), , drop = FALSE]
   for (i in seq_len(nrow(prep_messages))) message(prep_messages$text[[i]])
   pd <- preflight$prepared
+
+  # A setting of the older model selects that model before any cell is held out.
+  .hold_older(pd, list(lambda_mode = lambda_mode, discrete_lambda = discrete_lambda,
+                       em_iterations = em_iterations, joint_solver = joint_solver,
+                       predict_method = predict_method, joint_refine_iter = joint_refine_iter,
+                       multi_obs_aggregation = multi_obs_aggregation))
 
   # 2. Create val/test splits (unless user opts out).  We give the
   #    validation set a larger share (50%) than the default so that
@@ -1455,13 +1462,16 @@ print.pigauto_result <- function(x, ...) {
   used <- x$prediction$interval_method
   used <- used[!is.na(used)]
   own <- names(used)[used == "se"]; one <- names(used)[used == "conformal"]
+  both <- names(used)[used == "mixed"]
   c(if (joint) "  Model   : joint model for all traits\n" else
       if (identical(b$joint_model, "fallback")) {
         "  Model   : older model (the joint model could not be fitted)\n"
       } else "  Model   : older model\n",
     if (joint && length(rest)) paste0("            older model for: ", quoted(rest), "\n"),
     if (length(own)) paste0("  95% intervals: each gap has its own, for ", quoted(own), "\n"),
-    if (length(one)) paste0("  95% intervals: one width for all gaps, for ", quoted(one), "\n"))
+    if (length(one)) paste0("  95% intervals: one width for all gaps, for ", quoted(one), "\n"),
+    if (length(both)) paste0("  95% intervals: some gaps have their own and the others one width, for ",
+                             quoted(both), "\n"))
 }
 
 .filled_continuous <- function(x) {

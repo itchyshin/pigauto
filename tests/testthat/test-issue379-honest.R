@@ -1,4 +1,4 @@
-# Issue 379, version B (the joint model for all traits, opt-in): what it does
+# Issue 379, version B (the joint model for all traits): what it does
 # with settings of the older model, what it says, and what it does not depend on.
 
 version_b <- function(.env = parent.frame()) {
@@ -111,8 +111,10 @@ test_that("multi_impute() follows posterior_control and names what the joint dra
   version_b()
   g <- honest_data()
   d <- g$d[1:3]
-  mi <- function(...) multi_impute(d, g$tree, m = 3L, species_col = "species", seed = 1L,
-                                   log_transform = FALSE, verbose = FALSE, ...)
+  mi <- function(..., draws_method = "joint") {
+    multi_impute(d, g$tree, m = 3L, species_col = "species", seed = 1L, log_transform = FALSE,
+                 verbose = FALSE, draws_method = draws_method, ...)
+  }
   plain <- said(mi())
   expect_identical(plain$value$draws_method, "joint")
   expect_length(c(plain$m, plain$w), 0L)
@@ -125,16 +127,16 @@ test_that("multi_impute() follows posterior_control and names what the joint dra
   local_mocked_bindings(.multi_impute_posterior = function(..., control) {
     got <<- control; "the chain ran"
   })
-  r <- said(mi(posterior_control = list(n_iter = 999L)))
+  r <- said(mi(posterior_control = list(n_iter = 999L), draws_method = "auto"))
   expect_identical(r$value, "the chain ran")
   expect_identical(got, list(n_iter = 999L))
-  expect_match(r$m, "posterior_control", all = FALSE)
+  expect_match(said(mi(posterior_control = list(n_iter = 999L)))$m, "posterior_control", all = FALSE)
 })
 
 test_that("options(pigauto.joint_model = 'shared') wins over pigauto.mar_shift", {
   g <- honest_data()
   withr::with_options(list(pigauto.mar_shift = NULL, pigauto.joint_model = NULL),
-                      off <- quiet(fill(g)))
+                      off <- quiet(fill(g, trait_model = "older")))
   withr::local_options(pigauto.mar_shift = TRUE, pigauto.joint_model = "shared")
   expect_identical(.pigauto_shift_opt("margin"), 0)
   expect_identical(quiet(fill(g))$completed, off$completed)
@@ -174,7 +176,7 @@ test_that("a table with only a composition is not called a failed fit", {
   version_b()
   on <- run()
   expect_length(grep("could not be fitted", on$w), 0L)
-  expect_length(grep("Not in the joint model.*'diet'", on$w), 1L)
+  expect_length(grep("Not in the joint model.*'diet'", on$m), 1L)
   expect_identical(on$value$fit$baseline_full$mu, off$value$fit$baseline_full$mu)
 })
 
@@ -204,7 +206,7 @@ test_that("draws from a fit that did not converge are not recommended for poolin
   g <- honest_data()
   d <- g$d[1:3]
   mi <- function(...) multi_impute(d, g$tree, m = 3L, species_col = "species", seed = 1L,
-                                   log_transform = FALSE, verbose = FALSE)
+                                   log_transform = FALSE, verbose = FALSE, draws_method = "joint")
   slope <- function(x) stats::lm(a ~ b, x)
   good <- mi()
   expect_output(print(good), "with_imputations(mi, f) then pool_mi()", fixed = TRUE)
@@ -227,7 +229,8 @@ test_that("when the joint fit fails, multi_impute() says that the chain runs", {
   g <- honest_data()
   local_mocked_bindings(.joint_pmm_tree = function(...) NULL,
                         .multi_impute_posterior = function(...) "the chain ran")
-  r <- said(multi_impute(g$d[1:3], g$tree, m = 3L, species_col = "species", verbose = FALSE))
+  r <- said(multi_impute(g$d[1:3], g$tree, m = 3L, species_col = "species", verbose = FALSE,
+                         draws_method = "joint"))
   expect_identical(r$value, "the chain ran")
   expect_match(r$w, "Markov chain", all = FALSE)
 })
@@ -413,7 +416,7 @@ test_that("a table without any trait for the joint model is not called a failed 
   g <- honest_data()
   g$d$f <- factor(ifelse(is.na(g$d$f), NA, "no"), levels = c("no", "yes"))
   r <- said(fill(g, "f"))
-  expect_true(any(grepl("Not in the joint model", r$w)))
+  expect_true(any(grepl("Not in the joint model", r$m)))
   expect_false(any(grepl("could not be fitted", r$w)))
 })
 

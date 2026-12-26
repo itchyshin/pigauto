@@ -169,10 +169,16 @@
 # options; then the joint model, except with the neural network, which has only
 # been tested on top of the older model.
 .pick_model <- function(trait_model, gnn = FALSE, baseline = NULL) {
-  switch(trait_model, joint = return("two_part"), older = return("shared"))
-  if (!is.null(baseline)) {
-    return(if (is.null(baseline$joint_model)) "shared" else "two_part")
+  if (!is.null(baseline)) {   # ("fallback": the joint model was asked for)
+    from <- if (is.null(baseline$joint_model)) "shared" else "two_part"
+    if (trait_model != "auto" && (trait_model == "older") != (from == "shared")) {
+      warning("The supplied 'baseline' comes from the ", if (from == "shared") "older" else "joint",
+              " model, so trait_model = \"", trait_model, "\" is not used. Fit the baseline with ",
+              "fit_baseline(..., trait_model = \"", trait_model, "\").", call. = FALSE)
+    }
+    return(from)
   }
+  switch(trait_model, joint = return("two_part"), older = return("shared"))
   set <- !is.null(getOption("pigauto.joint_model")) || !is.null(getOption("pigauto.mar_shift"))
   if (!is.null(getOption("pigauto.mar_shift"))) {
     .say_once("mar_shift", "options(pigauto.mar_shift) is no longer needed: the joint model ",

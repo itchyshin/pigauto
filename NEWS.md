@@ -33,7 +33,7 @@
   when the relation is curved, and when gaps depend on the missing value. Interval width reflects how
   much is known near a gap, not that some clades vary more: with one clade twice as variable,
   intervals held 75% there and 98% elsewhere. A missing clade that evolved 4 times as fast was covered
-  about 70% of the time (39% to 48% before).
+  about 70% of the time (41% to 58% before).
 
 ## Other changes
 

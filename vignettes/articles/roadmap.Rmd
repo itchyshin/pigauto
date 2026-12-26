@@ -36,12 +36,12 @@ only that, because accuracy depends on your data.
   that sum to 1). Measured values are kept (see [Trait types](mixed-types.html)).
 - Fit all traits together in one joint model, the default. Each trait has its own tree signal, it
   uses `covariates` without the network, and it gives a standard error for each row when species
-  have repeated rows (see "One joint model for all traits" in `?impute`). In preliminary simulations
-  (40 tables per setting), its error was 12% to 22% lower when tree signal differed between traits,
-  and 0% to 1.1% higher when traits were unrelated.
+  have repeated rows (see "One joint model for all traits" in `?impute`). In simulations
+  (60 to 200 tables per setting), its error was 13% to 22% lower when tree signal differed between traits,
+  and 0% to 1% higher when traits were unrelated.
 - Get a 95% prediction interval for each gap in measurements, counts, ordered states and
-  proportions, wider where less is measured nearby. In the same kind of simulations, it held 96% of
-  the values of a whole missing clade, and 95% for counts. It can be too narrow where a group of
+  proportions, wider where less is measured nearby. In the same kind of simulations, it held 95% of
+  the values of whole missing clades, and 95% for counts. It can be too narrow where a group of
   species varies more than the rest ([how much](check-accuracy.html)).
 - Get a probability for each class of a yes/no trait or a category.
 - Check the predictions on your own data by hiding single values, whole species or whole
