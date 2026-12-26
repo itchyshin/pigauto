@@ -3,10 +3,10 @@
 using namespace arma;
 // Prototype, not package code. Species i: u_i = root-to-tip tree part (rate SP) + non-tree part (SS), D columns.
 // Data enter as information: Lam (D x D x S), H (D x q x S). Edges in preorder (parent before child), tips 1..S.
-struct Op { mat C, F; double ld; };
-static Op op(const mat& T, const mat& P) {
+struct Msg { mat C, F; double ld; };
+static Msg op(const mat& T, const mat& P) {
   mat A = eye(P.n_rows, P.n_rows) + T * P; double s, l; log_det(l, s, A);
-  Op o; o.F = inv(A); o.C = o.F * T; o.C = 0.5 * (o.C + o.C.t()); o.ld = l; return o;
+  Msg o; o.F = inv(A); o.C = o.F * T; o.C = 0.5 * (o.C + o.C.t()); o.ld = l; return o;
 }
 // what = 0: M'V^-1M correction and log determinant. 1: also posterior means (per column of H) and variances. 2: also one draw for eta = H * w.
 // [[Rcpp::export]]
@@ -14,10 +14,10 @@ Rcpp::List slope_pass(const arma::cube& Lam, const arma::cube& H, const arma::ma
                       const arma::ivec& parent, const arma::ivec& child, const arma::vec& len, int what, const arma::vec& w) {
   int S = Lam.n_slices, D = Lam.n_rows, q = H.n_cols, E = child.n_elem, N = E + 1;
   cube P(D, D, N, fill::zeros), h(D, q, N, fill::zeros); mat Q(q, q, fill::zeros); double ld = 0;
-  std::vector<Op> tip(S), ed(E);
-  for (int i = 0; i < S; i++) { Op o = op(SS, Lam.slice(i)); mat L = Lam.slice(i), hh = H.slice(i);
+  std::vector<Msg> tip(S), ed(E);
+  for (int i = 0; i < S; i++) { Msg o = op(SS, Lam.slice(i)); mat L = Lam.slice(i), hh = H.slice(i);
     Q += hh.t() * o.C * hh; ld += o.ld; P.slice(i) = L - L * o.C * L; h.slice(i) = hh - L * o.C * hh; if (what) tip[i] = o; }
-  for (int e = E - 1; e >= 0; e--) { int c = child(e) - 1, p = parent(e) - 1; Op o = op(len(e) * SP, P.slice(c));
+  for (int e = E - 1; e >= 0; e--) { int c = child(e) - 1, p = parent(e) - 1; Msg o = op(len(e) * SP, P.slice(c));
     Q += h.slice(c).t() * o.C * h.slice(c); ld += o.ld;
     P.slice(p) += P.slice(c) - P.slice(c) * o.C * P.slice(c); h.slice(p) += h.slice(c) - P.slice(c) * o.C * h.slice(c); if (what) ed[e] = o; }
   if (!what) return Rcpp::List::create(Rcpp::_["Q"] = Q, Rcpp::_["ld"] = ld);
