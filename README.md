@@ -419,8 +419,8 @@ instead of using Rubin's rules.
 3. A phylogenetic model predicts the gaps. It relies on *phylogenetic signal*,
    the tendency of close relatives to have similar trait values. When traits can
    be modelled together, a bird's wing length also informs its mass.
-4. The gaps in your table are then filled using all your data. A gap in a number gets a
-   95% interval, from its own standard error where it has one, and a gap in a class gets the
+4. The gaps in your table are then filled using all your data. A gap in a number usually gets
+   a 95% interval, from its own standard error where it has one, and a gap in a class gets the
    probability of each class.
 
 ### Should you turn on the neural network?
