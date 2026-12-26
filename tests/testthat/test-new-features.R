@@ -470,7 +470,7 @@ test_that("impute() with species_col + covariates runs end-to-end", {
   expect_true(all(sapply(imp, function(col) all(is.finite(col)))))
 })
 
-test_that("explicit multi-obs covariate diagnostics run but auto MI is refused", {
+test_that("explicit multi-obs covariate diagnostics run", {
   set.seed(601)
   tree <- ape::rtree(15)
   n_obs <- 45  # 3 obs per species
@@ -483,9 +483,7 @@ test_that("explicit multi-obs covariate diagnostics run but auto MI is refused",
 
   covs <- data.frame(acclim_temp = rnorm(n_obs, 25, 5))
 
-  expect_error(multi_impute(df, tree, m = 3L, species_col = "sp",
-                            covariates = covs, verbose = FALSE),
-               "No diagnostic fallback")
+  # (the default makes tables from the joint model for rows; see test-row-table.R)
   mi <- multi_impute(df, tree, m = 3L, species_col = "sp",
                      draws_method = "conformal", covariates = covs,
                      epochs = 20L, verbose = FALSE, seed = 601L,

@@ -153,6 +153,9 @@ impute	conformal_split_val	FALSE
 impute	gnn	FALSE
 impute	gnn_fits	1L
 impute	trait_model	c("auto", "joint", "older")
+impute	species_slopes	NULL
+impute	slope_x	c("within", "raw")
+impute	row_group	NULL
 impute	...	<required>
 impute	ordinal_levels	NULL
 load_pigauto	path	<required>
@@ -181,6 +184,9 @@ multi_impute	seed	NULL
 multi_impute	gnn	FALSE
 multi_impute	lambda_mode	c("estimate", "fixed_1", "cv", "bayes")
 multi_impute	posterior_control	list()
+multi_impute	species_slopes	NULL
+multi_impute	slope_x	c("within", "raw")
+multi_impute	row_group	NULL
 multi_impute	...	<required>
 multi_impute	ordinal_levels	NULL
 multi_impute_analysis	data	<required>
