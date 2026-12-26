@@ -16,7 +16,8 @@
   a valid standard error, for counts, proportions, ordered and zero-heavy traits with several rows per
   species, and on request. The limits are `interval_lower` and `interval_upper`; `conformal_lower` and
   `conformal_upper` hold the same numbers.
-- To get the old numbers back, use `trait_model = "older"` and `interval_method = "conformal"`.
+- To get the old numbers back, use `trait_model = "older"` and `interval_method = "conformal"`. If you make
+  the splits yourself with `make_missing_splits()`, also set `options(pigauto.joint_model = "shared")` first.
 - With the joint model, the same `seed` now holds out other cells, so do not compare scores with
   earlier runs cell by cell.
 - `multi_impute()` still draws from the Markov chain by default (`draws_method = "posterior"`). Draws
@@ -33,7 +34,8 @@
   when the relation is curved, and when gaps depend on the missing value. Interval width reflects how
   much is known near a gap, not that some clades vary more: with one clade twice as variable,
   intervals held 75% there and 98% elsewhere. A missing clade that evolved 4 times as fast was covered
-  about 70% of the time (41% to 58% before).
+  about 70% of the time (41% to 58% before). Intervals also hold less than 95% with fewer than about 40 species, for
+  the deepest species of trees with tips at different depths, and for proportions of exactly 0 or 1 (numbers in `?impute`).
 
 ## Other changes
 

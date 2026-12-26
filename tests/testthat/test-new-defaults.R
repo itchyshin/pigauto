@@ -195,8 +195,15 @@ test_that("coverage is not given for values that the baseline saw", {
   sp <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)
   b <- quiet(fit_baseline(pd, s$tree))
   f <- quiet(fit_pigauto(pd, s$tree, splits = sp, baseline = b, gnn = FALSE, seed = 1, verbose = FALSE))
-  expect_warning(e <- evaluate(f, pd), "was fitted to the values that are scored here")
-  expect_false("interval_coverage_95" %in% e$metric)
+  expect_warning(e <- evaluate(f, pd), "was fitted to values that are scored here")
+  expect_false(any(c("interval_coverage_95", "conformal_coverage_95") %in% e$metric))
+  # A baseline from a table in which the scored value was measured.
+  cell <- sp$test_idx[1]
+  gone <- pd; gone$X_scaled[cell] <- NA
+  sp2 <- list(val_idx = sp$val_idx, test_idx = sp$test_idx[-1])
+  b2 <- quiet(fit_baseline(pd, s$tree, splits = sp2))
+  f2 <- quiet(fit_pigauto(gone, s$tree, splits = sp2, baseline = b2, gnn = FALSE, seed = 1, verbose = FALSE))
+  expect_warning(evaluate(f2, pd, splits = list(test_idx = cell)), "was fitted to values that are scored here")
   # The same with several rows per species.
   s <- repeated_rows()
   pd <- preprocess_traits(s$d, s$tree, species_col = "species", log_transform = FALSE)
@@ -210,7 +217,7 @@ test_that("values that set the interval width do not count as test coverage", {
   s <- two_traits(80, 13)
   r <- quiet(fill(s, interval_method = "conformal"))
   e <- evaluate(r$fit, r$data, splits = list(val_idx = integer(), test_idx = r$fit$splits$val_idx))
-  expect_false("interval_coverage_95" %in% e$metric)
+  expect_false(any(c("interval_coverage_95", "conformal_coverage_95") %in% e$metric))
 })
 
 test_that("a setting of the older model selects it before cells are held out", {
@@ -228,6 +235,12 @@ test_that("compare_methods() gives its settings to both fits", {
   run <- function(...) quiet(compare_methods(pd, s$tree, seeds = 1, gnn = FALSE, verbose = FALSE, ...))
   expect_equal(run(predict_method = "per_column"),
                run(predict_method = "per_column", trait_model = "older"))
+  expect_equal(run(lambda_mode = "est"), run())
+  # One simulated table with classes does not change the model of the next.
+  sim <- function(scen) quiet(simulate_benchmark(40L, 2L, scen, n_reps = 1L, seed = 1L, gnn = FALSE,
+                                                 verbose = FALSE, discrete_lambda = "fixed_1"))$results
+  both <- sim(c("mixed", "BM")); bm <- sim("BM")
+  expect_equal(both$value[both$scenario == "BM"], bm$value)
 })
 
 test_that("a supplied baseline decides the model, with a warning on a conflict", {
@@ -239,6 +252,10 @@ test_that("a supplied baseline decides the model, with a warning on a conflict",
                                 verbose = FALSE, trait_model = "joint")
   expect_match(notes_of(fit()), "comes from the older model", all = FALSE)
   expect_null(quiet(fit())$baseline_full$joint_model)
+  b <- quiet(fit_baseline(pd, s$tree, splits = sp))
+  expect_error(quiet(fit_pigauto(pd, s$tree, splits = sp, baseline = b, gnn = FALSE, seed = 1,
+                                 verbose = FALSE, predict_method = "per_column")),
+               "belongs to the older model")
 })
 
 test_that("a trait outside the joint model does not hide a curved relation", {
@@ -264,4 +281,67 @@ test_that("evaluate() scores the size of a zero-heavy count", {
   row <- e[e$metric == "interval_coverage_95" & e$trait == "z", ]
   expect_identical(nrow(row), 1L)
   expect_gt(row$value, 0.7)
+})
+
+test_that("a trait gets its interval from the fit that fills it, not from the check fit", {
+  s <- two_traits(60, 5)
+  z <- as.integer(round(exp(1 + s$d$a)))
+  z[setdiff(seq_along(z), c(3, 11, 25, 40, 58))] <- NA
+  z[c(3, 25)] <- c(0L, 7L)
+  s$d$z <- z
+  r <- quiet(fill(s, trait_types = c(z = "zi_count")))
+  skip_if_not(identical(unname(r$fit$baseline_full$path["z"]), "two_part"))
+  expect_false(anyNA(r$prediction$interval_lower[is.na(z), "z"]))
+  expect_identical(unname(r$prediction$interval_method["z"]), "se")
+})
+
+test_that("equal measured values give no interval, for each numeric type", {
+  s <- two_traits(60, 2)
+  gone <- is.na(s$d$b)
+  s$d$same <- ifelse(gone, NA, 3)
+  s$d$count <- ifelse(gone, NA_integer_, 4L)
+  s$d$share <- ifelse(gone, NA, 0.4)
+  r <- quiet(fill(s, trait_types = c(share = "proportion")))
+  for (nm in c("same", "count", "share")) {
+    expect_true(all(is.na(r$prediction$interval_lower[gone, nm])), info = nm)
+    expect_true(is.na(r$prediction$interval_method[nm]), info = nm)
+  }
+})
+
+test_that("few check cells are reported only for traits that use a conformal width", {
+  s <- two_traits(60, 1)
+  said <- notes_of(r <- fill(s, safety_floor = TRUE))
+  used <- names(which(r$prediction$interval_method == "conformal"))
+  warned <- grep("Small validation set", said, value = TRUE)
+  expect_identical(length(warned) > 0, length(used) > 0)
+  # Several rows for each species: every gap has its own interval.
+  d <- s$d[rep(seq_len(60), each = 3), ]; d$sp <- rep(rownames(s$d), each = 3)
+  set.seed(1); d$a <- s$d$a[rep(1:60, each = 3)] + rnorm(180, 0, 0.3)
+  d$b <- s$truth[rep(1:60, each = 3)] + rnorm(180, 0, 0.3); d$b[sample(180, 40)] <- NA
+  said <- notes_of(r <- impute(d, s$tree, species_col = "sp", seed = 1L, verbose = FALSE, log_transform = FALSE))
+  expect_identical(unname(r$prediction$interval_method["b"]), "se")
+  expect_false(any(grepl("Small validation set", said)))
+})
+
+test_that("a clade that is only in the tree is not reported as an empty group", {
+  s <- two_traits(100, 11, clade = TRUE)
+  expect_true(any(grepl("Whole groups", notes_of(fill(s)))))
+  s$d <- s$d[!s$gone, ]; s$d$b[3] <- NA
+  expect_false(any(grepl("Whole groups", notes_of(fill(s)))))
+})
+
+test_that("covariates that do not vary give one warning, and an abbreviated model is understood", {
+  s <- two_traits()
+  said <- notes_of(fill(s, covariates = data.frame(x = rep(1, 80), row.names = rownames(s$d))))
+  expect_true(any(grepl("every row has the same value", said)))
+  expect_false(any(grepl("were not used to predict", said)))
+  expect_identical(pigauto:::.pick_model("old"), "shared")
+})
+
+test_that("draws from the joint model do not call trait_model = 'joint' unused", {
+  s <- two_traits(40)
+  draw <- function(model) notes_of(multi_impute(s$d, s$tree, m = 2, draws_method = "joint", seed = 1,
+                                                trait_model = model, log_transform = FALSE, verbose = FALSE))
+  expect_false(any(grepl("trait_model", draw("joint"))))
+  expect_true(any(grepl("trait_model = \"older\" is not used", draw("older"), fixed = TRUE)))
 })

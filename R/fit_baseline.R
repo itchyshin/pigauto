@@ -367,7 +367,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
                         paste0("splits$", part))
   }
-  .note_hidden(splits, .fit_baseline_dispatch(
+  .note_trained(data, splits, .fit_baseline_dispatch(
     data = data, tree = tree, splits = splits, model = model, graph = graph,
     multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,
     lambda_fixed = lambda_fixed, discrete_lambda = discrete_lambda,
@@ -378,9 +378,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     predict_route = predict_route, seed = seed))
 }
 
-# A baseline with the numbers of the cells that it did not see.
-.note_hidden <- function(splits, baseline) {
-  attr(baseline, "hidden_cells") <- sort(as.integer(c(splits$val_idx, splits$test_idx)))
+# A baseline with the numbers of the measured cells that it was fitted to.
+.note_trained <- function(data, splits, baseline) {
+  attr(baseline, "trained_cells") <- setdiff(which(!is.na(data$X_scaled)),
+                                             c(splits$val_idx, splits$test_idx))
   baseline
 }
 

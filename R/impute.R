@@ -359,7 +359,7 @@
 #'   the pooled value, so it is an observed value too.
 #'
 #'   \strong{When to use:} PMM is a niche feature.  pigauto already
-#'   provides a 95% interval for each gap (a matched fill can lie outside it)
+#'   provides 95% intervals (a matched fill can lie outside its own)
 #'   and stochastic prediction draws for diagnostics. PMM is only
 #'   worth enabling for: (a) methodological
 #'   comparison against mice, or (b) workflows that specifically
@@ -511,6 +511,18 @@
 #'       percent of the hidden values in that clade and 98 percent elsewhere. When a whole group
 #'       of relatives has no measured value, nothing in the data can show its
 #'       rate, and a message names the trait.
+#'   }
+#'
+#'   Three more limits of the intervals:
+#'   \itemize{
+#'     \item Small tables. In simulated tables of two traits with scattered gaps, the
+#'       intervals held 84 percent of the hidden values with 6 species, 90 percent
+#'       with 12, 92 percent with 20, 94 percent with 40 and 95 percent with 60.
+#'     \item Trees with tips at different depths (e.g., with fossils). The model gives every
+#'       species the same variance. In simulated tables where the variance grew with
+#'       depth and whole clades were missing, the intervals held 81 to 89 percent for the deepest species.
+#'     \item Proportions of exactly 0 or 1. In simulated tables the intervals held 93 percent of
+#'       all hidden proportions, but only 31 percent of the zeros and 17 percent of the ones.
 #'   }
 #'
 #'   \code{trait_model = "older"} gives the model of version 0.13.0. It is kept so
@@ -888,7 +900,7 @@ impute <- function(traits, tree, species_col = NULL,
   if (verbose) message("Step 2 of 3: fitting the model",
                        if (!is.null(splits)) " without the values set aside for checks", ".")
   step_start <- proc.time()[["elapsed"]]
-  baseline <- .note_hidden(splits, quiet_routes(.fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
+  baseline <- .note_trained(pd, splits, quiet_routes(.fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
                            multi_obs_aggregation = multi_obs_aggregation,
                            em_iterations = em_iterations,
                            em_tol = em_tol,
@@ -932,7 +944,7 @@ impute <- function(traits, tree, species_col = NULL,
                                   predict_method_explicit = predict_method_explicit,
                                   predict_route = baseline$predict_method_by_trait,
                                   earlier = baseline))
-    if (!is.null(covariates)) {
+    if (.has_covariates(pd$covariates)) {
       .warn_unused_covariates(baseline_full$covariates_used, pd, baseline_full)
     }
     # See the identical relabel comment in fit_pigauto()'s baseline_full
@@ -1130,7 +1142,9 @@ impute <- function(traits, tree, species_col = NULL,
     if (any(unused)) paste0(
       "`covariates` were not used to predict: ",
       paste(name[unused], collapse = ", "),
-      ". With `gnn = FALSE`, they are used only for a numeric trait that is ",
+      if (any(joint)) paste0(
+        ". The joint model uses covariates for all its traits, but the older model fills these. There, ",
+        "they are used only for") else ". With `gnn = FALSE`, they are used only for a numeric trait that is ",
       "predicted on its own, has enough measured values (about ten or ",
       "more) and is clearly explained by them (at least 2% less residual ",
       "variance). To use them here, add each covariate to `traits` as a column, ",

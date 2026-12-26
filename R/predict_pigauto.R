@@ -1175,7 +1175,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
       row_bse[gone, j] <- NA_real_
     }
-    if (!return_se && (!is.null(baseline_override) || !length(.se_interval_traits(object, trait_map)))) {
+    if (!return_se && (!is.null(baseline_override) || !length(.se_interval_traits(object, trait_map, effective_baseline)))) {
       one <- part <- character()
     }
     se_note <- c(se_note, if (length(one)) paste0(
@@ -1195,7 +1195,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   conformal_upper <- NULL
   conformal_scores_out <- object$conformal_scores
   se_traits <- if (is.null(baseline_override)) {
-    .se_interval_traits(object, trait_map)
+    .se_interval_traits(object, trait_map, effective_baseline)
   } else {
     character()
   }
@@ -1263,6 +1263,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       # `score_col`, both for reading conformal_scores_out[nm] above.
       score_col <- if (identical(tm$type, "zi_count")) lc[2L] else lc[1L]
 
+      # Equal measured values say nothing about the spread: no interval (see
+      # `se_note`). A conformal width of 0 stays only where it was asked for.
+      if (score_col %in% no_spread && object$interval_requested %in% c("auto", "se")) next
+
       # q_vec: per-row conformal half-width. Constant (global score) for
       # "split" / "bootstrap"; per-row near/far stratum score for
       # "mondrian" (rows whose locality can't be computed, e.g. no
@@ -1286,10 +1290,11 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
           !is.na(conformal_scores_out[nm] %||% NA)) {
         q_vec[is.na(q_vec)] <- conformal_scores_out[nm]
       }
-      # The rule of the gaps (of all rows when there is none), named after
-      # what they got.
-      gap <- if (is.null(object$X_scaled)) rep(TRUE, n) else is.na(object$X_scaled[, lc[1L]])
-      gap[((mask_observed_idx %||% integer()) - 1L) %% n + 1L] <- TRUE
+      # The rule, named after what these rows got: the hidden cells of the trait
+      # when there are any (a check), else its gaps, else all rows.
+      hid <- mask_observed_idx[((mask_observed_idx - 1L) %/% n + 1L) %in% lc]
+      gap <- if (length(hid)) seq_len(n) %in% ((hid - 1L) %% n + 1L) else
+        if (!is.null(object$X_scaled)) is.na(object$X_scaled[, lc[1L]]) else rep(TRUE, n)
       if (!any(gap)) gap[] <- TRUE
       has <- gap & !is.na(q_vec)
       interval_method[nm] <- if (!any(has)) NA_character_ else if (all(own[has])) "se" else
@@ -1424,7 +1429,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 # joint model for all traits also counts, proportions, ordered classes and the
 # size of a zero-heavy count, tested with one row per species.
 
-.se_interval_traits <- function(object, trait_map) {
+# `baseline` is the fit that makes the prediction: by default the one that fills
+# the table, not the one with values set aside for checks.
+.se_interval_traits <- function(object, trait_map,
+                                baseline = object$baseline_full %||% object$baseline) {
   if (!identical(object$interval_method, "se")) return(character())
   # With several rows per species: only where every fit has the SD of a row.
   # (By default the fit without the check values may lack it: predictions that
@@ -1435,8 +1443,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   }
   keep <- vapply(trait_map, function(tm) {
     j <- if (identical(tm$type, "zi_count")) tm$latent_cols[2L] else tm$latent_cols[1L]
-    joint <- !is.null(object$baseline) && in_joint(object$baseline, tm$name) &&
-      in_joint(object$baseline_full, tm$name)
+    joint <- !is.null(object$baseline) && in_joint(baseline, tm$name)
     (if (identical(tm$type, "continuous")) joint || is.null(object$covariates) else
       joint && tm$type %in% c("count", "proportion", "ordinal", "zi_count") &&
         !isTRUE(object$multi_obs)) &&

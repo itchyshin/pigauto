@@ -767,6 +767,14 @@ multi_impute <- function(traits, tree, m = 100L,
   # All gaps drawn together from the one joint model fitted by REML
   # (R/mi_joint.R), faster than the Markov chain and tested in fewer settings.
   if (draws_method == "joint") {
+    dots <- list(...)
+    if (!is.null(dots$trait_model)) {
+      if (match.arg(dots$trait_model, c("auto", "joint", "older")) == "older") {
+        warning("draws_method = \"joint\" always draws from the joint model, so trait_model = \"older\" ",
+                "is not used. For draws from the older model use draws_method = \"conformal\".", call. = FALSE)
+      }
+      dots$trait_model <- NULL
+    }
     joint <- .multi_impute_joint(
       traits = traits, tree = tree, m = m, species_col = species_col,
       trait_types = trait_types,
@@ -775,7 +783,7 @@ multi_impute <- function(traits, tree, m = 100L,
       ignored_args = c(
         .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
                        lambda_mode = lambda_mode)),
-        .set_args(list(...), impute, fit_pigauto)))
+        .set_args(dots, impute, fit_pigauto)))
     if (!is.null(joint)) {
       if (length(posterior_control)) {
         message("`posterior_control` sets the Markov chain, so it is not used with ",

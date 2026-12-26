@@ -576,6 +576,19 @@ fit_pigauto <- function(
     stop("'data' must be a pigauto_data object.")
   }
   .check_splits(splits, cells = length(data$X_scaled))
+  # A supplied joint baseline and a setting of the older model would give two
+  # models: one for the scores and one for the filled values.
+  if (identical(baseline$joint_model, "two_part") && is.null(baseline_full)) {
+    set <- .older_model_args(
+      data, lambda_mode = lambda_mode, lambda_fixed = NULL, discrete_lambda = discrete_lambda,
+      em_iterations = 0L, joint_solver = joint_solver, predict_method = predict_method,
+      joint_refine_iter = joint_refine_iter, multi_obs_aggregation = "hard", predict_route = NULL)
+    if (length(set)) {
+      stop("The supplied 'baseline' comes from the joint model, but ", paste(set, collapse = ", "),
+           " belongs to the older model. Leave it out, or fit the baseline with it too.",
+           call. = FALSE)
+    }
+  }
   for (part in c("val_idx", "test_idx")) {
     .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
                         paste0("splits$", part))
@@ -641,7 +654,7 @@ fit_pigauto <- function(
                               seed = seed, final = !isFALSE(gnn))
   } else if (.baseline_saw_holdout(baseline, data, splits)) {
     warning("The supplied 'baseline' ",
-            if (is.null(attr(baseline, "hidden_cells"))) "seems to have been " else "was ",
+            if (is.null(attr(baseline, "trained_cells"))) "seems to have been " else "was ",
             "fitted to the values that 'splits' hides, so the errors and intervals of this fit are too small. ",
             "Fit it with fit_baseline(data, tree, splits = splits).",
             call. = FALSE)
@@ -840,20 +853,20 @@ fit_pigauto <- function(
       )
 
       # The warning about few check cells is about the conformal intervals.
-      # (a trait without an SE of its own still needs them)
-      wide <- vapply(trait_map, function(tm) {
-        tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count") &&
-          !identical(unname(baseline$path[tm$name]), "two_part") &&
-          (!identical(tm$type, "continuous") || .has_covariates(data$covariates))
-      }, logical(1))
-      quiet_small <- if (identical(interval_method, "se") && !multi_obs && !any(wide)) {
-        function(expr) withCallingHandlers(expr, warning = function(w) {
-          if (grepl("Small validation set|split-conformal intervals", conditionMessage(w))) {
-            invokeRestart("muffleWarning")
-          }
-        })
-      } else identity
-      calibrated_gates_list <- quiet_small(calibrate_gates(
+      # These traits do not use them: every gap has a standard error.
+      own_interval <- function(r_bm, r_mean) {
+        full <- baseline_full %||% baseline
+        own <- .se_interval_traits(
+          list(interval_method = interval_method, interval_requested = interval_requested,
+               baseline = baseline, baseline_full = full, r_cal_bm = r_bm, r_cal_mean = r_mean,
+               covariates = data$covariates, multi_obs = multi_obs), trait_map)
+        if (!multi_obs) return(own)
+        Filter(function(nm) {
+          j <- trait_map[[which(vapply(trait_map, `[[`, "", "name") == nm)]]$latent_cols[1L]
+          !anyNA(full$row_se[is.na(data$X_scaled[, j]), j])
+        }, own)
+      }
+      calibrated_gates_list <- calibrate_gates(
         trait_map             = trait_map,
         mu_cal                = mu_cal,
         delta_cal             = delta_cal,
@@ -873,8 +886,9 @@ fit_pigauto <- function(
         gnn_trained           = FALSE,
         seed                  = seed,
         latent_names          = data$latent_names,
-        verbose               = verbose
-      ))
+        verbose               = verbose,
+        own_interval          = own_interval
+      )
       calibrated_gates <- calibrated_gates_list$r_cal_gnn   # legacy scalar slot
 
       # B2: phylo-signal override, identical to the GNN path.
@@ -1942,8 +1956,8 @@ fit_pigauto <- function(
   X <- data$X_scaled
   hidden <- c(splits$val_idx, splits$test_idx)
   if (!length(hidden)) return(FALSE)
-  unseen <- attr(baseline, "hidden_cells")
-  if (!is.null(unseen)) return(any(hidden %in% setdiff(which(!is.na(X)), unseen)))
+  trained <- attr(baseline, "trained_cells")
+  if (!is.null(trained)) return(any(hidden %in% trained))
   if (!identical(dim(baseline$mu), dim(X))) return(FALSE)
   for (tm in data$trait_map) {
     if (!tm$type %in% c("continuous", "count", "proportion")) next

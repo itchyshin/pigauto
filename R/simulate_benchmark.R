@@ -143,7 +143,8 @@ simulate_benchmark <- function(
       }
 
       # ---- Pipeline ----------------------------------------------------------
-      result <- tryCatch({
+      # (a function, so that a setting of the older model holds for one table)
+      one <- function() {
         pd  <- preprocess_traits(df, tree, log_transform = FALSE)
         .hold_older(pd, list(...))
         spl <- make_missing_splits(pd$X_scaled, missing_frac = missing_frac,
@@ -156,7 +157,8 @@ simulate_benchmark <- function(
         ev$scenario <- scen
         ev$rep <- rep
         ev
-      }, error = function(e) {
+      }
+      result <- tryCatch(one(), error = function(e) {
         if (is.null(first_failure)) {
           first_failure <<- sprintf("%s replicate %d: %s", scen, rep,
                                      conditionMessage(e))

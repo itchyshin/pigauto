@@ -883,6 +883,15 @@
                               em_iterations, joint_solver, predict_method,
                               joint_refine_iter, multi_obs_aggregation,
                               predict_route) {
+  # (an abbreviation such as "est" is allowed)
+  full <- function(x, name) {
+    tryCatch(match.arg(x, eval(formals(fit_baseline)[[name]])), error = function(e) x)
+  }
+  lambda_mode <- full(lambda_mode, "lambda_mode")
+  discrete_lambda <- full(discrete_lambda, "discrete_lambda")
+  joint_solver <- full(joint_solver, "joint_solver")
+  predict_method <- full(predict_method, "predict_method")
+  multi_obs_aggregation <- full(multi_obs_aggregation, "multi_obs_aggregation")
   types <- vapply(data$trait_map, function(tm) tm$type, character(1))
   names_t <- vapply(data$trait_map, function(tm) tm$name, character(1))
   discrete <- any(types %in% c("binary", "ordinal", "categorical", "zi_count"))
@@ -1026,12 +1035,13 @@
 .curved_traits <- function(data, tree, lambda) {
   if (isTRUE(data$multi_obs)) return(character())
   tms <- Filter(function(tm) tm$type %in% c("continuous", "count", "proportion"), data$trait_map)
+  # (a trait outside the joint model has no lambda)
+  tms <- Filter(function(tm) colnames(data$X_scaled)[tm$latent_cols[1L]] %in% names(lambda), tms)
   if (length(tms) < 2L) return(character())
   col <- vapply(tms, function(tm) as.integer(tm$latent_cols[1L]), 1L)
   nm <- vapply(tms, function(tm) tm$name, "")
   X <- data$X_scaled
-  # (a trait outside the joint model has no lambda)
-  gaps <- which(colSums(is.na(X[, col, drop = FALSE])) > 0 & colnames(X)[col] %in% names(lambda))
+  gaps <- which(colSums(is.na(X[, col, drop = FALSE])) > 0)
   if (!length(gaps)) return(character())
   # One other trait at a time: tables with many gaps have few complete rows.
   p <- vapply(gaps, function(g) {
@@ -1070,13 +1080,18 @@
 .empty_groups <- function(data, tree) {
   X <- data$X_scaled
   sp <- if (isTRUE(data$multi_obs)) data$species_names[data$obs_to_species] else rownames(X)
-  tr <- stats::reorder(tree, "postorder")
+  # Only species and gaps of the user's table: the prepared data also have a row
+  # for each tip without data.
+  given <- if (is.null(data$input_row_order)) rep(TRUE, nrow(X)) else !is.na(data$input_row_order)
+  if (sum(tree$tip.label %in% sp[given]) < 3L) return(NULL)
+  tr <- stats::reorder(ape::keep.tip(tree, tree$tip.label[tree$tip.label %in% sp[given]]), "postorder")
   n <- length(tr$tip.label); N <- n + tr$Nnode
   size <- c(rep(1, n), rep(0, tr$Nnode))
   for (e in seq_len(nrow(tr$edge))) {
     size[tr$edge[e, 1L]] <- size[tr$edge[e, 1L]] + size[tr$edge[e, 2L]]
   }
   out <- lapply(data$trait_map, function(tm) {
+    if (!anyNA(X[given, tm$latent_cols[1L]])) return(NULL)
     seen <- c(tr$tip.label %in% sp[!is.na(X[, tm$latent_cols[1L]])], rep(FALSE, tr$Nnode))
     miss <- mean(!seen[seq_len(n)])
     for (e in seq_len(nrow(tr$edge))) {

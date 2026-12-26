@@ -169,6 +169,7 @@
 # options; then the joint model, except with the neural network, which has only
 # been tested on top of the older model.
 .pick_model <- function(trait_model, gnn = FALSE, baseline = NULL) {
+  trait_model <- match.arg(trait_model, c("auto", "joint", "older"))
   if (!is.null(baseline)) {   # ("fallback": the joint model was asked for)
     from <- if (is.null(baseline$joint_model)) "shared" else "two_part"
     if (trait_model != "auto" && (trait_model == "older") != (from == "shared")) {

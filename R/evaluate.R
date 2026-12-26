@@ -29,7 +29,9 @@
 #' cell-specific or Mondrian bounds. \code{interval_coverage_95} is the
 #' share of the test values inside the intervals that \code{predict()} returns, whatever
 #' rule made them. By default each gap has its own interval, so this is the one to report.
-#' Cross-validation and model reports also use those intervals.
+#' Cross-validation and model reports also use those intervals. Neither is given for
+#' values that set the interval width (\code{splits$val_idx}) or that a supplied
+#' baseline was fitted to.
 #'
 #' When the fit includes a baseline, baseline metrics are appended with
 #' \code{method = "baseline"} for direct comparison. This uses the baseline
@@ -120,6 +122,12 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   col_j <- ceiling(test_idx / n)
 
   # ---- Evaluate pigauto predictions ----------------------------------------
+  # (coverage: not for values that helped to set the limits, or that the model saw)
+  seen <- !is.null(fit$X_scaled) && .baseline_saw_holdout(fit$baseline, fit, list(test_idx = test_idx))
+  if (seen) {
+    warning("The baseline of this fit was fitted to values that are scored here, so the errors ",
+            "are too small. The coverage of the intervals is left out.", call. = FALSE)
+  }
   pigauto_rows <- eval_test_cells(
     pred_latent  = pred$imputed_latent,
     pred_obj     = pred,
@@ -129,16 +137,10 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
     trait_map    = trait_map,
     n            = n,
     method       = "pigauto",
-    conformal_scores = fit$conformal_scores
+    conformal_scores = if (!seen && !any(test_idx %in% fit$splits$val_idx)) fit$conformal_scores
   )
 
   # Coverage of the limits that predict() returns, whatever rule made them.
-  # (not for values that helped to set the limits, or that the model saw)
-  seen <- !is.null(fit$X_scaled) && .baseline_saw_holdout(fit$baseline, fit, list(test_idx = test_idx))
-  if (seen) {
-    warning("The baseline of this fit was fitted to the values that are scored here, so the errors ",
-            "are too small. The coverage of the intervals is left out.", call. = FALSE)
-  }
   given <- if (!seen) compute_conformal_coverage_fold(
     pred, truth_latent, setdiff(test_idx, fit$splits$val_idx), trait_map, 1L, 1L)
   if (!is.null(given)) {

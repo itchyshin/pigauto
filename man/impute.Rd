@@ -351,7 +351,7 @@ drawn from the observed value pool, never extrapolated. With
 the pooled value, so it is an observed value too.
 
 \strong{When to use:} PMM is a niche feature.  pigauto already
-provides a 95\% interval for each gap (a matched fill can lie outside it)
+provides 95\% intervals (a matched fill can lie outside its own)
 and stochastic prediction draws for diagnostics. PMM is only
 worth enabling for: (a) methodological
 comparison against mice, or (b) workflows that specifically
@@ -608,6 +608,18 @@ one clade twice as variable as the rest, the 95 percent intervals held 75
 percent of the hidden values in that clade and 98 percent elsewhere. When a whole group
 of relatives has no measured value, nothing in the data can show its
 rate, and a message names the trait.
+}
+
+Three more limits of the intervals:
+\itemize{
+\item Small tables. In simulated tables of two traits with scattered gaps, the
+intervals held 84 percent of the hidden values with 6 species, 90 percent
+with 12, 92 percent with 20, 94 percent with 40 and 95 percent with 60.
+\item Trees with tips at different depths (e.g., with fossils). The model gives every
+species the same variance. In simulated tables where the variance grew with
+depth and whole clades were missing, the intervals held 81 to 89 percent for the deepest species.
+\item Proportions of exactly 0 or 1. In simulated tables the intervals held 93 percent of
+all hidden proportions, but only 31 percent of the zeros and 17 percent of the ones.
 }
 
 \code{trait_model = "older"} gives the model of version 0.13.0. It is kept so
