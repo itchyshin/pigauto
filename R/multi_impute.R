@@ -65,7 +65,9 @@
 #'   \describe{
 #'     \item{`"auto"`}{(default; previously `"conformal"`) Use `"posterior"` when
 #'       the data fit its requirements (every trait continuous, one row per
-#'       species, no `covariates`, no `multi_proportion_groups`); otherwise
+#'       species, no `covariates`, no `multi_proportion_groups`). With several rows per
+#'       species or with `covariates`, use the joint model for rows (see "Repeated rows and
+#'       covariates"; `result$draws_method` is then `"joint"`). Otherwise
 #'       stop with the unsupported-input reason. Diagnostic draws are never
 #'       substituted automatically. The chosen method is stored in
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
@@ -159,6 +161,15 @@
 #'   before type detection, and the completed datasets return it as an
 #'   ordered factor. Observed values absent from the declared levels are an
 #'   error. See [impute()] / [read_traits()]. Default `NULL`.
+#' @param species_slopes character. Name of one numeric column of \code{covariates}, such as
+#'   \code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
+#'   gives all species the same slope. See "Species slopes and a group effect" in [impute()].
+#' @param slope_x character. \code{"within"} (default): the species slope acts on the distance of a row
+#'   from the mean of its species. \code{"raw"}: it acts on the covariate itself, so species that were
+#'   measured at other values of it also differ in level because of their slope.
+#' @param row_group character. Name of a column of \code{covariates} that says which rows belong together
+#'   across species, such as the study, observer or museum. Each group shifts the values of its rows. The
+#'   column is then not used as a covariate. It needs 3 or more groups.
 #' @param multi_proportion_groups named list declaring compositional
 #'   trait groups (rows summing to 1), e.g.
 #'   `list(diet = c("plant", "invert", "vert"))`. Forwarded to
@@ -193,7 +204,8 @@
 #'   enter the GNN and additive linear component. Choosing
 #'   \code{predict_method = "per_column"} within a joint fit does not enable
 #'   covariate regression. The posterior sampler is a separate model route;
-#'   see its eligibility requirements below. Default `NULL`.
+#'   see its eligibility requirements below. With `draws_method = "auto"` or `"joint"` they enter the joint
+#'   model for rows (see "Repeated rows and covariates"). Default `NULL`.
 #' @param epochs integer. Maximum GNN training epochs (default `2000`).
 #' @param verbose logical. Print progress (default `TRUE`).
 #' @param seed optional integer. When supplied, makes fitting and imputation
@@ -680,6 +692,27 @@
 #' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,
 #' not draws. As above, no species shows the residual covariance of a pair of
 #' traits with 0 in `pair_counts` directly.
+#'
+#' @section Repeated rows and covariates:
+#' With several rows per species, or with `covariates`, all gaps are drawn from a joint model for rows. A
+#' row is the sum of the effects of the covariates (within and between species apart), the level
+#' of its species (one part follows the tree, another does not), optionally a slope of its species
+#' (`species_slopes`) and the effect of its group (`row_group`), and what is left of the row. The traits of one row
+#' go together in every part, so a gap is filled given the other traits measured in the same row. For
+#' each dataset, all variances, effects and species values are drawn anew. All traits must be continuous.
+#'
+#' The draws come from four Markov chains, which run until they agree (R-hat below 1.05) and are worth at
+#' least 200 independent draws. If they do not get there, `multi_impute()` stops and makes no tables.
+#'
+#' Two rules for the regression that follows:
+#' * Fill with at least the terms of the regression. If the regression has species slopes, use
+#'   `species_slopes`: tables filled with one common slope make the slopes look too much alike.
+#' * If only the outcome has gaps and the covariates are complete, filled tables add nothing about the slope to what
+#'   the measured rows say. They help when another trait, measured in the same rows, is not in the regression.
+#'
+#' For the common slope itself, the interval in `result$posterior$row_model$slopes` is better than the
+#' pooled one when slopes follow the tree.
+#' SIMRESULT
 #'
 #' @section Optional safety floor:
 #'   When \code{fit_pigauto()} is called with \code{safety_floor = TRUE}

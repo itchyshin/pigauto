@@ -62,6 +62,15 @@
 #'   model of version 0.13.0, kept to repeat old results. \code{"auto"} (default) is
 #'   the joint model, except with \code{gnn = TRUE}: there the network still
 #'   starts from the older model, because the two together are not tested enough.
+#' @param species_slopes character. Name of one numeric column of \code{covariates}, such as
+#'   \code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
+#'   gives all species the same slope. See "Species slopes and a group effect".
+#' @param slope_x character. \code{"within"} (default): the species slope acts on the distance of a row
+#'   from the mean of its species. \code{"raw"}: it acts on the covariate itself, so species that were
+#'   measured at other values of it also differ in level because of their slope.
+#' @param row_group character. Name of a column of \code{covariates} that says which rows belong together
+#'   across species, such as the study, observer or museum. Each group shifts the values of its rows. The
+#'   column is then not used as a covariate. It needs 3 or more groups.
 #' @param multi_proportion_groups named list declaring compositional
 #'   (\code{multi_proportion}) traits, e.g.
 #'   \code{list(colour = c("black", "blue", "red", "yellow"))}. Each list
@@ -434,7 +443,34 @@
 #'       \code{split == "test"} to judge accuracy: the validation cells were
 #'       also used to choose and calibrate the predictions.}
 #'     \item{check}{A short summary of the input checks (see \code{\link{check_pigauto}}).}
+#'     \item{row_model}{Only with \code{species_slopes} or \code{row_group}: slopes and variances; see
+#'       "Species slopes and a group effect".}
 #'   }
+#' @section Species slopes and a group effect:
+#'   Two parts can be added to the joint model for tables with several rows per species. Both are
+#'   off by default, and only for numeric traits, without the network.
+#'
+#'   \code{species_slopes = "year"} gives each species its own slope on year. Slopes are treated like
+#'   one more trait of the species: one part follows the tree, another part does not, and slopes can go
+#'   together with the levels and with the slopes of other traits. A species with few rows borrows from
+#'   its relatives and from all others. \code{result$row_model} holds the results:
+#'   \code{slopes} (one row per trait: the common slope with a 95 percent interval, the variance of the
+#'   species slopes, its two parts, and the correlation of slope and level) and \code{by_species} (the
+#'   slope of each species with its standard error). They are in the units of your data, or on the log
+#'   scale for a trait that pigauto logs. The common slope is within species: differences between species means
+#'   have an effect of their own. Its interval comes from draws of all variances. When slopes follow the tree, it is the
+#'   slope at the root of the tree, not the mean of the species in the table, so the interval can be wide.
+#'
+#'   The covariate must be complete, and it must vary within at least 10 species. With less, or when
+#'   nearly every species has two rows at the same distance, pigauto uses the common slope and says so.
+#'   With fewer than 50 such species the variance of the slopes is rough.
+#'
+#'   \code{row_group = "source"} adds a random effect of the group, one per trait. Its variances are in
+#'   \code{result$row_model$groups}.
+#'
+#'   Several species slopes, slopes for classes, and a covariate with gaps are not supported. The number of
+#'   variances grows with the square of the number of traits, so use few traits (up to about 4).
+#'
 #' @section Trait type auto-detection:
 #' pigauto infers each trait's type from its R class — no \code{trait_types}
 #' argument is needed for most data:

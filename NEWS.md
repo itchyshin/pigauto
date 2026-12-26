@@ -41,6 +41,20 @@
 - A trait with fewer than 5 measured values is filled, but gets no standard error and no interval, and a note says so
   (for a zero-heavy count: fewer than 5 values above 0).
 
+## Several rows per species: slopes, groups and filled tables
+
+- New argument `species_slopes` in `impute()` and `multi_impute()`: each species gets its own slope on one
+  covariate, such as year. Slopes can follow the tree, and can go together with the levels of the species.
+  `result$row_model` gives the common slope with a 95% interval, the variance of the slopes, and the slope of each
+  species. With too little data pigauto keeps the common slope and says so. `slope_x` chooses between the distance from the
+  species mean and the covariate itself.
+- New argument `row_group`: a random effect for groups of rows, such as the study or observer.
+- `multi_impute()` now makes tables for a regression from data with several rows per species and with `covariates`
+  (#315). It stopped there before. The draws come from the joint model for rows, and `with_imputations()` and
+  `pool_mi()` work with them. Traits must be continuous.
+- All three arguments are off by default, and results without them do not change. They need the joint model, without the network.
+- NEWSRESULT
+
 ## Other changes
 
 - The development version now has its own number, 0.13.0.9000, so that `packageVersion("pigauto")` tells it from

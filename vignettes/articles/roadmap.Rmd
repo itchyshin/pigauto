@@ -39,6 +39,9 @@ only that, because accuracy depends on your data.
   have repeated rows (see "One joint model for all traits" in `?impute`). In simulations
   (60 to 200 tables per setting), its error was 13% to 22% lower when tree signal differed between traits,
   and 0% to 1% higher when traits were unrelated.
+- With several rows per species, give each species its own slope on a covariate, add an effect of the
+  study or observer, and make filled tables for a regression
+  ([how to](repeated-measurements.html#species-slopes)).
 - Get a 95% prediction interval for each gap in measurements, counts, ordered states and
   proportions, wider where less is measured nearby. In the same kind of simulations, it held 95% of
   the values of whole missing clades, and 95% for counts. It can be too narrow where a group of
@@ -157,10 +160,9 @@ linked issues.
    of our 151 simulated settings the test script let the model see the answers, so those
    scores are invalid. We have rerun them and will add the results (see the
    [correction](validation-results.html#what-was-tested)).
-6. How do we fit a regression when the gaps are in repeated measurements? The filled values
-   would have to keep the variation within species and any covariate effects. We plan to start with
-   filled tables for repeated rows, and then look at slopes that differ among species (random
-   slopes) and at effects of groups such as laboratories
+6. How far do species slopes reach? One covariate can now have a slope for each species, and rows can
+   have a group effect ([repeated measurements](repeated-measurements.html#species-slopes)). Several such
+   covariates, slopes for classes, and a covariate that has gaps itself are open
    ([issue 315 on repeated records](https://github.com/itchyshin/pigauto/issues/315)).
 7. How do you fill a few traits for a few thousand species when the tree is far larger? One
    reader ran out of memory with this design in the regular package
@@ -181,7 +183,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Not available | What you can do |
 |:--|:--|
 | Pooling a regression after filling with the tree, in the regular package, when the table has counts, yes/no traits, categories, ordered states, proportions or compositions | Drop them from the table if your analysis does not need them, or use [a package that pools counts and categories](overview.html#other-packages) |
-| Pooling a regression after filling with the tree, when species have repeated rows or you use `covariates` | [See the choices for repeated rows](repeated-measurements.html). A complete continuous covariate can go in as another trait column |
+| Species slopes on more than one covariate, or on one with gaps | Choose the covariate that matters most, and leave out the rows without it ([species slopes](repeated-measurements.html#species-slopes)) |
 | Pooling over several trees | Report the pooled slope on one tree, and beside it the range of slopes across trees. See [what you can and cannot pool](tree-uncertainty.html#what-you-can-and-cannot-pool) |
 | Pooling the other kinds of draw, `"conformal"` and `"mc_dropout"` | These draws show the spread of predictions. They are diagnostics and [must not be pooled](multiple-imputation.html#older-scripts) |
 | Covariates with gaps | Put the variable in the trait table |
@@ -193,7 +195,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Several cores for one run of posterior draws in the regular package | Run separate analyses side by side |
 | Sparse Joint in the regular package | [Install a preview build](large-tree-imputation.html#which-build-do-you-need) |
 
-The first two rows are about filling with the tree. If one continuous predictor is the only
+The first row is about filling with the tree. If one continuous predictor is the only
 column with gaps, `multi_impute_analysis()` fills it without the tree, and its results can be
 pooled. It accepts a yes/no response, or repeated rows with a random effect for each group
 (but is [experimental](#experimental) too).

@@ -288,6 +288,10 @@ through `covariates`. The joint model fits a straight line within species for ea
 (a measurement, count or proportion), so rows of one species can get different values.
 Classes still get one prediction per species. For a curved effect, `gnn = TRUE` adds the
 network, which reads covariates row by row (numeric `se` then stays `NA` for repeated rows).
+
+If species respond differently, add `species_slopes = "year"` (with the name of your covariate), and each species
+gets its own slope. `row_group = "study"` adds an effect of the study or observer. `multi_impute()` takes the same arguments and
+makes filled tables for a regression ([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#species-slopes)).
 See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
 
 ## Read the result

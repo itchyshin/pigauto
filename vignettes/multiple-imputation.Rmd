@@ -36,7 +36,11 @@ and no covariates, every species is in your tree, and your model is a straight-l
 on those traits. Please check the [full conditions](#choose-a-route) before you follow the five
 steps below.
 
-**What if my table has categories, repeated rows or covariates?** This route does not take
+**What if my table has repeated rows or covariates?** In the development version `multi_impute()` takes them, with
+another model than the one tested on this page: see
+[repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables).
+
+**What if my table has categories?** This route does not take
 them. If your regression does not need that column, you can leave it out. If it does, you
 have two choices outside pigauto:
 
@@ -85,7 +89,7 @@ Pool your fits only if all of the following hold.
   so check your yes/no columns: this route would fill them with decimals. The
   opposite happens to whole numbers stored as integers, which are read as counts;
   declare those as `"continuous"`.
-- There is one row per species, and no `covariates`. You can
+- There is one row per species, and no `covariates` (with them, `multi_impute()` uses another model). You can
   add a complete continuous covariate as another trait column.
 - Every species in the table is in the tree. pigauto does not fill the others, and the tree regression
   below then fails for every completed table. Take them out before you impute, with
@@ -96,7 +100,7 @@ Pool your fits only if all of the following hold.
   terms, interactions and variables added later fall outside this route.
 
 pigauto stops with a reason if your table has a trait that it knows is not
-continuous, repeated rows, covariates, or too few values. It cannot check the last
+continuous, or too few values. It cannot check the last
 condition, because it never sees your formula. The rules are the same whether the
 gaps are in a predictor or in the outcome. (In our tests the gaps were in the predictor or in
 both, never in the outcome alone.)
@@ -664,8 +668,9 @@ the page of other models, for [brms](https://itchyshin.github.io/pigauto/article
 
 ### Repeated observations within species
 
-If you have several rows per species, posterior draws are not available, and
-`multi_impute()` stops. You could average to one row per species, but you then lose the
+In the development version `multi_impute()` makes tables from several rows per species, with
+covariates, species slopes and a group effect
+([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)). Version 0.13.0 and earlier stop there. You could average to one row per species, but you then lose the
 variation within species. When you need that variation, use a model that includes the
 repeated measurements, the covariates and the phylogeny. You can often fit such a model to
 the observed rows alone, as long as only the outcome has gaps and missingness depends only
