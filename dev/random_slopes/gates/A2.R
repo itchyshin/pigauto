@@ -1,7 +1,6 @@
-# All planned files exist; at most 5% failures per method; effective size of the MCMC slope variance at least 200 (median per setting).
-# plan.rds: one row per cell, rep, method that was launched.
-x <- readRDS("results/all.rds"); p <- readRDS("results/plan.rds"); m <- merge(p, transform(x[c("cell", "rep", "method")], got = TRUE), all.x = TRUE)
-r <- aggregate(is.na(got) ~ method, m, mean, na.action = na.pass); names(r)[2] <- "failed"; r$comparable <- r$failed <= .05; print(r)
-e <- aggregate(ess ~ cell, x[x$method == "mcmc", ], median); low <- e$cell[e$ess < 200]; cat("mcmc settings with effective size < 200:", low, "\n")
-saveRDS(list(failed = r, low_ess = low), "results/A2.rds")
+# Every planned run exists or is counted as failed: at most 5% per method AND setting; every planned MCMC setting has effective size >= 200 (median).
+x <- readRDS("results/all.rds"); p <- readRDS("results/plan.rds"); m <- merge(p, transform(x[c("cell", "rep", "method")], got = TRUE), all.x = TRUE); m$failed <- is.na(m$got)
+r <- aggregate(failed ~ method, m, mean); w <- aggregate(failed ~ method + cell, m, mean); r$worst_setting <- tapply(w$failed, w$method, max)[r$method]; r$comparable <- r$worst_setting <= .05; print(r); print(w[w$failed > .05, ])
+e <- aggregate(ess ~ cell, x[x$method == "mcmc", ], median); low <- union(e$cell[e$ess < 200], setdiff(p$cell[p$method == "mcmc"], e$cell)); cat("mcmc settings missing or with effective size < 200:", low, "\n")
+x2 <- x[x$method %in% c("proto", "common"), ]; cat("fits that did not converge:", sum(x2$conv != 0), "of", nrow(x2), "\n")
 if (all(r$comparable) && !length(low)) cat("A2 PASS\n") else { cat("A2 FAIL\n"); quit(status = 1) }

@@ -64,11 +64,12 @@ gp_pred <- function(d, m) {
 }
 # M completed Y: covariance parameters from a Markov chain (half-normal prior on SDs, zero included; normal(0,1) on Fisher z), then beta, u, rows
 gp_draws <- function(d, m, M, burn = 3000, gap = 100) {
-  pr <- m$pr; lp <- function(th) { if (any(abs(th[!pr$is_sd]) > 4)) return(-Inf); k <- pr$mats(th); v <- tryCatch(gp_at(d, k$SP, k$SS, k$W)$ll, error = function(e) -Inf)
+  pr <- m$pr; lp <- function(th) { if (any(th[pr$is_sd] < 0) || any(abs(th[!pr$is_sd]) > 4)) return(-Inf);   # (rejecting keeps the proposal symmetric; folding at zero does not)
+    k <- pr$mats(th); v <- tryCatch(gp_at(d, k$SP, k$SS, k$W)$ll, error = function(e) -Inf)
     v - .5 * sum((th / ifelse(pr$is_sd, 2.5 * pr$scale, 1))^2) }
   n <- length(m$th); th <- m$th; th[pr$is_sd] <- pmax(th[pr$is_sd], .02 * pr$scale[pr$is_sd]); cur <- lp(th); sd0 <- ifelse(pr$is_sd, .05 * pr$scale, .2); ls <- 0; tot <- burn + gap * M
   keep <- matrix(0, tot, n); L <- diag(sd0, n); out <- vector("list", M); acc <- 0; K <- d$K; p <- d$p; q <- K * p + 1; e <- d$edges
-  for (t in seq_len(tot)) { new <- th + exp(ls) * 2.38 / sqrt(n) * drop(L %*% rnorm(n)); new[pr$is_sd] <- abs(new[pr$is_sd]); v <- lp(new); a <- min(1, exp(v - cur)); if (is.na(a)) a <- 0
+  for (t in seq_len(tot)) { new <- th + exp(ls) * 2.38 / sqrt(n) * drop(L %*% rnorm(n)); v <- lp(new); a <- min(1, exp(v - cur)); if (is.na(a)) a <- 0
     if (runif(1) < a) { th <- new; cur <- v }; keep[t, ] <- th; if (t <= burn) { ls <- ls + (a - .25) / t^.6; if (t %% 500 == 0) { L <- tryCatch(t(chol(cov(keep[(t / 2):t, ]) + diag((1e-3 * sd0)^2, n))), error = function(e) L); ls <- 0 } } else acc <- acc + a / (tot - burn)
     if (t > burn && (t - burn) %% gap == 0) { k <- pr$mats(th); g <- gp_at(d, k$SP, k$SS, k$W); b <- g$b + drop(t(chol(g$Vb)) %*% rnorm(q - 1))
       u <- t(slope_pass(g$info$Lam, g$info$H, k$SP, k$SS, e$parent, e$child, e$len, 2L, c(-b, 1))$u); fit <- d$X %*% matrix(b, p) + u[d$sp, 1:K, drop = FALSE] + d$z * u[d$sp, K + 1:K, drop = FALSE]

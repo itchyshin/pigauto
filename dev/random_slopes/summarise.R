@@ -2,7 +2,7 @@
 x <- readRDS("results/all.rds"); v <- x$vP + x$vS; m <- function(z) if (all(is.na(z))) NA else mean(z, na.rm = TRUE); options(width = 250)
 x$b_err <- x$b - .5; x$v_err <- x$v_tot - v; x$rho_err <- x$rho_hat - x$rho_true
 num <- c("rmse_old", "rmse_new", "rmse_far", "cov_old", "cov_new", "cov_far", "width_old", "fslope", "fslope_rmse_old", "fslope_rmse_new", "const_rmse_old", "const_rmse_new", "b", "b_err", "b_se", "b_cov", "v_tot", "v_err", "v_P", "v_S", "v_cov", "rho_err", "ess", "gate", "secs")
-k <- c("cell", "kind", "S", "n", "vP", "vS", "lam", "rho", "method"); s <- aggregate(x[num], x[k], m, na.action = na.pass)
+k <- c("cell", "kind", "S", "n", "vP", "vS", "lam", "rho", "method"); s <- aggregate(x[num], x[k], m)
 s$b_sd <- aggregate(x$b, x[k], sd)$x; s$b_mcse <- s$b_sd / sqrt(s$reps <- aggregate(x$rep, x[k], length)$x); s <- s[order(s$cell, s$method), ]
 s$b_se_ratio <- s$b_se / s$b_sd; write.csv(s, "results/summary.csv", row.names = FALSE); out <- file("results/tables.md", "w")
 tab <- function(title, d) { writeLines(c("", paste("##", title), "", paste("|", paste(names(d), collapse = " | "), "|"), paste0("|", strrep("---|", ncol(d))), apply(d, 1, function(r) paste("|", paste(trimws(r), collapse = " | "), "|"))), out) }
