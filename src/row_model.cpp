@@ -36,6 +36,11 @@ static MatrixXd root_of(const MatrixXd& S) {            // S = A A', S may be si
   Eigen::SelfAdjointEigenSolver<MatrixXd> e(S);
   return e.eigenvectors() * e.eigenvalues().cwiseMax(0.0).cwiseSqrt().asDiagonal();
 }
+// Copy by element: for a block of one number some compilers warn about the usual copy.
+template<class Small> static MatrixXd plain(const Small& A) {
+  MatrixXd B(A.rows(), A.cols()); for (int j = 0; j < A.cols(); ++j) for (int i = 0; i < A.rows(); ++i) B(i, j) = A(i, j);
+  return B;
+}
 static VectorXd normals(int n) { VectorXd v(n); for (int i = 0; i < n; ++i) v(i) = norm_rand(); return v; }
 
 template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::MatrixXd> X,
@@ -160,7 +165,7 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
     Wide mi = tip[i].F * x.middleCols(q * i, q) / d + tip[i].C * h;
     Small vi = tip[i].F * v[i] * tip[i].F.transpose() / (d * d) + tip[i].C;
     gS += score(h - L[i] * mi, L[i], vi); um.middleCols(q * i, q) = mi;
-    uv.col(i) = Eigen::Map<const VectorXd>(vi.data(), D * D); }
+    for (int j = 0; j < D * D; ++j) uv(j, i) = vi.data()[j]; }
   MatrixXd Zr(K, D), F(K, q);
   for (int r = 0; r < n; ++r) { const int i = sp[r]; const MatrixXd& wi = Wi[pat[r]];
     Zr.setZero(); F.setZero();
@@ -174,7 +179,7 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
     for (int k = 0; k < K; ++k) for (int j = 0; j < K; ++j) for (int g = 0; g < G; ++g) {
       const int a = nb + k * G + g, c = nb + j * G + g; gG(k, j) += 0.5 * (s(a) * s(c) + R(a, c)); } }
   return Rcpp::List::create(Rcpp::_["ll"] = ll, Rcpp::_["b"] = b, Rcpp::_["Vb"] = MatrixXd(BL * BL.transpose()),
-    Rcpp::_["gP"] = MatrixXd(gP), Rcpp::_["gS"] = MatrixXd(gS), Rcpp::_["gW"] = gW, Rcpp::_["gG"] = gG,
+    Rcpp::_["gP"] = plain(gP), Rcpp::_["gS"] = plain(gS), Rcpp::_["gW"] = gW, Rcpp::_["gG"] = gG,
     Rcpp::_["u"] = MatrixXd(um), Rcpp::_["uv"] = uv);
 }
 
