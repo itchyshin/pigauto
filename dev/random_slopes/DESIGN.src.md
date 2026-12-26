@@ -24,7 +24,9 @@ A species slope is one more latent column of the species. Everything the joint m
 | 4. Slopes that go with levels | off-diagonal blocks of `Sigma_tree` and `Sigma_non` |
 | 5. The covariate has gaps | see section 7; not built |
 
-**z is w or x.** With z = w, `a_i` is the level of a species at its own mean of x. With z = x it is the level at x = 0. These are different models when species differ in xbar. Ed's model uses x. The user names one.
+**z is w or x.** With z = w, `a_i` is the level of a species at its own mean of x. With z = x it is the level at one fixed value of x. These are different models when species differ in xbar. Ed's model uses x. The user names one. For z = x the overall mean of x is subtracted first. The model is the same, but without this step a covariate such as year (about 2000) makes level and slope almost perfectly correlated and the fit fails. Level variance and level-slope correlation are then reported at the mean of x.
+
+**What the common slope means.** `beta` is the value at the root of the tree, not the average of the species in the table. When slopes follow the tree these two differ, and the first is less certain.
 
 ### General form for more levels
 
@@ -36,23 +38,23 @@ A slope can be estimated well only for units above the level at which its x vari
 
 With W given, all that the rows of species i say about u_i is
 
-    Lambda_i = sum_j Z_j' W^-1 Z_j        eta_i = sum_j Z_j' W^-1 (y_j - fixed effects)
+    Lambda_i = sum_j Z_j' (W_oo)^-1 Z_j        eta_i = sum_j Z_j' (W_oo)^-1 (y_j - fixed effects)
 
-where Z_j uses only the traits measured in row j. A species with no row has Lambda_i = 0. One pass from the tips to the root and back gives the exact restricted likelihood, the fills and one exact draw. The time grows in proportion to the number of species.
+where o are the traits measured in row j, Z_j has only those traits, and W_oo is that block of W. A species with no row has Lambda_i = 0. One pass from the tips to the root and back gives the exact restricted likelihood, the fills and one exact draw. The time grows in proportion to the number of species, and with the square of the number of fixed-effect and group columns.
 
 - **W** is estimated together with everything else. If it were fixed first, the spread of slopes would be counted as row scatter.
-- **Group effect.** Group columns are added next to the fixed effects, with a penalty 1/variance. This is the exact crossed random effect. It replaces the separate, approximate step in the plan.
+- **Group effect.** Group columns are added next to the fixed effects, with the penalty `Sigma_group^-1` for each group (1/variance for one trait). For one trait this is shown to be the exact crossed random effect; two traits with gaps are tested in step 4. It replaces the separate, approximate step in the plan. Ed has 47 groups; the help will state a limit for the number of groups.
 - **Checks.** Likelihood against brute force: gate A1 (levels, slopes, one and two traits, species with 0 and 1 row). `lme4`: gate A1. Group effect: gate A4.
 
 ## 3. What can be estimated, and with how much data
 
-Let SS_i be the sum of squares of w in species i, and s2 the row variance.
+For species i, let SS_i be the sum of squares of x around its mean, over the rows in which the trait is measured. Let s2 be the row variance and v the slope variance that relatives do not explain.
 
 | Quantity | What it needs |
 |---|---|
 | Common slope | rows where x varies within species |
-| Slope of one species | its own SS_i; it is pulled to the mean (or to relatives) by the factor v / (v + s2 / SS_i) |
-| Slope variance | many species with two or more different x. A species with one row, or constant x, says nothing about it |
+| Slope of one species | its own SS_i; it is pulled to the mean (or to relatives) by about v / (v + s2 / SS_i) |
+| Slope variance | many species with three or more rows and at least two different x. With two rows each it works only if the spacing of x differs among species; otherwise slope variance and row variance cannot be told apart. A species with one row, or constant x, says next to nothing |
 | Tree against non-tree part of the variance | many species, and long shared branches. The total is known better than the split |
 | Slope with level | as slope variance, and more species |
 
@@ -62,12 +64,12 @@ The common slope is less certain when slopes follow the tree, because relatives 
 
 | Case | What the package does |
 |---|---|
-| x varies within fewer than 10 species that have the trait | no species slopes; the common slope is used; a message says so |
-| x varies within 10 species or more, estimate of the variance near zero | slopes stay in the model. Draws take values from zero up |
+| Fewer than 10 species have three or more measured rows with different x | no species slopes; the present joint model with one common slope is used; a message says so |
+| 10 such species or more, estimate of the variance near zero | slopes stay in the model. Draws take values from zero up |
 | Tree and non-tree part cannot be separated | both stay; the total is printed first, the split with a note |
 | Species without rows | tree part of the slope from relatives; the interval includes the non-tree part |
 
-The limit of 10 species is a choice, not a result. It matches the least degrees of freedom the package already asks for (`.row_se_min_df`).
+We chose the limit of 10 species; the simulation did not set it. Two rows with unequal spacing also carry information, so the rule is on the safe side.
 
 ## 4. Results of the simulation
 
@@ -79,11 +81,11 @@ The limit of 10 species is a choice, not a result. It matches the least degrees 
 
 ## 6. Filled tables
 
-One draw is: variances from their posterior (zero allowed), fixed and group effects, u for all species in one pass, then every gap in a row given the traits measured in that row. Species values are drawn for measured species too; today's draws keep them fixed. `with_imputations()` and `pool_mi()` stay as they are.
+One draw is: variances from their posterior (zero allowed), fixed and group effects, u for all species in one pass, then every gap in a row given the traits measured in that row. Species values are drawn for measured species too; today's draws keep them fixed. The code of `with_imputations()` and `pool_mi()` stays; their help changes. They pool the common slope. They do not pool the slope variance: for that the user takes the values printed by `impute()`.
 
 @@TABLES@@
 
-**What filled tables can and cannot do for Ed.** If only the response has gaps and the covariates are complete, the measured rows already hold all the information about the slope (given the same model, and gaps that depend only on measured values). Filled tables then add noise and no information. They help when another trait in the same row is measured: 3,679 of the 4,093 records without wing length have body mass.
+**What filled tables can and cannot do for Ed.** If only the response has gaps and the covariates are complete, the measured rows already hold all the information about the slope (given the same model, and gaps that depend only on measured values). Filled tables then add noise and no information. They help when another trait measured in the same row is **not itself in the analysis**. Of the 4,093 records without wing length, 3,679 have body mass (counts from issue #315). These records help Ed's model of wing length without mass, and the joint model of wing and mass. They add nothing to the model that has mass as a predictor of wing length.
 
 The model used to fill must be at least as rich as the analysis. A table filled with one common slope pulls the slope variance down. A species slope in the analysis needs species slopes in the filling.
 
@@ -99,13 +101,16 @@ If x itself has gaps, y contains slope times x, a product of two unknowns. That 
            row_group = "src")
     multi_impute(..., same arguments)
 
-- All three arguments are off by default. Without them nothing changes.
+- `row_group` names a column of `covariates`. That column is then taken out of the fixed covariates.
+- All three arguments are off by default. Without them `impute()` does not change. With the joint model on, `multi_impute()` gives tables for repeated rows and covariates, where it stops with an error today. No result that exists today changes.
 - With them, but without the joint model, or with a trait that is not numeric, the function stops and says why.
 - Printed: the common slope with SE; the slope variance (total, tree, non-tree); its correlation with the level; the number of species that carry information.
 
 ## 9. Building it
 
-The model is one new compiled function next to the present engine. It is used only when slopes, a group, or filled tables for repeated rows are asked for. The present engine is not edited, so results without these arguments cannot change (gate C0 tests this).
+The model is one new compiled function next to the present engine. It is used only when slopes, a group, or filled tables for repeated rows are asked for. The present engine is not edited, so results without these arguments cannot change (gate C0 tests this for `impute()` and for the `multi_impute()` calls that work today).
+
+One difference between the two engines is kept open and shown to the user: today the species mean of a covariate is a further latent column, so its slope can differ between the tree and non-tree part. The new function has one fixed slope for it. Fills for species without rows can differ for this reason. A test compares the two with the slope variance fixed at zero.
 
 | Step | What |
 |---|---|
@@ -115,7 +120,7 @@ The model is one new compiled function next to the present engine. It is used on
 | 4 | Group effect |
 | 5 | Help, article, checks, 2,000 tables in each of six settings |
 
-The parameter count grows with the square of the number of traits (K traits, one slope: 2K(2K+1) + K(K+1)/2). Without exact gradients two traits took up to 16 seconds in the pre-run. Steps 1 to 3 are tested with up to six traits; the limit will be stated in the help.
+The parameter count grows with the square of the number of traits (K traits, one slope, no group: 2K(2K+1) + K(K+1)/2). Without exact gradients two traits took up to 16 seconds in the pre-run. Steps 1 to 3 are tested with up to six traits; the limit will be stated in the help.
 
 ## 10. Limits
 
