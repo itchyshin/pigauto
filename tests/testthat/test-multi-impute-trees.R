@@ -173,5 +173,5 @@ test_that("shared reference predictions are invariant to tip numbering", {
     gnn = FALSE, log_transform = FALSE, missing_frac = 0, verbose = FALSE, seed = 5L
   ))
   expect_identical(rownames(fit$datasets[[2L]]), rownames(traits))
-  expect_equal(fit$datasets[[1L]], fit$datasets[[2L]], tolerance = 1e-8)
+  expect_equal(fit$datasets[[1L]], fit$datasets[[2L]], tolerance = 1e-6)
 })

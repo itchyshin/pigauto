@@ -10,7 +10,8 @@ test_that("log-scale fallback draws agree after converting mass units", {
   }
   kg <- draw_mass(1)
   expect_gt(sd(kg), 0)
-  expect_equal(draw_mass(1000), kg, tolerance = 1e-8)
+  # (the search for the model's parameters stops at about 1e-7)
+  expect_equal(draw_mass(1000), kg, tolerance = 1e-6)
 })
 
 test_that("count and proportion fallback draws use their latent SDs", {
