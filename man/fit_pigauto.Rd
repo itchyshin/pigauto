@@ -15,7 +15,7 @@ fit_pigauto(
   baseline_full = NULL,
   hidden_dim = 64L,
   k_eigen = "auto",
-  n_gnn_layers = 2L,
+  n_gnn_layers = NULL,
   gate_cap = 0.8,
   use_attention = TRUE,
   use_transformer_blocks = TRUE,
@@ -24,10 +24,10 @@ fit_pigauto(
   use_trait_attention = FALSE,
   n_trait_heads = 2L,
   trait_embed_dim = 32L,
-  dropout = 0.1,
+  dropout = NULL,
   lr = 0.003,
   weight_decay = 1e-04,
-  epochs = 3000L,
+  epochs = NULL,
   corruption_rate = 0.55,
   corruption_start = 0.2,
   corruption_ramp = 500L,
@@ -60,7 +60,12 @@ fit_pigauto(
   calibrate_probabilities = FALSE,
   interval_method = c("auto", "se", "conformal"),
   gnn_fits = 1L,
-  trait_model = c("auto", "joint", "older")
+  trait_model = c("auto", "joint", "older"),
+  network = c("columns", "legacy"),
+  multi_obs_aggregation = c("hard", "soft"),
+  em_iterations = 0L,
+  em_tol = 0.001,
+  em_offdiag = FALSE
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -85,8 +90,8 @@ With several rows per species it must have the species in the order of
 \code{data}, and the rows too, because values for single rows cannot be
 matched by name. Fit it to the same table.}
 
-\item{gnn}{logical. When \code{TRUE}, trains the attention-based
-GNN correction as described above. When \code{FALSE} (default), no GNN is
+\item{gnn}{logical. When \code{TRUE}, trains the neural network
+described above. When \code{FALSE} (default), no GNN is
 constructed or trained and \code{fit_pigauto()} makes \strong{zero}
 \code{torch::} calls -- the fit is the phylogenetic baseline alone,
 optionally re-weighted against a grand-mean floor. \code{safety_floor}
@@ -99,8 +104,9 @@ pure traditional-stats arm.
 \code{conformal_method = "mondrian"} is not supported when
 \code{gnn = FALSE} (its locality statistic conditions on a calibrated
 GNN prediction surface that does not exist here) and raises an error.
-User \code{covariates} enter the GNN encoder/refinement and an additive
-fixed-effect term when \code{gnn = TRUE}. A selected per-column numeric
+The joint model, the default, uses \code{covariates} for all its traits, and
+the network reads them too (with \code{network = "legacy"} also in an additive
+fixed-effect term). In the older model a selected per-column numeric
 BM baseline (a separate Brownian-motion fit for each numeric trait) can
 also use them when \code{gnn = FALSE}. Joint MVN and threshold-joint
 baselines fit traits together, omit covariates, and emit a separate
@@ -112,22 +118,21 @@ Without a
 validation split (\code{splits = NULL}) the fit is pure baseline
 (\eqn{r_{BM} = 1}) and carries no conformal scores.
 In the reported simulated and real-data comparison at the evaluated
-baseline settings, GNN-on did not lower imputation error and took
+baseline settings, the network of version 0.13.0 did not lower the error and took
 20 to 90 times longer to fit (see the
 \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
 for that study). These results do not establish performance on new data.}
 
 \item{baseline_full}{list (output of \code{\link{fit_baseline}} with
-\code{splits = NULL}) or \code{NULL}. Only used when \code{gnn = FALSE}:
+\code{splits = NULL}) or \code{NULL}. Not used with \code{network = "legacy"}:
 the production-mode baseline, fit on ALL observed cells (no val/test
 hold-out), used by \code{predict.pigauto_fit()} for ordinary
 (non-evaluation) predictions. \code{baseline} itself always stays the
 held-out fit and is what every scorer (\code{val_rmse}, \code{test_rmse},
 \code{conformal_scores}, \code{evaluate()}) reads. When \code{NULL}
-(default) and \code{gnn = FALSE}, it is computed internally via
-\code{fit_baseline(data, tree, splits = NULL, ...)}; ignored when
-\code{gnn = TRUE} unless explicitly supplied (e.g. by \code{impute()}),
-in which case it is stored but not used for training.}
+(default) it is computed internally via
+\code{fit_baseline(data, tree, splits = NULL, ...)}. It is never used for
+training.}
 
 \item{hidden_dim}{integer. Hidden layer width (default \code{64}).}
 
@@ -135,13 +140,22 @@ in which case it is stored but not used for training.}
 features. The default \code{"auto"} scales with tree size; an integer
 specifies the dimension directly.}
 
-\item{n_gnn_layers}{integer. Number of graph message-passing layers
-(default \code{2}).  Each layer has its own learnable alpha gate,
-layer normalisation, and ResNet-style skip connection.}
+\item{n_gnn_layers}{integer or \code{NULL}. Number of graph message-passing
+layers. \code{NULL} (default) means \code{2} with
+\code{network = "legacy"}. With \code{network = "columns"} it means
+\code{1} for data with several rows per species and \code{0} otherwise:
+without a layer the network reads the row itself, and related species enter
+through the baseline only. With one row per species and 300 species in
+simulated data, a layer made the error slightly larger. With 1000 species
+one layer made it 2 to 7\\% smaller and took 9 times as long, so
+\code{n_gnn_layers = 1} may be worth trying on large trees.
+In the legacy network each layer has its own learnable alpha gate, layer
+normalisation, and ResNet-style skip connection.}
 
 \item{gate_cap}{numeric. Upper bound for the per-column blend gate
 (default \code{0.8}).  Safety comes from regularisation, not the cap.
-With \code{gnn = TRUE} it must be at most 1 and above the values at which
+With \code{gnn = TRUE} it must be above 0 and at most 1. With
+\code{network = "legacy"} it must also be above the values at which
 the gates start: 0.10 for binary, categorical and ordered traits, 0.135
 for all others.}
 
@@ -184,13 +198,15 @@ self-attention block when \code{use_trait_attention = TRUE}. Default
 within-row self-attention block. Default \code{32}. Ignored when
 \code{use_trait_attention = FALSE}.}
 
-\item{dropout}{numeric. Dropout rate (default \code{0.10}).}
+\item{dropout}{numeric. Dropout rate. The default \code{NULL} uses 0.1, or
+0.3 for \code{network = "columns"} with several rows per species.}
 
 \item{lr}{numeric. AdamW learning rate (default \code{0.003}).}
 
 \item{weight_decay}{numeric. AdamW weight decay (default \code{1e-4}).}
 
-\item{epochs}{integer. Maximum training epochs (default \code{3000}).}
+\item{epochs}{integer. Maximum training epochs. The default \code{NULL}
+uses 500, or 3000 with \code{network = "legacy"}.}
 
 \item{corruption_rate}{numeric. Final corruption fraction if
 \code{corruption_ramp > 0}; otherwise the fixed corruption rate per
@@ -202,7 +218,9 @@ curriculum schedule (default \code{0.20}).  Ignored if
 
 \item{corruption_ramp}{integer. Epochs over which corruption linearly
 ramps from \code{corruption_start} to \code{corruption_rate}
-(default \code{500}).  Set to \code{0} for fixed corruption.}
+(default \code{500}).  Set to \code{0} for fixed corruption.
+\code{network = "columns"} uses \code{corruption_rate} throughout, and in
+half of the rows hides one trait only.}
 
 \item{refine_steps}{integer. Iterative refinement steps at inference
 (default \code{8}). Gate calibration and conformal scoring use the
@@ -320,7 +338,9 @@ selecting K must supply a K-appropriate threshold.}
 
 \item{min_val_cells}{integer. Warn at fit time if any trait has fewer
 than \code{min_val_cells} validation cells available for gate
-calibration and conformal-score estimation.  Default \code{20}: with
+calibration and conformal-score estimation. For \code{network =
+  "columns"} training cells used for the intervals count too.
+Default \code{20}: with
 fewer than 19 cells the split-conformal level \eqn{n/(n+1)} is below
 0.95; with 38 or fewer cells the conformal score is the largest
 validation residual; and with very few cells gate calibration becomes
@@ -444,7 +464,10 @@ for species with few measured relatives. It assumes that the evolutionary model 
 right. \code{"conformal"}, the rule up to version 0.13.0, gives every
 value of a trait the same width, set by errors on held-out values.
 \code{"auto"} (default) uses \code{"se"} where the standard error is valid
-and \code{"conformal"} elsewhere. See \strong{Intervals from the standard
+and \code{"conformal"} elsewhere. With both \code{"auto"} and \code{"se"}, a trait that the
+neural network helps to fill gets, at each gap, the standard error times a factor taken from
+held-out errors (\code{"conformal_se"}), if there is one row per species and at least 20
+values were left out. See \strong{Intervals from the standard
 error} below.}
 
 \item{gnn_fits}{positive integer: how many networks to train and average
@@ -454,6 +477,37 @@ when \code{gnn = TRUE}. Default \code{1L}. See the section
 \item{trait_model}{character. \code{"joint"}, \code{"older"} or \code{"auto"} (default); see
 \code{\link{impute}}. If you supply \code{baseline}, \code{"auto"} follows the model
 that made it.}
+
+\item{network}{character. Which network is trained when \code{gnn = TRUE}.
+\code{"columns"} (default) reads the measured columns of a row, traits and
+covariates alike, together with a flag that says which traits are measured.
+The value being predicted is always hidden. The measured values are divided
+into five folds, and for each fold one baseline and one network are fitted
+without it. The output of a network is added to the baseline mean, and the
+mean of the five networks fills the gaps. The gate compares network and
+baseline on the values left out, and opens only when the gain exceeds one
+standard error. At a gap the networks may move a fill away from the baseline
+by at most 1.5 times the largest move seen at the values left out, because
+they can go badly wrong where a predictor lies outside its measured range.
+\code{predict()} marks such gaps (\code{beyond_range}) and widens their
+intervals if the network has weight for the trait.
+Prediction intervals use the validation cells, and for traits
+with fewer than 100 of these also the training cells left out in turn.
+Final fills use the baseline refitted to all measured values. In
+\code{impute()} the test cells train the networks too, because they help to
+fill the gaps, and each is scored with the one network that was not trained on
+it, while all other held-out cells are hidden. In \code{\link{cross_validate}} and in a direct call with \code{splits},
+no network and no internal baseline sees any test cell.
+\code{refine_steps}, \code{patience}, \code{use_attention},
+\code{use_transformer_blocks}, \code{use_trait_attention},
+\code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
+\code{lambda_gate} have no effect on it.
+\code{"legacy"} is the network of version 0.13.0 and earlier, whose
+training inputs contain the target value through the baseline mean.}
+
+\item{multi_obs_aggregation, em_iterations, em_tol, em_offdiag}{Settings of the
+baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
+here, so give the values that a supplied \code{baseline} was fitted with.}
 
 \item{x}{A fitted pigauto model.}
 
@@ -477,42 +531,33 @@ numeric traits and the log loss of binary and categorical traits.
 The print method returns \code{x} invisibly.
 }
 \description{
-Fits a phylogenetic baseline, with an optional attention-based graph
-neural network (GNN) contribution. The GNN is disabled by default
-(\code{gnn = FALSE}). Baseline routes depend on trait type, prediction
+Fits a phylogenetic baseline, with an optional neural network on top. The
+network is disabled by default (\code{gnn = FALSE}). Baseline routes depend
+on trait type, prediction
 settings, and fit eligibility: they include continuous-family Brownian
 motion, threshold/liability joint fits, categorical one-vs-rest fits,
 label propagation, and component-wise BM on transformed compositions.
 See \code{\link{fit_baseline}} for route eligibility and fallbacks.
-All eight trait types share a latent representation. The internal torch
-class \code{ResidualPhyloDAE} refers to residual skip connections;
-its output is a full prediction, not a statistical residual.
+All eight trait types share a latent representation.
 }
 \details{
-\strong{Blend formulation:}
-The neural blend is \eqn{\hat{x} = (1-r)\mu + r\delta}, where \eqn{\mu}
-is the baseline, \eqn{\delta} is the model's direct prediction, and
-\eqn{r = \sigma(\rho) \times \mathrm{cap}} is a per-column gate. A zero
-neural weight returns the baseline only when no mean or covariate shortcut
-contributes; validation calibration does not guarantee target-set error.
+\strong{Blend:}
+A fill is \eqn{(1-r)\mu + r\delta}, where \eqn{\mu} is the baseline,
+\eqn{\delta} is the baseline plus what the network adds to it, and \eqn{r}
+is a weight (gate) per latent column between 0 and \code{gate_cap}. With
+\eqn{r = 0} the fill is the baseline.
 
-\strong{Training objective} (per epoch):
-\enumerate{
-\item A random subset of observed cells is corrupted with a learnable
-mask token.
-\item The model predicts \eqn{\delta} from graph context.
-\item On randomly masked training cells, the objective combines the
-type-specific loss for \eqn{\delta + fixed_effect}, 0.1 times the
-type-specific loss for the blended prediction plus fixed effect,
-\code{lambda_shrink} times MSE(\eqn{\delta - \mu}), and
-\code{lambda_gate} times MSE(\eqn{r}).
-}
-
-The gate penalty on \eqn{r} is necessary because when \eqn{\delta =
-\mu} (the BM-optimal solution for observed cells), the reconstruction
-and shrinkage losses both equal zero regardless of \eqn{r}, leaving no
-gradient to close the gate.  The explicit penalty ensures gates default
-toward zero when the GNN correction provides no benefit.
+\strong{Training:}
+The network reads the other measured columns of the same row, traits and
+covariates, and for each trait a flag that says whether it is measured. In
+every epoch some measured values are hidden, together with their flag, and
+the network predicts them. The objective is the type-specific loss at the
+hidden values plus \code{lambda_shrink} times the mean square of what the
+network adds to the baseline. Five networks are trained, each without one
+fifth of the measured values, and their mean fills the gaps. The gate is
+chosen afterwards, on values that the network predicting them never saw. See
+\code{network} for details and for the older network
+(\code{network = "legacy"}).
 
 \strong{Type-specific losses:}
 \describe{
@@ -526,14 +571,16 @@ plus MSE for the conditional magnitude}
 }
 \section{Intervals from the standard error}{
 
-Each gap can have its own interval in fits with \code{gnn = FALSE}. In the
+Each gap can have its own interval. In the
 joint model for all traits (the default, see \code{\link{impute}}) this holds for
 continuous traits, also with covariates or several rows per species, and with
 one row per species for counts, proportions, ordered classes and the size of a
 zero-heavy count as well. In the older model it holds only for continuous
 traits with one row per species and no covariates. All other cases keep one width
-for each trait: fits with \code{gnn = TRUE}, traits outside the joint
-model, and traits whose calibrated prediction is not the baseline alone.
+for each trait: fits with \code{gnn = TRUE} and \code{network = "legacy"} or the older
+model, traits outside the joint
+model, and traits of these older fits whose calibrated prediction is not the baseline
+alone. For the default network see \strong{Intervals with the neural network} below.
 A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
 a message. \code{$interval_method} of the prediction
 says which rule each trait got, and \code{print()} shows it. With one row per
@@ -578,6 +625,39 @@ share of hidden values inside the bounds, and the
 \code{interval_method} column says which rule each trait used. The intervals of both
 rules are centred on the model's prediction before
 \code{clamp_outliers} or \code{match_observed} change it.
+}
+
+\section{Intervals with the neural network}{
+
+With \code{gnn = TRUE} on the joint model, a trait to which the network gives no
+weight has the fills of \code{gnn = FALSE}, and with the default settings the same intervals
+where these come from the standard error. (With several rows per species some types have one
+width for all gaps, which can then differ.) For a trait with weight, the
+half-width at a gap is the standard error of the joint model for that gap, times one factor for the
+trait: the conformal quantile of error divided by standard error over the
+values left out. This needs 20 such values and one row per
+species; otherwise the trait has one width for all its gaps.
+With several rows per species, rows of a species without any measured value of the trait get at least the width that
+the joint model gives them (in 36 simulated tables the one width alone held only 84\% of their values). This is
+cautious: in 76 tables with weight these intervals held about 98\%.
+Without held-out values (\code{missing_frac = 0}) the training cells left out in turn set the width.
+The errors at the values left out can be slightly too small: the networks learn from
+baselines that were fitted to some of these values, and with yes/no, ordered or class
+traits the covariances are not estimated anew without them.
+
+In simulated tables (28 settings, 200 tables each, 100 to 1,000 species) the intervals held 91.7\% to 97.5\% of the hidden
+values in the tables with a curved relation, 94.5\% to 95.9\% in those with straight or no relations, and for the
+birds 95.5\% with scattered gaps, 91.2\% with gaps that depend on another trait and 93.3\%
+when whole groups of species were missing. Without the network the birds had 95.5\%, 91.1\% and 93.4\%.
+The lowest value, 91.7\%, is for 100 species, a curved relation and gaps that depend on the other trait
+(78.9\% without the network). In a quarter of those tables the network got no weight, and the
+intervals were then as much too narrow as without it. In the same setting with 1,000 species they held 92.7\%.
+
+Limits of this evidence: at most 1,000 species, one row per species, no covariates and one
+network fit (\code{gnn_fits = 1}). Traits with weight were rare without a curved relation, so
+their intervals are known mainly for one kind of curve. The rule set before that study
+chose neither of two ways to set the width; the one used here was a judgement. With 100 species, a
+curved relation and scattered gaps its intervals are slightly too wide (97.5\%).
 }
 
 \section{Averaging several networks}{

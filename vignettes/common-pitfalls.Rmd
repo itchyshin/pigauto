@@ -372,9 +372,10 @@ factor you can defend for your organisms and report it (see also `?impute`,
 
 ## 5. "All rows of a species get the same prediction" {#repeated-observations-seeds-and-interval-widths}
 
-This happens with `gnn = TRUE` without covariates, with `trait_model = "older"`, with versions
+This happens with `trait_model = "older"`, with versions
 up to 0.13, and for classes. The default now can give rows of one species different values for
-numbers, if you supply covariates that differ among the rows.
+numbers, if you supply covariates that differ among the rows, or if other numbers were measured in the same
+rows. If nothing differs among the rows, all gaps in a species still get the same value.
 
 ### What the default does now {#why-the-default-predicts-one-value-per-species}
 
@@ -395,9 +396,10 @@ it leaves covariates out completely, and it gives all rows of a trait intervals 
 If you know which condition matters, an ordinary mixed model can use it row by row,
 so we would start there. On our simulated heat-tolerance data, the
 typical error (RMSE) for 100 hidden values was 3.9 °C with the default up to 0.13, 1.7 °C with a
-mixed model, and between 2.9 and 3.8 °C over ten fits of the network (in 3 of those 10
-fits the network gained little). The new default, given the temperatures, had an error of 1.75 °C on the
-same 100 values, so in the development version you can also start with `impute()` and `covariates`.
+mixed model, and between 2.9 and 3.8 °C over ten fits of the network of version 0.13.0 and earlier (in 3 of those 10
+fits it gained little). The new default, given the temperatures, had an error of 1.75 °C on the
+same 100 values, so in the development version you can also start with `impute()` and `covariates`. The new network
+gave the same fills as this default, because the effect of temperature is a straight line there.
 
 See [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html)
 for the code, a plot of one species, and what to do with a species that you never measured. For an
@@ -473,17 +475,14 @@ for a numeric column and stopped for an integer one; there, use
 ## 7. "I switched on the neural network and nothing changed" {#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing}
 
 You switched on the graph neural network (GNN) with `gnn = TRUE`, but the
-predictions are the same as without it. (In the development version they can still differ a little,
-because the network runs on the older model and the default without it is the joint model. For a fair
-comparison, give both fits `trait_model = "older"`.)
+predictions are the same as without it.
 
 ### The network did not improve the predictions {#why-the-network-did-not-improve-the-predictions}
 
 The network makes its own full prediction for every cell. Is it better than the phylogenetic
 baseline? pigauto compares the two on measured values it has set aside (validation cells), and
 gives each a weight (the weight of the network is called the gate). If the network does not
-improve those predictions, its weight is 0 and you get the baseline (plus a direct covariate
-effect, if you supplied covariates). This protects you from a network that has learned noise. A
+improve those predictions, its weight is 0 and you get the baseline. This protects you from a network that has learned noise. A
 weight of 0 is a common result, and it says nothing by itself about phylogenetic signal. With the
 default `gnn = FALSE`, no network is trained and its weight is always 0.
 
@@ -539,9 +538,9 @@ and with it. The same `seeds` give both the same folds (i.e., the same hidden va
 ```{r section7-fix, eval = FALSE}
 pd <- preprocess_traits(bird_traits, tree300)
 cv_baseline <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
-                              gnn = FALSE, trait_model = "older", verbose = FALSE)
+                              gnn = FALSE, verbose = FALSE)
 cv_gnn <- cross_validate(pd, tree300, k = 5L, seeds = 1L, epochs = 50L,
-                         gnn = TRUE, trait_model = "older", verbose = FALSE)
+                         gnn = TRUE, verbose = FALSE)
 
 both <- merge(cv_baseline$summary, cv_gnn$summary,
               by = c("trait", "type", "metric"),
@@ -551,27 +550,25 @@ both[both$metric == "rmse",
 ```
 
 ```
-#>         trait mean_baseline sd_baseline mean_gnn  sd_gnn
-#> 3        Mass        0.3654     0.06611   0.3664 0.06478
-#> 6 Wing.Length        0.3757     0.06964   0.3758 0.07173
+#>         trait mean_baseline sd_baseline  mean_gnn     sd_gnn
+#> 3        Mass     0.3654454  0.06610722 0.3654454 0.06610722
+#> 6 Wing.Length     0.3756967  0.06964146 0.3756967 0.06964146
 ```
 
 Both versions had an error of 0.37 for mass and 0.38 for wing length (lower is
 better; this took about 20 seconds). The network is not worth its time for these two
-traits. With `impute()` the network does worse than in this comparison, because the values set
-aside for checking are not used again when `gnn = TRUE`
-([why](gnn-architecture.html#why-was-it-worse-even-when-the-gate-was-0)).
+traits. `impute()` gives [the same answer](gnn-architecture.html#compare-the-baseline-with-the-gnn).
 
-If you expect the network to help (e.g., because you supplied environmental
-covariates), check two things before you give up on it. First, a warning about a
+If you expect the network to help (e.g., because one trait follows a curve in another, or in a
+covariate), check two things before you give up on it. First, a warning about a
 "small validation set" means the gate was chosen from few values and could
 change with another seed, so raise `missing_frac` or add species. Second,
-covariates must vary, so `sapply(covariates, function(x) length(unique(x)))`
+any covariates must vary, so `sapply(covariates, function(x) length(unique(x)))`
 should be above 1 for every column.
 
 See also the
 [amphibian CTmax comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax),
-where the network did help, and the
+where the network of version 0.11.2 did help, and the
 [full comparison code in the GNN guide](gnn-architecture.html#run-and-check-your-own-data).
 
 ## Where to go next

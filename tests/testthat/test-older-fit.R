@@ -197,7 +197,11 @@ test_that("arguments that were ignored or gave NaN are checked", {
   d <- s$d; d$x[1:5] <- NA
   pd <- preprocess_traits(d, s$tree, log_transform = FALSE)
   for (cap in list(0.1, 0.135, NaN, 1.2, "a", c(0.5, 0.6))) {
-    expect_error(fit_pigauto(pd, s$tree, gnn = TRUE, gate_cap = cap, verbose = FALSE), "'gate_cap' must be")
+    expect_error(fit_pigauto(pd, s$tree, gnn = TRUE, network = "legacy", gate_cap = cap, verbose = FALSE),
+                 "'gate_cap' must be")
+  }
+  for (cap in list(0, NaN, 1.2, "a", c(0.5, 0.6))) {   # (these gates start at zero)
+    expect_error(fit_pigauto(pd, s$tree, gnn = TRUE, gate_cap = cap, verbose = FALSE), "one number above 0 and at most 1")
   }
   f <- of_quiet(fit_pigauto(pd, s$tree, gate_cap = 0.1, verbose = FALSE))   # (no gates to start)
   for (v in list(1, "yes", NA, NULL, c(TRUE, TRUE))) {
@@ -212,7 +216,8 @@ test_that("val_rmse is NA when no validation loss was computed", {
   d <- s$d; d$x[1:5] <- NA
   pd <- preprocess_traits(d, s$tree, log_transform = FALSE)
   sp <- make_missing_splits(pd$X_scaled, missing_frac = 0.25, seed = 1, trait_map = pd$trait_map)
-  fit <- function(...) of_quiet(fit_pigauto(pd, s$tree, gnn = TRUE, seed = 1, verbose = FALSE, ...))
+  fit <- function(...) of_quiet(fit_pigauto(pd, s$tree, gnn = TRUE, network = "legacy", seed = 1,
+                                                verbose = FALSE, ...))
   expect_identical(fit(epochs = 2L)$val_rmse, NA_real_)
   expect_identical(fit(splits = sp, epochs = 2L, eval_every = 5L)$val_rmse, NA_real_)
   expect_true(is.finite(fit(splits = sp, epochs = 4L, eval_every = 2L)$val_rmse))

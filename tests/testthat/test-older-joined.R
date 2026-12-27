@@ -117,12 +117,12 @@ test_that("gate_cap is checked against the values at which these traits start", 
                   row.names = s$tree$tip.label)
   d$b[1:3] <- NA; d$o[5:8] <- NA
   pd <- oj_quiet(preprocess_traits(d, s$tree))
-  expect_error(fit_pigauto(pd, s$tree, gnn = TRUE, gate_cap = 0.1, verbose = FALSE), "above 0.1 ")
+  expect_error(fit_pigauto(pd, s$tree, gnn = TRUE, network = "legacy", gate_cap = 0.1, verbose = FALSE), "above 0.1 ")
   d$x <- s$d$x
-  expect_error(fit_pigauto(preprocess_traits(d, s$tree), s$tree, gnn = TRUE, gate_cap = 0.12,
+  expect_error(fit_pigauto(preprocess_traits(d, s$tree), s$tree, gnn = TRUE, network = "legacy", gate_cap = 0.12,
                            verbose = FALSE), "above 0.135 ")
   skip_if_no_libtorch()
-  f <- oj_quiet(fit_pigauto(pd, s$tree, gnn = TRUE, gate_cap = 0.12, epochs = 3L, seed = 1, verbose = FALSE))
+  f <- oj_quiet(fit_pigauto(pd, s$tree, gnn = TRUE, network = "legacy", gate_cap = 0.12, epochs = 3L, seed = 1, verbose = FALSE))
   expect_false(anyNA(predict(f)$imputed))
 })
 

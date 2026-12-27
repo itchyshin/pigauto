@@ -45,7 +45,8 @@ related trait gave fills 0.01 standard deviations too low, and 0.19 with the def
 
 The shift stays in three cases: the related trait has gaps itself (fills were 0.17 to 0.20 standard
 deviations too low in one check), the relation between the traits is curved (`impute()` warns), and
-the gaps depend on the missing value itself. The neural network can bring the shift back too.
+the gaps depend on the missing value itself. For a curved relation, the [neural network](#network) makes the shift
+smaller but does not remove it (from 0.75 to 0.30 standard deviations too low, in simulations with 300 species).
 
 Measured with the default up to 0.13, in simulations with a weak tree signal: its fills were on
 average 0.09 standard deviations too low with 300 species and 0.30 with 100.
@@ -434,7 +435,7 @@ intervals held 75% there and 98% elsewhere. A missing clade that had evolved 4 t
 covered about 70% of the time (41% to 58% up to 0.13). So 95% is a target and not a guarantee, and
 `impute()` gives a message when a whole group of relatives has no measured value.
 
-With `gnn = TRUE` or `interval_method = "conformal"`, all gaps of a trait get the same width,
+With `interval_method = "conformal"`, all gaps of a trait get the same width,
 set from errors on measured values that pigauto set aside (a **conformal interval**). Its promise
 holds only when your gaps and the set-aside values are **exchangeable**, that is, when either could
 have been the missing one.
@@ -595,9 +596,10 @@ made yourself. Give it predictions from `predict(fit, evaluation = TRUE)`.
 
 ## Would the neural network help? {#network}
 
-With one row per species, no covariates and scattered gaps, the network did not help in our tests: it made
-predictions of continuous traits worse in all ten settings
-([network results with one row per species](validation-results.html#gnn-one-row-per-species)). It is optional, and
+Perhaps, if one trait follows a curve in another. In simulations with one row per species, the network then cut the error by 21% to 48%.
+With straight or absent relations it gained nothing ([results and limits](gnn-architecture.html#new-network-results)).
+The network of version 0.13.0 and earlier was worse in all ten
+[settings we tested](validation-results.html#gnn-one-row-per-species). The network is optional, and
 off by default. You can ask the same question of your own data by hiding the same values twice. The network needs Torch
 (`torch::install_torch()`), so we did not run this block when building the page.
 
@@ -611,13 +613,13 @@ c(off = typical_error(off$predicted, off$hidden),
   on  = typical_error(on$predicted, on$hidden))
 ```
 
-We ran it separately on a CPU. The typical error was 1.35-fold with the network off and 2.02-fold with it on, so we
+We ran it separately on a CPU. The typical error was 1.35-fold with the network off and 1.36-fold with it on, so we
 leave it off. This is one set of 60 birds, so use several for a real decision. The
 [neural network page](gnn-architecture.html#compare-the-baseline-with-the-gnn) shows five sets, and says when the
 network is worth trying.
 
 `compare_methods()` trains the network unless you set `gnn = FALSE`, so it needs Torch and more time. Like
-`cross_validate()`, it leaves the validation set out of both fits, so the two can look more alike than they are in
+`cross_validate()`, it leaves the validation set out of both fits, so its errors can be a little larger than those of
 `impute()`.
 
 ## Use your own data

@@ -9,9 +9,9 @@
 #' performance claims, pre-specify a design, use replication suited to the
 #' question, and account for every requested attempt, including failures.
 #' The result summary alone does not preserve that denominator. The baseline
-#' is fitted first. With \code{gnn = TRUE} it is the older model of version
-#' 0.13.0, because the network runs on it; \code{gnn = FALSE} or
-#' \code{trait_model = "joint"} gives the joint model. Arguments in \code{...}
+#' is fitted first. It is the joint model, or the older model of version
+#' 0.13.0 with \code{trait_model = "older"} or \code{network = "legacy"}.
+#' Arguments in \code{...}
 #' go to \code{fit_pigauto()}, and those that \code{fit_baseline()} has too,
 #' such as \code{trait_model} and \code{lambda_mode}, change both fits.
 #'
@@ -113,7 +113,7 @@ simulate_benchmark <- function(
   .check_no_decimals(list(n_species = n_species, n_traits = n_traits,
                           n_reps = n_reps, epochs = epochs, seed = seed))
   # One model for the splits, the baseline and the fit.
-  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn))
+  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn, network = list(...)$network))
 
   all_scenarios <- c("BM", "OU", "regime_shift", "nonlinear", "mixed")
   scenarios <- match.arg(scenarios, all_scenarios, several.ok = TRUE)

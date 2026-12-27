@@ -321,7 +321,7 @@ test_that("save_pigauto / load_pigauto round-trip a GNN-off fit", {
 })
 
 
-test_that("gnn = TRUE path is unchanged", {
+test_that("gnn = TRUE builds and runs the network", {
   skip_on_cran()
   skip_if_no_libtorch()
   fx <- make_gnn_off_fixture()
@@ -329,10 +329,13 @@ test_that("gnn = TRUE path is unchanged", {
   res <- suppressWarnings(impute(fx$df, fx$tree, epochs = 5L, verbose = FALSE,
                                 gnn = TRUE))
 
-  # The GNN arm records gnn = TRUE, computes no production refit, and still
-  # builds and runs the network at predict time.
+  # The GNN arm records gnn = TRUE, fills from the refit to all measured values
+  # (the network of 0.13.0 has no such refit), and runs the network at predict time.
   expect_true(isTRUE(res$fit$model_config$gnn))
-  expect_null(res$fit$baseline_full)
+  expect_false(is.null(res$fit$baseline_full))
+  old <- suppressWarnings(impute(fx$df, fx$tree, epochs = 5L, verbose = FALSE,
+                                 gnn = TRUE, network = "legacy"))
+  expect_null(old$fit$baseline_full)
   expect_true(length(res$fit$model_state) > 0L)
   n_tensor <- 0L
   trace(torch::torch_tensor, tracer = function() n_tensor <<- n_tensor + 1L,

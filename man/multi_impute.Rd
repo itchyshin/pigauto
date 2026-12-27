@@ -16,7 +16,7 @@ multi_impute(
   log_transform = TRUE,
   missing_frac = 0.25,
   covariates = NULL,
-  epochs = 2000L,
+  epochs = NULL,
   verbose = TRUE,
   seed = NULL,
   gnn = FALSE,
@@ -81,7 +81,9 @@ unchanged. Binary and
 categorical traits use Bernoulli /
 categorical draws from predicted probabilities.}
 \item{\code{"mc_dropout"}}{Add independent Gaussian perturbations per latent
-cell, scaled by selected baseline SD. This returns \code{M} stochastic
+cell, scaled by selected baseline SD, or by the error at held-out
+cells for a numeric trait to which the network contributes. This
+returns \code{M} stochastic
 draws; when the GNN is enabled, its network runs use dropout in
 training mode. These prediction-diagnostic draws are not joint
 phylogenetic BM posterior draws and are unsupported for downstream
@@ -173,13 +175,13 @@ One-versus-rest categorical baselines also omit them but do not trigger that
 warning themselves. In a mixed fit, another selected joint route can still
 trigger it. The joint model of \code{\link[=impute]{impute()}} uses them for all its
 traits. With
-\code{gnn = TRUE}, they also
-enter the GNN and additive linear component. Choosing
+\code{gnn = TRUE}, the network reads them too. Choosing
 \code{predict_method = "per_column"} within a joint fit does not enable
 covariate regression. \code{draws_method = "posterior"} does not take covariates. With \code{draws_method = "auto"} or \code{"joint"} they enter the joint
 model for rows (see "Repeated rows and covariates"). Default \code{NULL}.}
 
-\item{epochs}{integer. Maximum GNN training epochs (default \code{2000}).}
+\item{epochs}{integer. Maximum GNN training epochs, passed to \code{\link[=impute]{impute()}}.
+The default \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.}
 
 \item{verbose}{logical. Print progress (default \code{TRUE}).}
 

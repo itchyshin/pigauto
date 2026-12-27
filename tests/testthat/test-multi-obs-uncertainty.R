@@ -92,17 +92,22 @@ test_that("probability-based scores survive multi-obs numeric SE suppression", {
                            1 - r$prediction$probabilities$binary)))
 })
 
-test_that("GNN multi-obs predictions also leave record SE unavailable", {
+test_that("with a network that has weight, record SEs are unavailable", {
   skip_if_no_libtorch()
   fx <- mo_uncertainty_fixture()
   r <- suppressWarnings(impute(
     fx$data, fx$tree, species_col = "species", log_transform = FALSE,
     gnn = TRUE, epochs = 2L, eval_every = 1L, hidden_dim = 8L,
     k_eigen = 3L, refine_steps = 1L, verbose = FALSE, seed = 315))
-  expect_true(all(is.na(r$prediction$se)))
-  expect_true(all(is.na(r$prediction$se_latent)))
-  expect_true(all(is.na(r$evaluation$coverage_95)))
   expect_true(all(is.finite(r$prediction$imputed$x)))
+  # (without weight the prediction is that of the joint model, with its SEs)
+  r$fit$calibrated_gates[] <- r$fit$r_cal_gnn[] <- 0.5
+  r$fit$r_cal_bm[] <- 0.5
+  r$fit$r_cal_mean[] <- 0
+  expect_true(all(is.na(suppressWarnings(evaluate(r$fit))$coverage_95)))
+  p <- predict(r$fit)
+  expect_true(all(is.na(p$se)))
+  expect_true(all(is.na(p$se_latent)))
   p <- predict(r$fit, n_imputations = 3L)
   expect_true(all(is.na(p$se)))
   expect_true(all(is.na(p$se_latent)))

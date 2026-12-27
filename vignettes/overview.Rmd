@@ -249,7 +249,7 @@ round(result$prediction$probabilities$Trophic.Level["Hylocharis_chrysura", ], 2)
 </details>
 
 pigauto can also train a neural network and mix in its predictions. It is **off by
-default**, and you do not need it to start.
+default**, and you do not need it to start. It can help when one trait follows a curve in another.
 
 ## What do you want at the end?
 
@@ -352,8 +352,8 @@ Other jobs take longer:
 - **Several filled tables for a regression:** with `draws_method = "posterior"`, about ten minutes for 300
   species and four traits. The default took 4 seconds for the same table on one core of a Linux server. The number of
   tables changes this little.
-- **The neural network:** 2 to 8 minutes per fit for 100 to 1,000 species on four threads,
-  against 1 to 24 seconds without it.
+- **The neural network:** about 40 to 80 seconds per fit for 100 to 1,000 species and two to seven traits on one
+  processor core, against 1 to 15 seconds without it.
 - **Several trees:** pigauto repeats the fit for every tree, so the time grows with the number
   of trees.
 
@@ -416,7 +416,7 @@ Prediction interval
 
 Conformal interval
 :   A prediction interval whose width comes from the errors made on hidden values, the same for
-    all gaps of a trait. pigauto uses it with the network, or when you ask. It works
+    all gaps of a trait. pigauto uses it in a few cases (see `?impute`), or when you ask. It works
     when your gaps resemble those hidden values. It is not guaranteed for a whole group of relatives with no
     data.
 

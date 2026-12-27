@@ -17,7 +17,10 @@
     if (args$verbose) message("Network ", k, " of ", gnn_fits)
     args["seed"] <- list(.offset_seed(seed, (k - 1) * 1e6))
     withCallingHandlers(do.call(fit_pigauto, args), warning = function(w) {
-      if (conditionMessage(w) %in% told) invokeRestart("muffleWarning")
+      # (curved relations: said below, from the mean weights)
+      if (conditionMessage(w) %in% told || inherits(w, "pigauto_curve_warning")) {
+        invokeRestart("muffleWarning")
+      }
       told <<- c(told, conditionMessage(w))
     })
   })
@@ -25,15 +28,25 @@
   means <- c("val_rmse", "test_rmse", "calibrated_gates", "r_cal", "r_cal_bm",
              "r_cal_gnn", "r_cal_mean")
   own <- c("model_state", "model_config", "history", means)
-  fit$networks <- lapply(fits, function(f) f[intersect(own, names(f))])
+  fit$networks <- lapply(fits, function(f) {
+    f$model_config$held_out <- NULL
+    f[intersect(own, names(f))]
+  })
   for (s in means) {
     if (!is.null(fit[[s]])) fit[[s]] <- Reduce(`+`, lapply(fits, `[[`, s)) / gnn_fits
   }
   if (!is.null(fit$calibrated_gates)) {
-    lat <- stats::predict(fit, evaluation = TRUE)$imputed_latent
-    val <- held <- matrix(FALSE, nrow(lat), ncol(lat))
-    val[.pigauto_calibration_val_idx(fit$splits, fit$baseline, args$predict_method)] <- TRUE
+    val <- held <- matrix(FALSE, nrow(fit$X_scaled), ncol(fit$X_scaled))
     held[c(fit$splits$val_idx, fit$splits$test_idx)] <- TRUE
+    # The column networks also have predictions of the training cells, each by
+    # a network that never saw the cell.
+    if (!is.null(fit$model_config$held_out)) {
+      lat <- Reduce(`+`, lapply(fits, function(f) f$model_config$held_out$pred)) / gnn_fits
+      val <- fit$model_config$held_out$cells
+    } else {
+      lat <- stats::predict(fit, evaluation = TRUE)$imputed_latent
+      val[.pigauto_calibration_val_idx(fit$splits, fit$baseline, args$predict_method)] <- TRUE
+    }
     fit$conformal_scores <- compute_conformal_scores(
       trait_map = fit$trait_map, calibrated_gates = rep(0, ncol(lat)),
       mu_cal = lat, delta_cal = lat, X_truth_r = fit$X_scaled, val_mask_mat = val,
@@ -42,7 +55,15 @@
       verbose = args$verbose)
     fit$conformal_scores <- .drop_few(fit$conformal_scores, fit$X_scaled, fit$trait_map, fit$splits)
     fit["conformal_mondrian"] <- list(attr(fit$conformal_scores, "mondrian"))
+    if (!is.null(fit$conformal_per_se)) {
+      fit$conformal_per_se <- .conformal_per_se(
+        fit$trait_map, fit$X_scaled - lat, fit$model_config$held_out$se, val, fit$baseline_full$path)
+    }
   }
+  if (identical(fit$model_config$network, "columns")) {
+    .warn_curved(args$data, args$tree, fit$baseline_full$joint_latent$lambda, fit$r_cal_gnn)
+  }
+  fit$model_config$held_out <- NULL
   .pigauto_add_probability_calibration(fit, calibrate)
 }
 

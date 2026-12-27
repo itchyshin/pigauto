@@ -361,7 +361,7 @@ my_completed <- completed_data(my_result)
 
 The `seed` decides which measured values pigauto sets aside to judge its own errors. With the default,
 the filled values and their intervals hardly depend on it, but the scores from `evaluate()` do. With
-`interval_method = "conformal"` or the neural network, the width of an interval can change a lot, so try a few seeds there.
+`interval_method = "conformal"`, or for a trait that the neural network helps to fill, the width of an interval can change a lot, so try a few seeds there.
 
 ## Step through the fit yourself {#preprocessing}
 
