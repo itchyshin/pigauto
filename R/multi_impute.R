@@ -650,6 +650,9 @@
 #' of `traits` (tree tips absent from `traits` do not count) are errors.
 #'
 #' @section Draws from one joint model:
+#' This section is about tables with one row per species and no `covariates`. For others, see
+#' "Repeated rows and covariates" below.
+#'
 #' `draws_method = "joint"` draws all gaps together from one joint model of the
 #' numeric traits, fitted once, without
 #' the Markov chain of the posterior route. See the section on this model in

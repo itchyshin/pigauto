@@ -11,13 +11,15 @@ The limits were fixed in the plan before any result. None was changed. Status on
 | N1 | The network captures species slopes | FAIL: it does not. This was a question, and the answer ruled out that route | `gates/N1.R` |
 | B1 | The design covers all slope types, and every point of the outside review is answered | PASS (judged by hand) | `DESIGN.md`, `CODEX-REVIEW.md` |
 | C0 | Without the new arguments nothing changes (1e-10) | PASS | `gates/C0.R` |
-| C1 | Filled tables, one common slope: pooled coverage at least 93%, within 1.5 points of the full data | RUN-C1 | `gates/BUILD.R` |
+| C1 | Filled tables, one common slope: pooled coverage at least 93%, within 1.5 points of the full data | PASS: 95.9% (full data 95.0%) | `gates/BUILD.R` |
 | C2 | The compiled model equals the dense one (relative 1e-8) | PASS | `tests/testthat/test-row-model.R` |
-| C3 | Slope variance within 10%, at most 0.01 when it is 0; fills cover 93% to 97% | RUN-C3 | `gates/BUILD.R` |
+| C3 | Slope variance within 10%, at most 0.01 when it is 0; fills cover 93% to 97% | PASS: 3.5% off or less; 0.008 when 0; fills 94.9% to 95.2% | `gates/BUILD.R`, `check/fill.R` |
 | C4 | Filled tables with species slopes: pooled coverage at least 93%, within 1.5 points of the full data | ABANDONED, see below | `gates/BUILD.R` |
-| C5 | Group variance within 15%; slope within 5% with one group far off | RUN-C5 | `gates/BUILD.R` |
+| C5 | Group variance within 15%; slope within 5% with one group far off | PASS: 0.103 (truth 0.10); slope 0.510 (truth 0.50) | `gates/BUILD.R` |
 | C6 | Package check without errors or warnings, all tests pass | PASS, without vignettes (no pandoc on the server) | 9,519 checks, 24 skipped |
 | E1 | A table shaped like Ed's runs from `multi_impute()` to `pool_mi()` | RUN-E1 | `gates/E1.R` |
 | R1 | Only this branch changed; at most 60 processes | PASS | `git diff`; the runs used 40 to 60 |
 
-ABANDON: C4 The part "at least 93%" is missed in the four settings with slopes that follow the tree (RUN-C4), and it is given up, not lowered. The part "within 1.5 points of the full data" holds. The same model on data without any gaps misses 93% too, so better filling cannot reach it: the regression after filling takes its variances as known. What users get in its place: the interval in `row_model$slopes`, from the draws, held the truth in at least 93% of tables in every setting with species slopes (RUN-D), and the help says to use it when slopes may follow the tree.
+ABANDON: C4 The part "at least 93%" is missed in the four settings with slopes that follow the tree (91.2% to 92.5%), and it is given up, not lowered. The part "within 1.5 points of the full data" holds. The same model on data without any gaps misses 93% too, so better filling cannot reach it: the regression after filling takes its variances as known. What users get in its place: the interval in `row_model$slopes`, from the draws, held the truth in at least 93% of tables in every setting with species slopes (93.3% to 99.2% in settings 2 to 6, 93.1% with one far group), and the help says to use it when slopes may follow the tree.
+
+Correction: the first scores of the fills (93.3% to 94.5%) compared each fill with the standard error of another row, because `prediction$se` has its own row order. The values above come from `check/fill.R`, with 500 tables in each of the nine settings and each fill matched to its row. Rows of species without any measured value: 94.3% to 95.6%.
