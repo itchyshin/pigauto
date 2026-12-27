@@ -279,7 +279,7 @@
   })
   if (any(fixed)) {
     stop("The model for several rows per species needs traits that differ among the rows of a species. One value per species: ",
-         paste(vapply(data$trait_map[fixed], `[[`, "", "name"), collapse = ", "), ". If such a trait has no gaps, put it in ",
+         paste(vapply(data$trait_map[fixed], `[[`, "", "name"), collapse = ", "), ". If only a few rows are copies of another row, remove the copies. If such a trait has no gaps, put it in ",
          "`covariates`. If it has gaps, fill it first in a table with one row per species.", call. = FALSE)
   }
 }

@@ -237,3 +237,10 @@ test_that("many groups give a message about the time", {
   pd <- .rt_mark(preprocess_traits(x$d, x$tree, species_col = "species", covariates = .rt_covariates(x$cov, ask)), ask)
   expect_message(.rt_data(pd, x$tree, tell = TRUE), "'src' has 250 groups")
 })
+
+test_that("one copied row gives a stop that says to remove the copy", {
+  x <- rows_table(); one <- x$full[!duplicated(x$full$species), ]
+  d <- rbind(one, one[1, ])
+  pd <- preprocess_traits(d, x$tree, species_col = "species")
+  expect_error(.rt_varies(pd$X_scaled[, 1, drop = FALSE], pd), "remove the copies")
+})

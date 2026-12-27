@@ -742,9 +742,9 @@ values near the mean of the trait. In simulated tables with 5 to 15
 values among 60 species its errors were 0 to 5 percent larger than those of the
 older model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
 97 percent in the older model).
-\item \code{\link{multi_impute}} can draw numeric traits from this model
-(\code{draws_method = "joint"}), for tables with continuous traits only, one
-row per species and no covariates. These draws may be pooled; see its help.
+\item \code{\link{multi_impute}} can draw continuous traits from a joint model: with
+\code{draws_method = "joint"} for one row per species, and by default for several rows per
+species or with \code{covariates}. These draws may be pooled; see its help.
 }
 }
 
