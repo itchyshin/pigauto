@@ -1674,8 +1674,10 @@ NULL
 # control: further arguments of .profile_sampler(), and fallback: "warm" (the
 # default: .warm_chains()), "chain" (the chains below), or FALSE to keep the weighted
 # draws whatever the check says (for study).
+# each: what to do with a draw as soon as it is made; its values are returned in place
+# of the draws.
 .joint_pmm_tree_draws <- function(fit, m = 1L, par_draw = TRUE, sampler = c("chain", "profile"),
-                                  control = list()) {
+                                  control = list(), each = identity) {
   sampler <- match.arg(sampler)
   en <- fit$engine; top <- en$top
   n <- nrow(en$Y); K <- ncol(en$Y); N <- length(top$child) + 1L
@@ -2011,7 +2013,7 @@ NULL
     d[!is.na(en$L)] <- en$L[!is.na(en$L)]
     dimnames(d) <- dimnames(lat) <- dimnames(fit$mu)
     attr(d, "latent") <- lat
-    d
+    each(d)
   })
   if (isTRUE(getOption("pigauto.trace"))) for (ch in Filter(Negate(is.null), chains)) {
     message(sprintf("  chain: step size %.3f, accepted %.0f of %.0f", ch$b, ch$n[2], ch$n[1]))
