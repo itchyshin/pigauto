@@ -47,6 +47,11 @@
 #' @param graph list (output of \code{\link{build_phylo_graph}}) or
 #'   \code{NULL}.
 #' @param baseline list (output of \code{\link{fit_baseline}}) or \code{NULL}.
+#'   Its species and latent columns are matched to \code{data} by name when its
+#'   matrices have names (names that do not match are an error), else by position.
+#'   With several rows per species it must have the species in the order of
+#'   \code{data}, and the rows too, because values for single rows cannot be
+#'   matched by name. Fit it to the same table.
 #' @param gnn logical. When \code{TRUE}, trains the neural network
 #'   described above. When \code{FALSE} (default), no GNN is
 #'   constructed or trained and \code{fit_pigauto()} makes \strong{zero}
@@ -112,6 +117,10 @@
 #'   normalisation, and ResNet-style skip connection.
 #' @param gate_cap numeric. Upper bound for the per-column blend gate
 #'   (default \code{0.8}).  Safety comes from regularisation, not the cap.
+#'   With \code{gnn = TRUE} it must be above 0 and at most 1. With
+#'   \code{network = "legacy"} it must also be above the values at which
+#'   the gates start: 0.10 for binary, categorical and ordered traits, 0.135
+#'   for all others.
 #' @param use_attention logical. Use attention in the GNN layers (default
 #'   \code{TRUE}).
 #' @param use_transformer_blocks logical. Replace the legacy attention
@@ -236,8 +245,10 @@
 #'   calibration, traits with \code{lambda < phylo_signal_threshold} use the
 #'   mean corner when \code{safety_floor = TRUE}, or the Brownian baseline
 #'   corner otherwise. This changes the calibrated blend; it does not skip
-#'   GNN training. Requires \pkg{phytools}; without it, no signal-based
-#'   override is applied. Evaluate the choice on held-out data.
+#'   GNN training. A trait with several latent columns (classes, a composition)
+#'   counts by its column with the highest lambda. The gate needs validation
+#'   cells: without them (in \code{splits$val_idx}) it is not used, with a warning. Requires
+#'   \pkg{phytools}; without it, no signal-based override is applied. Evaluate the choice on held-out data.
 #' @param discrete_lambda character, \code{"estimate"} (default) or
 #'   \code{"fixed_1"}. Controls lambda for binary, ordinal, and zi_count gate
 #'   liabilities in threshold-joint fits and for each categorical one-vs-rest
@@ -640,11 +651,33 @@ fit_pigauto <- function(
          call. = FALSE)
   }
   joint_refine_iter <- as.integer(joint_refine_iter)
+  flags <- list(safety_floor = safety_floor, phylo_signal_gate = phylo_signal_gate,
+                conformal_split_val = conformal_split_val)
+  for (nm in names(flags)) {
+    if (!isTRUE(flags[[nm]]) && !isFALSE(flags[[nm]])) {
+      stop("'", nm, "' must be TRUE or FALSE.", call. = FALSE)
+    }
+  }
   gnn_fits <- .check_gnn_fits(gnn_fits, gnn, conformal_split_val)
   if (!inherits(data, "pigauto_data")) {
     stop("'data' must be a pigauto_data object.")
   }
   if (isTRUE(gnn)) .stop_row_spec(data)
+  # The cap has to be above the values at which the gates of these traits start.
+  start <- if (identical(network, "columns")) 0 else max(.gate_start(data$trait_map, ncol(data$X_scaled)))
+  if (!isFALSE(gnn) && (!is.numeric(gate_cap) || length(gate_cap) != 1L ||
+                        !is.finite(gate_cap) || gate_cap <= start || gate_cap > 1)) {
+    stop("'gate_cap' must be one number above ", start, if (start > 0) " (where the gates of these traits start)", " ",
+         "and at most 1.", call. = FALSE)
+  }
+  baseline <- .match_baseline(baseline, data$species_names, data$latent_names, "baseline",
+                              cells_per_column = nrow(data$X_scaled),
+                              several_rows = isTRUE(data$multi_obs),
+                              rows = .row_key(data$X_scaled, data$covariates))
+  baseline_full <- .match_baseline(baseline_full, data$species_names, data$latent_names,
+                                   "baseline_full", cells_per_column = nrow(data$X_scaled),
+                                   several_rows = isTRUE(data$multi_obs),
+                                   rows = .row_key(data$X_scaled, data$covariates))
   .check_splits(splits, cells = length(data$X_scaled))
   # A supplied joint baseline and a setting of the older model would give two
   # models: one for the scores and one for the filled values.
@@ -686,17 +719,6 @@ fit_pigauto <- function(
     !is.na(phylo_signal_per_trait) &
     (phylo_signal_per_trait < phylo_signal_threshold)
   names(phylo_gate_triggered) <- names(phylo_signal_per_trait)
-  # Build a latent-column-level index vector for downstream overrides.
-  gated_latent_cols <- integer(0L)
-  if (any(phylo_gate_triggered)) {
-    gated_trait_names <- names(phylo_gate_triggered)[phylo_gate_triggered]
-    for (tm in data$trait_map) {
-      if (tm$name %in% gated_trait_names) {
-        gated_latent_cols <- c(gated_latent_cols, tm$latent_cols)
-      }
-    }
-  }
-
   # ---- Graph ----------------------------------------------------------------
   # Pure R (no torch calls) -- computed before the gnn = FALSE branch below
   # so both paths share it.
@@ -734,6 +756,36 @@ fit_pigauto <- function(
             "fitted to the values that 'splits' hides, so the errors and intervals of this fit are too small. ",
             "Fit it with fit_baseline(data, tree, splits = splits).",
             call. = FALSE)
+  }
+
+  # ---- Which traits the signal gate closes -----------------------------------
+  # The gate changes the weights that the validation cells set, so it needs cells
+  # that are left for that after the choice of the baseline.
+  if (phylo_signal_gate) {
+    cells <- .pigauto_calibration_val_idx(splits, baseline, predict_method)
+    cells <- cells[!is.na(data$X_scaled[cells])]
+    has <- vapply(data$trait_map, function(tm) {
+      any(((cells - 1L) %/% nrow(data$X_scaled) + 1L) %in% tm$latent_cols)
+    }, TRUE)
+    out <- phylo_gate_triggered & !has
+    if (!any(has)) {
+      warning("phylo_signal_gate = TRUE is not used: it needs validation cells, and this fit has none.",
+              call. = FALSE)
+    } else if (any(out)) {
+      warning("phylo_signal_gate is not used for ", paste(names(phylo_gate_triggered)[out], collapse = ", "),
+              ": no validation cells.", call. = FALSE)
+    }
+    phylo_gate_triggered[out] <- FALSE
+  }
+  # Build a latent-column-level index vector for downstream overrides.
+  gated_latent_cols <- integer(0L)
+  if (any(phylo_gate_triggered)) {
+    gated_trait_names <- names(phylo_gate_triggered)[phylo_gate_triggered]
+    for (tm in data$trait_map) {
+      if (tm$name %in% gated_trait_names) {
+        gated_latent_cols <- c(gated_latent_cols, tm$latent_cols)
+      }
+    }
   }
 
   # ---- Trait map ------------------------------------------------------------
@@ -1431,27 +1483,8 @@ fit_pigauto <- function(
   # through the sigmoid and prevented the GNN from learning discrete
   # corrections.  Starting at 0.10 gives a healthy gradient in both
   # directions.  logit(target / gate_cap) gives the correct res_raw.
-  cont_target <- 0.135
-  disc_target <- 0.10
-  cont_raw <- log(cont_target / gate_cap / (1 - cont_target / gate_cap))
-  disc_raw <- log(disc_target / gate_cap / (1 - disc_target / gate_cap))
-
-  if (has_trait_map) {
-    init_vals <- rep(cont_raw, p)
-    for (tm in trait_map) {
-      if (tm$type %in% c("binary", "categorical", "ordinal")) {
-        init_vals[tm$latent_cols] <- disc_raw
-      } else if (tm$type == "zi_count") {
-        # Gate column (col 1): like binary (start closed)
-        init_vals[tm$latent_cols[1]] <- disc_raw
-        # Magnitude column (col 2): like count (start slightly open)
-        init_vals[tm$latent_cols[2]] <- cont_raw
-      }
-      # proportion: uses cont_raw (default), no special case needed
-    }
-  } else {
-    init_vals <- rep(cont_raw, p)
-  }
+  target    <- .gate_start(trait_map, p)
+  init_vals <- log(target / gate_cap / (1 - target / gate_cap))
   torch::with_no_grad({
     model$res_raw$copy_(
       torch::torch_tensor(init_vals, dtype = torch::torch_float())
@@ -2199,7 +2232,7 @@ fit_pigauto <- function(
     trait_map      = trait_map,
     splits         = splits,
     history        = history,
-    val_rmse         = best_val,
+    val_rmse         = if (is.finite(best_val)) best_val else NA_real_,
     test_rmse        = NA_real_,
     calibrated_gates = calibrated_gates,
     r_cal      = if (!is.null(calibrated_gates_list))
@@ -2251,6 +2284,94 @@ fit_pigauto <- function(
         isTRUE(all(abs(baseline$mu[i] - X[i]) < 1e-8 * stats::sd(X[i])))) return(TRUE)
   }
   FALSE
+}
+
+# A supplied baseline in the order of the data: species and latent columns are
+# matched by name where its matrices have names, else they keep their position.
+# `several_rows`: the data have several rows per species, `cells_per_column` in all.
+.match_baseline <- function(baseline, species, latent, label,
+                            cells_per_column = length(species), several_rows = FALSE,
+                            rows = NULL) {
+  mu <- baseline$mu
+  if (!is.matrix(mu)) return(baseline)
+  ord <- function(have, want, part, what) {
+    if (is.null(have) || is.null(want) || identical(have, want)) return(NULL)
+    if (length(have) != length(want) || anyDuplicated(have) || !setequal(have, want)) {
+      some <- function(x) if (length(x)) paste(utils::head(x, 5L), collapse = ", ") else "none"
+      stop("The ", what, " names of `", label, "$", part, "` do not match the data. Missing: ",
+           some(setdiff(want, have)), ". Not in the data: ", some(setdiff(have, want)), ".",
+           call. = FALSE)
+    }
+    match(want, have)
+  }
+  sp <- rownames(mu); lat <- colnames(mu)
+  if (several_rows && !is.null(ord(sp, species, "mu", "species")) &&
+      (any(startsWith(names(baseline), "row_") & lengths(baseline) > 0L) ||
+       length(baseline$score_val_idx) || !is.null(attr(baseline, "trained_cells")) ||
+       !is.null(attr(baseline, "hidden_cells")))) {
+    stop("`", label, "` has the species in another order than the data. With several rows per species, ",
+         "its values for single rows cannot be matched by name. Fit it with this data object: ",
+         "fit_baseline(data, tree).", call. = FALSE)
+  }
+  # (`rows` is NULL when the fit does not keep its table)
+  from <- attr(baseline, "cell_order")
+  if (!is.null(from) && (!several_rows || !is.null(rows)) &&
+      (several_rows == is.null(from$rows) || (several_rows && !.same_rows(from$rows, rows)))) {
+    stop("`", label, "` was fitted to a table with other rows, or with the rows in another order. ",
+         "Fit it with this data object: fit_baseline(data, tree).", call. = FALSE)
+  }
+  for (part in c("mu", "se", "se_model", "class_shift", "row_shift", "row_se", "row_se_model")) {
+    m <- baseline[[part]]
+    if (!is.matrix(m)) next
+    # `mu` and `se` go by their own names only. The other parts come from
+    # fit_baseline(); it leaves some without names, in the order of `mu`.
+    own <- part %in% c("mu", "se")
+    j <- ord(colnames(m) %||% if (!own) lat, latent, part, "column")
+    if (!is.null(j)) m <- m[, j, drop = FALSE]
+    # (the last three have one row for each row of the data)
+    i <- if (!startsWith(part, "row_")) ord(rownames(m) %||% if (!own) sp, species, part, "species")
+    if (!is.null(i)) m <- m[i, , drop = FALSE]
+    baseline[[part]] <- m
+  }
+  for (part in c("lambda_per_trait", "covariates_used")) {
+    v <- baseline[[part]]
+    if (length(v) != length(latent)) next
+    nm <- names(v)
+    j <- if (setequal(nm, latent)) match(latent, nm) else ord(lat, latent, "mu", "column")
+    if (is.null(j)) next
+    v[] <- v[j]
+    names(v) <- nm[j]
+    baseline[[part]] <- v
+  }
+  # Positions of cells, stored for the order in which the baseline was fitted.
+  fitted <- attr(baseline, "cell_order") %||% list(species = sp, latent = lat)
+  i <- ord(fitted$species, species, "mu", "species")
+  j <- ord(fitted$latent, latent, "mu", "column")
+  if (is.null(i) && is.null(j)) return(baseline)
+  attr(baseline, "cell_order") <- list(species = species, latent = latent, rows = fitted$rows)
+  cells <- function(at) {
+    if (is.null(at)) return(at)
+    n <- cells_per_column
+    row <- (at - 1L) %% n + 1L; col <- (at - 1L) %/% n + 1L
+    # (with several rows per species, `i` is NULL when there are cells)
+    if (!is.null(i)) row <- match(row, i)
+    if (!is.null(j)) col <- match(col, j)
+    as.integer((col - 1L) * n + row)
+  }
+  baseline$score_val_idx <- cells(baseline$score_val_idx)
+  for (a in c("trained_cells", "hidden_cells")) attr(baseline, a) <- cells(attr(baseline, a))
+  baseline
+}
+
+# The value at which the gate of every latent column starts.
+.gate_start <- function(trait_map, p) {
+  start <- rep(0.135, p)
+  for (tm in trait_map) {
+    if (tm$type %in% c("binary", "categorical", "ordinal")) start[tm$latent_cols] <- 0.10
+    # (the size of a zero-inflated count starts like a count)
+    if (tm$type == "zi_count") start[tm$latent_cols[1L]] <- 0.10
+  }
+  start
 }
 
 .check_gnn_fits <- function(gnn_fits, gnn, conformal_split_val) {

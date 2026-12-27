@@ -528,14 +528,15 @@ test_that("covariate BM fallback reports mean and standard deviation", {
   expect_true(all(is.na(out$beta_hat)))
 })
 
-test_that("OU fallback announces BM and partial lambda vectors default to one", {
+test_that("OU fallback announces BM and unknown lambda names stop", {
   set.seed(49); tree <- ape::rtree(10)
   df <- data.frame(x = c(as.numeric(1:9), NA), row.names = tree$tip.label)
   pd <- preprocess_traits(df, tree)
   expect_message(ou <- fit_baseline(pd, tree, model = "OU", predict_method = "per_column"), "using BM")
-  bm <- fit_baseline(pd, tree, lambda_fixed = c(other = .4), predict_method = "per_column")
+  bm <- fit_baseline(pd, tree, predict_method = "per_column")
   expect_equal(unname(ou$mu), unname(bm$mu))
-  expect_equal(unname(bm$lambda_per_trait), 1)
+  expect_error(fit_baseline(pd, tree, lambda_fixed = c(other = .4), predict_method = "per_column"),
+               "match no latent column")
 })
 
 test_that("legacy auto route defaults to exact when held-out evidence is absent", {

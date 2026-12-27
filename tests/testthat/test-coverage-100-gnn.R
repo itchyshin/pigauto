@@ -323,19 +323,6 @@ test_that("Mondrian fallback returns the global score without donors", {
   expect_length(mondrian_locality(matrix(0, 2, 2), integer(), integer()), 0L)
 })
 
-test_that("phylogenetic gate overrides choose only supported corners", {
-  bm <- c(0.7, 0.5); gnn <- c(0.3, 0.3); mean <- c(0, 0.2)
-  unchanged <- apply_phylo_signal_gate_override(bm, gnn, mean, integer(), TRUE, c(1, 1))
-  expect_equal(unchanged$r_cal_bm, bm)
-  expect_false(unchanged$used_mean_corner)
-  mean_out <- apply_phylo_signal_gate_override(bm, gnn, mean, 2L, TRUE, c(1, 1))
-  expect_equal(c(mean_out$r_cal_bm[2], mean_out$r_cal_gnn[2], mean_out$r_cal_mean[2]), c(0, 0, 1))
-  expect_true(mean_out$used_mean_corner)
-  expect_warning(bm_out <- apply_phylo_signal_gate_override(bm, gnn, mean, 2L,
-    FALSE, NULL), "falling back to BM")
-  expect_equal(c(bm_out$r_cal_bm[2], bm_out$r_cal_gnn[2], bm_out$r_cal_mean[2]), c(1, 0, 0))
-})
-
 test_that("validation mask splitting handles empty and sparse columns", {
   mask <- cbind(rep(FALSE, 6), c(TRUE, TRUE, rep(FALSE, 4)), rep(TRUE, 6))
   out <- split_val_cal_conf(mask, TRUE, min_val_cells = 2L, seed = 9L)

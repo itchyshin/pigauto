@@ -21,7 +21,10 @@ orange = ordinal, red = binary, purple = categorical). When
 \code{gnn = FALSE}, every weight is zero, so there are no bars
 and the plot says so.
 \code{"conformal"}: bar plot of conformal prediction scores per
-trait with a dashed median line and its value labelled above the bars.}
+trait with a dashed median line and its value labelled above the bars.
+Only traits whose intervals use the score are shown. Traits with
+intervals of value +/- 1.96 SE (the default where possible) are named
+below the plot, and when no trait uses a score the plot says so.}
 
 \item{...}{Additional arguments passed to base plotting functions.}
 }

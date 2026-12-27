@@ -74,7 +74,18 @@ compute_phylo_signal_per_trait <- function(data, tree,
   data
 }
 
+# A trait with one column per class or part gets the highest value of its columns.
+# So the order of the levels does not matter, and the gate closes the trait only
+# when all of its columns are weak (the same rule as for zero-inflated counts).
 .phylo_signal_one_trait <- function(tm, data, tree, method, min_tips) {
+  if (tm$type %in% c("categorical", "multi_proportion") && length(tm$latent_cols) > 1L) {
+    each <- vapply(tm$latent_cols, function(j) {
+      tm$latent_cols <- j
+      tryCatch(.phylo_signal_one_trait(tm, data, tree, method, min_tips),
+               error = function(e) NA_real_)
+    }, 0)
+    return(if (all(is.na(each))) NA_real_ else max(each, na.rm = TRUE))
+  }
   if (tm$type %in% c("continuous", "count", "ordinal",
                        "proportion", "zi_mag")) {
     .phylo_signal_lambda_continuous(tm, data, tree, method, min_tips)

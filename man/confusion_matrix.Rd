@@ -13,7 +13,9 @@ Predictions from \code{\link{impute}} are in the order of the tree, so put
 them in the order of your table first:
 \code{result$prediction$imputed[match(seq_len(nrow(traits)), result$data$input_row_order), "Diet"]}.}
 
-\item{predicted}{factor or character vector of predicted classes.}
+\item{predicted}{factor or character vector of predicted classes. A table
+with one column, for \code{truth} or \code{predicted}, is read as that
+column.}
 
 \item{levels}{character vector of class labels (default: sorted union of
 labels observed in truth and predicted). If you supply this, include

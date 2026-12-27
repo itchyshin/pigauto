@@ -285,7 +285,7 @@ matters.}
 optional cross-trait refinement of joint-baseline cell imputations
 using the estimated covariance matrix. \code{0L} disables this
 refinement. The covariance step must shrink each iteration; otherwise
-the last accepted iterate is restored and \code{$diverged} is set.
+the last accepted iterate is restored.
 This has no effect on traits predicted by the \code{"exact"} route,
 which returns the analytic conditional directly. Under
 \code{predict_method = "auto"}, it can therefore affect only traits
@@ -296,9 +296,10 @@ cells from the intended data.}
 refinement loop for binary, ordinal, and one-vs-rest categorical
 baselines. Default \code{0L} disables iterative refinement and uses a
 single-pass baseline. \code{1L} also permits only the initial pass;
-\code{2L} permits at most one feedback pass. After each pass, estimated
-liability variances inform the next prior. Refinement can stop early
-on convergence or a later fit failure. A categorical pass may require
+\code{2L} permits at most one feedback pass. The classes do not say how
+large the liability variance is, so every pass keeps it at 1. Later
+passes therefore repeat the first one, except for binary and ordinal
+traits with \code{em_offdiag = TRUE}. A categorical pass may require
 K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
 candidates. Continuous-only joint MVN fits are unaffected.
 Passed to \code{\link{fit_baseline}}.}
@@ -313,9 +314,11 @@ Passed to \code{\link{fit_baseline}}.}
 \item{em_offdiag}{logical. When \code{TRUE} and
 \code{em_iterations >= 2L}, binary/ordinal liability priors use
 conditional-MVN means and SDs based on the other traits and the full
-covariance matrix from the preceding pass. With the default
-\code{FALSE}, refinement updates per-trait prior SDs only. This option
-does not change categorical one-vs-rest refinement.
+covariance matrix from the preceding pass. If that matrix becomes
+singular (some traits are copies of others), a warning is given and the last good pass is used. In 60
+simulated data sets this option did not improve ordinal classes and
+made binary probabilities worse (Brier score higher by about 0.03).
+It does not change categorical one-vs-rest refinement.
 Passed to \code{\link{fit_baseline}}.}
 
 \item{pool_method}{character. How to pool stochastic prediction-diagnostic

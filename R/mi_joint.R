@@ -148,7 +148,8 @@
   cat(sprintf("  Tree share of each trait: %s\n",
               paste(sprintf("%s = %.2f", names(lam), lam), collapse = ", ")))
   converged <- .joint_usable(post)
-  cat(sprintf("  Converged: %s\n", if (isTRUE(post$converged)) "yes" else if (converged) "the draws yes, the best fit not fully" else "NO"))
+  cat(sprintf("  Converged: %s\n", if (isTRUE(post$converged)) "yes" else if (converged) "the draws yes, the best fit not fully" else
+    if (isFALSE(post$converged)) "NO" else "not recorded"))
   if (!is.null(post$sampling$rhat)) {
     cat(sprintf("  Chains   : R-hat %.2f, worth %.0f independent draws (%s)\n",
                 post$sampling$rhat, post$sampling$ess,
@@ -163,7 +164,8 @@
   } else if (converged) {
     cat("  Downstream inference:     with_imputations(mi, f) then pool_mi()\n")
   } else {
-    cat("  Downstream inference:     not recommended: the fit did not converge.\n")
+    cat("  Downstream inference:     not recommended: the fit ",
+        if (isFALSE(post$converged)) "did not converge.\n" else "does not say that it converged.\n", sep = "")
     cat("                            Try fewer traits, or draws_method = \"posterior\"\n")
   }
   invisible(x)

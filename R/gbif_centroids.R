@@ -227,7 +227,11 @@
         Sys.sleep(2 ^ tries)
         NULL
       })
-    if (!is.null(ret) && !is.null(ret$data)) return(ret$data)
+    # A request that worked but found nothing has no data frame in `data`
+    # (rgbif gives NULL). That is zero records, not a failure.
+    if (!is.null(ret)) {
+      return(if (is.data.frame(ret$data)) ret$data else data.frame())
+    }
     tries <- tries + 1L
   }
   NULL
@@ -288,7 +292,8 @@
 #'   \code{NULL} (default) disables caching — not recommended for
 #'   production use.
 #' @param occurrence_limit  integer, maximum number of occurrences to
-#'   fetch per species (default 500; paginated if > 300).
+#'   fetch per species (default 500; paginated if > 300). A cached species is
+#'   returned as saved, so set \code{refresh_cache = TRUE} after changing this.
 #' @param sleep_ms          integer, polite delay between API calls in
 #'   milliseconds (default 100).
 #' @param verbose           logical, print progress every 50 species.

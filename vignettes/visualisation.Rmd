@@ -74,8 +74,8 @@ missing value largely from close relatives, so a gap that covers a whole group i
 harder to fill than scattered gaps. If your plot looks like this one, test your
 predictions [with whole groups hidden](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#hide-whole-groups-and-score-them).
 
-(`plot_missingness(x, "matrix")` usually gives the same picture for a table with one
-row per species, because `preprocess_traits()` puts the rows in the order of the tree.)
+(`plot_missingness(x, "matrix")` shows the same cells with the rows in the order of
+your table.)
 
 ### How much is missing?
 

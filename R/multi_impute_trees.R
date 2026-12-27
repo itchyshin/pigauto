@@ -119,6 +119,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   whether they add stochastic variation; see the section below. A single
 #'   `mc_dropout` completion is a deterministic prediction, while
 #'   `"conformal"` runs its sampling step even when `m_per_tree = 1`.
+#'   `"conformal"` can stop for a trait with fewer than 5 measured values.
 #' @param gnn logical. Passed through to [impute()] / [fit_pigauto()] for
 #'   every tree. When `TRUE`, the usual GNN correction is trained
 #'   (once, on the reference tree, when `share_gnn = TRUE`). When `FALSE`,
@@ -696,10 +697,11 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     }
     # The reference fit has already said which traits ignore the covariates.
     quiet_routes <- if (isFALSE(gnn)) .muffle_covariate_routes else identity
-    baseline_t <- quiet_routes(.fit_baseline_dispatch(
+    splits_t <- if (full) NULL else splits_ref
+    baseline_t <- .note_trained(data_ref, splits_t, quiet_routes(.fit_baseline_dispatch(
       data_ref,
       trees[[t]],
-      splits = if (full) NULL else splits_ref,
+      splits = splits_t,
       graph = NULL,
       # Replay all the config options (joint_solver / predict_method /
       # joint_refine_iter added here -- pre-existing omission, now
@@ -721,7 +723,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
       seed = .offset_seed(seed, t),
       # The reference fit has already said which model ran and why.
       earlier = fit_ref$baseline, final = FALSE
-    ))
+    )))
     if (identical(baseline_t$joint_model, "fallback") &&
         identical(fit_ref$baseline$joint_model, "two_part")) older <- c(older, t)
     if (!is.null(baseline_t$joint_latent) &&

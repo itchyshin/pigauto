@@ -18,7 +18,7 @@
 #   mi_conf_pc -- multi_impute(conformal, predict_method = "per_column")
 #   mi_conf_ex -- multi_impute(conformal, predict_method = "exact")
 #   mi_dropout -- multi_impute(mc_dropout)
-#   draw_cond  -- draw_conditional_bm() (R/draws_conditional.R prototype)
+#   draw_cond  -- draw_conditional_bm() (tests/testthat/helper-reference-models.R)
 #   oracle     -- true-model proper MI (only when regime$run_oracle, i.e.
 #                 lambda == 1 & missing == "x_only"; see
 #                 script/mondrian_confirmation/13_mi_gls_attenuation_diag.R)
@@ -234,7 +234,7 @@ results$mi_dropout <- if (inherits(mi_drop, "error")) {
 
 }
 
-# ---- draw_conditional_bm() (R/draws_conditional.R prototype) -----------------
+# ---- draw_conditional_bm() (tests/testthat/helper-reference-models.R) -----------------
 t0 <- proc.time()[["elapsed"]]
 draw_res <- tryCatch({
   pd <- preprocess_traits(df, tree, log_transform = FALSE)

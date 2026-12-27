@@ -71,6 +71,10 @@ unavailable observation-level scales are never replaced with zero:
 a missing conformal score for a numeric trait stops diagnostic draws,
 unless the joint model for all traits gives an SE for each
 row (see \code{\link{impute}}).
+A trait with fewer than 5 measured values can stop with an error,
+because it has no SE and often no conformal score. For continuous
+traits use \code{"auto"} instead; for other types measure the trait in
+more species or leave it out.
 Fitted point predictions are
 unchanged. Binary and
 categorical traits use Bernoulli /
@@ -351,7 +355,9 @@ route.}
 lower and upper prediction-bound matrices. By default they are made
 from the standard error of each gap where it is valid, and otherwise
 from conformal scores. \code{interval_method = "conformal"} (passed to
-\code{\link[=fit_pigauto]{fit_pigauto()}}) asks for conformal scores. A bound matrix may contain
+\code{\link[=fit_pigauto]{fit_pigauto()}}) asks for conformal scores. The \code{"conformal"} draws use
+the conformal scores where there are any, whichever rule made the
+bounds, so their spread can differ from the bounds. A bound matrix may contain
 \code{NA}; both components are \code{NULL} when there are no bounds. See
 \code{\link[=predict.pigauto_fit]{predict.pigauto_fit()}} for scale and trait-specific interpretation.}
 \item{\code{interval_method}}{For diagnostic routes, the rule behind the
@@ -469,7 +475,7 @@ use posterior draws; unsupported inputs produce an error explaining why.
 Conformal and MC-dropout diagnostics require explicit selection.
 These completed datasets are for exploring predictions only.
 \code{with_imputations()} refuses them for downstream analysis.
-Conformal bounds from \code{impute()} instead describe a prediction
+The bounds from \code{impute()} instead describe a prediction
 interval for a particular missing measurement. Check
 \code{result$draws_method} before downstream fitting.
 

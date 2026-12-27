@@ -252,7 +252,7 @@
 #'   optional cross-trait refinement of joint-baseline cell imputations
 #'   using the estimated covariance matrix. \code{0L} disables this
 #'   refinement. The covariance step must shrink each iteration; otherwise
-#'   the last accepted iterate is restored and \code{$diverged} is set.
+#'   the last accepted iterate is restored.
 #'   This has no effect on traits predicted by the \code{"exact"} route,
 #'   which returns the analytic conditional directly. Under
 #'   \code{predict_method = "auto"}, it can therefore affect only traits
@@ -262,9 +262,10 @@
 #'   refinement loop for binary, ordinal, and one-vs-rest categorical
 #'   baselines. Default \code{0L} disables iterative refinement and uses a
 #'   single-pass baseline. \code{1L} also permits only the initial pass;
-#'   \code{2L} permits at most one feedback pass. After each pass, estimated
-#'   liability variances inform the next prior. Refinement can stop early
-#'   on convergence or a later fit failure. A categorical pass may require
+#'   \code{2L} permits at most one feedback pass. The classes do not say how
+#'   large the liability variance is, so every pass keeps it at 1. Later
+#'   passes therefore repeat the first one, except for binary and ordinal
+#'   traits with \code{em_offdiag = TRUE}. A categorical pass may require
 #'   K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
 #'   candidates. Continuous-only joint MVN fits are unaffected.
 #'   Passed to \code{\link{fit_baseline}}.
@@ -277,9 +278,11 @@
 #' @param em_offdiag logical. When \code{TRUE} and
 #'   \code{em_iterations >= 2L}, binary/ordinal liability priors use
 #'   conditional-MVN means and SDs based on the other traits and the full
-#'   covariance matrix from the preceding pass. With the default
-#'   \code{FALSE}, refinement updates per-trait prior SDs only. This option
-#'   does not change categorical one-vs-rest refinement.
+#'   covariance matrix from the preceding pass. If that matrix becomes
+#'   singular (some traits are copies of others), a warning is given and the last good pass is used. In 60
+#'   simulated data sets this option did not improve ordinal classes and
+#'   made binary probabilities worse (Brier score higher by about 0.03).
+#'   It does not change categorical one-vs-rest refinement.
 #'   Passed to \code{\link{fit_baseline}}.
 #' @param pool_method character. How to pool stochastic prediction-diagnostic
 #'   draws (\code{n_imputations > 1}) for count, proportion, and zi_count
@@ -802,7 +805,9 @@ impute <- function(traits, tree, species_col = NULL,
   joint_solver <- match.arg(joint_solver)
   predict_method <- match.arg(predict_method)
   match_observed <- match.arg(match_observed)
-  clamp_outliers <- isTRUE(clamp_outliers)
+  if (!isTRUE(clamp_outliers) && !isFALSE(clamp_outliers)) {
+    stop("'clamp_outliers' must be TRUE or FALSE.", call. = FALSE)
+  }
   n_imputations <- .check_positive_integer(n_imputations, "n_imputations")
   epochs <- .check_positive_integer(
     epochs %||% .default_epochs(list(...)$network, legacy = 2000L), "epochs")
@@ -870,23 +875,6 @@ impute <- function(traits, tree, species_col = NULL,
         }
       }
     }
-  }
-
-  # Compute Scale Estimator (Added to prevent silent compute traps)
-  if (nrow(traits) >= 5000 && n_imputations >= 10) {
-    # as.numeric prevents integer overflow on massive datasets
-    total_updates <- as.numeric(nrow(traits)) * as.numeric(epochs) * as.numeric(n_imputations)
-    message(
-      sprintf(
-        "Note: You requested %d imputations on %d species. ",
-        n_imputations, nrow(traits)
-      ),
-      sprintf(
-        "This will take ~%dx longer than a default run (approx. %s total updates). ",
-        n_imputations, format(total_updates, scientific = FALSE, big.mark = ",")
-      ),
-      "Consider setting `verbose = TRUE` to track progress."
-    )
   }
 
   # 1. Preflight and preprocess. The internal checker captures the prepared
@@ -1547,6 +1535,10 @@ print.pigauto_result <- function(x, ...) {
         "  Model   : older model (the joint model could not be fitted)\n"
       } else "  Model   : older model\n",
     if (joint && length(rest)) paste0("            older model for: ", quoted(rest), "\n"),
+    if (joint && length(b$joint_latent$zi_part)) {
+      paste0("            for ", quoted(names(b$joint_latent$zi_part)), ": joint model only for ",
+             quoted(b$joint_latent$zi_part), ", older model for the other part\n")
+    },
     if (length(own)) paste0("  95% intervals: each gap has its own, for ", quoted(own), "\n"),
     if (length(one)) paste0("  95% intervals: one width for all gaps, for ", quoted(one), "\n"),
     if (length(both)) paste0("  95% intervals: some gaps have their own and the others one width, for ",

@@ -1181,59 +1181,6 @@ mondrian_locality <- function(D_sq, obs_idx, target_idx, k = 5L) {
 # training or calibration. Iterative refine at calibration must use the same
 # refine_steps count that predict() will use.
 
-#' Apply phylo-signal gate override to calibrated three-way weights (B2).
-#'
-#' Mean corner `(0,0,1)` requires a real `mean_baseline_per_col`. Without
-#' it, predict falls back to latent 0 — use BM `(1,0,0)` instead.
-#'
-#' @return list with updated `r_cal_bm`, `r_cal_gnn`, `r_cal_mean`, and
-#'   `used_mean_corner` (logical)
-#' @noRd
-apply_phylo_signal_gate_override <- function(
-  r_cal_bm,
-  r_cal_gnn,
-  r_cal_mean,
-  gated_latent_cols,
-  safety_floor,
-  mean_baseline_per_col,
-  warn = TRUE
-) {
-  if (length(gated_latent_cols) == 0L) {
-    return(list(
-      r_cal_bm = r_cal_bm,
-      r_cal_gnn = r_cal_gnn,
-      r_cal_mean = r_cal_mean,
-      used_mean_corner = FALSE
-    ))
-  }
-  use_mean <- isTRUE(safety_floor) && !is.null(mean_baseline_per_col)
-  if (use_mean) {
-    r_cal_bm[gated_latent_cols] <- 0
-    r_cal_gnn[gated_latent_cols] <- 0
-    r_cal_mean[gated_latent_cols] <- 1
-  } else {
-    if (isTRUE(warn)) {
-      warning(
-        "phylo_signal_gate triggered for ",
-        length(gated_latent_cols),
-        " latent column(s) but safety_floor = FALSE (or mean baseline ",
-        "unavailable); falling back to BM (r_cal_bm = 1) instead of the ",
-        "mean corner, which would become latent 0 at predict time.",
-        call. = FALSE
-      )
-    }
-    r_cal_bm[gated_latent_cols] <- 1
-    r_cal_gnn[gated_latent_cols] <- 0
-    r_cal_mean[gated_latent_cols] <- 0
-  }
-  list(
-    r_cal_bm = r_cal_bm,
-    r_cal_gnn = r_cal_gnn,
-    r_cal_mean = r_cal_mean,
-    used_mean_corner = use_mean
-  )
-}
-
 #' Replace held-out latent cells with the baseline prediction.
 #'
 #' @param X_fill numeric matrix (n × p), NA-filled with baseline already

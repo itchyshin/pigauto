@@ -1,4 +1,5 @@
 test_that("impute scopes explicit seeds and uses the caller stream for NULL", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   withr::local_preserve_seed()
   traits <- avonet300
   rownames(traits) <- traits$Species_Key
