@@ -123,6 +123,20 @@
 - `impute()` no longer builds tables of all pairs of species when the joint model runs without the network.
   Nothing read them, and for 100,000 species each would have needed about 80 GB. The filled values are
   unchanged. `fit$graph` is `NULL` in these fits.
+- The same now holds for the network `"columns"` with one row per species, and for most fits of the older model:
+  numbers, counts, proportions, compositions, and classes beside other traits. In one run each with 3,000 species, the
+  older model with two traits added 0.2 GB of memory and took 3 s (1.1 GB and 13 s before), and the network
+  added 0.2 GB (0.7 GB before). The fills of the network are unchanged; those of the older model agree with the earlier
+  ones to about 10 digits. Exception: for species at exactly the same place in the tree and a lambda of 1 the new
+  numbers are the more accurate ones, and standard errors can differ from about the fifth decimal. With only two measured values
+  for a trait, every lambda fits equally well, so the estimated lambda, and with it the fills, can differ from before.
+- Tables of all pairs of species are still made for: `network = "legacy"`, graph layers in the network (the default with several
+  rows per species), `conformal_method = "mondrian"`, the older model with covariates when it fits one trait at a time,
+  a trait with two classes beside a composition or alone in the older model, and `suggest_next_observation()` and
+  `far_from_relatives()`. Above 30,000 species these stop before the memory is taken; `options(pigauto.max_all_pairs = )` moves the limit.
+- `fit_baseline()` and `fit_pigauto()` now take relatedness from `tree` when there are no covariates, and no longer from
+  `graph$R_phy`. This only matters if you passed a graph made from another tree, or changed that table yourself.
+- A fitted object keeps only the tables that its network reads, so saved files are smaller. Files saved by earlier versions still work.
 - Printing pooled results now shows a very small p-value as, for example, `1.234e-160`. Before, it was a
   long row of zeros that broke the table.
 - `read_traits()` now orders the levels of a text column in `ordered_cols` by number when every value

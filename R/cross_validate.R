@@ -155,13 +155,12 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
   # Pre-compute graph (depends only on tree, reuse across all folds)
   dots <- list(...)
   k_eigen <- dots$k_eigen %||% 8L
-  k_eigen <- .resolve_k_eigen(k_eigen, length(tree$tip.label))
   gnn <- if (is.null(dots$gnn)) eval(formals(fit_pigauto)$gnn) else dots$gnn
   graph <- NULL
   need <- if (!isFALSE(gnn)) .graph_needs_early(dots, data$multi_obs)
   if (length(need)) {
     if (verbose) message("Building phylogenetic graph (reused across folds)...")
-    graph <- .graph_parts(tree, need, k_eigen)
+    graph <- .graph_parts(tree, need, .resolve_k_eigen(k_eigen, length(tree$tip.label)))
   }
 
   # Collect per-fold results

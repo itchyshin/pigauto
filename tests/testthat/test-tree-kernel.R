@@ -94,6 +94,10 @@ test_that("trees that the compiled code does not take keep the table", {
   expect_true(is.matrix(.tree_or_R(t, t$tip.label)))
   t <- ape::rtree(12)
   expect_null(.tree_kernel(t, c(t$tip.label[-1], "other")))
+  mixed <- t; at <- c(9:22, 1:8); mixed$edge <- t$edge[at, ]; mixed$edge.length <- t$edge.length[at]
+  attr(mixed, "order") <- "cladewise"                            # (no longer true)
+  z <- c(1, 3, NA, 2, 5, 4, NA, 7, 1, 0, 2, 6)
+  expect_equal(bm_impute_col(z, .tree_or_R(mixed, t$tip.label)), bm_impute_col(z, .tree_or_R(t, t$tip.label)), tolerance = 1e-10)
   some <- .tree_kernel(t, t$tip.label[c(5, 2, 9, 1, 7, 3)])     # part of the species of the tree
   y <- c(1, 3, NA, 2, 5, 4)
   expect_equal(bm_impute_col(y, some), bm_impute_col(y, phylo_cor_matrix(t)[c(5, 2, 9, 1, 7, 3), c(5, 2, 9, 1, 7, 3)]), tolerance = 1e-8)

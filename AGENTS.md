@@ -342,8 +342,7 @@ contract clauses checked by review, not by a test):
   phylo_signal_gate = FALSE`.
 - [T] `fit$baseline` (val/test-masked) feeds every scorer — `evaluate()`,
   `cross_validate()`, `summary()` — never `fit$baseline_full`.
-  `fit$baseline_full` (`splits = NULL`, computed in `impute()` before
-  `graph$D <- NULL`) is used by `predict()` only in production mode
+  `fit$baseline_full` (`splits = NULL`, computed in `impute()`) is used by `predict()` only in production mode
   (no `baseline_override`, no `.mask_observed_idx`). Do not route a scorer to
   `baseline_full`; that is test-cell leakage.
 - `predict()` stores the raw blend at every cell in `latent_runs` (as the

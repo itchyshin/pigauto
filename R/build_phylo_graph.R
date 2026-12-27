@@ -269,10 +269,12 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
 }
 
 # The parts of the graph named in `need`, in the tip order of the tree. Each of
-# "adj", "D", "D_sq" and "R_phy" is a table of all pairs of species.
-.graph_parts <- function(tree, need, k_eigen, sigma_mult = 0.5) {
+# "adj", "D", "D_sq" and "R_phy" is a table of all pairs of species. `sigma`: the
+# bandwidth itself, of a graph that is completed.
+.graph_parts <- function(tree, need, k_eigen, sigma_mult = 0.5, sigma = NULL) {
   if (!length(need)) return(NULL)
   D <- .all_pairs_distance(tree)
+  if (!is.null(sigma)) sigma_mult <- sigma / stats::median(D)
   out <- list(adj = if ("adj" %in% need) adj_symnorm_from_D(D, sigma_mult),
               coords = if ("coords" %in% need) spectral_features_from_D(D, k_eigen, sigma_mult),
               n = length(tree$tip.label), sigma = stats::median(D) * sigma_mult,
@@ -300,6 +302,8 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
 
 # The same before fit_pigauto() is called; `dots`: the arguments that it will get.
 .graph_needs_early <- function(dots, multi_obs) {
+  whole <- names(formals(fit_pigauto))[pmatch(names(dots), names(formals(fit_pigauto)), duplicates.ok = TRUE)]
+  names(dots) <- ifelse(is.na(whole), names(dots), whole)      # (names may be shortened)
   arg <- function(nm) dots[[nm]] %||% eval(formals(fit_pigauto)[[nm]])[1L]
   network <- arg("network")
   .graph_needs(network, dots$n_gnn_layers %||% as.integer(isTRUE(multi_obs)), arg("conformal_method"),
@@ -315,7 +319,7 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
   lacking <- setdiff(need, names(have))
   if (length(lacking)) {
     .warn_all_pairs(length(tree$tip.label))
-    made <- .align_graph_to_species(.graph_parts(tree, lacking, k_eigen), tree, species_names)
+    made <- .align_graph_to_species(.graph_parts(tree, lacking, k_eigen, sigma = have$sigma), tree, species_names)
     have <- c(have[setdiff(names(have), names(made))], made)
   }
   have <- have[intersect(c("adj", "coords", "n", "sigma", "D_sq"), names(have))]

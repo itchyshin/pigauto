@@ -66,6 +66,7 @@ phylo_cor_matrix <- function(tree, user = NULL) {
 # take: a negative or missing branch length, or a tip at the root.
 # @noRd
 .tree_kernel <- function(tree, spp) {
+  attr(tree, "order") <- NULL                # (it can be wrong after an edit of the branches)
   top <- tryCatch(.tree2_topology(tree), error = function(e) NULL)
   at <- match(spp, top$tree$tip.label)
   if (is.null(top) || anyNA(at) || anyDuplicated(at)) return(NULL)

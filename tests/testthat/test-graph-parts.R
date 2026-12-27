@@ -31,6 +31,7 @@ test_that("the parts that each network needs", {
   expect_null(.graph_needs_early(list(), FALSE))
   expect_identical(.graph_needs_early(list(), TRUE), "D_sq")
   expect_identical(.graph_needs_early(list(network = "legacy"), FALSE), c("D_sq", "coords", "adj"))
+  expect_identical(.graph_needs_early(list(netw = "legacy", 3), FALSE), c("D_sq", "coords", "adj"))
 })
 
 test_that("the parts are those of build_phylo_graph()", {
@@ -40,6 +41,21 @@ test_that("the parts are those of build_phylo_graph()", {
     expect_identical(.graph_parts(s$tree, p, 4L)[[p]], whole[[p]])
   }
   expect_null(.graph_parts(s$tree, character(0), 4L))
+})
+
+test_that("a graph that lost its adjacency gets it back with its own bandwidth", {
+  s <- graph_data()
+  whole <- build_phylo_graph(s$tree, k_eigen = 4L, sigma_mult = 1)
+  back <- .network_graph(whole[c("coords", "D_sq", "n", "sigma")], s$tree, s$tree$tip.label, c("D_sq", "coords", "adj"), 4L)
+  expect_equal(back$adj, whole$adj, tolerance = 1e-12)
+  expect_equal(back$sigma, whole$sigma)
+})
+
+test_that("cross_validate() without a network takes a tree with few species", {
+  set.seed(2); tree <- ape::rtree(8)
+  d <- data.frame(a = stats::rnorm(8), b = stats::rnorm(8), row.names = tree$tip.label)
+  r <- quiet(cross_validate(quiet(preprocess_traits(d, tree)), tree, k = 3L, seeds = 1L, verbose = FALSE))
+  expect_s3_class(r, "pigauto_cv")
 })
 
 test_that("the column network without graph layers needs no table of all pairs", {
