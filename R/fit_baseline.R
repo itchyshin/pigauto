@@ -352,7 +352,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                          joint_refine_iter = 0L,
                          predict_route = NULL,
                          seed = NULL,
-                         trait_model = c("auto", "joint", "older")) {
+                         trait_model = c("auto", "joint", "older"), threads = NULL) {
+  .local_threads(threads)
   trait_model <- match.arg(trait_model)
   .say_older_choice(trait_model)
   .hold_model(.pick_model(trait_model))

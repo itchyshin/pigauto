@@ -78,7 +78,8 @@
 multi_impute_analysis <- function(data, formula, missing,
                                   model = c("lm", "glm", "lmer"),
                                   m = 50L, auxiliary = character(),
-                                  seed = NULL, control = list()) {
+                                  seed = NULL, control = list(), threads = NULL) {
+  .local_threads(threads)
   model <- match.arg(model)
   validated <- .analysis_mi_validate(
     data = data, formula = formula, missing = missing, model = model,

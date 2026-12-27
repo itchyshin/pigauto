@@ -117,7 +117,8 @@
 #' @export
 cross_validate <- function(data, tree, k = 5L, seeds = NULL,
                            epochs = 500L, verbose = TRUE,
-                           holdout = c("cell", "species", "clade"), ...) {
+                           holdout = c("cell", "species", "clade"), ..., threads = NULL) {
+  .local_threads(threads)
   holdout <- match.arg(holdout)
   if (!is.null(seeds)) withr::local_preserve_seed()
 

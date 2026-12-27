@@ -349,7 +349,8 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
                                reference_tree = NULL,
                                draws_method = c("mc_dropout", "conformal"),
                                gnn = FALSE,
-                               ..., ordinal_levels = NULL) {
+                               ..., ordinal_levels = NULL, threads = NULL) {
+  .local_threads(threads)
 
   if (!is.null(seed)) withr::local_preserve_seed()
   draws_method <- match.arg(draws_method)

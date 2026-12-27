@@ -626,8 +626,9 @@ fit_pigauto <- function(
     multi_obs_aggregation = c("hard", "soft"),
     em_iterations     = 0L,
     em_tol            = 1e-3,
-    em_offdiag        = FALSE
+    em_offdiag        = FALSE, threads = NULL
 ) {
+  .local_threads(threads)
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method
   # (see fit_baseline()'s identical comment for why order matters here but
   # reassignment afterwards does not).

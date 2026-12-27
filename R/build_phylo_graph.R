@@ -198,6 +198,7 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
 #' @export
 build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
                                cache_path = NULL) {
+  .local_threads()
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
   n <- length(tree$tip.label)
 

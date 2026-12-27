@@ -422,7 +422,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
                                 clamp_factor = 5,
                                 match_observed = c("none", "pmm"),
                                 pmm_K = 5L, evaluation = FALSE,
-                                ...) {
+                                ..., threads = NULL) {
+  .local_threads(threads)
   dots <- list(...)
   unused <- setdiff(names(dots), c(".mask_observed_idx", ".runs_only"))
   if (length(unused) || (length(dots) &&

@@ -107,8 +107,9 @@ simulate_benchmark <- function(
     verbose    = TRUE,
     seed       = NULL,
     gnn        = TRUE,
-    ...
+    ..., threads = NULL
 ) {
+  .local_threads(threads)
   if (!is.null(seed)) withr::local_preserve_seed()
   .check_no_decimals(list(n_species = n_species, n_traits = n_traits,
                           n_reps = n_reps, epochs = epochs, seed = seed))

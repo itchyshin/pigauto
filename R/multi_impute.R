@@ -860,7 +860,8 @@ multi_impute <- function(traits, tree, m = 100L,
                          species_slopes = NULL,
                          slope_x = c("within", "raw"),
                          row_group = NULL,
-                         ..., ordinal_levels = NULL) {
+                         ..., ordinal_levels = NULL, threads = NULL) {
+  .local_threads(threads)
 
   # Recorded before match.arg() reassigns lambda_mode (used only by
   # draws_method = "posterior" to report ignored fitting arguments).

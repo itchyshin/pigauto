@@ -2,6 +2,7 @@
 
 # Detect best available device (CUDA > MPS > CPU)
 get_device <- function() {
+  .limit_torch()
   device <- getOption("pigauto.device", "auto")
   if (!identical(device, "auto") && !identical(device, "cpu")) {
     stop("Set options(pigauto.device = \"auto\") or options(pigauto.device = \"cpu\").",

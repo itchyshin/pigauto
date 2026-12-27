@@ -99,6 +99,7 @@
 with_imputations <- function(mi, .f, ...,
                              .progress = interactive(),
                              .on_error = c("continue", "stop")) {
+  .local_threads(optional = TRUE)
 
   .on_error <- match.arg(.on_error)
 

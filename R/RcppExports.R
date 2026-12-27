@@ -5,6 +5,14 @@ row_model_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, de
     .Call(`_pigauto_row_model_cpp`, Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what)
 }
 
+threads_get_cpp <- function() {
+    .Call(`_pigauto_threads_get_cpp`)
+}
+
+threads_set_cpp <- function(omp, blas) {
+    invisible(.Call(`_pigauto_threads_set_cpp`, omp, blas))
+}
+
 tree_reml2_cpp <- function(y, A, E, parent, child, edge, depth, predict) {
     .Call(`_pigauto_tree_reml2_cpp`, y, A, E, parent, child, edge, depth, predict)
 }

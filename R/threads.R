@@ -1,0 +1,139 @@
+# How many threads the matrix libraries may use during a call. ---------------------------
+#
+# R's matrix library (often OpenBLAS), OpenMP and torch each start their own threads, by
+# default one per processor core. Exported functions that do heavy work start with
+# `.local_threads(threads)`: it sets all three for the length of that call and puts the old
+# numbers back when the call ends, also after an error. pigauto itself starts no workers.
+#
+# The outer call owns the number. A call inside it inherits it, may lower it and never raises it.
+
+.thread_state <- new.env(parent = emptyenv())
+.thread_state$budget <- NULL   # the number in force, NULL outside a guarded call
+.thread_state$torch <- NULL    # torch's own number, if torch was loaded during the call
+
+.threads_get <- function() threads_get_cpp()
+.threads_set <- function(omp, blas) invisible(threads_set_cpp(as.integer(omp), as.integer(blas)))
+
+.torch_loaded <- function() isNamespaceLoaded("torch") && isTRUE(torch::torch_is_installed())
+
+.check_threads <- function(x, name = "threads") {
+  if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 1 || x != round(x) || x > .Machine$integer.max) {
+    stop("`", name, "` must be a single whole number of 1 or more.", call. = FALSE)
+  }
+  as.integer(x)
+}
+
+# The most threads this R process may use, with the name of what sets the limit.
+.thread_allowance <- function() {
+  own <- getOption("pigauto.max_threads")
+  if (!is.null(own)) {
+    n <- .check_threads(own, "options(pigauto.max_threads)"); from <- "options(pigauto.max_threads)"
+  } else {
+    # (without "mc.cores": a worker of the future package has 1 there, whatever it may use)
+    ways <- c("system", "/proc/self/status", "cgroups.cpuset", "cgroups.cpuquota", "cgroups2.cpuset.cpus",
+              "cgroups2.cpuset.cpus.effective", "cgroups2.cpu.max", "nproc", "BiocParallel",
+              "_R_CHECK_LIMIT_CORES_", "Bioconductor", "LSF", "PJM", "PBS", "SGE", "Slurm", "fallback", "custom")
+    found <- parallelly::availableCores(methods = ways)
+    n <- as.integer(found)[1L]; from <- names(found)[1L] %||% "system"
+    from <- switch(from, system = "the number of processor cores", nproc = , "/proc/self/status" = "the cores this process may use",
+                   if (startsWith(from, "cgroups")) "the limit of this container or session" else from)
+    for (v in c("OMP_NUM_THREADS", "OMP_THREAD_LIMIT")) {
+      k <- suppressWarnings(as.integer(sub(",.*", "", Sys.getenv(v))))
+      if (!is.na(k) && k >= 1L && k < n) { n <- k; from <- v }
+    }
+  }
+  check <- tolower(Sys.getenv("_R_CHECK_LIMIT_CORES_"))
+  if (nzchar(check) && check != "false" && n > 2L) { n <- 2L; from <- "_R_CHECK_LIMIT_CORES_" }
+  list(n = max(n, 1L), from = from)
+}
+
+# From the argument, the option or the default to a number.
+.resolve_threads <- function(threads = NULL, quiet = FALSE) {
+  name <- "threads"
+  if (is.null(threads)) { threads <- getOption("pigauto.threads"); name <- "options(pigauto.threads)" }
+  allowed <- .thread_allowance()
+  if (is.null(threads)) {
+    # By default at most 2, and never above what the user has set in this session.
+    now <- .threads_get()
+    set <- c(now$omp_threads, now$blas_threads, if (.torch_loaded()) torch::torch_get_num_threads(),
+             suppressWarnings(as.integer(getOption("mc.cores", NA)))[1L])
+    set <- set[!is.na(set) & set >= 1L]
+    return(list(n = min(2L, allowed$n, set), asked = NULL, lowered = NULL, allowed = allowed))
+  }
+  asked <- .check_threads(threads, name); lowered <- NULL
+  if (asked > allowed$n) {
+    lowered <- sprintf(paste0("`%s` is %d, but this R process may use %d (%s), so pigauto uses %d. ",
+                              "If that limit is wrong, set options(pigauto.max_threads = )."),
+                       name, asked, allowed$n, allowed$from, allowed$n)
+    if (!quiet) warning(lowered, call. = FALSE)
+  }
+  list(n = min(asked, allowed$n), asked = asked, lowered = lowered, allowed = allowed)
+}
+
+# OpenBLAS is built for a largest number of threads; asking OpenMP for more leaves the rest waiting.
+.blas_most <- function(config) {
+  if (is.null(config) || is.na(config) || !grepl("MAX_THREADS=[0-9]+", config)) return(NA_integer_)
+  as.integer(sub(".*MAX_THREADS=([0-9]+).*", "\\1", config))
+}
+
+# `optional`: do nothing unless a guarded call is running or the user has set options(pigauto.threads).
+.local_threads <- function(threads = NULL, frame = parent.frame(), optional = FALSE) {
+  state <- .thread_state; active <- state$budget; outer <- is.null(active)
+  if (optional && outer && is.null(threads) && is.null(getOption("pigauto.threads"))) return(invisible(NULL))
+  if (!is.null(threads)) threads <- .check_threads(threads)
+  # After threaded matrix work in the parent, a forked child that starts threads hangs.
+  if (parallelly::isForkedChild()) {
+    if (outer && !is.null(threads) && threads > 1L) message("This R process is a fork, where pigauto always uses 1 thread.")
+    budget <- 1L
+  } else if (outer) {
+    budget <- .resolve_threads(threads)$n
+  } else {
+    budget <- if (is.null(threads)) active else min(active, threads)
+  }
+  old <- .threads_get(); old_torch <- if (.torch_loaded()) torch::torch_get_num_threads()
+  withr::defer({
+    .threads_set(old$omp_threads, old$blas_threads)
+    if (.torch_loaded()) {
+      back <- old_torch %||% (if (outer) state$torch else active)
+      if (!is.null(back)) torch::torch_set_num_threads(back)
+    }
+    state$budget <- active
+    if (outer) state$torch <- NULL
+  }, envir = frame)
+  state$budget <- budget
+  both <- min(budget, .blas_most(old$config), na.rm = TRUE)
+  .threads_set(both, both)
+  if (!is.null(old_torch)) torch::torch_set_num_threads(budget)
+  invisible(budget)
+}
+
+# Called where torch is first used: the guard itself never loads torch.
+.limit_torch <- function() {
+  state <- .thread_state
+  if (is.null(state$budget)) return(invisible(NULL))
+  if (is.null(state$torch)) state$torch <- torch::torch_get_num_threads()
+  torch::torch_set_num_threads(state$budget)
+  invisible(NULL)
+}
+
+# For check_pigauto(): what one of `workers` R processes would use. The libraries are asked for that
+# number for a moment, and `*_threads` are what they then report.
+.thread_report <- function(threads = NULL, workers = 1L) {
+  workers <- .check_threads(workers, "workers")
+  if (!is.null(threads)) threads <- .check_threads(threads)
+  got <- .resolve_threads(threads, quiet = TRUE)
+  total <- if (is.null(got$asked) && workers > 1L) got$allowed$n else got$n
+  each <- max(1L, total %/% workers)
+  if (is.null(got$asked)) each <- min(each, got$n)
+  .local_threads(each)
+  now <- .threads_get()
+  list(allowed = got$allowed$n, allowed_from = got$allowed$from, asked = got$asked %||% NA_integer_,
+       total = total, workers = workers, threads_per_worker = each,
+       blas = now$blas, blas_threads = now$blas_threads, blas_max = .blas_most(now$config),
+       openmp_threads = now$omp_threads,
+       torch_threads = if (.torch_loaded()) torch::torch_get_num_threads() else NA_integer_,
+       controlled = !is.na(now$blas) || !is.na(now$omp_threads),
+       # (the only combination we have tested)
+       tested = identical(now$blas, "OpenBLAS") && !is.na(now$omp_threads) && Sys.info()[["sysname"]] == "Linux",
+       lowered = got$lowered)
+}

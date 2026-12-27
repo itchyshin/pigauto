@@ -794,7 +794,8 @@ impute <- function(traits, tree, species_col = NULL,
                    species_slopes = NULL,
                    slope_x = c("within", "raw"),
                    row_group = NULL,
-                   ..., ordinal_levels = NULL) {
+                   ..., ordinal_levels = NULL, threads = NULL) {
+  .local_threads(threads)
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method.
   predict_method_explicit <- !missing(predict_method)
   if (!is.null(seed)) withr::local_preserve_seed()
