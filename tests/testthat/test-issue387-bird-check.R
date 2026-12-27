@@ -292,6 +292,7 @@ test_that("multi_impute_trees() says it once for each trait, whichever tree show
 })
 
 test_that("preprocess_traits() reports a blocked log transformation once on every route", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   b <- birds387()
   b$x$Mass[1:20] <- NA
   expect_no_message(preprocess_traits(b$x, b$tree), message = "not log-transformed")

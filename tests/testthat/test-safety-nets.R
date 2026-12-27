@@ -9,6 +9,7 @@
 }
 
 test_that("Phase B3 warning fires on imbalanced AVONET300 Migration trait", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_if_no_libtorch()
   withr::local_seed(1L)
   dat <- .load_avonet()

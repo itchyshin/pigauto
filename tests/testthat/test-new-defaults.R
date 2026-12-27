@@ -148,6 +148,7 @@ test_that("evaluate() gives the coverage of the returned intervals", {
 })
 
 test_that("multi_impute() keeps the Markov chain as its default", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   s <- two_traits(40)
   m <- quiet(multi_impute(s$d, s$tree, m = 2L, seed = 1L, verbose = FALSE, log_transform = FALSE))
   expect_identical(m$draws_method, "posterior")
