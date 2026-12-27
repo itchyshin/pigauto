@@ -106,8 +106,10 @@
 # design "profile": components along the profile of every share. "laplace": one
 # component at the highest point. Both are then refined on the weighted points
 # until the check is passed (with confirm: twice running), at most `rounds` times.
+# need: independent draws the points must be worth to pass. aim: go on until they are worth this many. With 200 the
+# 2.5% point of a skewed correlation was off by up to 2 SD by chance. The last state that passed is kept.
 .profile_sampler <- function(at, start, shares, m, design = c("profile", "laplace"), rounds = 6L,
-                             size = NULL, need = max(2 * m, 200), confirm = FALSE, flat = 2, patience = 2L) {
+                             size = NULL, need = max(2 * m, 200), aim = need, confirm = FALSE, flat = 2, patience = 2L) {
   design <- match.arg(design); p <- length(start$v); evals <- 0L
   f <- function(v, ...) { evals <<- evals + 1L; at(v, ...) }
   size <- size %||% max(500L, 25L * p)
@@ -183,7 +185,7 @@
   setup <- evals
   # Rounds: all points so far are weighted against the mixture of all the proposals
   # they came from (Cornuet et al. 2012), so none is wasted.
-  X <- NULL; lp <- numeric(0); used <- list(); first <- NULL; comp <- list(comp = comp); before <- FALSE
+  X <- NULL; lp <- numeric(0); used <- list(); first <- NULL; good <- NULL; comp <- list(comp = comp); before <- FALSE
   for (r in 0:rounds) {
     Z <- .unbend(.mix_sample(size, comp$comp), comp$bend)
     l <- vapply(seq_len(size), function(i) { a <- f(Z[i, ], FALSE); if (is.finite(a$lp)) a$lp else -Inf }, 0)
@@ -194,13 +196,14 @@
     ws <- .psis_weights(lw)
     ok <- ws$khat < min(0.7, 1 - 1 / log10(nrow(X))) && ws$ess >= need
     if (is.null(first)) first <- c(khat = ws$khat, ess = ws$ess)
-    if ((ok && (!confirm || before)) || r == rounds) break
+    if (ok && (!confirm || before)) good <- list(v = X, w = ws$w, lw = lw, khat = ws$khat, ess = ws$ess, ok = TRUE)
+    if ((!is.null(good) && good$ess >= aim) || r == rounds) break
     before <- ok
     if (getOption("pigauto.trace", FALSE)) message(sprintf("  round %d: k %.2f, worth %.0f of %d", r, ws$khat, ws$ess, nrow(X)))
     if (r >= patience && ws$ess < 10) break                     # (hopeless: more rounds cost more than the chains)
     comp <- .mix_refit(X, lw, shares, min(flat * p, 0.2 * nrow(X)))
   }
-  list(v = X, w = ws$w, lw = lw, khat = ws$khat, ess = ws$ess, ok = ok, evals = evals, setup = setup, rounds = r, first = first)
+  c(good %||% list(v = X, w = ws$w, lw = lw, khat = ws$khat, ess = ws$ess, ok = ok), list(evals = evals, setup = setup, rounds = r, first = first))
 }
 
 # A new proposal from the weighted points. With few good points the weights are

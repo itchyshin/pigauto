@@ -1919,6 +1919,8 @@ NULL
     # normal: more points and more rounds (dev/reml_profile/classes.md).
     if (!is.null(top_prior)) control <- utils::modifyList(
       list(size = if (length(free) > 10L) 1000L else 500L, rounds = 14L, patience = 6L, flat = 5), control)
+    # (with many species each point takes longer, and the correlations are known better)
+    if (n <= 2000L && is.null(control$aim)) control$aim <- max(4 * m, 800)
     prof <- tryCatch(do.call(.profile_sampler, c(list(at_v, list(v = v0, V = diag(0.1, length(v0))), match(iE, free), m), control)),
                      error = function(e) NULL)
     warm <- NULL
