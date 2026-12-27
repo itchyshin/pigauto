@@ -50,8 +50,9 @@
 #' zero in our simulations.
 #'
 #' @section Many species or many tables:
-#' A fitted model usually holds a copy of its data, so the list of fits can take more memory than the completed
-#' tables: 20 `lm()` fits with 10,000 species hold about 40 MB. If you need only the pooled coefficients, let `.f`
+#' A fitted model holds residuals, fitted values and more for every species, so the list of fits can take more
+#' memory than the completed tables. With 10,000 species and three variables, 20 tables took 7 MB, their `lm()` fits
+#' 11 MB and their `glm()` fits 25 MB. If you need only the pooled coefficients, let `.f`
 #' return a small table, with the complete-data degrees of freedom as a column, and give [pool_mi()] both:
 #' \preformatted{
 #' fits <- with_imputations(mi, function(d) {

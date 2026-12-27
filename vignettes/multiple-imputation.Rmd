@@ -287,8 +287,9 @@ shows a case where this mattered. Our October test used `corBrownian()` only, an
 
 ### Many species: keep the coefficients only {#keep-coefficients}
 
-Each fit holds a copy of its data, so with thousands of species the list of fits can take more
-memory than the completed tables (20 `lm()` fits with 10,000 species: about 40 MB). If you need only
+Each fit holds residuals, fitted values and more for every species, so the list of fits can take more
+memory than the completed tables. With 10,000 species and three variables, 20 tables took 7 MB, their `lm()`
+fits 11 MB and their `glm()` fits 25 MB. If you need only
 the pooled coefficients, return a small table from each fit. Give `pool_mi()` the
 degrees of freedom that the regression has with complete data, because a table of
 coefficients does not show them by itself:
