@@ -173,6 +173,24 @@ test_that("with classes the number of columns decides how the covariances are dr
   expect_gte(mi$posterior$sampling$ess, if (isTRUE(mi$posterior$sampling$ok)) 200 else 0)
 })
 
+test_that("what is asked of the weighted draws depends on the number of datasets and species", {
+  got <- NULL
+  # (only the settings matter here: without weighted draws the normal distribution takes over)
+  local_mocked_bindings(.profile_sampler = function(at, start, corr, m, ...) { got <<- list(...); stop("not needed") })
+  s <- jt_table()
+  jt_draw(s$d[c("y", "yes")], s$tree, m = 20L)
+  expect_equal(got$aim, 800); expect_null(got$design); expect_null(got$need); expect_gte(got$size, 500)
+  jt_draw(s$d[c("y", "yes")], s$tree, m = 600L)
+  expect_equal(got$aim, 2000)
+  skip_on_cran()
+  big <- jt_table(2001L)
+  jt_draw(big$d[c("y", "yes")], big$tree, m = 40L)
+  expect_identical(got$design, "laplace"); expect_equal(got$need, 120); expect_lt(got$size, 500); expect_null(got$aim)
+  # numbers alone keep the usual start
+  jt_draw(big$d[c("y", "count")], big$tree, m = 2L)
+  expect_null(got$design); expect_null(got$aim)
+})
+
 test_that("the share of a class among the draws is the probability the model gives", {
   skip_on_cran()
   # (the same prior for both: the draws have a wider one, and are then less sure of a class than the fill)
