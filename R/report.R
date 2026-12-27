@@ -87,6 +87,12 @@ pigauto_report <- function(fit, data = NULL, splits = NULL,
 
   trait_map <- fit_obj$trait_map
   if (is.null(trait_map)) stop("Report requires a trait_map (mixed-type fit).")
+  # (all columns of a trait, also when a split lists only one of them)
+  if (!is.null(data)) {
+    for (part in intersect(c("val_idx", "test_idx"), names(splits))) {
+      splits[[part]] <- .whole_trait_cells(splits[[part]], nrow(data$X_scaled), trait_map)
+    }
+  }
 
   # ---- Collect metrics -------------------------------------------------------
   # Metrics must score held-out cells without feeding their truth back into
@@ -100,6 +106,14 @@ pigauto_report <- function(fit, data = NULL, splits = NULL,
     )
   }
   metrics <- collect_report_metrics(fit_obj, metric_pred, data, splits)
+  # Conformal scores only of the traits whose intervals use them.
+  if (!is.null(pred$interval_method)) {
+    for (nm in names(metrics)) {
+      if (!pred$interval_method[nm] %in% c("conformal", "mixed")) {
+        metrics[[nm]]$conformal_score <- NULL
+      }
+    }
+  }
 
   # ---- Build HTML ------------------------------------------------------------
   html <- build_report_html(
@@ -490,7 +504,9 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
     paste0('<div class="chart-grid">',
       .report_svg_metrics(metrics, "rmse_gnn", "Held-out RMSE (latent scale)"),
       .report_svg_metrics(metrics, "accuracy_gnn", "Held-out accuracy", percent = TRUE),
-      .report_svg_metrics(metrics, "conformal_score", "Conformal scores (latent scale)"),
+      .report_svg_metrics(metrics, "conformal_score", "Conformal scores (latent scale)",
+                          empty = if (any(pred$interval_method %in% "se"))
+                            "No trait uses a conformal score: the intervals are value +/- 1.96 SE."),
       '</div>')
   } else NULL
 
@@ -498,8 +514,10 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
   features <- c(
     if (gnn_off) "GNN off: phylogenetic baseline only (no torch)" else
       if (has_attention) "Attention message passing" else "Standard message passing",
-    if (.gates_calibrated(fit_obj)) "Validation-calibrated gates",
-    if (has_conformal && !any(pred$interval_method %in% "se")) "Conformal prediction intervals",
+    if (!gnn_off && .gates_calibrated(fit_obj)) "Validation-calibrated gates",
+    if (has_conformal && (is.null(pred$interval_method) ||
+                          any(pred$interval_method %in% c("conformal", "mixed"))))
+      "Conformal prediction intervals",
     if (any(pred$interval_method %in% "se")) "95% prediction intervals (value +/- 1.96 SE for some traits)",
     if (!gnn_off) sprintf("Adaptive spectral encoding (k=%d)", k_eigen),
     if (any(grepl("label_prop|_lp$", unlist((fit_obj$baseline_full %||% fit_obj$baseline)$path))))
@@ -626,14 +644,14 @@ if(hEp.length>0){new Chart(document.getElementById("histChart"),{type:"line",dat
        html, fixed = TRUE)
 }
 
-.report_svg_metrics <- function(metrics, field, heading, percent = FALSE) {
+.report_svg_metrics <- function(metrics, field, heading, percent = FALSE, empty = NULL) {
   vals <- vapply(metrics, function(m) {
     v <- m[[field]]
     if (is.null(v) || length(v) != 1L || !is.finite(v)) NA_real_ else as.numeric(v)
   }, numeric(1))
   keep <- which(is.finite(vals) & vals >= 0)
   if (!length(keep)) return(paste0('<div class="chart-box"><h3>', heading,
-                                    '</h3><p>No data available.</p></div>'))
+                                    '</h3><p>', empty %||% 'No data available.', '</p></div>'))
   vals <- vals[keep]
   labs <- vapply(metrics[keep], function(m) .escape_report_html(m$name), character(1))
   scale <- if (percent) 1 else max(vals, 1e-12)

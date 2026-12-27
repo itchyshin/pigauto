@@ -44,6 +44,9 @@
 #'     and the plot says so.
 #'   \code{"conformal"}: bar plot of conformal prediction scores per
 #'     trait with a dashed median line and its value labelled above the bars.
+#'     Only traits whose intervals use the score are shown. Traits with
+#'     intervals of value +/- 1.96 SE (the default where possible) are named
+#'     below the plot, and when no trait uses a score the plot says so.
 #' @param ... Additional arguments passed to base plotting functions.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
 #' @examples
@@ -231,6 +234,15 @@ plot.pigauto_result <- function(x, ...) {
   if (length(cs) == 0L) {
     stop("All conformal scores are NA.")
   }
+  used <- names(cs) %in% .conformal_score_traits(x)
+  unused <- names(cs)[!used]
+  cs <- cs[used]
+  if (length(cs) == 0L) {
+    plot.new()
+    text(0.5, 0.5, paste0("No trait uses a conformal score:\n",
+                          "the intervals are value +/- 1.96 SE."))
+    return(invisible(NULL))
+  }
 
   # Colour by trait type
   trait_map <- x$trait_map
@@ -256,12 +268,37 @@ plot.pigauto_result <- function(x, ...) {
                 main = "Conformal prediction scores (95%)",
                 ylim = c(0, max(cs) * 1.15), ...)
 
+  if (length(unused)) {
+    mtext(paste("Not shown, intervals are value +/- 1.96 SE:", paste(unused, collapse = ", ")),
+          side = 1, line = 5.8, cex = 0.7, las = 1)
+  }
+
   # Reference line at median
   med <- stats::median(cs)
   abline(h = med, lty = 2, col = "#636363", lwd = 0.8)
   text(x = max(bp), y = max(cs) * 1.08,
        labels = paste0("Median: ", round(med, 3)), adj = 1,
        cex = 0.7, col = "#636363")
+}
+
+
+# Traits whose intervals use the conformal score. The others have intervals of
+# value +/- 1.96 SE. With several rows per species, a gap whose row has no SE
+# keeps the score (see predict()).
+.conformal_score_traits <- function(fit) {
+  nms <- names(fit$conformal_scores)
+  se <- .se_interval_traits(fit, fit$trait_map)
+  if (length(se) && isTRUE(fit$multi_obs) && identical(fit$interval_requested, "auto")) {
+    row_se <- (fit$baseline_full %||% fit$baseline)$row_se
+    some <- vapply(fit$trait_map, function(tm) {
+      j <- tm$latent_cols[1L]
+      gap <- if (is.null(fit$X_scaled)) TRUE else is.na(fit$X_scaled[, j])
+      if (!any(gap)) gap <- TRUE
+      tm$name %in% se && anyNA(row_se[gap, j])
+    }, logical(1L))
+    se <- setdiff(se, vapply(fit$trait_map[some], `[[`, "", "name"))
+  }
+  setdiff(nms, se)
 }
 
 
@@ -291,6 +328,9 @@ plot.pigauto_result <- function(x, ...) {
 #'   species in \code{data} needs all of its observations. Without a usable key
 #'   rows are paired by position, in the order of \code{x$imputed}, with a
 #'   warning if \code{data} appears to identify species in some other way.
+#'   Pairing by position needs one row per prediction; another number of rows is
+#'   an error. A plotted trait without a column of its name in \code{data} gives
+#'   a warning.
 #' @param splits Optional list (output of \code{\link{make_missing_splits}}).
 #'   Currently unused by this plotting method. All finite pairs in
 #'   \code{data} and \code{x$imputed} are plotted, so the scatter is not a
@@ -362,6 +402,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
                               species_col = NULL) {
   type <- match.arg(type, c("scatter", "intervals", "probabilities"))
   data <- .pigauto_align_observed(x, data, species_col)
+  if (!is.null(data)) .pigauto_check_observed(x, data, type, trait)
 
   if (type == "scatter") {
     .plot_scatter(x, data = data, splits = splits, traits = trait, ...)
@@ -431,6 +472,33 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
             call. = FALSE)
   }
   data
+}
+
+
+# Stop or warn when the aligned `data` cannot show what it was given for.
+.pigauto_check_observed <- function(x, data, type, traits) {
+  if (!(is.data.frame(data) || is.matrix(data)) || is.null(colnames(data))) {
+    stop("`data` must be a data.frame or a matrix whose columns are named after the traits.",
+         call. = FALSE)
+  }
+  if (!is.null(x$imputed) && nrow(data) != nrow(x$imputed)) {
+    stop("`data` has ", nrow(data), " rows and there are ", nrow(x$imputed), " predictions. ",
+         "Give it species names as row names, or name the species column with `species_col`, ",
+         "so that rows can be paired.", call. = FALSE)
+  }
+  types <- switch(type,
+                  scatter = c("continuous", "count", "proportion"),
+                  intervals = c("continuous", "count", "ordinal", "proportion"),
+                  probabilities = c("binary", "categorical"))
+  drawn <- if (is.null(x$trait_map)) x$trait_names else
+    vapply(Filter(function(tm) tm$type %in% types, x$trait_map), `[[`, "", "name")
+  if (!is.null(traits)) drawn <- intersect(drawn, traits)
+  lack <- setdiff(drawn, colnames(data))
+  if (length(lack)) {
+    warning("`data` has no column named ", paste(lack, collapse = ", "),
+            ", so no observed values are shown there.", call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 
