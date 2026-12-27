@@ -98,6 +98,7 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
   # extraction. Attached as an attribute on `probs` so the function's main
   # return shape (n x K matrix) is unchanged for existing callers.
   per_class_fits <- vector("list", K)
+  failed <- character(0)   # error messages, named by class
 
   for (k in seq_len(K)) {
     pd_k <- build_ovr_pd(data, tm_cat, k, soft_proportion = soft_aggregate)
@@ -140,7 +141,10 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
                                     joint_refine_iter = joint_refine_iter,
                                     predict_method_explicit = predict_method_explicit,
                                     discrete_lambda = discrete_lambda),
-      error = function(e) NULL
+      error = function(e) {
+        failed[tm_cat$levels[k] %||% as.character(k)] <<- conditionMessage(e)
+        NULL
+      }
     )
     if (is.null(jt)) next
 
@@ -160,6 +164,11 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
       liab_col_idx = bin_idx,             # position in jt's liab_cols
       synth_col    = synth_col             # original pd_k col index
     )
+  }
+
+  if (length(failed)) {
+    .warn_ovr(trait_name, if (length(failed) == K) "every class" else
+      paste0("class ", paste0("'", names(failed), "'", collapse = ", ")), failed[[1L]])
   }
 
   attr(probs, "per_class_fits") <- per_class_fits
@@ -259,10 +268,9 @@ reindex_splits <- function(splits, n_rows, p_old, kept_cols) {
 #' Phase 6 EM wrapper around fit_ovr_categorical_fits().
 #'
 #' Iterates a length-K per-class variance vector `sigma_cat`. Each iter runs
-#' K OVR fits with `sd_prior_k = sqrt(sigma_cat)`; after all K complete,
-#' extract the synthetic-binary liability variance from each fit's
-#' phylopars_fit, update `sigma_cat`, and check relative Frobenius
-#' convergence.
+#' K OVR fits at prior variance 1; after all K complete, extract the
+#' synthetic-binary liability variance from each fit's phylopars_fit, update
+#' `sigma_cat`, and check relative Frobenius convergence.
 #'
 #' Returns the same shape as fit_ovr_categorical_fits() (n x K probs matrix)
 #' with `em_state` attached as an attribute. Phase 6 diagonal-only: the
@@ -327,7 +335,9 @@ fit_ovr_categorical_fits_em <- function(data, tree, trait_name,
 
   if (em_iterations >= 2L) {
     for (iter in 2:em_iterations) {
-      sd_prior_k <- sqrt(pmax(sigma_cat, 1e-8))
+      # The variance of a class liability only sets its unit, so the prior
+      # variance stays 1 (see fit_joint_threshold_baseline_em()).
+      sd_prior_k <- rep(1, K)
       iter_probs <- tryCatch(
         fit_ovr_categorical_fits(data, tree, trait_name = trait_name,
                                   splits = splits, graph = graph,
@@ -407,4 +417,16 @@ decode_ovr_categorical <- function(probs) {
     out[i, ] <- log(row)
   }
   out
+}
+
+# A failed one-vs-rest fit is reported. The class lets the joint model keep
+# quiet about a trait that it fills itself (.fit_baseline_two_part()).
+#' @noRd
+.warn_ovr <- function(trait, what, why) {
+  warning(structure(class = c("pigauto_ovr_warning", "simpleWarning", "warning", "condition"), list(
+    message = paste0("Trait '", trait, "': the one-vs-rest fit of the older model failed for ", what,
+                     " (", why, "). ",
+                     if (what == "every class") "Label propagation is used instead." else
+                       "It gets a share of the probability from the fits of the other classes."),
+    call = NULL, trait = trait)))
 }

@@ -199,23 +199,6 @@ count_from_latent <- function(latent, tm) {
   !is.null(fit$calibrated_gates) && length(fit$splits$val_idx) > 0L
 }
 
-# Helper: get trait type for a given latent column index
-get_trait_for_latent_col <- function(j, trait_map) {
-  for (tm in trait_map) {
-    if (j %in% tm$latent_cols) return(tm)
-  }
-  NULL
-}
-
-# Helper: get all latent column indices for traits of a given type
-get_latent_cols_by_type <- function(trait_map, type) {
-  cols <- integer(0)
-  for (tm in trait_map) {
-    if (tm$type == type) cols <- c(cols, tm$latent_cols)
-  }
-  cols
-}
-
 
 #' Compute a confusion matrix for categorical or binary predictions
 #'

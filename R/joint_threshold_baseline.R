@@ -503,10 +503,19 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
       # (not 1) in a previous fit's own $lambda_per_trait (see
       # .mvn_resolve_lambda()'s exact-route exception), and forcing them
       # back to 1 here would desynchronise a lambda_fixed rebuild from the
-      # fit it was replaying. A discrete column simply absent from
-      # `lambda_fixed` (the common case for a hand-built or partial
-      # vector) still defaults to 1, unchanged.
+      # fit it was replaying. A discrete column absent from `lambda_fixed`
+      # follows `discrete_lambda`.
+      # (an ordinal trait that got its per-column fill reports lambda = 1)
+      joint_lambda <- attr(lambda_fixed, "joint_lambda")
       lam_vals <- unname(lambda_fixed[colnames(X_fit)])
+      back <- which(lam_vals == 1 & is.finite(joint_lambda[colnames(X_fit)]))
+      lam_vals[back] <- joint_lambda[colnames(X_fit)[back]]
+      free <- intersect(discrete_idx, which(is.na(lam_vals)))
+      if (length(free)) {
+        lam_vals[free] <- .mvn_resolve_lambda(
+          "estimate", X_fit[, free, drop = FALSE], phylo_cor_matrix(tree)[spp, spp],
+          seq_along(free))$lambda_vec
+      }
       lam_vals[is.na(lam_vals)] <- 1.0
       lam_arg <- lam_vals
       # Carry the original fit's lambda_block through the name-subset,
@@ -676,8 +685,7 @@ decode_ordinal_liability <- function(mu_liab, se_liab, tm) {
 # column). For a K-col joint fit we return the K diagonal elements
 # (off-diagonals are the phylogenetic covariances, which Phase 6 does NOT
 # use). For scalar sigma2 back-compat, handle that too.
-# Phase 6 EM uses this to build the next iteration's sd_prior_vec via
-# `sqrt(pmax(extract_liability_variances(...), tiny))`.
+# Used to report the class variances of the one-vs-rest refinement.
 #' @keywords internal
 #' @noRd
 extract_liability_variances <- function(phylopars_fit) {
@@ -781,7 +789,8 @@ rel_frobenius <- function(v_new, v_old) {
 
 # Phase 6 EM wrapper around fit_joint_threshold_baseline().
 # Iterates:
-#   1. Run fit_joint_threshold_baseline() with sd_prior_vec = sqrt(diag(Sigma_prev)).
+#   1. Run fit_joint_threshold_baseline() with prior variance 1 (or, with
+#      em_offdiag, the conditional prior given the other traits).
 #   2. Extract new Sigma from the fit's phylopars_fit slot.
 #   3. Check relative Frobenius convergence; break if delta < em_tol.
 # Returns the final fit (shape identical to fit_joint_threshold_baseline's
@@ -882,8 +891,19 @@ fit_joint_threshold_baseline_em <- function(data, tree, splits,
       # Phase 7: per-cell conditional-MVN prior. Need the previous iter's
       # posterior liability means, aligned to the same K columns as Σ.
       # new_base$mu_liab is n x n_liab_cols; Σ is K x K where K = length(fit_cols_idx).
+      # The liabilities of classes are put on unit variance first, see below.
       L_hat_k <- new_base$mu_liab[, new_base$fit_cols_idx, drop = FALSE]
-      cp <- build_conditional_prior(Sigma_new, L_hat_k)
+      s <- ifelse(new_base$liab_types[new_base$fit_cols_idx] %in% c("binary", "ordinal"),
+                  1 / sqrt(pmax(new_vars, 1e-8)), 1)
+      cp <- tryCatch(build_conditional_prior(Sigma_new * tcrossprod(s),
+                                             sweep(L_hat_k, 2L, s, "*")),
+                     error = function(e) NULL)
+      if (is.null(cp)) {
+        warning("The refinement of class traits (em_offdiag = TRUE) stopped after pass ", iter,
+                " because its covariance matrix became singular. The result of that pass is used.",
+                call. = FALSE)
+        break
+      }
       # Broadcast cp (n x K_fit) to the full liab_cols width; unfitted cols
       # stay at plug-in (mu = 0, sd = 1).
       mu_full <- matrix(0, nrow = nrow(new_base$mu_liab), ncol = n_liab_cols)
@@ -894,9 +914,12 @@ fit_joint_threshold_baseline_em <- function(data, tree, splits,
       sd_prior_mat <- sd_full
       sd_prior_vec <- NULL
     } else {
-      # Phase 6: diagonal-only sd_prior_vec; clear Phase 7 matrices.
+      # Phase 6. Classes say nothing about the variance of their liability: it
+      # only sets the unit, and the cut-points are those of variance 1. The
+      # estimated variance as the next prior made each pass multiply the unit
+      # again, so the variances ran away to 0 or infinity. The prior variance
+      # therefore stays 1, and the second pass repeats the first.
       sd_prior_vec <- rep(1, n_liab_cols)
-      sd_prior_vec[new_base$fit_cols_idx] <- sqrt(pmax(new_vars, 1e-8))
       mu_prior_mat <- NULL
       sd_prior_mat <- NULL
     }

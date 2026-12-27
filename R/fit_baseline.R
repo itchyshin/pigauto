@@ -97,10 +97,11 @@
 #'   columns at lambda = 1. An explicit \code{lambda_fixed} takes precedence.
 #' @param lambda_fixed optional named numeric vector (names = latent column
 #'   names, i.e. \code{colnames(data$X_scaled)}) giving a FIXED lambda per
-#'   continuous-family column, overriding \code{lambda_mode} entirely for
-#'   those columns. To replay a previous fit's per-trait lambda without
-#'   re-estimating it, supply that fit's \code{$lambda_per_trait}. Columns not present in
-#'   \code{lambda_fixed} keep their lambda = 1 default. \code{NULL}
+#'   column, overriding \code{lambda_mode} and \code{discrete_lambda} for
+#'   those columns. A name that matches no latent column is an error. To replay a previous fit's per-trait lambda without
+#'   re-estimating it, supply that fit's \code{$lambda_per_trait}. Numeric columns not present in
+#'   \code{lambda_fixed} get lambda = 1; binary and ordinal columns not
+#'   present follow \code{discrete_lambda}. \code{NULL}
 #'   (default) means every continuous-family column follows
 #'   \code{lambda_mode} normally.
 #' @param discrete_lambda character, \code{"estimate"} (default) or
@@ -130,9 +131,10 @@
 #'   refinement loop for binary, ordinal, and one-vs-rest categorical
 #'   baselines. Default \code{0L} disables iterative refinement and uses a
 #'   single-pass baseline. \code{1L} also permits only the initial pass;
-#'   \code{2L} permits at most one feedback pass. After each pass, estimated
-#'   liability variances inform the next prior. Refinement can stop early
-#'   on convergence or a later fit failure. A categorical pass may require
+#'   \code{2L} permits at most one feedback pass. The classes do not say how
+#'   large the liability variance is, so every pass keeps it at 1. Later
+#'   passes therefore repeat the first one, except for binary and ordinal
+#'   traits with \code{em_offdiag = TRUE}. A categorical pass may require
 #'   K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
 #'   candidates. Continuous-only joint MVN fits are unaffected.
 #' @param em_tol numeric. Relative-Frobenius convergence tolerance for
@@ -143,9 +145,11 @@
 #' @param em_offdiag logical. When \code{TRUE} and
 #'   \code{em_iterations >= 2L}, binary/ordinal liability priors use
 #'   conditional-MVN means and SDs based on the other traits and the full
-#'   covariance matrix from the preceding pass. With the default
-#'   \code{FALSE}, refinement updates per-trait prior SDs only. This option
-#'   does not change categorical one-vs-rest refinement.
+#'   covariance matrix from the preceding pass. If that matrix becomes
+#'   singular, a warning is given and the last good pass is used. In 60
+#'   simulated data sets this option did not improve ordinal classes and
+#'   made binary probabilities worse (Brier score higher by about 0.03).
+#'   It does not change categorical one-vs-rest refinement.
 #' @param joint_solver character. Solver for the joint MVN,
 #'   threshold-joint, and categorical one-vs-rest baselines.
 #'   \code{"inhouse"} (default) uses pigauto's joint solver.
@@ -209,7 +213,7 @@
 #'   optional cross-trait refinement of joint-baseline cell imputations
 #'   using the estimated covariance matrix. \code{0L} disables this
 #'   refinement. The covariance step must shrink each iteration; otherwise
-#'   the last accepted iterate is restored and \code{$diverged} is set.
+#'   the last accepted iterate is restored.
 #'   This has no effect on traits predicted by the \code{"exact"} route,
 #'   which returns the analytic conditional directly. Under
 #'   \code{predict_method = "auto"}, it can therefore affect only traits
@@ -601,6 +605,12 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     stop("'data' must be a pigauto_data object (output of preprocess_traits).")
   }
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
+  unknown <- setdiff(names(lambda_fixed), colnames(data$X_scaled))
+  if (length(unknown)) {
+    stop("'lambda_fixed' has names that match no latent column: ",
+         paste0("'", unknown, "'", collapse = ", "), ". The columns are: ",
+         paste0("'", colnames(data$X_scaled), "'", collapse = ", "), ".", call. = FALSE)
+  }
 
   X   <- data$X_scaled
   p   <- ncol(X)
@@ -1044,6 +1054,11 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
             # S5c: this column's own outcome is now a per-column route,
             # regardless of what the threshold-joint fit as a whole did.
             trait_route[col] <- "per_column"
+            # Report the lambda of this fill. The joint fit used another one,
+            # which a replay by `lambda_fixed` needs.
+            attr(lambda_per_trait, "joint_lambda") <- c(
+              attr(lambda_per_trait, "joint_lambda"), lambda_per_trait[col])
+            lambda_per_trait[col] <- 1
           } # else: threshold_joint already in mu/se, col_path, trait_route
           ordinal_path_chosen[as.character(col)] <- chosen
         }
@@ -1116,7 +1131,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                                     predict_method_explicit = predict_method_explicit,
                                     discrete_lambda = discrete_lambda)
         },
-        error = function(e) NULL
+        error = function(e) {
+          .warn_ovr(tm$name, "every class", conditionMessage(e))
+          NULL
+        }
       )
       if (is.null(probs)) next
       # If OVR came back all-NA (every class's fit failed), leave for LP.
