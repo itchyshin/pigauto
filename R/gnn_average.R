@@ -17,7 +17,10 @@
     if (args$verbose) message("Network ", k, " of ", gnn_fits)
     args["seed"] <- list(.offset_seed(seed, (k - 1) * 1e6))
     withCallingHandlers(do.call(fit_pigauto, args), warning = function(w) {
-      if (conditionMessage(w) %in% told) invokeRestart("muffleWarning")
+      # (curved relations: said below, from the mean weights)
+      if (conditionMessage(w) %in% told || inherits(w, "pigauto_curve_warning")) {
+        invokeRestart("muffleWarning")
+      }
       told <<- c(told, conditionMessage(w))
     })
   })
@@ -51,6 +54,9 @@
       verbose = args$verbose)
     fit$conformal_scores <- .drop_few(fit$conformal_scores, fit$X_scaled, fit$trait_map, fit$splits)
     fit["conformal_mondrian"] <- list(attr(fit$conformal_scores, "mondrian"))
+  }
+  if (identical(fit$model_config$network, "columns")) {
+    .warn_curved(args$data, args$tree, fit$baseline_full$joint_latent$lambda, fit$r_cal_gnn)
   }
   fit$model_config$held_out <- NULL
   .pigauto_add_probability_calibration(fit, calibrate)

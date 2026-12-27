@@ -982,7 +982,7 @@
 # What the user must know about the joint model for all traits, from the fit
 # that fills the table (`out`; NULL when it could not be made). `earlier`: the
 # fit with the check cells hidden, which gives the scores and the intervals.
-.warn_two_part <- function(out, earlier, data, tree) {
+.warn_two_part <- function(out, earlier, data, tree, curve_note = TRUE) {
   left_out <- function(who) message(structure(
     class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(
@@ -1020,14 +1020,7 @@
             "read them with care.", call. = FALSE)
   }
   if (length(lat$traits_not_in_model)) left_out(lat$traits_not_in_model)
-  curved <- tryCatch(.curved_traits(data, tree, lat$lambda), error = function(e) character())
-  if (length(curved)) {
-    warning("Curved relation between traits: ", paste0("'", curved, "'", collapse = ", "),
-            ". The joint model draws straight lines, so filled values can be shifted and their ",
-            "intervals too narrow where species lie outside the measured range of the other ",
-            "traits. Plot these traits against the others, and try a transformation such as a log. ",
-            "See the section on limits in ?impute.", call. = FALSE)
-  }
+  if (curve_note) .warn_curved(data, tree, lat$lambda)
   empty <- tryCatch(.empty_groups(data, tree), error = function(e) NULL)
   if (length(empty)) {
     message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
@@ -1037,6 +1030,29 @@
         ". These values rest on distant relatives, and their uncertainty assumes that the group ",
         "evolved at the same rate as the others. Measuring a few species in each group is the best check.\n"),
         call = NULL)))
+  }
+  invisible()
+}
+
+# `weight`: the calibrated weight of the column network, per latent column. A
+# trait that the network helps to fill needs no warning. NULL without it.
+.warn_curved <- function(data, tree, lambda, weight = NULL) {
+  curved <- tryCatch(.curved_traits(data, tree, lambda), error = function(e) character())
+  if (!is.null(weight)) {
+    filled <- vapply(data$trait_map, function(tm) any(weight[tm$latent_cols] > 0), logical(1))
+    curved <- setdiff(curved, vapply(data$trait_map, function(tm) tm$name, "")[filled])
+  }
+  if (length(curved)) {
+    text <- paste0("Curved relation between traits: ", paste0("'", curved, "'", collapse = ", "),
+            if (is.null(weight)) ". The" else
+              ". The network did not improve these fills and has no weight there. The",
+            " joint model draws straight lines, so filled values can be shifted and their ",
+            "intervals too narrow where species lie outside the measured range of the other ",
+            "traits. Plot these traits against the others, and try a transformation such as a log",
+            if (is.null(weight)) ", or `gnn = TRUE`, a network that can learn a curve",
+            ". See the section on limits in ?impute.")
+    warning(structure(class = c("pigauto_curve_warning", "simpleWarning", "warning", "condition"),
+                      list(message = text, call = NULL)))
   }
   invisible()
 }

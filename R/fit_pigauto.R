@@ -837,7 +837,8 @@ fit_pigauto <- function(
                                    em_iterations = em_iterations, em_tol = em_tol,
                                    em_offdiag = em_offdiag,
                                    predict_route = baseline$predict_method_by_trait,
-                                   earlier = baseline))
+                                   earlier = baseline,
+                                   curve_note = isFALSE(gnn) || network == "legacy"))
     # A forced predict_route always reports predict_method_used = "auto"
     # (fit_baseline() has no way to tell a genuine "auto" request from a
     # uniform forced route from here); relabel with `baseline`'s own
@@ -1352,6 +1353,7 @@ fit_pigauto <- function(
       t_X = by_name(X_fill), t_loss = by_name(X_loss), t_mu = by_name(MU_train),
       fold = attr(MU_train, "fold")[, column_order, drop = FALSE],
       val = val_cells[, column_order, drop = FALSE],
+      measured = !is.na(X_truth[, column_order, drop = FALSE]),
       trait_map = sorted$trait_map,
       t_coords = t_coords, t_adj = t_adj,
       t_obs_to_sp = t_obs_to_sp, t_D_sq = t_D_sq,
@@ -2132,6 +2134,9 @@ fit_pigauto <- function(
   # (graph$D was stripped earlier, right after tensor creation, so the
   # graph stored here is already the slim version without the cophenetic
   # distance matrix.)
+  if (columns && !is.null(calibrated_gates)) {
+    .warn_curved(data, tree, baseline_full$joint_latent$lambda, calibrated_gates_list$r_cal_gnn)
+  }
   fit <- .pigauto_add_probability_calibration(build_pigauto_fit(
     model_state    = model_state_cpu,
     model_config   = model_config,

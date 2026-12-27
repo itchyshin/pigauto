@@ -1511,11 +1511,14 @@ pigauto_refine_forward <- function(
 #' @param t_mu Out-of-fold baseline means as a tensor.
 #' @param fold Integer matrix from `.column_folds()`.
 #' @param val Logical matrix (n x p), the validation cells.
+#' @param measured Logical matrix (n x p), the cells with a value. A cell without
+#'   one is never shown as measured, as in `predict()`: the size column of a
+#'   zero-heavy count is empty where the count is 0, but has a fold.
 #' @return List: `nets`, `delta` (n x p, NA outside `fold`) and `history`
 #'   (losses averaged over the networks).
 #' @noRd
 .fit_column_nets <- function(new_model, t_X, t_loss, t_mu, fold, val,
-                             trait_map, t_coords, t_adj, t_obs_to_sp,
+                             measured, trait_map, t_coords, t_adj, t_obs_to_sp,
                              t_D_sq, t_covariates, epochs, lr, weight_decay,
                              warmup_epochs, corruption_rate, lambda_shrink,
                              clip_norm, eval_every, device, verbose = FALSE) {
@@ -1537,7 +1540,7 @@ pigauto_refine_forward <- function(
     inside <- !is.na(fold) & fold == k & !val
     outside <- !is.na(fold) & fold != k
     train <- outside & !val
-    seen <- bool(outside)
+    seen <- bool(outside & measured)
     model <- new_model()
     opt <- torch::optim_adamw(model$parameters, lr = lr,
                               weight_decay = weight_decay)
@@ -1576,7 +1579,7 @@ pigauto_refine_forward <- function(
   }
   for (k in ks) {
     inside <- val & !is.na(fold) & fold == k
-    seen <- bool(!is.na(fold) & fold != k)
+    seen <- bool(!is.na(fold) & fold != k & measured)
     torch::with_no_grad({
       all_nets <- lapply(nets, function(net) as.matrix(run(net, seen)$cpu()))
     })

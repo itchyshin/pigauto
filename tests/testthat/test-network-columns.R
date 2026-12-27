@@ -198,7 +198,8 @@ test_that("out-of-fold network predictions never see the cell they predict", {
                                 n_user_cov = 0L, n_gnn_layers = 0L,
                                 n_heads = 1L, ffn_mult = 1L, dropout = 0),
       t_X = tt(X), t_loss = tt(target),
-      t_mu = tt(matrix(0, 40, 2)), fold = fold, val = val, trait_map = trait_map,
+      t_mu = tt(matrix(0, 40, 2)), fold = fold, val = val,
+      measured = !is.na(X), trait_map = trait_map,
       t_coords = NULL, t_adj = NULL, t_obs_to_sp = NULL, t_D_sq = NULL,
       t_covariates = NULL, epochs = 15L, lr = 0.01, weight_decay = 0,
       warmup_epochs = 0L, corruption_rate = 0.5, lambda_shrink = 0,
@@ -477,4 +478,54 @@ test_that("with repeated rows the out-of-fold baseline holds the covariate effec
   # As in the fills: the species value plus the part of the row.
   at_fill <- (base$mu[data$obs_to_species, 1L] + base$row_shift[, 1L])[ok]
   expect_gt(stats::cor(mu[ok, 1L], at_fill), 0.95)
+})
+
+test_that("the empty size of a zero count is never read as a measured value", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  d <- curve_data(60L)
+  withr::with_seed(3, d$df$cnt <- ifelse(stats::runif(60) < 0.4, 0L, stats::rpois(60, 5) + 1L))
+  real <- .fit_column_nets
+  delta <- list()
+  local_mocked_bindings(.fit_column_nets = function(..., t_X, trait_map) {
+    run <- function(x) withr::with_seed(1, {
+      torch::torch_manual_seed(1)
+      real(..., t_X = x, trait_map = trait_map)
+    })
+    size <- trait_map[[match("cnt", vapply(trait_map, `[[`, "", "name"))]]$latent_cols[2L]
+    zero <- which(d$df[d$tree$tip.label, "cnt"] == 0)
+    moved <- t_X$clone()
+    moved[zero, size] <- 50
+    out <- run(t_X)
+    delta <<- list(out$delta, run(moved)$delta)
+    out
+  })
+  suppressWarnings(suppressMessages(impute(
+    d$df, d$tree, trait_types = c(cnt = "zi_count"), log_transform = FALSE, gnn = TRUE,
+    epochs = 10L, seed = 1L, verbose = FALSE)))
+  expect_equal(delta[[1L]], delta[[2L]])
+})
+
+test_that("a curved relation is reported only where the network has no weight", {
+  d <- curve_data(200L)
+  pd <- preprocess_traits(d$df, d$tree, log_transform = FALSE)
+  lambda <- c(x = 0, y = 0)
+  told <- function(...) testthat::capture_warnings(.warn_curved(pd, d$tree, lambda, ...))
+  expect_match(told(), "Curved relation between traits: 'y'.*gnn = TRUE")
+  expect_match(told(c(0, 0)), "Curved relation between traits: 'y'.*did not improve")
+  expect_no_match(told(c(0, 0)), "gnn = TRUE", fixed = TRUE)
+  expect_length(told(c(0, 0.5)), 0L)
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  notes <- function(epochs) {
+    w <- testthat::capture_warnings(r <- suppressMessages(impute(
+      d$df, d$tree, log_transform = FALSE, gnn = TRUE, epochs = epochs, seed = 1L, verbose = FALSE)))
+    list(said = any(grepl("Curved relation", w)), weight = r$fit$r_cal_gnn[[2L]])
+  }
+  learned <- notes(500L)
+  expect_gt(learned$weight, 0)
+  expect_false(learned$said)
+  untrained <- notes(1L)
+  expect_equal(untrained$weight, 0)
+  expect_true(untrained$said)
 })

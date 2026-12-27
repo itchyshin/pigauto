@@ -410,7 +410,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                          predict_method_explicit = NULL,
                          predict_route = NULL,
                          seed = NULL, earlier = NULL, final = TRUE,
-                         covariances = NULL) {
+                         covariances = NULL, curve_note = TRUE) {
   if (is.null(predict_method_explicit)) {
     predict_method_explicit <- !missing(predict_method)
   }
@@ -425,6 +425,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # when this call makes the fit that fills the table. `final`: does this fit
   # fill the table? Messages about the model come from that fit only.
   # `covariances`: those of an earlier fit, see .fit_baseline_latent().
+  # `curve_note`: FALSE when the caller warns about curved relations itself.
   no_rows <- function() .stop_row_spec(data)
   if (!identical(.pigauto_shift_opt("model"), "two_part")) no_rows()
   if (identical(.pigauto_shift_opt("model"), "two_part") &&
@@ -451,7 +452,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                                       is.null(earlier),
                                     fits = if (!is.null(earlier)) 0L else if (final) 1L else 2L,
                                     covariances = covariances)
-      if (final) .warn_two_part(out, earlier, data, tree)
+      if (final) .warn_two_part(out, earlier, data, tree, curve_note)
       if (!is.null(out)) return(out)
     }
     no_rows()
