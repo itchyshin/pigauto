@@ -201,19 +201,7 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
   n <- length(tree$tip.label)
 
-  # Adaptive k_eigen: scales with tree size
-
-  if (identical(k_eigen, "auto") || identical(k_eigen, "Auto")) {
-    k_eigen <- as.integer(min(max(ceiling(n / 20), 4L), 32L))
-    # Need k+1 eigenvectors, so k <= n-1. The floor of 4 is too large
-    # for 3- and 4-tip trees.
-    k_eigen <- as.integer(min(k_eigen, max(n - 1L, 1L)))
-  }
-  k_eigen <- .check_positive_integer(k_eigen, "k_eigen")
-  if (k_eigen >= n) {
-    stop("k_eigen (", k_eigen, ") is too large for a tree with ", n, " tips. ",
-         "Use at most ", n - 1L, " eigenvectors.", call. = FALSE)
-  }
+  k_eigen <- .resolve_k_eigen(k_eigen, n)
   if (!is.numeric(sigma_mult) || length(sigma_mult) != 1L ||
       !is.finite(sigma_mult) || sigma_mult <= 0) {
     stop("'sigma_mult' must be a finite positive number.", call. = FALSE)
@@ -296,4 +284,20 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
   }
 
   result
+}
+
+# The number of eigenvectors for a tree of n tips; "auto" scales with its size.
+.resolve_k_eigen <- function(k_eigen, n) {
+  if (identical(k_eigen, "auto") || identical(k_eigen, "Auto")) {
+    k_eigen <- as.integer(min(max(ceiling(n / 20), 4L), 32L))
+    # Need k+1 eigenvectors, so k <= n-1. The floor of 4 is too large
+    # for 3- and 4-tip trees.
+    k_eigen <- as.integer(min(k_eigen, max(n - 1L, 1L)))
+  }
+  k_eigen <- .check_positive_integer(k_eigen, "k_eigen")
+  if (k_eigen >= n) {
+    stop("k_eigen (", k_eigen, ") is too large for a tree with ", n, " tips. ",
+         "Use at most ", n - 1L, " eigenvectors.", call. = FALSE)
+  }
+  k_eigen
 }

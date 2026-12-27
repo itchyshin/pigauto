@@ -655,14 +655,19 @@ fit_pigauto <- function(
   # ---- Graph ----------------------------------------------------------------
   # Pure R (no torch calls) -- computed before the gnn = FALSE branch below
   # so both paths share it.
-  if (is.null(graph)) {
+  # Without the network no graph is built: nothing below reads it.
+  if (is.null(graph) && !isFALSE(gnn)) {
     if (verbose) message("Computing phylogenetic graph...")
     graph <- build_phylo_graph(tree, k_eigen = k_eigen)
   }
-  # The model indexes the graph by position, in the species order of `data`.
-  graph <- .align_graph_to_species(graph, tree, data$species_names)
-  # Use the actual k_eigen from the graph (may differ from input if "auto")
-  k_eigen <- ncol(graph$coords)
+  if (is.null(graph)) {
+    k_eigen <- .resolve_k_eigen(k_eigen, length(tree$tip.label))
+  } else {
+    # The model indexes the graph by position, in the species order of `data`.
+    graph <- .align_graph_to_species(graph, tree, data$species_names)
+    # Use the actual k_eigen from the graph (may differ from input if "auto")
+    k_eigen <- ncol(graph$coords)
+  }
 
   # ---- Baseline -------------------------------------------------------------
   # Pure R (no torch calls) -- computed before the gnn = FALSE branch below
@@ -866,7 +871,7 @@ fit_pigauto <- function(
         baseline_full$predict_method_used <- baseline$predict_method_used
       }
     }
-    graph$D <- NULL
+    if (!is.null(graph)) graph$D <- NULL
 
     calibrated_gates      <- NULL
     calibrated_gates_list <- NULL

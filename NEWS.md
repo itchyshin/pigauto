@@ -67,6 +67,11 @@
 
 ## Fixes of older problems found in an audit
 
+- `impute()` and `multi_impute()` are much faster for large trees: one step of the standard errors took time
+  in proportion to the square of the number of species. Its results are unchanged.
+- `impute()` no longer builds tables of all pairs of species when the joint model runs without the network.
+  Nothing read them, and for 100,000 species each would have needed about 80 GB. The filled values are
+  unchanged. `fit$graph` is `NULL` in these fits.
 - Printing pooled results now shows a very small p-value as, for example, `1.234e-160`. Before, it was a
   long row of zeros that broke the table.
 - `read_traits()` now orders the levels of a text column in `ordered_cols` by number when every value
