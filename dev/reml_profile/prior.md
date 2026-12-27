@@ -60,5 +60,9 @@ More traits, 40 and 60 species (480 tables): slopes hold 97%; correlations hold 
 correlations are 0.6. The check of the weights failed in 99% of these tables, and the short chains then settled in all of them; it took 16 s on average, 35 s at most.
 
 Against long chains (four per table), the ends of the 95% range of a correlation were off by up to 2.6 SD in tables that passed the
-check, by chance, when the weighted draws stopped at a worth of 200. They now go on to 800 (up to 2,000 species). On 34 new
-tables with four runs each the largest was 0.96 SD.
+check, by chance, when the weighted draws stopped at a worth of 200. They now go on to 800 (up to 2,000 species), and a pass is taken
+back when later points fail it. On 36 new tables with four runs each the largest was 0.96 SD in those that passed.
+
+The final sampler on 10 tables of every setting (1,920), against the run above on the same tables: slopes hold 95.6% (96.4%), correlations 93.2%
+(93.4%), standard errors equal within 1%. Short chains ran in 0% of tables with two traits, 0.2% with three, 48% with four and 78% with five (before: 0%, 0%, 8%
+and 61%). Mean time 1.0, 2.4, 5.8 and 11.2 s; 95% of the tables with 300 species took at most 33 s with five traits.

@@ -700,7 +700,7 @@
 #' (the best fit at each value of a tree signal): many candidates are drawn, and each gets a weight that corrects
 #' it to the model (importance sampling). A check then says whether the weights can be trusted. If not, four
 #' short Markov chains run in the same coordinates in place of the weighted draws, and a message says so. That is no fault
-#' of your data: in our simulations it happened in 0% of tables with up to three continuous traits, 9% with four, 59% with five and almost
+#' of your data: in our simulations it happened in almost no table with up to three continuous traits, in half with four, 78% with five and almost
 #' all with six or more. For a table with yes/no,
 #' ordered, unordered or zero-heavy traits and more than four columns in the model (an unordered trait has one column per class, a
 #' zero-heavy count has two), the covariances are drawn from a normal distribution around the fit, without a check. With at most

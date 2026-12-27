@@ -712,7 +712,9 @@ two traits when one hardly follows the tree and the other follows it fully: ther
 In this run the draws stopped when they were worth 200 independent ones. Compared with long Markov chains
 of the same model on 38 tables, the ends of the intervals were sometimes off by 1 to 2.6 standard deviations by chance, so with up to 2,000 species pigauto now goes
 on until they are worth 800. After this change, no table that passed the check was off by more than 1 standard deviation
-(34 new tables, 4 runs each).
+(36 new tables, 4 runs each).
+We then repeated 10 tables in every setting (1,920 tables): the intervals held the true slope in 95.6% of cases, against 96.4% before on the same
+tables, and the true correlation in 93.2%, against 93.4%.
 
 ## Records and software checks
 

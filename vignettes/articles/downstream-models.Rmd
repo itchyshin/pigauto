@@ -63,7 +63,7 @@ Most of our examples go beyond what the imputation assumed.
 
 **None of these examples uses the tree in the regression.** Related species then count as
 independent, so the standard errors tend to be too small. For the slope of wing length on
-body mass, the standard error was 0.010 in the
+body mass, the standard error was 0.012 in the
 [phylogenetic regression](multiple-imputation.html#fit-and-pool) and 0.007 in the lme4 model
 below, from the same 20 tables. We show [how to add the tree](#add-the-tree) for MCMCglmm.
 
@@ -136,8 +136,8 @@ The lme4 table looks like this, and glmmTMB gives almost the same.
 
 ```
 #>         term estimate std.error conf.low conf.high
-#>  (Intercept)    3.286   0.03628    3.214     3.357
-#>    log(Mass)    0.351   0.00722    0.337     0.365
+#>  (Intercept)     3.28   0.03544    3.214     3.353
+#>    log(Mass)     0.35   0.00708    0.336     0.364
 ```
 
 Each row is a fixed effect, with its pooled estimate, standard error and 95% interval. The
@@ -275,7 +275,7 @@ fit_ess[[1]]
 ```
 
 In our 20 pairs of chains, the largest Gelman-Rubin value (another name for R-hat) was
-**1.004** and the smallest effective sample size was about **1,866**. Each table contributes
+**1.004** and the smallest effective sample size was about **1,868**. Each table contributes
 2,000 draws.
 
 ```{r mcmcglmm-combine}
@@ -288,9 +288,9 @@ round(apply(sol, 2, quantile, probs = c(0.025, 0.5, 0.975)), 3)
 
 ```
 #>       (Intercept) log(Mass)
-#> 2.5%        3.234     0.336
-#> 50%         3.294     0.350
-#> 97.5%       3.354     0.364
+#> 2.5%        3.233     0.336
+#> 50%         3.292     0.350
+#> 97.5%       3.351     0.364
 ```
 
 The median slope is 0.350, with a 95% interval of 0.336 to 0.364 (the rows give the lower end,
@@ -321,10 +321,10 @@ fit_tree <- MCMCglmm::MCMCglmm(
 summary(fit_tree)
 ```
 
-What does the tree change? For this one table, the slope was 0.362, with a 95% interval
-of 0.345 to 0.383. Without the tree, the same table gave 0.353, with a narrower interval, 0.339 to 0.366.
+What does the tree change? For this one table, the slope was 0.354, with a 95% interval
+of 0.337 to 0.372. Without the tree, the same table gave 0.351, with a narrower interval, 0.338 to 0.363.
 We ran only one chain, which took about 100 seconds, and the effective sample size of the
-residual variance was only 108. For a real analysis we would run longer chains, try other
+residual variance was only 132. For a real analysis we would run longer chains, try other
 priors, and do the same for every table before stacking the draws. The brms authors have a
 [guide to phylogenetic models](https://paulbuerkner.com/brms/articles/brms_phylogenetics.html).
 

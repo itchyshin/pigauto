@@ -150,7 +150,7 @@ failed for this reason ([why](validation-results.html#why-the-controls-failed);
 The bundled bird data have no gaps in these four traits, so we hide 60 body
 masses and 45 wing lengths. Then we ask for 20 completed tables.
 
-This took 4 seconds on one core of a Linux server. More tables cost little time (5 seconds for 100), because all of them
+This took 4 seconds on one core of a Linux server. More tables cost little time (also 4 seconds for 100), because all of them
 come from the same fit.
 
 ```{r impute}
@@ -177,7 +177,7 @@ mi
 #>   Cells    : 105 targeted / 1200 total (8.8%)
 #>   Tree share of each trait: Mass = 0.99, Wing.Length = 0.99, Beak.Length_Culmen = 0.99, Tarsus.Length = 0.99
 #>   Converged: yes
-#>   Covariances: independent draws along the REML profile, worth 419
+#>   Covariances: independent draws along the REML profile, worth 932
 #>   ...
 ```
 
@@ -208,7 +208,7 @@ unlist(mi$posterior$sampling)
 ```
 #> [1] TRUE
 #>        khat         ess          ok 
-#>   0.6476853 418.5995977   1.0000000 
+#>   0.4893589 931.7276484   1.0000000 
 ```
 
 pigauto draws many candidate values, and weights them so that they follow the model. `khat` says how far these
@@ -268,12 +268,12 @@ print(slope[c("estimate", "std.error", "conf.low", "conf.high")],
 
 ```
 #>  estimate std.error conf.low conf.high
-#>     0.359      0.01    0.339     0.379
+#>     0.357    0.0116    0.334      0.38
 ```
 
-The pooled slope (`estimate`) is **0.359**, with a standard error of **0.010** and a 95%
-interval of **0.339 to 0.379**. Both traits are logged, so a bird twice as heavy
-has wings about 28% longer (2^0.359^ = 1.28).
+The pooled slope (`estimate`) is **0.357**, with a standard error of **0.012** and a 95%
+interval of **0.334 to 0.380**. Both traits are logged, so a bird twice as heavy
+has wings about 28% longer (2^0.357^ = 1.28).
 
 `corBrownian()` assumes that relatives resemble each other as strongly as the tree
 predicts (a lambda of 1). For these birds, estimating lambda gives almost the same slope (0.358,
@@ -322,7 +322,7 @@ something else that you measured. We therefore suggest that you report both.
 The figure shows why we need more than one table. The slope moves from table to table, and
 the pooled interval includes that movement.
 
-![Slope of log wing length on log body mass. Each of 20 completed tables is an open circle on its own row, and the slopes range from 0.351 to 0.367. Below them, a filled circle labelled Pooled is at 0.359, with an interval from 0.339 to 0.379. A dashed line labelled Nothing hidden, at 0.357, lies inside that interval.](figures/bird-mass-pooled-slope.png){width=100%}
+![Slope of log wing length on log body mass. Each of 20 completed tables is an open circle on its own row, and the slopes range from 0.344 to 0.371. Below them, a filled circle labelled Pooled is at 0.357, with an interval from 0.334 to 0.380. A dashed line labelled Nothing hidden, at 0.357, lies inside that interval.](figures/bird-mass-pooled-slope.png){width=100%}
 
 [Open the full-size pooled slope plot](figures/bird-mass-pooled-slope.png).
 
@@ -524,7 +524,7 @@ bird_traits$Mass[bird_row] <- NA_real_
 bird_traits[bird_row, , drop = FALSE]
 ```
 
-We fit both traits together, so that wing length can inform mass. This took 2 seconds on one core of a Linux server.
+We fit both traits together, so that wing length can inform mass. This took 3 seconds on one core of a Linux server.
 
 ```{r bird-mass-fit}
 bird_mi <- multi_impute(
@@ -550,11 +550,11 @@ data.frame(
 
 ```
 #>   measured_g  point_g predictive_sd_g  lower_g  upper_g
-#> 1      300.7 274.7124        182.1036 96.47915 808.1375
+#> 1      300.7 269.3788        177.4165 92.46019 784.8238
 ```
 
-The prediction, 275 g, is close to the measured 301 g. The interval is much less
-certain: this bird could plausibly weigh anything from about 100 to 810 g. One close
+The prediction, 269 g, is close to the measured 301 g. The interval is much less
+certain: this bird could plausibly weigh anything from about 90 to 780 g. One close
 prediction does not tell you that the method is accurate.
 
 The interval is lopsided because pigauto works on the log scale here, where a bird three
@@ -568,7 +568,7 @@ seed, so do not expect to match every digit.
 
 To see the draws themselves, take this bird's mass from each completed table.
 
-![Histogram of 500 draws of body mass for one bird. Most draws lie between 100 and 600 grams, with a long thin tail to about 1,350 grams. A filled circle marks the prediction, 275 grams, with its 95 percent interval from 96 to 808 grams. A cross marks the hidden value, 300.7 grams, which is close to the prediction and well inside the interval.](figures/bird-mass-predictive-draws.png){width=100%}
+![Histogram of 500 draws of body mass for one bird. Most draws lie between 100 and 600 grams, with a long thin tail to about 1,300 grams. A filled circle marks the prediction, 269 grams, with its 95 percent interval from 92 to 785 grams. A cross marks the hidden value, 300.7 grams, which is close to the prediction and well inside the interval.](figures/bird-mass-predictive-draws.png){width=100%}
 
 [Open the full-size body-mass histogram](figures/bird-mass-predictive-draws.png).
 
@@ -609,8 +609,8 @@ ggplot2::ggplot(data.frame(mass_g = mass_draws_g), ggplot2::aes(mass_g)) +
 ### Does wing length help across birds?
 
 For this tinamou, wing length matters a great deal. If you fit mass alone
-(`bird_traits["Mass"]`), the interval runs from 55.7 g to 17.5 kg, and one draw reaches
-63.8 kg.
+(`bird_traits["Mass"]`), the interval runs from 56.1 g to 13.1 kg, and one draw reaches
+53.8 kg.
 
 <details>
 <summary>The same comparison for all 300 birds</summary>
