@@ -1,0 +1,314 @@
+# Independent draws of the covariance parameters behind the joint draws of
+# .joint_pmm_tree_draws(), without a Markov chain. The maths is in
+# dev/reml_profile/design.md. In short: the same target as the chains; good
+# coordinates; a mixture of t distributions as the proposal, laid along the
+# profile over the tree share of each trait; importance weights that correct
+# to the exact target; a check of these weights.
+
+# Coordinates. y: per row of the two factors the log of its length and asinh of
+# its other elements over the diagonal (see .joint_pmm_tree_draws()). v is y with
+# the two log lengths of a trait, iP (tree) and iE (non-tree), put as
+#   v[iP] = log total variance,   v[iE] = q, share = sin(pi / 2 * pnorm(q))^2.
+# The prior of a share alone is Beta(1/2, 1/2), and q is then standard normal: no
+# long arm towards a share of 0 or 1.
+.share_v_to_y <- function(v, iP, iE) {
+  t <- v[iP]; q <- v[iE]
+  ls <- log(sin(pi / 2 * stats::pnorm(q))); lc <- log(sin(pi / 2 * stats::pnorm(-q)))
+  y <- v; y[iP] <- t / 2 + ls; y[iE] <- t / 2 + lc
+  list(y = y, jac = sum(stats::dnorm(q, log = TRUE) - ls - lc))
+}
+.share_y_to_v <- function(y, iP, iE) {
+  p <- y[iP]; e <- y[iE]; hi <- pmax(p, e)
+  q <- ifelse(p < e, stats::qnorm(2 / pi * atan(exp(p - e))), -stats::qnorm(2 / pi * atan(exp(e - p))))
+  v <- y; v[iP] <- 2 * hi + log1p(exp(-2 * abs(p - e))); v[iE] <- q
+  v
+}
+# Slope of log target in v from that in y (the Jacobian included).
+.share_score <- function(v, g, iP, iE) {
+  q <- v[iE]; d <- pi / 2 * stats::dnorm(q)
+  s <- sin(pi / 2 * stats::pnorm(q)); c <- sin(pi / 2 * stats::pnorm(-q))
+  gP <- g[iP]; gE <- g[iE]
+  g[iP] <- (gP + gE) / 2
+  g[iE] <- d * (gP * c / s - gE * s / c) - q - d * (c / s - s / c)
+  g
+}
+
+# Pareto-smoothed importance weights (Vehtari, Simpson, Gelman, Yao & Gabry
+# 2024): the largest weights are replaced by the quantiles of a generalised
+# Pareto distribution fitted to them (Zhang & Stephens 2009). khat, its shape,
+# says how far the weights can be trusted; ess = 1 / sum(w^2).
+.psis_weights <- function(lw) {
+  S <- length(lw); lw[is.na(lw)] <- -Inf
+  if (!any(is.finite(lw))) return(list(w = rep(1 / S, S), khat = Inf, ess = 0))
+  lw <- lw - max(lw); khat <- Inf
+  M <- min(floor(0.2 * S), ceiling(3 * sqrt(S)))
+  o <- order(lw, decreasing = TRUE); tail <- rev(o[seq_len(M)])      # (increasing)
+  cut <- exp(lw[o[M + 1L]]); x <- exp(lw[tail]) - cut
+  if (M >= 5L && x[1L] >= 0 && x[M] > 0 && x[M] > x[1L]) {
+    x <- pmax(x, x[M] * 1e-12)
+    G <- 30L + floor(sqrt(M))
+    b <- 1 / x[M] + (1 - sqrt(G / (seq_len(G) - 0.5))) / (3 * x[floor(M / 4 + 0.5)])
+    k_of <- function(b) mean(log1p(-b * x))
+    k <- vapply(b, k_of, 0); l <- M * (log(-b / k) - k - 1)
+    l[is.nan(l)] <- -Inf
+    p <- exp(l - max(l)); b <- sum(b * p) / sum(p)
+    k <- k_of(b); sigma <- -k / b
+    khat <- (k * M + 5) / (M + 10)                                    # (a weak prior at 1/2)
+    if (is.finite(khat) && is.finite(sigma)) {
+      u <- (seq_len(M) - 0.5) / M
+      z <- if (abs(khat) < 1e-10) -log1p(-u) else expm1(-khat * log1p(-u)) / khat
+      lw[tail] <- pmin(log(cut + sigma * z), 0)
+    } else khat <- Inf
+  } else if (M >= 5L && x[M] == x[1L] && is.finite(lw[o[M]])) khat <- 0  # (all the same)
+  w <- exp(lw); w <- w / sum(w)
+  list(w = w, khat = khat, ess = 1 / sum(w^2))
+}
+
+# Inverse of a curvature matrix with its small and negative eigenvalues raised
+# to `least`: in these coordinates no direction is wider than a few units.
+.inv_curv <- function(H, least = 0.2) {
+  e <- eigen((H + t(H)) / 2, symmetric = TRUE)
+  e$vectors %*% (t(e$vectors) / pmax(e$values, least))
+}
+
+# A mixture. comp: list of list(m, V, w). Each component is 80% a t with 30
+# degrees of freedom and 20% a wide one with 4.
+.mix_parts <- c(0.8, 0.2); .mix_df <- c(30, 4)
+.mix_density <- function(X, comp) {
+  p <- ncol(X)
+  l <- vapply(comp, function(k) {
+    R <- chol(k$V); q <- colSums(backsolve(R, t(X) - k$m, transpose = TRUE)^2)
+    a <- vapply(1:2, function(h) {
+      nu <- .mix_df[h]
+      log(.mix_parts[h]) + lgamma((nu + p) / 2) - lgamma(nu / 2) - p / 2 * log(nu * pi) - (nu + p) / 2 * log1p(q / nu)
+    }, numeric(nrow(X)))
+    a <- matrix(a, ncol = 2L); top <- pmax(a[, 1L], a[, 2L])
+    log(k$w) - sum(log(diag(R))) + top + log(rowSums(exp(a - top)))
+  }, numeric(nrow(X)))
+  l <- matrix(l, nrow = nrow(X)); top <- apply(l, 1L, max)
+  list(log = top + log(rowSums(exp(l - top))), part = exp(l - top) / rowSums(exp(l - top)))
+}
+.mix_sample <- function(n, comp) {
+  p <- length(comp[[1L]]$m); cum <- cumsum(vapply(comp, `[[`, 0, "w")); cum <- cum / cum[length(cum)]
+  id <- pmin(findInterval((seq_len(n) - stats::runif(1)) / n, cum) + 1L, length(comp))
+  X <- matrix(stats::rnorm(n * p), n)
+  nu <- .mix_df[1L + (stats::runif(n) < .mix_parts[2L])]
+  X <- X * sqrt(nu / stats::rchisq(n, nu))
+  for (k in unique(id)) {
+    i <- which(id == k)
+    X[i, ] <- sweep(X[i, , drop = FALSE] %*% chol(comp[[k]]$V), 2L, comp[[k]]$m, `+`)
+  }
+  X
+}
+
+# The sampler. at(v): list(lp, g), the log target and its slope; at(v, FALSE) only lp. start: where to
+# begin. shares: the coordinates to profile over. m: draws wanted.
+# design "profile": components along the profile of every share. "laplace": one
+# component at the highest point. Both are then refined on the weighted points
+# until the check is passed (with confirm: twice running), at most `rounds` times.
+.profile_sampler <- function(at, start, shares, m, design = c("profile", "laplace"), rounds = 6L,
+                             size = NULL, need = max(2 * m, 200), confirm = FALSE, flat = 2, patience = 2L) {
+  design <- match.arg(design); p <- length(start$v); evals <- 0L
+  f <- function(v, ...) { evals <<- evals + 1L; at(v, ...) }
+  size <- size %||% max(500L, 25L * p)
+  curv <- function(v, g) {
+    H <- vapply(seq_len(p), function(j) { q <- v; q[j] <- q[j] + 1e-4; r <- f(q); if (is.finite(r$lp)) (g - r$g) / 1e-4 else rep(NA_real_, p) }, numeric(p))
+    H <- matrix(H, p); H[!is.finite(H)] <- 0
+    (H + t(H)) / 2
+  }
+  # Climb with the coordinates `free`, from v, with V as the first inverse
+  # curvature (BFGS updates), until less than `near` is left to gain.
+  climb <- function(v, V, free = seq_len(p), near = 0.01, steps = 60L) {
+    a <- f(v); if (!is.finite(a$lp)) return(NULL)
+    B <- V
+    for (i in seq_len(steps)) {
+      g <- a$g[free]; d <- drop(B %*% g); gain <- sum(d * g)
+      if (gain <= 0) { B <- V; d <- drop(B %*% g); gain <- sum(d * g) }
+      if (gain < 2 * near) break
+      d <- d / max(1, max(abs(d)) / 2)
+      ok <- FALSE
+      for (h in 0:12) {
+        q <- v; q[free] <- q[free] + d / 2^h; b <- f(q)
+        if (is.finite(b$lp) && b$lp > a$lp + 1e-4 * sum(d * g) / 2^h) { ok <- TRUE; break }
+      }
+      if (!ok) break
+      s <- q[free] - v[free]; u <- g - b$g[free]; su <- sum(s * u)
+      if (su > 1e-10) {
+        Bu <- drop(B %*% u)
+        B <- B + (su + sum(u * Bu)) / su^2 * tcrossprod(s) - (tcrossprod(Bu, s) + tcrossprod(s, Bu)) / su
+      }
+      v <- q; a <- b
+    }
+    list(v = v, lp = a$lp, g = a$g)
+  }
+  top <- climb(start$v, start$V)
+  if (is.null(top)) return(NULL)
+  H <- curv(top$v, top$g)
+  again <- climb(top$v, .inv_curv(H), near = 1e-3)
+  if (max(abs(again$v - top$v)) > 0.2) H <- curv(again$v, again$g)
+  top <- again; V <- .inv_curv(H)
+  comp <- list(list(m = top$v, V = V, w = 1))
+  if (design == "profile") {
+    comp <- list()
+    for (k in shares) {
+      # One node: the rest at its best given q_k, with its spread, and how it
+      # moves with q_k.
+      node <- function(pt, H) {
+        Vr <- .inv_curv(H[-k, -k, drop = FALSE]); b <- -drop(Vr %*% H[-k, k])
+        list(v = pt$v, Vr = Vr, b = b, l = pt$lp + sum(log(diag(chol(Vr)))))
+      }
+      mid <- node(top, H); step <- min(max(1.2 * sqrt(V[k, k]), 0.15), 0.9)
+      line <- list(mid)
+      for (way in c(-1, 1)) {
+        a <- mid
+        for (i in 1:5) {
+          v <- a$v; v[k] <- v[k] + way * step
+          if (abs(v[k]) > 5) break
+          v[-k] <- v[-k] + pmin(pmax(a$b * way * step, -1), 1)
+          pt <- climb(v, a$Vr, free = seq_len(p)[-k], near = 0.05, steps = 15L)
+          if (is.null(pt)) break
+          a <- node(pt, curv(pt$v, pt$g)); line <- c(line, list(a))
+          if (a$l < mid$l - 5) break
+        }
+      }
+      l <- vapply(line, `[[`, 0, "l"); w <- exp(l - max(l)); w <- pmax(w / sum(w), 0.02)
+      w <- w / sum(w) / length(shares)
+      comp <- c(comp, Map(function(a, w) {
+        W <- matrix(0, p, p); u <- numeric(p); u[k] <- 1; u[-k] <- a$b
+        W[-k, -k] <- a$Vr
+        list(m = a$v, V = W + step^2 * 0.8 * tcrossprod(u) + diag(1e-10, p), w = w)
+      }, line, w))
+    }
+  }
+  setup <- evals
+  # Rounds: all points so far are weighted against the mixture of all the proposals
+  # they came from (Cornuet et al. 2012), so none is wasted.
+  X <- NULL; lp <- numeric(0); used <- list(); first <- NULL; comp <- list(comp = comp); before <- FALSE
+  for (r in 0:rounds) {
+    Z <- .unbend(.mix_sample(size, comp$comp), comp$bend)
+    l <- vapply(seq_len(size), function(i) { a <- f(Z[i, ], FALSE); if (is.finite(a$lp)) a$lp else -Inf }, 0)
+    X <- rbind(X, Z); lp <- c(lp, l); used <- c(used, list(comp))
+    D <- vapply(used, function(k) { u <- .bend(X, k$bend); .mix_density(u$U, k$comp)$log + u$jac }, numeric(nrow(X)))
+    D <- matrix(D, nrow(X)); mx <- apply(D, 1L, max)
+    lw <- lp - (mx + log(rowMeans(exp(D - mx))))
+    ws <- .psis_weights(lw)
+    ok <- ws$khat < min(0.7, 1 - 1 / log10(nrow(X))) && ws$ess >= need
+    if (is.null(first)) first <- c(khat = ws$khat, ess = ws$ess)
+    if ((ok && (!confirm || before)) || r == rounds) break
+    before <- ok
+    if (getOption("pigauto.trace", FALSE)) message(sprintf("  round %d: k %.2f, worth %.0f of %d", r, ws$khat, ws$ess, nrow(X)))
+    if (r >= patience && ws$ess < 10) break                     # (hopeless: more rounds cost more than the chains)
+    comp <- .mix_refit(X, lw, shares, min(flat * p, 0.2 * nrow(X)))
+  }
+  list(v = X, w = ws$w, lw = lw, khat = ws$khat, ess = ws$ess, ok = ok, evals = evals, setup = setup, rounds = r, first = first)
+}
+
+# A new proposal from the weighted points. With few good points the weights are
+# first flattened (w^b, the largest b that leaves enough effective points). Each
+# coordinate is then unbent (.bend_fit()), and a mixture fitted to the points there:
+# clusters along the shares, two steps of the EM algorithm, each spread held near the
+# common one as far as few points speak for it.
+.mix_refit <- function(X, lw, shares, least) {
+  p <- ncol(X); lw <- lw - max(lw)
+  flat <- function(b) { w <- exp(b * lw); w <- w / sum(w); list(w = w, ess = 1 / sum(w^2)) }
+  b <- if (flat(1)$ess >= least) 1 else if (flat(1e-3)$ess < least) 1e-3 else
+    stats::uniroot(function(b) flat(b)$ess - least, c(1e-3, 1), tol = 1e-3)$root
+  f <- flat(b); w <- f$w
+  bend <- .bend_fit(X, w); U <- .bend(X, bend)$U
+  part <- function(u, V0 = NULL) {
+    n <- sum(u)^2 / sum(u^2); a <- sum(u); u <- u / a; m <- colSums(U * u)
+    S <- crossprod(sweep(U, 2L, m) * sqrt(u)); h <- n / (n + p)
+    list(m = m, V = (if (is.null(V0)) S else h * S + (1 - h) * V0) + diag(1e-8, p), w = a)
+  }
+  all <- part(w)
+  if (f$ess < 10 * p) all$V <- all$V + diag(diag(all$V) * p / (10 * f$ess), p)
+  J <- min(max(floor(f$ess / (2 * p)), 1), 8)
+  comp <- list(all)
+  if (J > 1) {
+    q <- U[sample.int(nrow(U), 1000L, TRUE, w), shares, drop = FALSE]
+    q <- unique(q); J <- min(J, nrow(q) - 1L)
+    ctr <- suppressWarnings(stats::kmeans(q, J, iter.max = 30L, nstart = 3L))$centers
+    id <- max.col(-vapply(seq_len(J), function(k) rowSums(sweep(U[, shares, drop = FALSE], 2L, ctr[k, ])^2), numeric(nrow(U))), "first")
+    comp <- lapply(split(seq_along(id), id), function(i) part(replace(numeric(length(w)), i, w[i]), all$V))
+    for (h in 1:2) {
+      P <- .mix_density(U, comp)$part * w
+      comp <- lapply(which(colSums(P) > 0.01), function(k) part(P[, k], all$V))
+    }
+    a <- sum(vapply(comp, `[[`, 0, "w")); comp <- lapply(comp, function(k) { k$w <- 0.9 * k$w / a; k })
+    all$w <- 0.1; comp <- c(comp, list(all))
+  }
+  list(comp = comp, bend = bend)
+}
+
+# A coordinate x = mid + size * (sinh(asinh(u) + e) - sinh(e)): u is symmetric when e
+# is set by how far the 5% and 95% points of x are from its median (Jones & Pewsey 2009).
+.bend_fit <- function(X, w) {
+  a <- asinh(stats::qnorm(0.95))
+  apply(X, 2L, function(x) {
+    o <- order(x); cw <- cumsum(w[o]); q <- x[o][pmin(findInterval(c(0.05, 0.5, 0.95), cw) + 1L, length(x))]
+    r <- (q[3L] - q[2L]) / max(q[2L] - q[1L], 1e-12)
+    e <- atanh(min(max((r - 1) / (r + 1) / tanh(a / 2), -0.8), 0.8))
+    c(mid = q[2L], size = max((q[3L] - q[1L]) / (sinh(a + e) - sinh(e - a)), 1e-8), e = e)
+  })
+}
+# x to u with the log Jacobian, and back.
+.bend <- function(X, bend) {
+  if (is.null(bend)) return(list(U = X, jac = 0))
+  Z <- sweep(sweep(sweep(X, 2L, bend["mid", ]), 2L, bend["size", ], `/`), 2L, sinh(bend["e", ]), `+`)
+  D <- sweep(asinh(Z), 2L, bend["e", ])
+  list(U = sinh(D), jac = rowSums(log(cosh(D)) - log1p(Z^2) / 2) - sum(log(bend["size", ])))
+}
+.unbend <- function(U, bend) {
+  if (is.null(bend)) return(U)
+  Z <- sweep(sinh(sweep(asinh(U), 2L, bend["e", ], `+`)), 2L, sinh(bend["e", ]))
+  sweep(sweep(Z, 2L, bend["size", ], `*`), 2L, bend["mid", ], `+`)
+}
+
+# The way out when the weights are not good enough: short Hamiltonian Markov
+# chains in the same coordinates, started at weighted points and with the spread
+# that these points show. Here the target has no long arms and is close to normal, so
+# successive states are nearly independent. watch(v): what the check looks at.
+# Four chains, until .chains_ok(), at most `most` turns each. thin draws are read off evenly.
+.warm_chains <- function(at, pr, m, watch, most = 1500L) {
+  p <- ncol(pr$v); lw <- pr$lw - max(pr$lw)
+  flat <- function(b) { w <- exp(b * lw); w / sum(w) }
+  least <- min(5 * p, 0.2 * nrow(pr$v)); b <- 1
+  while (1 / sum(flat(b)^2) < least && b > 1e-3) b <- 0.8 * b
+  w <- flat(b)
+  V <- crossprod(sweep(pr$v, 2L, colSums(pr$v * w)) * sqrt(w)); R <- chol(V + diag(1e-8, p)); evals <- 0L
+  ch <- lapply(sample.int(nrow(pr$v), 4L, prob = w), function(i) {
+    a <- at(pr$v[i, ]); list(v = pr$v[i, ], lp = a$lp, g = a$g, eps = 0.8 / p^0.25, S = NULL, M = NULL, yes = 0)
+  })
+  walk <- function(c, turns, tune = FALSE) {
+    keep <- matrix(0, turns, p)
+    for (i in seq_len(turns)) {
+      z <- z0 <- stats::rnorm(p); v <- c$v; a <- c; e <- c$eps * stats::runif(1, 0.7, 1.1)
+      for (l in seq_len(max(1L, min(ceiling(stats::runif(1, 0.8, 1.8) / e), 30L)))) {
+        z <- z + e / 2 * drop(R %*% a$g); v <- v + e * drop(z %*% R)
+        a <- at(v); evals <<- evals + 1L
+        if (!is.finite(a$lp)) break
+        z <- z + e / 2 * drop(R %*% a$g)
+      }
+      gain <- if (is.finite(a$lp)) a$lp - c$lp + (sum(z0^2) - sum(z^2)) / 2 else -Inf
+      if (is.nan(gain)) gain <- -Inf
+      if (log(stats::runif(1)) < gain) { c$v <- v; c$lp <- a$lp; c$g <- a$g; c$yes <- c$yes + 1 }
+      if (tune) c$eps <- min(max(c$eps * exp((min(1, exp(gain)) - 0.8) / i^0.5), 0.02), 1.5)
+      keep[i, ] <- c$v
+    }
+    if (tune) c$seen <- keep else { c$S <- rbind(c$S, keep); c$M <- rbind(c$M, t(apply(keep, 1L, watch))) }
+    c
+  }
+  ch <- lapply(ch, walk, turns = 60L, tune = TRUE)
+  # The spread again from the second half of these, near the old one.
+  Y <- do.call(rbind, lapply(ch, function(c) c$seen[31:60, ])); h <- nrow(Y) / (nrow(Y) + 2 * p)
+  R <- chol(h * stats::cov(Y) + (1 - h) * V + diag(1e-8, p))
+  ch <- lapply(ch, walk, turns = 30L, tune = TRUE)
+  repeat {
+    ch <- lapply(ch, walk, turns = max(50L, ceiling(m / 4)))
+    a <- .chain_agreement(lapply(ch, `[[`, "M")); n <- nrow(ch[[1L]]$S)
+    if (.chains_ok(a, m) || n >= most) break
+  }
+  at_turn <- round(seq(1, n, length.out = ceiling(m / 4)))
+  v <- do.call(rbind, lapply(ch, function(c) c$S[at_turn, , drop = FALSE]))[sample.int(4L * length(at_turn)), , drop = FALSE]
+  list(v = v, agreement = a, evals = evals, turns = n, eps = mean(vapply(ch, `[[`, 0, "eps")))
+}
