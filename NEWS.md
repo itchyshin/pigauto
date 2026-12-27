@@ -7,9 +7,9 @@
   closely it follows the tree). One fit gives the fills and their standard errors.
   `options(pigauto.mar_shift = TRUE)` is no longer needed.
 - New argument `trait_model = c("auto", "joint", "older")`. `"older"` gives the model of 0.13.0.
-  `"auto"` is the joint model, except with `gnn = TRUE`, where the older model stays under the network,
-  because the network on the joint model is not tested enough. `fit_baseline()` alone does not know about
-  the network: before `fit_pigauto(gnn = TRUE)`, give it `trait_model = "older"` to repeat 0.13.0
+  `"auto"` is the joint model, also under the neural network, except with `network = "legacy"`, the
+  network of 0.13.0. `fit_baseline()` alone does not know about
+  the network: before `fit_pigauto(gnn = TRUE, network = "legacy")`, give it `trait_model = "older"` to repeat 0.13.0
   (a message says so). Settings that only the older model has
   select it, with a message. Compositions and traits with one class only are filled by the older model.
 - New default `interval_method = "auto"`. Each gap gets its own 95% interval (fill plus or minus
@@ -40,6 +40,29 @@
   the deepest species of trees with tips at different depths, and for proportions of exactly 0 or 1 (numbers in `?impute`).
 - A trait with fewer than 5 measured values is filled, but gets no standard error and no interval, and a note says so
   (for a zero-heavy count: fewer than 5 values above 0).
+
+## The neural network learns curved relations
+
+- The neural network (`gnn = TRUE`) could not learn a curved relation between two traits. In training
+  it was given the baseline mean, which for a measured value is that value, so it learned to copy
+  its input. The new network, `network = "columns"`, is trained on baselines fitted
+  without the value it predicts, reads traits and covariates in the same way, and always has the
+  predicted value hidden. Five networks are trained, each without one fifth of the measured values,
+  and their mean fills the gaps. The gate compares networks and baseline on the values left out and
+  opens only when the gain exceeds one standard error (#379).
+- The new network works on top of the joint model: the baseline, the five baselines without a fifth of the
+  values and the final fills all come from it. `trait_model = "older"` puts the older model under it.
+- The networks may move a fill away from the baseline by at most 1.5 times the largest move seen at the
+  values left out. Gaps whose other traits or covariates lie outside the measured range get wider conformal intervals, and
+  `impute()` warns about them. `prediction$beyond_range` shows which they are.
+- With the new network, intervals still have one width for all gaps of a trait (conformal) inside the measured range. Traits with fewer than 100
+  validation cells take that width from all values left out in turn, not from a handful.
+- `network = "legacy"` (an argument of `fit_pigauto()` that `impute()` passes on) trains the network of 0.13.0 on
+  the older model. Saved fits of that network predict as before. `epochs = NULL`, the new default,
+  uses 500, or the old number with `network = "legacy"`.
+- `fit_pigauto()` gains `multi_obs_aggregation`, `em_iterations`, `em_tol` and `em_offdiag`, and
+  `impute()` passes them on. With `gnn = TRUE` the baselines refitted inside `fit_pigauto()` ignored
+  these settings.
 
 ## Several rows per species: slopes, groups and filled tables
 

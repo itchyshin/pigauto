@@ -166,9 +166,10 @@
 
 # The model for one call: "two_part" (joint) or "shared" (older). An explicit
 # `trait_model` decides; then a baseline that the user supplies; then the
-# options; then the joint model, except with the neural network, which has only
-# been tested on top of the older model.
-.pick_model <- function(trait_model, gnn = FALSE, baseline = NULL) {
+# options; then the joint model, except with the neural network of 0.13.0
+# (network = "legacy"), which has only been tested on top of the older model.
+.pick_model <- function(trait_model, gnn = FALSE, baseline = NULL, network = "columns") {
+  legacy <- isTRUE(gnn) && identical(network[1L], "legacy")
   trait_model <- match.arg(trait_model, c("auto", "joint", "older"))
   if (!is.null(baseline)) {   # ("fallback": the joint model was asked for)
     from <- if (is.null(baseline$joint_model)) "shared" else "two_part"
@@ -177,7 +178,7 @@
               " model, so trait_model = \"", trait_model, "\" is not used. Fit the baseline with ",
               "fit_baseline(..., trait_model = \"", trait_model, "\").", call. = FALSE)
     }
-    if (isTRUE(gnn) && trait_model == "auto" && from == "two_part" &&
+    if (legacy && trait_model == "auto" && from == "two_part" &&
         is.null(getOption("pigauto.joint_model"))) {
       message("The supplied 'baseline' comes from the joint model, so the network is trained on top of ",
               "that model, which is not tested enough. For the network of pigauto 0.13.0 fit the baseline ",
@@ -197,7 +198,7 @@
     .say_once("mar_shift", "options(pigauto.mar_shift) is no longer needed: the joint model ",
               "for all traits is the default. For the older model use trait_model = \"older\".")
   }
-  if (!set && isTRUE(gnn)) "shared" else .pigauto_shift_opt("model")
+  if (!set && legacy) "shared" else .pigauto_shift_opt("model")
 }
 .hold_model <- function(model, env = parent.frame()) {
   withr::local_options(pigauto.joint_model = model, .local_envir = env)

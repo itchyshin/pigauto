@@ -16,7 +16,7 @@ impute(
   missing_frac = 0.25,
   n_imputations = 1L,
   covariates = NULL,
-  epochs = 2000L,
+  epochs = NULL,
   verbose = TRUE,
   seed = NULL,
   multi_obs_aggregation = c("hard", "soft"),
@@ -172,7 +172,8 @@ it does not predict observation-specific covariate effects within a
 species.
 Default \code{NULL} (no covariates).}
 
-\item{epochs}{integer. Maximum GNN training epochs (default \code{2000}).
+\item{epochs}{integer. Maximum GNN training epochs. The default
+\code{NULL} uses 500, or 2000 with \code{network = "legacy"}.
 Must be a positive integer.}
 
 \item{verbose}{logical. Print each step as it starts, and notes about the
@@ -394,7 +395,7 @@ on. Costs interval width at small validation sizes; see
 \code{...}; exposed here for discoverability.}
 
 \item{gnn}{logical. When \code{TRUE}, trains the
-attention-based GNN correction (see \code{\link{fit_pigauto}}). When
+neural network correction (see \code{\link{fit_pigauto}}). When
 \code{FALSE} (default), no GNN is constructed or trained -- \code{impute()} makes
 no torch/GPU calls, and the fit is the phylogenetic baseline alone
 (optionally re-weighted against a grand-mean floor when
@@ -406,19 +407,19 @@ baseline fitted using all observed cells (\code{baseline_full}, with
 no validation/test hold-out);
 \code{result$evaluation} and every other scorer keep using the
 held-out \code{baseline}, so evaluation never leaks test cells.
-The joint model, the default without the network, uses \code{covariates} for
-all its traits. In the older model, which is also the one under the network,
-\code{covariates} enter the GNN and its additive fixed-effect term,
-and may also enter a selected per-column numeric BM fallback, including
+The joint model, the default, uses \code{covariates} for all its traits, and
+the network reads them too. With \code{network = "legacy"} they enter the
+network and its additive fixed-effect term. In the older model
+they may also enter a selected per-column numeric BM fallback, including
 when \code{gnn = FALSE}. There, joint MVN and threshold-joint routes omit covariates and emit a separate
 baseline warning. One-versus-rest categorical routes also omit them but do
 not trigger that warning themselves. In a mixed fit, another selected joint
 route can still trigger it. Covariate use does not imply improved
 predictions. Without a
-validation split (\code{missing_frac = 0}) the fit is pure baseline
-and carries no conformal scores.
+validation split (\code{missing_frac = 0}) the fit carries no conformal
+scores, and the network can still contribute.
 In the reported simulated and real-data comparison at the evaluated
-baseline settings, GNN-on did not lower imputation error and took
+baseline settings, the network of version 0.13.0 did not lower the error and took
 20 to 90 times longer to fit (see the
 \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
 for that study). These results do not establish performance on new data.}
@@ -433,8 +434,8 @@ from the held-out cells, which the networks share. See \strong{Averaging several
 \item{trait_model}{character. \code{"joint"}: one model for all traits together, each with
 its own tree signal; see \strong{One joint model for all traits}. \code{"older"}: the
 model of version 0.13.0, kept to repeat old results. \code{"auto"} (default) is
-the joint model, except with \code{gnn = TRUE}: there the network still
-starts from the older model, because the two together are not tested enough.}
+the joint model, also with \code{gnn = TRUE}. Only the network of version 0.13.0
+(\code{network = "legacy"}, see \code{\link{fit_pigauto}}) starts from the older model.}
 
 \item{species_slopes}{character. Name of one numeric column of \code{covariates}, such as
 \code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}

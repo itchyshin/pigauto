@@ -424,16 +424,19 @@ test_that("a fit saved before this version predicts a trait with equal measured 
   expect_equal(p$imputed$k, rep(7, nrow(s$d)))
 })
 
-test_that("the network on a supplied joint baseline is announced", {
+test_that("the old network starts from the older model, and says so when the baseline is a joint one", {
   joint <- list(joint_model = "two_part")
   withr::local_options(pigauto.joint_model = NULL, pigauto.mar_shift = NULL)
-  expect_message(m <- .pick_model("auto", TRUE, joint), "trained on top of")
+  expect_message(m <- .pick_model("auto", TRUE, joint, "legacy"), "trained on top of")
   expect_identical(m, "two_part")
-  expect_silent(.pick_model("auto", FALSE, joint))
-  expect_silent(.pick_model("joint", TRUE, joint))
-  expect_silent(.pick_model("auto", TRUE, list()))
-  withr::local_options(pigauto.joint_model = "two_part")   # (impute() has chosen already)
+  expect_identical(.pick_model("auto", TRUE), "two_part")
+  expect_identical(.pick_model("auto", TRUE, network = "legacy"), "shared")
   expect_silent(.pick_model("auto", TRUE, joint))
+  expect_silent(.pick_model("auto", FALSE, joint))
+  expect_silent(.pick_model("joint", TRUE, joint, "legacy"))
+  expect_silent(.pick_model("auto", TRUE, list(), "legacy"))
+  withr::local_options(pigauto.joint_model = "two_part")   # (impute() has chosen already)
+  expect_silent(.pick_model("auto", TRUE, joint, "legacy"))
 })
 
 test_that("an unknown value of options(pigauto.joint_model) is reported", {

@@ -650,9 +650,9 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' Compares the BM baseline and pigauto (with attention and calibration).
 #' The default performs one run using the current random-number state; supply a
 #' vector of seeds for replicated runs. Returns a tidy data.frame
-#' suitable for plotting or downstream analysis. With `gnn = TRUE` both
-#' methods use the older model of version 0.13.0, because the network runs on
-#' it. `gnn = FALSE` or `trait_model = "joint"` gives the joint model. Settings
+#' suitable for plotting or downstream analysis. Both methods use the joint
+#' model, or the older model of version 0.13.0 with `trait_model = "older"` or
+#' `network = "legacy"`. Settings
 #' in `...` that [fit_baseline()] has too, such as `trait_model` and
 #' `lambda_mode`, change both fits.
 #'
@@ -717,7 +717,7 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
   }
   .check_no_decimals(list(epochs = epochs, seeds = seeds))
   # One model for the splits, the baseline and the fit.
-  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn))
+  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn, network = list(...)$network))
   .hold_older(data, list(...))
   if (is.null(seeds)) {
     seeds <- list(NULL)

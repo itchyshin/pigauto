@@ -231,6 +231,15 @@
 #'       available; both are \code{NULL} when no trait has limits.}
 #'     \item{conformal_lower, conformal_upper}{The same two matrices under their
 #'       names of version 0.13.0, whatever rule made the limits.}
+#'     \item{beyond_range}{With \code{gnn = TRUE}, a matrix with one column per
+#'       trait that marks gaps outside the measured range. 0: the other values
+#'       of the row lie within those of the rows where the trait was measured.
+#'       Above 0: they lie outside, by this many standard deviations, one by
+#'       one or in combination. \code{NA}: the trait is measured. The data
+#'       cannot show the relation outside the range, so such fills may be far
+#'       off. Conformal intervals there are wider by the factor 1 + 1.5 times
+#'       this distance. \code{NULL} without the network and for
+#'       \code{network = "legacy"}.}
 #'     \item{conformal_scores}{Named numeric vector of the scores stored in
 #'       the fitted model, or \code{NULL} when the fit has no scores.}
 #'     \item{interval_method}{Named character vector, one entry per trait:
@@ -472,7 +481,19 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     n_trait_heads          <- cfg$n_trait_heads   %||% 2L
     trait_embed_dim        <- cfg$trait_embed_dim %||% 32L
     dropout_cfg            <- cfg$dropout %||% 0.10
-    model <- ResidualPhyloDAE(
+    model <- if (identical(cfg$network, "columns")) ColumnNetEnsemble(
+      n_nets       = as.integer(cfg$n_nets),
+      column_order    = cfg$column_order,
+      covariate_order = cfg$covariate_order,
+      input_dim    = as.integer(cfg$input_dim),
+      hidden_dim   = as.integer(cfg$hidden_dim),
+      n_user_cov   = as.integer(n_user_cov),
+      n_gnn_layers = as.integer(n_gnn_layers),
+      n_heads      = as.integer(n_heads),
+      ffn_mult     = as.integer(ffn_mult),
+      dropout      = dropout_cfg,
+      gate_cap     = gate_cap
+    ) else ResidualPhyloDAE(
       input_dim              = as.integer(cfg$input_dim),
       hidden_dim             = as.integer(cfg$hidden_dim),
       coord_dim              = as.integer(cfg$k_eigen),
@@ -571,17 +592,20 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # every observed cell can inform every other cell's baseline. Evaluation
   # mode (`.mask_observed_idx` supplied, e.g. by internal val/test scoring)
   # uses the held-out `baseline` so held-out cells are scored honestly.
-  # GNN-on fits are unaffected: they always use `object$baseline`, as before.
+  # GNN-on fits with network = "legacy" always use `object$baseline`.
+  # GNN-on fits with network = "columns" follow the same rule: their network
+  # adds to the baseline and does not read it, so the refitted one can replace it.
+  has_full <- gnn_off || identical(cfg$network, "columns")
   effective_baseline <- if (!is.null(baseline_override)) {
     baseline_override
-  } else if (gnn_off) {
+  } else if (has_full) {
     if (is.null(mask_observed_idx)) object$baseline_full else object$baseline
   } else {
     object$baseline
   }
   baseline_label <- if (!is.null(baseline_override)) {
     "baseline_override"
-  } else if (gnn_off) {
+  } else if (has_full) {
     if (is.null(mask_observed_idx)) "object$baseline_full" else "object$baseline"
   } else {
     "object$baseline"
@@ -814,7 +838,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # The cells that this baseline was fitted to, and the numeric columns that do
   # not vary in them: the data say nothing about their spread.
   used <- object$X_scaled
-  if (!is.null(used) && !(gnn_off && is.null(mask_observed_idx) && is.null(baseline_override))) {
+  if (!is.null(used) && !(has_full && is.null(mask_observed_idx) && is.null(baseline_override))) {
     used[c(object$splits$val_idx, object$splits$test_idx)] <- NA
   }
   if (!identical(dim(used), dim(row_bse))) used <- NULL
@@ -827,6 +851,14 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   }, 1L)
   no_spread <- no_spread[!is.na(no_spread)]
   few_values <- integer(0)
+
+  # Gaps whose predictors lie outside the values the networks learned from.
+  beyond <- if (identical(cfg$network, "columns") && has_trait_map &&
+                !is.null(observed_mask)) {
+    seen <- observed_values
+    seen[!observed_mask] <- NA
+    .beyond_range(seen, object$covariates, trait_map)
+  }
 
   # Baseline SD (latent / z-score scale) for stochastic prediction diagnostics.
   # Independent Gaussian perturbations are added per latent cell, not drawn
@@ -845,6 +877,21 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       bse_mat[is.na(bse_mat)] <- plain[is.na(bse_mat)]
     }
     bse_mat[, no_spread] <- 0           # (the draws repeat the fill; the SE is NA below)
+    # Where the column networks have weight, the draws get the held-out error of
+    # the blend instead of the baseline SD.
+    err_mat <- matrix(0, n, p)
+    open_cols <- which(is.finite(cfg$network_error %||% NA_real_))
+    if (length(open_cols)) {
+      bse_mat[, open_cols] <- 0
+      err_mat[, open_cols] <- rep(cfg$network_error[open_cols], each = n)
+      if (!is.null(observed_mask)) err_mat[observed_mask] <- 0
+      if (!is.null(beyond)) for (k in seq_along(trait_map)) {
+        lc <- trait_map[[k]]$latent_cols
+        err_mat[, lc] <- err_mat[, lc] * .widen_beyond(beyond[, k])
+      }
+      t_err <- torch::torch_tensor(err_mat, dtype = torch::torch_float(),
+                                   device = device)
+    }
     if (!gnn_off) {
       t_BM_SE <- torch::torch_tensor(
         bse_mat, dtype = torch::torch_float(), device = device
@@ -858,6 +905,13 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     latent_runs <- runs$latent
     noise_runs  <- runs$noise
     rs_val      <- runs$rs
+    if (n_imp > 1L) {
+      # A column that is open in one of the networks has its spread from the draws alone.
+      open_cols <- unique(unlist(lapply(object$networks, function(nw) {
+        which(is.finite(nw$model_config$network_error %||% NA_real_))
+      })))
+      noise_runs <- lapply(noise_runs, function(x) { x[, open_cols] <- 0; x })
+    }
   } else if (gnn_off) {
     # ---- Plain-R blend (no GNN): pred = r_bm * MU_m + r_mean * mean_baseline
     # (r_gnn = 0, since there is no GNN delta under gnn = FALSE). There is no
@@ -918,6 +972,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     # Default: deterministic baseline for n_imp == 1 path (same as t_MU).
     # Overwritten each iteration when n_imp > 1.
     t_BM_draw <- t_MU
+    test_idx <- object$splits$test_idx
+    scored <- if (is.null(cfg$test_adjust)) integer(0) else {
+      which(test_idx %in% mask_observed_idx)
+    }
 
     for (m in seq_len(n_imp)) {
       last_pred <- NULL
@@ -939,10 +997,15 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
       torch::with_no_grad({
         mask_ind0 <- torch::torch_zeros(c(n, 1L), device = device)
-        for (step in seq_len(cfg$refine_steps)) {
+        steps <- if (inherits(model, "ColumnNetEnsemble")) 1L else cfg$refine_steps
+        for (step in seq_len(steps)) {
           covs0 <- make_covs_tensor(t_MU, mask_ind0, t_covariates)
           out   <- model(X_iter, t_coords, covs0, t_adj, t_obs_to_sp,
-                         D_sq = t_D_sq)
+                         D_sq = t_D_sq, visible = t_observed_mask)
+          if (length(scored)) {
+            out$delta <- .use_test_adjust(out$delta, MU, test_idx[scored],
+                                          cfg$test_adjust[scored])
+          }
           # Use this run's perturbed baseline value in the blend. The baseline
           # perturbation can contribute variation even when the GNN weight is 0.
           if (use_calibrated) {
@@ -960,6 +1023,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
             stop_nonfinite_output(
               device,
               "GNN refinement produced non-finite output; refit with a lower learning rate (`lr`).")
+          }
+          if (n_imp > 1L && length(open_cols)) {
+            pred <- pred + t_err * .torch_random(torch::torch_randn, c(n, p), device)
           }
           last_pred <- pred
           # Drop the previous X_iter before binding the new one so that the
@@ -1009,6 +1075,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     latent_sd <- sqrt(latent_sd^2 + runs$var)     # and that of the average of the networks
   }
   if (n_imp > 1L) {
+    if (length(open_cols)) latent_sd[, open_cols] <- 0
     latent_sd <- .draw_latent_se(latent_runs, noise_runs, latent_sd,
                                  if (use_calibrated) r_bm_vec else 1 - rs_val)
   }
@@ -1301,6 +1368,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       } else {
         rep(conformal_scores_out[nm], n)
       }
+      # Gaps outside the measured range: wider conformal limits.
+      if (!is.null(beyond) && !use_se) q_vec <- q_vec * .widen_beyond(beyond[, nm])
       # A row of a repeated species whose SE cannot be known keeps the width of
       # the trait, unless the user asked for SE intervals only (see `se_note`).
       own <- use_se & !is.na(q_vec)
@@ -1416,6 +1485,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       conformal_upper  = conformal_upper,
       conformal_scores = conformal_scores_out,
       interval_method  = interval_method,
+      beyond_range     = beyond,
       calibrated_gates = calibrated_gates,
       trait_map        = trait_map,
       species_names    = object$species_names,

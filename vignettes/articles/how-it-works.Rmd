@@ -155,8 +155,7 @@ This fit uses only the baseline. What if we also want the graph neural network (
 `gnn = TRUE`. The network then makes a second full prediction for every cell, and pigauto uses the validation
 cells to decide how much weight that prediction gets for each trait (this weight is
 called the gate). A gate of 0 is a normal outcome, and it leaves the baseline
-prediction as it is (plus a direct covariate effect, if you supplied covariates). That baseline is the
-older model and not the joint model above, so the filled values can differ even with a gate of 0. The network needs
+prediction as it is. That baseline is the joint model above. The network needs
 Torch, and [the neural network page](gnn-architecture.html) helps you decide whether to turn it on.
 
 ### Turn predictions back into your units {#prediction-and-decoding}
@@ -498,6 +497,11 @@ between about 0.21 and 0.79.
 
 ### The optional graph neural network
 
+Since version 0.13.0 there are two networks. This section describes the older one, `network = "legacy"`. The new
+one, which `gnn = TRUE` now trains, reads the row itself and predicts what to add to the baseline. It is trained
+on five baselines, each fitted without a fifth of the values, so that it cannot copy the answer. For each trait its
+gate opens only if it reduces the error by more than one standard error. See `network` in `?fit_pigauto`.
+
 The network takes a table with some gaps, passes information between related
 species, and returns a prediction $\delta$ for every cell. This is a prediction in
 its own right and is not added to the baseline as a correction, even though the internal
@@ -583,8 +587,7 @@ The gate starts at 0.135 for numeric columns and at 0.10 for discrete columns
 $f(\mathbf{u})$ is a straight-line effect of your covariates. It is zero
 without covariates, and it stays active even when the gate is closed.
 
-The default joint model uses covariates for all its traits. The older model (`trait_model = "older"`, also
-under the network) does not always do so. Its one-trait-at-a-time BM fit can
+The default joint model uses covariates for all its traits. The older model (`trait_model = "older"`) does not always do so. Its one-trait-at-a-time BM fit can
 include them, but its joint and one-vs-rest methods leave them out. When the network is
 off, pigauto names the traits that did not use them.
 
@@ -669,7 +672,7 @@ data they can change from seed to seed.
 #### Which measured values fill the gaps?
 
 This depends on the network. With `gnn = FALSE`, pigauto refits the baseline to all measured values
-once the errors are calculated, so nothing is wasted. With `gnn = TRUE`, the final prediction comes from the fit that never saw the set-aside
+once the errors are calculated, so nothing is wasted. The new network does the same. With `network = "legacy"`, the final prediction comes from the fit that never saw the set-aside
 values (a quarter of the measured values, by default). This holds even when the gate is 0. It is
 [the main reason why the network lost](validation-results.html#gnn-one-row-per-species) in our tests with one row per species.
 

@@ -410,7 +410,7 @@ test_that("unsupported compositional mean corner falls back safely", {
   expect_equal(unname(cal$r_cal_mean), c(0, 0))
 })
 
-test_that("unsplit CPU training retains its legacy graph and uncalibrated state", {
+test_that("unsplit CPU training keeps its graph and has no intervals", {
   skip_if_no_libtorch()
   testthat::local_mocked_bindings(cuda_is_available = function() FALSE,
     backends_mps_is_available = function() FALSE, .package = "torch")
@@ -431,7 +431,8 @@ test_that("unsplit CPU training retains its legacy graph and uncalibrated state"
   expect_gt(nrow(fit$history), 0L)
   expect_true(all(is.finite(fit$history$loss_rec)))
   expect_true(all(is.na(fit$history$val_loss)))
-  expect_null(fit$r_cal_gnn)
+  # The networks were scored out of fold, so the gate needs no split.
+  expect_length(fit$r_cal_gnn, 1L)
   expect_null(fit$conformal_scores)
   expect_null(fit$graph$D_sq)
   expect_true(any(grepl("Using device: cpu", messages, fixed = TRUE)))
@@ -555,7 +556,8 @@ test_that("legacy trait-map-free training uses finite continuous losses", {
   # baseline computed from the same observed data and held-out mask.
   data$trait_map <- NULL
   messages <- capture.output(fit <- fit_pigauto(data, tree, graph = graph,
-    baseline = baseline, splits = splits, gnn = TRUE, epochs = 3L, eval_every = 1L,
+    baseline = baseline, splits = splits, gnn = TRUE, network = "legacy",
+    epochs = 3L, eval_every = 1L,
     patience = 1L, warmup_epochs = 10000000L,
     hidden_dim = 8L, n_gnn_layers = 1L, corruption_rate = .8, corruption_ramp = 0L,
     dropout = 0, edge_dropout = 0, use_transformer_blocks = FALSE,
@@ -606,12 +608,13 @@ test_that("phylogenetic signal gate selects the available safe corner", {
     expect_true(is.finite(fit$phylo_signal_per_trait[[1]]))
     expect_lt(fit$phylo_signal_per_trait[[1]], 1)
     expect_true(fit$phylo_gate_triggered[[1]])
-    expect_true(any(grepl("Small validation set", warnings, fixed = TRUE)))
+    # 27 cells left out in turn serve the interval, not only 3 validation cells.
+    expect_false(any(grepl("Small validation set", warnings, fixed = TRUE)))
     expect_identical(any(grepl("phylo_signal_gate triggered", warnings, fixed = TRUE)), !floor)
     expect_equal(unname(c(fit$r_cal_bm, fit$r_cal_gnn, fit$r_cal_mean)),
                  if (floor) c(0, 0, 1) else c(1, 0, 0))
     latent <- predict(fit, return_se = FALSE)$imputed_latent
-    expected <- if (floor) matrix(fit$mean_baseline_per_col[[1]], 30, 1) else fit$baseline$mu
+    expected <- if (floor) matrix(fit$mean_baseline_per_col[[1]], 30, 1) else fit$baseline_full$mu
     expect_equal(unname(latent), unname(expected), tolerance = 1e-6)
   }
 })

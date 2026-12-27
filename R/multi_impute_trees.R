@@ -99,8 +99,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   encoded. Follow the row-alignment rules in [impute()] and provide
 #'   covariates for modeled species or observations, including tree tips
 #'   without trait rows. Default `NULL` (no covariates).
-#' @param epochs integer. Maximum GNN training epochs per tree (default
-#'   `2000`).
+#' @param epochs integer. Maximum GNN training epochs per tree. The default
+#'   `NULL` uses 500, or 2000 with `network = "legacy"`.
 #' @param verbose logical. Print progress (default `TRUE`).
 #' @param seed optional integer. Base random seed. How it is used depends on
 #'   `share_gnn` and `draws_method`; see the "Reproducibility" section.
@@ -342,7 +342,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
                                log_transform = TRUE,
                                missing_frac = 0.25,
                                covariates = NULL,
-                               epochs = 2000L, verbose = TRUE,
+                               epochs = NULL, verbose = TRUE,
                                seed = NULL,
                                share_gnn = TRUE,
                                reference_tree = NULL,
@@ -352,12 +352,13 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
 
   if (!is.null(seed)) withr::local_preserve_seed()
   draws_method <- match.arg(draws_method)
-  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn))
+  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn, network = list(...)$network))
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
 
   # ---- Validate inputs -------------------------------------------------------
   m_per_tree <- .check_positive_integer(m_per_tree, "m_per_tree")
-  epochs <- .check_positive_integer(epochs, "epochs")
+  epochs <- .check_positive_integer(
+    epochs %||% .default_epochs(list(...)$network, legacy = 2000L), "epochs")
   if (!is.null(seed)) {
     seed <- .analysis_mi_integer(seed, "seed", lower = -.Machine$integer.max)
   }
@@ -678,16 +679,17 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     # gnn = FALSE (S3, docs/dev-log/arc/2026-09-18-gnn-off-contract.md):
     # fit each tree's baseline tax-free (splits = NULL, every observed cell
     # informs every other cell), matching the production `baseline_full`
-    # semantics fit_pigauto()/impute() use elsewhere. gnn = TRUE keeps the
-    # held-out splits_ref fit, unchanged.
-    # S5b: for gnn = FALSE (splits = NULL below, production-baseline
+    # semantics fit_pigauto()/impute() use elsewhere. So does the "columns"
+    # network; "legacy" keeps the held-out splits_ref fit.
+    full <- isFALSE(gnn) || identical(config$network, "columns")
+    # S5b: for `full` (splits = NULL below, production-baseline
     # semantics) there are no validation cells for this per-tree refit to
     # re-decide "auto" with, so reuse the reference tree's own per-trait
     # route (fit_ref$model_config$predict_method_by_trait, from its own
-    # held-out `baseline`) via predict_route. For gnn = TRUE (splits_ref
+    # held-out `baseline`) via predict_route. For "legacy" (splits_ref
     # below, real validation cells), let "auto" re-decide per tree as
     # usual -- no predict_route override needed.
-    predict_route_arg <- if (isFALSE(gnn)) {
+    predict_route_arg <- if (full) {
       baseline_arg("predict_method_by_trait", NULL)
     } else {
       NULL
@@ -697,7 +699,7 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
     baseline_t <- quiet_routes(.fit_baseline_dispatch(
       data_ref,
       trees[[t]],
-      splits = if (isFALSE(gnn)) NULL else splits_ref,
+      splits = if (full) NULL else splits_ref,
       graph = NULL,
       # Replay all the config options (joint_solver / predict_method /
       # joint_refine_iter added here -- pre-existing omission, now

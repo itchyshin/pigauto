@@ -25,7 +25,10 @@
   means <- c("val_rmse", "test_rmse", "calibrated_gates", "r_cal", "r_cal_bm",
              "r_cal_gnn", "r_cal_mean")
   own <- c("model_state", "model_config", "history", means)
-  fit$networks <- lapply(fits, function(f) f[intersect(own, names(f))])
+  fit$networks <- lapply(fits, function(f) {
+    f$model_config$held_out <- NULL
+    f[intersect(own, names(f))]
+  })
   for (s in means) {
     if (!is.null(fit[[s]])) fit[[s]] <- Reduce(`+`, lapply(fits, `[[`, s)) / gnn_fits
   }
@@ -34,6 +37,12 @@
     val <- held <- matrix(FALSE, nrow(lat), ncol(lat))
     val[.pigauto_calibration_val_idx(fit$splits, fit$baseline, args$predict_method)] <- TRUE
     held[c(fit$splits$val_idx, fit$splits$test_idx)] <- TRUE
+    # The column networks also have predictions of the training cells, each by
+    # a network that never saw the cell.
+    if (!is.null(fit$model_config$held_out)) {
+      lat <- Reduce(`+`, lapply(fits, function(f) f$model_config$held_out$pred)) / gnn_fits
+      val <- fit$model_config$held_out$cells
+    }
     fit$conformal_scores <- compute_conformal_scores(
       trait_map = fit$trait_map, calibrated_gates = rep(0, ncol(lat)),
       mu_cal = lat, delta_cal = lat, X_truth_r = fit$X_scaled, val_mask_mat = val,
@@ -43,6 +52,7 @@
     fit$conformal_scores <- .drop_few(fit$conformal_scores, fit$X_scaled, fit$trait_map, fit$splits)
     fit["conformal_mondrian"] <- list(attr(fit$conformal_scores, "mondrian"))
   }
+  fit$model_config$held_out <- NULL
   .pigauto_add_probability_calibration(fit, calibrate)
 }
 

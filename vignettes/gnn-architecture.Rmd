@@ -23,7 +23,12 @@ and how to read the output.
 
 *For anyone who has [filled a first gap](getting-started.html). The code needs version 0.12.0 or
 later. The network also needs Torch, a separate library. The comparison on this page trains five
-networks and took us about eight minutes, and we show our results, so you can read without running it.*
+networks and took us about three minutes, and we show our results, so you can read without running it.*
+
+*The network was repaired after version 0.13.0. The old one could not learn curves between traits. The tests in the first section used the
+old one, and we have not repeated them. The comparison on your own data, further down, uses the new one. In
+eight simulated tables of 300 species where one trait was a U-shaped function of the other, the new network cut the
+error in the gaps from 1.43 to 0.94 on average.*
 
 ## When is the network worth trying? {#when-is-the-gnn-worth-trying}
 
@@ -125,7 +130,7 @@ ggplot2::ggplot(gap, ggplot2::aes(x, 1)) +
 By default, pigauto logs traits such as wing length and does this averaging on the log scale. Here the answer is still 112 mm.
 
 The gate can also be zero (we then say that it is closed), which is a normal result. The network has no say, and the
-prediction comes from the baseline (plus a direct covariate effect, if you supplied covariates).
+prediction comes from the baseline.
 
 <picture>
   <source srcset="figures/pigauto-workflow-overview-mobile.svg" media="(max-width: 640px)">
@@ -180,27 +185,23 @@ We ran this separately with the development version (0.13.0.9000), because Torch
 
 | Set of 60 hidden masses | Typical error, network off | Typical error, network on | Gate for mass |
 |---|--:|--:|--:|
-| 1 | 1.35 | 2.02 | 0 |
-| 2 | 1.40 | 1.61 | 0 |
-| 3 | 1.49 | 1.77 | 0 |
-| 4 | 1.44 | 1.90 | 0 |
-| 5 | 1.52 | 1.73 | 0 |
+| 1 | 1.35 | 1.36 | 0.5 |
+| 2 | 1.40 | 1.40 | 0 |
+| 3 | 1.49 | 1.49 | 0 |
+| 4 | 1.44 | 1.45 | 0.8 |
+| 5 | 1.52 | 1.52 | 0 |
 
-The network lost in all five sets. A typical error of 1.35 means that a prediction is typically wrong by a
-factor of 1.35 (e.g., about 135 g or 74 g for a bird of 100 g). The network was also slow: each fit took 84 to
-108 seconds, against 0.2 to 1.3 seconds without it.
+The network did not help in any of the five sets. A typical error of 1.35 means that a prediction is typically wrong by a
+factor of 1.35 (e.g., about 135 g or 74 g for a bird of 100 g). The network was also slow: each fit took 26 to
+29 seconds on one processor core, against 0.3 seconds without it.
 
 ### Why was it worse even when the gate was 0?
 
-With a gate of 0 the network has no say, so we might expect the same answer. The difference is in which
-measured values are used at the end. With the network off, pigauto sets some measured values aside, learns from
-its errors, and then fills the gaps again from *all* measured values. With the network on, it skips that last
-step (by default a quarter of your measured values are then never used to fill the gaps).
-
-The network also sits on the older model (`trait_model = "older"`), not on the joint model. We checked
-that this is not the cause. The older model without the network, using all measured values, gave errors of
-1.36, 1.42, 1.49, 1.44 and 1.54 in the five sets, close to those with the network off. In our
-larger test, using all measured values removed the loss, but the network was still no better than the baseline.
+Up to version 0.13.0 the network lost in all five sets, with errors of 1.61 to 2.02, although its gate was 0.
+The difference was in which measured values were used at the end. With the network off, pigauto sets some measured
+values aside, learns from its errors, and then fills the gaps again from *all* measured values. With the
+network on, it skipped that last step, so a quarter of the measured values never helped to fill the gaps. This is
+repaired: with a gate of 0 the fills are now the same as without the network.
 
 ### Hide what you will really be missing
 
@@ -220,11 +221,9 @@ and shows why you should run several seeds before you judge the network.
 ```r
 pd <- preprocess_traits(birds, tree300)
 cv_baseline <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
-                              epochs = 100L, gnn = FALSE,
-                              trait_model = "older", verbose = FALSE)
+                              epochs = 100L, gnn = FALSE, verbose = FALSE)
 cv_gnn <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
-                         epochs = 100L, gnn = TRUE,
-                         trait_model = "older", verbose = FALSE)
+                         epochs = 100L, gnn = TRUE, verbose = FALSE)
 
 keys <- c("trait", "type", "metric")
 comparison <- merge(
@@ -236,21 +235,17 @@ comparison[comparison$metric == "rmse",
            c("trait", "mean_baseline", "mean_gnn")]
 ```
 
-`trait_model = "older"` keeps the model under the network in both runs. Without it, the first run would use
-the joint model, and the difference would not come from the network alone. (Leave the argument out in
-versions up to 0.13.0.) The error here is the RMSE on the standardised log scale, and lower is better.
+The error here is the RMSE on the standardised log scale, and lower is better.
 
 | Trait | Baseline | Network |
 |---|--:|--:|
-| Body mass | 0.365 | 0.366 |
+| Body mass | 0.365 | 0.364 |
 | Wing length | 0.376 | 0.376 |
 
-This looks like a tie. But `cross_validate()` leaves the set-aside values out of *both* fits, so it does not show what
-`impute()` gains from using them when the network is off. It can tell you whether the network
-learned something, but the comparison with `impute()` above is the better guide to what you should do with your table.
+This looks like a tie. `cross_validate()` leaves the set-aside values out of both fits, and `impute()` does not, so
+the comparison with `impute()` above is the better guide to what you should do with your table.
 
-We used one seed and at most 100 training steps (epochs) here. The default is 500 in `cross_validate()` and
-2,000 in `impute()`. With whole species hidden (`holdout = "species"`), the error of the baseline rose to 0.509
+We used one seed and at most 100 training steps (epochs) here. The default is 500. With whole species hidden (`holdout = "species"`), the error of the baseline rose to 0.509
 for body mass and 0.535 for wing length. See [`cross_validate()`](../reference/cross_validate.html) for
 all arguments and for what each score means.
 
