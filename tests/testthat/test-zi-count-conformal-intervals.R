@@ -45,7 +45,7 @@ test_that("zi_count conformal bounds back-transform monotonically with the score
   fx <- make_zi_fixture()
   fx$df$z[1L] <- NA_integer_
   res <- impute(fx$df, fx$tree, trait_types = c(z = "zi_count"),
-                epochs = 20L, verbose = FALSE, seed = 9L)
+                epochs = 20L, verbose = FALSE, seed = 9L, interval_method = "conformal")
   fit <- res$fit
   skip_if(is.na(fit$conformal_scores["z"]),
           "conformal score for z unavailable for this fixture/seed")

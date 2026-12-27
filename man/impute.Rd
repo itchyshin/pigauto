@@ -40,6 +40,7 @@ impute(
   conformal_split_val = FALSE,
   gnn = FALSE,
   gnn_fits = 1L,
+  trait_model = c("auto", "joint", "older"),
   ...,
   ordinal_levels = NULL
 )
@@ -64,8 +65,8 @@ are supported. A column with one row per species works exactly like row
 names. Default \code{NULL} uses row names (one row per species).
 When species have repeated rows, numeric observation-level SEs are unavailable: prediction
 \code{se}, \code{se_latent}, and baseline \code{coverage_95} are
-\code{NA}; binary/categorical uncertainty scores are retained. The optional
-joint model for all traits does give numeric traits an SE for each row (see
+\code{NA} in the older model; binary/categorical uncertainty scores are retained. The
+joint model for all traits gives numeric traits an SE for each row (see
 the section on that model below).
 Conformal prediction bounds remain diagnostic and are not confidence
 intervals for downstream coefficients. See \code{\link{multi_impute}}.}
@@ -146,8 +147,13 @@ per level. With \code{gnn = FALSE} and a numeric trait predicted on its own,
 too few measured values for the number of columns means that every species
 without a measured value gets the same average, without using the tree. A
 warning says so.
-Covariate use depends on the selected route: a covariate-aware
-per-column BM path may use them. Joint MVN and threshold-joint baselines
+The joint model uses covariates for all its traits. With several rows per
+species it also fits a straight line within species for each numeric
+trait, so the gaps of one species get different values without the GNN. Classes
+get one prediction per species. Only this model gives numeric standard errors of
+repeated rows.
+In the older model (\code{trait_model = "older"}) covariate use depends on the
+selected route: a covariate-aware per-column BM path may use them. Joint MVN and threshold-joint baselines
 omit them and emit a separate baseline warning. One-versus-rest categorical
 baselines also omit them but do not trigger the separate baseline warning
 themselves. In a mixed fit, another selected joint route can still trigger
@@ -160,12 +166,7 @@ selects predictions within a joint fit; it does not activate
 covariate regression. In multi-observation data the baseline aggregates
 observations and covariates to species level; with \code{gnn = FALSE}
 it does not predict observation-specific covariate effects within a
-species. The optional joint model (see below) differs: it uses covariates for
-all its traits, and with several rows per species it fits a straight line
-within species for each numeric trait, so the gaps of one species get
-different values without the GNN. Classes get one prediction per species.
-Only the joint model without the GNN gives numeric standard errors of
-repeated rows; otherwise they are \code{NA}.
+species.
 Default \code{NULL} (no covariates).}
 
 \item{epochs}{integer. Maximum GNN training epochs (default \code{2000}).
@@ -224,7 +225,9 @@ output. This does not affect routes outside these joint fits.
 \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
 numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.}
 
-\item{predict_method}{character. Prediction route for the in-house joint
+\item{predict_method}{character. A setting of the older model
+(\code{trait_model = "older"}); in the joint model \code{"auto"} and \code{"exact"}
+mean the same, and \code{"per_column"} selects the older model. Prediction route for the in-house joint
 solver, passed to \code{\link{fit_baseline}}. \code{"auto"} (default)
 fits the baseline with both the \code{"exact"} and
 \code{"per_column"} routes and picks, per trait, whichever has the
@@ -330,7 +333,8 @@ predictions for log-transformed continuous, count, and zi_count
 magnitude traits at \code{tm$obs_max * clamp_factor}, where
 \code{tm$obs_max} is the observed maximum on the original scale,
 recorded during preprocessing. This optional cap limits extrapolation
-after \code{exp()} or \code{expm1()}; it is not an uncertainty bound.
+after \code{exp()} or \code{expm1()}; it is not an uncertainty bound,
+and a capped fill can lie below its 95\% interval.
 Default \code{FALSE} leaves these predictions uncapped.}
 
 \item{clamp_factor}{numeric scalar (>= 1). User-selected multiplier
@@ -347,8 +351,8 @@ drawn from the observed value pool, never extrapolated. With
 the pooled value, so it is an observed value too.
 
 \strong{When to use:} PMM is a niche feature.  pigauto already
-provides conformal prediction intervals calibrated against held-out
-residuals and stochastic prediction draws for diagnostics. PMM is only
+provides 95\% intervals (a matched fill can lie outside its own)
+and stochastic prediction draws for diagnostics. PMM is only
 worth enabling for: (a) methodological
 comparison against mice, or (b) workflows that specifically
 require imputed values to come from the observed data pool.
@@ -399,9 +403,11 @@ baseline fitted using all observed cells (\code{baseline_full}, with
 no validation/test hold-out);
 \code{result$evaluation} and every other scorer keep using the
 held-out \code{baseline}, so evaluation never leaks test cells.
-User \code{covariates} enter the GNN and its additive fixed-effect term,
+The joint model, the default without the network, uses \code{covariates} for
+all its traits. In the older model, which is also the one under the network,
+\code{covariates} enter the GNN and its additive fixed-effect term,
 and may also enter a selected per-column numeric BM fallback, including
-when \code{gnn = FALSE}. Joint MVN and threshold-joint routes omit covariates and emit a separate
+when \code{gnn = FALSE}. There, joint MVN and threshold-joint routes omit covariates and emit a separate
 baseline warning. One-versus-rest categorical routes also omit them but do
 not trigger that warning themselves. In a mixed fit, another selected joint
 route can still trigger it. Covariate use does not imply improved
@@ -421,9 +427,15 @@ and takes about 3 times as long; most of the difference between seeds comes
 from the held-out cells, which the networks share. See \strong{Averaging several networks} in
 \code{\link{fit_pigauto}}.}
 
+\item{trait_model}{character. \code{"joint"}: one model for all traits together, each with
+its own tree signal; see \strong{One joint model for all traits}. \code{"older"}: the
+model of version 0.13.0, kept to repeat old results. \code{"auto"} (default) is
+the joint model, except with \code{gnn = TRUE}: there the network still
+starts from the older model, because the two together are not tested enough.}
+
 \item{...}{Additional arguments passed by \code{impute()} to \code{fit_pigauto()},
-such as \code{calibrate_probabilities = TRUE}, or \code{interval_method = "se"}
-for intervals made from the standard error; ignored by \code{print.pigauto_result()}.}
+such as \code{calibrate_probabilities = TRUE}, or \code{interval_method = "conformal"}
+for the older intervals with one width for each trait; ignored by \code{print.pigauto_result()}.}
 
 \item{ordinal_levels}{named list giving the scientific order of ordinal
 levels, e.g. \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.
@@ -465,10 +477,10 @@ predictions for every cell (observed + missing), per-cell
 uncertainty (\code{$se} -- see \code{\link{predict.pigauto_fit}}'s
 "What \code{$se} means per trait type" section; it is
 \strong{not} uniformly a standard error), class probabilities, and
-conformal intervals. For an untransformed continuous trait, the
-usual global per-trait score yields the same interval width across
-rows; it does not adapt to each species' number of observations.
-Other scoring methods or transformations can change this pattern.
+95\\% intervals (\code{$interval_lower} and \code{$interval_upper}; the
+\code{conformal_*} names hold the same numbers). By default each gap
+has its own interval width. \code{$interval_method} names the traits
+that have one width for all gaps (\code{"conformal"}).
 Its rows are in the order of the tree, not of \code{traits}, so do not
 combine them with your table or with \code{imputed_mask} by row
 position. With species names as the row names of \code{traits}, find the
@@ -572,17 +584,52 @@ observed, exogenous to the trait space (geography, climate, habitat,
 experimental treatment).
 }
 
-\section{One joint model for all traits (optional)}{
+\section{One joint model for all traits}{
 
-\code{options(pigauto.mar_shift = TRUE)} switches on another baseline. It
-is experimental and off by default, and the baseline is then that of pigauto 0.13.0.
-The other baseline is one model for all traits. Each trait has a part
+By default one model fills all traits together. Each trait has a part
 that follows the tree and a part that does not, and both parts can be
-correlated between traits. Numeric traits are used as they are; a class or
-a count of zero is treated as a cut of an unseen numeric trait. The model
-is meant for tables where the gaps in one trait depend on another trait.
+correlated between traits. Each trait has its own tree signal (lambda).
+Numeric traits are used as they are; a class or a count of zero is treated
+as a cut of an unseen numeric trait. The model is fitted by restricted maximum
+likelihood, with weak priors that pull the correlations and the tree signals
+towards each other when the data say little. One fit gives the filled values and
+their standard errors, and each gap has its own standard error.
 
-What changes when it is on:
+The filled values are centred on the truth when gaps depend on another
+trait, but only if four things hold.
+\itemize{
+\item That other trait is measured where the gap is. In simulated tables
+where the trait behind the gaps had 35 percent gaps itself, the filled values
+were still 0.17 to 0.20 SD too close to the average, however many species.
+\item The gaps do not depend on the missing value itself. No method can
+see that in the measured data.
+\item The relation between the traits is a straight line (on the log scale for
+a logged trait). \code{impute()} warns when a trait with gaps is curved in another.
+\item All groups of species vary at about the same rate. In simulated tables with
+one clade twice as variable as the rest, the 95 percent intervals held 75
+percent of the hidden values in that clade and 98 percent elsewhere. When a whole group
+of relatives has no measured value, nothing in the data can show its
+rate, and a message names the trait.
+}
+
+Three more limits of the intervals:
+\itemize{
+\item Small tables. In simulated tables of two traits with scattered gaps, the
+intervals held 84 percent of the hidden values with 6 species, 90 percent
+with 12, 92 percent with 20, 94 percent with 40 and 95 percent with 60.
+\item Trees with tips at different depths (e.g., with fossils). The model gives every
+species the same variance. In simulated tables where the variance grew with
+depth and whole clades were missing, the intervals held 81 to 89 percent for the deepest species.
+\item Proportions of exactly 0 or 1. In simulated tables the intervals held 93 percent of
+all hidden proportions, but only 31 percent of the zeros and 17 percent of the ones.
+}
+
+\code{trait_model = "older"} gives the model of version 0.13.0. It is kept so
+that old results can be repeated. With \code{interval_method = "conformal"} as
+well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift}, which
+switched the joint model on in development versions, is no longer needed.
+
+More about the joint model:
 \itemize{
 \item There is no choice between routes: \code{predict_method = "auto"}
 and \code{"exact"} mean the same.
@@ -621,7 +668,7 @@ on average the fewest classes from the truth.
 \item A composition, a trait with one class only and a trait with too few
 measured values are not in the model. The older model fills them one at a time
 (the strength of their tree signal can still come from several traits),
-and a warning names them. A warning also says when the model could not be
+and a message names them. A warning says when the model could not be
 fitted, or did not converge.
 \item For the same \code{seed}, other cells are held out for the scores,
 because they no longer depend on the order of species, tree tips and
@@ -631,9 +678,9 @@ within a species still changes the held-out cells.
 Do not compare the scores of one run with each model. The held-out
 cells also decide the route of each trait in the older model, so a
 setting that selects that model need not give the fills of 0.13.0.
-Only \code{options(pigauto.joint_model = "shared")} does.
-\item The standard errors of numeric fills, and so the intervals of
-\code{interval_method = "se"}, are checked against the data. Some
+Only \code{trait_model = "older"} does.
+\item The standard errors of numeric fills, and so the 95 percent
+intervals, are checked against the data. Some
 measured cells are hidden the way the gaps are and predicted. Where
 their errors are larger than the model says, the standard errors of the
 gaps are widened. They are never made smaller than the model says, and
@@ -649,14 +696,12 @@ traits. Gaps in whole groups of species are the hardest case.
 with other traits. They are then pulled to zero and the gaps get
 values near the mean of the trait. In simulated tables with 5 to 15
 values among 60 species its errors were 0 to 5 percent larger than those of the
-default model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
-97 percent in the default model).
-\item \code{\link{multi_impute}} draws numeric traits from this model, for
-tables with continuous traits only, one row per species and no
-covariates. These draws may be pooled; see its help.
+older model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
+97 percent in the older model).
+\item \code{\link{multi_impute}} can draw numeric traits from this model
+(\code{draws_method = "joint"}), for tables with continuous traits only, one
+row per species and no covariates. These draws may be pooled; see its help.
 }
-\code{options(pigauto.joint_model = "shared")} brings back the older model
-and the results of 0.13.0, also when \code{pigauto.mar_shift} is on.
 }
 
 \section{Safety floor}{
@@ -763,7 +808,8 @@ has an example with few wanted species and a large tree.
 \section{Printing}{
 
 \code{print.pigauto_result()} reports species, traits and types, the
-total and per-trait targeted-cell counts, and a route-specific inference
+total and per-trait targeted-cell counts, the model that filled the table, which
+traits have an interval of their own for each gap, and a route-specific inference
 note. Held-out test metrics are shown for continuous and count traits
 (RMSE and, when available, Pearson correlation), ordinal traits (Spearman
 correlation), and binary and categorical traits (accuracy). The printout

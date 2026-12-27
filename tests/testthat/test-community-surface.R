@@ -83,7 +83,7 @@ test_that("recipes, advanced controls, and bounded claims remain visible", {
   expect_match(readme, "Repeated species observations")
   expect_match(readme, "check\\$species")
   expect_match(readme, "## Advanced controls", fixed = TRUE)
-  expect_match(readme, 'predict_method = "exact"', fixed = TRUE)
+  expect_match(readme, 'trait_model = "older"', fixed = TRUE)
   expect_match(getting, "validation-results.html", fixed = TRUE)
   expect_match(mixed, "multi_impute_analysis", fixed = TRUE)
   expect_false(grepl("maximally reduce imputation uncertainty|Why this is novel|certified coverage", readme, ignore.case = TRUE))

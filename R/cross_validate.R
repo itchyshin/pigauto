@@ -244,7 +244,7 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
       }
 
       # Conformal coverage (if available)
-      if (!is.null(fit$conformal_scores) && !is.null(trait_map)) {
+      if (!is.null(trait_map)) {
         cov_df <- compute_conformal_coverage_fold(
           pred, fold_truth, splits$test_idx, fold_trait_map, fold_i, rep_i
         )
@@ -429,7 +429,9 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
     nm <- tm$name
     lc <- tm$latent_cols
 
-    if (!(tm$type %in% c("continuous", "count", "ordinal", "proportion"))) next
+    if (!(tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count"))) next
+    # A zero-heavy count has limits for its size, given that it is not zero.
+    size <- if (tm$type == "zi_count") lc[2L] else lc[1L]
 
     # Find test rows for this trait's first latent column
     row_i <- ((test_idx - 1L) %% n) + 1L
@@ -439,7 +441,8 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
     if (length(ri) == 0L) next
 
     # Truth in original scale
-    truth_latent <- X_scaled[ri, lc[1]]
+    truth_latent <- X_scaled[ri, size]
+    if (tm$type == "zi_count") truth_latent[!(X_scaled[ri, lc[1L]] > 0.5)] <- NA
     ok <- is.finite(truth_latent)
     if (sum(ok) == 0L) next
 
@@ -448,6 +451,8 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
       truth_orig <- truth_latent[ok] * tm$sd + tm$mean
       if (isTRUE(tm$log_transform)) truth_orig <- exp(truth_orig)
     } else if (tm$type == "count") {
+      truth_orig <- count_from_latent(truth_latent[ok], tm)
+    } else if (tm$type == "zi_count") {
       truth_orig <- count_from_latent(truth_latent[ok], tm)
     } else if (tm$type == "proportion") {
       truth_orig <- stats::plogis(truth_latent[ok] * tm$sd + tm$mean)
@@ -574,13 +579,13 @@ print.pigauto_cv <- function(x, ...) {
 
   # Conformal coverage summary
   if (!is.null(x$conformal_coverage) && nrow(x$conformal_coverage) > 0L) {
-    cat(if ("se" %in% x$conformal_coverage$interval_method) {
+    cat(if (any(c("se", "mixed") %in% x$conformal_coverage$interval_method)) {
       "\nInterval coverage (95% target; [se] = value +/- 1.96 SE, on the log scale for logged traits):\n"
     } else {
       "\nConformal coverage (95% target):\n"
     })
     cov <- .cv_coverage_summary(x$conformal_coverage)
-    label <- if ("se" %in% cov$interval_method) {
+    label <- if (any(c("se", "mixed") %in% cov$interval_method)) {
       sprintf("%s [%s]", cov$trait, cov$interval_method)
     } else cov$trait
     for (i in seq_len(nrow(cov))) {

@@ -12,14 +12,14 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 You know the climate or the habitat of every species in your table, and you
-would like this to help fill the gaps in a trait. Will pigauto use it? That
-depends on the other traits in your table (the table is below). With two or more
-numeric traits and the default settings, it does **not**. There
-are two ways to get such a variable used, and you can check on hidden values
-whether it helped.
+would like this to help fill the gaps in a trait. Will pigauto use it? In the
+development version (0.13.0.9000), yes: the default model uses `covariates` for every trait in it. Up to
+0.13 it depended on the other traits in your table (the table is below), and with two or more numeric
+traits the answer was **no**. We show two ways round that, and how to check on hidden values
+whether the variable helped.
 
-*For tables with one row per species. You need version 0.13.0 or later
-([how to install it](getting-started.html#install-from-github)). Everything runs in
+*For tables with one row per species. You need the development version
+([how to install it](getting-started.html#install-development)). Everything runs in
 about a minute, with no extra download.*
 
 If you have several rows per species, read
@@ -43,8 +43,8 @@ stops. Check the row names just before you fit, because `merge()` drops them. If
 in the trait table (underscores included). Numbers are standardised for you, and text or
 factor columns are turned into 0/1 columns.
 
-Will they be used? That depends on what else is in the trait table. We ran each
-combination with and without a covariate, using the default settings, and compared
+Will they be used? With the older model that depends on what else is in the trait table. We ran each
+combination with and without a covariate, using the default settings of 0.13, and compared
 the predictions.
 
 | Your trait table | Is `covariates` used? |
@@ -56,11 +56,14 @@ the predictions.
 | A number with a yes/no trait or an ordered category | No, with a warning |
 | Only yes/no traits or categories | No, with a warning |
 
-The reason is that pigauto predicts several numeric traits together, in one joint
-model that learns from their correlations. That model has no place for covariates.
-Only traits predicted one at a time (a single number, or a composition) use them with the default settings.
-(An optional model, switched on with `options(pigauto.mar_shift = TRUE)`, uses covariates for all traits that it
-predicts together. This page is about the default; see "One joint model for all traits" in `?impute`.)
+The reason is that the **older model**, the default up to 0.13, predicts several numeric traits together from
+their correlations, and has no place there for covariates. Only traits that it predicts one at a time
+(a single number, or a composition) use them. The new default, one joint model for all traits,
+uses `covariates` for every trait in it, so the table and the two workarounds below are no longer
+needed. See "One joint model for all traits" in `?impute`.
+
+This page was measured with the default up to 0.13. Its code says `trait_model = "older"`, so that
+you can repeat the numbers. For your own data, leave that argument out.
 
 ## Set up a small example
 
@@ -101,13 +104,13 @@ rmse <- function(result) {
 
 With a single numeric trait, we supply the covariate table and pigauto uses it. It
 fits a regression on the covariates and lets relatives share what the regression
-leaves over. The first call below prints a warning about a small validation set,
-which we explain after the code.
+leaves over. The second call gives a warning about a small validation set, which we silence here and
+explain after the code.
 
 ```{r one-trait}
-without <- impute(traits, tree300, seed = 1, verbose = FALSE)
+without <- impute(traits, tree300, seed = 1, verbose = FALSE, trait_model = "older")
 with_climate <- suppressWarnings(
-  impute(traits, tree300, covariates = climate, seed = 1, verbose = FALSE)
+  impute(traits, tree300, covariates = climate, seed = 1, verbose = FALSE, trait_model = "older")
 )
 c(without = rmse(without), with_climate = rmse(with_climate))
 ```
@@ -118,10 +121,9 @@ here, because it used them.
 
 The validation set is the measured values that pigauto sets aside to calibrate itself.
 The warning concerns the prediction intervals, whose width is uncertain with so few
-measured values (we do not use them on this page). It appears again below, and
-`suppressWarnings()` hides it in other calls to keep the page short.
+measured values (we do not use them on this page). `suppressWarnings()` hides it in every call to keep the page short.
 
-## Several traits: the covariates are ignored
+## Several traits: the older model ignores covariates
 
 Now we add a second trait, body mass, with some gaps of its own.
 
@@ -131,9 +133,9 @@ mass <- avonet300$Mass[match(rownames(traits), avonet300$Species_Key)]
 mass[sample(300, 60)] <- NA
 two_traits <- cbind(traits, Mass = mass)
 
-two_without <- impute(two_traits, tree300, seed = 1, verbose = FALSE)
+two_without <- impute(two_traits, tree300, seed = 1, verbose = FALSE, trait_model = "older")
 two_with <- suppressWarnings(
-  impute(two_traits, tree300, covariates = climate, seed = 1, verbose = FALSE)
+  impute(two_traits, tree300, covariates = climate, seed = 1, verbose = FALSE, trait_model = "older")
 )
 identical(completed_data(two_without), completed_data(two_with))
 ```
@@ -157,10 +159,10 @@ It names every trait with gaps that the covariates did not help. When you see it
 ```{r two-ways}
 one_at_a_time <- suppressWarnings(
   impute(two_traits["CTmax"], tree300, covariates = climate,
-         seed = 1, verbose = FALSE)
+         seed = 1, verbose = FALSE, trait_model = "older")
 )
 as_column <- impute(cbind(two_traits, climate), tree300,
-                    seed = 1, verbose = FALSE)
+                    seed = 1, verbose = FALSE, trait_model = "older")
 c(ignored = rmse(two_with), one_at_a_time = rmse(one_at_a_time),
   as_column = rmse(as_column))
 ```
@@ -173,9 +175,9 @@ the order may differ, so try both.
 
 ### A habitat with three or more classes
 
-The second way does not work for every variable. With the default settings, an unordered category with
+With the older model, the second way does not work for every variable. There, an unordered category with
 three or more classes is **not** used to predict the numeric traits beside it, because the model that
-predicts numbers together leaves it out. In our test, adding a habitat with
+predicts numbers together leaves it out. (The default in the development version does use it, so you can skip this step.) In our test, adding a habitat with
 three classes as a factor left every prediction of body mass unchanged. To get it used as a column, turn it into
 0/1 columns first, one fewer than the number of classes. For lifestyle in the bundled birds:
 
@@ -206,7 +208,8 @@ compare_once <- function(i) {
   both <- cbind(gaps, Mass = mass)
   fill <- function(...) {
     result <- suppressWarnings(
-      impute(..., tree = tree300, seed = 1, verbose = FALSE)
+      impute(..., tree = tree300, seed = 1, verbose = FALSE,
+             trait_model = "older")
     )
     completed_data(result)$CTmax[hide]
   }
@@ -279,7 +282,7 @@ tarsus_once <- function(i) {
   gaps$Tarsus.Length[hide] <- NA
   fill <- function(...) {
     result <- suppressWarnings(
-      impute(gaps, tree300, seed = 1, verbose = FALSE, ...)
+      impute(gaps, tree300, seed = 1, verbose = FALSE, trait_model = "older", ...)
     )
     log(completed_data(result)$Tarsus.Length[hide])
   }
@@ -344,7 +347,7 @@ range_once <- function(i) {
   gaps$Range.Size[hide] <- NA
   error <- function(...) {
     result <- suppressWarnings(
-      impute(gaps, tree, seed = 1, verbose = FALSE, ...)
+      impute(gaps, tree, seed = 1, verbose = FALSE, trait_model = "older", ...)
     )
     sqrt(mean((log(completed_data(result)$Range.Size[hide]) -
                  log(birds$Range.Size[hide]))^2))
@@ -415,8 +418,8 @@ my_tree <- ape::keep.tip(my_tree, intersect(my_tree$tip.label, rownames(my_trait
 my_covariates <- read_traits("climate.csv", species_col = "species")
 colSums(is.na(my_covariates))      # every count must be 0
 
-# one trait at a time, with the covariates
-filled <- impute(my_traits["mass"], my_tree, covariates = my_covariates,
+# the covariates are used for all traits in the joint model
+filled <- impute(my_traits, my_tree, covariates = my_covariates,
                  seed = 1)
 ```
 

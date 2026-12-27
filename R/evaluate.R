@@ -26,11 +26,12 @@
 #' is reported for continuous, count, ordinal, and proportion traits. This is
 #' the empirical fraction of test predictions inside the same trait-level
 #' conformal radius around each prediction. It uses one score per trait, not
-#' cell-specific or Mondrian bounds. It describes the conformal score even when
-#' the fit was made with \code{interval_method = "se"}. For the coverage of
-#' those intervals, use \code{cross_validate(..., interval_method = "se")}.
-#' Cross-validation and model reports can also report coverage of their
-#' actual per-cell bounds.
+#' cell-specific or Mondrian bounds. \code{interval_coverage_95} is the
+#' share of the test values inside the intervals that \code{predict()} returns, whatever
+#' rule made them. By default each gap has its own interval, so this is the one to report.
+#' Cross-validation and model reports also use those intervals. Neither is given for
+#' values that set the interval width (\code{splits$val_idx}) or that a supplied
+#' baseline was fitted to.
 #'
 #' When the fit includes a baseline, baseline metrics are appended with
 #' \code{method = "baseline"} for direct comparison. This uses the baseline
@@ -121,6 +122,12 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   col_j <- ceiling(test_idx / n)
 
   # ---- Evaluate pigauto predictions ----------------------------------------
+  # (coverage: not for values that helped to set the limits, or that the model saw)
+  seen <- !is.null(fit$X_scaled) && .baseline_saw_holdout(fit$baseline, fit, list(test_idx = test_idx))
+  if (seen) {
+    warning("The baseline of this fit was fitted to values that are scored here, so the errors ",
+            "are too small. The coverage of the intervals is left out.", call. = FALSE)
+  }
   pigauto_rows <- eval_test_cells(
     pred_latent  = pred$imputed_latent,
     pred_obj     = pred,
@@ -130,8 +137,19 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
     trait_map    = trait_map,
     n            = n,
     method       = "pigauto",
-    conformal_scores = fit$conformal_scores
+    conformal_scores = if (!seen) fit$conformal_scores,
+    set_width    = test_idx %in% fit$splits$val_idx
   )
+
+  # Coverage of the limits that predict() returns, whatever rule made them.
+  given <- if (!seen) compute_conformal_coverage_fold(
+    pred, truth_latent, setdiff(test_idx, fit$splits$val_idx), trait_map, 1L, 1L)
+  if (!is.null(given)) {
+    pigauto_rows <- rbind(pigauto_rows, data.frame(
+      method = "pigauto", trait = given$trait, type = given$type,
+      metric = "interval_coverage_95", value = given$coverage, n_test = given$n,
+      stringsAsFactors = FALSE))
+  }
 
   # ---- Evaluate baseline predictions if available --------------------------
   # Always reads the HELD-OUT fit$baseline here, never fit$baseline_full
@@ -189,6 +207,11 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   decoded <- decode_from_latent(latent, list(tm),
                                 as.character(seq_len(nrow(latent))))
   as.numeric(.fill_likely_zeros(decoded, list(tm))[[tm$name]])
+}
+
+# The settings in `args` that fit_baseline() has too: both fits need them.
+.baseline_args <- function(args) {
+  args[names(args) %in% setdiff(names(formals(fit_baseline)), c("data", "tree", "splits"))]
 }
 
 # Stop if `truth` does not line up with the matrix the fit was made from. Cells
@@ -286,7 +309,8 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
 
 eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
                             row_i, col_j, trait_map, n,
-                            method, conformal_scores = NULL) {
+                            method, conformal_scores = NULL,
+                            set_width = logical(length(row_i))) {
 
   # Legacy path: no trait_map (all continuous)
   if (is.null(trait_map)) {
@@ -368,16 +392,17 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
         ))
       }
 
-      # Conformal coverage for this trait
-      if (!is.null(conformal_scores) && !is.na(conformal_scores[nm])) {
+      # Conformal coverage for this trait (not of the cells that set the width)
+      fair <- ok & !set_width[keep]
+      if (!is.null(conformal_scores) && !is.na(conformal_scores[nm]) && any(fair)) {
         q <- conformal_scores[nm]
-        lower <- p_j[ok] - q
-        upper <- p_j[ok] + q
-        cov <- mean(.inside(t_j[ok], lower, upper, even = TRUE))
+        lower <- p_j[fair] - q
+        upper <- p_j[fair] + q
+        cov <- mean(.inside(t_j[fair], lower, upper, even = TRUE))
         rows <- c(rows, list(
           data.frame(method = method, trait = nm, type = tp,
                      metric = "conformal_coverage_95",
-                     value = cov, n_test = n_ok,
+                     value = cov, n_test = sum(fair),
                      stringsAsFactors = FALSE)
         ))
       }
@@ -625,10 +650,11 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' Compares the BM baseline and pigauto (with attention and calibration).
 #' The default performs one run using the current random-number state; supply a
 #' vector of seeds for replicated runs. Returns a tidy data.frame
-#' suitable for plotting or downstream analysis. This helper uses the default
-#' baseline controls, including estimated continuous-family lambda and
-#' automatic exact/per-column prediction routing. Arguments in `...` do not
-#' change the already-fitted baseline used for the held-out comparison.
+#' suitable for plotting or downstream analysis. With `gnn = TRUE` both
+#' methods use the older model of version 0.13.0, because the network runs on
+#' it. `gnn = FALSE` or `trait_model = "joint"` gives the joint model. Settings
+#' in `...` that [fit_baseline()] has too, such as `trait_model` and
+#' `lambda_mode`, change both fits.
 #'
 #' @details
 #' For each seed the function:
@@ -653,8 +679,7 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #'   GNN-corrected model even though \code{\link{fit_pigauto}} and
 #'   \code{\link{impute}} default to \code{gnn = FALSE}.
 #' @param ... additional arguments passed to \code{\link{fit_pigauto}}.
-#'   Baseline controls supplied here do not change the already fitted
-#'   baseline used for held-out comparison.
+#'   Those that \code{\link{fit_baseline}} has too are also passed to it.
 #' @return A \code{data.frame} with columns: \code{method}, \code{trait},
 #'   \code{type}, \code{metric}, \code{value}, \code{rep}.
 #' @details The default comparison trains the optional torch GNN. The example
@@ -691,6 +716,9 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
     stop("'tree' must be a phylo object.")
   }
   .check_no_decimals(list(epochs = epochs, seeds = seeds))
+  # One model for the splits, the baseline and the fit.
+  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn))
+  .hold_older(data, list(...))
   if (is.null(seeds)) {
     seeds <- list(NULL)
   } else {
@@ -718,7 +746,7 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
 
     # ---- Baseline ---------------------------------------------------------
     if (verbose) message("Fitting baseline...")
-    bl <- fit_baseline(data, tree, splits = sp)
+    bl <- do.call(fit_baseline, c(list(data, tree, splits = sp), .baseline_args(list(...))))
 
     # ---- Pigauto (attention + calibration) --------------------------------
     if (verbose) message("Fitting pigauto...")
@@ -968,9 +996,9 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
       # If we computed eval_df, show actual coverage
       if (!is.null(eval_df)) {
         cov_rows <- eval_df[eval_df$method == "pigauto" &
-                              eval_df$metric == "conformal_coverage_95", ]
+                              eval_df$metric == "interval_coverage_95", ]
         if (nrow(cov_rows) > 0L) {
-          cat("Conformal Coverage (test set):\n")
+          cat("Coverage of the 95% intervals (test set):\n")
           items <- vapply(seq_len(nrow(cov_rows)), function(k) {
             sprintf("%s: %.1f%%", cov_rows$trait[k], cov_rows$value[k] * 100)
           }, character(1))

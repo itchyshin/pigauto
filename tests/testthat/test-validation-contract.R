@@ -133,9 +133,9 @@ test_that("mixed public imputation preserves all eight trait contracts", {
   expect_true(all(is.finite(pred$conformal_upper[, "continuous"])))
   expect_true(all(pred$conformal_lower[, "continuous"] <=
                   pred$conformal_upper[, "continuous"]))
-  expect_true(all(pred$conformal_lower[, "count"] >= 0))
-  expect_true(all(pred$conformal_lower[, "proportion"] >= 0 &
-                  pred$conformal_upper[, "proportion"] <= 1))
+  # The older model without check values: only a continuous trait has a rule.
+  expect_identical(pred$interval_method[c("continuous", "count", "proportion")],
+                   c(continuous = "se", count = NA, proportion = NA))
 })
 
 test_that("mixed public imputation honors default lambda estimation and repeats by seed", {
@@ -157,6 +157,14 @@ test_that("mixed public imputation honors default lambda estimation and repeats 
   expect_gt(length(first$fit$splits$val_idx), 0L)
   expect_gt(length(first$fit$splits$test_idx), 0L)
   expect_true(all(stats::complete.cases(first$completed)))
+  for (nm in c("continuous", "count", "ordinal", "proportion", "zi_count")) {
+    low <- first$prediction$interval_lower[, nm]; high <- first$prediction$interval_upper[, nm]
+    gap <- is.na(original[first$data$species_names, nm])
+    expect_true(all(is.finite(low[gap]) & low[gap] <= high[gap]), info = nm)
+  }
+  expect_true(all(first$prediction$interval_lower[, "count"] >= 0))
+  expect_true(all(first$prediction$interval_lower[, "proportion"] >= 0 &
+                    first$prediction$interval_upper[, "proportion"] <= 1))
   for (nm in names(original)) {
     observed <- !is.na(original[[nm]])
     expect_equal(first$completed[[nm]][observed], original[[nm]][observed],

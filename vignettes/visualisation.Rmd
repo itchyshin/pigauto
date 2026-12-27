@@ -12,10 +12,10 @@ filled table will not tell you, because a filled value looks the same whether th
 model was sure of it or not. On this page we (1) plot the gaps, (2) plot
 predictions with their intervals, and (3) read class probabilities.
 
-*For anyone who has [filled a first gap](getting-started.html). You need pigauto 0.13.0 or later
+*For anyone who has [filled a first gap](getting-started.html). You need the development version
 (see
-[how to install it](getting-started.html#install-from-github)), because in older
-versions the hidden values do not appear on the interval plot. You also need the
+[how to install it](getting-started.html#install-development)), because version 0.13.0
+gives all gaps of a trait the same interval width. You also need the
 `knitr` package for the tables. The code runs in a few seconds. The optional
 neural network stays off, so you do not need Torch.*
 
@@ -155,10 +155,8 @@ We now fill the gaps, and ask `plot()` for the predictions and their intervals.
 For the points we supply the eight wing lengths that we hid, so we can see how
 close each prediction came. With your own gaps, leave out `data`.
 
-You will see a warning about a small validation set. The validation set is the
-measured values that pigauto keeps back to choose the interval width, and with 80
-birds it holds only 6 to 11 values per trait. The fit is still complete, but the
-intervals can be too narrow.
+You will see two warnings about classes that no bird in this small table has (for
+example, there is no scavenger). They do not affect the intervals below.
 
 ```{r fit-plots, message=FALSE}
 result <- impute(traits, tree, gnn = FALSE, verbose = FALSE, seed = 7)
@@ -175,9 +173,9 @@ wing_inside <- hidden_wing$Wing_mm >=
 wing_alt <- sprintf(paste(
   "Wing length in millimetres for 80 birds sorted by prediction. A line",
   "of predictions rises slowly, then steeply for the longest wings,",
-  "inside a shaded interval band that widens with wing length.",
+  "with shaded intervals only at the eight filled birds, three of them very tall.",
   "Crosses mark eight hidden measurements; %d of them fall",
-  "inside the band."), sum(wing_inside))
+  "inside their intervals."), sum(wing_inside))
 ```
 
 ```{r wing-intervals, fig.width=8, fig.height=5, out.width="100%", fig.alt=wing_alt}
@@ -188,29 +186,29 @@ plot(result$prediction, type = "intervals", trait = "Wing_mm",
 [Open the full-size wing-length interval plot](visualisation_files/figure-html/wing-intervals-1.png).
 
 Here `r sum(wing_inside)` of the `r length(wing_inside)` hidden wing lengths (the crosses,
-"Supplied value" in the key) fall inside the band. The line is the prediction, and the shaded band is
-its interval. The birds are sorted from the shortest to the longest predicted wing, in
+"Supplied value" in the key) fall inside their intervals. The line is the prediction, and the shading
+shows the intervals. The birds are sorted from the shortest to the longest predicted wing, in
 millimetres, so two birds next to each other on the line need not be relatives.
 
 `plot()` matches `data` to the predictions by row name (new in version 0.13.0;
 earlier versions matched by row position).
 
-The shaded band is a **conformal interval**: pigauto predicts the values in the validation
-set and uses the size of those errors as the width of the interval. The band is wider for
-long wings because the errors were measured on a log scale.
+The shading is the **95% interval** of each filled bird: the prediction plus or minus 1.96 standard
+errors, on a log scale. A measured bird has no error, so it has no shading. The interval is much wider for birds with few
+measured relatives. (Up to 0.13, the band had the same width for every bird on the log scale.)
 
 To compare the hidden values with their predictions directly, leave out `type`, as in
 `plot(result$prediction, trait = "Wing_mm", data = hidden_wing)`. Supply only hidden values, because a
 value that pigauto was given comes back unchanged and always looks like a perfect prediction. (Without
 `data`, the plot only ranks the predictions.)
 
-In that scatter plot, the vertical line through each point is its conformal interval. If the line crosses the dashed
+In that scatter plot, the vertical line through each point is its 95% interval. If the line crosses the dashed
 1:1 line, the interval contains the hidden value. See [the help page for `plot()`](../reference/plot.pigauto_pred.html)
 for all three plot types.
 
 ### Plot only the values that were filled
 
-The band shows every bird, but you probably care most about the filled ones, so we
+The line shows every bird, but you probably care most about the filled ones, so we
 first make a table of them (all values are in grams).
 
 ```{r mass-table}
@@ -291,14 +289,14 @@ hummingbirds (*Lampornis* and *Hylocharis*) weigh `r hummingbirds$hidden_mass_g[
 predicted. We hid the masses of whole groups of
 relatives, so none of these birds had a close relative with a measured mass.
 
-## Why did so many intervals miss? {#stress-test-the-intervals-on-difficult-gaps}
+## Why did two intervals miss? {#stress-test-the-intervals-on-difficult-gaps}
 
-Why did so many of the mass intervals miss? There are two reasons. (1) Only six measured masses
-were set aside to work out the interval width. With six values, the highest coverage
-the method can promise is 6/7 (about 86%), not 95%. (2) The 95% promise is an average
-over many gaps, and it holds only when the missing values are exchangeable with those
-set aside, that is, when either could have been the missing one. We chose these gaps
-by tree position, so they are not.
+Two of the eight mass intervals missed: the rhea is heavier than its upper limit and one
+hummingbird is lighter than its lower limit. Each interval is made from the standard error
+of that bird. The standard error grows when close relatives are not measured, but it assumes
+that every group of birds evolved at the same rate and that the traits are related in a
+straight line. Rheas and hummingbirds are extreme in size, and we hid their closest
+relatives too. Eight gaps chosen by tree position are also too few to judge a 95% interval.
 
 To see how often the intervals hold for gaps like yours, follow
 [do the 95% intervals cover the hidden values?](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#do-the-95-intervals-cover-the-hidden-values)
@@ -354,7 +352,7 @@ trait.
 In a separate test, it did. We hid both body mass and wing length for 30 of the 300
 bundled birds (one random draw), and compared pigauto with a simple guess, the median of the
 measured birds. For body mass the error was 0.65 with the median and 0.45 with pigauto. For wing
-length it was 1.22 with the median and 0.63 with pigauto. (Errors are in standard deviations of
+length it was 1.22 with the median and 0.65 with pigauto. (Errors are in standard deviations of
 each trait.) See how to
 [compare several traits with the median](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#does-the-tree-help-each-trait).
 

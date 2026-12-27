@@ -532,13 +532,13 @@ test_that("method comparison scores a supplied holdout with a null seed", {
   pd <- preprocess_traits(d, tree, log_transform = FALSE)
   splits <- make_missing_splits(pd$X_scaled, seed = 41, trait_map = pd$trait_map)
   messages <- character()
-  expect_warning(out <- withCallingHandlers(
+  out <- suppressWarnings(withCallingHandlers(
     compare_methods(pd, tree, splits = splits, seeds = NULL, gnn = FALSE,
                     verbose = TRUE, k_eigen = 3),
     message = function(m) {
       messages <<- c(messages, conditionMessage(m))
       invokeRestart("muffleMessage")
-    }), "Small validation set")
+    }))
   expect_true(any(grepl("Evaluating", messages)))
   expect_setequal(unique(out$method), c("pigauto", "baseline"))
   expect_identical(unique(out$rep), 1L)
@@ -803,8 +803,7 @@ test_that("fit summary presents mixed held-out metrics for both methods", {
   result <- withCallingHandlers(impute(d, tree, gnn = FALSE, seed = 2,
                                        verbose = FALSE, log_transform = FALSE),
     warning = function(w) { warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning") })
-  expect_true(any(grepl("Small validation set", warnings)))
-  expect_true(all(grepl("Small validation set|standard deviation is zero", warnings)))
+  expect_true(all(grepl("standard deviation is zero", warnings)))
   printed <- capture.output(scores <- summary(result$fit, data = result$data))
   text <- paste(printed, collapse = "\n")
   expect_match(text, "rho.*Acc.*Brier")
@@ -863,8 +862,7 @@ test_that("non-Brownian benchmark reports its actual held-out results", {
     warning = function(w) { warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning") })
   expect_true(any(grepl("Scenario: OU", messages, fixed = TRUE)))
   expect_true(any(grepl("Rep 1/1 (seed 173)", messages, fixed = TRUE)))
-  expect_true(any(grepl("Small validation set", warnings)))
-  expect_true(all(grepl("Small validation set", warnings)))
+  expect_length(warnings, 0L)
   expect_s3_class(result, "pigauto_benchmark")
   expect_identical(unique(result$results$scenario), "OU")
   expect_setequal(unique(result$results$method), c("pigauto", "baseline"))
@@ -975,7 +973,6 @@ test_that("benchmark NULL seed respects the ambient random stream", {
   repeat_run <- run(11L)
   other <- run(29L)
   for (one in list(first, repeat_run, other)) {
-    expect_true(length(one$warnings) > 0L)
     expect_true(all(grepl("Small validation set", one$warnings)))
     expect_true(any(is.finite(one$results$value[one$results$metric == "rmse"])))
   }
@@ -993,7 +990,6 @@ test_that("ordinal CV summary leaves correlation undefined for single-cell folds
                                            gnn = FALSE, k_eigen = 3L, verbose = FALSE,
                                            predict_method = "per_column"),
     warning = function(w) { warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning") })
-  expect_true(length(warnings) > 0L)
   expect_true(all(grepl("Small validation set", warnings)))
   expect_setequal(unique(cv$results$fold), 1:8)
   folds <- make_cv_folds(pd$X_scaled, k = 8L, seed = 1L, trait_map = pd$trait_map)

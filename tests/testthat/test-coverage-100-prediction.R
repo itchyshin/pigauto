@@ -121,11 +121,9 @@ test_that("GNN-off prediction uses the correct baseline and rejects malformed fi
   tree <- ape::rtree(20)
   traits <- data.frame(x = seq_len(20) + sin(seq_len(20)), row.names = tree$tip.label)
   traits$x[c(2, 7)] <- NA_real_
-  expect_warning(
-    result <- impute(traits, tree, gnn = FALSE, verbose = FALSE, seed = 42,
-                     safety_floor = FALSE, phylo_signal_gate = FALSE),
-    "Small validation set"
-  )
+  result <- suppressWarnings(
+    impute(traits, tree, gnn = FALSE, verbose = FALSE, seed = 42,
+           safety_floor = FALSE, phylo_signal_gate = FALSE))
   fit <- result$fit
   prod <- predict(fit)
   held <- c(fit$splits$val_idx, fit$splits$test_idx)

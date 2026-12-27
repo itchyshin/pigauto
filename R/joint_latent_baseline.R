@@ -883,6 +883,15 @@
                               em_iterations, joint_solver, predict_method,
                               joint_refine_iter, multi_obs_aggregation,
                               predict_route) {
+  # (an abbreviation such as "est" is allowed)
+  full <- function(x, name) {
+    tryCatch(match.arg(x, eval(formals(fit_baseline)[[name]])), error = function(e) x)
+  }
+  lambda_mode <- full(lambda_mode, "lambda_mode")
+  discrete_lambda <- full(discrete_lambda, "discrete_lambda")
+  joint_solver <- full(joint_solver, "joint_solver")
+  predict_method <- full(predict_method, "predict_method")
+  multi_obs_aggregation <- full(multi_obs_aggregation, "multi_obs_aggregation")
   types <- vapply(data$trait_map, function(tm) tm$type, character(1))
   names_t <- vapply(data$trait_map, function(tm) tm$name, character(1))
   discrete <- any(types %in% c("binary", "ordinal", "categorical", "zi_count"))
@@ -904,6 +913,25 @@
     if (!is.null(predict_route) &&
         !(all(predict_route %in% "exact") && all(names(predict_route) %in% names_t) &&
           !is.null(names(predict_route)))) "`predict_route`")
+}
+
+# Holds the older model for the rest of the calling function when `args` has
+# such a setting, so that the held-out cells are those of that model too.
+.hold_older <- function(data, args, env = parent.frame()) {
+  if (!identical(.pigauto_shift_opt("model"), "two_part")) return(invisible())
+  set <- .older_model_args(
+    data, lambda_mode = args$lambda_mode %||% "estimate", lambda_fixed = args$lambda_fixed,
+    discrete_lambda = args$discrete_lambda %||% "estimate",
+    em_iterations = args$em_iterations %||% 0L, joint_solver = args$joint_solver %||% "inhouse",
+    predict_method = args$predict_method %||% "auto",
+    joint_refine_iter = args$joint_refine_iter %||% 0L,
+    multi_obs_aggregation = args$multi_obs_aggregation %||% "hard",
+    predict_route = args$predict_route)
+  if (length(set)) {
+    .say_older_model(set)
+    .hold_model("shared", env)
+  }
+  invisible()
 }
 
 # Notes about which model ran carry a class, so that a function that fits many
@@ -941,11 +969,13 @@
 # What the user must know about the joint model for all traits, from the fit
 # that fills the table (`out`; NULL when it could not be made). `earlier`: the
 # fit with the check cells hidden, which gives the scores and the intervals.
-.warn_two_part <- function(out, earlier, data) {
-  left_out <- function(who) warning(
-    "Not in the joint model for all traits (a composition, one class only, ",
-    "or too few measured values), so filled by the older model, one trait at a time: ",
-    paste0("'", who, "'", collapse = ", "), ".", call. = FALSE)
+.warn_two_part <- function(out, earlier, data, tree) {
+  left_out <- function(who) message(structure(
+    class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
+    list(message = paste0(
+      "Not in the joint model for all traits (a composition, one class only, ",
+      "or too few measured values), so filled by the older model, one trait at a time: ",
+      paste0("'", who, "'", collapse = ", "), ".\n"), call = NULL)))
   if (is.null(out)) {
     # Nothing to fit: only compositions and traits with one measured class.
     alone <- vapply(data$trait_map, function(tm) {
@@ -977,7 +1007,103 @@
             "read them with care.", call. = FALSE)
   }
   if (length(lat$traits_not_in_model)) left_out(lat$traits_not_in_model)
+  curved <- tryCatch(.curved_traits(data, tree, lat$lambda), error = function(e) character())
+  if (length(curved)) {
+    warning("Curved relation between traits: ", paste0("'", curved, "'", collapse = ", "),
+            ". The joint model draws straight lines, so filled values can be shifted and their ",
+            "intervals too narrow where species lie outside the measured range of the other ",
+            "traits. Plot these traits against the others, and try a transformation such as a log. ",
+            "See the section on limits in ?impute.", call. = FALSE)
+  }
+  empty <- tryCatch(.empty_groups(data, tree), error = function(e) NULL)
+  if (length(empty)) {
+    message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
+      list(message = paste0(
+        "Whole groups of related species have no measured value: ",
+        paste0("'", names(empty), "' (largest group: ", empty, " species)", collapse = ", "),
+        ". These values rest on distant relatives, and their uncertainty assumes that the group ",
+        "evolved at the same rate as the others. Measuring a few species in each group is the best check.\n"),
+        call = NULL)))
+  }
   invisible()
+}
+
+# Traits with gaps that are curved in the other numeric traits, tested on the
+# species measured for all of them. An F test of the squares, on contrasts of
+# the tree with the trait's own lambda (so it is fast for large trees), at 1%
+# over all the traits tested. The squares must also explain 5% of what is left.
+.curved_traits <- function(data, tree, lambda) {
+  if (isTRUE(data$multi_obs)) return(character())
+  tms <- Filter(function(tm) tm$type %in% c("continuous", "count", "proportion"), data$trait_map)
+  # (a trait outside the joint model has no lambda)
+  tms <- Filter(function(tm) colnames(data$X_scaled)[tm$latent_cols[1L]] %in% names(lambda), tms)
+  if (length(tms) < 2L) return(character())
+  col <- vapply(tms, function(tm) as.integer(tm$latent_cols[1L]), 1L)
+  nm <- vapply(tms, function(tm) tm$name, "")
+  X <- data$X_scaled
+  gaps <- which(colSums(is.na(X[, col, drop = FALSE])) > 0)
+  if (!length(gaps)) return(character())
+  # One other trait at a time: tables with many gaps have few complete rows.
+  p <- vapply(gaps, function(g) {
+    min(1, vapply(setdiff(seq_along(col), g), function(o) {
+      tryCatch(.curve_p(X[, col[g]], X[, col[o]], tree, lambda[[colnames(X)[col[g]]]]),
+               error = function(e) 1)
+    }, 0) * (length(col) - 1L))
+  }, 0)
+  nm[gaps][p * length(gaps) < 0.01]
+}
+.curve_p <- function(y, x, tree, lambda, share = 0.05) {
+  ok <- which(is.finite(y) & is.finite(x))
+  if (length(ok) < 20L || length(unique(x[ok])) < 5L) return(1)
+  sp <- names(y)[ok]
+  tr <- ape::multi2di(ape::keep.tip(tree, sp), random = FALSE)
+  n <- length(tr$tip.label)
+  lambda <- if (is.finite(lambda)) min(max(lambda, 0), 0.99) else 0.99
+  h <- ape::node.depth.edgelength(tr)
+  tip <- tr$edge[, 2L] <= n
+  tr$edge.length <- ifelse(tip, h[tr$edge[, 2L]] - lambda * h[tr$edge[, 1L]],
+                           lambda * tr$edge.length)
+  z <- as.numeric(scale(x[ok]))
+  con <- function(v) ape::pic(stats::setNames(v, sp)[tr$tip.label], tr)
+  D <- cbind(con(z), con(z^2))
+  r <- con(y[ok])
+  if (!all(is.finite(D)) || !all(is.finite(r))) return(1)
+  rss0 <- sum(stats::lm.fit(D[, 1L, drop = FALSE], r)$residuals^2)
+  rss1 <- sum(stats::lm.fit(D, r)$residuals^2)
+  if (!is.finite(rss1) || !(rss0 > 0) || (rss0 - rss1) < share * rss0) return(1)
+  df <- length(r) - 2L
+  stats::pf((rss0 - rss1) / (rss1 / df), 1, df, lower.tail = FALSE)
+}
+
+# For each trait the size of the largest clade without a measured value, when
+# scattered gaps would leave such a clade in fewer than one table in 100.
+.empty_groups <- function(data, tree) {
+  X <- data$X_scaled
+  sp <- if (isTRUE(data$multi_obs)) data$species_names[data$obs_to_species] else rownames(X)
+  # Only species and gaps of the user's table: the prepared data also have a row
+  # for each tip without data.
+  given <- if (is.null(data$input_row_order)) rep(TRUE, nrow(X)) else !is.na(data$input_row_order)
+  if (sum(tree$tip.label %in% sp[given]) < 3L) return(NULL)
+  tr <- stats::reorder(ape::keep.tip(tree, tree$tip.label[tree$tip.label %in% sp[given]]), "postorder")
+  n <- length(tr$tip.label); N <- n + tr$Nnode
+  size <- c(rep(1, n), rep(0, tr$Nnode))
+  for (e in seq_len(nrow(tr$edge))) {
+    size[tr$edge[e, 1L]] <- size[tr$edge[e, 1L]] + size[tr$edge[e, 2L]]
+  }
+  out <- lapply(data$trait_map, function(tm) {
+    if (!anyNA(X[given, tm$latent_cols[1L]])) return(NULL)
+    seen <- c(tr$tip.label %in% sp[!is.na(X[, tm$latent_cols[1L]])], rep(FALSE, tr$Nnode))
+    miss <- mean(!seen[seq_len(n)])
+    for (e in seq_len(nrow(tr$edge))) {
+      if (seen[tr$edge[e, 2L]]) seen[tr$edge[e, 1L]] <- TRUE
+    }
+    empty <- size[!seen]
+    if (!length(empty)) return(NULL)
+    big <- max(empty)
+    if (big >= 5 && sum(miss^size[(n + 1L):N][size[(n + 1L):N] >= big]) < 0.01) big
+  })
+  names(out) <- vapply(data$trait_map, function(tm) tm$name, "")
+  unlist(out)
 }
 
 # Baseline under version B: the latent fit gives every column it covers.

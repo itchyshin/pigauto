@@ -1,5 +1,5 @@
 # Issue 379, point 5: gaps in one trait that depend on another trait.
-# Opt-in route with a tree part and a non-tree part per trait
+# The joint model for all traits against the older one, with a tree part and a non-tree part per trait
 # (R/joint_pmm.R), and a margin in the automatic route choice.
 
 sim379 <- function(n, lam, rho, seed, mar = TRUE) {
@@ -16,7 +16,7 @@ sim379 <- function(n, lam, rho, seed, mar = TRUE) {
   list(d = d, tree = tree, miss = miss, truth = y2, R = C0)
 }
 local_shift_opts <- function(..., .env = parent.frame()) {
-  withr::local_options(list(pigauto.mar_shift = NULL, pigauto.joint_model = NULL,
+  withr::local_options(list(pigauto.mar_shift = NULL, pigauto.joint_model = "shared",
                             pigauto.route_margin_se = NULL,
                             pigauto.route_curve_guard = NULL), .local_envir = .env)
   withr::local_options(list(...), .local_envir = .env)
@@ -160,7 +160,7 @@ test_that("a curved relation is flagged and a straight one is not", {
   expect_false(.pigauto_curve_flag(X[1:8, ], 3L, 1L, R[1:8, 1:8], 0))  # too few rows
 })
 
-test_that("everything is off by default and on only when asked", {
+test_that("the older model has its extra options off, and lambda_mode = \"fixed_1\" selects it", {
   s <- sim379(100, c(0.1, 1), 0.7, 5)
   run <- function(pm = "auto") {
     r <- suppressWarnings(impute(s$d, s$tree, log_transform = FALSE, seed = 1,
@@ -695,8 +695,8 @@ test_that("a trait the joint model cannot take is named, and the rest stay in it
   withr::local_options(pigauto.joint_model = "two_part")
   w <- character(0)
   r <- withCallingHandlers(impute(d, tree, gnn = FALSE, verbose = FALSE, seed = 1L),
-                           warning = function(e) {
-                             w <<- c(w, conditionMessage(e)); invokeRestart("muffleWarning")
+                           message = function(e) {
+                             w <<- c(w, conditionMessage(e)); invokeRestart("muffleMessage")
                            })
   expect_equal(sum(grepl("Not in the joint model.*'k'", w)), 1L)
   expect_identical(unname(r$baseline$path[c("a", "b")]), c("two_part", "two_part"))
@@ -734,7 +734,8 @@ test_that("multi_impute() draws all gaps together from the joint model", {
   d$a[1:20] <- NA; d$b[11:30] <- NA                 # species 11 to 20 lack both
   withr::local_options(pigauto.mar_shift = NULL, pigauto.joint_model = "two_part")
   t0 <- proc.time()[[3]]
-  mi <- multi_impute(d, tree, m = 200L, seed = 5L, verbose = FALSE, log_transform = FALSE)
+  mi <- multi_impute(d, tree, m = 200L, seed = 5L, verbose = FALSE, log_transform = FALSE,
+                     draws_method = "joint")
   expect_lt(proc.time()[[3]] - t0, 60)
   expect_identical(mi$draws_method, "joint")
   expect_s3_class(mi, "pigauto_posterior_mi")
@@ -752,14 +753,12 @@ test_that("multi_impute() draws all gaps together from the joint model", {
   sl <- function(x) stats::coef(stats::lm(b ~ a, x))[[2]]
   expect_lt(abs(mean(vapply(mi$datasets, sl, 0)) - sl(full)), 0.15)
   # same seed, same draws; usable downstream
-  mi2 <- multi_impute(d, tree, m = 200L, seed = 5L, verbose = FALSE, log_transform = FALSE)
+  mi2 <- multi_impute(d, tree, m = 200L, seed = 5L, verbose = FALSE, log_transform = FALSE,
+                      draws_method = "joint")
   expect_identical(mi2$datasets[[3]], mi$datasets[[3]])
   fits <- with_imputations(mi, function(x) stats::lm(b ~ a, data = x))
   expect_s3_class(pool_mi(fits), "pigauto_pooled")
   expect_output(print(mi), "all gaps drawn together")
-  # an explicit request for the chain is still the chain; option off: no change
-  withr::local_options(pigauto.joint_model = NULL)
-  expect_false(identical(.pigauto_shift_opt("model"), "two_part"))
 })
 
 test_that("without the network, filled values do not depend on the seed", {

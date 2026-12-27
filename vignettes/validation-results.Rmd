@@ -36,7 +36,7 @@ heat tolerance. For each we give the data, the sample size and the version teste
 <dd class="col-md-8">Not always. Average coverage was about 91% to 92%. It was 96.5% with 1,000 species and gaps scattered at random, but 81.5% with 100 species and whole groups missing. See <a href="#prediction-interval-results">Prediction interval results</a>.</dd>
 
 <dt class="col-md-4">Did the optional GNN improve prediction?</dt>
-<dd class="col-md-8">Not with one row per species and no covariates: predictions were worse in all ten settings we compared. Yes, when covariates mattered and the default had to leave them out, and when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
+<dd class="col-md-8">Not with one row per species and no covariates: predictions were worse in all ten settings we compared. Yes, when covariates mattered and the default up to 0.13 had to leave them out, and when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
 
 <dt class="col-md-4">Can I trust a regression fitted to the filled data?</dt>
 <dd class="col-md-8">Sometimes, in data like those we simulated, but we cannot yet say when. In October none of 44 results met all our criteria. In December, four of six new settings did, one failed and one was too close to call. See <a href="#inferential-results">Inferential results</a> and <a href="#pooled-slope-december">the December test</a>.</dd>
@@ -66,6 +66,9 @@ simulate data like yours and check that you recover a slope you know.
 | GNN test with one row per species, October 2026 | 0.11.0.9000 | Three simulated trait tables, 100 to 1,000 species, plus 300 real birds | 20 per setting |
 | GNN test with repeated measurements, October 2026 | 0.11.0 | One simulated continuous trait, 500 species, ten covariates | 500 per setting |
 | Amphibian heat tolerance, November 2026 | 0.11.2 | 2,661 measurements from 524 species | One split, three GNN seeds |
+
+None of these studies tested the default of the development version, which is one joint model for all
+traits. On this page, "the default" means the default of the version in the table.
 
 Later versions changed some results. In particular, version 0.13.0 corrected
 how zero-inflated counts (`zi_count`) are calibrated in fits with `gnn = TRUE` or
@@ -117,7 +120,7 @@ and 30% of values missing by MAR), and we keep it in the counts.
 ## How good are the filled values? {#accuracy-results}
 
 It depends most on how closely the trait follows the tree. This table is for the default
-fit (`gnn = FALSE`, version 0.11.0) on traits that evolved by Brownian motion, with 30% of the
+fit at that time (`gnn = FALSE`, version 0.11.0) on traits that evolved by Brownian motion, with 30% of the
 values missing at random. Each number
 is a mean over 100, 300 and 1,000 species and two levels of trait correlation. The first
 two rows are for the weakest signals, and we ran them with 100 and 300 species only.
@@ -152,10 +155,12 @@ usually harder to predict.
 ## Prediction interval results
 
 **Coverage** is the fraction of hidden values that fall inside their intervals. For a
-95% interval we hope to see 95%. The intervals tested here are conformal: their width
-comes from the errors pigauto made on values it had set aside.
+95% interval we hope to see 95%. The intervals tested here were measured with the default up to
+0.13. They are conformal: their width comes from the errors pigauto made on values it had set aside.
+The development version gives each gap its own interval by default, and these results do not
+describe it.
 
-With the default fit (`gnn = FALSE`, version 0.11.0), mean coverage over the 82
+With the default fit at that time (`gnn = FALSE`, version 0.11.0), mean coverage over the 82
 settings was
 
 - 91.2% and 91.1% for the two continuous traits,
@@ -229,7 +234,7 @@ have been the missing one). Shared ancestry and clustered gaps can break this.
 
 ## When does the neural component add predictive value?
 
-The accuracy and coverage tables above are for the default fit, which leaves the graph neural network (GNN) off.
+The accuracy and coverage tables above are for the default fit at that time, which leaves the graph neural network (GNN) off.
 When we turn it on, pigauto combines its phylogenetic baseline with the GNN (the weight on the GNN is called the gate).
 With one row per species and no covariates, the GNN made
 predictions worse, but with several measurements per species and environmental
@@ -271,9 +276,9 @@ gives the design and the standard errors.
 What about covariates? In the main campaign, we simulated three numeric traits for 300 species, with one row per
 species, in 12 settings (100 datasets each). In nine of them the covariates affected the traits, through straight
 lines or curves, which gives 18 comparisons. The GNN with covariates had a lower error than the
-default in 17 of the 18 (from 3% higher to 20% lower). The default leaves covariates out when it fills several
-numeric traits together, so this comparison does not show that you need a GNN. Try
-[one trait at a time with the covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) first. In the three
+default in 17 of the 18 (from 3% higher to 20% lower). The default up to 0.13 left covariates out when it filled several
+numeric traits together, so this comparison does not show that you need a GNN. The development version uses them, so try
+[the default with your covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) first. In the three
 settings where the covariates had no effect, the GNN was about 3% worse.
 
 ### Repeated measurements with covariates: the simulated data
@@ -478,9 +483,6 @@ rbind(by_measurement = sqrt(colMeans(squared_error)),
 seed_range <- apply(gnn_runs, 1L, function(x) diff(range(x)))
 summary(seed_range)
 ```
-
-The baseline fit warns that the GNN is off. This is expected, because we turned it
-off on purpose.
 
 The table gives the RMSE of each method, by measurement and by species, and smaller
 is better. With the simulated data and 100 epochs, the baseline had an RMSE of

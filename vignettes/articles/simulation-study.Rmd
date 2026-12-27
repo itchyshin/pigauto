@@ -194,7 +194,8 @@ pigauto got 96 to 97% of cells right, whereas BACE got 84%.
 In this study pigauto fixed lambda at 1 for every trait. Two safety checks were also on. The *safety
 floor* let pigauto fall back towards the trait's mean when that predicted held-back cells better, and
 the *phylogenetic-signal gate* made it do so when a trait's estimated lambda was very low. pigauto now
-estimates lambda for continuous and discrete traits, and both checks are off by default.
+estimates lambda for continuous and discrete traits, and both checks are off by default. The development
+version also fits one joint model to all traits and gives each gap its own interval. This study tested neither.
 
 We reran the new defaults for discrete traits on the core datasets with 100 and 300 species. At
 lambda = 0.3, accuracy rose from 0.462 to 0.526 with 100 species and from 0.476 to 0.546 with 300.
@@ -223,7 +224,8 @@ if (nrow(cv)) {
 }
 ```
 
-pigauto reached 0.95 to 0.96 with 300 or more species. Its intervals are *conformal*: pigauto
+pigauto reached 0.95 to 0.96 with 300 or more species. These results were measured with the default up to
+0.13, whose intervals are *conformal*: pigauto
 hides some measured cells from itself, sees how wrong it is on them, and uses those errors to set the
 width. With 100 species there are few cells to learn from, and coverage fell to between 0.85 and 0.88.
 This recipe works when the cells you want to fill resemble the cells used for the check (see the
@@ -294,8 +296,8 @@ if (nrow(fc)) wide(fc, c("miss", "frac"), c("Pattern of gaps", "Missing"),
 
 Missing clades were a problem for pigauto's intervals. With the GNN off, coverage was 0.92 to 0.93 with
 MCAR gaps but only 0.86 with missing clades. The cells pigauto used to set the width had measured relatives nearby; the cells in
-an unsampled clade did not. The frequentist intervals held up better there, at 0.89 to 0.91. If your
-gaps are whole clades, treat pigauto's intervals as too narrow.
+an unsampled clade did not. The frequentist intervals held up better there, at 0.89 to 0.91. In this
+study, then, pigauto's intervals were too narrow for whole clades.
 
 ## Do covariates help? {#covariates}
 

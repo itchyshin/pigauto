@@ -50,11 +50,12 @@ When conformal scores are present in the fit, \code{conformal_coverage_95}
 is reported for continuous, count, ordinal, and proportion traits. This is
 the empirical fraction of test predictions inside the same trait-level
 conformal radius around each prediction. It uses one score per trait, not
-cell-specific or Mondrian bounds. It describes the conformal score even when
-the fit was made with \code{interval_method = "se"}. For the coverage of
-those intervals, use \code{cross_validate(..., interval_method = "se")}.
-Cross-validation and model reports can also report coverage of their
-actual per-cell bounds.
+cell-specific or Mondrian bounds. \code{interval_coverage_95} is the
+share of the test values inside the intervals that \code{predict()} returns, whatever
+rule made them. By default each gap has its own interval, so this is the one to report.
+Cross-validation and model reports also use those intervals. Neither is given for
+values that set the interval width (\code{splits$val_idx}) or that a supplied
+baseline was fitted to.
 
 When the fit includes a baseline, baseline metrics are appended with
 \code{method = "baseline"} for direct comparison. This uses the baseline

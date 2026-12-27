@@ -154,11 +154,11 @@ test_that("the note about missing SEs does not advise a model that is already on
   rr <- data.frame(id = c(sp, sp[1:2]), x = c(s$d$x, 1.5, 3), y = sin(1:14))
   withr::local_options(pigauto.mar_shift = TRUE)
   n <- go(rr, s$tree, species_col = "id", seed = 1)$prediction$se_note
-  expect_no_match(n, "options(pigauto.mar_shift", fixed = TRUE)
+  expect_no_match(n, "trait_model = \"joint\"", fixed = TRUE)
   expect_match(n, "too few species have several measured rows")
   withr::local_options(pigauto.mar_shift = FALSE)
   expect_match(go(rr, s$tree, species_col = "id", seed = 1)$prediction$se_note,
-               "options(pigauto.mar_shift", fixed = TRUE)
+               "trait_model = \"joint\"", fixed = TRUE)
 })
 
 test_that("lambda_mode = \"fixed_1\" holds numeric traits at 1 next to class traits", {

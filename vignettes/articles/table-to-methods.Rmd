@@ -20,8 +20,8 @@ between opening the files and writing the Methods? Here we go the whole way with
 one table of 300 birds, and finish with a filled table that marks every filled cell
 and a Methods paragraph to adapt.
 
-*For readers who have [filled a first gap](getting-started.html). You need pigauto 0.13.0 or later
-([how to install it](getting-started.html#install-from-github)). All the code
+*For readers who have [filled a first gap](getting-started.html). You need the development version
+([how to install it](getting-started.html#install-development)). All the code
 runs in under a minute.*
 
 ## Make the example files
@@ -228,7 +228,7 @@ traits tell us a good deal about mass. (The "typical error" on the page about
 [checking predictions](check-accuracy.html) gives large misses more weight, so do not
 compare it with these numbers.)
 
-```{r mass-figure, echo = FALSE, fig.width = 7.5, fig.height = 9.5, fig.alt = paste0("One row for each of ", n_hidden, " birds, on a log scale of body mass in grams. A filled circle with an interval line marks the predicted mass and a cross marks the hidden mass. Most crosses lie on or close to their circle, and the largest error is ", worst, "-fold. All intervals are far wider than the errors, and ", inside, " of ", n_hidden, " crosses lie inside them.")}
+```{r mass-figure, echo = FALSE, fig.width = 7.5, fig.height = 9.5, fig.alt = paste0("One row for each of ", n_hidden, " birds, on a log scale of body mass in grams. A filled circle with an interval line marks the predicted mass and a cross marks the hidden mass. Most crosses lie on or close to their circle, and the largest error is ", worst, "-fold. Most intervals are much wider than the errors, and ", inside, " of ", n_hidden, " crosses lie inside them.")}
 library(ggplot2)
 scores$label <- gsub("_", " ", scores$species)
 scores$label <- factor(scores$label, levels = scores$label[order(scores$hidden_g)])
@@ -261,7 +261,7 @@ ggplot(scores, aes(y = label)) +
 
 </details>
 
-The 95% intervals contain `r inside` of the `r n_hidden` hidden masses, but they are
+The 95% intervals contain `r inside` of the `r n_hidden` hidden masses, but most are
 much wider than the errors. We return to this when we
 [check how steady the intervals are](#check-how-steady-the-intervals-are).
 
@@ -311,19 +311,21 @@ times_wide <- exp(score_mass * sd_mass)
 - **`Calibrated gates: none`**: a gate is the weight of the optional neural
   network. The network is off by default, so there are no weights to show. Nothing
   has failed.
-- **`Conformal scores: mass_g=`** is the half-width of the 95% prediction
-  interval, in standard deviations of the logged trait. It comes from the errors on
-  measured values that pigauto set aside. For mass it is
-  `r sprintf("%.2f", score_mass)`. Back in grams, the interval runs from the
-  prediction divided by `r sprintf("%.1f", times_wide)` to the prediction times
-  `r sprintf("%.1f", times_wide)`. Yes/no traits have no such interval.
+- **`Model`** and **`95% intervals`** say which model filled the table and how the intervals were
+  made. By default it is one joint model for all traits, and each gap has its own interval.
+- **`Conformal scores: mass_g=`** is a typical large error on measured values that pigauto set aside,
+  in standard deviations of the logged trait. It sets the width of the intervals only with
+  `interval_method = "conformal"` or the network.
+- **`Curved relation between traits`** says that mass does not follow wing or tarsus length
+  in a straight line, even on the log scale. The filled masses of birds outside the usual range of
+  the other traits can then be shifted, and their intervals too narrow. This is one more reason to
+  test on hidden values, as we did above.
 - **`Cells: 51 targeted`** is the number of gaps in matched species. They are
   our 33 masses and 18 migration codes.
 - **`Far from relatives: 1 of 33`** counts the filled masses whose closest measured
   relatives are further away than for 90% of the measured birds. The intervals of
   these values can be too narrow. `far_from_relatives()` lists them. A value without
-  a mark is not shown to be safe. The line about `interval_method = "se"` names another way to
-  make the intervals, which held more of the true values in our tests when whole groups were missing.
+  a mark is not shown to be safe.
 - **`Held-out test-set metrics`** are scores on measured values that pigauto hid
   at random. The RMSE (a typical error) is in standard deviations of the logged
   trait, *r* is the correlation between predicted and hidden values, and the
@@ -336,8 +338,8 @@ times_wide <- exp(score_mass * sd_mass)
 
 ## Check how steady the intervals are
 
-The `seed` decides which measured birds pigauto sets aside to work out the
-interval width. Let us try eight seeds.
+The `seed` decides which measured birds pigauto sets aside to check itself. With the default
+intervals it should matter little, but it is cheap to look. Let us try eight seeds.
 
 ```{r seeds, warning = FALSE}
 by_seed <- sapply(1:8, function(s) {
@@ -353,19 +355,14 @@ round(by_seed)
 
 ```{r seed-values, include = FALSE}
 ratio <- by_seed["upper_g", ] / by_seed["lower_g", ]
-ratio_low <- sprintf("%.0f", min(ratio))
+
 ratio_high <- sprintf("%.0f", max(ratio))
 ```
 
-The prediction for this pigeon stays the same across seeds, but the width of its
-interval does not (the upper limit is between `r ratio_low` and `r ratio_high` times
-the lower limit). Only a few
-dozen masses are set aside each time, and with fewer than 39 of them the width is
-simply the largest error among them. One badly predicted bird then makes every interval
-wide. With seed 6 it was a macaw, *Ara chloropterus*.
-
-So choose your seed before you see the result, and report this range. Do not pick
-the seed that gives the narrowest interval, because that hides how much it varies.
+All eight seeds give the same value and the same interval, whose upper limit is `r ratio_high` times the lower
+limit. The default makes each interval from the standard error of the filled value, fitted to all
+measured values. (Up to 0.13, the width came from the set-aside values and could change a lot with
+the seed.) Choose your seed before you see the result.
 
 ## Decide which gaps to leave empty
 
@@ -426,7 +423,7 @@ complete list does not make the analysis valid).
 | Which species have the gaps | Birds with smaller ranges, closer to the equator |
 | Which traits were used, and how | Mass, wing and tarsus (logged), migration (yes/no) |
 | How you tested, and the error | `r n_hidden` hidden masses near the gaps; half of the predictions within `r typical` times |
-| Hidden values inside the 95% intervals, and their width | `r inside` of `r n_hidden`; width depends on the seed |
+| Hidden values inside the 95% intervals | `r inside` of `r n_hidden` |
 | Gaps you left empty | Migration |
 | Where the filled cells are marked | Column `mass_filled` |
 
@@ -437,18 +434,17 @@ Here is a paragraph to adapt. The numbers come from the run above.
 > others (median 37,000 against 577,000 km²). We predicted their mass from the
 > phylogeny, wing length, tarsus length and migration (resident or migrant) with
 > the R package pigauto (version `r packageVersion("pigauto")`; neural network
-> off; seed 2026). The model was multivariate Brownian motion on the tree, with
-> Pagel's lambda estimated from the data. The three measurements were logged, and
+> off; seed 2026). The model was one joint multivariate normal model with a part
+> that follows the tree and a part that does not, with Pagel's lambda estimated for each trait. The three measurements were logged, and
 > migration entered through a threshold. We matched one species name
 > to the tree by hand (*Symposiachrus loricatus*, listed in the tree as
 > *Monarcha loricatus*). To test the predictions, we hid the mass and
 > migration code of `r n_hidden` measured species, each the closest available
 > relative of a species with a gap. Half of the predicted masses were within
 > `r typical` times the measured mass, and the largest error was `r worst` times.
-> The nominal 95% conformal prediction intervals held `r inside` of the
-> `r n_hidden` hidden masses, but they were wide, and their width depended on
-> the random seed (the upper limit was `r ratio_low` to `r ratio_high` times the
-> lower limit across eight seeds). We did not fill the 18 missing migration codes,
+> The nominal 95% prediction intervals held `r inside` of the
+> `r n_hidden` hidden masses. For one species, the filled value and its interval were
+> the same across eight seeds. We did not fill the 18 missing migration codes,
 > because the model identified only `r found` of `r n_migrants` hidden migrants.
 > Predicted masses are marked in the data file.
 
@@ -459,7 +455,8 @@ differ, because it depends on your trait types (see `result$baseline$path`).
 ## Use your own data
 
 Skip the block that makes the files, and give `read_traits()` and `read_tree()`
-your own file names. Then change four things.
+your own file names. Replace `mass_g`, `migratory` and `Columba_bollii` in the later code with your own
+columns and one of your species that has a gap. Then change four things.
 
 1. **Names.** If your table has `Parus major` and the tree has `Parus_major`, run
    `rownames(birds) <- gsub(" ", "_", rownames(birds))` before you look for
@@ -479,10 +476,9 @@ your own file names. Then change four things.
 - Our test birds match the real gaps by position in the tree, not by range size.
   Their median range is 208,000 km², against 37,000 km² for the birds with gaps,
   so the real errors could be larger.
-- Conformal intervals reach 95% on average only when the gaps resemble the
-  values set aside. That is doubtful here, since our gaps are not random. In
-  [our simulations](validation-results.html#prediction-interval-results), the
-  intervals held fewer of the true values when whole groups were missing.
+- The intervals assume that birds near a gap evolved like the rest of the tree. A group that varies
+  more than the others gets intervals that are too narrow, so check with hidden values that sit
+  where your gaps sit.
 - Interval limits describe one bird at a time, so they do not carry the uncertainty
   of the filled values into a regression.
 

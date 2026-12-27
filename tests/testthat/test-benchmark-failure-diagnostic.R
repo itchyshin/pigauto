@@ -30,9 +30,9 @@ test_that("a benchmark with no attempted replicates has a direct diagnostic", {
 })
 
 test_that("successful benchmark aggregation still contains its evaluation rows", {
-  expect_warning(result <- simulate_benchmark(n_species = 16L, n_traits = 1L,
+  result <- suppressWarnings(simulate_benchmark(n_species = 16L, n_traits = 1L,
     scenarios = "BM", missing_frac = .25, n_reps = 1L, seed = 3L,
-    gnn = FALSE, verbose = FALSE), "Small validation set")
+    gnn = FALSE, verbose = FALSE))
   expect_s3_class(result, "pigauto_benchmark")
   expect_gt(nrow(result$results), 0L)
   expect_identical(result$n_reps, 1L)

@@ -26,7 +26,7 @@ page that has it.
 3. [How do I know if my data have enough phylogenetic signal?](#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal)
 4. [Predictions are far bigger than anything I measured](#predictions-are-way-bigger-than-anything-i-observed)
 5. [All rows of a species get the same prediction](#repeated-observations-seeds-and-interval-widths)
-6. [My yes/no trait came back as 0.16](#my-yesno-trait-came-back-as-0-16)
+6. [My yes/no trait came back as 0.15](#my-yesno-trait-came-back-as-0-16)
 7. [I switched on the neural network and nothing changed](#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing)
 
 *Sections 3 and 6 need version 0.13.0
@@ -36,7 +36,7 @@ seconds, except the comparison in section 7 (about 20 seconds).*
 
 The examples use data that come with pigauto. Run the blocks of a section in
 order, because the fix often reuses objects from the check. The output below the
-code is saved from our own runs with version 0.13.0, so other
+code is saved from our own runs with version 0.13.0.9000, so other
 versions can give slightly different numbers.
 
 Several sections below began as questions from users, so if your problem is not
@@ -95,12 +95,12 @@ exp(median(abs(log(predicted_g / observed_g))))   # typical ratio, either way
 
 ```
 #>   observed_g predicted_g
-#> 1       12.6       10.63
-#> 2       21.5       16.10
+#> 1       12.6       10.55
+#> 2       21.5       16.08
 #> 3       26.7       21.25
-#> 4        9.2       10.88
-#> 5       40.0       44.91
-#> 6     2042.0      959.37
+#> 4        9.2       10.87
+#> 5       40.0       44.80
+#> 6     2042.0      960.84
 #> [1] 1.405
 ```
 
@@ -169,12 +169,12 @@ by_class(default)
 ```
 #>           measured
 #> predicted  Resident Partial Full
-#>   Resident       69      11    4
-#>   Partial         1       2    2
-#>   Full            1       0    0
+#>   Resident       68       9    4
+#>   Partial         1       3    0
+#>   Full            2       1    2
 ```
 
-Here 71 of the 90 birds were right, but only 2 of the 13 partial migrants and none of
+Here 73 of the 90 birds were right, but only 3 of the 13 partial migrants and 2 of
 the 6 full migrants were (read down the columns; pigauto also warns you about this trait).
 
 ### Compare two alternatives, or report probabilities {#fix-compare-two-alternatives-or-report-probabilities}
@@ -198,33 +198,32 @@ round(head(probs[rownames(df)[hide], ]), 2)
 ```
 
 ```
-#> # Alternative 1: the same table as the default
+#> # Alternative 1
 #>           measured
 #> predicted  Resident Partial Full
-#>   Resident       69      11    4
-#>   Partial         1       2    2
-#>   Full            1       0    0
+#>   Resident       68       9    4
+#>   Partial         1       2    0
+#>   Full            2       2    2
 #> # Alternative 2
 #>           measured
 #> predicted  Resident Partial Full
 #>   Resident       68       8    4
-#>   Partial         0       2    0
-#>   Full            3       3    2
+#>   Partial         0       3    0
+#>   Full            3       2    2
 #>                       Resident Partial Full
-#> Zosterops_mayottensis     0.61    0.19 0.20
-#> Melidectes_torquatus      0.52    0.22 0.25
-#> Passer_montanus           0.58    0.21 0.21
-#> Cisticola_eximius         0.57    0.19 0.24
-#> Vini_ultramarina          0.55    0.22 0.23
-#> Bucorvus_cafer            0.54    0.28 0.18
+#> Zosterops_mayottensis     0.95    0.01 0.03
+#> Melidectes_torquatus      0.84    0.05 0.11
+#> Passer_montanus           0.89    0.06 0.05
+#> Cisticola_eximius         0.88    0.05 0.08
+#> Vini_ultramarina          0.85    0.06 0.09
+#> Bucorvus_cafer            0.81    0.16 0.03
 ```
 
-Here the first alternative changed nothing. The second found 2 of the 6 full
-migrants, but it wrongly called 6 other birds full migrants, and it found only 2 of the
-13 partial migrants, as many as the default. The probabilities show why: relatives
-carry little information about migration in these birds, and no setting can add
-it. If a rare class matters to your question, report its probability instead of the
-label, or add a trait that predicts it.
+Here neither alternative helped. The first lost one partial migrant, and the second found the same
+numbers of partial and full migrants as the default (3 of 13 and 2 of 6), with 5 other birds wrongly
+called full migrants. Relatives and the other traits carry limited information about migration in
+these birds, and no setting can add it. If a rare class matters to your question, report its
+probability instead of the label, or add a trait that predicts it.
 
 In earlier tests, taking the most frequent class helped for migration in a
 larger set of birds and did worse on average for simulated traits with five
@@ -292,10 +291,10 @@ cv_shuffled$summary[cv_shuffled$summary$metric == "rmse", ]
 ```
 #> # Real masses
 #>   trait       type metric   mean     sd n_folds
-#> 1  Mass continuous   rmse 0.5074 0.0843       5
+#> 1  Mass continuous   rmse 0.5073 0.0843       5
 #> # Shuffled masses
 #>   trait       type metric   mean      sd n_folds
-#> 1  Mass continuous   rmse 0.9991 0.04243       5
+#> 1  Mass continuous   rmse 0.9987 0.04251       5
 ```
 
 The mean error was 0.51 for the real masses and 1.00 for the shuffled ones. If your trait comes out near 1, the tree is not helping, and we would add a
@@ -339,7 +338,7 @@ sort(filled_mass / largest_measured, decreasing = TRUE)[1:5]
 ```
 
 ```
-#> [1] 0.05639 0.04171 0.02560 0.02534 0.02450
+#> [1] 0.05652 0.04178 0.02563 0.02537 0.02453
 ```
 
 The output shows the five largest filled masses as a share of the largest mass we
@@ -373,42 +372,39 @@ factor you can defend for your organisms and report it (see also `?impute`,
 
 ## 5. "All rows of a species get the same prediction" {#repeated-observations-seeds-and-interval-widths}
 
-When a table has several measurements per species, taken under different
-conditions, every gap in a species is filled with the same value.
+This happens with `gnn = TRUE` without covariates, with `trait_model = "older"`, with versions
+up to 0.13, and for classes. The default now can give rows of one species different values for
+numbers, if you supply covariates that differ among the rows.
 
-### The default predicts one value per species {#why-the-default-predicts-one-value-per-species}
+### What the default does now {#why-the-default-predicts-one-value-per-species}
 
-The default model, which we call the baseline, averages the rows of a species and
-their covariates, so with the default `gnn = FALSE` it cannot tell a measurement at
-15 °C from one at 33 °C. With two
-or more numeric traits in the table, the baseline leaves covariates out completely.
+The default is one joint model for all traits. It needs no network. It fits a straight line
+within species for each number (a measurement, count or proportion), and uses `covariates` with any
+number of traits. Classes still get one prediction per species. See "One joint model for all
+traits" in `?impute`. Each row also gets its own standard error if enough species
+have several rows, and measurements get their own 95% interval from it. Counts, proportions and ordered
+classes keep one interval width for all gaps when species have several rows.
 
-Two options read covariates row by row: the network (`gnn = TRUE`), and the joint model for all traits,
-which you switch on with `options(pigauto.mar_shift = TRUE)`. The joint model needs no network. It fits a
-straight line within species for each number (a measurement, count or proportion), and uses covariates
-with any number of traits. Classes still get one prediction per species. See "One joint model for all
-traits" in `?impute`.
+The older model (the default up to 0.13) averages the rows of a species and their covariates, so it
+cannot tell a measurement at 15 °C from one at 33 °C. With two or more numeric traits in the table,
+it leaves covariates out completely, and it gives all rows of a trait intervals of the same width
+(on the log scale, for a logged trait).
 
-The default intervals of a trait also have the same width in every row (on the log scale, for a
-logged trait), because pigauto sets one width per trait from its errors on the values it
-set aside. We should therefore read them as an average for the trait (e.g., a species
-with ten measurements gets the same width as one with two). With `interval_method = "se"` and the
-joint model, each row has its own width.
-
-### Start with a mixed model {#fix-start-with-a-mixed-model}
+### Use the covariates, or a mixed model {#fix-start-with-a-mixed-model}
 
 If you know which condition matters, an ordinary mixed model can use it row by row,
 so we would start there. On our simulated heat-tolerance data, the
-typical error (RMSE) for 100 hidden values was 3.9 °C with the default, 1.7 °C with a
+typical error (RMSE) for 100 hidden values was 3.9 °C with the default up to 0.13, 1.7 °C with a
 mixed model, and between 2.9 and 3.8 °C over ten fits of the network (in 3 of those 10
-fits the network gained little).
+fits the network gained little). The new default, given the temperatures, had an error of 1.75 °C on the
+same 100 values, so in the development version you can also start with `impute()` and `covariates`.
 
 See [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html)
 for the code, a plot of one species, and what to do with a species that you never measured. For an
 interval around a regression coefficient, see
 [which imputations can be pooled](multiple-imputation.html#choose-a-route).
 
-## 6. "My yes/no trait came back as 0.16" {#my-yesno-trait-came-back-as-0-16}
+## 6. "My yes/no trait came back as 0.15" {#my-yesno-trait-came-back-as-0-16}
 
 If we code a trait as 0 and 1, the filled values can come back as fractions.
 
@@ -442,10 +438,10 @@ round(completed_data(undeclared)[hide, "herbivore"], 2)
 #>               trait       type
 #> mass           mass continuous
 #> herbivore herbivore continuous
-#> [1] 0.99 0.16 0.02
+#> [1] 0.99 0.15 0.02
 ```
 
-`type` says `continuous`, and the three filled values are 0.99, 0.16 and 0.02. If
+`type` says `continuous`, and the three filled values are 0.99, 0.15 and 0.02. If
 you see `continuous` or `count` for a yes/no trait, declare it.
 
 ### Declare the trait as binary {#fix-declare-the-trait-as-binary}
@@ -462,11 +458,11 @@ round(result$prediction$probabilities$herbivore[hide], 2)        # probability o
 ```
 #> [1] 1 0 0
 #>    Vini_ultramarina    Parula_americana Hirundo_albigularis 
-#>                0.77                0.30                0.24 
+#>                0.96                0.27                0.05 
 ```
 
-Now the filled values are 1, 0 and 0, all correct, with probabilities of 0.77, 0.30
-and 0.24. A 0 means that the probability of a 1 is below one half. It does not mean
+Now the filled values are 1, 0 and 0, all correct, with probabilities of 0.96, 0.27
+and 0.05. A 0 means that the probability of a 1 is below one half. It does not mean
 "certainly no", so report the probability too.
 
 You need version 0.13.0 for this, because versions up to 0.12.0 returned 1 and 2
@@ -477,7 +473,9 @@ for a numeric column and stopped for an integer one; there, use
 ## 7. "I switched on the neural network and nothing changed" {#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing}
 
 You switched on the graph neural network (GNN) with `gnn = TRUE`, but the
-predictions are the same as without it.
+predictions are the same as without it. (In the development version they can still differ a little,
+because the network runs on the older model and the default without it is the joint model. For a fair
+comparison, give both fits `trait_model = "older"`.)
 
 ### The network did not improve the predictions {#why-the-network-did-not-improve-the-predictions}
 
@@ -523,13 +521,13 @@ data.frame(
 
 ```
 #>        column baseline gnn mean
-#> 1        Mass      0.8 0.2    0
-#> 2 Wing.Length      1.0 0.0    0
+#> 1        Mass        1   0    0
+#> 2 Wing.Length        1   0    0
 ```
 
-The network got a weight of 0.2 for mass and 0 for wing length (a 0 under `gnn` is a
-closed gate). A small weight chosen from few set-aside values can sit beside no gain in
-cross-validation, which is why the comparison below is needed. The three weights in a row add up to 1. Each row is one internal column, and a categorical trait has one column
+The network got a weight of 0 for both traits (a 0 under `gnn` is a closed gate), so
+it has no say here. A weight above 0, chosen from few set-aside values, can still sit beside no
+gain in cross-validation, which is why the comparison below is useful. The three weights in a row add up to 1. Each row is one internal column, and a categorical trait has one column
 per class. The `mean` column is 0 unless you set
 `safety_floor = TRUE`, which lets pigauto mix in the trait's overall mean.
 
@@ -541,9 +539,9 @@ and with it. The same `seeds` give both the same folds (i.e., the same hidden va
 ```{r section7-fix, eval = FALSE}
 pd <- preprocess_traits(bird_traits, tree300)
 cv_baseline <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
-                              gnn = FALSE, verbose = FALSE)
+                              gnn = FALSE, trait_model = "older", verbose = FALSE)
 cv_gnn <- cross_validate(pd, tree300, k = 5L, seeds = 1L, epochs = 50L,
-                         gnn = TRUE, verbose = FALSE)
+                         gnn = TRUE, trait_model = "older", verbose = FALSE)
 
 both <- merge(cv_baseline$summary, cv_gnn$summary,
               by = c("trait", "type", "metric"),
@@ -554,11 +552,11 @@ both[both$metric == "rmse",
 
 ```
 #>         trait mean_baseline sd_baseline mean_gnn  sd_gnn
-#> 3        Mass        0.4047     0.07163   0.4047 0.07163
-#> 6 Wing.Length        0.4287     0.08937   0.4301 0.06993
+#> 3        Mass        0.3654     0.06611   0.3664 0.06478
+#> 6 Wing.Length        0.3757     0.06964   0.3758 0.07173
 ```
 
-Both versions had an error of 0.40 for mass and 0.43 for wing length (lower is
+Both versions had an error of 0.37 for mass and 0.38 for wing length (lower is
 better; this took about 20 seconds). The network is not worth its time for these two
 traits. With `impute()` the network does worse than in this comparison, because the values set
 aside for checking are not used again when `gnn = TRUE`

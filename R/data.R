@@ -172,11 +172,11 @@
 #' Use this dataset with \code{\link{tree300}} to try tables with several rows
 #' per species. Pass the trait and the covariate separately:
 #' \code{impute(ctmax_sim[c("species", "CTmax")], tree300, species_col = "species", covariates = ctmax_sim["acclim_temp"])}.
-#' With the default \code{gnn = FALSE}, the covariate is averaged for each
-#' species, so every row of a species gets the same prediction and the
-#' within-species effect of temperature is not used. Predictions can differ among
-#' the rows of a species with \code{gnn = TRUE}, or without it after
-#' \code{options(pigauto.mar_shift = TRUE)}; see \code{\link{impute}}. The repeated-measurements
+#' By default the joint model fits a straight line for the covariate within
+#' species, so the rows of a species get different predictions. In the older model
+#' (\code{trait_model = "older"}) the covariate is averaged for each
+#' species, and every row of a species gets the same prediction. See
+#' \code{\link{impute}}. The repeated-measurements
 #' article shows how to add the effect with a mixed model.
 #'
 #' @format A data frame with 1,464 rows and 3 variables:

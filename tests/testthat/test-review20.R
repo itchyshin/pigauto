@@ -38,17 +38,23 @@ test_that("a covariate that says nothing new changes no SE", {
   expect_equal(se, rep(se[1], 4), tolerance = 1e-4)
 })
 
-test_that("SE intervals that are not given are reported", {
+test_that("the fit with values set aside does not cost the table its SE intervals", {
   withr::local_options(pigauto.mar_shift = TRUE)
   set.seed(42); d <- data.frame(sp = rep(s20, each = 2), a = rnorm(48)); d$a[seq(26, 48, 2)] <- NA
   w <- testthat::capture_warnings(r <- impute(d, tree20, species_col = "sp", interval_method = "se", seed = 1, verbose = FALSE))
+  expect_false(any(grepl("1.96 SE for a", w)))
+  expect_identical(unname(r$prediction$interval_method["a"]), "se")
+  expect_false(anyNA(r$prediction$interval_lower[, "a"]))
+  # A fit saved before both rules were recorded keeps its interval and its warning.
+  old <- r$fit; old$interval_requested <- NULL
+  w <- testthat::capture_warnings(p <- predict(old))
   expect_equal(sum(grepl("1.96 SE for a: .*Conformal intervals instead: a", w)), 1L)
-  expect_identical(unname(r$prediction$interval_method["a"]), "conformal")
-  # no value set aside, so no conformal interval either
+  expect_identical(unname(p$interval_method["a"]), "conformal")
+  # few values set aside
   set.seed(42); d <- data.frame(sp = rep(s20, each = 2), a = rnorm(48), b = rnorm(48)); d$a[seq(22, 48, 2)] <- NA
   w <- testthat::capture_warnings(r <- impute(d, tree20, species_col = "sp", interval_method = "se", missing_frac = .05,
                                               seed = 1, verbose = FALSE))
-  if (anyNA(r$prediction$interval_method)) expect_match(paste(w, collapse = " "), "No interval at all: a", fixed = TRUE)
+  expect_false(anyNA(r$prediction$interval_method))
 })
 
 test_that("covariates lose no difference in silence", {

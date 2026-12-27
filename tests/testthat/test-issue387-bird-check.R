@@ -19,7 +19,7 @@ test_that("print points to interval_method = 'se' only where it can be used", {
   gap <- vapply(clades, function(i) if (length(i) < 3L) 0 else min(D[i, -i]), 0)
   gone <- b$tree$tip.label[clades[[which.max(gap)]]]
   b$x[gone, ] <- NA
-  res <- suppressWarnings(impute(b$x, b$tree, seed = 1, verbose = FALSE))
+  res <- suppressWarnings(impute(b$x, b$tree, seed = 1, verbose = FALSE, interval_method = "conformal"))
   out <- capture.output(print(res))
   expect_true(any(grepl("Far from relatives: [0-9]+ of", out)))
   expect_equal(sum(grepl('interval_method = "se"', out, fixed = TRUE)), 1L)
@@ -43,7 +43,7 @@ test_that("print points to interval_method = 'se' only where it can be used", {
 test_that("a large tree gets a short note, without the distance matrix", {
   b <- birds387()
   b$x$Mass[1:20] <- NA
-  res <- suppressWarnings(impute(b$x, b$tree, seed = 1, verbose = FALSE))
+  res <- suppressWarnings(impute(b$x, b$tree, seed = 1, verbose = FALSE, interval_method = "conformal"))
   res$tree <- ape::stree(2001, type = "star")
   local_mocked_bindings(far_from_relatives = function(...) stop("not for large trees"))
   out <- capture.output(print(res))

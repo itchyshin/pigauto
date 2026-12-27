@@ -9,13 +9,11 @@
 #' performance claims, pre-specify a design, use replication suited to the
 #' question, and account for every requested attempt, including failures.
 #' The result summary alone does not preserve that denominator. The baseline
-#' is fitted first with \code{fit_baseline()}'s
-#' defaults: estimated continuous-family and discrete-trait lambda,
-#' \code{joint_solver = "inhouse"}, and automatic exact/per-column routing
-#' where the joint path is eligible. Arguments in \code{...} are forwarded
-#' only to \code{fit_pigauto()} after the baseline is fitted; they do not
-#' change its settings. To compare another baseline configuration, construct
-#' that baseline explicitly in a custom evaluation workflow.
+#' is fitted first. With \code{gnn = TRUE} it is the older model of version
+#' 0.13.0, because the network runs on it; \code{gnn = FALSE} or
+#' \code{trait_model = "joint"} gives the joint model. Arguments in \code{...}
+#' go to \code{fit_pigauto()}, and those that \code{fit_baseline()} has too,
+#' such as \code{trait_model} and \code{lambda_mode}, change both fits.
 #'
 #' @details
 #' **Available scenarios:**
@@ -109,6 +107,8 @@ simulate_benchmark <- function(
   if (!is.null(seed)) withr::local_preserve_seed()
   .check_no_decimals(list(n_species = n_species, n_traits = n_traits,
                           n_reps = n_reps, epochs = epochs, seed = seed))
+  # One model for the splits, the baseline and the fit.
+  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn))
 
   all_scenarios <- c("BM", "OU", "regime_shift", "nonlinear", "mixed")
   scenarios <- match.arg(scenarios, all_scenarios, several.ok = TRUE)
@@ -141,11 +141,13 @@ simulate_benchmark <- function(
       }
 
       # ---- Pipeline ----------------------------------------------------------
-      result <- tryCatch({
+      # (a function, so that a setting of the older model holds for one table)
+      one <- function() {
         pd  <- preprocess_traits(df, tree, log_transform = FALSE)
+        .hold_older(pd, list(...))
         spl <- make_missing_splits(pd$X_scaled, missing_frac = missing_frac,
                                    seed = rep_seed, trait_map = pd$trait_map)
-        bl  <- fit_baseline(pd, tree, splits = spl)
+        bl  <- do.call(fit_baseline, c(list(pd, tree, splits = spl), .baseline_args(list(...))))
         fit <- fit_pigauto(pd, tree, splits = spl, baseline = bl,
                            epochs = as.integer(epochs),
                            verbose = FALSE, seed = rep_seed, gnn = gnn, ...)
@@ -153,7 +155,8 @@ simulate_benchmark <- function(
         ev$scenario <- scen
         ev$rep <- rep
         ev
-      }, error = function(e) {
+      }
+      result <- tryCatch(one(), error = function(e) {
         if (is.null(first_failure)) {
           first_failure <<- sprintf("%s replicate %d: %s", scen, rep,
                                      conditionMessage(e))

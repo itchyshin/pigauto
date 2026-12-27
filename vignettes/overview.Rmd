@@ -218,10 +218,10 @@ table with the gaps filled, and every measured value stays as it was.
 The predicted mass is `r big(mass_hat)` g and the hidden mass was `r big(mass_true)` g. That is
 close, but look at the *95% prediction interval*, the range that should hold the true value
 about 95 times in 100. It runs from `r big(mass_lim[1])` g to
-`r big(mass_lim[2])` g, so pigauto is far less sure than the single number suggests. In our
-simulations such intervals held 91% to 92% of the hidden values on average, and fewer when whole
-groups of relatives were missing
-([interval results](validation-results.html#prediction-interval-results)).
+`r big(mass_lim[2])` g, so pigauto is far less sure than the single number suggests. In simulations
+with 100 species, such intervals held 95% of the hidden values when whole groups of relatives were missing, but
+only 75% in a group that varied twice as much as the rest. (The intervals of versions up to 0.13 held 91% to 92% on average;
+[results for those versions](validation-results.html#prediction-interval-results).)
 
 The diet class has no interval. You get a probability for each class instead, here
 `r round(100 * max(diet_prob))`% for `r tolower(diet_hat)`, and the prediction was right. Two good predictions do not show that pigauto is accurate. For that you need many
@@ -231,7 +231,9 @@ hidden values ([check your own predictions](https://itchyshin.github.io/pigauto/
 <summary>R code for this example</summary>
 
 R warns that `Migration`, another trait in the table, may be predicted as its commonest
-class. [Common pitfalls](common-pitfalls.html) explains the warning.
+class. [Common pitfalls](common-pitfalls.html) explains the warning. The development version also warns
+that the relation between `Mass` and another trait is curved, so filled values can be shifted and their
+intervals too narrow (see the limits in `?impute`).
 
 ```{r show-fit, ref.label="fit", eval=FALSE, echo=TRUE, purl=FALSE}
 ```
@@ -305,7 +307,7 @@ Type `packageVersion("pigauto")` to see what you have.
 | 0.11.1, on CRAN | Enough for Getting started |
 | 0.12.0, older GitHub release | Also accuracy checks on whole species or groups, a `seed` that leaves your other random numbers alone, and `NA` in place of a misleading standard error for repeated rows |
 | 0.13.0, latest GitHub release | Also yes/no traits stored as 0/1, partly measured compositions (parts that sum to 1), `trait_signal()`, `calibrate_probabilities`, and a correction for several trees |
-| 0.13.0.9000, development version | Also the optional joint model for all traits (see `?impute`) and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
+| 0.13.0.9000, development version | Also one joint model for all traits and a 95% interval for each gap, both by default, and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
 | 0.11.2.9001, preview build | Sparse Joint, a separate and experimental method for very large trees, without the additions of version 0.13.0. [Install a preview build](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#which-build-do-you-need) |
 
 Run one of these lines. The last two need the `pak` package (`install.packages("pak")`, once).
@@ -319,13 +321,17 @@ pak::pak("itchyshin/pigauto")          # development version
 In older versions a yes/no trait stored as 0/1 and declared `"binary"` came back as 1/2 or
 stopped with an error, and `multi_impute_trees()` could give values to the wrong species (the
 [changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list). So
-**for these tutorials, take version 0.13.0**. The parts about the optional joint model, and about
-`expected_counts` for zero-inflated counts, need the development version.
+**for these tutorials, take the development version**. It has the joint model, the interval for each gap, and
+`expected_counts` for zero-inflated counts. Version 0.13.0 runs most of the same code, but gives other
+filled values and intervals than the pages show.
 
 ## How long will it take, and how much memory? {#time-and-memory}
 
 The table gives the time for one call to `impute()` with the default settings on simulated tables
 (30% of the values hidden at random, two threads of a Linux server, one run for each time).
+These times were measured with the default up to 0.13. In one preliminary comparison with 10,000
+species and 2 traits, that default took 394 s and the new one 48 s. That was a separate run with one
+thread, so compare these two times with each other and not with the table.
 
 | Species | Two continuous traits | Two continuous, one count, one three-class trait | Memory at most |
 |--:|--:|--:|--:|
@@ -361,7 +367,7 @@ have not compared accuracy, except for
 |:--|:--|:--|:--|:--|
 | Uses a tree | Yes, required | Yes, required | Yes, in every model | Not by default |
 | Trait types | Continuous, count, yes/no, ordered, categories, proportion, many zeros, composition | One column per trait; its help page names no special types | Continuous, count, yes/no, ordered, categories | Continuous, yes/no, ordered, categories; general methods for other columns |
-| Several rows per species | Yes, but one predicted value per species by default | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
+| Several rows per species | Yes; numbers differ between rows of a species only if other traits or `covariates` do | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
 | Several filled tables to pool | Continuous traits only, experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
 | Where to get it | [pigauto on CRAN](https://cran.r-project.org/package=pigauto) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
 
@@ -406,7 +412,8 @@ Prediction interval
 :   A range that should hold the true value of one gap, for example 95 times in 100.
 
 Conformal interval
-:   A prediction interval whose width comes from the errors made on hidden values. It works
+:   A prediction interval whose width comes from the errors made on hidden values, the same for
+    all gaps of a trait. pigauto uses it with the network, or when you ask. It works
     when your gaps resemble those hidden values. It is not guaranteed for a whole group of relatives with no
     data.
 
@@ -425,8 +432,8 @@ Multiple imputation
     you do not know.
 
 Posterior draw
-:   One plausible value for a gap, sampled from a Bayesian model. In pigauto only these draws may be
-    pooled.
+:   One plausible value for a gap, sampled from a Bayesian model. In pigauto only these draws, and the draws of the joint
+    model (`draws_method = "joint"`), may be pooled.
 
 Pooling
 :   Combining the results from several filled tables into one estimate with one standard

@@ -261,7 +261,10 @@
 #'   Recommended operational target is \code{n_val >= 20-30} per trait;
 #'   achieve this by increasing \code{missing_frac} or collecting more
 #'   species.  See \strong{Calibration at small n} below.
-#' @param lambda_mode character. Pagel-lambda mode for continuous-family
+#' @param lambda_mode character. A setting of the older model
+#'   (\code{trait_model = "older"}): the joint model estimates the lambda of
+#'   each trait, and a value other than the default selects the older model.
+#'   Pagel-lambda mode for continuous-family
 #'   baseline columns (continuous, count, proportion, and zi_count magnitude).
 #'   \code{"estimate"} (default) estimates each eligible column's lambda
 #'   within its selected joint or per-column fit. \code{"fixed_1"} uses
@@ -283,7 +286,9 @@
 #'   output. This does not affect routes outside these joint fits.
 #'   \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
 #'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
-#' @param predict_method character. Prediction route for the in-house joint
+#' @param predict_method character. A setting of the older model
+#'   (\code{trait_model = "older"}); in the joint model \code{"auto"} and
+#'   \code{"exact"} mean the same, and \code{"per_column"} selects the older model. Prediction route for the in-house joint
 #'   solver, passed to \code{\link{fit_baseline}}. \code{"auto"} (default)
 #'   fits the baseline with both the \code{"exact"} and
 #'   \code{"per_column"} routes and picks, per trait, whichever has the
@@ -343,35 +348,48 @@
 #'   valid for downstream inference. Validation metrics are optimistic
 #'   when this is on, because the slopes are fitted to those cells. Judge
 #'   probability calibration on separate holdouts.
+#' @param trait_model character. \code{"joint"}, \code{"older"} or \code{"auto"} (default); see
+#'   \code{\link{impute}}. If you supply \code{baseline}, \code{"auto"} follows the model
+#'   that made it.
 #' @param interval_method character. Which rule makes the 95% intervals in
-#'   \code{conformal_lower} and \code{conformal_upper}. \code{"conformal"}
-#'   (default) gives every value of a trait the same width on the model scale,
-#'   set by errors on held-out values. \code{"se"} uses the filled value plus
-#'   or minus 1.96 baseline standard errors (on the log scale for a logged
-#'   trait), so the width differs among cells
-#'   and grows for species with few measured relatives. It assumes that the
-#'   evolutionary model is right. See \strong{Intervals from the standard
+#'   \code{interval_lower} and \code{interval_upper} (the same numbers are also in
+#'   \code{conformal_lower} and \code{conformal_upper}, their older names). \code{"se"}
+#'   gives each gap its own interval: the filled value plus or minus 1.96 of its standard errors
+#'   on the model scale (the log scale for a logged trait). The width grows
+#'   for species with few measured relatives. It assumes that the evolutionary model is
+#'   right. \code{"conformal"}, the rule up to version 0.13.0, gives every
+#'   value of a trait the same width, set by errors on held-out values.
+#'   \code{"auto"} (default) uses \code{"se"} where the standard error is valid
+#'   and \code{"conformal"} elsewhere. See \strong{Intervals from the standard
 #'   error} below.
 #' @section Intervals from the standard error:
-#'   \code{interval_method = "se"} applies to continuous traits (logged or not)
-#'   in fits with \code{gnn = FALSE}, one row per species and no covariates. It also
-#'   applies with several rows per species, with or without covariates, if the
-#'   optional joint model for all traits gives SEs for single rows (see
-#'   \code{\link{impute}}), also without the values set aside for checks.
-#'   Other fits give a warning and keep the conformal intervals. Within a fit,
-#'   other trait types, and traits whose calibrated prediction is not the
-#'   baseline alone, also keep them. \code{$interval_method} of the prediction
-#'   says which rule each trait got. With one row per
+#'   Each gap can have its own interval in fits with \code{gnn = FALSE}. In the
+#'   joint model for all traits (the default, see \code{\link{impute}}) this holds for
+#'   continuous traits, also with covariates or several rows per species, and with
+#'   one row per species for counts, proportions, ordered classes and the size of a
+#'   zero-heavy count as well. In the older model it holds only for continuous
+#'   traits with one row per species and no covariates. All other cases keep one width
+#'   for each trait: fits with \code{gnn = TRUE}, traits outside the joint
+#'   model, and traits whose calibrated prediction is not the baseline alone.
+#'   A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
+#'   a message. \code{$interval_method} of the prediction
+#'   says which rule each trait got, and \code{print()} shows it. With one row per
 #'   species a measured value has a standard error of 0, so its interval has no
 #'   width. With several rows per species the interval of a measured value is
-#'   that for a further row of the species with the same covariates.
+#'   that for a further row of the species with the same covariates; a row without a
+#'   standard error gets the width of its trait. A gap has no interval when neither
+#'   rule can be used: no standard error, and no values set aside to find a width
+#'   (\code{missing_frac = 0} or too few of them).
 #'
-#'   With several rows per species and a weak tree signal, the default
-#'   intervals can be too narrow for species without any measured row. In 60
-#'   simulated data sets (lambda of 0.5) they covered 84% of the values of such
-#'   species, and 98% for species with some rows measured.
+#'   In simulated tables of the joint model with 100 or 300 species and 30% gaps (scattered,
+#'   dependent on another trait, or whole clades), the intervals held 95 to 96% of the
+#'   hidden counts, 91 to 96% of the proportions, 93 to 96% of the sizes of
+#'   zero-heavy counts and 97 to 99.8% of the ordered classes. One width for each
+#'   trait held 78 to 96%, 68 to 98%, 73 to 94% and 93 to 99.9%. An
+#'   interval of whole classes nearly always holds more than 95%. The interval of a
+#'   zero-heavy count is for its size if it is not zero.
 #'
-#'   We compared the two rules on the bundled 300-species bird data (four
+#'   We compared the two rules, in the older model, on the bundled 300-species bird data (four
 #'   continuous traits, 30% of values hidden, 200 sets of gaps of each kind).
 #'   With scattered gaps, \code{"se"} covered 96% of the hidden values and
 #'   \code{"conformal"} 98%, and the \code{"se"} intervals were about 40%
@@ -389,11 +407,10 @@
 #'   The choice changes the bounds and any coverage calculated from them, in
 #'   \code{cross_validate()} and \code{pigauto_report()}. Filled values,
 #'   \code{$se}, conformal scores and the draws of \code{multi_impute()} stay the
-#'   same. \code{evaluate()} ignores this choice:
-#'   \code{conformal_coverage_95} always describes the conformal score, and it
-#'   gives no coverage for the \code{"se"} intervals. To get that, run
-#'   \code{cross_validate(data, tree, interval_method = "se")}. The
-#'   \code{coverage} column of its \code{$conformal_coverage} table is then the
+#'   same. In \code{evaluate()}, \code{interval_coverage_95} describes the
+#'   intervals that you get, and \code{conformal_coverage_95} always the conformal
+#'   score. In \code{cross_validate()} the
+#'   \code{coverage} column of the \code{$conformal_coverage} table is the
 #'   share of hidden values inside the bounds, and the
 #'   \code{interval_method} column says which rule each trait used. The intervals of both
 #'   rules are centred on the model's prediction before
@@ -522,8 +539,9 @@ fit_pigauto <- function(
     verbose           = TRUE,
     seed = NULL,
     calibrate_probabilities = FALSE,
-    interval_method   = c("conformal", "se"),
-    gnn_fits          = 1L
+    interval_method   = c("auto", "se", "conformal"),
+    gnn_fits          = 1L,
+    trait_model       = c("auto", "joint", "older")
 ) {
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method
   # (see fit_baseline()'s identical comment for why order matters here but
@@ -533,6 +551,9 @@ fit_pigauto <- function(
 
   conformal_method    <- match.arg(conformal_method)
   interval_method     <- match.arg(interval_method)
+  trait_model         <- match.arg(trait_model)
+  .say_older_choice(trait_model)
+  .hold_model(.pick_model(trait_model, gnn, baseline))
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)
   joint_solver        <- match.arg(joint_solver)
@@ -560,6 +581,19 @@ fit_pigauto <- function(
     stop("'data' must be a pigauto_data object.")
   }
   .check_splits(splits, cells = length(data$X_scaled))
+  # A supplied joint baseline and a setting of the older model would give two
+  # models: one for the scores and one for the filled values.
+  if (identical(baseline$joint_model, "two_part") && is.null(baseline_full)) {
+    set <- .older_model_args(
+      data, lambda_mode = lambda_mode, lambda_fixed = NULL, discrete_lambda = discrete_lambda,
+      em_iterations = 0L, joint_solver = joint_solver, predict_method = predict_method,
+      joint_refine_iter = joint_refine_iter, multi_obs_aggregation = "hard", predict_route = NULL)
+    if (length(set)) {
+      stop("The supplied 'baseline' comes from the joint model, but ", paste(set, collapse = ", "),
+           " belongs to the older model. Leave it out, or fit the baseline with it too.",
+           call. = FALSE)
+    }
+  }
   for (part in c("val_idx", "test_idx")) {
     .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
                         paste0("splits$", part))
@@ -616,16 +650,16 @@ fit_pigauto <- function(
     if (verbose) message("Fitting baseline...")
     # Pass graph through so fit_baseline can reuse graph$D instead of
     # calling ape::cophenetic.phylo() a second time on the same tree.
-    baseline <- .fit_baseline_dispatch(data, tree, splits = splits, graph = graph,
+    baseline <- .note_trained(data, splits, .fit_baseline_dispatch(data, tree, splits = splits, graph = graph,
                               lambda_mode = lambda_mode,
                               discrete_lambda = discrete_lambda,
                               joint_solver = joint_solver, predict_method = predict_method,
                               joint_refine_iter = joint_refine_iter,
                               predict_method_explicit = predict_method_explicit,
-                              seed = seed, final = !isFALSE(gnn))
+                              seed = seed, final = !isFALSE(gnn)))
   } else if (.baseline_saw_holdout(baseline, data, splits)) {
     warning("The supplied 'baseline' ",
-            if (is.null(attr(baseline, "hidden_cells"))) "seems to have been " else "was ",
+            if (is.null(attr(baseline, "trained_cells") %||% attr(baseline, "hidden_cells"))) "seems to have been " else "was ",
             "fitted to the values that 'splits' hides, so the errors and intervals of this fit are too small. ",
             "Fit it with fit_baseline(data, tree, splits = splits).",
             call. = FALSE)
@@ -672,19 +706,38 @@ fit_pigauto <- function(
     )
   }
 
-  # interval_method = "se" has only been tested without the GNN, with one row
-  # per species and no covariates, or with several rows per species in the joint
-  # model for all traits; elsewhere predict() keeps the conformal rule.
-  if (identical(interval_method, "se") &&
-      (isTRUE(gnn) || (is.null(baseline$row_se) &&
-                         (multi_obs || .has_covariates(data$covariates))))) {
+  # Intervals from the SE of each gap need gnn = FALSE. The joint model for all
+  # traits gives a valid SE with covariates and with several rows per species;
+  # the older model only without both. "auto" takes the SE where it can, and a
+  # setting that only the conformal rule has selects that rule. (`joint_model`
+  # is "fallback" where the joint model was tried and failed: with few values left
+  # after the check values are hidden, that fit can fail where the one that fills
+  # the table does not. Each trait is checked by .se_interval_traits().)
+  interval_requested <- interval_method
+  joint_tried <- !is.null(baseline$joint_model %||% baseline_full$joint_model)
+  se_ok <- isFALSE(gnn) && (joint_tried || (!multi_obs && !.has_covariates(data$covariates)))
+  if (identical(interval_method, "auto")) {
+    conformal_only <- c(
+      if (!identical(conformal_method, "split")) "conformal_method",
+      if (isTRUE(conformal_split_val)) "conformal_split_val")
+    if (length(conformal_only) && se_ok) {
+      message(paste0("`", conformal_only, "`", collapse = ", "), " belongs to the older conformal ",
+              "intervals (one width for all gaps of a trait), so those are used. Leave it out to ",
+              "give each gap its own interval.")
+    }
+    interval_method <- if (se_ok && !length(conformal_only)) "se" else "conformal"
+  } else if (identical(interval_method, "se") && !se_ok) {
     warning(
-      "interval_method = \"se\" needs gnn = FALSE and either one row per species ",
-      "without covariates, or several rows per species in the joint model for all ",
-      "traits (options(pigauto.mar_shift = TRUE)). The conformal intervals are used for this fit.",
+      "interval_method = \"se\" needs gnn = FALSE. With covariates or several rows per species it ",
+      "also needs the joint model for all traits (trait_model = \"joint\"). ",
+      "The conformal intervals are used for this fit.",
       call. = FALSE
     )
     interval_method <- "conformal"
+  } else if (identical(interval_method, "conformal") && se_ok) {
+    .say_once("conformal", "interval_method = \"conformal\" gives all gaps of a trait the same width, ",
+              "which was too narrow for groups of species without measured relatives. ",
+              "Leave it out to give each gap its own interval.")
   }
 
   # ---- Data preparation ----------------------------------------------------
@@ -723,7 +776,8 @@ fit_pigauto <- function(
     # route-dependent: per-column numeric BM may use them; joint routes omit
     # them and emit a separate baseline warning; one-versus-rest categorical
     # also omits them but does not itself trigger that baseline warning.
-    if (!is.null(data$covariates) && ncol(data$covariates) > 0L) {
+    if (!is.null(data$covariates) && ncol(data$covariates) > 0L &&
+        !identical(baseline$joint_model, "two_part")) {
       warning(.covariate_route_warning(
         "gnn = FALSE: the GNN is off. A selected per-column numeric BM ",
         "baseline may still use supplied covariates. Joint MVN and ",
@@ -741,7 +795,7 @@ fit_pigauto <- function(
       # evidence, via `predict_route` (which takes precedence over
       # `predict_method` inside fit_baseline()). Falls back to
       # `predict_method` unchanged when `baseline` predates this field.
-      baseline_full <- .fit_baseline_dispatch(data, tree, splits = NULL, graph = graph,
+      baseline_full <- .note_trained(data, NULL, .fit_baseline_dispatch(data, tree, splits = NULL, graph = graph,
                                      lambda_mode = lambda_mode,
                                      discrete_lambda = discrete_lambda,
                                      joint_solver = joint_solver,
@@ -749,7 +803,7 @@ fit_pigauto <- function(
                                      joint_refine_iter = joint_refine_iter,
                                      predict_method_explicit = predict_method_explicit,
                                      predict_route = baseline$predict_method_by_trait,
-                                     earlier = baseline)
+                                     earlier = baseline))
       # A forced predict_route always reports predict_method_used = "auto"
       # (fit_baseline() has no way to tell a genuine "auto" request from a
       # uniform forced route from here); relabel with `baseline`'s own
@@ -805,6 +859,20 @@ fit_pigauto <- function(
         data, val_mask_mat, splits, safety_floor
       )
 
+      # The warning about few check cells is about the conformal intervals.
+      # These traits do not use them: every gap has a standard error.
+      own_interval <- function(r_bm, r_mean) {
+        full <- baseline_full %||% baseline
+        own <- .se_interval_traits(
+          list(interval_method = interval_method, interval_requested = interval_requested,
+               baseline = baseline, baseline_full = full, r_cal_bm = r_bm, r_cal_mean = r_mean,
+               covariates = data$covariates, multi_obs = multi_obs), trait_map)
+        if (!multi_obs) return(own)
+        Filter(function(nm) {
+          j <- trait_map[[which(vapply(trait_map, `[[`, "", "name") == nm)]]$latent_cols[1L]
+          !anyNA(full$row_se[is.na(data$X_scaled[, j]), j])
+        }, own)
+      }
       calibrated_gates_list <- calibrate_gates(
         trait_map             = trait_map,
         mu_cal                = mu_cal,
@@ -825,7 +893,8 @@ fit_pigauto <- function(
         gnn_trained           = FALSE,
         seed                  = seed,
         latent_names          = data$latent_names,
-        verbose               = verbose
+        verbose               = verbose,
+        own_interval          = own_interval
       )
       calibrated_gates <- calibrated_gates_list$r_cal_gnn   # legacy scalar slot
 
@@ -1010,6 +1079,7 @@ fit_pigauto <- function(
       conformal_method   = conformal_method,
       conformal_mondrian = conformal_mondrian,
       interval_method    = interval_method,
+      interval_requested = interval_requested,
       covariates       = data$covariates,
       cov_means        = data$cov_means,
       cov_sds          = data$cov_sds,
@@ -1877,6 +1947,7 @@ fit_pigauto <- function(
     conformal_method   = conformal_method,
     conformal_mondrian = conformal_mondrian,
     interval_method    = interval_method,
+    interval_requested = interval_requested,
     covariates       = data$covariates,
     cov_means        = data$cov_means,
     cov_sds          = data$cov_sds,
@@ -1891,14 +1962,19 @@ fit_pigauto <- function(
 .baseline_saw_holdout <- function(baseline, data, splits) {
   X <- data$X_scaled
   hidden <- c(splits$val_idx, splits$test_idx)
-  if (!length(hidden) || !identical(dim(baseline$mu), dim(X))) return(FALSE)
-  unseen <- attr(baseline, "hidden_cells")
-  if (!is.null(unseen)) return(any(hidden %in% setdiff(which(!is.na(X)), unseen)))
+  if (!length(hidden)) return(FALSE)
+  trained <- attr(baseline, "trained_cells")
+  # (a baseline saved by an earlier development version names the hidden cells)
+  if (is.null(trained) && !is.null(attr(baseline, "hidden_cells"))) {
+    trained <- setdiff(which(!is.na(X)), attr(baseline, "hidden_cells"))
+  }
+  if (!is.null(trained)) return(any(hidden %in% trained))
+  if (!identical(dim(baseline$mu), dim(X))) return(FALSE)
   for (tm in data$trait_map) {
     if (!tm$type %in% c("continuous", "count", "proportion")) next
     i <- hidden[(hidden - 1L) %/% nrow(X) + 1L == tm$latent_cols]
     if (length(unique(X[i])) > 1L &&
-        isTRUE(all(abs(baseline$mu[i] - X[i]) < 1e-8))) return(TRUE)
+        isTRUE(all(abs(baseline$mu[i] - X[i]) < 1e-8 * stats::sd(X[i])))) return(TRUE)
   }
   FALSE
 }
@@ -1940,7 +2016,7 @@ build_pigauto_fit <- function(
     phylo_signal_per_trait, phylo_gate_triggered, phylo_signal_method,
     phylo_signal_threshold,
     conformal_scores, conformal_method, conformal_mondrian, interval_method,
-    covariates, cov_means, cov_sds, cov_names
+    interval_requested, covariates, cov_means, cov_sds, cov_names
 ) {
   structure(
     list(
@@ -1979,6 +2055,7 @@ build_pigauto_fit <- function(
       conformal_method   = conformal_method,
       conformal_mondrian = conformal_mondrian,
       interval_method    = interval_method,
+      interval_requested = interval_requested,
       covariates       = covariates,
       cov_means        = cov_means,
       cov_sds          = cov_sds,

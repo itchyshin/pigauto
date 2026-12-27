@@ -10,8 +10,7 @@ rv_post <- function(d, tr, ctl = rv_ctl, ...) {
                                 posterior_control = ctl, verbose = FALSE, ...))
 }
 rv_joint <- function(d, tr) {
-  withr::local_options(pigauto.mar_shift = TRUE)
-  suppressWarnings(multi_impute(d, tr, m = 3L, seed = 4L, verbose = FALSE,
+  suppressWarnings(multi_impute(d, tr, m = 3L, seed = 4L, verbose = FALSE, draws_method = "joint",
                                 log_transform = FALSE))
 }
 

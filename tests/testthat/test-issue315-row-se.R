@@ -104,11 +104,11 @@ test_that("too few repeated rows, the network and the older model keep NA", {
   expect_match(p$se_note, "rows (o);", fixed = TRUE)
   expect_true(all(is.na(p$se[, "o"])) && all(is.finite(p$se[, c("x", "y")])))
   # the older model names the way to get them
-  withr::local_options(pigauto.mar_shift = NULL)
+  withr::local_options(pigauto.mar_shift = FALSE)
   old <- suppressMessages(suppressWarnings(impute(g$d[1:3], g$tree, species_col = "species",
     log_transform = FALSE, seed = 1L, verbose = FALSE, interval_method = "se")))
   expect_true(all(is.na(old$prediction$se)))
-  expect_match(old$prediction$se_note, "pigauto.mar_shift = TRUE", fixed = TRUE)
+  expect_match(old$prediction$se_note, "trait_model = \"joint\"", fixed = TRUE)
   expect_false("se" %in% old$prediction$interval_method)
 })
 

@@ -56,6 +56,7 @@ test_that("fit_pigauto(phylo_signal_gate = TRUE) stores phylo_signal slots", {
   if ("Species_Key" %in% colnames(df)) {
     rownames(df) <- df$Species_Key; df$Species_Key <- NULL
   }
+  df <- df[c("Mass", "Beak.Length_Culmen", "Migration")]   # (three traits: quicker)
   set.seed(2026L)
   df$Mass[sample(300, 30)] <- NA_real_
   res <- pigauto::impute(df, tree300,
@@ -109,6 +110,7 @@ test_that("phylo_signal_gate = TRUE is opt-in (default FALSE since 0.11.0.9002) 
   if ("Species_Key" %in% colnames(df)) {
     rownames(df) <- df$Species_Key; df$Species_Key <- NULL
   }
+  df <- df[c("Mass", "Beak.Length_Culmen", "Migration")]   # (three traits: quicker)
   set.seed(2026L)
   df$Mass[sample(300, 30)] <- NA_real_
   # Explicit TRUE: the gate used to be the default; this still tests that path.

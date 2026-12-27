@@ -141,7 +141,7 @@ entries are \code{NA}; for \code{zi_count}, only the magnitude
 column has a summary.}
 \item{se_note}{Explanation of standard errors that are unavailable: for
 single rows of repeated-observation fits, and for traits whose measured
-values do not vary. Otherwise \code{NULL}.}
+values do not vary or fewer than 5 are measured. Otherwise \code{NULL}.}
 \item{probabilities}{Named list. Binary traits: numeric probability
 vector; categorical traits: n x K class-probability matrix;
 zi_count traits: probability of nonzero. A single-run
@@ -150,21 +150,24 @@ multi_proportion prediction includes its n x K simplex matrix; with
 \item{expected_counts}{Named list with one numeric vector per zi_count
 trait: the probability of nonzero times the size of the count, not
 rounded. With \code{n_imputations > 1}, the mean over the draws.}
-\item{conformal_lower, conformal_upper}{Matrices of lower and upper
-conformal limits when the fitted model has conformal scores. Values
+\item{interval_lower, interval_upper}{Matrices of the lower and upper
+95 percent limits; \code{interval_method} says which rule made them. Values
 are on the original trait scale except for ordinal traits, whose
 bounds are rounded zero-based indices between 0 and K - 1. Index + 1
 gives the position in the ordered factor levels. Limits of counts are
 never below 0. Entries can be
 \code{NA} for
-unsupported traits or unavailable scores; both are \code{NULL} when
-scores are absent.}
+unsupported traits or when neither a standard error nor a conformal score is
+available; both are \code{NULL} when no trait has limits.}
+\item{conformal_lower, conformal_upper}{The same two matrices under their
+names of version 0.13.0, whatever rule made the limits.}
 \item{conformal_scores}{Named numeric vector of the scores stored in
 the fitted model, or \code{NULL} when the fit has no scores.}
 \item{interval_method}{Named character vector, one entry per trait:
-\code{"conformal"} or \code{"se"} for the rule behind
-\code{conformal_lower} and \code{conformal_upper}, \code{NA} for a
-trait without an interval. \code{NULL} when there are no bounds.}
+\code{"se"} (each gap has its own interval) or \code{"conformal"} (one width
+for the trait) for the rule behind the limits of the gaps, \code{"mixed"} when
+some gaps got the one and some the other, \code{NA} for a
+trait whose gaps have no interval. \code{NULL} when there are no bounds.}
 \item{imputed_datasets}{List of M stochastic prediction data.frames when
 \code{n_imputations > 1}; \code{NULL} otherwise. Not supported for
 downstream inference.}
@@ -238,14 +241,22 @@ draws. The \code{gnn = FALSE} path has no GNN-dropout contribution.
 larger)}
 \item{binary}{\code{sigmoid(latent)} to probability, round to 0/1}
 \item{count}{reverse z-score of log1p, \code{expm1()}, round, clip >= 0}
-\item{ordinal}{reverse z-score, round to nearest valid integer level. With
-\code{options(pigauto.mar_shift = TRUE)} the latent value is the expected
+\item{ordinal}{reverse z-score, round to nearest valid integer level. In
+the joint model for all traits (the default) the latent value is the expected
 class number, and the filled class is the median one, which can differ
 from the rounded value}
 \item{categorical}{\code{softmax()} over K latent columns, argmax}
 }
 
-\strong{Conformal intervals:} \code{conformal_lower} / \code{conformal_upper}
+\strong{Intervals:} by default each gap has its own limits, \code{interval_lower} and
+\code{interval_upper}: the predicted value plus or minus 1.96 standard errors, made on
+the scale of the model and then back-transformed. See "Intervals from the standard error" in
+\code{\link{fit_pigauto}} for the cases with one width for each trait. For ordered
+classes this is an approximation from the mean and spread of the class number, not from
+the class probabilities. The limits describe the prediction of the model, so a fill changed by
+\code{match_observed} or \code{clamp_outliers} can lie outside them.
+
+\strong{Conformal intervals} (\code{interval_method = "conformal"})
 use whatever \code{conformal_method} the fit was trained with
 (\code{\link{fit_pigauto}}). For \code{"mondrian"}, the half-width is not
 constant across rows: each target cell's phylogenetic locality (mean
@@ -254,9 +265,6 @@ trait) picks the near- or far-stratum score stored on the fit.
 These are stratum-specific intervals; the far-stratum score is not
 necessarily larger than the near-stratum score. See
 \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
-A fit made with \code{interval_method = "se"} instead gives eligible
-continuous traits the value plus or minus 1.96 baseline standard errors, for
-a logged trait computed on the log scale and then back-transformed.
 
 \strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
 and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an
@@ -338,7 +346,7 @@ as record-level predictive SDs, including for wholly unobserved species.
 Binary/categorical probability-based uncertainty scores are retained.
 \code{se_note} explains this limitation. Conformal bounds remain available
 as prediction diagnostics subject to their calibration assumptions.
-The exception is the optional joint model for all traits with
+The exception is the joint model for all traits with
 \code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
 within species, so continuous, count, proportion and zero-inflated count traits
 have SEs for single rows, unless too few species have several rows or the

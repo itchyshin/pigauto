@@ -903,6 +903,32 @@ NULL
     ev <- pmax(eg$values, 1e-6 * max(eg$values))
     eg$vectors %*% (t(eg$vectors) / ev)
   }
+  # With sites, the curvature at fixed sites can be negative along a direction
+  # that the data say little about (is a count zero, and how large is it
+  # when it is not). Inverted, that gives steps that leave the solution and
+  # variances without bound. So along each direction the curvature is at least
+  # a tenth of the expected information plus that of the priors.
+  lifted <- FALSE
+  lift <- function(H) {
+    lifted <<- FALSE
+    if (!any_site || K < 3L) return(H)
+    tryCatch({
+      B <- average_info(hat, expected = TRUE, pairs = FALSE)$H + prior_curv(hat)
+      B <- (B + t(B)) / 2
+      # (the other terms of the objective can make this one negative too)
+      eb <- eigen(B, symmetric = TRUE)
+      if (min(eb$values) <= 1e-8 * max(eb$values)) {
+        B <- eb$vectors %*% (pmax(eb$values, 1e-3 * max(eb$values)) * t(eb$vectors))
+      }
+      R <- chol(B)
+      Ri <- backsolve(R, diag(p_all))
+      eg <- eigen(crossprod(Ri, H %*% Ri), symmetric = TRUE)
+      if (min(eg$values) >= 0.1) return(H)
+      lifted <<- TRUE
+      Q <- crossprod(R, eg$vectors)
+      Q %*% (pmax(eg$values, 0.1) * t(Q))
+    }, error = function(e) H)
+  }
   joint <- !identical(getOption("pigauto.joint_search"), FALSE)   # (FALSE: the older alternating search, for study)
   fit_once <- function(hess = TRUE, search_first = TRUE) {
     there <- FALSE         # (one or two traits: parameters and sites at the solution)
@@ -965,7 +991,7 @@ NULL
           (e1$g - e2$g) / h2
         }, numeric(p_all))
         if (!is.null(G)) dfill <<- list(par = hat, G = G)
-        H_last <<- (H + t(H)) / 2
+        H_last <<- lift((H + t(H)) / 2)
         inv_floor(H_last)
       }, error = function(e) NULL)
       many <- p_all > 100L
@@ -1012,8 +1038,8 @@ NULL
         BQ <- crossprod(Q, B); BQ <- (BQ + t(BQ)) / 2
         H <- H + tcrossprod(B, Q) + tcrossprod(Q, B) - Q %*% BQ %*% t(Q)
         if (isTRUE(par_var)) dfill <<- list(par = hat, G = ai$G)
-        H_last <<- H
-        inv_floor(H)
+        H_last <<- lift(H)
+        inv_floor(H_last)
       }, error = function(e) NULL)
     }
     TRUE
@@ -1301,7 +1327,9 @@ NULL
   # score exchanged; no tree pass). Fills use the pooled covariance, draws
   # pick one of the values each.
   mix <- NULL
-  if (staged && !is.null(V_par) && !is.null(H_last) &&
+  # (Not when the curvature had to be lifted: without the fitted prior there is
+  # then nothing to say how far a value may go.)
+  if (staged && !lifted && !is.null(V_par) && !is.null(H_last) &&
       !identical(getOption("pigauto.hyper_mix"), FALSE)) mix <- tryCatch({
     st <- ps$stat; nd <- 16L
     e0 <- prior_parts(hat)

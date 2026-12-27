@@ -16,7 +16,8 @@ give it and the table it gives back. Part 1 runs each step by itself on the bund
 in [one table](#symbols).
 
 *For anyone who wants to inspect, score or save a fit, or to check a method before citing
-it. The code runs in seconds with version 0.11.1 or later and does not need Torch. We built
+it. The code runs in seconds with version 0.11.1 or later and does not need Torch, but the joint model and
+its path `two_part` need the development version. We built
 the page with version `r as.character(utils::packageVersion("pigauto"))`, so your numbers may
 differ. Part 2 describes that version.*
 
@@ -128,15 +129,15 @@ bl$path      # which baseline each trait got
 ```
 
 Which baseline a trait gets depends on its type and on the other traits in the
-table. [Part 2](#the-phylogenetic-baseline) explains the choices. Here body mass, wing length and
-migration were modelled together (`threshold_joint`), and trophic level was modelled one class at a time
-(`ovr_categorical`, one class against the rest).
+table. [Part 2](#the-phylogenetic-baseline) explains the choices. Here the path is `two_part`: the four traits
+were modelled together by the joint model, the default. With `trait_model = "older"` the paths
+have other names, such as `threshold_joint` and `ovr_categorical`.
 
 The baseline also estimates how strongly each trait follows the tree, using Pagel's
-lambda. Near 0, relatives do not resemble each other, whereas at 1 they do as
+lambda (one for each trait). Near 0, relatives do not resemble each other, whereas at 1 they do as
 much as expected under Brownian motion (a random walk along the branches). You can fix it at 1 with
 `lambda_mode = "fixed_1"` for numeric traits and `discrete_lambda = "fixed_1"`
-for binary, ordinal and categorical ones.
+for binary, ordinal and categorical ones. Both select the older model.
 
 ### Fit the full model {#fitting}
 
@@ -146,15 +147,16 @@ We now fit the whole model with the same splits.
 fit <- fit_pigauto(pd, tree300, splits = spl, verbose = FALSE, seed = 1)
 ```
 
-We have silenced one warning. It says that some traits have fewer than 19 validation cells, which
-is too few to set the width of a 95% prediction interval (a range meant to hold the true value 95
-times in 100).
+By default the 95% prediction intervals (ranges meant to hold the true value 95 times in 100) come from
+standard errors. If you ask for conformal intervals, pigauto warns when a trait has fewer than 19
+validation cells, which is too few to set their width.
 
 This fit uses only the baseline. What if we also want the graph neural network (GNN)? We add
 `gnn = TRUE`. The network then makes a second full prediction for every cell, and pigauto uses the validation
 cells to decide how much weight that prediction gets for each trait (this weight is
 called the gate). A gate of 0 is a normal outcome, and it leaves the baseline
-prediction as it is (plus a direct covariate effect, if you supplied covariates). The network needs
+prediction as it is (plus a direct covariate effect, if you supplied covariates). That baseline is the
+older model and not the joint model above, so the filled values can differ even with a gate of 0. The network needs
 Torch, and [the neural network page](gnn-architecture.html) helps you decide whether to turn it on.
 
 ### Turn predictions back into your units {#prediction-and-decoding}
@@ -277,7 +279,15 @@ categorical trait with $K$ classes uses $K$ latent columns, so $J$ can be larger
 
 ### The phylogenetic baseline
 
-`fit_baseline()` picks a method for each trait type, so you usually do not need to
+By default one joint model fits all traits together. Each trait has a part that follows the tree and
+a part that does not (and its own lambda for the balance between them), and both parts can be
+correlated between traits. A class or a zero count is treated as a cut of an unseen numeric trait.
+One fit gives the filled values and their standard errors. Compositions and traits with one class
+only are filled by the older model. See "One joint model for all traits" in `?impute`.
+
+The equations below describe the **older model** (`trait_model = "older"`, the default up to 0.13),
+which also stays under the network. `fit_baseline()` picks a method for each trait type, so you
+usually do not need to
 choose.
 
 | Trait type | Transformation | Baseline |
@@ -364,10 +374,10 @@ missing species is probably a carnivore.
 
 #### Several traits at once
 
-When at least two traits can be modelled together, pigauto can also use the
+In the older model, when at least two traits can be modelled together, pigauto can also use the
 correlation between traits. A bird with a large mass probably has long wings, even
-if its relatives were not measured. A composition in the same call switches this off
-for the other traits, except categories without an order (see [Compositions](mixed-types.html#compositions)). For a matrix $\mathbf{Y}$ of $m$ species and
+if its relatives were not measured. There, a composition in the same call switches this off
+for the other traits, except categories without an order. The default joint model does not have this limit. For a matrix $\mathbf{Y}$ of $m$ species and
 $J$ columns,
 
 <div class="math-overflow-region" role="region" aria-label="Joint Brownian-motion distribution equation">
@@ -432,8 +442,7 @@ In words: the update counts how uncertain each pair of gaps is, and pulls the es
 towards uncorrelated traits, as if $J + 2$ more species had been seen.
 
 The means of the columns are estimated again in each step, together with $\mathbf{\Sigma}$, and their
-uncertainty is added to the variance of each filled value. An optional, experimental model that fits all
-traits together can replace this step (see "One joint model for all traits" in `?impute`).
+uncertainty is added to the variance of each filled value.
 
 With no gaps, pigauto keeps the starting value. With the default settings, the `"per_column"` way
 does not use $\mathbf{\Sigma}$ to make its predictions.
@@ -574,8 +583,9 @@ The gate starts at 0.135 for numeric columns and at 0.10 for discrete columns
 $f(\mathbf{u})$ is a straight-line effect of your covariates. It is zero
 without covariates, and it stays active even when the gate is closed.
 
-The baseline does not always use covariates. The one-trait-at-a-time BM fit can
-include them, but the joint and one-vs-rest methods leave them out. When the network is
+The default joint model uses covariates for all its traits. The older model (`trait_model = "older"`, also
+under the network) does not always do so. Its one-trait-at-a-time BM fit can
+include them, but its joint and one-vs-rest methods leave them out. When the network is
 off, pigauto names the traits that did not use them.
 
 #### How it learns
@@ -685,6 +695,11 @@ the probabilities on the set-aside values. It is off by default and needs at lea
 
 #### Conformal calibration {#technical-details-conformal-calibration}
 
+By default pigauto does not use this rule: each gap gets its filled value plus or minus 1.96 standard
+errors (`interval_method = "auto"`). The conformal rule below applies with `gnn = TRUE`, with
+`interval_method = "conformal"`, and in the few cases without a valid standard error, for counts, proportions, ordered and zero-heavy
+traits with several rows per species among them.
+
 A conformal interval takes its width from errors on values that were set aside. Let $n_\mathrm{val}$ be the number of set-aside values with a usable error for one
 trait, and let $1 - \alpha$ be the level you ask for (0.95 by default, so $\alpha = 0.05$). Sort the absolute errors from small to large.
 The half-width $q$ is the error in position
@@ -709,7 +724,7 @@ refitted to all measured values after the errors are calculated.
 `conformal_split_val = TRUE` keeps the values for weights and for intervals apart, but
 the network has still used both to stop training.
 
-So we do not promise 95%. In our simulations the average was 91% to 92%, and it was lower with few
+So we do not promise 95%. In our simulations of the default up to 0.13, which used conformal intervals, the average was 91% to 92%, and it was lower with few
 species or whole groups missing ([interval results](validation-results.html#prediction-interval-results)).
 
 ## Where to look in the code

@@ -58,14 +58,22 @@
 #'     larger)}
 #'   \item{binary}{\code{sigmoid(latent)} to probability, round to 0/1}
 #'   \item{count}{reverse z-score of log1p, \code{expm1()}, round, clip >= 0}
-#'   \item{ordinal}{reverse z-score, round to nearest valid integer level. With
-#'     \code{options(pigauto.mar_shift = TRUE)} the latent value is the expected
+#'   \item{ordinal}{reverse z-score, round to nearest valid integer level. In
+#'     the joint model for all traits (the default) the latent value is the expected
 #'     class number, and the filled class is the median one, which can differ
 #'     from the rounded value}
 #'   \item{categorical}{\code{softmax()} over K latent columns, argmax}
 #' }
 #'
-#' **Conformal intervals:** \code{conformal_lower} / \code{conformal_upper}
+#' **Intervals:** by default each gap has its own limits, \code{interval_lower} and
+#' \code{interval_upper}: the predicted value plus or minus 1.96 standard errors, made on
+#' the scale of the model and then back-transformed. See "Intervals from the standard error" in
+#' \code{\link{fit_pigauto}} for the cases with one width for each trait. For ordered
+#' classes this is an approximation from the mean and spread of the class number, not from
+#' the class probabilities. The limits describe the prediction of the model, so a fill changed by
+#' \code{match_observed} or \code{clamp_outliers} can lie outside them.
+#'
+#' **Conformal intervals** (\code{interval_method = "conformal"})
 #' use whatever \code{conformal_method} the fit was trained with
 #' (\code{\link{fit_pigauto}}). For \code{"mondrian"}, the half-width is not
 #' constant across rows: each target cell's phylogenetic locality (mean
@@ -74,9 +82,6 @@
 #' These are stratum-specific intervals; the far-stratum score is not
 #' necessarily larger than the near-stratum score. See
 #' \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
-#' A fit made with \code{interval_method = "se"} instead gives eligible
-#' continuous traits the value plus or minus 1.96 baseline standard errors, for
-#' a logged trait computed on the log scale and then back-transformed.
 #'
 #' \strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
 #' and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an
@@ -206,7 +211,7 @@
 #'       column has a summary.}
 #'     \item{se_note}{Explanation of standard errors that are unavailable: for
 #'       single rows of repeated-observation fits, and for traits whose measured
-#'       values do not vary. Otherwise \code{NULL}.}
+#'       values do not vary or fewer than 5 are measured. Otherwise \code{NULL}.}
 #'     \item{probabilities}{Named list. Binary traits: numeric probability
 #'       vector; categorical traits: n x K class-probability matrix;
 #'       zi_count traits: probability of nonzero. A single-run
@@ -215,21 +220,24 @@
 #'     \item{expected_counts}{Named list with one numeric vector per zi_count
 #'       trait: the probability of nonzero times the size of the count, not
 #'       rounded. With \code{n_imputations > 1}, the mean over the draws.}
-#'     \item{conformal_lower, conformal_upper}{Matrices of lower and upper
-#'       conformal limits when the fitted model has conformal scores. Values
+#'     \item{interval_lower, interval_upper}{Matrices of the lower and upper
+#'       95 percent limits; \code{interval_method} says which rule made them. Values
 #'       are on the original trait scale except for ordinal traits, whose
 #'       bounds are rounded zero-based indices between 0 and K - 1. Index + 1
 #'       gives the position in the ordered factor levels. Limits of counts are
 #'       never below 0. Entries can be
 #'       \code{NA} for
-#'       unsupported traits or unavailable scores; both are \code{NULL} when
-#'       scores are absent.}
+#'       unsupported traits or when neither a standard error nor a conformal score is
+#'       available; both are \code{NULL} when no trait has limits.}
+#'     \item{conformal_lower, conformal_upper}{The same two matrices under their
+#'       names of version 0.13.0, whatever rule made the limits.}
 #'     \item{conformal_scores}{Named numeric vector of the scores stored in
 #'       the fitted model, or \code{NULL} when the fit has no scores.}
 #'     \item{interval_method}{Named character vector, one entry per trait:
-#'       \code{"conformal"} or \code{"se"} for the rule behind
-#'       \code{conformal_lower} and \code{conformal_upper}, \code{NA} for a
-#'       trait without an interval. \code{NULL} when there are no bounds.}
+#'       \code{"se"} (each gap has its own interval) or \code{"conformal"} (one width
+#'       for the trait) for the rule behind the limits of the gaps, \code{"mixed"} when
+#'       some gaps got the one and some the other, \code{NA} for a
+#'       trait whose gaps have no interval. \code{NULL} when there are no bounds.}
 #'     \item{imputed_datasets}{List of M stochastic prediction data.frames when
 #'       \code{n_imputations > 1}; \code{NULL} otherwise. Not supported for
 #'       downstream inference.}
@@ -306,7 +314,7 @@
 #' Binary/categorical probability-based uncertainty scores are retained.
 #' \code{se_note} explains this limitation. Conformal bounds remain available
 #' as prediction diagnostics subject to their calibration assumptions.
-#' The exception is the optional joint model for all traits with
+#' The exception is the joint model for all traits with
 #' \code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
 #' within species, so continuous, count, proportion and zero-inflated count traits
 #' have SEs for single rows, unless too few species have several rows or the
@@ -818,6 +826,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         (!is.null(used) && .is_flat(seen))) as.integer(j) else NA_integer_
   }, 1L)
   no_spread <- no_spread[!is.na(no_spread)]
+  few_values <- integer(0)
 
   # Baseline SD (latent / z-score scale) for stochastic prediction diagnostics.
   # Independent Gaussian perturbations are added per latent cell, not drawn
@@ -1140,7 +1149,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
             "covariates; see ?impute."),
           if (!any(has_row_se) && !row_model) paste0(
             " The joint model for all traits gives numeric traits an SE for each ",
-            "row: use gnn = FALSE after options(pigauto.mar_shift = TRUE); see ?impute.")
+            "row: use gnn = FALSE and trait_model = \"joint\"; see ?impute.")
         )
       }
     }
@@ -1148,7 +1157,18 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   # Cells whose SE cannot be known.
   if (has_trait_map) {
-    one <- character(); part <- character()
+    # Two to four measured values: they vary, but an SE from so few is far too
+    # small too often (in tests a 95% interval held 61% to 85%). Only traits
+    # whose interval comes from the SE; all others predict as they did.
+    # (Nor fits saved before `interval_requested` existed.)
+    if (!is.null(used) && is.null(baseline_override) && !is.null(object$interval_requested)) {
+      own_se <- .se_interval_traits(object, trait_map, effective_baseline)
+      few_values <- unlist(lapply(trait_map, function(tm) {
+        j <- tm$latent_cols[length(tm$latent_cols)]
+        if (tm$name %in% own_se && sum(!is.na(used[, j])) < 5L && !j %in% no_spread) j
+      }))
+    }
+    one <- character(); few <- character(); part <- character()
     for (tm in trait_map) {
       if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) next
       j <- tm$latent_cols[length(tm$latent_cols)]
@@ -1157,6 +1177,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       if (j %in% no_spread) {
         gone <- (!is.na(row_bse[, j]) & row_bse[, j] > 0) | (if (is.null(used)) FALSE else is.na(used[, j]))
         if (any(gone)) one <- c(one, tm$name)
+      } else if (j %in% few_values) {
+        gone <- is.na(used[, j])
+        if (any(gone)) few <- c(few, if (tm$type == "zi_count") paste(tm$name, "(counts above 0)") else tm$name)
       } else {
         gone <- is.na(row_bse[, j])
         if (any(gone) && !all(gone)) part <- c(part, tm$name)
@@ -1167,15 +1190,21 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
       row_bse[gone, j] <- NA_real_
     }
-    if (!return_se && (!is.null(baseline_override) || !length(.se_interval_traits(object, trait_map)))) {
-      one <- part <- character()
+    if (!return_se && (!is.null(baseline_override) || !length(.se_interval_traits(object, trait_map, effective_baseline)))) {
+      one <- few <- part <- character()
     }
     se_note <- c(se_note, if (length(one)) paste0(
       "No SE for ", paste(one, collapse = ", "), ": the measured values do not ",
       "vary (or there is only one), so their spread is unknown."),
+      if (length(few)) paste0(
+        "No SE for ", paste(few, collapse = ", "), ": fewer than 5 values were ",
+        "measured, too few to know how uncertain a filled value is."),
       if (length(part)) paste0(
         "Some rows of ", paste(part, collapse = ", "), " have no SE: they need the ",
-        "effect of a covariate that does not vary among the measured rows of a species."))
+        "effect of a covariate that does not vary among the measured rows of a species.",
+        if (identical(object$interval_requested, "auto") && multi_obs) {
+          " Their intervals have the same width for all such rows of a trait."
+        }))
     if (length(se_note)) se_note <- paste(se_note, collapse = " ")
   }
 
@@ -1184,7 +1213,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   conformal_upper <- NULL
   conformal_scores_out <- object$conformal_scores
   se_traits <- if (is.null(baseline_override)) {
-    .se_interval_traits(object, trait_map)
+    .se_interval_traits(object, trait_map, effective_baseline)
   } else {
     character()
   }
@@ -1222,7 +1251,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     }
 
     if (is.null(baseline_override) && is.null(mask_observed_idx) && multi_obs &&
-        identical(object$interval_method, "se")) {
+        identical(object$interval_method, "se") &&
+        is.null(object$interval_requested)) {
       has_se <- function(b, tm) is.matrix(b$row_se) && !all(is.na(b$row_se[, tm$latent_cols[1L]]))
       lost <- vapply(Filter(function(tm) tm$type == "continuous" && has_se(object$baseline_full, tm) &&
                               !has_se(object$baseline, tm), trait_map), `[[`, "", "name")
@@ -1245,12 +1275,15 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       use_se <- nm %in% se_traits
       if (!use_se && (is.null(conformal_scores_out) ||
                       is.na(conformal_scores_out[nm]))) next
-      interval_method[nm] <- if (use_se) "se" else "conformal"
 
       # zi_count is scored on the magnitude (log1p-z) column, not the
       # Bernoulli gate -- must match fit_helpers.R's compute_conformal_scores()
       # `score_col`, both for reading conformal_scores_out[nm] above.
       score_col <- if (identical(tm$type, "zi_count")) lc[2L] else lc[1L]
+
+      # Equal measured values say nothing about the spread: no interval (see
+      # `se_note`). A conformal width of 0 stays only where it was asked for.
+      if (score_col %in% c(no_spread, few_values) && isTRUE(object$interval_requested %in% c("auto", "se"))) next
 
       # q_vec: per-row conformal half-width. Constant (global score) for
       # "split" / "bootstrap"; per-row near/far stratum score for
@@ -1259,12 +1292,31 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       # interval_method = "se" uses the baseline SE of each cell instead. It
       # reads the baseline SE itself: se_latent also holds between-draw spread.
       q_vec <- if (use_se) {
-        1.96 * row_bse[, score_col]
+        # (with several rows per species: the SE of the row itself or none, never
+        # the SE of the species value)
+        1.96 * (if (multi_obs) effective_baseline$row_se[, score_col] %||% rep(NA_real_, n) else
+          row_bse[, score_col])
       } else if (!is.null(cell_scores) && !is.na(cell_scores$scores[1L, nm])) {
         cell_scores$scores[, nm]
       } else {
         rep(conformal_scores_out[nm], n)
       }
+      # A row of a repeated species whose SE cannot be known keeps the width of
+      # the trait, unless the user asked for SE intervals only (see `se_note`).
+      own <- use_se & !is.na(q_vec)
+      if (use_se && multi_obs && identical(object$interval_requested, "auto") &&
+          !is.na(conformal_scores_out[nm] %||% NA)) {
+        q_vec[is.na(q_vec)] <- conformal_scores_out[nm]
+      }
+      # The rule, named after what these rows got: the hidden cells of the trait
+      # when there are any (a check), else its gaps, else all rows.
+      hid <- mask_observed_idx[((mask_observed_idx - 1L) %/% n + 1L) %in% lc]
+      gap <- if (length(hid)) seq_len(n) %in% ((hid - 1L) %% n + 1L) else
+        if (!is.null(object$X_scaled)) is.na(object$X_scaled[, lc[1L]]) else rep(TRUE, n)
+      if (!any(gap)) gap[] <- TRUE
+      has <- gap & !is.na(q_vec)
+      interval_method[nm] <- if (!any(has)) NA_character_ else if (all(own[has])) "se" else
+        if (any(own[has])) "mixed" else "conformal"
 
       if (tm$type == "continuous") {
         # Convert conformal score from latent to original scale
@@ -1357,6 +1409,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       probabilities    = probs,
       expected_counts  = expected,
       imputed_datasets = imputed_datasets,
+      interval_lower   = conformal_lower,
+      interval_upper   = conformal_upper,
+      # (the older names of the same limits)
       conformal_lower  = conformal_lower,
       conformal_upper  = conformal_upper,
       conformal_scores = conformal_scores_out,
@@ -1385,21 +1440,35 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
 # ---- Internal: traits whose interval is value +/- 1.96 SE -----------------------
 #
-# Continuous traits of a fit made with interval_method = "se", and only where
-# the prediction is the baseline itself: with any weight on the grand mean the
-# baseline SE no longer describes the prediction.
+# Traits of a fit made with interval_method = "se" (the rule that "auto" takes
+# where it can), and only where the prediction is the baseline itself: with any
+# weight on the grand mean the baseline SE no longer describes the prediction.
+# In the older model only continuous traits, and none with covariates. In the
+# joint model for all traits also counts, proportions, ordered classes and the
+# size of a zero-heavy count, tested with one row per species.
 
-.se_interval_traits <- function(object, trait_map) {
+# `baseline` is the fit that makes the prediction: by default the one that fills
+# the table, not the one with values set aside for checks.
+.se_interval_traits <- function(object, trait_map,
+                                baseline = object$baseline_full %||% object$baseline) {
   if (!identical(object$interval_method, "se")) return(character())
-  # With several rows per species: only where every fit has the SD of a row.
+  # With several rows per species: only where this fit has the SD of a row. (Fits
+  # saved before `interval_requested` existed keep their rule: both fits need it.)
   row_ok <- function(b, j) is.null(b) || (is.matrix(b$row_se) && !all(is.na(b$row_se[, j])))
+  in_joint <- function(b, nm) {
+    is.null(b) || identical(unname(b$path[nm]), "two_part")
+  }
   keep <- vapply(trait_map, function(tm) {
-    j <- tm$latent_cols[1L]
-    identical(tm$type, "continuous") &&
+    j <- if (identical(tm$type, "zi_count")) tm$latent_cols[2L] else tm$latent_cols[1L]
+    joint <- !is.null(object$baseline) && in_joint(baseline, tm$name)
+    (if (identical(tm$type, "continuous")) joint || is.null(object$covariates) else
+      joint && tm$type %in% c("count", "proportion", "ordinal", "zi_count") &&
+        !isTRUE(object$multi_obs)) &&
       isTRUE(all.equal(unname(object$r_cal_bm[j]), 1)) &&
       isTRUE(all.equal(unname(object$r_cal_mean[j]), 0)) &&
       (!isTRUE(object$multi_obs) ||
-         (row_ok(object$baseline, j) && row_ok(object$baseline_full, j)))
+         (row_ok(baseline, j) &&
+            (row_ok(object$baseline, j) || !is.null(object$interval_requested))))
   }, logical(1L))
   vapply(trait_map[keep], "[[", character(1L), "name")
 }
@@ -2085,12 +2154,12 @@ print.pigauto_pred <- function(x, ...) {
         paste(names(x$probabilities), collapse = ", "), "\n")
   }
   if (!is.null(x$conformal_lower)) {
-    se_traits <- names(which(x$interval_method == "se"))
+    se_traits <- names(x$interval_method)[x$interval_method %in% c("se", "mixed")]
     if (length(se_traits) > 0L) {
       cat("  95% intervals from value +/- 1.96 SE (log scale for logged traits):",
           paste(se_traits, collapse = ", "), "\n")
     }
-    if (length(se_traits) == 0L || any(x$interval_method == "conformal", na.rm = TRUE)) {
+    if (length(se_traits) == 0L || any(x$interval_method %in% c("conformal", "mixed"))) {
       cat("  Conformal 95% intervals: yes\n")
     }
   }

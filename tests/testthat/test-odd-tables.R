@@ -60,8 +60,7 @@ test_that("a measurement stored as whole numbers is not rounded, a count is", {
   expect_true(any(r[4:6] != round(r[4:6])))
   expect_identical(as.integer(r[-(4:6)]), d$i[-(4:6)])
   expect_type(odd_379(d, o$tree, trait_types = c(i = "count"))$completed$i, "integer")
-  withr::local_options(pigauto.mar_shift = TRUE)
-  m <- suppressMessages(multi_impute(d, o$tree, m = 3L, seed = 1, verbose = FALSE,
+  m <- suppressMessages(multi_impute(d, o$tree, m = 3L, seed = 1, verbose = FALSE, draws_method = "joint",
                                      trait_types = c(i = "continuous")))
   expect_true(any(vapply(m$datasets, function(q) any(q$i != round(q$i)), NA)))
 })

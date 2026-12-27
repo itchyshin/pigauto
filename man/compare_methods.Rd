@@ -36,8 +36,7 @@ GNN-corrected model even though \code{\link{fit_pigauto}} and
 \code{\link{impute}} default to \code{gnn = FALSE}.}
 
 \item{...}{additional arguments passed to \code{\link{fit_pigauto}}.
-Baseline controls supplied here do not change the already fitted
-baseline used for held-out comparison.}
+Those that \code{\link{fit_baseline}} has too are also passed to it.}
 }
 \value{
 A \code{data.frame} with columns: \code{method}, \code{trait},
@@ -47,10 +46,11 @@ A \code{data.frame} with columns: \code{method}, \code{trait},
 Compares the BM baseline and pigauto (with attention and calibration).
 The default performs one run using the current random-number state; supply a
 vector of seeds for replicated runs. Returns a tidy data.frame
-suitable for plotting or downstream analysis. This helper uses the default
-baseline controls, including estimated continuous-family lambda and
-automatic exact/per-column prediction routing. Arguments in \code{...} do not
-change the already-fitted baseline used for the held-out comparison.
+suitable for plotting or downstream analysis. With \code{gnn = TRUE} both
+methods use the older model of version 0.13.0, because the network runs on
+it. \code{gnn = FALSE} or \code{trait_model = "joint"} gives the joint model. Settings
+in \code{...} that \code{\link[=fit_baseline]{fit_baseline()}} has too, such as \code{trait_model} and
+\code{lambda_mode}, change both fits.
 }
 \details{
 For each seed the function:

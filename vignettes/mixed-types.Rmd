@@ -18,13 +18,13 @@ How do you tell pigauto that a column is a diet, a clutch size or a yes/no trait
 A trait table rarely holds one kind of measurement. Body mass is a number,
 clutch size is a count, diet is a category, and threat status has an order.
 pigauto fills all of them in one call (but [a filled mixed table is not ready for a regression](#use-the-filled-traits-in-a-later-analysis)). In most tables the traits can help to
-predict each other (compositions are [the exception](#compositions)).
+predict each other (a [composition](#compositions) is filled separately).
 
 We first fill two gaps in a real bird table, then declare all eight trait types in
 a simulated one, and finally look at what comes back for each type.
 
 *For anyone whose table holds more than continuous measurements. If pigauto
-is new to you, start with [Getting started](getting-started.html). You need version 0.13.0 or later ([how to install it](getting-started.html#install-from-github)).
+is new to you, start with [Getting started](getting-started.html). You need the development version ([how to install it](getting-started.html#install-development)).
 The code runs in under a minute.*
 
 Values in your table are **measured**. Those we take out on purpose are **hidden**, and what
@@ -171,9 +171,8 @@ filled <- impute(gaps, tree, trait_types = types,
 completed <- completed_data(filled)
 ```
 
-When you run this, R warns that some traits have few validation cells. This matters mainly for the intervals. pigauto sets aside some measured values of
-each trait for its own checks (validation cells), and with fewer than 19 of them
-an interval cannot be expected to hold 95% of the true values. For a real analysis you want more
+When you run this, R says that `eaten` is not in the joint model, so the older model fills it by
+itself. For a real analysis you want more
 species, or fewer gaps, than we have here.
 
 Here is each hidden value next to the value pigauto predicted.
@@ -232,78 +231,9 @@ have such results, rerun them with that version.
 The parts of a composition belong together: they are fractions of one whole
 and each row must sum to 1.
 
-```{r bird-composition, include = FALSE}
-set.seed(1)
-shares <- matrix(rexp(900), ncol = 3)
-shares <- shares / rowSums(shares)
-with_diet <- data.frame(incomplete, plants = shares[, 1], insects = shares[, 2],
-                        fish = shares[, 3])
-
-mass_only <- impute(incomplete["Mass"], tree300, seed = 2L, verbose = FALSE)
-diet_fit <- impute(with_diet, tree300, seed = 2L, verbose = FALSE,
-                   multi_proportion_groups = list(eaten = c("plants", "insects", "fish")))
-
-mass_row <- function(fit, label) {
-  data.frame(call = label, mass = completed_data(fit)[target, "Mass"],
-             lower = fit$prediction$conformal_lower[target, "Mass"],
-             upper = fit$prediction$conformal_upper[target, "Mass"])
-}
-three_calls <- rbind(mass_row(mass_only, "Mass only"),
-                     mass_row(bird_fit, "Mass, wing length\nand trophic level"),
-                     mass_row(diet_fit, "The same, plus\na composition"))
-three_calls$call <- factor(three_calls$call, levels = rev(three_calls$call))
-true_mass <- birds[target, "Mass"]
-```
-
-<blockquote class="pa-callout pa-callout-warning">
-
-**Warning: a composition changes how the rest of the table is filled.** With the default
-settings, the numeric, yes/no and ordered traits in the same call are then predicted from relatives
-alone. (Categories without an order can still use the numeric,
-yes/no and ordered traits.) When we added a composition to the bird table at the start of this page,
-the tinamou went from `r round(three_calls$mass[2])` g back to
-`r round(three_calls$mass[3])` g, because its wing length no longer
-counted. The same happened in the example with all eight types above. If you want your other traits to inform each other, fill the composition
-in a separate call. Its own predictions stay the same. This does not hold with
-`options(pigauto.mar_shift = TRUE)`: there the other traits keep informing each other.
-
-</blockquote>
-
-```{r composition-figure, echo = FALSE, dpi = 150, fig.width = 7.5, fig.height = 4, out.width = "100%", fig.alt = sprintf("Predicted body mass of the Andean tinamou from three calls, on a log scale, with 95 percent intervals. Mass only gives %.0f grams. Adding wing length and trophic level gives %.0f grams. Adding a composition to that call gives %.0f grams again. A cross and a dashed line mark the hidden mass, %.0f grams, which lies inside all three intervals.", three_calls$mass[1], three_calls$mass[2], three_calls$mass[3], true_mass)}
-ggplot2::ggplot(three_calls, ggplot2::aes(mass, call)) +
-  ggplot2::geom_vline(xintercept = true_mass, linetype = "dashed", colour = "#5F6368") +
-  ggplot2::geom_errorbar(ggplot2::aes(xmin = lower, xmax = upper), orientation = "y",
-                         width = 0.18, linewidth = 0.8, colour = "#B85400") +
-  ggplot2::geom_point(size = 3.5, colour = "#B85400") +
-  ggplot2::geom_label(ggplot2::aes(label = paste(round(mass), "g")), size = 4.8,
-                      nudge_y = 0.33, fill = "white", linewidth = 0) +
-  ggplot2::annotate("point", x = true_mass, y = 3.75, shape = 4, size = 3.5, stroke = 1.2,
-                    colour = "#1A1A1A") +
-  ggplot2::annotate("text", x = true_mass * 1.15, y = 3.75, hjust = 0, size = 4.8,
-                    label = paste("Hidden mass,", round(true_mass), "g")) +
-  ggplot2::scale_x_log10(breaks = c(100, 1000, 10000), labels = c("100", "1,000", "10,000")) +
-  ggplot2::scale_y_discrete(expand = ggplot2::expansion(add = c(0.5, 0.9))) +
-  ggplot2::labs(x = "Body mass (g, log scale)", y = NULL) +
-  ggplot2::theme_minimal(base_size = 15) +
-  ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(),
-                 panel.grid.minor = ggplot2::element_blank(),
-                 plot.background = ggplot2::element_rect(fill = "white", colour = NA))
-```
-
-*A composition in the same call takes away the help from wing length. Circles are
-predictions, bars are 95% intervals, and the cross is the mass we hid. The two intervals around
-`r round(three_calls$mass[3])` g differ in width because each call set different values aside.*
-
-<details>
-<summary>R code for the call with a composition</summary>
-
-The diet shares here are random numbers, so they tell pigauto nothing about mass. The
-change comes only from having a composition in the call.
-
-```{r show-bird-composition, ref.label = "bird-composition", eval = FALSE, echo = TRUE, purl = FALSE}
-```
-
-</details>
+A composition in the call does not stop the other traits from informing each other. The
+composition itself is filled separately, from relatives and any covariates. (Up to 0.13, adding a
+composition took away that help from the numeric, yes/no and ordered traits in the same call.)
 
 Within a composition, you may know some parts and not others (this needs version
 0.13.0). Two species in our simulated table had missing parts, and here is what
@@ -345,7 +275,7 @@ depends on the trait type.
 
 | Trait type | 95% interval (`conformal_lower`, `conformal_upper`) | Uncertainty (`se`) | `probabilities` |
 |:-----------|:-----------------------------|:-------------------|:----------------|
-| Continuous, count, proportion | Yes, on the original scale | Model-based standard deviation, `NA` with several rows per species (unless you use the optional joint model, see `?impute`) | None |
+| Continuous, count, proportion | Yes, on the original scale | Model-based standard deviation. With several rows per species, numbers have one for each row if enough species have several rows (see `?impute`) | None |
 | Ordinal | Yes, as class positions counted from 0 | Standard deviation of the class position. One older method gives 0 for gaps, which does not mean certainty | None |
 | Zero-inflated count | Yes, for the size of a non-zero count | Combines both parts of the model | Probability that the count is above 0 |
 | Binary | None | Uncertainty score, 0 to 0.5 | Probability of the second level (or of a 1) |
@@ -360,11 +290,11 @@ skewed. In the same way, counting filled classes (or filled zeros) can give a wr
 with a trait: a yes/no trait with a probability of 0.3 in every gap is filled with "no" each time. The average of the
 probabilities is the better estimate.
 
-The interval is a conformal one (i.e., its width comes from the errors pigauto made
-on measured values it had set aside). It aims to be right 95% of the time on
-average if your gaps resemble those values. In our simulations the average was 91% to
-92%, and lower with few species or whole groups missing
-([interval results](validation-results.html#prediction-interval-results)).
+By default each gap has its own interval, made from its standard error, so it is wider where less
+is measured near the gap. It aims to be right 95% of the time if the group around the gap evolved
+like the rest of the tree. (Up to 0.13, all gaps of a trait had the same width. In simulations with
+that default, the average coverage was 91% to 92%, and lower with few species or whole groups
+missing; [interval results](validation-results.html#prediction-interval-results).)
 
 The scores for binary and categorical traits are not standard errors. You can use
 them to rank predictions from firm to doubtful, but not to build an interval.
@@ -386,7 +316,7 @@ levels(completed$threat)[positions + 1]
 The interval for `r rownames(gaps)[1]` runs from `r positions[["lower"]]` to `r positions[["upper"]]`,
 so it holds `r if (positions[[1]] == positions[[2]]) "one class only" else "more than one class"`. An
 interval from 1 to 2 would hold VU and EN. A single class can look like certainty, but it
-tells us only that the few values set aside for this trait were predicted with small errors.
+rests on the model and is not a guarantee.
 
 ### Rescale the class probabilities
 
@@ -429,9 +359,9 @@ my_result <- impute(my_traits, my_tree, trait_types = my_types, seed = 1L)
 my_completed <- completed_data(my_result)
 ```
 
-Try a few values of `seed` as well. The seed decides which measured values
-pigauto sets aside to judge its own errors, so the filled values
-often hardly move while the width of a prediction interval can change a lot.
+The `seed` decides which measured values pigauto sets aside to judge its own errors. With the default,
+the filled values and their intervals hardly depend on it, but the scores from `evaluate()` do. With
+`interval_method = "conformal"` or the neural network, the width of an interval can change a lot, so try a few seeds there.
 
 ## Step through the fit yourself {#preprocessing}
 
@@ -462,7 +392,7 @@ to each, and combine the results with Rubin's rules.
 For mixed traits, pigauto does not support this yet. `multi_impute()` can draw
 from the posterior (the range of values that remain plausible given the data)
 only for continuous traits with one row per species. Only those draws, and the draws of the
-optional joint model for the same kind of table, may
+joint model (`draws_method = "joint"`) for the same kind of table, may
 be pooled. Its other draws are for looking at predictions. The
 [multiple-imputation guide](multiple-imputation.html#choose-a-route) gives the
 requirements and the test results.

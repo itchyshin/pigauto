@@ -34,11 +34,15 @@ only that, because accuracy depends on your data.
 - Fill gaps in eight types of trait with one call: measurements, counts, yes/no traits,
   categories, ordered states, proportions, counts with many zeros, and compositions (parts
   that sum to 1). Measured values are kept (see [Trait types](mixed-types.html)).
-- Get a prediction interval for measurements, counts, ordered states and proportions. In
-  [our interval results](validation-results.html#prediction-interval-results) (82 simulated
-  settings), the 95% intervals held 91% to 92% of the hidden values on average, but only
-  81.5% with 100 species and whole groups missing. We did not score the intervals for
-  ordered states.
+- Fit all traits together in one joint model, the default. Each trait has its own tree signal, it
+  uses `covariates` without the network, and it gives a standard error for each row when species
+  have repeated rows (see "One joint model for all traits" in `?impute`). In simulations
+  (60 to 200 tables per setting), its error was 13% to 22% lower when tree signal differed between traits,
+  and 0% to 1% higher when traits were unrelated.
+- Get a 95% prediction interval for each gap in measurements, counts, ordered states and
+  proportions, wider where less is measured nearby. In the same kind of simulations, it held 95% of
+  the values of whole missing clades, and 95% for counts. It can be too narrow where a group of
+  species varies more than the rest ([how much](check-accuracy.html)).
 - Get a probability for each class of a yes/no trait or a category.
 - Check the predictions on your own data by hiding single values, whole species or whole
   groups of relatives (the last two need version 0.12.0 or later; see
@@ -48,10 +52,10 @@ only that, because accuracy depends on your data.
   ([issue 257 on plots of missing data](https://github.com/itchyshin/pigauto/issues/257)).
 - Estimate how much relatives resemble each other with `trait_signal()`, for continuous and
   yes/no traits (from version 0.13.0; needs the `phylolm` package).
-- Use one row or many rows per species (with many, the default is one predicted value per
-  species and trait).
-- Fill up to 10,000 species. Two continuous traits took about three minutes and 11 GB of
-  memory in one run on a Linux server (see the
+- Use one row or many rows per species (with many, the gaps of a species in a numeric trait differ only if other traits
+  or `covariates` differ between its rows).
+- Fill up to 10,000 species. With the default up to 0.13, two continuous traits took about three
+  minutes and 11 GB of memory in one run on a Linux server (see the
   [table of times](large-tree-imputation.html#classic-times)).
 - Repeat a run exactly. From version 0.12.0, `impute(seed = )` leaves the random numbers in
   the rest of your session alone
@@ -107,14 +111,6 @@ tables for pooling, which is just as experimental. You can read more in
 [Large trees](large-tree-imputation.html) and in
 [issue 321 on 100,000 plant species](https://github.com/itchyshin/pigauto/issues/321).
 
-### One model for all traits
-
-`options(pigauto.mar_shift = TRUE)` switches on a model that fits all traits together. It is off by
-default, and it is only in the development version. It can reduce the shift in filled values when the gaps in one trait depend on another
-([how much](check-accuracy.html)), it uses `covariates` without the network, and it gives a standard
-error for each row when species have repeated rows. It is new and has had little use outside our
-own tests. See "One joint model for all traits" in `?impute`.
-
 ### Filling on several trees
 
 We never know a phylogeny exactly, so `multi_impute_trees()` shows how much a filled value or
@@ -142,10 +138,12 @@ linked issues.
 1. When can you trust a pooled slope? In our December test with lambda estimated, four of
    six simulated settings met our criteria, one failed and one was too close to call. We do not
    know whether real data, fewer species, several predictors or a lambda of 1 would pass.
-2. The intervals are too narrow in small trees and when a group of relatives is missing. How
-   should they widen for a whole group with no data, when nothing in the measured data tells
-   the model that the group is unusual?
-3. When is the neural network worth its time, and how do we handle its dependence on the seed?
+2. How should intervals widen for a group that is unusual? Each gap now has its own interval, which
+   is wider when a whole group of relatives is missing, so part of this is answered. But it does not
+   know that some clades evolve faster: a missing clade that had evolved 4 times as fast was covered
+   about 70% of the time. Allowing evolutionary rates to differ between clades is a next step.
+3. Curved relations between traits still shift the fills. A repaired network for this case is a
+   next step. When is the neural network worth its time, and how do we handle its dependence on the seed?
    Averaging three fits helped in the amphibian data, but for species with no measurement of
    their own it was worse than the default model in one design and better in two others
    ([issue 260](https://github.com/itchyshin/pigauto/issues/260),
@@ -186,10 +184,9 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Pooling a regression after filling with the tree, when species have repeated rows or you use `covariates` | [See the choices for repeated rows](repeated-measurements.html). A complete continuous covariate can go in as another trait column |
 | Pooling over several trees | Report the pooled slope on one tree, and beside it the range of slopes across trees. See [what you can and cannot pool](tree-uncertainty.html#what-you-can-and-cannot-pool) |
 | Pooling the other kinds of draw, `"conformal"` and `"mc_dropout"` | These draws show the spread of predictions. They are diagnostics and [must not be pooled](multiple-imputation.html#older-scripts) |
-| Use of `covariates` by the default model when continuous traits are modelled together | [Add the variable as a trait column](covariates.html), or use the optional joint model for all traits (see `?impute`) |
 | Covariates with gaps | Put the variable in the trait table |
-| Different predictions for rows of one species without the neural network | [Use a mixed model, or turn the network on](repeated-measurements.html). The optional joint model for all traits also gives different values when `covariates` differ among the rows |
-| A standard error for a single record when species have repeated rows, from the default model | Use the prediction interval, or the optional joint model for all traits (see `?impute`) |
+| Different predictions for rows of one species without the neural network | Classes get one prediction per species. Numbers differ between rows when `covariates` do. For other patterns, [use a mixed model, or turn the network on](repeated-measurements.html) |
+| A standard error for a single record when too few species have repeated rows | Use the prediction interval (see `?impute`) |
 | An interval for a yes/no trait, a category or a composition | For a yes/no trait or a category, use the class probabilities |
 | An Ornstein-Uhlenbeck model (`model = "OU"` is accepted, but it is fitted as Brownian motion) | [Rphylopars lets you choose the model](overview.html#other-packages) |
 | Hiding groups that you define yourself, such as one laboratory, in `cross_validate()` | Set those values to `NA`, run `impute()`, and compare |
@@ -202,7 +199,7 @@ pooled. It accepts a yes/no response, or repeated rows with a random effect for 
 (but is [experimental](#experimental) too).
 
 Nor can we guarantee that an interval holds 95% of the true values for your data, because the
-95% holds only when your gaps resemble the values pigauto hid to set the width.
+95% rests on the model: for example, that groups of species evolve at the same rate.
 
 ## How to tell us what you need
 

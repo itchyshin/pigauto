@@ -65,6 +65,6 @@ test_that("only a baseline that saw the hidden values is reported", {
   fit <- function(b) testthat::capture_warnings(fit_pigauto(d, tree, splits = sp, baseline = b, gnn = FALSE, verbose = FALSE))
   expect_true(any(grepl("was fitted to the values that 'splits' hides", fit(fit_baseline(d, tree)))))
   expect_false(any(grepl("hides", fit(fit_baseline(d, tree, splits = sp)))))
-  old <- fit_baseline(d, tree); attr(old, "hidden_cells") <- NULL
+  old <- fit_baseline(d, tree); attr(old, "trained_cells") <- NULL
   expect_true(any(grepl("seems to have been", fit(old))))
 })

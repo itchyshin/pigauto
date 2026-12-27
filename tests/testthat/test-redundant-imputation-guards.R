@@ -12,9 +12,9 @@ test_that("baseline-only fits retain explicit safe weights with and without vali
   expect_true(all(is.finite(no_split$prediction$imputed_latent)))
   expect_equal(unname(no_split$prediction$imputed_latent),
                unname(no_split$fit$baseline_full$mu), tolerance = 1e-8)
-  expect_warning(validated <- impute(traits, tree, trait_types = c(x = "continuous"),
+  validated <- suppressWarnings(impute(traits, tree, trait_types = c(x = "continuous"),
     log_transform = FALSE, gnn = FALSE, missing_frac = .2,
-    verbose = FALSE, seed = 41, predict_method = "per_column"), "Small validation set")
+    verbose = FALSE, seed = 41, predict_method = "per_column"))
   expect_equal(unname(validated$fit$r_cal_gnn), 0)
   expect_equal(unname(validated$fit$r_cal_bm + validated$fit$r_cal_gnn +
                       validated$fit$r_cal_mean), 1)

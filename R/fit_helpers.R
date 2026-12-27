@@ -281,7 +281,8 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
                             verbose = FALSE,
                             fixed_cal = NULL,
                             gnn_trained = TRUE,
-                            val_mask_conf = val_mask_mat) {
+                            val_mask_conf = val_mask_mat,
+                            own_interval = NULL) {
   gate_method <- match.arg(gate_method)
   if (gate_method == "cv_folds") {
     if (
@@ -730,6 +731,14 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
   # fraction of held-out data, (b) use gate_method = "median_splits" +
   # conformal_method = "bootstrap" to smooth the per-split variance,
   # or (c) accept that intervals are approximate.
+  # (not about traits whose gaps all have an interval of their own: `own_interval`
+  # names them, given the weights)
+  if (!is.null(own_interval)) {
+    own <- own_interval(r_cal_bm_vec, r_cal_mean_vec)
+    low_val_traits <- low_val_traits[!sub(" \\(n=[0-9]+\\)$", "", low_val_traits) %in% own]
+    conf_unreachable_traits <-
+      conf_unreachable_traits[!sub(" \\(n=[0-9]+\\)$", "", conf_unreachable_traits) %in% own]
+  }
   if (length(low_val_traits) > 0L || length(conf_unreachable_traits) > 0L) {
     warning(
       if (length(low_val_traits) > 0L) {
@@ -1073,7 +1082,7 @@ compute_conformal_scores <- function(
   if (verbose) {
     cs_print <- round(conformal_scores[!is.na(conformal_scores)], 4)
     message(sprintf(
-      "Conformal scores (latent scale, method=%s): %s. They set the width of the 95%% intervals.",
+      "Conformal scores (latent scale, method=%s): %s. They set the width of the 95%% intervals where a gap has none of its own.",
       method,
       paste(names(cs_print), cs_print, sep = "=", collapse = ", ")
     ))
