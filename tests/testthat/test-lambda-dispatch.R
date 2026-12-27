@@ -504,7 +504,9 @@ test_that("[lambda-dispatch] ordinal mu is finite and reports lambda_block under
 
     expect_true(all(is.finite(bl_est$mu[, o1_col])), info = paste("seed", seed))
     if (is.finite(bl_est$lambda_block)) {
-      expect_equal(unname(bl_est$lambda_per_trait[o1_col]), bl_est$lambda_block,
+      expect_equal(unname(bl_est$lambda_per_trait[o1_col]),
+                   # (the per-column fill, when the validation cells prefer it, has lambda 1)
+                   if (bl_est$path[["o1"]] == "per_column_bm") 1 else bl_est$lambda_block,
                    info = paste("seed", seed))
     }
   }
