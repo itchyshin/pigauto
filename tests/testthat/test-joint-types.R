@@ -102,9 +102,24 @@ test_that("printing, the summaries of the gaps, fitting and pooling work", {
   expect_equal(one$probability, mean(vapply(mi$datasets, function(q) q$diet[one$row] == "a", NA)))
   expect_true(all(mi$se[!mi$imputed_mask] == 0)); expect_false(anyNA(mi$se))
   expect_true(all(mi$se[, c("yes", "diet")] <= 2 / 3))
-  fits <- with_imputations(mi, function(q) stats::lm(y ~ yes + count + ord + diet + zi, data = q))
+  # what the simulations found about slopes is said where the tables are used
+  expect_match(gsub("\\s+", " ", out), "too close to zero: diet, zi; and when it followed the tree closely: yes, ord.", fixed = TRUE)
+  expect_message(fits <- with_imputations(mi, function(q) stats::lm(y ~ yes + count + ord + diet + zi, data = q)),
+                 "too close to zero: diet, zi")
   pooled <- pool_mi(fits)
   expect_true(all(is.finite(pooled$estimate)) && all(pooled$std.error > 0))
+})
+
+test_that("tables of numbers only carry no note about slopes, and a class that nobody has is not drawn", {
+  s <- jt_table()
+  d <- s$d[c("y", "count", "prop")]
+  mi <- suppressWarnings(jt_draw(d, s$tree, m = 2L))
+  expect_no_message(with_imputations(mi, function(q) stats::lm(y ~ count, data = q)) |> suppressWarnings())
+  expect_null(mi$posterior$cell_probability)
+  d <- s$d[c("y", "diet", "ord")]
+  d$diet <- factor(d$diet, levels = c("z", "a", "b", "c")); d$ord[d$ord %in% "mid"] <- NA
+  q <- suppressWarnings(jt_draw(d, s$tree, m = 6L))$datasets
+  expect_false(any(unlist(lapply(q, function(x) c(x$diet == "z", x$ord == "mid")))))
 })
 
 test_that("tables the joint draws cannot make stop with the reason", {

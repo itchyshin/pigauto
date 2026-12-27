@@ -214,6 +214,24 @@
     class = c("pigauto_posterior_mi", "pigauto_mi", "list"))
 }
 
+# What the simulations found about slopes on a filled trait that is not a number
+# (see "Draws from one joint model" in ?multi_impute). NULL when no such trait has gaps.
+.joint_flat_slopes <- function(mi) {
+  tm <- mi$data$trait_map
+  name <- vapply(tm, function(t) as.character(t$name), character(1))
+  type <- vapply(tm, `[[`, character(1), "type")
+  gaps <- vapply(name, function(v) v %in% colnames(mi$imputed_mask) && any(mi$imputed_mask[, v]), NA)
+  always <- name[gaps & type %in% c("categorical", "zi_count")]
+  tree <- name[gaps & type %in% c("binary", "ordinal")]
+  if (!length(c(always, tree))) return(NULL)
+  paste0(
+    "In our simulations, slopes on such a filled trait came out too close to zero",
+    if (length(always)) paste0(": ", paste(always, collapse = ", ")),
+    if (length(tree)) paste0(if (length(always)) "; and" else "", " when it followed the tree closely: ",
+                             paste(tree, collapse = ", ")),
+    ". See \"Draws from one joint model\" in ?multi_impute.")
+}
+
 # Middle of each row; of two middle values the lower one, so that it is one of the values.
 .low_median <- function(v) apply(v, 1L, function(x) sort(x)[(sum(!is.na(x)) + 1L) %/% 2L])
 
@@ -245,6 +263,8 @@
     cat("                            Try fewer traits, or draws_method = \"posterior\"\n")
   } else if (converged) {
     cat("  Downstream inference:     with_imputations(mi, f) then pool_mi()\n")
+    note <- .joint_flat_slopes(x)
+    if (length(note)) cat(strwrap(note, width = 78L, indent = 28L, exdent = 28L), sep = "\n")
   } else {
     cat("  Downstream inference:     not recommended: the fit did not converge.\n")
     cat("                            Try fewer traits, or draws_method = \"posterior\"\n")
