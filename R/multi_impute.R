@@ -744,8 +744,9 @@
 #' single gaps the probabilities were about right for yes/no and ordered classes, and somewhat too sure for unordered ones
 #' (with lambda 0.5, classes given 93% were right in 88%).
 #'
-#' Here `mi$posterior` holds only `cell_interval` (from the `m` datasets, so it
-#' is rough when `m` is small), with classes `cell_probability` (`row`, `trait`, `class` and
+#' Here `mi$posterior` holds only `cell_interval` (from the mean and the spread of the `m` datasets on the scale of the
+#' model, with a t distribution, so it is wide when `m` is small; for zero-heavy counts the 2.5% and 97.5% points of
+#' the datasets, which are too narrow with few), with classes `cell_probability` (`row`, `trait`, `class` and
 #' `probability`, the share of the `m` datasets with that class), `converged` (of the fit), `sampling` (the check of the draws of the
 #' covariances), `pair_counts`, `wall_s` and `params`: single estimates
 #' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,

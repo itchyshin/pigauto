@@ -86,6 +86,18 @@ test_that("one draw fills all traits of a table, so their relation is kept", {
   expect_gt(mean(rel), 0.6)
 })
 
+test_that("the interval of a gap holds one more draw in about 95% of cases, also from few tables", {
+  s <- jt_all()
+  d <- s$d[c("y", "count", "prop")]; ty <- jt_types[intersect(names(jt_types), names(d))]
+  few <- jt_draw(d, s$tree, m = 6L, types = ty); more <- jt_draw(d, s$tree, m = 300L, types = ty)
+  iv <- few$posterior$cell_interval
+  hold <- vapply(seq_len(nrow(iv)), function(i) {
+    v <- vapply(more$datasets, function(q) as.numeric(q[[iv$trait[i]]][iv$row[i]]), 0)
+    mean(v >= iv$lower[i] - 1e-9 & v <= iv$upper[i] + 1e-9)
+  }, 0)
+  expect_gt(mean(hold), 0.92); expect_lt(mean(hold), 0.985)
+})
+
 test_that("printing, the summaries of the gaps, fitting and pooling work", {
   s <- jt_all(); mi <- s$mi; d <- s$d
   out <- paste(capture.output(print(mi)), collapse = "\n")

@@ -158,7 +158,16 @@
   # a zero-inflated count.
   # With it the spread of every gap, a 95% interval for numbers and the share
   # of the draws in each class.
-  middle <- decode(Reduce(`+`, lat_draw) / length(lat_draw))
+  m <- length(lat_draw)
+  centre <- Reduce(`+`, lat_draw) / m
+  middle <- decode(centre)
+  # The 2.5% and 97.5% points of a few draws lie too close together (with 20 they held 86% to 88%), so
+  # the interval is that of one more draw from a normal distribution, on the latent scale.
+  if (m > 1L) {
+    half <- stats::qt(0.975, m - 1) * sqrt(1 + 1 / m) *
+      sqrt(Reduce(`+`, lapply(lat_draw, function(z) (z - centre)^2)) / (m - 1))
+    low <- decode(centre - half); high <- decode(centre + half)
+  }
   # 0 for a measured cell, NA for a gap without draws (species not in the tree).
   se <- ifelse(is.na(traits[setdiff(names(traits), species_col)]), NA_real_, 0)
   cell_interval <- cell_probability <- list()
@@ -183,6 +192,9 @@
       if (tm$type == "zi_count") middle[[nm]][hid] <- .count_storage(.low_median(v))
       se[at] <- apply(v, 1L, .column_sd)
       q <- t(apply(v, 1L, stats::quantile, probs = c(0.025, 0.5, 0.975), names = FALSE, na.rm = TRUE))
+      if (m > 1L && tm$type != "zi_count") {
+        q[, 1L] <- as.numeric(low[[nm]][hid]); q[, 3L] <- as.numeric(high[[nm]][hid])
+      }
       cell_interval[[nm]] <- data.frame(row = as.integer(in_row[hid]), trait = nm,
                                         lower = q[, 1L], upper = q[, 3L], median = q[, 2L],
                                         stringsAsFactors = FALSE)
