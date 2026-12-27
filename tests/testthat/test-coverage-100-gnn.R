@@ -398,7 +398,7 @@ test_that("unsupported compositional mean corner falls back safely", {
   expect_equal(unname(cal$r_cal_mean), c(0, 0))
 })
 
-test_that("unsplit CPU training keeps its graph and has no intervals", {
+test_that("unsplit CPU training keeps its graph and takes intervals from the cells left out in turn", {
   skip_if_no_libtorch()
   testthat::local_mocked_bindings(cuda_is_available = function() FALSE,
     backends_mps_is_available = function() FALSE, .package = "torch")
@@ -419,9 +419,9 @@ test_that("unsplit CPU training keeps its graph and has no intervals", {
   expect_gt(nrow(fit$history), 0L)
   expect_true(all(is.finite(fit$history$loss_rec)))
   expect_true(all(is.na(fit$history$val_loss)))
-  # The networks were scored out of fold, so the gate needs no split.
+  # The networks were scored out of fold, so gate and intervals need no split.
   expect_length(fit$r_cal_gnn, 1L)
-  expect_null(fit$conformal_scores)
+  expect_true(is.finite(fit$conformal_scores[["x"]]))
   expect_null(fit$graph$D_sq)
   expect_true(any(grepl("Using device: cpu", messages, fixed = TRUE)))
   expect_true(any(grepl("epoch", messages, fixed = TRUE)))

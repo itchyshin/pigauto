@@ -447,7 +447,7 @@
 #'   species; otherwise the trait has one width for all its gaps.
 #'   With several rows per species, rows of a species without any measured value of the trait get at least the width that
 #'   the joint model gives them (in 36 simulated tables the one width alone held only 84% of their values). This is
-#'   cautious: in 56 tables with weight these intervals held about 99%.
+#'   cautious: in 76 tables with weight these intervals held about 98%.
 #'   Without held-out values (\code{missing_frac = 0}) the training cells left out in turn set the width.
 #'   The errors at the values left out can be slightly too small: the networks learn from
 #'   baselines that were fitted to some of these values, and with yes/no, ordered or class
