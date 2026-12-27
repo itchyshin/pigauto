@@ -125,8 +125,8 @@
 #'   `object$baseline`. When supplied, predictions use this baseline instead
 #'   of the one saved in the fit. Used internally by [multi_impute_trees()]
 #'   to reuse a trained GNN across posterior trees. Species and latent
-#'   columns are matched by name when the matrices have names, else by
-#'   position. Most users can ignore this. Default `NULL` (use the fit's own baseline).
+#'   columns are matched by name when the matrices have names (each matrix by
+#'   its own), else by position. Most users can ignore this. Default `NULL` (use the fit's own baseline).
 #' @param pool_method character. One of \code{"median"} (default),
 #'   \code{"mean"}, or \code{"mode"}. Controls pooling when
 #'   \code{n_imputations > 1}; see "Pooling decoded draws" below.
@@ -579,7 +579,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # GNN-on fits are unaffected: they always use `object$baseline`, as before.
   effective_baseline <- if (!is.null(baseline_override)) {
     .match_baseline(baseline_override, object$species_names,
-                    object$latent_names, "baseline_override")
+                    object$latent_names, "baseline_override",
+                    cells_per_column = object$n_obs %||% length(object$species_names),
+                    several_rows = isTRUE(object$multi_obs))
   } else if (gnn_off) {
     if (is.null(mask_observed_idx)) object$baseline_full else object$baseline
   } else {
@@ -819,19 +821,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   # The cells that this baseline was fitted to, and the numeric columns that do
   # not vary in them: the data say nothing about their spread.
-  used <- object$X_scaled
-  if (!is.null(used) && !(gnn_off && is.null(mask_observed_idx) && is.null(baseline_override))) {
-    used[c(object$splits$val_idx, object$splits$test_idx)] <- NA
-  }
+  used <- .used_values(object, effective_baseline,
+                       all = gnn_off && is.null(mask_observed_idx) && is.null(baseline_override))
   if (!identical(dim(used), dim(row_bse))) used <- NULL
-  no_spread <- vapply(trait_map %||% list(), function(tm) {
-    if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) return(NA_integer_)
-    j <- tm$latent_cols[length(tm$latent_cols)]
-    seen <- if (!is.null(used)) used[!is.na(used[, j]), j]
-    if (isFALSE(tm$spread_known) ||
-        (!is.null(used) && .is_flat(seen))) as.integer(j) else NA_integer_
-  }, 1L)
-  no_spread <- no_spread[!is.na(no_spread)]
+  no_spread <- .flat_cols(trait_map, used)
   few_values <- integer(0)
 
   # Baseline SD (latent / z-score scale) for stochastic prediction diagnostics.
@@ -1167,14 +1160,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     # small too often (in tests a 95% interval held 61% to 85%). All numeric
     # traits of a fit with intervals from the SE, also one that the joint model
     # left to the older model (two values); other fits predict as they did.
-    # (Nor fits saved before `interval_requested` existed.)
-    if (!is.null(used) && is.null(baseline_override) && !is.null(object$interval_requested) &&
-        identical(object$interval_method, "se")) {
-      few_values <- unlist(lapply(trait_map, function(tm) {
-        if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) return(NULL)
-        j <- tm$latent_cols[length(tm$latent_cols)]
-        if (sum(!is.na(used[, j])) < 5L && !j %in% no_spread) j
-      }))
+    # (Nor fits saved before `interval_requested` existed, nor a supplied
+    # baseline that does not say which cells it was fitted to.)
+    if (is.null(baseline_override) || !is.null(attr(effective_baseline, "trained_cells"))) {
+      few_values <- .few_cols(object, trait_map, used, no_spread)
     }
     one <- character(); few <- character(); part <- character()
     for (tm in trait_map) {
@@ -1274,6 +1263,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
     }
 
+    # Rows whose value of a trait is a fill (a gap, or hidden for a check).
+    filled_in <- function(tm) if (is.null(observed_mask)) TRUE else !observed_mask[, tm$latent_cols[1L]]
+
     for (tm in trait_map) {
       nm <- tm$name
       lc <- tm$latent_cols
@@ -1345,7 +1337,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         conformal_lower[, nm] <- pmax(count_from_latent(pred_latent - q_vec, tm), 0)
         conformal_upper[, nm] <- pmax(count_from_latent(pred_latent + q_vec, tm), 0)
         if (use_se) {
-          wide <- .whole_limits(conformal_lower[, nm], conformal_upper[, nm], q_vec)
+          wide <- .whole_limits(conformal_lower[, nm], conformal_upper[, nm], q_vec, filled_in(tm))
           conformal_lower[, nm] <- wide$lower
           conformal_upper[, nm] <- wide$upper
         }
@@ -1395,7 +1387,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         conformal_upper[, nm] <- .zi_size(pred_latent + q_vec, tm)
         if (use_se) {
           # (sizes with decimals can be below 1, but never 0)
-          wide <- .whole_limits(conformal_lower[, nm], conformal_upper[, nm], q_vec)
+          wide <- .whole_limits(conformal_lower[, nm], conformal_upper[, nm], q_vec, filled_in(tm))
           conformal_lower[, nm] <- pmax(wide$lower, min(1, tm$obs_min, na.rm = TRUE))
           conformal_upper[, nm] <- wide$upper
         }
@@ -1457,6 +1449,57 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 }
 
 
+# ---- Internal: numeric traits whose uncertainty the data cannot show ------------
+
+# The latent matrix with only the values that `baseline` was fitted to: by its own
+# record or, without one, all measured values (`all`) or those outside the splits.
+.used_values <- function(object, baseline, all) {
+  used <- object$X_scaled
+  if (is.null(used)) return(NULL)
+  trained <- attr(baseline, "trained_cells")
+  if (!is.null(trained)) used[setdiff(seq_along(used), trained)] <- NA else
+    if (!all) used[c(object$splits$val_idx, object$splits$test_idx)] <- NA
+  used
+}
+
+# The latent column that holds the values of a numeric trait, else NULL.
+.value_col <- function(tm) {
+  if (tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) {
+    as.integer(tm$latent_cols[length(tm$latent_cols)])
+  }
+}
+
+# Columns with one value or equal values.
+.flat_cols <- function(trait_map, used) {
+  as.integer(unlist(lapply(trait_map, function(tm) {
+    j <- .value_col(tm)
+    if (is.null(j)) return(NULL)
+    if (isFALSE(tm$spread_known) || (!is.null(used) && .is_flat(used[!is.na(used[, j]), j]))) j
+  })))
+}
+
+# Columns with two to four values that vary, in fits with intervals from the SE.
+.few_cols <- function(object, trait_map, used, flat) {
+  if (is.null(used) || is.null(object$interval_requested) ||
+      !identical(object$interval_method, "se")) return(integer(0))
+  as.integer(unlist(lapply(trait_map, function(tm) {
+    j <- .value_col(tm)
+    if (!is.null(j) && !j %in% flat && sum(!is.na(used[, j])) < 5L) j
+  })))
+}
+
+# Numeric traits that predict(object) gives no interval for one of these reasons.
+.no_interval_traits <- function(object) {
+  if (!isTRUE(object$interval_requested %in% c("auto", "se"))) return(character())
+  off <- isFALSE(object$model_config$gnn)
+  used <- .used_values(object, if (off) object$baseline_full else object$baseline, all = off)
+  flat <- .flat_cols(object$trait_map, used)
+  cols <- c(flat, .few_cols(object, object$trait_map, used, flat))
+  none <- vapply(object$trait_map, function(tm) any(.value_col(tm) %in% cols), logical(1L))
+  as.character(vapply(object$trait_map[none], `[[`, "", "name"))
+}
+
+
 # ---- Internal: traits whose interval is value +/- 1.96 SE -----------------------
 #
 # Traits of a fit made with interval_method = "se" (the rule that "auto" takes
@@ -1495,9 +1538,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
 # Limits of a count from its SE, moved outwards to whole numbers: between two
 # whole numbers there is no possible count, and the fill would be outside. A
-# measured cell (half-width `q` 0) keeps its value.
-.whole_limits <- function(lower, upper, q) {
-  open <- which(q > 0)
+# measured cell (half-width `q` 0) keeps its value; a fill (`filled`) can have an
+# SE of 0 too, next to a measured species at distance 0.
+.whole_limits <- function(lower, upper, q, filled = FALSE) {
+  open <- which(q > 0 | filled)
   lower[open] <- floor(lower[open])
   upper[open] <- ceiling(upper[open])
   list(lower = lower, upper = upper)

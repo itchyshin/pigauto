@@ -83,7 +83,8 @@ columns at lambda = 1. An explicit \code{lambda_fixed} takes precedence.}
 \item{lambda_fixed}{optional named numeric vector (names = latent column
 names, i.e. \code{colnames(data$X_scaled)}) giving a FIXED lambda per
 column, overriding \code{lambda_mode} and \code{discrete_lambda} for
-those columns. The class columns of a categorical trait are not affected;
+those columns. In \code{"per_column"} fits of an ordinal trait both
+candidates, the joint model and per-column BM, use it. The class columns of a categorical trait are not affected;
 they follow \code{discrete_lambda}. A name that matches no latent column
 is an error. To replay a previous fit's per-trait lambda without
 re-estimating it, supply that fit's \code{$lambda_per_trait}. Numeric columns not present in
@@ -137,7 +138,7 @@ one-vs-rest refinement compares the vector of class variances.}
 \code{em_iterations >= 2L}, binary/ordinal liability priors use
 conditional-MVN means and SDs based on the other traits and the full
 covariance matrix from the preceding pass. If that matrix becomes
-singular, a warning is given and the last good pass is used. In 60
+singular (some traits are copies of others), a warning is given and the last good pass is used. In 60
 simulated data sets this option did not improve ordinal classes and
 made binary probabilities worse (Brier score higher by about 0.03).
 It does not change categorical one-vs-rest refinement.}

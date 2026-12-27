@@ -165,7 +165,8 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
 #' @param cache_path character or \code{NULL}. Path to an \code{.rds} cache
 #'   file. If the file exists, it is loaded instead of recomputing when its
 #'   tree distances, tip order, \code{sigma_mult} and dimensions match;
-#'   otherwise the graph is computed again and the file is replaced.
+#'   otherwise, and for files of early versions that do not store these, the
+#'   graph is computed again and the file is replaced.
 #'   \code{NULL} disables caching (default).
 #' @return A list with:
 #'   \describe{
@@ -231,16 +232,19 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
   if (!is.null(cache_path) && file.exists(cache_path)) {
     cache <- readRDS(cache_path)
     # A cache of another tree of the same size gives a wrong graph.
-    tips <- rownames(cache$D)
-    same_tree <- is.null(tips) ||
-      (setequal(tips, tree$tip.label) &&
-         isTRUE(all.equal(unname(cache$D),
-                          unname(ape::cophenetic.phylo(tree)[tips, tips]))))
+    # ([["D"]]: without D, `$D` would give D_sq)
+    tips <- rownames(cache[["D"]])
+    # (caches of early versions do not show their tips, tip order or bandwidth)
+    known <- !is.null(tips) && !is.null(cache$sigma)
+    same_tree <- known && setequal(tips, tree$tip.label) &&
+      isTRUE(all.equal(unname(cache$D), unname(ape::cophenetic.phylo(tree)[tips, tips])))
     # adj and coords follow the tip order, and the bandwidth sigma_mult.
-    same_order <- is.null(tips) || identical(tips, tree$tip.label)
-    same_sigma <- same_tree && (is.null(cache$sigma) || is.null(cache$D) ||
-      isTRUE(all.equal(cache$sigma, stats::median(cache$D) * sigma_mult)))
-    if (!same_tree) {
+    same_order <- identical(tips, tree$tip.label)
+    same_sigma <- same_tree &&
+      isTRUE(all.equal(cache$sigma, stats::median(cache$D) * sigma_mult))
+    if (!known) {
+      message("Cache of an older version, without its tip order or bandwidth -- recomputing.")
+    } else if (!same_tree) {
       message("Cache made from another tree -- recomputing.")
     } else if (!same_order) {
       message("Cache made with another tip order -- recomputing.")
@@ -248,11 +252,7 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
       message("Cache made with another sigma_mult -- recomputing.")
     } else if (isTRUE(nrow(cache$adj) == n) &&
                isTRUE(ncol(cache$coords) == k_eigen)) {
-      # Older caches may not have $D; backfill so downstream code can rely
-      # on its presence.
-      if (is.null(cache$D)) {
-        cache$D <- ape::cophenetic.phylo(tree)
-      }
+      # Older caches may lack these; downstream code relies on them.
       if (is.null(cache$D_sq)) {
         cache$D_sq <- .squared_distances(cache$D)
       }

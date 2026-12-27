@@ -71,7 +71,10 @@
 - `preprocess_traits()` now stops clearly if the tree has the same tip label twice.
 - `read_tree()` now shows why a Newick file could not be read.
 - `build_phylo_graph()` no longer reuses a cache file made with another tip order or another
-  `sigma_mult`; it computes the graph again.
+  `sigma_mult`; it computes the graph again. It does the same for a file of an early version that does
+  not store its tip order or bandwidth.
+- `fit_baseline(graph = )` with the graph stored in a fit now computes the tree distances again. Before,
+  it took their squares for the distances, which changed fills by label propagation.
 - `pull_gbif_centroids()` no longer stops for a species with no records, or when a later page of
   records is empty.
 - A numeric trait with fewer than 5 measured values (not all equal) now never gets a standard error
@@ -80,21 +83,23 @@
   standard error and no note. With `trait_model = "older"` and the default intervals, this now also
   holds for these trait types with 3 or 4 values. `multi_impute(draws_method = "conformal")` now
   stops for such count, proportion and zero-inflated traits when they have no conformal score, as it
-  already did for continuous traits.
+  already did for continuous traits. The same rules now hold for `predict(baseline_override = )` with a
+  baseline from `fit_baseline()`, and for `multi_impute_trees()` when the trees share one fit.
 - The 95% limits of a count or zero-inflated count that come from the standard error are now whole
   numbers, moved outwards. Before, both limits could lie between two whole numbers and leave out the
   filled value of a count. Conformal limits do not change.
 - `fit_pigauto(baseline = , baseline_full = )` and `predict(baseline_override = )` match species and
   columns by name when the supplied matrices have names, and stop when the names do not match.
   Before, the order alone counted, so a baseline with its columns in another order gave wrong
-  results without a warning.
+  results without a warning. Each of `mu` and `se` is matched by its own names. With several rows per
+  species, a baseline from `fit_baseline()` with the species in another order is an error.
 - `phylo_signal_gate = TRUE` now looks at all classes of a categorical trait and all parts of a
   composition, and uses the highest signal. Before, only the first one counted, so the result
   depended on the order of the levels.
 - `phylo_signal_gate = TRUE` without validation cells now gives a warning, and the fit no longer
   records traits as gated.
-- `fit_pigauto(gnn = TRUE)` checks `gate_cap`: it must be above 0.135 and at most 1. Smaller values
-  gave `NaN`.
+- `fit_pigauto(gnn = TRUE)` checks `gate_cap`: it must be at most 1 and above 0.135, or above 0.10 when
+  all traits are binary, categorical or ordered. Smaller values gave `NaN`.
 - `val_rmse` of a fit with the neural network is `NA`, not `Inf`, when no validation loss was
   computed.
 - `impute()` and `predict()` stop when `clamp_outliers` is not `TRUE` or `FALSE`, and
@@ -112,7 +117,10 @@
   ordered traits that it leaves out keep their estimated lambda (`discrete_lambda = "estimate"`);
   before, they were silently set to 1.
 - `lambda_per_trait` now reports 1 for an ordered trait that was filled by the per-column method,
-  which is the value used for that fill.
+  which is the value used for that fill. If `lambda_fixed` names the trait, that value is used and
+  reported; before, the per-column method ignored it.
+- A value changed by hand in a `lambda_per_trait` from `predict_method = "auto"`, and then given as
+  `lambda_fixed`, is now used. Before, it was silently ignored.
 - A failed one-vs-rest fit of a categorical trait in the older model now gives a warning with the
   trait, the class and the reason.
 - An unknown value of `options(pigauto.joint_model)` is now reported by every function that reads
@@ -124,11 +132,13 @@
 - `multi_impute_analysis()` now stops when the formula has `offset()`. Before, the imputations did
   not use the offset and the pooled slopes could be wrong. For `lm` and `lmer`, subtract the offset
   from the outcome and name the offset column in `auxiliary`.
-- `with_imputations()` now warns when the Markov chain behind posterior draws did not converge.
+- `with_imputations()` now warns when the Markov chain behind posterior draws did not converge,
+  or when the object does not say whether it did.
 - In `with_imputations()`, a fitting function that returns `NULL` now counts as a failed fit.
   Before, the list of fits could become shorter without a warning.
 - Printing pooled results now suggests at least 100 times the largest fraction of missing
-  information as the number of datasets, and only when you have fewer. Before, it always said 100.
+  information as the number of datasets, and only when you have fewer or the number is
+  not known. Before, it always said 100.
 - `?multi_impute` now says that `draws_method = "conformal"` can stop for a trait with fewer than 5
   measured values, and corrects the text on interval bounds.
 - `evaluate()` and `pigauto_report()` now hide all columns of a categorical or zero-inflated trait
@@ -137,7 +147,8 @@
   warns when a plotted trait has no column in `data`.
 - `confusion_matrix()` reads a one-column table, such as `tibble[, "x"]`, as that column.
 - The conformal score plot, the report panel and `summary()` show only the traits whose intervals
-  use those scores, and say so when none do.
+  use those scores, and say so when none do. They also name traits that have no interval because too
+  few values were measured.
 - `pigauto_report()` no longer lists validation-calibrated gates for a fit without a network.
 - `plot_missingness()` draws and returns rows in the order of your table. With several rows per
   species they are named by row number. Tree tips without a row are left out.

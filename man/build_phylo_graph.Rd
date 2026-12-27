@@ -24,7 +24,8 @@ An explicit count must not exceed the number of tips minus one.}
 \item{cache_path}{character or \code{NULL}. Path to an \code{.rds} cache
 file. If the file exists, it is loaded instead of recomputing when its
 tree distances, tip order, \code{sigma_mult} and dimensions match;
-otherwise the graph is computed again and the file is replaced.
+otherwise, and for files of early versions that do not store these, the
+graph is computed again and the file is replaced.
 \code{NULL} disables caching (default).}
 }
 \value{

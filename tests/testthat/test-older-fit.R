@@ -117,7 +117,7 @@ test_that("a supplied baseline is matched by name", {
   expect_error(predict(f, baseline_override = bad), "species names of `baseline_override\\$mu`.*zz")
 })
 
-test_that("a supplied baseline is matched by name with several rows per species", {
+test_that("the columns of a supplied baseline are matched by name with several rows per species", {
   s <- of_table()
   set.seed(6)
   d <- data.frame(species = rep(s$tree$tip.label, each = 3), x = rep(s$z[, 1], each = 3), y = rep(s$z[, 2], each = 3))
@@ -129,7 +129,7 @@ test_that("a supplied baseline is matched by name with several rows per species"
   full <- of_quiet(fit_baseline(pd, s$tree))
   expect_true(is.matrix(b$row_se))
   turn <- function(b) {
-    for (m in c("mu", "se", "se_model")) b[[m]] <- b[[m]][rev(seq_len(s$n)), 2:1]
+    for (m in c("mu", "se", "se_model")) b[[m]] <- b[[m]][, 2:1]
     for (m in c("row_shift", "row_se", "row_se_model")) if (!is.null(b[[m]])) b[[m]] <- b[[m]][, 2:1]
     at <- function(k) as.integer((2L - (k - 1L) %/% 120L - 1L) * 120L + (k - 1L) %% 120L + 1L)
     b$score_val_idx <- at(b$score_val_idx)
@@ -142,6 +142,9 @@ test_that("a supplied baseline is matched by name with several rows per species"
   expect_equal(g$conformal_scores, f$conformal_scores)
   p <- of_quiet(predict(f)); q <- of_quiet(predict(g))
   expect_equal(q[c("imputed", "se", "interval_lower")], p[c("imputed", "se", "interval_lower")])
+  # Another species order is refused: a real one also has its single rows in another order.
+  for (m in c("mu", "se", "se_model")) full[[m]] <- full[[m]][rev(seq_len(s$n)), ]
+  expect_error(fit(baseline = b, baseline_full = full), "`baseline_full` has the species in another order")
 })
 
 test_that("the signal of a trait with several columns does not depend on their order", {

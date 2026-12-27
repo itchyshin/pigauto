@@ -98,7 +98,8 @@
 #' @param lambda_fixed optional named numeric vector (names = latent column
 #'   names, i.e. \code{colnames(data$X_scaled)}) giving a FIXED lambda per
 #'   column, overriding \code{lambda_mode} and \code{discrete_lambda} for
-#'   those columns. The class columns of a categorical trait are not affected;
+#'   those columns. In \code{"per_column"} fits of an ordinal trait both
+#'   candidates, the joint model and per-column BM, use it. The class columns of a categorical trait are not affected;
 #'   they follow \code{discrete_lambda}. A name that matches no latent column
 #'   is an error. To replay a previous fit's per-trait lambda without
 #'   re-estimating it, supply that fit's \code{$lambda_per_trait}. Numeric columns not present in
@@ -148,7 +149,7 @@
 #'   \code{em_iterations >= 2L}, binary/ordinal liability priors use
 #'   conditional-MVN means and SDs based on the other traits and the full
 #'   covariance matrix from the preceding pass. If that matrix becomes
-#'   singular, a warning is given and the last good pass is used. In 60
+#'   singular (some traits are copies of others), a warning is given and the last good pass is used. In 60
 #'   simulated data sets this option did not improve ordinal classes and
 #'   made binary probabilities worse (Brier score higher by about 0.03).
 #'   It does not change categorical one-vs-rest refinement.
@@ -638,8 +639,9 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # At n = 10,000 each cophenetic() call is ~15 seconds and ~800 MB of
   # allocation, so caching through `graph` is a meaningful speedup even
   # though this stage is not the dominant scaling bottleneck.
-  if (!is.null(graph) && !is.null(graph$D)) {
-    D_phylo <- graph$D
+  # ([["D"]]: a graph without D, such as that of a fit, would give D_sq for `$D`)
+  if (!is.null(graph) && !is.null(graph[["D"]])) {
+    D_phylo <- graph[["D"]]
   } else {
     D_phylo <- ape::cophenetic.phylo(tree)
   }
@@ -1012,13 +1014,19 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         tj_pred <- mu[, col]
         # BM-via-MVN alternative on the masked z-scored ordinal column.
         # Ordinal columns are documented to stay at lambda = 1 regardless
-        # of `lambda_mode` (there is no discrete-trait analogue of Pagel's
+        # of `lambda_mode`, unless `lambda_fixed` names them (there is no discrete-trait analogue of Pagel's
         # lambda) -- see "Per-type lambda dispatch" in the roxygen Details
         # above. Do NOT substitute `bm_lambda` here: it tracks the
         # continuous-family setting and would leak an estimated lambda into
         # this candidate even though `lambda_per_trait` keeps reporting 1
         # for ordinal columns (Rose review, 2026-09-23).
-        bm_res <- bm_impute_col(X[, col], R_phy_local, lambda = 1.0)
+        nm_col <- colnames(data$X_scaled)[col]
+        bm_lam <- if (nm_col %in% names(lambda_fixed)) lambda_fixed[[nm_col]] else 1
+        # A replay of an earlier fit whose joint model filled this trait: the
+        # value reported there is that of the joint model, this candidate had its own.
+        earlier <- attr(lambda_fixed, "ordinal_bm_lambda")[[nm_col]]
+        if (isTRUE(earlier[["reported"]] == bm_lam)) bm_lam <- earlier[["candidate"]]
+        bm_res <- bm_impute_col(X[, col], R_phy_local, lambda = bm_lam)
         # Val MSE for both paths.
         truth_j  <- truth_full[val_rows_j, col]
         finite_t <- is.finite(truth_j)
@@ -1060,8 +1068,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
             # which a replay by `lambda_fixed` needs.
             attr(lambda_per_trait, "joint_lambda") <- c(
               attr(lambda_per_trait, "joint_lambda"), lambda_per_trait[col])
-            lambda_per_trait[col] <- 1
+            lambda_per_trait[col] <- bm_lam
           } # else: threshold_joint already in mu/se, col_path, trait_route
+          attr(lambda_per_trait, "ordinal_bm_lambda")[[nm_col]] <-
+            c(reported = lambda_per_trait[[col]], candidate = bm_lam)
           ordinal_path_chosen[as.character(col)] <- chosen
         }
       }
@@ -1769,7 +1779,16 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   if (is.null(lambda_fixed)) return(lambda_fixed)
   by_route <- attr(lambda_fixed, "lambda_by_route")
   if (!is.null(by_route) && !is.null(by_route[[route]])) {
-    return(by_route[[route]])
+    out <- by_route[[route]]
+    # A value that neither route had was put there by the user, and counts.
+    for (nm in intersect(names(lambda_fixed), names(out))) {
+      had <- vapply(by_route, function(v) isTRUE(v[[nm]] == lambda_fixed[[nm]]), TRUE)
+      if (!any(had)) {
+        out[[nm]] <- lambda_fixed[[nm]]
+        attr(out, "lambda_block") <- NULL      # (the shared value of the old ones)
+      }
+    }
+    return(out)
   }
   lambda_fixed
 }

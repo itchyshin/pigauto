@@ -235,12 +235,14 @@ plot.pigauto_result <- function(x, ...) {
     stop("All conformal scores are NA.")
   }
   used <- names(cs) %in% .conformal_score_traits(x)
-  unused <- names(cs)[!used]
+  none <- intersect(names(cs), .no_interval_traits(x))
+  unused <- setdiff(names(cs)[!used], none)
   cs <- cs[used]
   if (length(cs) == 0L) {
     plot.new()
-    text(0.5, 0.5, paste0("No trait uses a conformal score:\n",
-                          "the intervals are value +/- 1.96 SE."))
+    text(0.5, 0.5, paste(c("No trait uses a conformal score:",
+                           if (length(unused)) "the intervals are value +/- 1.96 SE.",
+                           if (length(none)) .no_interval_note(none)), collapse = "\n"))
     return(invisible(NULL))
   }
 
@@ -268,8 +270,10 @@ plot.pigauto_result <- function(x, ...) {
                 main = "Conformal prediction scores (95%)",
                 ylim = c(0, max(cs) * 1.15), ...)
 
-  if (length(unused)) {
-    mtext(paste("Not shown, intervals are value +/- 1.96 SE:", paste(unused, collapse = ", ")),
+  if (length(unused) || length(none)) {
+    mtext(paste(c(if (length(unused)) paste("Not shown, intervals are value +/- 1.96 SE:",
+                                            paste(unused, collapse = ", ")),
+                  if (length(none)) .no_interval_note(none)), collapse = ". "),
           side = 1, line = 5.8, cex = 0.7, las = 1)
   }
 
@@ -282,9 +286,13 @@ plot.pigauto_result <- function(x, ...) {
 }
 
 
+.no_interval_note <- function(none) {
+  paste0("No interval, too few or equal measured values: ", paste(none, collapse = ", "))
+}
+
 # Traits whose intervals use the conformal score. The others have intervals of
-# value +/- 1.96 SE. With several rows per species, a gap whose row has no SE
-# keeps the score (see predict()).
+# value +/- 1.96 SE, or none (.no_interval_traits()). With several rows per
+# species, a gap whose row has no SE keeps the score (see predict()).
 .conformal_score_traits <- function(fit) {
   nms <- names(fit$conformal_scores)
   se <- .se_interval_traits(fit, fit$trait_map)
@@ -298,7 +306,7 @@ plot.pigauto_result <- function(x, ...) {
     }, logical(1L))
     se <- setdiff(se, vapply(fit$trait_map[some], `[[`, "", "name"))
   }
-  setdiff(nms, se)
+  setdiff(nms, c(se, .no_interval_traits(fit)))
 }
 
 

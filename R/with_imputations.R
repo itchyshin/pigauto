@@ -137,8 +137,13 @@ with_imputations <- function(mi, .f, ...,
     stop("`with_imputations()` requires an analysis-aware object from ",
          "`multi_impute_analysis()`.", call. = FALSE)
   }
+  if (isTRUE(mi$draws_method %in% c("joint", "posterior")) && !.joint_usable(mi$posterior) &&
+      !isFALSE(mi$posterior$converged)) {
+    warning("These datasets do not say whether the model behind them converged ",
+            "(`mi$posterior$converged` is missing), so this cannot be checked. ",
+            "To be sure, run `multi_impute()` again.", call. = FALSE)
   # Issue 379, version B: draws from the joint model for all traits.
-  if (identical(mi$draws_method, "joint") && !.joint_usable(mi$posterior)) {
+  } else if (identical(mi$draws_method, "joint") && !.joint_usable(mi$posterior)) {
     warning("The joint model behind these datasets did not converge, so pooled ",
             "estimates from them can be wrong. Try fewer traits, or ",
             "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)

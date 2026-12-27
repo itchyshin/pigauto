@@ -507,6 +507,8 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
       .report_svg_metrics(metrics, "conformal_score", "Conformal scores (latent scale)",
                           empty = if (any(pred$interval_method %in% "se"))
                             "No trait uses a conformal score: the intervals are value +/- 1.96 SE."),
+      if (length(none <- .no_interval_traits(fit_obj)))
+        paste0("<p>", .escape_report_html(.no_interval_note(none)), "</p>"),
       '</div>')
   } else NULL
 

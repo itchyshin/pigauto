@@ -278,7 +278,7 @@
 #'   \code{em_iterations >= 2L}, binary/ordinal liability priors use
 #'   conditional-MVN means and SDs based on the other traits and the full
 #'   covariance matrix from the preceding pass. If that matrix becomes
-#'   singular, a warning is given and the last good pass is used. In 60
+#'   singular (some traits are copies of others), a warning is given and the last good pass is used. In 60
 #'   simulated data sets this option did not improve ordinal classes and
 #'   made binary probabilities worse (Brier score higher by about 0.03).
 #'   It does not change categorical one-vs-rest refinement.

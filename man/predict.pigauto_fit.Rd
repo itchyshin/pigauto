@@ -42,8 +42,8 @@ phylogenetic BM posterior draws or validated analysis-aware imputations.}
 \code{object$baseline}. When supplied, predictions use this baseline instead
 of the one saved in the fit. Used internally by \code{\link[=multi_impute_trees]{multi_impute_trees()}}
 to reuse a trained GNN across posterior trees. Species and latent
-columns are matched by name when the matrices have names, else by
-position. Most users can ignore this. Default \code{NULL} (use the fit's own baseline).}
+columns are matched by name when the matrices have names (each matrix by
+its own), else by position. Most users can ignore this. Default \code{NULL} (use the fit's own baseline).}
 
 \item{pool_method}{character. One of \code{"median"} (default),
 \code{"mean"}, or \code{"mode"}. Controls pooling when

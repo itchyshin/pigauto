@@ -989,6 +989,8 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
   if (!is.null(object$conformal_scores)) {
     cs <- object$conformal_scores[!is.na(object$conformal_scores)]
     if (length(cs) > 0L) {
+      none <- intersect(names(cs), .no_interval_traits(object))
+      by_se <- setdiff(names(cs), c(none, .conformal_score_traits(object)))
       cs <- cs[names(cs) %in% .conformal_score_traits(object)]
       if (length(cs) > 0L) {
         cat("Conformal Scores (latent scale, 95% nominal):\n")
@@ -997,8 +999,10 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
         }, character(1))
         cat("  ", paste(items, collapse = "  "), "\n")
       } else {
-        cat("Conformal scores: not used. The intervals are value +/- 1.96 SE.\n")
+        cat("Conformal scores: not used.",
+            if (length(by_se)) " The intervals are value +/- 1.96 SE.", "\n", sep = "")
       }
+      if (length(none)) cat("  ", .no_interval_note(none), "\n", sep = "")
 
       # If we computed eval_df, show actual coverage
       if (!is.null(eval_df)) {

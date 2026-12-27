@@ -774,6 +774,15 @@ build_conditional_prior <- function(Sigma, L_hat, eps = 1e-8) {
   list(mu_prior = mu_mat, sd_prior = sd_mat)
 }
 
+# TRUE when a covariance matrix is singular, up to the ridge of 1e-8 that keeps the
+# estimated ones positive definite. Judged on the correlations, so units do not matter.
+#' @keywords internal
+#' @noRd
+.is_singular_cov <- function(S) {
+  v <- diag(S)
+  !all(is.finite(S)) || any(v <= 0) || rcond(S / tcrossprod(sqrt(v))) < 1e-7
+}
+
 # Relative Frobenius distance between two variance vectors (or matrices).
 # Used as the Phase 6 EM early-stop criterion:
 #   delta = ||v_new - v_old||_F / ||v_old||_F
@@ -886,6 +895,8 @@ fit_joint_threshold_baseline_em <- function(data, tree, splits,
     prev_conv  <- conv_now
     Sigma_prev <- Sigma_new
 
+    if (iter == em_iterations) break
+
     # Prepare priors for the NEXT iteration.
     if (em_offdiag) {
       # Phase 7: per-cell conditional-MVN prior. Need the previous iter's
@@ -895,9 +906,12 @@ fit_joint_threshold_baseline_em <- function(data, tree, splits,
       L_hat_k <- new_base$mu_liab[, new_base$fit_cols_idx, drop = FALSE]
       s <- ifelse(new_base$liab_types[new_base$fit_cols_idx] %in% c("binary", "ordinal"),
                   1 / sqrt(pmax(new_vars, 1e-8)), 1)
-      cp <- tryCatch(build_conditional_prior(Sigma_new * tcrossprod(s),
-                                             sweep(L_hat_k, 2L, s, "*")),
-                     error = function(e) NULL)
+      # (checked here: the small ridge of build_conditional_prior() hides it)
+      cp <- if (!.is_singular_cov(Sigma_new)) {
+        tryCatch(build_conditional_prior(Sigma_new * tcrossprod(s),
+                                         sweep(L_hat_k, 2L, s, "*")),
+                 error = function(e) NULL)
+      }
       if (is.null(cp)) {
         warning("The refinement of class traits (em_offdiag = TRUE) stopped after pass ", iter,
                 " because its covariance matrix became singular. The result of that pass is used.",
