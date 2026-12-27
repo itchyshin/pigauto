@@ -76,7 +76,7 @@ minus exact value, mean (lowest) by share; points with a simulation error below 
 EP is a little too low where latent values are strongly tied: a tree share near 1 or a
 correlation near 1. With the points of the grid weighted by exact or by EP values, the mean share
 differs by 0.008 at most between the two on average per kind of table, and the two sets of weights
-overlap by 96% or more in every table. Slopes agree with central differences to 2e-5 (relative).
+overlap by about 96% or more in every table. Slopes agree with central differences to 2e-5 (relative).
 
 ## 4. Checks of the draws (`ep_gaps.R`)
 

@@ -3,7 +3,7 @@
 # exact probability of a gap at given covariances is a ratio of two exact evidences.
 # Usage: Rscript ep_gaps.R <lib> <out> <cores>
 a <- commandArgs(TRUE); suppressMessages(library(pigauto, lib.loc = a[1])); library(parallel)
-src <- readLines("remlc/ep_exact.R"); eval(parse(text = src[grep("^exact <-", src):(grep("^job <-", src) - 1)]))
+src <- readLines(file.path(dirname(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))), "ep_exact.R")); eval(parse(text = src[grep("^exact <-", src):(grep("^job <-", src) - 1)]))
 fit_of <- getFromNamespace(".joint_pmm_tree", "pigauto"); draw <- getFromNamespace(".joint_pmm_tree_draws", "pigauto")
 job <- function(n, type, seed, m = 4000, pts = 100) {
   s <- table_of(n, type, seed); K <- s$K; set.seed(99 + seed); L <- s$L; g <- sample(setdiff(which(L[, 1] == 1), 2), 1); L[g, 1] <- NA
