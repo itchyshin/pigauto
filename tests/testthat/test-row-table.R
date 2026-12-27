@@ -68,8 +68,23 @@ test_that("a few repeated species do not add a part that the data cannot show", 
     pd <- .rt_mark(preprocess_traits(x$full[keep, ], x$tree, species_col = "species"), NULL, rows = TRUE)
     .rt_data(pd, x$tree, tell = TRUE)
   }
-  expect_message(d <- data_for(1L), "Only 1 species have two or more measured rows")
+  expect_message(d <- data_for(1L), "Few repeated rows")
   expect_true(d$single); expect_false(data_for(20L)$single)
+  # few species, but many rows of each: these show the scatter of rows well
+  y <- rows_table(8L, per = 40L)
+  pd <- .rt_mark(preprocess_traits(y$full, y$tree, species_col = "species"), NULL, rows = TRUE)
+  expect_no_message(d <- .rt_data(pd, y$tree, tell = TRUE)); expect_false(d$single); expect_false(any(d$thin))
+})
+
+test_that("a trait measured once per species gets filled tables, and traits that never share a row are named", {
+  skip_on_cran()
+  x <- rows_table(150L, per = 3L); o <- stats::ave(seq_len(nrow(x$d)), x$d$species, FUN = seq_along)
+  apart <- x$full[o < 3, ]; apart$y1[o[o < 3] == 2] <- NA; apart$y2[o[o < 3] == 1] <- NA
+  once <- x$full; once$y1[seq(1, nrow(once), 7)] <- NA; once$y2[o > 1] <- NA
+  run <- function(d) multi_impute(d, x$tree, m = 3, species_col = "species", log_transform = FALSE, seed = 1, verbose = FALSE)
+  expect_message(mi <- run(once), "Few repeated rows of 'y2'")
+  expect_true(mi$posterior$sampling$ok); expect_false(anyNA(mi$datasets[[1]]))
+  expect_error(suppressMessages(run(apart)), "Fewer than 10 rows have both 'y1' and 'y2'")
 })
 
 test_that("draws that did not settle give a warning in impute()", {

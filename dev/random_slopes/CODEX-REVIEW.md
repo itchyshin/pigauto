@@ -51,3 +51,13 @@ A helper that had not seen the work read the fixes and the claims (read only). I
 | 93% to 99% was stated for all settings | Now for differing slopes only, and the 99% is called too wide |
 | The numbers of the 12 example tables had no script | `check/article_tables.R` |
 | The spread over draws was taken around their own mean | Now around the filled value |
+
+# Second check of the fixes, 26 December 2026
+
+Two more fresh readers read the last fixes and all text for users, and two others tried to refute what they found. All seven points held.
+
+| Point | What was done |
+|---|---|
+| A trait measured once per species made `multi_impute()` refuse the table (6 of 6 and 6 of 8 tables), because the chains had to agree on a split that the data cannot show | The rule now looks at level and row together for such a trait: 16 of 16 tables with one such trait work. Two traits that never share a row still stop in 15 of 16 tables, because the data cannot show how they go together; the message now names them. Tests added |
+| The rule of 10 repeated species ignored the number of rows. With 9 species of 30 rows it made intervals of a species without data too short (86% to 88% instead of 93% to 95%) | The rule now counts rows beyond the first of each species. The cost: with 9 species and two traits the chains did not settle in 4 of 16 tables, and `multi_impute()` then stops. Test added |
+| Five statements in the help, news and articles were wrong, out of date or too broad | Corrected |

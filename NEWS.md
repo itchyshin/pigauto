@@ -57,7 +57,7 @@
   common slope in 96% of tables when species had the same slope, and in 91% to 98% when slopes differed. The same model on
   data without gaps gave 91% to 97%. When slopes differed, the interval that pigauto itself gives held it in 93% to 99%.
 - If slopes follow the tree, a regression without the tree, such as `lme4::lmer()`, gives intervals that are far too short,
-  with or without filling (they held the true slope in 33% to 82% of tables). Use the interval from pigauto, or a model with tree slopes.
+  even without any filling (they held the true slope in 33% to 82% of tables). Use the interval from pigauto, or a model with tree slopes.
 
 ## Other changes
 

@@ -428,8 +428,9 @@ The print method returns \code{x} invisibly.
 }
 \description{
 Return \code{m} completed tables in \verb{$datasets}. Measured values are preserved.
-With \code{draws_method = "auto"}, eligible continuous traits use posterior
-draws. Inputs outside that route's scope raise an error.
+With \code{draws_method = "auto"}, continuous traits with one row per species use posterior
+draws. With several rows per species or with \code{covariates}, they are drawn from the joint model
+for rows (see "Repeated rows and covariates"). Counts, classes, proportions and compositions raise an error.
 }
 \details{
 Use this function when filled traits go into a regression. Put the response
@@ -728,7 +729,8 @@ The draws come from four Markov chains. They run until they agree on the common 
 (R-hat below 1.05, worth at least 200 independent draws) and on the variances and correlations of
 levels and rows (1.1 and 100). If they do not get there, \code{multi_impute()} stops and makes no tables. Not checked are how a
 variance divides between the tree and the rest (few tables settle that well), the correlation of slope and level, the
-correlations of slopes or of group effects between traits, and the slopes of the other covariates. Without
+correlations of slopes or of group effects between traits, the slopes of the other covariates, and, for a trait
+that hardly any species repeats, how its variance divides between species and rows. Without
 \code{species_slopes} no common slope is reported or checked.
 
 Two rules for the regression that follows:

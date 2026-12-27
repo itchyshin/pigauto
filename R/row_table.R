@@ -141,13 +141,17 @@
   d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp)
   d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
   # With one row in every species, the part of a species that does not follow the
-  # tree and the rest of the row are one and the same. A few repeated species
-  # say too little to part them.
-  again <- sum(tabulate(sp[rowSums(!is.na(Y)) > 0]) > 1L)
-  d$single <- again < 10L
-  if (tell && again > 0L && d$single) {
-    message("Only ", again, " species have two or more measured rows. With fewer than 10, the difference between species ",
-            "and the scatter of rows cannot be told apart, except for what follows the tree.")
+  # tree and the rest of the row are one and the same. Only further rows of a
+  # species part them: with fewer than 10 in the table the first is left out, and
+  # with fewer than 10 of one trait the chains need not agree on the split of
+  # that trait (`thin`).
+  extra <- function(r) sum(r) - length(unique(sp[r]))
+  more <- extra(rowSums(!is.na(Y)) > 0); each <- apply(!is.na(Y), 2L, extra)
+  d$single <- more < 10L; d$thin <- unname(!d$single & each < 10L)
+  if (tell && more > 0L && (d$single || any(d$thin))) {
+    message("Few repeated rows", if (!d$single) paste0(" of ", paste0("'", colnames(Y)[d$thin], "'", collapse = ", ")),
+            ": with fewer than 10 rows beyond the first of each species, the difference between species that does not ",
+            "follow the tree cannot be told from the scatter of rows.")
   }
   d
 }
@@ -228,6 +232,16 @@
 # (the worse of the two groups of values that the chains must agree on)
 .rt_sampling <- function(ch) {
   list(chains = ch$chains, rhat = max(ch$rhat, ch$rest$rhat), ess = min(ch$ess, ch$rest$ess), ok = ch$ok)
+}
+
+# Traits that (almost) never share a row: how they go together within a row
+# cannot be seen, although the fills depend on it.
+.rt_apart <- function(X) {
+  both <- crossprod(!is.na(X)); at <- which(both < 10 & lower.tri(both), arr.ind = TRUE)
+  if (!nrow(at)) return(NULL)
+  paste0("Fewer than 10 rows have both ", paste0("'", colnames(X)[at[, 2L]], "' and '", colnames(X)[at[, 1L]], "'", collapse = ", or both "),
+         ", so the data do not show how these go together within a row. If they were measured on the same individuals, ",
+         "put them in one row; if not, fill them in separate runs. ")
 }
 
 .rt_enough <- function(X, data) {
@@ -324,7 +338,7 @@
   if (!isTRUE(ch$ok)) {
     stop("multi_impute(): the draws did not settle", if (!is.null(ch$ess)) sprintf(
            " (R-hat %.3f, worth %.0f independent draws)", max(ch$rhat, ch$rest$rhat), min(ch$ess, ch$rest$ess)),
-         ", so no tables were made. These data say too little about some variance. Try fewer traits or covariates",
+         ", so no tables were made. ", .rt_apart(X), "These data say too little about some variance. Try fewer traits or covariates",
          if (d$slopes) ", or leave out `species_slopes`", ".", call. = FALSE)
   }
   P <- .rm_pick(ch, m)

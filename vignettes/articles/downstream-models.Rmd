@@ -38,7 +38,8 @@ All of these must be true. The [full list](multiple-imputation.html#choose-a-rou
   of the [joint model](multiple-imputation.html#draw-methods-by-build) may be pooled too. Conformal and
   MC-dropout draws are diagnostics, and must not be pooled.
 - Every trait in the imputed table is continuous, with one row per species and no
-  `covariates`.
+  `covariates`. For several rows per species or `covariates`, see
+  [filled tables for repeated rows](repeated-measurements.html#filled-tables).
 - Your model uses only traits that were in that table, including the outcome.
 - Your model is linear in those traits, on the scale used for imputation (here, logs).
 
@@ -343,7 +344,7 @@ priors, and do the same for every table before stacking the draws. The brms auth
   intervals are right.
 - Most packages here change over time. We ran lme4 2.0.1, glmmTMB 1.1.14, drmTMB 0.7.1,
   gllvmTMB 0.9.2, brms 2.23.0 and MCMCglmm 2.36.
-- If your model needs a category, or covariates that have gaps or were left out of the
+- If your model needs a category, repeated rows (see [the other page](repeated-measurements.html#filled-tables)), or covariates that have gaps or were left out of the
   imputation, this route does not fit. See
   [what to do instead](multiple-imputation.html#the-short-answer).
 

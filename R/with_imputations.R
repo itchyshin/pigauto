@@ -35,6 +35,10 @@
 #' `posterior_control$param_uncertainty = "none"` (validation only) are
 #' refused.
 #'
+#' Tables made from several rows per species or with `covariates` come from the joint model for rows. There, the
+#' covariates given to [multi_impute()] may also be in the regression, as linear terms; see
+#' "Repeated rows and covariates" in its help.
+#'
 #' Datasets from the joint model of [multi_impute()]
 #' (`draws_method = "joint"`) are
 #' accepted under the same conditions. They come from another method, so the

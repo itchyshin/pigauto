@@ -165,7 +165,8 @@
 # scale. The chains run until they agree and are worth `need` independent draws
 # for the slope variances and common slopes (levels: for the species variances),
 # and half as many for the variances and correlations of levels and rows. How a
-# variance divides into tree and non-tree part is not part of the rule.
+# variance divides into tree and non-tree part is not part of the rule, nor is the
+# split between level and row of a trait that hardly any species repeats (`d$thin`).
 # With groups, their effects are drawn too, so that a step needs the pass
 # without group columns; their covariance is updated given the effects and given
 # the standardised effects in turn, which also works near zero.
@@ -225,17 +226,21 @@
     ch$Y <- less(ce); ch$x <- at(ch$x$th, ch$Y)
     ch
   }
+  thin <- if (is.null(d$thin)) rep(FALSE, K) else d$thin
   watch <- function(ch) {
     m <- pr0$mats(ch$x$th); i <- if (d$slopes) K + seq_len(K) else seq_len(K)
-    out <- log(diag(m$SP)[i] + diag(m$SS)[i] + 1e-12); b <- NULL
+    out <- log(diag(m$SP)[i] + diag(m$SS)[i] + (if (d$slopes) 0 else thin * diag(m$W)) + 1e-12); b <- NULL
     if (!is.null(slope_at)) {
       b <- if (d$G) ch$b[slope_at] else { fx <- .rm_pass(d, m, 2L); fx$b[slope_at] }
     }
     # after these: the variances and correlations of levels and rows that fill the gaps
     lev <- m$SP[seq_len(K), seq_len(K), drop = FALSE] + m$SS[seq_len(K), seq_len(K), drop = FALSE]
-    off <- function(M) { M <- stats::cov2cor(M + diag(1e-12, K)); M[lower.tri(M)] }
+    off <- function(M, on) { M <- stats::cov2cor(M + diag(1e-12, K)); M[lower.tri(M)][on] }
+    # (a trait that hardly any species repeats: level and row together)
+    pair <- outer(thin, thin, `|`)[lower.tri(lev)]; all <- lev + m$W
     list(main = c(b, out, if (d$G) log(abs(ch$tg[seq_len(K)]) + 1e-6)),
-         rest = c(log(diag(m$W)), log(diag(lev) + 1e-12), off(m$W), off(lev)))
+         rest = c(log(diag(m$W))[!thin], log(diag(lev) + 1e-12)[!thin], off(m$W, !pair), off(lev, !pair),
+                  log(diag(all))[thin], off(all, pair)))
   }
   start <- ifelse(pr$is_sd & abs(f$par) < 0.02 * pr$scale, ifelse(f$par < 0, -0.02, 0.02) * pr$scale, f$par)
   sd0 <- ifelse(pr$is_sd, 0.1 * pr$scale, 0.3)
