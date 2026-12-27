@@ -78,6 +78,7 @@ test_that("a few repeated species do not add a part that the data cannot show", 
 
 test_that("a trait measured once per species gets filled tables, and traits that never share a row are named", {
   skip_on_cran()
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   x <- rows_table(150L, per = 3L); o <- stats::ave(seq_len(nrow(x$d)), x$d$species, FUN = seq_along)
   apart <- x$full[o < 3, ]; apart$y1[o[o < 3] == 2] <- NA; apart$y2[o[o < 3] == 1] <- NA
   once <- x$full; once$y1[seq(1, nrow(once), 7)] <- NA; once$y2[o > 1] <- NA
@@ -126,6 +127,7 @@ test_that("species slopes are found, in the units of the data, and give better f
 
 test_that("the order of the rows and the unit of the covariate do not matter", {
   skip_on_cran()
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   x <- rows_table(30L); fit <- function(cov, o = seq_len(nrow(cov))) {
     y <- x; y$d <- `rownames<-`(x$d[o, ], NULL)
     fill_rows(y, covariates = `rownames<-`(cov[o, -3], NULL), species_slopes = "year", missing_frac = 0)
@@ -176,6 +178,7 @@ test_that("filled tables work for repeated rows, covariates, slopes and groups",
 test_that("every chain moves in a table with very unequal rows", {
   # With starts and steps that ignored the size of the table, one chain never moved here.
   skip_on_cran()
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   set.seed(315); S <- 150L
   tree <- ape::rphylo(S, 1, 0); tree$tip.label <- paste0("sp", 1:S); R <- t(chol(stats::cov2cor(ape::vcv(tree)) + diag(1e-10, S)))
   sp <- rep(1:S, pmin(1 + stats::rgeom(S, 1 / 18), 200)); n <- length(sp); y0 <- stats::runif(S, 1960, 1995)
@@ -198,6 +201,7 @@ test_that("every chain moves in a table with very unequal rows", {
 
 test_that("data that ask for species slopes are not scored with a model without them", {
   skip_on_cran()
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   x <- rows_table(); r <- fill_rows(x, covariates = x$cov, species_slopes = "year", row_group = "src")
   expect_error(compare_methods(r$data, x$tree, verbose = FALSE), "only the joint model without the network")
   expect_error(suppressMessages(fit_baseline(r$data, x$tree, lambda_mode = "fixed_1")), "only the joint model without the network")
@@ -224,6 +228,7 @@ test_that("columns that the model for rows cannot use are named", {
 
 test_that("the standard error of a species slope covers the truth when there are few species", {
   skip_on_cran()
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   hit <- unlist(lapply(1:12, function(s) {
     x <- rows_table(20L, seed = s, slope_sd = 0.3); r <- suppressWarnings(fill_rows(x, covariates = x$cov[-3], species_slopes = "year"))
     b <- subset(r$row_model$by_species, trait == "y1"); abs(b$slope - x$b[b$species] / 10) < 1.96 * b$se
