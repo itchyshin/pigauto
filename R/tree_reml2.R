@@ -1365,40 +1365,16 @@ NULL
       d <- vapply(ep_seen, function(e) sum((e$at - at)^2), 0); e <- ep_seen[[which.min(d)]]
       tau <<- e$tau; nu_s <<- e$nu
     }
-    N <- length(tau); Z <- Fr <- NULL; best <- Inf
-    for (i in seq_len(sweeps)) {
-      Y[u_cell] <<- nu_s / tau; noise[u_cell] <<- 1 / tau      # (one row per cell)
-      ep_passes <<- ep_passes + 1L
-      r <- score_pass(fc$A, Sr)
-      cav <- cavity(r); new <- new_sites(cav$m, cav$v)
-      # (steps in units of what the rest of the model says about the cell)
-      fr <- c((new$tau - tau) * cav$v, (new$nu - nu_s) * sqrt(cav$v))
-      size <- max(abs(fr))
-      if (!is.finite(size)) return(NULL)
-      if (size < near) {
-        z <- .tn_moments(cav$m, sqrt(cav$v), u_lo, u_hi)$logZ
-        gain <- sum(z - stats::dnorm(nu_s / tau, cav$m, sqrt(cav$v + 1 / tau), log = TRUE))
-        ep_seen <<- c(ep_seen, list(list(at = at, tau = tau, nu = nu_s)))
-        if (length(ep_seen) > 100L) ep_seen <<- ep_seen[-1L]
-        return(list(nll = r$nll - gain, grad_A = r$grad_A, grad_E = r$grad_E))
-      }
-      if (size > 2 * best) { Z <- Fr <- NULL; best <- size; damp <- max(damp / 2, 0.05) } else best <- min(best, size)
-      x <- c(tau, nu_s); fr <- c(new$tau, new$nu) - x
-      Z <- cbind(Z, x); Fr <- cbind(Fr, fr)
-      if (ncol(Z) > keep) { Z <- Z[, -1L, drop = FALSE]; Fr <- Fr[, -1L, drop = FALSE] }
-      step <- damp * fr
-      if (ncol(Z) > 1L) {
-        dF <- Fr[, -1L, drop = FALSE] - Fr[, -ncol(Fr), drop = FALSE]
-        dZ <- Z[, -1L, drop = FALSE] - Z[, -ncol(Z), drop = FALSE]
-        w <- c(cav$v, sqrt(cav$v))
-        a <- qr.coef(qr(dF * w), fr * w); a[is.na(a)] <- 0
-        step <- step - drop((dZ + damp * dF) %*% a)
-      }
-      x <- x + step
-      # (precisions stay positive: at least a tenth of the last one)
-      tau <<- pmax(x[seq_len(N)], tau / 10, 1e-8); nu_s <<- x[N + seq_len(N)]
-    }
-    NULL
+    # (the sweeps themselves: src/ep_sweep.cpp)
+    r <- ep_sweeps_cpp(Y, fc$A, Sr, noise, if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off, X1,
+                       top$parent, top$child, top$edge_length, top$sqrt_depth,
+                       u_cell, u_lo, u_hi, tau, nu_s, sweeps, damp, keep, near)
+    tau <<- r$tau; nu_s <<- r$nu; Y <<- r$y; noise <<- r$noise; ep_passes <<- ep_passes + r$passes
+    if (nzchar(r$error)) stop(r$error, call. = FALSE)
+    if (is.null(r$nll)) return(NULL)
+    ep_seen <<- c(ep_seen, list(list(at = at, tau = tau, nu = nu_s)))
+    if (length(ep_seen) > 100L) ep_seen <<- ep_seen[-1L]
+    r[c("nll", "grad_A", "grad_E")]
   }
   # (skip: do not look further when the priors alone are above this)
   ep_at <- function(par, hy = NULL, shrunk = TRUE, near = 1e-7, skip = Inf, evidence = TRUE) {

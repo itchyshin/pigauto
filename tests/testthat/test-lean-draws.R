@@ -136,3 +136,76 @@ test_that("small coefficient tables pool to the numbers of the full fits", {
                as.data.frame(pool_mi(g, df_fun = function(f) f$dims$N - f$dims$p)), tolerance = 1e-10)
   expect_identical(t[[1L]]$df[1L], 78L)
 })
+
+# The sweeps of expectation propagation as they were in R (one row per species).
+ep_sweeps_r <- function(Y, A, E, noise, nf, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp, keep, near) {
+  Z <- Fr <- NULL; best <- Inf; passes <- 0L; N <- length(tau)
+  out <- function(...) c(list(...), list(tau = tau, nu = nu, y = Y, noise = noise, passes = passes))
+  for (i in seq_len(sweeps)) {
+    Y[cell] <- nu / tau; noise[cell] <- 1 / tau; passes <- passes + 1L
+    r <- tree_reml2_score_cpp(Y, A, E, noise, nf, X, parent, child, edge, depth, FALSE)
+    v <- r$var[cell]; pr <- 1 / (1 / tau); t_cav <- 1 / v - pr
+    ok <- is.finite(t_cav) & t_cav > 1e-8; v_cav <- ifelse(ok, 1 / t_cav, 1)
+    m_cav <- ifelse(ok, v_cav * (r$mu[cell] / v - pr * nu / tau), 0)
+    tm <- .tn_moments(m_cav, sqrt(v_cav), lo, hi)
+    new <- list(tau = pmax(1 / tm$var - 1 / v_cav, 1e-8), nu = tm$mean / tm$var - m_cav / v_cav)
+    size <- max(abs(c((new$tau - tau) * v_cav, (new$nu - nu) * sqrt(v_cav))))
+    if (!is.finite(size)) return(out())
+    if (size < near) {
+      gain <- sum(tm$logZ - stats::dnorm(nu / tau, m_cav, sqrt(v_cav + 1 / tau), log = TRUE))
+      return(out(nll = r$nll - gain, grad_A = r$grad_A, grad_E = r$grad_E))
+    }
+    if (size > 2 * best) { Z <- Fr <- NULL; best <- size; damp <- max(damp / 2, 0.05) } else best <- min(best, size)
+    x <- c(tau, nu); fr <- c(new$tau, new$nu) - x
+    Z <- cbind(Z, x); Fr <- cbind(Fr, fr)
+    if (ncol(Z) > keep) { Z <- Z[, -1L, drop = FALSE]; Fr <- Fr[, -1L, drop = FALSE] }
+    step <- damp * fr
+    if (ncol(Z) > 1L) {
+      dF <- Fr[, -1L, drop = FALSE] - Fr[, -ncol(Fr), drop = FALSE]
+      dZ <- Z[, -1L, drop = FALSE] - Z[, -ncol(Z), drop = FALSE]
+      w <- c(v_cav, sqrt(v_cav))
+      a <- qr.coef(qr(dF * w), fr * w); a[is.na(a)] <- 0
+      step <- step - drop((dZ + damp * dF) %*% a)
+    }
+    x <- x + step
+    tau <- pmax(x[seq_len(N)], tau / 10, 1e-8); nu <- x[N + seq_len(N)]
+  }
+  out()
+}
+
+test_that("the compiled sweeps of threshold traits take the steps of the R code", {
+  skip_on_cran()
+  s <- lean_table(seed = 2L); s$data$u <- factor(c("x", "y", "z")[1 + findInterval(as.numeric(s$data$b), 1.5) + (seq_len(80) %% 2)])
+  f <- quiet_lean(.fit_baseline_latent(quiet_lean(preprocess_traits(s$data, s$tree, log_transform = FALSE)), s$tree))$fit
+  en <- f$engine; top <- en$top; thr <- which(en$thr); cl <- en$L[en$ord, ]
+  cell <- which(!is.na(cl) & en$thr[col(cl)]); cell <- cell[order(col(cl)[cell], cl[cell], cell)]; k <- col(cl)[cell]
+  lo <- mapply(function(k, c) c(-Inf, en$cuts[[k]], Inf)[c], k, cl[cell]); hi <- mapply(function(k, c) c(-Inf, en$cuts[[k]], Inf)[c + 1], k, cl[cell])
+  expect_gt(length(cell), 100L)
+  expect_equal(1 / en$noise[cell], f$sites$tau, tolerance = 1e-12)       # (the order of the sites)
+  run <- function(how, par, sweeps = 40L, damp = 1, keep = 6L, near = 1e-7, tau = rep(1, length(cell)), nu = rep(0, length(cell))) {
+    m <- en$mats(par)
+    how(en$Y, m$A, m$Sr, en$noise, matrix(0, 0L, 0L), matrix(1, nrow(en$Y), 1L), top$parent, top$child, top$edge_length,
+        top$sqrt_depth, cell, lo, hi, tau, nu, sweeps, damp, keep, near)
+  }
+  set.seed(1); hit <- 0L
+  for (i in 1:12) {
+    par <- en$par + stats::rnorm(length(en$par), 0, 0.3)
+    for (set in list(list(40L, 1, 6L), list(100L, 0.3, 3L), list(5L, 0.1, 1L))) for (near in c(0.02, 1e-7)) {
+      a <- run(ep_sweeps_r, par, set[[1L]], set[[2L]], set[[3L]], near); b <- run(ep_sweeps_cpp, par, set[[1L]], set[[2L]], set[[3L]], near)
+      expect_identical(b$passes, a$passes); expect_identical(is.null(b$nll), is.null(a$nll)); expect_identical(b$error, "")
+      hit <- hit + !is.null(a$nll)
+      expect_equal(b$nll, a$nll, tolerance = 1e-10); expect_equal(b$grad_A, a$grad_A, tolerance = 1e-7); expect_equal(b$grad_E, a$grad_E, tolerance = 1e-7)
+      # (a site that says next to nothing has a precision near 0 and a value that rounding moves: the two together are compared)
+      expect_equal(b$tau, a$tau, tolerance = 1e-7); expect_equal(b$nu, a$nu, tolerance = 1e-7)
+      expect_equal(b$y[cell] * b$tau, a$y[cell] * a$tau, tolerance = 1e-6)
+    }
+  }
+  expect_gt(hit, 20L)
+  # what it is given stays as it is
+  Y <- en$Y + 0; tau <- rep(1, length(cell)); run(ep_sweeps_cpp, en$par, tau = tau); expect_identical(en$Y, Y); expect_identical(tau, rep(1, length(cell)))
+  # a pass that fails is reported, not thrown
+  m <- en$mats(en$par); m$Sr[] <- -1e6
+  bad <- ep_sweeps_cpp(en$Y, m$A, m$Sr, en$noise, matrix(0, 0L, 0L), matrix(1, nrow(en$Y), 1L), top$parent, top$child, top$edge_length,
+                       top$sqrt_depth, cell, lo, hi, tau, tau, 5L, 1, 6L, 1e-7)
+  expect_match(bad$error, "Singular"); expect_null(bad$nll)
+})
