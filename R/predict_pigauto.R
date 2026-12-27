@@ -211,7 +211,7 @@
 #'       column has a summary.}
 #'     \item{se_note}{Explanation of standard errors that are unavailable: for
 #'       single rows of repeated-observation fits, and for traits whose measured
-#'       values do not vary. Otherwise \code{NULL}.}
+#'       values do not vary or fewer than 5 are measured. Otherwise \code{NULL}.}
 #'     \item{probabilities}{Named list. Binary traits: numeric probability
 #'       vector; categorical traits: n x K class-probability matrix;
 #'       zi_count traits: probability of nonzero. A single-run
@@ -826,6 +826,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         (!is.null(used) && .is_flat(seen))) as.integer(j) else NA_integer_
   }, 1L)
   no_spread <- no_spread[!is.na(no_spread)]
+  few_values <- integer(0)
 
   # Baseline SD (latent / z-score scale) for stochastic prediction diagnostics.
   # Independent Gaussian perturbations are added per latent cell, not drawn
@@ -1156,7 +1157,18 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   # Cells whose SE cannot be known.
   if (has_trait_map) {
-    one <- character(); part <- character()
+    # Two to four measured values: they vary, but an SE from so few is far too
+    # small too often (in tests a 95% interval held 61% to 85%). Only traits
+    # whose interval comes from the SE; all others predict as they did.
+    # (Nor fits saved before `interval_requested` existed.)
+    if (!is.null(used) && is.null(baseline_override) && !is.null(object$interval_requested)) {
+      own_se <- .se_interval_traits(object, trait_map, effective_baseline)
+      few_values <- unlist(lapply(trait_map, function(tm) {
+        j <- tm$latent_cols[length(tm$latent_cols)]
+        if (tm$name %in% own_se && sum(!is.na(used[, j])) < 5L && !j %in% no_spread) j
+      }))
+    }
+    one <- character(); few <- character(); part <- character()
     for (tm in trait_map) {
       if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) next
       j <- tm$latent_cols[length(tm$latent_cols)]
@@ -1165,6 +1177,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       if (j %in% no_spread) {
         gone <- (!is.na(row_bse[, j]) & row_bse[, j] > 0) | (if (is.null(used)) FALSE else is.na(used[, j]))
         if (any(gone)) one <- c(one, tm$name)
+      } else if (j %in% few_values) {
+        gone <- is.na(used[, j])
+        if (any(gone)) few <- c(few, if (tm$type == "zi_count") paste(tm$name, "(counts above 0)") else tm$name)
       } else {
         gone <- is.na(row_bse[, j])
         if (any(gone) && !all(gone)) part <- c(part, tm$name)
@@ -1176,11 +1191,14 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       row_bse[gone, j] <- NA_real_
     }
     if (!return_se && (!is.null(baseline_override) || !length(.se_interval_traits(object, trait_map, effective_baseline)))) {
-      one <- part <- character()
+      one <- few <- part <- character()
     }
     se_note <- c(se_note, if (length(one)) paste0(
       "No SE for ", paste(one, collapse = ", "), ": the measured values do not ",
       "vary (or there is only one), so their spread is unknown."),
+      if (length(few)) paste0(
+        "No SE for ", paste(few, collapse = ", "), ": fewer than 5 values were ",
+        "measured, too few to know how uncertain a filled value is."),
       if (length(part)) paste0(
         "Some rows of ", paste(part, collapse = ", "), " have no SE: they need the ",
         "effect of a covariate that does not vary among the measured rows of a species.",
@@ -1265,7 +1283,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
       # Equal measured values say nothing about the spread: no interval (see
       # `se_note`). A conformal width of 0 stays only where it was asked for.
-      if (score_col %in% no_spread && isTRUE(object$interval_requested %in% c("auto", "se"))) next
+      if (score_col %in% c(no_spread, few_values) && isTRUE(object$interval_requested %in% c("auto", "se"))) next
 
       # q_vec: per-row conformal half-width. Constant (global score) for
       # "split" / "bootstrap"; per-row near/far stratum score for

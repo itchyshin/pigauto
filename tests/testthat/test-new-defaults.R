@@ -286,8 +286,8 @@ test_that("evaluate() scores the size of a zero-heavy count", {
 test_that("a trait gets its interval from the fit that fills it, not from the check fit", {
   s <- two_traits(60, 5)
   z <- as.integer(round(exp(1 + s$d$a)))
-  z[setdiff(seq_along(z), c(3, 11, 25, 40, 58))] <- NA
-  z[c(3, 25)] <- c(0L, 7L)
+  z[setdiff(seq_along(z), c(3, 11, 18, 25, 40, 58))] <- NA
+  z[c(3, 18, 25)] <- c(0L, 2L, 7L)
   s$d$z <- z
   r <- quiet(fill(s, trait_types = c(z = "zi_count")))
   skip_if_not(identical(unname(r$fit$baseline_full$path["z"]), "two_part"))
@@ -442,4 +442,48 @@ test_that("an unknown value of options(pigauto.joint_model) is reported", {
   expect_identical(m, "two_part")
   expect_silent(m <- .pick_model("older"))
   expect_identical(m, "shared")
+})
+
+test_that("the size of a zero-inflated count never gets an interval without bound", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
+  # The curvature at fixed sites was negative in this table, and the upper
+  # limits went up to 1e29.
+  n <- 150
+  set.seed(3)
+  tree <- ape::rcoal(n)
+  tree$tip.label <- paste0("Sp_", seq_len(n))
+  set.seed(103)
+  x <- as.numeric(ape::rTraitCont(tree, "BM", sigma = 1))
+  z <- ifelse(stats::plogis(x * 1.5) > stats::runif(n), stats::rpois(n, exp(1 + 0.5 * x)) + 1, 0)
+  d <- data.frame(row.names = tree$tip.label, z = as.integer(z), m = x + stats::rnorm(n, 0, 0.3))
+  d$z[sample(n, n / 5)] <- NA
+  d$m[sample(n, n / 6)] <- NA
+  p <- quiet(impute(d, tree, trait_types = c(z = "zi_count"), seed = 1, verbose = FALSE))$prediction
+  gap <- is.na(d$z)
+  expect_true(all(is.finite(p$interval_upper[gap, "z"])))
+  expect_lt(max(p$interval_upper[gap, "z"]), 20 * max(d$z, na.rm = TRUE))
+})
+
+test_that("fewer than five measured values give fills without an SE or interval", {
+  s <- two_traits()
+  s$d$few <- NA_real_
+  fit_few <- function(k) {
+    s$d$few[seq_len(k) * 3] <- c(1.2, 3.4, 2.2, 5.1, 4.3)[seq_len(k)]
+    r <- quiet(fill(s))
+    list(gap = is.na(s$d$few), p = r$prediction, fill = r$completed$few)
+  }
+  a <- fit_few(4L)
+  b <- fit_few(5L)
+  expect_false(anyNA(a$fill))
+  expect_true(all(is.na(a$p$se[a$gap, "few"])))
+  expect_true(all(is.na(a$p$interval_lower[a$gap, "few"])))
+  expect_match(a$p$se_note, "No SE for few: fewer than 5 values")
+  # zeros do not count for the size of a zero-heavy count
+  s$d$few <- NULL
+  s$d$z <- NA_integer_
+  s$d$z[1:24] <- c(rep(0L, 20), 2L, 5L, 3L, 9L)
+  z <- quiet(fill(s, trait_types = c(z = "zi_count")))$prediction
+  expect_true(all(is.na(z$interval_upper[is.na(s$d$z), "z"])))
+  expect_match(z$se_note, "z (counts above 0): fewer than 5", fixed = TRUE)
+  expect_true(all(is.finite(b$p$interval_lower[b$gap, "few"])))
 })

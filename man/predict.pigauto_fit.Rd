@@ -141,7 +141,7 @@ entries are \code{NA}; for \code{zi_count}, only the magnitude
 column has a summary.}
 \item{se_note}{Explanation of standard errors that are unavailable: for
 single rows of repeated-observation fits, and for traits whose measured
-values do not vary. Otherwise \code{NULL}.}
+values do not vary or fewer than 5 are measured. Otherwise \code{NULL}.}
 \item{probabilities}{Named list. Binary traits: numeric probability
 vector; categorical traits: n x K class-probability matrix;
 zi_count traits: probability of nonzero. A single-run

@@ -318,6 +318,7 @@ test_that("predict.pigauto_fit falls back to 2-way blend on legacy v0.9.1 fits (
 # ---- Task 9: multi_impute_trees() share_gnn + safety_floor ----
 
 test_that("multi_impute_trees(share_gnn = TRUE, safety_floor = TRUE) reuses safety weights across trees", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_if_no_libtorch()
   # trees300 is bundled in pigauto; skip gracefully if absent.
   skip_if(

@@ -38,6 +38,8 @@
   intervals held 75% there and 98% elsewhere. A missing clade that evolved 4 times as fast was covered
   about 70% of the time (41% to 58% before). Intervals also hold less than 95% with fewer than about 40 species, for
   the deepest species of trees with tips at different depths, and for proportions of exactly 0 or 1 (numbers in `?impute`).
+- A trait with fewer than 5 measured values is filled, but gets no standard error and no interval, and a note says so
+  (for a zero-heavy count: fewer than 5 values above 0).
 
 ## Other changes
 
