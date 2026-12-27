@@ -144,7 +144,7 @@ test_that("a zero-inflated count without zeros is reported as partly in the join
   expect_length(r$fit$baseline_full$joint_latent$traits_not_in_model, 0L)
   expect_identical(r$fit$baseline_full$joint_latent$zi_part, c(z = "the size"))
   expect_match(paste(notes, collapse = ""), "'z' (in the joint model: the size)", fixed = TRUE)
-  expect_match(paste(capture.output(print(r)), collapse = " "), "the size of z")
+  expect_match(paste(capture.output(print(r)), collapse = " "), "for z: joint model only for the size, older model for the other part")
 })
 
 test_that("many prediction draws on a large table give no false note on time", {

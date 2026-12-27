@@ -87,7 +87,8 @@ multi_impute_analysis <- function(data, formula, missing,
   # A supplied seed fixes the imputations without moving the caller's stream.
   if (!is.null(validated$seed)) withr::local_preserve_seed()
   # The engines build formulas from column names, so they see syntactic ones.
-  original <- validated$data
+  # (smcfcs and jomo refuse a tibble)
+  original <- validated$data <- as.data.frame(validated$data)
   validated <- .analysis_mi_syntactic(validated)
 
   captured <- switch(

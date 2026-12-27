@@ -119,6 +119,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   whether they add stochastic variation; see the section below. A single
 #'   `mc_dropout` completion is a deterministic prediction, while
 #'   `"conformal"` runs its sampling step even when `m_per_tree = 1`.
+#'   `"conformal"` can stop for a trait with fewer than 5 measured values.
 #' @param gnn logical. Passed through to [impute()] / [fit_pigauto()] for
 #'   every tree. When `TRUE`, the usual GNN correction is trained
 #'   (once, on the reference tree, when `share_gnn = TRUE`). When `FALSE`,

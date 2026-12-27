@@ -92,7 +92,8 @@
 #'       row (see \code{\link{impute}}).
 #'       A trait with fewer than 5 measured values can stop with an error,
 #'       because it has no SE and often no conformal score. For continuous
-#'       traits use `"auto"` instead.
+#'       traits use `"auto"` instead; for other types measure the trait in
+#'       more species or leave it out.
 #'       Fitted point predictions are
 #'       unchanged. Binary and
 #'       categorical traits use Bernoulli /
@@ -1187,7 +1188,8 @@ multi_impute <- function(traits, tree, m = 100L,
       stop("No finite conformal score for ",
            "trait '", nm,
            "'; its SE is unavailable for some gaps too, so diagnostic draws ",
-           "cannot be generated. Do not substitute zero uncertainty. ",
+           "cannot be generated. Measure it in more species or leave the trait out",
+           if (tm$type == "continuous") "; for continuous traits, draws_method = \"auto\" can also work", ". ",
            pred$se_note, call. = FALSE)
     }
 

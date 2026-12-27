@@ -385,10 +385,25 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     predict_route = predict_route, seed = seed))
 }
 
+# One number for each row, from its trait values and from its covariates, to see
+# whether two tables have the same rows in the same order.
+.row_key <- function(X, covariates) {
+  list(traits = unname(rowSums(X, na.rm = TRUE)),
+       covariates = if (is.matrix(covariates)) unname(rowSums(covariates, na.rm = TRUE)))
+}
+.same_rows <- function(a, b) {
+  same <- function(u, v) is.null(u) || is.null(v) || isTRUE(all.equal(u, v, tolerance = 1e-6))
+  is.null(a) || is.null(b) || (same(a$traits, b$traits) && same(a$covariates, b$covariates))
+}
+
 # A baseline with the numbers of the measured cells that it was fitted to.
 .note_trained <- function(data, splits, baseline) {
   attr(baseline, "trained_cells") <- setdiff(which(!is.na(data$X_scaled)),
                                              c(splits$val_idx, splits$test_idx))
+  # The order that these cell numbers refer to, also if `mu` is reordered later.
+  attr(baseline, "cell_order") <- list(
+    species = data$species_names, latent = colnames(data$X_scaled),
+    rows = if (isTRUE(data$multi_obs)) .row_key(data$X_scaled, data$covariates))
   baseline
 }
 
@@ -535,6 +550,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                          predict_method = c("exact", "per_column"),
                          joint_refine_iter = 0L,
                          predict_method_explicit = NULL) {
+  lambda_fixed <- .drop_old_block(lambda_fixed)
   # S3 default flip (docs/dev-log/exact-default/S3-default-report.md):
   # resolve BEFORE match.arg() reassigns `predict_method` (reassignment
   # does not retroactively change what missing() reports, but this still
@@ -1496,6 +1512,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # R/joint_mvn_solver.R). NA when no joint fit ran (nothing to carry).
   if (is.finite(lambda_block_out)) {
     attr(lambda_per_trait, "lambda_block") <- lambda_block_out
+    # (the values it belongs to: see .drop_old_block())
+    attr(lambda_per_trait, "lambda_block_of") <- vapply(lambda_per_trait, as.numeric, 0)
   }
   # S5c (rose-review.md, required change 3): report each trait's OWN
   # route, read off `trait_route` (tracked at every dispatch site above),
@@ -1774,6 +1792,18 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
 # the original. Falls back to using `lambda_fixed` as-is when the
 # attribute is absent (a bare vector, or a single-route fit).
 #
+#' @noRd
+.drop_old_block <- function(lambda_fixed) {
+  # The shared lambda of an earlier fit no longer holds once a value was changed by hand.
+  of <- attr(lambda_fixed, "lambda_block_of")
+  if (!is.null(of)) {
+    now <- vapply(lambda_fixed, as.numeric, 0)
+    if (!isTRUE(all.equal(now, of))) attr(lambda_fixed, "lambda_block") <- NULL
+    attr(lambda_fixed, "lambda_block_of") <- NULL
+  }
+  lambda_fixed
+}
+
 #' @noRd
 .pigauto_lambda_fixed_for_route <- function(lambda_fixed, route) {
   if (is.null(lambda_fixed)) return(lambda_fixed)

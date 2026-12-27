@@ -1518,9 +1518,8 @@ print.pigauto_result <- function(x, ...) {
       } else "  Model   : older model\n",
     if (joint && length(rest)) paste0("            older model for: ", quoted(rest), "\n"),
     if (joint && length(b$joint_latent$zi_part)) {
-      paste0("            joint model only for ",
-             quoted(paste0(b$joint_latent$zi_part, " of ", names(b$joint_latent$zi_part))),
-             "; older model for the rest\n")
+      paste0("            for ", quoted(names(b$joint_latent$zi_part)), ": joint model only for ",
+             quoted(b$joint_latent$zi_part), ", older model for the other part\n")
     },
     if (length(own)) paste0("  95% intervals: each gap has its own, for ", quoted(own), "\n"),
     if (length(one)) paste0("  95% intervals: one width for all gaps, for ", quoted(one), "\n"),

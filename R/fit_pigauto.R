@@ -59,7 +59,8 @@
 #'   Its species and latent columns are matched to \code{data} by name when its
 #'   matrices have names (names that do not match are an error), else by position.
 #'   With several rows per species it must have the species in the order of
-#'   \code{data}, because values for single rows cannot be matched by name.
+#'   \code{data}, and the rows too, because values for single rows cannot be
+#'   matched by name. Fit it to the same table.
 #' @param gnn logical. When \code{TRUE}, trains the attention-based
 #'   GNN correction as described above. When \code{FALSE} (default), no GNN is
 #'   constructed or trained and \code{fit_pigauto()} makes \strong{zero}
@@ -605,10 +606,12 @@ fit_pigauto <- function(
   }
   baseline <- .match_baseline(baseline, data$species_names, data$latent_names, "baseline",
                               cells_per_column = nrow(data$X_scaled),
-                              several_rows = isTRUE(data$multi_obs))
+                              several_rows = isTRUE(data$multi_obs),
+                              rows = .row_key(data$X_scaled, data$covariates))
   baseline_full <- .match_baseline(baseline_full, data$species_names, data$latent_names,
                                    "baseline_full", cells_per_column = nrow(data$X_scaled),
-                                   several_rows = isTRUE(data$multi_obs))
+                                   several_rows = isTRUE(data$multi_obs),
+                                   rows = .row_key(data$X_scaled, data$covariates))
   .check_splits(splits, cells = length(data$X_scaled))
   # A supplied joint baseline and a setting of the older model would give two
   # models: one for the scores and one for the filled values.
@@ -645,6 +648,11 @@ fit_pigauto <- function(
                                               function(tm) tm$name,
                                               character(1L))
   }
+  no_val <- vapply(data$trait_map, function(tm) {
+    v <- data$X_scaled
+    keep <- intersect(which(!is.na(v)), splits$val_idx)
+    !any(((keep - 1L) %/% nrow(v) + 1L) %in% tm$latent_cols)
+  }, TRUE)
   phylo_gate_triggered <- phylo_signal_gate &
     !is.na(phylo_signal_per_trait) &
     (phylo_signal_per_trait < phylo_signal_threshold)
@@ -654,6 +662,11 @@ fit_pigauto <- function(
     warning("phylo_signal_gate = TRUE is not used: it needs validation cells, and this fit has none.",
             call. = FALSE)
     phylo_gate_triggered[] <- FALSE
+  } else if (any(phylo_gate_triggered & no_val)) {
+    out <- phylo_gate_triggered & no_val
+    warning("phylo_signal_gate is not used for ", paste(names(phylo_gate_triggered)[out], collapse = ", "),
+            ": no validation cells.", call. = FALSE)
+    phylo_gate_triggered[out] <- FALSE
   }
   # Build a latent-column-level index vector for downstream overrides.
   gated_latent_cols <- integer(0L)
@@ -1999,7 +2012,8 @@ fit_pigauto <- function(
 # matched by name where its matrices have names, else they keep their position.
 # `several_rows`: the data have several rows per species, `cells_per_column` in all.
 .match_baseline <- function(baseline, species, latent, label,
-                            cells_per_column = length(species), several_rows = FALSE) {
+                            cells_per_column = length(species), several_rows = FALSE,
+                            rows = NULL) {
   mu <- baseline$mu
   if (!is.matrix(mu)) return(baseline)
   ord <- function(have, want, part, what) {
@@ -2021,6 +2035,10 @@ fit_pigauto <- function(
          "its values for single rows cannot be matched by name. Fit it with this data object: ",
          "fit_baseline(data, tree).", call. = FALSE)
   }
+  if (several_rows && !.same_rows(attr(baseline, "cell_order")$rows, rows)) {
+    stop("`", label, "` was fitted to a table with other rows, or with the rows in another order. ",
+         "Fit it with this data object: fit_baseline(data, tree).", call. = FALSE)
+  }
   for (part in c("mu", "se", "se_model", "class_shift", "row_shift", "row_se", "row_se_model")) {
     m <- baseline[[part]]
     if (!is.matrix(m)) next
@@ -2034,19 +2052,22 @@ fit_pigauto <- function(
     if (!is.null(i)) m <- m[i, , drop = FALSE]
     baseline[[part]] <- m
   }
-  i <- ord(sp, species, "mu", "species"); j <- ord(lat, latent, "mu", "column")
-  if (is.null(i) && is.null(j)) return(baseline)
-  if (!is.null(j)) {
-    for (part in c("lambda_per_trait", "covariates_used")) {
-      v <- baseline[[part]]
-      if (length(v) != length(j)) next
-      nm <- names(v)
-      v[] <- v[j]
-      names(v) <- nm[j]
-      baseline[[part]] <- v
-    }
+  for (part in c("lambda_per_trait", "covariates_used")) {
+    v <- baseline[[part]]
+    if (length(v) != length(latent)) next
+    nm <- names(v)
+    j <- if (setequal(nm, latent)) match(latent, nm) else ord(lat, latent, "mu", "column")
+    if (is.null(j)) next
+    v[] <- v[j]
+    names(v) <- nm[j]
+    baseline[[part]] <- v
   }
-  # Positions of cells, stored for the order of the baseline.
+  # Positions of cells, stored for the order in which the baseline was fitted.
+  fitted <- attr(baseline, "cell_order") %||% list(species = sp, latent = lat)
+  i <- ord(fitted$species, species, "mu", "species")
+  j <- ord(fitted$latent, latent, "mu", "column")
+  if (is.null(i) && is.null(j)) return(baseline)
+  attr(baseline, "cell_order") <- list(species = species, latent = latent, rows = fitted$rows)
   cells <- function(at) {
     if (is.null(at)) return(at)
     n <- cells_per_column

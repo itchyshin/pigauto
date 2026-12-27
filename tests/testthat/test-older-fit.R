@@ -93,6 +93,7 @@ test_that("a supplied baseline is matched by name", {
     }
     b$score_val_idx <- at(b$score_val_idx)
     attr(b, "trained_cells") <- at(attr(b, "trained_cells"))
+    attr(b, "cell_order") <- list(species = pd$species_names[i], latent = pd$latent_names[2:1])
     b
   }
   fit <- function(...) of_quiet(fit_pigauto(pd, s$tree, splits = sp, seed = 1, verbose = FALSE, ...))

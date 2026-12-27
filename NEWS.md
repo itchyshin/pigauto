@@ -61,8 +61,8 @@
 
 ## Fixes of older problems found in an audit
 
-- `read_traits()` now orders the levels of `ordered_cols` by number when every value is a number (1,
-  2, 10, not 1, 10, 2).
+- `read_traits()` now orders the levels of a text column in `ordered_cols` by number when every value
+  is a number (1, 2, 10, not 1, 10, 2).
 - `make_missing_splits()` now stops if `mechanism_args` has a name that the chosen mechanism does
   not use, and lists the allowed names.
 - `suggest_next_observation()` now suggests and counts only species that have a row in your table.
@@ -82,12 +82,14 @@
   Before, a count, proportion, ordered or zero-inflated trait with exactly 2 values still got a
   standard error and no note. With `trait_model = "older"` and the default intervals, this now also
   holds for these trait types with 3 or 4 values. `multi_impute(draws_method = "conformal")` now
-  stops for such count, proportion and zero-inflated traits when they have no conformal score, as it
+  stops for such count, proportion, ordered and zero-inflated traits when they have no conformal score, as it
   already did for continuous traits. The same rules now hold for `predict(baseline_override = )` with a
   baseline from `fit_baseline()`, and for `multi_impute_trees()` when the trees share one fit.
 - The 95% limits of a count or zero-inflated count that come from the standard error are now whole
   numbers, moved outwards. Before, both limits could lie between two whole numbers and leave out the
   filled value of a count. Conformal limits do not change.
+  So the coverage that `evaluate()` and `cross_validate()` report for these counts is higher than
+  before, with the same model and fills.
 - `fit_pigauto(baseline = , baseline_full = )` and `predict(baseline_override = )` match species and
   columns by name when the supplied matrices have names, and stop when the names do not match.
   Before, the order alone counted, so a baseline with its columns in another order gave wrong
@@ -157,6 +159,11 @@
   `simulate_benchmark()` reuses one seed for the tree, traits and held-out cells.
 - Printing a fit now says that a trait closed by `phylo_signal_gate` uses the tree baseline, unless
   `safety_floor = TRUE`.
+- `multi_impute_analysis()` now accepts a tibble with `model = "glm"` and `model = "lmer"`.
+- With several rows per species, a supplied baseline that was fitted to the rows in another order now
+  stops. Before, it gave wrong fills without a message when the table had covariates.
+- `impute()` no longer stops with an unclear error for a class trait with one class and several rows
+  per species.
 
 ## Other changes
 

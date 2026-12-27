@@ -288,3 +288,85 @@ test_that("with_imputations() does not call a chain failed when nothing was reco
     expect_match(w, "do not say whether the model behind them converged")
   }
 })
+
+test_that("cell numbers of a baseline follow the data when only mu and se were reordered", {
+  set.seed(8)
+  tree <- ape::rcoal(40)
+  d <- data.frame(x = stats::rnorm(40), y = stats::rnorm(40), row.names = tree$tip.label)
+  d$y[1:6] <- NA
+  p <- preprocess_traits(d, tree, log_transform = FALSE)
+  s <- make_missing_splits(p$X_scaled, seed = 1, trait_map = p$trait_map)
+  b <- suppressMessages(fit_baseline(p, tree, splits = s))
+  o <- b
+  o$mu <- o$mu[40:1, 2:1]; o$se <- o$se[40:1, 2:1]
+  fit <- function(b) suppressMessages(fit_pigauto(p, tree, splits = s, baseline = b, gnn = FALSE,
+                                                  verbose = FALSE, seed = 1))
+  expect_no_warning(two <- fit(o))
+  one <- fit(b)
+  expect_equal(predict(two)$imputed, predict(one)$imputed)
+  expect_setequal(attr(two$baseline, "trained_cells"), attr(one$baseline, "trained_cells"))
+})
+
+test_that("multi_impute_analysis() takes a tibble for glm and lmer", {
+  as_tbl <- function(d) structure(d, class = c("tbl_df", "tbl", "data.frame"))
+  set.seed(9)
+  d <- data.frame(x = stats::rnorm(80), g = factor(rep(1:10, 8)))
+  d$y <- d$x + stats::rnorm(80); d$b <- as.numeric(d$y > 0); d$x[1:15] <- NA
+  if (requireNamespace("smcfcs", quietly = TRUE)) {
+    expect_no_error(suppressWarnings(multi_impute_analysis(
+      as_tbl(d[c("b", "x")]), b ~ x, missing = "x", model = "glm", m = 2L, seed = 1)))
+  }
+  if (requireNamespace("jomo", quietly = TRUE) && requireNamespace("lme4", quietly = TRUE)) {
+    expect_no_error(suppressWarnings(multi_impute_analysis(
+      as_tbl(d[c("y", "x", "g")]), y ~ x + (1 | g), missing = "x", model = "lmer", m = 2L, seed = 1)))
+  }
+})
+
+test_that("a baseline fitted to the same rows in another order is refused", {
+  set.seed(10)
+  tree <- ape::rcoal(20)
+  d <- data.frame(species = rep(tree$tip.label, each = 3), x = stats::rnorm(60), y = stats::rnorm(60))
+  d$y[1:9] <- NA
+  cv <- data.frame(w = stats::rnorm(60))
+  prep <- function(i) preprocess_traits(d[i, ], tree, species_col = "species", log_transform = FALSE,
+                                        covariates = cv[i, , drop = FALSE])
+  p <- prep(1:60); other <- prep(sample(60))
+  fit <- function(b) suppressWarnings(suppressMessages(fit_pigauto(
+    p, tree, baseline_full = b, gnn = FALSE, verbose = FALSE, seed = 1)))
+  b <- suppressWarnings(suppressMessages(fit_baseline(other, tree)))
+  expect_error(fit(b), "rows in another order")
+  f <- fit(suppressWarnings(suppressMessages(fit_baseline(p, tree))))
+  expect_error(predict(f, baseline_override = b), "rows in another order")
+})
+
+test_that("a lambda changed by hand in an exact fit is used", {
+  s <- oj_table(60)
+  d <- data.frame(x = s$z[, 1], y = s$z[, 2], row.names = s$tree$tip.label); d$x[1:15] <- NA
+  pd <- preprocess_traits(d, s$tree, log_transform = FALSE)
+  fit <- function(...) oj_quiet(fit_baseline(pd, s$tree, trait_model = "older", predict_method = "exact", ...))
+  g <- fit()
+  expect_equal(fit(lambda_fixed = g$lambda_per_trait)$mu, g$mu, tolerance = 1e-6)
+  l <- g$lambda_per_trait; l[["x"]] <- 0.1
+  expect_equal(fit(lambda_fixed = l)$mu, fit(lambda_fixed = c(x = 0.1, y = l[["y"]]))$mu, tolerance = 1e-6)
+})
+
+test_that("a class trait with one class and several rows per species is filled", {
+  set.seed(11)
+  tree <- ape::rcoal(20)
+  d <- data.frame(species = rep(tree$tip.label, each = 2), x = stats::rnorm(40), b = factor("n"))
+  d$b[1:4] <- NA
+  r <- suppressWarnings(suppressMessages(impute(d, tree, species_col = "species", seed = 1, verbose = FALSE)))
+  expect_true(all(r$completed$b == "n"))
+})
+
+test_that("the signal gate leaves a trait without validation cells alone and says so", {
+  skip_if_not_installed("phytools")
+  s <- oj_table(50)
+  pd <- preprocess_traits(data.frame(x = s$z[, 1], y = s$z[, 2], row.names = s$tree$tip.label),
+                          s$tree, log_transform = FALSE)
+  sp <- list(val_idx = 50L + 1:15, test_idx = integer(0))
+  expect_warning(f <- suppressMessages(fit_pigauto(
+    pd, s$tree, splits = sp, phylo_signal_gate = TRUE, phylo_signal_threshold = Inf, gnn = FALSE,
+    verbose = FALSE, seed = 1)), "not used for x: no validation cells")
+  expect_identical(unname(f$phylo_gate_triggered), c(FALSE, TRUE))
+})

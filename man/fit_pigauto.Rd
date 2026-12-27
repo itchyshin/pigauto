@@ -82,7 +82,8 @@ a split with only some of them is refused.}
 Its species and latent columns are matched to \code{data} by name when its
 matrices have names (names that do not match are an error), else by position.
 With several rows per species it must have the species in the order of
-\code{data}, because values for single rows cannot be matched by name.}
+\code{data}, and the rows too, because values for single rows cannot be
+matched by name. Fit it to the same table.}
 
 \item{gnn}{logical. When \code{TRUE}, trains the attention-based
 GNN correction as described above. When \code{FALSE} (default), no GNN is

@@ -73,7 +73,7 @@ read_tree <- function(path) {
       error = function(e) {
         msg <- conditionMessage(e)
         # (ape's message for a NEXUS file without a tree)
-        if (identical(msg, "argument of length 0")) msg <- no_tree
+        if (msg %in% c("argument of length 0", "subscript out of bounds")) msg <- no_tree
         fail(if (is_nexus) msg else newick_error %||% no_tree)
       }
     )

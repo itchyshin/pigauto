@@ -73,7 +73,8 @@ unless the joint model for all traits gives an SE for each
 row (see \code{\link{impute}}).
 A trait with fewer than 5 measured values can stop with an error,
 because it has no SE and often no conformal score. For continuous
-traits use \code{"auto"} instead.
+traits use \code{"auto"} instead; for other types measure the trait in
+more species or leave it out.
 Fitted point predictions are
 unchanged. Binary and
 categorical traits use Bernoulli /
