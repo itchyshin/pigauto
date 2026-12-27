@@ -70,7 +70,9 @@
 #' the scale of the model and then back-transformed. See "Intervals from the standard error" in
 #' \code{\link{fit_pigauto}} for the cases with one width for each trait. For ordered
 #' classes this is an approximation from the mean and spread of the class number, not from
-#' the class probabilities. The limits describe the prediction of the model, so a fill changed by
+#' the class probabilities. Limits of counts are moved outwards to whole numbers. A numeric
+#' trait with fewer than 5 measured values gets no standard error and no limits, and
+#' \code{se_note} says so. The limits describe the prediction of the model, so a fill changed by
 #' \code{match_observed} or \code{clamp_outliers} can lie outside them.
 #'
 #' **Conformal intervals** (\code{interval_method = "conformal"})
@@ -122,8 +124,9 @@
 #' @param baseline_override optional `list(mu, se)` with the same shape as
 #'   `object$baseline`. When supplied, predictions use this baseline instead
 #'   of the one saved in the fit. Used internally by [multi_impute_trees()]
-#'   to reuse a trained GNN across posterior trees. Most users can ignore
-#'   this. Default `NULL` (use the fit's own baseline).
+#'   to reuse a trained GNN across posterior trees. Species and latent
+#'   columns are matched by name when the matrices have names, else by
+#'   position. Most users can ignore this. Default `NULL` (use the fit's own baseline).
 #' @param pool_method character. One of \code{"median"} (default),
 #'   \code{"mean"}, or \code{"mode"}. Controls pooling when
 #'   \code{n_imputations > 1}; see "Pooling decoded draws" below.
@@ -418,7 +421,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   pool_method <- match.arg(pool_method)
   match_observed <- match.arg(match_observed)
   .pigauto_assert_predictable_state(object)
-  clamp_outliers <- isTRUE(clamp_outliers)
+  if (!is.logical(clamp_outliers) || length(clamp_outliers) != 1L || is.na(clamp_outliers)) {
+    stop("'clamp_outliers' must be TRUE or FALSE.", call. = FALSE)
+  }
   if (!is.numeric(clamp_factor) || length(clamp_factor) != 1L ||
       !is.finite(clamp_factor) || clamp_factor < 1) {
     stop("'clamp_factor' must be a single finite numeric >= 1.",
@@ -573,7 +578,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # uses the held-out `baseline` so held-out cells are scored honestly.
   # GNN-on fits are unaffected: they always use `object$baseline`, as before.
   effective_baseline <- if (!is.null(baseline_override)) {
-    baseline_override
+    .match_baseline(baseline_override, object$species_names,
+                    object$latent_names, "baseline_override")
   } else if (gnn_off) {
     if (is.null(mask_observed_idx)) object$baseline_full else object$baseline
   } else {
@@ -1158,14 +1164,16 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # Cells whose SE cannot be known.
   if (has_trait_map) {
     # Two to four measured values: they vary, but an SE from so few is far too
-    # small too often (in tests a 95% interval held 61% to 85%). Only traits
-    # whose interval comes from the SE; all others predict as they did.
+    # small too often (in tests a 95% interval held 61% to 85%). All numeric
+    # traits of a fit with intervals from the SE, also one that the joint model
+    # left to the older model (two values); other fits predict as they did.
     # (Nor fits saved before `interval_requested` existed.)
-    if (!is.null(used) && is.null(baseline_override) && !is.null(object$interval_requested)) {
-      own_se <- .se_interval_traits(object, trait_map, effective_baseline)
+    if (!is.null(used) && is.null(baseline_override) && !is.null(object$interval_requested) &&
+        identical(object$interval_method, "se")) {
       few_values <- unlist(lapply(trait_map, function(tm) {
+        if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) return(NULL)
         j <- tm$latent_cols[length(tm$latent_cols)]
-        if (tm$name %in% own_se && sum(!is.na(used[, j])) < 5L && !j %in% no_spread) j
+        if (sum(!is.na(used[, j])) < 5L && !j %in% no_spread) j
       }))
     }
     one <- character(); few <- character(); part <- character()
@@ -1191,7 +1199,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       row_bse[gone, j] <- NA_real_
     }
     if (!return_se && (!is.null(baseline_override) || !length(.se_interval_traits(object, trait_map, effective_baseline)))) {
-      one <- few <- part <- character()
+      one <- part <- character()          # (`few` also takes an interval away)
     }
     se_note <- c(se_note, if (length(one)) paste0(
       "No SE for ", paste(one, collapse = ", "), ": the measured values do not ",
@@ -1336,6 +1344,11 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         pred_latent <- latent_pred[, lc[1]]
         conformal_lower[, nm] <- pmax(count_from_latent(pred_latent - q_vec, tm), 0)
         conformal_upper[, nm] <- pmax(count_from_latent(pred_latent + q_vec, tm), 0)
+        if (use_se) {
+          wide <- .whole_limits(conformal_lower[, nm], conformal_upper[, nm], q_vec)
+          conformal_lower[, nm] <- wide$lower
+          conformal_upper[, nm] <- wide$upper
+        }
 
       } else if (tm$type == "ordinal") {
         pred_latent <- latent_pred[, lc[1]]
@@ -1380,6 +1393,12 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         pred_latent <- latent_pred[, score_col]
         conformal_lower[, nm] <- .zi_size(pred_latent - q_vec, tm)
         conformal_upper[, nm] <- .zi_size(pred_latent + q_vec, tm)
+        if (use_se) {
+          # (sizes with decimals can be below 1, but never 0)
+          wide <- .whole_limits(conformal_lower[, nm], conformal_upper[, nm], q_vec)
+          conformal_lower[, nm] <- pmax(wide$lower, min(1, tm$obs_min, na.rm = TRUE))
+          conformal_upper[, nm] <- wide$upper
+        }
       }
     }
   }
@@ -1471,6 +1490,17 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
             (row_ok(object$baseline, j) || !is.null(object$interval_requested))))
   }, logical(1L))
   vapply(trait_map[keep], "[[", character(1L), "name")
+}
+
+
+# Limits of a count from its SE, moved outwards to whole numbers: between two
+# whole numbers there is no possible count, and the fill would be outside. A
+# measured cell (half-width `q` 0) keeps its value.
+.whole_limits <- function(lower, upper, q) {
+  open <- which(q > 0)
+  lower[open] <- floor(lower[open])
+  upper[open] <- ceiling(upper[open])
+  list(lower = lower, upper = upper)
 }
 
 
@@ -2120,6 +2150,8 @@ print.pigauto_fit <- function(x, ...) {
       cat("  gated (BM skipped, using grand mean):",
            paste(sprintf("%s (%s=%.2f)", gated_names, greek, sig[gated_names]),
                  collapse = ", "), "\n")
+    } else if (any(sig < thr, na.rm = TRUE)) {
+      cat("  not used: it needs validation cells (splits).\n")
     } else {
       greek <- if (method == "lambda") "lambda" else "K"
       cat(sprintf("  all %d traits have %s >= %.2f; safety floor is the fallback.\n",
