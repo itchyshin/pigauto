@@ -114,6 +114,15 @@ tables for pooling, which is just as experimental. You can read more in
 [Large trees](large-tree-imputation.html) and in
 [issue 321 on 100,000 plant species](https://github.com/itchyshin/pigauto/issues/321).
 
+### Pooled slopes when species differ in slope
+
+With 200 species and slopes that follow the tree, pooled 95% intervals held the true common slope in 91% to 93% of
+simulated tables, not 95%. The same regression on data without gaps did no better (91% to 92%), so the gaps are not the
+cause. Possible reasons, not tested yet, are that the regression (fitted by REML) takes its variances as known, and that
+200 related species say little about a slope at the root of the tree. A small-sample correction or a calibration might
+bring this up to 95%. Until then, use the interval in `result$row_model$slopes`, or `mi$posterior$row_model$slopes` after
+`multi_impute()`. It held the true slope in 93% to 99% of tables.
+
 ### Filling on several trees
 
 We never know a phylogeny exactly, so `multi_impute_trees()` shows how much a filled value or
