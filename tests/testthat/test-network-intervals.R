@@ -76,6 +76,9 @@ test_that("with network weight the width follows the SE of the gap", {
   k <- fit$conformal_per_se[, "y"]
   expect_true(all(is.finite(k)))
   p <- predict(fit)
+  expect_identical(p$interval_method[["y"]], "conformal_se")
+  expect_output(print(p), "Conformal 95% intervals")
+  expect_no_match(.model_lines(list(fit = fit, prediction = p)), "one width")
   gap <- rownames(s$d)[is.na(s$d$y)]
   half <- ((p$interval_upper - p$interval_lower) / 2)[gap, "y"] /
     .widen_beyond(p$beyond_range[gap, "y"])

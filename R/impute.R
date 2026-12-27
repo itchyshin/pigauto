@@ -1540,7 +1540,7 @@ print.pigauto_result <- function(x, ...) {
   quoted <- function(v) paste(v, collapse = ", ")
   used <- x$prediction$interval_method
   used <- used[!is.na(used)]
-  own <- names(used)[used == "se"]; one <- names(used)[used == "conformal"]
+  own <- names(used)[used %in% c("se", "conformal_se")]; one <- names(used)[used == "conformal"]
   both <- names(used)[used == "mixed"]
   c(if (joint) "  Model   : joint model for all traits\n" else
       if (identical(b$joint_model, "fallback")) {

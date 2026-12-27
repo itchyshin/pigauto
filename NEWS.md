@@ -54,15 +54,19 @@
   values and the final fills all come from it. `trait_model = "older"` puts the older model under it.
 - The networks may move a fill away from the baseline by at most 1.5 times the largest move seen at the
   values left out. Gaps whose other traits or covariates lie outside the measured range get wider conformal intervals, and
-  `impute()` warns about them. `prediction$beyond_range` shows which they are.
-  The intervals are wider also where the network has no weight. In simulations 90% of such values were covered without
-  this and 99.5% with it, so for a straight relation (95% without) they are wider than needed.
-- With the new network, intervals still have one width for all gaps of a trait (conformal) inside the measured range. Traits with fewer than 100
-  validation cells take that width from all values left out in turn, not from a handful.
-- In simulations (200 tables per setting, up to 1,000 species) the network cut errors by 22% to 48% for a strongly curved relation, and
-  changed them by at most 0.2% on average for straight or absent relations and for the birds. Intervals are a weak point when whole groups
-  of species are missing: for the birds they held 58% of the hidden values, against 94% without the network. A run with two traits took
-  about 40 s, against 1 s or less.
+  `impute()` warns about them. `prediction$beyond_range` shows which they are. A trait to which the network
+  gives no weight keeps the intervals of the joint model there.
+- With the new network each gap has its own interval. A trait without network weight has exactly the fills and
+  intervals of `gnn = FALSE`. For a trait with weight, the half-width is the standard error of the joint model for
+  that gap times one factor for the trait, taken from the errors at the values left out
+  (`interval_method` in the prediction says `"conformal_se"`). With fewer than 20 such values, or several rows per
+  species, such a trait has one width for all its gaps.
+- In simulations (28 settings, 200 tables each, up to 1,000 species) the network cut errors by 21% to 48% for a strongly
+  curved relation, and changed them by at most 0.3% on average for straight or absent relations and for the birds.
+  The intervals held 91.7% to 97.5% of the hidden values with a curved relation and 94.5% to 95.9% without one. For the birds
+  they held 93.3% when whole groups of species were missing (93.4% without the network) and 91.2% when gaps depended on another trait (91.1%).
+  The weakest case was a curved relation with 100 species and gaps that depend on the other trait (91.7%, against 78.9%
+  without the network). A run with two traits took about 40 s, against 1 s or less.
 - `network = "legacy"` (an argument of `fit_pigauto()` that `impute()` passes on) trains the network of 0.13.0 on
   the older model. Saved fits of that network predict as before. `epochs = NULL`, the new default,
   uses 500, or the old number with `network = "legacy"`.

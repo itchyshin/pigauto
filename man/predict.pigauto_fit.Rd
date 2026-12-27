@@ -167,13 +167,16 @@ of the row lie within those of the rows where the trait was measured.
 Above 0: they lie outside, by this many standard deviations, one by
 one or in combination. \code{NA}: the trait is measured. The data
 cannot show the relation outside the range, so such fills may be far
-off. Conformal intervals there are wider by the factor 1 + 1.5 times
+off. Conformal intervals (\code{"conformal"} and \code{"conformal_se"}) there are
+wider by the factor 1 + 1.5 times
 this distance. \code{NULL} without the network and for
 \code{network = "legacy"}.}
 \item{conformal_scores}{Named numeric vector of the scores stored in
 the fitted model, or \code{NULL} when the fit has no scores.}
 \item{interval_method}{Named character vector, one entry per trait:
-\code{"se"} (each gap has its own interval) or \code{"conformal"} (one width
+\code{"se"} (each gap has its own interval), \code{"conformal_se"} (the same, for
+a trait that the neural network helps to fill: the standard error of the gap times a
+conformal factor of the trait) or \code{"conformal"} (one width
 for the trait) for the rule behind the limits of the gaps, \code{"mixed"} when
 some gaps got the one and some the other, \code{NA} for a
 trait whose gaps have no interval. \code{NULL} when there are no bounds.}
@@ -260,7 +263,8 @@ from the rounded value}
 \strong{Intervals:} by default each gap has its own limits, \code{interval_lower} and
 \code{interval_upper}: the predicted value plus or minus 1.96 standard errors, made on
 the scale of the model and then back-transformed. See "Intervals from the standard error" in
-\code{\link{fit_pigauto}} for the cases with one width for each trait. For ordered
+\code{\link{fit_pigauto}} for the cases with one width for each trait, and "Intervals with the neural
+network" there for \code{gnn = TRUE}. For ordered
 classes this is an approximation from the mean and spread of the class number, not from
 the class probabilities. The limits describe the prediction of the model, so a fill changed by
 \code{match_observed} or \code{clamp_outliers} can lie outside them.

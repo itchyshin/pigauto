@@ -321,14 +321,18 @@ with many zeros (`zi_count`), it describes the size of the count given that it i
 ### The `se` column
 
 For numeric traits, `se` is the standard deviation that the baseline model (the model without the
-network) gives to the cell. By default (`interval_method = "auto"`, `gnn = FALSE`), the 95% interval
+network) gives to the cell. By default (`interval_method = "auto"`), the 95% interval
 of a gap is the filled value plus or minus 1.96 standard errors (for a logged trait this is done on the
 log scale, and the limits are then converted back). This covers numbers, counts, proportions, ordered
 states and the size of zero-heavy counts, and the widths differ between species.
 
+With `gnn = TRUE`, this also holds for traits to which the network gives no weight. For a trait with weight,
+the standard error is multiplied by a factor taken from errors on values left out, in place of 1.96.
+
 One width for all gaps of a trait (conformal) remains in these cases:
 
-1. `gnn = TRUE`,
+1. `gnn = TRUE` with `network = "legacy"`, or a trait with network weight and several rows per species or
+   fewer than 20 values left out,
 2. a trait outside the joint model that has no valid standard error,
 3. a count, proportion, ordered or zero-heavy trait with several rows per species,
 4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` gave weight to

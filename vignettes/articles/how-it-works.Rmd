@@ -699,9 +699,10 @@ the probabilities on the set-aside values. It is off by default and needs at lea
 #### Conformal calibration {#technical-details-conformal-calibration}
 
 By default pigauto does not use this rule: each gap gets its filled value plus or minus 1.96 standard
-errors (`interval_method = "auto"`). The conformal rule below applies with `gnn = TRUE`, with
+errors (`interval_method = "auto"`). The conformal rule below applies with
 `interval_method = "conformal"`, and in the few cases without a valid standard error, for counts, proportions, ordered and zero-heavy
-traits with several rows per species among them.
+traits with several rows per species among them. With `gnn = TRUE`, a trait that the network helps to fill gets the
+standard error of the gap times a factor found by the same rule from error divided by standard error.
 
 A conformal interval takes its width from errors on values that were set aside. Let $n_\mathrm{val}$ be the number of set-aside values with a usable error for one
 trait, and let $1 - \alpha$ be the level you ask for (0.95 by default, so $\alpha = 0.05$). Sort the absolute errors from small to large.

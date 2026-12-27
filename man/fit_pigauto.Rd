@@ -453,7 +453,8 @@ for species with few measured relatives. It assumes that the evolutionary model 
 right. \code{"conformal"}, the rule up to version 0.13.0, gives every
 value of a trait the same width, set by errors on held-out values.
 \code{"auto"} (default) uses \code{"se"} where the standard error is valid
-and \code{"conformal"} elsewhere. See \strong{Intervals from the standard
+and \code{"conformal"} elsewhere. With both \code{"auto"} and \code{"se"}, a trait that the
+neural network helps to fill gets a width for each gap from both. See \strong{Intervals from the standard
 error} below.}
 
 \item{gnn_fits}{positive integer: how many networks to train and average
@@ -476,7 +477,7 @@ standard error. At a gap the networks may move a fill away from the baseline
 by at most 1.5 times the largest move seen at the values left out, because
 they can go badly wrong where a predictor lies outside its measured range.
 \code{predict()} marks such gaps (\code{beyond_range}) and widens their
-intervals.
+intervals if the network has weight for the trait.
 Prediction intervals use the validation cells, and for traits
 with fewer than 100 of these also the training cells left out in turn.
 Final fills use the baseline refitted to all measured values. The test
@@ -555,13 +556,14 @@ plus MSE for the conditional magnitude}
 }
 \section{Intervals from the standard error}{
 
-Each gap can have its own interval in fits with \code{gnn = FALSE}. In the
+Each gap can have its own interval. In the
 joint model for all traits (the default, see \code{\link{impute}}) this holds for
 continuous traits, also with covariates or several rows per species, and with
 one row per species for counts, proportions, ordered classes and the size of a
 zero-heavy count as well. In the older model it holds only for continuous
 traits with one row per species and no covariates. All other cases keep one width
-for each trait: fits with \code{gnn = TRUE}, traits outside the joint
+for each trait: fits with \code{gnn = TRUE} and \code{network = "legacy"} or the older
+model, traits outside the joint
 model, and traits whose calibrated prediction is not the baseline alone.
 A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
 a message. \code{$interval_method} of the prediction
@@ -607,6 +609,24 @@ share of hidden values inside the bounds, and the
 \code{interval_method} column says which rule each trait used. The intervals of both
 rules are centred on the model's prediction before
 \code{clamp_outliers} or \code{match_observed} change it.
+}
+
+\section{Intervals with the neural network}{
+
+With \code{gnn = TRUE} on the joint model, a trait to which the network gives no
+weight has the fills and intervals of \code{gnn = FALSE}. For a trait with weight, the
+half-width at a gap is the standard error of the joint model for that gap, times one factor for the
+trait: the conformal quantile of error divided by standard error over the
+values left out. This needs 20 such values and one row per
+species; otherwise the trait has one width for all its gaps.
+
+In simulated tables (28 settings, 200 tables each, 100 to 1,000 species) the intervals held 91.7\% to 97.5\% of the hidden
+values in the tables with a curved relation, 94.5\% to 95.9\% in those with straight or no relations, and for the
+birds 95.5\% with scattered gaps, 91.2\% with gaps that depend on another trait and 93.3\%
+when whole groups of species were missing. Without the network the birds had 95.5\%, 91.1\% and 93.4\%.
+The lowest value, 91.7\%, is for 100 species, a curved relation and gaps that depend on the other trait
+(78.9\% without the network). In a quarter of those tables the network got no weight, and the
+intervals were then as much too narrow as without it. In the same setting with 1,000 species they held 92.7\%.
 }
 
 \section{Averaging several networks}{

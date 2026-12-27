@@ -434,7 +434,7 @@ intervals held 75% there and 98% elsewhere. A missing clade that had evolved 4 t
 covered about 70% of the time (41% to 58% up to 0.13). So 95% is a target and not a guarantee, and
 `impute()` gives a message when a whole group of relatives has no measured value.
 
-With `gnn = TRUE` or `interval_method = "conformal"`, all gaps of a trait get the same width,
+With `interval_method = "conformal"`, all gaps of a trait get the same width,
 set from errors on measured values that pigauto set aside (a **conformal interval**). Its promise
 holds only when your gaps and the set-aside values are **exchangeable**, that is, when either could
 have been the missing one.
