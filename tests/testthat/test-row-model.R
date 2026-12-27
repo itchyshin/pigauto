@@ -38,10 +38,10 @@ test_that("the pass over the tree equals brute force", {
     f <- c(list(mats = m), .rm_pass(x$d, m, 1L)); a <- rm_dense(x$d, m, x$tree); gap <- is.na(x$d$Y)
     expect_equal(f$ll, a$ll, tolerance = 1e-8)
     expect_equal(.rm_pass(x$d, m, 0L)$ll, f$ll, tolerance = 1e-12)
-    expect_equal(f$b[seq_along(a$b)], a$b, tolerance = 1e-7)
+    expect_equal(f$b[seq_along(a$b)], a$b, tolerance = 1e-8)
     q <- .rm_predict(x$d, f)
-    expect_equal(q$mu[gap], a$mu[gap], tolerance = 1e-7)
-    expect_equal(q$var[gap], a$va[gap], tolerance = 1e-7)
+    expect_equal(q$mu[gap], a$mu[gap], tolerance = 1e-8)
+    expect_equal(q$var[gap], a$va[gap], tolerance = 1e-8)
   }
 })
 
