@@ -1,6 +1,6 @@
 # Issue 379, point 5: gaps in one trait that depend on another trait.
 # The joint model for all traits against the older one, with a tree part and a non-tree part per trait
-# (R/joint_pmm.R), and a margin in the automatic route choice.
+# (helper-reference-models.R), and a margin in the automatic route choice.
 
 sim379 <- function(n, lam, rho, seed, mar = TRUE) {
   set.seed(seed)

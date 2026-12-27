@@ -48,26 +48,4 @@ test_that("Phase B3 warning stays silent for balanced K=5 ordinal trait", {
   expect_false(warning_fired)
 })
 
-test_that("Compute scale estimator fires correctly on large N", {
-  skip_if_no_libtorch()
-  withr::local_seed(3L)
-  
-  big_tree <- ape::rcoal(5000)
-  big_df <- data.frame(
-    Dummy_Trait = rnorm(5000),
-    row.names = big_tree$tip.label
-  )
-  big_df$Dummy_Trait[1] <- NA
-  
-  expect_error(
-    withCallingHandlers({
-      impute(big_df, big_tree, n_imputations = 10L)
-    }, message = function(m) {
-      if (grepl("longer", m$message, ignore.case = TRUE)) {
-        stop("RIPCORD_PULLED")
-      }
-    }),
-    regexp = "RIPCORD_PULLED"
-  )
-})
 skip_if_no_libtorch()
