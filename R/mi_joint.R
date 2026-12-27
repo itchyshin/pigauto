@@ -147,8 +147,8 @@
   lam <- post$params$lambda[traits]
   cat(sprintf("  Tree share of each trait: %s\n",
               paste(sprintf("%s = %.2f", names(lam), lam), collapse = ", ")))
-  converged <- isTRUE(post$converged)
-  cat(sprintf("  Converged: %s\n", if (converged) "yes" else "NO"))
+  converged <- .joint_usable(post)
+  cat(sprintf("  Converged: %s\n", if (isTRUE(post$converged)) "yes" else if (converged) "the draws yes, the best fit not fully" else "NO"))
   if (!is.null(post$sampling$rhat)) {
     cat(sprintf("  Chains   : R-hat %.2f, worth %.0f independent draws (%s)\n",
                 post$sampling$rhat, post$sampling$ess,
@@ -168,3 +168,6 @@
   }
   invisible(x)
 }
+
+# (rows: the tables come from chains that settled, whatever happened to the best fit they started from)
+.joint_usable <- function(post) isTRUE(post$converged) || (!is.null(post$row_model) && isTRUE(post$sampling$ok))

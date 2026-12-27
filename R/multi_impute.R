@@ -662,7 +662,8 @@
 #' is not used here. The chain runs, with a warning, if the
 #' joint model cannot be fitted. If the joint model did not converge, printing
 #' the object says so instead of recommending to pool, and [with_imputations()]
-#' warns.
+#' warns. (With several rows per species or covariates, only the chains count: no tables are made
+#' if they do not settle.)
 #' The draws keep the spread of the model itself: the widening of the standard
 #' errors that [impute()] does is not used, because it pulls slopes on a filled
 #' trait towards zero.

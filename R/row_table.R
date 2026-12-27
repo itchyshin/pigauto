@@ -385,8 +385,8 @@
          if (d$slopes) ", or leave out `species_slopes`", ".", call. = FALSE)
   }
   if (!isTRUE(f$converged)) {
-    warning("The best fit of the variances did not fully converge. The tables come from draws that settled, but the variances ",
-            "and species slopes in `$posterior$row_model` are less sure.", call. = FALSE)
+    warning("The best fit of the variances did not fully converge. The tables come from draws that settled and can be pooled, but the ",
+            "variances and species slopes in `$posterior$row_model` are less sure.", call. = FALSE)
   }
   P <- .rm_pick(ch, m)
   lat_draw <- lapply(seq_len(m), function(i) { Y <- .rm_complete(d, P[i, ], f$pr); dimnames(Y) <- dimnames(X); Y })

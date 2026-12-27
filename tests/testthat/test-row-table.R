@@ -244,3 +244,10 @@ test_that("one copied row gives a stop that says to remove the copy", {
   pd <- preprocess_traits(d, x$tree, species_col = "species")
   expect_error(.rt_varies(pd$X_scaled[, 1, drop = FALSE], pd), "remove the copies")
 })
+
+test_that("tables from settled chains can be pooled when the best fit did not fully converge", {
+  post <- list(converged = FALSE, sampling = list(ok = TRUE), row_model = list())
+  expect_true(.joint_usable(post))
+  post$sampling$ok <- FALSE; expect_false(.joint_usable(post))
+  post$sampling$ok <- TRUE; post$row_model <- NULL; expect_false(.joint_usable(post))
+})

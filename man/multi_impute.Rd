@@ -683,7 +683,8 @@ settings, so the chain stays the default. \code{posterior_control} belongs to th
 is not used here. The chain runs, with a warning, if the
 joint model cannot be fitted. If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
-warns.
+warns. (With several rows per species or covariates, only the chains count: no tables are made
+if they do not settle.)
 The draws keep the spread of the model itself: the widening of the standard
 errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
 trait towards zero.
