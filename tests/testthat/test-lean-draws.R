@@ -93,3 +93,23 @@ test_that("a failed try leaves nothing behind: the next one has the same random 
   quiet_lean(.joint_pmm_tree_draws(f, 1L, sampler = "profile", control = list(size = 60L, rounds = 1L, fallback = FALSE)))
   expect_identical(used, f$engine$noise)
 })
+
+test_that("a fit for draws is the same fit without the interval widths", {
+  s <- lean_table(); s$data$z <- ifelse(is.na(s$data$a), NA, pmax(0L, round(3 * s$data$a)))
+  data <- quiet_lean(preprocess_traits(s$data, s$tree, log_transform = FALSE, trait_types = c(z = "zi_count")))
+  full <- quiet_lean(.fit_baseline_latent(data, s$tree))
+  lean <- quiet_lean(.fit_baseline_latent(data, s$tree, for_draws = TRUE))
+  same <- c("Sigma_phy", "Sigma_res", "mu", "lambda", "mean", "prior", "converged", "sites")
+  expect_identical(lean$fit[same], full$fit[same])
+  value <- c("Y", "noise", "hidden", "ord", "par", "V_par", "fill", "cuts", "hyper")
+  expect_identical(lean$fit$engine[value], full$fit$engine[value])
+  expect_identical(lean[c("cols", "latent_cols", "lambda", "kind")], full[c("cols", "latent_cols", "lambda", "kind")])
+  expect_true(full$fit$par_var_used); expect_false(lean$fit$par_var_used)
+  # impute() keeps its widths
+  spread <- 0L; real <- .latent_spread
+  local_mocked_bindings(.latent_spread = function(...) { spread <<- spread + 1L; real(...) })
+  quiet_lean(multi_impute(s$data[1:3], s$tree, m = 2L, draws_method = "joint", seed = 1L, verbose = FALSE))
+  expect_identical(spread, 0L)
+  quiet_lean(impute(s$data[1:3], s$tree, verbose = FALSE, seed = 1L))
+  expect_gt(spread, 0L)
+})

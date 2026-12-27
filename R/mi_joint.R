@@ -34,7 +34,7 @@
          "`traits` is observed.", call. = FALSE)
   }
   t0 <- proc.time()[[3L]]
-  lat <- .fit_baseline_latent(data, tree)
+  lat <- .fit_baseline_latent(data, tree, for_draws = TRUE)
   if (is.null(lat) || length(lat$cols) < ncol(X) || is.null(lat$fit$engine)) {
     .stop_joint_types(lat, X, trait_map, chain = numeric_only)
   }
