@@ -644,7 +644,7 @@ suggest_next_observation <- function(result, top_n = 10L,
            "via impute() (>=v0.9.1.9008 stores tree in result).",
            call. = FALSE)
     }
-    D_phylo <- ape::cophenetic.phylo(result$tree)
+    D_phylo <- .all_pairs_distance(result$tree)
     D_phylo <- D_phylo[spp, spp]
     sigma_lp <- stats::median(D_phylo) * 0.5
     sim_phylo <- exp(-(D_phylo / sigma_lp)^2 / 2)

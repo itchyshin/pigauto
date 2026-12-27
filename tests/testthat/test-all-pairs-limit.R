@@ -12,3 +12,31 @@ test_that("steps that need all pairs of species stop before they take the memory
   expect_error(suppressMessages(suppressWarnings(
     impute(d, tree, trait_model = "older", verbose = FALSE))), "all pairs of 60 species")
 })
+
+test_that("no distance table is made before the stop, whatever needs it", {
+  set.seed(2)
+  tree <- ape::rcoal(60); tree$tip.label <- paste0("s", 1:60)
+  d <- data.frame(a = rnorm(60), b = factor(sample(c("n", "y"), 60, TRUE)), row.names = tree$tip.label)
+  d$a[1:10] <- NA; d$b[8:20] <- NA
+  quiet <- function(e) suppressMessages(suppressWarnings(e))
+  fill <- quiet(impute(d, tree, verbose = FALSE, log_transform = FALSE))
+  withr::local_options(pigauto.max_all_pairs = 50L)
+  made <- 0L
+  real <- ape::cophenetic.phylo
+  testthat::local_mocked_bindings(cophenetic.phylo = function(x) { made <<- made + 1L; real(x) }, .package = "ape")
+  stops <- function(e) expect_error(quiet(e), "all pairs of 60 species")
+  one <- d; one$b[!is.na(one$b)] <- "y"
+  stops(impute(one, tree, verbose = FALSE))                                    # one class
+  p <- matrix(rexp(180), 60); p <- p / rowSums(p); colnames(p) <- c("p1", "p2", "p3")
+  whole <- cbind(d["a"], p); whole[30:35, 2:4] <- NA
+  stops(impute(whole, tree, multi_proportion_groups = list(p = colnames(p)), verbose = FALSE))
+  stops(suggest_next_observation(fill, types = "binary"))
+  stops(far_from_relatives(fill))
+  expect_identical(made, 0L)
+})
+
+test_that("only one function makes distances between all species", {
+  ns <- asNamespace("pigauto")
+  uses <- Filter(function(f) is.function(get(f, ns)) && any(grepl("cophenetic", deparse(body(get(f, ns))))), ls(ns, all.names = TRUE))
+  expect_identical(setdiff(uses, "build_phylo_graph"), ".all_pairs_distance")
+})

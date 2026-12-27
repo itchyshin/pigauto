@@ -226,7 +226,7 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
     # (caches of early versions do not show their tips, tip order or bandwidth)
     known <- !is.null(tips) && !is.null(cache$sigma)
     same_tree <- known && setequal(tips, tree$tip.label) &&
-      isTRUE(all.equal(unname(cache$D), unname(ape::cophenetic.phylo(tree)[tips, tips])))
+      isTRUE(all.equal(unname(cache$D), unname(.all_pairs_distance(tree)[tips, tips])))
     # adj and coords follow the tip order, and the bandwidth sigma_mult.
     same_order <- identical(tips, tree$tip.label)
     same_sigma <- same_tree &&
@@ -259,7 +259,7 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
   # implementation computed cophenetic() three times inside this function
   # and a fourth time inside fit_baseline(); caching D here collapses all
   # four calls into one.
-  D <- ape::cophenetic.phylo(tree)
+  D <- .all_pairs_distance(tree)
 
   # Phylogenetic correlation matrix: R = cov2cor(vcv(tree)).
 

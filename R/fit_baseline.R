@@ -689,7 +689,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   if (!is.null(graph) && !is.null(graph[["D"]])) {
     D_phylo <- graph[["D"]]
   } else {
-    D_phylo <- ape::cophenetic.phylo(tree)
+    D_phylo <- .all_pairs_distance(tree)
   }
   # Reorder to match species order
   D_phylo  <- D_phylo[spp, spp]

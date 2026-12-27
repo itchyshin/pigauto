@@ -33,6 +33,12 @@ phylo_cor_matrix <- function(tree) {
   stats::cov2cor(C)
 }
 
+# Distances between all pairs of species. (The only place for them, so that none is made before the stop.)
+.all_pairs_distance <- function(tree) {
+  .stop_all_pairs(length(tree$tip.label))
+  ape::cophenetic.phylo(tree)
+}
+
 # A table of all pairs of species has n^2 numbers, and the steps that need one make
 # several copies. Stop before the memory is taken, with the way round it.
 .stop_all_pairs <- function(n) {

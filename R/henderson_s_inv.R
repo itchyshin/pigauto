@@ -50,11 +50,8 @@
 # explicit Cholesky / inverse needed: equation 29 is closed-form.
 #
 # `tip_depths` (optional): root-to-tip depths in tree$tip.label order. When
-# NULL (the default) they are read from diag(ape::vcv(tree)), which forms
-# the dense n x n covariance; callers that must stay O(n) in memory (the
-# posterior sampler, R/mi_posterior.R) pass
-# ape::node.depth.edgelength(tree)[seq_len(n_tips)] instead. The default
-# path is unchanged because this is a shared kernel (joint baseline).
+# NULL (the default) they come from ape::node.depth.edgelength(), the same
+# numbers as diag(ape::vcv(tree)) without the n x n covariance.
 build_henderson_S_inv <- function(tree, eps = 1e-12, tip_depths = NULL, floored = FALSE) {
   stopifnot(inherits(tree, "phylo"))
   if (!requireNamespace("Matrix", quietly = TRUE)) {
@@ -71,7 +68,8 @@ build_henderson_S_inv <- function(tree, eps = 1e-12, tip_depths = NULL, floored 
   # up to a global factor, but for coalescent / variable-depth trees
   # the difference is substantial.
   if (is.null(tip_depths)) {
-    tip_depths <- diag(ape::vcv(tree))[tree$tip.label]
+    tip_depths <- stats::setNames(ape::node.depth.edgelength(tree)[seq_along(tree$tip.label)],
+                                  tree$tip.label)
   } else {
     if (!is.numeric(tip_depths) ||
         length(tip_depths) != length(tree$tip.label)) {
