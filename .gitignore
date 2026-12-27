@@ -90,3 +90,6 @@ noble-test.qmd
 
 src/*.o
 src/*.so
+
+# graft's local graph cache: rebuilt with `graft build`, never committed
+/graft/

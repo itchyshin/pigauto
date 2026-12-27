@@ -46,3 +46,5 @@ noble_review.md
 ^vignettes/[^/]*\.json$
 ^graft$
 ^\.ignore$
+^\.cursor$
+^\.mcp\.json$
