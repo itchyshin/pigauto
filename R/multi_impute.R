@@ -695,12 +695,15 @@
 #' are not the same method. The joint model is fitted by REML
 #' with priors on the correlations. Its covariances are then drawn
 #' anew for each dataset, and all gaps are drawn given
-#' them. For continuous, count and proportion traits these are independent draws along the REML profile
+#' them. These are independent draws along the REML profile
 #' (the best fit at each value of a tree signal): many candidates are drawn, and each gets a weight that corrects
 #' it to the model (importance sampling). A check then says whether the weights can be trusted. If not, four
-#' short Markov chains run in the same coordinates in place of the weighted draws, and a message says so. For a table with
-#' yes/no, ordered, categorical or zero-heavy count traits the covariances are drawn from a normal
-#' distribution around the fit.
+#' short Markov chains run in the same coordinates in place of the weighted draws, and a message says so. Tables with a yes/no,
+#' ordered or zero-heavy trait and more than four columns in the model use these chains from the start. For a table with an
+#' unordered trait of 3 or more classes the covariances are drawn from a normal distribution around the fit, without a check.
+#'
+#' The draws have a wider prior for the correlations than the fit of [impute()]: with few traits that prior was too sure, and
+#' intervals of correlations held the true value too rarely. The filled values of [impute()] do not change.
 #'
 #' The validation results under "Posterior draws" are
 #' for `draws_method = "posterior"` only. For the present default: @@REMLREF@@
@@ -758,7 +761,7 @@
 #' rank-normalised, for centre and spread), `ess`, the smallest number of independent
 #' draws which that part is worth (not a number for the `m` datasets, which are taken
 #' from the chains a few steps apart), and `ok`, `FALSE` with a warning when `rhat` is 1.1 or
-#' more or `ess` is below `m`. With classes `ok` is `NA`, because there is nothing to check.
+#' more or `ess` is below `m`. With an unordered trait `ok` is `NA`, because there is nothing to check.
 #'
 #' @section Repeated rows and covariates:
 #' With several rows per species, or with `covariates`, all gaps are drawn from a joint model for rows. A
