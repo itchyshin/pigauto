@@ -163,11 +163,9 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
 #' @param sigma_mult finite positive number. Bandwidth multiplier (call it \eqn{s}):
 #'   \eqn{\sigma = \mathrm{median}(D) \times s} (default \code{0.5}).
 #' @param cache_path character or \code{NULL}. Path to an \code{.rds} cache
-#'   file. If the file exists and dimensions match, it is loaded instead of
-#'   recomputing; matching dimensions do not establish that the tree tip
-#'   identities/order or bandwidth are the same. Use a distinct cache path
-#'   for each unchanged tree, tip order, and \code{sigma_mult} combination,
-#'   and remove or refresh the cache after changing any of them.
+#'   file. If the file exists, it is loaded instead of recomputing when its
+#'   tree distances, tip order, \code{sigma_mult} and dimensions match;
+#'   otherwise the graph is computed again and the file is replaced.
 #'   \code{NULL} disables caching (default).
 #' @return A list with:
 #'   \describe{
@@ -238,8 +236,16 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
       (setequal(tips, tree$tip.label) &&
          isTRUE(all.equal(unname(cache$D),
                           unname(ape::cophenetic.phylo(tree)[tips, tips]))))
+    # adj and coords follow the tip order, and the bandwidth sigma_mult.
+    same_order <- is.null(tips) || identical(tips, tree$tip.label)
+    same_sigma <- same_tree && (is.null(cache$sigma) || is.null(cache$D) ||
+      isTRUE(all.equal(cache$sigma, stats::median(cache$D) * sigma_mult)))
     if (!same_tree) {
       message("Cache made from another tree -- recomputing.")
+    } else if (!same_order) {
+      message("Cache made with another tip order -- recomputing.")
+    } else if (!same_sigma) {
+      message("Cache made with another sigma_mult -- recomputing.")
     } else if (isTRUE(nrow(cache$adj) == n) &&
                isTRUE(ncol(cache$coords) == k_eigen)) {
       # Older caches may not have $D; backfill so downstream code can rely
@@ -255,7 +261,9 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
       }
       return(cache)
     }
-    if (same_tree) message("Cache dimensions mismatch -- recomputing.")
+    if (same_tree && same_order && same_sigma) {
+      message("Cache dimensions mismatch -- recomputing.")
+    }
   }
 
   # Compute the cophenetic distance matrix exactly once and reuse it for

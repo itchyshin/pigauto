@@ -25,6 +25,8 @@
 #'   \code{NULL} (default), all columns except \code{species_col} are used.
 #' @param factor_cols character vector of columns to coerce to \code{factor}.
 #' @param ordered_cols character vector of columns to coerce to \code{ordered}.
+#'   Text values that are all numbers are ordered by number. Other text is
+#'   ordered alphabetically; use \code{ordinal_levels} to give the order.
 #'   Without \code{ordinal_levels}, levels follow R's default sorting order.
 #' @param ordinal_levels named list specifying the scientific order of ordinal
 #'   levels, for example \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.
@@ -122,12 +124,24 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
     out[[nm]] <- factor(out[[nm]])
   }
   for (nm in intersect(ordered_cols %||% character(0), names(out))) {
-    out[[nm]] <- factor(out[[nm]], ordered = TRUE)
+    out[[nm]] <- .as_ordered(out[[nm]])
   }
 
   out <- .apply_ordinal_levels(out, ordinal_levels)
 
   out
+}
+
+
+# An ordered factor from a column. Text is sorted by number when every value is
+# a number (1, 2, 10, not 1, 10, 2); factors keep the order they have.
+.as_ordered <- function(v) {
+  if (is.character(v)) {
+    lev <- unique(v[!is.na(v)])
+    num <- suppressWarnings(as.numeric(lev))
+    if (!anyNA(num)) return(factor(v, levels = lev[order(num, lev)], ordered = TRUE))
+  }
+  factor(v, ordered = TRUE)
 }
 
 
