@@ -87,3 +87,4 @@ Two fresh readers (the last fixes; the branch together with its base), each with
 | A table with one row per species and one copied row is stopped, with a message about traits with one value per species | The stop stays, because the likelihood can have no upper limit in such a table when the trait follows the tree closely. The message now says to remove the copies |
 | `?impute` still said that `multi_impute()` takes one row per species and no covariates from the joint model | Corrected |
 | The text of the pull request gave one limit on traits for both functions | Corrected: `multi_impute()` needs continuous traits |
+| Found by us in gate E1: for tables from settled draws, the printout and `with_imputations()` advised against pooling when only the best fit had not fully converged | They now go by the draws, and a warning says what is less sure |
