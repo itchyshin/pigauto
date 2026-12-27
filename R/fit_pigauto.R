@@ -630,6 +630,7 @@ fit_pigauto <- function(
     em_tol            = 1e-3,
     em_offdiag        = FALSE, threads = NULL
 ) {
+  force(data)
   .local_threads(threads)
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method
   # (see fit_baseline()'s identical comment for why order matters here but

@@ -355,6 +355,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                          predict_route = NULL,
                          seed = NULL,
                          trait_model = c("auto", "joint", "older"), threads = NULL) {
+  force(data)
   .local_threads(threads)
   trait_model <- match.arg(trait_model)
   .say_older_choice(trait_model)

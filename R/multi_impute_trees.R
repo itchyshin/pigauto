@@ -353,6 +353,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
                                gnn = FALSE,
                                ..., ordinal_levels = NULL, threads = NULL) {
   .check_dots(names(list(...)), "multi_impute_trees", impute, fit_pigauto)
+  force(traits)
   .local_threads(threads)
 
   if (!is.null(seed)) withr::local_preserve_seed()

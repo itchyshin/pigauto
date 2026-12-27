@@ -599,3 +599,54 @@ test_that("in a forked R process check_pigauto() reports 1 thread and says so on
   expect_identical(got[[2]]$each, 1L)
   expect_true("threads_lowered" %in% got[[2]]$codes)
 })
+
+test_that("a call written inside the first argument keeps its own number", {
+  local_mocked_bindings(.thread_allowance = function() list(n = 8L, from = "a test"))
+  seen <- NULL
+  inner <- function() { .local_threads(4); seen <<- .thread_state$budget; stop("inner done") }
+  guarded <- list(save_pigauto = save_pigauto, evaluate = evaluate, pigauto_report = pigauto_report,
+                  far_from_relatives = far_from_relatives, trait_signal = trait_signal,
+                  suggest_next_observation = suggest_next_observation, build_phylo_graph = build_phylo_graph,
+                  impute = impute, multi_impute = multi_impute, multi_impute_trees = multi_impute_trees,
+                  fit_baseline = fit_baseline, fit_pigauto = fit_pigauto, cross_validate = cross_validate,
+                  check_pigauto = check_pigauto)
+  for (f in names(guarded)) {
+    seen <- NULL
+    expect_error(guarded[[f]](inner()), "inner done", info = f)
+    expect_identical(seen, 4L, info = f)
+  }
+  withr::local_options(pigauto.threads = 2)
+  for (f in list(with_imputations, pool_mi)) {
+    seen <- NULL
+    expect_error(f(inner()), "inner done")
+    expect_identical(seen, 4L)
+  }
+})
+
+test_that("options(pigauto.max_threads) cannot go above OMP_THREAD_LIMIT", {
+  withr::local_envvar(OMP_THREAD_LIMIT = "2", `_R_CHECK_LIMIT_CORES_` = "")
+  withr::local_options(pigauto.max_threads = 6)
+  w <- expect_warning(got <- .resolve_threads(6), "OMP_THREAD_LIMIT")
+  expect_identical(got$n, 2L)
+  expect_no_match(conditionMessage(w), "max_threads")
+})
+
+test_that("torch is limited where it is first used", {
+  skip_if_not_installed("torch")
+  skip_if_not(torch::torch_is_installed())
+  old <- .torch_get(); withr::defer(.torch_set(old))
+  # (as if torch had been loaded only now: its number is not yet limited)
+  after <- function(use) { .local_threads(1); .torch_set(3); use(); .torch_get() }
+  expect_identical(as.integer(after(function() NULL)), 3L)
+  expect_identical(as.integer(after(get_device)), 1L)
+  expect_identical(as.integer(after(.check_pigauto_runtime)), 1L)
+
+  calls <- 0L
+  local_mocked_bindings(.limit_torch = function() calls <<- calls + 1L)
+  fit <- structure(list(model_state = list(w = torch::torch_ones(2))), class = "pigauto_fit")
+  path <- withr::local_tempfile(fileext = ".rds")
+  save_pigauto(fit, path)
+  expect_identical(calls, 1L)
+  invisible(utils::capture.output(load_pigauto(path)))
+  expect_identical(calls, 2L)
+})

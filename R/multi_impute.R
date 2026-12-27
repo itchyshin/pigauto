@@ -864,6 +864,7 @@ multi_impute <- function(traits, tree, m = 100L,
                          row_group = NULL,
                          ..., ordinal_levels = NULL, threads = NULL) {
   .check_dots(names(list(...)), "multi_impute", impute, fit_pigauto)
+  force(traits)
   .local_threads(threads)
 
   # Recorded before match.arg() reassigns lambda_mode (used only by

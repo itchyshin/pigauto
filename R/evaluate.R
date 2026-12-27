@@ -66,6 +66,7 @@
 #' }
 #' @export
 evaluate <- function(fit, data = NULL, splits = NULL) {
+  force(fit)
   .local_threads()
   if (!inherits(fit, "pigauto_fit")) {
     stop("'fit' must be a pigauto_fit object.")
@@ -714,6 +715,7 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' @export
 compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
                             epochs = 500L, verbose = TRUE, gnn = TRUE, ..., threads = NULL) {
+  force(data)
   .local_threads(threads)
   if (!inherits(data, "pigauto_data")) {
     stop("'data' must be a pigauto_data object.")
@@ -821,6 +823,7 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
 #' }
 #' @export
 summary.pigauto_fit <- function(object, ..., data = NULL) {
+  force(object)
   .local_threads()
   cfg       <- object$model_config
   trait_map <- object$trait_map

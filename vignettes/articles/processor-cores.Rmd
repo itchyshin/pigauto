@@ -70,7 +70,7 @@ so they limit threads only if you set the option.
 If you ask for more than the R process may use, pigauto uses what is allowed and warns you. It
 reads that limit from the operating system, a container or a scheduler such as Slurm, and from the
 environment variables `OMP_NUM_THREADS` and `OMP_THREAD_LIMIT`. If the limit it finds is wrong, set
-`options(pigauto.max_threads = )`.
+`options(pigauto.max_threads = )`. (`OMP_THREAD_LIMIT` always holds.)
 
 ## See what would be used {#report}
 
@@ -82,7 +82,8 @@ check_pigauto(traits, tree)
 
 Its argument `workers` says how many R processes you plan to run at the same time, and `threads` is
 then the total for all of them. It shares the total out and shows what to use in each. If you leave
-`threads` out, each gets at most 2, and fewer if there are not enough cores.
+`threads` out and have not set the option, each gets at most 2, and fewer if there are not enough
+cores.
 
 ```{r report-workers}
 plan <- check_pigauto(traits, tree, threads = 4, workers = 2)
@@ -174,5 +175,5 @@ if `threads` asks for more (unless you set `options(pigauto.max_threads = )`).
   `gnn = TRUE`, a run repeats only with the same `seed` **and** the same number of threads. Report
   both.
 - **It has been tested with one setup only**, OpenBLAS with OpenMP on Linux. `check_pigauto()` says
-  so when it finds something else. Apple's matrix library knows only "one thread" or "many", and
-  other libraries may behave differently from what we describe.
+  so when it finds something else. Apple's matrix library (Accelerate) knows only "one thread" or
+  "many", so there only `threads = 1` limits it. Other libraries may behave differently from what we describe.

@@ -37,6 +37,7 @@
 #' }
 #' @export
 save_pigauto <- function(fit, path, compress = TRUE) {
+  force(fit)
   .local_threads()
   if (inherits(fit, "pigauto_result")) {
     fit <- fit$fit
@@ -92,6 +93,7 @@ save_pigauto <- function(fit, path, compress = TRUE) {
 #' }
 #' @export
 load_pigauto <- function(path) {
+  force(path)
   .local_threads()
   if (!file.exists(path)) stop("File not found: ", path)
 

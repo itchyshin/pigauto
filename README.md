@@ -468,7 +468,7 @@ result <- impute(
 `trait_model = "older"` and `interval_method = "conformal"` bring back the model and the
 intervals of 0.13.0. See `?impute`, `?fit_baseline` and `?fit_pigauto` for what each one costs.
 
-pigauto uses at most 2 processor threads by default. To change that, or to run several analyses on a
+pigauto asks for at most 2 processor threads by default. To change that, or to run several analyses on a
 shared server, see
 [Processor cores and memory](https://itchyshin.github.io/pigauto/articles/processor-cores.html).
 

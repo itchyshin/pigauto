@@ -5,6 +5,9 @@
 # `.local_threads(threads)`: it sets all three for the length of that call and puts the old
 # numbers back when the call ends, also after an error. pigauto itself starts no workers.
 #
+# Exported functions force their first argument before the guard, so that a call written inside it,
+# as in save_pigauto(impute(..., threads = 4)), keeps its own number.
+#
 # The outer call owns the number. A call inside it inherits it, may lower it and never raises it.
 
 .thread_state <- new.env(parent = emptyenv())
@@ -41,11 +44,12 @@
     n <- as.integer(found)[1L]; from <- names(found)[1L] %||% "system"
     from <- switch(from, system = "the number of processor cores", nproc = , "/proc/self/status" = "the cores this process may use",
                    if (startsWith(from, "cgroups")) "the limit of this container or session" else from)
-    for (v in c("OMP_NUM_THREADS", "OMP_THREAD_LIMIT")) {
-      k <- suppressWarnings(as.integer(sub(",.*", "", Sys.getenv(v))))
-      if (!is.na(k) && k >= 1L && k < n) { n <- k; from <- v }
-    }
+    k <- suppressWarnings(as.integer(sub(",.*", "", Sys.getenv("OMP_NUM_THREADS"))))
+    if (!is.na(k) && k >= 1L && k < n) { n <- k; from <- "OMP_NUM_THREADS" }
   }
+  # OpenMP itself enforces this one: asking OpenBLAS for more leaves it waiting for ever.
+  k <- suppressWarnings(as.integer(Sys.getenv("OMP_THREAD_LIMIT")))
+  if (!is.na(k) && k >= 1L && k < n) { n <- k; from <- "OMP_THREAD_LIMIT" }
   check <- tolower(Sys.getenv("_R_CHECK_LIMIT_CORES_"))
   if (nzchar(check) && check != "false" && n > 2L) { n <- 2L; from <- "_R_CHECK_LIMIT_CORES_" }
   list(n = max(n, 1L), from = from)
@@ -73,9 +77,10 @@
   }
   asked <- .check_threads(threads, name); lowered <- NULL
   if (asked > allowed$n) {
-    lowered <- sprintf(paste0("`%s` is %d, but this R process may use %d (%s), so pigauto uses %d. ",
-                              "If that limit is wrong, set options(pigauto.max_threads = )."),
-                       name, asked, allowed$n, allowed$from, allowed$n)
+    lowered <- sprintf(paste0("`%s` is %d, but this R process may use %d (%s), so pigauto uses %d.%s"),
+                       name, asked, allowed$n, allowed$from, allowed$n,
+                       if (allowed$from %in% c("OMP_THREAD_LIMIT", "_R_CHECK_LIMIT_CORES_")) "" else
+                         " If that limit is wrong, set options(pigauto.max_threads = ).")
     if (!quiet) warning(lowered, call. = FALSE)
   }
   list(n = min(asked, allowed$n), asked = asked, lowered = lowered, allowed = allowed)

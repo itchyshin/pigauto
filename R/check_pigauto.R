@@ -100,6 +100,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   if (!is.logical(gnn) || length(gnn) != 1L || is.na(gnn)) {
     stop("`gnn` must be TRUE or FALSE.", call. = FALSE)
   }
+  force(traits)
   compute <- .thread_report(threads, workers)
   .local_threads(compute$threads_per_worker)
   check <- .check_pigauto_internal(

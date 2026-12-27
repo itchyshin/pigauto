@@ -86,7 +86,8 @@ Rcpp::List threads_get_cpp() {
                             Rcpp::Named("omp_threads") = omp_threads, Rcpp::Named("config") = config);
 }
 
-// `NA` leaves a library as it is; for Apple's library it means "many".
+// `NA` leaves a library as it is. Apple's library knows only "one" and "many": 1 means one, `NA`
+// (its number as read above) many, and any other number leaves it alone, so that it is never raised.
 // OpenMP first: OpenBLAS built with OpenMP takes its number from there at the next call.
 // [[Rcpp::export(rng = false)]]
 void threads_set_cpp(int omp, int blas) {
@@ -96,6 +97,6 @@ void threads_set_cpp(int omp, int blas) {
   } else if (has_blis()) {
     if (blas != NA_INTEGER) as_function<set_long>("bli_thread_set_num_threads")(static_cast<long>(blas));
   } else if (has_apple()) {
-    as_function<set_apple>("BLASSetThreading")(blas == 1 ? 1U : 0U);
+    if (blas == 1 || blas == NA_INTEGER) as_function<set_apple>("BLASSetThreading")(blas == 1 ? 1U : 0U);
   }
 }

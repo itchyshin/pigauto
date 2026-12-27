@@ -488,6 +488,8 @@ number of processes times \code{threads}.
 
 This is a request to the libraries, not a hard limit of the operating
 system. It has been tested only with OpenBLAS built with OpenMP on Linux.
+Apple's matrix library (Accelerate) knows only one thread or many, so there
+only \code{threads = 1} limits it.
 Some functions without this argument, such as \code{\link[=build_phylo_graph]{build_phylo_graph()}} and
 \code{\link[=evaluate]{evaluate()}}, follow the same default and option. \code{\link[=with_imputations]{with_imputations()}} and
 \code{\link[=pool_mi]{pool_mi()}} limit threads only if the option is set.}

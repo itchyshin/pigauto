@@ -543,6 +543,7 @@ suggest_next_observation <- function(result, top_n = 10L,
                                                  "multi_proportion"),
                                        method = c("ranked",
                                                   "one_at_a_time")) {
+  force(result)
   .local_threads()
   by <- match.arg(by)
   method <- match.arg(method)
