@@ -560,8 +560,8 @@ prediction does not tell you that the method is accurate.
 The interval is lopsided because pigauto works on the log scale here, where a bird three
 times lighter than predicted is about as plausible as one three times heavier, and in
 grams the second is a much bigger step. (The point is the average on the log scale,
-converted back to grams; the standard deviation and the interval use all the draws in
-grams.)
+converted back to grams. The interval is also worked out on the log scale, from the mean and the spread of the draws.
+Only the standard deviation uses the draws in grams.)
 
 These numbers are from a Linux server. Another computer can give slightly different draws from the same code and
 seed, so do not expect to match every digit.

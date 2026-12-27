@@ -692,7 +692,27 @@ In the development version, `multi_impute()` draws by default from the joint mod
 restricted maximum likelihood. The covariances of each table are independent draws along its profile, and no
 long Markov chain runs. The results above do not test this method.
 
-@@REMLREF@@
+We tested it with continuous traits in 11,520 new tables: 192 settings, 60 tables in each. The tables had 2 to 5 traits
+and 60, 100 or 300 species. Lambda was 0.5 in every trait, or very unequal (0.1, 0.5 and 1; with two traits 0.1 and 1). Correlations were all
+0.6, unequal, of mixed signs, or zero. In each table 30% of the values were hidden, at random or more often where a complete trait was
+high. We made 20 completed tables, fitted a regression with the tree to each, and pooled. The model that made the data is the model that
+fills the gaps, so this is a test under good conditions.
+
+| Traits | 95% intervals of slopes that hold the true slope | Mean error of the slope | 95% intervals of correlations that hold the true one: equal lambda | very unequal lambda |
+|--:|--:|--:|--:|--:|
+| 2 | 96.8% | -0.003 | 95.6% | 84.9% |
+| 3 | 96.6% | -0.005 | 95.2% | 94.3% |
+| 4 | 95.1% | -0.005 | 94.8% | 93.0% |
+| 5 | 96.1% | -0.004 | 93.6% | 93.3% |
+
+By setting, the intervals of the slopes held 92% to 100%, and none was clearly below 95%. The last two columns are about the
+correlations that the model believes when it draws. They do not enter the regression directly. The weak point is
+two traits when one hardly follows the tree and the other follows it fully: there the model is too sure of the correlation (75% to 93% by setting).
+
+In this run the draws stopped when they were worth 200 independent ones. Compared with long Markov chains
+of the same model on 38 tables, the ends of the intervals were sometimes off by 1 to 2.6 standard deviations by chance, so with up to 2,000 species pigauto now goes
+on until they are worth 800. After this change, no table that passed the check was off by more than 1 standard deviation
+(34 new tables, 4 runs each).
 
 ## Records and software checks
 

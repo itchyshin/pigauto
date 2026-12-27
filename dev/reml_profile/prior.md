@@ -39,3 +39,25 @@ The draws of three and four traits now have the penalty 0.5, as five traits do. 
 So two traits keep the prior they had. Pooled slopes passed (no setting clearly below 93%) with 0.5. What stays: with very unequal
 tree shares, correlations of mixed sign and four traits hold 85% to 88%, and two traits 82% to 89% on average.
 Chains for every table (without the weights) held 88% to 91% and failed.
+
+## Confirmation on new tables
+
+Batch 2: the final prior, 192 settings with 60 new tables each (11,520). Rules were fixed before the run.
+
+| | Slopes hold | Correlations hold |
+|:--|:--|:--|
+| All | 96.0% (no setting clearly below 95%) | 93.6% |
+| 2 traits, equal and very unequal lambda | 96.8% | 95.6%, 84.9% |
+| 3 traits | 96.6% | 95.2%, 94.3% |
+| 4 traits | 95.1% | 94.8%, 93.0% |
+| 5 traits | 96.1% | 93.6%, 93.3% |
+
+Correlations are clearly below 95% in 13 settings: 6 of the 48 with two traits (all with lambda 0.1 and 1), 3 of those with
+four and 4 of those with five. So two traits with very unequal lambda miss the rule for correlations (92.5% to 98%), and pass the one for slopes.
+
+More traits, 40 and 60 species (480 tables): slopes hold 97%; correlations hold 90% with six and eight traits, and only 73% to 83% where all
+correlations are 0.6. The check of the weights failed in 99% of these tables, and the short chains then settled in all of them; it took 16 s on average, 35 s at most.
+
+Against long chains (four per table), the ends of the 95% range of a correlation were off by up to 2.6 SD in tables that passed the
+check, by chance, when the weighted draws stopped at a worth of 200. They now go on to 800 (up to 2,000 species). On 34 new
+tables with four runs each the largest was 0.96 SD.

@@ -25,7 +25,8 @@ we give working code for six packages and say what each example leaves out.
 
 *For readers of [Regression with filled traits](multiple-imputation.html). Version: 0.12.0 or later
 ([how to install it](getting-started.html#install-from-github)), plus the package for your
-model. Time: a few seconds to make the tables, then about three minutes for all the examples.*
+model. Time: a few seconds to make the tables (about ten minutes with 0.12.0 and 0.13.0, which use a long Markov chain by
+default), then about three minutes for all the examples.*
 
 ## What must hold before you report a pooled estimate {#conditions}
 
@@ -84,7 +85,7 @@ traits$Mass[sample(nrow(traits), 60)] <- NA
 traits$Wing.Length[sample(nrow(traits), 45)] <- NA
 
 mi <- multi_impute(traits, tree300, m = 20L, seed = 1L)
-stopifnot(isTRUE(mi$posterior$converged), isTRUE(mi$posterior$sampling$ok))
+stopifnot(isTRUE(mi$posterior$converged), !isFALSE(mi$posterior$sampling$ok))
 ```
 
 The last line stops with an error if the model did not converge or its draws failed their check. If that happens, follow

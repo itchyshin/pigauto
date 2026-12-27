@@ -44,7 +44,7 @@
 #' draws are not for downstream inference. With the default, or with
 #' `draws_method = "posterior"`, it returns draws that the
 #' documented software route permits analysts to fit and pool under the
-#' conditions in "Posterior draws". This software eligibility does not
+#' conditions in "Draws from one joint model" and "Posterior draws". This software eligibility does not
 #' establish model compatibility or inferential performance across regimes;
 #' the registered validation of `"posterior"` had five tested slope regimes fail and three
 #' remain indeterminate. [with_imputations()] fits eligible analyses and
@@ -676,7 +676,7 @@
 #' filled trait with 3 or more classes or a zero-heavy count came out too close to zero, and so did
 #' slopes on a filled yes/no or ordered trait that followed the tree closely.
 #' `posterior_control` belongs to the chain and
-#' is not used here. If the joint model cannot be fitted, or a trait has too few measured values, `multi_impute()`
+#' is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values or only one distinct value, `multi_impute()`
 #' stops; it never starts the chain by itself. If the joint model did not converge, printing
 #' the object says so instead of recommending to pool, and [with_imputations()]
 #' warns. (With several rows per species or covariates, only the chains count: no tables are made
@@ -691,34 +691,32 @@
 #' with the highest value (three or more unordered classes). Counts are whole numbers of 0 or more.
 #'
 #' These datasets can also be fitted with [with_imputations()] and pooled with
-#' [pool_mi()], under the same conditions as posterior draws, but the two routes
+#' [pool_mi()], under the same conditions on the regression as posterior draws (for the trait types and the number of values see
+#' above), but the two routes
 #' are not the same method. The joint model is fitted by REML
 #' with priors on the correlations. Its covariances are then drawn
 #' anew for each dataset, and all gaps are drawn given
 #' them. These are independent draws along the REML profile
 #' (the best fit at each value of a tree signal): many candidates are drawn, and each gets a weight that corrects
 #' it to the model (importance sampling). A check then says whether the weights can be trusted. If not, four
-#' short Markov chains run in the same coordinates in place of the weighted draws, and a message says so. Tables with a yes/no,
-#' ordered or zero-heavy trait and more than four columns in the model use these chains from the start. For a table with an
-#' unordered trait of 3 or more classes the covariances are drawn from a normal distribution around the fit, without a check.
+#' short Markov chains run in the same coordinates in place of the weighted draws, and a message says so. That is no fault
+#' of your data: in our simulations it happened in 0% of tables with up to three continuous traits, 9% with four, 59% with five and almost
+#' all with six or more. For a table with yes/no,
+#' ordered, unordered or zero-heavy traits and more than four columns in the model (an unordered trait has one column per class, a
+#' zero-heavy count has two), the covariances are drawn from a normal distribution around the fit, without a check. With at most
+#' four columns such a table gets the weighted draws and their check.
 #'
 #' The draws have a wider prior for the correlations than the fit of [impute()]: with few traits that prior was too sure, and
 #' intervals of correlations held the true value too rarely. The filled values of [impute()] do not change.
 #'
 #' The validation results under "Posterior draws" are
-#' for `draws_method = "posterior"` only. For the present default: @@REMLREF@@
-#'
-#' An earlier version of this route drew the covariances with four short Markov chains in
-#' every table. For that version we simulated
-#' 2,000 tables in each of two settings (100 species, three traits with the same
-#' tree signal, lambda 0.5, all correlations 0.5; 30% missing completely at
-#' random, or depending on a complete trait; `m = 20`). The pooled slopes of a
-#' regression of one trait on the two others were 0.333 to 0.337 on average (true
-#' value 0.333), and their 95% intervals covered the true slope in 95.4% to
-#' 96.8% of tables (93.8% to 94.2% with nothing missing). In 27% of these tables a
-#' warning said that the chains had not settled; there the intervals covered
-#' it in 95.4% to 96.4%. The warning was more frequent with fewer species. Other
-#' settings were not tested in this simulation.
+#' for `draws_method = "posterior"` only. We tested the present default with continuous traits in 11,520 simulated tables: 192
+#' settings with 2 to 5 traits, 60, 100 or 300 species, equal or very unequal lambda, correlations equal, unequal, of mixed
+#' signs or zero, and 30% gaps, at random or depending on a complete trait (`m = 20`). The 95% intervals of the pooled slopes held the
+#' true slope in 96% of cases (92% to 100% by setting; none clearly below 95%), and the slopes were 0.004 too small on average. The model
+#' behind the draws is less reliable for correlations: its 95% intervals held the true one in 95% of cases with
+#' equal lambda, but in 85% with two traits of which one hardly follows the tree and the other follows it fully.
+#' See [the present default](https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default).
 #'
 #' **Which filled traits are good enough for a pooled regression?** We simulated tables from the model itself (100 and
 #' 300 species, lambda 0.5 and 1, all hidden correlations 0 or 0.6, 30% gaps at random or depending on a complete trait,
@@ -762,7 +760,8 @@
 #' rank-normalised, for centre and spread), `ess`, the smallest number of independent
 #' draws which that part is worth (not a number for the `m` datasets, which are taken
 #' from the chains a few steps apart), and `ok`, `FALSE` with a warning when `rhat` is 1.1 or
-#' more or `ess` is below `m`. With an unordered trait `ok` is `NA`, because there is nothing to check.
+#' more or `ess` is below `m`. Where the normal distribution
+#' around the fit was used, `chains` is 0 and `ok` is `NA`, because there is nothing to check.
 #'
 #' @section Repeated rows and covariates:
 #' With several rows per species, or with `covariates`, all gaps are drawn from a joint model for rows. A

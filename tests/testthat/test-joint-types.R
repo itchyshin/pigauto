@@ -147,9 +147,30 @@ test_that("tables the joint draws cannot make stop with the reason", {
   expect_error(jt_draw(s$full[c("y", "yes")], s$tree), "no missing cells")
   # the default takes only the types that were tested well enough
   expect_error(multi_impute(d, s$tree, m = 2L, verbose = FALSE), "yes: binary.*No diagnostic fallback")
+  for (v in setdiff(names(s$d), c("y", "count", "prop"))) {
+    ty <- jt_types[intersect(names(jt_types), v)]
+    expect_error(multi_impute(s$d[c("y", v)], s$tree, m = 2L, verbose = FALSE, trait_types = if (length(ty)) ty),
+                 paste0(v, ": .*No diagnostic fallback"))
+  }
   # no chain to fall back on when the model cannot be fitted
   local_mocked_bindings(.joint_pmm_tree = function(...) NULL)
   expect_error(jt_draw(d, s$tree), "could not be fitted")
+})
+
+test_that("with classes the number of columns decides how the covariances are drawn, and `sampling` says so", {
+  s <- jt_table(); how <- aim <- NULL
+  true_draws <- .joint_pmm_tree_draws; true_sampler <- .profile_sampler
+  local_mocked_bindings(
+    .joint_pmm_tree_draws = function(..., sampler) { how <<- sampler; true_draws(..., sampler = sampler) },
+    .profile_sampler = function(..., aim) { aim_now <- aim; aim <<- aim_now; true_sampler(..., aim = aim_now) })
+  d <- s$d["y"]; for (v in c("a", "b", "c")) d[[v]] <- d$y + stats::rnorm(nrow(d))
+  d$yes <- s$d$yes
+  mi <- jt_draw(d, s$tree, m = 2L)
+  expect_identical(how, "chain"); expect_null(aim)
+  expect_identical(mi$posterior$sampling, list(chains = 0L, ok = NA))
+  mi <- jt_draw(s$d[c("y", "count")], s$tree, m = 20L)
+  expect_identical(how, "profile"); expect_equal(aim, 800)
+  expect_gte(mi$posterior$sampling$ess, if (isTRUE(mi$posterior$sampling$ok)) 200 else 0)
 })
 
 test_that("the share of a class among the draws is the probability the model gives", {
