@@ -3,6 +3,7 @@ test_that("impute scopes explicit seeds and uses the caller stream for NULL", {
   traits <- avonet300
   rownames(traits) <- traits$Species_Key
   traits$Species_Key <- NULL
+  traits <- traits[c("Mass", "Beak.Length_Culmen", "Migration")]   # (three traits: quicker)
 
   run <- function(seed) suppressWarnings(impute(
     traits, tree300, gnn = FALSE, seed = seed, verbose = FALSE

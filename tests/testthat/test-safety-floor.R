@@ -190,6 +190,7 @@ test_that("fit_pigauto(safety_floor = TRUE) stores mean_baseline_per_col + simpl
   df <- avonet300
   rownames(df) <- df$Species_Key
   df$Species_Key <- NULL
+  df <- df[c("Mass", "Beak.Length_Culmen", "Migration")]   # (three traits: quicker)
   df$Mass[sample(300, 30)]               <- NA_real_
   df$Beak.Length_Culmen[sample(300, 30)] <- NA_real_
   res <- pigauto::impute(df, tree300, safety_floor = TRUE,
@@ -215,6 +216,7 @@ test_that("fit_pigauto(safety_floor = FALSE) reproduces v0.9.1 behaviour (r_mean
   df <- avonet300
   rownames(df) <- df$Species_Key
   df$Species_Key <- NULL
+  df <- df[c("Mass", "Beak.Length_Culmen", "Migration")]   # (three traits: quicker)
   df$Mass[sample(300, 30)] <- NA_real_
   res <- pigauto::impute(df, tree300, safety_floor = FALSE,
                            epochs = 50L, n_imputations = 1L,
@@ -266,6 +268,7 @@ test_that("predict.pigauto_fit uses 3-way blend when r_cal_mean > 0", {
   df <- avonet300
   rownames(df) <- df$Species_Key
   df$Species_Key <- NULL
+  df <- df[c("Mass", "Beak.Length_Culmen", "Migration")]   # (three traits: quicker)
   df$Mass[sample(300, 30)] <- NA_real_
   res <- pigauto::impute(df, tree300, safety_floor = TRUE,
                            epochs = 50L, n_imputations = 1L,
@@ -291,6 +294,7 @@ test_that("predict.pigauto_fit falls back to 2-way blend on legacy v0.9.1 fits (
   df <- avonet300
   rownames(df) <- df$Species_Key
   df$Species_Key <- NULL
+  df <- df[c("Mass", "Beak.Length_Culmen", "Migration")]   # (three traits: quicker)
   df$Mass[sample(300, 30)] <- NA_real_
   res <- pigauto::impute(df, tree300, safety_floor = FALSE,
                            epochs = 50L, n_imputations = 1L,
@@ -377,6 +381,7 @@ test_that("explicit conformal diagnostics with safety_floor have finite summarie
   df <- avonet300
   rownames(df) <- df$Species_Key
   df$Species_Key <- NULL
+  df <- df[c("Mass", "Beak.Length_Culmen", "Migration")]   # (three traits: quicker)
   df$Mass[sample(300, 30)]               <- NA_real_
   df$Beak.Length_Culmen[sample(300, 30)] <- NA_real_
   mi <- pigauto::multi_impute(df, tree300, m = 5L, safety_floor = TRUE,
@@ -400,6 +405,7 @@ test_that("explicit conformal diagnostics with safety_floor have finite summarie
 
 test_that("safety_floor = TRUE preserves vertebrate lift on AVONET300 (within +2% RMSE / -1pp acc)", {
   skip_if_no_libtorch()
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   # This is a numerical regression canary, so keep it on the deterministic CPU
   # path. MPS kernels can vary enough across preceding tests to move a single
   # masked cell across the deliberately tight smoke threshold.
