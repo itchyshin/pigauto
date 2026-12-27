@@ -278,6 +278,11 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
          "). Phylogenetic imputation requires at least 2 species.",
          call. = FALSE)
   }
+  if (anyDuplicated(tree$tip.label)) {
+    stop("Tree tip labels must be unique. Repeated: ",
+         .first_names(unique(tree$tip.label[duplicated(tree$tip.label)])), ".",
+         call. = FALSE)
+  }
 
   # ---- Validate multi_proportion_groups -------------------------------------
   if (!is.null(multi_proportion_groups)) {
@@ -505,6 +510,11 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
            paste(unknown, collapse = ", "), ".", call. = FALSE)
     }
     log_set <- intersect(log_cols, cont_names)
+    not_cont <- setdiff(log_cols, cont_names)
+    if (length(not_cont)) {
+      warning("'log_cols' is only for continuous traits and has no effect on: ",
+              paste(not_cont, collapse = ", "), ".", call. = FALSE)
+    }
     for (nm in log_set) {
       low <- which(traits[[nm]] <= 0)
       if (length(low)) {
