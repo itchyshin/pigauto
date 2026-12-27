@@ -134,8 +134,9 @@ test_that("GNN and fitting arguments are ignored with a message", {
 test_that("with_imputations() and pool_mi() run on a posterior object", {
   pd <- post_data()
   mi <- run_post(pd$df, pd$tree, m = 4L)
-  fits <- with_imputations(mi, function(d) stats::lm(wing ~ log(mass), data = d),
-                           .progress = FALSE)
+  # (this short chain has not converged, so with_imputations() warns)
+  fits <- suppressWarnings(with_imputations(
+    mi, function(d) stats::lm(wing ~ log(mass), data = d), .progress = FALSE))
   expect_s3_class(fits, "pigauto_mi_fits")
   expect_identical(attr(fits, "mi_workflow"), "pigauto_posterior_mi_v1")
   pooled <- pool_mi(fits)

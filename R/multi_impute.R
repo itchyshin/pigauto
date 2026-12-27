@@ -90,6 +90,9 @@
 #'       a missing conformal score for a numeric trait stops diagnostic draws,
 #'       unless the joint model for all traits gives an SE for each
 #'       row (see \code{\link{impute}}).
+#'       A trait with fewer than 5 measured values can stop with an error,
+#'       because it has no SE and often no conformal score. For continuous
+#'       traits use `"auto"` instead.
 #'       Fitted point predictions are
 #'       unchanged. Binary and
 #'       categorical traits use Bernoulli /
@@ -354,7 +357,9 @@
 #'       lower and upper prediction-bound matrices. By default they are made
 #'       from the standard error of each gap where it is valid, and otherwise
 #'       from conformal scores. `interval_method = "conformal"` (passed to
-#'       [fit_pigauto()]) asks for conformal scores. A bound matrix may contain
+#'       [fit_pigauto()]) asks for conformal scores. The `"conformal"` draws use
+#'       the conformal scores where there are any, whichever rule made the
+#'       bounds, so their spread can differ from the bounds. A bound matrix may contain
 #'       `NA`; both components are `NULL` when there are no bounds. See
 #'       [predict.pigauto_fit()] for scale and trait-specific interpretation.}
 #'     \item{`interval_method`}{For diagnostic routes, the rule behind the
@@ -436,7 +441,7 @@
 #' Conformal and MC-dropout diagnostics require explicit selection.
 #' These completed datasets are for exploring predictions only.
 #' \code{with_imputations()} refuses them for downstream analysis.
-#' Conformal bounds from \code{impute()} instead describe a prediction
+#' The bounds from \code{impute()} instead describe a prediction
 #' interval for a particular missing measurement. Check
 #' \code{result$draws_method} before downstream fitting.
 #'
@@ -991,7 +996,7 @@ multi_impute <- function(traits, tree, m = 100L,
       se              = pred$se,
       # Exposed for downstream coverage / interval-width / Brier analyses
       # without having to round-trip through `mi$fit` + a fresh predict().
-      # `conformal_lower` / `conformal_upper` are the trait-level 95%
+      # `conformal_lower` / `conformal_upper` are the 95%
       # prediction intervals (back-transformed to user scale when the
       # trait was log-transformed); `probabilities` is the per-discrete-
       # trait probability list (binary: numeric vector, categorical: K-
