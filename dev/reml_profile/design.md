@@ -90,6 +90,4 @@ chains. A message says so.
 
 ## Threshold traits
 
-With yes/no, ordered or class traits the likelihood is itself an approximation
-(expectation propagation, EP), and the fit gives no value that can be compared
-between parameters (`engine$nll` is NULL). The sampler is not used there yet.
+See `classes.md`: the EP evidence takes the place of the likelihood.

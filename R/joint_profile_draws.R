@@ -107,7 +107,7 @@
 # component at the highest point. Both are then refined on the weighted points
 # until the check is passed (with confirm: twice running), at most `rounds` times.
 .profile_sampler <- function(at, start, shares, m, design = c("profile", "laplace"), rounds = 6L,
-                             size = NULL, need = max(2 * m, 200), confirm = FALSE, flat = 2) {
+                             size = NULL, need = max(2 * m, 200), confirm = FALSE, flat = 2, patience = 2L) {
   design <- match.arg(design); p <- length(start$v); evals <- 0L
   f <- function(v, ...) { evals <<- evals + 1L; at(v, ...) }
   size <- size %||% max(500L, 25L * p)
@@ -197,7 +197,7 @@
     if ((ok && (!confirm || before)) || r == rounds) break
     before <- ok
     if (getOption("pigauto.trace", FALSE)) message(sprintf("  round %d: k %.2f, worth %.0f of %d", r, ws$khat, ws$ess, nrow(X)))
-    if (r >= 2L && ws$ess < 10) break                     # (hopeless: more rounds cost more than the chains)
+    if (r >= patience && ws$ess < 10) break                     # (hopeless: more rounds cost more than the chains)
     comp <- .mix_refit(X, lw, shares, min(flat * p, 0.2 * nrow(X)))
   }
   list(v = X, w = ws$w, lw = lw, khat = ws$khat, ess = ws$ess, ok = ok, evals = evals, setup = setup, rounds = r, first = first)
