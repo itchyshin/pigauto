@@ -583,7 +583,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
                     object$latent_names, "baseline_override",
                     cells_per_column = object$n_obs %||% length(object$species_names),
                     several_rows = isTRUE(object$multi_obs),
-                    rows = if (!is.null(object$X_scaled)) .row_key(object$X_scaled, object$covariates))
+                    rows = if (!is.null(object$X_scaled)) .row_key(object$X_scaled, object$covariates, object$latent_names))
   } else if (gnn_off) {
     if (is.null(mask_observed_idx)) object$baseline_full else object$baseline
   } else {
@@ -824,7 +824,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # The cells that this baseline was fitted to, and the numeric columns that do
   # not vary in them: the data say nothing about their spread.
   used <- .used_values(object, effective_baseline,
-                       all = gnn_off && is.null(mask_observed_idx) && is.null(baseline_override))
+                       all = if (is.null(baseline_override)) gnn_off && is.null(mask_observed_idx) else
+                         is.null(attr(effective_baseline, "trained_cells")))   # (all measured cells at most)
   if (!identical(dim(used), dim(row_bse))) used <- NULL
   no_spread <- .flat_cols(trait_map, used)
   few_values <- integer(0)
@@ -1162,11 +1163,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     # small too often (in tests a 95% interval held 61% to 85%). All numeric
     # traits of a fit with intervals from the SE, also one that the joint model
     # left to the older model (two values); other fits predict as they did.
-    # (Nor fits saved before `interval_requested` existed, nor a supplied
-    # baseline that does not say which cells it was fitted to.)
-    if (is.null(baseline_override) || !is.null(attr(effective_baseline, "trained_cells"))) {
-      few_values <- .few_cols(object, trait_map, used, no_spread)
-    }
+    # (Nor fits saved before `interval_requested` existed.)
+    few_values <- .few_cols(object, trait_map, used, no_spread)
     one <- character(); few <- character(); part <- character()
     for (tm in trait_map) {
       if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count")) next

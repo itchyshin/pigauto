@@ -135,6 +135,7 @@ test_that("the columns of a supplied baseline are matched by name with several r
     at <- function(k) as.integer((2L - (k - 1L) %/% 120L - 1L) * 120L + (k - 1L) %% 120L + 1L)
     b$score_val_idx <- at(b$score_val_idx)
     attr(b, "trained_cells") <- at(attr(b, "trained_cells"))
+    attr(b, "cell_order")$latent <- pd$latent_names[2:1]
     b
   }
   fit <- function(...) of_quiet(fit_pigauto(pd, s$tree, splits = sp, seed = 1, verbose = FALSE, ...))

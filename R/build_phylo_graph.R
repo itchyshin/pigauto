@@ -256,9 +256,8 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
       if (is.null(cache$D_sq)) {
         cache$D_sq <- .squared_distances(cache$D)
       }
-      if (is.null(cache$R_phy)) {
-        cache$R_phy <- phylo_cor_matrix(tree)
-      }
+      # (depends on the root too, which the distances do not show)
+      cache$R_phy <- phylo_cor_matrix(tree)
       return(cache)
     }
     if (same_tree && same_order && same_sigma) {

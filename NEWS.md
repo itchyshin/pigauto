@@ -72,7 +72,8 @@
 - `read_tree()` now shows why a Newick file could not be read.
 - `build_phylo_graph()` no longer reuses a cache file made with another tip order or another
   `sigma_mult`; it computes the graph again. It does the same for a file of an early version that does
-  not store its tip order or bandwidth.
+  not store its tip order or bandwidth. And it always computes the correlations from the tree given, because
+  two trees with the same distances can have another root.
 - `fit_baseline(graph = )` with the graph stored in a fit now computes the tree distances again. Before,
   it took their squares for the distances, which changed fills by label propagation.
 - `pull_gbif_centroids()` no longer stops for a species with no records, or when a later page of

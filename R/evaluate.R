@@ -988,8 +988,8 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
   # ---- Conformal coverage -------------------------------------------------
   if (!is.null(object$conformal_scores)) {
     cs <- object$conformal_scores[!is.na(object$conformal_scores)]
-    if (length(cs) > 0L) {
-      none <- intersect(names(cs), .no_interval_traits(object))
+    none <- .no_interval_traits(object)
+    if (length(cs) > 0L || length(none) > 0L) {
       by_se <- setdiff(names(cs), c(none, .conformal_score_traits(object)))
       cs <- cs[names(cs) %in% .conformal_score_traits(object)]
       if (length(cs) > 0L) {

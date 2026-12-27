@@ -1138,7 +1138,7 @@
     out$path[covered] <- "two_part"
     if (lat$covariates) out$covariates_used[lat$cols] <- TRUE
     out$predict_method_by_trait[covered] <- "exact"
-    attributes(out$lambda_per_trait)[c("lambda_block", "lambda_block_of", "lambda_by_route", "joint_lambda",
+    attributes(out$lambda_per_trait)[c("lambda_block", "lambda_by_route", "joint_lambda",
                                        "ordinal_bm_lambda")] <- NULL
   } else {
     if (identical(core_args$model, "OU")) message("OU is not yet supported; using BM.")

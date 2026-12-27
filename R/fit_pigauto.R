@@ -648,37 +648,10 @@ fit_pigauto <- function(
                                               function(tm) tm$name,
                                               character(1L))
   }
-  no_val <- vapply(data$trait_map, function(tm) {
-    v <- data$X_scaled
-    keep <- intersect(which(!is.na(v)), splits$val_idx)
-    !any(((keep - 1L) %/% nrow(v) + 1L) %in% tm$latent_cols)
-  }, TRUE)
   phylo_gate_triggered <- phylo_signal_gate &
     !is.na(phylo_signal_per_trait) &
     (phylo_signal_per_trait < phylo_signal_threshold)
   names(phylo_gate_triggered) <- names(phylo_signal_per_trait)
-  # The gate changes the weights that the validation cells set.
-  if (phylo_signal_gate && all(is.na(data$X_scaled[splits$val_idx]))) {
-    warning("phylo_signal_gate = TRUE is not used: it needs validation cells, and this fit has none.",
-            call. = FALSE)
-    phylo_gate_triggered[] <- FALSE
-  } else if (any(phylo_gate_triggered & no_val)) {
-    out <- phylo_gate_triggered & no_val
-    warning("phylo_signal_gate is not used for ", paste(names(phylo_gate_triggered)[out], collapse = ", "),
-            ": no validation cells.", call. = FALSE)
-    phylo_gate_triggered[out] <- FALSE
-  }
-  # Build a latent-column-level index vector for downstream overrides.
-  gated_latent_cols <- integer(0L)
-  if (any(phylo_gate_triggered)) {
-    gated_trait_names <- names(phylo_gate_triggered)[phylo_gate_triggered]
-    for (tm in data$trait_map) {
-      if (tm$name %in% gated_trait_names) {
-        gated_latent_cols <- c(gated_latent_cols, tm$latent_cols)
-      }
-    }
-  }
-
   # ---- Graph ----------------------------------------------------------------
   # Pure R (no torch calls) -- computed before the gnn = FALSE branch below
   # so both paths share it.
@@ -711,6 +684,36 @@ fit_pigauto <- function(
             "fitted to the values that 'splits' hides, so the errors and intervals of this fit are too small. ",
             "Fit it with fit_baseline(data, tree, splits = splits).",
             call. = FALSE)
+  }
+
+  # ---- Which traits the signal gate closes -----------------------------------
+  # The gate changes the weights that the validation cells set, so it needs cells
+  # that are left for that after the choice of the baseline.
+  if (phylo_signal_gate) {
+    cells <- .pigauto_calibration_val_idx(splits, baseline, predict_method)
+    cells <- cells[!is.na(data$X_scaled[cells])]
+    has <- vapply(data$trait_map, function(tm) {
+      any(((cells - 1L) %/% nrow(data$X_scaled) + 1L) %in% tm$latent_cols)
+    }, TRUE)
+    out <- phylo_gate_triggered & !has
+    if (!any(has)) {
+      warning("phylo_signal_gate = TRUE is not used: it needs validation cells, and this fit has none.",
+              call. = FALSE)
+    } else if (any(out)) {
+      warning("phylo_signal_gate is not used for ", paste(names(phylo_gate_triggered)[out], collapse = ", "),
+              ": no validation cells.", call. = FALSE)
+    }
+    phylo_gate_triggered[out] <- FALSE
+  }
+  # Build a latent-column-level index vector for downstream overrides.
+  gated_latent_cols <- integer(0L)
+  if (any(phylo_gate_triggered)) {
+    gated_trait_names <- names(phylo_gate_triggered)[phylo_gate_triggered]
+    for (tm in data$trait_map) {
+      if (tm$name %in% gated_trait_names) {
+        gated_latent_cols <- c(gated_latent_cols, tm$latent_cols)
+      }
+    }
   }
 
   # ---- Trait map ------------------------------------------------------------
@@ -2035,7 +2038,10 @@ fit_pigauto <- function(
          "its values for single rows cannot be matched by name. Fit it with this data object: ",
          "fit_baseline(data, tree).", call. = FALSE)
   }
-  if (several_rows && !.same_rows(attr(baseline, "cell_order")$rows, rows)) {
+  # (`rows` is NULL when the fit does not keep its table)
+  from <- attr(baseline, "cell_order")
+  if (!is.null(from) && (!several_rows || !is.null(rows)) &&
+      (several_rows == is.null(from$rows) || (several_rows && !.same_rows(from$rows, rows)))) {
     stop("`", label, "` was fitted to a table with other rows, or with the rows in another order. ",
          "Fit it with this data object: fit_baseline(data, tree).", call. = FALSE)
   }

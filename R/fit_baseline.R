@@ -385,26 +385,56 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     predict_route = predict_route, seed = seed))
 }
 
-# One number for each row, from its trait values and from its covariates, to see
-# whether two tables have the same rows in the same order.
-.row_key <- function(X, covariates) {
-  list(traits = unname(rowSums(X, na.rm = TRUE)),
-       covariates = if (is.matrix(covariates)) unname(rowSums(covariates, na.rm = TRUE)))
+# Two numbers for each row, from its trait values and from its covariates, to see
+# whether two tables have the same rows in the same order. The weights follow the
+# names of the columns, so the order of the traits does not matter.
+.row_key <- function(X, covariates, latent = colnames(X)) {
+  key <- function(m) {
+    m[is.na(m)] <- 1234.5
+    drop(m %*% sqrt(1 + seq_len(ncol(m))))
+  }
+  list(traits = unname(key(if (is.null(latent)) X else X[, order(latent), drop = FALSE])),
+       covariates = if (is.matrix(covariates) && ncol(covariates)) unname(key(covariates)))
 }
 .same_rows <- function(a, b) {
-  same <- function(u, v) is.null(u) || is.null(v) || isTRUE(all.equal(u, v, tolerance = 1e-6))
-  is.null(a) || is.null(b) || (same(a$traits, b$traits) && same(a$covariates, b$covariates))
+  same <- function(u, v) length(u) == length(v) && all(abs(u - v) <= 1e-6 * (1 + abs(u)))
+  same(a$traits, b$traits) &&
+    (is.null(a$covariates) || is.null(b$covariates) || same(a$covariates, b$covariates))
 }
 
-# A baseline with the numbers of the measured cells that it was fitted to.
+# A baseline with the record of the table that it was fitted to: the measured
+# cells, the order that their numbers refer to (also if `mu` is reordered later),
+# and names on each of its matrices.
 .note_trained <- function(data, splits, baseline) {
+  latent <- colnames(data$X_scaled)
   attr(baseline, "trained_cells") <- setdiff(which(!is.na(data$X_scaled)),
                                              c(splits$val_idx, splits$test_idx))
-  # The order that these cell numbers refer to, also if `mu` is reordered later.
   attr(baseline, "cell_order") <- list(
-    species = data$species_names, latent = colnames(data$X_scaled),
+    species = data$species_names, latent = latent,
     rows = if (isTRUE(data$multi_obs)) .row_key(data$X_scaled, data$covariates))
+  for (part in c("se_model", "class_shift", "row_shift", "row_se", "row_se_model")) {
+    m <- baseline[[part]]
+    if (!is.matrix(m) || ncol(m) != length(latent)) next
+    if (is.null(colnames(m))) colnames(m) <- latent
+    if (!startsWith(part, "row_") && is.null(rownames(m)) && nrow(m) == length(data$species_names)) {
+      rownames(m) <- data$species_names
+    }
+    baseline[[part]] <- m
+  }
+  # The lambdas as returned, to see later which of them a user changed by hand.
+  lam <- baseline$lambda_per_trait
+  if (!is.null(attr(lam, "lambda_block")) || !is.null(attr(lam, "lambda_by_route"))) {
+    attr(baseline$lambda_per_trait, "as_returned") <- vapply(lam, as.numeric, 0)
+  }
   baseline
+}
+
+# The lambdas that were changed by hand since fit_baseline() returned them.
+.changed_lambdas <- function(lambda_fixed) {
+  was <- attr(lambda_fixed, "as_returned")
+  if (is.null(was)) return(NULL)
+  now <- vapply(lambda_fixed, as.numeric, 0)
+  names(now)[!(names(now) %in% names(was)) | !(now == was[names(now)])]
 }
 
 # S5b/S5c: "auto" and `predict_route` are dispatcher-level concerns, handled
@@ -1512,8 +1542,6 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # R/joint_mvn_solver.R). NA when no joint fit ran (nothing to carry).
   if (is.finite(lambda_block_out)) {
     attr(lambda_per_trait, "lambda_block") <- lambda_block_out
-    # (the values it belongs to: see .drop_old_block())
-    attr(lambda_per_trait, "lambda_block_of") <- vapply(lambda_per_trait, as.numeric, 0)
   }
   # S5c (rose-review.md, required change 3): report each trait's OWN
   # route, read off `trait_route` (tracked at every dispatch site above),
@@ -1795,12 +1823,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
 #' @noRd
 .drop_old_block <- function(lambda_fixed) {
   # The shared lambda of an earlier fit no longer holds once a value was changed by hand.
-  of <- attr(lambda_fixed, "lambda_block_of")
-  if (!is.null(of)) {
-    now <- vapply(lambda_fixed, as.numeric, 0)
-    if (!isTRUE(all.equal(now, of))) attr(lambda_fixed, "lambda_block") <- NULL
-    attr(lambda_fixed, "lambda_block_of") <- NULL
-  }
+  if (length(.changed_lambdas(lambda_fixed))) attr(lambda_fixed, "lambda_block") <- NULL
+  if (!is.null(attr(lambda_fixed, "as_returned"))) attr(lambda_fixed, "as_returned") <- NULL
   lambda_fixed
 }
 
@@ -1810,13 +1834,14 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   by_route <- attr(lambda_fixed, "lambda_by_route")
   if (!is.null(by_route) && !is.null(by_route[[route]])) {
     out <- by_route[[route]]
-    # A value that neither route had was put there by the user, and counts.
-    for (nm in intersect(names(lambda_fixed), names(out))) {
-      had <- vapply(by_route, function(v) isTRUE(v[[nm]] == lambda_fixed[[nm]]), TRUE)
-      if (!any(had)) {
-        out[[nm]] <- lambda_fixed[[nm]]
-        attr(out, "lambda_block") <- NULL      # (the shared value of the old ones)
-      }
+    # A value changed by hand counts for both routes. (Vectors of older versions
+    # have no record: there, a value that neither route had was changed.)
+    changed <- if (!is.null(attr(lambda_fixed, "as_returned"))) .changed_lambdas(lambda_fixed) else
+      Filter(function(nm) !any(vapply(by_route, function(v) nm %in% names(v) && isTRUE(v[[nm]] == lambda_fixed[[nm]]), TRUE)),
+             intersect(names(lambda_fixed), names(out)))
+    for (nm in intersect(changed, names(out))) {
+      out[[nm]] <- lambda_fixed[[nm]]
+      attr(out, "lambda_block") <- NULL      # (the shared value of the old ones)
     }
     return(out)
   }

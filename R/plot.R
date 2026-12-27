@@ -231,11 +231,11 @@ plot.pigauto_result <- function(x, ...) {
   }
 
   cs <- cs[!is.na(cs)]
-  if (length(cs) == 0L) {
+  none <- .no_interval_traits(x)
+  if (length(cs) == 0L && length(none) == 0L) {
     stop("All conformal scores are NA.")
   }
   used <- names(cs) %in% .conformal_score_traits(x)
-  none <- intersect(names(cs), .no_interval_traits(x))
   unused <- setdiff(names(cs)[!used], none)
   cs <- cs[used]
   if (length(cs) == 0L) {

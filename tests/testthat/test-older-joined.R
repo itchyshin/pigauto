@@ -370,3 +370,75 @@ test_that("the signal gate leaves a trait without validation cells alone and say
     verbose = FALSE, seed = 1)), "not used for x: no validation cells")
   expect_identical(unname(f$phylo_gate_triggered), c(FALSE, TRUE))
 })
+
+test_that("reordering mu and se by hand does not move the other parts of a baseline", {
+  s <- oj_table(80)
+  d <- data.frame(x = s$z[, 1], o = cut(s$z[, 2], 4, labels = letters[1:4], ordered_result = TRUE),
+                  row.names = s$tree$tip.label)
+  d$x[1:10] <- NA; d$o[8:25] <- NA
+  f <- oj_quiet(impute(d, s$tree, seed = 1, verbose = FALSE))$fit
+  b <- f$baseline_full
+  expect_identical(colnames(b$class_shift), f$latent_names)
+  i <- rev(seq_len(80))
+  b$mu <- b$mu[i, 2:1]; b$se <- b$se[i, 2:1]
+  expect_equal(predict(f, baseline_override = b)$imputed, predict(f)$imputed)
+  expect_equal(predict(f, baseline_override = b)$se, predict(f)$se)
+})
+
+test_that("rows of one species with other covariates are other rows, and rows are not species", {
+  key <- function(cv) .row_key(matrix(c(NA, NA, 1, 1), 2, dimnames = list(NULL, c("x", "y"))), cv)
+  a <- matrix(c(1, 0, 0, 1), 2)
+  expect_true(.same_rows(key(a), key(a)))
+  expect_false(.same_rows(key(a), key(a[2:1, ])))
+  X <- matrix(c(1, 2, NA, 4), 2, dimnames = list(NULL, c("x", "y")))
+  expect_true(.same_rows(.row_key(X, NULL), .row_key(X[, 2:1], NULL)))
+  s <- oj_table(20)
+  one <- preprocess_traits(data.frame(x = s$z[, 1], y = s$z[, 2], row.names = s$tree$tip.label), s$tree,
+                           log_transform = FALSE)
+  two <- preprocess_traits(data.frame(species = rep(s$tree$tip.label, 2), x = rep(s$z[, 1], 2) + stats::rnorm(40),
+                                      y = rep(s$z[, 2], 2)), s$tree, species_col = "species", log_transform = FALSE)
+  b <- oj_quiet(fit_baseline(two, s$tree))
+  expect_error(oj_quiet(fit_pigauto(one, s$tree, baseline_full = b, verbose = FALSE)), "other rows")
+})
+
+test_that("a graph cache does not keep the correlations of a tree with another root", {
+  f <- withr::local_tempfile(fileext = ".rds")
+  one <- ape::read.tree(text = "((a:1,b:1):1,(c:1,d:1):3);")
+  two <- ape::read.tree(text = "((a:1,b:1):2,(c:1,d:1):2);")
+  suppressMessages(build_phylo_graph(one, k_eigen = 2L, cache_path = f))
+  g <- suppressMessages(build_phylo_graph(two, k_eigen = 2L, cache_path = f))
+  expect_equal(g$R_phy["a", "b"], 2 / 3)
+})
+
+test_that("a changed lambda counts even if the other route had that value", {
+  l <- c(x = 0.5, o = 1)
+  attr(l, "lambda_by_route") <- list(per_column = c(x = 1, o = 1), exact = structure(c(x = 0.5, o = 0.3), lambda_block = 0.4))
+  attr(l, "as_returned") <- c(x = 0.5, o = 1)
+  expect_equal(.pigauto_lambda_fixed_for_route(l, "exact"), attr(l, "lambda_by_route")$exact)
+  l[["o"]] <- 0.3
+  expect_equal(.pigauto_lambda_fixed_for_route(l, "per_column")[["o"]], 0.3)
+  l[["x"]] <- 0.5 + 1e-9
+  expect_null(attr(.pigauto_lambda_fixed_for_route(l, "exact"), "lambda_block"))
+})
+
+test_that("a trait with four values gets no SE from a baseline of mu and se alone, and summary() says why", {
+  s <- oj_table(60)
+  d <- data.frame(x = s$z[, 1], y = s$z[, 2], row.names = s$tree$tip.label); d$x[-c(3, 17, 30, 44)] <- NA
+  f <- oj_quiet(impute(d, s$tree, missing_frac = 0, interval_method = "se", seed = 1, verbose = FALSE))$fit
+  p <- predict(f, baseline_override = f$baseline_full[c("mu", "se")])
+  expect_true(all(is.na(p$se[is.na(d$x), "x"])))
+  expect_false(anyNA(p$se[, "y"]))
+})
+
+test_that("the signal gate needs cells that are left for calibration", {
+  skip_if_not_installed("phytools")
+  s <- oj_table(50)
+  pd <- preprocess_traits(data.frame(x = s$z[, 1], y = s$z[, 2], row.names = s$tree$tip.label),
+                          s$tree, log_transform = FALSE)
+  sp <- list(val_idx = c(1:10, 61:70), test_idx = integer(0))
+  b <- oj_quiet(fit_baseline(pd, s$tree, splits = sp)); b$score_val_idx <- 61:70
+  expect_warning(f <- suppressMessages(fit_pigauto(
+    pd, s$tree, splits = sp, baseline = b, predict_method = "auto", phylo_signal_gate = TRUE,
+    phylo_signal_threshold = Inf, gnn = FALSE, verbose = FALSE, seed = 1)), "not used for x")
+  expect_identical(unname(f$phylo_gate_triggered), c(FALSE, TRUE))
+})
