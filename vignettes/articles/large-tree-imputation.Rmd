@@ -178,7 +178,9 @@ how much accuracy this costs. Sparse Joint is the other option.
 
 **How long will it take?** `impute()` prints each of its three steps as it starts. Steps 2 and 3
 both fit the model. If step 2 took ten seconds or more, pigauto prints its time, and you can expect
-step 3 to take about as long or somewhat longer. There is no setting for the number of processor cores.
+step 3 to take about as long or somewhat longer. The argument `threads` sets how many threads the matrix library may use
+(by default at most 2). More threads do not always make a run faster: see [Processor cores and
+memory](processor-cores.html).
 
 ## When to use Sparse Joint {#when-to-use-sparse-joint}
 

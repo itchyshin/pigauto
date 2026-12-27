@@ -14,7 +14,8 @@ cross_validate(
   epochs = 500L,
   verbose = TRUE,
   holdout = c("cell", "species", "clade"),
-  ...
+  ...,
+  threads = NULL
 )
 
 \method{print}{pigauto_cv}(x, ...)
@@ -49,6 +50,9 @@ including held-out tips.}
 \item{...}{Additional arguments forwarded by \code{cross_validate()} to \code{fit_pigauto()}; ignored by the print and summary methods.
 \code{baseline} and \code{baseline_full} are refused: each fold fits its
 own baseline without the hidden values.}
+
+\item{threads}{The most threads the call asks for, or \code{NULL} (default).
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 
 \item{x}{A \code{pigauto_cv} object returned by \code{cross_validate()}.}
 

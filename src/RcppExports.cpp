@@ -44,7 +44,6 @@ Rcpp::List threads_get_cpp();
 RcppExport SEXP _pigauto_threads_get_cpp() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     rcpp_result_gen = Rcpp::wrap(threads_get_cpp());
     return rcpp_result_gen;
 END_RCPP
@@ -53,7 +52,6 @@ END_RCPP
 void threads_set_cpp(int omp, int blas);
 RcppExport SEXP _pigauto_threads_set_cpp(SEXP ompSEXP, SEXP blasSEXP) {
 BEGIN_RCPP
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< int >::type omp(ompSEXP);
     Rcpp::traits::input_parameter< int >::type blas(blasSEXP);
     threads_set_cpp(omp, blas);

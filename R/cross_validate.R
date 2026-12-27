@@ -23,6 +23,8 @@
 #'   including held-out tips.
 #' @param ... Additional arguments passed to \code{\link{fit_pigauto}}
 #'   (e.g. \code{hidden_dim}, \code{k_eigen}, \code{use_attention}).
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @details
 #' \code{cross_validate()} precomputes one graph shared across folds and uses
 #' \code{k_eigen = 8L} for that graph when \code{k_eigen} is omitted. An

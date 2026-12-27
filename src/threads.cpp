@@ -61,7 +61,7 @@ bool has_apple() { return find_symbol("BLASGetThreading") && find_symbol("BLASSe
 
 }  // namespace
 
-// [[Rcpp::export]]
+// [[Rcpp::export(rng = false)]]
 Rcpp::List threads_get_cpp() {
   Rcpp::String blas = NA_STRING, config = NA_STRING;
   int blas_threads = NA_INTEGER, omp_threads = NA_INTEGER;
@@ -88,7 +88,7 @@ Rcpp::List threads_get_cpp() {
 
 // `NA` leaves a library as it is; for Apple's library it means "many".
 // OpenMP first: OpenBLAS built with OpenMP takes its number from there at the next call.
-// [[Rcpp::export]]
+// [[Rcpp::export(rng = false)]]
 void threads_set_cpp(int omp, int blas) {
   if (omp != NA_INTEGER) if (set_int set = as_function<set_int>("omp_set_num_threads")) set(omp);
   if (const Library* lib = find_plain()) {

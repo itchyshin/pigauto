@@ -210,7 +210,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | An interval for a yes/no trait, a category or a composition | For a yes/no trait or a category, use the class probabilities |
 | An Ornstein-Uhlenbeck model (`model = "OU"` is accepted, but it is fitted as Brownian motion) | [Rphylopars lets you choose the model](overview.html#other-packages) |
 | Hiding groups that you define yourself, such as one laboratory, in `cross_validate()` | Set those values to `NA`, run `impute()`, and compare |
-| Several cores for one run of `draws_method = "posterior"` in the regular package | Run separate analyses side by side |
+| Running the chains of one `draws_method = "posterior"` run side by side in the regular package (`threads` does not do this) | Run [separate analyses side by side](processor-cores.html#several-processes) |
 | Sparse Joint in the regular package | [Install a preview build](large-tree-imputation.html#which-build-do-you-need) |
 
 The first two rows are about filling with the tree. If one continuous predictor is the only

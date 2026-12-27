@@ -9,6 +9,8 @@
 #' See \code{\link{fit_baseline}} for route eligibility and fallbacks.
 #' All eight trait types share a latent representation.
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @details
 #' **Blend:**
 #' A fill is \eqn{(1-r)\mu + r\delta}, where \eqn{\mu} is the baseline,

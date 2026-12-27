@@ -12,7 +12,9 @@ check_pigauto(
   multi_proportion_groups = NULL,
   covariates = NULL,
   gnn = FALSE,
-  ordinal_levels = NULL
+  ordinal_levels = NULL,
+  threads = NULL,
+  workers = 1L
 )
 }
 \arguments{
@@ -45,11 +47,41 @@ default. Set \code{TRUE} to also check that torch works.}
 levels, applied before type detection so the report shows the same
 types the matching \code{\link[=impute]{impute()}} call will use. Invalid declarations are
 reported as errors rather than thrown. See \code{\link[=impute]{impute()}} / \code{\link[=read_traits]{read_traits()}}.}
+
+\item{threads}{The total number of threads you plan to use over all
+\code{workers}, or \code{NULL} (default). The report gives the share of one worker.
+With \code{NULL}, one worker gets the default described in \code{\link[=impute]{impute()}}; several
+workers share what this R process may use, each with no more than that
+default. A number above what the process may use is lowered, and the report
+says so in \code{messages}.}
+
+\item{workers}{The number of R processes you plan to run at once, a whole
+number of 1 or more (default 1). Each gets \code{threads} divided by \code{workers},
+rounded down and at least 1. pigauto does not start them. In each one, give
+that number as \code{threads}.}
 }
 \value{
 A list of class \code{pigauto_check} containing a schema version, status,
-readiness flag, a short input code (\code{fingerprint}), input summaries, and structured
-messages.
+readiness flag, a short input code (\code{fingerprint}), input summaries, structured
+messages, and \code{compute}, a list about threads:
+\describe{
+\item{allowed, allowed_from}{The most threads this R process may use, and
+what sets that limit.}
+\item{asked}{The number asked for by \code{threads} or
+\code{options(pigauto.threads)}, or \code{NA}.}
+\item{total, workers, threads_per_worker}{The total planned, the number of
+workers, and the threads for each.}
+\item{blas, blas_max}{The matrix library found, and the most threads it was
+built for. \code{NA} if not known.}
+\item{blas_threads, openmp_threads, torch_threads}{What each library
+reports when asked for that number for a moment. \code{NA} if not known, and
+for 'torch' if it is not loaded. A reported number does not prove that
+so many threads are used.}
+\item{controlled}{\code{FALSE} if neither the matrix library nor OpenMP can be
+set here.}
+\item{tested}{\code{TRUE} for OpenBLAS with OpenMP on Linux, the only
+combination tested.}
+}
 }
 \description{
 Inspect declared inputs without constructing a phylogenetic graph or fitting

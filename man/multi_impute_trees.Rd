@@ -23,7 +23,8 @@ multi_impute_trees(
   draws_method = c("mc_dropout", "conformal"),
   gnn = FALSE,
   ...,
-  ordinal_levels = NULL
+  ordinal_levels = NULL,
+  threads = NULL
 )
 
 \method{print}{pigauto_mi_trees}(x, ...)
@@ -126,6 +127,9 @@ datasets; set \code{share_gnn = FALSE} to use them.}
 \item{ordinal_levels}{named list giving the scientific order of ordinal
 levels, coerced to ordered factors before fitting. See \code{\link[=impute]{impute()}} /
 \code{\link[=read_traits]{read_traits()}}. Default \code{NULL}.}
+
+\item{threads}{The most threads the call asks for, or \code{NULL} (default).
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 
 \item{x}{A posterior-tree prediction-sensitivity object.}
 }

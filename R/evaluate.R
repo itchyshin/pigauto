@@ -659,6 +659,8 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' in `...` that [fit_baseline()] has too, such as `trait_model` and
 #' `lambda_mode`, change both fits.
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @details
 #' For each seed the function:
 #' \enumerate{

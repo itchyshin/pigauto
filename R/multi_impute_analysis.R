@@ -38,6 +38,8 @@
 #'   (default 100000). The `"lmer"` route accepts `nburn` (default 1000) and
 #'   `nbetween` (default 100).
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @return An object with classes `"pigauto_analysis_mi"` and `"pigauto_mi"`.
 #'   Its `datasets` component is a list of `m` completed data frames compatible
 #'   with [with_imputations()] and [pool_mi()]. The object also records the

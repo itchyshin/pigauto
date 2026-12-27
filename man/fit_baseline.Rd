@@ -22,7 +22,8 @@ fit_baseline(
   joint_refine_iter = 0L,
   predict_route = NULL,
   seed = NULL,
-  trait_model = c("auto", "joint", "older")
+  trait_model = c("auto", "joint", "older"),
+  threads = NULL
 )
 }
 \arguments{
@@ -244,6 +245,9 @@ there are no validation cells.}
 \item{trait_model}{character. \code{"joint"} or \code{"auto"} (default): the joint model
 for all traits. \code{"older"}: the model of version 0.13.0, to which the
 other arguments about routes, lambda and solvers belong.}
+
+\item{threads}{The most threads the call asks for, or \code{NULL} (default).
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 }
 \value{
 A list with:

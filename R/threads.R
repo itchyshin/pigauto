@@ -16,6 +16,10 @@
 
 .torch_loaded <- function() isNamespaceLoaded("torch") && isTRUE(torch::torch_is_installed())
 
+# (torch makes a random seed when it is first asked for anything; the user's seed is left as it was)
+.torch_get <- function() withr::with_preserve_seed(torch::torch_get_num_threads())
+.torch_set <- function(n) invisible(withr::with_preserve_seed(torch::torch_set_num_threads(n)))
+
 .check_threads <- function(x, name = "threads") {
   if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 1 || x != round(x) || x > .Machine$integer.max) {
     stop("`", name, "` must be a single whole number of 1 or more.", call. = FALSE)
@@ -51,11 +55,18 @@
 .resolve_threads <- function(threads = NULL, quiet = FALSE) {
   name <- "threads"
   if (is.null(threads)) { threads <- getOption("pigauto.threads"); name <- "options(pigauto.threads)" }
+  # After threaded matrix work in the parent, a forked child that starts threads hangs.
+  if (parallelly::isForkedChild()) {
+    asked <- if (!is.null(threads)) .check_threads(threads, name)
+    lowered <- if (!is.null(asked) && asked > 1L) "This R process is a fork, where pigauto always uses 1 thread."
+    if (!quiet && !is.null(lowered)) message(lowered)
+    return(list(n = 1L, asked = asked, lowered = lowered, allowed = list(n = 1L, from = "it is a fork")))
+  }
   allowed <- .thread_allowance()
   if (is.null(threads)) {
     # By default at most 2, and never above what the user has set in this session.
     now <- .threads_get()
-    set <- c(now$omp_threads, now$blas_threads, if (.torch_loaded()) torch::torch_get_num_threads(),
+    set <- c(now$omp_threads, now$blas_threads, if (.torch_loaded()) .torch_get(),
              suppressWarnings(as.integer(getOption("mc.cores", NA)))[1L])
     set <- set[!is.na(set) & set >= 1L]
     return(list(n = min(2L, allowed$n, set), asked = NULL, lowered = NULL, allowed = allowed))
@@ -81,21 +92,19 @@
   state <- .thread_state; active <- state$budget; outer <- is.null(active)
   if (optional && outer && is.null(threads) && is.null(getOption("pigauto.threads"))) return(invisible(NULL))
   if (!is.null(threads)) threads <- .check_threads(threads)
-  # After threaded matrix work in the parent, a forked child that starts threads hangs.
-  if (parallelly::isForkedChild()) {
-    if (outer && !is.null(threads) && threads > 1L) message("This R process is a fork, where pigauto always uses 1 thread.")
-    budget <- 1L
-  } else if (outer) {
+  if (outer) {
     budget <- .resolve_threads(threads)$n
+  } else if (parallelly::isForkedChild()) {
+    budget <- 1L
   } else {
     budget <- if (is.null(threads)) active else min(active, threads)
   }
-  old <- .threads_get(); old_torch <- if (.torch_loaded()) torch::torch_get_num_threads()
+  old <- .threads_get(); old_torch <- if (.torch_loaded()) .torch_get()
   withr::defer({
     .threads_set(old$omp_threads, old$blas_threads)
     if (.torch_loaded()) {
       back <- old_torch %||% (if (outer) state$torch else active)
-      if (!is.null(back)) torch::torch_set_num_threads(back)
+      if (!is.null(back)) .torch_set(back)
     }
     state$budget <- active
     if (outer) state$torch <- NULL
@@ -103,7 +112,7 @@
   state$budget <- budget
   both <- min(budget, .blas_most(old$config), na.rm = TRUE)
   .threads_set(both, both)
-  if (!is.null(old_torch)) torch::torch_set_num_threads(budget)
+  if (!is.null(old_torch)) .torch_set(budget)
   invisible(budget)
 }
 
@@ -111,8 +120,8 @@
 .limit_torch <- function() {
   state <- .thread_state
   if (is.null(state$budget)) return(invisible(NULL))
-  if (is.null(state$torch)) state$torch <- torch::torch_get_num_threads()
-  torch::torch_set_num_threads(state$budget)
+  if (is.null(state$torch)) state$torch <- .torch_get()
+  .torch_set(state$budget)
   invisible(NULL)
 }
 
@@ -131,7 +140,7 @@
        total = total, workers = workers, threads_per_worker = each,
        blas = now$blas, blas_threads = now$blas_threads, blas_max = .blas_most(now$config),
        openmp_threads = now$omp_threads,
-       torch_threads = if (.torch_loaded()) torch::torch_get_num_threads() else NA_integer_,
+       torch_threads = if (.torch_loaded()) .torch_get() else NA_integer_,
        controlled = !is.na(now$blas) || !is.na(now$omp_threads),
        # (the only combination we have tested)
        tested = identical(now$blas, "OpenBLAS") && !is.na(now$omp_threads) && Sys.info()[["sysname"]] == "Linux",

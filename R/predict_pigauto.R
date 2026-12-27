@@ -10,6 +10,8 @@
 #' multi-proportion traits, the pooled composition is the mean of the decoded
 #' draws; it is non-negative and sums to 1.
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @details
 #' With \code{n_imputations > 1}, predictions include stochastic diagnostic
 #' draws, not joint phylogenetic BM posterior draws. On each run, independent

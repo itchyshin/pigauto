@@ -3,6 +3,8 @@
 #' Dispatches to pigauto's phylogenetic baseline machinery and returns imputed
 #' latent-scale means and standard errors for every species.
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @details
 #' When \code{splits} is supplied the val and test cells are masked to
 #' \code{NA} before fitting, so the baseline is evaluated under the same

@@ -15,6 +15,8 @@
 #' go to \code{fit_pigauto()}, and those that \code{fit_baseline()} has too,
 #' such as \code{trait_model} and \code{lambda_mode}, change both fits.
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @details
 #' **Available scenarios:**
 #' \describe{

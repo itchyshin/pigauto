@@ -26,7 +26,8 @@ multi_impute(
   slope_x = c("within", "raw"),
   row_group = NULL,
   ...,
-  ordinal_levels = NULL
+  ordinal_levels = NULL,
+  threads = NULL
 )
 
 \method{print}{pigauto_mi}(x, ...)
@@ -303,6 +304,9 @@ named column is coerced to an ordered factor with exactly those levels
 before type detection, and the completed datasets return it as an
 ordered factor. Observed values absent from the declared levels are an
 error. See \code{\link[=impute]{impute()}} / \code{\link[=read_traits]{read_traits()}}. Default \code{NULL}.}
+
+\item{threads}{The most threads the call asks for, or \code{NULL} (default).
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 
 \item{x}{A stochastic-completion or posterior MI object.}
 }

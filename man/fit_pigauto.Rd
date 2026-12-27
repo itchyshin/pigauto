@@ -65,7 +65,8 @@ fit_pigauto(
   multi_obs_aggregation = c("hard", "soft"),
   em_iterations = 0L,
   em_tol = 0.001,
-  em_offdiag = FALSE
+  em_offdiag = FALSE,
+  threads = NULL
 )
 
 \method{print}{pigauto_fit}(x, ...)
@@ -508,6 +509,9 @@ training inputs contain the target value through the baseline mean.}
 \item{multi_obs_aggregation, em_iterations, em_tol, em_offdiag}{Settings of the
 baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
 here, so give the values that a supplied \code{baseline} was fitted with.}
+
+\item{threads}{The most threads the call asks for, or \code{NULL} (default).
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 
 \item{x}{A fitted pigauto model.}
 
