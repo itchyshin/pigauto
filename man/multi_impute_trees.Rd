@@ -278,9 +278,9 @@ random-number stream.
 When \verb{gnn = TRUE, share_gnn = TRUE}, neural weights, the reference
 graph, spectral features, and calibrated blend weights are reused from
 the reference fit (MCC by default). The baseline is recomputed for each
-posterior tree and passed into prediction again. Because baseline values
-also enter the network, shared weights do not imply a constant neural
-prediction across trees. No direction or magnitude of tree-variance bias
+posterior tree. The default network adds its correction to that baseline and does not
+read it. The older network (\code{network = "legacy"}) also reads the baseline, so its
+correction changes from tree to tree. No direction or magnitude of tree-variance bias
 has been established for this approximation.
 
 Set \code{share_gnn = FALSE} with \code{gnn = TRUE} to fit a separate GNN for each
