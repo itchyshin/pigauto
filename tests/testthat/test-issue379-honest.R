@@ -122,12 +122,15 @@ test_that("multi_impute() follows posterior_control and names what the joint dra
   expect_length(r$m, 1L)
   expect_match(r$m, "does not use: lambda_mode, joint_refine_iter.", fixed = TRUE)
   expect_identical(r$value$datasets, plain$value$datasets)
-  # posterior_control belongs to the chain: the chain runs, and gets it
+  # posterior_control belongs to the chain: the default says that it is not used, and the chain gets it on request
+  r <- said(mi(posterior_control = list(n_iter = 999L), draws_method = "auto"))
+  expect_match(r$m, "posterior_control", all = FALSE)
+  expect_identical(r$value$datasets, plain$value$datasets)
   got <- NULL
   local_mocked_bindings(.multi_impute_posterior = function(..., control) {
     got <<- control; "the chain ran"
   })
-  r <- said(mi(posterior_control = list(n_iter = 999L), draws_method = "auto"))
+  r <- said(mi(posterior_control = list(n_iter = 999L), draws_method = "posterior"))
   expect_identical(r$value, "the chain ran")
   expect_identical(got, list(n_iter = 999L))
   expect_match(said(mi(posterior_control = list(n_iter = 999L)))$m, "posterior_control", all = FALSE)
@@ -224,15 +227,15 @@ test_that("draws from a fit that did not converge are not recommended for poolin
   expect_warning(with_imputations(bad$value, slope), "did not converge")
 })
 
-test_that("when the joint fit fails, multi_impute() says that the chain runs", {
+test_that("when the joint fit fails, multi_impute() stops and names the chain", {
   version_b()
   g <- honest_data()
   local_mocked_bindings(.joint_pmm_tree = function(...) NULL,
                         .multi_impute_posterior = function(...) "the chain ran")
-  r <- said(multi_impute(g$d[1:3], g$tree, m = 3L, species_col = "species", verbose = FALSE,
-                         draws_method = "joint"))
-  expect_identical(r$value, "the chain ran")
-  expect_match(r$w, "Markov chain", all = FALSE)
+  for (how in c("auto", "joint")) {
+    expect_error(multi_impute(g$d[1:3], g$tree, m = 3L, species_col = "species", verbose = FALSE,
+                              draws_method = how), "could not be fitted.*draws_method = \"posterior\"")
+  }
 })
 
 test_that("impute() says which of its two fits had trouble", {

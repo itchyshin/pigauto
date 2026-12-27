@@ -147,14 +147,12 @@ test_that("evaluate() gives the coverage of the returned intervals", {
   expect_true(all(held$interval_method == "se"))
 })
 
-test_that("multi_impute() keeps the Markov chain as its default", {
-  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
+test_that("multi_impute() draws from the joint model by default", {
   s <- two_traits(40)
-  m <- quiet(multi_impute(s$d, s$tree, m = 2L, seed = 1L, verbose = FALSE, log_transform = FALSE))
-  expect_identical(m$draws_method, "posterior")
-  j <- quiet(multi_impute(s$d, s$tree, m = 2L, seed = 1L, verbose = FALSE, log_transform = FALSE,
-                          draws_method = "joint"))
-  expect_identical(j$draws_method, "joint")
+  run <- function(...) quiet(multi_impute(s$d, s$tree, m = 2L, seed = 1L, verbose = FALSE, log_transform = FALSE, ...))
+  m <- run()
+  expect_identical(m$draws_method, "joint")
+  expect_identical(run(draws_method = "joint")$datasets, m$datasets)
 })
 
 repeated_rows <- function(n = 40, seed = 11) {

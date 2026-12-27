@@ -4,15 +4,15 @@
 # All hidden cells of all traits and species are drawn together from their
 # joint conditional distribution (.joint_pmm_tree_draws()); the covariance
 # parameters of every draw come from their approximate sampling
-# distribution, so the draws carry that uncertainty too (a short Markov chain
-# for these parameters only).
+# distribution, so the draws carry that uncertainty too: independent draws
+# along the REML profile (R/joint_profile_draws.R), or for classes from a normal
+# distribution around the fit.
 #
 # Scope: every trait type of the joint model (all but compositions), one row
 # per species, no covariates. All traits of a table come from one draw on the
 # latent scale, which .joint_draw_latent() and decode_from_latent() turn into
 # values, so the relations between traits are kept. When the latent model
-# does not cover every trait of an all-continuous table, the result is NULL and
-# the caller uses the older route; other tables have no such route and stop.
+# does not cover every trait, the call stops: the Markov chain runs on request only.
 .multi_impute_joint <- function(traits, tree, m, species_col, trait_types,
                                 multi_proportion_groups, log_transform,
                                 seed = NULL, ignored_args = character(0)) {
@@ -22,7 +22,6 @@
     multi_proportion_groups = multi_proportion_groups,
     log_transform = log_transform))
   .mip_check_branches(tree)
-  if (isTRUE(data$multi_obs)) return(NULL)
   trait_map <- data$trait_map
   types <- vapply(trait_map, `[[`, character(1), "type")
   names(types) <- vapply(trait_map, `[[`, character(1), "name")
@@ -37,8 +36,7 @@
   t0 <- proc.time()[[3L]]
   lat <- .fit_baseline_latent(data, tree)
   if (is.null(lat) || length(lat$cols) < ncol(X) || is.null(lat$fit$engine)) {
-    if (numeric_only) return(NULL)
-    .stop_joint_types(lat, X, trait_map)
+    .stop_joint_types(lat, X, trait_map, chain = numeric_only)
   }
   if (isTRUE(log_transform)) {
     for (note in .log_blocked_notes(traits, data, species_col, trait_types)) message(note$text)
@@ -53,8 +51,8 @@
             "estimates the tree signal of each trait and does not use: ",
             paste(ignored_args, collapse = ", "), ".")
   }
-  draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE)
-  # (about the chains of the draws; `converged` is about the fit)
+  draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE, sampler = "profile")
+  # (about the draws of the covariances; `converged` is about the fit)
   sampling <- attr(draws, "sampling")
   if (any(lat$fit$engine$thr) && is.null(sampling)) {
     # Classes: no chains, the covariances are drawn from a normal distribution
@@ -64,14 +62,11 @@
       warning("The uncertainty of the covariances could not be worked out, so the draws ",
               "leave it out and standard errors of pooled results can be too small.", call. = FALSE)
     }
-  } else sampling$ok <- .chains_ok(sampling, m)
+  } else if (is.null(sampling$khat)) sampling$ok <- .chains_ok(sampling, m)
   if (isFALSE(sampling$ok)) {
-    warning("The Markov chains behind the draws did not settle",
-            if (!is.null(sampling$ess)) sprintf(" (R-hat %.3f, must be below 1.1; worth %.0f independent draws for %d datasets)",
-                                                sampling$rhat, sampling$ess, m),
-            ": these data say little about the tree signal or the variance of some ",
-            "trait. Pooled results may be off; try `draws_method = \"posterior\"` ",
-            "or fewer traits.", call. = FALSE)
+    warning("The draws of the covariances are not reliable (see `mi$posterior$sampling`): these data say ",
+            "little about the tree signal or the variance of some trait. Pooled results may be off; try ",
+            if (numeric_only) "`draws_method = \"posterior\"` or ", "fewer traits.", call. = FALSE)
   }
   miss <- is.na(X)
   lat_draw <- lapply(draws, function(d) {
@@ -113,14 +108,15 @@
   Z
 }
 
-# Stop for a table with classes, counts or proportions that the joint model does
-# not cover: there is no other route for it.
-.stop_joint_types <- function(lat, X, trait_map) {
+# Stop for a table that the joint model does not cover. `chain`: the Markov chain
+# takes such a table.
+.stop_joint_types <- function(lat, X, trait_map, chain = FALSE) {
+  other <- if (chain) " The Markov chain runs on request: draws_method = \"posterior\"."
   name <- vapply(trait_map, function(tm) as.character(tm$name), character(1))
   out <- vapply(trait_map, function(tm) !all(tm$latent_cols %in% lat$cols), NA)
   if (is.null(lat) || !any(out)) {
     stop("The joint model for all traits could not be fitted to these data, so no tables were made. ",
-         "Try fewer traits, or leave out traits with few measured values.", call. = FALSE)
+         "Try fewer traits, or leave out traits with few measured values.", other, call. = FALSE)
   }
   why <- vapply(trait_map[out], function(tm) {
     x <- X[, tm$latent_cols[1L]]
@@ -133,8 +129,8 @@
              "every measured value is the same")
     } else if (tm$type == "zi_count") "fewer than 3 different counts above 0" else "not usable in the model"
   }, character(1))
-  stop("draws_method = \"joint\" cannot draw ", paste0("'", name[out], "' (", why, ")", collapse = ", "),
-       ". Leave ", if (sum(out) > 1L) "these traits" else "this trait", " out, or change the type.", call. = FALSE)
+  stop("The joint model cannot draw ", paste0("'", name[out], "' (", why, ")", collapse = ", "),
+       ". Leave ", if (sum(out) > 1L) "these traits" else "this trait", " out, or change the type.", other, call. = FALSE)
 }
 
 # The result object from the draws of the whole table on the latent scale.
@@ -248,9 +244,14 @@
   cat(sprintf("  Tree share of each trait: %s\n",
               paste(sprintf("%s = %.2f", names(lam), lam), collapse = ", ")))
   converged <- .joint_usable(post)
+  other <- if (is.null(post$row_model) && all(vapply(x$data$trait_map, `[[`, "", "type") == "continuous")) {
+    ", or draws_method = \"posterior\""
+  }
   cat(sprintf("  Converged: %s\n", if (isTRUE(post$converged)) "yes" else if (converged) "the draws yes, the best fit not fully" else
     if (isFALSE(post$converged)) "NO" else "not recorded"))
-  if (!is.null(post$sampling$rhat)) {
+  if (!is.null(post$sampling$khat)) {
+    cat(sprintf("  Covariances: independent draws along the REML profile, worth %.0f\n", post$sampling$ess))
+  } else if (!is.null(post$sampling$rhat)) {
     cat(sprintf("  Chains   : R-hat %.2f, worth %.0f independent draws (%s)\n",
                 post$sampling$rhat, post$sampling$ess,
                 if (isTRUE(post$sampling$ok)) "good enough" else "POOR: read pooled results with care"))
@@ -260,8 +261,8 @@
   if (NROW(post$cell_interval)) cat("  Per-cell 95% intervals:   mi$posterior$cell_interval\n")
   if (NROW(post$cell_probability)) cat("  Class probabilities:      mi$posterior$cell_probability\n")
   if (converged && isFALSE(post$sampling$ok)) {
-    cat("  Downstream inference:     not recommended: the chains did not settle.\n")
-    cat("                            Try fewer traits, or draws_method = \"posterior\"\n")
+    cat("  Downstream inference:     not recommended: the draws of the covariances are not reliable.\n")
+    cat("                            Try fewer traits", other, "\n", sep = "")
   } else if (converged) {
     cat("  Downstream inference:     with_imputations(mi, f) then pool_mi()\n")
     note <- .joint_flat_slopes(x)
@@ -269,7 +270,7 @@
   } else {
     cat("  Downstream inference:     not recommended: the fit ",
         if (isFALSE(post$converged)) "did not converge.\n" else "does not say that it converged.\n", sep = "")
-    cat("                            Try fewer traits, or draws_method = \"posterior\"\n")
+    cat("                            Try fewer traits", other, "\n", sep = "")
   }
   invisible(x)
 }

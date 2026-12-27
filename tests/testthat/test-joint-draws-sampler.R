@@ -30,9 +30,12 @@ test_that("chains that disagree are reported", {
                                 draws_method = "joint")
   mi <- run()
   expect_true(mi$posterior$sampling$ok)
-  expect_output(print(mi), "R-hat")
-  local_mocked_bindings(.chain_agreement = function(x) list(chains = 4L, rhat = 3, ess = 1))
-  expect_warning(mi <- run(), "did not settle")
+  expect_output(print(mi), "Covariances: independent draws")
+  # the profile fails and the chains in its place disagree
+  local_mocked_bindings(.chain_agreement = function(x) list(chains = 4L, rhat = 3, ess = 1),
+                        .profile_sampler = function(...) stop("no"))
+  expect_warning(mi <- suppressMessages(run()), "not reliable")
+  expect_output(print(mi), "R-hat 3.00")
   expect_false(mi$posterior$sampling$ok)
   expect_true(mi$posterior$converged)
 })

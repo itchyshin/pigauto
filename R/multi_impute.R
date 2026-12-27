@@ -809,8 +809,7 @@ multi_impute <- function(traits, tree, m = 100L,
   }
   rows <- FALSE
   if (draws_method %in% c("auto", "joint")) {
-    # ("joint" takes the tables of the chain, and with one row per species also
-    # counts, proportions and classes)
+    # ("auto" is "joint" for the trait types that were tested well enough)
     chain <- .mi_resolve_draws_auto(
       traits = traits, tree = tree, species_col = species_col,
       trait_types = trait_types,
@@ -834,7 +833,7 @@ multi_impute <- function(traits, tree, m = 100L,
   }
 
   # All gaps drawn together from the one joint model fitted by REML
-  # (R/mi_joint.R), faster than the Markov chain and tested in fewer settings.
+  # (R/mi_joint.R): the default.
   if (draws_method == "joint") {
     dots <- list(...)
     if (!is.null(dots$trait_model)) {
@@ -857,18 +856,11 @@ multi_impute <- function(traits, tree, m = 100L,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, seed = seed,
       ignored_args = ignored)
-    if (!is.null(joint)) {
-      if (length(posterior_control)) {
-        message("`posterior_control` sets the Markov chain, so it is not used with ",
-                "draws_method = \"joint\".")
-      }
-      return(joint)
+    if (length(posterior_control)) {
+      message("`posterior_control` sets the Markov chain, so it is not used with ",
+              "draws_method = \"joint\".")
     }
-    warning("The joint model for all traits could not be fitted to these data. ",
-            "The datasets come from the Markov chain instead ",
-            "(draws_method = \"posterior\"), which can take several minutes.",
-            call. = FALSE)
-    draws_method <- "posterior"
+    return(joint)
   }
 
   if (draws_method == "posterior") {
@@ -1407,23 +1399,22 @@ print.pigauto_mi <- function(x, ...) {
 
 
 # ---- Internal: resolve draws_method = "auto" --------------------------------
-# "posterior" when the data fit the posterior route's input contract
-# (.multi_impute_posterior() in R/mi_posterior.R: continuous traits only, one
-# row per species, no covariates); otherwise stop with a reason.
-# Diagnostic draws require explicit opt-in, never an automatic MI fallback.
-# Missing-cell and tree
-# checks are left to the chosen route so its own error messages apply.
+# "joint" (one row per species: the joint model that impute() uses, for the trait
+# types in .mi_default_types), "rows" (several rows per species or covariates),
+# or stop with a reason. The Markov chain and the diagnostic draws need an
+# explicit choice. Missing-cell and tree checks are left to the chosen route so
+# its own error messages apply.
 .mi_resolve_draws_auto <- function(traits, tree, species_col, trait_types,
                                    multi_proportion_groups, log_transform,
                                    covariates, verbose = TRUE, joint = FALSE) {
-  reason <- NULL
   # Covariates or several rows per species: the joint model for rows (R/row_table.R).
   rows <- !is.null(covariates) ||
     (!is.null(species_col) &&
        anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
                             .as_species_names(traits[[species_col]]))) > 0L)
+  reason <- NULL
   if (!is.null(multi_proportion_groups)) {
-    reason <- "`multi_proportion_groups` were supplied"
+    reason <- "the joint model does not take compositions (`multi_proportion_groups`)"
   } else {
     data <- suppressMessages(preprocess_traits(
       traits, tree, species_col = species_col, trait_types = trait_types,
@@ -1431,36 +1422,41 @@ print.pigauto_mi <- function(x, ...) {
       log_transform = log_transform))
     types <- vapply(data$trait_map, `[[`, character(1), "type")
     names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
-    bad <- types[types != "continuous"]
-    if (length(bad) && !(joint && !rows)) {
-      reason <- paste0("some traits are not continuous (",
-                       paste(sprintf("%s: %s", names(bad), bad),
-                             collapse = ", "), ")")
+    ok <- if (rows) "continuous" else if (joint) types else .mi_default_types
+    bad <- types[!types %in% ok]
+    if (length(bad)) {
+      named <- paste(sprintf("%s: %s", names(bad), bad), collapse = ", ")
+      reason <- if (rows) {
+        paste0("with several rows per species or covariates all traits must be continuous (", named, ")")
+      } else {
+        paste0("pooled results with filled traits of these types were not good enough in our simulations (",
+               named, "); draws_method = \"joint\" still makes the tables if you ask for it")
+      }
     }
   }
-  if (is.null(reason) && rows) {
+  if (!is.null(reason)) {
+    stop("multi_impute() cannot make tables for a regression here, because ",
+         reason, ". No diagnostic fallback was used. ",
+         "If your regression does not use the columns that are in the way, leave ",
+         "them out. To see only how much the predictions vary, set ",
+         "draws_method = \"conformal\"; those tables are not for a regression. ",
+         "For one filled table, use impute(). Other routes are in the article ",
+         "'Regression with filled traits'.", call. = FALSE)
+  }
+  if (rows) {
     if (verbose) {
       message("All gaps are drawn from the joint model for rows, which takes covariates and several ",
               "rows per species; see ?multi_impute.")
     }
     return("rows")
   }
-  if (is.null(reason)) {
-    if (verbose) {
-      message("draws_method = \"auto\": all traits are continuous and the ",
-              "supplied options meet the input conditions for ",
-              "\"posterior\" draws. This does not establish downstream ",
-              "inferential validity; see ?multi_impute. The sampler can take ",
-              "several minutes.")
-    }
-    return("posterior")
+  if (verbose) {
+    message("The gaps are drawn from the joint model that impute() uses. This does not show that ",
+            "your pooled regression is valid; see ?multi_impute.",
+            if (all(types == "continuous")) " For the Markov chain, set draws_method = \"posterior\".")
   }
-  stop("multi_impute() cannot make tables for a regression here, because ",
-       reason, ". It needs continuous measurements only (no counts, classes ",
-       "or proportions) and no compositions. No diagnostic fallback was used. ",
-       "If your regression does not use the columns that are in the way, leave ",
-       "them out. To see only how much the predictions vary, set ",
-       "draws_method = \"conformal\"; those tables are not for a regression. ",
-       "For one filled table, use impute(). Other routes are in the article ",
-       "'Regression with filled traits'.", call. = FALSE)
+  "joint"
 }
+
+# Trait types whose pooled results held in simulations with the default draws.
+.mi_default_types <- c("continuous", "count", "proportion")
