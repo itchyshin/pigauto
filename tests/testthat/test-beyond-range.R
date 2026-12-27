@@ -45,6 +45,16 @@ test_that("fills outside the range are reported and get wider intervals", {
   expect_equal(which(far > 0), which(x > 0.8))
   width <- unname((p$conformal_upper - p$conformal_lower)[o, "y"])
   expect_equal(width[x > 0.8], min(width) * (1 + 1.5 * far[x > 0.8]))
+  # The same without network weight: a closed gate does not show a straight line.
+  j <- match("y", colnames(z$fit$X_scaled))
+  for (w in c(0, 0.5)) {
+    fit <- z$fit
+    fit$calibrated_gates[j] <- fit$r_cal_gnn[j] <- w
+    fit$r_cal_bm[j] <- 1 - w
+    fit$r_cal_mean[j] <- 0
+    q <- predict(fit)
+    expect_equal(unname((q$conformal_upper - q$conformal_lower)[o, "y"]), width)
+  }
   # Gaps at random are not worth a warning.
   d$y <- x + 0.1
   d$y[rank(abs(x)) <= 20] <- NA

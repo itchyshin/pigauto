@@ -4,6 +4,10 @@
 # Intervals and draws widen by 1 + 1.5 times the distance. Without this about 41%
 # of the values more than one SD outside were covered (five relations, 100 and
 # 300 species, the trait never measured where a predictor is above 0.8).
+# This holds for traits without network weight too. In 807 such tables of the
+# same design 90% of the values outside were covered without the factor (straight
+# relation or none 95%, weak curve 87%, levelling off 83%, strong curve 49%) and
+# 99.5% with it, at 2.3 times the width.
 .widen_beyond <- function(d) {
   d[is.na(d)] <- 0
   1 + 1.5 * d

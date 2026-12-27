@@ -24,7 +24,7 @@
   earlier runs cell by cell.
 - `multi_impute()` still draws from the Markov chain by default (`draws_method = "posterior"`). Draws
   from the joint model must now be asked for with `draws_method = "joint"`.
-- `impute()` warns about curved relations between traits, and gives a message when a whole group of
+- `impute()` warns about curved relations between traits (with the network, only for traits where it has no weight), and gives a message when a whole group of
   relatives has no measured value.
 - In simulations (200 tables per setting, 60 with 1,000 species): with 100 species and gaps that
   depend on a measured related trait, fills were 0.01 SD too low (0.19 SD with the older default). 95%
@@ -55,6 +55,8 @@
 - The networks may move a fill away from the baseline by at most 1.5 times the largest move seen at the
   values left out. Gaps whose other traits or covariates lie outside the measured range get wider conformal intervals, and
   `impute()` warns about them. `prediction$beyond_range` shows which they are.
+  The intervals are wider also where the network has no weight. In simulations 90% of such values were covered without
+  this and 99.5% with it, so for a straight relation (95% without) they are wider than needed.
 - With the new network, intervals still have one width for all gaps of a trait (conformal) inside the measured range. Traits with fewer than 100
   validation cells take that width from all values left out in turn, not from a handful.
 - `network = "legacy"` (an argument of `fit_pigauto()` that `impute()` passes on) trains the network of 0.13.0 on
