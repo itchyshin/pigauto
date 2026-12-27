@@ -59,6 +59,10 @@
   this and 99.5% with it, so for a straight relation (95% without) they are wider than needed.
 - With the new network, intervals still have one width for all gaps of a trait (conformal) inside the measured range. Traits with fewer than 100
   validation cells take that width from all values left out in turn, not from a handful.
+- In simulations (200 tables per setting, up to 1,000 species) the network cut errors by 22% to 48% for a strongly curved relation, and
+  changed them by at most 0.2% on average for straight or absent relations and for the birds. Intervals are a weak point when whole groups
+  of species are missing: for the birds they held 58% of the hidden values, against 94% without the network. A run with two traits took
+  about 40 s, against 1 s or less.
 - `network = "legacy"` (an argument of `fit_pigauto()` that `impute()` passes on) trains the network of 0.13.0 on
   the older model. Saved fits of that network predict as before. `epochs = NULL`, the new default,
   uses 500, or the old number with `network = "legacy"`.
