@@ -14,7 +14,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 Sparse Joint is the experimental engine for very large trees. How good are its predictions,
 and can you trust its intervals? It depends on your data and on where the gaps are, so we give all the
 test results here, and you can find the one closest to your own data. *Classic* is the regular engine
-of pigauto, which we compare it with.
+of pigauto up to version 0.13, which we compare it with. The joint model, now the default in the
+development version, was not part of these tests.
 
 *For readers of [Large trees](large-tree-imputation.html) who want the evidence. Version: Sparse Joint
 exists only in the preview builds (0.11.2.9001). Time: ten minutes to read. There is nothing to run.*

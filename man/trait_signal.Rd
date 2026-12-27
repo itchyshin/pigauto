@@ -42,7 +42,7 @@ Alpha depends on the tree's branch-length units. Compare binary estimates
 only on a common time scale.
 
 Lambda and alpha measure different quantities. Neither estimates genetic
-heritability or replaces the shared signal fitted by Sparse Joint. Missing
+heritability or replaces the lambda that \code{\link[=impute]{impute()}} estimates for each trait. Missing
 observations can change which clades contribute to each estimate.
 The models use tree traversals. Runtime also depends on optimization and
 tree shape. Try a representative subset before fitting a very large tree.

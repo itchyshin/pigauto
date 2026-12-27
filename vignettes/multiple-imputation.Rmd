@@ -371,7 +371,7 @@ the gap, as the table shows.
 |:--|:--|:--|
 | A regression coefficient | `std.error`, `conf.low` and `conf.high` from `pool_mi()` | Pooled standard error and confidence interval |
 | One missing measurement, from posterior draws | `mi$se` and `mi$posterior$cell_interval` | Standard deviation of the draws, and their 95% interval |
-| One missing measurement, from `impute()` | `conformal_lower` and `conformal_upper` in the `prediction` part of its result | Its own 95% interval from its standard error (conformal, one width for all gaps of a trait, in a few cases; see `?impute`) |
+| One missing measurement, from `impute()` | `conformal_lower` and `conformal_upper` in the `prediction` part of its result | In the development version, its own 95% interval from its standard error (in a few cases one width for all gaps of a trait; see `?impute`). Releases up to 0.13.0 give all gaps of a trait one width (conformal) |
 
 The last two describe a single missing value and do not enter the pooling. Do not divide
 `mi$se` by the square root of `m`: more tables describe the same uncertainty more

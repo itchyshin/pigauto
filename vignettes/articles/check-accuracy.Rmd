@@ -224,7 +224,7 @@ knitr::kable(two_scores[c("trait", "method", "value")], digits = 2,
 ```
 
 Classic has the smaller error for both traits. This is one draw of 30 birds, so repeat it before you
-choose a method. If your gaps affect one trait at a time, hide one trait at a time. `plot_comparison(two_scores)` draws the table.
+choose a method. If your gaps affect one trait at a time, hide one trait at a time. `plot_comparison(two_scores, methods = c("Median", "Classic"))` draws the table.
 
 </details>
 

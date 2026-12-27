@@ -34,7 +34,8 @@ All of these must be true. The [full list](multiple-imputation.html#choose-a-rou
 - The tables are posterior draws (each filled value is drawn from the values that remain
   plausible given your data, the tree and the model), made with
   `multi_impute(draws_method = "posterior")`, and the sampler
-  [converged](multiple-imputation.html#check-that-the-sampler-converged). Conformal and
+  [converged](multiple-imputation.html#check-that-the-sampler-converged). In the development version, draws
+  of the [joint model](multiple-imputation.html#draw-methods-by-build) may be pooled too. Conformal and
   MC-dropout draws are diagnostics, and must not be pooled.
 - Every trait in the imputed table is continuous, with one row per species and no
   `covariates`.

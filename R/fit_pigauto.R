@@ -261,7 +261,10 @@
 #'   Recommended operational target is \code{n_val >= 20-30} per trait;
 #'   achieve this by increasing \code{missing_frac} or collecting more
 #'   species.  See \strong{Calibration at small n} below.
-#' @param lambda_mode character. Pagel-lambda mode for continuous-family
+#' @param lambda_mode character. A setting of the older model
+#'   (\code{trait_model = "older"}): the joint model estimates the lambda of
+#'   each trait, and a value other than the default selects the older model.
+#'   Pagel-lambda mode for continuous-family
 #'   baseline columns (continuous, count, proportion, and zi_count magnitude).
 #'   \code{"estimate"} (default) estimates each eligible column's lambda
 #'   within its selected joint or per-column fit. \code{"fixed_1"} uses
@@ -283,7 +286,9 @@
 #'   output. This does not affect routes outside these joint fits.
 #'   \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
 #'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
-#' @param predict_method character. Prediction route for the in-house joint
+#' @param predict_method character. A setting of the older model
+#'   (\code{trait_model = "older"}); in the joint model \code{"auto"} and
+#'   \code{"exact"} mean the same, and \code{"per_column"} selects the older model. Prediction route for the in-house joint
 #'   solver, passed to \code{\link{fit_baseline}}. \code{"auto"} (default)
 #'   fits the baseline with both the \code{"exact"} and
 #'   \code{"per_column"} routes and picks, per trait, whichever has the

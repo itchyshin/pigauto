@@ -20,8 +20,8 @@ between opening the files and writing the Methods? Here we go the whole way with
 one table of 300 birds, and finish with a filled table that marks every filled cell
 and a Methods paragraph to adapt.
 
-*For readers who have [filled a first gap](getting-started.html). You need pigauto 0.13.0 or later
-([how to install it](getting-started.html#install-from-github)). All the code
+*For readers who have [filled a first gap](getting-started.html). You need the development version
+([how to install it](getting-started.html#install-development)). All the code
 runs in under a minute.*
 
 ## Make the example files
@@ -455,7 +455,8 @@ differ, because it depends on your trait types (see `result$baseline$path`).
 ## Use your own data
 
 Skip the block that makes the files, and give `read_traits()` and `read_tree()`
-your own file names. Then change four things.
+your own file names. Replace `mass_g`, `migratory` and `Columba_bollii` in the later code with your own
+columns and one of your species that has a gap. Then change four things.
 
 1. **Names.** If your table has `Parus major` and the tree has `Parus_major`, run
    `rownames(birds) <- gsub(" ", "_", rownames(birds))` before you look for

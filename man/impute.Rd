@@ -403,9 +403,11 @@ baseline fitted using all observed cells (\code{baseline_full}, with
 no validation/test hold-out);
 \code{result$evaluation} and every other scorer keep using the
 held-out \code{baseline}, so evaluation never leaks test cells.
-User \code{covariates} enter the GNN and its additive fixed-effect term,
+The joint model, the default without the network, uses \code{covariates} for
+all its traits. In the older model, which is also the one under the network,
+\code{covariates} enter the GNN and its additive fixed-effect term,
 and may also enter a selected per-column numeric BM fallback, including
-when \code{gnn = FALSE}. Joint MVN and threshold-joint routes omit covariates and emit a separate
+when \code{gnn = FALSE}. There, joint MVN and threshold-joint routes omit covariates and emit a separate
 baseline warning. One-versus-rest categorical routes also omit them but do
 not trigger that warning themselves. In a mixed fit, another selected joint
 route can still trigger it. Covariate use does not imply improved
@@ -475,10 +477,10 @@ predictions for every cell (observed + missing), per-cell
 uncertainty (\code{$se} -- see \code{\link{predict.pigauto_fit}}'s
 "What \code{$se} means per trait type" section; it is
 \strong{not} uniformly a standard error), class probabilities, and
-conformal intervals. For an untransformed continuous trait, the
-usual global per-trait score yields the same interval width across
-rows; it does not adapt to each species' number of observations.
-Other scoring methods or transformations can change this pattern.
+95\\% intervals (\code{$interval_lower} and \code{$interval_upper}; the
+\code{conformal_*} names hold the same numbers). By default each gap
+has its own interval width. \code{$interval_method} names the traits
+that have one width for all gaps (\code{"conformal"}).
 Its rows are in the order of the tree, not of \code{traits}, so do not
 combine them with your table or with \code{imputed_mask} by row
 position. With species names as the row names of \code{traits}, find the

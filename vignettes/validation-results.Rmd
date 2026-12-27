@@ -67,6 +67,9 @@ simulate data like yours and check that you recover a slope you know.
 | GNN test with repeated measurements, October 2026 | 0.11.0 | One simulated continuous trait, 500 species, ten covariates | 500 per setting |
 | Amphibian heat tolerance, November 2026 | 0.11.2 | 2,661 measurements from 524 species | One split, three GNN seeds |
 
+None of these studies tested the default of the development version, which is one joint model for all
+traits. On this page, "the default" means the default of the version in the table.
+
 Later versions changed some results. In particular, version 0.13.0 corrected
 how zero-inflated counts (`zi_count`) are calibrated in fits with `gnn = TRUE` or
 `safety_floor = TRUE`. The `zi_count` rows in the campaign's full table were
@@ -117,7 +120,7 @@ and 30% of values missing by MAR), and we keep it in the counts.
 ## How good are the filled values? {#accuracy-results}
 
 It depends most on how closely the trait follows the tree. This table is for the default
-fit (`gnn = FALSE`, version 0.11.0) on traits that evolved by Brownian motion, with 30% of the
+fit at that time (`gnn = FALSE`, version 0.11.0) on traits that evolved by Brownian motion, with 30% of the
 values missing at random. Each number
 is a mean over 100, 300 and 1,000 species and two levels of trait correlation. The first
 two rows are for the weakest signals, and we ran them with 100 and 300 species only.
@@ -157,7 +160,7 @@ usually harder to predict.
 The development version gives each gap its own interval by default, and these results do not
 describe it.
 
-With the default fit (`gnn = FALSE`, version 0.11.0), mean coverage over the 82
+With the default fit at that time (`gnn = FALSE`, version 0.11.0), mean coverage over the 82
 settings was
 
 - 91.2% and 91.1% for the two continuous traits,
@@ -231,7 +234,7 @@ have been the missing one). Shared ancestry and clustered gaps can break this.
 
 ## When does the neural component add predictive value?
 
-The accuracy and coverage tables above are for the default fit, which leaves the graph neural network (GNN) off.
+The accuracy and coverage tables above are for the default fit at that time, which leaves the graph neural network (GNN) off.
 When we turn it on, pigauto combines its phylogenetic baseline with the GNN (the weight on the GNN is called the gate).
 With one row per species and no covariates, the GNN made
 predictions worse, but with several measurements per species and environmental
@@ -480,9 +483,6 @@ rbind(by_measurement = sqrt(colMeans(squared_error)),
 seed_range <- apply(gnn_runs, 1L, function(x) diff(range(x)))
 summary(seed_range)
 ```
-
-The baseline fit warns that the GNN is off. This is expected, because we turned it
-off on purpose.
 
 The table gives the RMSE of each method, by measurement and by species, and smaller
 is better. With the simulated data and 100 epochs, the baseline had an RMSE of

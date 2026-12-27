@@ -291,10 +291,10 @@ cv_shuffled$summary[cv_shuffled$summary$metric == "rmse", ]
 ```
 #> # Real masses
 #>   trait       type metric   mean     sd n_folds
-#> 1  Mass continuous   rmse 0.5074 0.0843       5
+#> 1  Mass continuous   rmse 0.5073 0.0843       5
 #> # Shuffled masses
 #>   trait       type metric   mean      sd n_folds
-#> 1  Mass continuous   rmse 0.9991 0.04243       5
+#> 1  Mass continuous   rmse 0.9987 0.04251       5
 ```
 
 The mean error was 0.51 for the real masses and 1.00 for the shuffled ones. If your trait comes out near 1, the tree is not helping, and we would add a
@@ -381,8 +381,9 @@ numbers, if you supply covariates that differ among the rows.
 The default is one joint model for all traits. It needs no network. It fits a straight line
 within species for each number (a measurement, count or proportion), and uses `covariates` with any
 number of traits. Classes still get one prediction per species. See "One joint model for all
-traits" in `?impute`. Each row also gets its own standard error and 95% interval, if enough species
-have several rows.
+traits" in `?impute`. Each row also gets its own standard error if enough species
+have several rows, and measurements get their own 95% interval from it. Counts, proportions and ordered
+classes keep one interval width for all gaps when species have several rows.
 
 The older model (the default up to 0.13) averages the rows of a species and their covariates, so it
 cannot tell a measurement at 15 °C from one at 33 °C. With two or more numeric traits in the table,
@@ -472,7 +473,9 @@ for a numeric column and stopped for an integer one; there, use
 ## 7. "I switched on the neural network and nothing changed" {#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing}
 
 You switched on the graph neural network (GNN) with `gnn = TRUE`, but the
-predictions are the same as without it.
+predictions are the same as without it. (In the development version they can still differ a little,
+because the network runs on the older model and the default without it is the joint model. For a fair
+comparison, give both fits `trait_model = "older"`.)
 
 ### The network did not improve the predictions {#why-the-network-did-not-improve-the-predictions}
 
@@ -536,9 +539,9 @@ and with it. The same `seeds` give both the same folds (i.e., the same hidden va
 ```{r section7-fix, eval = FALSE}
 pd <- preprocess_traits(bird_traits, tree300)
 cv_baseline <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
-                              gnn = FALSE, verbose = FALSE)
+                              gnn = FALSE, trait_model = "older", verbose = FALSE)
 cv_gnn <- cross_validate(pd, tree300, k = 5L, seeds = 1L, epochs = 50L,
-                         gnn = TRUE, verbose = FALSE)
+                         gnn = TRUE, trait_model = "older", verbose = FALSE)
 
 both <- merge(cv_baseline$summary, cv_gnn$summary,
               by = c("trait", "type", "metric"),

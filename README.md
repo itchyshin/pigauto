@@ -135,7 +135,7 @@ to you, check each class separately, as shown in
 
 Your table needs one species in each row, `NA` for each missing value, and the
 same species names as the tree. If the missing cells in your CSV file are blank, read it with
-`read_traits("traits.csv", na.strings = c("", "NA"))`, because a blank in a text
+`read_traits(read.csv("traits.csv", na.strings = c("", "NA")))`, because a blank in a text
 column otherwise counts as a class of its own and is not filled. `read_traits()` moves the
 species column into the row names.
 
@@ -326,7 +326,9 @@ others: with one clade twice as variable, the intervals held 75% there and 98% e
 missing clade that had evolved 4 times as fast was covered about 70% of the time (41% to 58% up to 0.13).
 
 pigauto still uses a *conformal* interval (one width for all gaps of a trait, set from errors on
-hidden values) with `gnn = TRUE`, for a few cases without a valid standard error, and when you ask
+hidden values) with `gnn = TRUE`, for counts, proportions, ordered and zero-heavy
+traits with several rows per species,
+for a few cases without a valid standard error, and when you ask
 with `interval_method = "conformal"`.
 
 Measured with the default up to 0.13, which used conformal intervals: across 82 simulated

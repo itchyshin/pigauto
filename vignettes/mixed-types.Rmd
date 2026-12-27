@@ -24,7 +24,7 @@ We first fill two gaps in a real bird table, then declare all eight trait types 
 a simulated one, and finally look at what comes back for each type.
 
 *For anyone whose table holds more than continuous measurements. If pigauto
-is new to you, start with [Getting started](getting-started.html). You need version 0.13.0 or later ([how to install it](getting-started.html#install-from-github)).
+is new to you, start with [Getting started](getting-started.html). You need the development version ([how to install it](getting-started.html#install-development)).
 The code runs in under a minute.*
 
 Values in your table are **measured**. Those we take out on purpose are **hidden**, and what

@@ -12,10 +12,10 @@ filled table will not tell you, because a filled value looks the same whether th
 model was sure of it or not. On this page we (1) plot the gaps, (2) plot
 predictions with their intervals, and (3) read class probabilities.
 
-*For anyone who has [filled a first gap](getting-started.html). You need pigauto 0.13.0 or later
+*For anyone who has [filled a first gap](getting-started.html). You need the development version
 (see
-[how to install it](getting-started.html#install-from-github)), because in older
-versions the hidden values do not appear on the interval plot. You also need the
+[how to install it](getting-started.html#install-development)), because version 0.13.0
+gives all gaps of a trait the same interval width. You also need the
 `knitr` package for the tables. The code runs in a few seconds. The optional
 neural network stays off, so you do not need Torch.*
 

@@ -88,7 +88,7 @@
   filled from that covariate. It was left out of the model.
 - In the joint model, the SE of a row takes in how well the covariances between species are known for all
   the traits measured in that row, and the unit of the branch lengths never matters.
-- A covariate with the same value for every species now really changes nothing. In the default model it made
+- A covariate with the same value for every species now really changes nothing. In the older model it made
   pigauto fill traits with fewer than ten measured species with their average, without the tree.
 - In `cross_validate()` and with held-out cells, an extreme hidden value (thousands of SDs away) no longer
   changes its own prediction.
@@ -116,7 +116,7 @@
 - `plot_comparison()` accepts factors for the trait types.
 - In the joint model, a trait with few measured values is no longer linked strongly to the other
   traits by chance. With 5 of 60 species measured and no true link, its errors were 27% larger than those of the
-  default model; now 4%.
+  older model; now 4%.
 - In the joint model with several rows per species, a covariate that varies only in rows without
   measured values no longer removes the effect of another covariate.
 - `lambda_mode = "fixed_1"` now holds numeric traits at lambda = 1 also in tables with class traits or
@@ -445,8 +445,8 @@
   pigauto does not check the distances, now get a short note instead of nothing (reported by Ayumi
   Mizuno, #387).
 
-- The website home page shows the numbers of version 0.13.0 in its example, and says why the first
-  tutorial gets another prediction for the same bird (#379).
+- The website home page shows the numbers of this version in its example, gives those of 0.13.0 too, and says
+  why the first tutorial gets another prediction for the same bird (#379).
 
 - The help page of `fit_pigauto()` lost text after some percent signs. It is complete again.
 

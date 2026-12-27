@@ -338,14 +338,14 @@
 #'       returned for the conformal and MC-dropout routes, not the posterior
 #'       route.}
 #'     \item{`conformal_lower`, `conformal_upper`}{For diagnostic routes,
-#'       lower and upper prediction-bound matrices when conformal scores are
-#'       available. A bound matrix may contain `NA` for traits without scores;
-#'       both components are `NULL` when no score object is available. With
-#'       `interval_method = "se"` (passed to [fit_pigauto()]) eligible traits
-#'       have bounds made from the standard error instead. See
+#'       lower and upper prediction-bound matrices. By default they are made
+#'       from the standard error of each gap where it is valid, and otherwise
+#'       from conformal scores. `interval_method = "conformal"` (passed to
+#'       [fit_pigauto()]) asks for conformal scores. A bound matrix may contain
+#'       `NA`; both components are `NULL` when there are no bounds. See
 #'       [predict.pigauto_fit()] for scale and trait-specific interpretation.}
 #'     \item{`interval_method`}{For diagnostic routes, the rule behind the
-#'       bounds of each trait, `"conformal"` or `"se"`.}
+#'       bounds of each trait, as in [predict.pigauto_fit()].}
 #'     \item{`probabilities`}{For diagnostic routes, a named list of class
 #'       probabilities and, for a `multi_proportion` trait, component
 #'       proportions (the mean of the draws on the MC-dropout route). See [predict.pigauto_fit()] for the per-type shapes.}

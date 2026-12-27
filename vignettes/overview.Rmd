@@ -321,9 +321,9 @@ pak::pak("itchyshin/pigauto")          # development version
 In older versions a yes/no trait stored as 0/1 and declared `"binary"` came back as 1/2 or
 stopped with an error, and `multi_impute_trees()` could give values to the wrong species (the
 [changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list). So
-**for most tutorials, version 0.13.0 is enough**. The pages on checking your own predictions, covariates and
-repeated measurements need the development version. So do the parts of other pages about the joint model,
-per-gap intervals, and `expected_counts` for zero-inflated counts.
+**for these tutorials, take the development version**. It has the joint model, the interval for each gap, and
+`expected_counts` for zero-inflated counts. Version 0.13.0 runs most of the same code, but gives other
+filled values and intervals than the pages show.
 
 ## How long will it take, and how much memory? {#time-and-memory}
 

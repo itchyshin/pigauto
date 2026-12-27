@@ -220,9 +220,11 @@ and shows why you should run several seeds before you judge the network.
 ```r
 pd <- preprocess_traits(birds, tree300)
 cv_baseline <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
-                              epochs = 100L, gnn = FALSE, verbose = FALSE)
+                              epochs = 100L, gnn = FALSE,
+                              trait_model = "older", verbose = FALSE)
 cv_gnn <- cross_validate(pd, tree300, k = 5L, seeds = 1L,
-                         epochs = 100L, gnn = TRUE, verbose = FALSE)
+                         epochs = 100L, gnn = TRUE,
+                         trait_model = "older", verbose = FALSE)
 
 keys <- c("trait", "type", "metric")
 comparison <- merge(
@@ -234,7 +236,9 @@ comparison[comparison$metric == "rmse",
            c("trait", "mean_baseline", "mean_gnn")]
 ```
 
-The error here is the RMSE on the standardised log scale, and lower is better.
+`trait_model = "older"` keeps the model under the network in both runs. Without it, the first run would use
+the joint model, and the difference would not come from the network alone. (Leave the argument out in
+versions up to 0.13.0.) The error here is the RMSE on the standardised log scale, and lower is better.
 
 | Trait | Baseline | Network |
 |---|--:|--:|
@@ -297,7 +301,7 @@ with and without the network. Each one answers a different question, so it is be
 |---|---|---|
 | Which cells were filled? | `result$completed` and `result$imputed_mask` | The mask marks the cells that were missing. |
 | Where could one missing measurement lie? | `result$prediction$conformal_lower` and `result$prediction$conformal_upper` | A 95% interval for that cell (with the network, a [conformal interval](#conformal-intervals)). Not available for binary, categorical and composition traits. |
-| Which cells is the model least sure about? | `result$prediction$se` | A model standard deviation for numeric traits with one row per species. An uncertainty score for binary and categorical traits. |
+| Which cells is the model least sure about? | `result$prediction$se` | A model standard deviation for numeric traits. An uncertainty score for binary and categorical traits. |
 | How uncertain is a slope in my later analysis? | An eligible multiple-imputation analysis | See the [multiple-imputation guide](multiple-imputation.html#choose-a-route). None of the three outputs above answers this. |
 :::
 

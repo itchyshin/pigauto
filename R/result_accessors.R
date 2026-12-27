@@ -164,7 +164,10 @@ print.summary_pigauto_result <- function(x, ...) {
 #' `far`. Distances are in the units of the tree.
 #'
 #' We tested the marks on 960 simulated data sets (300 species, three continuous
-#' traits evolving by Brownian motion, 30% of values missing, `gnn = FALSE`).
+#' traits evolving by Brownian motion, 30% of values missing, `gnn = FALSE`), with
+#' the intervals of version 0.13.0 (one width for all gaps of a trait). The
+#' present default widens the interval of a gap far from measured relatives, and
+#' was not part of this test.
 #' One half set the cut-off. This table is from the other half. It shows how
 #' often the 95% intervals held the true value.
 #'

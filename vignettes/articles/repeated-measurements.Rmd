@@ -83,8 +83,9 @@ The development version fits one joint model by default. It uses the temperature
 straight line within species), so rows of one species can get different values, and each row gets its
 own standard error if enough species have several rows. See "One joint model for all traits" in
 `?impute`. The numbers on this page were measured with the default up to 0.13, so the code says
-`trait_model = "older"`. Below, "the default" means that older default. For your own data, leave the
-argument out.
+`trait_model = "older"`. Version 0.13.0 does not have that argument, so leave it out there. Below, "the
+default" means that older default. In [Use your own data](#use-your-own-data) it means the new one, so
+leave the argument out there too.
 
 First, we run the default and give it the temperatures. Then we look at one species,
 *Bradypterus caudatus*. In the output, `measured` is what pigauto saw, `hidden` is the
@@ -443,9 +444,9 @@ For the mixed model or the combination, use the blocks above with your own colum
 
 Whatever you choose, hide some of your own values in the same pattern as your real gaps, and
 compare. On real heat tolerance data from 524 amphibian species, the average of three network fits was
-[better than the default](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
+[better than the default of version 0.11.2](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
 for hidden rows of measured species (an error of 1.9 against 2.5 °C in a test on 52 species), so our simulated
-example is only one case.
+example is only one case. We have not compared the network with the new default on real data.
 
 ## Where to go next
 
