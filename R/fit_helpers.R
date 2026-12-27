@@ -1486,15 +1486,21 @@ pigauto_refine_forward <- function(
 #' @param new_model Function returning an untrained ColumnGraphNet.
 #' @param t_X,t_loss Tensors of inputs and loss targets (n x p).
 #' @param t_mu Out-of-fold baseline means as a tensor.
+#' @param t_mu_held Tensor like `t_mu` for scoring test cells: the mean of the
+#'   baseline that saw no held-out cell, at the held-out cells.
+#' @param test Logical matrix (n x p), test cells that are in `fold`, or NULL.
 #' @param fold Integer matrix from `.column_folds()`.
 #' @param val Logical matrix (n x p), the validation cells.
 #' @param measured Logical matrix (n x p), the cells with a value. A cell without
 #'   one is never shown as measured, as in `predict()`: the size column of a
 #'   zero-heavy count is empty where the count is 0, but has a fold.
-#' @return List: `nets`, `delta` (n x p, NA outside `fold`) and `history`
+#' @return List: `nets`, `delta` (n x p, NA outside `fold`), `scored` (n x p: at
+#'   each test cell the prediction of the network not trained on it, with all
+#'   held-out cells hidden, so that a hidden trait of the row cannot help) and `history`
 #'   (losses averaged over the networks).
 #' @noRd
 .fit_column_nets <- function(new_model, t_X, t_loss, t_mu, fold, val,
+                             t_mu_held = t_mu, test = NULL,
                              measured, trait_map, t_coords, t_adj, t_obs_to_sp,
                              t_D_sq, t_covariates, epochs, lr, weight_decay,
                              warmup_epochs, corruption_rate, lambda_shrink,
@@ -1562,11 +1568,23 @@ pigauto_refine_forward <- function(
     })
     delta_cv[inside] <- (Reduce(`+`, all_nets) / length(nets))[inside]
   }
+  scored <- matrix(NA_real_, n, ncol(fold))
+  if (any(test)) {
+    covs <- make_covs_tensor(t_mu_held, no_mask, t_covariates)
+    for (k in ks) {
+      inside <- test & !is.na(fold) & fold == k
+      if (!any(inside)) next
+      seen <- bool(!is.na(fold) & fold != k & measured & !val & !test)
+      torch::with_no_grad({
+        scored[inside] <- as.matrix(run(nets[[match(k, ks)]], seen)$cpu())[inside]
+      })
+    }
+  }
   history <- if (is.null(history)) {
     data.frame(epoch = integer(0), loss_rec = double(0),
                loss_shrink = double(0), lr = double(0))
   } else {
     stats::aggregate(history[-1L], history["epoch"], mean)
   }
-  list(nets = nets, delta = delta_cv, history = history)
+  list(nets = nets, delta = delta_cv, scored = scored, history = history)
 }

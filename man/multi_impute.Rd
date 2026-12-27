@@ -174,8 +174,7 @@ One-versus-rest categorical baselines also omit them but do not trigger that
 warning themselves. In a mixed fit, another selected joint route can still
 trigger it. The joint model of \code{\link[=impute]{impute()}} uses them for all its
 traits. With
-\code{gnn = TRUE}, they also
-enter the GNN and additive linear component. Choosing
+\code{gnn = TRUE}, the network reads them too. Choosing
 \code{predict_method = "per_column"} within a joint fit does not enable
 covariate regression. The posterior sampler is a separate model route;
 see its eligibility requirements below. With \code{draws_method = "auto"} or \code{"joint"} they enter the joint

@@ -255,6 +255,36 @@ test_that("in impute() test cells train the networks but not their own score", {
   expect_gt(max(abs(mean_of_five - scored)), 0.01)
 })
 
+test_that("in impute() a held-out trait of a row does not help to score another", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  d <- curve_data(100L)
+  pd <- preprocess_traits(d$df, d$tree, log_transform = FALSE)
+  n <- nrow(pd$X_scaled)
+  both <- 1:25                          # x and y of these rows are test cells
+  held <- function(rows) { i <- c(rows, rows + n); i[!is.na(pd$X_scaled[i])] }
+  spl <- list(val_idx = held(26:45), test_idx = held(both))
+  attr(spl, "train_on_test") <- TRUE
+  fit <- suppressWarnings(suppressMessages(fit_pigauto(
+    pd, d$tree, splits = spl, gnn = TRUE, epochs = 200L, seed = 1, verbose = FALSE)))
+  expect_gt(fit$r_cal_gnn[2L], 0)       # (the network has learned the curve)
+  rmse <- function(z) sqrt(mean((z - pd$X_scaled)[both, 2L]^2, na.rm = TRUE))
+  expect_gt(rmse(suppressMessages(predict(fit, evaluation = TRUE))$imputed_latent), 0.85 * rmse(fit$baseline$mu))
+})
+
+test_that("a low gate_cap gives no warning with the default network", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  d <- curve_data(60L)
+  pd <- preprocess_traits(d$df, d$tree, log_transform = FALSE)
+  said <- character()
+  fit <- withCallingHandlers(
+    fit_pigauto(pd, d$tree, gnn = TRUE, gate_cap = 0.05, epochs = 2L, seed = 1, verbose = FALSE),
+    warning = function(w) { said <<- c(said, conditionMessage(w)); invokeRestart("muffleWarning") })
+  expect_false(any(grepl("NaN", said)))
+  expect_true(all(fit$r_cal_gnn <= 0.05))
+})
+
 test_that("without impute() no hidden test value reaches a prediction, a weight or an interval", {
   skip_if_no_libtorch()
   withr::local_options(pigauto.device = "cpu")

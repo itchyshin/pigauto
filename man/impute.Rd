@@ -160,8 +160,8 @@ selected route: a covariate-aware per-column BM path may use them. Joint MVN and
 omit them and emit a separate baseline warning. One-versus-rest categorical
 baselines also omit them but do not trigger the separate baseline warning
 themselves. In a mixed fit, another selected joint route can still trigger
-it. With \code{gnn = TRUE}, covariates also
-enter the GNN and its additive linear component. With \code{gnn = FALSE},
+it. With \code{gnn = TRUE}, the network reads the covariates too (the older network,
+\code{network = "legacy"}, also has an additive linear component for them). With \code{gnn = FALSE},
 \code{impute()} replaces these route warnings with one that names the
 traits that did not use the covariates and says how to use them.
 \code{predict_method = "per_column"}

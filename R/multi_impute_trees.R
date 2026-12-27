@@ -213,7 +213,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' graph, spectral features, and calibrated blend weights are reused from
 #' the reference fit (MCC by default). The baseline is recomputed for each
 #' posterior tree and passed into prediction again. Because baseline values
-#' also enter the neural inputs, shared weights do not imply a constant neural
+#' also enter the network, shared weights do not imply a constant neural
 #' prediction across trees. No direction or magnitude of tree-variance bias
 #' has been established for this approximation.
 #'

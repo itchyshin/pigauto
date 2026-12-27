@@ -494,7 +494,7 @@ with fewer than 100 of these also the training cells left out in turn.
 Final fills use the baseline refitted to all measured values. In
 \code{impute()} the test cells train the networks too, because they help to
 fill the gaps, and each is scored with the one network that was not trained on
-it. In \code{\link{cross_validate}} and in a direct call with \code{splits},
+it, while all other held-out cells are hidden. In \code{\link{cross_validate}} and in a direct call with \code{splits},
 no network and no internal baseline sees any test cell.
 \code{refine_steps}, \code{patience}, \code{use_attention},
 \code{use_transformer_blocks}, \code{use_trait_attention},
@@ -628,11 +628,14 @@ rules are centred on the model's prediction before
 \section{Intervals with the neural network}{
 
 With \code{gnn = TRUE} on the joint model, a trait to which the network gives no
-weight has the fills and intervals of \code{gnn = FALSE}. For a trait with weight, the
+weight has the fills of \code{gnn = FALSE}, and with the default settings the same intervals
+where these come from the standard error. (With several rows per species some types have one
+width for all gaps, which can then differ.) For a trait with weight, the
 half-width at a gap is the standard error of the joint model for that gap, times one factor for the
 trait: the conformal quantile of error divided by standard error over the
 values left out. This needs 20 such values and one row per
 species; otherwise the trait has one width for all its gaps.
+Without held-out values (\code{missing_frac = 0}) a trait with weight has no interval.
 The errors at the values left out can be slightly too small: the networks learn from
 baselines that were fitted to some of these values, and with yes/no, ordered or class
 traits the covariances are not estimated anew without them.
@@ -644,6 +647,12 @@ when whole groups of species were missing. Without the network the birds had 95.
 The lowest value, 91.7\%, is for 100 species, a curved relation and gaps that depend on the other trait
 (78.9\% without the network). In a quarter of those tables the network got no weight, and the
 intervals were then as much too narrow as without it. In the same setting with 1,000 species they held 92.7\%.
+
+Limits of this evidence: at most 1,000 species, one row per species, no covariates and one
+network fit (\code{gnn_fits = 1}). Traits with weight were rare without a curved relation, so
+their intervals are known mainly for one kind of curve. The rule set before the simulation
+chose neither of two ways to set the width; the one used here was a judgement. With 100 species, a
+curved relation and scattered gaps its intervals are slightly too wide (97.5\%).
 }
 
 \section{Averaging several networks}{

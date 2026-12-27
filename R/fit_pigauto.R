@@ -436,11 +436,14 @@
 #'   \code{clamp_outliers} or \code{match_observed} change it.
 #' @section Intervals with the neural network:
 #'   With \code{gnn = TRUE} on the joint model, a trait to which the network gives no
-#'   weight has the fills and intervals of \code{gnn = FALSE}. For a trait with weight, the
+#'   weight has the fills of \code{gnn = FALSE}, and with the default settings the same intervals
+#'   where these come from the standard error. (With several rows per species some types have one
+#'   width for all gaps, which can then differ.) For a trait with weight, the
 #'   half-width at a gap is the standard error of the joint model for that gap, times one factor for the
 #'   trait: the conformal quantile of error divided by standard error over the
 #'   values left out. This needs 20 such values and one row per
 #'   species; otherwise the trait has one width for all its gaps.
+#'   Without held-out values (\code{missing_frac = 0}) a trait with weight has no interval.
 #'   The errors at the values left out can be slightly too small: the networks learn from
 #'   baselines that were fitted to some of these values, and with yes/no, ordered or class
 #'   traits the covariances are not estimated anew without them.
@@ -452,6 +455,12 @@
 #'   The lowest value, 91.7%, is for 100 species, a curved relation and gaps that depend on the other trait
 #'   (78.9% without the network). In a quarter of those tables the network got no weight, and the
 #'   intervals were then as much too narrow as without it. In the same setting with 1,000 species they held 92.7%.
+#'
+#'   Limits of this evidence: at most 1,000 species, one row per species, no covariates and one
+#'   network fit (\code{gnn_fits = 1}). Traits with weight were rare without a curved relation, so
+#'   their intervals are known mainly for one kind of curve. The rule set before the simulation
+#'   chose neither of two ways to set the width; the one used here was a judgement. With 100 species, a
+#'   curved relation and scattered gaps its intervals are slightly too wide (97.5%).
 #' @param gnn_fits positive integer: how many networks to train and average
 #'   when \code{gnn = TRUE}. Default \code{1L}. See the section
 #'   \strong{Averaging several networks}.
@@ -473,7 +482,7 @@
 #'   Final fills use the baseline refitted to all measured values. In
 #'   \code{impute()} the test cells train the networks too, because they help to
 #'   fill the gaps, and each is scored with the one network that was not trained on
-#'   it. In \code{\link{cross_validate}} and in a direct call with \code{splits},
+#'   it, while all other held-out cells are hidden. In \code{\link{cross_validate}} and in a direct call with \code{splits},
 #'   no network and no internal baseline sees any test cell.
 #'   \code{refine_steps}, \code{patience}, \code{use_attention},
 #'   \code{use_transformer_blocks}, \code{use_trait_attention},
@@ -1435,8 +1444,13 @@ fit_pigauto <- function(
       torch::torch_tensor(x[, column_order, drop = FALSE],
                           dtype = torch::torch_float(), device = device)
     }
+    test_cells <- matrix(FALSE, n, p)
+    if (train_on_test) test_cells[splits$test_idx] <- TRUE
+    MU_held <- MU_train
+    MU_held[val_cells | test_cells] <- MU[val_cells | test_cells]
     column_fit <- .fit_column_nets(
       new_column_net,
+      t_mu_held = by_name(MU_held), test = test_cells[, column_order, drop = FALSE],
       t_X = by_name(X_fill), t_loss = by_name(X_loss), t_mu = by_name(MU_train),
       fold = attr(MU_train, "fold")[, column_order, drop = FALSE],
       val = val_cells[, column_order, drop = FALSE],
@@ -1453,6 +1467,7 @@ fit_pigauto <- function(
       eval_every = eval_every, device = device, verbose = verbose
     )
     column_fit$delta[, column_order] <- column_fit$delta
+    column_fit$scored[, column_order] <- column_fit$scored
   }
   model <- if (columns) ColumnNetEnsemble(
     n_nets       = length(column_fit$nets),
@@ -1491,7 +1506,10 @@ fit_pigauto <- function(
   # through the sigmoid and prevented the GNN from learning discrete
   # corrections.  Starting at 0.10 gives a healthy gradient in both
   # directions.  logit(target / gate_cap) gives the correct res_raw.
+  # (The gates of the column networks are set after the training, so their cap may
+  # be below these values.)
   target    <- .gate_start(trait_map, p)
+  if (columns) target <- pmin(target, gate_cap / 2)
   init_vals <- log(target / gate_cap / (1 - target / gate_cap))
   torch::with_no_grad({
     model$res_raw$copy_(
@@ -1763,10 +1781,11 @@ fit_pigauto <- function(
         model$adjust_high$copy_(
           torch::torch_tensor(limits[2L, ], dtype = torch::torch_float()))
       })
-      # What the network that never saw it adds at each test cell.
+      # What the network that never saw it adds at each test cell, with the
+      # other held-out cells hidden as well.
       cells <- if (train_on_test) splits$test_idx
       col <- (cells - 1L) %/% n + 1L
-      test_adjust <- pmin(pmax((delta_cal - MU_train)[cells], limits[1L, col]),
+      test_adjust <- pmin(pmax((column_fit$scored - MU)[cells], limits[1L, col]),
                           limits[2L, col])
       bad <- !is.na(attr(MU_train, "fold")) & !is.finite(delta_cal)
       if (any(bad)) {
