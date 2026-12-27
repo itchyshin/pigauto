@@ -30,7 +30,7 @@ Let pigauto impute repeated records when the slope on a covariate differs among 
 The compiled model is compared with a dense likelihood. Gate C0 compares results without the new arguments with the base version (1e-10). The simulation compares pooled coverage with the same analysis on data without gaps.
 
 ## 7a. Issue Ledger
-- #315: the reply is drafted and waits for Shinichi's yes. The issue stays open.
+- #315: the reply was posted on 27 December with Shinichi's yes. The issue stays open.
 
 ## 8. Consistency Audit
 Help, articles, roadmap and NEWS were updated together. The draft reply was checked against the merged code and the result files. This found a wrong `data2` argument for `brms::brm_multiple()` and a statement about the number of traits that was stronger than its evidence. Both were corrected in the draft.
