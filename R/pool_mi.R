@@ -708,7 +708,9 @@ print.pigauto_pooled <- function(x, digits = 4, ...) {
   df_show <- x
   num_cols <- vapply(df_show, is.numeric, logical(1))
   df_show[num_cols] <- lapply(df_show[num_cols], function(v) {
-    formatC(v, digits = digits, format = "fg", flag = "#")
+    # (a very small p-value as 1.2e-160, not as a row of zeros)
+    ifelse(!is.na(v) & v != 0 & abs(v) < 1e-4, formatC(v, digits = max(1L, digits - 1L), format = "e"),
+           formatC(v, digits = digits, format = "fg", flag = "#"))
   })
   class(df_show) <- "data.frame"
   print(df_show, row.names = FALSE)

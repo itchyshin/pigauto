@@ -67,6 +67,8 @@
 
 ## Fixes of older problems found in an audit
 
+- Printing pooled results now shows a very small p-value as, for example, `1.234e-160`. Before, it was a
+  long row of zeros that broke the table.
 - `read_traits()` now orders the levels of a text column in `ordered_cols` by number when every value
   is a number (1, 2, 10, not 1, 10, 2).
 - `make_missing_splits()` now stops if `mechanism_args` has a name that the chosen mechanism does
