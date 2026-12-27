@@ -45,7 +45,9 @@
 #'   categorical, \code{zi_count} or \code{multi_proportion} trait together;
 #'   a split with only some of them is refused.
 #' @param graph list (output of \code{\link{build_phylo_graph}}) or
-#'   \code{NULL}.
+#'   \code{NULL} (default): then only the parts that the network reads are
+#'   made, which for \code{network = "columns"} without graph layers are none.
+#'   The fit keeps only those parts.
 #' @param baseline list (output of \code{\link{fit_baseline}}) or \code{NULL}.
 #'   Its species and latent columns are matched to \code{data} by name when its
 #'   matrices have names (names that do not match are an error), else by position.

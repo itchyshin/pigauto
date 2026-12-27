@@ -161,6 +161,24 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// tree_one_trait_cpp
+Rcpp::List tree_one_trait_cpp(Rcpp::NumericVector y, double lambda, double nugget, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, bool predict);
+RcppExport SEXP _pigauto_tree_one_trait_cpp(SEXP ySEXP, SEXP lambdaSEXP, SEXP nuggetSEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP predictSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type y(ySEXP);
+    Rcpp::traits::input_parameter< double >::type lambda(lambdaSEXP);
+    Rcpp::traits::input_parameter< double >::type nugget(nuggetSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type parent(parentSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child(childSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type depth(depthSEXP);
+    Rcpp::traits::input_parameter< bool >::type predict(predictSEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_one_trait_cpp(y, lambda, nugget, parent, child, edge, depth, predict));
+    return rcpp_result_gen;
+END_RCPP
+}
 // within_rows_cpp
 Rcpp::List within_rows_cpp(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXi> seen, const Rcpp::IntegerVector sp, int n, Eigen::MatrixXd W, double prior, int maxit, double tol);
 RcppExport SEXP _pigauto_within_rows_cpp(SEXP XSEXP, SEXP seenSEXP, SEXP spSEXP, SEXP nSEXP, SEXP WSEXP, SEXP priorSEXP, SEXP maxitSEXP, SEXP tolSEXP) {
@@ -188,6 +206,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_tree_reml2_block_cpp", (DL_FUNC) &_pigauto_tree_reml2_block_cpp, 11},
     {"_pigauto_tree_reml2_score_cpp", (DL_FUNC) &_pigauto_tree_reml2_score_cpp, 11},
     {"_pigauto_tree_reml2_info_cpp", (DL_FUNC) &_pigauto_tree_reml2_info_cpp, 13},
+    {"_pigauto_tree_one_trait_cpp", (DL_FUNC) &_pigauto_tree_one_trait_cpp, 8},
     {"_pigauto_within_rows_cpp", (DL_FUNC) &_pigauto_within_rows_cpp, 8},
     {NULL, NULL, 0}
 };

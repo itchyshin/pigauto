@@ -29,6 +29,10 @@ tree_reml2_info_cpp <- function(y, A, E, noise, nfull, X, parent, child, edge, d
     .Call(`_pigauto_tree_reml2_info_cpp`, y, A, E, noise, nfull, X, parent, child, edge, depth, D, fills, expected)
 }
 
+tree_one_trait_cpp <- function(y, lambda, nugget, parent, child, edge, depth, predict) {
+    .Call(`_pigauto_tree_one_trait_cpp`, y, lambda, nugget, parent, child, edge, depth, predict)
+}
+
 within_rows_cpp <- function(X, seen, sp, n, W, prior, maxit, tol) {
     .Call(`_pigauto_within_rows_cpp`, X, seen, sp, n, W, prior, maxit, tol)
 }

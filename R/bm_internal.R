@@ -47,10 +47,48 @@ phylo_cor_matrix <- function(tree, user = NULL) {
   if (n <= most) return(invisible())
   stop(user %||% "This step", " needs a table of all pairs of ", format(n, big.mark = ","), " species: about ",
        round(n^2 * 8 / 1e9), " GB, and several copies of it. ",
-       if (is.null(user)) paste0("The joint model (the default, `gnn = FALSE`) works along the tree and needs no such table. It cannot ",
-         "take a composition or a trait of which only one class was measured: leave such traits out. ") else
+       if (is.null(user)) paste0("The default settings work along the tree and need no such table, with one exception: a trait with two ",
+         "classes beside a composition, or of which only one class was measured and no other trait helps. Leave such a trait out. ",
+         "`network = \"legacy\"`, graph layers, and covariates or two classes in the older model need the table too. ") else
          "The filled values do not depend on it. ",
        "If you have the memory, set `options(pigauto.max_all_pairs = Inf)`.", call. = FALSE)
+}
+
+# ---- .tree_kernel -----------------------------------------------------------
+#
+# The tree in place of the table R = phylo_cor_matrix(tree)[spp, spp], for the
+# functions below and those of R/pagel_lambda.R and R/joint_mvn_solver.R that
+# take an `R`: they then work along the tree (tree_one_trait_cpp()), in memory
+# that grows with the number of species and not with its square. The results are
+# those of the table up to rounding (tests/testthat/test-tree-kernel.R).
+#
+# .tree_or_R() gives the table for the few trees that the compiled code does not
+# take: a negative or missing branch length, or a tip at the root.
+# @noRd
+.tree_kernel <- function(tree, spp) {
+  top <- tryCatch(.tree2_topology(tree), error = function(e) NULL)
+  at <- match(spp, top$tree$tip.label)
+  if (is.null(top) || anyNA(at) || anyDuplicated(at)) return(NULL)
+  structure(c(top[c("n_tip", "parent", "child", "edge_length", "sqrt_depth")], list(at = at)),
+            class = "pigauto_tree_kernel")
+}
+.tree_or_R <- function(tree, spp) .tree_kernel(tree, spp) %||% phylo_cor_matrix(tree)[spp, spp]
+.is_tree_kernel <- function(R) inherits(R, "pigauto_tree_kernel")
+
+# One trait at a fixed lambda. y: in the order of `spp`, at least one value.
+# Returns the list of tree_one_trait_cpp(), with mu and var in the order of y.
+.tree_one_trait <- function(y, kernel, lambda, nugget, predict = FALSE) {
+  centre <- mean(y, na.rm = TRUE)            # (a large offset would cost digits)
+  full <- rep(NA_real_, kernel$n_tip)
+  full[kernel$at] <- y - centre
+  out <- tree_one_trait_cpp(full, lambda, nugget, kernel$parent, kernel$child,
+                            kernel$edge_length, kernel$sqrt_depth, predict)
+  out$mean <- out$mean + centre
+  if (predict) {
+    out$mu <- out$mu[kernel$at] + centre
+    out$var <- out$var[kernel$at]
+  }
+  out
 }
 
 # ---- bm_impute_col ----------------------------------------------------------
@@ -63,7 +101,7 @@ phylo_cor_matrix <- function(tree, user = NULL) {
 #'
 #' @param y numeric vector (length \code{n_species}). \code{NA} = missing.
 #' @param R phylogenetic correlation matrix (\code{n_species x n_species}).
-#'   Must be ordered consistently with \code{y}.
+#'   Must be ordered consistently with \code{y}. Or \code{.tree_kernel()}.
 #' @param nugget numeric scalar added to diagonal of \eqn{R_{oo}} for
 #'   regularisation (default \code{1e-6}).
 #' @return A list with:
@@ -125,7 +163,7 @@ bm_impute_col <- function(y, R, nugget = 1e-6, lambda = 1.0) {
     stop("'lambda' must be a numeric scalar in [0, 1], \"estimate\", \"cv\", or \"bayes\"; got: ",
          paste(lambda, collapse = ", "), call. = FALSE)
   }
-  if (lambda < 1) {
+  if (lambda < 1 && !.is_tree_kernel(R)) {
     diag_R <- diag(R)
     R <- lambda * R
     diag(R) <- lambda * diag_R + (1 - lambda)
@@ -158,6 +196,15 @@ bm_impute_col <- function(y, R, nugget = 1e-6, lambda = 1.0) {
 
   # Normal path: conditional MVN -------------------------------------------
   y_o <- y[obs_idx]
+  if (.is_tree_kernel(R)) {
+    f <- .tree_one_trait(y, R, lambda, nugget, predict = TRUE)
+    mu_out[obs_idx]  <- y_o
+    mu_out[miss_idx] <- f$mu[miss_idx]
+    se_out[miss_idx] <- sqrt(f$quad / (n_o - 1L) * f$var[miss_idx])
+    out <- list(mu = mu_out, se = se_out)
+    if (!is.null(lambda_hat)) out$lambda_hat <- lambda_hat
+    return(out)
+  }
   R_oo <- R[obs_idx, obs_idx, drop = FALSE]
   R_mo <- R[miss_idx, obs_idx, drop = FALSE]
 

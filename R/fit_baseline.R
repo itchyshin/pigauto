@@ -59,9 +59,9 @@
 #' @param graph optional list returned by \code{\link{build_phylo_graph}}.
 #'   When supplied, \code{graph$D} (cophenetic distances) is reused for
 #'   label propagation and \code{graph$R_phy} (phylogenetic correlation
-#'   matrix) is reused for BM imputation, avoiding duplicate \eqn{O(n^2)}
-#'   allocations. When \code{NULL} (default), both matrices are computed
-#'   here.
+#'   matrix) for fits with covariates. When \code{NULL} (default), each is
+#'   computed here when a trait needs it. All other fits work along the tree
+#'   and read neither.
 #' @param multi_obs_aggregation character. How to aggregate multiple
 #'   observations per species before a joint baseline of binary,
 #'   categorical and zero-inflated traits. With \code{"hard"} (default), the
@@ -1063,7 +1063,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         # value reported there is that of the joint model, this candidate had its own.
         earlier <- attr(lambda_fixed, "ordinal_bm_lambda")[[nm_col]]
         if (isTRUE(earlier[["reported"]] == bm_lam)) bm_lam <- earlier[["candidate"]]
-        bm_res <- bm_impute_col(X[, col], .shared_correlation(graph, tree, spp), lambda = bm_lam)
+        bm_res <- bm_impute_col(X[, col], .tree_or_R(tree, spp), lambda = bm_lam)
         # Val MSE for both paths.
         truth_j  <- truth_full[val_rows_j, col]
         finite_t <- is.finite(truth_j)
@@ -1209,7 +1209,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   }
 
   if (length(bm_cols) > 0) {
-    R_phy <- .shared_correlation(graph, tree, spp)
+    # (covariates still need the table of all pairs of species)
+    R_phy <- if (is.null(data$covariates)) .tree_or_R(tree, spp) else .shared_correlation(graph, tree, spp)
 
     # Aggregate multi-obs to species-level means for BM imputation
     if (multi_obs) {

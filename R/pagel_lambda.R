@@ -203,6 +203,19 @@ build_pagel_nll_cache <- function(y, R, nugget = 1e-6, X = NULL) {
       n_o = n_o
     ))
   }
+  # Along the tree each evaluation costs O(n) and nothing is prepared.
+  if (.is_tree_kernel(R)) {
+    if (!is.null(X)) stop("build_pagel_nll_cache(): covariates need the table R.", call. = FALSE)
+    return(list(
+      nll = function(lambda) {
+        f <- .tree_one_trait(y, R, lambda, nugget)
+        sigma2 <- f$quad / (n_o - 1L)
+        if (!is.finite(sigma2) || sigma2 <= 0) return(.Machine$double.xmax)
+        0.5 * ((n_o - 1L) * log(sigma2) + f$logdet + log(f$one))
+      },
+      mu_at = function(lambda) .tree_one_trait(y, R, lambda, nugget)$mean,
+      n_o = n_o))
+  }
   R_oo <- R[obs, obs, drop = FALSE]
   y_o  <- y[obs]
   eig <- eigen(R_oo, symmetric = TRUE)

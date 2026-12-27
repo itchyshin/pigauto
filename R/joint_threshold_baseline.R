@@ -513,7 +513,7 @@ fit_joint_threshold_baseline <- function(data, tree, splits, graph = NULL,
       free <- intersect(discrete_idx, which(is.na(lam_vals)))
       if (length(free)) {
         lam_vals[free] <- .mvn_resolve_lambda(
-          "estimate", X_fit[, free, drop = FALSE], phylo_cor_matrix(tree)[spp, spp],
+          "estimate", X_fit[, free, drop = FALSE], .tree_or_R(tree, spp),
           seq_along(free))$lambda_vec
       }
       lam_vals[is.na(lam_vals)] <- 1.0

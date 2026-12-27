@@ -287,7 +287,8 @@ test_that("wrapper gnn defaults and overrides reach fit_pigauto", {
     }, .package = "pigauto"
   )
 
-  expect_error(cross_validate(pd, fx$tree, k = 3L, seeds = 1L),
+  # (the settings are spelled out: the mocked fit_pigauto() has no defaults to read)
+  expect_error(cross_validate(pd, fx$tree, k = 3L, seeds = 1L, network = "columns", conformal_method = "split"),
                "forwarding captured")
   expect_null(graph_k_eigen)               # (this network reads no graph)
   expect_null(seen$graph)

@@ -9,8 +9,11 @@ test_that("steps that need all pairs of species stop before they take the memory
   mi <- suppressMessages(suppressWarnings(multi_impute(d, tree, m = 2L, verbose = FALSE)))
   expect_length(mi$datasets, 2L)
   expect_error(build_phylo_graph(tree), "all pairs of 60 species")
+  # (nor does the older model for numbers)
+  old <- suppressMessages(suppressWarnings(impute(d, tree, trait_model = "older", verbose = FALSE)))
+  expect_false(anyNA(old$completed))
   expect_error(suppressMessages(suppressWarnings(
-    impute(d, tree, trait_model = "older", verbose = FALSE))), "all pairs of 60 species")
+    impute(d, tree, network = "legacy", gnn = TRUE, verbose = FALSE))), "all pairs of 60 species")
 })
 
 test_that("no distance table is made before the stop, whatever needs it", {
@@ -26,9 +29,9 @@ test_that("no distance table is made before the stop, whatever needs it", {
   testthat::local_mocked_bindings(cophenetic.phylo = function(x) { made <<- made + 1L; real(x) }, .package = "ape")
   stops <- function(e) expect_error(quiet(e), "all pairs of 60 species")
   one <- d; one$b[!is.na(one$b)] <- "y"
-  stops(impute(one, tree, verbose = FALSE))                                    # one class
+  stops(impute(one["b"], tree, verbose = FALSE))                               # one class, no other trait
   p <- matrix(rexp(180), 60); p <- p / rowSums(p); colnames(p) <- c("p1", "p2", "p3")
-  whole <- cbind(d["a"], p); whole[30:35, 2:4] <- NA
+  whole <- cbind(d, p); whole[30:35, 3:5] <- NA                                # two classes beside a composition
   stops(impute(whole, tree, multi_proportion_groups = list(p = colnames(p)), verbose = FALSE))
   stops(suggest_next_observation(fill, types = "binary"))
   stops(far_from_relatives(fill))
@@ -47,14 +50,14 @@ test_that("only one function makes the shared branch lengths of all species", {
   expect_identical(uses, "phylo_cor_matrix")
 })
 
-test_that("a trait with two different values stops too when the older model has to fill it", {
+test_that("a trait with two different values is filled by the older model without a table", {
   set.seed(3)
   tree <- ape::rcoal(60); tree$tip.label <- paste0("s", 1:60)
   d <- data.frame(a = rnorm(60), b = NA_real_, row.names = tree$tip.label)
   d$a[1:10] <- NA; d$b[c(4, 20)] <- c(1, 3)
-  quiet <- function(e) suppressMessages(suppressWarnings(e))
   withr::local_options(pigauto.max_all_pairs = 50L)
-  expect_error(quiet(impute(d, tree, trait_model = "older", verbose = FALSE)), "all pairs of 60 species")
+  r <- suppressMessages(suppressWarnings(impute(d, tree, trait_model = "older", verbose = FALSE)))
+  expect_false(anyNA(r$completed))
 })
 
 test_that("functions that look at a finished result name themselves and give no advice on the model", {
