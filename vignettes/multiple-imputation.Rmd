@@ -442,7 +442,8 @@ cannot pool, which is why we name the method.
 
 The development version has one more: `draws_method = "joint"` draws from the joint model of all
 traits that `impute()` uses, fitted by restricted maximum likelihood. It is faster than the sampler
-and tested in fewer settings. `"auto"` does not choose it. `with_imputations()` and `pool_mi()` accept
+and tested in fewer settings. `"auto"` chooses it only for several rows
+per species or `covariates` (see [filled tables](repeated-measurements.html#filled-tables)). `with_imputations()` and `pool_mi()` accept
 these tables too, under the same [conditions](#choose-a-route), but they come from another method:
 the December results on this page do not cover them. Look at two things before you pool:
 `mi$posterior$converged` says whether the fit of the model converged, and `mi$posterior$sampling`

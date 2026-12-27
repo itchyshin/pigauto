@@ -58,6 +58,21 @@ Two more fresh readers read the last fixes and all text for users, and two other
 
 | Point | What was done |
 |---|---|
-| A trait measured once per species made `multi_impute()` refuse the table (6 of 6 and 6 of 8 tables), because the chains had to agree on a split that the data cannot show | The rule now looks at level and row together for such a trait: 16 of 16 tables with one such trait work. Two traits that never share a row still stop in 15 of 16 tables, because the data cannot show how they go together; the message now names them. Tests added |
+| A trait measured once per species made `multi_impute()` refuse the table (6 of 6 and 6 of 8 tables), because the chains had to agree on a split that the data cannot show | The rule now looks at level and row together for such a trait: 16 of 16 tables with one such trait worked (the third check below found others that did not). Two traits that never share a row still stop in 15 of 16 tables, because the data cannot show how they go together; the message now names them. Tests added |
 | The rule of 10 repeated species ignored the number of rows. With 9 species of 30 rows it made intervals of a species without data too short (86% to 88% instead of 93% to 95%) | The rule now counts rows beyond the first of each species. The cost: with 9 species and two traits the chains did not settle in 4 of 16 tables, and `multi_impute()` then stops. Test added |
 | Five statements in the help, news and articles were wrong, out of date or too broad | Corrected |
+
+# Third check, 26 December 2026
+
+Four fresh readers, one angle each, and a second reader for each who tried to refute the findings.
+
+| Point | What was done |
+|---|---|
+| The simulation compared each fill with the standard error of another row (`prediction$se` has its own row order), so its coverage of fills did not test what it claimed | Scripts and test corrected, fills scored again: see `GATES.md` |
+| `compare_methods()` and other functions fitted the older model, without slopes or group, to data that ask for them, and did not say so | They now stop and say what to change |
+| The standard error of a species' own slope left out the uncertainty of the variances | It is now included, as for the fills |
+| A trait measured once per species could still make `multi_impute()` refuse a table | Chains that are close to agreement now run up to three times longer |
+| A trait with one value per species gave an unclear stop; blank group names counted as a group; fewer than 3 groups could be left after species were dropped | Each now stops with the name and the remedy |
+| With values hidden, scores could come from the model with one common slope | A warning says so |
+| `pair_counts` counted rows, or was 1; `converged` was always `TRUE` | Corrected |
+| A missing note about the log scale | Refuted: the note is given |
