@@ -388,7 +388,8 @@
 #'   traits with one row per species and no covariates. All other cases keep one width
 #'   for each trait: fits with \code{gnn = TRUE} and \code{network = "legacy"} or the older
 #'   model, traits outside the joint
-#'   model, and traits whose calibrated prediction is not the baseline alone.
+#'   model, and traits of these older fits whose calibrated prediction is not the baseline
+#'   alone. For the default network see \strong{Intervals with the neural network} below.
 #'   A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
 #'   a message. \code{$interval_method} of the prediction
 #'   says which rule each trait got, and \code{print()} shows it. With one row per
@@ -440,6 +441,9 @@
 #'   trait: the conformal quantile of error divided by standard error over the
 #'   values left out. This needs 20 such values and one row per
 #'   species; otherwise the trait has one width for all its gaps.
+#'   The errors at the values left out can be slightly too small: the networks learn from
+#'   baselines that were fitted to some of these values, and with yes/no, ordered or class
+#'   traits the covariances are not estimated anew without them.
 #'
 #'   In simulated tables (28 settings, 200 tables each, 100 to 1,000 species) the intervals held 91.7% to 97.5% of the hidden
 #'   values in the tables with a curved relation, 94.5% to 95.9% in those with straight or no relations, and for the
@@ -466,9 +470,11 @@
 #'   intervals if the network has weight for the trait.
 #'   Prediction intervals use the validation cells, and for traits
 #'   with fewer than 100 of these also the training cells left out in turn.
-#'   Final fills use the baseline refitted to all measured values. The test
-#'   cells of \code{splits} train the networks too. Each is scored with the one
-#'   network that never saw it, and neither the gate nor the intervals use them.
+#'   Final fills use the baseline refitted to all measured values. In
+#'   \code{impute()} the test cells train the networks too, because they help to
+#'   fill the gaps, and each is scored with the one network that was not trained on
+#'   it. In \code{\link{cross_validate}} and in a direct call with \code{splits},
+#'   no network and no internal baseline sees any test cell.
 #'   \code{refine_steps}, \code{patience}, \code{use_attention},
 #'   \code{use_transformer_blocks}, \code{use_trait_attention},
 #'   \code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
@@ -1303,10 +1309,12 @@ fit_pigauto <- function(
   # Training sees out-of-fold means; calibration and prediction read held-out
   # or missing cells, where t_MU is already honest.
   t_MU_train <- t_MU
+  # Test cells train the networks in impute() only, where they help to fill gaps.
+  train_on_test <- isTRUE(attr(splits, "train_on_test"))
   if (columns) {
     if (verbose) message("Fitting out-of-fold baselines for training...")
     MU_train <- .crossfit_baseline_mu(
-      data, tree, baseline, splits, seed = seed, graph = graph,
+      data, tree, baseline, splits, seed = seed, train_on_test = train_on_test, graph = graph,
       lambda_mode = lambda_mode, discrete_lambda = discrete_lambda,
       joint_solver = joint_solver, predict_method = predict_method,
       joint_refine_iter = joint_refine_iter,
@@ -1756,7 +1764,7 @@ fit_pigauto <- function(
           torch::torch_tensor(limits[2L, ], dtype = torch::torch_float()))
       })
       # What the network that never saw it adds at each test cell.
-      cells <- splits$test_idx
+      cells <- if (train_on_test) splits$test_idx
       col <- (cells - 1L) %/% n + 1L
       test_adjust <- pmin(pmax((delta_cal - MU_train)[cells], limits[1L, col]),
                           limits[2L, col])
@@ -2112,7 +2120,7 @@ fit_pigauto <- function(
       t_mean_baseline = weights$mean_baseline
     )
     test_pred <- as.matrix(refined_test$pred$cpu())
-    if (columns && !is.null(weights)) {
+    if (columns && length(test_adjust) && !is.null(weights)) {
       # Each test cell with the network that never saw it.
       w_gnn <- calibrated_gates_list$r_cal_gnn[(cells - 1L) %/% n + 1L]
       test_pred[cells] <- test_pred[cells] +
@@ -2166,7 +2174,7 @@ fit_pigauto <- function(
     n_nets                 = if (columns) length(column_fit$nets) else NULL,
     column_order           = if (columns) column_order else NULL,
     covariate_order        = if (columns) covariate_order else NULL,
-    test_adjust            = if (columns && has_trait_map) test_adjust else NULL,
+    test_adjust            = if (columns && length(test_adjust) && has_trait_map) test_adjust else NULL,
     network_error          = if (columns) network_error else NULL,
     held_out               = held_out
   )

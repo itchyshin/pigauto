@@ -36,15 +36,16 @@
     if (!is.null(fit[[s]])) fit[[s]] <- Reduce(`+`, lapply(fits, `[[`, s)) / gnn_fits
   }
   if (!is.null(fit$calibrated_gates)) {
-    lat <- stats::predict(fit, evaluation = TRUE)$imputed_latent
-    val <- held <- matrix(FALSE, nrow(lat), ncol(lat))
-    val[.pigauto_calibration_val_idx(fit$splits, fit$baseline, args$predict_method)] <- TRUE
+    val <- held <- matrix(FALSE, nrow(fit$X_scaled), ncol(fit$X_scaled))
     held[c(fit$splits$val_idx, fit$splits$test_idx)] <- TRUE
     # The column networks also have predictions of the training cells, each by
     # a network that never saw the cell.
     if (!is.null(fit$model_config$held_out)) {
       lat <- Reduce(`+`, lapply(fits, function(f) f$model_config$held_out$pred)) / gnn_fits
       val <- fit$model_config$held_out$cells
+    } else {
+      lat <- stats::predict(fit, evaluation = TRUE)$imputed_latent
+      val[.pigauto_calibration_val_idx(fit$splits, fit$baseline, args$predict_method)] <- TRUE
     }
     fit$conformal_scores <- compute_conformal_scores(
       trait_map = fit$trait_map, calibrated_gates = rep(0, ncol(lat)),

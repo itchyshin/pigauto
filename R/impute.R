@@ -923,6 +923,7 @@ impute <- function(traits, tree, species_col = NULL,
     splits <- make_splits(pd$X_scaled, missing_frac = missing_frac,
                           val_frac = 0.5,
                           seed = seed, trait_map = pd$trait_map)
+    attr(splits, "train_on_test") <- TRUE   # (the networks fill the gaps)
   } else {
     splits <- NULL
   }

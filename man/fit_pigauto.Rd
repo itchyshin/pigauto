@@ -491,9 +491,11 @@ they can go badly wrong where a predictor lies outside its measured range.
 intervals if the network has weight for the trait.
 Prediction intervals use the validation cells, and for traits
 with fewer than 100 of these also the training cells left out in turn.
-Final fills use the baseline refitted to all measured values. The test
-cells of \code{splits} train the networks too. Each is scored with the one
-network that never saw it, and neither the gate nor the intervals use them.
+Final fills use the baseline refitted to all measured values. In
+\code{impute()} the test cells train the networks too, because they help to
+fill the gaps, and each is scored with the one network that was not trained on
+it. In \code{\link{cross_validate}} and in a direct call with \code{splits},
+no network and no internal baseline sees any test cell.
 \code{refine_steps}, \code{patience}, \code{use_attention},
 \code{use_transformer_blocks}, \code{use_trait_attention},
 \code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
@@ -575,7 +577,8 @@ zero-heavy count as well. In the older model it holds only for continuous
 traits with one row per species and no covariates. All other cases keep one width
 for each trait: fits with \code{gnn = TRUE} and \code{network = "legacy"} or the older
 model, traits outside the joint
-model, and traits whose calibrated prediction is not the baseline alone.
+model, and traits of these older fits whose calibrated prediction is not the baseline
+alone. For the default network see \strong{Intervals with the neural network} below.
 A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
 a message. \code{$interval_method} of the prediction
 says which rule each trait got, and \code{print()} shows it. With one row per
@@ -630,6 +633,9 @@ half-width at a gap is the standard error of the joint model for that gap, times
 trait: the conformal quantile of error divided by standard error over the
 values left out. This needs 20 such values and one row per
 species; otherwise the trait has one width for all its gaps.
+The errors at the values left out can be slightly too small: the networks learn from
+baselines that were fitted to some of these values, and with yes/no, ordered or class
+traits the covariances are not estimated anew without them.
 
 In simulated tables (28 settings, 200 tables each, 100 to 1,000 species) the intervals held 91.7\% to 97.5\% of the hidden
 values in the tables with a curved relation, 94.5\% to 95.9\% in those with straight or no relations, and for the

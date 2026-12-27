@@ -14,7 +14,7 @@
   select it, with a message. Compositions and traits with one class only are filled by the older model.
 - New default `interval_method = "auto"`. Each gap gets its own 95% interval (fill plus or minus
   1.96 standard errors) for numbers, counts, proportions, ordered classes and the size of zero-heavy
-  counts. One width for all gaps of a trait (conformal) remains with `gnn = TRUE`, for traits without
+  counts. One width for all gaps of a trait (conformal) remains with `network = "legacy"`, for traits without
   a valid standard error, for counts, proportions, ordered and zero-heavy traits with several rows per
   species, and on request. The limits are `interval_lower` and `interval_upper`; `conformal_lower` and
   `conformal_upper` hold the same numbers.
@@ -67,6 +67,8 @@
   they held 93.3% when whole groups of species were missing (93.4% without the network) and 91.2% when gaps depended on another trait (91.1%).
   The weakest case was a curved relation with 100 species and gaps that depend on the other trait (91.7%, against 78.9%
   without the network). A run with two traits took about 40 s, against 1 s or less.
+- `cross_validate(gnn = TRUE)` and `fit_pigauto(gnn = TRUE)` with your own `splits` hide the test cells from
+  every network and every internal baseline, also when whole species or clades are held out.
 - `network = "legacy"` (an argument of `fit_pigauto()` that `impute()` passes on) trains the network of 0.13.0 on
   the older model. Saved fits of that network predict as before. `epochs = NULL`, the new default,
   uses 500, or the old number with `network = "legacy"`.

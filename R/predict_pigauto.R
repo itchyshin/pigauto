@@ -1301,8 +1301,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # Traits that the network helps to fill: see .conformal_per_se().
   scaled_traits <- if (is.null(baseline_override) && !multi_obs &&
                        identical(object$interval_method, "se") && !is.null(object$conformal_per_se)) {
-    q <- object$conformal_per_se["q", ]
-    setdiff(names(q)[is.finite(q)], se_traits)
+    q <- object$conformal_per_se
+    setdiff(colnames(q)[is.finite(q[1L, ])], se_traits)
   }
   interval_method <- NULL
 
@@ -1434,7 +1434,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         pred_latent <- latent_pred[, lc[1]]
         conformal_lower[, nm] <- pmax(count_from_latent(pred_latent - q_vec, tm), 0)
         conformal_upper[, nm] <- pmax(count_from_latent(pred_latent + q_vec, tm), 0)
-        if (use_se) {
+        if (use_se || nm %in% scaled_traits) {
           wide <- .whole_limits(conformal_lower[, nm], conformal_upper[, nm], q_vec, filled_in(tm))
           conformal_lower[, nm] <- wide$lower
           conformal_upper[, nm] <- wide$upper
@@ -1483,7 +1483,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         pred_latent <- latent_pred[, score_col]
         conformal_lower[, nm] <- .zi_size(pred_latent - q_vec, tm)
         conformal_upper[, nm] <- .zi_size(pred_latent + q_vec, tm)
-        if (use_se) {
+        if (use_se || nm %in% scaled_traits) {
           # (sizes with decimals can be below 1, but never 0)
           wide <- .whole_limits(conformal_lower[, nm], conformal_upper[, nm], q_vec, filled_in(tm))
           conformal_lower[, nm] <- pmax(wide$lower, min(1, tm$obs_min, na.rm = TRUE))

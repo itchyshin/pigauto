@@ -112,3 +112,37 @@ test_that("the factor per SE has guards", {
   expect_true(all(is.na(.conformal_per_se(tm, r, se, few, path))))
   expect_true(all(is.na(.conformal_per_se(tm, r, se, all_in, c(a = "older")))))
 })
+
+test_that("a table with one trait keeps an interval for each gap", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  s <- network_table()
+  x <- data.frame(x = ifelse(is.na(s$d$x), 0, s$d$x), row.names = rownames(s$d))
+  s$d <- s$d["y"]
+  fit <- network_fill(s, covariates = x, gnn = TRUE, epochs = 2L)$fit
+  p <- predict(set_weight(fit, 0.5))
+  expect_identical(unname(p$interval_method), "conformal_se")
+  gap <- is.na(s$d$y)
+  expect_gt(diff(range((p$interval_upper - p$interval_lower)[gap, 1L])), 1e-6)
+})
+
+test_that("limits of counts are whole numbers with network weight too", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  s <- network_table()
+  p <- predict(set_weight(network_fill(s, gnn = TRUE, epochs = 2L)$fit, 0.5))
+  gap <- is.na(s$d$count)
+  expect_identical(p$interval_method[["count"]], "conformal_se")
+  low <- p$interval_lower[gap, "count"]; high <- p$interval_upper[gap, "count"]
+  expect_equal(low, round(low)); expect_equal(high, round(high))
+  expect_true(all(p$imputed$count[gap] >= low & p$imputed$count[gap] <= high))
+})
+
+test_that("several networks can be averaged without held-out cells", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  s <- network_table(80L)
+  r <- network_fill(s, gnn = TRUE, gnn_fits = 2L, missing_frac = 0, epochs = 2L)
+  expect_length(r$fit$networks, 2L)
+  expect_false(anyNA(r$completed$data$y))
+})

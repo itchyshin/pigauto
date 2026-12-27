@@ -76,7 +76,12 @@ test_that("training baselines are out of fold", {
   expect_gt(min(abs(mu[train] - pd$X_scaled[train])), 0)
   # Validation and test cells too.
   expect_gt(min(abs(mu[held] - pd$X_scaled[held])), 0)
-  expect_false(anyNA(attr(mu, "fold")[c(train, held)]))
+  expect_false(anyNA(attr(mu, "fold")[c(train, spl$val_idx)]))
+  # Test cells take part in impute() only.
+  expect_true(all(is.na(attr(mu, "fold")[spl$test_idx])))
+  used <- .crossfit_baseline_mu(pd, d$tree, base, spl, seed = 1L, train_on_test = TRUE)
+  expect_false(anyNA(attr(used, "fold")[c(train, held)]))
+  expect_gt(min(abs(used[held] - pd$X_scaled[held])), 0)
   # A cell's own value never reaches its own out-of-fold mean.
   one <- train[1L]
   pd2 <- pd
@@ -223,12 +228,13 @@ test_that("out-of-fold network predictions never see the cell they predict", {
   expect_equal(oof(X, target), oof(X))
 })
 
-test_that("test cells train the networks but not their own score", {
+test_that("in impute() test cells train the networks but not their own score", {
   skip_if_no_libtorch()
   withr::local_options(pigauto.device = "cpu")
   d <- curve_data(60L)
   pd <- preprocess_traits(d$df, d$tree, log_transform = FALSE)
   spl <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)
+  attr(spl, "train_on_test") <- TRUE   # (as impute() does)
   graph <- build_phylo_graph(d$tree)
   base <- fit_baseline(pd, d$tree, splits = spl)
   fit <- suppressWarnings(suppressMessages(fit_pigauto(
@@ -247,6 +253,25 @@ test_that("test cells train the networks but not their own score", {
   fit$model_config$test_adjust <- NULL
   mean_of_five <- predict(fit, evaluation = TRUE)$imputed_latent[test]
   expect_gt(max(abs(mean_of_five - scored)), 0.01)
+})
+
+test_that("without impute() no hidden test value reaches a prediction, a weight or an interval", {
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  d <- curve_data(60L)
+  pd <- preprocess_traits(d$df, d$tree, log_transform = FALSE)
+  hidden <- 1:12                       # whole species, all traits
+  test <- as.integer(outer(hidden, (seq_len(ncol(pd$X_scaled)) - 1L) * 60L, `+`))
+  spl <- list(val_idx = 13:20 + 60L, test_idx = test)
+  run <- function(pd) {
+    fit <- suppressWarnings(suppressMessages(fit_pigauto(
+      pd, d$tree, splits = spl, gnn = TRUE, epochs = 20L, warmup_epochs = 2L, seed = 1, verbose = FALSE)))
+    list(latent = suppressMessages(predict(fit, evaluation = TRUE))$imputed_latent,
+         weight = fit$r_cal_gnn, width = fit$conformal_per_se, scores = fit$conformal_scores)
+  }
+  other <- pd
+  other$X_scaled[test] <- -3 * pd$X_scaled[test] + 1
+  expect_equal(run(other), run(pd), tolerance = 1e-5)
 })
 
 test_that("random draws carry the error of the network", {

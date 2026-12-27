@@ -1311,16 +1311,19 @@ pigauto_refine_forward <- function(
 #' choose between methods by its error on validation cells. Without them an
 #' ordered trait takes the method that also makes the final fills.
 #'
-#' The test cells of `splits` take part like any other measured cell. Their
-#' scores stay honest because each is predicted without its own fold, and
-#' because the gate and the intervals never use them.
+#' With `train_on_test`, set by `impute()`, the test cells of `splits` take part
+#' like any other measured cell, because they help to fill the gaps. Each is
+#' predicted without its own fold. Otherwise no fit sees any test cell: with whole
+#' species or clades held out, one hidden trait of a species must not help to
+#' predict another.
 #'
+#' @param train_on_test Logical, see above.
 #' @param ... Passed to `.fit_baseline_dispatch()`.
 #' @return Matrix like `baseline$mu`, at row level (n_obs x p). Attribute
 #'   `fold` gives the fold of each measured cell (NA elsewhere).
 #' @noRd
 .crossfit_baseline_mu <- function(data, tree, baseline, splits, folds = 5L,
-                                  seed = NULL, ...) {
+                                  seed = NULL, train_on_test = FALSE, ...) {
   if (!is.null(seed)) {
     withr::local_preserve_seed()
     set.seed(.offset_seed(seed, 200000L))
@@ -1339,6 +1342,8 @@ pigauto_refine_forward <- function(
   trait_map <- data$trait_map %||%
     lapply(seq_len(ncol(mu)), function(j) list(latent_cols = j))
   measured <- !is.na(data$X_scaled)
+  unseen <- if (!train_on_test) as.integer(splits$test_idx)
+  measured[unseen] <- FALSE
   fold <- .column_folds(measured, trait_map, folds)
   for (k in seq_len(folds)) {
     out <- which(fold == k)
@@ -1346,7 +1351,7 @@ pigauto_refine_forward <- function(
     fold_fit <- suppressMessages(.muffle_covariate_routes(.fit_baseline_dispatch(
       data, tree,
       splits = utils::modifyList(as.list(splits),
-                                 list(val_idx = integer(0), test_idx = out)),
+                                 list(val_idx = integer(0), test_idx = c(out, unseen))),
       predict_route = if (!is.null(data$trait_map)) baseline$predict_method_by_trait,
       seed = seed, earlier = baseline, final = FALSE,
       covariances = baseline$joint_latent[c("Sigma_phy", "Sigma_res")], ...)))
@@ -1471,8 +1476,9 @@ pigauto_refine_forward <- function(
 #' `delta` holds predictions made as at a real gap, with the predicted cell
 #' hidden and most of its row to read: by network k for the training cells of
 #' fold k, and by the mean of the networks, fold k hidden, for the validation
-#' cells of fold k. Test cells count as training cells here: one network never
-#' saw each of them, and its prediction is the one that is scored. The gate
+#' cells of fold k. In `impute()` test cells count as training cells here: one network
+#' never saw each of them, and its prediction is the one that is scored. In
+#' other fits they have no fold, and no network sees them. The gate
 #' compares the others with the baselines of
 #' `.crossfit_baseline_mu()`. Validation cells alone are few (about 5 per trait
 #' with 100 species), so a useless network could win by chance.
