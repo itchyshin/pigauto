@@ -40,3 +40,11 @@ test_that("only one function makes distances between all species", {
   uses <- Filter(function(f) is.function(get(f, ns)) && any(grepl("cophenetic", deparse(body(get(f, ns))))), ls(ns, all.names = TRUE))
   expect_identical(setdiff(uses, "build_phylo_graph"), ".all_pairs_distance")
 })
+
+test_that("functions that look at a finished result name themselves and give no advice on the model", {
+  set.seed(1); tree <- ape::rcoal(40)
+  withr::local_options(pigauto.max_all_pairs = 30L)
+  said <- tryCatch(.all_pairs_distance(tree, "far_from_relatives()"), error = conditionMessage)
+  expect_match(said, "^far_from_relatives\\(\\) needs a table of all pairs of 40 species")
+  expect_match(said, "filled values do not depend on it"); expect_no_match(said, "gnn|composition")
+})

@@ -622,7 +622,7 @@ suggest_next_observation <- function(result, top_n = 10L,
   if (needs_R_phy) {
     R_phy <- fit$graph$R_phy
     if (is.null(R_phy) && !is.null(result$tree)) {
-      R_phy <- phylo_cor_matrix(result$tree)
+      R_phy <- phylo_cor_matrix(result$tree, "suggest_next_observation()")
     }
     if (is.null(R_phy)) {
       stop("suggest_next_observation: phylogenetic correlation matrix not ",
@@ -644,7 +644,7 @@ suggest_next_observation <- function(result, top_n = 10L,
            "via impute() (>=v0.9.1.9008 stores tree in result).",
            call. = FALSE)
     }
-    D_phylo <- .all_pairs_distance(result$tree)
+    D_phylo <- .all_pairs_distance(result$tree, "suggest_next_observation()")
     D_phylo <- D_phylo[spp, spp]
     sigma_lp <- stats::median(D_phylo) * 0.5
     sim_phylo <- exp(-(D_phylo / sigma_lp)^2 / 2)

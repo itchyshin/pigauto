@@ -15,7 +15,8 @@ The prior of the difference between the tree and the non-tree correlation is unc
 cause this gave 93% to 96%. One and two traits had this prior already. `impute()` is unchanged.
 
 Traits with classes that fall back to a normal distribution around the fit get the same prior by one Newton step
-per draw component, as the fit does. In the same place the scale of a threshold trait, which the model does not have,
+per draw component, as the fit does. (The penalty for three and four traits, below, only decides how far this step is
+taken; it is not in its direction or in the spread. The simulations by trait type were run with exactly this.) In the same place the scale of a threshold trait, which the model does not have,
 is taken out of the covariance of the parameters (it was drawn with variance 1/4 in the log, and made the
 correlations of these traits too variable).
 

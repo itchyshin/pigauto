@@ -27,27 +27,30 @@
 #'   diagonal = 1 and dimnames from \code{tree$tip.label}.
 #' @keywords internal
 #' @noRd
-phylo_cor_matrix <- function(tree) {
-  .stop_all_pairs(length(tree$tip.label))
+phylo_cor_matrix <- function(tree, user = NULL) {
+  .stop_all_pairs(length(tree$tip.label), user)
   C <- ape::vcv(tree)
   stats::cov2cor(C)
 }
 
 # Distances between all pairs of species. (The only place for them, so that none is made before the stop.)
-.all_pairs_distance <- function(tree) {
-  .stop_all_pairs(length(tree$tip.label))
+.all_pairs_distance <- function(tree, user = NULL) {
+  .stop_all_pairs(length(tree$tip.label), user)
   ape::cophenetic.phylo(tree)
 }
 
 # A table of all pairs of species has n^2 numbers, and the steps that need one make
 # several copies. Stop before the memory is taken, with the way round it.
-.stop_all_pairs <- function(n) {
+# user: the function of the user that needs the table after the gaps are filled.
+.stop_all_pairs <- function(n, user = NULL) {
   most <- getOption("pigauto.max_all_pairs", 30000L)
   if (n <= most) return(invisible())
-  stop("This step needs a table of all pairs of ", format(n, big.mark = ","), " species: about ",
-       round(n^2 * 8 / 1e9), " GB, and several copies of it. The joint model (the default, `gnn = FALSE`) works along ",
-       "the tree and needs no such table. It cannot take a composition or a trait of which only one class was ",
-       "measured: leave such traits out. If you have the memory, set `options(pigauto.max_all_pairs = Inf)`.", call. = FALSE)
+  stop(user %||% "This step", " needs a table of all pairs of ", format(n, big.mark = ","), " species: about ",
+       round(n^2 * 8 / 1e9), " GB, and several copies of it. ",
+       if (is.null(user)) paste0("The joint model (the default, `gnn = FALSE`) works along the tree and needs no such table. It cannot ",
+         "take a composition or a trait of which only one class was measured: leave such traits out. ") else
+         "The filled values do not depend on it. ",
+       "If you have the memory, set `options(pigauto.max_all_pairs = Inf)`.", call. = FALSE)
 }
 
 # ---- bm_impute_col ----------------------------------------------------------

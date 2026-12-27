@@ -134,6 +134,8 @@
              "every measured value is the same")
     } else if (tm$type == "zi_count") "fewer than 3 different counts above 0" else "not usable in the model"
   }, character(1))
+  # (the chain needs two different values too)
+  if (any(vapply(trait_map[out], function(tm) length(unique(stats::na.omit(X[, tm$latent_cols[1L]]))) < 2L, NA))) other <- NULL
   stop("The joint model cannot draw ", paste0("'", name[out], "' (", why, ")", collapse = ", "),
        ". Leave ", if (sum(out) > 1L) "these traits" else "this trait", " out, or change the type.", other, call. = FALSE)
 }

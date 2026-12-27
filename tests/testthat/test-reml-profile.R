@@ -98,3 +98,24 @@ test_that("weighted draws, their way out and the chains agree", {
     expect_lt(max(abs(log(apply(z, 2, sd) / apply(a, 2, sd)))), 0.2)
   }
 })
+
+test_that("a pass is taken back when later points fail the check, and a large m does not ask for the impossible", {
+  at <- function(v, slope = TRUE) list(lp = -sum(v^2) / 2, g = -v)
+  start <- list(v = c(0.1, 0.1), V = diag(2)); i <- 0L; said <- NULL
+  true_weights <- .psis_weights
+  local_mocked_bindings(.psis_weights = function(lw) {
+    i <<- i + 1L; w <- true_weights(lw); w$khat <- said[min(i, length(said))]; w$ess <- 300; w })
+  run <- function(k, ...) { i <<- 0L; said <<- k; set.seed(1); .profile_sampler(at, start, 1:2, 20L, rounds = 3L, ...) }
+  expect_false(run(c(0.2, 0.9), aim = 800)$ok)
+  expect_true(run(c(0.9, 0.2), aim = 800)$ok)
+  one <- run(c(0.2, 0.9)); expect_true(one$ok); expect_equal(one$rounds, 0)   # (stops at the first pass when that is enough)
+})
+
+test_that("many draws pass the same check", {
+  at <- function(v, slope = TRUE) list(lp = -sum(v^2) / 2, g = -v)
+  set.seed(1)
+  p <- .profile_sampler(at, list(v = c(0.1, 0.1), V = diag(2)), 1:2, 5000L)
+  expect_true(p$ok); expect_gte(p$ess, 1000)
+  expect_true(.chains_ok(list(rhat = 1.01, ess = 500), 5000)); expect_false(.chains_ok(list(rhat = 1.01, ess = 300), 5000))
+  expect_false(.chains_ok(list(rhat = 1.01, ess = 15), 20))
+})

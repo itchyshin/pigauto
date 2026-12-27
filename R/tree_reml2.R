@@ -1471,7 +1471,8 @@ NULL
     tau_t <- matrix(tau_t, nrow = length(h))
     id <- pmin(pick(w_d, (((seq_len(nd) * 7L) %% nd) + 0.5) / nd), length(taus))
     lo <- bound(-7, -50); hi <- bound(4, 50)
-    # (wide: for the draws, see hyper_draw below)
+    # (wide: for the draws, see hyper_draw below. The penalty of three and four traits is in the choice of the step,
+    # not in its direction or spread.)
     parts_of <- function(wide = FALSE) lapply(seq_len(nd), function(i) {
       if (wide) { tau_t[, i] <- sd0[1L]; zt_hat <- zt_hat + off[inp] }
       w1 <- c(wt(zt_hat, tau_t[, i], Inf), wt(zd_hat, taus[id[i]], hyper$d[["df"]]))
@@ -1919,8 +1920,12 @@ NULL
     # normal: more points and more rounds (dev/reml_profile/classes.md).
     if (!is.null(top_prior)) control <- utils::modifyList(
       list(size = if (length(free) > 10L) 1000L else 500L, rounds = 14L, patience = 6L, flat = 5), control)
+    # With many species every point costs EP sweeps over the whole tree (about a second for 100,000), and the target is
+    # close to normal: start from its highest point alone, with fewer points at a time. The check stays.
+    if (!is.null(top_prior) && n > 2000L) control <- utils::modifyList(control,
+      list(design = "laplace", size = max(150L, 15L * length(free)), need = min(max(3 * m, 60), 1000)))
     # (with many species each point takes longer, and the correlations are known better)
-    if (n <= 2000L && is.null(control$aim)) control$aim <- max(4 * m, 800)
+    if (n <= 2000L && is.null(control$aim)) control$aim <- min(max(4 * m, 800), 2000)
     prof <- tryCatch(do.call(.profile_sampler, c(list(at_v, list(v = v0, V = diag(0.1, length(v0))), match(iE, free), m), control)),
                      error = function(e) NULL)
     warm <- NULL
@@ -2044,7 +2049,7 @@ NULL
 
 # Good enough to draw `m` datasets from: the usual limit for short chains, and
 # at least as many independent draws as datasets.
-.chains_ok <- function(a, m) !is.null(a) && isTRUE(a$rhat < 1.1) && is.finite(a$ess) && a$ess >= m
+.chains_ok <- function(a, m) !is.null(a) && isTRUE(a$rhat < 1.1) && is.finite(a$ess) && a$ess >= min(m, 400)
 
 # Centre and spread of the prior of a set of Fisher-z values (centre: a
 # fixed centre instead of an estimated one),

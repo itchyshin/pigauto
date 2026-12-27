@@ -720,27 +720,39 @@
 #'
 #' **Which filled traits are good enough for a pooled regression?** We simulated tables from the model itself (100 and
 #' 300 species, lambda 0.5 and 1, all hidden correlations 0 or 0.6, 30% gaps at random or depending on a complete trait,
-#' `m = 20`; 500 tables per setting with classes or zero-inflated counts, 100 with numbers only) and compared the
-#' pooled slope of a regression with the tree with the slope from the table without gaps:
+#' `m = 20`, 100 tables per setting) and compared the pooled slope of a regression with the tree with the slope that the same
+#' regression gives on average without gaps. The slope of the species without gaps is the usual alternative. Averages with correlation 0.6:
 #'
-#' * Good: filled measurements and proportions (slopes 0% to 2% too small on average, 95% intervals held the target in 95% to
-#'   97% of tables) and a filled continuous outcome, also in tables with yes/no, ordered or zero-inflated traits
-#'   (0% to 2%; 95% to 96%).
-#' * Counts, as `log1p(count)`: 1% to 3% too small with lambda 0.5 (95% to 96%), 4% to 7% with lambda 1 (87% to 89%;
-#'   85% to 86% without any gaps).
-#' * Ordered classes, as numbers 1, 2, 3: 0% to 5% too small with lambda 0.5 (95% to 97%), but 9% to 15% with
-#'   lambda 1 (89% to 95%).
-#' * Yes/no: 6% to 8% too small with lambda 0.5 (98%, so too wide), but 23% to 28% with lambda 1 (85% to 91%).
-#' * Not good enough: three unordered classes (4% to 15% too small with lambda 0.5, 13% to 30% with lambda 1). They also made the
-#'   slope between two continuous traits of the same table 5% to 6% too small. And zero-inflated counts, as
-#'   `log1p(count)`: 5% to 7% and 19% to 22% too small, with intervals that held the target in only 73% to 95% of tables; that
-#'   regression failed without gaps too (54% to 90%).
+#' | Filled predictor | lambda | Slope too small by | 95% intervals hold the target | the same without any gaps |
+#' |:--|:--|:--|:--|:--|
+#' | continuous, proportion | 0.5 | 1% to 2% | 95% to 96% | 94% to 96% |
+#' | | 1 | 3% to 4% | 93% to 96% | 93% to 96% |
+#' | count, as `log1p(count)` | 0.5 | 2% to 5% | 93% to 95% | 91% to 95% |
+#' | | 1 | 5% to 8% | 87% to 89% | 82% to 86% |
+#' | yes/no | 0.5 | 4% to 8% | 95% to 99% | 95% to 97% |
+#' | | 1 | 17% to 18% | 91% to 94% | 82% to 88% |
+#' | ordered, as 1, 2, 3 | 0.5 | 1% to 5% | 94% to 97% | 95% |
+#' | | 1 | 11% to 13% | 90% to 93% | 82% to 85% |
+#' | three unordered classes | 0.5 | 10% to 16% | 95% to 97% | 94% to 95% |
+#' | | 1 | 16% to 30% | 90% to 97% | 88% to 89% |
+#' | zero-heavy count, as `log1p(count)` | 0.5 | 3% to 9% | 87% to 91% | 81% to 84% |
+#' | | 1 | 12% to 17% | 78% to 80% | 59% to 64% |
 #'
-#' The target is what the same regression gives on average without gaps. A regression on a class is not the model that made
-#' the data, so this is not a true effect. Unrelated traits gave slopes near zero with intervals that were too wide (they held 0
-#' in 97% to 100% of tables). The share of each class among the draws was within about 2 percentage points of the true share. For
-#' single gaps the probabilities were about right for yes/no and ordered classes, and somewhat too sure for unordered ones
-#' (with lambda 0.5, classes given 93% were right in 88%).
+#' * With lambda 1 and a predictor that is not continuous, this regression misses its target too often even without any gaps. That is a
+#'   fault of the regression, not of the filling, and the filled tables did not make it worse.
+#' * The species without gaps did not do better: with lambda 1 their slopes were 12% to 36% too large for classes, and with lambda 0.5
+#'   2% to 8% too small.
+#' * A filled continuous outcome was good in every kind of table (slopes 1% to 3% too small, 92% to 97%), except beside an unordered trait (4% to 5%, and
+#'   intervals that were too wide: 98%).
+#'
+#' The default takes continuous, count and proportion traits. The others miss the rule we fixed before the run (no kind of table clearly below
+#' 95%), and so do counts with lambda 1, which the default takes because its intervals hold more often than without gaps.
+#'
+#' A regression on a class is not the model that made
+#' the data, so the target is not a true effect. Unrelated traits gave slopes near zero (intervals held 0
+#' in 90% to 100% of tables). The share of each class among the draws was within 3 percentage points of the true share. For
+#' single gaps, a class that came up in all 20 datasets was right in 94% to 98% of cases for yes/no and ordered traits, and in 86% (lambda 0.5) to 96%
+#' (lambda 1) for unordered ones.
 #'
 #' Here `mi$posterior` holds only `cell_interval` (from the mean and the spread of the `m` datasets on the scale of the
 #' model, with a t distribution, so it is wide when `m` is small; for zero-heavy counts the 2.5% and 97.5% points of
@@ -754,13 +766,14 @@
 #' For draws along the profile, `sampling` has `khat`, which says how far the weights can be trusted (the shape of
 #' their largest values; smaller is better), `ess`, the number of independent draws that
 #' the weighted ones are worth, and `ok`, `TRUE` when `khat` is below a limit of at most 0.7 and `ess` is at least 200
-#' and at least twice `m`. When short chains ran in their place, it has `chains`, `rhat` (the largest R-hat of the tree
+#' and at least twice `m` (for `m` above 500, at least 1,000). With more than 2,000 species and a trait with classes, fewer draws are
+#' made and 60, or three times `m`, are enough. When short chains ran in their place, it has `chains`, `rhat` (the largest R-hat of the tree
 #' signals, log variances and correlations (each in total and as the parts that the tree
 #' does and does not make, not the correlation inside a part) over the kept part of the chains (split and
 #' rank-normalised, for centre and spread), `ess`, the smallest number of independent
 #' draws which that part is worth (not a number for the `m` datasets, which are taken
 #' from the chains a few steps apart), and `ok`, `FALSE` with a warning when `rhat` is 1.1 or
-#' more or `ess` is below `m`. Where the normal distribution
+#' more or `ess` is below `m` (below 400 for a larger `m`). Where the normal distribution
 #' around the fit was used, `chains` is 0 and `ok` is `NA`, because there is nothing to check.
 #'
 #' @section Repeated rows and covariates:
@@ -1491,8 +1504,8 @@ print.pigauto_mi <- function(x, ...) {
       reason <- if (rows) {
         paste0("with several rows per species or covariates all traits must be continuous (", named, ")")
       } else {
-        paste0("pooled results with filled traits of these types were not good enough in our simulations (",
-               named, "); draws_method = \"joint\" still makes the tables if you ask for it")
+        paste0("the default takes only continuous, count and proportion traits (", named,
+               "): in our simulations pooled results were not good enough for some tables with filled traits of other types; draws_method = \"joint\" still makes the tables if you ask for it")
       }
     }
   }

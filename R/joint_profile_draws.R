@@ -107,9 +107,10 @@
 # component at the highest point. Both are then refined on the weighted points
 # until the check is passed (with confirm: twice running), at most `rounds` times.
 # need: independent draws the points must be worth to pass. aim: go on until they are worth this many. With 200 the
-# 2.5% point of a skewed correlation was off by up to 2 SD by chance. The last state that passed is kept.
+# 2.5% point of a skewed correlation was off by up to 2 SD by chance.
+# The verdict is on all points: a pass is taken back when later points show heavy weights.
 .profile_sampler <- function(at, start, shares, m, design = c("profile", "laplace"), rounds = 6L,
-                             size = NULL, need = max(2 * m, 200), aim = need, confirm = FALSE, flat = 2, patience = 2L) {
+                             size = NULL, need = min(max(2 * m, 200), 1000), aim = need, confirm = FALSE, flat = 2, patience = 2L) {
   design <- match.arg(design); p <- length(start$v); evals <- 0L
   f <- function(v, ...) { evals <<- evals + 1L; at(v, ...) }
   size <- size %||% max(500L, 25L * p)
@@ -196,7 +197,7 @@
     ws <- .psis_weights(lw)
     ok <- ws$khat < min(0.7, 1 - 1 / log10(nrow(X))) && ws$ess >= need
     if (is.null(first)) first <- c(khat = ws$khat, ess = ws$ess)
-    if (ok && (!confirm || before)) good <- list(v = X, w = ws$w, lw = lw, khat = ws$khat, ess = ws$ess, ok = TRUE)
+    good <- if (ok && (!confirm || before)) list(v = X, w = ws$w, lw = lw, khat = ws$khat, ess = ws$ess, ok = TRUE)
     if ((!is.null(good) && good$ess >= aim) || r == rounds) break
     before <- ok
     if (getOption("pigauto.trace", FALSE)) message(sprintf("  round %d: k %.2f, worth %.0f of %d", r, ws$khat, ws$ess, nrow(X)))

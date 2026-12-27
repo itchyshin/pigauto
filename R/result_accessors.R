@@ -252,7 +252,7 @@ far_from_relatives <- function(result, quantile = 0.9) {
     if (length(measured) >= 2L) {
       if (is.null(dsq)) {
         # (squared in units of the largest one, or they could overflow)
-        dsq <- .all_pairs_distance(tree); unit <- max(dsq); dsq <- (dsq / unit)^2
+        dsq <- .all_pairs_distance(tree, "far_from_relatives()"); unit <- max(dsq); dsq <- (dsq / unit)^2
       }
       dist <- mondrian_locality(dsq, tip_idx[measured], tip_idx[filled], k = 5L)
       ref <- mondrian_locality(dsq, tip_idx[measured], tip_idx[measured], k = 5L)
