@@ -45,3 +45,51 @@ test_that("a draw is handed over as soon as it is made", {
   expect_identical(unlist(out), 1:4)
   expect_identical(attr(out, "par"), attr(all, "par"))
 })
+
+test_that("one tree pass per table gives the draws of two", {
+  gap_diff <- function(fit, m = 4L, ...) {
+    set.seed(5); one <- .joint_pmm_tree_draws(fit, m, ..., one_pass = TRUE)
+    set.seed(5); two <- .joint_pmm_tree_draws(fit, m, ..., one_pass = FALSE)
+    expect_identical(attr(one, "par"), attr(two, "par"))
+    mis <- is.na(fit$engine$L)
+    a <- vapply(one, function(d) attr(d, "latent")[mis], numeric(sum(mis)))
+    b <- vapply(two, function(d) attr(d, "latent")[mis], numeric(sum(mis)))
+    thr <- fit$engine$thr
+    if (any(thr)) expect_identical(lapply(one, function(d) c(d[, thr])), lapply(two, function(d) c(d[, thr])))
+    expect_gt(stats::sd(a), 0)
+    max(abs(a - b) / pmax(apply(b, 1L, stats::sd), 1e-8))
+  }
+  lat_of <- function(s) quiet_lean(.fit_baseline_latent(quiet_lean(preprocess_traits(s$data, s$tree, log_transform = FALSE)), s$tree))$fit
+  expect_lt(gap_diff(lat_of(lean_table(classes = FALSE))), 1e-8)
+  expect_lt(gap_diff(lat_of(lean_table()), sampler = "chain"), 1e-8)       # classes, normal draws
+  # traits that follow the tree fully and each other nearly so: hardly any non-tree variance
+  expect_lt(gap_diff(lat_of(lean_table(classes = FALSE, share = 1, r = 0.99))), 1e-5)
+  # covariates in the means
+  s <- lean_table(classes = FALSE); x <- cbind(x = stats::setNames(sin(seq_len(80)), rownames(s$data)), w = rep(0:1, 40))
+  L <- as.matrix(s$data); f <- .joint_pmm_tree(L[s$tree$tip.label, ], s$tree, design = x[s$tree$tip.label, ])
+  expect_false(is.null(f$engine$Xd))
+  expect_lt(gap_diff(f), 1e-8)
+})
+
+test_that("a failed try leaves nothing behind: the next one has the same random numbers and pseudo-values", {
+  s <- lean_table(classes = FALSE); fit <- .joint_pmm_tree(as.matrix(s$data), s$tree)
+  # every pass fails until the covariances are those of the fit
+  real <- fit$engine$score_pass; at_fit <- fit$engine$mats(fit$engine$par)$A; n_fail <- 0L
+  fit$engine$score_pass <- function(A, ...) {
+    if (identical(A, at_fit)) return(real(A, ...))
+    n_fail <<- n_fail + 1L; stop("no")
+  }
+  set.seed(2); got <- .joint_pmm_tree_draws(fit, 1L)
+  expect_identical(n_fail, 20L)
+  expect_identical(attr(got, "par")[1L, ], fit$engine$par)
+  # with classes: the fall-back uses the pseudo-values of the fit
+  s <- lean_table(seed = 4L); s$data$c <- NULL
+  f <- quiet_lean(.fit_baseline_latent(quiet_lean(preprocess_traits(s$data, s$tree, log_transform = FALSE)), s$tree))$fit
+  Y0 <- f$engine$Y; at_fit <- f$engine$mats(f$engine$par)$A; real <- f$engine$score_pass; used <- NULL
+  f$engine$score_pass <- function(A, E, value = FALSE, y, nz) {
+    if (!identical(A, at_fit)) stop("no")
+    used <<- nz; real(A, E, value, y, nz)
+  }
+  quiet_lean(.joint_pmm_tree_draws(f, 1L, sampler = "profile", control = list(size = 60L, rounds = 1L, fallback = FALSE)))
+  expect_identical(used, f$engine$noise)
+})

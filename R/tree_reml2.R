@@ -463,9 +463,9 @@ NULL
   # quarter for two traits), with the means of the hidden cells: for the
   # searches.
   X1 <- if (is.null(Xd)) matrix(1, n, 1L) else Xd
-  score_pass <- function(A, E, value = FALSE) {
+  score_pass <- function(A, E, value = FALSE, y = Y, nz = noise) {
     nf <- if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off
-    tree_reml2_score_cpp(Y, A, E, noise, nf, X1, top$parent, top$child,
+    tree_reml2_score_cpp(y, A, E, nz, nf, X1, top$parent, top$child,
                          top$edge_length, top$sqrt_depth, value)
   }
   n_eval <- 0L; last <- NULL
@@ -1632,7 +1632,7 @@ NULL
        },
        sites = if (any_site) list(tau = tau, nu = nu_s),
        engine = list(top = top, Y = Y, Xd = Xd, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
-                     scale = s, centre = ctr, par = hat, V_par = V_par, mix = if (!is.null(mix)) function() mix$parts(hyper_draw$wide), mats = mats, pass = pass, nll = if (!any_site) nll_at,
+                     scale = s, centre = ctr, par = hat, V_par = V_par, mix = if (!is.null(mix)) function() mix$parts(hyper_draw$wide), mats = mats, pass = pass, score_pass = score_pass, nll = if (!any_site) nll_at,
                      score = if (!any_site) score_at,
                      value = if (!any_site) value_at, ep = ep_engine, unit = unit, hyper = hyper_draw,
                      # log of the reference prior of the two covariance matrices,
@@ -1658,7 +1658,10 @@ NULL
 # a .joint_pmm_tree() fit. Simulate a complete latent data set from the
 # fitted model, fill its hidden cells from its own "measured" cells, and add
 # the error of that fill to the real fill (conditional simulation; the error
-# of a best linear unbiased prediction does not depend on the data). The
+# of a best linear unbiased prediction does not depend on the data). With one row
+# per species both fills are one: they are linear in the measured cells, so the
+# fill of (real - simulated) is their difference, and the short tree pass of the
+# searches gives it. The
 # means are treated as unknown, as in the restricted likelihood. Threshold
 # traits are drawn on the latent scale with all other traits and then cut
 # into classes. With par_draw the covariance parameters of each draw come
@@ -1676,8 +1679,9 @@ NULL
 # draws whatever the check says (for study).
 # each: what to do with a draw as soon as it is made; its values are returned in place
 # of the draws.
+# one_pass: FALSE for the two fills one after the other, as with several rows per species (for tests).
 .joint_pmm_tree_draws <- function(fit, m = 1L, par_draw = TRUE, sampler = c("chain", "profile"),
-                                  control = list(), each = identity) {
+                                  control = list(), each = identity, one_pass = NULL) {
   sampler <- match.arg(sampler)
   en <- fit$engine; top <- en$top
   n <- nrow(en$Y); K <- ncol(en$Y); N <- length(top$child) + 1L
@@ -1963,28 +1967,11 @@ NULL
   }
   sd_edge <- sqrt(top$edge_length)
   pars <- matrix(en$par, m, length(en$par), byrow = TRUE)
-  out <- lapply(seq_len(m), function(i) {
-    par <- en$par; base <- en$fill
-    if (par_draw) {
-      fill_of <- function(q) tryCatch({ mm <- en$mats(q)
-        # (the classes say something else about the latent values at other covariances)
-        if (!is.null(pool) && !is.null(en$ep)) {
-          st <- en$ep$sites(q); if (is.null(st)) stop("sites")
-          en$Y <<- st$Y; en$noise <<- st$noise
-        }
-        b <- en$pass(mm$A, mm$Sr, TRUE, y = en$Y, nz = en$noise)$mu
-        if (all(is.finite(b))) b else NULL }, error = function(e) NULL)
-      for (try in 1:20) {
-        q <- if (!is.null(en$nll) || !is.null(pool)) draw_par() else {
-          if (is.null(near)) near <<- normals()
-          s <- near[[sample.int(length(near), 1L)]]
-          s$par + drop(s$R %*% stats::rnorm(length(s$par)))
-        }
-        b <- fill_of(q)
-        if (!is.null(b)) { par <- q; base <- b; pars[i, ] <<- q; break }
-      }
-    }
-    mm <- en$mats(par); A <- mm$A
+  if (is.null(one_pass)) one_pass <- is.null(en$noise_off) && all(en$within == 0) && !any(en$noise[, !en$thr] > 0)
+  Y0 <- en$Y; noise0 <- en$noise
+  # A simulated data set at covariances mm: the latent values, and as they would be measured.
+  simulate <- function(mm) {
+    A <- mm$A
     z <- matrix(0, N, K)
     step <- matrix(stats::rnorm((N - 1L) * K), N - 1L, K) * sd_edge
     for (e in seq_len(N - 1L)) z[top$child[e], ] <- z[top$parent[e], ] + step[e, ]
@@ -2005,8 +1992,52 @@ NULL
       }
     }
     seen[mis] <- NA_real_
-    err <- full - en$pass(A, mm$Sr, TRUE, y = seen, nz = en$noise)$mu
-    lat <- en$Y; lat[mis] <- base[mis] + err[mis]
+    list(full = full, seen = seen)
+  }
+  # The latent values at covariances q; NULL when there is no fill at q.
+  latent_at <- function(q) {
+    mm <- en$mats(q)
+    # (the classes say something else about the latent values at other covariances)
+    if (!is.null(pool) && !is.null(en$ep)) {
+      st <- en$ep$sites(q); if (is.null(st)) return(NULL)
+      en$Y <<- st$Y; en$noise <<- st$noise
+    }
+    conditional(mm)
+  }
+  conditional <- function(mm) {
+    lat <- en$Y
+    if (one_pass) {
+      s <- simulate(mm)
+      b <- en$score_pass(mm$A, mm$Sr, y = lat - s$seen, nz = en$noise)$mu
+      if (!all(is.finite(b))) return(NULL)
+      lat[mis] <- s$full[mis] + b[mis]
+    } else {
+      b <- en$pass(mm$A, mm$Sr, TRUE, y = lat, nz = en$noise)$mu
+      if (!all(is.finite(b))) return(NULL)
+      s <- simulate(mm)
+      lat[mis] <- b[mis] + (s$full - en$pass(mm$A, mm$Sr, TRUE, y = s$seen, nz = en$noise)$mu)[mis]
+    }
+    lat
+  }
+  out <- lapply(seq_len(m), function(i) {
+    lat <- NULL
+    for (try in if (par_draw) 1:20) {
+      q <- if (!is.null(en$nll) || !is.null(pool)) draw_par() else {
+        if (is.null(near)) near <<- normals()
+        s <- near[[sample.int(length(near), 1L)]]
+        s$par + drop(s$R %*% stats::rnorm(length(s$par)))
+      }
+      # (a failed try leaves the random numbers where the draw of the covariances left them)
+      rng <- get(".Random.seed", envir = globalenv())
+      lat <- tryCatch(latent_at(q), error = function(e) NULL)
+      if (!is.null(lat)) { pars[i, ] <<- q; break }
+      assign(".Random.seed", rng, envir = globalenv())
+    }
+    if (is.null(lat)) {                               # the fit itself, with its own pseudo-values
+      en$Y <<- Y0; en$noise <<- noise0
+      lat <- conditional(en$mats(en$par))
+      if (is.null(lat)) stop("no fill at the fitted covariances", call. = FALSE)
+    }
     lat <- sweep(sweep(lat, 2L, en$scale, `*`), 2L, en$centre, `+`)[back, , drop = FALSE]
     d <- lat
     for (j in which(en$thr)) d[, j] <- findInterval(lat[, j], en$cuts[[j]]) + 1L
