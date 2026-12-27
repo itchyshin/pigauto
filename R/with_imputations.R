@@ -35,6 +35,10 @@
 #' `posterior_control$param_uncertainty = "none"` (validation only) are
 #' refused.
 #'
+#' Tables made from several rows per species or with `covariates` come from the joint model for rows. There, the
+#' covariates given to [multi_impute()] may also be in the regression, as linear terms; see
+#' "Repeated rows and covariates" in its help.
+#'
 #' Datasets from the joint model of [multi_impute()]
 #' (`draws_method = "joint"`) are
 #' accepted under the same conditions. They come from another method, so the
@@ -133,7 +137,7 @@ with_imputations <- function(mi, .f, ...,
          "`multi_impute_analysis()`.", call. = FALSE)
   }
   # Issue 379, version B: draws from the joint model for all traits.
-  if (identical(mi$draws_method, "joint") && !isTRUE(mi$posterior$converged)) {
+  if (identical(mi$draws_method, "joint") && !.joint_usable(mi$posterior)) {
     warning("The joint model behind these datasets did not converge, so pooled ",
             "estimates from them can be wrong. Try fewer traits, or ",
             "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)

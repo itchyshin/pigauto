@@ -288,6 +288,10 @@ through `covariates`. The joint model fits a straight line within species for ea
 (a measurement, count or proportion), so rows of one species can get different values.
 Classes still get one prediction per species. For a curved effect, `gnn = TRUE` adds the
 network, which reads covariates row by row (numeric `se` then stays `NA` for repeated rows).
+
+If species respond differently, add `species_slopes = "year"` (with the name of your covariate), and each species
+gets its own slope. `row_group = "study"` adds an effect of the study or observer. `multi_impute()` takes the same arguments and
+makes filled tables for a regression ([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#species-slopes)).
 See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
 
 ## Read the result
@@ -361,8 +365,8 @@ and your estimates biased.
 
 *Multiple imputation* deals with this by making several completed tables, each
 with different plausible values. You fit the same model to each table, then
-combine the estimates with Rubin's rules. With the default settings, only the tables that
-`multi_impute()` makes from *posterior draws* may be combined this way. These are
+combine the estimates with Rubin's rules. With one row per species and the default
+settings, only the tables that `multi_impute()` makes from *posterior draws* may be combined this way. These are
 values sampled from a Bayesian phylogenetic model, and they carry the
 uncertainty in its parameters. `multi_impute(traits, tree, m = 20, draws_method = "posterior")`
 makes them when
@@ -371,7 +375,8 @@ makes them when
 - there is one row per species, with species names as row names, and
 - there are no covariates or compositions.
 
-Otherwise it stops and tells you why. It stops on the bundled bird table, for
+Otherwise it stops and tells you why. (For several rows per species or covariates, leave `draws_method` out: the
+development version then uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), whose tables may be combined too.) It stops on the bundled bird table, for
 example, because that table has categories and ordered states. The
 [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
 runs the whole route on its four measurements (about ten minutes).

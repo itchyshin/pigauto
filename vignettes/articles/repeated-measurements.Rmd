@@ -244,10 +244,86 @@ the same ten sets.
 
 This recipe suits our simulation, where all species share one slope and relatives have
 similar heat tolerance. If the slope differs between species, taking out one common
-slope will mislead you. The slope is also treated as known, so the intervals from step 2
+slope will mislead you (see [below](#species-slopes)). The slope is also treated as known, so the intervals from step 2
 leave out its uncertainty. A phylogenetic mixed model (e.g., in `brms` or `MCMCglmm`)
 estimates the slope, the species and the tree together, and is the more complete answer
 if you are happy to fit one.
+
+## When slopes differ among species {#species-slopes}
+
+Some species warm up quickly and others do not. With `species_slopes`, the joint model gives each species its own
+slope. A slope is treated like one more trait of the species: part of it follows the tree, and a species with few
+rows borrows from its relatives and from all others.
+
+Here we simulate wing length over the years for 80 species, with a slope that differs among species, and
+hide a quarter of the values. The slopes are 0.5 on average, with a standard deviation of 0.45.
+
+```{r slopes-data}
+set.seed(2)
+tree80 <- ape::keep.tip(tree300, tree300$tip.label[1:80])
+bird <- rep(tree80$tip.label, each = 6)
+year <- round(runif(length(bird), 1990, 2020))
+within <- (year - ave(year, bird)) / 10            # decades from the mean year of the species
+true_slopes <- setNames(rnorm(80, 0.5, 0.45), tree80$tip.label)
+true_wing <- 50 + rnorm(80)[match(bird, tree80$tip.label)] + true_slopes[bird] * within +
+  rnorm(length(bird), 0, 0.4)
+wings <- data.frame(species = bird, wing = true_wing)
+gone <- sample(length(bird), length(bird) / 4)
+wings$wing[gone] <- NA
+years <- data.frame(species = bird, decade = year / 10)
+```
+
+```{r slopes-fit}
+one_slope <- impute(wings, tree80, species_col = "species", covariates = years,
+                    log_transform = FALSE, seed = 1, verbose = FALSE)
+own_slopes <- impute(wings, tree80, species_col = "species", covariates = years,
+                     species_slopes = "decade",
+                     log_transform = FALSE, seed = 1, verbose = FALSE)
+error <- function(r) sqrt(mean((completed_data(r)$wing[gone] - true_wing[gone])^2))
+c(one_slope = error(one_slope), own_slopes = error(own_slopes))
+own_slopes$row_model$slopes
+head(own_slopes$row_model$by_species, 3)
+```
+
+The error falls by 4% in this table. In 12 tables made this way it fell by 12% on average, and it was
+the same as with `lme4::lmer()` with random slopes (0.56 and 0.55). The table gives the common slope with its interval, the variance of the slopes (the
+truth is 0.20), and its two parts. The last table has the slope of each species.
+
+A few rules:
+
+- Choose one covariate. It must be complete, and it must vary within at least 10 species for every trait,
+  better 50 or more. With less, pigauto keeps one common slope for all traits and says so.
+- By default the slope acts on the distance from the species mean. If your model uses the covariate itself, as in
+  `lmer(wing ~ year + (year | species))`, add `slope_x = "raw"`.
+- If the rows come from several studies or observers, name that column of `covariates` in `row_group`.
+- When slopes follow the tree, the common slope is the slope at the root of the tree. Its interval can be wide,
+  because one tree is one history.
+
+### Filled tables for a regression {#filled-tables}
+
+`multi_impute()` takes the same arguments. It fills every gap many times, and `with_imputations()` and `pool_mi()`
+combine the regressions.
+
+```{r slopes-tables}
+tables <- multi_impute(wings, tree80, m = 20, species_col = "species", covariates = years,
+                       species_slopes = "decade", log_transform = FALSE, seed = 1, verbose = FALSE)
+fits <- with_imputations(tables, function(d) {
+  d$within <- within
+  lme4::lmer(wing ~ within + (within | species), data = d)
+})
+pool_mi(fits)
+```
+
+This regression leaves out the tree. That is fine here, because the slopes were simulated without the tree. **If slopes
+follow the tree, its interval is far too short**: in our simulations with such slopes, 95% intervals of `lmer()`
+held the true common slope in only 33% to 82% of tables, even without any filling. You cannot be sure
+which case you have, so compare with the interval in `tables$posterior$row_model$slopes`, which takes the tree
+into account. If the two differ much, use that one, or a mixed model with tree slopes.
+
+Ask yourself first whether you need filled tables. If only the outcome has gaps, as here, the measured rows
+alone say as much about the slope. The tables help when another trait, measured in the same rows, is
+not in your regression (e.g., body mass for rows without wing length). Fill with at least the terms of your regression:
+tables filled with one common slope make species look too much alike.
 
 ## Try the neural network, with several seeds
 
@@ -392,12 +468,10 @@ the block above.
 ## What is not available for repeated rows
 
 - **Standard errors** for single rows with the older model, as shown above.
-- **A pooled regression with the tree.** Posterior draws, the route described for
-  [regression with filled traits](multiple-imputation.html#choose-a-route), need one row
-  per species, and by default `multi_impute()` stops otherwise. You can still ask for its
-  conformal or MC-dropout draws, but they are only for checking predictions. Do not pool
-  them. The page explains
-  [what you can do instead](multiple-imputation.html#repeated-observations-within-species).
+- **Filled tables with counts or classes.** `multi_impute()` makes tables for a regression from
+  repeated rows when all traits are continuous ([above](#filled-tables)). Its conformal and MC-dropout
+  draws take other traits, but they are only for checking predictions. Do not pool them.
+- **More than one covariate with species slopes**, and slopes for classes.
 - **Hiding whole studies.** `cross_validate()` can hide single cells, whole species or
   whole groups of relatives. It cannot hide all rows of one study or laboratory. If your
   rows come from several studies, hide them yourself by row number, as we did here.
@@ -427,6 +501,7 @@ Which gaps do you have?
 | In species you measured under other conditions | The default with `covariates`, or a mixed model |
 | In species you never measured, and the slope is similar across species | The default with `covariates` (with 0.13.0, the combination above) |
 | You only need one average per species | The default |
+| Species respond differently to the covariate | The default with `covariates` and [`species_slopes`](#species-slopes) |
 | The response has an unknown shape, or many covariates act together | A mixed model, then the network with several seeds |
 
 To give the default your covariates, add `covariates = my_rows[c("species", "temperature")]` to the call

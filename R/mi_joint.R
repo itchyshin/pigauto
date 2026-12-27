@@ -66,6 +66,19 @@
     Xk[miss] <- d[rownames(X), colnames(X), drop = FALSE][miss]
     Xk
   })
+  .joint_mi_object(lat_draw, X, data, traits, tree, species_col, t0 = t0, posterior = list(
+    converged     = isTRUE(lat$fit$converged),
+    sampling      = sampling,
+    params        = .latent_params(lat$fit, colnames(X), c("lambda", "mean", "prior")),
+    pair_counts   = .mip_pair_counts(X)))
+}
+
+# The result object from the draws of the whole table on the latent scale.
+.joint_mi_object <- function(lat_draw, X, data, traits, tree, species_col, posterior, t0) {
+  trait_map <- data$trait_map
+  types <- vapply(trait_map, `[[`, character(1), "type")
+  names(types) <- vapply(trait_map, `[[`, character(1), "name")
+  miss <- is.na(X)
   complete <- function(Xk) {
     build_completed(traits, .dcb_decode_latent(Xk, trait_map),
                     species_col = species_col,
@@ -116,13 +129,8 @@
       tree         = tree,
       species_col  = species_col,
       mi_workflow  = "pigauto_posterior_mi_v1",
-      posterior    = list(
-        cell_interval = cell_interval,
-        converged     = isTRUE(lat$fit$converged),
-        sampling      = sampling,
-        params        = .latent_params(lat$fit, colnames(X), c("lambda", "mean", "prior")),
-        pair_counts   = .mip_pair_counts(X),
-        wall_s        = proc.time()[[3L]] - t0)
+      posterior    = c(list(cell_interval = cell_interval), posterior,
+                       list(wall_s = proc.time()[[3L]] - t0))
     ),
     class = c("pigauto_posterior_mi", "pigauto_mi", "list"))
 }
@@ -139,13 +147,14 @@
   lam <- post$params$lambda[traits]
   cat(sprintf("  Tree share of each trait: %s\n",
               paste(sprintf("%s = %.2f", names(lam), lam), collapse = ", ")))
-  converged <- isTRUE(post$converged)
-  cat(sprintf("  Converged: %s\n", if (converged) "yes" else "NO"))
+  converged <- .joint_usable(post)
+  cat(sprintf("  Converged: %s\n", if (isTRUE(post$converged)) "yes" else if (converged) "the draws yes, the best fit not fully" else "NO"))
   if (!is.null(post$sampling$rhat)) {
     cat(sprintf("  Chains   : R-hat %.2f, worth %.0f independent draws (%s)\n",
                 post$sampling$rhat, post$sampling$ess,
                 if (isTRUE(post$sampling$ok)) "good enough" else "POOR: read pooled results with care"))
   }
+  cat(.rt_lines(post$row_model), sep = "")
   cat("\n  Access datasets:          mi$datasets[[i]]\n")
   cat("  Per-cell 95% intervals:   mi$posterior$cell_interval\n")
   if (converged && isFALSE(post$sampling$ok)) {
@@ -159,3 +168,6 @@
   }
   invisible(x)
 }
+
+# (rows: the tables come from chains that settled, whatever happened to the best fit they started from)
+.joint_usable <- function(post) isTRUE(post$converged) || (!is.null(post$row_model) && isTRUE(post$sampling$ok))

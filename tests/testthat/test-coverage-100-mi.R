@@ -126,7 +126,7 @@ test_that("automatic and explicit posterior admission respect trait and covariat
   auto <- function(data = d, species_col = NULL, types = NULL, groups = NULL, covs = NULL)
     .mi_resolve_draws_auto(data, tr, species_col, types, groups, FALSE, covs, verbose = FALSE)
   expect_identical(auto(), "posterior")
-  expect_error(auto(covs = data.frame(v = 1:8)), "covariates")
+  expect_identical(auto(covs = data.frame(v = 1:8)), "rows")
   expect_error(auto(groups = list(col = c("x", "y"))), "multi_proportion_groups")
   mixed <- d; mixed$y <- factor(rep(c("a", "b"), 4))
   expect_error(auto(mixed), "not continuous")
@@ -137,7 +137,7 @@ test_that("automatic and explicit posterior admission respect trait and covariat
   # One row per species is ordinary data, with or without species_col.
   expect_identical(auto(species, species_col = "species"), "posterior")
   species <- rbind(species, species[1, ])
-  expect_error(auto(species, species_col = "species"), "species_col")
+  expect_identical(auto(species, species_col = "species"), "rows")
   expect_error(multi_impute(species, tr, m = 2, draws_method = "posterior", species_col = "species", log_transform = FALSE), "multiple rows")
 })
 

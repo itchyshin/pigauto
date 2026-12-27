@@ -339,7 +339,8 @@ test_that("automatic multiple-imputation route resolves without sampling", {
   expect_identical(route("continuous"), "posterior")
   expect_error(route(c("continuous", "binary")), "No diagnostic fallback")
   expect_error(route("continuous", species_col = "species"), "species_col")
-  expect_error(route("continuous", covariates = matrix(1)), "covariates")
+  expect_identical(route("continuous", covariates = matrix(1)), "rows")
+  expect_error(route(c("continuous", "binary"), covariates = matrix(1)), "No diagnostic fallback")
   expect_error(route(c("comp_a", "comp_b", "comp_c"),
                          multi_proportion_groups = list(comp =
                            c("comp_a", "comp_b", "comp_c"))), "multi_proportion_groups")

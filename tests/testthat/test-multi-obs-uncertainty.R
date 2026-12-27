@@ -55,8 +55,7 @@ test_that("single-observation baseline uncertainty is retained", {
 test_that("multi-obs diagnostics cannot replace unavailable draw scales with zero", {
   withr::local_options(pigauto.joint_model = "shared")   # about the older model
   fx <- mo_uncertainty_fixture()
-  expect_error(multi_impute(fx$data, fx$tree, species_col = "species",
-                            m = 2, verbose = FALSE), "No diagnostic fallback")
+  # (the default makes tables from the joint model for rows; see test-row-table.R)
   expect_error(multi_impute(
     fx$data, fx$tree, species_col = "species", m = 2,
     draws_method = "conformal", missing_frac = 0,

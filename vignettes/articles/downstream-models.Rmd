@@ -29,7 +29,7 @@ model. Time: ten minutes to make the tables, then about three minutes for all th
 
 ## What must hold before you report a pooled estimate {#conditions}
 
-All of these must be true. The [full list](multiple-imputation.html#choose-a-route) explains each one.
+For a table with one row per species, all of these must be true. The [full list](multiple-imputation.html#choose-a-route) explains each one.
 
 - The tables are posterior draws (each filled value is drawn from the values that remain
   plausible given your data, the tree and the model), made with
@@ -38,7 +38,8 @@ All of these must be true. The [full list](multiple-imputation.html#choose-a-rou
   of the [joint model](multiple-imputation.html#draw-methods-by-build) may be pooled too. Conformal and
   MC-dropout draws are diagnostics, and must not be pooled.
 - Every trait in the imputed table is continuous, with one row per species and no
-  `covariates`.
+  `covariates`. For several rows per species or `covariates`, see
+  [filled tables for repeated rows](repeated-measurements.html#filled-tables).
 - Your model uses only traits that were in that table, including the outcome.
 - Your model is linear in those traits, on the scale used for imputation (here, logs).
 
@@ -141,7 +142,7 @@ The lme4 table looks like this, and glmmTMB gives almost the same.
 Each row is a fixed effect, with its pooled estimate, standard error and 95% interval. The
 packages work together, but these numbers are not a result to report. The imputation did not
 know about diet, so the filled values can blur the link between diet and the traits. Can we
-add diet to the imputation? Not yet, because diet is a category and the posterior route takes
+add diet to the imputation? Not on this route, because diet is a category and the posterior draws take
 only continuous traits. There are also only four diet levels, and one has a single species, so
 the variance among diets is poorly estimated.
 
@@ -343,7 +344,7 @@ priors, and do the same for every table before stacking the draws. The brms auth
   intervals are right.
 - Most packages here change over time. We ran lme4 2.0.1, glmmTMB 1.1.14, drmTMB 0.7.1,
   gllvmTMB 0.9.2, brms 2.23.0 and MCMCglmm 2.36.
-- If your model needs a category, repeated rows or covariates that have gaps or were left out of the
+- If your model needs a category, repeated rows (see [the other page](repeated-measurements.html#filled-tables)), or covariates that have gaps or were left out of the
   imputation, this route does not fit. See
   [what to do instead](multiple-imputation.html#the-short-answer).
 

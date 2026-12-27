@@ -1,0 +1,65 @@
+# The compiled pass against brute force: likelihood, effects, scores, fills.
+rm_example <- function(K, slopes, groups, seed, S = 14L) {
+  set.seed(seed)
+  tree <- ape::rtree(S)                                   # tips of different depth
+  sp <- sample(c(1L, 2L, rep(3:(S - 1L), sample(1:5, S - 3L, TRUE))))   # last species without rows
+  n <- length(sp); z <- stats::rnorm(n)
+  Y <- matrix(stats::rnorm(n * K), n); Y[sample(length(Y), round(length(Y) / 5))] <- NA
+  X <- cbind(1, z, stats::rnorm(S)[sp])
+  grp <- if (groups) c(sample(4L, n - 1L, TRUE), 5L)
+  d <- .rm_data(Y, X, sp, tree, if (slopes) z, grp)
+  pr <- .rm_par(d); th <- pr$start + stats::rnorm(length(pr$start), 0, 0.3)
+  list(d = d, pr = pr, th = th, tree = tree)
+}
+rm_dense <- function(d, m, tree) {
+  K <- d$K; S <- d$S; D <- nrow(m$SP); p <- ncol(d$X); n <- nrow(d$Y); R <- stats::cov2cor(ape::vcv(tree))
+  r <- rep(seq_len(n), K); k <- rep(seq_len(K), each = n)
+  Z <- matrix(0, n * K, D * S); Z[cbind(seq_along(r), (k - 1) * S + d$sp[r])] <- 1
+  if (d$slopes) Z[cbind(seq_along(r), (K + k - 1) * S + d$sp[r])] <- d$z[r]
+  X <- matrix(0, n * K, K * p); for (i in seq_along(r)) X[i, (k[i] - 1) * p + seq_len(p)] <- d$X[r[i], ]
+  V <- Z %*% (m$SP %x% R + m$SS %x% diag(S)) %*% t(Z) + m$W[k, k] * outer(r, r, "==")
+  if (d$G) V <- V + m$SG[k, k] * outer(d$grp[r], d$grp[r], "==")
+  Pr <- diag(rep(d$prior, K)); o <- which(!is.na(d$Y)); y <- d$Y[o]; Vi <- solve(V[o, o]); Xo <- X[o, ]
+  A <- t(Xo) %*% Vi %*% Xo + Pr; b <- drop(solve(A, t(Xo) %*% Vi %*% y)); e <- y - Xo %*% b
+  ll <- -0.5 * (determinant(V[o, o])$modulus + determinant(A)$modulus + sum(y * (Vi %*% e)))
+  # every cell from the measured cells of all other columns of its row and all other rows
+  mu <- va <- numeric(n * K)
+  for (i in seq_along(mu)) if (is.na(d$Y[i])) {
+    w <- V[i, o] %*% Vi; g <- X[i, ] - drop(w %*% Xo)
+    mu[i] <- sum(X[i, ] * b) + w %*% e; va[i] <- V[i, i] - w %*% V[o, i] + g %*% solve(A, g)
+  }
+  list(ll = as.numeric(ll), b = b, mu = mu, va = va)
+}
+cases <- expand.grid(K = 1:3, slopes = c(FALSE, TRUE), groups = c(FALSE, TRUE))
+
+test_that("the pass over the tree equals brute force", {
+  for (i in seq_len(nrow(cases))) {
+    x <- rm_example(cases$K[i], cases$slopes[i], cases$groups[i], i); m <- x$pr$mats(x$th)
+    f <- c(list(mats = m), .rm_pass(x$d, m, 1L)); a <- rm_dense(x$d, m, x$tree); gap <- is.na(x$d$Y)
+    expect_equal(f$ll, a$ll, tolerance = 1e-8)
+    expect_equal(.rm_pass(x$d, m, 0L)$ll, f$ll, tolerance = 1e-12)
+    expect_equal(f$b[seq_along(a$b)], a$b, tolerance = 1e-8)
+    q <- .rm_predict(x$d, f)
+    expect_equal(q$mu[gap], a$mu[gap], tolerance = 1e-8)
+    expect_equal(q$var[gap], a$va[gap], tolerance = 1e-8)
+  }
+})
+
+test_that("the scores are the derivatives of the likelihood, also at zero variances", {
+  for (i in seq_len(nrow(cases))) for (zero in c(FALSE, TRUE)) {
+    x <- rm_example(cases$K[i], cases$slopes[i], cases$groups[i], 20 + i); th <- x$th
+    if (zero) th[1L] <- 0
+    g <- .rm_score(x$d, x$pr, th)$g
+    num <- vapply(seq_along(th), function(j) { h <- replace(numeric(length(th)), j, 1e-5)
+      (.rm_pass(x$d, x$pr$mats(th + h))$ll - .rm_pass(x$d, x$pr$mats(th - h))$ll) / 2e-5 }, 0)
+    expect_equal(g, num, tolerance = 1e-5)
+  }
+})
+
+test_that("draws of the gaps have the mean and variance of the model", {
+  x <- rm_example(2L, TRUE, TRUE, 77); m <- x$pr$mats(x$th); gap <- is.na(x$d$Y)
+  a <- rm_dense(x$d, m, x$tree); set.seed(1)
+  s <- replicate(4000, .rm_complete(x$d, x$th, x$pr)[gap])
+  expect_lt(max(abs(rowMeans(s) - a$mu[gap]) / sqrt(a$va[gap] / 4000)), 4.5)
+  expect_lt(max(abs(apply(s, 1L, stats::var) / a$va[gap] - 1)), 0.12)
+})

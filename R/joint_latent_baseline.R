@@ -29,6 +29,7 @@
 # Returns NULL when nothing can be fitted; otherwise mu and se for the latent
 # columns it covers (`cols`), in the conventions of fit_baseline().
 .fit_baseline_latent <- function(data, tree, splits = NULL, fits = 0L) {
+  if (!is.null(data$row_spec)) return(.rt_baseline(data, tree, splits, chains = fits == 0L))
   multi <- isTRUE(data$multi_obs)
   if (multi) {
     # Several rows per species: the model is for the species value; a row is
@@ -1160,6 +1161,7 @@
   out$row_se <- lat$row_se
   out$row_se_model <- lat$row_se_model
   out$class_shift <- lat$class_shift
+  out$row_model <- lat$row_model
   out$joint_model <- "two_part"
   out$joint_latent <- .latent_params(
     lat$fit, colnames(data$X_scaled),
@@ -1167,7 +1169,10 @@
   # Species in which each pair of columns was measured: with none, the
   # non-tree covariance of the pair comes from the prior.
   seen <- !is.na(lat$fit$engine$L[, names(out$joint_latent$lambda), drop = FALSE])
-  out$joint_latent$pair_counts <- crossprod(seen)
+  out$joint_latent$pair_counts <- if (length(data$row_spec)) {
+    X <- data$X_scaled; X[c(splits$val_idx, splits$test_idx)] <- NA
+    .rt_pair_counts(X[, colnames(seen), drop = FALSE], data)
+  } else crossprod(seen)
   out$joint_latent$traits_not_in_model <- unname(trait_names[!covered])
   out
 }

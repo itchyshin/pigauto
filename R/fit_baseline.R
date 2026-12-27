@@ -423,6 +423,11 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # `earlier`: the baseline of the same table with the check cells hidden,
   # when this call makes the fit that fills the table. `final`: does this fit
   # fill the table? Messages about the model come from that fit only.
+  no_rows <- function() if (inherits(data, "pigauto_data") && length(data$row_spec)) {
+    stop("These data ask for `species_slopes` or `row_group`, which only the joint model without the network has. Use ",
+         "gnn = FALSE and no setting of the older model, or prepare the data without them.", call. = FALSE)
+  }
+  if (!identical(.pigauto_shift_opt("model"), "two_part")) no_rows()
   if (identical(.pigauto_shift_opt("model"), "two_part") &&
       inherits(data, "pigauto_data") && inherits(tree, "phylo")) {
     set <- .older_model_args(
@@ -449,6 +454,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
       if (final) .warn_two_part(out, earlier, data, tree)
       if (!is.null(out)) return(out)
     }
+    no_rows()
     old_opt <- options(pigauto.joint_model = "shared")
     on.exit(options(old_opt), add = TRUE)
     # Routes chosen by the joint model say nothing about the older one.

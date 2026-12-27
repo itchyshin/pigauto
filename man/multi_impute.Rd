@@ -22,6 +22,9 @@ multi_impute(
   gnn = FALSE,
   lambda_mode = c("estimate", "fixed_1", "cv", "bayes"),
   posterior_control = list(),
+  species_slopes = NULL,
+  slope_x = c("within", "raw"),
+  row_group = NULL,
   ...,
   ordinal_levels = NULL
 )
@@ -44,7 +47,9 @@ missing cells. One of:
 \describe{
 \item{\code{"auto"}}{(default; previously \code{"conformal"}) Use \code{"posterior"} when
 the data fit its requirements (every trait continuous, one row per
-species, no \code{covariates}, no \code{multi_proportion_groups}); otherwise
+species, no \code{covariates}, no \code{multi_proportion_groups}). With several rows per
+species or with \code{covariates}, use the joint model for rows (see "Repeated rows and
+covariates"; \code{result$draws_method} is then \code{"joint"}). Otherwise
 stop with the unsupported-input reason. Diagnostic draws are never
 substituted automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
@@ -167,7 +172,8 @@ traits. With
 enter the GNN and additive linear component. Choosing
 \code{predict_method = "per_column"} within a joint fit does not enable
 covariate regression. The posterior sampler is a separate model route;
-see its eligibility requirements below. Default \code{NULL}.}
+see its eligibility requirements below. With \code{draws_method = "auto"} or \code{"joint"} they enter the joint
+model for rows (see "Repeated rows and covariates"). Default \code{NULL}.}
 
 \item{epochs}{integer. Maximum GNN training epochs (default \code{2000}).}
 
@@ -261,6 +267,18 @@ selects the legacy inverse-Wishart prior
 used before pigauto 0.11.0.9002; it is retained for reproducing
 earlier results.}
 }}
+
+\item{species_slopes}{character. Name of one numeric column of \code{covariates}, such as
+\code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
+gives all species the same slope. See "Species slopes and a group effect" in \code{\link[=impute]{impute()}}.}
+
+\item{slope_x}{character. \code{"within"} (default): the species slope acts on the distance of a row
+from the mean of its species. \code{"raw"}: it acts on the covariate itself, so species that were
+measured at other values of it also differ in level because of their slope.}
+
+\item{row_group}{character. Name of a column of \code{covariates} that says which rows belong together
+across species, such as the study, observer or museum. Each group shifts the values of its rows. The
+column is then not used as a covariate. It needs 3 or more groups; with more than a few hundred the fit is very slow.}
 
 \item{...}{additional arguments forwarded to \code{\link[=fit_pigauto]{fit_pigauto()}} via
 \code{\link[=impute]{impute()}}. See \code{\link[=fit_pigauto]{fit_pigauto()}} for the full list, including the
@@ -410,8 +428,9 @@ The print method returns \code{x} invisibly.
 }
 \description{
 Return \code{m} completed tables in \verb{$datasets}. Measured values are preserved.
-With \code{draws_method = "auto"}, eligible continuous traits use posterior
-draws. Inputs outside that route's scope raise an error.
+With \code{draws_method = "auto"}, continuous traits with one row per species use posterior
+draws. With several rows per species or with \code{covariates}, they are drawn from the joint model
+for rows (see "Repeated rows and covariates"). Counts, classes, proportions and compositions raise an error.
 }
 \details{
 Use this function when filled traits go into a regression. Put the response
@@ -652,6 +671,9 @@ of \code{traits} (tree tips absent from \code{traits} do not count) are errors.
 
 \section{Draws from one joint model}{
 
+This section is about tables with one row per species and no \code{covariates}. For others, see
+"Repeated rows and covariates" below.
+
 \code{draws_method = "joint"} draws all gaps together from one joint model of the
 numeric traits, fitted once, without
 the Markov chain of the posterior route. See the section on this model in
@@ -661,7 +683,8 @@ settings, so the chain stays the default. \code{posterior_control} belongs to th
 is not used here. The chain runs, with a warning, if the
 joint model cannot be fitted. If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
-warns.
+warns. (With several rows per species or covariates, only the chains count: no tables are made
+if they do not settle.)
 The draws keep the spread of the model itself: the widening of the standard
 errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
 trait towards zero.
@@ -695,6 +718,43 @@ more or \code{ess} is below \code{m}), \code{pair_counts}, \code{wall_s} and \co
 \code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
 not draws. As above, no species shows the residual covariance of a pair of
 traits with 0 in \code{pair_counts} directly.
+}
+
+\section{Repeated rows and covariates}{
+
+With several rows per species, or with \code{covariates}, all gaps are drawn from a joint model for rows. A
+row is the sum of the effects of the covariates (within and between species apart), the level
+of its species (one part follows the tree, another does not), optionally a slope of its species
+(\code{species_slopes}) and the effect of its group (\code{row_group}), and what is left of the row. The traits of one row
+go together in every part, so a gap is filled given the other traits measured in the same row. For
+each dataset, all variances, effects and species values are drawn anew. All traits must be continuous.
+
+The draws come from four Markov chains. They run until they agree on the common slopes, the variances of slopes and groups
+(R-hat below 1.05, worth at least 200 independent draws) and on the variances and correlations of
+levels and rows (1.1 and 100). If they do not get there, \code{multi_impute()} stops and makes no tables. Not checked are how a
+variance divides between the tree and the rest (few tables settle that well), the correlation of slope and level, the
+correlations of slopes or of group effects between traits, the slopes of the other covariates, and, for a trait
+that hardly any species repeats, how its variance and its correlations divide between species
+and rows. The gaps rest on these too. Without
+\code{species_slopes} no common slope is reported or checked.
+
+Two rules for the regression that follows:
+\itemize{
+\item Fill with at least the terms of the regression. If the regression has species slopes, use
+\code{species_slopes}: tables filled with one common slope make the slopes look too much alike.
+\item If only the outcome has gaps and the covariates are complete, filled tables add nothing about the slope to what
+the measured rows say. They help when another trait, measured in the same rows, is not in the regression.
+}
+
+\strong{If slopes may follow the tree, do not trust the interval of a regression without the tree.} In our simulations with
+tree slopes, 95\% intervals of \code{lme4::lmer()} held the true common slope in only 33\% to 82\% of tables, even
+without any filling. Use the interval in \code{result$posterior$row_model$slopes}, or a mixed model with tree slopes.
+
+How well this works: in simulations with 200 species (2,000 tables per setting) we pooled a mixed model with the tree
+and the terms of the truth. Its 95\% intervals held the true common slope in 96\% of tables when all species had the same slope, and in
+91\% to 98\% when slopes differed. The same model on the data without gaps gave 91\% to 97\%, so little was lost by
+the filling. The low values came with slopes that follow the tree, where this model takes its variances as known. When slopes differed, the interval in
+\code{result$posterior$row_model$slopes} held the true slope in 93\% to 99\% (it is too wide when slopes do not follow the tree).
 }
 
 \section{Optional safety floor}{

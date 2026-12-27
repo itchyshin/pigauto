@@ -285,8 +285,9 @@ For multiple imputation, always keep the response in the table that you fill. Wi
 predictors know nothing about the relationship you want to estimate, and the slope tends to
 shrink towards zero.
 
-In pigauto this route is experimental. With the tree, it takes continuous traits only, and one
-row per species. In a large simulated test, pooled slopes met our criteria in four of six
+In pigauto this route is experimental. With the tree, it takes continuous traits only. The development
+version also takes [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables) and covariates, with another model.
+The tests here had one row per species. In a large simulated test, pooled slopes met our criteria in four of six
 settings, failed in one and were too close to call in one
 ([results](validation-results.html#pooled-slope-december)). All six had 300 to 1,000 species,
 two continuous traits, 30% missing and Brownian-type evolution. The regression estimated
@@ -321,8 +322,8 @@ pak::pak("itchyshin/pigauto")          # development version
 In older versions a yes/no trait stored as 0/1 and declared `"binary"` came back as 1/2 or
 stopped with an error, and `multi_impute_trees()` could give values to the wrong species (the
 [changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list). So
-**for these tutorials, take the development version**. It has the joint model, the interval for each gap, and
-`expected_counts` for zero-inflated counts. Version 0.13.0 runs most of the same code, but gives other
+**for these tutorials, take the development version**. It has the joint model, the interval for each gap,
+species slopes and filled tables for repeated rows, and `expected_counts` for zero-inflated counts. Version 0.13.0 runs most of the same code, but gives other
 filled values and intervals than the pages show.
 
 ## How long will it take, and how much memory? {#time-and-memory}

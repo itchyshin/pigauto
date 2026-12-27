@@ -41,6 +41,9 @@ impute(
   gnn = FALSE,
   gnn_fits = 1L,
   trait_model = c("auto", "joint", "older"),
+  species_slopes = NULL,
+  slope_x = c("within", "raw"),
+  row_group = NULL,
   ...,
   ordinal_levels = NULL
 )
@@ -433,6 +436,18 @@ model of version 0.13.0, kept to repeat old results. \code{"auto"} (default) is
 the joint model, except with \code{gnn = TRUE}: there the network still
 starts from the older model, because the two together are not tested enough.}
 
+\item{species_slopes}{character. Name of one numeric column of \code{covariates}, such as
+\code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
+gives all species the same slope. See "Species slopes and a group effect".}
+
+\item{slope_x}{character. \code{"within"} (default): the species slope acts on the distance of a row
+from the mean of its species. \code{"raw"}: it acts on the covariate itself, so species that were
+measured at other values of it also differ in level because of their slope.}
+
+\item{row_group}{character. Name of a column of \code{covariates} that says which rows belong together
+across species, such as the study, observer or museum. Each group shifts the values of its rows. The
+column is then not used as a covariate. It needs 3 or more groups; with more than a few hundred the fit is very slow.}
+
 \item{...}{Additional arguments passed by \code{impute()} to \code{fit_pigauto()},
 such as \code{calibrate_probabilities = TRUE}, or \code{interval_method = "conformal"}
 for the older intervals with one width for each trait; ignored by \code{print.pigauto_result()}.}
@@ -501,6 +516,8 @@ one row per trait and split (or \code{NULL}). Use the rows with
 \code{split == "test"} to judge accuracy: the validation cells were
 also used to choose and calibrate the predictions.}
 \item{check}{A short summary of the input checks (see \code{\link{check_pigauto}}).}
+\item{row_model}{Only with \code{species_slopes} or \code{row_group}: slopes and variances; see
+"Species slopes and a group effect".}
 }
 
 Invisibly returns \code{x}.
@@ -527,6 +544,33 @@ to fit the probability calibration slope. Scores on those cells can be
 optimistic. Use separate holdouts to assess calibration. See
 \code{\link{fit_pigauto}} for details.
 }
+\section{Species slopes and a group effect}{
+
+Two parts can be added to the joint model for tables with several rows per species. Both are
+off by default, and only for numeric traits, without the network.
+
+\code{species_slopes = "year"} gives each species its own slope on year. Slopes are treated like
+one more trait of the species: one part follows the tree, another part does not, and slopes can go
+together with the levels and with the slopes of other traits. A species with few rows borrows from
+its relatives and from all others. \code{result$row_model} holds the results:
+\code{slopes} (one row per trait: the common slope with a 95 percent interval, the variance of the
+species slopes, its two parts, and the correlation of slope and level) and \code{by_species} (the
+slope of each species with its standard error, which includes the uncertainty of the variances). They are in the units of your data, on the log
+scale for a trait that pigauto logs (\code{log(1 + x)} for counts), and on the logit scale for a proportion. The common slope is within species: differences between species means
+have an effect of their own. Its interval comes from draws of all variances. When slopes follow the tree, it is the
+slope at the root of the tree, not the mean of the species in the table, so the interval can be wide.
+
+The covariate must be complete, and it must vary within at least 10 species for every trait. With less, or when
+nearly every species has two rows at the same distance, pigauto uses the common slope and says so.
+With fewer than 50 such species the variance of the slopes is rough.
+
+\code{row_group = "source"} adds a random effect of the group, one per trait. Its variances are in
+\code{result$row_model$groups}.
+
+Several species slopes, slopes for classes, and a covariate with gaps are not supported. The number of
+variances grows with the square of the number of traits, so use few traits (up to about 4).
+}
+
 \section{Trait type auto-detection}{
 
 pigauto infers each trait's type from its R class — no \code{trait_types}
@@ -698,9 +742,9 @@ values near the mean of the trait. In simulated tables with 5 to 15
 values among 60 species its errors were 0 to 5 percent larger than those of the
 older model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
 97 percent in the older model).
-\item \code{\link{multi_impute}} can draw numeric traits from this model
-(\code{draws_method = "joint"}), for tables with continuous traits only, one
-row per species and no covariates. These draws may be pooled; see its help.
+\item \code{\link{multi_impute}} can draw continuous traits from a joint model: with
+\code{draws_method = "joint"} for one row per species, and by default for several rows per
+species or with \code{covariates}. These draws may be pooled; see its help.
 }
 }
 
