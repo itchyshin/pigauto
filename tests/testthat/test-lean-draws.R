@@ -113,3 +113,26 @@ test_that("a fit for draws is the same fit without the interval widths", {
   quiet_lean(impute(s$data[1:3], s$tree, verbose = FALSE, seed = 1L))
   expect_gt(spread, 0L)
 })
+
+test_that("small coefficient tables pool to the numbers of the full fits", {
+  s <- lean_table(classes = FALSE)
+  mi <- quiet_lean(multi_impute(s$data, s$tree, m = 4L, seed = 1L, verbose = FALSE, log_transform = FALSE))
+  full <- with_imputations(mi, function(d) stats::lm(a ~ b + c, data = d))
+  small <- with_imputations(mi, function(d) {
+    fit <- stats::lm(a ~ b + c, data = d); b <- summary(fit)$coefficients
+    data.frame(term = rownames(b), estimate = b[, 1], std.error = b[, 2], df = stats::df.residual(fit))
+  })
+  one <- as.data.frame(pool_mi(small, tidy_fun = identity, df_fun = function(x) x$df[1]))
+  expect_equal(one, as.data.frame(pool_mi(full, df_fun = stats::df.residual)), tolerance = 1e-10)
+  expect_equal(as.data.frame(pool_mi(small, tidy_fun = identity)), as.data.frame(pool_mi(full)), tolerance = 1e-10)
+  # the example of the article (gls)
+  one_gls <- function(d) nlme::gls(a ~ b, data = d, method = "ML", correlation = ape::corBrownian(phy = s$tree, form = ~sp))
+  g <- with_imputations(mi, function(d) { d$sp <- rownames(d); one_gls(d) })
+  t <- with_imputations(mi, function(d) {
+    d$sp <- rownames(d); fit <- one_gls(d)
+    data.frame(term = names(coef(fit)), estimate = coef(fit), std.error = sqrt(diag(vcov(fit))), df = fit$dims$N - fit$dims$p)
+  })
+  expect_equal(as.data.frame(pool_mi(t, tidy_fun = identity, df_fun = function(x) x$df[1])),
+               as.data.frame(pool_mi(g, df_fun = function(f) f$dims$N - f$dims$p)), tolerance = 1e-10)
+  expect_identical(t[[1L]]$df[1L], 78L)
+})
