@@ -8,7 +8,9 @@
   `options(pigauto.mar_shift = TRUE)` is no longer needed.
 - New argument `trait_model = c("auto", "joint", "older")`. `"older"` gives the model of 0.13.0.
   `"auto"` is the joint model, except with `gnn = TRUE`, where the older model stays under the network,
-  because the network on the joint model is not tested enough. Settings that only the older model has
+  because the network on the joint model is not tested enough. `fit_baseline()` alone does not know about
+  the network: before `fit_pigauto(gnn = TRUE)`, give it `trait_model = "older"` to repeat 0.13.0
+  (a message says so). Settings that only the older model has
   select it, with a message. Compositions and traits with one class only are filled by the older model.
 - New default `interval_method = "auto"`. Each gap gets its own 95% interval (fill plus or minus
   1.96 standard errors) for numbers, counts, proportions, ordered classes and the size of zero-heavy

@@ -1265,7 +1265,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
       # Equal measured values say nothing about the spread: no interval (see
       # `se_note`). A conformal width of 0 stays only where it was asked for.
-      if (score_col %in% no_spread && object$interval_requested %in% c("auto", "se")) next
+      if (score_col %in% no_spread && isTRUE(object$interval_requested %in% c("auto", "se"))) next
 
       # q_vec: per-row conformal half-width. Constant (global score) for
       # "split" / "bootstrap"; per-row near/far stratum score for

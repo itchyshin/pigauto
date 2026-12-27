@@ -231,7 +231,9 @@ hidden values ([check your own predictions](https://itchyshin.github.io/pigauto/
 <summary>R code for this example</summary>
 
 R warns that `Migration`, another trait in the table, may be predicted as its commonest
-class. [Common pitfalls](common-pitfalls.html) explains the warning.
+class. [Common pitfalls](common-pitfalls.html) explains the warning. The development version also warns
+that the relation between `Mass` and another trait is curved, so filled values can be shifted and their
+intervals too narrow (see the limits in `?impute`).
 
 ```{r show-fit, ref.label="fit", eval=FALSE, echo=TRUE, purl=FALSE}
 ```
@@ -319,15 +321,17 @@ pak::pak("itchyshin/pigauto")          # development version
 In older versions a yes/no trait stored as 0/1 and declared `"binary"` came back as 1/2 or
 stopped with an error, and `multi_impute_trees()` could give values to the wrong species (the
 [changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list). So
-**for these tutorials, take version 0.13.0**. The parts about the joint model and per-gap intervals, and about
-`expected_counts` for zero-inflated counts, need the development version.
+**for most tutorials, version 0.13.0 is enough**. The pages on checking your own predictions, covariates and
+repeated measurements need the development version. So do the parts of other pages about the joint model,
+per-gap intervals, and `expected_counts` for zero-inflated counts.
 
 ## How long will it take, and how much memory? {#time-and-memory}
 
 The table gives the time for one call to `impute()` with the default settings on simulated tables
 (30% of the values hidden at random, two threads of a Linux server, one run for each time).
 These times were measured with the default up to 0.13. In one preliminary comparison with 10,000
-species and 2 traits, that default took 394 s and the new one 48 s.
+species and 2 traits, that default took 394 s and the new one 48 s. That was a separate run with one
+thread, so compare these two times with each other and not with the table.
 
 | Species | Two continuous traits | Two continuous, one count, one three-class trait | Memory at most |
 |--:|--:|--:|--:|

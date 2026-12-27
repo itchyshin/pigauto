@@ -413,3 +413,33 @@ test_that("SE intervals follow the model that was fitted, whichever baseline has
                                                    gnn = FALSE, seed = 1, verbose = FALSE)), "The conformal intervals are used")
   expect_identical(f$interval_method, "conformal")
 })
+
+test_that("a fit saved before this version predicts a trait with equal measured values", {
+  s <- two_traits()
+  s$d$k <- ifelse(seq_len(nrow(s$d)) %% 8 == 0, NA, 7)
+  old <- quiet(fill(s, trait_model = "older", interval_method = "conformal"))$fit
+  old$interval_method <- NULL
+  old$interval_requested <- NULL
+  p <- quiet(predict(old))
+  expect_equal(p$imputed$k, rep(7, nrow(s$d)))
+})
+
+test_that("the network on a supplied joint baseline is announced", {
+  joint <- list(joint_model = "two_part")
+  withr::local_options(pigauto.joint_model = NULL, pigauto.mar_shift = NULL)
+  expect_message(m <- .pick_model("auto", TRUE, joint), "trained on top of")
+  expect_identical(m, "two_part")
+  expect_silent(.pick_model("auto", FALSE, joint))
+  expect_silent(.pick_model("joint", TRUE, joint))
+  expect_silent(.pick_model("auto", TRUE, list()))
+  withr::local_options(pigauto.joint_model = "two_part")   # (impute() has chosen already)
+  expect_silent(.pick_model("auto", TRUE, joint))
+})
+
+test_that("an unknown value of options(pigauto.joint_model) is reported", {
+  withr::local_options(pigauto.joint_model = "older")
+  expect_warning(m <- .pick_model("auto"), "must be")
+  expect_identical(m, "two_part")
+  expect_silent(m <- .pick_model("older"))
+  expect_identical(m, "shared")
+})

@@ -177,10 +177,22 @@
               " model, so trait_model = \"", trait_model, "\" is not used. Fit the baseline with ",
               "fit_baseline(..., trait_model = \"", trait_model, "\").", call. = FALSE)
     }
+    if (isTRUE(gnn) && trait_model == "auto" && from == "two_part" &&
+        is.null(getOption("pigauto.joint_model"))) {
+      message("The supplied 'baseline' comes from the joint model, so the network is trained on top of ",
+              "that model, which is not tested enough. For the network of pigauto 0.13.0 fit the baseline ",
+              "with fit_baseline(..., trait_model = \"older\").")
+    }
     return(from)
   }
   switch(trait_model, joint = return("two_part"), older = return("shared"))
-  set <- !is.null(getOption("pigauto.joint_model")) || !is.null(getOption("pigauto.mar_shift"))
+  opt <- getOption("pigauto.joint_model")
+  if (!is.null(opt) && !identical(opt, "shared") && !identical(opt, "two_part")) {
+    warning("options(pigauto.joint_model) must be \"two_part\" (joint model) or \"shared\" (older model). ",
+            "Its present value is not known, so the joint model is used. ",
+            "The argument trait_model is the simpler way to choose.", call. = FALSE)
+  }
+  set <- !is.null(opt) || !is.null(getOption("pigauto.mar_shift"))
   if (!is.null(getOption("pigauto.mar_shift"))) {
     .say_once("mar_shift", "options(pigauto.mar_shift) is no longer needed: the joint model ",
               "for all traits is the default. For the older model use trait_model = \"older\".")

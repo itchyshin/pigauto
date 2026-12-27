@@ -37,7 +37,8 @@ up to 0.13), on
 simulated tables with 30% of the values missing at random (two threads of a Linux server). Each
 time is one run of `impute()` from start to finish. The development version fits another model by
 default. In one preliminary comparison with 10,000 species and 2 traits, the old default took 394 s
-and the new one 48 s.
+and the new one 48 s. That was a separate run with one thread, so compare these two times with each other
+and not with the table.
 
 | Species | Two continuous traits | Two continuous, one count and one three-class trait | Memory at most |
 |--:|--:|--:|--:|
