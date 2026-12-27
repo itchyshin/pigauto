@@ -478,6 +478,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # fill the table? Messages about the model come from that fit only.
   # `covariances`: those of an earlier fit, see .fit_baseline_latent().
   # `curve_note`: FALSE when the caller warns about curved relations itself.
+  graph <- .with_shared(graph)
   no_rows <- function() .stop_row_spec(data)
   if (!identical(.pigauto_shift_opt("model"), "two_part")) no_rows()
   if (identical(.pigauto_shift_opt("model"), "two_part") &&
@@ -689,22 +690,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     obs_to_sp <- NULL
   }
 
-  # ---- Phylogenetic similarity for discrete-trait label propagation ------
-  # Reuse build_phylo_graph()'s cached D if supplied; otherwise compute.
-  # At n = 10,000 each cophenetic() call is ~15 seconds and ~800 MB of
-  # allocation, so caching through `graph` is a meaningful speedup even
-  # though this stage is not the dominant scaling bottleneck.
-  # ([["D"]]: a graph without D, such as that of a fit, would give D_sq for `$D`)
-  if (!is.null(graph) && !is.null(graph[["D"]])) {
-    D_phylo <- graph[["D"]]
-  } else {
-    D_phylo <- .all_pairs_distance(tree)
-  }
-  # Reorder to match species order
-  D_phylo  <- D_phylo[spp, spp]
-  sigma_lp <- stats::median(D_phylo) * 0.5
-  sim_phylo <- exp(-(D_phylo / sigma_lp)^2 / 2)
-  diag(sim_phylo) <- 0  # exclude self for label propagation
+  # Tables of all pairs of species are made only where a trait below needs them.
+  graph <- .with_shared(graph)
 
   # Mask val + test cells before fitting
   if (!is.null(splits)) {
@@ -1045,11 +1032,6 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     ordinal_path_chosen <- character(0)
     if (length(ordinal_threshold_populated) > 0L &&
         !is.null(splits) && !multi_obs) {
-      R_phy_local <- if (!is.null(graph) && !is.null(graph$R_phy)) {
-        graph$R_phy[spp, spp]
-      } else {
-        phylo_cor_matrix(tree)[spp, spp]
-      }
       # Linear-index decode helpers for splits$val_idx (integer indices
       # into the original n_obs x p_latent matrix).
       n_rows_sp <- nrow(data$X_scaled)
@@ -1081,7 +1063,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         # value reported there is that of the joint model, this candidate had its own.
         earlier <- attr(lambda_fixed, "ordinal_bm_lambda")[[nm_col]]
         if (isTRUE(earlier[["reported"]] == bm_lam)) bm_lam <- earlier[["candidate"]]
-        bm_res <- bm_impute_col(X[, col], R_phy_local, lambda = bm_lam)
+        bm_res <- bm_impute_col(X[, col], .shared_correlation(graph, tree, spp), lambda = bm_lam)
         # Val MSE for both paths.
         truth_j  <- truth_full[val_rows_j, col]
         finite_t <- is.finite(truth_j)
@@ -1227,13 +1209,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   }
 
   if (length(bm_cols) > 0) {
-    # Retrieve or compute the phylogenetic correlation matrix
-    if (!is.null(graph) && !is.null(graph$R_phy)) {
-      R_phy <- graph$R_phy
-    } else {
-      R_phy <- phylo_cor_matrix(tree)
-    }
-    R_phy <- R_phy[spp, spp]
+    R_phy <- .shared_correlation(graph, tree, spp)
 
     # Aggregate multi-obs to species-level means for BM imputation
     if (multi_obs) {
@@ -1382,7 +1358,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     }
 
     # Phylo-weighted probability for each species
-    sim_obs <- sim_phylo[, observed, drop = FALSE]
+    sim_obs <- .shared_similarity(graph, tree, spp)[, observed, drop = FALSE]
     row_weights <- rowSums(sim_obs)
     # Too far from every measured species to weigh them: use the overall share.
     far <- row_weights < 1e-10
@@ -1430,7 +1406,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     }
 
     # Phylo-weighted category probabilities per species
-    sim_obs <- sim_phylo[, observed, drop = FALSE]
+    sim_obs <- .shared_similarity(graph, tree, spp)[, observed, drop = FALSE]
     row_weights <- rowSums(sim_obs)
     far <- row_weights < 1e-10
     row_weights[far] <- 1
@@ -1480,7 +1456,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     }
 
     # Phylo-weighted non-zero probability
-    sim_obs <- sim_phylo[, observed, drop = FALSE]
+    sim_obs <- .shared_similarity(graph, tree, spp)[, observed, drop = FALSE]
     row_weights <- rowSums(sim_obs)
     # Too far from every measured species to weigh them: use the overall share.
     far <- row_weights < 1e-10

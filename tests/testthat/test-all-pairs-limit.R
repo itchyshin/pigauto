@@ -37,8 +37,8 @@ test_that("no distance table is made before the stop, whatever needs it", {
 
 test_that("only one function makes distances between all species", {
   ns <- asNamespace("pigauto")
-  uses <- Filter(function(f) is.function(get(f, ns)) && any(grepl("cophenetic", deparse(body(get(f, ns))))), ls(ns, all.names = TRUE))
-  expect_identical(setdiff(uses, "build_phylo_graph"), ".all_pairs_distance")
+  uses <- Filter(function(f) is.function(get(f, ns)) && any(c("cophenetic", "cophenetic.phylo") %in% all.names(body(get(f, ns)))), ls(ns, all.names = TRUE))
+  expect_identical(uses, ".all_pairs_distance")
 })
 
 test_that("only one function makes the shared branch lengths of all species", {

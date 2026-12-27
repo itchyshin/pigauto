@@ -732,19 +732,18 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
                                     device = device)
     t_MU     <- torch::torch_tensor(MU, dtype = torch::torch_float(),
                                     device = device)
-    t_coords <- torch::torch_tensor(coords, dtype = torch::torch_float(),
-                                    device = device)
-    t_adj    <- torch::torch_tensor(adj,    dtype = torch::torch_float(),
-                                    device = device)
+    # Parts of the graph that the network does not read are not in the fit.
+    # (fits of earlier versions have all of them)
+    uses_graph <- .net_uses_graph(cfg$network, cfg$n_gnn_layers)
+    as_float <- function(x) {
+      if (uses_graph && !is.null(x)) torch::torch_tensor(x, dtype = torch::torch_float(), device = device)
+    }
+    t_coords <- as_float(coords)
+    t_adj    <- as_float(adj)
     # Squared cophenetic distances for B2 rate-aware attention.
     # NULL for old pigauto_fit objects saved before B2.1 — backward compat.
-    t_D_sq <- if (!is.null(D_sq)) {
-      # (fits saved by 0.13.0 or earlier have no unit and used the distances as they are)
-      torch::torch_tensor(D_sq / (object$graph$attention_unit %||% 1)^2,
-                          dtype = torch::torch_float(), device = device)
-    } else {
-      NULL
-    }
+    # (fits saved by 0.13.0 or earlier have no unit and used the distances as they are)
+    t_D_sq <- as_float(if (uses_graph && !is.null(D_sq)) D_sq / (object$graph$attention_unit %||% 1)^2)
 
     # Observation-to-species mapping tensor
     if (multi_obs) {

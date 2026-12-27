@@ -742,18 +742,16 @@ fit_pigauto <- function(
   # ---- Graph ----------------------------------------------------------------
   # Pure R (no torch calls) -- computed before the gnn = FALSE branch below
   # so both paths share it.
-  # Without the network no graph is built: nothing below reads it.
-  if (is.null(graph) && !isFALSE(gnn)) {
-    if (verbose) message("Computing phylogenetic graph...")
-    graph <- build_phylo_graph(tree, k_eigen = k_eigen)
-  }
-  if (is.null(graph)) {
-    k_eigen <- .resolve_k_eigen(k_eigen, length(tree$tip.label))
-  } else {
-    # The model indexes the graph by position, in the species order of `data`.
-    graph <- .align_graph_to_species(graph, tree, data$species_names)
-    # Use the actual k_eigen from the graph (may differ from input if "auto")
-    k_eigen <- ncol(graph$coords)
+  # Only what the network reads is built: nothing without a network, nor for the
+  # column network without graph layers.
+  # `tables`: what the baselines read of a supplied graph, and what they share.
+  tables <- .with_shared(graph[intersect(names(graph), c("D", "R_phy", "shared"))])
+  k_eigen <- .resolve_k_eigen(if (is.null(graph$coords)) k_eigen else ncol(graph$coords),
+                              length(tree$tip.label))
+  # The model indexes the graph by position, in the species order of `data`.
+  graph <- if (!isFALSE(gnn)) {
+    .network_graph(graph, tree, data$species_names, need = .graph_needs(
+      network, n_gnn_layers, conformal_method, use_transformer_blocks, edge_dropout), k_eigen = k_eigen)
   }
 
   # ---- Baseline -------------------------------------------------------------
@@ -761,9 +759,7 @@ fit_pigauto <- function(
   # so both paths share it.
   if (is.null(baseline)) {
     if (verbose) message("Fitting baseline...")
-    # Pass graph through so fit_baseline can reuse graph$D instead of
-    # calling ape::cophenetic.phylo() a second time on the same tree.
-    baseline <- .note_trained(data, splits, .fit_baseline_dispatch(data, tree, splits = splits, graph = graph,
+    baseline <- .note_trained(data, splits, .fit_baseline_dispatch(data, tree, splits = splits, graph = tables,
                               lambda_mode = lambda_mode,
                               discrete_lambda = discrete_lambda,
                               joint_solver = joint_solver, predict_method = predict_method,
@@ -923,7 +919,7 @@ fit_pigauto <- function(
     # evidence, via `predict_route` (which takes precedence over
     # `predict_method` inside fit_baseline()). Falls back to
     # `predict_method` unchanged when `baseline` predates this field.
-    baseline_full <- .note_trained(data, NULL, .fit_baseline_dispatch(data, tree, splits = NULL, graph = graph,
+    baseline_full <- .note_trained(data, NULL, .fit_baseline_dispatch(data, tree, splits = NULL, graph = tables,
                                    lambda_mode = lambda_mode,
                                    discrete_lambda = discrete_lambda,
                                    joint_solver = joint_solver,
@@ -989,7 +985,7 @@ fit_pigauto <- function(
         "help for route details."
       ))
     }
-    if (!is.null(graph)) graph$D <- NULL
+    .drop_shared(tables)
 
     calibrated_gates      <- NULL
     calibrated_gates_list <- NULL
@@ -1248,6 +1244,7 @@ fit_pigauto <- function(
   }
 
   if (gnn_fits > 1L) {
+    .drop_shared(tables)
     args <- mget(names(formals(fit_pigauto)))
     if (identical(interval_method, "se")) args$interval_method <- interval_requested
     # (each fit has to know whether "se" was asked for or chosen here, because predict()
@@ -1333,7 +1330,7 @@ fit_pigauto <- function(
   if (columns) {
     if (verbose) message("Fitting out-of-fold baselines for training...")
     MU_train <- .crossfit_baseline_mu(
-      data, tree, baseline, splits, seed = seed, train_on_test = train_on_test, graph = graph,
+      data, tree, baseline, splits, seed = seed, train_on_test = train_on_test, graph = tables,
       lambda_mode = lambda_mode, discrete_lambda = discrete_lambda,
       joint_solver = joint_solver, predict_method = predict_method,
       joint_refine_iter = joint_refine_iter,
@@ -1349,32 +1346,25 @@ fit_pigauto <- function(
                                   device = device)
   t_M_obs  <- torch::torch_tensor(M_obs_mat, dtype = torch::torch_bool(),
                                   device = device)
-  t_adj    <- torch::torch_tensor(graph$adj,    dtype = torch::torch_float(),
-                                  device = device)
-  t_coords <- torch::torch_tensor(graph$coords, dtype = torch::torch_float(),
-                                  device = device)
+  .drop_shared(tables)                    # (no fit of a baseline follows)
+  # The parts of the graph that this network does not read are NULL.
+  as_float <- function(x) {
+    if (!is.null(x)) torch::torch_tensor(x, dtype = torch::torch_float(), device = device)
+  }
+  t_adj    <- as_float(graph$adj)
+  t_coords <- as_float(graph$coords)
 
   # Squared cophenetic distances for B2 rate-aware attention.
-  # graph$D_sq is set by build_phylo_graph() and is NOT freed in impute.R's
-  # cleanup block (only D and R_phy are freed there), so it is available here.
-  # Falls back to NULL if the graph was built before B2.1 (old cache).
-  graph$attention_unit <- .attention_unit(graph$D_sq)
-  t_D_sq <- if (!is.null(graph$D_sq)) {
-    torch::torch_tensor(graph$D_sq / graph$attention_unit^2, dtype = torch::torch_float(),
-                        device = device)
-  } else {
-    NULL
+  # NULL if the graph was built before B2.1 (old cache).
+  t_D_sq <- NULL
+  if (.net_uses_graph(network, n_gnn_layers)) {
+    graph$attention_unit <- .attention_unit(graph$D_sq)
+    t_D_sq <- as_float(if (!is.null(graph$D_sq)) graph$D_sq / graph$attention_unit^2)
   }
 
-  # Drop the cophenetic distance matrix from fit_pigauto's local view of
-  # the graph now that we have the torch tensors we need. This keeps the
-  # fit object slim on disk (predict() only reads $adj and $coords), but
-  # does NOT free memory at the caller's scope -- R's copy-on-modify
-  # means the caller still holds the original list. Callers that want
-  # to free memory during training should set graph$D <- NULL before
-  # calling fit_pigauto(); impute() already does this, and the
-  # bundled benchmark scripts do the same.
-  graph$D <- NULL
+  # The fit keeps what predict() reads. With the distances the transformer blocks
+  # do not read the adjacency.
+  if (!is.null(graph$D_sq) && isTRUE(use_transformer_blocks)) graph$adj <- NULL
 
   # Observation-to-species mapping for multi-obs (1-indexed for torch-R)
   if (multi_obs) {
@@ -2236,9 +2226,6 @@ fit_pigauto <- function(
   gpu_mem_checkpoint("end of fit_pigauto (after rm + gc + empty_cache)")
 
   # Backward-compat: store val_rmse and test_rmse names
-  # (graph$D was stripped earlier, right after tensor creation, so the
-  # graph stored here is already the slim version without the cophenetic
-  # distance matrix.)
   if (columns && !is.null(calibrated_gates)) {
     .warn_curved(data, tree, baseline_full$joint_latent$lambda, calibrated_gates_list$r_cal_gnn)
   }
