@@ -209,3 +209,50 @@ test_that("the compiled sweeps of threshold traits take the steps of the R code"
                        top$sqrt_depth, cell, lo, hi, tau, tau, 5L, 1, 6L, 1e-7)
   expect_match(bad$error, "Singular"); expect_null(bad$nll)
 })
+
+test_that("a chain keeps a factor only when all values that go in are the same", {
+  s <- lean_table(seed = 4L, classes = FALSE); Y <- as.matrix(s$data[c("a", "c")])[s$tree$tip.label, ]
+  prob <- .mip_problem(Y, s$tree); P <- diag(2) + 0.3; E <- diag(2) * 0.5 + 0.1
+  first <- .mip_refactor(.mip_template(prob), P, .mip_lik_blocks(prob, E))
+  used <- first; used$A <- NULL                                          # (cannot make a new one)
+  expect_identical(.mip_refactor(used, P, .mip_lik_blocks(prob, E)), used)
+  expect_error(.mip_refactor(used, P, .mip_lik_blocks(prob, E * (1 + 1e-15))))
+  other <- .mip_refactor(first, P * 2, .mip_lik_blocks(prob, E))
+  expect_false(identical(other$P, first$P))
+  back <- .mip_refactor(other, P, .mip_lik_blocks(prob, E))
+  expect_identical(back$P, first$P)
+  b <- .mip_linear(prob, back, .mip_lik_blocks(prob, E))
+  expect_equal(.mip_amu(prob, back, b, 0L), .mip_amu(prob, first, b, 0L), tolerance = 1e-12)
+})
+
+test_that("one template serves all chains, and stays as it is", {
+  s <- lean_table(seed = 4L, classes = FALSE); Y <- as.matrix(s$data[c("a", "c")])[s$tree$tip.label, ]
+  made <- 0L; template <- .mip_template
+  local_mocked_bindings(.mip_template = function(...) { made <<- made + 1L; template(...) })
+  ctl <- .mip_resolve_control(list(n_chains = 3L, n_iter = 30L, burnin = 20L, thin = 3L, keep_draws = 30L, seed = 2L,
+                                   param_uncertainty = "both", max_extend = 1L), m = 3L)
+  f <- .mip_fit(Y, s$tree, ctl)
+  expect_identical(made, 1L); expect_identical(dim(f$ymis), c(sum(is.na(Y)), 30L)); expect_false(anyNA(f$ymis))
+  prob <- .mip_problem(Y, s$tree); tpl <- template(prob); before <- unserialize(serialize(tpl, NULL))
+  hyper <- list(nu_W = 3, S_W = diag(2), V_alpha = 1000, nu_E = 3, S_E = diag(0.01 * prob$obs_var, 2))
+  start <- list(Sigma_P = diag(2), Sigma_E = diag(2) / 2)
+  one <- .mip_run_chain(prob, start, hyper, 20L, 12L, 3L, seed = 5L, tpl = tpl)
+  expect_identical(tpl, before)
+  own <- .mip_run_chain(prob, start, hyper, 20L, 12L, 3L, seed = 5L)
+  expect_identical(one[c("trace", "ymis", "Sigma_P", "Sigma_E", "mu")], own[c("trace", "ymis", "Sigma_P", "Sigma_E", "mu")])
+})
+
+test_that("intervals and SDs of the chain come from all draws, over several blocks of gaps", {
+  set.seed(6); tree <- ape::rcoal(700L)
+  d <- data.frame(a = exp(stats::rnorm(700)), b = stats::rnorm(700), row.names = tree$tip.label)
+  d$a[1:620] <- NA; d$b[600:650] <- NA                                   # (more gaps than one block has)
+  kept <- NULL; fit <- .mip_fit
+  local_mocked_bindings(.mip_fit = function(...) kept <<- fit(...))
+  mi <- quiet_lean(multi_impute(d, tree, m = 2L, draws_method = "posterior", log_transform = TRUE, seed = 3L,
+                                posterior_control = list(n_chains = 2L, n_iter = 20L, burnin = 10L, keep_draws = 20L, auto_extend = FALSE)))
+  tm <- mi$data$trait_map[[1L]]; z <- kept$ymis[kept$miss[, 2L] == 1L, ]; expect_identical(dim(z), c(620L, 20L))
+  v <- exp(z * tm$sd + tm$mean); ci <- mi$posterior$cell_interval; ci <- ci[ci$trait == "a", ]
+  expect_identical(ci$lower, apply(v, 1L, stats::quantile, 0.025, names = FALSE))
+  expect_identical(ci$upper, apply(v, 1L, stats::quantile, 0.975, names = FALSE))
+  expect_identical(unname(mi$se[ci$row, "a"]), apply(v, 1L, stats::sd))
+})
