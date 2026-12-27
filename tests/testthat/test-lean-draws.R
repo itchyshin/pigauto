@@ -82,6 +82,15 @@ test_that("a failed try leaves nothing behind: the next one has the same random 
   set.seed(2); got <- .joint_pmm_tree_draws(fit, 1L)
   expect_identical(n_fail, 20L)
   expect_identical(attr(got, "par")[1L, ], fit$engine$par)
+  # the first try fails after its random numbers (one pass) or before them (two passes): the second try is the same
+  failing <- function(one_pass) {
+    f <- .joint_pmm_tree(as.matrix(s$data), s$tree); calls <- 0L
+    once <- function(how) { force(how); function(...) { calls <<- calls + 1L; if (calls == 1L) stop("no"); how(...) } }
+    f$engine$score_pass <- once(f$engine$score_pass); if (!one_pass) f$engine$pass <- once(f$engine$pass)
+    set.seed(3); d <- .joint_pmm_tree_draws(f, 3L, one_pass = one_pass)
+    expect_gt(calls, 3L); list(d = lapply(d, c), next_one = stats::runif(1L))
+  }
+  expect_equal(failing(TRUE), failing(FALSE), tolerance = 1e-8)
   # with classes: the fall-back uses the pseudo-values of the fit
   s <- lean_table(seed = 4L); s$data$c <- NULL
   f <- quiet_lean(.fit_baseline_latent(quiet_lean(preprocess_traits(s$data, s$tree, log_transform = FALSE)), s$tree))$fit

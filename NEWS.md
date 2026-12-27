@@ -27,6 +27,13 @@
   draws fails, short Markov chains run in their place and a message says so. The default takes continuous, count and
   proportion traits with one row per species. It stops with the reason for other types;
   `draws_method = "joint"` makes these tables on request (compositions always stop).
+- `multi_impute()` finishes each filled table before it draws the next one, and with one row per species it goes through the
+  tree once per table, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
+  zero-heavy counts take less time, because their inner loop is now compiled: with 10,000 species, 20 tables of a number and a three-class
+  trait took 62 s (103 s before), and of a number and a yes/no trait 8 s (12 s before). The model is the same. With the same seed the
+  filled classes were the same in our checks, and numbers differed by less than one part in ten million of the standard error of the gap.
+- `?with_imputations` and the article on multiple imputation show how to keep a small table of coefficients from
+  each fit, not the whole fit, when there are many species, and how to pass on the degrees of freedom.
 - The Bayesian model with the long Markov chain, the default before, runs only with `draws_method = "posterior"`
   (continuous traits). If the joint model cannot be fitted, `multi_impute()` stops and does not start the chain.
 - Test of slopes pooled from the new default, with continuous traits: in 11,520 simulated tables (192 settings, 2 to 5
