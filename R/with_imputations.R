@@ -158,6 +158,10 @@ with_imputations <- function(mi, .f, ...,
             "Run `multi_impute()` again with a larger `posterior_control$n_iter`.",
             call. = FALSE)
   }
+  if (identical(mi$draws_method, "joint")) {
+    note <- .joint_flat_slopes(mi)
+    if (length(note)) message(note)
+  }
   datasets <- mi$datasets
 
   M <- length(datasets)
