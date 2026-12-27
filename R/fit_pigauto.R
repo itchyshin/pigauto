@@ -769,7 +769,10 @@ fit_pigauto <- function(
   # the table does not. Each trait is checked by .se_interval_traits().)
   interval_requested <- interval_method
   joint_tried <- !is.null(baseline$joint_model %||% baseline_full$joint_model)
-  se_ok <- isFALSE(gnn) && (joint_tried || (!multi_obs && !.has_covariates(data$covariates)))
+  # With the column network on the joint model the same holds for the traits to
+  # which the network gives no weight.
+  se_ok <- (isTRUE(gnn) && network == "columns" && joint_tried) ||
+    isFALSE(gnn) && (joint_tried || (!multi_obs && !.has_covariates(data$covariates)))
   if (identical(interval_method, "auto")) {
     conformal_only <- c(
       if (!identical(conformal_method, "split")) "conformal_method",
@@ -782,8 +785,8 @@ fit_pigauto <- function(
     interval_method <- if (se_ok && !length(conformal_only)) "se" else "conformal"
   } else if (identical(interval_method, "se") && !se_ok) {
     warning(
-      "interval_method = \"se\" needs gnn = FALSE. With covariates or several rows per species it ",
-      "also needs the joint model for all traits (trait_model = \"joint\"). ",
+      "interval_method = \"se\" needs the joint model for all traits (trait_model = \"joint\") with the ",
+      "neural network, covariates or several rows per species, and does not work with network = \"legacy\". ",
       "The conformal intervals are used for this fit.",
       call. = FALSE
     )
@@ -849,6 +852,21 @@ fit_pigauto <- function(
     if (!is.null(baseline$predict_method_used)) {
       baseline_full$predict_method_used <- baseline$predict_method_used
     }
+  }
+
+  # The warning about few check cells is about the conformal intervals.
+  # These traits do not use them: every gap has a standard error.
+  own_interval <- function(r_bm, r_mean) {
+    full <- baseline_full %||% baseline
+    own <- .se_interval_traits(
+      list(interval_method = interval_method, interval_requested = interval_requested,
+           baseline = baseline, baseline_full = full, r_cal_bm = r_bm, r_cal_mean = r_mean,
+           covariates = data$covariates, multi_obs = multi_obs), trait_map)
+    if (!multi_obs) return(own)
+    Filter(function(nm) {
+      j <- trait_map[[which(vapply(trait_map, `[[`, "", "name") == nm)]]$latent_cols[1L]
+      !anyNA(full$row_se[is.na(data$X_scaled[, j]), j])
+    }, own)
   }
 
   # ===========================================================================
@@ -921,20 +939,6 @@ fit_pigauto <- function(
         data, val_mask_mat, splits, safety_floor
       )
 
-      # The warning about few check cells is about the conformal intervals.
-      # These traits do not use them: every gap has a standard error.
-      own_interval <- function(r_bm, r_mean) {
-        full <- baseline_full %||% baseline
-        own <- .se_interval_traits(
-          list(interval_method = interval_method, interval_requested = interval_requested,
-               baseline = baseline, baseline_full = full, r_cal_bm = r_bm, r_cal_mean = r_mean,
-               covariates = data$covariates, multi_obs = multi_obs), trait_map)
-        if (!multi_obs) return(own)
-        Filter(function(nm) {
-          j <- trait_map[[which(vapply(trait_map, `[[`, "", "name") == nm)]]$latent_cols[1L]
-          !anyNA(full$row_se[is.na(data$X_scaled[, j]), j])
-        }, own)
-      }
       calibrated_gates_list <- calibrate_gates(
         trait_map             = trait_map,
         mu_cal                = mu_cal,
@@ -1150,7 +1154,11 @@ fit_pigauto <- function(
   }
 
   if (gnn_fits > 1L) {
-    return(.fit_gnn_average(mget(names(formals(fit_pigauto))), gnn_fits))
+    args <- mget(names(formals(fit_pigauto)))
+    if (identical(interval_method, "se")) args$interval_method <- interval_requested
+    # (each fit has to know whether "se" was asked for or chosen here, because predict()
+    # treats rows without a standard error differently)
+    return(.fit_gnn_average(args, gnn_fits))
   }
 
   if (!is.null(seed)) torch::torch_manual_seed(seed)
@@ -1236,6 +1244,8 @@ fit_pigauto <- function(
       predict_method_explicit = predict_method_explicit,
       multi_obs_aggregation = multi_obs_aggregation,
       em_iterations = em_iterations, em_tol = em_tol, em_offdiag = em_offdiag)
+    SE_train <- attr(MU_train, "se")
+    attr(MU_train, "se") <- NULL
     t_MU_train <- torch::torch_tensor(MU_train, dtype = torch::torch_float(),
                                       device = device)
   }
@@ -1810,7 +1820,8 @@ fit_pigauto <- function(
       fixed_cal             = fixed_cal_gates,
       seed                  = seed,
       latent_names          = data$latent_names,
-      verbose               = verbose
+      verbose               = verbose,
+      own_interval          = if (columns) own_interval
     )
     calibrated_gates <- calibrated_gates_list$r_cal_gnn   # legacy scalar slot
 
@@ -1955,6 +1966,7 @@ fit_pigauto <- function(
   # The networks have no gate of their own; show the calibrated one.
   network_error <- NULL
   held_out <- NULL
+  conformal_per_se <- NULL
   if (columns && !is.null(calibrated_gates)) {
     torch::with_no_grad({
       model$res_raw$copy_(torch::torch_tensor(
@@ -1977,7 +1989,11 @@ fit_pigauto <- function(
     network_error[has_logit] <- NA
     network_error[calibrated_gates == 0 | !is.finite(network_error)] <- NA
     # (for the intervals of an average of several fits, see .fit_gnn_average())
-    held_out <- list(pred = blend, cells = val_mask_conf)
+    held_out <- list(pred = blend, cells = val_mask_conf, se = SE_train)
+    if (!multi_obs) {
+      conformal_per_se <- .conformal_per_se(trait_map, X_truth_r - blend, SE_train, val_mask_conf,
+                                            baseline_full$path)
+    }
     if (has_val) {
       blend[!val_cells] <- 0
       best_val <- composite_val_loss(
@@ -2188,6 +2204,7 @@ fit_pigauto <- function(
     conformal_mondrian = conformal_mondrian,
     interval_method    = interval_method,
     interval_requested = interval_requested,
+    conformal_per_se   = conformal_per_se,
     covariates       = data$covariates,
     cov_means        = data$cov_means,
     cov_sds          = data$cov_sds,
@@ -2276,7 +2293,8 @@ build_pigauto_fit <- function(
     phylo_signal_per_trait, phylo_gate_triggered, phylo_signal_method,
     phylo_signal_threshold,
     conformal_scores, conformal_method, conformal_mondrian, interval_method,
-    interval_requested, covariates, cov_means, cov_sds, cov_names
+    interval_requested, covariates, cov_means, cov_sds, cov_names,
+    conformal_per_se = NULL
 ) {
   structure(
     list(
@@ -2316,6 +2334,7 @@ build_pigauto_fit <- function(
       conformal_mondrian = conformal_mondrian,
       interval_method    = interval_method,
       interval_requested = interval_requested,
+      conformal_per_se   = conformal_per_se,
       covariates       = covariates,
       cov_means        = cov_means,
       cov_sds          = cov_sds,

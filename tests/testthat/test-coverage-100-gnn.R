@@ -112,7 +112,8 @@ test_that("tiny GNN fit returns finite predictions and bounded gates", {
   expect_warning(fit <- withCallingHandlers(
     fit_pigauto(data, tree, splits = splits, gnn = TRUE,
       hidden_dim = 8L, n_gnn_layers = 1L, epochs = 2L, eval_every = 1L,
-      patience = 2L, dropout = 0, refine_steps = 1L, verbose = TRUE, seed = 4),
+      patience = 2L, dropout = 0, refine_steps = 1L, verbose = TRUE, seed = 4,
+      interval_method = "conformal"),
     message = function(m) { messages <<- c(messages, conditionMessage(m)); invokeRestart("muffleMessage") }),
     "Small validation set")
   expect_true(any(grepl("Calibrating gates on validation set...", messages, fixed = TRUE)))

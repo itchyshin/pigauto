@@ -148,13 +148,17 @@ test_that("the network stands on the joint model unless asked otherwise", {
   models <- function(...) {
     seen <<- list()
     fit <- curve_fit(d, epochs = 2L, ...)
-    expect_identical(fit$interval_method, "conformal")
+    rule <<- fit$interval_method
     unlist(seen)
   }
+  rule <- NULL
   # held out, refitted to all values, and one per fold
   expect_identical(models(), rep("two_part", 7L))
+  expect_identical(rule, "se")
   expect_identical(models(trait_model = "older"), rep("older", 7L))
+  expect_identical(rule, "conformal")
   expect_identical(models(network = "legacy", warmup_epochs = 1L), "older")
+  expect_identical(rule, "conformal")
 })
 
 test_that("the cell being predicted is hidden and a closed gate gives the baseline", {

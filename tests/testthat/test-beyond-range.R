@@ -43,20 +43,37 @@ test_that("fills outside the range are reported and get wider intervals", {
   o <- match(rownames(d), rownames(p$beyond_range))
   far <- unname(p$beyond_range[o, "y"])
   expect_equal(which(far > 0), which(x > 0.8))
-  width <- unname((p$conformal_upper - p$conformal_lower)[o, "y"])
-  expect_equal(width[x > 0.8], min(width) * (1 + 1.5 * far[x > 0.8]))
-  # The same without network weight: a closed gate does not show a straight line.
-  j <- match("y", colnames(z$fit$X_scaled))
-  for (w in c(0, 0.5)) {
+  # Wider where the network has weight. The rest are fills of the joint model,
+  # with its intervals.
+  limits <- function(w, requested) {
     fit <- z$fit
+    j <- match("y", colnames(fit$X_scaled))
+    fit$interval_method <- requested
     fit$calibrated_gates[j] <- fit$r_cal_gnn[j] <- w
     fit$r_cal_bm[j] <- 1 - w
     fit$r_cal_mean[j] <- 0
-    q <- predict(fit)
-    expect_equal(unname((q$conformal_upper - q$conformal_lower)[o, "y"]), width)
+    predict(fit)
   }
+  width <- function(p) unname((p$conformal_upper - p$conformal_lower)[o, "y"])
+  one <- width(limits(0.5, "conformal"))
+  expect_equal(one[x > 0.8], min(one) * (1 + 1.5 * far[x > 0.8]))
+  own <- limits(0, "se")
+  expect_identical(own$interval_method[["y"]], "se")
+  expect_equal(width(own)[x > 0.8], unname(2 * 1.96 * own$se[o, "y"])[x > 0.8])
   # Gaps at random are not worth a warning.
   d$y <- x + 0.1
   d$y[rank(abs(x)) <= 20] <- NA
   expect_false(any(grepl("beyond the measured", testthat::capture_warnings(fill(d)))))
+})
+
+test_that("the warning says which intervals were widened", {
+  tm <- lapply(1:2, function(j) list(name = c("a", "b")[j], type = "continuous", latent_cols = j))
+  X <- matrix(0, 50, 2)
+  X[1, 1] <- X[2, 2] <- NA
+  d <- matrix(NA_real_, 50, 2, dimnames = list(NULL, c("a", "b")))
+  d[1, 1] <- d[2, 2] <- 3
+  expect_warning(.warn_beyond(d, X, 0L, tm), "Their intervals were widened")
+  expect_warning(.warn_beyond(d, X, 0L, tm, "a"), "widened for b only")
+  said <- testthat::capture_warnings(.warn_beyond(d, X, 0L, tm, c("a", "b")))
+  expect_no_match(said, "widened")
 })

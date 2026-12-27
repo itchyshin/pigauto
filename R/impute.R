@@ -1076,7 +1076,7 @@ impute <- function(traits, tree, species_col = NULL,
                   pmm_K          = pmm_K)
 
   .warn_beyond(pred$beyond_range, pd$X_scaled, NCOL(pd$covariates %||% matrix(0, 0, 0)),
-               pd$trait_map)
+               pd$trait_map, names(which(pred$interval_method == "se")))
 
   # 7. Build the completed data.frame: observed values preserved,
   #    missing cells filled with model predictions.  This is the primary
@@ -1519,7 +1519,8 @@ print.pigauto_result <- function(x, ...) {
 # Continuous traits with filled values and default intervals, in a fit for
 # which interval_method = "se" was available (see fit_pigauto()).
 .could_use_se_intervals <- function(x) {
-  if (!isFALSE(x$fit$model_config$gnn) || isTRUE(x$data$multi_obs) ||
+  if (!(isFALSE(x$fit$model_config$gnn) || identical(x$fit$model_config$network, "columns")) ||
+      isTRUE(x$data$multi_obs) ||
       !is.null(x$data$covariates) || is.null(x$imputed_mask)) return(character())
   fit <- x$fit
   if (identical(fit$interval_method, "se")) return(character())

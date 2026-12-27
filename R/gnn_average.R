@@ -54,6 +54,10 @@
       verbose = args$verbose)
     fit$conformal_scores <- .drop_few(fit$conformal_scores, fit$X_scaled, fit$trait_map, fit$splits)
     fit["conformal_mondrian"] <- list(attr(fit$conformal_scores, "mondrian"))
+    if (!is.null(fit$conformal_per_se)) {
+      fit$conformal_per_se <- .conformal_per_se(
+        fit$trait_map, fit$X_scaled - lat, fit$model_config$held_out$se, val, fit$baseline_full$path)
+    }
   }
   if (identical(fit$model_config$network, "columns")) {
     .warn_curved(args$data, args$tree, fit$baseline_full$joint_latent$lambda, fit$r_cal_gnn)

@@ -649,20 +649,28 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   # Baseline SD of every row. With several rows per species this is the SD of
   # the species value, except for the columns where the joint model for all
-  # traits gives the SD of a single row (`row_se`; not with a network on top).
+  # traits gives the SD of a single row (`row_se`; not where a network adds to it).
   row_sd <- function(se, row_part) {
     if (!multi_obs) return(se)
     se <- se[obs_to_sp, , drop = FALSE]
-    r <- if (gnn_off) effective_baseline[[row_part]]
+    r <- if (any(as_baseline)) effective_baseline[[row_part]]
     if (is.null(r)) return(se)
-    has <- colSums(!is.na(r)) > 0
+    has <- colSums(!is.na(r)) > 0 & as_baseline
     se[, has] <- r[, has]
     se
   }
+  # Columns whose prediction is that of the baseline: all without a network, and
+  # with the column network those where it has no weight (`same_as_baseline`).
+  same_as_baseline <- !gnn_off & identical(cfg$network, "columns") &
+    identical(object$interval_method, "se") & is.null(baseline_override) &
+    use_calibrated & abs(rep_len(calibration_slot("r_cal_bm", 0), p) - 1) < 1e-8 &
+    abs(rep_len(calibration_slot("r_cal_mean", 1), p)) < 1e-8
+  as_baseline <- gnn_off | same_as_baseline
   row_bse <- row_sd(effective_baseline$se, "row_se")
   if (multi_obs) {
-    row_se <- if (gnn_off) effective_baseline$row_se
-    has_row_se <- if (is.null(row_se)) rep(FALSE, ncol(row_bse)) else colSums(!is.na(row_se)) > 0
+    row_se <- if (any(as_baseline)) effective_baseline$row_se
+    has_row_se <- if (is.null(row_se)) rep(FALSE, ncol(row_bse)) else
+      colSums(!is.na(row_se)) > 0 & as_baseline
   }
   if (is.null(p) || is.na(p) || p != expected_p) {
     stop("`", baseline_label, "$mu` has ", p,
@@ -1064,6 +1072,11 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     rs_val <- as.numeric(out$rs$cpu()$squeeze())
   }
 
+  # (the network works in single precision; an average has this from each network)
+  if (n_imp == 1L && any(same_as_baseline) && !length(object$networks)) {
+    latent_runs[[1L]][, same_as_baseline] <- MU[, same_as_baseline]
+  }
+
   if (isTRUE(dots[[".runs_only"]])) {
     return(list(latent = latent_runs, noise = noise_runs, rs = rs_val))
   }
@@ -1284,6 +1297,13 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   } else {
     character()
   }
+  # Traits that the network helps to fill: see .conformal_per_se().
+  scaled_traits <- if (is.null(baseline_override) && !multi_obs &&
+                       identical(object$interval_method, "se") && !is.null(object$conformal_per_se) &&
+                       !identical(getOption("pigauto.network_width"), "single")) {
+    q <- object$conformal_per_se["q", ]
+    setdiff(names(q)[is.finite(q)], se_traits)
+  }
   interval_method <- NULL
 
   if ((!is.null(conformal_scores_out) || length(se_traits)) && has_trait_map) {
@@ -1363,6 +1383,12 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         # the SE of the species value)
         1.96 * (if (multi_obs) effective_baseline$row_se[, score_col] %||% rep(NA_real_, n) else
           row_bse[, score_col])
+      } else if (nm %in% scaled_traits) {
+        # The SE of the gap times the conformal factor of the trait. A measured
+        # value has no SE, and keeps the width of the trait.
+        k <- object$conformal_per_se[, nm]
+        s <- row_bse[, score_col]
+        ifelse(!is.na(s) & s > 0, k[["q"]] * pmax(s, k[["least"]]), conformal_scores_out[nm])
       } else if (!is.null(cell_scores) && !is.na(cell_scores$scores[1L, nm])) {
         cell_scores$scores[, nm]
       } else {

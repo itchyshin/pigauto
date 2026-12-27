@@ -1179,7 +1179,7 @@ multi_impute <- function(traits, tree, m = 100L,
           } else {
             NULL
           }
-    if (!is.null(cs) && !is.null(pred$beyond_range)) {
+    if (!is.null(cs) && !is.null(pred$beyond_range) && !identical(pred$interval_method[[nm]], "se")) {
       cs <- cs * .widen_beyond(pred$beyond_range[rows, nm])
     }
 

@@ -1387,6 +1387,7 @@ pigauto_refine_forward <- function(
   }
   mu <- at_rows(baseline)
   rownames(mu) <- NULL
+  se <- baseline$se[rows, , drop = FALSE]
   n <- nrow(mu)
   trait_map <- data$trait_map %||%
     lapply(seq_len(ncol(mu)), function(j) list(latent_cols = j))
@@ -1403,9 +1404,32 @@ pigauto_refine_forward <- function(
       seed = seed, earlier = baseline, final = FALSE,
       covariances = baseline$joint_latent[c("Sigma_phy", "Sigma_res")], ...)))
     mu[out] <- at_rows(fold_fit)[out]
+    se[out] <- fold_fit$se[rows, , drop = FALSE][out]
   }
   attr(mu, "fold") <- fold
+  attr(mu, "se") <- se          # (of the fit that did not see the cell)
   mu
+}
+
+# Width of an interval for each gap of a trait that the network helps to fill:
+# `q` times the SE of the joint model for that gap. `q` is the conformal
+# quantile of |residual| / SE over the calibration cells, residual and SE both
+# from fits without the cell. An SE below a tenth of its usual size counts as
+# that much, for cells and gaps alike. NA with fewer than 20 cells.
+.conformal_per_se <- function(trait_map, residual, se, cells, path) {
+  out <- matrix(NA_real_, 2L, length(trait_map), dimnames = list(
+    c("q", "least"), vapply(trait_map, `[[`, "", "name")))
+  for (k in seq_along(trait_map)) {
+    tm <- trait_map[[k]]
+    if (!tm$type %in% c("continuous", "count", "ordinal", "proportion", "zi_count") ||
+        !identical(unname(path[tm$name]), "two_part")) next
+    j <- rev(tm$latent_cols)[1L]
+    i <- which(cells[, j] & is.finite(residual[, j]) & is.finite(se[, j]) & se[, j] > 0)
+    if (length(i) < 20L) next
+    least <- 0.1 * stats::median(se[i, j])
+    out[, k] <- c(conformal_rank_score(abs(residual[i, j]) / pmax(se[i, j], least), 0.95), least)
+  }
+  out
 }
 
 #' Traits sorted by name

@@ -4,10 +4,6 @@
 # Intervals and draws widen by 1 + 1.5 times the distance. Without this about 41%
 # of the values more than one SD outside were covered (five relations, 100 and
 # 300 species, the trait never measured where a predictor is above 0.8).
-# This holds for traits without network weight too. In 807 such tables of the
-# same design 90% of the values outside were covered without the factor (straight
-# relation or none 95%, weak curve 87%, levelling off 83%, strong curve 49%) and
-# 99.5% with it, at 2.3 times the width.
 .widen_beyond <- function(d) {
   d[is.na(d)] <- 0
   1 + 1.5 * d
@@ -15,7 +11,8 @@
 
 # Gaps at random also fall just outside now and then: with m measured rows, a
 # numeric predictor of a random gap does so with probability 2 / (m + 1).
-.warn_beyond <- function(d, X, n_covariates, trait_map) {
+# `own`: traits whose gaps have the interval of the joint model, never widened.
+.warn_beyond <- function(d, X, n_covariates, trait_map, own = character()) {
   if (is.null(d)) return(invisible(NULL))
   k <- length(trait_map) - 1L + n_covariates
   m <- colSums(!is.na(X[, vapply(trait_map, function(tm) tm$latent_cols[1L],
@@ -26,12 +23,15 @@
   far <- colSums(d > 1, na.rm = TRUE) > 0
   tell <- (many | far) & outside > 0
   if (any(tell)) {
+    wide <- setdiff(colnames(d)[tell], own)
     warning("Some fills go beyond the measured data: ",
             paste0(outside[tell], " in ", colnames(d)[tell], collapse = ", "),
             ". The other traits or covariates of those rows have values, or ",
             "combinations of values, that no row with a measured value of the ",
             "trait comes near. The data cannot show the relation there, so ",
-            "these fills may be far off. Their intervals were widened. ",
+            "these fills may be far off. ",
+            if (length(wide) == sum(tell)) "Their intervals were widened. " else
+              if (length(wide)) paste0("Intervals were widened for ", paste(wide, collapse = ", "), " only. "),
             "`prediction$beyond_range` shows which fills they are.",
             call. = FALSE)
   }
