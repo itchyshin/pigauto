@@ -943,7 +943,7 @@
 # log scale, and shrink the correlation towards 0 by a random factor.
 .mip_reml_lambda <- function(prob, tree, reml_max_n = 2000L) {
   if (prob$n > reml_max_n) return(NULL)
-  R <- stats::cov2cor(ape::vcv(tree))
+  R <- phylo_cor_matrix(tree)
   R <- R[rownames(prob$Y), rownames(prob$Y)]
   res <- tryCatch(
     .mvn_resolve_lambda("estimate", prob$Y, R, seq_len(prob$K)),

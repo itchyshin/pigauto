@@ -85,3 +85,15 @@ test_that("fit_mvn_bm_inhouse per_column anc_var equals the dense REML variance"
     expect_equal(unname(sqrt(fit$anc_var[miss, j])), unname(dense$se[miss]), tolerance = 1e-6)
   }
 })
+
+test_that("the variances solved in blocks are those of one solve of the whole table", {
+  skip_if_not_installed("Matrix")
+  set.seed(11)
+  tree <- ape::rtree(420L)
+  y <- stats::rnorm(420L); y[sample(420L, 330L)] <- NA       # more gaps than one block
+  H <- build_henderson_S_inv(tree)
+  got <- henderson_bm_predict(y, H, sigma2 = 1, cor_scale = TRUE)$se[is.na(y)]
+  no <- c(H$tip_idx[is.na(y)], H$int_idx)
+  v <- diag(solve(as.matrix(H$Q[no, no])))[seq_len(sum(is.na(y)))]
+  expect_equal(unname(got), unname(sqrt(v) / H$tip_sqrt_d[is.na(y)]), tolerance = 1e-10)
+})

@@ -41,6 +41,22 @@ test_that("only one function makes distances between all species", {
   expect_identical(setdiff(uses, "build_phylo_graph"), ".all_pairs_distance")
 })
 
+test_that("only one function makes the shared branch lengths of all species", {
+  ns <- asNamespace("pigauto")
+  uses <- Filter(function(f) is.function(get(f, ns)) && "vcv" %in% all.names(body(get(f, ns))), ls(ns, all.names = TRUE))
+  expect_identical(uses, "phylo_cor_matrix")
+})
+
+test_that("a trait with two different values stops too when the older model has to fill it", {
+  set.seed(3)
+  tree <- ape::rcoal(60); tree$tip.label <- paste0("s", 1:60)
+  d <- data.frame(a = rnorm(60), b = NA_real_, row.names = tree$tip.label)
+  d$a[1:10] <- NA; d$b[c(4, 20)] <- c(1, 3)
+  quiet <- function(e) suppressMessages(suppressWarnings(e))
+  withr::local_options(pigauto.max_all_pairs = 50L)
+  expect_error(quiet(impute(d, tree, trait_model = "older", verbose = FALSE)), "all pairs of 60 species")
+})
+
 test_that("functions that look at a finished result name themselves and give no advice on the model", {
   set.seed(1); tree <- ape::rcoal(40)
   withr::local_options(pigauto.max_all_pairs = 30L)
