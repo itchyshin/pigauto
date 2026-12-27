@@ -70,9 +70,10 @@ Four fresh readers, one angle each, and a second reader for each who tried to re
 |---|---|
 | The simulation compared each fill with the standard error of another row (`prediction$se` has its own row order), so its coverage of fills did not test what it claimed | Scripts and test corrected, fills scored again: see `GATES.md` |
 | `compare_methods()` and other functions fitted the older model, without slopes or group, to data that ask for them, and did not say so | They now stop and say what to change |
-| The standard error of a species' own slope left out the uncertainty of the variances | It is now included, as for the fills |
-| A trait measured once per species could still make `multi_impute()` refuse a table | Chains that are close to agreement now run up to three times longer |
+| The standard error of a species' own slope left out the uncertainty of the variances | It is now included, as for the fills. Coverage of the true slopes of species (100 tables each): 20 species 82% before, 96% now; 50 species 87%, 94%; 200 species 93%, 94% |
+| A trait measured once per species could still make `multi_impute()` refuse a table | Chains that are close to agreement now run up to three times longer. Refused: 3 of 60 tables before, 1 of 60 now |
 | A trait with one value per species gave an unclear stop; blank group names counted as a group; fewer than 3 groups could be left after species were dropped | Each now stops with the name and the remedy |
 | With values hidden, scores could come from the model with one common slope | A warning says so |
 | `pair_counts` counted rows, or was 1; `converged` was always `TRUE` | Corrected |
+| With several hundred groups the fit takes very long, and nothing said so | A message and the help now say so. A faster method is left for later |
 | A missing note about the log scale | Refuted: the note is given |

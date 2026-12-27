@@ -151,6 +151,10 @@
   }
   dimnames(X) <- NULL
   if (tell && length(spec$slope)) .rt_tell(can, spec, colnames(Y))
+  if (tell && !is.null(spec$grp) && (n_g <- length(unique(spec$grp))) * ncol(Y) > 400L) {
+    message("'", spec$group, "' has ", n_g, " groups. The time rises steeply with groups times traits (minutes for 300 groups and ",
+            "2 traits, much longer for 1,000). Join small groups, or leave out `row_group`, if this takes too long.")
+  }
   d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp)
   d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
   # With one row in every species, the part of a species that does not follow the

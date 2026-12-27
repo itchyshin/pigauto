@@ -230,3 +230,10 @@ test_that("the standard error of a species slope covers the truth when there are
   }))
   expect_gt(mean(hit), 0.88)
 })
+
+test_that("many groups give a message about the time", {
+  x <- rows_table(); x$cov$src <- paste0("g", rep_len(1:250, nrow(x$cov)))
+  ask <- .rt_ask(NULL, "within", "src", x$cov)
+  pd <- .rt_mark(preprocess_traits(x$d, x$tree, species_col = "species", covariates = .rt_covariates(x$cov, ask)), ask)
+  expect_message(.rt_data(pd, x$tree, tell = TRUE), "'src' has 250 groups")
+})

@@ -278,7 +278,7 @@ measured at other values of it also differ in level because of their slope.}
 
 \item{row_group}{character. Name of a column of \code{covariates} that says which rows belong together
 across species, such as the study, observer or museum. Each group shifts the values of its rows. The
-column is then not used as a covariate. It needs 3 or more groups.}
+column is then not used as a covariate. It needs 3 or more groups; with more than a few hundred the fit is very slow.}
 
 \item{...}{additional arguments forwarded to \code{\link[=fit_pigauto]{fit_pigauto()}} via
 \code{\link[=impute]{impute()}}. See \code{\link[=fit_pigauto]{fit_pigauto()}} for the full list, including the
@@ -670,6 +670,9 @@ of \code{traits} (tree tips absent from \code{traits} do not count) are errors.
 }
 
 \section{Draws from one joint model}{
+
+This section is about tables with one row per species and no \code{covariates}. For others, see
+"Repeated rows and covariates" below.
 
 \code{draws_method = "joint"} draws all gaps together from one joint model of the
 numeric traits, fitted once, without

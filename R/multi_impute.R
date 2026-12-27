@@ -170,7 +170,7 @@
 #'   measured at other values of it also differ in level because of their slope.
 #' @param row_group character. Name of a column of \code{covariates} that says which rows belong together
 #'   across species, such as the study, observer or museum. Each group shifts the values of its rows. The
-#'   column is then not used as a covariate. It needs 3 or more groups.
+#'   column is then not used as a covariate. It needs 3 or more groups; with more than a few hundred the fit is very slow.
 #' @param multi_proportion_groups named list declaring compositional
 #'   trait groups (rows summing to 1), e.g.
 #'   `list(diet = c("plant", "invert", "vert"))`. Forwarded to
