@@ -30,6 +30,8 @@
 - The Bayesian model with the long Markov chain, the default before, runs only with `draws_method = "posterior"`
   (continuous traits). If the joint model cannot be fitted, `multi_impute()` stops and does not start the chain.
 - Test of slopes pooled from the new default: @@REMLREF@@
+- `mi$posterior$cell_probability` holds the share of each class for every gap (yes/no, ordered and unordered classes).
+  Printing and `with_imputations()` name the filled traits whose pooled slopes came out too close to zero in our simulations.
 - `impute()` warns about curved relations between traits, and gives a message when a whole group of
   relatives has no measured value.
 - In simulations (200 tables per setting, 60 with 1,000 species): with 100 species and gaps that
@@ -429,7 +431,7 @@
 
 - The joint model for all traits (see "Change of defaults" above). Numeric, two-class, ordered,
   categorical and zero-inflated traits inform each other in one fit. `multi_impute(draws_method =
-  "joint")` draws from the same model.
+  "joint")` draws from the same model, in much less time than the "posterior" route.
   `trait_model = "older"` brings back the older model. See the section "One joint model for all
   traits" in `?impute` (#379).
 

@@ -77,8 +77,8 @@
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
 #'     \item{`"joint"`}{Draw all gaps from the joint model for all traits, also when the table has
-#'       yes/no, ordered, categorical or zero-heavy count traits (`"auto"` stops for these); see "Draws
-#'       from one joint model".}
+#'       yes/no, ordered, categorical or zero-heavy count traits (`"auto"` stops for these). It takes no composition
+#'       and no trait of which only one class was measured. See "Draws from one joint model".}
 #'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
 #'       originally-missing cell from a Normal distribution centred on the
@@ -348,7 +348,9 @@
 #'       datasets with `draws_method` `"joint"`, where a yes/no trait or a category has 1 minus the share of
 #'       its most frequent class). On these two routes a measured
 #'       cell has 0, and a gap without draws, such as that of a species that is
-#'       not in the tree, has `NA`. Their
+#'       not in the tree, has `NA`. With `"joint"`, an ordered trait has the SD of its class
+#'       number, and a yes/no or class trait has 1 minus the share of its most frequent
+#'       class among the datasets, which is not a standard error. Their
 #'       meaning depends on the method and trait type, and they need not
 #'       describe the spread among the returned datasets. They are
 #'       descriptive, not Rubin's-rules pooled standard errors, and must not
@@ -681,6 +683,11 @@
 #' errors that [impute()] does is not used, because it pulls slopes on a filled
 #' trait towards zero.
 #'
+#' All traits of a dataset come from the same draw. Each trait that is not a number has a hidden
+#' value on a continuous scale, drawn together with all other traits, and that value decides
+#' the class: above or below a cut point (yes/no, ordered classes, zero or not zero), or the class
+#' with the highest value (three or more unordered classes). Counts are whole numbers of 0 or more.
+#'
 #' These datasets can also be fitted with [with_imputations()] and pooled with
 #' [pool_mi()], under the same conditions as posterior draws, but the two routes
 #' are not the same method. The joint model is fitted by REML
@@ -708,9 +715,33 @@
 #' it in 95.4% to 96.4%. The warning was more frequent with fewer species. Other
 #' settings were not tested in this simulation.
 #'
+#' **Which filled traits are good enough for a pooled regression?** We simulated tables from the model itself (100 and
+#' 300 species, lambda 0.5 and 1, all hidden correlations 0 or 0.6, 30% gaps at random or depending on a complete trait,
+#' `m = 20`; 500 tables per setting with classes or zero-inflated counts, 100 with numbers only) and compared the
+#' pooled slope of a regression with the tree with the slope from the table without gaps:
+#'
+#' * Good: filled measurements and proportions (slopes 0% to 2% too small on average, 95% intervals held the target in 95% to
+#'   97% of tables) and a filled continuous outcome, also in tables with yes/no, ordered or zero-inflated traits
+#'   (0% to 2%; 95% to 96%).
+#' * Counts, as `log1p(count)`: 1% to 3% too small with lambda 0.5 (95% to 96%), 4% to 7% with lambda 1 (87% to 89%;
+#'   85% to 86% without any gaps).
+#' * Ordered classes, as numbers 1, 2, 3: 0% to 5% too small with lambda 0.5 (95% to 97%), but 9% to 15% with
+#'   lambda 1 (89% to 95%).
+#' * Yes/no: 6% to 8% too small with lambda 0.5 (98%, so too wide), but 23% to 28% with lambda 1 (85% to 91%).
+#' * Not good enough: three unordered classes (4% to 15% too small with lambda 0.5, 13% to 30% with lambda 1). They also made the
+#'   slope between two continuous traits of the same table 5% to 6% too small. And zero-inflated counts, as
+#'   `log1p(count)`: 5% to 7% and 19% to 22% too small, with intervals that held the target in only 73% to 95% of tables; that
+#'   regression failed without gaps too (54% to 90%).
+#'
+#' The target is what the same regression gives on average without gaps. A regression on a class is not the model that made
+#' the data, so this is not a true effect. Unrelated traits gave slopes near zero with intervals that were too wide (they held 0
+#' in 97% to 100% of tables). The share of each class among the draws was within about 2 percentage points of the true share. For
+#' single gaps the probabilities were about right for yes/no and ordered classes, and somewhat too sure for unordered ones
+#' (with lambda 0.5, classes given 93% were right in 88%).
+#'
 #' Here `mi$posterior` holds only `cell_interval` (from the `m` datasets, so it
-#' is rough when `m` is small), with classes `cell_probability` (the share of the `m` datasets in each
-#' class, for each gap), `converged` (of the fit), `sampling` (the check of the draws of the
+#' is rough when `m` is small), with classes `cell_probability` (`row`, `trait`, `class` and
+#' `probability`, the share of the `m` datasets with that class), `converged` (of the fit), `sampling` (the check of the draws of the
 #' covariances), `pair_counts`, `wall_s` and `params`: single estimates
 #' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,
 #' not draws. As above, no species shows the residual covariance of a pair of

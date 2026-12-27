@@ -100,7 +100,9 @@ Datasets from the joint model of \code{\link[=multi_impute]{multi_impute()}}
 (its default, \code{draws_method = "joint"}) are
 accepted under the same conditions. They come from another method, so the
 validation results above do not apply to them; see "Draws from one joint
-model" in \code{\link[=multi_impute]{multi_impute()}}. A warning says when the draws of its covariances are not reliable.
+model" in \code{\link[=multi_impute]{multi_impute()}}. They can hold counts, proportions and classes. A warning says when the draws of
+the covariances are not reliable, and a message names the filled traits whose slopes came out too close to
+zero in our simulations.
 }
 
 \section{Printing}{
