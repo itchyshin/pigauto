@@ -224,7 +224,9 @@ get_latent_cols_by_type <- function(trait_map, type) {
 #'   Predictions from \code{\link{impute}} are in the order of the tree, so put
 #'   them in the order of your table first:
 #'   \code{result$prediction$imputed[match(seq_len(nrow(traits)), result$data$input_row_order), "Diet"]}.
-#' @param predicted factor or character vector of predicted classes.
+#' @param predicted factor or character vector of predicted classes. A table
+#'   with one column, for \code{truth} or \code{predicted}, is read as that
+#'   column.
 #' @param levels character vector of class labels (default: sorted union of
 #'   labels observed in truth and predicted). If you supply this, include
 #'   every label
@@ -250,6 +252,17 @@ get_latent_cols_by_type <- function(trait_map, type) {
 #' )
 #' @export
 confusion_matrix <- function(truth, predicted, levels = NULL) {
+  # A table of one column, as tibble[, "x"] gives, stands for that column.
+  one_column <- function(x, what) {
+    if (length(dim(x)) != 2L) return(x)
+    if (ncol(x) != 1L) {
+      stop("'", what, "' must be one column of classes, not a table of ", ncol(x),
+           " columns.", call. = FALSE)
+    }
+    if (is.data.frame(x)) x[[1L]] else x[, 1L]
+  }
+  truth <- one_column(truth, "truth")
+  predicted <- one_column(predicted, "predicted")
   if (is.null(levels)) {
     levels <- sort(union(unique(as.character(truth)),
                          unique(as.character(predicted))))

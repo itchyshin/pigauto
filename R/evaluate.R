@@ -76,11 +76,6 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
     stop("No test split available. Supply 'splits' or refit with splits.")
   }
 
-  # Get predictions, masking validation/test cells from DAE context so
-  # held-out truth is not fed back into the prediction being scored.
-  pred <- predict(fit, return_se = TRUE,
-                  .mask_observed_idx = c(splits$val_idx, splits$test_idx))
-
   # Get truth in latent scale
   trait_map <- fit$trait_map
 
@@ -105,6 +100,13 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
 
   .check_scored_data(fit, truth_latent)
   .check_scored_cells(fit, splits, truth_latent)
+
+  # Get predictions, masking validation/test cells from DAE context so
+  # held-out truth is not fed back into the prediction being scored.
+  # (all columns of a trait, also when the split lists only one of them)
+  pred <- predict(fit, return_se = TRUE, .mask_observed_idx =
+                    .whole_trait_cells(c(splits$val_idx, splits$test_idx),
+                                       nrow(truth_latent), trait_map))
 
   n <- nrow(truth_latent)
   p <- ncol(truth_latent)
@@ -987,11 +989,16 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
   if (!is.null(object$conformal_scores)) {
     cs <- object$conformal_scores[!is.na(object$conformal_scores)]
     if (length(cs) > 0L) {
-      cat("Conformal Scores (latent scale, 95% nominal):\n")
-      items <- vapply(names(cs), function(nm) {
-        sprintf("%s: %.4f", nm, cs[nm])
-      }, character(1))
-      cat("  ", paste(items, collapse = "  "), "\n")
+      cs <- cs[names(cs) %in% .conformal_score_traits(object)]
+      if (length(cs) > 0L) {
+        cat("Conformal Scores (latent scale, 95% nominal):\n")
+        items <- vapply(names(cs), function(nm) {
+          sprintf("%s: %.4f", nm, cs[nm])
+        }, character(1))
+        cat("  ", paste(items, collapse = "  "), "\n")
+      } else {
+        cat("Conformal scores: not used. The intervals are value +/- 1.96 SE.\n")
+      }
 
       # If we computed eval_df, show actual coverage
       if (!is.null(eval_df)) {

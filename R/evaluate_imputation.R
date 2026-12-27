@@ -152,6 +152,11 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
          "use the same order in both, for example data$X_scaled of the fit.", call. = FALSE)
   }
   .check_splits(splits, apart = FALSE, cells = length(truth))
+  # A data.frame gets the same checks as a matrix.
+  if (is.data.frame(pred_se)) pred_se <- as.matrix(pred_se)
+  if (!is.null(pred_se) && !(is.matrix(pred_se) && (is.numeric(pred_se) || all(is.na(pred_se))))) {
+    stop("'pred_se' must be a numeric matrix with the dimensions of the predictions.", call. = FALSE)
+  }
   if (is.numeric(pred_se) && any(pred_se < 0, na.rm = TRUE)) {
     stop("'pred_se' has negative values. Use NA where a standard error is unknown.", call. = FALSE)
   }
