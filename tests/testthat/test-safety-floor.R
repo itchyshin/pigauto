@@ -331,6 +331,7 @@ test_that("multi_impute_trees(share_gnn = TRUE, safety_floor = TRUE) reuses safe
   df <- avonet300
   rownames(df) <- df$Species_Key
   df$Species_Key <- NULL
+  df <- df[c("Mass", "Beak.Length_Culmen", "Migration")]   # (three traits: quicker)
   df$Mass[sample(300, 30)] <- NA_real_
   mit <- pigauto::multi_impute_trees(
     df, trees300[1:3], m_per_tree = 1L,
