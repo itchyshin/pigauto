@@ -285,6 +285,32 @@ December test, a regression that fixed lambda at 1 failed even with no values mi
 shows a case where this mattered. Our October test used `corBrownian()` only, and
 [that was part of the problem](validation-results.html#why-the-controls-failed).
 
+### Many species: keep the coefficients only {#keep-coefficients}
+
+Each fit holds residuals, fitted values and more for every species, so the list of fits can take more
+memory than the completed tables. With 10,000 species and three variables, 20 tables took 7 MB, their `lm()`
+fits 11 MB and their `glm()` fits 25 MB. If you need only
+the pooled coefficients, return a small table from each fit. Give `pool_mi()` the
+degrees of freedom that the regression has with complete data, because a table of
+coefficients does not show them by itself:
+
+```r
+small <- with_imputations(mi, function(d) {
+  d$species <- rownames(d)
+  fit <- nlme::gls(log(Wing.Length) ~ log(Mass), data = d,
+                   correlation = ape::corBrownian(phy = tree300, form = ~species),
+                   method = "ML")
+  data.frame(term = names(coef(fit)), estimate = coef(fit),
+             std.error = sqrt(diag(vcov(fit))), df = fit$dims$N - fit$dims$p)
+})
+pool_mi(small, tidy_fun = identity, df_fun = function(x) x$df[1])
+```
+
+Estimates and standard errors are those above. The interval is a little wider here, because `pool_mi(fits)`
+without `df_fun` takes the complete-data degrees of freedom as infinite. Keep the
+full fits while you still check the model. Residual plots need them, and so does `pool_mi()` to check that `drmTMB` and
+`gllvmTMB` fits converged; with small tables, make that check inside the function and call `stop()` when a fit fails.
+
 ### Is it better than leaving species out?
 
 We hid the values ourselves, so we can compare the pooled slope with two others: the slope from

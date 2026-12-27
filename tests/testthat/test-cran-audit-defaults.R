@@ -277,7 +277,7 @@ test_that("wrapper gnn defaults and overrides reach fit_pigauto", {
   seen <- NULL
   graph_k_eigen <- NULL
   testthat::local_mocked_bindings(
-    build_phylo_graph = function(tree, k_eigen = "auto", ...) {
+    .graph_parts = function(tree, need, k_eigen, ...) {
       graph_k_eigen <<- k_eigen
       list(k_eigen = k_eigen)
     },
@@ -287,12 +287,17 @@ test_that("wrapper gnn defaults and overrides reach fit_pigauto", {
     }, .package = "pigauto"
   )
 
-  expect_error(cross_validate(pd, fx$tree, k = 3L, seeds = 1L),
+  # (the settings are spelled out: the mocked fit_pigauto() has no defaults to read)
+  expect_error(cross_validate(pd, fx$tree, k = 3L, seeds = 1L, network = "columns", conformal_method = "split"),
+               "forwarding captured")
+  expect_null(graph_k_eigen)               # (this network reads no graph)
+  expect_null(seen$graph)
+  expect_null(seen$gnn)
+  expect_error(cross_validate(pd, fx$tree, k = 3L, seeds = 1L, network = "legacy"),
                "forwarding captured")
   expect_identical(graph_k_eigen, 8L)
   expect_identical(seen$graph$k_eigen, 8L)
-  expect_null(seen$gnn)
-  expect_error(cross_validate(pd, fx$tree, k = 3L, seeds = 1L,
+  expect_error(cross_validate(pd, fx$tree, k = 3L, seeds = 1L, network = "legacy",
                               gnn = TRUE, k_eigen = 4L),
                "forwarding captured")
   expect_identical(graph_k_eigen, 4L)

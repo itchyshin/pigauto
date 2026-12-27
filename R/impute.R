@@ -959,19 +959,18 @@ impute <- function(traits, tree, species_col = NULL,
   }
 
   # 3. Build phylogenetic graph (auto k_eigen scales with tree size).
-  #    The graph object carries the cophenetic distance matrix in
-  #    graph$D; we pass it to fit_baseline() below so that it is
-  #    computed exactly once for the whole pipeline.
   if (verbose) message("Step 1 of 3: preparing the tree (",
                        format(length(tree$tip.label), big.mark = ","), " species).")
-  #    Only the network and the older model read it. Its tables of all pairs of
-  #    species need about 80 GB each for 100,000 species, so the joint model
-  #    goes without them.
+  #    Its tables of all pairs of species need about 80 GB each for 100,000
+  #    species. fit_pigauto() makes those that the network needs; `graph` here
+  #    only carries the tables that several fits of the older model share.
   k_eigen <- .resolve_k_eigen(k_eigen, length(tree$tip.label))
-  older <- !identical(.pigauto_shift_opt("model"), "two_part")
-  graph <- if (isTRUE(gnn) || older) build_phylo_graph(tree, k_eigen = k_eigen)
+  if (isTRUE(gnn) && length(.graph_needs_early(list(...), pd$multi_obs))) {
+    .stop_all_pairs(length(tree$tip.label))
+  }
+  graph <- .with_shared(NULL)
 
-  # 4. Fit phylogenetic baseline (reuses graph$D for label propagation).
+  # 4. Fit phylogenetic baseline.
   #    With gnn = FALSE, .warn_unused_covariates() below replaces the route
   #    warnings of fit_baseline() and fit_pigauto() with one plain warning.
   quiet_routes <- if (isFALSE(gnn)) .muffle_covariate_routes else identity
@@ -1001,8 +1000,8 @@ impute <- function(traits, tree, species_col = NULL,
 
   # gnn = FALSE (S3, docs/dev-log/arc/2026-09-18-gnn-off-contract.md): also
   # fit the tax-free PRODUCTION baseline here (splits = NULL, so every
-  # observed cell can inform every other cell), before graph$D is freed
-  # below, so fit_pigauto() doesn't need to recompute it. `baseline` above
+  # observed cell can inform every other cell), so that fit_pigauto()
+  # doesn't need to compute it. `baseline` above
   # stays the held-out fit used for every scorer (evaluate(), val_rmse,
   # test_rmse, conformal_scores).
   baseline_full <- NULL
@@ -1036,12 +1035,9 @@ impute <- function(traits, tree, species_col = NULL,
     }
   }
 
-  # Free the cached cophenetic distance matrix: fit_pigauto() only
-  # needs graph$adj and graph$coords, and at n = 10,000 the ~800 MB
-  # D matrix held in R memory during training caused a large
-  # per-epoch slowdown. This is safe because no downstream caller
-  # reads graph$D -- see the v0.3.1 NEWS entry.
-  if (!is.null(graph)) graph$D <- graph$R_phy <- NULL
+  # Without the network no fit follows. With it, fit_pigauto() makes one more fit
+  # and then frees the tables itself.
+  if (isFALSE(gnn)) .drop_shared(graph)
   invisible(gc(full = TRUE, verbose = FALSE))
 
   # 5. Train GNN (or, when gnn = FALSE, fit the baseline-only pigauto_fit --

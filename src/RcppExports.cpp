@@ -11,6 +11,35 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// ep_sweeps_cpp
+Rcpp::List ep_sweeps_cpp(Rcpp::NumericMatrix y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E, Rcpp::NumericMatrix noise, Eigen::Map<Eigen::MatrixXd> nfull, Eigen::Map<Eigen::MatrixXd> X, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, Rcpp::IntegerVector cell, Rcpp::NumericVector lo, Rcpp::NumericVector hi, Rcpp::NumericVector tau, Rcpp::NumericVector nu, int sweeps, double damp, int keep, double near);
+RcppExport SEXP _pigauto_ep_sweeps_cpp(SEXP ySEXP, SEXP ASEXP, SEXP ESEXP, SEXP noiseSEXP, SEXP nfullSEXP, SEXP XSEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP cellSEXP, SEXP loSEXP, SEXP hiSEXP, SEXP tauSEXP, SEXP nuSEXP, SEXP sweepsSEXP, SEXP dampSEXP, SEXP keepSEXP, SEXP nearSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type A(ASEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type E(ESEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type nfull(nfullSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type parent(parentSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child(childSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type depth(depthSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type cell(cellSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type lo(loSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type hi(hiSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type tau(tauSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type nu(nuSEXP);
+    Rcpp::traits::input_parameter< int >::type sweeps(sweepsSEXP);
+    Rcpp::traits::input_parameter< double >::type damp(dampSEXP);
+    Rcpp::traits::input_parameter< int >::type keep(keepSEXP);
+    Rcpp::traits::input_parameter< double >::type near(nearSEXP);
+    rcpp_result_gen = Rcpp::wrap(ep_sweeps_cpp(y, A, E, noise, nfull, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp, keep, near));
+    return rcpp_result_gen;
+END_RCPP
+}
 // row_model_cpp
 Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::VectorXd> z, const Rcpp::IntegerVector& sp, const Rcpp::IntegerVector& grp, int S, int G, bool slopes, const Rcpp::IntegerVector& parent, const Rcpp::IntegerVector& child, const Eigen::Map<Eigen::VectorXd> len, const Eigen::Map<Eigen::VectorXd> depth, const Eigen::Map<Eigen::VectorXd> prior, const Eigen::Map<Eigen::MatrixXd> SP, const Eigen::Map<Eigen::MatrixXd> SS, const Eigen::Map<Eigen::MatrixXd> W, const Eigen::Map<Eigen::MatrixXd> SG, int what);
 RcppExport SEXP _pigauto_row_model_cpp(SEXP YSEXP, SEXP XSEXP, SEXP zSEXP, SEXP spSEXP, SEXP grpSEXP, SEXP SSEXP, SEXP GSEXP, SEXP slopesSEXP, SEXP parentSEXP, SEXP childSEXP, SEXP lenSEXP, SEXP depthSEXP, SEXP priorSEXP, SEXP SPSEXP, SEXP SSSEXP, SEXP WSEXP, SEXP SGSEXP, SEXP whatSEXP) {
@@ -180,6 +209,24 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// tree_one_trait_cpp
+Rcpp::List tree_one_trait_cpp(Rcpp::NumericVector y, double lambda, double nugget, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, bool predict);
+RcppExport SEXP _pigauto_tree_one_trait_cpp(SEXP ySEXP, SEXP lambdaSEXP, SEXP nuggetSEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP predictSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type y(ySEXP);
+    Rcpp::traits::input_parameter< double >::type lambda(lambdaSEXP);
+    Rcpp::traits::input_parameter< double >::type nugget(nuggetSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type parent(parentSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child(childSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type depth(depthSEXP);
+    Rcpp::traits::input_parameter< bool >::type predict(predictSEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_one_trait_cpp(y, lambda, nugget, parent, child, edge, depth, predict));
+    return rcpp_result_gen;
+END_RCPP
+}
 // within_rows_cpp
 Rcpp::List within_rows_cpp(const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXi> seen, const Rcpp::IntegerVector sp, int n, Eigen::MatrixXd W, double prior, int maxit, double tol);
 RcppExport SEXP _pigauto_within_rows_cpp(SEXP XSEXP, SEXP seenSEXP, SEXP spSEXP, SEXP nSEXP, SEXP WSEXP, SEXP priorSEXP, SEXP maxitSEXP, SEXP tolSEXP) {
@@ -200,6 +247,7 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_pigauto_ep_sweeps_cpp", (DL_FUNC) &_pigauto_ep_sweeps_cpp, 19},
     {"_pigauto_row_model_cpp", (DL_FUNC) &_pigauto_row_model_cpp, 18},
     {"_pigauto_threads_get_cpp", (DL_FUNC) &_pigauto_threads_get_cpp, 0},
     {"_pigauto_threads_set_cpp", (DL_FUNC) &_pigauto_threads_set_cpp, 2},
@@ -209,6 +257,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_tree_reml2_block_cpp", (DL_FUNC) &_pigauto_tree_reml2_block_cpp, 11},
     {"_pigauto_tree_reml2_score_cpp", (DL_FUNC) &_pigauto_tree_reml2_score_cpp, 11},
     {"_pigauto_tree_reml2_info_cpp", (DL_FUNC) &_pigauto_tree_reml2_info_cpp, 13},
+    {"_pigauto_tree_one_trait_cpp", (DL_FUNC) &_pigauto_tree_one_trait_cpp, 8},
     {"_pigauto_within_rows_cpp", (DL_FUNC) &_pigauto_within_rows_cpp, 8},
     {NULL, NULL, 0}
 };

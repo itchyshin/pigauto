@@ -105,6 +105,28 @@ the covariances are not reliable, and a message names the filled traits whose sl
 zero in our simulations.
 }
 
+\section{Many species or many tables}{
+
+A fitted model holds residuals, fitted values and more for every species, so the list of fits can take more
+memory than the completed tables. With 10,000 species and three variables, 20 tables took 7 MB, their \code{lm()} fits
+11 MB and their \code{glm()} fits 25 MB. If you need only the pooled coefficients, let \code{.f}
+return a small table, with the complete-data degrees of freedom as a column, and give \code{\link[=pool_mi]{pool_mi()}} both:
+\preformatted{
+fits <- with_imputations(mi, function(d) {
+  fit <- lm(y ~ x + z, data = d)
+  b <- summary(fit)$coefficients
+  data.frame(term = rownames(b), estimate = b[, 1], std.error = b[, 2],
+             df = df.residual(fit))
+})
+pool_mi(fits, tidy_fun = identity, df_fun = function(x) x$df[1])
+}
+The result is that of \code{pool_mi(fits, df_fun = df.residual)} on the full fits. Without \code{df_fun},
+\code{pool_mi()} takes the complete-data degrees of freedom as infinite in both cases. Keep the full fits
+while you still check the models: residuals and predictions need them, and \code{\link[=pool_mi]{pool_mi()}} checks the convergence of
+\code{drmTMB} and \code{gllvmTMB} fits only when it gets the fits themselves. With small tables, check convergence
+inside \code{.f} and call \code{stop()} when a fit fails.
+}
+
 \section{Printing}{
 
 Prints successful and failed fit counts and the first successful fit class. Failed elements remain in the list until pooling removes them. The \code{...} argument is currently unused.

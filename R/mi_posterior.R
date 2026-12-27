@@ -263,16 +263,19 @@
   chol2inv(chol(S))
 }
 
-# Refresh the numeric values of the precision (and its factor).
+# Refresh the numeric values of the precision (and its factor). When every value
+# that goes in is the one of the last time, the factor at hand is the answer.
 .mip_refactor <- function(tpl, Sigma_P, lik_blocks) {
   theta <- c(as.vector(.mip_solve_spd(Sigma_P)),
              unlist(lapply(lik_blocks, as.vector), use.names = FALSE))
+  if (!is.null(tpl$L) && identical(theta, tpl$theta)) return(tpl)
   tpl$P@x <- as.numeric(tpl$A %*% theta)
   tpl$L <- if (is.null(tpl$L)) {
     Matrix::Cholesky(tpl$P, perm = TRUE, LDL = FALSE, super = FALSE)
   } else {
     Matrix::update(tpl$L, tpl$P)
   }
+  tpl$theta <- theta
   tpl
 }
 
@@ -358,8 +361,8 @@
 # n_draws exact independent draws of y_mis | y_obs at fixed Sigma_P, Sigma_E
 # (and mu when supplied). Returns list(ymis = n_mis x n_draws, mu = n_draws x K).
 .mip_fixed_draws <- function(prob, Sigma_P, Sigma_E, n_draws, mu = NULL,
-                             block = 500L) {
-  tpl <- .mip_template(prob, include_mu = is.null(mu))
+                             block = 500L,
+                             tpl = .mip_template(prob, include_mu = is.null(mu))) {
   lb <- .mip_lik_blocks(prob, Sigma_E)
   tpl <- .mip_refactor(tpl, Sigma_P, lb)
   b <- .mip_linear(prob, tpl, lb, mu_fixed = mu)
@@ -661,14 +664,16 @@
 # n_iter = N followed by a continuation with n_iter = N returns, joined by
 # .mip_join_segments(), exactly the trace and kept sweeps of one run with
 # n_iter = 2N and the same thin.
+#
+# tpl: the template of the precision matrix, which is the same for all chains.
 .mip_run_chain <- function(prob, start, hyper, burnin, n_iter, thin,
                            seed = NULL, mh = TRUE, gibbs = TRUE,
-                           resume = NULL) {
+                           resume = NULL,
+                           tpl = .mip_template(prob, include_mu = TRUE)) {
   K <- prob$K; n <- prob$n; N <- prob$N
   n_pair <- K * (K - 1L) / 2L
   if (is.null(resume)) {
     if (!is.null(seed)) set.seed(seed)
-    tpl <- .mip_template(prob, include_mu = TRUE)
     Sigma_E <- start$Sigma_E
     alpha <- rep(1, K)
     Sigma_W <- start$Sigma_P
@@ -943,7 +948,7 @@
 # log scale, and shrink the correlation towards 0 by a random factor.
 .mip_reml_lambda <- function(prob, tree, reml_max_n = 2000L) {
   if (prob$n > reml_max_n) return(NULL)
-  R <- stats::cov2cor(ape::vcv(tree))
+  R <- phylo_cor_matrix(tree)
   R <- R[rownames(prob$Y), rownames(prob$Y)]
   res <- tryCatch(
     .mvn_resolve_lambda("estimate", prob$Y, R, seq_len(prob$K)),
@@ -1077,9 +1082,10 @@
                     ctl$n_chains, ctl$burnin, ctl$n_iter, ctl$thin))
   }
   t0 <- proc.time()[["elapsed"]]
+  tpl <- .mip_template(prob, include_mu = TRUE)
   run1 <- function(c) {
     .mip_run_chain(prob, starts[[c]], hyper, ctl$burnin, ctl$n_iter,
-                   ctl$thin, seed = chain_seeds[c])
+                   ctl$thin, seed = chain_seeds[c], tpl = tpl)
   }
   # Chains run serially (each seeds itself, so results do not depend on
   # scheduling); parallelise across fits in the caller if needed.
@@ -1105,34 +1111,42 @@
         .worst(diagnostics$rhat, max),
         .worst(diagnostics$ess_bulk, min), ctl$n_iter, n_ext, max_ext))
     }
-    chains <- lapply(chains, function(ch) {
-      .mip_join_segments(ch, .mip_run_chain(prob, NULL, hyper, ctl$burnin,
-                                            ctl$n_iter, ctl$thin,
-                                            resume = ch$state))
-    })
+    for (c in seq_along(chains)) {
+      seg <- .mip_run_chain(prob, NULL, hyper, ctl$burnin, ctl$n_iter,
+                            ctl$thin, resume = chains[[c]]$state)
+      chains[[c]] <- .mip_join_segments(chains[[c]], seg)
+    }
+    seg <- NULL
     diagnostics <- .mip_diagnostics(lapply(chains, `[[`, "trace"), K)
   }
   wall <- proc.time()[["elapsed"]] - t0
+  # The chains are over: only their draws are needed from here on.
+  chains <- lapply(chains, `[`, c("ymis", "Sigma_P", "Sigma_E", "mu"))
   if (n_ext > 0L) {
     # Keep the original number of draws per chain, evenly spaced over the
     # whole post-burn-in run: every (k + 1)-th stored sweep, i.e. every
     # thin * (k + 1)-th sweep, exactly what a single run with
     # n_iter * (k + 1) sweeps and thin * (k + 1) would keep.
     sel <- (n_ext + 1L) * seq_len(ctl$n_iter %/% ctl$thin)
-    chains <- lapply(chains, function(ch) {
-      ch$ymis <- ch$ymis[, sel, drop = FALSE]
-      ch$Sigma_P <- ch$Sigma_P[, , sel, drop = FALSE]
-      ch$Sigma_E <- ch$Sigma_E[, , sel, drop = FALSE]
-      ch$mu <- ch$mu[sel, , drop = FALSE]
-      ch
-    })
+    for (c in seq_along(chains)) {
+      chains[[c]]$ymis <- chains[[c]]$ymis[, sel, drop = FALSE]
+      chains[[c]]$Sigma_P <- chains[[c]]$Sigma_P[, , sel, drop = FALSE]
+      chains[[c]]$Sigma_E <- chains[[c]]$Sigma_E[, , sel, drop = FALSE]
+      chains[[c]]$mu <- chains[[c]]$mu[sel, , drop = FALSE]
+    }
   }
   attr(diagnostics, "n_extensions") <- n_ext
   attr(diagnostics, "sweeps_per_chain") <- (n_ext + 1L) * ctl$n_iter
   SP <- do.call(.mip_abind3, lapply(chains, `[[`, "Sigma_P"))
   SE <- do.call(.mip_abind3, lapply(chains, `[[`, "Sigma_E"))
   mu <- do.call(rbind, lapply(chains, `[[`, "mu"))
-  ymis <- do.call(cbind, lapply(chains, `[[`, "ymis"))
+  # (the table of each chain is let go once it is in the joint one)
+  n_each <- ncol(chains[[1L]]$ymis)
+  ymis <- matrix(NA_real_, nrow(prob$miss), n_each * length(chains))
+  for (c in seq_along(chains)) {
+    ymis[, (c - 1L) * n_each + seq_len(n_each)] <- chains[[c]]$ymis
+    chains[[c]]$ymis <- NULL
+  }
   nm <- colnames(Y)
   improper <- NULL
   if (ctl$param_uncertainty %in% c("none", "both")) {
@@ -1141,7 +1155,7 @@
     SP_hat <- apply(SP, c(1L, 2L), mean)
     SE_hat <- apply(SE, c(1L, 2L), mean)
     n_draws <- ncol(ymis)
-    fx <- .mip_fixed_draws(prob, SP_hat, SE_hat, n_draws)
+    fx <- .mip_fixed_draws(prob, SP_hat, SE_hat, n_draws, tpl = tpl)
     if (identical(ctl$param_uncertainty, "none")) {
       ymis <- fx$ymis
       mu <- fx$mu
@@ -1260,25 +1274,33 @@
   n_draws <- ncol(fit$ymis)
   idx <- unique(round(seq(1, n_draws, length.out = m)))
 
-  decode_cells <- function(z, cols) {
-    out <- z
-    for (k in unique(cols)) {
-      tm <- trait_map[[k]]
-      sel <- cols == k
-      v <- z[sel, , drop = FALSE] * tm$sd + tm$mean
-      if (isTRUE(tm$log_transform)) v <- .exp_fill(v, tm$name)
-      out[sel, ] <- v
-    }
-    out
-  }
   latent_cols <- vapply(trait_map, function(tm) tm$latent_cols[1L], integer(1))
   cell_trait <- match(miss[, 2L], latent_cols)
   in_row <- input_row_order[miss[, 1L]]
 
   # Latent y_mis draws (n_mis x draws) -> m completed datasets (original
-  # scale), per-cell 95% intervals from all draws, per-cell SD.
+  # scale), per-cell 95% intervals from all draws, per-cell SD. The gaps are
+  # decoded and summarised in blocks of one trait, so that no second table of
+  # all draws is needed.
   assemble <- function(ymis) {
-    decoded <- decode_cells(ymis, cell_trait)
+    q <- matrix(NA_real_, nrow(miss), 3L)
+    sd_cell <- rep(NA_real_, nrow(miss))
+    for (k in unique(cell_trait)) {
+      tm <- trait_map[[k]]
+      cells <- which(cell_trait == k)
+      lowest <- Inf
+      for (block in split(cells, (seq_along(cells) - 1L) %/% 500L)) {
+        v <- ymis[block, , drop = FALSE] * tm$sd + tm$mean
+        if (isTRUE(tm$log_transform)) {
+          lowest <- min(lowest, v[is.finite(v)])
+          v <- exp(v)
+        }
+        q[block, ] <- t(apply(v, 1L, stats::quantile,
+                              probs = c(0.025, 0.5, 0.975), names = FALSE))
+        sd_cell[block] <- apply(v, 1L, .column_sd)
+      }
+      if (is.finite(lowest)) .exp_fill(lowest, tm$name)   # (its warning, once)
+    }
     datasets <- lapply(idx, function(d) {
       Xk <- X
       Xk[miss] <- ymis[, d]
@@ -1287,9 +1309,6 @@
                       input_row_order = input_row_order,
                       trait_map = trait_map)$completed
     })
-    q <- t(apply(decoded, 1L, stats::quantile, probs = c(0.025, 0.5, 0.975),
-                 names = FALSE))
-    if (nrow(miss) == 1L) q <- matrix(q, nrow = 1L)
     cell_interval <- data.frame(
       row = as.integer(in_row),
       trait = names(types)[cell_trait],
@@ -1298,7 +1317,7 @@
     cell_interval <- cell_interval[!is.na(cell_interval$row), , drop = FALSE]
     rownames(cell_interval) <- NULL
     list(datasets = datasets, cell_interval = cell_interval,
-         sd_cell = apply(decoded, 1L, .column_sd))
+         sd_cell = sd_cell)
   }
 
   proper <- assemble(fit$ymis)

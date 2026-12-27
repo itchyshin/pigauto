@@ -210,14 +210,7 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
   }
 
   .stop_all_pairs(n)
-  if (n > 10000L) {
-    warning(
-      "build_phylo_graph: tree has ", n, " tips. ",
-      "cophenetic() requires O(n^2) memory (~",
-      round(n^2 * 8 / 1e6), " MB). ",
-      "Consider subsetting your tree for very large datasets."
-    )
-  }
+  .warn_all_pairs(n)
 
   # Load from cache if available and dimensions match
   if (!is.null(cache_path) && file.exists(cache_path)) {
@@ -256,37 +249,114 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
     }
   }
 
-  # Compute the cophenetic distance matrix exactly once and reuse it for
-  # the adjacency, the spectral features, and sigma. The previous
-  # implementation computed cophenetic() three times inside this function
-  # and a fourth time inside fit_baseline(); caching D here collapses all
-  # four calls into one.
-  D <- .all_pairs_distance(tree)
-
-  # Phylogenetic correlation matrix: R = cov2cor(vcv(tree)).
-
-  # Used by fit_baseline() for the internal BM imputation.
-  # Cached here alongside D to avoid a second O(n^2) computation.
-  R_phy <- phylo_cor_matrix(tree)
-
-  adj    <- adj_symnorm_from_D(D, sigma_mult)
-  coords <- spectral_features_from_D(D, k_eigen, sigma_mult)
-  sigma  <- stats::median(D) * sigma_mult
-
-  # Squared cophenetic distances: used by GraphTransformerBlock for the
-  # learnable per-head Gaussian bandwidth (B2 rate-aware attention).
-  # D_sq is NOT freed in impute.R's cleanup block because the transformer
-  # needs it during training.  Only D (and R_phy) are freed there.
-  D_sq <- .squared_distances(D)
-
-  result <- list(adj = adj, coords = coords, n = n, sigma = sigma,
-                 D = D, D_sq = D_sq, R_phy = R_phy)
+  # The distances are made once and used for all parts.
+  result <- .graph_parts(tree, c("adj", "coords", "D", "D_sq", "R_phy"), k_eigen, sigma_mult)
 
   if (!is.null(cache_path)) {
     saveRDS(result, cache_path)
   }
 
   result
+}
+
+.warn_all_pairs <- function(n) {
+  if (n > 10000L) {
+    warning(
+      "build_phylo_graph: tree has ", n, " tips. ",
+      "cophenetic() requires O(n^2) memory (~",
+      round(n^2 * 8 / 1e6), " MB). ",
+      "Consider subsetting your tree for very large datasets."
+    )
+  }
+}
+
+# The parts of the graph named in `need`, in the tip order of the tree. Each of
+# "adj", "D", "D_sq" and "R_phy" is a table of all pairs of species. `sigma`: the
+# bandwidth itself, of a graph that is completed.
+.graph_parts <- function(tree, need, k_eigen, sigma_mult = 0.5, sigma = NULL) {
+  if (!length(need)) return(NULL)
+  D <- .all_pairs_distance(tree)
+  if (!is.null(sigma)) sigma_mult <- sigma / stats::median(D)
+  out <- list(adj = if ("adj" %in% need) adj_symnorm_from_D(D, sigma_mult),
+              coords = if ("coords" %in% need) spectral_features_from_D(D, k_eigen, sigma_mult),
+              n = length(tree$tip.label), sigma = stats::median(D) * sigma_mult,
+              D = if ("D" %in% need) D,
+              D_sq = if ("D_sq" %in% need) .squared_distances(D),
+              R_phy = if ("R_phy" %in% need) phylo_cor_matrix(tree))
+  out[!vapply(out, is.null, TRUE)]
+}
+
+# Does the network look at relatives? The column network does so only with graph
+# layers; the older network always.
+.net_uses_graph <- function(network, n_gnn_layers) {
+  !identical(network, "columns") || isTRUE(n_gnn_layers > 0)
+}
+
+# The parts of the graph that a fit with a network needs. The older network draws
+# as many random numbers for `edge_dropout` as its adjacency has cells, so the
+# adjacency stays although the transformer blocks do not read it.
+.graph_needs <- function(network, n_gnn_layers, conformal_method, use_transformer_blocks, edge_dropout) {
+  legacy <- !identical(network, "columns")
+  c(if (.net_uses_graph(network, n_gnn_layers) || identical(conformal_method, "mondrian")) "D_sq",
+    if (legacy) "coords",
+    if (legacy && (!isTRUE(use_transformer_blocks) || !isTRUE(edge_dropout == 0))) "adj")
+}
+
+# The same before fit_pigauto() is called; `dots`: the arguments that it will get.
+.graph_needs_early <- function(dots, multi_obs) {
+  whole <- names(formals(fit_pigauto))[pmatch(names(dots), names(formals(fit_pigauto)), duplicates.ok = TRUE)]
+  names(dots) <- ifelse(is.na(whole), names(dots), whole)      # (names may be shortened)
+  arg <- function(nm) dots[[nm]] %||% eval(formals(fit_pigauto)[[nm]])[1L]
+  network <- arg("network")
+  .graph_needs(network, dots$n_gnn_layers %||% as.integer(isTRUE(multi_obs)), arg("conformal_method"),
+               arg("use_transformer_blocks"), arg("edge_dropout"))
+}
+
+# The graph for the network, in the species order of the data, with what it needs
+# and no more. Parts of a supplied graph are used as they are.
+.network_graph <- function(graph, tree, species_names, need, k_eigen) {
+  have <- .align_graph_to_species(graph, tree, species_names)
+  # (graphs of early versions have no squared distances; the network then reads the adjacency)
+  if (is.null(have$D_sq) && !is.null(have$adj)) return(have[setdiff(names(have), c("D", "R_phy", "shared"))])
+  lacking <- setdiff(need, names(have))
+  if (length(lacking)) {
+    .warn_all_pairs(length(tree$tip.label))
+    made <- .align_graph_to_species(.graph_parts(tree, lacking, k_eigen, sigma = have$sigma), tree, species_names)
+    have <- c(have[setdiff(names(have), names(made))], made)
+  }
+  have <- have[intersect(c("adj", "coords", "n", "sigma", "D_sq"), names(have))]
+  have <- have[setdiff(names(have), setdiff(c("adj", "coords", "D_sq"), need))]
+  if (length(need)) have
+}
+
+# Tables that several fits of the older model read: made when the first fit asks
+# for one, and kept in the environment `graph$shared` until .drop_shared().
+.with_shared <- function(graph) {
+  if (is.null(graph$shared)) graph$shared <- new.env(parent = emptyenv())
+  graph
+}
+.drop_shared <- function(graph) {
+  if (!is.null(graph$shared)) rm(list = ls(graph$shared), envir = graph$shared)
+}
+
+# Correlations of all species under Brownian motion.
+.shared_correlation <- function(graph, tree, spp) {
+  if (is.null(graph$shared$correlation)) {
+    graph$shared$correlation <- (graph$R_phy %||% phylo_cor_matrix(tree))[spp, spp]
+  }
+  graph$shared$correlation
+}
+
+# Weights of the relatives of each species for label propagation (0 for itself).
+# ([["D"]]: `$D` of a graph without D would give D_sq)
+.shared_similarity <- function(graph, tree, spp) {
+  if (is.null(graph$shared$similarity)) {
+    D <- (graph[["D"]] %||% .all_pairs_distance(tree))[spp, spp]
+    S <- exp(-(D / (stats::median(D) * 0.5))^2 / 2)
+    diag(S) <- 0
+    graph$shared$similarity <- S
+  }
+  graph$shared$similarity
 }
 
 # The number of eigenvectors for a tree of n tips; "auto" scales with its size.

@@ -356,11 +356,8 @@ henderson_bm_predict <- function(y, henderson, sigma2 = NULL, eps = 1e-8,
     }
   }
   if (!is.finite(sigma2) || sigma2 < 0) sigma2 <- 1
-  n_no <- length(no_q)
-  rhs_var <- matrix(0, n_no, n_m)
-  rhs_var[cbind(seq_len(n_m), seq_len(n_m))] <- 1
-  V <- as.matrix(Matrix::solve(chol_no_no, rhs_var))
-  var_unit <- V[cbind(seq_len(n_m), seq_len(n_m))]
+  # (in blocks: the whole solve would be a table of all gaps by all nodes)
+  var_unit <- .ec_inv_diag(chol_no_no, length(no_q), seq_len(n_m))
   if (isTRUE(cor_scale)) {
     var_unit <- var_unit / (henderson$tip_sqrt_d[miss_idx_local]^2)
   }

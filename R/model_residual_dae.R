@@ -310,7 +310,7 @@ ResidualPhyloDAE_module <- local({
     # ---- Message passing (species level) ------------------------------------
     if (multi_obs) {
       # Aggregate observations to species: scatter_mean
-      n_species <- as.integer(adj$size(1))
+      n_species <- as.integer((D_sq %||% adj)$size(1))
       h_species <- scatter_mean(h, obs_to_species, n_species)
     } else {
       h_species <- h
@@ -326,7 +326,7 @@ ResidualPhyloDAE_module <- local({
                                self$n_user_cov)
       cov_h <- self$cov_encoder(user_covs)
       cov_h_sp <- if (multi_obs) {
-        scatter_mean(cov_h, obs_to_species, as.integer(adj$size(1)))
+        scatter_mean(cov_h, obs_to_species, as.integer((D_sq %||% adj)$size(1)))
       } else {
         cov_h
       }
@@ -510,7 +510,7 @@ ColumnGraphNet_module <- local({
     if (self$n_gnn_layers > 0L) {
       multi_obs <- !is.null(obs_to_species)
       h0 <- if (multi_obs) {
-        scatter_mean(h, obs_to_species, as.integer(adj$size(1)))
+        scatter_mean(h, obs_to_species, as.integer((D_sq %||% adj)$size(1)))
       } else {
         h
       }
