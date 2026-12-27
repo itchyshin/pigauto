@@ -1,0 +1,100 @@
+# Weighted independent draws of the covariances (R/joint_profile_draws.R).
+
+profile_table <- function(n, K, seed, miss = 0.3, rho = 0.6) {
+  set.seed(seed)
+  tree <- ape::rcoal(n)
+  R <- matrix(rho, K, K); diag(R) <- 1
+  Y <- t(chol(stats::cov2cor(ape::vcv(tree)) + diag(1e-8, n))) %*% matrix(rnorm(n * K), n) %*% chol(R) +
+    0.7 * matrix(rnorm(n * K), n) %*% chol(R)
+  Y[sample.int(n * K, round(miss * n * K))] <- NA
+  dimnames(Y) <- list(tree$tip.label, letters[seq_len(K)])
+  list(Y = Y, tree = tree)
+}
+
+test_that("the coordinates of the shares are exact", {
+  y <- c(-0.4, 0.3, 0.2, -1.1, 0.7, -3); iP <- c(1L, 3L); iE <- c(4L, 6L)
+  v <- .share_y_to_v(y, iP, iE)
+  expect_equal(.share_v_to_y(v, iP, iE)$y, y)
+  expect_equal(sin(pi / 2 * pnorm(v[iE]))^2, 1 / (1 + exp(2 * (y[iE] - y[iP]))))
+  J <- vapply(1:6, function(j) { h <- 1e-5 * (1:6 == j)
+    (.share_v_to_y(v + h, iP, iE)$y - .share_v_to_y(v - h, iP, iE)$y) / 2e-5 }, y)
+  jac <- function(v) .share_v_to_y(v, iP, iE)$jac
+  far <- v; far[iE] <- c(-6, 5)
+  Jf <- vapply(1:6, function(j) { h <- 1e-5 * (1:6 == j)
+    (.share_v_to_y(far + h, iP, iE)$y - .share_v_to_y(far - h, iP, iE)$y) / 2e-5 }, y)
+  expect_equal(jac(v) - jac(far), log(abs(det(J))) - log(abs(det(Jf))), tolerance = 1e-5)
+  # slope of f(y) + Jacobian, with f(y) = -sum((y - 1)^2) / 2
+  f <- function(v) { a <- .share_v_to_y(v, iP, iE); -sum((a$y - 1)^2) / 2 + a$jac }
+  num <- vapply(1:6, function(j) { h <- 1e-5 * (1:6 == j); (f(v + h) - f(v - h)) / 2e-5 }, 0)
+  expect_equal(.share_score(v, 1 - y, iP, iE), num, tolerance = 1e-6)
+})
+
+test_that("the smoothed weights know good proposals from bad ones", {
+  set.seed(1); x <- rnorm(4000)
+  good <- .psis_weights(dnorm(x, 0.2, 0.9, log = TRUE) - dnorm(x, log = TRUE))
+  expect_lt(good$khat, 0.5); expect_gt(good$ess, 2500)
+  expect_equal(sum(good$w * x), 0.2, tolerance = 0.1); expect_equal(sum(good$w), 1)
+  bad <- .psis_weights(dnorm(x, 0, 3, log = TRUE) - dnorm(x, log = TRUE))
+  expect_gt(bad$khat, 0.7)
+  expect_equal(.psis_weights(rep(-3, 100))$ess, 100)
+  none <- .psis_weights(rep(-Inf, 100)); expect_identical(none$khat, Inf); expect_identical(none$ess, 0)
+})
+
+test_that("bending a coordinate and back is exact", {
+  set.seed(2); X <- cbind(rexp(500), rnorm(500)); b <- .bend_fit(X, rep(1 / 500, 500))
+  u <- .bend(X, b)
+  expect_equal(.unbend(u$U, b), X, ignore_attr = TRUE)
+  h <- 1e-6; num <- log((.bend(X + rep(c(h, 0), each = 500), b)$U[, 1] - u$U[, 1]) / h) +
+    log((.bend(X + rep(c(0, h), each = 500), b)$U[, 2] - u$U[, 2]) / h)
+  expect_equal(u$jac, num, tolerance = 1e-4)
+  expect_gt(b["e", 1], 0.1); expect_lt(abs(b["e", 2]), 0.15)
+})
+
+test_that("the value alone is the value that comes with the score", {
+  for (K in 1:3) {
+    s <- profile_table(30, K, K); en <- .joint_pmm_tree(s$Y, s$tree)$engine
+    q <- en$par + 0.1
+    expect_equal(en$value(q, en$hyper), en$score(q, en$hyper)$f)
+    expect_identical(en$value(q + 200, en$hyper), Inf)
+  }
+})
+
+test_that("weighted draws reach both ends of the tree signal", {
+  tree <- ape::read.tree(text = "((a:1,b:9):9,(c:1,d:1):9,(e:1,f:1):9,(g:1,h:1):9);")
+  tables <- list(c(-1, -.5, 0, .5, 1, .5, 2, NA), c(1, -1, 2, -2, 1.5, -1, 0.3, NA))
+  for (x in tables) {
+    x <- stats::setNames(x, letters[1:8]); tg <- draws_target(x, tree)
+    f <- .joint_pmm_tree(matrix(x, dimnames = list(names(x), "a")), tree)
+    set.seed(8)
+    expect_no_message(d <- .joint_pmm_tree_draws(f, 1500L, sampler = "profile"))
+    v <- vapply(d, function(z) z[8, 1], 0)
+    expect_lt(abs(mean(v) - tg[["fill"]]), 0.1 * stats::sd(v))
+    lam <- 1 / (1 + exp(2 * (attr(d, "par")[, 2] - attr(d, "par")[, 1])))
+    expect_equal(mean(lam < 0.5), tg[["low"]], tolerance = 0.06 / tg[["low"]])
+    expect_true(attr(d, "sampling")$ok)
+    expect_null(attr(d, "sampling")$rhat)
+    expect_equal(unname(d[[1]][1:7, 1]), unname(x[1:7]))
+  }
+})
+
+test_that("weighted draws, their way out and the chains agree", {
+  skip_on_cran(); skip_on_covr()
+  s <- profile_table(60, 2, 4); f <- .joint_pmm_tree(s$Y, s$tree)
+  what <- function(d) t(apply(attr(d, "par"), 1L, function(x) {
+    m <- f$engine$mats(x); S <- m$Sp + m$Sr
+    c(diag(m$Sp) / diag(S), log(diag(S)), S[1, 2] / sqrt(S[1, 1] * S[2, 2]))
+  }))
+  expect_identical(eval(formals(.joint_pmm_tree_draws)$sampler)[1L], "chain")
+  set.seed(1); a <- what(.joint_pmm_tree_draws(f, 1500L))
+  set.seed(2); b <- what(d <- .joint_pmm_tree_draws(f, 1500L, sampler = "profile"))
+  expect_lt(attr(d, "profile")$khat, 0.7)
+  set.seed(3)
+  expect_message(d <- .joint_pmm_tree_draws(f, 1500L, sampler = "profile",
+                                            control = list(design = "laplace", rounds = 0L, need = Inf)),
+                 "not good enough")
+  c <- what(d); expect_lt(attr(d, "sampling")$rhat, 1.1)
+  for (z in list(b, c)) {
+    expect_lt(max(abs(colMeans(z) - colMeans(a)) / apply(a, 2, sd)), 0.2)
+    expect_lt(max(abs(log(apply(z, 2, sd) / apply(a, 2, sd)))), 0.2)
+  }
+})
