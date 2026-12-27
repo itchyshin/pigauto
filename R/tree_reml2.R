@@ -391,11 +391,11 @@ NULL
     Si <- chol2inv(chol(S)); d2 <- zm$d^2; di <- diag(Si)
     list(v = dft * sum(log(d2 * di)), g = dft * (diag(1 / d2, K) - Si %*% ((1 / di) * Si)))
   }
-  off_edge <- function(S, zm) {
+  off_edge <- function(S, zm, df = dfc) {
     Si <- chol2inv(chol(S)); d2 <- zm$d^2; di <- diag(Si)
-    list(v = ridge * sum(d2 * di) + dfc * sum(log(d2 * di)),
+    list(v = ridge * sum(d2 * di) + df * sum(log(d2 * di)),
          g = ridge * (diag(di, K) - Si %*% (d2 * Si)) +
-           dfc * (diag(1 / d2, K) - Si %*% ((1 / di) * Si)))
+           df * (diag(1 / d2, K) - Si %*% ((1 / di) * Si)))
   }
   inp <- in_prior[up]
   # A star tree: all branches go from the root to a tip, so that the tree part
@@ -424,7 +424,10 @@ NULL
     }
     dzt <- dzd <- numeric(length(inp)); if (pairs) { dzt[inp] <- way[inp] * a$d; dzd[inp] <- b$d }
     lt <- df_total(Sp + Sr, zt)
-    gt <- zgrad(zt, dzt) + lt$g; lp <- off_edge(Sp, zp); lr <- off_edge(Sr, zr)
+    # The draws of three and four traits keep the tree and the non-tree matrix as far from a singular one as
+    # five traits do. Without this, a trait with little tree signal gave it all to another trait.
+    dfn <- if (isTRUE(hyper$wide) && n_trait > 2) max(dfc, getOption("pigauto.draw_df", 0.5)) else dfc   # (option for study)
+    gt <- zgrad(zt, dzt) + lt$g; lp <- off_edge(Sp, zp, dfn); lr <- off_edge(Sr, zr, dfn)
     list(v = (if (pairs) a$v + b$v else 0) + lp$v + lr$v + lt$v,
          gp = gt + zgrad(zp, dzd) + lp$g, gr = gt + zgrad(zr, -dzd) + lr$g)
   }

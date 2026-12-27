@@ -142,6 +142,8 @@ test_that("tables the joint draws cannot make stop with the reason", {
 
 test_that("the share of a class among the draws is the probability the model gives", {
   skip_on_cran()
+  # (the same prior for both: the draws have a wider one, and are then less sure of a class than the fill)
+  withr::local_options(pigauto.draw_prior = "fit")
   s <- jt_all()
   dat <- suppressMessages(preprocess_traits(s$d, s$tree, trait_types = jt_types, log_transform = FALSE))
   lat <- .fit_baseline_latent(dat, s$tree)

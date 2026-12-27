@@ -26,9 +26,11 @@ test_that("draws give each correlation of three or more traits the prior of a pa
   p2 <- en$par + 0.1 * sin(seq_along(en$par))
   fit_prior <- en$hyper; fit_prior$wide <- FALSE
   e <- environment(en$score)
+  # (the pull of the tree and the non-tree matrix away from a singular one, which three traits have in the draws only)
+  edge <- function(par) { m <- en$mats(par); 0.5 * sum(vapply(m[c("Sp", "Sr")], function(S) sum(log(diag(S) * diag(solve(S)))), 0)) }
   own <- function(par) e$psi_pairs((e$way * z(par) - e$off), en$hyper$mix$weight)$v
   expect_equal((at(p2, en$hyper) - at(p2, fit_prior)) - (at(en$par, en$hyper) - at(en$par, fit_prior)),
-               (sum(z(p2)^2) / 2 - own(p2)) - (sum(z(en$par)^2) / 2 - own(en$par)), tolerance = 1e-6)
+               (sum(z(p2)^2) / 2 - own(p2) + edge(p2)) - (sum(z(en$par)^2) / 2 - own(en$par) + edge(en$par)), tolerance = 1e-6)
 })
 
 test_that("value and slope of the draws' target agree, for numbers and for classes", {
