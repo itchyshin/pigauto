@@ -803,13 +803,14 @@ multi_impute <- function(traits, tree, m = 100L,
   }
   rows <- FALSE
   if (draws_method %in% c("auto", "joint")) {
-    # ("joint" takes the same tables as the chain)
+    # ("joint" takes the tables of the chain, and with one row per species also
+    # counts, proportions and classes)
     chain <- .mi_resolve_draws_auto(
       traits = traits, tree = tree, species_col = species_col,
       trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, covariates = covariates,
-      verbose = verbose && draws_method == "auto")
+      verbose = verbose && draws_method == "auto", joint = draws_method == "joint")
     rows <- identical(chain, "rows")
     if (rows) draws_method <- "joint"
     if (draws_method == "auto") draws_method <- chain
@@ -1407,7 +1408,7 @@ print.pigauto_mi <- function(x, ...) {
 # checks are left to the chosen route so its own error messages apply.
 .mi_resolve_draws_auto <- function(traits, tree, species_col, trait_types,
                                    multi_proportion_groups, log_transform,
-                                   covariates, verbose = TRUE) {
+                                   covariates, verbose = TRUE, joint = FALSE) {
   reason <- NULL
   # Covariates or several rows per species: the joint model for rows (R/row_table.R).
   rows <- !is.null(covariates) ||
@@ -1424,7 +1425,7 @@ print.pigauto_mi <- function(x, ...) {
     types <- vapply(data$trait_map, `[[`, character(1), "type")
     names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
     bad <- types[types != "continuous"]
-    if (length(bad)) {
+    if (length(bad) && !(joint && !rows)) {
       reason <- paste0("some traits are not continuous (",
                        paste(sprintf("%s: %s", names(bad), bad),
                              collapse = ", "), ")")
