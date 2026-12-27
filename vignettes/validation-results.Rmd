@@ -708,6 +708,9 @@ fills the gaps, so this is a test under good conditions.
 By setting, the intervals of the slopes held 92% to 100%, and none was clearly below 95%. The last two columns are about the
 correlations that the model believes when it draws. They do not enter the regression directly. The weak point is
 two traits when one hardly follows the tree and the other follows it fully: there the model is too sure of the correlation (75% to 93% by setting).
+We fitted 396 of these tables also with `draws_method = "posterior"`, the default before. Its intervals held 97% of the correlations, against 81% for the new
+default, but the pooled slopes were as good with either (98% held, the same standard errors). The Markov chain took 101 seconds per table and the new default 0.7. If you
+need the correlation itself and not a regression, use `"posterior"`.
 
 In this run the draws stopped when they were worth 200 independent ones. Compared with long Markov chains
 of the same model on 38 tables, the ends of the intervals were sometimes off by 1 to 2.6 standard deviations by chance, so with up to 2,000 species pigauto now goes

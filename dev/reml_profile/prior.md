@@ -55,6 +55,8 @@ Batch 2: the final prior, 192 settings with 60 new tables each (11,520). Rules w
 
 Correlations are clearly below 95% in 13 settings: 6 of the 48 with two traits (all with lambda 0.1 and 1), 3 of those with
 four and 4 of those with five. So two traits with very unequal lambda miss the rule for correlations (92.5% to 98%), and pass the one for slopes.
+On 396 of these tables (100 and 300 species) the Markov chain (`draws_method = "posterior"`) held 97% of the correlations, against 81% here;
+slopes held 98% with both, with equal standard errors (101 s against 0.7 s per table).
 
 More traits, 40 and 60 species (480 tables): slopes hold 97%; correlations hold 90% with six and eight traits, and only 73% to 83% where all
 correlations are 0.6. The check of the weights failed in 99% of these tables, and the short chains then settled in all of them; it took 16 s on average, 35 s at most.
