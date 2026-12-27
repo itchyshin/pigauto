@@ -456,10 +456,10 @@ NULL
   # quarter for two traits), with the means of the hidden cells: for the
   # searches.
   X1 <- if (is.null(Xd)) matrix(1, n, 1L) else Xd
-  score_pass <- function(A, E) {
+  score_pass <- function(A, E, value = FALSE) {
     nf <- if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off
     tree_reml2_score_cpp(Y, A, E, noise, nf, X1, top$parent, top$child,
-                         top$edge_length, top$sqrt_depth)
+                         top$edge_length, top$sqrt_depth, value)
   }
   n_eval <- 0L; last <- NULL
   evaluate <- function(par) {
@@ -1308,6 +1308,18 @@ NULL
     hyper <<- hyper_fit; last <<- NULL; dfc <<- dfc_fit
     if (is.finite(v)) v else Inf
   }
+  # The same without the way down of the tree pass (for many points).
+  value_at <- function(par, hy = NULL, shrunk = TRUE) {
+    if (any(par < bound(-15, -100)) || any(par > bound(6, 100))) return(Inf)
+    hyper <<- if (is.null(hy)) hyper_fit else hy
+    if (!shrunk) dfc <<- 0
+    v <- tryCatch({
+      fc <- factors(par); Sr <- tcrossprod(fc$C); O <- matrix(0, K, K)
+      objective(fc, tcrossprod(fc$A), Sr, score_pass(fc$A, Sr, TRUE)$nll, O, O)$f
+    }, error = function(e) Inf)
+    hyper <<- hyper_fit; dfc <<- dfc_fit
+    if (is.finite(v)) v else Inf
+  }
   # The same with the score.
   score_at <- function(par, hy = NULL, shrunk = TRUE) {
     if (any(par < bound(-15, -100)) || any(par > bound(6, 100))) return(list(f = Inf))
@@ -1512,7 +1524,8 @@ NULL
        sites = if (any_site) list(tau = tau, nu = nu_s),
        engine = list(top = top, Y = Y, Xd = Xd, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
                      scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass, nll = if (!any_site) nll_at,
-                     score = if (!any_site) score_at, hyper = mix$hyper,
+                     score = if (!any_site) score_at,
+                     value = if (!any_site) value_at, hyper = mix$hyper,
                      # log of the reference prior of the two covariance matrices,
                      # |S|^(-(K + 1) / 2) each, in the coordinates of par (the
                      # logs of the diagonal of the factor and its other elements).
@@ -1546,7 +1559,15 @@ NULL
 # Returns a list of m matrices shaped like L (measured cells unchanged;
 # class index in threshold columns); attribute "latent" of each holds the
 # latent draw.
-.joint_pmm_tree_draws <- function(fit, m = 1L, par_draw = TRUE) {
+# sampler: "chain", or "profile" for independent draws of the covariance
+# parameters from the same target by importance sampling
+# (R/joint_profile_draws.R; with the chains as the way out when its check fails).
+# control: further arguments of .profile_sampler(), and fallback: "warm" (the
+# default: .warm_chains()), "chain" (the chains below), or FALSE to keep the weighted
+# draws whatever the check says (for study).
+.joint_pmm_tree_draws <- function(fit, m = 1L, par_draw = TRUE, sampler = c("chain", "profile"),
+                                  control = list()) {
+  sampler <- match.arg(sampler)
   en <- fit$engine; top <- en$top
   n <- nrow(en$Y); K <- ncol(en$Y); N <- length(top$child) + 1L
   mis <- en$hidden
@@ -1759,7 +1780,41 @@ NULL
     chains[[k]] <<- walk(chains[[k]], 3L)
     chains[[k]]$x
   }
+  # Independent draws in place of the chains.
+  prof <- NULL
+  if (par_draw && sampler == "profile" && !is.null(en$score)) {
+    iP <- dg; iE <- np + dg
+    at_v <- function(v, slope = TRUE) {
+      a <- .share_v_to_y(v, iP, iE); q <- to_x(a$y)
+      if (!all(is.finite(q$x))) return(list(lp = -Inf))
+      if (!slope) return(list(lp = q$jac + a$jac - en$value(q$x, en$hyper, shr) + (if (ref) en$log_ref(q$x) else 0)))
+      ch <- at(list(), q$x)
+      if (!is.finite(ch$lp)) return(list(lp = -Inf))
+      list(lp = ch$lp + q$jac + a$jac, g = .share_score(v, score_y(a$y, q$x, ch$g), iP, iE))
+    }
+    v0 <- .share_y_to_v(to_y(en$par), iP, iE); v0[iE] <- pmin(pmax(v0[iE], -1.5), 1.5)
+    way_out <- control$fallback %||% "warm"; control$fallback <- NULL
+    prof <- tryCatch(do.call(.profile_sampler, c(list(at_v, list(v = v0, V = diag(0.1, length(v0))), iE, m), control)),
+                     error = function(e) NULL)
+    from_v <- function(v) to_x(.share_v_to_y(v, iP, iE)$y)$x
+    warm <- NULL
+    if (is.null(prof) || !(prof$ok || isFALSE(way_out))) {
+      message("The weighted draws of the covariances are not good enough",
+              if (!is.null(prof)) sprintf(" (Pareto k %.2f, worth %.0f independent draws)", prof$khat, prof$ess),
+              "; short Markov chains are used in their place.")
+      if (!is.null(prof) && way_out == "warm") {
+        warm <- tryCatch(.warm_chains(at_v, prof, m + 20L, function(v) monitor(from_v(v))), error = function(e) NULL)
+      }
+    }
+    pool <- if (!is.null(warm)) warm$v else if (!is.null(prof) && (prof$ok || isFALSE(way_out))) prof$v
+    if (!is.null(pool)) {
+      pick <- if (!is.null(warm)) seq_len(nrow(pool)) else sample.int(nrow(pool), m + 20L, replace = TRUE, prob = prof$w)
+      turn_p <- 0L
+      draw_par <- function() { turn_p <<- turn_p + 1L; from_v(pool[pick[(turn_p - 1L) %% length(pick) + 1L], ]) }
+    }
+  }
   sd_edge <- sqrt(top$edge_length)
+  pars <- matrix(en$par, m, length(en$par), byrow = TRUE)
   out <- lapply(seq_len(m), function(i) {
     par <- en$par; base <- en$fill
     if (par_draw) {
@@ -1772,7 +1827,7 @@ NULL
           s$par + drop(prop_of(s$V) %*% stats::rnorm(length(s$par)))
         }
         b <- fill_of(q)
-        if (!is.null(b)) { par <- q; base <- b; break }
+        if (!is.null(b)) { par <- q; base <- b; pars[i, ] <<- q; break }
       }
     }
     mm <- en$mats(par); A <- mm$A
@@ -1809,7 +1864,14 @@ NULL
   if (isTRUE(getOption("pigauto.trace"))) for (ch in Filter(Negate(is.null), chains)) {
     message(sprintf("  chain: step size %.3f, accepted %.0f of %.0f", ch$b, ch$n[2], ch$n[1]))
   }
-  attr(out, "sampling") <- agreement()
+  attr(out, "sampling") <- if (!length(chains) && !is.null(prof)) {
+    if (!is.null(warm)) warm$agreement else prof[c("khat", "ess", "ok")]
+  } else agreement()
+  attr(out, "par") <- pars
+  if (!is.null(prof)) {
+    attr(out, "profile") <- c(prof[c("khat", "ess", "ok", "evals", "setup", "rounds", "first")],
+                              list(warm = warm[c("agreement", "evals", "turns", "eps")]))
+  }
   out
 }
 

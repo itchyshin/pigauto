@@ -353,6 +353,7 @@ Rcpp::List tree_reml2_block_cpp(Eigen::Map<Eigen::MatrixXd> y,
 // Also returned: mu, the conditional mean of every cell that is hidden or
 // seen through an error (as in reml2_core()), and var, the conditional
 // variance of the cells seen through an error (0 at all others).
+// With `value` only nll, which needs no way down.
 template <int K>
 static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
                               const Eigen::Map<Eigen::MatrixXd>& A_,
@@ -363,7 +364,7 @@ static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
                               const Rcpp::IntegerVector& parent,
                               const Rcpp::IntegerVector& child,
                               const Rcpp::NumericVector& edge,
-                              const Rcpp::NumericVector& depth) {
+                              const Rcpp::NumericVector& depth, bool value) {
   const int Dy=Eigen::Dynamic;
   const int P1=K==Dy?Dy:K+1, PK=K==Dy?Dy:2*K+1;    // (K known: one design column)
   typedef Eigen::Matrix<double,K,K> MatK;
@@ -463,6 +464,7 @@ static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
   logdet+=2*cG.matrixLLT().diagonal().array().log().sum();
   const double objective=.5*(logdet+G(0,0)-G.col(0).tail(km).dot(beta)
                              +(count-km)*std::log(2*std::acos(-1.0)));
+  if(value) return Rcpp::List::create(Rcpp::_["nll"]=objective);
   // c c' + V = turn turn', V the covariance of the means.
   MatP turn=MatP::Zero(p,p);
   turn(0,0)=1; turn.col(0).tail(km)=-beta;
@@ -553,10 +555,11 @@ Rcpp::List tree_reml2_score_cpp(Eigen::Map<Eigen::MatrixXd> y,
                                  Eigen::Map<Eigen::MatrixXd> nfull,
                                  Eigen::Map<Eigen::MatrixXd> X,
                                  Rcpp::IntegerVector parent, Rcpp::IntegerVector child,
-                                 Rcpp::NumericVector edge, Rcpp::NumericVector depth) {
+                                 Rcpp::NumericVector edge, Rcpp::NumericVector depth,
+                                 bool value = false) {
   if(y.cols()==2 && X.cols()==1)
-    return reml2_score<2>(y,A,E,noise,nfull,X,parent,child,edge,depth);
-  return reml2_score<Eigen::Dynamic>(y,A,E,noise,nfull,X,parent,child,edge,depth);
+    return reml2_score<2>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
+  return reml2_score<Eigen::Dynamic>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
 }
 
 // Curvature of the likelihood in all parameters at once, for about the price
