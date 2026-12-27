@@ -573,8 +573,10 @@ print.pigauto_check <- function(x, ...) {
 # which can be hours into a large fit. (Shortened names work, as elsewhere in R.)
 .check_dots <- function(given, caller, ...) {
   given <- given[nzchar(given)]
+  if (!length(given)) return(invisible(NULL))
   known <- setdiff(unlist(lapply(list(...), function(f) names(formals(f)))), "...")
-  bad <- given[is.na(pmatch(given, known, duplicates.ok = TRUE))]
+  # (`thread = 1` would otherwise reach only the inner network step, not the whole call)
+  bad <- given[is.na(pmatch(given, known, duplicates.ok = TRUE)) | startsWith("threads", given)]
   if (!length(bad)) return(invisible(NULL))
   stop(caller, "() has no argument ", paste0("`", bad, "`", collapse = ", "), ".",
        if (any(bad %in% c("engine", "targets"))) paste0(

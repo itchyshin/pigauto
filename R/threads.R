@@ -148,6 +148,6 @@
        torch_threads = if (.torch_loaded()) .torch_get() else NA_integer_,
        controlled = !is.na(now$blas) || !is.na(now$omp_threads),
        # (the only combination we have tested)
-       tested = identical(now$blas, "OpenBLAS") && !is.na(now$omp_threads) && Sys.info()[["sysname"]] == "Linux",
+       tested = identical(now$blas, "OpenBLAS") && grepl("USE_OPENMP", now$config) && !is.na(now$omp_threads) && Sys.info()[["sysname"]] == "Linux",
        lowered = got$lowered)
 }

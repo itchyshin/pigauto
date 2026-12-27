@@ -6,7 +6,7 @@
 
 # A pretend matrix library. Returns an environment with its current numbers and every setting.
 fake_threads <- function(omp = 8L, blas = 8L, name = "OpenBLAS",
-                         config = "OpenBLAS 0.3.26 MAX_THREADS=64", allowed = 8L,
+                         config = "OpenBLAS 0.3.26 USE_OPENMP MAX_THREADS=64", allowed = 8L,
                          env = parent.frame()) {
   lib <- new.env()
   lib$omp <- omp
@@ -649,4 +649,9 @@ test_that("torch is limited where it is first used", {
   expect_identical(calls, 1L)
   loaded <- load_pigauto(path)
   expect_identical(calls, 2L)
+})
+
+test_that("OpenBLAS built without OpenMP is reported as not tested", {
+  lib <- fake_threads(config = "OpenBLAS 0.3.26 MAX_THREADS=64")
+  expect_false(.thread_report()$tested)
 })
