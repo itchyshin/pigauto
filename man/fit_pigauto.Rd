@@ -652,7 +652,7 @@ intervals were then as much too narrow as without it. In the same setting with 1
 
 Limits of this evidence: at most 1,000 species, one row per species, no covariates and one
 network fit (\code{gnn_fits = 1}). Traits with weight were rare without a curved relation, so
-their intervals are known mainly for one kind of curve. The rule set before the simulation
+their intervals are known mainly for one kind of curve. The rule set before that study
 chose neither of two ways to set the width; the one used here was a judgement. With 100 species, a
 curved relation and scattered gaps its intervals are slightly too wide (97.5\%).
 }
