@@ -118,7 +118,7 @@ test_that("species slopes are found, in the units of the data, and give better f
   expect_true(s$lower[1] < 0.05 && s$upper[1] > 0.05)
   gap <- is.na(x$d$y1); rmse <- function(r) sqrt(mean((r$completed$y1 - x$full$y1)[gap]^2))
   expect_lt(rmse(r), rmse(fill_rows(x, covariates = x$cov[-3])))
-  z <- abs(r$completed$y1 - x$full$y1)[gap] / r$prediction$se[gap, "y1"]
+  z <- abs(r$completed$y1 - x$full$y1)[gap] / r$prediction$se[match(seq_along(gap), r$data$input_row_order), "y1"][gap]
   expect_gt(mean(z < 1.96), 0.85)
   expect_identical(r$completed$y1[!gap], x$d$y1[!gap])
   expect_output(print(r), "Species slopes: variance")
@@ -194,4 +194,39 @@ test_that("every chain moves in a table with very unequal rows", {
   rd <- .rt_data(pd, tree); f <- .rm_fit(rd)
   set.seed(4); ch <- .rm_chains(rd, f, max_rounds = 1L)
   expect_true(all(vapply(ch$par, function(p) mean(abs(diff(p[, 1L])) > 0), 0) > 0.2))
+})
+
+test_that("data that ask for species slopes are not scored with a model without them", {
+  skip_on_cran()
+  x <- rows_table(); r <- fill_rows(x, covariates = x$cov, species_slopes = "year", row_group = "src")
+  expect_error(compare_methods(r$data, x$tree, verbose = FALSE), "only the joint model without the network")
+  expect_error(suppressMessages(fit_baseline(r$data, x$tree, lambda_mode = "fixed_1")), "only the joint model without the network")
+  n <- r$fit$baseline_full$joint_latent$pair_counts
+  expect_gt(min(n), 1); expect_lte(max(n), 60)
+  # few species: with values hidden, slopes can no longer be told apart
+  y <- rows_table(15L); r <- suppressWarnings(fill_rows(y, covariates = y$cov[-3], species_slopes = "year"))
+  sp <- as.integer(r$data$obs_to_species); hide <- which(sp <= 6L); hide <- hide[!is.na(r$data$X_scaled[hide, 1L])]
+  expect_warning(.rt_data(r$data, y$tree, list(val_idx = hide, test_idx = integer(0))), "one common slope on 'year'")
+})
+
+test_that("columns that the model for rows cannot use are named", {
+  x <- rows_table(); d <- x$d; d$mass <- as.numeric(factor(d$species)); d$mass[1:4] <- NA
+  expect_error(suppressMessages(multi_impute(d, x$tree, m = 2, species_col = "species", log_transform = FALSE, verbose = FALSE)),
+               "One value per species: mass")
+  x$d$mass <- d$mass
+  expect_error(fill_rows(x, covariates = x$cov[-3], species_slopes = "year"), "One value per species: mass"); x$d$mass <- NULL
+  blank <- x$cov; blank$src[1:20] <- ""
+  expect_error(fill_rows(x, covariates = blank, row_group = "src"), "gaps \\(NA or blank text\\)")
+  far <- x$cov; keep <- x$tree$tip.label[1:40]; far$src <- ifelse(far$species %in% keep, "a", sample(c("b", "c"), nrow(far), TRUE))
+  x$tree <- ape::keep.tip(x$tree, keep)
+  expect_error(suppressWarnings(fill_rows(x, covariates = far, row_group = "src")), "fewer than 3 groups of 'src' are left")
+})
+
+test_that("the standard error of a species slope covers the truth when there are few species", {
+  skip_on_cran()
+  hit <- unlist(lapply(1:12, function(s) {
+    x <- rows_table(20L, seed = s, slope_sd = 0.3); r <- suppressWarnings(fill_rows(x, covariates = x$cov[-3], species_slopes = "year"))
+    b <- subset(r$row_model$by_species, trait == "y1"); abs(b$slope - x$b[b$species] / 10) < 1.96 * b$se
+  }))
+  expect_gt(mean(hit), 0.88)
 })

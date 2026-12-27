@@ -3,7 +3,7 @@ source("~/hsq_work/pigauto-slopes/pkg/dev/random_slopes/check/sim_table.R")
 s <- sim_table(S = 120, K = 2, rows = 6, vP = .2, vS = 0, G = 8, seed = 4)
 tm <- function(e) { t <- system.time(v <- e)[[3]]; cat("   ", round(t, 1), "s\n"); v }
 r <- tm(impute(s$traits, s$tree, species_col = "species", covariates = s$cov, species_slopes = "year", row_group = "src", seed = 1, verbose = FALSE)); print(r)
-print(head(r$row_model$by_species, 3)); g <- is.na(s$traits$y1); cat("fill rmse", sqrt(mean((r$completed$y1 - s$full$y1)[g]^2)), "cover", mean(abs(r$completed$y1 - s$full$y1)[g] < 1.96 * r$prediction$se[g, "y1"]), "\n")
+print(head(r$row_model$by_species, 3)); g <- is.na(s$traits$y1); cat("fill rmse", sqrt(mean((r$completed$y1 - s$full$y1)[g]^2)), "cover", mean(abs(r$completed$y1 - s$full$y1)[g] < 1.96 * r$prediction$se[match(seq_along(g), r$data$input_row_order), "y1"][g]), "\n")
 r0 <- tm(impute(s$traits, s$tree, species_col = "species", covariates = s$cov[c("species","year", "size")], seed = 1, verbose = FALSE)); cat("fill rmse common", sqrt(mean((r0$completed$y1 - s$full$y1)[g]^2)), names(r0), "\n")
 mi <- tm(multi_impute(s$traits, s$tree, m = 20, species_col = "species", covariates = s$cov, species_slopes = "year", row_group = "src", seed = 1, verbose = TRUE)); print(mi)
 fits <- with_imputations(mi, function(d) { d$w <- s$cov$year - ave(s$cov$year, s$cov$species); d$xb <- s$xb; lm(y1 ~ w + xb, d) }); print(pool_mi(fits))

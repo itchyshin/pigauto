@@ -170,7 +170,7 @@
 # With groups, their effects are drawn too, so that a step needs the pass
 # without group columns; their covariance is updated given the effects and given
 # the standardised effects in turn, which also works near zero.
-.rm_chains <- function(d, f, need = 200L, rhat = 1.05, max_rounds = 10L) {
+.rm_chains <- function(d, f, need = 200L, rhat = 1.05, max_rounds = 30L) {
   pr <- f$pr; K <- d$K; p <- ncol(d$X); ng <- if (d$G) K * (K + 1L) / 2L else 0L
   own <- seq_len(length(f$par) - ng); gr <- length(own) + seq_len(ng); n <- length(own)
   s0 <- ifelse(pr$is_sd, 2.5 * pr$scale, 1)
@@ -283,7 +283,8 @@
     rest <- .chain_agreement(lapply(chains, `[[`, "rest"))
     ok <- !is.null(agree) && isTRUE(agree$rhat < rhat) && isTRUE(agree$ess >= need) &&
       isTRUE(rest$rhat < 1.1) && isTRUE(rest$ess >= need / 2)
-    if (ok) break
+    # (more rounds help only chains that are close)
+    if (ok || (round >= 10L && !(isTRUE(agree$rhat < 1.3) && isTRUE(rest$rhat < 1.3)))) break
   }
   c(list(par = lapply(chains, `[[`, "path"), slope = if (!is.null(slope_at)) do.call(rbind, lapply(chains, function(ch) ch$seen[, seq_len(K), drop = FALSE])),
          ok = ok, rest = rest, accept = mean(unlist(lapply(chains, `[[`, "acc")))), agree)

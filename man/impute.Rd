@@ -555,7 +555,7 @@ together with the levels and with the slopes of other traits. A species with few
 its relatives and from all others. \code{result$row_model} holds the results:
 \code{slopes} (one row per trait: the common slope with a 95 percent interval, the variance of the
 species slopes, its two parts, and the correlation of slope and level) and \code{by_species} (the
-slope of each species with its standard error). They are in the units of your data, on the log
+slope of each species with its standard error, which includes the uncertainty of the variances). They are in the units of your data, on the log
 scale for a trait that pigauto logs (\code{log(1 + x)} for counts), and on the logit scale for a proportion. The common slope is within species: differences between species means
 have an effect of their own. Its interval comes from draws of all variances. When slopes follow the tree, it is the
 slope at the root of the tree, not the mean of the species in the table, so the interval can be wide.

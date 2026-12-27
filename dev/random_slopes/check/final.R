@@ -24,7 +24,9 @@ for (rep in A[2]:A[3]) {
       ci <- subset(mi$posterior$cell_interval, trait == "y1"); fill <- mi$pooled_point$y1[gap]
     } else rm <- NULL
     if (rep %% 4 == 0 || !tables) { q <- suppressMessages(do.call(impute, c(arg, missing_frac = 0))); rm <- rm %||% q$row_model; e <- (q$completed$y1 - s$full$y1)[gap]
-      o$cover_fill <- mean(abs(e) < 1.96 * q$prediction$se[gap, "y1"]); o$rmse <- sqrt(mean(e^2)) }
+      se <- q$prediction$se[match(seq_along(gap), q$data$input_row_order), "y1"][gap] # the prediction has its own row order
+      new <- !s$full$species[gap] %in% s$full$species[!gap]; hit <- abs(e) < 1.96 * se
+      o$cover_fill <- mean(hit); o$cover_new <- mean(hit[new]); o$rmse <- sqrt(mean(e^2)) }
     o$slopes <- rm$slopes; o$groups <- rm$groups; o$sampling <- rm$sampling; o$sec2 <- proc.time()[[3]] - t0; o }, error = function(e) list(set = set, rep = rep, error = conditionMessage(e)))
   saveRDS(r, paste0(file, ".tmp")); file.rename(paste0(file, ".tmp"), file)
 }

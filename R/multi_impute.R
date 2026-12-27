@@ -707,7 +707,8 @@
 #' levels and rows (1.1 and 100). If they do not get there, `multi_impute()` stops and makes no tables. Not checked are how a
 #' variance divides between the tree and the rest (few tables settle that well), the correlation of slope and level, the
 #' correlations of slopes or of group effects between traits, the slopes of the other covariates, and, for a trait
-#' that hardly any species repeats, how its variance divides between species and rows. Without
+#' that hardly any species repeats, how its variance and its correlations divide between species
+#' and rows. The gaps rest on these too. Without
 #' `species_slopes` no common slope is reported or checked.
 #'
 #' Two rules for the regression that follows:
