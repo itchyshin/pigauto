@@ -25,7 +25,8 @@ generation.}
 production use.}
 
 \item{occurrence_limit}{integer, maximum number of occurrences to
-fetch per species (default 500; paginated if > 300).}
+fetch per species (default 500; paginated if > 300). A cached species is
+returned as saved, so set \code{refresh_cache = TRUE} after changing this.}
 
 \item{sleep_ms}{integer, polite delay between API calls in
 milliseconds (default 100).}

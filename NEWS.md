@@ -59,6 +59,94 @@
 - If slopes follow the tree, a regression without the tree, such as `lme4::lmer()`, gives intervals that are far too short,
   even without any filling (they held the true slope in 33% to 82% of tables). Use the interval from pigauto, or a model with tree slopes.
 
+## Fixes of older problems found in an audit
+
+- `read_traits()` now orders the levels of `ordered_cols` by number when every value is a number (1,
+  2, 10, not 1, 10, 2).
+- `make_missing_splits()` now stops if `mechanism_args` has a name that the chosen mechanism does
+  not use, and lists the allowed names.
+- `suggest_next_observation()` now suggests and counts only species that have a row in your table.
+  To include another tip of the tree, add a row with its name and missing traits.
+- `preprocess_traits()` now warns if `log_cols` names a trait that is not continuous.
+- `preprocess_traits()` now stops clearly if the tree has the same tip label twice.
+- `read_tree()` now shows why a Newick file could not be read.
+- `build_phylo_graph()` no longer reuses a cache file made with another tip order or another
+  `sigma_mult`; it computes the graph again.
+- `pull_gbif_centroids()` no longer stops for a species with no records, or when a later page of
+  records is empty.
+- A numeric trait with fewer than 5 measured values (not all equal) now never gets a standard error
+  or a 95% interval in fits whose intervals come from the standard error, and a note says so.
+  Before, a count, proportion, ordered or zero-inflated trait with exactly 2 values still got a
+  standard error and no note. With `trait_model = "older"` and the default intervals, this now also
+  holds for these trait types with 3 or 4 values. `multi_impute(draws_method = "conformal")` now
+  stops for such count, proportion and zero-inflated traits when they have no conformal score, as it
+  already did for continuous traits.
+- The 95% limits of a count or zero-inflated count that come from the standard error are now whole
+  numbers, moved outwards. Before, both limits could lie between two whole numbers and leave out the
+  filled value of a count. Conformal limits do not change.
+- `fit_pigauto(baseline = , baseline_full = )` and `predict(baseline_override = )` match species and
+  columns by name when the supplied matrices have names, and stop when the names do not match.
+  Before, the order alone counted, so a baseline with its columns in another order gave wrong
+  results without a warning.
+- `phylo_signal_gate = TRUE` now looks at all classes of a categorical trait and all parts of a
+  composition, and uses the highest signal. Before, only the first one counted, so the result
+  depended on the order of the levels.
+- `phylo_signal_gate = TRUE` without validation cells now gives a warning, and the fit no longer
+  records traits as gated.
+- `fit_pigauto(gnn = TRUE)` checks `gate_cap`: it must be above 0.135 and at most 1. Smaller values
+  gave `NaN`.
+- `val_rmse` of a fit with the neural network is `NA`, not `Inf`, when no validation loss was
+  computed.
+- `impute()` and `predict()` stop when `clamp_outliers` is not `TRUE` or `FALSE`, and
+  `fit_pigauto()` does the same for `safety_floor`, `phylo_signal_gate` and `conformal_split_val`.
+  Before, a value such as `1` for `clamp_outliers` was silently ignored.
+- Older model: `em_iterations` of 2 or more no longer pushes ordered traits to their lowest and
+  highest classes. The variance of the hidden scale behind a class trait was multiplied again at
+  every pass; it is now kept at 1. Results with `em_iterations` 0 or 1 do not change. Without
+  `em_offdiag = TRUE`, more passes now repeat the first one.
+- Older model: `em_offdiag = TRUE` no longer ends in an error from `solve()`. If its covariance
+  matrix becomes singular, a warning is given and the last good pass is used. The help now says that
+  this option did not improve ordered classes in our simulations and made binary probabilities
+  worse.
+- `lambda_fixed` now stops when a name matches no column. If it names only some traits, binary and
+  ordered traits that it leaves out keep their estimated lambda (`discrete_lambda = "estimate"`);
+  before, they were silently set to 1.
+- `lambda_per_trait` now reports 1 for an ordered trait that was filled by the per-column method,
+  which is the value used for that fill.
+- A failed one-vs-rest fit of a categorical trait in the older model now gives a warning with the
+  trait, the class and the reason.
+- An unknown value of `options(pigauto.joint_model)` is now reported by every function that reads
+  it, including `make_missing_splits()`.
+- A zero-inflated count with no zeros is no longer reported as filled only by the older model. The
+  message and the printout now say which part is in the joint model.
+- `impute()` no longer says that `n_imputations = 10` or more takes that many times longer on large
+  tables. The model is fitted once, and only the prediction is repeated.
+- `multi_impute_analysis()` now stops when the formula has `offset()`. Before, the imputations did
+  not use the offset and the pooled slopes could be wrong. For `lm` and `lmer`, subtract the offset
+  from the outcome and name the offset column in `auxiliary`.
+- `with_imputations()` now warns when the Markov chain behind posterior draws did not converge.
+- In `with_imputations()`, a fitting function that returns `NULL` now counts as a failed fit.
+  Before, the list of fits could become shorter without a warning.
+- Printing pooled results now suggests at least 100 times the largest fraction of missing
+  information as the number of datasets, and only when you have fewer. Before, it always said 100.
+- `?multi_impute` now says that `draws_method = "conformal"` can stop for a trait with fewer than 5
+  measured values, and corrects the text on interval bounds.
+- `evaluate()` and `pigauto_report()` now hide all columns of a categorical or zero-inflated trait
+  when `splits` lists only one of them. Before, the network could see the other columns.
+- `plot()` of predictions now stops when `data` has the wrong number of rows or no column names, and
+  warns when a plotted trait has no column in `data`.
+- `confusion_matrix()` reads a one-column table, such as `tibble[, "x"]`, as that column.
+- The conformal score plot, the report panel and `summary()` show only the traits whose intervals
+  use those scores, and say so when none do.
+- `pigauto_report()` no longer lists validation-calibrated gates for a fit without a network.
+- `plot_missingness()` draws and returns rows in the order of your table. With several rows per
+  species they are named by row number. Tree tips without a row are left out.
+- `evaluate_imputation()` checks a data.frame `pred_se` in the same way as a matrix.
+- Help now says that `cross_validate(epochs = )` has no effect without the network, and that
+  `simulate_benchmark()` reuses one seed for the tree, traits and held-out cells.
+- Printing a fit now says that a trait closed by `phylo_signal_gate` uses the tree baseline, unless
+  `safety_floor = TRUE`.
+
 ## Other changes
 
 - The development version now has its own number, 0.13.0.9000, so that `packageVersion("pigauto")` tells it from

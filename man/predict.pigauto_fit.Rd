@@ -41,8 +41,9 @@ phylogenetic BM posterior draws or validated analysis-aware imputations.}
 \item{baseline_override}{optional \code{list(mu, se)} with the same shape as
 \code{object$baseline}. When supplied, predictions use this baseline instead
 of the one saved in the fit. Used internally by \code{\link[=multi_impute_trees]{multi_impute_trees()}}
-to reuse a trained GNN across posterior trees. Most users can ignore
-this. Default \code{NULL} (use the fit's own baseline).}
+to reuse a trained GNN across posterior trees. Species and latent
+columns are matched by name when the matrices have names, else by
+position. Most users can ignore this. Default \code{NULL} (use the fit's own baseline).}
 
 \item{pool_method}{character. One of \code{"median"} (default),
 \code{"mean"}, or \code{"mode"}. Controls pooling when
@@ -253,7 +254,9 @@ from the rounded value}
 the scale of the model and then back-transformed. See "Intervals from the standard error" in
 \code{\link{fit_pigauto}} for the cases with one width for each trait. For ordered
 classes this is an approximation from the mean and spread of the class number, not from
-the class probabilities. The limits describe the prediction of the model, so a fill changed by
+the class probabilities. Limits of counts are moved outwards to whole numbers. A numeric
+trait with fewer than 5 measured values gets no standard error and no limits, and
+\code{se_note} says so. The limits describe the prediction of the model, so a fill changed by
 \code{match_observed} or \code{clamp_outliers} can lie outside them.
 
 \strong{Conformal intervals} (\code{interval_method = "conformal"})

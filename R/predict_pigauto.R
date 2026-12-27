@@ -2147,7 +2147,8 @@ print.pigauto_fit <- function(x, ...) {
     if (any(gated, na.rm = TRUE)) {
       gated_names <- names(gated)[gated & !is.na(gated)]
       greek <- if (method == "lambda") "lambda" else "K"
-      cat("  gated (BM skipped, using grand mean):",
+      cat(if (isTRUE(x$safety_floor)) "  gated (BM skipped, using grand mean):"
+          else "  gated (using the tree baseline):",
            paste(sprintf("%s (%s=%.2f)", gated_names, greek, sig[gated_names]),
                  collapse = ", "), "\n")
     } else if (any(sig < thr, na.rm = TRUE)) {

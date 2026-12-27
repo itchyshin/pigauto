@@ -483,7 +483,8 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
   }
   if (!is.null(x$imputed) && nrow(data) != nrow(x$imputed)) {
     stop("`data` has ", nrow(data), " rows and there are ", nrow(x$imputed), " predictions. ",
-         "Give it species names as row names, or name the species column with `species_col`, ",
+         if (isTRUE(x$multi_obs)) "Name the species column with `species_col`, and give all rows of each species, "
+         else "Give it species names as row names, or name the species column with `species_col`, ",
          "so that rows can be paired.", call. = FALSE)
   }
   types <- switch(type,

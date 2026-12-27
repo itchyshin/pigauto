@@ -22,7 +22,11 @@ multi_impute_analysis(
 \item{data}{A data frame containing the analysis variables.}
 
 \item{formula}{A two-sided additive model formula. For \code{model = "lmer"},
-exactly one random-intercept term of the form \code{(1 | group)} is required.}
+exactly one random-intercept term of the form \code{(1 | group)} is required.
+\code{offset()} terms are not supported. For \code{"lm"} and \code{"lmer"}, subtract the
+offset from the outcome in \code{data} first and name the offset column in
+\code{auxiliary}. Do not add an \verb{offset =} argument when you fit the model
+later, because the imputations do not use it.}
 
 \item{missing}{A single character string naming the double-precision
 continuous covariate to impute. Integer storage is rejected: for a

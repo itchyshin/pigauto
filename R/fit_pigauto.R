@@ -629,7 +629,7 @@ fit_pigauto <- function(
   # of the safety-floor simplex after calibration. Pure R (no torch calls) --
   # computed before the gnn = FALSE branch below so both paths share it.
   if (phylo_signal_gate) {
-    phylo_signal_per_trait <- .phylo_signal_all_columns(
+    phylo_signal_per_trait <- compute_phylo_signal_per_trait(
       data = data, tree = tree,
       method = phylo_signal_method, min_tips = 20L, splits = splits)
   } else {
@@ -2005,22 +2005,6 @@ fit_pigauto <- function(
         isTRUE(all(abs(baseline$mu[i] - X[i]) < 1e-8 * stats::sd(X[i])))) return(TRUE)
   }
   FALSE
-}
-
-# compute_phylo_signal_per_trait() reads one column of a trait. A trait with one
-# column per class or component gets the highest value of its columns, so the
-# order of the levels does not matter and the gate closes the trait only when
-# all of its columns are weak (the rule for zero-inflated counts too).
-.phylo_signal_all_columns <- function(data, ...) {
-  one <- data
-  one$trait_map <- unlist(lapply(unname(data$trait_map), function(tm) {
-    if (!tm$type %in% c("categorical", "multi_proportion")) return(list(tm))
-    lapply(tm$latent_cols, function(j) { tm$latent_cols <- j; tm })
-  }), recursive = FALSE)
-  signal <- compute_phylo_signal_per_trait(data = one, ...)
-  vapply(split(unname(signal), factor(names(signal), unique(names(signal)))), function(v) {
-    if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE)
-  }, 0)
 }
 
 # A supplied baseline in the order of the data: species and latent columns are

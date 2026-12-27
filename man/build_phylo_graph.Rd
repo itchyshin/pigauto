@@ -22,11 +22,9 @@ An explicit count must not exceed the number of tips minus one.}
 \eqn{\sigma = \mathrm{median}(D) \times s} (default \code{0.5}).}
 
 \item{cache_path}{character or \code{NULL}. Path to an \code{.rds} cache
-file. If the file exists and dimensions match, it is loaded instead of
-recomputing; matching dimensions do not establish that the tree tip
-identities/order or bandwidth are the same. Use a distinct cache path
-for each unchanged tree, tip order, and \code{sigma_mult} combination,
-and remove or refresh the cache after changing any of them.
+file. If the file exists, it is loaded instead of recomputing when its
+tree distances, tip order, \code{sigma_mult} and dimensions match;
+otherwise the graph is computed again and the file is replaced.
 \code{NULL} disables caching (default).}
 }
 \value{

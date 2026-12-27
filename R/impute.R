@@ -804,7 +804,9 @@ impute <- function(traits, tree, species_col = NULL,
   joint_solver <- match.arg(joint_solver)
   predict_method <- match.arg(predict_method)
   match_observed <- match.arg(match_observed)
-  clamp_outliers <- isTRUE(clamp_outliers)
+  if (!isTRUE(clamp_outliers) && !isFALSE(clamp_outliers)) {
+    stop("'clamp_outliers' must be TRUE or FALSE.", call. = FALSE)
+  }
   n_imputations <- .check_positive_integer(n_imputations, "n_imputations")
   epochs <- .check_positive_integer(epochs, "epochs")
   missing_frac <- .check_open_unit(missing_frac, "missing_frac")

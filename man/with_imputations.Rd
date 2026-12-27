@@ -47,8 +47,8 @@ loop proceeds; a warning at the end summarises failures. When
 }
 \value{
 A list of length \code{M} with class \code{"pigauto_mi_fits"}. Each
-element is either a model fit or, if \code{.f} errored on that
-imputation and \code{.on_error = "continue"}, an object of class
+element is either a model fit or, if \code{.f} errored or returned \code{NULL} on
+that imputation and \code{.on_error = "continue"}, an object of class
 \code{"pigauto_mi_error"} containing the captured condition. \code{\link[=pool_mi]{pool_mi()}}
 filters error elements automatically.
 
@@ -87,7 +87,8 @@ The route has not established support outside its measured regimes. Not
 covered: covariates from outside the imputed traits, nonlinear terms
 (such as squares) or interactions among imputed traits, and analysing a
 log-transformed trait on its raw scale. The formula passed to \code{.f} is not
-checked; this is the analyst's responsibility. Plug-in draws from
+checked; this is the analyst's responsibility. If the Markov chain did not
+converge, \code{with_imputations()} warns. Plug-in draws from
 \code{posterior_control$param_uncertainty = "none"} (validation only) are
 refused.
 

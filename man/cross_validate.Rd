@@ -35,7 +35,9 @@ training.}
 assigned to folds by position, so the folds of a seed also depend on the
 order of the tree tips.}
 
-\item{epochs}{integer.  Training epochs per fold (default 500).}
+\item{epochs}{integer.  Training epochs per fold (default 500). They train
+the network only, so they have no effect unless \code{gnn = TRUE} is
+given.}
 
 \item{verbose}{logical.  Print progress (default TRUE).}
 

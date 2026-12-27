@@ -717,7 +717,8 @@ print.pigauto_pooled <- function(x, digits = 4, ...) {
   # Interpretation hint on fraction of missing information.
   max_fmi <- suppressWarnings(max(x$fmi, na.rm = TRUE))
   # (rule of thumb: at least 100 x fmi imputations)
-  if (is.finite(max_fmi) && max_fmi > 0.5 && M < ceiling(100 * max_fmi)) {
+  # (M is unknown when only some columns of the table were kept)
+  if (is.finite(max_fmi) && max_fmi > 0.5 && (is.null(M) || M < ceiling(100 * max_fmi))) {
     cat(sprintf(
       "\nNote: max fmi = %.2f. Consider M >= %d imputations for stable SEs.\n",
       max_fmi, ceiling(100 * max_fmi)

@@ -78,7 +78,9 @@ a split with only some of them is refused.}
 \item{graph}{list (output of \code{\link{build_phylo_graph}}) or
 \code{NULL}.}
 
-\item{baseline}{list (output of \code{\link{fit_baseline}}) or \code{NULL}.}
+\item{baseline}{list (output of \code{\link{fit_baseline}}) or \code{NULL}.
+Its species and latent columns are matched to \code{data} by name when its
+matrices have names (names that do not match are an error), else by position.}
 
 \item{gnn}{logical. When \code{TRUE}, trains the attention-based
 GNN correction as described above. When \code{FALSE} (default), no GNN is
@@ -135,7 +137,9 @@ specifies the dimension directly.}
 layer normalisation, and ResNet-style skip connection.}
 
 \item{gate_cap}{numeric. Upper bound for the per-column blend gate
-(default \code{0.8}).  Safety comes from regularisation, not the cap.}
+(default \code{0.8}).  Safety comes from regularisation, not the cap.
+With \code{gnn = TRUE} it must be above 0.135, the value at which the
+gates start, and at most 1.}
 
 \item{use_attention}{logical. Use attention in the GNN layers (default
 \code{TRUE}).}
@@ -294,8 +298,10 @@ cells, excluding validation and test cells. After model training and
 calibration, traits with \code{lambda < phylo_signal_threshold} use the
 mean corner when \code{safety_floor = TRUE}, or the Brownian baseline
 corner otherwise. This changes the calibrated blend; it does not skip
-GNN training. Requires \pkg{phytools}; without it, no signal-based
-override is applied. Evaluate the choice on held-out data.}
+GNN training. A trait with several latent columns (classes, a composition)
+counts by its column with the highest lambda. The gate needs validation
+cells: without \code{splits} it is not used, with a warning. Requires
+\pkg{phytools}; without it, no signal-based override is applied. Evaluate the choice on held-out data.}
 
 \item{phylo_signal_threshold}{numeric, default \code{0.2}. Traits
 with Pagel's \eqn{\lambda} below this value are routed to the mean

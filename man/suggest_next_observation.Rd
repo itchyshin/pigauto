@@ -87,10 +87,15 @@ reduction for continuous-family traits and label-propagation entropy
 reduction for discrete traits. These model-based scores can guide a
 shortlist, but they do not guarantee a gain in a field study or downstream
 analysis and have not been validated against field-sampling outcomes.
-They use the BM or label-propagation baseline formulas, not predictions
-from the fitted GNN.
+They use the BM or label-propagation formulas for one trait at a time, not
+the fitted model, so other measured traits do not change a score.
 }
 \details{
+Only species with a row in the table given to \code{\link{impute}} are
+suggested, and only their missing cells are counted in the totals. Tips of
+the tree without a row are left out. To include one, add a row with its tip
+name and missing traits.
+
 \strong{A practical reading guide}
 \enumerate{
 \item Choose \code{by = "cell"} for species-trait candidates or

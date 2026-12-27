@@ -71,7 +71,10 @@ read_tree <- function(path) {
     tree <- tryCatch(
       ape::read.nexus(path),
       error = function(e) {
-        fail(if (is_nexus) conditionMessage(e) else newick_error %||% no_tree)
+        msg <- conditionMessage(e)
+        # (ape's message for a NEXUS file without a tree)
+        if (identical(msg, "argument of length 0")) msg <- no_tree
+        fail(if (is_nexus) msg else newick_error %||% no_tree)
       }
     )
     if (is.null(tree)) fail(newick_error %||% no_tree)

@@ -98,7 +98,9 @@
 #' @param lambda_fixed optional named numeric vector (names = latent column
 #'   names, i.e. \code{colnames(data$X_scaled)}) giving a FIXED lambda per
 #'   column, overriding \code{lambda_mode} and \code{discrete_lambda} for
-#'   those columns. A name that matches no latent column is an error. To replay a previous fit's per-trait lambda without
+#'   those columns. The class columns of a categorical trait are not affected;
+#'   they follow \code{discrete_lambda}. A name that matches no latent column
+#'   is an error. To replay a previous fit's per-trait lambda without
 #'   re-estimating it, supply that fit's \code{$lambda_per_trait}. Numeric columns not present in
 #'   \code{lambda_fixed} get lambda = 1; binary and ordinal columns not
 #'   present follow \code{discrete_lambda}. \code{NULL}

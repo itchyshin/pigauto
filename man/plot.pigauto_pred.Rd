@@ -32,7 +32,10 @@ were not predicted are ignored. With repeated observations,
 in the order they appear (so keep the order used for fitting), and each
 species in \code{data} needs all of its observations. Without a usable key
 rows are paired by position, in the order of \code{x$imputed}, with a
-warning if \code{data} appears to identify species in some other way.}
+warning if \code{data} appears to identify species in some other way.
+Pairing by position needs one row per prediction; another number of rows is
+an error. A plotted trait without a column of its name in \code{data} gives
+a warning.}
 
 \item{splits}{Optional list (output of \code{\link{make_missing_splits}}).
 Currently unused by this plotting method. All finite pairs in

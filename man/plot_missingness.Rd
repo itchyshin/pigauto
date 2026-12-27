@@ -32,6 +32,11 @@ suggest structure to investigate; they cannot establish whether data are
 missing completely at random. Trait groups expanded into multiple latent
 columns count as missing when all their columns are missing.
 }
+\details{
+Rows are those of your table, in its order. Tree tips without a row in your
+table are left out, as in \code{print()}. With several rows per species, a row is
+named by its row number in your table.
+}
 \examples{
 data(avonet300, tree300)
 tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30)])
