@@ -341,7 +341,7 @@
 #'   route can still trigger it. Covariate use does not imply improved
 #'   predictions. Without a
 #'   validation split (\code{missing_frac = 0}) the fit carries no conformal
-#'   scores, and the network can still contribute.
+#'   scores. The network can still contribute, and a trait that it helps to fill then gets no interval.
 #'   In the reported simulated and real-data comparison at the evaluated
 #'   baseline settings, the network of version 0.13.0 did not lower the error and took
 #'   20 to 90 times longer to fit (see the
@@ -590,8 +590,8 @@
 #'       species, a covariate that varies within species also moves the
 #'       predictions of single rows for numeric traits (not for classes). This
 #'       needs no GNN.
-#'     \item With several rows per species and \code{gnn = FALSE}, numeric traits
-#'       get an SE for each row. It covers the uncertainty of the species value
+#'     \item With several rows per species, numeric traits get an SE for each row with
+#'     \code{gnn = FALSE}, and with \code{gnn = TRUE} if the network gives the trait no weight. It covers the uncertainty of the species value
 #'       and the spread of rows within a species, given the other traits measured
 #'       in that row. For a measured cell it is the SE of a further row of the species
 #'       with the same covariates, of which no other trait is known.

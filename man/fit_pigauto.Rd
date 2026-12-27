@@ -465,7 +465,9 @@ right. \code{"conformal"}, the rule up to version 0.13.0, gives every
 value of a trait the same width, set by errors on held-out values.
 \code{"auto"} (default) uses \code{"se"} where the standard error is valid
 and \code{"conformal"} elsewhere. With both \code{"auto"} and \code{"se"}, a trait that the
-neural network helps to fill gets a width for each gap from both. See \strong{Intervals from the standard
+neural network helps to fill gets, at each gap, the standard error times a factor taken from
+held-out errors (\code{"conformal_se"}), if there is one row per species and at least 20
+values were left out. See \strong{Intervals from the standard
 error} below.}
 
 \item{gnn_fits}{positive integer: how many networks to train and average
