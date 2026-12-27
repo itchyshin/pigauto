@@ -99,7 +99,8 @@ Datasets from the joint model of \code{\link[=multi_impute]{multi_impute()}}
 (\code{draws_method = "joint"}) are
 accepted under the same conditions. They come from another method, so the
 validation results above do not apply to them; see "Draws from one joint
-model" in \code{\link[=multi_impute]{multi_impute()}}.
+model" in \code{\link[=multi_impute]{multi_impute()}}. They can hold counts, proportions and classes. A message names
+the filled traits whose slopes came out too close to zero in our simulations.
 }
 
 \section{Printing}{

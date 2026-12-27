@@ -382,9 +382,9 @@ example, because that table has categories and ordered states. The
 runs the whole route on its four measurements (about ten minutes).
 
 `multi_impute(..., draws_method = "joint")` gives a second kind that may be combined, for the
-same tables. It draws from the joint model that `impute()` uses. It is fitted by restricted maximum
+same tables, and also for counts, proportions and classes. It draws from the joint model that `impute()` uses. It is fitted by restricted maximum
 likelihood, and only its covariances are drawn anew for each table. It is faster than the sampler
-and tested in fewer settings. We tested its pooled slopes in two simulated settings only, and the
+and tested in fewer settings. Slopes on filled classes and zero-inflated counts came out too close to zero. The
 results below are not about it (see "Draws from one joint model" in `?multi_impute`). The default
 remains the posterior draws.
 

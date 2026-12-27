@@ -24,6 +24,13 @@
   earlier runs cell by cell.
 - `multi_impute()` still draws from the Markov chain by default (`draws_method = "posterior"`). Draws
   from the joint model must now be asked for with `draws_method = "joint"`.
+- `multi_impute(draws_method = "joint")` also makes complete tables with counts, proportions, yes/no
+  traits, ordered and unordered classes and zero-inflated counts (one row per species, no `covariates`). All
+  traits of a table come from one draw, so their relations are kept. `mi$posterior$cell_probability` holds the
+  share of each class for every gap. In our simulations, pooled slopes on filled numbers, counts and proportions were
+  close to those of the full table. Slopes on filled classes and zero-inflated counts were too close to zero, most of all
+  when the trait followed the tree closely; printing and `with_imputations()` say so. Numbers are in "Draws from
+  one joint model" in `?multi_impute`. The default has not changed.
 - `impute()` warns about curved relations between traits, and gives a message when a whole group of
   relatives has no measured value.
 - In simulations (200 tables per setting, 60 with 1,000 species): with 100 species and gaps that
@@ -308,7 +315,7 @@
 
 - The joint model for all traits (see "Change of defaults" above). Numeric, two-class, ordered,
   categorical and zero-inflated traits inform each other in one fit. `multi_impute(draws_method =
-  "joint")` draws numeric traits from the same model, in much less time than the "posterior" route.
+  "joint")` draws from the same model, in much less time than the "posterior" route.
   `trait_model = "older"` brings back the older model. See the section "One joint model for all
   traits" in `?impute` (#379).
 

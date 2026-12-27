@@ -55,7 +55,8 @@ substituted automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
 \code{draws_method = "conformal"} or \code{"mc_dropout"}.}
 \item{\code{"joint"}}{Draw all gaps from the joint model for all traits; see "Draws
-from one joint model".}
+from one joint model". With one row per species it also takes counts,
+proportions, yes/no traits, ordered and unordered classes and zero-inflated counts.}
 \item{\code{"conformal"}}{Explicit opt-in for prediction diagnostics only.
 Run the model once, then sample each
 originally-missing cell from a Normal distribution centred on the
@@ -333,7 +334,9 @@ for posterior draws, they are original-scale posterior predictive
 standard deviations calculated from all retained draws (from the \code{m}
 datasets with \code{draws_method} \code{"joint"}). On these two routes a measured
 cell has 0, and a gap without draws, such as that of a species that is
-not in the tree, has \code{NA}. Their
+not in the tree, has \code{NA}. With \code{"joint"}, an ordered trait has the SD of its class
+number, and a yes/no or class trait has 1 minus the share of its most frequent
+class among the datasets, which is not a standard error. Their
 meaning depends on the method and trait type, and they need not
 describe the spread among the returned datasets. They are
 descriptive, not Rubin's-rules pooled standard errors, and must not
@@ -674,14 +677,16 @@ of \code{traits} (tree tips absent from \code{traits} do not count) are errors.
 This section is about tables with one row per species and no \code{covariates}. For others, see
 "Repeated rows and covariates" below.
 
-\code{draws_method = "joint"} draws all gaps together from one joint model of the
-numeric traits, fitted once, without
+\code{draws_method = "joint"} draws all gaps together from one joint model of all
+traits, fitted once, without
 the Markov chain of the posterior route. See the section on this model in
 \code{\link[=impute]{impute()}}. A message names the arguments you set that these draws do not use.
-It takes the same tables as the chain and is faster, but it was tested in fewer
-settings, so the chain stays the default. \code{posterior_control} belongs to the chain and
-is not used here. The chain runs, with a warning, if the
-joint model cannot be fitted. If the joint model did not converge, printing
+It takes the tables of the chain, and also counts, proportions, yes/no traits, ordered and
+unordered classes and zero-inflated counts. It is faster, but it was tested in fewer
+settings, so the chain stays the default. Compositions and traits
+of which only one class was measured stop with an error. \code{posterior_control} belongs to the chain and
+is not used here. If the joint model cannot be fitted, the chain runs, with a warning, when all
+traits are continuous; other tables stop. If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
 warns. (With several rows per species or covariates, only the chains count: no tables are made
 if they do not settle.)
@@ -689,11 +694,17 @@ The draws keep the spread of the model itself: the widening of the standard
 errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
 trait towards zero.
 
+All traits of a dataset come from the same draw. Each trait that is not a number has a hidden
+value on a continuous scale, drawn together with all other traits, and that value decides
+the class: above or below a cut point (yes/no, ordered classes, zero or not zero), or the class
+with the highest value (three or more unordered classes). Counts are whole numbers of 0 or more.
+
 These datasets can also be fitted with \code{\link[=with_imputations]{with_imputations()}} and pooled with
 \code{\link[=pool_mi]{pool_mi()}}, under the same conditions as posterior draws, but the two routes
 are not the same method. The joint model is fitted by restricted maximum
 likelihood with priors on the correlations. Its covariances are then drawn
-anew for each dataset, by four short Markov chains, and all gaps are drawn given
+anew for each dataset, by four short Markov chains (in a table with classes or a zero-inflated count: from
+a normal distribution around the fit), and all gaps are drawn given
 them. The validation results under "Posterior draws" are
 for \code{draws_method = "posterior"} only. For the joint route we simulated
 2,000 tables in each of two settings (100 species, three traits with the same
@@ -706,15 +717,41 @@ warning said that the chains had not settled; there the intervals covered
 it in 95.4\% to 96.4\%. The warning is more frequent with fewer species. Other
 settings were not tested in this simulation.
 
-Here \code{mi$posterior} holds only \code{cell_interval} (from the \code{m} datasets, so it
-is rough when \code{m} is small), \code{converged} (of the fit), \code{sampling} (of the
+\strong{Which filled traits are good enough for a pooled regression?} We simulated tables from the model itself (100 and
+300 species, lambda 0.5 and 1, all hidden correlations 0 or 0.6, 30\% gaps at random or depending on a complete trait,
+\code{m = 20}; 500 tables per setting with classes or zero-inflated counts, 100 with numbers only) and compared the
+pooled slope of a regression with the tree with the slope from the table without gaps:
+\itemize{
+\item Good: filled measurements and proportions (slopes 0\% to 2\% too small on average, 95\% intervals held the target in 95\% to
+97\% of tables) and a filled continuous outcome, also in tables with yes/no, ordered or zero-inflated traits
+(0\% to 2\%; 95\% to 96\%).
+\item Counts, as \code{log1p(count)}: 1\% to 3\% too small with lambda 0.5 (95\% to 96\%), 4\% to 7\% with lambda 1 (87\% to 89\%;
+85\% to 86\% without any gaps).
+\item Ordered classes, as numbers 1, 2, 3: 0\% to 5\% too small with lambda 0.5 (95\% to 97\%), but 9\% to 15\% with
+lambda 1 (89\% to 95\%).
+\item Yes/no: 6\% to 8\% too small with lambda 0.5 (98\%, so too wide), but 23\% to 28\% with lambda 1 (85\% to 91\%).
+\item Not good enough: three unordered classes (4\% to 15\% too small with lambda 0.5, 13\% to 30\% with lambda 1). They also made the
+slope between two continuous traits of the same table 5\% to 6\% too small. And zero-inflated counts, as
+\code{log1p(count)}: 5\% to 7\% and 19\% to 22\% too small, with intervals that held the target in only 73\% to 95\% of tables; that
+regression failed without gaps too (54\% to 90\%).
+}
+
+The target is what the same regression gives on average without gaps. A regression on a class is not the model that made
+the data, so this is not a true effect. Unrelated traits gave slopes near zero with intervals that were too wide (they held 0
+in 97\% to 100\% of tables). The share of each class among the draws was within about 2 percentage points of the true share. For
+single gaps the probabilities were about right for yes/no and ordered classes, and somewhat too sure for unordered ones
+(with lambda 0.5, classes given 93\% were right in 88\%).
+
+Here \code{mi$posterior} holds only \code{cell_interval} (for traits that are numbers; from the \code{m} datasets, so it
+is rough when \code{m} is small), \code{cell_probability} (for yes/no, ordered and class traits: \code{row}, \code{trait}, \code{class} and
+\code{probability}, the share of the \code{m} datasets with that class), \code{converged} (of the fit), \code{sampling} (of the
 chains behind the draws: \code{chains}, \code{rhat}, the largest R-hat of the tree
 signals, log variances and correlations (each in total and as the parts that the tree
 does and does not make, not the correlation inside a part) over the kept part of the chains (split and
 rank-normalised, for centre and spread), \code{ess}, the smallest number of independent
 draws which that part is worth (not a number for the \code{m} datasets, which are taken
 from the chains a few steps apart), and \code{ok}, \code{FALSE} with a warning when \code{rhat} is 1.1 or
-more or \code{ess} is below \code{m}), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
+more or \code{ess} is below \code{m}; with classes there are no chains, and \code{ok} is \code{NA}), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
 \code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
 not draws. As above, no species shows the residual covariance of a pair of
 traits with 0 in \code{pair_counts} directly.

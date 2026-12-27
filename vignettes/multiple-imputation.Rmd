@@ -447,8 +447,10 @@ per species or `covariates` (see [filled tables](repeated-measurements.html#fill
 these tables too, under the same [conditions](#choose-a-route), but they come from another method:
 the December results on this page do not cover them. Look at two things before you pool:
 `mi$posterior$converged` says whether the fit of the model converged, and `mi$posterior$sampling`
-whether the Markov chains behind the draws agree (`ok` must be `TRUE`). A warning says so when they
-do not. See "Draws from one joint model" in `?multi_impute`.
+whether the Markov chains behind the draws agree (`ok` must be `TRUE`; it is `NA` for a table with
+classes or a zero-inflated count, which needs no chains). A warning says so when they
+do not. These draws also fill counts, proportions and classes. In our simulations, slopes on filled
+classes and zero-inflated counts came out too close to zero, most of all when the trait followed the tree closely. See "Draws from one joint model" in `?multi_impute`.
 
 <details>
 <summary>Other builds: release 0.11.1 and the two Sparse Joint previews</summary>

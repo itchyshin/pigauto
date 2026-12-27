@@ -74,7 +74,8 @@
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
 #'     \item{`"joint"`}{Draw all gaps from the joint model for all traits; see "Draws
-#'       from one joint model".}
+#'       from one joint model". With one row per species it also takes counts,
+#'       proportions, yes/no traits, ordered and unordered classes and zero-inflated counts.}
 #'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
 #'       originally-missing cell from a Normal distribution centred on the
@@ -339,7 +340,9 @@
 #'       standard deviations calculated from all retained draws (from the `m`
 #'       datasets with `draws_method` `"joint"`). On these two routes a measured
 #'       cell has 0, and a gap without draws, such as that of a species that is
-#'       not in the tree, has `NA`. Their
+#'       not in the tree, has `NA`. With `"joint"`, an ordered trait has the SD of its class
+#'       number, and a yes/no or class trait has 1 minus the share of its most frequent
+#'       class among the datasets, which is not a standard error. Their
 #'       meaning depends on the method and trait type, and they need not
 #'       describe the spread among the returned datasets. They are
 #'       descriptive, not Rubin's-rules pooled standard errors, and must not
@@ -653,14 +656,16 @@
 #' This section is about tables with one row per species and no `covariates`. For others, see
 #' "Repeated rows and covariates" below.
 #'
-#' `draws_method = "joint"` draws all gaps together from one joint model of the
-#' numeric traits, fitted once, without
+#' `draws_method = "joint"` draws all gaps together from one joint model of all
+#' traits, fitted once, without
 #' the Markov chain of the posterior route. See the section on this model in
 #' [impute()]. A message names the arguments you set that these draws do not use.
-#' It takes the same tables as the chain and is faster, but it was tested in fewer
-#' settings, so the chain stays the default. `posterior_control` belongs to the chain and
-#' is not used here. The chain runs, with a warning, if the
-#' joint model cannot be fitted. If the joint model did not converge, printing
+#' It takes the tables of the chain, and also counts, proportions, yes/no traits, ordered and
+#' unordered classes and zero-inflated counts. It is faster, but it was tested in fewer
+#' settings, so the chain stays the default. Compositions and traits
+#' of which only one class was measured stop with an error. `posterior_control` belongs to the chain and
+#' is not used here. If the joint model cannot be fitted, the chain runs, with a warning, when all
+#' traits are continuous; other tables stop. If the joint model did not converge, printing
 #' the object says so instead of recommending to pool, and [with_imputations()]
 #' warns. (With several rows per species or covariates, only the chains count: no tables are made
 #' if they do not settle.)
@@ -668,11 +673,17 @@
 #' errors that [impute()] does is not used, because it pulls slopes on a filled
 #' trait towards zero.
 #'
+#' All traits of a dataset come from the same draw. Each trait that is not a number has a hidden
+#' value on a continuous scale, drawn together with all other traits, and that value decides
+#' the class: above or below a cut point (yes/no, ordered classes, zero or not zero), or the class
+#' with the highest value (three or more unordered classes). Counts are whole numbers of 0 or more.
+#'
 #' These datasets can also be fitted with [with_imputations()] and pooled with
 #' [pool_mi()], under the same conditions as posterior draws, but the two routes
 #' are not the same method. The joint model is fitted by restricted maximum
 #' likelihood with priors on the correlations. Its covariances are then drawn
-#' anew for each dataset, by four short Markov chains, and all gaps are drawn given
+#' anew for each dataset, by four short Markov chains (in a table with classes or a zero-inflated count: from
+#' a normal distribution around the fit), and all gaps are drawn given
 #' them. The validation results under "Posterior draws" are
 #' for `draws_method = "posterior"` only. For the joint route we simulated
 #' 2,000 tables in each of two settings (100 species, three traits with the same
@@ -685,15 +696,40 @@
 #' it in 95.4% to 96.4%. The warning is more frequent with fewer species. Other
 #' settings were not tested in this simulation.
 #'
-#' Here `mi$posterior` holds only `cell_interval` (from the `m` datasets, so it
-#' is rough when `m` is small), `converged` (of the fit), `sampling` (of the
+#' **Which filled traits are good enough for a pooled regression?** We simulated tables from the model itself (100 and
+#' 300 species, lambda 0.5 and 1, all hidden correlations 0 or 0.6, 30% gaps at random or depending on a complete trait,
+#' `m = 20`; 500 tables per setting with classes or zero-inflated counts, 100 with numbers only) and compared the
+#' pooled slope of a regression with the tree with the slope from the table without gaps:
+#'
+#' * Good: filled measurements and proportions (slopes 0% to 2% too small on average, 95% intervals held the target in 95% to
+#'   97% of tables) and a filled continuous outcome, also in tables with yes/no, ordered or zero-inflated traits
+#'   (0% to 2%; 95% to 96%).
+#' * Counts, as `log1p(count)`: 1% to 3% too small with lambda 0.5 (95% to 96%), 4% to 7% with lambda 1 (87% to 89%;
+#'   85% to 86% without any gaps).
+#' * Ordered classes, as numbers 1, 2, 3: 0% to 5% too small with lambda 0.5 (95% to 97%), but 9% to 15% with
+#'   lambda 1 (89% to 95%).
+#' * Yes/no: 6% to 8% too small with lambda 0.5 (98%, so too wide), but 23% to 28% with lambda 1 (85% to 91%).
+#' * Not good enough: three unordered classes (4% to 15% too small with lambda 0.5, 13% to 30% with lambda 1). They also made the
+#'   slope between two continuous traits of the same table 5% to 6% too small. And zero-inflated counts, as
+#'   `log1p(count)`: 5% to 7% and 19% to 22% too small, with intervals that held the target in only 73% to 95% of tables; that
+#'   regression failed without gaps too (54% to 90%).
+#'
+#' The target is what the same regression gives on average without gaps. A regression on a class is not the model that made
+#' the data, so this is not a true effect. Unrelated traits gave slopes near zero with intervals that were too wide (they held 0
+#' in 97% to 100% of tables). The share of each class among the draws was within about 2 percentage points of the true share. For
+#' single gaps the probabilities were about right for yes/no and ordered classes, and somewhat too sure for unordered ones
+#' (with lambda 0.5, classes given 93% were right in 88%).
+#'
+#' Here `mi$posterior` holds only `cell_interval` (for traits that are numbers; from the `m` datasets, so it
+#' is rough when `m` is small), `cell_probability` (for yes/no, ordered and class traits: `row`, `trait`, `class` and
+#' `probability`, the share of the `m` datasets with that class), `converged` (of the fit), `sampling` (of the
 #' chains behind the draws: `chains`, `rhat`, the largest R-hat of the tree
 #' signals, log variances and correlations (each in total and as the parts that the tree
 #' does and does not make, not the correlation inside a part) over the kept part of the chains (split and
 #' rank-normalised, for centre and spread), `ess`, the smallest number of independent
 #' draws which that part is worth (not a number for the `m` datasets, which are taken
 #' from the chains a few steps apart), and `ok`, `FALSE` with a warning when `rhat` is 1.1 or
-#' more or `ess` is below `m`), `pair_counts`, `wall_s` and `params`: single estimates
+#' more or `ess` is below `m`; with classes there are no chains, and `ok` is `NA`), `pair_counts`, `wall_s` and `params`: single estimates
 #' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,
 #' not draws. As above, no species shows the residual covariance of a pair of
 #' traits with 0 in `pair_counts` directly.
