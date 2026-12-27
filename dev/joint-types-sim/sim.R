@@ -1,5 +1,5 @@
 # Rscript rev/remlt_sim.R <first table> <last table> <cores> <out dir> [types]
-a <- commandArgs(TRUE); .libPaths(c("lib/remlt", .libPaths())); suppressMessages(library(pigauto))
+a <- commandArgs(TRUE); .libPaths(c("lib/remldf", .libPaths())); suppressMessages(library(pigauto))
 t1 <- as.integer(a[1]); t2 <- as.integer(a[2]); cores <- as.integer(a[3]); out <- a[4]; dir.create(out, FALSE, TRUE)
 types <- if (length(a) > 4) strsplit(a[5], ",")[[1]] else c("yes", "count", "ord", "class", "zi", "prop", "cont", "mixed")
 S <- expand.grid(n = c(100, 300), lam = c(0.5, 1), rho = c(0, 0.6), mech = c("mcar", "mar"), stringsAsFactors = FALSE)

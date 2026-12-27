@@ -734,7 +734,8 @@ The validation results under "Posterior draws" are
 for \code{draws_method = "posterior"} only. We tested the present default with continuous traits in 11,520 simulated tables: 192
 settings with 2 to 5 traits, 60, 100 or 300 species, equal or very unequal lambda, correlations equal, unequal, of mixed
 signs or zero, and 30\% gaps, at random or depending on a complete trait (\code{m = 20}). The 95\% intervals of the pooled slopes held the
-true slope in 96\% of cases (92\% to 100\% by setting; none clearly below 95\%), and the slopes were 0.004 too small on average. The model
+true slope in 96\% of cases (92\% to 100\% by setting; none clearly below 95\%), and slopes that are not zero were 2.3\% too small
+on average (3.8\% with 60 species, 0.9\% with 300). The model
 behind the draws is less reliable for correlations: its 95\% intervals held the true one in 95\% of cases with
 equal lambda, but in 85\% with two traits of which one hardly follows the tree and the other follows it fully.
 See \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default}{the present default}.
@@ -748,7 +749,7 @@ regression gives on average without gaps. The slope of the species without gaps 
     \tab 1 \tab 3\% to 4\% \tab 93\% to 96\% \tab 93\% to 96\% \cr
    count, as \code{log1p(count)} \tab 0.5 \tab 2\% to 5\% \tab 93\% to 95\% \tab 91\% to 95\% \cr
     \tab 1 \tab 5\% to 8\% \tab 87\% to 89\% \tab 82\% to 86\% \cr
-   yes/no \tab 0.5 \tab 4\% to 8\% \tab 95\% to 99\% \tab 95\% to 97\% \cr
+   yes/no \tab 0.5 \tab 3\% to 8\% \tab 95\% to 99\% \tab 95\% to 97\% \cr
     \tab 1 \tab 17\% to 18\% \tab 91\% to 94\% \tab 82\% to 88\% \cr
    ordered, as 1, 2, 3 \tab 0.5 \tab 1\% to 5\% \tab 94\% to 97\% \tab 95\% \cr
     \tab 1 \tab 11\% to 13\% \tab 90\% to 93\% \tab 82\% to 85\% \cr
@@ -761,8 +762,8 @@ regression gives on average without gaps. The slope of the species without gaps 
 \itemize{
 \item With lambda 1 and a predictor that is not continuous, this regression misses its target too often even without any gaps. That is a
 fault of the regression, not of the filling, and the filled tables did not make it worse.
-\item The species without gaps did not do better: with lambda 1 their slopes were 12\% to 36\% too large for classes, and with lambda 0.5
-2\% to 8\% too small.
+\item The species without gaps are not a clear way out. With lambda 1 their slopes were 12\% to 36\% too large for classes. With lambda 0.5 they
+were 2\% to 8\% too small, which is closer than the filled tables for unordered classes and some others.
 \item A filled continuous outcome was good in every kind of table (slopes 1\% to 3\% too small, 92\% to 97\%), except beside an unordered trait (4\% to 5\%, and
 intervals that were too wide: 98\%).
 }
@@ -772,7 +773,8 @@ The default takes continuous, count and proportion traits. The others miss the r
 
 A regression on a class is not the model that made
 the data, so the target is not a true effect. Unrelated traits gave slopes near zero (intervals held 0
-in 90\% to 100\% of tables). The share of each class among the draws was within 3 percentage points of the true share. For
+in 89\% to 100\% of tables). The share of each class among the draws was within 3 percentage points of the true share on average, but
+up to 8 points off for unordered traits with lambda 0.5 when gaps depended on another trait. For
 single gaps, a class that came up in all 20 datasets was right in 94\% to 98\% of cases for yes/no and ordered traits, and in 86\% (lambda 0.5) to 96\%
 (lambda 1) for unordered ones.
 

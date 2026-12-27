@@ -53,17 +53,19 @@ Batch 2: the final prior, 192 settings with 60 new tables each (11,520). Rules w
 | 4 traits | 95.1% | 94.8%, 93.0% |
 | 5 traits | 96.1% | 93.6%, 93.3% |
 
-Correlations are clearly below 95% in 13 settings: 6 of the 48 with two traits (all with lambda 0.1 and 1), 3 of those with
+Correlations are clearly below 92.5% (the limit of the rule) in 13 settings: 6 of the 48 with two traits (all with lambda 0.1 and 1), 3 of those with
 four and 4 of those with five. So two traits with very unequal lambda miss the rule for correlations (92.5% to 98%), and pass the one for slopes.
 On 396 of these tables (100 and 300 species) the Markov chain (`draws_method = "posterior"`) held 97% of the correlations, against 81% here;
 slopes held 98% with both, with equal standard errors (101 s against 0.7 s per table).
+
+Slopes that are not zero were 0.009 (2.3%) too small on average: 3.8%, 2.3% and 0.9% with 60, 100 and 300 species.
 
 More traits, 40 and 60 species (480 tables): slopes hold 97%; correlations hold 90% with six and eight traits, and only 73% to 83% where all
 correlations are 0.6. The check of the weights failed in 99% of these tables, and the short chains then settled in all of them; it took 16 s on average, 35 s at most.
 
 Against long chains (four per table), the ends of the 95% range of a correlation were off by up to 2.6 SD in tables that passed the
-check, by chance, when the weighted draws stopped at a worth of 200. They now go on to 800 (up to 2,000 species), and a pass is taken
-back when later points fail it. On 36 new tables with four runs each the largest was 0.96 SD in those that passed.
+check, by chance, when the weighted draws stopped at a worth of 200. They now aim for 800 (up to 2,000 species; often not reached with four
+or five traits: 200 is still enough to pass), and a pass is taken back when later points fail it. On 38 new tables with four runs each the largest was 0.96 SD in those that passed.
 
 The final sampler on 10 tables of every setting (1,920), against the run above on the same tables: slopes hold 95.6% (96.4%), correlations 93.2%
 (93.4%), standard errors equal within 1%. Short chains ran in 0% of tables with two traits, 0.2% with three, 48% with four and 78% with five (before: 0%, 0%, 8%

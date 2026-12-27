@@ -154,8 +154,9 @@ We do not know the answers to these. If you have data that could help, please sa
 linked issues.
 
 1. When can you trust a pooled slope? In our December test of `draws_method = "posterior"` with lambda estimated, four of
-   six simulated settings met our criteria, one failed and one was too close to call. We do not
-   know whether real data, fewer species, several predictors or a lambda of 1 would pass.
+   six simulated settings met our criteria, one failed and one was too close to call. The
+   present default did well in [tables simulated from its own model](validation-results.html#present-default), with 60 to 300 species and
+   up to four predictors. We do not know whether real data would pass.
 2. How should intervals widen for a group that is unusual? Each gap now has its own interval, which
    is wider when a whole group of relatives is missing, so part of this is answered. But it does not
    know that some clades evolve faster: a missing clade that had evolved 4 times as fast was covered

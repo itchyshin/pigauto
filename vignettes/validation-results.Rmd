@@ -698,14 +698,15 @@ and 60, 100 or 300 species. Lambda was 0.5 in every trait, or very unequal (0.1,
 high. We made 20 completed tables, fitted a regression with the tree to each, and pooled. The model that made the data is the model that
 fills the gaps, so this is a test under good conditions.
 
-| Traits | 95% intervals of slopes that hold the true slope | Mean error of the slope | 95% intervals of correlations that hold the true one: equal lambda | very unequal lambda |
+| Traits | 95% intervals of slopes that hold the true slope | Slopes too small by | 95% intervals of correlations that hold the true one: equal lambda | very unequal lambda |
 |--:|--:|--:|--:|--:|
-| 2 | 96.8% | -0.003 | 95.6% | 84.9% |
-| 3 | 96.6% | -0.005 | 95.2% | 94.3% |
-| 4 | 95.1% | -0.005 | 94.8% | 93.0% |
-| 5 | 96.1% | -0.004 | 93.6% | 93.3% |
+| 2 | 96.8% | 1.6% | 95.6% | 84.9% |
+| 3 | 96.6% | 1.8% | 95.2% | 94.3% |
+| 4 | 95.1% | 2.7% | 94.8% | 93.0% |
+| 5 | 96.1% | 2.8% | 93.6% | 93.3% |
 
-By setting, the intervals of the slopes held 92% to 100%, and none was clearly below 95%. The last two columns are about the
+By setting, the intervals of the slopes held 92% to 100%, and none was clearly below 95%. The third column is about slopes that are not
+zero; they were 3.8% too small with 60 species, 2.3% with 100 and 0.9% with 300. The last two columns are about the
 correlations that the model believes when it draws. They do not enter the regression directly. The weak point is
 two traits when one hardly follows the tree and the other follows it fully: there the model is too sure of the correlation (75% to 93% by setting).
 We fitted 396 of these tables also with `draws_method = "posterior"`, the default before. Its intervals held 97% of the correlations, against 81% for the new
@@ -713,9 +714,9 @@ default, but the pooled slopes were as good with either (98% held, the same stan
 need the correlation itself and not a regression, use `"posterior"`.
 
 In this run the draws stopped when they were worth 200 independent ones. Compared with long Markov chains
-of the same model on 38 tables, the ends of the intervals were sometimes off by 1 to 2.6 standard deviations by chance, so with up to 2,000 species pigauto now goes
-on until they are worth 800. After this change, no table that passed the check was off by more than 1 standard deviation
-(36 new tables, 4 runs each).
+of the same model on 38 tables, the ends of the intervals were sometimes off by 1 to 2.6 standard deviations by chance, so with up to 2,000 species pigauto now aims
+for 800. With four or five traits it often stops earlier, and 200 is still enough to pass the check. After this change, no table that passed the check was off by more than 1 standard deviation
+(38 new tables, 4 runs each).
 We then repeated 10 tables in every setting (1,920 tables): the intervals held the true slope in 95.6% of cases, against 96.4% before on the same
 tables, and the true correlation in 93.2%, against 93.4%.
 

@@ -323,7 +323,7 @@ summary(fit_tree)
 
 What does the tree change? For this one table, the slope was 0.354, with a 95% interval
 of 0.337 to 0.372. Without the tree, the same table gave 0.351, with a narrower interval, 0.338 to 0.363.
-We ran only one chain, which took about 100 seconds, and the effective sample size of the
+We ran only one chain, which took about 85 seconds, and the effective sample size of the
 residual variance was only 132. For a real analysis we would run longer chains, try other
 priors, and do the same for every table before stacking the draws. The brms authors have a
 [guide to phylogenetic models](https://paulbuerkner.com/brms/articles/brms_phylogenetics.html).
