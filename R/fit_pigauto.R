@@ -56,6 +56,8 @@
 #' @param graph list (output of \code{\link{build_phylo_graph}}) or
 #'   \code{NULL}.
 #' @param baseline list (output of \code{\link{fit_baseline}}) or \code{NULL}.
+#'   Its species and latent columns are matched to \code{data} by name when its
+#'   matrices have names (names that do not match are an error), else by position.
 #' @param gnn logical. When \code{TRUE}, trains the attention-based
 #'   GNN correction as described above. When \code{FALSE} (default), no GNN is
 #'   constructed or trained and \code{fit_pigauto()} makes \strong{zero}
@@ -111,6 +113,8 @@
 #'   layer normalisation, and ResNet-style skip connection.
 #' @param gate_cap numeric. Upper bound for the per-column blend gate
 #'   (default \code{0.8}).  Safety comes from regularisation, not the cap.
+#'   With \code{gnn = TRUE} it must be above 0.135, the value at which the
+#'   gates start, and at most 1.
 #' @param use_attention logical. Use attention in the GNN layers (default
 #'   \code{TRUE}).
 #' @param use_transformer_blocks logical. Replace the legacy attention
@@ -233,8 +237,10 @@
 #'   calibration, traits with \code{lambda < phylo_signal_threshold} use the
 #'   mean corner when \code{safety_floor = TRUE}, or the Brownian baseline
 #'   corner otherwise. This changes the calibrated blend; it does not skip
-#'   GNN training. Requires \pkg{phytools}; without it, no signal-based
-#'   override is applied. Evaluate the choice on held-out data.
+#'   GNN training. A trait with several latent columns (classes, a composition)
+#'   counts by its column with the highest lambda. The gate needs validation
+#'   cells: without \code{splits} it is not used, with a warning. Requires
+#'   \pkg{phytools}; without it, no signal-based override is applied. Evaluate the choice on held-out data.
 #' @param discrete_lambda character, \code{"estimate"} (default) or
 #'   \code{"fixed_1"}. Controls lambda for binary, ordinal, and zi_count gate
 #'   liabilities in threshold-joint fits and for each categorical one-vs-rest
@@ -576,10 +582,26 @@ fit_pigauto <- function(
          call. = FALSE)
   }
   joint_refine_iter <- as.integer(joint_refine_iter)
+  flags <- list(safety_floor = safety_floor, phylo_signal_gate = phylo_signal_gate,
+                conformal_split_val = conformal_split_val)
+  for (nm in names(flags)) {
+    if (!isTRUE(flags[[nm]]) && !isFALSE(flags[[nm]])) {
+      stop("'", nm, "' must be TRUE or FALSE.", call. = FALSE)
+    }
+  }
+  # The gates start at 0.135, so the cap has to be above it.
+  if (!isFALSE(gnn) && (!is.numeric(gate_cap) || length(gate_cap) != 1L ||
+                        !is.finite(gate_cap) || gate_cap <= 0.135 || gate_cap > 1)) {
+    stop("'gate_cap' must be one number above 0.135 and at most 1.", call. = FALSE)
+  }
   gnn_fits <- .check_gnn_fits(gnn_fits, gnn, conformal_split_val)
   if (!inherits(data, "pigauto_data")) {
     stop("'data' must be a pigauto_data object.")
   }
+  baseline <- .match_baseline(baseline, data$species_names, data$latent_names, "baseline",
+                              cells_per_column = nrow(data$X_scaled))
+  baseline_full <- .match_baseline(baseline_full, data$species_names, data$latent_names,
+                                   "baseline_full", cells_per_column = nrow(data$X_scaled))
   .check_splits(splits, cells = length(data$X_scaled))
   # A supplied joint baseline and a setting of the older model would give two
   # models: one for the scores and one for the filled values.
@@ -607,7 +629,7 @@ fit_pigauto <- function(
   # of the safety-floor simplex after calibration. Pure R (no torch calls) --
   # computed before the gnn = FALSE branch below so both paths share it.
   if (phylo_signal_gate) {
-    phylo_signal_per_trait <- compute_phylo_signal_per_trait(
+    phylo_signal_per_trait <- .phylo_signal_all_columns(
       data = data, tree = tree,
       method = phylo_signal_method, min_tips = 20L, splits = splits)
   } else {
@@ -620,6 +642,12 @@ fit_pigauto <- function(
     !is.na(phylo_signal_per_trait) &
     (phylo_signal_per_trait < phylo_signal_threshold)
   names(phylo_gate_triggered) <- names(phylo_signal_per_trait)
+  # The gate changes the weights that the validation cells set.
+  if (phylo_signal_gate && is.null(splits)) {
+    warning("phylo_signal_gate = TRUE is not used: it needs validation cells, and this fit has none ",
+            "(splits = NULL).", call. = FALSE)
+    phylo_gate_triggered[] <- FALSE
+  }
   # Build a latent-column-level index vector for downstream overrides.
   gated_latent_cols <- integer(0L)
   if (any(phylo_gate_triggered)) {
@@ -1926,7 +1954,7 @@ fit_pigauto <- function(
     trait_map      = trait_map,
     splits         = splits,
     history        = history,
-    val_rmse         = best_val,
+    val_rmse         = if (is.finite(best_val)) best_val else NA_real_,
     test_rmse        = NA_real_,
     calibrated_gates = calibrated_gates,
     r_cal      = if (!is.null(calibrated_gates_list))
@@ -1977,6 +2005,78 @@ fit_pigauto <- function(
         isTRUE(all(abs(baseline$mu[i] - X[i]) < 1e-8 * stats::sd(X[i])))) return(TRUE)
   }
   FALSE
+}
+
+# compute_phylo_signal_per_trait() reads one column of a trait. A trait with one
+# column per class or component gets the highest value of its columns, so the
+# order of the levels does not matter and the gate closes the trait only when
+# all of its columns are weak (the rule for zero-inflated counts too).
+.phylo_signal_all_columns <- function(data, ...) {
+  one <- data
+  one$trait_map <- unlist(lapply(unname(data$trait_map), function(tm) {
+    if (!tm$type %in% c("categorical", "multi_proportion")) return(list(tm))
+    lapply(tm$latent_cols, function(j) { tm$latent_cols <- j; tm })
+  }), recursive = FALSE)
+  signal <- compute_phylo_signal_per_trait(data = one, ...)
+  vapply(split(unname(signal), factor(names(signal), unique(names(signal)))), function(v) {
+    if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE)
+  }, 0)
+}
+
+# A supplied baseline in the order of the data: species and latent columns are
+# matched by name where its matrices have names, else they keep their position.
+.match_baseline <- function(baseline, species, latent, label,
+                            cells_per_column = length(species)) {
+  mu <- baseline$mu
+  if (!is.matrix(mu)) return(baseline)
+  ord <- function(have, want, part, what) {
+    if (is.null(have) || is.null(want) || identical(have, want)) return(NULL)
+    if (length(have) != length(want) || anyDuplicated(have) || !setequal(have, want)) {
+      some <- function(x) if (length(x)) paste(utils::head(x, 5L), collapse = ", ") else "none"
+      stop("The ", what, " names of `", label, "$", part, "` do not match the data. Missing: ",
+           some(setdiff(want, have)), ". Not in the data: ", some(setdiff(have, want)), ".",
+           call. = FALSE)
+    }
+    match(want, have)
+  }
+  # A matrix without names is in the order of the others.
+  sp <- rownames(mu) %||% rownames(baseline$se)
+  lat <- colnames(mu) %||% colnames(baseline$se)
+  for (part in c("mu", "se", "se_model", "class_shift", "row_shift", "row_se", "row_se_model")) {
+    m <- baseline[[part]]
+    if (!is.matrix(m)) next
+    j <- ord(colnames(m) %||% lat, latent, part, "column")
+    if (!is.null(j)) m <- m[, j, drop = FALSE]
+    # (the last three have one row for each row of the data)
+    i <- if (!startsWith(part, "row_")) ord(rownames(m) %||% sp, species, part, "species")
+    if (!is.null(i)) m <- m[i, , drop = FALSE]
+    baseline[[part]] <- m
+  }
+  i <- ord(sp, species, "mu", "species"); j <- ord(lat, latent, "mu", "column")
+  if (is.null(i) && is.null(j)) return(baseline)
+  if (!is.null(j)) {
+    for (part in c("lambda_per_trait", "covariates_used")) {
+      v <- baseline[[part]]
+      if (length(v) != length(j)) next
+      nm <- names(v)
+      v[] <- v[j]
+      names(v) <- nm[j]
+      baseline[[part]] <- v
+    }
+  }
+  # Positions of cells, stored for the order of the baseline.
+  cells <- function(at) {
+    if (is.null(at)) return(at)
+    n <- cells_per_column
+    row <- (at - 1L) %% n + 1L; col <- (at - 1L) %/% n + 1L
+    # (with several rows per species, rows are not species)
+    if (!is.null(i) && n == length(species)) row <- match(row, i)
+    if (!is.null(j)) col <- match(col, j)
+    as.integer((col - 1L) * n + row)
+  }
+  baseline$score_val_idx <- cells(baseline$score_val_idx)
+  for (a in c("trained_cells", "hidden_cells")) attr(baseline, a) <- cells(attr(baseline, a))
+  baseline
 }
 
 .check_gnn_fits <- function(gnn_fits, gnn, conformal_split_val) {
