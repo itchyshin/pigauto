@@ -1398,6 +1398,16 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       } else {
         rep(conformal_scores_out[nm], n)
       }
+      # Several rows per species, and a network that helps to fill the trait: the width
+      # comes from single rows left out, most of them of species with other measured
+      # rows. A species without any is known less well, so its rows get at least the
+      # width of the joint model.
+      if (!use_se && multi_obs && identical(object$interval_method, "se") && !is.null(used) &&
+          is.matrix(effective_baseline$row_se)) {
+        sp <- object$obs_to_species
+        unseen <- !(sp %in% sp[!is.na(used[, score_col])])
+        q_vec[unseen] <- pmax(q_vec[unseen], 1.96 * effective_baseline$row_se[unseen, score_col], na.rm = TRUE)
+      }
       # Gaps outside the measured range: wider conformal limits.
       if (!is.null(beyond) && !use_se) q_vec <- q_vec * .widen_beyond(beyond[, nm])
       # A row of a repeated species whose SE cannot be known keeps the width of

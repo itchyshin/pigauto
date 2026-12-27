@@ -61,7 +61,8 @@
   same, but where `gnn = FALSE` gives a trait one width for all gaps (for example a count), that width can differ.
   For a trait with weight, the half-width is the standard error of the joint model for that gap times one factor for the trait, taken from the errors at the values left out
   (`interval_method` in the prediction says `"conformal_se"`). With fewer than 20 such values, or several rows per
-  species, such a trait has one width for all its gaps.
+  species, such a trait has one width for all its gaps; rows of a species without any measured value of the trait get at
+  least the width that the joint model gives them.
 - In simulations with one row per species (28 settings, 200 tables each, up to 1,000 species) the network cut errors by 21% to 48% for a strongly
   curved relation, and changed them by at most 0.3% on average for straight or absent relations and for the birds.
   The intervals held 91.7% to 97.5% of the hidden values with a curved relation and 94.5% to 95.9% without one. For the birds

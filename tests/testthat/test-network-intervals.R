@@ -146,3 +146,43 @@ test_that("several networks can be averaged without held-out cells", {
   expect_length(r$fit$networks, 2L)
   expect_false(anyNA(r$completed$data$y))
 })
+
+test_that("with several rows per species, a species without a measured row gets at least the width of the joint model", {
+  skip_on_cran(); skip_if_not_installed("torch"); skip_if_not(torch::torch_is_installed())
+  set.seed(5)
+  n <- 60L; tree <- ape::rphylo(n, 1, 0)
+  u <- drop(t(chol(stats::cov2cor(ape::vcv(tree)))) %*% rnorm(n))
+  sp <- rep(seq_len(n), each = 4L); x <- rnorm(4L * n)
+  d <- data.frame(species = tree$tip.label[sp], x = x, y = 0.8 * (x^2 - 1) + 2 * u[sp] + 0.3 * rnorm(4L * n))
+  bare <- sp %in% 1:12; d$y[bare] <- NA; d$y[sample(which(!bare), 15L)] <- NA
+  run <- function(gnn) suppressMessages(suppressWarnings(impute(
+    d, tree, species_col = "species", gnn = gnn, seed = 1L, log_transform = FALSE, verbose = FALSE)))
+  net <- run(TRUE); plain <- run(FALSE)
+  skip_if_not(net$fit$calibrated_gates[["y"]] > 0)
+  half <- function(r) (r$prediction$interval_upper[, "y"] - r$prediction$interval_lower[, "y"]) / 2
+  expect_true(all(half(net)[bare] >= half(plain)[bare] * 0.999))
+  other <- is.na(d$y) & !bare
+  expect_lt(mean(half(net)[other]), mean(half(net)[bare]))
+})
+
+test_that("missing_frac = 0 also gives intervals to a trait that the network helps to fill", {
+  skip_on_cran(); skip_if_not_installed("torch"); skip_if_not(torch::torch_is_installed())
+  set.seed(11)
+  n <- 120L; tree <- ape::rphylo(n, 1, 0); x <- rnorm(n)
+  d <- data.frame(x = x, y = x^2 + 0.3 * rnorm(n), row.names = tree$tip.label)
+  d$y[sample(n, 30L)] <- NA
+  r <- suppressMessages(suppressWarnings(impute(d, tree, gnn = TRUE, missing_frac = 0, log_transform = FALSE, seed = 1L, verbose = FALSE)))
+  skip_if_not(r$fit$calibrated_gates[["y"]] > 0)
+  expect_false(anyNA(r$prediction$interval_lower[is.na(d$y), "y"]))
+})
+
+test_that("a composition also needs a gain of more than one standard error", {
+  set.seed(2); n <- 60L
+  Y <- matrix(rnorm(n * 3L), n); mu <- Y + matrix(rnorm(n * 3L), n); delta <- Y + 0.75 * (mu - Y)
+  tm <- list(list(name = "comp", type = "multi_proportion", latent_cols = 1:3, levels = c("a", "b", "c")))
+  weight <- function(b) suppressWarnings(calibrate_gates(
+    trait_map = tm, mu_cal = mu, delta_cal = delta, X_truth_r = Y, val_mask_mat = matrix(TRUE, n, 3L),
+    gate_grid = seq(0, 0.8, 0.1), gate_cap = 0.8, seed = 1L, safety_floor = FALSE, bound_se = b))$r_cal_gnn[[1L]]
+  expect_gt(weight(1), 0)
+  expect_identical(weight(1e6), 0)
+})

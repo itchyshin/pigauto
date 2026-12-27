@@ -445,7 +445,9 @@
 #'   trait: the conformal quantile of error divided by standard error over the
 #'   values left out. This needs 20 such values and one row per
 #'   species; otherwise the trait has one width for all its gaps.
-#'   Without held-out values (\code{missing_frac = 0}) a trait with weight has no interval.
+#'   With several rows per species, rows of a species without any measured value of the trait get at least the width that
+#'   the joint model gives them (in 36 simulated tables the one width alone held only 84% of their values).
+#'   Without held-out values (\code{missing_frac = 0}) the training cells left out in turn set the width.
 #'   The errors at the values left out can be slightly too small: the networks learn from
 #'   baselines that were fitted to some of these values, and with yes/no, ordered or class
 #'   traits the covariances are not estimated anew without them.
@@ -2083,7 +2085,9 @@ fit_pigauto <- function(
 
   # ---- Conformal prediction scores (validation set) -----------------------
   conformal_scores <- NULL
-  if (has_val && has_trait_map && !is.null(calibrated_gates)) {
+  # (With network = "columns" the training cells left out in turn serve too, so
+  # missing_frac = 0 also gives intervals.)
+  if ((has_val || columns) && has_trait_map && !is.null(calibrated_gates)) {
     gpu_mem_checkpoint("entering compute_conformal_scores")
     conformal_scores <- compute_conformal_scores(
       trait_map        = trait_map,

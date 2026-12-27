@@ -644,6 +644,22 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     # The Task 12 invariant test evaluates on the calibration-matched
     # surface (`.mask_observed_idx`, issue #157) and keeps its `* 1.05`
     # slack for residual refine drift.
+    clear_gain <- function(bm_corner) {
+      cell_loss <- function(g) {
+        vapply(val_row_idx, function(i) {
+          row <- function(m) if (is.null(m)) NULL else m[i, , drop = FALSE]
+          compute_corner_loss(g, 1L, tm, row(mu_cal), row(delta_cal),
+                              row(X_truth_r), safety_floor = safety_floor,
+                              mean_baseline_per_col = mean_baseline_per_col,
+                              fixed_cal = row(fixed_cal))
+        }, numeric(1L))
+      }
+      gain <- cell_loss(bm_corner) - cell_loss(if (safety_floor) w_final else w_final[2L])
+      # Rows of one species err together.
+      by_species <- rowsum(gain - mean(gain),
+                           (cluster %||% seq_len(nrow(mu_cal)))[val_row_idx])
+      isTRUE(mean(gain) > bound_se * sqrt(sum(by_species^2)) / length(gain))
+    }
     is_continuous_family <-
       tm$type %in% c("continuous", "count", "ordinal", "proportion")
     is_discrete_family <-
@@ -683,24 +699,8 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
       }
       # Open only when the gain over the baseline is larger than `bound_se`
       # standard errors. A few cells can favour a poor network by chance.
-      if (bound_se > 0 && w_final[2L] > 0) {
-        cell_loss <- function(g) {
-          vapply(val_row_idx, function(i) {
-            row <- function(m) if (is.null(m)) NULL else m[i, , drop = FALSE]
-            compute_corner_loss(g, 1L, tm, row(mu_cal), row(delta_cal),
-                                row(X_truth_r), safety_floor = safety_floor,
-                                mean_baseline_per_col = mean_baseline_per_col,
-                                fixed_cal = row(fixed_cal))
-          }, numeric(1L))
-        }
-        gain <- cell_loss(bm_corner) - cell_loss(if (safety_floor) w_final else w_final[2L])
-        # Rows of one species err together.
-        by_species <- rowsum(gain - mean(gain),
-                             (cluster %||% seq_len(nrow(mu_cal)))[val_row_idx])
-        gain_se <- sqrt(sum(by_species^2)) / length(gain)
-        if (!isTRUE(mean(gain) > bound_se * gain_se)) {
-          w_final <- if (lm_bm <= lm_mean) c(1, 0, 0) else c(0, 0, 1)
-        }
+      if (bound_se > 0 && w_final[2L] > 0 && !clear_gain(bm_corner)) {
+        w_final <- if (lm_bm <= lm_mean) c(1, 0, 0) else c(0, 0, 1)
       }
       # Present rule: the average enters only here. The comparisons with
       # pure-MEAN above belong to the old rule.
@@ -718,6 +718,9 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
     }
 
     # Compositions stay at the pure baseline with safety_floor = TRUE.
+    # Without it the same rule as above: a clear gain, or no network.
+    if (identical(tm$type, "multi_proportion") && !safety_floor && bound_se > 0 &&
+        length(val_row_idx) && w_final[2L] > 0 && !clear_gain(0)) w_final <- c(1, 0, 0)
     if (add_average && tm$type == "multi_proportion") w_final <- c(1, 0, 0)
 
     calibrated_gates[lc] <- w_final[2] # legacy scalar = r_gnn

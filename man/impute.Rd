@@ -420,7 +420,8 @@ not trigger that warning themselves. In a mixed fit, another selected joint
 route can still trigger it. Covariate use does not imply improved
 predictions. Without a
 validation split (\code{missing_frac = 0}) the fit carries no conformal
-scores. The network can still contribute, and a trait that it helps to fill then gets no interval.
+scores. The network can still contribute; the interval of a trait that it helps to fill then comes
+from the training values that each network left out.
 In the reported simulated and real-data comparison at the evaluated
 baseline settings, the network of version 0.13.0 did not lower the error and took
 20 to 90 times longer to fit (see the

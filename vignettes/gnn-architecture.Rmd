@@ -387,7 +387,7 @@ One width for all gaps of a trait (conformal) remains in these cases:
    the trait mean, and
 5. `interval_method = "conformal"`.
 
-With `missing_frac = 0` no values are left out, so a trait with network weight then gets no interval.
+With `missing_frac = 0` the training values that each network left out set the width of a trait with network weight.
 
 `result$prediction$interval_method` says which rule each trait got. The `se` intervals assume that
 groups of species evolve at the same rate. A group that varies more than the rest gets intervals that
