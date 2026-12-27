@@ -411,11 +411,15 @@ NULL
   prior <- function(Sp, Sr, pairs = TRUE) {
     if (K < 2L) return(list(v = 0, gp = matrix(0, K, K), gr = matrix(0, K, K)))
     zp <- zmat(Sp); zr <- zmat(Sr); zt <- zmat(Sp + Sr)
+    # (wide: the prior of a pair fitted alone, for the draws; see hyper_draw below)
+    a <- if (isTRUE(hyper$wide)) {
+      w <- psi(zt$z[inp], NA, sd0[1L]); w$d <- w$d * way[inp]; w        # (way: taken back below)
+    } else if (is.null(hyper$mix)) {
+      psi((way * zt$z - off)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L], hyper$t[["df"]])
+    } else psi_pairs((way * zt$z - off)[inp], hyper$mix$weight)
     if (is.null(hyper$mix)) {
-      a <- psi((way * zt$z - off)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L], hyper$t[["df"]])
       b <- psi((zp$z - zr$z)[inp], hyper$d[["tau"]], sd0[2L], hyper$d[["df"]])
     } else {
-      a <- psi_pairs((way * zt$z - off)[inp], hyper$mix$weight)
       b <- psi_all((zp$z - zr$z)[inp], hyper$mix$tau, hyper$mix$tau_weight, hyper$d[["df"]])
     }
     dzt <- dzd <- numeric(length(inp)); if (pairs) { dzt[inp] <- way[inp] * a$d; dzd[inp] <- b$d }
@@ -1464,12 +1468,14 @@ NULL
     tau_t <- matrix(tau_t, nrow = length(h))
     id <- pmin(pick(w_d, (((seq_len(nd) * 7L) %% nd) + 0.5) / nd), length(taus))
     lo <- bound(-7, -50); hi <- bound(4, 50)
-    parts <- lapply(seq_len(nd), function(i) {
+    # (wide: for the draws, see hyper_draw below)
+    parts_of <- function(wide = FALSE) lapply(seq_len(nd), function(i) {
+      if (wide) { tau_t[, i] <- sd0[1L]; zt_hat <- zt_hat + off[inp] }
       w1 <- c(wt(zt_hat, tau_t[, i], Inf), wt(zd_hat, taus[id[i]], hyper$d[["df"]]))
       V <- inv_floor(H0 + crossprod(J * sqrt(w1)))
       shift <- drop(V %*% crossprod(J, w1 * c(zt_hat, zd_hat) - g0))
       hy <- list(t = list(m = 0, tau = tau_t[, i], df = Inf),
-                 d = c(m = 0, tau = taus[id[i]], df = hyper$d[["df"]]))
+                 d = c(m = 0, tau = taus[id[i]], df = hyper$d[["df"]]), wide = wide)
       # The step is kept only as far as it lowers the objective under this
       # prior: halved until it does, and not taken at all otherwise.
       f_fit <- nll_at(hat, hy); par <- hat
@@ -1479,13 +1485,21 @@ NULL
       }
       list(par = par, V = V, hyper = hy)
     })
+    parts <- parts_of()
     P <- vapply(parts, `[[`, numeric(p_all), "par")
     V_all <- Reduce(`+`, lapply(parts, `[[`, "V")) / nd + tcrossprod(P - rowMeans(P)) / nd
-    list(parts = parts, V = V_all,
+    list(parts = parts_of, V = V_all,
          hyper = c(hyper_fit, list(mix = list(weight = ps$prior_weight, tau = taus, tau_weight = tau_prior))))
   }, error = function(e) NULL)
   V_fit <- V_par
   if (!is.null(mix)) V_par <- mix$V
+  # Prior of the draws. The fit takes the centre and the spread of the correlations
+  # from the same pairs, which gives good fills, but as a prior of the draws it uses
+  # these data twice: with three traits a 95% interval of a correlation held the true one in 50% to 80%
+  # of simulated tables. The draws so take each total correlation as in a pair fitted
+  # alone, Fisher z ~ N(0, 1) (dev/reml_profile/prior.md).
+  hyper_draw <- if (is.null(mix)) hyper_fit else mix$hyper
+  hyper_draw$wide <- !identical(getOption("pigauto.draw_prior"), "fit")       # (option for study)
   # Largest score among the parameters that are not held by a bound.
   free <- hat > bound(-7, -50) + 1e-6 & hat < bound(4, 50) - 1e-6
   score <- max(abs(evaluate(hat)$g[free]), 0)
@@ -1614,9 +1628,9 @@ NULL
        },
        sites = if (any_site) list(tau = tau, nu = nu_s),
        engine = list(top = top, Y = Y, Xd = Xd, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
-                     scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass, nll = if (!any_site) nll_at,
+                     scale = s, centre = ctr, par = hat, V_par = V_par, mix = if (!is.null(mix)) function() mix$parts(hyper_draw$wide), mats = mats, pass = pass, nll = if (!any_site) nll_at,
                      score = if (!any_site) score_at,
-                     value = if (!any_site) value_at, ep = ep_engine, unit = unit, hyper = mix$hyper,
+                     value = if (!any_site) value_at, ep = ep_engine, unit = unit, hyper = hyper_draw,
                      # log of the reference prior of the two covariance matrices,
                      # |S|^(-(K + 1) / 2) each, in the coordinates of par (the
                      # logs of the diagonal of the factor and its other elements).
@@ -1872,7 +1886,7 @@ NULL
     chains[[k]]$x
   }
   # Independent draws in place of the chains.
-  prof <- pool <- NULL
+  prof <- pool <- warm <- NULL
   if (par_draw && sampler == "profile" && !(is.null(en$score) && is.null(en$ep))) {
     # With threshold traits the likelihood is the EP evidence (dev/reml_profile/classes.md).
     # (Points where the priors alone say no are not worth the sweeps.)
@@ -1921,6 +1935,20 @@ NULL
       draw_par <- function() { turn_p <<- turn_p + 1L; from_v(pool[pick[(turn_p - 1L) %% length(pick) + 1L], ]) }
     }
   }
+  # A normal distribution around the fit. The scale of a threshold trait with one row
+  # per species is not in the model: only its prior holds it, log variance ~ N(0, 1).
+  # That direction (all elements of its row of both factors times a constant) is taken out.
+  near <- NULL
+  normals <- function() {
+    one <- which(en$thr & en$unit)
+    D <- vapply(one, function(k) {
+      e <- which(at_row == k); d <- c(en$par[e], en$par[np + e]); d[c(e, np + e) %in% c(dg, np + dg)] <- 1
+      replace(numeric(length(en$par)), c(e, np + e), d / 2)
+    }, numeric(length(en$par)))
+    lapply(if (is.null(en$mix)) list(list(par = en$par, V = en$V_par)) else en$mix(), function(s) {
+      s$R <- prop_of(if (length(one)) s$V - tcrossprod(D) else s$V); s
+    })
+  }
   sd_edge <- sqrt(top$edge_length)
   pars <- matrix(en$par, m, length(en$par), byrow = TRUE)
   out <- lapply(seq_len(m), function(i) {
@@ -1936,9 +1964,9 @@ NULL
         if (all(is.finite(b))) b else NULL }, error = function(e) NULL)
       for (try in 1:20) {
         q <- if (!is.null(en$nll) || !is.null(pool)) draw_par() else {
-          s <- if (is.null(en$mix)) list(par = en$par, V = en$V_par) else
-            en$mix[[sample.int(length(en$mix), 1L)]]
-          s$par + drop(prop_of(s$V) %*% stats::rnorm(length(s$par)))
+          if (is.null(near)) near <<- normals()
+          s <- near[[sample.int(length(near), 1L)]]
+          s$par + drop(s$R %*% stats::rnorm(length(s$par)))
         }
         b <- fill_of(q)
         if (!is.null(b)) { par <- q; base <- b; pars[i, ] <<- q; break }

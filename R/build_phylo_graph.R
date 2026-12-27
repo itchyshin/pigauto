@@ -207,6 +207,7 @@ build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
     stop("'sigma_mult' must be a finite positive number.", call. = FALSE)
   }
 
+  .stop_all_pairs(n)
   if (n > 10000L) {
     warning(
       "build_phylo_graph: tree has ", n, " tips. ",

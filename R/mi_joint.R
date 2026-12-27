@@ -51,7 +51,12 @@
             "estimates the tree signal of each trait and does not use: ",
             paste(ignored_args, collapse = ", "), ".")
   }
-  draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE, sampler = "profile")
+  # With classes and five or more latent columns the weighted draws nearly always fail their
+  # check, and chains on the EP evidence take minutes: a normal distribution around the fit
+  # from the start (dev/reml_profile/classes.md).
+  sampler <- getOption("pigauto.draw_sampler",                                  # (option for study)
+                       if (any(lat$fit$engine$thr) && ncol(X) > 4L) "chain" else "profile")
+  draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE, sampler = sampler)
   # (about the draws of the covariances; `converged` is about the fit)
   sampling <- attr(draws, "sampling")
   if (any(lat$fit$engine$thr) && is.null(sampling)) {

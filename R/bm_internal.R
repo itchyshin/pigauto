@@ -28,8 +28,20 @@
 #' @keywords internal
 #' @noRd
 phylo_cor_matrix <- function(tree) {
+  .stop_all_pairs(length(tree$tip.label))
   C <- ape::vcv(tree)
   stats::cov2cor(C)
+}
+
+# A table of all pairs of species has n^2 numbers, and the steps that need one make
+# several copies. Stop before the memory is taken, with the way round it.
+.stop_all_pairs <- function(n) {
+  most <- getOption("pigauto.max_all_pairs", 30000L)
+  if (n <= most) return(invisible())
+  stop("This step needs a table of all pairs of ", format(n, big.mark = ","), " species: about ",
+       round(n^2 * 8 / 1e9), " GB, and several copies of it. The joint model (the default, `gnn = FALSE`) works along ",
+       "the tree and needs no such table. It cannot take a composition or a trait of which only one class was ",
+       "measured: leave such traits out. If you have the memory, set `options(pigauto.max_all_pairs = Inf)`.", call. = FALSE)
 }
 
 # ---- bm_impute_col ----------------------------------------------------------
