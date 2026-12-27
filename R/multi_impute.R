@@ -1,9 +1,10 @@
 #' Draw completed trait datasets
 #'
 #' Return `m` completed tables in `$datasets`. Measured values are preserved.
-#' With `draws_method = "auto"`, continuous traits with one row per species use posterior
-#' draws. With several rows per species or with `covariates`, they are drawn from the joint model
-#' for rows (see "Repeated rows and covariates"). Counts, classes, proportions and compositions raise an error.
+#' By default (`draws_method = "auto"`), tables with one row per species are drawn from the joint model
+#' that [impute()] uses, if all traits are continuous, counts or proportions. With several rows per
+#' species or with `covariates`, continuous traits are drawn from the joint model
+#' for rows (see "Repeated rows and covariates"). Other tables stop with the reason.
 #'
 #' Use this function when filled traits go into a regression. Put the response
 #' and all predictors in `traits`, wherever the gaps are, then use
@@ -16,7 +17,9 @@
 #' completed tables for prediction diagnostics only. Do not fit and pool
 #' downstream estimates from those tables.
 #'
-#' **Validation boundary:** in October 2026 the registered validation found
+#' **Validation boundary:** the results in this paragraph are for `draws_method = "posterior"`,
+#' which was the default then, and not for the present default (for that, see "Draws from one joint
+#' model"). In October 2026 the registered validation found
 #' five of eight tested posterior-slope regimes failed and three were
 #' indeterminate; none met the support criteria, and in four the regression
 #' assumed lambda = 1 when it was 0.5. In December 2026 a larger test (4,000
@@ -38,12 +41,12 @@
 #'
 #' With `draws_method = "conformal"` or `"mc_dropout"`, this function is
 #' useful for comparing stochastic prediction behavior from one tree; those
-#' draws are not for downstream inference. With `draws_method = "posterior"`
-#' (continuous traits), it returns posterior predictive draws that the
+#' draws are not for downstream inference. With the default, or with
+#' `draws_method = "posterior"`, it returns draws that the
 #' documented software route permits analysts to fit and pool under the
 #' conditions in "Posterior draws". This software eligibility does not
 #' establish model compatibility or inferential performance across regimes;
-#' the registered validation had five tested slope regimes fail and three
+#' the registered validation of `"posterior"` had five tested slope regimes fail and three
 #' remain indeterminate. [with_imputations()] fits eligible analyses and
 #' [pool_mi()] pools those fits.
 #' [multi_impute_analysis()] is the separate analysis-aware backend for its
@@ -64,16 +67,17 @@
 #' @param draws_method character. How stochastic draws are generated for
 #'   missing cells. One of:
 #'   \describe{
-#'     \item{`"auto"`}{(default; previously `"conformal"`) Use `"posterior"` when
-#'       the data fit its requirements (every trait continuous, one row per
-#'       species, no `covariates`, no `multi_proportion_groups`). With several rows per
+#'     \item{`"auto"`}{(default) Use `"joint"` when
+#'       every trait is continuous, a count or a proportion, with one row per
+#'       species. With several rows per
 #'       species or with `covariates`, use the joint model for rows (see "Repeated rows and
-#'       covariates"; `result$draws_method` is then `"joint"`). Otherwise
-#'       stop with the unsupported-input reason. Diagnostic draws are never
-#'       substituted automatically. The chosen method is stored in
+#'       covariates"; `result$draws_method` is then also `"joint"`). Otherwise
+#'       stop with the reason. The Markov chain and the diagnostic draws are never
+#'       started automatically. The chosen method is stored in
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
-#'     \item{`"joint"`}{Draw all gaps from the joint model for all traits; see "Draws
+#'     \item{`"joint"`}{Draw all gaps from the joint model for all traits, also when the table has
+#'       yes/no, ordered, categorical or zero-heavy count traits (`"auto"` stops for these); see "Draws
 #'       from one joint model".}
 #'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
@@ -91,8 +95,8 @@
 #'       unless the joint model for all traits gives an SE for each
 #'       row (see \code{\link{impute}}).
 #'       A trait with fewer than 5 measured values can stop with an error,
-#'       because it has no SE and often no conformal score. For continuous
-#'       traits use `"auto"` instead; for other types measure the trait in
+#'       because it has no SE and often no conformal score. For continuous,
+#'       count and proportion traits use `"auto"` instead; for other types measure the trait in
 #'       more species or leave it out.
 #'       Fitted point predictions are
 #'       unchanged. Binary and
@@ -104,7 +108,7 @@
 #'       training mode. These prediction-diagnostic draws are not joint
 #'       phylogenetic BM posterior draws and are unsupported for downstream
 #'       inference.}
-#'     \item{`"posterior"`}{Continuous traits only, one row per species, no
+#'     \item{`"posterior"`}{The Markov chain, on request only. Continuous traits only, one row per species, no
 #'       covariates. Fit a Bayesian multivariate phylogenetic mixed model by
 #'       MCMC and return `m` completions drawn from the posterior predictive
 #'       distribution of the missing cells. No GNN is fitted. See "Posterior
@@ -137,11 +141,11 @@
 #'   replicates per regime), conformal draws biased the pooled slope by
 #'   -0.20 to -0.46, and the pooled 95% intervals covered the truth in 0 to
 #'   17% of replicates, in all 16 regimes; MC-dropout draws biased it by
-#'   -0.03 to -0.38. For continuous traits, the documented route permits
-#'   eligible `"posterior"` draws to be fitted with
+#'   -0.03 to -0.38. The documented route permits
+#'   `"joint"` and eligible `"posterior"` draws to be fitted with
 #'   [with_imputations()] and pooled with [pool_mi()] under the conditions
 #'   below. Software eligibility does not show that the resulting estimates
-#'   and uncertainty are reliable. In the October registered validation, five
+#'   and uncertainty are reliable. In the October registered validation of `"posterior"`, five
 #'   of eight tested posterior-slope regimes failed the prespecified
 #'   criteria and three were indeterminate; none was supported. In a larger
 #'   December test with lambda estimated in the regression, four of six
@@ -208,8 +212,7 @@
 #'   \code{gnn = TRUE}, they also
 #'   enter the GNN and additive linear component. Choosing
 #'   \code{predict_method = "per_column"} within a joint fit does not enable
-#'   covariate regression. The posterior sampler is a separate model route;
-#'   see its eligibility requirements below. With `draws_method = "auto"` or `"joint"` they enter the joint
+#'   covariate regression. `draws_method = "posterior"` does not take covariates. With `draws_method = "auto"` or `"joint"` they enter the joint
 #'   model for rows (see "Repeated rows and covariates"). Default `NULL`.
 #' @param epochs integer. Maximum GNN training epochs (default `2000`).
 #' @param verbose logical. Print progress (default `TRUE`).
@@ -217,7 +220,7 @@
 #'   draws reproducible; the default `NULL` uses the current RNG stream.
 #'   With `draws_method = "conformal"`, draw `i` uses `seed + i`, so runs whose
 #'   seeds are less than `m` apart share draws: for independent repeats, use seeds
-#'   at least `m` apart. Posterior and joint draws come from chains that start from
+#'   at least `m` apart. Posterior and joint draws start from
 #'   `seed` itself, so any two seeds give other draws.
 #' @param gnn logical. Passed through to [impute()] / [fit_pigauto()]. When
 #'   `TRUE`, the usual GNN correction is trained. When `FALSE` (default),
@@ -242,7 +245,7 @@
 #'   `predict_method = "exact"` / `joint_refine_iter > 0` interaction with
 #'   `lambda_block`.
 #' @param posterior_control list of settings for `draws_method =
-#'   "posterior"` (ignored otherwise). Elements, with defaults:
+#'   "posterior"` (not used otherwise, and a message says so). Elements, with defaults:
 #'   \describe{
 #'     \item{`n_chains`}{`4L`. Number of MCMC chains. Chain 1 starts at the
 #'       per-trait REML Pagel's lambda clamped to \[0.02, 0.98\] (up to 2,000
@@ -322,10 +325,9 @@
 #'       with stochastic draws where available. A cell marked for imputation
 #'       can remain `NA` if no prediction is available. These datasets are
 #'       for prediction diagnostics, not downstream inference, except those of
-#'       the joint model (see "Draws from one joint model") and with
+#'       the joint model (the default; see "Draws from one joint model") and with
 #'       `draws_method = "posterior"` (unless
-#'       `posterior_control$param_uncertainty = "none"`), whose datasets are
-#'       posterior imputations: fit the analysis to them with
+#'       `posterior_control$param_uncertainty = "none"`). Fit the analysis to them with
 #'       [with_imputations()] and pool the fits with [pool_mi()] (see
 #'       `posterior` below and "Posterior draws").}
 #'     \item{`m`}{Number of stochastic completion datasets.}
@@ -336,12 +338,15 @@
 #'       an average of the `m` decoded datasets. Use `datasets` for an
 #'       eligible downstream multiple-imputation analysis. For the posterior
 #'       route, missing-cell values decode the mean latent value over retained
-#'       posterior predictive draws, not necessarily the `m` returned datasets.}
+#'       posterior predictive draws, not necessarily the `m` returned datasets. For the joint
+#'       model they decode the mean latent value of the `m` datasets; a class is the most frequent
+#'       one, and an ordered class or zero-heavy count the median.}
 #'     \item{`se`}{Matrix of per-cell uncertainty summaries. For the
 #'       conformal and MC-dropout routes, these come from the prediction step;
 #'       for posterior draws, they are original-scale posterior predictive
 #'       standard deviations calculated from all retained draws (from the `m`
-#'       datasets with `draws_method` `"joint"`). On these two routes a measured
+#'       datasets with `draws_method` `"joint"`, where a yes/no trait or a category has 1 minus the share of
+#'       its most frequent class). On these two routes a measured
 #'       cell has 0, and a gap without draws, such as that of a species that is
 #'       not in the tree, has `NA`. Their
 #'       meaning depends on the method and trait type, and they need not
@@ -352,8 +357,8 @@
 #'       method when `draws_method = "auto"`.}
 #'     \item{Diagnostic prediction outputs}{The `conformal_lower`,
 #'       `conformal_upper`, `probabilities`, and `evaluation` components are
-#'       returned for the conformal and MC-dropout routes, not the posterior
-#'       route.}
+#'       returned for the conformal and MC-dropout routes, not for joint or posterior
+#'       draws.}
 #'     \item{`conformal_lower`, `conformal_upper`}{For diagnostic routes,
 #'       lower and upper prediction-bound matrices. By default they are made
 #'       from the standard error of each gap where it is valid, and otherwise
@@ -376,8 +381,8 @@
 #'       matrices, and probability rows follow the fitted model's internal row
 #'       order. `data$input_row_order[k]` gives the original input row placed
 #'       at internal row `k`; `NA` marks a tree tip without an input row; use `order(data$input_row_order, na.last = NA)` to restore input-row order.
-#'       `datasets` and `pooled_point` use original input row order. Posterior-
-#'       route `se` uses original input row order.}
+#'       `datasets` and `pooled_point` use original input row order, and so does `se` of joint and
+#'       posterior draws.}
 #'     \item{`mi_workflow`}{Method-dependent provenance. Prediction-diagnostic
 #'       conformal and MC-dropout draws use `"pigauto_diagnostic_mi"`.
 #'       Eligible posterior draws with parameter uncertainty use
@@ -397,7 +402,7 @@
 #'       `species_col` is supplied, its column is excluded.}
 #'     \item{`fit`}{The underlying [`pigauto_fit`][fit_pigauto()]
 #'       object, retained for diagnostics and calls to [predict()][predict.pigauto_fit] on the
-#'       fitted data. New-species prediction is not implemented.}
+#'       fitted data. New-species prediction is not implemented. `NULL` for joint and posterior draws.}
 #'     \item{`data`}{The [`pigauto_data`][preprocess_traits()] object.}
 #'     \item{`tree`}{The input phylogeny.}
 #'     \item{`species_col`}{Passed-through species-column name or
@@ -437,10 +442,10 @@
 #'   }
 #'
 #' @details
-#' With the default \code{draws_method = "auto"}, eligible continuous-trait data
-#' use posterior draws; unsupported inputs produce an error explaining why.
+#' With the default \code{draws_method = "auto"}, the gaps are drawn from the joint model;
+#' unsupported inputs produce an error explaining why.
 #' Conformal and MC-dropout diagnostics require explicit selection.
-#' These completed datasets are for exploring predictions only.
+#' The completed datasets of these two are for exploring predictions only.
 #' \code{with_imputations()} refuses them for downstream analysis.
 #' The bounds from \code{impute()} instead describe a prediction
 #' interval for a particular missing measurement. Check
@@ -659,14 +664,16 @@
 #' This section is about tables with one row per species and no `covariates`. For others, see
 #' "Repeated rows and covariates" below.
 #'
-#' `draws_method = "joint"` draws all gaps together from one joint model of the
-#' numeric traits, fitted once, without
-#' the Markov chain of the posterior route. See the section on this model in
+#' The default draws all gaps together from one joint model of all traits, fitted once by restricted
+#' maximum likelihood (REML), without the Markov chain of the posterior route. See the section on this model in
 #' [impute()]. A message names the arguments you set that these draws do not use.
-#' It takes the same tables as the chain and is faster, but it was tested in fewer
-#' settings, so the chain stays the default. `posterior_control` belongs to the chain and
-#' is not used here. The chain runs, with a warning, if the
-#' joint model cannot be fitted. If the joint model did not converge, printing
+#' The default takes continuous, count and proportion traits. A table with other types stops with the reason;
+#' `draws_method = "joint"` makes it on request, except with a composition. In our simulations, slopes on a
+#' filled trait with 3 or more classes or a zero-heavy count came out too close to zero, and so did
+#' slopes on a filled yes/no or ordered trait that followed the tree closely.
+#' `posterior_control` belongs to the chain and
+#' is not used here. If the joint model cannot be fitted, or a trait has too few measured values, `multi_impute()`
+#' stops; it never starts the chain by itself. If the joint model did not converge, printing
 #' the object says so instead of recommending to pool, and [with_imputations()]
 #' warns. (With several rows per species or covariates, only the chains count: no tables are made
 #' if they do not settle.)
@@ -676,11 +683,21 @@
 #'
 #' These datasets can also be fitted with [with_imputations()] and pooled with
 #' [pool_mi()], under the same conditions as posterior draws, but the two routes
-#' are not the same method. The joint model is fitted by restricted maximum
-#' likelihood with priors on the correlations. Its covariances are then drawn
-#' anew for each dataset, by four short Markov chains, and all gaps are drawn given
-#' them. The validation results under "Posterior draws" are
-#' for `draws_method = "posterior"` only. For the joint route we simulated
+#' are not the same method. The joint model is fitted by REML
+#' with priors on the correlations. Its covariances are then drawn
+#' anew for each dataset, and all gaps are drawn given
+#' them. For continuous, count and proportion traits these are independent draws along the REML profile
+#' (the best fit at each value of a tree signal): many candidates are drawn, and each gets a weight that corrects
+#' it to the model (importance sampling). A check then says whether the weights can be trusted. If not, four
+#' short Markov chains run in the same coordinates in place of the weighted draws, and a message says so. For a table with
+#' yes/no, ordered, categorical or zero-heavy count traits the covariances are drawn from a normal
+#' distribution around the fit.
+#'
+#' The validation results under "Posterior draws" are
+#' for `draws_method = "posterior"` only. For the present default: @@REMLREF@@
+#'
+#' An earlier version of this route drew the covariances with four short Markov chains in
+#' every table. For that version we simulated
 #' 2,000 tables in each of two settings (100 species, three traits with the same
 #' tree signal, lambda 0.5, all correlations 0.5; 30% missing completely at
 #' random, or depending on a complete trait; `m = 20`). The pooled slopes of a
@@ -688,21 +705,27 @@
 #' value 0.333), and their 95% intervals covered the true slope in 95.4% to
 #' 96.8% of tables (93.8% to 94.2% with nothing missing). In 27% of these tables a
 #' warning said that the chains had not settled; there the intervals covered
-#' it in 95.4% to 96.4%. The warning is more frequent with fewer species. Other
+#' it in 95.4% to 96.4%. The warning was more frequent with fewer species. Other
 #' settings were not tested in this simulation.
 #'
 #' Here `mi$posterior` holds only `cell_interval` (from the `m` datasets, so it
-#' is rough when `m` is small), `converged` (of the fit), `sampling` (of the
-#' chains behind the draws: `chains`, `rhat`, the largest R-hat of the tree
+#' is rough when `m` is small), with classes `cell_probability` (the share of the `m` datasets in each
+#' class, for each gap), `converged` (of the fit), `sampling` (the check of the draws of the
+#' covariances), `pair_counts`, `wall_s` and `params`: single estimates
+#' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,
+#' not draws. As above, no species shows the residual covariance of a pair of
+#' traits with 0 in `pair_counts` directly.
+#'
+#' For draws along the profile, `sampling` has `khat`, which says how far the weights can be trusted (the shape of
+#' their largest values; smaller is better), `ess`, the number of independent draws that
+#' the weighted ones are worth, and `ok`, `TRUE` when `khat` is below a limit of at most 0.7 and `ess` is at least 200
+#' and at least twice `m`. When short chains ran in their place, it has `chains`, `rhat` (the largest R-hat of the tree
 #' signals, log variances and correlations (each in total and as the parts that the tree
 #' does and does not make, not the correlation inside a part) over the kept part of the chains (split and
 #' rank-normalised, for centre and spread), `ess`, the smallest number of independent
 #' draws which that part is worth (not a number for the `m` datasets, which are taken
 #' from the chains a few steps apart), and `ok`, `FALSE` with a warning when `rhat` is 1.1 or
-#' more or `ess` is below `m`), `pair_counts`, `wall_s` and `params`: single estimates
-#' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,
-#' not draws. As above, no species shows the residual covariance of a pair of
-#' traits with 0 in `pair_counts` directly.
+#' more or `ess` is below `m`. With classes `ok` is `NA`, because there is nothing to check.
 #'
 #' @section Repeated rows and covariates:
 #' With several rows per species, or with `covariates`, all gaps are drawn from a joint model for rows. A
@@ -712,7 +735,7 @@
 #' go together in every part, so a gap is filled given the other traits measured in the same row. For
 #' each dataset, all variances, effects and species values are drawn anew. All traits must be continuous.
 #'
-#' The draws come from four Markov chains. They run until they agree on the common slopes, the variances of slopes and groups
+#' Here the draws still come from four Markov chains, also by default. They run until they agree on the common slopes, the variances of slopes and groups
 #' (R-hat below 1.05, worth at least 200 independent draws) and on the variances and correlations of
 #' levels and rows (1.1 and 100). If they do not get there, `multi_impute()` stops and makes no tables. Not checked are how a
 #' variance divides between the tree and the rest (few tables settle that well), the correlation of slope and level, the

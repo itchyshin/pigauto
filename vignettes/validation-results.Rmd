@@ -39,7 +39,7 @@ heat tolerance. For each we give the data, the sample size and the version teste
 <dd class="col-md-8">Not with one row per species and no covariates: predictions were worse in all ten settings we compared. Yes, when covariates mattered and the default up to 0.13 had to leave them out, and when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
 
 <dt class="col-md-4">Can I trust a regression fitted to the filled data?</dt>
-<dd class="col-md-8">Sometimes, in data like those we simulated, but we cannot yet say when. In October none of 44 results met all our criteria. In December, four of six new settings did, one failed and one was too close to call. See <a href="#inferential-results">Inferential results</a> and <a href="#pooled-slope-december">the December test</a>.</dd>
+<dd class="col-md-8">Sometimes, in data like those we simulated, but we cannot yet say when. In October none of 44 results met all our criteria. In December, four of six new settings did, one failed and one was too close to call. Both tests were of <code>draws_method = "posterior"</code>, not of the present default of <code>multi_impute()</code>. See <a href="#inferential-results">Inferential results</a> and <a href="#pooled-slope-december">the December test</a>.</dd>
 </dl>
 
 ## What to do with these results
@@ -504,7 +504,9 @@ show how we prepared the data and scored the shared rows.
 
 Can we fit a regression to the completed datasets and trust its slope and standard error?
 Here *posterior draws* are plausible values for each gap, sampled from a Bayesian
-phylogenetic model, so they give several completed tables. We fit the same regression to
+phylogenetic model (`draws_method = "posterior"`), so they give several completed tables. This was the default then.
+The development version draws from another model by default, and only [the last part of this section](#present-default)
+is about it. We fit the same regression to
 each table, and `pool_mi()` then combines the results into one slope and one standard error.
 We tested this in the campaign with version 0.11.0, 500 datasets per setting and 100 to
 1,000 species (300 or 1,000 for posterior draws). A result had to meet three criteria, fixed in
@@ -627,7 +629,7 @@ pooled draws made with the model's parameters held at their posterior means inst
 (the `"plugin"` draws, stored in `mi$posterior_improper`, for validation only). With lambda
 estimated, their 95% intervals held the true slope in 91.5% to 92.4% of datasets and their standard
 errors were 0.88 to 0.90 times the real variation. These intervals are too narrow, which is why
-the default draws also vary the parameters.
+the draws for pooling also vary the parameters.
 
 **What this does not show.** We fitted the regression with our own fast code, which keeps lambda between 0 and 1.
 It agreed with `gls()` and `corPagel()` in 239 of 240 trial tables. In the other, `corPagel()` estimated a
@@ -677,6 +679,14 @@ with many traits, or with categories, where mice may do better. The data come fr
 [the bias study](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-12-22-pooled-slope/results.md),
 and the script is
 [`compare_mice.R`](https://github.com/itchyshin/pigauto/blob/main/script/pooled_slope/compare_mice.R).
+
+### The present default of `multi_impute()` {#present-default}
+
+In the development version, `multi_impute()` draws by default from the joint model that `impute()` uses, fitted by
+restricted maximum likelihood. The covariances of each table are independent draws along its profile, and no
+long Markov chain runs. The results above do not test this method.
+
+@@REMLREF@@
 
 ## Records and software checks
 

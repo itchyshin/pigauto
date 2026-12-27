@@ -4,7 +4,7 @@
 #' complete datasets stored in an analysis-aware MI object and return the list
 #' of fits. This is the documented software fitting entry for
 #' [multi_impute_analysis()] and for
-#' [multi_impute()] with `draws_method = "posterior"`. Prediction-diagnostic
+#' [multi_impute()] with its default draws or `draws_method = "posterior"`. Prediction-diagnostic
 #' (`"conformal"`, `"mc_dropout"`) and posterior-tree sensitivity completions
 #' stop with an actionable error before any model is fitted. The workflow is
 #' experimental and limited to fixed-effect coefficients and their covariance
@@ -20,7 +20,8 @@
 #' that are linear in the imputed traits on that scale and whose variables
 #' are among the imputed traits. This eligibility does not establish that an
 #' analysis model is compatible with the imputation model or that inference
-#' is calibrated. In the October registered validation, five tested posterior
+#' is calibrated. The test results in this section are for `draws_method = "posterior"`, not for the
+#' default draws. In the October registered validation, five tested posterior
 #' slope regimes failed and three were indeterminate. In a larger December
 #' test with lambda estimated in the regression, four of six settings met
 #' the criteria; see the
@@ -41,16 +42,15 @@
 #' "Repeated rows and covariates" in its help.
 #'
 #' Datasets from the joint model of [multi_impute()]
-#' (`draws_method = "joint"`) are
+#' (its default, `draws_method = "joint"`) are
 #' accepted under the same conditions. They come from another method, so the
 #' validation results above do not apply to them; see "Draws from one joint
-#' model" in [multi_impute()].
+#' model" in [multi_impute()]. A warning says when the draws of its covariances are not reliable.
 #'
 #' @param mi A `pigauto_analysis_mi` object returned by
 #'   [multi_impute_analysis()], or a `pigauto_posterior_mi` object returned
-#'   by [multi_impute()] with `draws_method = "posterior"` (and
-#'   `param_uncertainty = "full"`, the default, or `"both"`) or from its
-#'   joint model. Legacy
+#'   by [multi_impute()] from its joint model (the default) or with `draws_method = "posterior"` (and
+#'   `param_uncertainty = "full"`, the default, or `"both"`). Legacy
 #'   `pigauto_mi` objects, diagnostic completions, tree-sensitivity
 #'   completions, plug-in posterior draws, and bare dataset lists are not
 #'   supported fitting inputs.
@@ -110,8 +110,8 @@ with_imputations <- function(mi, .f, ...,
       inherits(mi, "pigauto_diagnostic_mi")) {
     stop("`multi_impute()` returns prediction-diagnostic completions, not ",
          "analysis-aware MI. Use `multi_impute_analysis()` before ",
-         "`with_imputations()`, or, for continuous traits, ",
-         "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
+         "`with_imputations()`, or the default draws of `multi_impute()`.",
+         call. = FALSE)
   }
   if (identical(workflow, "pigauto_tree_sensitivity_diagnostic") ||
       inherits(mi, "pigauto_tree_sensitivity_diagnostic") ||
@@ -137,6 +137,11 @@ with_imputations <- function(mi, .f, ...,
     stop("`with_imputations()` requires an analysis-aware object from ",
          "`multi_impute_analysis()`.", call. = FALSE)
   }
+  # (the Markov chain takes only continuous traits and one row per species)
+  chain <- if (identical(mi$draws_method, "joint") && is.null(mi$posterior$row_model) &&
+               all(vapply(mi$data$trait_map, `[[`, "", "type") == "continuous")) {
+    ", or `multi_impute(draws_method = \"posterior\")`"
+  }
   if (isTRUE(mi$draws_method %in% c("joint", "posterior")) && !.joint_usable(mi$posterior) &&
       !isFALSE(mi$posterior$converged)) {
     warning("These datasets do not say whether the model behind them converged ",
@@ -145,13 +150,12 @@ with_imputations <- function(mi, .f, ...,
   # Issue 379, version B: draws from the joint model for all traits.
   } else if (identical(mi$draws_method, "joint") && !.joint_usable(mi$posterior)) {
     warning("The joint model behind these datasets did not converge, so pooled ",
-            "estimates from them can be wrong. Try fewer traits, or ",
-            "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
+            "estimates from them can be wrong. Try fewer traits",
+            chain, ".", call. = FALSE)
   } else if (identical(mi$draws_method, "joint") && isFALSE(mi$posterior$sampling$ok)) {
-    warning("The Markov chains behind these datasets did not settle (see ",
+    warning("The draws of the covariances behind these datasets are not reliable (see ",
             "`mi$posterior$sampling`), so standard errors of pooled estimates can ",
-            "be too small. Try fewer traits, or ",
-            "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
+            "be too small. Try fewer traits", chain, ".", call. = FALSE)
   } else if (identical(mi$draws_method, "posterior") && !.joint_usable(mi$posterior)) {
     warning("The Markov chain behind these datasets did not converge (see ",
             "`mi$posterior$diagnostics`), so pooled estimates from them can be wrong. ",

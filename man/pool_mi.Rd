@@ -97,8 +97,8 @@ between-imputation variance. Correct Rubin arithmetic does not make an
 incompatible imputation model inferentially valid. To pool an analysis,
 first use \code{\link[=with_imputations]{with_imputations()}} to fit one eligible downstream model to each
 completed dataset, then pass those fits here. Start with the analysis-aware
-\code{\link[=multi_impute_analysis]{multi_impute_analysis()}} workflow or, for eligible continuous-trait data,
-\code{\link[=multi_impute]{multi_impute()}} with \code{draws_method = "posterior"}. Check those help topics
+\code{\link[=multi_impute_analysis]{multi_impute_analysis()}} workflow or the default draws of
+\code{\link[=multi_impute]{multi_impute()}}. Check those help topics
 for input restrictions and inferential limits. This pooling function is
 experimental and supports fixed-effect coefficients only. Variance
 components, correlations, random-effect predictions, BLUPs/conditional

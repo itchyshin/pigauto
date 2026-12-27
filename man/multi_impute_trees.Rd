@@ -245,7 +245,8 @@ predictions across trees. Choose \code{m_per_tree > 1L} only to explore
 within-tree variation with the diagnostic methods below.
 }
 
-This function accepts \code{"mc_dropout"} and \code{"conformal"}. The single-tree
+This function accepts \code{"mc_dropout"} and \code{"conformal"}. The default here is not that of
+\code{\link[=multi_impute]{multi_impute()}}: with one table per tree, the tables differ only because the trees differ. The single-tree
 REML profile, bootstrap and posterior methods are separate workflows.
 Tree-sensitivity results from this function are rejected by the
 downstream fitting and pooling helpers.
@@ -377,7 +378,6 @@ global diversity of birds in space and time." \emph{Nature}
 491(7424): 444-448.
 }
 \seealso{
-\code{\link[=multi_impute]{multi_impute()}} for single-tree prediction diagnostics or,
-with \code{draws_method = "posterior"}, single-tree inference on continuous
-traits; \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} for analysis-aware MI; and \link{trees300}
+\code{\link[=multi_impute]{multi_impute()}} for several completed tables on one tree, whose default draws may be
+pooled; \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} for analysis-aware MI; and \link{trees300}
 }

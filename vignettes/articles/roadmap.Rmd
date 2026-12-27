@@ -73,7 +73,9 @@ as exploratory.
 
 A regression on one filled table treats every guess as a measurement, which is why we pool
 (i.e., combine the fits to several filled tables into one estimate). The tables hold
-*posterior draws* (plausible values sampled from a model of your traits and tree). Pooled slopes
+plausible values drawn from a model of your traits and tree. In the development version this is by default the joint model
+that `impute()` uses ([results so far](validation-results.html#present-default)). The tests that follow are of
+the older method, `draws_method = "posterior"`. Pooled slopes
 sometimes work and sometimes do not. In October, none of eight simulated settings met our
 criteria, and in four the regression itself failed because our test
 [fitted the wrong regression](validation-results.html#why-the-controls-failed) there. In
@@ -147,7 +149,7 @@ you hide yourself.
 We do not know the answers to these. If you have data that could help, please say so in the
 linked issues.
 
-1. When can you trust a pooled slope? In our December test with lambda estimated, four of
+1. When can you trust a pooled slope? In our December test of `draws_method = "posterior"` with lambda estimated, four of
    six simulated settings met our criteria, one failed and one was too close to call. We do not
    know whether real data, fewer species, several predictors or a lambda of 1 would pass.
 2. How should intervals widen for a group that is unusual? Each gap now has its own interval, which
@@ -191,7 +193,8 @@ The table lists what pigauto does not do and, where we know of one, another way.
 
 | Not available | What you can do |
 |:--|:--|
-| Pooling a regression after filling with the tree, in the regular package, when the table has counts, yes/no traits, categories, ordered states, proportions or compositions | Drop them from the table if your analysis does not need them, or use [a package that pools counts and categories](overview.html#other-packages) |
+| Pooling a regression after filling with the tree, in the regular package, when the table has a composition | Drop it from the table if your analysis does not need it |
+| The same by default, when the table has yes/no traits, categories, ordered states or counts with many zeros | Drop them, use [a package that pools categories](overview.html#other-packages), or ask for `draws_method = "joint"`. Slopes on such filled traits could come out too close to zero in our simulations |
 | Species slopes on more than one covariate, or on one with gaps | Choose the covariate that matters most, and leave out the rows without it ([species slopes](repeated-measurements.html#species-slopes)) |
 | Pooling over several trees | Report the pooled slope on one tree, and beside it the range of slopes across trees. See [what you can and cannot pool](tree-uncertainty.html#what-you-can-and-cannot-pool) |
 | Pooling the other kinds of draw, `"conformal"` and `"mc_dropout"` | These draws show the spread of predictions. They are diagnostics and [must not be pooled](multiple-imputation.html#older-scripts) |
@@ -201,10 +204,10 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | An interval for a yes/no trait, a category or a composition | For a yes/no trait or a category, use the class probabilities |
 | An Ornstein-Uhlenbeck model (`model = "OU"` is accepted, but it is fitted as Brownian motion) | [Rphylopars lets you choose the model](overview.html#other-packages) |
 | Hiding groups that you define yourself, such as one laboratory, in `cross_validate()` | Set those values to `NA`, run `impute()`, and compare |
-| Several cores for one run of posterior draws in the regular package | Run separate analyses side by side |
+| Several cores for one run of `draws_method = "posterior"` in the regular package | Run separate analyses side by side |
 | Sparse Joint in the regular package | [Install a preview build](large-tree-imputation.html#which-build-do-you-need) |
 
-The first row is about filling with the tree. If one continuous predictor is the only
+The first two rows are about filling with the tree. If one continuous predictor is the only
 column with gaps, `multi_impute_analysis()` fills it without the tree, and its results can be
 pooled. It accepts a yes/no response, or repeated rows with a random effect for each group
 (but is [experimental](#experimental) too).

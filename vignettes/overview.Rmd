@@ -285,16 +285,17 @@ For multiple imputation, always keep the response in the table that you fill. Wi
 predictors know nothing about the relationship you want to estimate, and the slope tends to
 shrink towards zero.
 
-In pigauto this route is experimental. With the tree, it takes continuous traits only. The development
-version also takes [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables) and covariates, with another model.
-The tests here had one row per species. In a large simulated test, pooled slopes met our criteria in four of six
+In pigauto this route is experimental. In the development version it takes continuous traits, counts and
+proportions by default, and continuous traits also with [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables) and covariates.
+Versions 0.12.0 and 0.13.0 take continuous traits only. Our large simulated test was of the method that those two
+versions use by default (now `draws_method = "posterior"`), with one row per species. There, pooled slopes met our criteria in four of six
 settings, failed in one and were too close to call in one
 ([results](validation-results.html#pooled-slope-december)). All six had 300 to 1,000 species,
 two continuous traits, 30% missing and Brownian-type evolution. The regression estimated
 Pagel's lambda (how closely the traits follow the tree, from 0 to 1). The four settings that met
 our criteria had a lambda of 0.5. With a lambda of 0.9 the slope was slightly too small (by 1.2%
 with 300 species, which failed our limit, and by 0.3% with 1,000, which was too close to call).
-We have not tested other data. Before you start, read
+For the present default, see [the results so far](validation-results.html#present-default). Before you start, read
 [which imputations can be pooled](multiple-imputation.html#choose-a-route). That page also
 covers `multi_impute_analysis()`, an experimental function that fills one continuous predictor
 without the tree.
@@ -348,8 +349,9 @@ has two more sizes.
 
 Other jobs take longer:
 
-- **Several filled tables for a regression:** about ten minutes for 300 species and four
-  traits. The number of tables hardly changes this.
+- **Several filled tables for a regression:** with `draws_method = "posterior"`, about ten minutes for 300
+  species and four traits. The default took 4 seconds for the same table on one core of a Linux server. The number of
+  tables changes this little.
 - **The neural network:** 2 to 8 minutes per fit for 100 to 1,000 species on four threads,
   against 1 to 24 seconds without it.
 - **Several trees:** pigauto repeats the fit for every tree, so the time grows with the number
@@ -369,7 +371,7 @@ have not compared accuracy, except for
 | Uses a tree | Yes, required | Yes, required | Yes, in every model | Not by default |
 | Trait types | Continuous, count, yes/no, ordered, categories, proportion, many zeros, composition | One column per trait; its help page names no special types | Continuous, count, yes/no, ordered, categories | Continuous, yes/no, ordered, categories; general methods for other columns |
 | Several rows per species | Yes; numbers differ between rows of a species only if other traits or `covariates` do | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
-| Several filled tables to pool | Continuous traits only, experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
+| Several filled tables to pool | Continuous, count and proportion by default, other types but compositions on request; experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
 | Where to get it | [pigauto on CRAN](https://cran.r-project.org/package=pigauto) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
 
 :::
@@ -433,8 +435,8 @@ Multiple imputation
     you do not know.
 
 Posterior draw
-:   One plausible value for a gap, sampled from a Bayesian model. In pigauto only these draws, and the draws of the joint
-    model (`draws_method = "joint"`), may be pooled.
+:   One plausible value for a gap, sampled from a Bayesian model (`draws_method = "posterior"`). In pigauto only these
+    draws, and the draws of the joint model (the default of `multi_impute()`), may be pooled.
 
 Pooling
 :   Combining the results from several filled tables into one estimate with one standard

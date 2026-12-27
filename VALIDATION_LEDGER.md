@@ -19,6 +19,7 @@ parameterization.
 | `multi_impute_analysis()` package implementation passes the analysis-aware fixed-effect gate | Warning-free 6,000-task package campaign at clean SHA `2e3809d` passed all 24 method-by-term cells; added bias 0.00086-0.05042 oracle SD, SE ratio 0.942-1.030, coverage 93.9%-96.3%, 100% finite results | experimental | 2026-07-11 |
 | `multi_impute_analysis()` meets the October 2026 support criteria | Campaign in `docs/dev-log/validation-20261018/` (version 0.11.0): 0 of 24 results supported, 1 failed (`analysis_008`, binomial `glm`), 23 indeterminate; 12 of the 24 are complete-data controls. This supersedes the July gate as the public status | experimental | 2026-10-18 |
 | Slopes pooled from `multi_impute(draws_method = "posterior")` have calibrated bias, SE and 95% coverage | Same campaign: 0 of 8 settings supported, 5 failed, 3 indeterminate; coverage 86.2% to 95.2%, SE ratio 0.750 to 1.039; 4 of the 8 complete-data controls also failed | experimental | 2026-10-18 |
+| Slopes pooled from the default draws of `multi_impute()` (joint model, REML, covariances drawn along the profile) have calibrated bias, SE and 95% coverage | No result recorded here yet. The row above is about another method | experimental | 2026-12-27 |
 | Random-effect variances, correlations, and BLUPs can be pooled by `pool_mi()` | Explicitly outside v0.10.0 scope; variance components are diagnostic only | experimental | 2026-07-10 |
 
 The July 2026 package campaign passed its own gate for the narrow fixed-effect

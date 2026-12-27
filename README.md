@@ -365,28 +365,23 @@ and your estimates biased.
 
 *Multiple imputation* deals with this by making several completed tables, each
 with different plausible values. You fit the same model to each table, then
-combine the estimates with Rubin's rules. With one row per species and the default
-settings, only the tables that `multi_impute()` makes from *posterior draws* may be combined this way. These are
-values sampled from a Bayesian phylogenetic model, and they carry the
-uncertainty in its parameters. `multi_impute(traits, tree, m = 20, draws_method = "posterior")`
-makes them when
+combine the estimates with Rubin's rules. In the development version, the tables that
+`multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
+the joint model that `impute()` uses, with new covariances for each table. The default needs
 
-- every trait is continuous,
-- there is one row per species, with species names as row names, and
-- there are no covariates or compositions.
+- traits that are continuous, counts or proportions,
+- one row per species, with species names as row names, and
+- no covariates.
 
-Otherwise it stops and tells you why. (For several rows per species or covariates, leave `draws_method` out: the
-development version then uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), whose tables may be combined too.) It stops on the bundled bird table, for
+Otherwise it stops and tells you why. (With several rows per species or covariates, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), for continuous traits.) It stops on the bundled bird table, for
 example, because that table has categories and ordered states. The
 [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
-runs the whole route on its four measurements (about ten minutes).
+runs the whole route on its four measurements.
 
-`multi_impute(..., draws_method = "joint")` gives a second kind that may be combined, for the
-same tables. It draws from the joint model that `impute()` uses. It is fitted by restricted maximum
-likelihood, and only its covariances are drawn anew for each table. It is faster than the sampler
-and tested in fewer settings. We tested its pooled slopes in two simulated settings only, and the
-results below are not about it (see "Draws from one joint model" in `?multi_impute`). The default
-remains the posterior draws.
+`multi_impute(..., draws_method = "posterior")` samples from a Bayesian phylogenetic model with a
+Markov chain, for continuous traits only. It was the default in versions 0.12.0 and 0.13.0, and its tables may be combined
+too. The test results below are for it, not for the present default (for that, see "Draws from one
+joint model" in `?multi_impute`).
 
 Two other kinds of draw (`draws_method = "conformal"` and `"mc_dropout"`) are
 only for looking at the spread of predictions. In simulations of a phylogenetic
@@ -395,7 +390,7 @@ intervals contained the true slope in at most 17% of data sets.
 `with_imputations()` refuses both kinds. Setting `n_imputations` in `impute()`
 does not help either, because you still get one table.
 
-How good are slopes pooled from posterior draws? It depends on the data. In October, none of eight settings met our criteria, but in four of them
+How good are slopes pooled from these posterior draws? It depends on the data. In October, none of eight settings met our criteria, but in four of them
 [our test used the wrong regression](https://itchyshin.github.io/pigauto/articles/validation-results.html#why-the-controls-failed).
 In December we ran a larger test, with the regression estimating Pagel's lambda (how closely
 the traits follow the tree, from 0 to 1): 4,000 new datasets in each of six settings, with two
@@ -408,7 +403,7 @@ elsewhere, and at a lambda of 1 pooled slopes are still slightly too small (see 
 [results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)).
 This part of pigauto needs the most care. So treat a pooled estimate as exploratory, estimate
 lambda in your regression (fixing it at 1 failed even with no values missing), and
-check that the sampler converged
+check that the model converged
 (`mi$posterior$converged`, where `mi` is what `multi_impute()` returns). Your
 regression must also suit the imputation (e.g., a trait that was logged for imputation
 should enter the regression as its log). All the conditions are in

@@ -751,8 +751,8 @@ Or choose what you need:
 
 - [Decide whether to turn on the neural network](gnn-architecture.html).
 - [Read what we tested, and the limits](validation-results.html).
-- [Fit a regression with filled traits](multiple-imputation.html), which uses a separate posterior
-  model not described here.
+- [Fit a regression with filled traits](multiple-imputation.html), which draws the gaps from the
+  joint model described here.
 
 ## References
 

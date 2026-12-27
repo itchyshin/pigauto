@@ -216,8 +216,8 @@ draws are distinct outputs.
 Point estimates follow the type-specific "Pooling decoded draws" table
 below. The M complete datasets are returned in
 \code{imputed_datasets} for prediction diagnostics. These datasets are not
-supported for downstream inference. Use \code{multi_impute_analysis()} for
-the narrow analysis-aware backend after consulting its supported-model and
+supported for downstream inference. For that use the default draws of \code{multi_impute()}, or
+\code{multi_impute_analysis()} for the narrow analysis-aware backend, after consulting its supported-model and
 lifecycle documentation.
 
 \strong{\code{gnn = FALSE} fits (traditional-stats mode):} when the fit was
@@ -411,8 +411,7 @@ it should not generally be described as an MC-dropout SE.
 Older saved fits without a \code{trait_map} use a separate continuous-only
 legacy prediction path and are not described by this table. For supported
 downstream multiple-imputation routes, consult
-\code{\link{multi_impute_analysis}} or \code{\link{multi_impute}} with
-\code{draws_method = "posterior"}, then use
+\code{\link{multi_impute_analysis}} or the default draws of \code{\link{multi_impute}}, then use
 \code{\link{with_imputations}} and \code{\link{pool_mi}} under their
 documented eligibility conditions.
 }

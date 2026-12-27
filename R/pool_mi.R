@@ -7,8 +7,8 @@
 #' incompatible imputation model inferentially valid. To pool an analysis,
 #' first use [with_imputations()] to fit one eligible downstream model to each
 #' completed dataset, then pass those fits here. Start with the analysis-aware
-#' [multi_impute_analysis()] workflow or, for eligible continuous-trait data,
-#' [multi_impute()] with `draws_method = "posterior"`. Check those help topics
+#' [multi_impute_analysis()] workflow or the default draws of
+#' [multi_impute()]. Check those help topics
 #' for input restrictions and inferential limits. This pooling function is
 #' experimental and supports fixed-effect coefficients only. Variance
 #' components, correlations, random-effect predictions, BLUPs/conditional
@@ -201,8 +201,7 @@ pool_mi <- function(fits,
       inherits(fits, "pigauto_diagnostic_mi")) {
     stop("Prediction-diagnostic completions from `multi_impute()` cannot be ",
          "pooled. Use `multi_impute_analysis()` for the supported narrow ",
-         "workflow, or, for continuous traits, ",
-         "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
+         "workflow, or the default draws of `multi_impute()`.", call. = FALSE)
   } else if (identical(workflow, "pigauto_tree_sensitivity_diagnostic") ||
              inherits(fits, "pigauto_tree_sensitivity_diagnostic") ||
              inherits(fits, "pigauto_mi_trees")) {

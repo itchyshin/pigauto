@@ -26,7 +26,7 @@ completed_data <- function(result) {
 #' @return A list of `mi$m` input-shaped data frames. Observed cells are
 #'   preserved; missing trait cells vary across datasets according to the
 #'   draw mechanism. Check `mi$draws_method` before analysing them:
-#'   `"posterior"` draws support the documented pooling workflow via
+#'   `"joint"` (the default) and `"posterior"` draws support the documented pooling workflow via
 #'   [with_imputations()] and [pool_mi()], while `"conformal"` and
 #'   `"mc_dropout"` draws are prediction diagnostics that describe the
 #'   spread of plausible imputed values and are refused by the pooling
