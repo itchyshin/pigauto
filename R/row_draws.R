@@ -186,6 +186,10 @@
     if (isTRUE(g$ok)) {
       n <- if (!is.null(d$slope_col)) max(400L, keep + 2L) else max(40L, keep + 2L)
       v <- tryCatch(g$exact(n), error = function(e) NULL)
+      if (!is.null(v) && g$moved() > 0.3) {
+        at <- .rm_target(d, pr, co)
+        v <- .settled_draws(v, function(x) at(x, FALSE)$lp, function(x) tryCatch(g$exact(n, turns = 20L, start = x), error = function(e) NULL))
+      }
       if (!is.null(v) && g$moved() > 0.3) out <- list(par = list(v), ok = TRUE, chains = 0L, rhat = NA_real_, ess = n, way = "fitted")
     }
   }

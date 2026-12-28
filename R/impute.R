@@ -150,7 +150,7 @@
 #'   species, each covariate is split into the mean
 #'   of the species and the distance of a row from it, each with its own slope for every trait, so the gaps of
 #'   one species can get different predictions, also for classes. Classes and zero-heavy counts take at most 24
-#'   columns. With \code{gnn = TRUE} and a class or zero-heavy trait in such a table, the model under the network
+#'   columns. With \code{gnn = TRUE} and a yes/no, ordered, unordered or zero-heavy trait in such a table, the model under the network
 #'   fits a straight line within species for each numeric trait, and classes get one prediction per species from it.
 #'   Only the joint model gives numeric standard errors of repeated rows.
 #'   For covariates in the older model, see "Older versions of the model". See also the article

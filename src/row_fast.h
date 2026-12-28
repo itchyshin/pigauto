@@ -9,7 +9,7 @@ using Eigen::VectorXd;
 
 namespace rowfast {
 struct RowPlan {
-  int n, K, p, S, G, D, q, nb, E, N, np, ng, root; bool slopes;
+  int n, K, p, S, G, D, q, nb, E, N, np, ng, root; bool slopes; bool values_only = false;   // (true: down() gives no scores)
   std::vector<long> code; std::vector<int> pat; std::vector<double> pn;          // patterns
   std::vector<double> X, Y0, z; std::vector<int> sp, grp;                       // rows
   std::vector<double> Sxx, Sxy, Syy;                                            // per pattern

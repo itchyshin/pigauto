@@ -89,7 +89,7 @@ template<int DD> void down(RowPlan& pl, const Eff& e_, MatrixXd& oP, MatrixXd& o
       VM(s + D * j, D) = CVM(h + D * j, D) - Pc * x;
     }
     tmp.noalias() = Fe * SM(vv + a * DD2, D, D); v.noalias() = tmp * Fe.transpose(); v += Ce; SM(vv + c * DD2, D, D) = v;
-    score(Pc, v); gP += pl.len[e] * Gm;
+    if (!pl.values_only) { score(Pc, v); gP += pl.len[e] * Gm; }
   }
   double* Uw = pl.Uw.data(); double* UB = pl.UB.data(); double* uv = pl.uv.data(); double* um = pl.um.data(); const int Dm = D * m;
   Vec x(D);
@@ -108,7 +108,7 @@ template<int DD> void down(RowPlan& pl, const Eff& e_, MatrixXd& oP, MatrixXd& o
       for (int r = 0; r < top; ++r) gj += col[r] * CVM(ui + D * r, D);
     }
     tmp.noalias() = Fe * SM(vv + a * DD2, D, D); v.noalias() = tmp * Fe.transpose(); v /= d * d; v += Ce; SM(uv + i * DD2, D, D) = v;
-    score(Li, v); gS += Gm; gP += (pl.len[e] / (d * d)) * Gm;
+    if (!pl.values_only) { score(Li, v); gS += Gm; gP += (pl.len[e] / (d * d)) * Gm; }
   }
   oP = gP; oS = gS;
 }

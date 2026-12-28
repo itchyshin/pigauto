@@ -5,6 +5,10 @@ ep_sweeps_cpp <- function(y, A, E, noise, nfull, X, parent, child, edge, depth, 
     .Call(`_pigauto_ep_sweeps_cpp`, y, A, E, noise, nfull, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp, keep, near)
 }
 
+row_ep_cpp <- function(plan, V, start, dims, s0, A, B, one, hold, held, free, row, trait, cls, ncut, near, most, threads) {
+    .Call(`_pigauto_row_ep_cpp`, plan, V, start, dims, s0, A, B, one, hold, held, free, row, trait, cls, ncut, near, most, threads)
+}
+
 row_plan_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior) {
     .Call(`_pigauto_row_plan_cpp`, Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior)
 }
@@ -39,6 +43,10 @@ row_info_cpp <- function(plan, th, dims, entries = FALSE) {
 
 row_curve_cpp <- function(plan, v, dims, s0, A, B, one, sdy, hold, held) {
     .Call(`_pigauto_row_curve_cpp`, plan, v, dims, s0, A, B, one, sdy, hold, held)
+}
+
+row_gibbs_cpp <- function(Y, X, use, sp, S, parent, child, len, depth, prior, SP, SS, W, cell, trait, lo, hi, sweeps) {
+    .Call(`_pigauto_row_gibbs_cpp`, Y, X, use, sp, S, parent, child, len, depth, prior, SP, SS, W, cell, trait, lo, hi, sweeps)
 }
 
 row_model_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, noise = NULL) {

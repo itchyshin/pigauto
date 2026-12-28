@@ -41,8 +41,9 @@
   if (length(data$row_spec)) return(.rt_baseline(data, tree, splits, chains = fits == 0L))
   if (!is.null(data$row_spec)) {
     out <- tryCatch(.rt_baseline(data, tree, splits, chains = fits == 0L), error = function(e) {
-      if (fits == 0L) message("The model for several rows per species cannot be fitted here (",
-                              conditionMessage(e), "). A simpler version of it, fitted to the species means, is used.")
+      if (fits == 0L) warning("The model for several rows per species could not be fitted to these data, so a simpler version of it ",
+                              "was fitted to the species means. Fills then do not use differences between rows of one species. ",
+                              "Fewer traits, or merged rare classes, usually help. (Reason: ", conditionMessage(e), ")", call. = FALSE)
       NULL
     })
     if (!is.null(out)) return(out)

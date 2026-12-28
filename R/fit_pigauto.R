@@ -451,7 +451,7 @@
 #' @section Intervals with the neural network:
 #'   With \code{gnn = TRUE} on the joint model, a trait to which the network gives no
 #'   weight has the fills of \code{gnn = FALSE}, and with the default settings the same intervals
-#'   where these come from the standard error. (Not with several rows per species and a class or zero-heavy trait: there
+#'   where these come from the standard error. (Not with several rows per species and a yes/no, ordered, unordered or zero-heavy trait: there
 #'   the model under the network has one value per species.) For a trait with weight, the
 #'   half-width at a gap is the standard error of the joint model for that gap, times one factor for the
 #'   trait: the conformal quantile of error divided by standard error over the

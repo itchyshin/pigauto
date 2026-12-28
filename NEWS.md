@@ -6,7 +6,7 @@
   several rows per species, with or without covariates. Before, some tables with several rows or covariates were filled by
   different models in the two functions.
 - The REML search uses average information (AI-REML; Gilmour, Thompson and Cullis 1995) for several rows per
-  species. With 5 or 8 traits it was 2.5 to 6 times faster than before in our timings.
+  species. With 5 or 8 traits the search is several times faster than before.
 - The completed data sets come from independent draws around the REML fit, each moved by a few exact steps, and no
   longer from Markov chains. The chains remain as the way out when the draws cannot be made.
 - More covariates add little time to these draws in tables with several rows per species.
@@ -16,11 +16,11 @@
 ## Repeated rows: `impute()` fills as `multi_impute()` does
 
 - With several rows per species, `impute()` now fills a gap with the mean over its draws of the covariances, as `multi_impute()` does,
-  not with the value at the best fit. In 320 simulated tables the two functions then differed no more than two runs of `multi_impute()` with
+  not with the value at the best fit. In our checks the two functions then differed no more than two runs of `multi_impute()` with
   other seeds.
 - If no species has two measured rows of a trait, the data cannot tell differences between species from differences between rows. A gap in a
   measured species then leans more towards its relatives than before. The errors were 7% to 18% smaller in our tests, except when the rows of a
-  species hardly differ (0.05 SD), where they were larger (0.25 against 0.07 SD).
+  species hardly differ (0.05 SD), where they were two to three times larger.
 
 ## Where `impute()` and `multi_impute()` differ, they now say so
 
@@ -35,7 +35,7 @@
 
 - With one row per species, `multi_impute()` now uses the joint model of `impute()` for tables with covariates,
   and so takes all trait types there. With several rows per species, both use the joint model for rows. Only `impute(gnn = TRUE)` with a
-  class or zero-heavy trait still works with one value per species.
+  yes/no, ordered, unordered or zero-heavy trait still works with one value per species.
 - The article "Covariates" now describes the present model, with its equations.
 
 ## Asking for the older model is deprecated
@@ -81,6 +81,13 @@
   so that all effects together stay as weak a guess as a few. Both functions warn when there are more covariate columns than half the measured values of a trait.
 - With 8 or more traits and species slopes, the fit is several times faster than earlier in development, and long runs can be
   stopped with Ctrl-C or Esc.
+
+- The fit of classes and zero-heavy counts with several rows per species now runs in compiled code. In our timings it was 5 to
+  20 times faster than earlier in development. When it will take more than a minute, a message says roughly how long.
+- `multi_impute()` checks that every draw of the covariances agrees with the data, and makes the others again. Without this check, a
+  table with a trait that is an exact function of others (a proportion and a composition made from the same values) could
+  get a few completed data sets with absurd counts.
+- `check_pigauto()` and `impute()` now warn about a column of names among the traits.
 
 ## All trait types in the default of `multi_impute()`
 
@@ -161,8 +168,7 @@
   trait types and compositions, with one or several rows per species.
 - `multi_impute()` finishes each filled table before it draws the next one, and with one row per species it goes through the
   tree once per table, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
-  zero-heavy counts take less time, because their inner loop is now compiled: with 10,000 species, 20 tables of a number and a three-class
-  trait took 62 s (103 s before), and of a number and a yes/no trait 8 s (12 s before). With 3 to 12 traits and no covariates each pass along the tree also takes less time:
+  zero-heavy counts take less time, because their inner loop is now compiled. With 3 to 12 traits and no covariates each pass along the tree also takes less time:
   20 tables of 5, 8 or 12 number traits took 10% to 14% less time in our checks, and this step changed no number. The model is the same. With the same seed the
   filled classes were the same in our checks, and numbers differed by less than one part in ten million of the standard error of the gap.
 - `?with_imputations` and the article on multiple imputation show how to keep a small table of coefficients from
@@ -170,7 +176,7 @@
 - The Bayesian model with the long Markov chain, the default before, runs only with `draws_method = "posterior"`
   (continuous traits). If the joint model cannot be fitted, `multi_impute()` stops and does not start the chain.
 - Test of slopes pooled from the new default, with continuous traits: in 11,520 simulated tables (192 settings, 2 to 5
-  traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (90% to 100% by setting). The 95% intervals of the
+  traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (90% to 100% by setting; this run came before the last change of the prior for two traits, and a smaller run after it gave the same 96%). The 95% intervals of the
   correlation behind the draws held the true one in 93% with two traits. When one trait hardly followed the tree and the other followed it fully this was 92.6%.
   It was 84% until the draws got a wider prior for the difference between the tree and the non-tree correlation of two traits (two numbers, yes/no or ordered traits, not a class in several columns).
 - The article "How pigauto works" now lists the weak priors of the REML fit and says why they are there.
@@ -183,7 +189,7 @@
   intervals held 95% of the values of whole missing clades (74% before). Errors were 13% to
   22% lower when tree signal differed between traits, and 0% to 1% higher when traits were
   unrelated. Curved relations stay a weak point: when the gaps depended on the other trait, errors were 4% to
-  11% higher than before, and the intervals held only 77% to 79% (72% to 85% before). With 10,000 species and 2 traits, a run took 48 s (394 s before).
+  11% higher than before, and the intervals held only 77% to 79% (72% to 85% before). A run with many species is much faster: see the article "How pigauto works" for times.
 - Limits: the shift stays when the related trait has gaps itself (0.17 to 0.20 SD too low in a check),
   when the relation is curved, and when gaps depend on the missing value. Interval width reflects how
   much is known near a gap, not that some clades vary more: with one clade twice as variable,

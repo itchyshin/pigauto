@@ -2008,7 +2008,10 @@ NULL
         go <- function(...) tryCatch(direct$exact(m, ...), error = function(e) NULL)
         stock <- if (direct$ok) go()
         if (!direct$ok || (!is.null(stock) && direct$moved() < 0.35)) stock <- go(turns = 20L)
-        if (is.null(stock) || !isTRUE(direct$moved() > 0.15)) direct <- NULL
+        if (is.null(stock) || !isTRUE(direct$moved() > 0.15)) direct <- NULL else {
+          stock <- .settled_draws(stock, function(v) at_v(v)$lp, function(v) if (direct$moved() >= 0.35) go(turns = 20L, start = v))
+          if (is.null(stock)) direct <- NULL
+        }
       }
     }
     # (with classes and five or more latent columns the weighted draws nearly always fail their check, and

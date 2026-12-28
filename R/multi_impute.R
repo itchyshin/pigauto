@@ -199,7 +199,8 @@
 #'   With `draws_method = "conformal"`, draw `i` uses `seed + i`, so runs whose
 #'   seeds are less than `m` apart share draws: for independent repeats, use seeds
 #'   at least `m` apart. Posterior and joint draws start from
-#'   `seed` itself, so any two seeds give other draws.
+#'   `seed` itself, so any two seeds give other draws. The same tree with its tips in another order
+#'   gives other draws from the same distribution.
 #' @param gnn logical. Passed through to [impute()] / [fit_pigauto()]. When
 #'   `TRUE`, the neural network is trained. When `FALSE` (default),
 #'   no network is used (see [fit_pigauto()]). With
@@ -1557,11 +1558,10 @@ print.pigauto_mi <- function(x, ...) {
   types <- vapply(data$trait_map, `[[`, character(1), "type")
   names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
   # A column of names would be a trait with one class per species: useless, and very slow.
-  ids <- Filter(function(v) { x <- traits[[v]]; x <- x[!is.na(x)]; length(x) > 3L && !anyDuplicated(x) },
-                names(types)[types == "categorical"])
+  ids <- .name_columns(traits, data, species_col)
   if (is.null(reason) && length(ids)) {
-    reason <- paste0("each measured value of ", paste(sprintf("`%s`", ids), collapse = ", "),
-                     " is a class of its own, so it looks like a column of names and not like a trait")
+    reason <- paste0("each value of ", paste(sprintf("`%s`", ids), collapse = ", "),
+                     " belongs to one species only, so it looks like a column of names and not like a trait")
   }
   if (!is.null(reason)) {
     stop("multi_impute() cannot make tables for a regression here, because ",

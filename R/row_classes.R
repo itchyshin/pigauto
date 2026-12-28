@@ -90,7 +90,7 @@
   full <- function(v) { a <- numeric(co$n); a[free] <- v[seq_len(nf)]; a }
   th <- function(v) { x <- co$th(full(v)); x[fix] <- 1; x[pr$hold] <- pr$held; x }   # (held: a trait with one value per species, .rm_par())
   gaps <- function(v) exp(v[nf + seq_len(ng)])
-  list(pr = pr, n = nf + ng, nf = nf, shares = which(free %in% co$share),
+  list(pr = pr, co = co, free = free, hold = c(fix, pr$hold), held = c(rep(1, length(fix)), pr$held), n = nf + ng, nf = nf, shares = which(free %in% co$share),
        mats = function(v) pr$mats(th(v)),
        cuts = function(v) {
          gap <- gaps(v); at <- 0L
@@ -156,23 +156,45 @@
        uv = f$uv, b = f$b, passes = passes, converged = size < near)
 }
 
-# The log target in v and its score, as for .fit_sampler(); EP starts from the
-# nearest point seen before. It is taken further for a point next to one of these,
-# where a curvature is read off from the difference of two scores.
+# The log target in v and its score, as for .fit_sampler(), by EP in compiled code (src/row_ep.cpp). `slopes`: at many
+# points at once, in the threads of the user. EP starts from what the last points say about the sites at the new one: a
+# straight line fitted to them, or the nearest one. That changes the time, not the answer. It is taken further for a point
+# next to one of these, where a curvature is read off from the difference of two scores.
 .cl_target <- function(d, mo) {
-  seen <- list()
-  function(v, score = TRUE) {
-    bad <- list(lp = -Inf, g = numeric(mo$n))
-    if (any(!is.finite(v)) || any(abs(v) > 12)) return(bad)
-    start <- if (length(seen)) seen[[which.min(vapply(seen, function(s) sum((s$v - v)^2), 0))]]
-    near <- if (!is.null(start) && max(abs(start$v - v)) < 0.02) 1e-6 else 1e-3
-    run <- function(start, most) tryCatch(.cl_ep(d, mo$mats(v), mo$cuts(v), start, near, most), error = function(e) NULL)
-    e <- run(start, 100L)
-    if (is.null(e) || !e$converged) e <- run(NULL, 500L)
-    if (is.null(e) || !e$converged) return(bad)
-    seen <<- c(if (length(seen) > 30L) seen[-1L] else seen, list(list(v = v, tau = e$tau, nu = e$nu)))
-    list(lp = e$lZ - sum(v^2) / 2, g = mo$back(v, e))
+  plan <- .rm_plan(d); if (is.null(plan)) stop("The model for several rows per species could not be set up.", call. = FALSE)
+  co <- mo$co; dims <- as.integer(mo$pr$dims); int <- function(x) as.integer(x)
+  row <- cumsum(d$use)[row(d$obs)[d$cells]] - 1L
+  run <- function(V, start, near, threads) {
+    row_ep_cpp(plan, V, start, dims, as.numeric(co$s0), int(co$A), int(co$B), int(co$one), int(mo$hold), as.numeric(mo$held),
+               int(mo$free), int(row), int(d$ck - 1L), int(d$cy), int(d$ncut), near, 100L, int(threads))
   }
+  one <- list(V = NULL, S = NULL); batch <- NULL            # points seen one by one (the last 30), and the last batch
+  close <- function(V) vapply(seq_len(ncol(V)), function(j) if (is.null(one$V)) 0L else which.min(colSums((one$V - V[, j])^2)), 1L)
+  near_of <- function(V, at) vapply(seq_len(ncol(V)), function(j) if (at[j] > 0L && max(abs(V[, j] - one$V[, at[j]])) < 0.02) 1e-6 else 1e-3, 0)
+  at <- function(v, score = TRUE) {
+    if (any(!is.finite(v)) || any(abs(v) > 12)) return(list(lp = -Inf, g = numeric(mo$n)))
+    V <- matrix(v); k <- close(V); r <- run(V, if (k) one$S[, k, drop = FALSE] else matrix(NA_real_, 2L * length(d$cells), 1L), near_of(V, k), 1L)
+    if (is.finite(r$lp)) {
+      keep <- utils::tail(seq_len(NCOL(one$V) * !is.null(one$V)), 30L)
+      one <<- list(V = cbind(one$V[, keep, drop = FALSE], v), S = cbind(one$S[, keep, drop = FALSE], r$sites))
+    }
+    list(lp = r$lp, g = r$g[, 1L])
+  }
+  slopes <- function(V) {
+    k <- close(V); start <- if (is.null(one$V)) matrix(NA_real_, 2L * length(d$cells), ncol(V)) else one$S[, k, drop = FALSE]
+    if (!is.null(batch) && ncol(batch$V) > mo$n) {
+      m <- rowMeans(batch$V); X <- batch$V - m; s <- rowMeans(batch$S); A <- tcrossprod(X)
+      line <- tryCatch(s + tcrossprod(batch$S - s, X) %*% solve(A + diag(1e-4 * mean(diag(A)), nrow(A)), V - m), error = function(e) NULL)
+      if (!is.null(line)) start <- line
+    }
+    r <- run(V, start, near_of(V, k), .thread_state$budget %||% 1L); ok <- is.finite(r$lp)
+    n <- NCOL(one$V)
+    batch <<- list(V = cbind(if (!is.null(one$V)) one$V[, n, drop = FALSE], V[, ok, drop = FALSE]), S = cbind(if (!is.null(one$S)) one$S[, n, drop = FALSE], r$sites[, ok, drop = FALSE]))
+    passes <<- passes + sum(r$passes)
+    r[c("lp", "g")]
+  }
+  passes <- 0
+  structure(at, slopes = slopes, passes = function() passes)
 }
 
 # The highest point of the EP target, with what .rt_params() needs of a fit.
@@ -192,11 +214,25 @@
 # `m` draws of the coordinates: from the normal distribution fitted to the target;
 # when that fit is poor, weighted draws around the best fit (.profile_sampler()).
 .cl_draws <- function(f, m) {
+  # (how long this will take: from the time of a few points)
+  slopes <- attr(f$at, "slopes"); k <- 8L; near <- f$v + matrix(stats::rnorm(f$mo$n * k, 0, 0.1), f$mo$n)
+  slopes(near); each <- system.time(slopes(near + 0.01))[[3L]] / k
+  long <- each * 2 * max(40, 1.5 * f$mo$n) * 10
+  if (long > 60) message("Yes/no, ordered, unordered or zero-heavy traits with several rows per species: the fit takes roughly ",
+                         ceiling(long / 60), " minute", if (long > 60) "s", " here.")
   out <- function(v, ok, way, ess, ...) list(v = v, ok = ok, way = way, ess = ess, ..., chains = 0L, rhat = NA_real_)
   # (fewer pairs of points than for numbers, as a point costs more: with 100 parameters
   # this halved the time, and the means moved by 0.06 SD on average)
   g <- tryCatch(.fit_sampler(f$at, f$v, pairs = max(40L, ceiling(1.5 * f$mo$n)), most = 16L), error = function(e) NULL)
-  if (isTRUE(g$ok)) return(out(g$draw(m), TRUE, "fitted", m))
+  if (isTRUE(g$ok)) {
+    # (a draw that the data rule out, or where the model has no value, is drawn again)
+    v <- g$draw(m); low <- rep(TRUE, m); l <- numeric(m); band <- 2 * (f$mo$n / 2 + 5 * sqrt(f$mo$n / 2)) + 10
+    for (i in 1:20) {
+      l[low] <- attr(f$at, "slopes")(t(v[low, , drop = FALSE]))$lp; l[!is.finite(l)] <- -Inf; low <- l < max(l) - band
+      if (!any(low)) return(out(v, TRUE, "fitted", m))
+      v[low, ] <- g$draw(sum(low))
+    }
+  }
   # (no weighted draws as for numbers: in 2,000 tables of the study they never passed where this failed)
   out(matrix(f$v, m, f$mo$n, byrow = TRUE), FALSE, "none", 0)
 }
@@ -243,16 +279,18 @@
 .cl_walk <- function(d, f, V, use, burn = 20L, sweeps = 8L) {
   mo <- f$mo; Z <- d$obs
   b <- .cl_bounds(d, mo$cuts(f$v)); Z[d$cells] <- .cl_tn(f$ep$mc, sqrt(f$ep$vc), b$lo, b$hi)
+  t <- d$top; r <- row(Z)[d$cells] - 1L; use_row <- d$use; use_row <- if (is.logical(use_row)) use_row else seq_len(nrow(Z)) %in% use_row
   for (i in seq_len(nrow(V))) {
-    m <- mo$mats(V[i, ]); cuts <- mo$cuts(V[i, ]); b <- .cl_bounds(d, cuts); d$Y <- Z
-    for (s in seq_len(if (i == 1L) burn + sweeps else sweeps)) {
-      g <- .rm_pass(d, m, 2L); fit <- .rm_effects(d, g$b) + .rm_rows(d, g$u)
-      for (k in d$cls) {
-        at <- which(d$ck == k); rows <- row(Z)[d$cells[at]]; cd <- .cl_cond(d$Y, fit, m$W, k, rows)
-        d$Y[rows, k] <- .cl_tn(cd$mean, sqrt(cd$var), b$lo[at], b$hi[at])
-      }
+    # (where the rows of two traits are the same to rounding there is no draw: a little closer to the best fit there is)
+    for (k in 1:30) {
+      m <- mo$mats(V[i, ]); cuts <- mo$cuts(V[i, ]); b <- .cl_bounds(d, cuts)
+      g <- row_gibbs_cpp(Z, d$X, use_row, d$sp - 1L, d$S, t$parent, t$child, t$edge_length, t$sqrt_depth, d$prior, m$SP, m$SS, m$W,
+                         r, d$ck - 1L, b$lo, b$hi, if (i == 1L) burn + sweeps else sweeps)
+      if (g$ok) break
+      V[i, ] <- f$v + 0.8 * (V[i, ] - f$v)
     }
-    Z <- d$Y; use(i, m, cuts, Z, fit)
+    if (!g$ok) stop("The variances of these traits could not be drawn. Try fewer traits, or merge rare classes.", call. = FALSE)
+    Z <- g$Z; use(i, m, cuts, Z, g$fit)
   }
   invisible()
 }

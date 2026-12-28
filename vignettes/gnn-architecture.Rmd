@@ -271,7 +271,7 @@ All gates are 0, so the gated GNN component has zero weight. This is not an erro
 ```
 
 A gate of 0 means that the network did not help on the values set aside. The fills of that trait are then the same as without the
-network. There is one exception: with several rows per species and a class or zero-heavy trait in the table, the model
+network. There is one exception: with several rows per species and a yes/no, ordered, unordered or zero-heavy trait in the table, the model
 under the network is not quite the same, so fills can differ even at a gate of 0. If all gates are 0, leave out `gnn = TRUE` next time, because it only costs time. A gate above 0 means that the
 network did help there. This is encouraging, but the gate comes from few set-aside values, so trust the comparison
 more than the gate.

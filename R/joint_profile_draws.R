@@ -343,7 +343,7 @@
   o <- stats::nlminb(v, function(v) { r <- -now(v)$lp; if (is.finite(r)) r else 1e10 }, function(v) -now(v)$g, bend,
                      control = list(iter.max = 300L))
   m <- o$par; g0 <- at(m)$g
-  H <- if (ai) curve(m) else vapply(seq_len(p), function(j) (g0 - at(replace(m, j, m[j] + 1e-4))$g) / 1e-4, numeric(p))
+  H <- if (ai) curve(m) else if (!is.null(attr(at, "slopes"))) (g0 - attr(at, "slopes")(m + diag(1e-4, p))$g) / 1e-4 else vapply(seq_len(p), function(j) (g0 - at(replace(m, j, m[j] + 1e-4))$g) / 1e-4, numeric(p))
   if (is.null(H) || any(!is.finite(H))) return(NULL)
   solid <- function(H) { e <- eigen((H + t(H)) / 2, symmetric = TRUE); e$vectors %*% (t(e$vectors) * pmax(e$values, 0.5)) }
   H <- solid(matrix(H, p))
@@ -351,6 +351,7 @@
   Z <- do.call(cbind, lapply(seq_len(ceiling(pairs / p)), function(i) {
     sweep(qr.Q(qr(matrix(stats::rnorm(p * p), p))), 2L, sqrt(stats::rchisq(p, p)), "*")
   }))[, seq_len(pairs), drop = FALSE]
+  part <- ai || !is.null(attr(at, "slopes")); short_step <- 1        # (many points at once: shorter steps after one that went too far)
   best <- NULL; far <- size <- Inf; keep <- !is.null(attr(at, "value")); seen <- list()
   for (r in seq_len(most)) {
     C <- backsolve(chol(H), diag(p)); up <- numeric(p); R <- matrix(0, p, p); lp <- 0      # C C' = H^-1
@@ -366,16 +367,19 @@
     fit <- lp / pairs + sum(log(diag(C)))
     if (!is.finite(fit) || (!is.null(best) && fit < best$fit - 0.02)) {
       if (is.null(best)) { if (r > 5L) return(NULL); H <- 2 * H; next }
+      if (part && !ai) short_step <- max(0.25, 0.6 * short_step)
       m <- (m + best$m) / 2; H <- (H + best$H) / 2; next
     }
+    gain <- if (part && !ai && !is.null(best)) fit - best$fit else 0     # (smaller steps: has the fit stopped rising?)
+    if (!is.null(best)) short_step <- min(1, 1.25 * short_step)
     best <- list(m = m, H = H, C = C, fit = fit)
     # (few points: only part of what they say about the curvature is taken, the rest stays as it was)
-    H <- solid(H - (if (ai) pairs / (pairs + p) else 1) * (R / pairs) %*% solve(C))
+    H <- solid(H - short_step * (if (part) pairs / (pairs + p) else 1) * (R / pairs) %*% solve(C))
     step <- solve(H, up / pairs)
     e <- eigen(crossprod(C, H %*% C), symmetric = TRUE, only.values = TRUE)$values
     far <- sqrt(sum(step * (H %*% step))); size <- max(e, 1 / e)
-    m <- m + step * min(1, 2 / max(abs(step)))
-    if (far < (if (ai) 0.3 else 0.15) * sqrt(p) && size < (if (ai) 3 else 2) && r > 1L) break
+    m <- m + short_step * step * min(1, 2 / max(abs(step)))
+    if (far < (if (ai) 0.3 else 0.15) * sqrt(p) && size < (if (ai) 3 else 2) && r > 1L && gain < 1) break
   }
   C <- backsolve(chol(H), diag(p)); far <- far / sqrt(p)
   draw <- function(n) t(m + C %*% matrix(stats::rnorm(n * p), p))
@@ -453,7 +457,9 @@
   # When two lengths fail, the rest of the true slope is added (`kicks`, see turns_by()), and the length is found again.
   kicks <- as.integer(getOption("pigauto.kicks", 0L))
   extra <- attr(at, "extra") %||% 0L; taken <- made <- 0; short <- 1; tuned <- is.null(attr(at, "value"))
-  exact <- function(n, turns = attr(at, "turns") %||% 6L, long = c(3, 6)) {
+  # start: where the draws begin (n x p), in place of new draws from the normal distribution.
+  exact <- function(n, turns = attr(at, "turns") %||% 6L, long = c(3, 6), start = NULL) {
+    begin <- if (!is.null(start)) solve(C, t(start) - m)
     while (!tuned) {
       taken <<- 0; block(12L, 3L, long)
       if (taken >= 0.6 * 36 || short < 0.08) tuned <<- TRUE
@@ -463,15 +469,15 @@
     repeat {
       taken <<- made <<- 0; v <- list(); want <- if (extra) 0.8 else if (short > 0.08) 0.5 else 0
       for (i in split(seq_len(n), (seq_len(n) - 1L) %/% 40L)) {
-        v[[length(v) + 1L]] <- block(length(i), turns, long); made <<- made + length(i) * turns
+        v[[length(v) + 1L]] <- block(length(i), turns, long, begin[, i, drop = FALSE]); made <<- made + length(i) * turns
         if (taken < want * made && (made >= 60 || length(i) == n)) break
       }
       if (taken >= want * made) return(t(matrix(unlist(v), p)))
       if (extra) extra <<- 0L else short <<- 0.6 * short
     }
   }
-  block <- function(n, turns, long) {
-      a <- p + extra; Z <- matrix(stats::rnorm(n * a), a); Q <- matrix(stats::rnorm(n * a * turns), a)
+  block <- function(n, turns, long, begin = NULL) {
+      a <- p + extra; Z <- matrix(stats::rnorm(n * a), a); if (!is.null(begin)) Z[seq_len(p), ] <- begin; Q <- matrix(stats::rnorm(n * a * turns), a)
       e <- matrix(short * (if (p > 20L) 1.5 else 1.1) / a^0.25 * stats::runif(n * turns, 0.7, 1.1), turns); u <- matrix(log(stats::runif(n * turns)), turns)
       L <- matrix(as.integer(pmax(1, round(stats::runif(n * turns, long[1L], long[2L]) / e))), turns)
       if (!is.null(attr(at, "walk"))) { w <- attr(at, "walk")(m, C, Z, Q, e, L, u); taken <<- taken + sum(w$yes); return(w$v) }
@@ -495,4 +501,20 @@
   # moved(): the share of the turns that were taken in the last exact().
   list(draw = draw, exact = exact, moved = function() taken / made,
        m = m, C = C, far = far, size = size, rounds = r, ok = far < (if (ai) 0.3 else 0.15) && size < (if (ai) 3 else 2))
+}
+
+# Have all draws arrived? The log target of draws that follow it lies in a band: for a normal distribution, half a
+# chi-squared value with one degree of freedom for each coordinate. A draw far below the band is still where it
+# started, in a place that the data rule out. (With a trait that is an exact function of others the target is a narrow ridge, the
+# normal distribution does not fit it, and total SDs of 100 and more were drawn where 1 was right.) Such draws start again from
+# those in the band; NULL when some never get there, or when most are outside. `again(v)`: exact steps from the rows of v, or NULL.
+.settled_draws <- function(v, lp, again, tries = 3L) {
+  p <- ncol(v); band <- 2 * (p / 2 + 5 * sqrt(p / 2)) + 10
+  for (i in 0:tries) {
+    l <- apply(v, 1L, lp); l[!is.finite(l)] <- -Inf; low <- l < max(l) - band
+    if (!any(low)) return(v)
+    if (i == tries || mean(low) > 0.5) return(NULL)
+    good <- which(!low); v[low, ] <- v[good[sample.int(length(good), sum(low), TRUE)], ]
+    v <- again(v); if (is.null(v)) return(NULL)
+  }
 }

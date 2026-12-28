@@ -358,6 +358,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       }
       if (any(trait_table$all_missing)) messages <- .check_pigauto_add(messages, "error", "trait_all_missing", "traits", paste0("All values are missing in: ", paste(trait_table$trait[trait_table$all_missing], collapse = ", "), "."), "Supply observed values for every trait or remove it.")
       if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", paste0("All measured values are the same, or only one was measured, in: ", paste(trait_table$trait[trait_table$constant & !trait_table$all_missing], collapse = ", "), ". multi_impute() cannot draw it by default."), "Leave the trait out, or review whether it is informative.")
+      if (length(ids <- .name_columns(traits, prepared, species_col))) messages <- .check_pigauto_add(messages, "warning", "names_as_trait", "traits", .name_columns_note(ids), "Leave the column out of `traits`.")
       for (note in .few_values_notes(prepared)) messages <- .check_pigauto_add(messages, "info", "few_measured_values", note$trait, note$text, "Leave the trait out, or read its draws and intervals with care.")
     }
   }
@@ -453,6 +454,20 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       "multi_impute() draws, can be far outside the measured range."))
   })
   unname(Filter(Negate(is.null), out))
+}
+
+# Columns of classes in which every value belongs to one species only: names, not a trait.
+.name_columns <- function(traits, prepared, species_col = NULL) {
+  types <- vapply(prepared$trait_map, `[[`, "", "type")
+  sp <- if (is.null(species_col)) seq_len(nrow(traits)) else .as_species_names(traits[[species_col]])
+  Filter(function(v) {
+    x <- as.character(traits[[v]]); ok <- !is.na(x) & !is.na(sp); pairs <- unique(data.frame(sp[ok], x[ok]))
+    length(unique(x[ok])) > 3L && !anyDuplicated(pairs[[2L]])
+  }, unlist(lapply(prepared$trait_map[types == "categorical"], `[[`, "name")))
+}
+.name_columns_note <- function(ids) {
+  paste0("Each value of ", paste(sprintf("'%s'", ids), collapse = ", "), " belongs to one species only, so it looks like a column of names. ",
+         "As a trait it says nothing about the gaps and makes the run slow.")
 }
 
 # Both notes for the tables of multi_impute().
