@@ -2,6 +2,9 @@
 #define EIGEN_DONT_PARALLELIZE
 #include <RcppEigen.h>
 #include <vector>
+#include <stdexcept>
+#include <atomic>
+#include <thread>
 #include <cmath>
 using Eigen::MatrixXd;
 using Eigen::VectorXd;
@@ -49,7 +52,10 @@ static double chol_inv_any(const double* M, double* Mi, int q) {
 }
 
 struct Work { std::vector<double> store, inv, G, T, U, R, FS; std::vector<char> has; };
-static Work ws;
+static thread_local Work ws;
+// (R may be asked for a user's interrupt from its own thread only)
+static thread_local bool alone = true;
+static void look() { if (alone) Rcpp::checkUserInterrupt(); }
 
 struct Tree { int n, k, N, r_x; const double *y, *nz, *nf, *X, *edge, *depth; const int *parent, *child; };
 
@@ -70,15 +76,15 @@ template<int KK> static double core(const Tree& tr, const double* A, const doubl
   double logdet = 0, det = 1; int count = 0, q = 0, obs[MAXK], mis[MAXK];
   double M[MAXK * MAXK], Mi[MAXK * MAXK], FS[MAXK * MAXK], s[MAXK], My[MAXK], B[MAXK * MAXK], Bi[MAXK * MAXK];
   #define DET(x) { det *= (x); if (!(det > 1e-100 && det < 1e100)) { logdet += 2 * std::log(det); det = 1; } }
-  Rcpp::checkUserInterrupt();
+  look();
   for (int e = N - 2; e >= 0; --e) {
-    if (e % 4096 == 0) Rcpp::checkUserInterrupt();
+    if (e % 4096 == 0) look();
     const int a = parent[e] - 1, b = child[e] - 1;
-    if (a < n || a >= N || b < 0 || b >= N || !(edge[e] >= 0)) Rcpp::stop("Invalid tree edge");
+    if (a < n || a >= N || b < 0 || b >= N || !(edge[e] >= 0)) throw std::runtime_error("Invalid tree edge");
     const double t = edge[e]; double* Ma = store + (size_t) (a - n) * kw;
     if (b < n) {
       const double d = depth[b], d2 = d * d;
-      if (!(d > 0)) Rcpp::stop("Invalid tip depth");
+      if (!(d > 0)) throw std::runtime_error("Invalid tip depth");
       q = 0; for (int j = 0; j < k; ++j) if (std::isfinite(yp[b + (size_t) n * j])) obs[q++] = j;
       if (!q) continue;
       for (int h = 0; h < q; ++h) {
@@ -87,7 +93,7 @@ template<int KK> static double core(const Tree& tr, const double* A, const doubl
         M[h + q * h] += d2 * nz[b + (size_t) n * obs[h]];
       }
       const double dl = (q == k) ? chol_inv<KK>(M, Mi, q) : chol_inv_any(M, Mi, q);
-      if (dl < 0) Rcpp::stop("Singular non-tree covariance");
+      if (dl < 0) throw std::runtime_error("Singular non-tree covariance");
       DET(dl); logdet -= 2 * q * std::log(d); count += q;
       std::copy(Mi, Mi + q * q, inv + (size_t) b * kk);
       for (int i = 0; i < q; ++i) s[i] = d * yp[b + (size_t) n * obs[i]];
@@ -111,7 +117,7 @@ template<int KK> static double core(const Tree& tr, const double* A, const doubl
       for (int j = 0; j < kk; ++j) B[j] = t * Jb[j];
       for (int j = 0; j < k; ++j) B[j * (k + 1)] += 1;
       const double dl = chol_inv<KK>(B, Bi, k);
-      if (dl < 0) Rcpp::stop("Singular branch covariance");
+      if (dl < 0) throw std::runtime_error("Singular branch covariance");
       DET(dl);
       for (int c = 0; c < w; ++c) { const double* x = Mb + k * c; double* o = T + k * c;      // (sums of columns: Bi is symmetric)
         for (int i = 0; i < k; ++i) o[i] = 0;
@@ -128,7 +134,7 @@ template<int KK> static double core(const Tree& tr, const double* A, const doubl
   for (int c = 0; c < km; ++c) { g0(c) = G[1 + c]; for (int r = c; r < km; ++r) { Gb(r, c) = G[1 + r + (size_t) p * (1 + c)]; Gb(c, r) = Gb(r, c); } }
   for (int j = 0; j < k; ++j) for (int c = 1; c < r_x; ++c) Gb(j * r_x + c, j * r_x + c) += 1 / 6.25;
   Eigen::LLT<MatrixXd> cG(Gb);
-  if (cG.info() != Eigen::Success) Rcpp::stop("Unidentified trait means");
+  if (cG.info() != Eigen::Success) throw std::runtime_error("Unidentified trait means");
   beta = cG.solve(g0);
   logdet += 2 * cG.matrixLLT().diagonal().array().log().sum();
   const double objective = .5 * (logdet + G[0] - g0.dot(beta) + (count - km) * std::log(2 * std::acos(-1.0)));
@@ -147,7 +153,7 @@ template<int KK> static double core(const Tree& tr, const double* A, const doubl
   // Downward: each block becomes [responses, turned | conditional covariance].
   std::fill(store, store + kw, 0.0);
   for (int e = 0; e < N - 1; ++e) {
-    if (e % 4096 == 0) Rcpp::checkUserInterrupt();
+    if (e % 4096 == 0) look();
     const int a = parent[e] - 1, b = child[e] - 1; const double t = edge[e];
     const double* Sa = store + (size_t) (a - n) * kw;
     if (b >= n) {
@@ -225,7 +231,7 @@ template<int KK> static double core(const Tree& tr, const double* A, const doubl
       for (int j = 0; j < k; ++j) for (int i = 0; i < k; ++i) { double u = t * Bb[i + k * j]; for (int l = 0; l < k; ++l) u += T2[i + k * l] * Bb[j + k * l]; Jb2[i + k * j] = u; }
       if (q) {
         for (int h = 0; h < q; ++h) { for (int i = 0; i < q; ++i) M[i + q * h] = d2 * E[obs[i] + k * obs[h]]; M[h + q * h] += d2 * nz[b + (size_t) n * obs[h]]; }
-        if (chol_inv_any(M, Si, q) < 0) Rcpp::stop("Singular non-tree covariance");
+        if (chol_inv_any(M, Si, q) < 0) throw std::runtime_error("Singular non-tree covariance");
         for (int h = 0; h < q; ++h) for (int i = 0; i < m; ++i) { double u = 0; for (int l = 0; l < q; ++l) u += E[mis[i] + k * obs[l]] * Si[l + q * h]; Bm[i + m * h] = d2 * u; }
       }
       for (int i = 0; i < m; ++i) {
@@ -511,6 +517,38 @@ Rcpp::NumericVector tree_target_many_cpp(SEXP plan, Rcpp::NumericMatrix V) {
     const double lp = target(*T, v.data(), 0); out[i] = R_FINITE(lp) ? lp : R_NegInf;
   }
   return out;
+}
+
+// One turn of Hamiltonian steps for every column of Z, in the coordinates z of v = m + C z.
+// free    places of m in the coordinates of the plan (from 0); the others stay at 0
+// Q, e, L momentum, step size and number of steps of every column; G: slope at Z (no columns: find it)
+// Returned: z, q, slope g and log target lp at the end (-Inf when the way left the region where it is defined).
+// The random numbers come from R, so the number of threads does not change the result.
+// [[Rcpp::export]]
+Rcpp::List tree_walk_cpp(SEXP plan, Rcpp::IntegerVector free, const Eigen::Map<Eigen::VectorXd> m, const Eigen::Map<Eigen::MatrixXd> C, Rcpp::NumericMatrix Z,
+                         Rcpp::NumericMatrix Q, Rcpp::NumericVector e, Rcpp::IntegerVector L, Rcpp::NumericMatrix G, int threads) {
+  Rcpp::XPtr<Target> ptr(plan); const Target& T = *ptr; const int p = m.size(), N = Z.ncol(), P = 2 * T.np;
+  if (free.size() != p || C.rows() != p || C.cols() != p || Z.nrow() != p || Q.nrow() != p || Q.ncol() != N || e.size() != N || L.size() != N || (G.ncol() && (G.nrow() != p || G.ncol() != N))) Rcpp::stop("sizes do not match");
+  for (int i = 0; i < p; ++i) if (free[i] < 0 || free[i] >= P) Rcpp::stop("Invalid point");
+  Rcpp::NumericMatrix z1(p, N), q1(p, N), g1(p, N); Rcpp::NumericVector lp(N);
+  const int* fr = free.begin(); const int* Lp = L.begin(); const double *z0 = Z.begin(), *q0 = Q.begin(), *g0 = G.ncol() ? G.begin() : 0, *ep = e.begin();
+  double *zo = z1.begin(), *qo = q1.begin(), *go = g1.begin(), *lo = lp.begin();
+  std::atomic<int> next(0); std::atomic<bool> failed(false);
+  auto work = [&]() { const bool was = alone; alone = false; try {
+    std::vector<double> v(P, 0.0), h(P); VectorXd z, q, g(p), w(p), u(p);
+    auto at = [&]() { w.noalias() = m + C * z; for (int i = 0; i < p; ++i) v[fr[i]] = w(i);
+      const double l = target(T, v.data(), h.data()); if (!std::isfinite(l)) { g.setZero(); return -std::numeric_limits<double>::infinity(); }
+      for (int i = 0; i < p; ++i) u(i) = h[fr[i]]; g.noalias() = C.transpose() * u; return l; };
+    for (int i; !failed && (i = next++) < N; ) {
+      const size_t a = (size_t) p * i; z = Eigen::Map<const VectorXd>(z0 + a, p); q = Eigen::Map<const VectorXd>(q0 + a, p); double l = 0;
+      if (g0) g = Eigen::Map<const VectorXd>(g0 + a, p); else l = at();
+      for (int s = 0; s < Lp[i] && std::isfinite(l); ++s) { q += ep[i] / 2 * g; z += ep[i] * q; l = at(); q += ep[i] / 2 * g; }
+      std::copy(z.data(), z.data() + p, zo + a); std::copy(q.data(), q.data() + p, qo + a); std::copy(g.data(), g.data() + p, go + a); lo[i] = l;
+    } } catch (...) { failed = true; } alone = was; };
+  std::vector<std::thread> t; for (int k = 1; k < std::min(threads, N); ++k) { try { t.emplace_back(work); } catch (...) { break; } }
+  work(); for (auto& k : t) k.join();
+  if (failed) Rcpp::stop("the draws ran out of memory");
+  return Rcpp::List::create(Rcpp::_["z"] = z1, Rcpp::_["q"] = q1, Rcpp::_["g"] = g1, Rcpp::_["lp"] = lp);
 }
 
 // What the curvature of the target at v is made of (see .tree_target_curve() in R/tree_reml2.R):

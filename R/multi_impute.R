@@ -704,15 +704,14 @@
 #' are not the same method. The joint model is fitted by REML
 #' with priors on the correlations. Its covariances are then drawn
 #' anew for each dataset, and all gaps are drawn given
-#' them. These are independent draws along the REML profile
-#' (the best fit at each value of a tree signal): many candidates are drawn, and each gets a weight that corrects
-#' it to the model (importance sampling). A check then says whether the weights can be trusted. If not, four
-#' short Markov chains run in the same coordinates in place of the weighted draws, and a message says so. That is no fault
-#' of your data: in our simulations it happened in almost no table with up to three continuous traits, in half with four, 78% with five and almost
-#' all with six or more. For a table with yes/no,
-#' ordered, unordered or zero-heavy traits and more than four columns in the model (an unordered trait has one column per class, a
-#' zero-heavy count has two), the covariances are drawn from a normal distribution around the fit, without a check. With at most
-#' four columns such a table gets the weighted draws and their check.
+#' them. These are independent draws, not a chain. A normal distribution is fitted to the likelihood with its priors, and
+#' each draw starts at a random point of it. A few steps on the exact likelihood (Hamiltonian Monte Carlo) then take away
+#' what the normal distribution misses. With one or two continuous traits a table can get weighted draws in their place:
+#' many candidates, each with a weight that corrects it to the model (importance sampling), and a check of the weights.
+#' When no normal distribution can be fitted, the way out is weighted draws, or short Markov chains with a message.
+#' With yes/no, ordered, unordered or zero-heavy traits and more than 5,000 species, or in the rare case that the fitting fails, a table with
+#' more than four columns in the model (an unordered trait has one column per class, a zero-heavy count has two) gets
+#' draws from a normal distribution around the fit, without a check.
 #'
 #' The draws have wider priors for the single correlations than the fit of [impute()]: those of the fit were too sure, and
 #' intervals of correlations held the true value too rarely. The filled values of [impute()] do not change. All priors, and why a
@@ -777,7 +776,8 @@
 #' not draws. As above, no species shows the residual covariance of a pair of
 #' traits with 0 in `pair_counts` directly.
 #'
-#' For draws along the profile, `sampling` has `khat`, which says how far the weights can be trusted (the shape of
+#' For draws around the REML fit, `sampling` has `ok`, `TRUE` when the fitted normal distribution had settled. For
+#' weighted draws it has `khat`, which says how far the weights can be trusted (the shape of
 #' their largest values; smaller is better), `ess`, the number of independent draws that
 #' the weighted ones are worth, and `ok`, `TRUE` when `khat` is below a limit of at most 0.7 and `ess` is at least 200
 #' and at least twice `m` (for `m` above 500, at least 1,000). With more than 2,000 species and a trait with classes, fewer draws are
@@ -804,9 +804,9 @@
 #' each dataset, all variances, effects and species values are drawn anew. All traits must be measurements,
 #' counts, proportions or compositions.
 #'
-#' The variances and correlations are drawn from their REML fit, as for one row per species: weighted draws
-#' for small models, and otherwise draws from a normal distribution around the fit or Markov chains guided by
-#' it. Long Markov chains run only if these fail their checks. If the draws do not settle, `multi_impute()`
+#' The variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
+#' for models with few variances, and otherwise independent draws with a few exact steps each. The common slopes of the
+#' covariates are drawn in the same steps, so more covariates add little time. Markov chains run only if these fail their checks. If the draws do not settle, `multi_impute()`
 #' stops and makes no tables. Without `species_slopes` no common slope is reported.
 #'
 #' Two rules for the regression that follows:

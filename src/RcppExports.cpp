@@ -342,6 +342,26 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// tree_walk_cpp
+Rcpp::List tree_walk_cpp(SEXP plan, Rcpp::IntegerVector free, const Eigen::Map<Eigen::VectorXd> m, const Eigen::Map<Eigen::MatrixXd> C, Rcpp::NumericMatrix Z, Rcpp::NumericMatrix Q, Rcpp::NumericVector e, Rcpp::IntegerVector L, Rcpp::NumericMatrix G, int threads);
+RcppExport SEXP _pigauto_tree_walk_cpp(SEXP planSEXP, SEXP freeSEXP, SEXP mSEXP, SEXP CSEXP, SEXP ZSEXP, SEXP QSEXP, SEXP eSEXP, SEXP LSEXP, SEXP GSEXP, SEXP threadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type plan(planSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type free(freeSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type m(mSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type C(CSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type Q(QSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type e(eSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type L(LSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type G(GSEXP);
+    Rcpp::traits::input_parameter< int >::type threads(threadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_walk_cpp(plan, free, m, C, Z, Q, e, L, G, threads));
+    return rcpp_result_gen;
+END_RCPP
+}
 // tree_target_curve_cpp
 Rcpp::List tree_target_curve_cpp(SEXP plan, Rcpp::NumericVector v, double h);
 RcppExport SEXP _pigauto_tree_target_curve_cpp(SEXP planSEXP, SEXP vSEXP, SEXP hSEXP) {
@@ -533,6 +553,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_tree_target_plan_cpp", (DL_FUNC) &_pigauto_tree_target_plan_cpp, 1},
     {"_pigauto_tree_target_cpp", (DL_FUNC) &_pigauto_tree_target_cpp, 3},
     {"_pigauto_tree_target_many_cpp", (DL_FUNC) &_pigauto_tree_target_many_cpp, 2},
+    {"_pigauto_tree_walk_cpp", (DL_FUNC) &_pigauto_tree_walk_cpp, 10},
     {"_pigauto_tree_target_curve_cpp", (DL_FUNC) &_pigauto_tree_target_curve_cpp, 3},
     {"_pigauto_tree_reml2_cpp", (DL_FUNC) &_pigauto_tree_reml2_cpp, 8},
     {"_pigauto_tree_reml2_sites_cpp", (DL_FUNC) &_pigauto_tree_reml2_sites_cpp, 9},

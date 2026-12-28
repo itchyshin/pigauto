@@ -1656,9 +1656,9 @@ NULL
 
 # The data and priors of the target of the draws of the covariances for tree_target_cpp(), from the engine
 # of a .joint_pmm_tree() fit. NULL where that target is not written in C++ (classes, options for study).
-.tree_target_plan <- function(en) {
+.tree_target_plan <- function(en, classes = FALSE) {
   tg <- en$target; h <- en$hyper; K <- ncol(en$Y)
-  if (is.null(tg) || is.null(en$score) || any(en$unit) || K > 16L || tg$dft != 0) return(NULL)
+  if (is.null(tg) || is.null(en$score) || (any(en$unit) && !classes) || K > 16L || tg$dft != 0) return(NULL)
   wide <- isTRUE(h$wide); mix <- h$mix; m <- sum(tg$inp)
   mode_a <- if (wide) 0L else if (is.null(mix)) 1L else 2L
   mode_b <- if (wide && !is.null(tg$sd_gap)) 0L else if (is.null(mix)) 1L else 2L
@@ -1969,6 +1969,27 @@ NULL
     # Minus the second derivatives of the log target at v, from one tree pass and the average information
     # (.tree_target_curve()), in place of a score for every coordinate.
     curve_v <- if (!is.null(plan)) function(v) .tree_target_curve(plan, en, v)
+    # Exact steps in compiled code. With classes they follow the target with the pseudo-values of the classes held as
+    # they are at the centre of the draws, which is one tree pass for a step in place of several; only the end of a turn
+    # needs the EP evidence.
+    leap <- function(plan) function(...) tree_walk_cpp(plan, free - 1L, ..., .thread_state$budget %||% 1L)
+    if (!is.null(plan)) attr(at_v, "leap") <- leap(plan)
+    if (!is.null(top_prior) && ref && shr) {
+      en$score <- function(par, ...) en$ep$score(par, ..., near = 1e-3)
+      held <- NULL; hold <- function(v) {
+        if (is.null(held) || !identical(held$v, v)) {
+          st <- en$ep$sites(from_v(v)); e <- en; if (!is.null(st)) e[c("Y", "noise")] <- st
+          held <<- list(v = v, en = e, plan = if (!is.null(st)) .tree_target_plan(e, TRUE))
+        }
+        held
+      }
+      if (!is.null(hold(v0 <- .share_y_to_v(to_y(en$par), iP, iE)[free])$plan)) {
+        attr(at_v, "leap") <- function(m, ...) leap(hold(m)$plan)(m, ...)
+        attr(at_v, "value") <- function(v) at_v(v)$lp
+        attr(at_v, "turns") <- 8L
+        curve_v <- function(v) { h <- hold(v); if (!is.null(h$plan)) .tree_target_curve(h$plan, h$en, whole(v))[free, free, drop = FALSE] }
+      }
+    }
     v0 <- .share_y_to_v(to_y(en$par), iP, iE); v0[iE] <- pmin(pmax(v0[iE], -1.5), 1.5); v0 <- v0[free]
     # Draws from the normal distribution fitted to the target, each moved a few exact steps
     # (.fit_sampler()): as close to very long chains as the weighted draws, in a third to a tenth of
@@ -2007,7 +2028,9 @@ NULL
     }
     pool <- if (!is.null(warm)) warm$v else if (!is.null(prof) && (prof$ok || isFALSE(way_out))) prof$v
     if (!is.null(direct)) {
-      draw_par <- function() from_v(direct$exact(1L)[1L, ])
+      # (all at once, which can use the threads; one at a time when a draw has to be made again)
+      stock <- direct$exact(m); taken <- 0L
+      draw_par <- function() { taken <<- taken + 1L; from_v(if (taken <= m) stock[taken, ] else direct$exact(1L)[1L, ]) }
     } else if (!is.null(pool)) {
       pick <- if (!is.null(warm)) seq_len(nrow(pool)) else sample.int(nrow(pool), m + 20L, replace = TRUE, prob = prof$w)
       turn_p <- 0L

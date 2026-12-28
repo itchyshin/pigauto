@@ -384,13 +384,34 @@
   # short ones: with 5 to 8 traits the mean of the tree share of a trait near 0 or 1 was up to 0.7 SD
   # off after 8 turns of length 1 to 2, and up to 0.2 SD after 6 turns of length 3 to 6.
   # With 2 traits (24 tables, 60 species) the worst was 0.3 SD after 4 turns of 2 to 4, 0.1 SD after 6 of 3 to 6.
-  exact <- function(n, turns = 6L, long = c(3, 6)) {
+  # The same for all draws at once, one turn after the other. leap() makes the steps in compiled code. With value(),
+  # they follow a target that is only close to the true one and quicker, and value() is the true one at
+  # the end of a turn, which says whether the turn is taken. Steps by any function of the place alone can be
+  # walked back, so the draws still follow the true target.
+  turns_by <- function(leap, value, Z, Q, e, L, u) {
+    n <- ncol(Z); go <- function(Z, Q, e, L, G = matrix(0, p, 0L)) leap(m, C, Z, Q, e, as.integer(L), G)
+    lp_of <- function(x) if (is.null(value)) x$lp else {
+      l <- rep(-Inf, n); i <- which(is.finite(x$lp)); l[i] <- vapply(i, function(j) value(m + drop(C %*% x$z[, j])), 0); l
+    }
+    for (k in 1:20) {
+      x <- go(Z, 0 * Z, numeric(n), integer(n)); x$lp <- lp_of(x); bad <- !is.finite(x$lp); if (!any(bad)) break
+      Z[, bad] <- if (k == 19L) 0 else 0.7 * Z[, bad]
+    }
+    for (t in seq_len(nrow(e))) {
+      q <- Q[, t + nrow(e) * (seq_len(n) - 1L), drop = FALSE]; y <- go(x$z, q, e[t, ], L[t, ], x$g); y$lp <- lp_of(y)
+      gain <- y$lp - x$lp + (colSums(q^2) - colSums(y$q^2)) / 2; ok <- which(is.finite(y$lp) & !is.nan(gain) & u[t, ] < gain)
+      x$z[, ok] <- y$z[, ok]; x$g[, ok] <- y$g[, ok]; x$lp[ok] <- y$lp[ok]
+    }
+    x$z
+  }
+  exact <- function(n, turns = attr(at, "turns") %||% 6L, long = c(3, 6)) {
     v <- lapply(split(seq_len(n), (seq_len(n) - 1L) %/% 40L), function(i) {
       # (extra: slopes of covariates that are drawn along)
       n <- length(i); a <- p + (attr(at, "extra") %||% 0L); Z <- matrix(stats::rnorm(n * a), a); Q <- matrix(stats::rnorm(n * a * turns), a)
       e <- matrix((if (p > 20L) 1.5 else 1.1) / a^0.25 * stats::runif(n * turns, 0.7, 1.1), turns); u <- matrix(log(stats::runif(n * turns)), turns)
       L <- matrix(as.integer(pmax(1, round(stats::runif(n * turns, long[1L], long[2L]) / e))), turns)
       if (!is.null(attr(at, "walk"))) return(attr(at, "walk")(m, C, Z, Q, e, L, u)$v)
+      if (!is.null(attr(at, "leap"))) return(m + C %*% turns_by(attr(at, "leap"), attr(at, "value"), Z, Q, e, L, u))
       az <- function(z) { r <- at(m + drop(C %*% z)); list(z = z, lp = r$lp, g = drop(crossprod(C, r$g))) }
       vapply(seq_len(n), function(i) {
         x <- az(Z[, i]); for (k in 1:20) { if (is.finite(x$lp)) break; x <- az(if (k == 20L) numeric(p) else 0.7 * x$z) }

@@ -1,5 +1,18 @@
 # pigauto 0.13.0.9000 (in development)
 
+## One model for `impute()` and `multi_impute()`, and faster
+
+- `impute()` and `multi_impute()` now use the same model, settings and way of drawing for every table: one row or
+  several rows per species, with or without covariates. Before, some tables with several rows or covariates were filled by
+  different models in the two functions.
+- The REML search uses average information (AI-REML; Gilmour, Thompson and Cullis 1995) for several rows per
+  species. With 5 or 8 traits it was 2.5 to 6 times faster than before in our timings.
+- The completed data sets come from independent draws around the REML fit, each moved by a few exact steps, and no
+  longer from Markov chains. The chains remain as the way out when the draws cannot be made.
+- More covariates add little time to these draws in tables with several rows per species.
+- The draws use the number of cores in `threads` (at most 2 unless you ask for more). The results are
+  the same for any number.
+
 ## One method for covariates in `impute()` and `multi_impute()`
 
 - With one row per species, `multi_impute()` now uses the joint model of `impute()` for tables with covariates,

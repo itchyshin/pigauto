@@ -99,3 +99,33 @@ test_that("row_predict_cpp() gives the numbers of .rm_predict_r()", {
                        as.integer(seen$d$S), seen$f$u, seen$f$b, seen$f$uv, seen$f$Vb, seen$f$mats$W)
   for (what in c("mu", "var", "u", "fit")) expect_equal(unname(b[[what]]), unname(a[[what]]), tolerance = 1e-9, info = what)
 })
+
+# The target that multi_impute() hands to .fit_sampler(), with the routes to its compiled steps
+steps_case <- function(classes) {
+  set.seed(11); tree <- ape::rphylo(60L, 1, 0); y <- vapply(1:3, function(k) ape::rTraitCont(tree), numeric(60L)) + matrix(rnorm(180L, 0, 0.5), 60L)
+  y <- y + y[, 1L]; y[matrix(runif(180L) < 0.2, 60L)] <- NA; df <- data.frame(y, row.names = tree$tip.label)
+  if (classes) df$X2 <- factor(ifelse(df$X2 > 0, "yes", "no"))
+  old <- .fit_sampler; got <- NULL
+  testthat::local_mocked_bindings(.fit_sampler = function(at, ...) { g <- old(at, ...); got <<- list(at = at, g = g); g })
+  fill <- function(threads) suppressWarnings(suppressMessages(multi_impute(df, tree, m = 5L, verbose = FALSE, seed = 1, threads = threads)))
+  fill(1L); got
+}
+
+test_that("compiled turns equal those in R, and do not depend on the number of threads", {
+  s <- steps_case(FALSE); at <- s$at; expect_true(is.function(attr(at, "leap"))); expect_null(attr(at, "value"))
+  e <- environment(s$g$exact); old <- .thread_state$budget; on.exit(.thread_state$budget <- old)
+  .thread_state$budget <- 1L; set.seed(2); a <- s$g$exact(7L); .thread_state$budget <- 3L; set.seed(2); b <- s$g$exact(7L)
+  expect_identical(a, b)
+  plain <- at; attributes(plain) <- NULL; e$at <- plain; set.seed(2); expect_equal(s$g$exact(7L), a, tolerance = 1e-7)
+})
+
+test_that("with classes, quick steps and an exact test give the draws of exact steps", {
+  skip_on_cran()
+  s <- steps_case(TRUE); at <- s$at; expect_true(is.function(attr(at, "leap"))); expect_true(is.function(attr(at, "value")))
+  # the direction is that of the target itself at the centre, where the pseudo-values were made
+  g <- s$g; p <- length(g$m); one <- attr(at, "leap")(g$m, g$C, matrix(0, p, 1L), matrix(0, p, 1L), 0, 0L, matrix(0, p, 0L))
+  expect_equal(drop(one$g), drop(crossprod(g$C, at(g$m)$g)), tolerance = 0.02)
+  e <- environment(g$exact); set.seed(3); a <- g$exact(1500L); plain <- at; attributes(plain) <- NULL; e$at <- plain; set.seed(4); b <- g$exact(400L)
+  expect_lt(max(abs(colMeans(a) - colMeans(b)) / apply(b, 2L, sd)), 0.25)
+  expect_equal(apply(a, 2L, sd), apply(b, 2L, sd), tolerance = 0.12)
+})

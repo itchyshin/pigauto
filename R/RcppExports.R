@@ -73,6 +73,10 @@ tree_target_many_cpp <- function(plan, V) {
     .Call(`_pigauto_tree_target_many_cpp`, plan, V)
 }
 
+tree_walk_cpp <- function(plan, free, m, C, Z, Q, e, L, G, threads) {
+    .Call(`_pigauto_tree_walk_cpp`, plan, free, m, C, Z, Q, e, L, G, threads)
+}
+
 tree_target_curve_cpp <- function(plan, v, h = 1e-5) {
     .Call(`_pigauto_tree_target_curve_cpp`, plan, v, h)
 }

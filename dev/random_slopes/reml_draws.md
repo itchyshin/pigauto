@@ -42,6 +42,15 @@ up to five with few repeats.
 All random numbers are made in R before the compiled steps start, so the result does not depend on the number of
 threads.
 
+## Yes/no, ordered and unordered traits (one row per species)
+
+Their likelihood is an approximation by expectation propagation (EP; `dev/reml_profile/classes.md`), which takes
+several tree passes for each point. The steps follow a cheaper target: the pseudo-values that EP gives the classes are
+held as they are at the centre of the draws, so a step is one pass in compiled code. The end of a turn is then
+accepted or refused with the EP target itself. The direction depends only on the place, so a turn can be walked back,
+and the draws follow the EP target exactly. In our tests 68% to 82% of the turns were accepted. They take 8 turns.
+The whole of `multi_impute(m = 40)` with 1,000 species, 5 traits, one of them yes/no, went from 38 s to 8.5 s.
+
 ## Covariates
 
 With c slopes for each trait, integrating them out costs K^2 c^2 for every point. In step 3 the slopes are

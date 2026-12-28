@@ -3,7 +3,8 @@
 # R's matrix library (often OpenBLAS), OpenMP and torch each start their own threads, by
 # default one per processor core. Exported functions that do heavy work start with
 # `.local_threads(threads)`: it sets all three for the length of that call and puts the old
-# numbers back when the call ends, also after an error. pigauto itself starts no workers.
+# numbers back when the call ends, also after an error. pigauto's own compiled draws
+# (src/row_fast.cpp) start at most this many threads too.
 #
 # Exported functions force their first argument before the guard, so that a call written inside it,
 # as in save_pigauto(impute(..., threads = 4)), keeps its own number.
