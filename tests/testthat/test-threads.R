@@ -669,10 +669,15 @@ test_that("where torch takes a number only once, as on a Mac, its number is left
   testthat::skip_on_cran()
   skip_if_no_libtorch()
   local_no_limits(8L)
+  # Counted, not read from torch: on Windows torch shares its OpenMP library with the limit
+  # for the matrix library, so its number can change without this call.
+  calls <- 0L
+  testthat::local_mocked_bindings(torch_set_num_threads = function(num_threads) calls <<- calls + 1L, .package = "torch")
+  limit <- function() { .local_threads(1); .limit_torch() }
   testthat::local_mocked_bindings(.torch_once = function() TRUE)
-  before <- torch::torch_get_num_threads()
-  other <- if (before == 1) 2 else 1
-  seen <- (function() { .local_threads(other); .limit_torch(); torch::torch_get_num_threads() })()
-  expect_equal(seen, before)
-  expect_equal(torch::torch_get_num_threads(), before)
+  limit()
+  expect_identical(calls, 0L)
+  testthat::local_mocked_bindings(.torch_once = function() FALSE)
+  limit()
+  expect_gt(calls, 0L)
 })
