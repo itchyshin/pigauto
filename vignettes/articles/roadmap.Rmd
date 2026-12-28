@@ -40,7 +40,7 @@ only that, because accuracy depends on your data.
   (60 to 200 tables per setting), its error was 13% to 22% lower when tree signal differed between traits,
   and 0% to 1% higher when traits were unrelated.
 - With several rows per species, give each species its own slope on a covariate, add an effect of the
-  study or observer, and make filled tables for a regression
+  study or observer, and make completed data sets for a regression
   ([how to](repeated-measurements.html#species-slopes)).
 - Get a 95% prediction interval for each gap in measurements, counts, ordered states and
   proportions, wider where less is measured nearby. In the same kind of simulations, it held 95% of
@@ -69,10 +69,10 @@ only that, because accuracy depends on your data.
 You can use these parts, but the evidence is thin, mixed or negative, so please treat results
 as exploratory.
 
-### A regression pooled over several filled tables
+### A regression pooled over several completed data sets
 
 A regression on one filled table treats every guess as a measurement, which is why we pool
-(i.e., combine the fits to several filled tables into one estimate). The tables hold
+(i.e., combine the fits to several completed data sets into one estimate). The tables hold
 plausible values drawn from a model of your traits and tree. From version 0.14.0 this is by default the joint model
 that `impute()` uses. It has been tested mainly in simulations from its own model
 ([results so far](validation-results.html#present-default)). Still open: real data, other models of evolution,

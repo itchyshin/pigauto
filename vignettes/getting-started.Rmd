@@ -17,8 +17,8 @@ here takes seconds.
 
 ## Install pigauto
 
-This page works with pigauto 0.11.1 or later. Install the package from CRAN,
-then check which version you have.
+The numbers on this page are from version 0.14.0. The code also runs with 0.11.1 from CRAN, but that version uses an
+older model and gives other numbers and intervals. For 0.14.0, use [the next section](#install-from-github).
 
 ```{r install, eval=FALSE, purl=FALSE}
 install.packages("pigauto")

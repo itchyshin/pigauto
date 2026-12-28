@@ -258,7 +258,7 @@ blame. With `corPagel()`, which does not fix lambda at 1, the problem went away.
 
 **Do not pool results across trees.** The spread across trees does not measure uncertainty
 in a downstream effect estimate. What we have done so far is a
-prediction-sensitivity diagnostic, that is, the completed tables show how much the tree
+prediction-sensitivity diagnostic, that is, the completed data sets show how much the tree
 matters. Do not use them for downstream inference (e.g., a pooled standard error or a
 P value), and do not pass them to `pool_mi()`.
 

@@ -45,7 +45,7 @@ best one depended on how strongly close relatives resembled each other. There is
 > **This is a record of a finished study.** We ran it in September 2026 with an earlier pigauto. Its
 > defaults have changed since then (see [what has changed](#what-changed)), so do not read these
 > numbers as the performance of today's `impute()`. The page is kept with the package source and is
-> not part of the public site.
+> not listed among the articles of the site.
 
 ## The short answer
 

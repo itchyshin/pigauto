@@ -165,7 +165,7 @@ if `threads` asks for more (unless you set `options(pigauto.max_threads = )`).
 
 - **It is not a hard limit.** It is a request to the libraries, and a run can briefly use more. If
   you must not go above a number, ask your scheduler or system administrator to limit the job.
-- **It does not run your analyses side by side.** Trees, filled tables and chains still run one after
+- **It does not run your analyses side by side.** Trees, completed data sets and chains still run one after
   the other. Only some steps inside a call use the threads together, such as the draws of
   `multi_impute()`.
 - **It does not lower memory.**

@@ -43,7 +43,7 @@ Description: Imputes missing species trait data for comparative analyses
     phylogenetic and non-phylogenetic covariances and a separate
     phylogenetic signal for each trait, fitted by restricted maximum
     likelihood. It takes one or several rows per species and covariates.
-    Each missing value gets its own 95% interval. An optional neural
+    Each missing number or ordered class gets its own 95% interval. An optional neural
     network can add curved relations through a per-trait gate that
     retains the joint model as a fallback. Multiple imputation draws
     completed data sets from the same joint model, for regressions pooled

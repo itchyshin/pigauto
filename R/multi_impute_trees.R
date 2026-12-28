@@ -41,7 +41,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' @section When to use this:
 #'
 #' * **One tree and one completed table:** use [impute()].
-#' * **One tree and multiple completed tables:** use [multi_impute()].
+#' * **One tree and multiple completed data sets:** use [multi_impute()].
 #' * **Several plausible trees:** use this function to compare point
 #'   predictions across trees. Choose `m_per_tree > 1L` only to explore
 #'   within-tree variation with the diagnostic methods below.
@@ -308,7 +308,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   per-tree baseline without re-calibrating the safety floor; it does not
 #'   establish downstream inferential validity.
 #'
-#' @seealso [multi_impute()] for several completed tables on one tree, whose default draws may be
+#' @seealso [multi_impute()] for several completed data sets on one tree, whose default draws may be
 #'   pooled; [multi_impute_analysis()] for analysis-aware MI; and [trees300]
 #'
 #' @examples

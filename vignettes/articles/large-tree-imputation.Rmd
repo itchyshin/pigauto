@@ -20,7 +20,7 @@ them is in this source file.
 
 You have a tree with thousands of species, and traits with many gaps. Can pigauto cope, and do you
 need a special version? You do not: the default `impute()` of version 0.14.0 does this, and we have
-filled tables of 100,000 species with it. Here we show how long your table is likely to take, how
+completed data sets of 100,000 species with it. Here we show how long your table is likely to take, how
 much memory it needs, and what to leave out if it is too slow.
 
 *For anyone with more than about 1,000 species. Version: 0.14.0, a GitHub release
@@ -52,7 +52,7 @@ the time: yes/no traits, ordered traits and unordered classes take much longer t
 unordered trait counts once for each of its classes. A table of 50,000 species with 11 traits (four numbers and
 seven yes/no traits, 20% to 90% missing) took 30 minutes and 3.5 GB.
 
-Twenty filled tables from `multi_impute()` for 100,000 species took 1 minute for the two continuous
+Twenty completed data sets from `multi_impute()` for 100,000 species took 1 minute for the two continuous
 traits and 6 minutes for the four mixed ones, with at most 1.9 GB.
 
 For comparison, the default of version 0.13.0 kept a value for every pair of species, and needed
@@ -709,7 +709,7 @@ Version 0.14.0 also fills yes/no traits in these draws, with a note about slopes
 may stay in the table only if it has no gaps (the preview does not stop you if it has, so check
 this yourself).
 
-#### Make the completed tables {#make-the-completed-tables}
+#### Make the completed data sets {#make-the-completed-tables}
 
 In this example `size` is a predictor with 50 gaps in 160 species. The outcome and a binary trait
 are complete, and both help to predict size (we should always include the outcome when we impute a
@@ -873,7 +873,7 @@ regular package supported its slope intervals in some settings and not in others
 <summary>Options for the sampler</summary>
 
 These options go into `posterior_control`. If you only want predictions, `list(targets = wanted)`
-works as it does in `impute()` and saves memory. The completed tables then hold only those species
+works as it does in `impute()` and saves memory. The completed data sets then hold only those species
 (50 rows in the example below, not 160), so they are no use for the regression above, which needs
 every species. To save time, `cores = 4L` uses four cores, but only in a script run with `Rscript`
 on macOS or Linux (in an interactive session or on Windows, more than one core gives an error).

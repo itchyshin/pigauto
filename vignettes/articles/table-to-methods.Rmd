@@ -486,7 +486,7 @@ columns and one of your species that has a gap. Then change four things.
 
 **Next:** if you will use the filled trait in a regression, read
 [how to fit a regression with filled traits](multiple-imputation.html). It
-makes several completed tables in place of one, and says when you may combine the
+makes several completed data sets in place of one, and says when you may combine the
 results.
 
 Or choose another page:

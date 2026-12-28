@@ -1,6 +1,6 @@
 #' Draw completed trait datasets
 #'
-#' Return `m` completed tables in `$datasets`. Measured values are preserved.
+#' Return `m` completed data sets in `$datasets`. Measured values are preserved.
 #' By default (`draws_method = "auto"`), tables with one row per species are drawn from the joint model
 #' that [impute()] uses, with or without `covariates`. With several rows per
 #' species, all trait types are drawn from the joint model
@@ -15,7 +15,7 @@
 #' measurement.
 #'
 #' The explicit `"conformal"` and `"mc_dropout"` methods produce
-#' completed tables for prediction diagnostics only. Do not fit and pool
+#' completed data sets for prediction diagnostics only. Do not fit and pool
 #' downstream estimates from those tables.
 #'
 #' For what we tested with these draws, see "Draws from one joint model" below.
@@ -754,9 +754,9 @@
 #' | | 1 | 12% to 17% | 78% to 80% | 59% to 64% |
 #'
 #' * With lambda 1 and a predictor that is not continuous, this regression misses its target too often even without any gaps. That is a
-#'   fault of the regression, not of the filling, and the filled tables did not make it worse.
+#'   fault of the regression, not of the filling, and the completed data sets did not make it worse.
 #' * The species without gaps are not a clear way out. With lambda 1 their slopes were 12% to 36% too large for classes. With lambda 0.5 they
-#'   were 2% to 8% too small, which is closer than the filled tables for unordered classes and some others.
+#'   were 2% to 8% too small, which is closer than the completed data sets for unordered classes and some others.
 #' * A filled continuous outcome was good in every kind of table (slopes 1% to 3% too small, 92% to 97%), except beside an unordered trait (4% to 5%, and
 #'   intervals that were too wide: 98%).
 #'
@@ -824,7 +824,7 @@
 #' Two rules for the regression that follows:
 #' * Fill with at least the terms of the regression. If the regression has species slopes, use
 #'   `species_slopes`: tables filled with one common slope make the slopes look too much alike.
-#' * If only the outcome has gaps and the covariates are complete, filled tables add nothing about the slope to what
+#' * If only the outcome has gaps and the covariates are complete, completed data sets add nothing about the slope to what
 #'   the measured rows say. They help when another trait, measured in the same rows, is not in the regression.
 #'
 #' **If slopes may follow the tree, do not trust the interval of a regression without the tree.** In our simulations with

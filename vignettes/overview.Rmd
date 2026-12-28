@@ -20,7 +20,7 @@ birds, and then help you choose a version to install and a page to read next.
 a few seconds to run.*
 
 pigauto fills gaps with **predictions**. Its prediction intervals were tested mainly in
-simulations. A regression pooled over filled tables met our criteria in some simulated settings
+simulations. A regression pooled over completed data sets met our criteria in some simulated settings
 and not in others ([what we tested](validation-results.html)). So treat a filled value as a good guess with an error,
 and check that error on your own data.
 
@@ -278,7 +278,7 @@ If you plan a regression, what to do depends on which column has the gaps.
 | Gaps are in... | What to think about first |
 |:--|:--|
 | the response only | You may not need to fill them. If the gaps depend only on the predictors in your model, you can often fit it to the species that have a response. |
-| a predictor only | Leaving out those species loses data, and it can bias the slope. *Multiple imputation* makes several filled tables, fits your model to each and combines the results. |
+| a predictor only | Leaving out those species loses data, and it can bias the slope. *Multiple imputation* makes several completed data sets, fits your model to each and combines the results. |
 | both | Put the response and all predictors in the same table, and fill them together. |
 
 For multiple imputation, always keep the response in the table that you fill. Without it, the filled
@@ -310,7 +310,7 @@ Type `packageVersion("pigauto")` to see what you have.
 | 0.11.1, on CRAN | Enough for Getting started |
 | 0.12.0, older GitHub release | Also accuracy checks on whole species or groups, a `seed` that leaves your other random numbers alone, and `NA` in place of a misleading standard error for repeated rows |
 | 0.13.0, older GitHub release | Also yes/no traits stored as 0/1, partly measured compositions (parts that sum to 1), `trait_signal()`, `calibrate_probabilities`, and a correction for several trees |
-| 0.14.0, latest GitHub release | Also one joint model for all traits and a 95% interval for each gap, both by default, and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
+| 0.14.0, latest GitHub release | Also one joint model for all traits and a 95% interval for each gap in a number or ordered class, both by default, and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
 
 Run one of these lines. The last two need the `pak` package (`install.packages("pak")`, once).
 
@@ -324,8 +324,8 @@ In older versions a yes/no trait stored as 0/1 and declared `"binary"` came back
 stopped with an error, and `multi_impute_trees()` could give values to the wrong species (the
 [changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list). So
 **for these tutorials, take version 0.14.0**. It has the joint model, the interval for each gap,
-species slopes and filled tables for repeated rows, and `expected_counts` for zero-inflated counts. Version 0.13.0 runs most of the same code, but gives other
-filled values and intervals than the pages show.
+species slopes and completed data sets for repeated rows, and `expected_counts` for zero-inflated counts. Version 0.13.0 uses the older model. Much of the code runs there, but the
+filled values and intervals differ from those shown.
 
 Older builds: the preview build 0.11.2.9001 has Sparse Joint, an earlier method for very large trees. You no
 longer need it, because the default of 0.14.0 handles large trees
@@ -350,7 +350,7 @@ has more sizes and tells you what to do if a table is too slow.
 
 Other jobs take longer:
 
-- **Several filled tables for a regression:** the default took 4 seconds for 300 species and four traits on one
+- **Several completed data sets for a regression:** the default took 0.6 seconds for 20 tables of 300 species and four traits on one
   core of a Linux server. The number of tables changes this little. The older Markov chain
   (`draws_method = "posterior"`) took about ten minutes for the same table.
 - **The neural network:** about 40 to 80 seconds per fit for 100 to 1,000 species and two to seven traits on one
@@ -372,7 +372,7 @@ have not compared accuracy, except for
 | Uses a tree | Yes, required | Yes, required | Yes, in every model | Not by default |
 | Trait types | Continuous, count, yes/no, ordered, categories, proportion, many zeros, composition | One column per trait; its help page names no special types | Continuous, count, yes/no, ordered, categories | Continuous, yes/no, ordered, categories; general methods for other columns |
 | Several rows per species | Yes; predictions differ between rows of a species only if other traits or `covariates` do | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
-| Several filled tables to pool | All trait types and compositions, with a note about slopes for some; experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
+| Several completed data sets to pool | All trait types and compositions, with a note about slopes for some; experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
 | Where to get it | [pigauto on GitHub](https://github.com/itchyshin/pigauto) (CRAN has 0.11.1) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
 
 :::
@@ -432,7 +432,7 @@ Baseline
 :   The phylogenetic model that makes the default predictions, without the neural network.
 
 Multiple imputation
-:   Making several filled tables that differ in the gaps, so that a regression can allow for what
+:   Making several completed data sets that differ in the gaps, so that a regression can allow for what
     you do not know.
 
 Posterior draw
@@ -440,7 +440,7 @@ Posterior draw
     draws, and the draws of the joint model (the default of `multi_impute()`), may be pooled.
 
 Pooling
-:   Combining the results from several filled tables into one estimate with one standard
+:   Combining the results from several completed data sets into one estimate with one standard
     error. The usual recipe is called *Rubin's rules*.
 
 ## Where to go next
@@ -451,7 +451,7 @@ interval, and then do the same with your own files.
 Other choices:
 
 - [Fix a result that looks wrong](common-pitfalls.html).
-- [Connect lme4, brms and other models to filled tables](https://itchyshin.github.io/pigauto/articles/downstream-models.html).
+- [Connect lme4, brms and other models to completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html).
 - [Read what we tested and what failed](validation-results.html).
 - [See what works, what is experimental and what is open](https://itchyshin.github.io/pigauto/articles/roadmap.html).
 - [Follow the steps and the mathematics](https://itchyshin.github.io/pigauto/articles/how-it-works.html).

@@ -25,10 +25,8 @@ home:
     information from other traits, and optional environmental data. Supports
     continuous, count, binary, categorical, ordinal, proportion,
     zero-inflated count, and compositional traits in one workflow.
-    Experimental: use at your own risk. CRAN availability is not scientific
-    maturity; point estimates are the supported claim. Prediction-interval
-    coverage is not certified, and covariance routes have focused-test
-    evidence only.
+    Experimental: results for intervals and pooled slopes hold for the
+    settings we tested; see the page of validation results.
 
 navbar:
   structure:

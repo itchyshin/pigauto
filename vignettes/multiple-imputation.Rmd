@@ -61,13 +61,13 @@ complete-case slope beside it, say that the method is experimental, and show tha
 
 ## The route in five steps
 
-*Imputation* means filling a gap with an estimated value. *Multiple imputation* makes several completed tables, each with a different plausible value in
+*Imputation* means filling a gap with an estimated value. *Multiple imputation* makes several completed data sets, each with a different plausible value in
 every gap. You fit the same model to each table and then combine the estimates with Rubin's
 rules (Rubin 1987; for small samples, see Barnard and Rubin 1999), which add the variation
 among tables to the usual standard error.
 
 1. [Check your table](#choose-a-route) against the conditions.
-2. [Create the completed tables](#impute) with `multi_impute()`.
+2. [Create the completed data sets](#impute) with `multi_impute()`.
 3. [Check that the model converged](#check-that-the-sampler-converged).
 4. [Fit your model to each table and pool](#fit-and-pool) the results.
 5. [Check that you recover a slope you know](#check-a-known-slope) before you rely on
@@ -124,7 +124,7 @@ are under [How we tested posterior draws](#posterior-tests).
 ## Create the completed datasets {#impute}
 
 The bundled bird data have no gaps in these four traits, so we hide 60 body
-masses and 45 wing lengths. Then we ask for 20 completed tables.
+masses and 45 wing lengths. Then we ask for 20 completed data sets.
 
 This took 0.6 seconds on one core of a Linux server. More tables cost little time (1.6 seconds for 100), because all of them
 come from the same fit.
@@ -184,7 +184,7 @@ unlist(mi$posterior$sampling)
 ```
 #> [1] TRUE
 #>              chains                  ok                 way               taken 
-#>                 "0"              "TRUE"            "fitted" "0.891666666666667" 
+#>                 "0"              "TRUE"            "fitted"              "0.89" 
 ```
 
 `way` says how the variances and correlations were drawn. `fitted` means independent draws: pigauto fits a normal distribution to the
@@ -197,7 +197,7 @@ these fail too, short Markov chains run and a message says so; `rhat` then compa
 fails, stop here and try fewer traits. For continuous traits you can also try
 [`draws_method = "posterior"`](#draw-methods-by-build).
 
-`mi$datasets` now holds 20 completed tables. The measured values are the same in all of
+`mi$datasets` now holds 20 completed data sets. The measured values are the same in all of
 them; only the gaps differ.
 
 ### Look at the filled values {#look-at-the-filled-values}
@@ -267,8 +267,7 @@ shows a case where this mattered. Our October test used `corBrownian()` only, an
 ### Many species: keep the coefficients only {#keep-coefficients}
 
 Each fit holds residuals, fitted values and more for every species, so the list of fits can take more
-memory than the completed tables. With 10,000 species and three variables, 20 tables took 7 MB, their `lm()`
-fits 11 MB and their `glm()` fits 25 MB. If you need only
+memory than the completed data sets. If you need only
 the pooled coefficients, return a small table from each fit. Give `pool_mi()` the
 degrees of freedom that the regression has with complete data, because a table of
 coefficients does not show them by itself:
@@ -327,7 +326,7 @@ something else that you measured. We therefore suggest that you report both.
 The figure shows why we need more than one table. The slope moves from table to table, and
 the pooled interval includes that movement.
 
-![Slope of log wing length on log body mass. Each of 20 completed tables is an open circle on its own row, and the slopes range from 0.345 to 0.367. Below them, a filled circle labelled Pooled is at 0.357, with an interval from 0.336 to 0.379. A dashed line labelled Nothing hidden, at 0.357, lies inside that interval.](figures/bird-mass-pooled-slope.png){width=100%}
+![Slope of log wing length on log body mass. Each of 20 completed data sets is an open circle on its own row, and the slopes range from 0.345 to 0.367. Below them, a filled circle labelled Pooled is at 0.357, with an interval from 0.336 to 0.379. A dashed line labelled Nothing hidden, at 0.357, lies inside that interval.](figures/bird-mass-pooled-slope.png){width=100%}
 
 [Open the full-size pooled slope plot](figures/bird-mass-pooled-slope.png).
 
@@ -450,7 +449,7 @@ data sets. Both take yes/no, ordered, categorical and zero-heavy count traits, w
 [note about slopes](#the-short-answer). Both take
 [covariates](covariates.html). With several rows per species, both use the joint model for rows, which takes
 these trait types too (see
-[filled tables](repeated-measurements.html#filled-tables)).
+[completed data sets](repeated-measurements.html#filled-tables)).
 
 `"posterior"` runs only when you ask for it. It needs continuous traits, one row per species and no covariates. It is
 slow: with this method the main example took 644 seconds on a busy Mac, and simulated data of the same size a median of
@@ -473,7 +472,7 @@ What `"auto"` does depends on the build.
 
 | Build | How to recognise it | What `"auto"` does |
 |:--|:--|:--|
-| Version 0.14.0 and its development version | `packageVersion("pigauto")` is 0.13.0.9000 or later | Uses joint draws, or stops and says why it cannot |
+| Version 0.14.0 | `packageVersion("pigauto")` is 0.14.0 or later | Uses joint draws, or stops and says why it cannot |
 | Releases 0.12.0 and 0.13.0 | `packageVersion("pigauto")` is 0.12.0 or 0.13.0 | Uses posterior draws, or stops and says why it cannot |
 | Release 0.11.1 | `packageVersion("pigauto")` is 0.11.1 | Uses posterior draws, or switches to conformal draws with a message |
 | Sparse Joint prerelease (download) | Version 0.11.2.9001, and the check below gives `FALSE` | Uses posterior draws, or stops and says why it cannot |
@@ -656,7 +655,7 @@ birds may fit them poorly.
 ### What to score {#what-to-score}
 
 To judge predictions on your own data, hide some measured values and compare them with
-`mi$pooled_point`, the best single prediction. Do not score one of the completed tables,
+`mi$pooled_point`, the best single prediction. Do not score one of the completed data sets,
 because each contains random variation on purpose. To judge the uncertainty, count how
 often the intervals contain the hidden values, and look at their width. Neither check
 tells you whether a pooled slope is right; for that, [simulate data with a known
@@ -664,7 +663,7 @@ slope](#check-a-known-slope).
 
 ## Try other models {#try-other-models}
 
-`pool_mi()` also takes fits from other packages. [More models for completed tables](https://itchyshin.github.io/pigauto/articles/downstream-models.html)
+`pool_mi()` also takes fits from other packages. [More models for completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html)
 has the code. Most of those examples do not meet the
 [conditions for pooling](#choose-a-route), so use them to set up your code, and do not
 report their pooled estimates.
@@ -677,7 +676,7 @@ report their pooled estimates.
 ## Bayesian models: concatenate, do not pool
 
 `pool_mi()` refuses `brms` and `MCMCglmm` fits, because a Bayesian model already returns
-draws. We stack the draws from all the completed tables instead (Zhou and Reiter 2010),
+draws. We stack the draws from all the completed data sets instead (Zhou and Reiter 2010),
 with the same number from each. The conditions for pooling still apply to the imputations. The code is on
 the page of other models, for [brms](https://itchyshin.github.io/pigauto/articles/downstream-models.html#brms){#brms} and for
 [MCMCglmm](https://itchyshin.github.io/pigauto/articles/downstream-models.html#mcmcglmm){#mcmcglmm}.
@@ -827,7 +826,7 @@ slope or an interval.
 
 Or choose what you need:
 
-- [Connect other models to your completed tables](https://itchyshin.github.io/pigauto/articles/downstream-models.html), such as lme4, brms and MCMCglmm.
+- [Connect other models to your completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html), such as lme4, brms and MCMCglmm.
 - [Compare predictions across several trees](tree-uncertainty.html) if you are unsure
   about the phylogeny.
 - [Go from a table with gaps to a Methods paragraph](https://itchyshin.github.io/pigauto/articles/table-to-methods.html).

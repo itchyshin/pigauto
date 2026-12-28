@@ -217,7 +217,8 @@
 #'     \item{se_note}{Explanation of standard errors that are unavailable: for
 #'       single rows of repeated-observation fits, and for traits whose measured
 #'       values do not vary or, when the intervals come from the standard error,
-#'       fewer than 5 are measured. Otherwise \code{NULL}.}
+#'       fewer than 5 are measured. With several rows per species also for rows that need the effect of a covariate
+#'       which does not vary among the measured rows, and for compositions. Otherwise \code{NULL}.}
 #'     \item{probabilities}{Named list. Binary traits: numeric probability
 #'       vector; categorical traits: n x K class-probability matrix;
 #'       zi_count traits: probability of nonzero. A single-run

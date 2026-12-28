@@ -77,6 +77,8 @@
 - With several rows per species, counts, proportions, ordered classes and the size of zero-heavy counts now also get an
   interval of their own for each gap. In 800 simulated tables the 95% intervals held for 94% to 95% of the proportions and for
   98% to 99% of the others, whose limits are whole numbers or classes and are rounded outwards.
+- With many covariate columns for the rows (for example a factor with 24 levels and 60 rows), the prior on each effect is now narrower,
+  so that all effects together stay as weak a guess as a few. Both functions warn when there are more covariate columns than half the measured values of a trait.
 - With 8 or more traits and species slopes, the fit is several times faster than earlier in development, and long runs can be
   stopped with Ctrl-C or Esc.
 
@@ -141,7 +143,7 @@
   network of 0.13.0. `fit_baseline()` alone does not know about
   the network: before `fit_pigauto(gnn = TRUE, network = "legacy")`, give it `trait_model = "older"` to repeat 0.13.0
   (a message says so). Settings that only the older model has
-  select it, with a message. Compositions and traits with one class only are filled by the older model.
+  select it, with a message. Traits with one class only, and compositions with fewer than 3 complete rows, are filled by the older model.
 - New default `interval_method = "auto"`. Each gap gets its own 95% interval (fill plus or minus
   1.96 standard errors) for numbers, counts, proportions, ordered classes and the size of zero-heavy
   counts, with one or several rows per species. One width for all gaps of a trait (conformal) remains with
@@ -154,9 +156,9 @@
 - With the joint model, the same `seed` now holds out other cells, so do not compare scores with
   earlier runs cell by cell.
 - `multi_impute()` now draws from the same joint model by default, fitted by restricted maximum likelihood
-  (REML). The covariances of each table are independent draws along the REML profile. If a check of these
+  (REML). The covariances of each table are independent draws around the REML fit. If a check of these
   draws fails, short Markov chains run in their place and a message says so. The default takes all
-  trait types with one row per species, but no composition (see the first entry).
+  trait types and compositions, with one or several rows per species.
 - `multi_impute()` finishes each filled table before it draws the next one, and with one row per species it goes through the
   tree once per table, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
   zero-heavy counts take less time, because their inner loop is now compiled: with 10,000 species, 20 tables of a number and a three-class
@@ -169,7 +171,7 @@
   (continuous traits). If the joint model cannot be fitted, `multi_impute()` stops and does not start the chain.
 - Test of slopes pooled from the new default, with continuous traits: in 11,520 simulated tables (192 settings, 2 to 5
   traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (90% to 100% by setting). The 95% intervals of the
-  correlation behind the draws held the true one in 93% with two traits. When one trait hardly followed the tree and the other followed it fully this was 92%.
+  correlation behind the draws held the true one in 93% with two traits. When one trait hardly followed the tree and the other followed it fully this was 92.6%.
   It was 84% until the draws got a wider prior for the difference between the tree and the non-tree correlation of two traits (two numbers, yes/no or ordered traits, not a class in several columns).
 - The article "How pigauto works" now lists the weak priors of the REML fit and says why they are there.
 - `mi$posterior$cell_probability` holds the share of each class for every gap (yes/no, ordered and unordered classes).
@@ -239,7 +241,7 @@
   `impute()` passes them on. With `gnn = TRUE` the baselines refitted inside `fit_pigauto()` ignored
   these settings.
 
-## Several rows per species: slopes, groups and filled tables
+## Several rows per species: slopes, groups and completed data sets
 
 - New argument `species_slopes` in `impute()` and `multi_impute()`: each species gets its own slope on one
   covariate, such as year. Slopes can follow the tree, and can go together with the levels of the species.
@@ -390,8 +392,6 @@
 
 ## Other changes
 
-- The development version now has its own number, 0.13.0.9000, so that `packageVersion("pigauto")` tells it from
-  release 0.13.0 (#261).
 - `preprocess_traits()` says when a few zero or negative values are the only reason that a trait is not
   log-transformed, and names the species. Only the `impute()` and `multi_impute()` functions
   and `check_pigauto()` did (#387).
@@ -1099,7 +1099,7 @@
 
 - The website has ten new pages: an overview, a roadmap, how to check your own
   predictions, covariates, repeated measurements, a full route from a table with
-  gaps to a Methods paragraph, more models for completed tables, what to measure
+  gaps to a Methods paragraph, more models for completed data sets, what to measure
   next, how pigauto works, and test results for large trees. Several long pages
   are now shorter, and the menu groups them by task.
 

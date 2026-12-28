@@ -387,7 +387,7 @@ score.
 
 If you put one completed table into a regression, the filled values count as
 if you had measured them, and your standard errors are usually too small. Multiple
-imputation is the usual answer: draw several completed tables, fit the model
+imputation is the usual answer: draw several completed data sets, fit the model
 to each, and combine the results with Rubin's rules.
 
 From version 0.14.0, `multi_impute()` draws from the joint model by default, and these tables may be

@@ -765,6 +765,8 @@ calibrate_gates <- function(trait_map, mu_cal, delta_cal,
   # names them, given the weights)
   if (!is.null(own_interval)) {
     own <- own_interval(r_cal_bm_vec, r_cal_mean_vec)
+    # (a composition gets no interval)
+    if (length(own)) own <- c(own, vapply(Filter(function(tm) tm$type == "multi_proportion", trait_map), `[[`, "", "name"))
     low_val_traits <- low_val_traits[!sub(" \\(n=[0-9]+\\)$", "", low_val_traits) %in% own]
     conf_unreachable_traits <-
       conf_unreachable_traits[!sub(" \\(n=[0-9]+\\)$", "", conf_unreachable_traits) %in% own]

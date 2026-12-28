@@ -240,7 +240,7 @@ A few rules:
 - When slopes follow the tree, the common slope is the slope at the root of the tree. Its interval can be wide,
   because one tree is one history.
 
-### Filled tables for a regression {#filled-tables}
+### Completed data sets for a regression {#filled-tables}
 
 `multi_impute()` takes the same arguments. It fills every gap many times, and `with_imputations()` and `pool_mi()`
 combine the regressions.
@@ -261,7 +261,7 @@ held the true common slope in only 33% to 82% of tables, even without any fillin
 which case you have, so compare with the interval in `tables$posterior$row_model$slopes`, which takes the tree
 into account. If the two differ much, use that one, or a mixed model with tree slopes.
 
-Ask yourself first whether you need filled tables. If only the outcome has gaps, as here, the measured rows
+Ask yourself first whether you need completed data sets. If only the outcome has gaps, as here, the measured rows
 alone say as much about the slope. The tables help when another trait, measured in the same rows, is
 not in your regression (e.g., body mass for rows without wing length). Fill with at least the terms of your regression:
 tables filled with one common slope make species look too much alike.
@@ -441,7 +441,7 @@ to the cross at 15 °C, which is unusually low even for this species.
 - **More than one covariate with species slopes.**
 - **Species slopes or `row_group` with yes/no, ordered, unordered or zero-heavy traits**, or with
   compositions. Without these two arguments, pigauto fills such traits from repeated rows, and
-  `multi_impute()` makes [filled tables](#filled-tables) for them.
+  `multi_impute()` makes [completed data sets](#filled-tables) for them.
 - **Hiding whole studies.** `cross_validate()` can hide single cells, whole species or
   whole groups of relatives. It cannot hide all rows of one study or laboratory. If your
   rows come from several studies, hide them yourself by row number, as we did here.
@@ -570,7 +570,7 @@ errors (RMSE in °C) of the older model and of this recipe were:
 ### The older network {#older-network}
 
 Up to version 0.13.0 there was another network (now `network = "legacy"`, deprecated). On the 100 hidden values above its error was 2.9 to
-3.9 °C, against 3.9 °C for the default of that time, and it changed with the seed, the device and the number of threads.
+3.8 °C, against 3.9 °C for the default of that time, and it changed with the seed, the device and the number of threads.
 
 We tried averaging with the network of version 0.13.0 and earlier on real data, 2,661 heat tolerances of 524 amphibian species, in a separate five-fold test
 ([full results](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/seed-validation-260/RESULTS.md)).

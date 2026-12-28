@@ -1,8 +1,8 @@
 ---
-title: "More models for completed tables"
+title: "More models for completed data sets"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{More models for completed tables}
+  %\VignetteIndexEntry{More models for completed data sets}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -18,7 +18,7 @@ knitr::opts_chunk$set(
 **The examples on this page show that the software connects. Most of them do not meet the
 conditions for pooling, so do not report their pooled estimates.**
 
-You have made several completed tables with pigauto, and your model lives in lme4, brms or
+You have made several completed data sets with pigauto, and your model lives in lme4, brms or
 another package. What remains is to fit that model to every table and combine the results,
 and how you combine them depends on the package (we pool some fits and stack others). Below
 we give working code for six packages and say what each example leaves out.
@@ -37,7 +37,7 @@ For a table with one row per species, all of these must be true. The [full list]
   MC-dropout draws are diagnostics, and must not be pooled.
 - Every trait in the imputed table is continuous, a count or a proportion, with one row per species. (`multi_impute()` fills other types too, with
   [a note about slopes](multiple-imputation.html#the-short-answer).) For several rows per species, see
-  [filled tables for repeated rows](repeated-measurements.html#filled-tables).
+  [completed data sets for repeated rows](repeated-measurements.html#filled-tables).
 - Your model uses only traits that were in that table, including the outcome, and
   [`covariates`](covariates.html) that you gave to `multi_impute()`. You may give `covariates`
   (from version 0.14.0), but the results for pooled slopes below are for tables without them.
@@ -68,7 +68,7 @@ body mass, the standard error was 0.011 in the
 [phylogenetic regression](multiple-imputation.html#fit-and-pool) and 0.007 in the lme4 model
 below, from the same 20 tables. We show [how to add the tree](#add-the-tree) for MCMCglmm.
 
-## Make the completed tables
+## Make the completed data sets
 
 These are the tables from the regression page: 300 birds with 60 body masses and 45 wing
 lengths hidden. If you already have `mi` from that page, skip this block.
@@ -212,7 +212,7 @@ the details.
 
 Rubin's rules combine estimates and standard errors, but a Bayesian model already returns
 draws, so `pool_mi()` refuses `brms` and `MCMCglmm` fits. Instead, we check each fit on its
-own and then stack the draws from all the completed tables, with the same number from each.
+own and then stack the draws from all the completed data sets, with the same number from each.
 The conditions above still apply to the imputations.
 
 ### brms

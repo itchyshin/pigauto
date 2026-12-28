@@ -517,7 +517,7 @@ show how we prepared the data and scored the shared rows.
 
 Can we fit a regression to the completed datasets and trust its slope and standard error?
 Here *posterior draws* are plausible values for each gap, sampled from a Bayesian
-phylogenetic model (`draws_method = "posterior"`), so they give several completed tables. This was the default then.
+phylogenetic model (`draws_method = "posterior"`), so they give several completed data sets. This was the default then.
 Version 0.14.0 draws from another model by default, and only [the last part of this section](#present-default)
 is about it. We fit the same regression to
 each table, and `pool_mi()` then combines the results into one slope and one standard error.
@@ -660,7 +660,7 @@ loosened, and pooled slopes stay experimental. The full record, with every row a
 [mice](https://amices.org/mice/) is the best-known R package for multiple imputation, but it
 treats rows as unrelated unless you tell it otherwise. Does that matter for species? In December
 2026 we filled the same simulated tables with both packages. Each table had two continuous traits
-with 30% gaps in both, at random. We made 50 filled tables per data set, fitted the same regression
+with 30% gaps in both, at random. We made 50 completed data sets per data set, fitted the same regression
 with lambda estimated, and pooled the slopes. The true slope is 0.7.
 
 | Species | True lambda | Data sets | mice, no tree | mice, with tree variables | pigauto, posterior draws |
@@ -702,7 +702,7 @@ long Markov chain runs. The results above do not test this method.
 We tested it with continuous traits in 11,520 simulated tables: 192 settings with 60 tables each. The tables had 2 to 5 traits
 and 60, 100 or 300 species. Lambda was 0.5 in every trait, or very unequal (0.1, 0.5 and 1; with two traits 0.1 and 1). Correlations were all
 0.6, unequal, of mixed signs, or zero. In each table 30% of the values were hidden, at random or more often where a complete trait was
-high. We made 20 completed tables, fitted a regression with the tree to each, and pooled. The model that made the data is the model that
+high. We made 20 completed data sets, fitted a regression with the tree to each, and pooled. The model that made the data is the model that
 fills the gaps, so this is a test under good conditions.
 
 | Traits | 95% intervals of slopes that hold the true slope | Slopes too small by | 95% intervals of correlations that hold the true one: equal lambda | very unequal lambda |
@@ -727,7 +727,7 @@ non-tree correlation could differ, also with the earlier draws, the intervals he
 89% with six. It was weakest with five or six related traits and equal lambda (82% to 90% by kind of table).
 
 **Yes/no traits and counts, one row per species.** We made 16,000 tables with a yes/no trait or a count as `x2`, a measured `x1` and a measured
-outcome (32 settings: 100 or 300 species, equal or unequal lambda, correlation 0.3 or 0.6, 30% gaps at random or more often at high `x1`), and 20 completed tables
+outcome (32 settings: 100 or 300 species, equal or unequal lambda, correlation 0.3 or 0.6, 30% gaps at random or more often at high `x1`), and 20 completed data sets
 of each. The true slope is the mean of the same regression over 4,000 tables without gaps.
 
 | Slope on | Lambda | 95% intervals that hold the true slope | Slope too small by |

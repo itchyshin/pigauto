@@ -355,7 +355,7 @@ are too narrow (see [Check your own predictions](check-accuracy.html)).
 ### Uncertainty for a later analysis
 
 If you want to use the filled traits in a regression, one completed table is not enough, because the regression would treat the
-filled values as measured. Multiple imputation fits the regression to several filled tables and pools the results with
+filled values as measured. Multiple imputation fits the regression to several completed data sets and pools the results with
 Rubin's rules (Rubin, 1987). Which draws may we pool in this way? From `multi_impute()`, the default draws of the joint model. The
 [long Markov chain](multiple-imputation.html#draw-methods-by-build) (`draws_method = "posterior"`, on request, for continuous traits)
 can be pooled too. Neither comes from the network, and this route is still

@@ -181,7 +181,7 @@ Coverage for the first continuous trait was then 95.3% (Monte Carlo standard err
 0.49 percentage points). This check says nothing about coverage for the other traits.
 
 The slowest quantities were the correlations with the rarer binary trait. Longer chains
-help with this, whereas making more completed tables does not (see
+help with this, whereas making more completed data sets does not (see
 [how to run longer chains](large-tree-imputation.html#make-the-completed-tables)). Before you fit a wide
 table, check that enough species have been measured for each pair of traits.
 
@@ -201,7 +201,7 @@ Memory stayed below 240 MiB at 100,000 species. More traits take longer: single 
 at that size took 8.86 seconds with seven traits and 15.61 seconds with ten. We checked
 only that those two runs finished.
 
-Posterior draws take longer too. For 100,000 species, 20 completed tables of 10,017
+Posterior draws take longer too. For 100,000 species, 20 completed data sets of 10,017
 target species took 94.4 seconds on four cores (600 warm-up and 3,000 kept steps per
 chain). That was one tree, so it tells you about speed and says nothing about coverage.
 Try a smaller tree first, note the time and memory, and then scale up.

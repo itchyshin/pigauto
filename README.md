@@ -40,7 +40,7 @@ Compare the number that `packageVersion()` prints with this table:
 | 0.11.1 or later | The first example, under Start here |
 | 0.12.0 or later | Everything on this page except what the next two rows add |
 | 0.13.0 or later | Also yes/no traits stored as 0/1 numbers, partly observed compositions, `calibrate_probabilities` and `trait_signal()` |
-| 0.14.0 or later | Also one joint model for all traits and a 95% interval for each gap, both by default, and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
+| 0.14.0 or later | Also one joint model for all traits and a 95% interval for each gap in a number or ordered class, both by default, and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
 
 If your number is too low, install from GitHub:
 
@@ -300,7 +300,7 @@ no numeric `se` when species have several rows, and one interval width for all i
 
 If species respond differently, add `species_slopes = "year"` (with the name of your covariate), and each species
 gets its own slope. `row_group = "study"` adds an effect of the study or observer. `multi_impute()` takes the same arguments and
-makes filled tables for a regression ([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#species-slopes)).
+makes completed data sets for a regression ([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#species-slopes)).
 These two arguments take numeric traits only. With several rows per species the model takes at most 24 columns
 (an unordered trait with three or more classes takes one for each class).
 
@@ -366,7 +366,7 @@ To check your own data, hide whole species or clades with `cross_validate()`.
 | Fill the gaps once, to report or explore values | `impute()`, then `completed_data()` |
 | Score predictions of hidden known values | `evaluate(fit)`, or `pigauto_report(fit)` for an HTML report |
 | Score predictions for whole species or clades | `preprocess_traits()`, then `cross_validate()` with `holdout = "species"` or `"clade"` |
-| Make several completed tables for a regression | `multi_impute()`, then `with_imputations()` and `pool_mi()` |
+| Make several completed data sets for a regression | `multi_impute()`, then `with_imputations()` and `pool_mi()` |
 | Allow for one incomplete continuous predictor in an `lm`, logistic `glm` or random-intercept `lmer` (experimental; it uses neither the tree nor the pigauto model, and assumes values are missing at random) | `multi_impute_analysis()` |
 
 The [function reference](https://itchyshin.github.io/pigauto/reference/index.html)
@@ -378,7 +378,7 @@ A filled value is a prediction. If you fit a regression to one filled table as
 if every value had been measured, your confidence intervals can be too narrow
 and your estimates biased.
 
-*Multiple imputation* deals with this by making several completed tables, each
+*Multiple imputation* deals with this by making several completed data sets, each
 with different plausible values. You fit the same model to each table, then
 combine the estimates with Rubin's rules. From version 0.14.0, the tables that
 `multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
