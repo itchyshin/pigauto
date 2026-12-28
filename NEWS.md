@@ -13,6 +13,15 @@
 - The draws use the number of cores in `threads` (at most 2 unless you ask for more). The results are
   the same for any number.
 
+## Repeated rows: `impute()` fills as `multi_impute()` does
+
+- With several rows per species, `impute()` now fills a gap with the mean over its draws of the covariances, as `multi_impute()` does,
+  not with the value at the best fit. In 320 simulated tables the two functions then differed no more than two runs of `multi_impute()` with
+  other seeds.
+- If no species has two measured rows of a trait, the data cannot tell differences between species from differences between rows. A gap in a
+  measured species then leans more towards its relatives than before. The errors were 7% to 18% smaller in our tests, except when the rows of a
+  species hardly differ (0.05 SD), where they were larger (0.25 against 0.07 SD).
+
 ## Where `impute()` and `multi_impute()` differ, they now say so
 
 - `multi_impute()` warns when `impute()` with the same input would use the older model: its completed data sets
