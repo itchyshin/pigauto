@@ -137,7 +137,8 @@
   why <- vapply(trait_map[out], function(tm) {
     x <- X[, tm$latent_cols[1L]]
     if (tm$type == "categorical") x <- X[, tm$latent_cols, drop = FALSE] %*% seq_along(tm$latent_cols)
-    if (sum(!is.na(x)) < 3L) "fewer than 3 measured values"
+    if (tm$type == "multi_proportion") "a composition with fewer than 3 complete rows, or the same in every row"
+    else if (sum(!is.na(x)) < 3L) "fewer than 3 measured values"
     else if (length(unique(x[!is.na(x)])) == 1L) {
       switch(tm$type, zi_count = if (x[!is.na(x)][1L] == 0) "every measured count is 0" else
                "no measured count is 0, so use the type \"count\"",

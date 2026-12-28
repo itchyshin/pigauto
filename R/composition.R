@@ -24,7 +24,8 @@
     all_rows <- dev[stats::complete.cases(dev), , drop = FALSE]
     if (nrow(all_rows) < 3L) next
     e <- eigen(crossprod(all_rows) / nrow(all_rows), symmetric = TRUE)
-    r <- min(sum(e$values > 1e-10 * sum(e$values)), length(lc) - 1L)
+    # (the floor: parts that never differ leave rounding, not variation)
+    r <- min(sum(e$values > max(1e-10 * sum(e$values), 1e-12)), length(lc) - 1L)
     if (r < 1L) next
     V <- e$vectors[, seq_len(r), drop = FALSE]
     # (a sign for each axis that does not depend on the order of the parts)

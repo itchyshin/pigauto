@@ -179,8 +179,9 @@ test_that("a table with only a composition is not called a failed fit", {
   version_b()
   on <- run()
   expect_length(grep("could not be fitted", on$w), 0L)
-  expect_length(grep("Not in the joint model.*'diet'", on$m), 1L)
-  expect_identical(on$value$fit$baseline_full$mu, off$value$fit$baseline_full$mu)
+  expect_length(grep("Not in the joint model", on$m), 0L)
+  expect_identical(on$value$fit$baseline_full$path[["diet"]], "two_part")
+  expect_identical(off$value$fit$baseline_full$path[["diet"]], "multi_proportion_bm")
 })
 
 test_that("the note on equal predictions within a species names only the traits it is true for", {

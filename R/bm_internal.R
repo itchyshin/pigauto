@@ -48,9 +48,10 @@ phylo_cor_matrix <- function(tree, user = NULL) {
   if (n <= most) return(invisible())
   stop(user %||% "This step", " needs a table of all pairs of ", format(n, big.mark = ","), " species: about ",
        round(n^2 * 8 / 1e9), " GB, and several copies of it. ",
-       if (is.null(user)) paste0("The default settings work along the tree and need no such table, with one exception: a trait with two ",
-         "classes beside a composition, or of which only one class was measured and no other trait helps. Leave such a trait out. ",
-         "`network = \"legacy\"`, graph layers, and covariates or two classes in the older model need the table too. ") else
+       if (is.null(user)) paste0("The default settings work along the tree and need no such table, with one exception: a trait of ",
+         "which only one class was measured and no other trait helps. Leave such a trait out. ",
+         "`network = \"legacy\"`, graph layers, and covariates or two classes in the older model (also beside a ",
+         "composition that cannot enter the joint model) need the table too. ") else
          "The filled values do not depend on it. ",
        "If you have the memory, set `options(pigauto.max_all_pairs = Inf)`.", call. = FALSE)
 }
