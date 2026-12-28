@@ -13,6 +13,15 @@
 - The draws use the number of cores in `threads` (at most 2 unless you ask for more). The results are
   the same for any number.
 
+## Where `impute()` and `multi_impute()` differ, they now say so
+
+- `multi_impute()` warns when `impute()` with the same input would use the older model: its completed data sets
+  come from the joint model, so from another model than `impute()`'s fill.
+- `impute()` says when it fills a table for which `multi_impute()` makes no completed data sets (a trait with fewer
+  than 3 measured values; several rows per species with a yes/no, ordered, class or zero-heavy trait).
+- The help pages state two differences: the value of a gap in a zero-heavy count, and the standard errors
+  with one row per species, which `impute()` widens and the draws do not. No filled value changes.
+
 ## One method for covariates in `impute()` and `multi_impute()`
 
 - With one row per species, `multi_impute()` now uses the joint model of `impute()` for tables with covariates,

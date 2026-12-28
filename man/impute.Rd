@@ -634,6 +634,15 @@ Several species slopes, slopes for classes, and a covariate with gaps are not su
 variances grows with the square of the number of traits, so use few traits (up to about 4).
 }
 
+\section{Tables that multi_impute() does not take}{
+
+\code{impute()} fills some tables for which \code{\link{multi_impute}} makes no
+completed data sets: a trait with fewer than 3 measured values (filled by the older
+model, one trait at a time), and several rows per species with a yes/no, ordered,
+class or zero-heavy trait (filled by the joint model for one value per species). A
+message says so.
+}
+
 \section{Trait type auto-detection}{
 
 pigauto infers each trait's type from its R class — no \code{trait_types}
@@ -658,7 +667,10 @@ via \code{trait_types}:
 \item{\code{"proportion"}}{A \code{numeric} bounded 0–1, e.g. survival
 rate: \code{trait_types = c(Survival = "proportion")}.}
 \item{\code{"zi_count"}}{An \code{integer} with excess zeros, e.g.
-parasite count: \code{trait_types = c(Parasites = "zi_count")}.}
+parasite count: \code{trait_types = c(Parasites = "zi_count")}. A filled value
+is the probability of not zero times the back-transformed centre of the size,
+rounded, while \code{pooled_point} of \code{\link{multi_impute}} is the median
+of its draws.}
 }
 Use a named \code{trait_types} override when the inferred type does not
 match the measurement. This is an explicit parameter, not a \code{...}
@@ -735,8 +747,9 @@ all hidden proportions, but only 31 percent of the zeros and 17 percent of the o
 
 \code{trait_model = "older"} gives the model of version 0.13.0, for example to
 repeat old results. Asking for it is deprecated (see \code{trait_model}). With \code{interval_method = "conformal"} as
-well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift}, which
-switched the joint model on in development versions, is no longer needed.
+well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift} switched
+the joint model on in development versions: \code{TRUE} is no longer needed, and
+\code{FALSE} still selects the older model, which is deprecated.
 
 More about the joint model:
 \itemize{
@@ -809,6 +822,12 @@ narrow: 95 percent intervals held 91 to 92.5 percent of the hidden values in
 tables of 300 to 1,000 species where the gaps depended steeply on a
 trait or the traits had curved relations, and less for some single
 traits. Gaps in whole groups of species are the hardest case.
+\item With one row per species, \code{\link{multi_impute}} does not widen
+its draws in this way. When the errors are uneven across species (larger
+in the part of the table where the gaps are, say), the standard error of
+a gap here and that from \code{multi_impute()} can differ about 1.3 to 4
+times. Wider draws would add noise to the filled values and pull pooled
+slopes towards zero.
 \item A trait with very few measured values says little about its links
 with other traits. They are then pulled to zero and the gaps get
 values near the mean of the trait. In simulated tables with 5 to 15

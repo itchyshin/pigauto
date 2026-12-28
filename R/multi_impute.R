@@ -250,7 +250,9 @@
 #'   `lambda_block`.
 #'   It is used by \code{"conformal"} and \code{"mc_dropout"} only. There, a value
 #'   other than \code{"estimate"} selects the older model. Asking for that model is
-#'   deprecated (see \code{trait_model} in \code{\link{impute}}).
+#'   deprecated (see \code{trait_model} in \code{\link{impute}}). The joint draws
+#'   always use the joint model: when [impute()] with the same input would use the
+#'   older model, a warning says so.
 #' @param posterior_control list of settings for `draws_method =
 #'   "posterior"` (not used otherwise, and a message says so). Elements, with defaults:
 #'   \describe{
@@ -347,7 +349,9 @@
 #'       route, missing-cell values decode the mean latent value over retained
 #'       posterior predictive draws, not necessarily the `m` returned datasets. For the joint
 #'       model they decode the mean latent value of the `m` datasets; a class is the most frequent
-#'       one, and an ordered class or zero-heavy count the median.}
+#'       one, and an ordered class or zero-heavy count the median. For a zero-heavy
+#'       count this is the median of the draws, while [impute()] fills the gap with the
+#'       probability of not zero times the back-transformed centre of the size.}
 #'     \item{`se`}{Matrix of per-cell uncertainty summaries. For the
 #'       conformal and MC-dropout routes, these come from the prediction step;
 #'       for posterior draws, they are original-scale posterior predictive
@@ -361,7 +365,12 @@
 #'       meaning depends on the method and trait type, and they need not
 #'       describe the spread among the returned datasets. They are
 #'       descriptive, not Rubin's-rules pooled standard errors, and must not
-#'       be used for downstream pooling.}
+#'       be used for downstream pooling. With one row per species, [impute()]
+#'       widens the standard error of a numeric gap where hidden measured cells
+#'       show larger errors than the model says; the joint draws are not widened.
+#'       When the errors are uneven across species, the two can therefore differ
+#'       about 1.3 to 4 times. Wider draws would add noise to the filled values
+#'       and pull pooled slopes towards zero.}
 #'     \item{`draws_method`}{The method actually used, including the selected
 #'       method when `draws_method = "auto"`.}
 #'     \item{Diagnostic prediction outputs}{The `conformal_lower`,
@@ -930,14 +939,8 @@ multi_impute <- function(traits, tree, m = 100L,
   # (R/mi_joint.R): the default.
   if (draws_method == "joint") {
     dots <- list(...)
-    if (!is.null(dots$trait_model)) {
-      if (match.arg(dots$trait_model, c("auto", "joint", "older")) == "older") {
-        warning("draws_method = \"joint\" always draws from the joint model, so trait_model = \"older\" ",
-                "is not used. Asking for the older model is deprecated, and that choice will be removed in the next version: leave ",
-                "`trait_model` out.", call. = FALSE)
-      }
-      dots$trait_model <- NULL
-    }
+    trait_model <- match.arg(dots$trait_model %||% "auto", c("auto", "joint", "older"))
+    dots$trait_model <- NULL
     ignored <- c(
       .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
                      lambda_mode = lambda_mode)),
@@ -958,6 +961,7 @@ multi_impute <- function(traits, tree, m = 100L,
       message("`posterior_control` sets the Markov chain, so it is not used with ",
               "draws_method = \"joint\".")
     }
+    .warn_not_impute_model(joint$data, trait_model, lambda_mode, dots, gnn)
     return(joint)
   }
 
@@ -1498,6 +1502,36 @@ print.pigauto_mi <- function(x, ...) {
   invisible(x)
 }
 
+
+# The joint draws always come from the joint model. One warning when impute()
+# with the same input would use the older model (see .pick_model() and .hold_older()).
+.warn_not_impute_model <- function(data, trait_model, lambda_mode, dots, gnn) {
+  legacy <- isTRUE(gnn) && identical(dots$network[1L], "legacy")
+  by <- if (trait_model == "older") {
+    'trait_model = "older"'
+  } else if (trait_model == "auto") {
+    set <- !is.null(getOption("pigauto.joint_model")) || !is.null(getOption("pigauto.mar_shift"))
+    if ((!set && legacy) || identical(.pigauto_shift_opt("model"), "shared")) .older_asked_by(legacy)
+  }
+  by <- c(by, .older_model_args(
+    data, lambda_mode = lambda_mode, lambda_fixed = NULL,
+    discrete_lambda = dots$discrete_lambda %||% "estimate",
+    em_iterations = dots$em_iterations %||% 0L, joint_solver = dots$joint_solver %||% "inhouse",
+    predict_method = dots$predict_method %||% "auto",
+    joint_refine_iter = dots$joint_refine_iter %||% 0L,
+    multi_obs_aggregation = dots$multi_obs_aggregation %||% "hard", predict_route = NULL))
+  if (!length(by)) return(invisible())
+  one <- length(by) == 1L
+  warning(structure(class = c("deprecatedWarning", "simpleWarning", "warning", "condition"),
+    list(message = paste0(
+      "multi_impute() draws its completed data sets from the joint model, but impute() with the ",
+      "same input would use the older model of pigauto 0.13.0, because of ",
+      paste(by, collapse = ", "), ". So these data sets come from another model than impute()'s fill.",
+      if (trait_model == "older") " Here trait_model = \"older\" is not used.",
+      " The older model is deprecated and this choice will be removed in the next version: leave ",
+      if (one) "it" else "them", " out, so that both functions use the joint model."), call = NULL)))
+  invisible()
+}
 
 # ---- Internal: resolve draws_method = "auto" --------------------------------
 # "joint" (one row per species: the joint model that impute() uses, for every trait
