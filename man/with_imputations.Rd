@@ -73,7 +73,7 @@ phylogenetic mixed model of the imputed traits only, on the scale where
 they were imputed (the log scale for traits log-transformed by
 \code{log_transform}). The documented software route permits fitting analyses
 that are linear in the imputed traits on that scale and whose variables
-are among the imputed traits. This eligibility does not establish that an
+are among the imputed traits or the \code{covariates} given to \code{\link[=multi_impute]{multi_impute()}}. This eligibility does not establish that an
 analysis model is compatible with the imputation model or that inference
 is calibrated. The test results in this section are for \code{draws_method = "posterior"}, not for the
 default draws. In the October registered validation, five tested posterior
@@ -84,7 +84,7 @@ the criteria; see the
 and the
 \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results}{registered inferential results}.
 The route has not established support outside its measured regimes. Not
-covered: covariates from outside the imputed traits, nonlinear terms
+covered: variables from outside the imputation, nonlinear terms
 (such as squares) or interactions among imputed traits, and analysing a
 log-transformed trait on its raw scale. The formula passed to \code{.f} is not
 checked; this is the analyst's responsibility. If the Markov chain did not
@@ -92,9 +92,10 @@ converge, \code{with_imputations()} warns. Plug-in draws from
 \code{posterior_control$param_uncertainty = "none"} (validation only) are
 refused.
 
-Tables made from several rows per species or with \code{covariates} come from the joint model for rows. There, the
-covariates given to \code{\link[=multi_impute]{multi_impute()}} may also be in the regression, as linear terms; see
-"Repeated rows and covariates" in its help.
+Covariates given to \code{\link[=multi_impute]{multi_impute()}} may also be in the regression, as linear terms. The test results above are
+for tables without covariates. Tables made from several
+rows per species come from the joint model for rows; see "Repeated rows and covariates" in the help of
+\code{\link[=multi_impute]{multi_impute()}}.
 
 Datasets from the joint model of \code{\link[=multi_impute]{multi_impute()}}
 (its default, \code{draws_method = "joint"}) are

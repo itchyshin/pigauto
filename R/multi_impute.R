@@ -793,8 +793,8 @@
 #' @section Repeated rows and covariates:
 #' With one row per species, `covariates` enter the joint model of [impute()]. A numeric covariate with three or
 #' more values is one more column of that model, so its link with each trait has a part that follows the tree and
-#' a part that does not. A factor, a covariate with two values, and all covariates when they are many for the
-#' number of species, go into the mean of every trait, with one slope for each.
+#' a part that does not. A factor, a covariate with two values, and all covariates when the table has many columns
+#' for the number of species, go into the mean of every trait, with one slope for each.
 #'
 #' With several rows per species, all gaps are drawn from a joint model for rows. A
 #' row is the sum of the effects of the covariates (within and between species apart), the level

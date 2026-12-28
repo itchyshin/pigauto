@@ -55,14 +55,18 @@ Covariates go in their own table. A few rules:
 |:--|:--|:--|
 | One row per species | One more column of the joint model. Its link with each trait has a part that follows the tree and a part that does not | In the mean of every trait, with one slope for each trait (and each class) |
 | Several rows per species, all traits numbers or compositions | Split in two: the mean of the species, and how far a row is from that mean. Each part has its own slope for every trait | The same split, on the 0/1 columns |
-| Several rows per species, with a yes/no, ordered or other class trait | The species mean is used as with one row. The distance of a row from it adds one slope within species to each numeric trait. A class gets one prediction per species | The same |
+| Several rows per species, with a yes/no, ordered or other class trait, or a zero-heavy count | The species mean is used as with one row. The distance of a row from it adds one slope within species to each numeric trait. A class gets one prediction per species | The same |
 
 Notes:
 
-- *Numbers* (for traits) means measurements, counts and proportions.
-- With one row per species and many covariates for the number of species, numbers go into the mean
-  too. The rule counts the columns $q$ of the joint model (trait columns plus numeric covariates): if
-  $q(q+1)$ is more than half the number of species, all covariates go into the mean.
+- *Numbers* (for traits) means measurements, counts and proportions. A zero-heavy count (`zi_count`)
+  is not one of these: with several rows per species, it is in the last row of the table. Whether it
+  is zero is treated as a class, and its size as a number.
+- With one row per species, numbers go into the mean too when the model has many columns for the
+  number of species. Count one column for each numeric, yes/no or ordered trait, one for each class of
+  an unordered trait, two for a zero-heavy count, K - 1 for a composition of K parts, and one for each
+  numeric covariate with 3 or more different values. Call the total $q$. If $q(q+1)$ is more than half
+  the number of species, all covariates go into the mean.
 - With one row per species, `multi_impute()` takes every trait type, with or without covariates. With
   several rows per species it takes measurements, counts, proportions and compositions. It stops for
   the last row of the table above.
@@ -70,7 +74,9 @@ Notes:
   pigauto logs).
 - Everything is estimated together, so the slopes allow for the tree. Relatives are not counted as
   separate pieces of evidence.
-- With `gnn = TRUE` the [neural network](gnn-architecture.html) reads the covariates too.
+- With `gnn = TRUE` the [neural network](gnn-architecture.html) reads the covariates too. With several
+  rows per species, the model under the network is then the one of the last row of the table (species
+  means, plus a slope within species for each number), not the model for rows.
 
 ## A worked example
 
@@ -135,8 +141,10 @@ tables <- multi_impute(two_traits, tree300, covariates = climate,
 length(tables$datasets)
 ```
 
-See [which imputations can be pooled](multiple-imputation.html#choose-a-route) before you fit a
-regression to them.
+`with_imputations()` and `pool_mi()` accept these tables. The results for pooled slopes on
+[the multiple imputation page](multiple-imputation.html#choose-a-route) are for tables without
+covariates. Read its conditions, and
+[check that you recover a slope you know](multiple-imputation.html#check-a-known-slope).
 
 ### Several rows per species
 
@@ -287,7 +295,8 @@ Three warnings:
   treated as measured, so the result looks more certain than it is. Use `multi_impute()` with the same
   covariates and read [which imputations can be pooled](multiple-imputation.html#choose-a-route).
 - The covariates that you give to `multi_impute()` may also be in your regression, as straight-line
-  terms.
+  terms. Our results for pooled slopes on that page are for tables without covariates, so
+  [check that you recover a slope you know](multiple-imputation.html#check-a-known-slope).
 
 ## Get coordinates and climate for your species
 
@@ -394,7 +403,8 @@ $\boldsymbol{\Sigma}_{P,yy} - \boldsymbol{\Sigma}_{P,yx}\boldsymbol{\Sigma}_{P,x
 - Only the sum $\mathbf{a}_i + \mathbf{e}_i$ is measured. The covariate values of the relatives tell
   the model how much of it belongs to each part.
 
-A covariate that goes into the mean (a factor, or one with two values) instead adds
+A covariate that goes into the mean (a factor, one with two values, or any covariate when $q$ is
+large, [see above](#how-used)) instead adds
 $\mathbf{C}^{\top}\mathbf{c}_i$ to the mean of species $i$, where $\mathbf{c}_i$ holds its covariate
 columns and $\mathbf{C}$ one slope for each column and trait, with a weak normal prior. This slope is
 the same for both parts.
@@ -406,7 +416,7 @@ the tree part and the other part of a correlation to be alike unless the data sa
 ### Several rows per species
 
 Let $y_{ijk}$ be trait $k$ in row $j$ of species $i$, and $\mathbf{x}_{ij}$ the covariates of that
-row. When all traits are numbers or compositions,
+row. When all traits are numbers or compositions and `gnn = FALSE` (the default),
 
 $$
 y_{ijk} = \mu_k
@@ -451,9 +461,10 @@ have weak normal priors, and the covariances are fitted by restricted maximum li
 - With fewer than 10 rows beyond the first of each species, $s_{ik}$ cannot be told from $e_{ijk}$ and
   is left out.
 
-For tables with several rows per species and a class trait, pigauto works with one value per species:
-the model of one row per species, with the species mean of each covariate, plus a slope within species
-for each numeric trait.
+For tables with several rows per species and a class trait or a zero-heavy count, and with
+`gnn = TRUE`, pigauto works with one value per species: the model of one row per species, with the
+species mean of each covariate, plus a slope within species for each number. With `gnn = TRUE` this
+is the model under the network.
 
 ## Versions up to 0.13 {#older}
 

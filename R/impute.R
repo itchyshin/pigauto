@@ -139,10 +139,10 @@
 #'   The joint model uses covariates for all its traits. With one row per species, a numeric covariate with
 #'   three or more values is one more column of the joint model, so its link with each trait has a part that
 #'   follows the tree and a part that does not; a factor, a covariate with two values, and all covariates when
-#'   they are many for the number of species, go into the mean of every trait. With several rows per
-#'   species, and only measurements, counts, proportions and compositions, each covariate is split into the mean
-#'   of the species and the distance of a row from it, each with its own slope for every trait. With classes in
-#'   such a table, it fits a straight line within species for each numeric
+#'   the table has many columns for the number of species, go into the mean of every trait. With several rows per
+#'   species, only measurements, counts, proportions and compositions, and \code{gnn = FALSE}, each covariate is split into the mean
+#'   of the species and the distance of a row from it, each with its own slope for every trait. With classes or a
+#'   zero-heavy count in such a table, or with \code{gnn = TRUE}, it fits a straight line within species for each numeric
 #'   trait, so the gaps of one species get different values without the GNN. Classes
 #'   get one prediction per species. Only this model gives numeric standard errors of
 #'   repeated rows.
