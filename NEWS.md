@@ -1,5 +1,15 @@
 # pigauto 0.13.0.9000 (in development)
 
+## All trait types in the default of `multi_impute()`
+
+- `multi_impute()` now takes all trait types by default, also yes/no, ordered and unordered classes and
+  zero-heavy counts. It no longer stops for these. Compositions still stop, and so do traits that are not
+  continuous in tables with several rows per species or covariates.
+- When such a trait has gaps, a note says what our simulations found: slopes on the filled trait could come
+  out too close to zero (yes/no and ordered traits, when they followed the tree closely; unordered classes and
+  zero-heavy counts). `verbose = FALSE` turns the note off.
+- `draws_method = "joint"` remains and gives the same completed data sets as the default with the same seed.
+
 ## Clearer notes
 
 - `check_pigauto()` and `multi_impute()` (not with `draws_method = "conformal"`) now name a numeric trait with 3 to 9 measured values. Its draws can be
@@ -64,9 +74,8 @@
   earlier runs cell by cell.
 - `multi_impute()` now draws from the same joint model by default, fitted by restricted maximum likelihood
   (REML). The covariances of each table are independent draws along the REML profile. If a check of these
-  draws fails, short Markov chains run in their place and a message says so. The default takes continuous, count and
-  proportion traits with one row per species. It stops with the reason for other types;
-  `draws_method = "joint"` makes these tables on request (compositions always stop).
+  draws fails, short Markov chains run in their place and a message says so. The default takes all
+  trait types with one row per species, but no composition (see the first entry).
 - `multi_impute()` finishes each filled table before it draws the next one, and with one row per species it goes through the
   tree once per table, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
   zero-heavy counts take less time, because their inner loop is now compiled: with 10,000 species, 20 tables of a number and a three-class
