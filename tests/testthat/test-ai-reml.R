@@ -115,6 +115,18 @@ test_that("few rows for many covariates: the slopes are averaged out, so that th
   expect_equal(dim(a), c(400L, length(f$par)))
 })
 
+test_that("with many columns the search on the factors ends as high as the one with the curvature", {
+  skip_on_cran()
+  d <- ai_case(60L, 5L, slopes = TRUE, seed = 2L)
+  calls <- 0L; real <- row_info_cpp
+  testthat::local_mocked_bindings(row_info_cpp = function(...) { calls <<- calls + 1L; real(...) })
+  a <- .rm_fit(d); quick <- calls
+  testthat::local_mocked_bindings(.rm_climb = function(...) NULL)
+  calls <- 0L; b <- .rm_fit(d)
+  expect_gt(a$ll, b$ll - 0.01); expect_true(a$converged)
+  expect_lt(quick, calls / 3)
+})
+
 test_that("a trait of three classes: the draws take their steps, with a length that fits", {
   skip_on_cran()
   # Steps of the usual length were taken in 1 turn of 7, and nothing said so.

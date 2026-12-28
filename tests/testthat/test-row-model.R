@@ -82,3 +82,31 @@ test_that("an extreme covariate in a row without measurements does not shrink it
   y[1L] <- NA; x[1L] <- 1e4
   f <- .rm_fit(.rm_data(matrix(y), cbind(1, x), sp, tree)); expect_equal(f$b[2L], 2, tolerance = 0.05)
 })
+
+test_that("more trait columns than the model takes: the message says the limit and what to do", {
+  set.seed(1); tree <- ape::rcoal(20L); sp <- rep(1:20, each = 3L); z <- stats::rnorm(60L)
+  table_of <- function(K) matrix(stats::rnorm(60L * K), 60L)
+  expect_error(.rm_data(table_of(25L), matrix(1, 60L, 1L), sp, tree), "at most 24 trait columns, or 12 with `species_slopes`")
+  expect_error(.rm_data(table_of(13L), matrix(1, 60L, 1L), sp, tree, z = z), "has 13. Use fewer traits or leave out `species_slopes`")
+  expect_no_error(.rm_data(table_of(12L), matrix(1, 60L, 1L), sp, tree, z = z))
+  x <- data.frame(species = tree$tip.label[sp], table_of(13L)); x$X1[1L] <- NA
+  expect_error(suppressMessages(multi_impute(x, tree, m = 2L, species_col = "species", covariates = data.frame(z = z),
+                                             species_slopes = "z", verbose = FALSE)), "leave out `species_slopes`")
+})
+
+test_that("an interrupt stops the compiled draws before all of them are done", {
+  skip_on_cran(); skip_on_os("windows")
+  set.seed(2); tree <- ape::rcoal(200L); sp <- rep(1:200, each = 3L)
+  Y <- matrix(stats::rnorm(600L * 4L), 600L); Y[sample(length(Y), 400L)] <- NA
+  d <- .rm_data(Y, matrix(1, 600L, 1L), sp, tree); pr <- .rm_par(d); co <- .rm_coord(d, pr)
+  old <- .thread_state$budget; on.exit(.thread_state$budget <- old)
+  for (threads in c(1L, 3L)) {
+    .thread_state$budget <- threads; at <- .rm_target(d, pr, co); V <- matrix(0, co$n, 1000L)
+    full <- system.time(attr(at, "slopes")(V))[["elapsed"]]
+    system(sprintf("(sleep %.2f; kill -INT %d) &", full / 8, Sys.getpid()))
+    began <- Sys.time()
+    got <- tryCatch({ attr(at, "slopes")(V); "finished" }, interrupt = function(e) "stopped")
+    expect_identical(got, "stopped")
+    expect_lt(as.numeric(Sys.time() - began, units = "secs"), full / 2)
+  }
+})

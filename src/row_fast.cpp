@@ -1,11 +1,8 @@
 // [[Rcpp::depends(RcppEigen)]]
-#define EIGEN_DONT_PARALLELIZE
+#include "row_fast.h"
 #include <atomic>
 #include <thread>
-#include <RcppEigen.h>
-#include <vector>
 #include <map>
-#include <cmath>
 using Eigen::MatrixXd;
 using Eigen::VectorXd;
 
@@ -21,34 +18,13 @@ using Eigen::VectorXd;
 //   4. the scores of W by sums per pattern, without a matrix made per row;
 //   5. parameters to matrices and scores back, and the coordinates of the draws, in C++.
 // what = 2 (one draw) is not here: the present function is kept for it.
+//
+// The two walks of the tree depend on the size D at compile time. They are in row_fast_walk.h and are
+// compiled in row_fast_small.cpp and row_fast_large.cpp, apart from the rest (row_fast.cpp): no one
+// file then needs much memory or time to compile.
 
 namespace {
-struct RowPlan {
-  int n, K, p, S, G, D, q, nb, E, N, np, ng, root; bool slopes;
-  std::vector<long> code; std::vector<int> pat; std::vector<double> pn;          // patterns
-  std::vector<double> X, Y0, z; std::vector<int> sp, grp;                       // rows
-  std::vector<double> Sxx, Sxy, Syy;                                            // per pattern
-  std::vector<int> gsp, gpat, ggrp, rowg; std::vector<double> gn, gz, gzz, gx, gzx, gy, gzy;  // sums of rows
-  std::vector<int> parent, child, tipedge; std::vector<double> len, depth, prior;
-  // work space
-  std::vector<double> wi, ldw, L, H, V, P, M, Ch, mC, mF, tC, tF, xm, vv, Uw, UB, uv, um, Ec, gr, sw, res;
-};
-
-template<int DD> struct Types {
-  enum { Max = DD == Eigen::Dynamic ? 24 : DD };
-  typedef Eigen::Matrix<double, DD, DD, 0, Max, Max> Small;
-  typedef Eigen::Matrix<double, DD, 1, 0, Max, 1> Vec;
-};
-// (I + T P)^-1 and (I + T P)^-1 T; returns |det(I + T P)|
-template<class Small> static inline double message(const Small& T, const Small& P, Small& C, Small& F) {
-  const int D = P.rows();
-  Small A = Small::Identity(D, D); A.noalias() += T * P;
-  Eigen::PartialPivLU<Small> lu(A);
-  F = lu.inverse(); C.noalias() = F * T; C = (0.5 * (C + C.transpose())).eval();
-  if (D > 8) { double s = 0; for (int i = 0; i < D; ++i) s += std::log(std::fabs(lu.matrixLU()(i, i))); return std::exp(s); }
-  double det = 1; for (int i = 0; i < D; ++i) det *= lu.matrixLU()(i, i);
-  return std::fabs(det);
-}
+using rowfast::RowPlan; using rowfast::Eff; using rowfast::up; using rowfast::down;
 static MatrixXd root_of(const MatrixXd& S) {
   if (!S.rows()) return S;
   Eigen::SelfAdjointEigenSolver<MatrixXd> e(S);
@@ -56,25 +32,27 @@ static MatrixXd root_of(const MatrixXd& S) {
 }
 struct Out { double ll; VectorXd b; MatrixXd Vb, gP, gS, gW, gG; bool ok; };
 
-template<int DD> static void pass(RowPlan& pl, const double* SPp, const double* SSp, const double* Wp,
-                                  const MatrixXd& SG, int what, Out& out) {
-  typedef typename Types<DD>::Small Small; typedef typename Types<DD>::Vec Vec;
-  typedef Eigen::Map<Vec> VM; typedef Eigen::Map<const Vec> CVM; typedef Eigen::Map<Small> SM;
-  const int K = pl.K, p = pl.p, S = pl.S, G = pl.G, D = pl.D, q = pl.q, nb = pl.nb, m = q - 1, E = pl.E, np = pl.np;
-  const bool slopes = pl.slopes; const int DD2 = D * D, Dq = D * q;
-  out.ll = R_NegInf; out.ok = false;
+// The pass in parts. Only the two walks of the tree depend on the size D at compile time; all else is compiled once.
+// Inverse of W on the measured traits, one per pattern. False: W is not positive definite.
+static bool prepare(RowPlan& pl, const double* Wp, double& ld) {
+  const int K = pl.K, np = pl.np;
   // inverse of W on the measured traits, one per pattern
-  double* wi = pl.wi.data(); std::fill(pl.wi.begin(), pl.wi.end(), 0.0); double ld = 0;
+  double* wi = pl.wi.data(); std::fill(pl.wi.begin(), pl.wi.end(), 0.0); ld = 0;
   typedef Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, 0, 24, 24> KK;
   for (int c = 0; c < np; ++c) {
     int o[24], mo = 0; for (int k = 0; k < K; ++k) if (pl.code[c] >> k & 1L) o[mo++] = k;
     KK A(mo, mo); for (int i = 0; i < mo; ++i) for (int j = 0; j < mo; ++j) A(i, j) = Wp[o[i] + K * o[j]];
-    Eigen::LLT<KK> l(A); if (l.info() != Eigen::Success) return;
+    Eigen::LLT<KK> l(A); if (l.info() != Eigen::Success) return false;
     KK I = l.solve(KK::Identity(mo, mo));
     for (int i = 0; i < mo; ++i) for (int j = 0; j < mo; ++j) wi[c * K * K + o[i] + K * o[j]] = I(i, j);
     double s = 0; for (int i = 0; i < mo; ++i) s += std::log(l.matrixLLT()(i, i));
     pl.ldw[c] = 2 * s; ld += pl.pn[c] * 2 * s;
   }
+  return true;
+}
+static void assemble(RowPlan& pl) {
+  const int K = pl.K, p = pl.p, G = pl.G, D = pl.D, q = pl.q, nb = pl.nb, m = q - 1, np = pl.np, DD2 = D * D, Dq = D * q; const bool slopes = pl.slopes;
+  const double* wi = pl.wi.data();
   // information of every species, and the crossproduct of [X, G, y] (one triangle: row >= column)
   double* L = pl.L.data(); double* H = pl.H.data(); double* V = pl.V.data();
   std::fill(pl.L.begin(), pl.L.end(), 0.0); std::fill(pl.H.begin(), pl.H.end(), 0.0); std::fill(pl.V.begin(), pl.V.end(), 0.0);
@@ -115,41 +93,15 @@ template<int DD> static void pass(RowPlan& pl, const double* SPp, const double* 
     }
   }
   for (int k = 0; k < K; ++k) for (int a = 0; a < p; ++a) V[(k * p + a) * (q + 1)] += pl.prior[a];
-  // up the tree; a tip and the edge above it in one step
-  Small SP = Eigen::Map<const Small>(SPp, D, D), SS = Eigen::Map<const Small>(SSp, D, D), C, F, T, tmp;
-  double* P = pl.P.data(); double* M = pl.M.data(); double* Ch = pl.Ch.data();
-  std::fill(pl.P.begin(), pl.P.end(), 0.0); std::fill(pl.M.begin(), pl.M.end(), 0.0);
-  double det = 1;
-  #define DET(x) { const double d1 = (x); if (D > 8) ld += std::log(d1); else { det *= d1; if (!(det > 1e-100 && det < 1e100)) { ld += std::log(det); det = 1; } } }
-  for (int i = 0; i < S; ++i) {
-    const int e = pl.tipedge[i], a = pl.parent[e] - 1 - S; const double d = pl.depth[i];
-    SM Li(L + i * DD2, D, D); const double* h = H + i * Dq;
-    T = SP * (pl.len[e] / (d * d)) + SS;
-    DET(message<Small>(T, Li, C, F));
-    for (int j = 0; j < q; ++j) VM(Ch + D * j, D).noalias() = C * CVM(h + D * j, D);
-    for (int b = 0; b < q; ++b) { CVM cb(Ch + D * b, D); double* v = V + q * b; for (int r = b; r < q; ++r) v[r] -= CVM(h + D * r, D).dot(cb); }
-    tmp.noalias() = Li * C; SM Pa(P + a * DD2, D, D); Pa += (Li - tmp * Li) / (d * d);
-    double* Ma = M + a * Dq;
-    for (int j = 0; j < q; ++j) VM(Ma + D * j, D) += (CVM(h + D * j, D) - Li * CVM(Ch + D * j, D)) / d;
-    if (what) { SM(pl.tC.data() + i * DD2, D, D) = C; SM(pl.tF.data() + i * DD2, D, D) = F; }
-  }
-  for (int e = E - 1; e >= 0; --e) {
-    const int c = pl.child[e] - 1 - S; if (c < 0) continue; const int a = pl.parent[e] - 1 - S;
-    SM Pc(P + c * DD2, D, D); const double* h = M + c * Dq;
-    T = pl.len[e] * SP;
-    DET(message<Small>(T, Pc, C, F));
-    for (int j = 0; j < q; ++j) VM(Ch + D * j, D).noalias() = C * CVM(h + D * j, D);
-    for (int b = 0; b < q; ++b) { CVM cb(Ch + D * b, D); double* v = V + q * b; for (int r = b; r < q; ++r) v[r] -= CVM(h + D * r, D).dot(cb); }
-    tmp.noalias() = Pc * C; SM Pa(P + a * DD2, D, D); Pa += Pc - tmp * Pc;
-    double* Ma = M + a * Dq;
-    for (int j = 0; j < q; ++j) VM(Ma + D * j, D) += CVM(h + D * j, D) - Pc * CVM(Ch + D * j, D);
-    if (what) { SM(pl.mC.data() + e * DD2, D, D) = C; SM(pl.mF.data() + e * DD2, D, D) = F; }
-  }
-  ld += std::log(det);
+}
+// Fixed and group effects, log likelihood.
+static void effects(RowPlan& pl, const MatrixXd& SG, int what, double ld, Out& out, Eff& x) {
+  const int K = pl.K, G = pl.G, q = pl.q, nb = pl.nb, m = q - 1;
+  double* V = pl.V.data();
   // fixed and group effects: (beta, c) = B t with t of flat and unit precision
   for (int c = 0; c < q; ++c) for (int r = c + 1; r < q; ++r) V[c + q * r] = V[r + q * c];
   Eigen::Map<MatrixXd> Vm(V, q, q);
-  const MatrixXd rg = G ? root_of(SG) : MatrixXd(); MatrixXd B;
+  const MatrixXd rg = G ? root_of(SG) : MatrixXd(); MatrixXd& B = x.B;
   if (G) { B = MatrixXd::Identity(m, m);
     for (int k = 0; k < K; ++k) for (int l = 0; l < K; ++l) for (int g = 0; g < G; ++g) B(nb + k * G + g, nb + l * G + g) = rg(k, l); }
   const auto V0 = Vm.topLeftCorner(m, m); const auto vy = Vm.col(m).head(m);
@@ -157,60 +109,20 @@ template<int DD> static void pass(RowPlan& pl, const double* SPp, const double* 
   for (int i = nb; i < m; ++i) A(i, i) += 1;
   Eigen::LLT<MatrixXd> l(A);
   if (l.info() != Eigen::Success) return;
-  VectorXd b;
+  VectorXd& b = x.b;
   if (G) { const VectorXd t = l.solve(B.transpose() * vy); b = B * t; } else b = l.solve(vy);
-  out.b = b; out.ok = true;
+  out.b = b; out.ok = true; x.ok = true;
   out.ll = -0.5 * (ld + 2 * l.matrixLLT().diagonal().array().log().sum() + Vm(m, m) - b.dot(vy));
   if (!what) return;
   // Lb Lb' = variance of the effects. Row i of BL is zero before column i (i < nb) or nb.
-  MatrixXd BL = l.matrixU().solve(MatrixXd::Identity(m, m)); if (G) BL = (B * BL).eval();
-  const double* bl = BL.data();
-  double* sw = pl.sw.data(); for (int j = 0; j < m; ++j) sw[j] = -b(j); sw[m] = 1;
-  // down the tree
-  Small gP = Small::Zero(D, D), gS = Small::Zero(D, D), Gm, v;
-  double* xm = pl.xm.data(); double* vv = pl.vv.data(); double* s = Ch;
-  std::fill(xm + pl.root * Dq, xm + (pl.root + 1) * Dq, 0.0); std::fill(vv + pl.root * DD2, vv + (pl.root + 1) * DD2, 0.0);
-  // 0.5 (a a' + g g' + P v P - P) with a = s w and g = s[, 1:m] BL
-  auto score = [&](const Small& Pn, const Small& vn) {
-    Vec a = Vec::Zero(D), gj(D); for (int j = 0; j < q; ++j) a += sw[j] * CVM(s + D * j, D);
-    Gm.noalias() = a * a.transpose();
-    for (int j = 0; j < m; ++j) {
-      gj.setZero(); const double* col = bl + m * j; const int top = (j < nb) ? j + 1 : m;
-      for (int i = 0; i < top; ++i) gj += col[i] * CVM(s + D * i, D);
-      Gm.noalias() += gj * gj.transpose();
-    }
-    tmp.noalias() = Pn * vn; Gm.noalias() += tmp * Pn; Gm -= Pn; Gm *= 0.5;
-  };
-  for (int e = 0; e < E; ++e) {
-    const int c = pl.child[e] - 1 - S; if (c < 0) continue; const int a = pl.parent[e] - 1 - S;
-    SM Ce(pl.mC.data() + e * DD2, D, D), Fe(pl.mF.data() + e * DD2, D, D), Pc(P + c * DD2, D, D);
-    const double* h = M + c * Dq; const double* xa = xm + a * Dq; double* xc = xm + c * Dq;
-    for (int j = 0; j < q; ++j) {
-      VM x(xc + D * j, D); x.noalias() = Fe * CVM(xa + D * j, D); x.noalias() += Ce * CVM(h + D * j, D);
-      VM(s + D * j, D) = CVM(h + D * j, D) - Pc * x;
-    }
-    tmp.noalias() = Fe * SM(vv + a * DD2, D, D); v.noalias() = tmp * Fe.transpose(); v += Ce; SM(vv + c * DD2, D, D) = v;
-    score(Pc, v); gP += pl.len[e] * Gm;
-  }
-  double* Uw = pl.Uw.data(); double* UB = pl.UB.data(); double* uv = pl.uv.data(); double* um = pl.um.data(); const int Dm = D * m;
-  Vec x(D);
-  for (int i = 0; i < S; ++i) {
-    const int e = pl.tipedge[i], a = pl.parent[e] - 1 - S; const double d = pl.depth[i];
-    SM Ce(pl.tC.data() + i * DD2, D, D), Fe(pl.tF.data() + i * DD2, D, D), Li(L + i * DD2, D, D);
-    const double* h = H + i * Dq; const double* xa = xm + a * Dq; double* ui = um + i * Dq;
-    VM uw(Uw + i * D, D); uw.setZero();
-    for (int j = 0; j < q; ++j) {
-      x.noalias() = Fe * CVM(xa + D * j, D); x /= d; x.noalias() += Ce * CVM(h + D * j, D);
-      VM(s + D * j, D) = CVM(h + D * j, D) - Li * x; VM(ui + D * j, D) = x; uw += sw[j] * x;
-    }
-    double* ub = UB + i * Dm;
-    for (int j = 0; j < m; ++j) {
-      VM gj(ub + D * j, D); gj.setZero(); const double* col = bl + m * j; const int top = (j < nb) ? j + 1 : m;
-      for (int r = 0; r < top; ++r) gj += col[r] * CVM(ui + D * r, D);
-    }
-    tmp.noalias() = Fe * SM(vv + a * DD2, D, D); v.noalias() = tmp * Fe.transpose(); v /= d * d; v += Ce; SM(uv + i * DD2, D, D) = v;
-    score(Li, v); gS += Gm; gP += (pl.len[e] / (d * d)) * Gm;
-  }
+  x.BL = l.matrixU().solve(MatrixXd::Identity(m, m)); if (G) x.BL = (B * x.BL).eval();
+}
+// Scores of W and of the groups.
+static void rest(RowPlan& pl, int what, const Eff& x, Out& out) {
+  const int K = pl.K, p = pl.p, G = pl.G, D = pl.D, q = pl.q, nb = pl.nb, m = q - 1, np = pl.np, DD2 = D * D; const bool slopes = pl.slopes;
+  double* wi = pl.wi.data(); const double* Uw = pl.Uw.data(); const double* UB = pl.UB.data(); const double* uv = pl.uv.data(); const int Dm = D * m;
+  const double* bl = x.BL.data(); const VectorXd& b = x.b;
+  Eigen::Map<MatrixXd> Vm(pl.V.data(), q, q); const auto V0 = Vm.topLeftCorner(m, m); const auto vy = Vm.col(m).head(m);
   // scores of W: for every pattern the sum over its rows of E[e e'], e the rest of the row
   double* Ec = pl.Ec.data(); std::fill(pl.Ec.begin(), pl.Ec.end(), 0.0); double* gr = pl.gr.data();
   const int KK2 = K * K;
@@ -251,24 +163,26 @@ template<int DD> static void pass(RowPlan& pl, const double* SPp, const double* 
     gW.noalias() += 0.5 * (w * e * w - pl.pn[c] * w);
   }
   MatrixXd gG = MatrixXd::Zero(K, K);
-  if (G) { const VectorXd sg = vy - V0 * b; const MatrixXd Q = V0 * BL, R = Q * Q.transpose() - MatrixXd(V0);
+  if (G) { const VectorXd sg = vy - V0 * b; const MatrixXd Q = V0 * x.BL, R = Q * Q.transpose() - MatrixXd(V0);
     for (int k = 0; k < K; ++k) for (int j = 0; j < K; ++j) for (int g = 0; g < G; ++g) {
       const int a = nb + k * G + g, c = nb + j * G + g; gG(k, j) += 0.5 * (sg(a) * sg(c) + R(a, c)); } }
-  out.gP = gP; out.gS = gS; out.gW = gW; out.gG = gG;
-  if (what == 1) out.Vb = BL * BL.transpose();
+  out.gW = gW; out.gG = gG;
+  if (what == 1) out.Vb = x.BL * x.BL.transpose();
 }
+// the walk of the tree for the size D
+#define BY_SIZE(f, ...) switch (pl.D) { case 1: f<1>(__VA_ARGS__); break; case 2: f<2>(__VA_ARGS__); break; case 3: f<3>(__VA_ARGS__); break; \
+    case 4: f<4>(__VA_ARGS__); break; case 5: f<5>(__VA_ARGS__); break; case 6: f<6>(__VA_ARGS__); break; case 8: f<8>(__VA_ARGS__); break; \
+    default: f<Eigen::Dynamic>(__VA_ARGS__); }
 
 static void run(RowPlan& pl, const double* SP, const double* SS, const double* W, const MatrixXd& SG, int what, Out& out) {
-  switch (pl.D) {
-    case 1: pass<1>(pl, SP, SS, W, SG, what, out); break;
-    case 2: pass<2>(pl, SP, SS, W, SG, what, out); break;
-    case 3: pass<3>(pl, SP, SS, W, SG, what, out); break;
-    case 4: pass<4>(pl, SP, SS, W, SG, what, out); break;
-    case 5: pass<5>(pl, SP, SS, W, SG, what, out); break;
-    case 6: pass<6>(pl, SP, SS, W, SG, what, out); break;
-    case 8: pass<8>(pl, SP, SS, W, SG, what, out); break;
-    default: pass<Eigen::Dynamic>(pl, SP, SS, W, SG, what, out);
-  }
+  out.ll = R_NegInf; out.ok = false;
+  double ld = 0; if (!prepare(pl, W, ld)) return;
+  assemble(pl);
+  BY_SIZE(up, pl, SP, SS, what, ld)
+  Eff x; x.ok = false; effects(pl, SG, what, ld, out, x);
+  if (!x.ok || !what) return;
+  BY_SIZE(down, pl, x, out.gP, out.gS)
+  rest(pl, what, x, out);
 }
 
 }  // namespace
@@ -474,12 +388,18 @@ struct Extra {
     return lp;
   }
 };
+// Has the user asked to stop? Asked from R's own thread, without a jump out of the code around it.
+static void ask(void*) { R_CheckUserInterrupt(); }
+static bool stop_asked() { return R_ToplevelExec(ask, NULL) == FALSE; }
 // job(i, plan, coordinates) for i = 0 .. N - 1 in up to `threads` threads, each with a copy of the plan
 template<class F> static void share(int N, int threads, const RowPlan& pl, const Coord& c, F job) {
-  std::atomic<int> next(0); std::atomic<bool> failed(false);
-  auto work = [&]() { try { RowPlan own(pl); Coord co(c); for (int i; !failed && (i = next++) < N; ) job(i, own, co); } catch (...) { failed = true; } };
-  std::vector<std::thread> t; for (int k = 1; k < std::min(threads, N); ++k) { try { t.emplace_back(work); } catch (...) { break; } }
-  work(); for (auto& k : t) k.join();
+  std::atomic<int> next(0); std::atomic<bool> failed(false), halt(false);
+  auto work = [&](bool first) { try { RowPlan own(pl); Coord co(c); for (int i; !failed && !halt && (i = next++) < N; ) {
+      if (first && stop_asked()) { halt = true; break; }
+      job(i, own, co); } } catch (...) { failed = true; } };
+  std::vector<std::thread> t; for (int k = 1; k < std::min(threads, N); ++k) { try { t.emplace_back(work, false); } catch (...) { break; } }
+  work(true); for (auto& k : t) k.join();
+  if (halt) throw Rcpp::internal::InterruptedException();
   if (failed) Rcpp::stop("the draws ran out of memory");
 }
 }  // namespace

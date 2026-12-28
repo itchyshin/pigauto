@@ -78,3 +78,10 @@ test_that("the fitted normal distribution finds a normal target exactly, and say
   s <- .fit_sampler(function(v, score = TRUE) if (abs(v) > 0.01) list(lp = -Inf, g = 0) else list(lp = 0, g = 0), 0)
   expect_false(isTRUE(s$ok))
 })
+
+test_that("an error in the exact steps leads on to the guided chains", {
+  skip_on_cran()
+  d <- rd_case(); f <- .rm_fit(d)
+  testthat::local_mocked_bindings(.fit_sampler = function(...) list(ok = TRUE, exact = function(n) stop("no"), moved = function() 1))
+  set.seed(1); expect_identical(.rm_draws(d, f, few = 0L)$way, "guided")
+})
