@@ -60,8 +60,8 @@
 #' @param trait_model character. \code{"joint"}: one model for all traits together, each with
 #'   its own tree signal; see \strong{One joint model for all traits}. \code{"older"}: the
 #'   model of version 0.13.0, kept to repeat old results. \code{"auto"} (default) is
-#'   the joint model, except with \code{gnn = TRUE}: there the network still
-#'   starts from the older model, because the two together are not tested enough.
+#'   the joint model, also with \code{gnn = TRUE}. Only the network of version 0.13.0
+#'   (\code{network = "legacy"}, see \code{\link{fit_pigauto}}) starts from the older model.
 #' @param species_slopes character. Name of one numeric column of \code{covariates}, such as
 #'   \code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
 #'   gives all species the same slope. See "Species slopes and a group effect".
@@ -143,8 +143,8 @@
 #'   omit them and emit a separate baseline warning. One-versus-rest categorical
 #'   baselines also omit them but do not trigger the separate baseline warning
 #'   themselves. In a mixed fit, another selected joint route can still trigger
-#'   it. With \code{gnn = TRUE}, covariates also
-#'   enter the GNN and its additive linear component. With \code{gnn = FALSE},
+#'   it. With \code{gnn = TRUE}, the network reads the covariates too (the older network,
+#'   \code{network = "legacy"}, also has an additive linear component for them). With \code{gnn = FALSE},
 #'   \code{impute()} replaces these route warnings with one that names the
 #'   traits that did not use the covariates and says how to use them.
 #'   \code{predict_method = "per_column"}
@@ -154,7 +154,8 @@
 #'   it does not predict observation-specific covariate effects within a
 #'   species.
 #'   Default \code{NULL} (no covariates).
-#' @param epochs integer. Maximum GNN training epochs (default \code{2000}).
+#' @param epochs integer. Maximum GNN training epochs. The default
+#'   \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.
 #'   Must be a positive integer.
 #' @param verbose logical. Print each step as it starts, and notes about the
 #'   fit (default \code{TRUE}). When step 2 took ten seconds or more, its time is shown.
@@ -318,7 +319,7 @@
 #'   \code{\link{fit_baseline}} for route-specific behavior and the evaluated
 #'   benefits and costs. Stored in the fitted model configuration.
 #' @param gnn logical. When \code{TRUE}, trains the
-#'   attention-based GNN correction (see \code{\link{fit_pigauto}}). When
+#'   neural network correction (see \code{\link{fit_pigauto}}). When
 #'   \code{FALSE} (default), no GNN is constructed or trained -- \code{impute()} makes
 #'   no torch/GPU calls, and the fit is the phylogenetic baseline alone
 #'   (optionally re-weighted against a grand-mean floor when
@@ -330,19 +331,20 @@
 #'   no validation/test hold-out);
 #'   \code{result$evaluation} and every other scorer keep using the
 #'   held-out \code{baseline}, so evaluation never leaks test cells.
-#'   The joint model, the default without the network, uses \code{covariates} for
-#'   all its traits. In the older model, which is also the one under the network,
-#'   \code{covariates} enter the GNN and its additive fixed-effect term,
-#'   and may also enter a selected per-column numeric BM fallback, including
+#'   The joint model, the default, uses \code{covariates} for all its traits, and
+#'   the network reads them too. With \code{network = "legacy"} they enter the
+#'   network and its additive fixed-effect term. In the older model
+#'   they may also enter a selected per-column numeric BM fallback, including
 #'   when \code{gnn = FALSE}. There, joint MVN and threshold-joint routes omit covariates and emit a separate
 #'   baseline warning. One-versus-rest categorical routes also omit them but do
 #'   not trigger that warning themselves. In a mixed fit, another selected joint
 #'   route can still trigger it. Covariate use does not imply improved
 #'   predictions. Without a
-#'   validation split (\code{missing_frac = 0}) the fit is pure baseline
-#'   and carries no conformal scores.
+#'   validation split (\code{missing_frac = 0}) the fit carries no conformal
+#'   scores. The network can still contribute; the interval of a trait that it helps to fill then comes
+#'   from the training values that each network left out.
 #'   In the reported simulated and real-data comparison at the evaluated
-#'   baseline settings, GNN-on did not lower imputation error and took
+#'   baseline settings, the network of version 0.13.0 did not lower the error and took
 #'   20 to 90 times longer to fit (see the
 #'   \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
 #'   for that study). These results do not establish performance on new data.
@@ -589,8 +591,8 @@
 #'       species, a covariate that varies within species also moves the
 #'       predictions of single rows for numeric traits (not for classes). This
 #'       needs no GNN.
-#'     \item With several rows per species and \code{gnn = FALSE}, numeric traits
-#'       get an SE for each row. It covers the uncertainty of the species value
+#'     \item With several rows per species, numeric traits get an SE for each row with
+#'     \code{gnn = FALSE}, and with \code{gnn = TRUE} if the network gives the trait no weight. It covers the uncertainty of the species value
 #'       and the spread of rows within a species, given the other traits measured
 #'       in that row. For a measured cell it is the SE of a further row of the species
 #'       with the same covariates, of which no other trait is known.
@@ -766,7 +768,7 @@ impute <- function(traits, tree, species_col = NULL,
                    log_transform = TRUE,
                    missing_frac = 0.25, n_imputations = 1L,
                    covariates = NULL,
-                   epochs = 2000L, verbose = TRUE, seed = NULL,
+                   epochs = NULL, verbose = TRUE, seed = NULL,
                    multi_obs_aggregation = c("hard", "soft"),
                    lambda_mode = c("estimate", "fixed_1", "cv", "bayes"),
                    discrete_lambda = c("estimate", "fixed_1"),
@@ -808,7 +810,8 @@ impute <- function(traits, tree, species_col = NULL,
     stop("'clamp_outliers' must be TRUE or FALSE.", call. = FALSE)
   }
   n_imputations <- .check_positive_integer(n_imputations, "n_imputations")
-  epochs <- .check_positive_integer(epochs, "epochs")
+  epochs <- .check_positive_integer(
+    epochs %||% .default_epochs(list(...)$network, legacy = 2000L), "epochs")
   missing_frac <- .check_open_unit(missing_frac, "missing_frac")
   if (!is.logical(gnn) || length(gnn) != 1L || is.na(gnn)) {
     stop("'gnn' must be TRUE or FALSE.", call. = FALSE)
@@ -816,7 +819,7 @@ impute <- function(traits, tree, species_col = NULL,
   gnn_fits <- .check_gnn_fits(gnn_fits, gnn, conformal_split_val)
   trait_model <- match.arg(trait_model)
   .say_older_choice(trait_model)
-  .hold_model(.pick_model(trait_model, gnn))
+  .hold_model(.pick_model(trait_model, gnn, network = list(...)$network))
   x_given <- !missing(slope_x)
   slope_x <- match.arg(slope_x)
   row_ask <- .rt_ask(species_slopes, slope_x, row_group, covariates, gnn, seed, x_given, trait_model)
@@ -912,9 +915,16 @@ impute <- function(traits, tree, species_col = NULL,
   #    post-hoc gate calibration has enough cells to detect real
   #    improvements.
   if (missing_frac > 0) {
-    splits <- make_missing_splits(pd$X_scaled, missing_frac = missing_frac,
-                                  val_frac = 0.5,
-                                  seed = seed, trait_map = pd$trait_map)
+    # The column networks must not depend on the order of the traits.
+    make_splits <- if (isTRUE(gnn) && !identical(list(...)$network, "legacy")) {
+      .make_splits_by_name
+    } else {
+      make_missing_splits
+    }
+    splits <- make_splits(pd$X_scaled, missing_frac = missing_frac,
+                          val_frac = 0.5,
+                          seed = seed, trait_map = pd$trait_map)
+    attr(splits, "train_on_test") <- TRUE   # (the networks fill the gaps)
   } else {
     splits <- NULL
   }
@@ -944,7 +954,9 @@ impute <- function(traits, tree, species_col = NULL,
                            joint_solver = joint_solver, predict_method = predict_method,
                            joint_refine_iter = joint_refine_iter,
                            predict_method_explicit = predict_method_explicit,
-                           seed = seed, final = isTRUE(gnn))))
+                           seed = seed,
+                           # (else a later fit fills the table and gives the messages)
+                           final = isTRUE(gnn) && identical(list(...)$network, "legacy"))))
 
   if (verbose) {
     took <- proc.time()[["elapsed"]] - step_start
@@ -1023,6 +1035,10 @@ impute <- function(traits, tree, species_col = NULL,
     predict_method         = predict_method,
     joint_refine_iter      = joint_refine_iter,
     conformal_split_val    = conformal_split_val,
+    multi_obs_aggregation  = multi_obs_aggregation,
+    em_iterations          = em_iterations,
+    em_tol                 = em_tol,
+    em_offdiag             = em_offdiag,
     ...
   ))
 
@@ -1048,6 +1064,10 @@ impute <- function(traits, tree, species_col = NULL,
                   clamp_factor   = clamp_factor,
                   match_observed = match_observed,
                   pmm_K          = pmm_K)
+
+  .warn_beyond(pred$beyond_range, pd$X_scaled, NCOL(pd$covariates %||% matrix(0, 0, 0)),
+               pd$trait_map, setdiff(vapply(pd$trait_map, `[[`, "", "name"),
+                                     names(which(pred$interval_method %in% c("conformal", "conformal_se")))))
 
   # 7. Build the completed data.frame: observed values preserved,
   #    missing cells filled with model predictions.  This is the primary
@@ -1490,7 +1510,8 @@ print.pigauto_result <- function(x, ...) {
 # Continuous traits with filled values and default intervals, in a fit for
 # which interval_method = "se" was available (see fit_pigauto()).
 .could_use_se_intervals <- function(x) {
-  if (!isFALSE(x$fit$model_config$gnn) || isTRUE(x$data$multi_obs) ||
+  if (!(isFALSE(x$fit$model_config$gnn) || identical(x$fit$model_config$network, "columns")) ||
+      isTRUE(x$data$multi_obs) ||
       !is.null(x$data$covariates) || is.null(x$imputed_mask)) return(character())
   fit <- x$fit
   if (identical(fit$interval_method, "se")) return(character())
@@ -1510,7 +1531,7 @@ print.pigauto_result <- function(x, ...) {
   quoted <- function(v) paste(v, collapse = ", ")
   used <- x$prediction$interval_method
   used <- used[!is.na(used)]
-  own <- names(used)[used == "se"]; one <- names(used)[used == "conformal"]
+  own <- names(used)[used %in% c("se", "conformal_se")]; one <- names(used)[used == "conformal"]
   both <- names(used)[used == "mixed"]
   c(if (joint) "  Model   : joint model for all traits\n" else
       if (identical(b$joint_model, "fallback")) {

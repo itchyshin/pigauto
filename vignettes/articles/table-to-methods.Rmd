@@ -314,8 +314,8 @@ times_wide <- exp(score_mass * sd_mass)
 - **`Model`** and **`95% intervals`** say which model filled the table and how the intervals were
   made. By default it is one joint model for all traits, and each gap has its own interval.
 - **`Conformal scores: mass_g=`** is a typical large error on measured values that pigauto set aside,
-  in standard deviations of the logged trait. It sets the width of the intervals only with
-  `interval_method = "conformal"` or the network.
+  in standard deviations of the logged trait. It sets the width of the intervals only where a gap has no
+  interval of its own, for example with `interval_method = "conformal"` (see `?impute`).
 - **`Curved relation between traits`** says that mass does not follow wing or tarsus length
   in a straight line, even on the log scale. The filled masses of birds outside the usual range of
   the other traits can then be shifted, and their intervals too narrow. This is one more reason to

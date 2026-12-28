@@ -436,9 +436,9 @@ your gaps are whole groups of species, hide whole groups.
   Leaving climate out when you fill can bias the effect instead. Read
   [which imputations can be pooled](multiple-imputation.html#choose-a-route) first.
 - The optional neural network also reads covariates, with any number of traits. It
-  needs one more download and more time. With one row per species it was worse in all
-  [ten settings we tested](validation-results.html#gnn-one-row-per-species), although those tests
-  had no covariates. See [the neural network page](gnn-architecture.html).
+  needs one more download and more time. It helped in simulations when one trait followed a
+  [curve in another trait](gnn-architecture.html#new-network-results). We have not tested the new network with curved
+  effects of covariates when each species has one row, so try the squared column first.
 
 ## Where to go next
 

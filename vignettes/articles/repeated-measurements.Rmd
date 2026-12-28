@@ -84,7 +84,7 @@ straight line within species), so rows of one species can get different values, 
 own standard error if enough species have several rows. See "One joint model for all traits" in
 `?impute`. The numbers on this page were measured with the default up to 0.13, so the code says
 `trait_model = "older"`. Version 0.13.0 does not have that argument, so leave it out there. Below, "the
-default" means that older default. In [Use your own data](#use-your-own-data) it means the new one, so
+default" means that older default. In [the network section](#network) and in [Use your own data](#use-your-own-data) we use the new one, so
 leave the argument out there too.
 
 First, we run the default and give it the temperatures. Then we look at one species,
@@ -325,14 +325,22 @@ alone say as much about the slope. The tables help when another trait, measured 
 not in your regression (e.g., body mass for rows without wing length). Fill with at least the terms of your regression:
 tables filled with one common slope make species look too much alike.
 
-## Try the neural network, with several seeds
+## Try the neural network {#network}
 
-pigauto has an optional neural network that reads the covariates row by row. You do not
-tell it that temperature acts as a straight line, so it may suit
-a response with an unknown shape. It needs Torch, which you install once with
-`torch::install_torch()`. We did not run this block when building the page; the output
-below is saved from our own run with an earlier version. In the development version the same seeds
-gave errors of 3.88, 3.41, 3.03, 2.95 and 2.86 °C, so the picture is the same.
+First, what does the new default do with the same rows? It uses the temperature of each row, so we give it the same
+table and covariates and leave out `trait_model = "older"`.
+
+```{r new-default}
+new_default <- impute(traits, tree300, species_col = "species",
+                      covariates = temperature, seed = 1, verbose = FALSE)
+filled_new <- completed_data(new_default)$CTmax
+rmse(filled_new[hidden])
+```
+
+It draws a straight line for temperature, and here that is the truth. If the response is a curve, a straight line is wrong.
+pigauto has an optional neural network that reads the covariates row by row and can learn a curve. It needs Torch, which you
+install once with `torch::install_torch()`. We did not run this block when building the page; the output
+below is saved from our own run with the development version (about one minute for each fit).
 
 ```{r network, eval=FALSE, purl=FALSE}
 options(pigauto.device = "cpu")   # avoids errors on Macs with Apple silicon
@@ -351,34 +359,44 @@ data.frame(seed = 1:5,
 ```
 
 ```
-#>   seed error weight
-#> 1    1 3.093    0.8
-#> 2    2 3.305    0.8
-#> 3    3 2.900    0.8
-#> 4    4 3.744    0.0
-#> 5    5 3.004    0.8
+#>   seed    error weight
+#> 1    1 1.751499      0
+#> 2    2 1.751499      0
+#> 3    3 1.751499      0
+#> 4    4 1.751499      0
+#> 5    5 1.751499      0
 ```
 
 The `weight` is the share of the prediction that comes from the network. pigauto chooses it on
-measured values that it set aside. A weight of 0 means that it did not trust the network,
-and only a small direct effect of temperature was left.
+measured values that it set aside. A weight of 0 means that the network did not improve on the new default there. The fills are then
+those of the new default, so all five errors are the same. That is the right answer for these data, because the effect of
+temperature is a straight line.
 
-Did the network help? Compared with the older default, it did, but not every fit gained much. We ran the same five seeds again on four processor
-threads in place of one, which gives ten fits (about 20 seconds each). Their error was between 2.9 and 3.8 °C, against 3.9 °C
-for the older default and 1.75 °C for the new one with the same covariates. In 3 of the 10, the weight was 0 and we gained little: the error was 3.7 to 3.8 °C. No
-fit came close to the mixed model.
+### When the effect is a curve {#curved-effect}
 
-Some results changed with the number of threads, and in an earlier run on a Mac's
-graphics processor, one fit was slightly worse than the older default (4.05 °C). A fixed seed helps you to
-repeat a run, but the result can still change with the device and the number of threads.
+We made ten other tables (150 species with four rows each), in which the trait depended on the *square* of a covariate, and hid
+a quarter of the values. The mean error was:
 
-So do not judge the network from one fit. We recommend several seeds, compared on the
+| Method | Mean error (RMSE) |
+|:--|--:|
+| New default, with the covariate | 1.39 |
+| New default with the network (`gnn = TRUE`) | 0.64 |
+| New default, with the covariate and its square | 0.47 |
+
+The network was better than a straight line in all ten tables, but adding the square was better still, and it took about one second in place of
+two minutes. So if you can guess the shape, add a squared column to `covariates`. If you cannot, or if many covariates act together, try the network. This is a small check
+of one shape. We have not tested the new network in larger simulations with repeated rows.
+
+*Up to version 0.13.0 there was another network (now `network = "legacy"`). On the 100 hidden values above its error was 2.9 to
+3.9 °C, against 3.9 °C for the default of that time, and it changed with the seed, the device and the number of threads.*
+
+When the network has weight, its fills can change with the seed. So do not judge it from one fit. We recommend several seeds, compared on the
 same hidden rows.
 
 ### Does it help to average the seeds? {#average-seeds}
 
-Often, but not always. This code averages three fits and compares the average with each fit and
-with the default. Three fits take about a minute.
+It can, when the network has weight. This code averages three fits and compares the average with each fit and
+with the new default. Three fits take about three minutes. In our example all of them are the same, because the weight is 0.
 
 ```{r seed-average, eval=FALSE, purl=FALSE}
 by_seed <- sapply(1:3, function(seed) {
@@ -389,12 +407,14 @@ by_seed <- sapply(1:3, function(seed) {
 })
 data.frame(what = c(paste("seed", 1:3), "average", "default"),
            error = c(apply(by_seed, 2, rmse), rmse(rowMeans(by_seed)),
-                     rmse(filled[hidden])))
+                     rmse(filled_new[hidden])))
 ```
 
-We tried this on real data, 2,661 heat tolerances of 524 amphibian species, in a separate five-fold test
+`gnn_fits = 3` does the averaging inside one call to `impute()` (see `?fit_pigauto`).
+
+We tried averaging with the network of version 0.13.0 and earlier on real data, 2,661 heat tolerances of 524 amphibian species, in a separate five-fold test
 ([full results](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/seed-validation-260/RESULTS.md)).
-The error was 1.99 °C for the default, 1.63 to 1.71 °C for single fits, and 1.53 and 1.56 °C for
+The error was 1.99 °C for the default of that time, 1.63 to 1.71 °C for single fits, and 1.53 and 1.56 °C for
 two averages of three fits. But for the 237 values whose species had no other measurement, the
 default was better (2.29 °C, against 2.38 and 2.41 °C for the averages). We looked at that group only
 after we saw the main results, and in
@@ -402,11 +422,11 @@ after we saw the main results, and in
 the average was slightly better for such species.
 
 So try averaging when most of your species have at least one measurement. For species with none,
-start with the default. The average has no interval of its own.
+start with the default. An average that you calculate yourself has no interval of its own.
 
 ## Compare the methods for one species
 
-Here is *Bradypterus caudatus* again, with the default, the network and the mixed model.
+Here is *Bradypterus caudatus* again, with the older default, the new default and the mixed model.
 
 ```{r one-species, echo=FALSE, fig.width=8, fig.height=5.2, out.width="100%", fig.alt=one_alt}
 rows_bird <- warbler[order(temperature$acclim_temp[warbler])]
@@ -415,34 +435,33 @@ bird <- data.frame(temperature = temperature$acclim_temp[rows_bird],
                    hidden = ifelse(rows_bird %in% hidden, ctmax_sim$CTmax[rows_bird], NA),
                    default = filled[rows_bird], mixed = from_mixed[rows_bird])
 gaps <- bird[is.na(bird$measured), ]
-# Saved from the network block above: seed 1, one thread
-gaps$network <- c(48.69, 49.00, 52.07, 55.79)
+gaps$new <- filled_new[rows_bird][is.na(bird$measured)]
 stopifnot(identical(gaps$temperature, c(14.0, 15.2, 23.8, 32.7)))
 
 one_alt <- sprintf(paste(
   "Heat tolerance against acclimation temperature for one simulated species.",
   "Two measured and three hidden values rise with temperature, from %.1f to",
-  "%.1f degrees Celsius. The default predicts %.1f for every gap. The network",
+  "%.1f degrees Celsius. The older default predicts %.1f for every gap. The new default",
   "rises from %.1f to %.1f and the mixed model from %.1f to %.1f. All three are",
   "several degrees too high for the coldest hidden value."),
   min(bird$hidden, na.rm = TRUE), max(bird$hidden, na.rm = TRUE), gaps$default[1],
-  gaps$network[1], gaps$network[4], gaps$mixed[1], gaps$mixed[4])
+  gaps$new[1], gaps$new[4], gaps$mixed[1], gaps$mixed[4])
 
-shapes <- c("Measured" = 17, "Hidden value" = 4, "Default" = 16, "Network" = 15)
+shapes <- c("Measured" = 17, "Hidden value" = 4, "Older default" = 16, "New default" = 15)
 colours <- c("Measured" = "#236859", "Hidden value" = "#1A1A1A",
-             "Default" = "#B85400", "Network" = "#376DA0")
+             "Older default" = "#B85400", "New default" = "#376DA0")
 points <- rbind(
   data.frame(temperature = bird$temperature, y = bird$measured, what = "Measured"),
   data.frame(temperature = bird$temperature, y = bird$hidden, what = "Hidden value"),
-  data.frame(temperature = gaps$temperature, y = gaps$default, what = "Default"),
-  data.frame(temperature = gaps$temperature, y = gaps$network, what = "Network")
+  data.frame(temperature = gaps$temperature, y = gaps$default, what = "Older default"),
+  data.frame(temperature = gaps$temperature, y = gaps$new, what = "New default")
 )
 points <- points[!is.na(points$y), ]
 points$what <- factor(points$what, levels = names(shapes))
-lines <- points[points$what %in% c("Default", "Network"), ]
+lines <- points[points$what %in% c("Older default", "New default"), ]
 labels <- data.frame(temperature = 33.2,
-                     y = c(gaps$default[4], gaps$network[4], gaps$mixed[4]),
-                     label = c("Default", "Network", "Mixed model"))
+                     y = c(gaps$default[4], gaps$new[4], gaps$mixed[4] - 0.8),
+                     label = c("Older default", "New default", "Mixed model"))
 ggplot2::ggplot(points, ggplot2::aes(temperature, y)) +
   ggplot2::geom_line(data = bird, ggplot2::aes(y = mixed), linetype = "dashed",
                      colour = "#5F6368", linewidth = 0.8) +
@@ -460,10 +479,9 @@ ggplot2::ggplot(points, ggplot2::aes(temperature, y)) +
 ```
 
 The triangles are the values we left in, and the crosses are the values we hid. The
-default (circles) is a flat line. The network (squares) and the mixed model (dashed line)
+older default (circles) is a flat line. The new default (squares) and the mixed model (dashed line)
 both rise with temperature, as the crosses do. None of the three gets close to the cross at 15 °C,
-which is unusually low even for this species. The network values are saved from seed 1 in
-the block above.
+which is unusually low even for this species.
 
 ## What is not available for repeated rows
 
@@ -502,6 +520,7 @@ Which gaps do you have?
 | In species you never measured, and the slope is similar across species | The default with `covariates` (with 0.13.0, the combination above) |
 | You only need one average per species | The default |
 | Species respond differently to the covariate | The default with `covariates` and [`species_slopes`](#species-slopes) |
+| The response is a curve | The default with `covariates` and a squared column, or a mixed model with a curve |
 | The response has an unknown shape, or many covariates act together | A mixed model, then the network with several seeds |
 
 To give the default your covariates, add `covariates = my_rows[c("species", "temperature")]` to the call
@@ -518,7 +537,7 @@ my_filled <- completed_data(my_result)
 For the mixed model or the combination, use the blocks above with your own column names.
 
 Whatever you choose, hide some of your own values in the same pattern as your real gaps, and
-compare. On real heat tolerance data from 524 amphibian species, the average of three network fits was
+compare. On real heat tolerance data from 524 amphibian species, the average of three fits of the older network was
 [better than the default of version 0.11.2](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
 for hidden rows of measured species (an error of 1.9 against 2.5 °C in a test on 52 species), so our simulated
 example is only one case. We have not compared the network with the new default on real data.

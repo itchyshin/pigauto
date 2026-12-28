@@ -96,11 +96,15 @@ other 23 were too imprecise to judge (the count includes 12 controls with no val
 
 ### The neural network
 
-The network is off by default because, with one row per species and no covariates, it made predictions worse in
-all ten settings we compared. It did help in simulated data with repeated measurements and
+The development version has a new network that can learn a curve between traits. In simulations with one row per
+species it cut the error by 21% to 48% when one trait depended strongly on the square of another. It gained nothing when relations were
+straight or absent, and it takes longer, so it is off by default (see [the results and the limits](gnn-architecture.html#new-network-results)).
+
+The network of version 0.13.0 and earlier made predictions worse in
+all ten settings we compared with one row per species and no covariates. It did help in simulated data with repeated measurements and
 covariates (i.e., extra variables such as temperature) that affected the trait (see
 [when the network adds value](validation-results.html#when-does-the-neural-component-add-predictive-value)).
-Note that its predictions also change with the random seed: in one amphibian data set, the
+Its predictions also changed with the random seed: in one amphibian data set, the
 highest and lowest predictions from three seeds typically differed by 0.89 to 1.16 °C
 ([issue 260 on the network and heat tolerance](https://github.com/itchyshin/pigauto/issues/260)).
 
@@ -154,9 +158,9 @@ linked issues.
    is wider when a whole group of relatives is missing, so part of this is answered. But it does not
    know that some clades evolve faster: a missing clade that had evolved 4 times as fast was covered
    about 70% of the time. Allowing evolutionary rates to differ between clades is a next step.
-3. Curved relations between traits still shift the fills. A repaired network for this case is a
-   next step. When is the neural network worth its time, and how do we handle its dependence on the seed?
-   Averaging three fits helped in the amphibian data, but for species with no measurement of
+3. Curved relations between traits still shift the fills, and the new network removes only part of the shift. How well does it
+   do with more than 1,000 species, with repeated rows and covariates, and with other shapes of curve?
+   How do we handle the dependence on the seed? With the older network, averaging three fits helped in the amphibian data, but for species with no measurement of
    their own it was worse than the default model in one design and better in two others
    ([issue 260](https://github.com/itchyshin/pigauto/issues/260),
    [issue 135 on evidence for the network](https://github.com/itchyshin/pigauto/issues/135)).

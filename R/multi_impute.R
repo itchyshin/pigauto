@@ -99,7 +99,9 @@
 #'       categorical traits use Bernoulli /
 #'       categorical draws from predicted probabilities.}
 #'     \item{`"mc_dropout"`}{Add independent Gaussian perturbations per latent
-#'       cell, scaled by selected baseline SD. This returns `M` stochastic
+#'       cell, scaled by selected baseline SD, or by the error at held-out
+#'       cells for a numeric trait to which the network contributes. This
+#'       returns `M` stochastic
 #'       draws; when the GNN is enabled, its network runs use dropout in
 #'       training mode. These prediction-diagnostic draws are not joint
 #'       phylogenetic BM posterior draws and are unsupported for downstream
@@ -205,13 +207,13 @@
 #'   warning themselves. In a mixed fit, another selected joint route can still
 #'   trigger it. The joint model of [impute()] uses them for all its
 #'   traits. With
-#'   \code{gnn = TRUE}, they also
-#'   enter the GNN and additive linear component. Choosing
+#'   \code{gnn = TRUE}, the network reads them too. Choosing
 #'   \code{predict_method = "per_column"} within a joint fit does not enable
 #'   covariate regression. The posterior sampler is a separate model route;
 #'   see its eligibility requirements below. With `draws_method = "auto"` or `"joint"` they enter the joint
 #'   model for rows (see "Repeated rows and covariates"). Default `NULL`.
-#' @param epochs integer. Maximum GNN training epochs (default `2000`).
+#' @param epochs integer. Maximum GNN training epochs, passed to [impute()].
+#'   The default `NULL` uses 500, or 2000 with `network = "legacy"`.
 #' @param verbose logical. Print progress (default `TRUE`).
 #' @param seed optional integer. When supplied, makes fitting and imputation
 #'   draws reproducible; the default `NULL` uses the current RNG stream.
@@ -779,7 +781,7 @@ multi_impute <- function(traits, tree, m = 100L,
                          log_transform = TRUE,
                          missing_frac = 0.25,
                          covariates = NULL,
-                         epochs = 2000L, verbose = TRUE, seed = NULL,
+                         epochs = NULL, verbose = TRUE, seed = NULL,
                          gnn = FALSE,
                          lambda_mode = c("estimate", "fixed_1", "cv", "bayes"),
                          posterior_control = list(),
@@ -906,7 +908,7 @@ multi_impute <- function(traits, tree, m = 100L,
       missing_frac  = missing_frac,
       n_imputations = m,
       covariates    = covariates,
-      epochs        = as.integer(epochs),
+      epochs        = epochs,
       verbose       = verbose,
       seed          = if (is.null(seed)) NULL else as.integer(seed),
       gnn           = gnn,
@@ -942,7 +944,7 @@ multi_impute <- function(traits, tree, m = 100L,
       missing_frac  = missing_frac,
       n_imputations = 1L,
       covariates    = covariates,
-      epochs        = as.integer(epochs),
+      epochs        = epochs,
       verbose       = verbose,
       seed          = if (is.null(seed)) NULL else as.integer(seed),
       gnn           = gnn,
@@ -1182,6 +1184,9 @@ multi_impute <- function(traits, tree, m = 100L,
           } else {
             NULL
           }
+    if (!is.null(cs) && !is.null(pred$beyond_range) && !identical(pred$interval_method[[nm]], "se")) {
+      cs <- cs * .widen_beyond(pred$beyond_range[rows, nm])
+    }
 
     if (is.null(cs) && !tm$type %in% c("binary", "categorical") &&
         anyNA(pred$se_latent[rows, rev(tm$latent_cols)[1L]])) {

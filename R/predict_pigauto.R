@@ -68,7 +68,8 @@
 #' **Intervals:** by default each gap has its own limits, \code{interval_lower} and
 #' \code{interval_upper}: the predicted value plus or minus 1.96 standard errors, made on
 #' the scale of the model and then back-transformed. See "Intervals from the standard error" in
-#' \code{\link{fit_pigauto}} for the cases with one width for each trait. For ordered
+#' \code{\link{fit_pigauto}} for the cases with one width for each trait, and "Intervals with the neural
+#' network" there for \code{gnn = TRUE}. For ordered
 #' classes this is an approximation from the mean and spread of the class number, not from
 #' the class probabilities. Limits of counts are moved outwards to whole numbers. A numeric
 #' trait with fewer than 5 measured values then gets no standard error and no limits, and
@@ -235,10 +236,22 @@
 #'       available; both are \code{NULL} when no trait has limits.}
 #'     \item{conformal_lower, conformal_upper}{The same two matrices under their
 #'       names of version 0.13.0, whatever rule made the limits.}
+#'     \item{beyond_range}{With \code{gnn = TRUE}, a matrix with one column per
+#'       trait that marks gaps outside the measured range. 0: the other values
+#'       of the row lie within those of the rows where the trait was measured.
+#'       Above 0: they lie outside, by this many standard deviations, one by
+#'       one or in combination. \code{NA}: the trait is measured. The data
+#'       cannot show the relation outside the range, so such fills may be far
+#'       off. Conformal intervals (\code{"conformal"} and \code{"conformal_se"}) there are
+#'       wider by the factor 1 + 1.5 times
+#'       this distance. \code{NULL} without the network and for
+#'       \code{network = "legacy"}.}
 #'     \item{conformal_scores}{Named numeric vector of the scores stored in
 #'       the fitted model, or \code{NULL} when the fit has no scores.}
 #'     \item{interval_method}{Named character vector, one entry per trait:
-#'       \code{"se"} (each gap has its own interval) or \code{"conformal"} (one width
+#'       \code{"se"} (each gap has its own interval), \code{"conformal_se"} (the same, for
+#'       a trait that the neural network helps to fill: the standard error of the gap times a
+#'       conformal factor of the trait) or \code{"conformal"} (one width
 #'       for the trait) for the rule behind the limits of the gaps, \code{"mixed"} when
 #'       some gaps got the one and some the other, \code{NA} for a
 #'       trait whose gaps have no interval. \code{NULL} when there are no bounds.}
@@ -319,7 +332,8 @@
 #' \code{se_note} explains this limitation. Conformal bounds remain available
 #' as prediction diagnostics subject to their calibration assumptions.
 #' The exception is the joint model for all traits with
-#' \code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
+#' \code{gnn = FALSE}, or for a trait to which the network gives no weight
+#' (see \code{\link{impute}}). It models the spread of rows
 #' within species, so continuous, count, proportion and zero-inflated count traits
 #' have SEs for single rows, unless too few species have several rows or the
 #' trait is the same in all rows of a species. Ordinal
@@ -478,7 +492,19 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     n_trait_heads          <- cfg$n_trait_heads   %||% 2L
     trait_embed_dim        <- cfg$trait_embed_dim %||% 32L
     dropout_cfg            <- cfg$dropout %||% 0.10
-    model <- ResidualPhyloDAE(
+    model <- if (identical(cfg$network, "columns")) ColumnNetEnsemble(
+      n_nets       = as.integer(cfg$n_nets),
+      column_order    = cfg$column_order,
+      covariate_order = cfg$covariate_order,
+      input_dim    = as.integer(cfg$input_dim),
+      hidden_dim   = as.integer(cfg$hidden_dim),
+      n_user_cov   = as.integer(n_user_cov),
+      n_gnn_layers = as.integer(n_gnn_layers),
+      n_heads      = as.integer(n_heads),
+      ffn_mult     = as.integer(ffn_mult),
+      dropout      = dropout_cfg,
+      gate_cap     = gate_cap
+    ) else ResidualPhyloDAE(
       input_dim              = as.integer(cfg$input_dim),
       hidden_dim             = as.integer(cfg$hidden_dim),
       coord_dim              = as.integer(cfg$k_eigen),
@@ -577,21 +603,24 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # every observed cell can inform every other cell's baseline. Evaluation
   # mode (`.mask_observed_idx` supplied, e.g. by internal val/test scoring)
   # uses the held-out `baseline` so held-out cells are scored honestly.
-  # GNN-on fits are unaffected: they always use `object$baseline`, as before.
+  # GNN-on fits with network = "legacy" always use `object$baseline`.
+  # GNN-on fits with network = "columns" follow the same rule: their network
+  # adds to the baseline and does not read it, so the refitted one can replace it.
+  has_full <- gnn_off || identical(cfg$network, "columns")
   effective_baseline <- if (!is.null(baseline_override)) {
     .match_baseline(baseline_override, object$species_names,
                     object$latent_names, "baseline_override",
                     cells_per_column = object$n_obs %||% length(object$species_names),
                     several_rows = isTRUE(object$multi_obs),
                     rows = if (!is.null(object$X_scaled)) .row_key(object$X_scaled, object$covariates, object$latent_names))
-  } else if (gnn_off) {
+  } else if (has_full) {
     if (is.null(mask_observed_idx)) object$baseline_full else object$baseline
   } else {
     object$baseline
   }
   baseline_label <- if (!is.null(baseline_override)) {
     "baseline_override"
-  } else if (gnn_off) {
+  } else if (has_full) {
     if (is.null(mask_observed_idx)) "object$baseline_full" else "object$baseline"
   } else {
     "object$baseline"
@@ -635,20 +664,28 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
 
   # Baseline SD of every row. With several rows per species this is the SD of
   # the species value, except for the columns where the joint model for all
-  # traits gives the SD of a single row (`row_se`; not with a network on top).
+  # traits gives the SD of a single row (`row_se`; not where a network adds to it).
   row_sd <- function(se, row_part) {
     if (!multi_obs) return(se)
     se <- se[obs_to_sp, , drop = FALSE]
-    r <- if (gnn_off) effective_baseline[[row_part]]
+    r <- if (any(as_baseline)) effective_baseline[[row_part]]
     if (is.null(r)) return(se)
-    has <- colSums(!is.na(r)) > 0
+    has <- colSums(!is.na(r)) > 0 & as_baseline
     se[, has] <- r[, has]
     se
   }
+  # Columns whose prediction is that of the baseline: all without a network, and
+  # with the column network those where it has no weight (`same_as_baseline`).
+  same_as_baseline <- !gnn_off & identical(cfg$network, "columns") &
+    identical(object$interval_method, "se") & is.null(baseline_override) &
+    use_calibrated & abs(rep_len(calibration_slot("r_cal_bm", 0), p) - 1) < 1e-8 &
+    abs(rep_len(calibration_slot("r_cal_mean", 1), p)) < 1e-8
+  as_baseline <- gnn_off | same_as_baseline
   row_bse <- row_sd(effective_baseline$se, "row_se")
   if (multi_obs) {
-    row_se <- if (gnn_off) effective_baseline$row_se
-    has_row_se <- if (is.null(row_se)) rep(FALSE, ncol(row_bse)) else colSums(!is.na(row_se)) > 0
+    row_se <- if (any(as_baseline)) effective_baseline$row_se
+    has_row_se <- if (is.null(row_se)) rep(FALSE, ncol(row_bse)) else
+      colSums(!is.na(row_se)) > 0 & as_baseline
   }
   if (is.null(p) || is.na(p) || p != expected_p) {
     stop("`", baseline_label, "$mu` has ", p,
@@ -824,11 +861,19 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   # The cells that this baseline was fitted to, and the numeric columns that do
   # not vary in them: the data say nothing about their spread.
   used <- .used_values(object, effective_baseline,
-                       all = if (is.null(baseline_override)) gnn_off && is.null(mask_observed_idx) else
+                       all = if (is.null(baseline_override)) has_full && is.null(mask_observed_idx) else
                          is.null(attr(effective_baseline, "trained_cells")))   # (all measured cells at most)
   if (!identical(dim(used), dim(row_bse))) used <- NULL
   no_spread <- .flat_cols(trait_map, used)
   few_values <- integer(0)
+
+  # Gaps whose predictors lie outside the values the networks learned from.
+  beyond <- if (identical(cfg$network, "columns") && has_trait_map &&
+                !is.null(observed_mask)) {
+    seen <- observed_values
+    seen[!observed_mask] <- NA
+    .beyond_range(seen, object$covariates, trait_map)
+  }
 
   # Baseline SD (latent / z-score scale) for stochastic prediction diagnostics.
   # Independent Gaussian perturbations are added per latent cell, not drawn
@@ -847,6 +892,21 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       bse_mat[is.na(bse_mat)] <- plain[is.na(bse_mat)]
     }
     bse_mat[, no_spread] <- 0           # (the draws repeat the fill; the SE is NA below)
+    # Where the column networks have weight, the draws get the held-out error of
+    # the blend instead of the baseline SD.
+    err_mat <- matrix(0, n, p)
+    open_cols <- which(is.finite(cfg$network_error %||% NA_real_))
+    if (length(open_cols)) {
+      bse_mat[, open_cols] <- 0
+      err_mat[, open_cols] <- rep(cfg$network_error[open_cols], each = n)
+      if (!is.null(observed_mask)) err_mat[observed_mask] <- 0
+      if (!is.null(beyond)) for (k in seq_along(trait_map)) {
+        lc <- trait_map[[k]]$latent_cols
+        err_mat[, lc] <- err_mat[, lc] * .widen_beyond(beyond[, k])
+      }
+      t_err <- torch::torch_tensor(err_mat, dtype = torch::torch_float(),
+                                   device = device)
+    }
     if (!gnn_off) {
       t_BM_SE <- torch::torch_tensor(
         bse_mat, dtype = torch::torch_float(), device = device
@@ -860,6 +920,13 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     latent_runs <- runs$latent
     noise_runs  <- runs$noise
     rs_val      <- runs$rs
+    if (n_imp > 1L) {
+      # A column that is open in one of the networks has its spread from the draws alone.
+      open_cols <- unique(unlist(lapply(object$networks, function(nw) {
+        which(is.finite(nw$model_config$network_error %||% NA_real_))
+      })))
+      noise_runs <- lapply(noise_runs, function(x) { x[, open_cols] <- 0; x })
+    }
   } else if (gnn_off) {
     # ---- Plain-R blend (no GNN): pred = r_bm * MU_m + r_mean * mean_baseline
     # (r_gnn = 0, since there is no GNN delta under gnn = FALSE). There is no
@@ -920,6 +987,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     # Default: deterministic baseline for n_imp == 1 path (same as t_MU).
     # Overwritten each iteration when n_imp > 1.
     t_BM_draw <- t_MU
+    test_idx <- object$splits$test_idx
+    scored <- if (is.null(cfg$test_adjust)) integer(0) else {
+      which(test_idx %in% mask_observed_idx)
+    }
 
     for (m in seq_len(n_imp)) {
       last_pred <- NULL
@@ -941,10 +1012,15 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
       torch::with_no_grad({
         mask_ind0 <- torch::torch_zeros(c(n, 1L), device = device)
-        for (step in seq_len(cfg$refine_steps)) {
+        steps <- if (inherits(model, "ColumnNetEnsemble")) 1L else cfg$refine_steps
+        for (step in seq_len(steps)) {
           covs0 <- make_covs_tensor(t_MU, mask_ind0, t_covariates)
           out   <- model(X_iter, t_coords, covs0, t_adj, t_obs_to_sp,
-                         D_sq = t_D_sq)
+                         D_sq = t_D_sq, visible = t_observed_mask)
+          if (length(scored)) {
+            out$delta <- .use_test_adjust(out$delta, MU, test_idx[scored],
+                                          cfg$test_adjust[scored])
+          }
           # Use this run's perturbed baseline value in the blend. The baseline
           # perturbation can contribute variation even when the GNN weight is 0.
           if (use_calibrated) {
@@ -962,6 +1038,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
             stop_nonfinite_output(
               device,
               "GNN refinement produced non-finite output; refit with a lower learning rate (`lr`).")
+          }
+          if (n_imp > 1L && length(open_cols)) {
+            pred <- pred + t_err * .torch_random(torch::torch_randn, c(n, p), device)
           }
           last_pred <- pred
           # Drop the previous X_iter before binding the new one so that the
@@ -1000,6 +1079,11 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     rs_val <- as.numeric(out$rs$cpu()$squeeze())
   }
 
+  # (the network works in single precision; an average has this from each network)
+  if (n_imp == 1L && any(same_as_baseline) && !length(object$networks)) {
+    latent_runs[[1L]][, same_as_baseline] <- MU[, same_as_baseline]
+  }
+
   if (isTRUE(dots[[".runs_only"]])) {
     return(list(latent = latent_runs, noise = noise_runs, rs = rs_val))
   }
@@ -1011,6 +1095,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     latent_sd <- sqrt(latent_sd^2 + runs$var)     # and that of the average of the networks
   }
   if (n_imp > 1L) {
+    if (length(open_cols)) latent_sd[, open_cols] <- 0
     latent_sd <- .draw_latent_se(latent_runs, noise_runs, latent_sd,
                                  if (use_calibrated) r_bm_vec else 1 - rs_val)
   }
@@ -1214,6 +1299,12 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   } else {
     character()
   }
+  # Traits that the network helps to fill: see .conformal_per_se().
+  scaled_traits <- if (is.null(baseline_override) && !multi_obs &&
+                       identical(object$interval_method, "se") && !is.null(object$conformal_per_se)) {
+    q <- object$conformal_per_se
+    setdiff(colnames(q)[is.finite(q[1L, ])], se_traits)
+  }
   interval_method <- NULL
 
   if ((!is.null(conformal_scores_out) || length(se_traits)) && has_trait_map) {
@@ -1296,11 +1387,29 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         # the SE of the species value)
         1.96 * (if (multi_obs) effective_baseline$row_se[, score_col] %||% rep(NA_real_, n) else
           row_bse[, score_col])
+      } else if (nm %in% scaled_traits) {
+        # The SE of the gap times the conformal factor of the trait. A measured
+        # value has no SE, and keeps the width of the trait.
+        k <- object$conformal_per_se[, nm]
+        s <- row_bse[, score_col]
+        ifelse(!is.na(s) & s > 0, k[["q"]] * pmax(s, k[["least"]]), conformal_scores_out[nm])
       } else if (!is.null(cell_scores) && !is.na(cell_scores$scores[1L, nm])) {
         cell_scores$scores[, nm]
       } else {
         rep(conformal_scores_out[nm], n)
       }
+      # Several rows per species, and a network that helps to fill the trait: the width
+      # comes from single rows left out, most of them of species with other measured
+      # rows. A species without any is known less well, so its rows get at least the
+      # width of the joint model.
+      if (!use_se && multi_obs && identical(object$interval_method, "se") && !is.null(used) &&
+          is.matrix(effective_baseline$row_se)) {
+        sp <- object$obs_to_species
+        unseen <- !(sp %in% sp[!is.na(used[, score_col])])
+        q_vec[unseen] <- pmax(q_vec[unseen], 1.96 * effective_baseline$row_se[unseen, score_col], na.rm = TRUE)
+      }
+      # Gaps outside the measured range: wider conformal limits.
+      if (!is.null(beyond) && !use_se) q_vec <- q_vec * .widen_beyond(beyond[, nm])
       # A row of a repeated species whose SE cannot be known keeps the width of
       # the trait, unless the user asked for SE intervals only (see `se_note`).
       own <- use_se & !is.na(q_vec)
@@ -1316,7 +1425,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       if (!any(gap)) gap[] <- TRUE
       has <- gap & !is.na(q_vec)
       interval_method[nm] <- if (!any(has)) NA_character_ else if (all(own[has])) "se" else
-        if (any(own[has])) "mixed" else "conformal"
+        if (any(own[has])) "mixed" else if (nm %in% scaled_traits) "conformal_se" else "conformal"
 
       if (tm$type == "continuous") {
         # Convert conformal score from latent to original scale
@@ -1336,7 +1445,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         pred_latent <- latent_pred[, lc[1]]
         conformal_lower[, nm] <- pmax(count_from_latent(pred_latent - q_vec, tm), 0)
         conformal_upper[, nm] <- pmax(count_from_latent(pred_latent + q_vec, tm), 0)
-        if (use_se) {
+        if (use_se || nm %in% scaled_traits) {
           wide <- .whole_limits(conformal_lower[, nm], conformal_upper[, nm], q_vec, filled_in(tm))
           conformal_lower[, nm] <- wide$lower
           conformal_upper[, nm] <- wide$upper
@@ -1385,7 +1494,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         pred_latent <- latent_pred[, score_col]
         conformal_lower[, nm] <- .zi_size(pred_latent - q_vec, tm)
         conformal_upper[, nm] <- .zi_size(pred_latent + q_vec, tm)
-        if (use_se) {
+        if (use_se || nm %in% scaled_traits) {
           # (sizes with decimals can be below 1, but never 0)
           wide <- .whole_limits(conformal_lower[, nm], conformal_upper[, nm], q_vec, filled_in(tm))
           conformal_lower[, nm] <- pmax(wide$lower, min(1, tm$obs_min, na.rm = TRUE))
@@ -1427,6 +1536,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       conformal_upper  = conformal_upper,
       conformal_scores = conformal_scores_out,
       interval_method  = interval_method,
+      beyond_range     = beyond,
       calibrated_gates = calibrated_gates,
       trait_map        = trait_map,
       species_names    = object$species_names,
@@ -2236,7 +2346,7 @@ print.pigauto_pred <- function(x, ...) {
       cat("  95% intervals from value +/- 1.96 SE (log scale for logged traits):",
           paste(se_traits, collapse = ", "), "\n")
     }
-    if (length(se_traits) == 0L || any(x$interval_method %in% c("conformal", "mixed"))) {
+    if (length(se_traits) == 0L || any(x$interval_method %in% c("conformal", "conformal_se", "mixed"))) {
       cat("  Conformal 95% intervals: yes\n")
     }
   }

@@ -286,8 +286,9 @@ agree in your table.
 If the rows differ in something you measured, such as test temperature, supply it
 through `covariates`. The joint model fits a straight line within species for each number
 (a measurement, count or proportion), so rows of one species can get different values.
-Classes still get one prediction per species. For a curved effect, `gnn = TRUE` adds the
-network, which reads covariates row by row (numeric `se` then stays `NA` for repeated rows).
+Classes still get one prediction per species. For a curved effect, add a squared column to the
+covariates, or try the network (`gnn = TRUE`), which can learn the curve. A trait that the network helps to fill has
+no numeric `se` when species have several rows, and one interval width for all its gaps.
 
 If species respond differently, add `species_slopes = "year"` (with the name of your covariate), and each species
 gets its own slope. `row_group = "study"` adds an effect of the study or observer. `multi_impute()` takes the same arguments and
@@ -330,8 +331,8 @@ others: with one clade twice as variable, the intervals held 75% there and 98% e
 missing clade that had evolved 4 times as fast was covered about 70% of the time (41% to 58% up to 0.13).
 
 pigauto still uses a *conformal* interval (one width for all gaps of a trait, set from errors on
-hidden values) with `gnn = TRUE`, for counts, proportions, ordered and zero-heavy
-traits with several rows per species,
+hidden values) for counts, proportions, ordered and zero-heavy
+traits with several rows per species, for traits with several rows per species that the network (`gnn = TRUE`) helps to fill,
 for a few cases without a valid standard error, and when you ask
 with `interval_method = "conformal"`.
 
@@ -432,22 +433,25 @@ instead of using Rubin's rules.
 
 ### Should you turn on the neural network?
 
-Usually not at first. With `gnn = TRUE`, a graph neural network makes a second
+Try it when one trait follows a curve in another (`impute()` warns when it finds one), and leave it
+off otherwise. With `gnn = TRUE`, a graph neural network makes a second
 prediction for each gap, and the hidden values then set its weight (the *gate*) for
-each trait (the weight can be zero). The network is off by default because, with one
-row per species and no covariates, it made predictions worse in all ten simulated and bird settings we
-compared, by about 1% to 23%
-([one row per species](https://itchyshin.github.io/pigauto/articles/validation-results.html#gnn-one-row-per-species)).
-In our bird example it was also worse, in all five sets of 60 hidden masses
-([comparison with and without the network](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#compare-the-baseline-with-the-gnn)),
-and it takes longer.
+each trait. The weight can be zero, and the fills are then the same as without the network.
 
-The network did help in a different set of simulations, with repeated observations and
-informative covariates. There, a separately fitted phylogenetic regression did better in one
-of the two main scenarios, and the network made predictions very slightly worse
-(by 0.2%) when the covariates carried no signal
-([neural network results](https://itchyshin.github.io/pigauto/articles/validation-results.html#when-does-the-neural-component-add-predictive-value)).
-To try it, run `torch::install_torch()` once, then compare both options on the
+The default model draws straight lines between traits, and the network can learn a curve. In simulations with one
+row per species (200 tables per setting, 100 to 1,000 species), it cut the error by 21% to 48% when one trait
+depended strongly on the square of the other. When relations were straight or absent, and for our bird data, it gained nothing
+(the error changed by at most 0.3% on average) and took about 40 to 80 seconds, against 1 to 15 without it
+([results and limits](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#new-network-results)).
+We have not tested it with more than 1,000 species, and these simulations had no repeated rows or covariates.
+
+These results are for the network of the development version. The network of version 0.13.0 and earlier could not learn curves. With one
+row per species and no covariates, it made predictions worse in all ten settings we compared, by about 1% to 23%
+([one row per species](https://itchyshin.github.io/pigauto/articles/validation-results.html#gnn-one-row-per-species)).
+It did help in simulations with repeated observations and informative covariates
+([results of the older network](https://itchyshin.github.io/pigauto/articles/validation-results.html#when-does-the-neural-component-add-predictive-value)).
+
+To try the network, run `torch::install_torch()` once, then compare both options on the
 same hidden values. You do not need this step for the default model.
 
 The page [How it works](https://itchyshin.github.io/pigauto/articles/how-it-works.html)

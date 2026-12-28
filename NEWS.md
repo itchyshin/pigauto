@@ -7,16 +7,16 @@
   closely it follows the tree). One fit gives the fills and their standard errors.
   `options(pigauto.mar_shift = TRUE)` is no longer needed.
 - New argument `trait_model = c("auto", "joint", "older")`. `"older"` gives the model of 0.13.0.
-  `"auto"` is the joint model, except with `gnn = TRUE`, where the older model stays under the network,
-  because the network on the joint model is not tested enough. `fit_baseline()` alone does not know about
-  the network: before `fit_pigauto(gnn = TRUE)`, give it `trait_model = "older"` to repeat 0.13.0
+  `"auto"` is the joint model, also under the neural network, except with `network = "legacy"`, the
+  network of 0.13.0. `fit_baseline()` alone does not know about
+  the network: before `fit_pigauto(gnn = TRUE, network = "legacy")`, give it `trait_model = "older"` to repeat 0.13.0
   (a message says so). Settings that only the older model has
   select it, with a message. Compositions and traits with one class only are filled by the older model.
 - New default `interval_method = "auto"`. Each gap gets its own 95% interval (fill plus or minus
   1.96 standard errors) for numbers, counts, proportions, ordered classes and the size of zero-heavy
-  counts. One width for all gaps of a trait (conformal) remains with `gnn = TRUE`, for traits without
+  counts. One width for all gaps of a trait (conformal) remains with `network = "legacy"`, for traits without
   a valid standard error, for counts, proportions, ordered and zero-heavy traits with several rows per
-  species, and on request. The limits are `interval_lower` and `interval_upper`; `conformal_lower` and
+  species, for traits with several rows per species that the network helps to fill, and on request. The limits are `interval_lower` and `interval_upper`; `conformal_lower` and
   `conformal_upper` hold the same numbers.
 - To get the old numbers back, use `trait_model = "older"` and `interval_method = "conformal"`. If you make
   the splits yourself with `make_missing_splits()`, also set `options(pigauto.joint_model = "shared")` first.
@@ -24,7 +24,7 @@
   earlier runs cell by cell.
 - `multi_impute()` still draws from the Markov chain by default (`draws_method = "posterior"`). Draws
   from the joint model must now be asked for with `draws_method = "joint"`.
-- `impute()` warns about curved relations between traits, and gives a message when a whole group of
+- `impute()` warns about curved relations between traits (with the network, only for traits where it has no weight), and gives a message when a whole group of
   relatives has no measured value.
 - In simulations (200 tables per setting, 60 with 1,000 species): with 100 species and gaps that
   depend on a measured related trait, fills were 0.01 SD too low (0.19 SD with the older default). 95%
@@ -40,6 +40,53 @@
   the deepest species of trees with tips at different depths, and for proportions of exactly 0 or 1 (numbers in `?impute`).
 - A trait with fewer than 5 measured values is filled, but gets no standard error and no interval, and a note says so
   (for a zero-heavy count: fewer than 5 values above 0).
+
+## The neural network learns curved relations
+
+- The neural network (`gnn = TRUE`) could not learn a curved relation between two traits. In training
+  it was given the baseline mean, which for a measured value is that value, so it learned to copy
+  its input. The new network, `network = "columns"`, is trained on baselines fitted
+  without the value it predicts, reads traits and covariates in the same way, and always has the
+  predicted value hidden. Five networks are trained, each without one fifth of the measured values,
+  and their mean fills the gaps. The gate compares networks and baseline on the values left out and
+  opens only when the gain exceeds one standard error (#379).
+- The new network works on top of the joint model: the baseline, the five baselines without a fifth of the
+  values and the final fills all come from it. `trait_model = "older"` puts the older model under it.
+- The networks may move a fill away from the baseline by at most 1.5 times the largest move seen at the
+  values left out. Gaps whose other traits or covariates lie outside the measured range get wider intervals, and
+  `impute()` warns about them. `prediction$beyond_range` shows which they are. A trait to which the network
+  gives no weight, and whose intervals come from the standard error, keeps them unchanged there.
+- With the new network and one row per species, each gap has its own interval. With the default settings, a trait
+  without network weight has exactly the fills and intervals of `gnn = FALSE`. With several rows per species its fills are also the
+  same, but where `gnn = FALSE` gives a trait one width for all gaps (for example a count), that width can differ.
+  For a trait with weight, the half-width is the standard error of the joint model for that gap times one factor for the trait, taken from the errors at the values left out
+  (`interval_method` in the prediction says `"conformal_se"`). With fewer than 20 such values, or several rows per
+  species, such a trait has one width for all its gaps; rows of a species without any measured value of the trait get at
+  least the width that the joint model gives them.
+- In simulations with one row per species (28 settings, 200 tables each, up to 1,000 species) the network cut errors by 21% to 48% for a strongly
+  curved relation, and changed them by at most 0.3% on average for straight or absent relations and for the birds.
+  The intervals held 91.7% to 97.5% of the hidden values with a curved relation and 94.5% to 95.9% without one. For the birds
+  they held 93.3% when whole groups of species were missing (93.4% without the network) and 91.2% when gaps depended on another trait (91.1%).
+  The weakest case was a curved relation with 100 species and gaps that depend on the other trait (91.7%, against 78.9%
+  without the network). A run with two traits took about 40 s with 100 or 300 species and 50 s with 1,000, against about 1 s or
+  less. The bird table with seven traits took about 80 s, against 15 s.
+- Limits of the new network:
+    - Nothing was tested above 1,000 species.
+    - Several rows per species, covariates and `gnn_fits` above 1 were not part of the simulations.
+    - The intervals of traits with network weight are known mainly for one kind of curve, because weight was rare elsewhere.
+    - The width of these intervals was a judgement between two close options, because the rule set before the run
+      chose neither. With 100 species, a curve and scattered gaps they held 97.53% of the hidden values, against a limit of 97.5%, so they are
+      slightly too wide there.
+    - With 100 species, a curve and gaps that depend on the other trait they held 91.7%. In about a quarter of these
+      tables the network got no weight, and nothing improved.
+- `cross_validate(gnn = TRUE)` and `fit_pigauto(gnn = TRUE)` with your own `splits` hide the test cells from
+  every network and every internal baseline, also when whole species or clades are held out.
+- `network = "legacy"` (an argument of `fit_pigauto()` that `impute()` passes on) trains the network of 0.13.0 on
+  the older model. Saved fits of that network predict as before. `epochs = NULL`, the new default,
+  uses 500, or the old number with `network = "legacy"`.
+- `fit_pigauto()` gains `multi_obs_aggregation`, `em_iterations`, `em_tol` and `em_offdiag`, and
+  `impute()` passes them on. With `gnn = TRUE` the baselines refitted inside `fit_pigauto()` ignored
+  these settings.
 
 ## Several rows per species: slopes, groups and filled tables
 
@@ -101,8 +148,8 @@
   depended on the order of the levels.
 - `phylo_signal_gate = TRUE` without validation cells now gives a warning, and the fit no longer
   records traits as gated.
-- `fit_pigauto(gnn = TRUE)` checks `gate_cap`: it must be at most 1 and above 0.135, or above 0.10 when
-  all traits are binary, categorical or ordered. Smaller values gave `NaN`.
+- `fit_pigauto(gnn = TRUE)` checks `gate_cap`: it must be above 0 and at most 1. With `network = "legacy"` it must also be above
+  0.135, or above 0.10 when all traits are binary, categorical or ordered. Smaller values gave `NaN`.
 - `val_rmse` of a fit with the neural network is `NA`, not `Inf`, when no validation loss was
   computed.
 - `impute()` and `predict()` stop when `clamp_outliers` is not `TRUE` or `FALSE`, and

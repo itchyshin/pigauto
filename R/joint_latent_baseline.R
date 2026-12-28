@@ -28,7 +28,8 @@
 # The latent scale of a threshold column is fixed by total variance 1.
 # Returns NULL when nothing can be fitted; otherwise mu and se for the latent
 # columns it covers (`cols`), in the conventions of fit_baseline().
-.fit_baseline_latent <- function(data, tree, splits = NULL, fits = 0L) {
+.fit_baseline_latent <- function(data, tree, splits = NULL, fits = 0L,
+                                 covariances = NULL) {
   if (!is.null(data$row_spec)) return(.rt_baseline(data, tree, splits, chains = fits == 0L))
   multi <- isTRUE(data$multi_obs)
   if (multi) {
@@ -171,9 +172,20 @@
   own <- which(kind != "cov")
   trait[own] <- vapply(owner[own], function(tm) tm$name, "")
   any_zi <- any(vapply(owner[own], function(tm) tm$type == "zi_count", NA))
+  # `covariances`: Sigma_phy and Sigma_res of an earlier fit of these columns,
+  # given for the folds of the network. With threshold traits a new search in
+  # each fold takes most of the time of a call, so they are used as they are.
+  # They were fitted with the fold, which makes its errors a little small
+  # (coverage 0 to 1 point lower). Measured traits alone are fitted anew.
+  start <- NULL; iter_max <- 500L
+  if (setequal(colnames(L), colnames(covariances$Sigma_phy)) &&
+      !all(vapply(cuts, is.null, TRUE))) {
+    start <- lapply(covariances, function(S) S[colnames(L), colnames(L), drop = FALSE])
+    iter_max <- 0L
+  }
   fit <- tryCatch(
     if (multi) {
-      .joint_pmm_tree(L, tree, cuts = cuts, obs_noise = noise,
+      .joint_pmm_tree(L, tree, cuts = cuts, start = start, iter_max = iter_max, obs_noise = noise,
                       counts = counts, within = within, design = design,
                       design_scale = cv$design_scale, prior_group = grp, trait = trait,
                       need_cov = any_zi,
@@ -183,7 +195,7 @@
                         oc[, at] <- rows$cov
                         oc
                       })
-    } else .joint_pmm_tree(L, tree, cuts = cuts, design = design,
+    } else .joint_pmm_tree(L, tree, cuts = cuts, start = start, iter_max = iter_max, design = design,
                            design_scale = cv$design_scale,
                            prior_group = grp, trait = trait, need_cov = any_zi),
     error = function(e) NULL)
@@ -970,7 +982,7 @@
 # What the user must know about the joint model for all traits, from the fit
 # that fills the table (`out`; NULL when it could not be made). `earlier`: the
 # fit with the check cells hidden, which gives the scores and the intervals.
-.warn_two_part <- function(out, earlier, data, tree) {
+.warn_two_part <- function(out, earlier, data, tree, curve_note = TRUE) {
   left_out <- function(who) message(structure(
     class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(
@@ -1015,14 +1027,7 @@
       "values are above zero, or too few are); the older model fills the other part: ",
       paste0("'", names(lat$zi_part), "' (in the joint model: ", lat$zi_part, ")", collapse = ", "),
       ".\n"), call = NULL)))
-  curved <- tryCatch(.curved_traits(data, tree, lat$lambda), error = function(e) character())
-  if (length(curved)) {
-    warning("Curved relation between traits: ", paste0("'", curved, "'", collapse = ", "),
-            ". The joint model draws straight lines, so filled values can be shifted and their ",
-            "intervals too narrow where species lie outside the measured range of the other ",
-            "traits. Plot these traits against the others, and try a transformation such as a log. ",
-            "See the section on limits in ?impute.", call. = FALSE)
-  }
+  if (curve_note) .warn_curved(data, tree, lat$lambda)
   empty <- tryCatch(.empty_groups(data, tree), error = function(e) NULL)
   if (length(empty)) {
     message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
@@ -1032,6 +1037,29 @@
         ". These values rest on distant relatives, and their uncertainty assumes that the group ",
         "evolved at the same rate as the others. Measuring a few species in each group is the best check.\n"),
         call = NULL)))
+  }
+  invisible()
+}
+
+# `weight`: the calibrated weight of the column network, per latent column. A
+# trait that the network helps to fill needs no warning. NULL without it.
+.warn_curved <- function(data, tree, lambda, weight = NULL) {
+  curved <- tryCatch(.curved_traits(data, tree, lambda), error = function(e) character())
+  if (!is.null(weight)) {
+    filled <- vapply(data$trait_map, function(tm) any(weight[tm$latent_cols] > 0), logical(1))
+    curved <- setdiff(curved, vapply(data$trait_map, function(tm) tm$name, "")[filled])
+  }
+  if (length(curved)) {
+    text <- paste0("Curved relation between traits: ", paste0("'", curved, "'", collapse = ", "),
+            if (is.null(weight)) ". The" else
+              ". The network did not improve these fills and has no weight there. The",
+            " joint model draws straight lines, so filled values can be shifted and their ",
+            "intervals too narrow where species lie outside the measured range of the other ",
+            "traits. Plot these traits against the others, and try a transformation such as a log",
+            if (is.null(weight)) ", or `gnn = TRUE`, a network that can learn a curve",
+            ". See the section on limits in ?impute.")
+    warning(structure(class = c("pigauto_curve_warning", "simpleWarning", "warning", "condition"),
+                      list(message = text, call = NULL)))
   }
   invisible()
 }
@@ -1119,11 +1147,11 @@
 # values or one class only) get their one-trait route; only then is the
 # older code run. Returns NULL when the latent fit cannot be made.
 .fit_baseline_two_part <- function(data, tree, splits, core_args, auto = FALSE,
-                                   fits = 0L) {
+                                   fits = 0L, covariances = NULL) {
   # Every fit starts from the same values. Starting the fit on all measured
   # cells from the one with the check cells held out would make the filled
   # values depend (in the 4th digit) on which cells the seed held out.
-  lat <- .fit_baseline_latent(data, tree, splits, fits)
+  lat <- .fit_baseline_latent(data, tree, splits, fits, covariances)
   if (is.null(lat) || !length(lat$cols)) return(NULL)
   p <- ncol(data$X_scaled)
   trait_names <- vapply(data$trait_map, function(tm) tm$name, character(1))

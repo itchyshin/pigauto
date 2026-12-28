@@ -72,7 +72,8 @@ hidden values than they should.
 3. **pigauto with the GNN off.** The phylogenetic baseline, with no graph neural network (GNN). We ran
    it with both of its solvers for fitting traits jointly, pigauto's own and Rphylopars.
 4. **pigauto with the GNN on.** The same baseline plus the neural network, which is optional
-   (`gnn = TRUE`).
+   (`gnn = TRUE`). This is the network of version 0.13.0 and earlier (now `network = "legacy"`), not the
+   [new one](gnn-architecture.html#new-network-results).
 
 We also scored a very simple rule: fill every gap with the trait's mean (or its commonest class). We
 call this the *floor*. A method that does worse than the floor would have been better off ignoring

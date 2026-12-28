@@ -163,10 +163,22 @@ unsupported traits or when neither a standard error nor a conformal score is
 available; both are \code{NULL} when no trait has limits.}
 \item{conformal_lower, conformal_upper}{The same two matrices under their
 names of version 0.13.0, whatever rule made the limits.}
+\item{beyond_range}{With \code{gnn = TRUE}, a matrix with one column per
+trait that marks gaps outside the measured range. 0: the other values
+of the row lie within those of the rows where the trait was measured.
+Above 0: they lie outside, by this many standard deviations, one by
+one or in combination. \code{NA}: the trait is measured. The data
+cannot show the relation outside the range, so such fills may be far
+off. Conformal intervals (\code{"conformal"} and \code{"conformal_se"}) there are
+wider by the factor 1 + 1.5 times
+this distance. \code{NULL} without the network and for
+\code{network = "legacy"}.}
 \item{conformal_scores}{Named numeric vector of the scores stored in
 the fitted model, or \code{NULL} when the fit has no scores.}
 \item{interval_method}{Named character vector, one entry per trait:
-\code{"se"} (each gap has its own interval) or \code{"conformal"} (one width
+\code{"se"} (each gap has its own interval), \code{"conformal_se"} (the same, for
+a trait that the neural network helps to fill: the standard error of the gap times a
+conformal factor of the trait) or \code{"conformal"} (one width
 for the trait) for the rule behind the limits of the gaps, \code{"mixed"} when
 some gaps got the one and some the other, \code{NA} for a
 trait whose gaps have no interval. \code{NULL} when there are no bounds.}
@@ -253,7 +265,8 @@ from the rounded value}
 \strong{Intervals:} by default each gap has its own limits, \code{interval_lower} and
 \code{interval_upper}: the predicted value plus or minus 1.96 standard errors, made on
 the scale of the model and then back-transformed. See "Intervals from the standard error" in
-\code{\link{fit_pigauto}} for the cases with one width for each trait. For ordered
+\code{\link{fit_pigauto}} for the cases with one width for each trait, and "Intervals with the neural
+network" there for \code{gnn = TRUE}. For ordered
 classes this is an approximation from the mean and spread of the class number, not from
 the class probabilities. Limits of counts are moved outwards to whole numbers. A numeric
 trait with fewer than 5 measured values then gets no standard error and no limits, and
@@ -351,7 +364,8 @@ Binary/categorical probability-based uncertainty scores are retained.
 \code{se_note} explains this limitation. Conformal bounds remain available
 as prediction diagnostics subject to their calibration assumptions.
 The exception is the joint model for all traits with
-\code{gnn = FALSE} (see \code{\link{impute}}). It models the spread of rows
+\code{gnn = FALSE}, or for a trait to which the network gives no weight
+(see \code{\link{impute}}). It models the spread of rows
 within species, so continuous, count, proportion and zero-inflated count traits
 have SEs for single rows, unless too few species have several rows or the
 trait is the same in all rows of a species. Ordinal
