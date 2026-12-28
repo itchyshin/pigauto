@@ -328,10 +328,9 @@
 #' default) gives standard errors for single rows, when
 #' \code{gnn = FALSE} or when the network gives the trait no weight
 #' (see \code{\link{impute}}). It models the spread of rows
-#' within species, so continuous, count, proportion and zero-inflated count traits
-#' have SEs for single rows, unless too few species have several rows or the
-#' trait is the same in all rows of a species. Ordinal
-#' traits and compositions stay \code{NA}, and \code{se_note} names them.
+#' within species, so continuous, count, proportion, ordinal and zero-inflated count
+#' traits have SEs for single rows, unless too few species have several rows or the
+#' trait is the same in all rows of a species. Compositions stay \code{NA}.
 #' In other fits with repeated observations, numeric \code{se}
 #' entries and all \code{se_latent} entries are \code{NA}, for both single
 #' and multiple diagnostic draws. Species-summary SEs omit within-species
@@ -1275,6 +1274,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
       row_bse[gone, j] <- NA_real_
     }
+    mixes <- if (return_se && multi_obs) {
+      vapply(Filter(function(tm) tm$type == "multi_proportion" && all(has_row_se[tm$latent_cols]), trait_map), `[[`, "", "name")
+    }
     if (!return_se && (!is.null(baseline_override) || !length(.se_interval_traits(object, trait_map, effective_baseline)))) {
       one <- part <- character()          # (`few` also takes an interval away)
     }
@@ -1289,7 +1291,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         "effect of a covariate that does not vary among the measured rows of a species.",
         if (identical(object$interval_requested, "auto") && multi_obs) {
           " Their intervals have the same width for all such rows of a trait."
-        }))
+        }),
+      if (length(mixes)) paste0(
+        "No SE for ", paste(mixes, collapse = ", "), ": the parts of a composition vary together. multi_impute() gives ",
+        "a standard error and an interval for each missing part."))
     if (length(se_note)) se_note <- paste(se_note, collapse = " ")
   }
 

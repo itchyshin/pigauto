@@ -108,6 +108,7 @@ test_that("several rows per species take compositions in both functions", {
   lc <- Filter(function(t) t$name == "diet", fit$data$trait_map)[[1L]]$latent_cols
   expect_true(all(fit$fit$baseline_full$row_se[, lc] >= 0, na.rm = TRUE))
   expect_true(any(is.finite(fit$fit$baseline_full$row_se[, lc])))
+  expect_match(fit$prediction$se_note, "No SE for diet: the parts of a composition")
   mi <- suppressMessages(multi_impute(x$df, x$tree, m = 5L, seed = 1, verbose = FALSE, species_col = "species",
                                       multi_proportion_groups = list(diet = x$parts)))
   for (d in mi$datasets) expect_equal(unname(rowSums(d[x$parts])), rep(1, nrow(x$df)), tolerance = 1e-8)

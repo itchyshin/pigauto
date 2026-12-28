@@ -396,14 +396,14 @@
 #' @section Intervals from the standard error:
 #'   Each gap can have its own interval. In the
 #'   joint model for all traits (the default, see \code{\link{impute}}) this holds for
-#'   continuous traits, also with covariates or several rows per species, and with
-#'   one row per species for counts, proportions, ordered classes and the size of a
-#'   zero-heavy count as well. In the older model it holds only for continuous
-#'   traits with one row per species and no covariates. All other cases keep one width
-#'   for each trait: fits with \code{gnn = TRUE} and \code{network = "legacy"} or the older
-#'   model, traits outside the joint
-#'   model, and traits of these older fits whose calibrated prediction is not the baseline
-#'   alone. For the default network see \strong{Intervals with the neural network} below.
+#'   continuous traits, counts, proportions, ordered classes and the size of a
+#'   zero-heavy count, with one row or several rows per species, also with
+#'   covariates. In the older model it holds only for continuous
+#'   traits with one row per species and no covariates. One width for each trait
+#'   remains with \code{network = "legacy"}, for other traits of the older model, for
+#'   traits without a valid standard error, for traits whose calibrated prediction is
+#'   not the baseline alone, and on request. For traits that the default network helps to
+#'   fill, see \strong{Intervals with the neural network} below.
 #'   A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
 #'   a message. \code{$interval_method} of the prediction
 #'   says which rule each trait got, and \code{print()} shows it. With one row per
@@ -451,8 +451,8 @@
 #' @section Intervals with the neural network:
 #'   With \code{gnn = TRUE} on the joint model, a trait to which the network gives no
 #'   weight has the fills of \code{gnn = FALSE}, and with the default settings the same intervals
-#'   where these come from the standard error. (With several rows per species some types have one
-#'   width for all gaps, which can then differ.) For a trait with weight, the
+#'   where these come from the standard error. (Not with several rows per species and a class or zero-heavy trait: there
+#'   the model under the network has one value per species.) For a trait with weight, the
 #'   half-width at a gap is the standard error of the joint model for that gap, times one factor for the
 #'   trait: the conformal quantile of error divided by standard error over the
 #'   values left out. This needs 20 such values and one row per
