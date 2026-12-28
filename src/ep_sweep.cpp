@@ -1,9 +1,15 @@
+#define USE_FC_LEN_T
 // [[Rcpp::depends(RcppEigen)]]
 #define EIGEN_DONT_PARALLELIZE
 #include <RcppEigen.h>
 #include <vector>
 #include <cmath>
 #include <string>
+#include <R_ext/Applic.h>
+#include <R_ext/BLAS.h>
+#ifndef FCONE
+#define FCONE
+#endif
 using Eigen::MatrixXd;
 using Eigen::VectorXd;
 
@@ -30,41 +36,14 @@ static void tn_moments(double m, double s, double lo, double hi, double& logZ, d
   mean=m+(flip ? -1 : 1)*s*d; var=s*s*v;
 }
 
-// Least squares of b on the columns of M, as qr.coef(qr(M), b) in R: Householder
-// reflections; a column that the ones before it explain (to 1e-7) is left out and gets 0.
+// Least squares as qr.coef(qr(M), b), with the routine R itself calls. (Another way of computing it gives other
+// rounding, which the loose stop of the sweeps can turn into other draws at the same seed. So also dgemv below.)
 static VectorXd least_squares(MatrixXd M, VectorXd b) {
-  const int n=M.rows(), p=M.cols();
-  std::vector<int> at(p);
-  VectorXd left(p), all(p);                          // norm of what is left of a column, and of the whole
-  for(int j=0;j<p;++j) {at[j]=j; left(j)=all(j)=M.col(j).norm(); if(all(j)==0) all(j)=1;}
-  int rank=p;
-  for(int l=0;l<std::min(n,rank);++l) {
-    while(l<rank && left(l)<all(l)*1e-7) {           // to the end
-      const VectorXd c=M.col(l); const double x=left(l), y=all(l); const int i=at[l];
-      for(int j=l;j+1<p;++j) {M.col(j)=M.col(j+1).eval(); left(j)=left(j+1); all(j)=all(j+1); at[j]=at[j+1];}
-      M.col(p-1)=c; left(p-1)=x; all(p-1)=y; at[p-1]=i; --rank;
-    }
-    if(l>=rank || l==n-1) break;
-    double r=M.col(l).tail(n-l).norm();
-    if(r==0) continue;
-    if(M(l,l)<0) r=-r;
-    VectorXd h=M.col(l).tail(n-l)/r; h(0)+=1;
-    for(int j=l+1;j<p;++j) {
-      M.col(j).tail(n-l)-=h.dot(M.col(j).tail(n-l))/h(0)*h;
-      if(left(j)==0) continue;
-      const double t=std::max(1-std::pow(std::fabs(M(l,j))/left(j),2),0.0);
-      left(j)=t<1e-6 ? M.col(j).tail(n-l-1).norm() : left(j)*std::sqrt(t);
-    }
-    b.tail(n-l)-=h.dot(b.tail(n-l))/h(0)*h;
-    M(l,l)=-r;
-  }
-  VectorXd out=VectorXd::Zero(p);
-  rank=std::min(rank,n);
-  for(int l=rank-1;l>=0;--l) {
-    double x=b(l);
-    for(int j=l+1;j<rank;++j) x-=M(l,j)*out(at[j]);
-    out(at[l])=x/M(l,l);
-  }
+  int n=M.rows(), p=M.cols(), ny=1, rank=0; double tol=1e-7;
+  VectorXd coef=VectorXd::Zero(p), res(n), qty(n), qraux(p), work(2*p), out=VectorXd::Zero(p);
+  std::vector<int> piv(p); for(int j=0;j<p;++j) piv[j]=j+1;
+  F77_CALL(dqrls)(M.data(),&n,&p,b.data(),&ny,&tol,coef.data(),res.data(),qty.data(),&rank,piv.data(),qraux.data(),work.data());
+  for(int j=0;j<rank;++j) out(piv[j]-1)=coef(j);
   return out;
 }
 
@@ -138,7 +117,10 @@ Rcpp::List ep_sweeps_cpp(Rcpp::NumericMatrix y, Eigen::Map<Eigen::MatrixXd> A,
       MatrixXd dF(2*N,c), dZ(2*N,c);
       for(int j=0;j<c;++j) {dF.col(j)=F[j+1]-F[j]; dZ.col(j)=Z[j+1]-Z[j];}
       const VectorXd a=least_squares(w.asDiagonal()*dF,fr.cwiseProduct(w));
-      step-=(dZ+damp*dF)*a;
+      const MatrixXd G=dZ+damp*dF;
+      VectorXd u=VectorXd::Zero(2*N);
+      {int mm=2*N,kk=c,one=1; double al=1,be=0; F77_CALL(dgemv)("N",&mm,&kk,&al,G.data(),&mm,a.data(),&one,&be,u.data(),&one FCONE);}
+      step-=u;
     }
     // (precisions stay positive: at least a tenth of the last one)
     for(int i=0;i<N;++i) x(i)=std::max(std::max(x(i)+step(i),x(i)/10),1e-8);

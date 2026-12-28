@@ -52,8 +52,7 @@
   tree once per table, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
   zero-heavy counts take less time, because their inner loop is now compiled: with 10,000 species, 20 tables of a number and a three-class
   trait took 62 s (103 s before), and of a number and a yes/no trait 8 s (12 s before). The model is the same. With the same seed the
-  filled classes were the same in our checks, and numbers differed by less than one part in ten million of the standard error of the gap
-  (by up to one part in ten thousand of a standard deviation on the hidden scale when the short Markov chains ran).
+  filled classes were the same in our checks, and numbers differed by less than one part in ten million of the standard error of the gap.
 - `?with_imputations` and the article on multiple imputation show how to keep a small table of coefficients from
   each fit, not the whole fit, when there are many species, and how to pass on the degrees of freedom.
 - The Bayesian model with the long Markov chain, the default before, runs only with `draws_method = "posterior"`

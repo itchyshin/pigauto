@@ -149,7 +149,7 @@ test_that("small coefficient tables pool to the numbers of the full fits", {
 # The sweeps of expectation propagation as they were in R (one row per species).
 ep_sweeps_r <- function(Y, A, E, noise, nf, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp, keep, near) {
   Z <- Fr <- NULL; best <- Inf; passes <- 0L; N <- length(tau)
-  out <- function(...) c(list(...), list(tau = tau, nu = nu, y = Y, noise = noise, passes = passes))
+  out <- function(...) c(list(...), list(tau = tau, nu = nu, y = Y, noise = noise, passes = passes, error = ""))
   for (i in seq_len(sweeps)) {
     Y[cell] <- nu / tau; noise[cell] <- 1 / tau; passes <- passes + 1L
     r <- tree_reml2_score_cpp(Y, A, E, noise, nf, X, parent, child, edge, depth, FALSE)
@@ -217,6 +217,22 @@ test_that("the compiled sweeps of threshold traits take the steps of the R code"
   bad <- ep_sweeps_cpp(en$Y, m$A, m$Sr, en$noise, matrix(0, 0L, 0L), matrix(1, nrow(en$Y), 1L), top$parent, top$child, top$edge_length,
                        top$sqrt_depth, cell, lo, hi, tau, tau, 5L, 1, 6L, 1e-7)
   expect_match(bad$error, "Singular"); expect_null(bad$nll)
+})
+
+test_that("draws at a seed are those of the R sweeps, also where the loose stop would blow up other rounding", {
+  skip_on_cran()
+  # (found among 187 small tables: least squares by another route changed all five filled tables here)
+  set.seed(3139); n <- 30L
+  tree <- ape::rcoal(n); tree$tip.label <- paste0("s", 1:n)
+  L <- t(chol(stats::cov2cor(ape::vcv(tree)) + diag(1e-8, n)))
+  z <- function() drop(L %*% stats::rnorm(n)) * .85 + stats::rnorm(n, 0, .5)
+  base <- z(); v <- function() .6 * base + .8 * z(); two <- function(x) factor(ifelse(x > 0, "y", "n"))
+  d <- data.frame(num1 = v(), bin2 = two(v()), bin3 = two(v()), row.names = tree$tip.label)
+  for (j in 1:3) d[sample(n, 6L), j] <- NA
+  draw <- function() { set.seed(99); suppressMessages(multi_impute(d, tree, m = 5L, verbose = FALSE, draws_method = "joint"))$datasets }
+  new <- draw()
+  testthat::local_mocked_bindings(ep_sweeps_cpp = ep_sweeps_r, .package = "pigauto")
+  expect_equal(new, draw(), tolerance = 1e-8)
 })
 
 test_that("a chain keeps a factor only when all values that go in are the same", {
