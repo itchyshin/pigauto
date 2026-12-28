@@ -138,8 +138,8 @@ The lme4 table looks like this, and glmmTMB gives almost the same.
 
 ```
 #>         term estimate std.error conf.low conf.high
-#>  (Intercept)     3.28   0.03544    3.214     3.353
-#>    log(Mass)     0.35   0.00708    0.336     0.364
+#>  (Intercept)    3.285   0.03623    3.214     3.356
+#>    log(Mass)    0.351   0.00742    0.336     0.365
 ```
 
 Each row is a fixed effect, with its pooled estimate, standard error and 95% interval. The
@@ -277,7 +277,7 @@ fit_ess[[1]]
 ```
 
 In our 20 pairs of chains, the largest Gelman-Rubin value (another name for R-hat) was
-**1.004** and the smallest effective sample size was about **1,868**. Each table contributes
+**1.004** and the smallest effective sample size was about **1,906**. Each table contributes
 2,000 draws.
 
 ```{r mcmcglmm-combine}
@@ -290,12 +290,12 @@ round(apply(sol, 2, quantile, probs = c(0.025, 0.5, 0.975)), 3)
 
 ```
 #>       (Intercept) log(Mass)
-#> 2.5%        3.233     0.336
-#> 50%         3.292     0.350
-#> 97.5%       3.351     0.364
+#> 2.5%        3.232     0.336
+#> 50%         3.293     0.350
+#> 97.5%       3.354     0.365
 ```
 
-The median slope is 0.350, with a 95% interval of 0.336 to 0.364 (the rows give the lower end,
+The median slope is 0.350, with a 95% interval of 0.336 to 0.365 (the rows give the lower end,
 median and upper end for each coefficient). This model still leaves out the tree, which we add
 below.
 

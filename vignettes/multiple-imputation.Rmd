@@ -271,11 +271,11 @@ print(slope[c("estimate", "std.error", "conf.low", "conf.high")],
 
 ```
 #>  estimate std.error conf.low conf.high
-#>     0.357    0.0116    0.334      0.38
+#>     0.357     0.011    0.336     0.379
 ```
 
-The pooled slope (`estimate`) is **0.357**, with a standard error of **0.012** and a 95%
-interval of **0.334 to 0.380**. Both traits are logged, so a bird twice as heavy
+The pooled slope (`estimate`) is **0.357**, with a standard error of **0.011** and a 95%
+interval of **0.336 to 0.379**. Both traits are logged, so a bird twice as heavy
 has wings about 28% longer (2^0.357^ = 1.28).
 
 `corBrownian()` assumes that relatives resemble each other as strongly as the tree
@@ -582,11 +582,11 @@ data.frame(
 
 ```
 #>   measured_g  point_g predictive_sd_g  lower_g  upper_g
-#> 1      300.7 269.3788        177.4165 92.46019 784.8238
+#> 1      300.7 282.0292        176.6381 99.31478 800.8928
 ```
 
-The prediction, 269 g, is close to the measured 301 g. The interval is much less
-certain: this bird could plausibly weigh anything from about 90 to 780 g. One close
+The prediction, 282 g, is close to the measured 301 g. The interval is much less
+certain: this bird could plausibly weigh anything from about 100 to 800 g. One close
 prediction does not tell you that the method is accurate.
 
 The interval is lopsided because pigauto works on the log scale here, where a bird three
@@ -600,7 +600,7 @@ seed, so do not expect to match every digit.
 
 To see the draws themselves, take this bird's mass from each completed table.
 
-![Histogram of 500 draws of body mass for one bird. Most draws lie between 100 and 600 grams, with a long thin tail to about 1,300 grams. A filled circle marks the prediction, 269 grams, with its 95 percent interval from 92 to 785 grams. A cross marks the hidden value, 300.7 grams, which is close to the prediction and well inside the interval.](figures/bird-mass-predictive-draws.png){width=100%}
+![Histogram of 500 draws of body mass for one bird. Most draws lie between 100 and 600 grams, with a long thin tail to about 1,200 grams. A filled circle marks the prediction, 282 grams, with its 95 percent interval from 99 to 801 grams. A cross marks the hidden value, 300.7 grams, which is close to the prediction and well inside the interval.](figures/bird-mass-predictive-draws.png){width=100%}
 
 [Open the full-size body-mass histogram](figures/bird-mass-predictive-draws.png).
 

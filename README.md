@@ -84,7 +84,7 @@ completed[bird, "Mass"]
 # A 95% prediction interval for that value, in grams
 c(result$prediction$conformal_lower[bird, "Mass"],
   result$prediction$conformal_upper[bird, "Mass"])
-#> [1] 141.9493 683.2852
+#> [1] 141.9055 683.4959
 ```
 
 The numbers in this example came from the development version (0.13.0.9000), which fits one joint model
