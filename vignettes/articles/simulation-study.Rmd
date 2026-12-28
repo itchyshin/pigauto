@@ -303,7 +303,8 @@ study, then, pigauto's intervals were too narrow for whole clades.
 ## Do covariates help? {#covariates}
 
 We ran the core conditions again and gave two extra predictors to the frequentist stack and to
-pigauto's GNN. (In this study pigauto with the GNN off ignored them. BACE was not run.) The table
+pigauto's GNN. (In this study pigauto with the GNN off ignored them. The present default uses them: see
+[covariates](covariates.html). BACE was not run.) The table
 shows how the error changed.
 
 | Lambda | Frequentist, BM default | Frequentist, lambda estimated | pigauto, GNN on |

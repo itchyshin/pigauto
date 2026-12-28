@@ -1,5 +1,14 @@
 # pigauto 0.13.0.9000 (in development)
 
+## One method for covariates in `impute()` and `multi_impute()`
+
+- With one row per species, `multi_impute()` now uses the joint model of `impute()` for tables with covariates,
+  and so takes all trait types there. With several rows per species, both use the joint model for rows if every
+  trait is a measurement, count, proportion or composition (`impute()` with `gnn = FALSE`, the default). With other
+  trait types, such as classes or zero-heavy counts, `impute()` works with one value per species and
+  `multi_impute()` stops.
+- The article "Covariates" now describes the present model, with its equations.
+
 ## Compositions in the joint model
 
 - `impute()` and `multi_impute()` now put compositions (`multi_proportion_groups`) in the joint model for all
@@ -13,8 +22,8 @@
 ## All trait types in the default of `multi_impute()`
 
 - `multi_impute()` now takes all trait types by default, also yes/no, ordered and unordered classes and
-  zero-heavy counts. It no longer stops for these. Traits that are not continuous in tables with several rows
-  per species or covariates still stop (compositions do not, see above).
+  zero-heavy counts. It no longer stops for these. Yes/no, ordered, class and zero-heavy traits in tables with several rows
+  per species still stop.
 - When such a trait has gaps, a note says what our simulations found: slopes on the filled trait could come
   out too close to zero (yes/no and ordered traits, when they followed the tree closely; unordered classes and
   zero-heavy counts). `verbose = FALSE` turns the note off.
@@ -176,9 +185,10 @@
   species. With too little data pigauto keeps the common slope and says so. `slope_x` chooses between the distance from the
   species mean and the covariate itself.
 - New argument `row_group`: a random effect for groups of rows, such as the study or observer.
-- `multi_impute()` now makes tables for a regression from data with several rows per species and with `covariates`
-  (#315). It stopped there before. The draws come from the joint model for rows, and `with_imputations()` and
-  `pool_mi()` work with them. Traits must be continuous.
+- `multi_impute()` now makes tables for a regression from data with several rows per species (#315). It stopped
+  there before. The draws come from the joint model for rows, and `with_imputations()` and `pool_mi()` work with
+  them. Traits must be measurements, counts, proportions or compositions. For `covariates`, see the first section
+  above.
 - All three arguments are off by default, and results without them do not change. They need the joint model, without the network.
 - In simulations with 200 species (2,000 tables per setting), pooled 95% intervals of a mixed model with the tree held the true
   common slope in 96% of tables when species had the same slope, and in 91% to 98% when slopes differed. The same model on

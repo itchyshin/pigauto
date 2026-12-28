@@ -136,8 +136,13 @@
 #'   too few measured values for the number of columns means that every species
 #'   without a measured value gets the same average, without using the tree. A
 #'   warning says so.
-#'   The joint model uses covariates for all its traits. With several rows per
-#'   species it also fits a straight line within species for each numeric
+#'   The joint model uses covariates for all its traits. With one row per species, a numeric covariate with
+#'   three or more values is one more column of the joint model, so its link with each trait has a part that
+#'   follows the tree and a part that does not; a factor, a covariate with two values, and all covariates when
+#'   the table has many columns for the number of species, go into the mean of every trait. With several rows per
+#'   species, only measurements, counts, proportions and compositions, and \code{gnn = FALSE}, each covariate is split into the mean
+#'   of the species and the distance of a row from it, each with its own slope for every trait. With classes or a
+#'   zero-heavy count in such a table, or with \code{gnn = TRUE}, it fits a straight line within species for each numeric
 #'   trait, so the gaps of one species get different values without the GNN. Classes
 #'   get one prediction per species. Only this model gives numeric standard errors of
 #'   repeated rows.
@@ -152,10 +157,11 @@
 #'   traits that did not use the covariates and says how to use them.
 #'   \code{predict_method = "per_column"}
 #'   selects predictions within a joint fit; it does not activate
-#'   covariate regression. In multi-observation data the baseline aggregates
+#'   covariate regression. In multi-observation data the older model aggregates
 #'   observations and covariates to species level; with \code{gnn = FALSE}
 #'   it does not predict observation-specific covariate effects within a
-#'   species.
+#'   species. See the article
+#'   \href{https://itchyshin.github.io/pigauto/articles/covariates.html}{Covariates}.
 #'   Default \code{NULL} (no covariates).
 #' @param epochs integer. Maximum GNN training epochs. The default
 #'   \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.
@@ -682,8 +688,8 @@
 #'       values among 60 species its errors were 0 to 5 percent larger than those of the
 #'       older model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
 #'       97 percent in the older model).
-#'     \item \code{\link{multi_impute}} draws from this model by default, and for several rows per
-#'       species or with \code{covariates} from the joint model for rows. These draws may be pooled. Its help
+#'     \item \code{\link{multi_impute}} draws from this model by default (with or without \code{covariates}),
+#'       and for several rows per species from the joint model for rows. These draws may be pooled. Its help
 #'       says what we found for each trait type.
 #'   }
 #'

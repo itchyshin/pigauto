@@ -37,11 +37,12 @@ For a table with one row per species, all of these must be true. The [full list]
   [`draws_method = "posterior"`](multiple-imputation.html#draw-methods-by-build). The model must have
   [converged](multiple-imputation.html#check-that-the-sampler-converged). Conformal and
   MC-dropout draws are diagnostics, and must not be pooled.
-- Every trait in the imputed table is continuous, a count or a proportion, with one row per species and no
-  `covariates`. (`multi_impute()` fills other types too, with
-  [a note about slopes](multiple-imputation.html#the-short-answer).) For several rows per species or `covariates`, see
+- Every trait in the imputed table is continuous, a count or a proportion, with one row per species. (`multi_impute()` fills other types too, with
+  [a note about slopes](multiple-imputation.html#the-short-answer).) For several rows per species, see
   [filled tables for repeated rows](repeated-measurements.html#filled-tables).
-- Your model uses only traits that were in that table, including the outcome.
+- Your model uses only traits that were in that table, including the outcome, and
+  [`covariates`](covariates.html) that you gave to `multi_impute()`. You may give `covariates`
+  (development version), but the results for pooled slopes below are for tables without them.
 - Your model is linear in those traits, on the scale used for imputation (here, logs).
 
 Even then, pooling is experimental. In a large simulated test of `draws_method = "posterior"`, pooled slopes met our criteria

@@ -332,7 +332,9 @@ ordinal, categorical, and zero-inflated gate columns use the appropriate
 label-propagation or threshold/liability baseline candidates, with
 per-column fallbacks when a joint path is not available.
 
-\strong{Covariates and baseline routes}: \code{data$covariates} are
+\strong{Covariates and baseline routes}: the joint model for all traits, the default, uses
+\code{data$covariates} for all its traits (see \code{\link{impute}}). The rest of this paragraph is about
+the older model (\code{trait_model = "older"}). There, \code{data$covariates} are
 used by the per-column BM path (a separate Brownian-motion fit for each
 eligible numeric trait). Joint MVN paths fit eligible numeric traits
 together; threshold-joint paths add discrete liabilities to a joint fit.

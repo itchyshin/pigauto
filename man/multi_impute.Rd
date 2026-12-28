@@ -47,16 +47,16 @@ datasets; only originally-missing cells vary.}
 missing cells. One of:
 \describe{
 \item{\code{"auto"}}{(default) Use \code{"joint"} for tables with one row per
-species, with any trait types and compositions. With several rows per
-species or with \code{covariates}, use the joint model for rows (see "Repeated rows and
+species, with any trait types and compositions, with or without \code{covariates}. With several rows per
+species, use the joint model for rows (see "Repeated rows and
 covariates"; \code{result$draws_method} is then also \code{"joint"}). Otherwise
 stop with the reason. The Markov chain and the diagnostic draws are never
 started automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
 \code{draws_method = "conformal"} or \code{"mc_dropout"}.}
 \item{\code{"joint"}}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
-datasets as \code{"auto"}. It takes no trait of which
-only one class was measured. See "Draws from one joint model".}
+datasets as \code{"auto"}. A trait of which only one value was measured is filled with that value.
+See "Draws from one joint model".}
 \item{\code{"conformal"}}{Explicit opt-in for prediction diagnostics only.
 Run the model once, then sample each
 originally-missing cell from a Normal distribution centred on the
@@ -178,7 +178,7 @@ traits. With
 \code{gnn = TRUE}, the network reads them too. Choosing
 \code{predict_method = "per_column"} within a joint fit does not enable
 covariate regression. \code{draws_method = "posterior"} does not take covariates. With \code{draws_method = "auto"} or \code{"joint"} they enter the joint
-model for rows (see "Repeated rows and covariates"). Default \code{NULL}.}
+model in the same way as in \code{\link[=impute]{impute()}} (see "Repeated rows and covariates"). Default \code{NULL}.}
 
 \item{epochs}{integer. Maximum GNN training epochs, passed to \code{\link[=impute]{impute()}}.
 The default \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.}
@@ -444,8 +444,8 @@ The print method returns \code{x} invisibly.
 \description{
 Return \code{m} completed tables in \verb{$datasets}. Measured values are preserved.
 By default (\code{draws_method = "auto"}), tables with one row per species are drawn from the joint model
-that \code{\link[=impute]{impute()}} uses. With several rows per
-species or with \code{covariates}, continuous traits are drawn from the joint model
+that \code{\link[=impute]{impute()}} uses, with or without \code{covariates}. With several rows per
+species, measurements, counts, proportions and compositions are drawn from the joint model
 for rows (see "Repeated rows and covariates"). Other tables stop with the reason.
 Some filled trait types gave slopes too close to zero in our simulations; a note names them.
 }
@@ -684,14 +684,14 @@ or interactions among imputed traits; and analysing a log-transformed
 trait on its raw scale. The GNN is not used,
 and \code{gnn}, \code{epochs}, \code{missing_frac}, \code{lambda_mode} and other fitting
 arguments are ignored (a message lists any that were supplied).
-Non-continuous traits, multiple observations per species, \code{covariates}, and input with no missing cells in the rows
+For this method, non-continuous traits, multiple observations per species, \code{covariates}, and input with no missing cells in the rows
 of \code{traits} (tree tips absent from \code{traits} do not count) are errors.
 }
 
 \section{Draws from one joint model}{
 
-This section is about tables with one row per species and no \code{covariates}. For others, see
-"Repeated rows and covariates" below.
+This section is about tables with one row per species, with or without \code{covariates}. For several rows
+per species, see "Repeated rows and covariates" below. The simulations in this section had no covariates.
 
 The default draws all gaps together from one joint model of all traits, fitted once by restricted
 maximum likelihood (REML), without the Markov chain of the posterior route. See the section on this model in
@@ -711,8 +711,7 @@ slopes on a filled yes/no or ordered trait that followed the tree closely. When 
 is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values or only one distinct value, \code{multi_impute()}
 stops; it never starts the chain by itself. If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
-warns. (With several rows per species or covariates, only the chains count: no tables are made
-if they do not settle.)
+warns. (With several rows per species, no tables are made if the draws do not settle.)
 The draws keep the spread of the model itself: the widening of the standard
 errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
 trait towards zero.
@@ -818,21 +817,23 @@ around the fit was used, \code{chains} is 0 and \code{ok} is \code{NA}, because 
 
 \section{Repeated rows and covariates}{
 
-With several rows per species, or with \code{covariates}, all gaps are drawn from a joint model for rows. A
+With one row per species, \code{covariates} enter the joint model of \code{\link[=impute]{impute()}}. A numeric covariate with three or
+more values is one more column of that model, so its link with each trait has a part that follows the tree and
+a part that does not. A factor, a covariate with two values, and all covariates when the table has many columns
+for the number of species, go into the mean of every trait, with one slope for each.
+
+With several rows per species, all gaps are drawn from a joint model for rows. A
 row is the sum of the effects of the covariates (within and between species apart), the level
 of its species (one part follows the tree, another does not), optionally a slope of its species
 (\code{species_slopes}) and the effect of its group (\code{row_group}), and what is left of the row. The traits of one row
 go together in every part, so a gap is filled given the other traits measured in the same row. For
-each dataset, all variances, effects and species values are drawn anew. All traits must be continuous or compositions.
+each dataset, all variances, effects and species values are drawn anew. All traits must be measurements,
+counts, proportions or compositions.
 
-Here the draws still come from four Markov chains, also by default. They run until they agree on the common slopes, the variances of slopes and groups
-(R-hat below 1.05, worth at least 200 independent draws) and on the variances and correlations of
-levels and rows (1.1 and 100). If they do not get there, \code{multi_impute()} stops and makes no tables. Not checked are how a
-variance divides between the tree and the rest (few tables settle that well), the correlation of slope and level, the
-correlations of slopes or of group effects between traits, the slopes of the other covariates, and, for a trait
-that hardly any species repeats, how its variance and its correlations divide between species
-and rows. The gaps rest on these too. Without
-\code{species_slopes} no common slope is reported or checked.
+The variances and correlations are drawn from their REML fit, as for one row per species: weighted draws
+for small models, and otherwise draws from a normal distribution around the fit or Markov chains guided by
+it. Long Markov chains run only if these fail their checks. If the draws do not settle, \code{multi_impute()}
+stops and makes no tables. Without \code{species_slopes} no common slope is reported.
 
 Two rules for the regression that follows:
 \itemize{

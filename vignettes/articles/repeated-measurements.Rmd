@@ -50,6 +50,7 @@ How does pigauto know which rows belong together? You tell it: keep the species 
 in `species_col`. The tree has one tip per species but the table has several rows, and row names
 cannot do this job because R does not allow the same row name twice.
 
+[Covariates](covariates.html#how-used) says how pigauto uses them, with the equations.
 If you use covariates, there are two more rules. Keep the species column in the covariate table too, so
 that pigauto pairs the rows by species, in order within each species. Without that column it pairs them by
 position, and usually cannot tell whether the order is right. If the rows within a species are not in the
@@ -486,8 +487,8 @@ which is unusually low even for this species.
 ## What is not available for repeated rows
 
 - **Standard errors** for single rows with the older model, as shown above.
-- **Filled tables with counts or classes.** `multi_impute()` makes tables for a regression from
-  repeated rows when all traits are continuous ([above](#filled-tables)). Its conformal and MC-dropout
+- **Filled tables with classes.** `multi_impute()` makes tables for a regression from
+  repeated rows when all traits are measurements, counts, proportions or compositions ([above](#filled-tables)). Its conformal and MC-dropout
   draws take other traits, but they are only for checking predictions. Do not pool them.
 - **More than one covariate with species slopes**, and slopes for classes.
 - **Hiding whole studies.** `cross_validate()` can hide single cells, whole species or
