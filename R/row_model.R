@@ -80,8 +80,20 @@
   list(parts = parts, mats = mats, back = back, start = start, scale = scale, is_sd = is_sd, w_sd = w_sd, dims = dims)
 }
 
-# log-likelihood and its scores at a parameter vector
-.rm_score <- function(d, pr, th) {
+# What the pass needs of the table and the tree that does not change with the
+# covariances, made once (src/row_fast.cpp). NULL: the pass of row_model_cpp() is used.
+.rm_plan <- function(d) {
+  u <- d$use; t <- d$top
+  tryCatch(row_plan_cpp(d$Y[u, , drop = FALSE], d$X[u, , drop = FALSE], d$z[u], d$sp[u] - 1L,
+                        if (d$G) d$grp[u] - 1L else integer(0), d$S, d$G, d$slopes,
+                        t$parent, t$child, t$edge_length, t$sqrt_depth, d$prior), error = function(e) NULL)
+}
+
+# log-likelihood and its scores at a parameter vector (with `plan`: of the table the plan was made from)
+.rm_score <- function(d, pr, th, plan = NULL) {
+  if (!is.null(plan)) {
+    return(tryCatch(row_theta_cpp(plan, th, as.integer(pr$dims), TRUE), error = function(e) list(ll = -Inf, g = rep(0, length(th)))))
+  }
   f <- tryCatch(.rm_pass(d, pr$mats(th), 1L), error = function(e) list(ll = -Inf))
   if (!is.finite(f$ll)) return(list(ll = -Inf, g = rep(0, length(th))))
   f$g <- pr$back(th, f[c("gP", "gS", "gW", "gG")])
@@ -89,9 +101,9 @@
 }
 
 .rm_fit <- function(d) {
-  pr <- .rm_par(d); last <- NULL
+  pr <- .rm_par(d); last <- NULL; plan <- .rm_plan(d)
   at <- function(th) {
-    if (is.null(last) || !identical(last$th, th)) last <<- c(list(th = th), .rm_score(d, pr, th))
+    if (is.null(last) || !identical(last$th, th)) last <<- c(list(th = th), .rm_score(d, pr, th, plan))
     last
   }
   low <- ifelse(pr$is_sd, -Inf, -4); low[pr$w_sd] <- 1e-3 * pr$scale[pr$w_sd]
@@ -175,8 +187,9 @@
   own <- seq_len(length(f$par) - ng); gr <- length(own) + seq_len(ng); n <- length(own)
   s0 <- ifelse(pr$is_sd, 2.5 * pr$scale, 1)
   d0 <- d; d0$G <- 0L; pr0 <- if (d$G) .rm_par(d0) else pr
+  plan0 <- if (!d$G) .rm_plan(d0)                # (with groups the table changes at every step)
   at <- function(th, Y) {
-    d0$Y <- Y; r <- .rm_score(d0, pr0, th)
+    d0$Y <- Y; r <- .rm_score(d0, pr0, th, plan0)
     list(th = th, lp = r$ll - 0.5 * sum((th / s0[own])^2), g = r$g - th / s0[own]^2)
   }
   less <- function(ce) if (d$G) d$Y - ce[d$grp, , drop = FALSE] else d$Y

@@ -252,6 +252,9 @@
   p <- ncol(d$Y); nm <- colnames(data$X_scaled); multi <- isTRUE(data$multi_obs); sp <- d$sp_row
   if (!is.null(fx)) {
     q$mu <- fx$spread(q$mu); q$var <- fx$spread(q$var); q$fit[, fx$k] <- q$mu[, fx$k]
+    # a gap in a species with a measured value gets that value, as in multi_impute()
+    known <- fx$spread(d$Y)
+    for (k in fx$k) { r <- which(is.na(seen[, k]) & !is.na(known[, k])); q$mu[r, k] <- known[r, k]; q$var[r, k] <- 1e-8 }
   }
   S <- length(data$species_names)
   mean_sp <- function(M) { m <- rowsum(M, factor(sp, seq_len(S))) / pmax(tabulate(sp, S), 1); matrix(m, S) }

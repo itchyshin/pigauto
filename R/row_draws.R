@@ -48,12 +48,20 @@
     v[!pr$is_sd] <- near(v[!pr$is_sd])
     v
   }
-  list(th = th, back = back, start = start, share = B, n = length(pr$is_sd))
+  list(th = th, back = back, start = start, share = B, n = length(pr$is_sd), s0 = s0, A = A, B = B, one = one)
 }
 # Where the rest of the row of a trait, given the other traits, has an SD below 1/10,000
 # of the trait, the likelihood loses its digits and can come out far too high. Such
 # points hold next to no probability and are left out.
-.rm_target <- function(d, pr, co) function(v, score = TRUE) {
+.rm_target <- function(d, pr, co) {
+  plan <- .rm_plan(d)
+  if (!is.null(plan)) {
+    dims <- as.integer(pr$dims); s0 <- as.numeric(co$s0); A <- as.integer(co$A); B <- as.integer(co$B); one <- as.integer(co$one); sdy <- as.numeric(d$sdy)
+    return(function(v, score = TRUE) row_target_cpp(plan, v, dims, s0, A, B, one, sdy, score))
+  }
+  .rm_target_r(d, pr, co)
+}
+.rm_target_r <- function(d, pr, co) function(v, score = TRUE) {
   none <- list(lp = -Inf, g = numeric(length(v)))
   if (any(!is.finite(v)) || any(abs(v) > 30)) return(none)
   own <- tryCatch(1 / diag(solve(pr$mats(co$th(v))$W / tcrossprod(d$sdy), tol = 1e-30)), error = function(e) 0)

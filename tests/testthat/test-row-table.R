@@ -244,11 +244,10 @@ test_that("many groups give a message about the time", {
   expect_message(.rt_data(pd, x$tree, tell = TRUE), "'src' has 250 groups")
 })
 
-test_that("one copied row gives a stop that says to remove the copy", {
-  x <- rows_table(); one <- x$full[!duplicated(x$full$species), ]
-  d <- rbind(one, one[1, ])
-  pd <- preprocess_traits(d, x$tree, species_col = "species")
-  expect_error(.rt_varies(pd$X_scaled[, 1, drop = FALSE], pd), "remove the copies")
+test_that("a table with one copied row is filled, with the copy alike", {
+  x <- rows_table(); one <- x$d[!duplicated(x$d$species), ]; d <- rbind(one, one[1, ])
+  r <- suppressWarnings(suppressMessages(impute(d, x$tree, species_col = "species", log_transform = FALSE, seed = 1, verbose = FALSE)))
+  expect_false(anyNA(r$completed)); expect_equal(unlist(r$completed[1L, -1L]), unlist(r$completed[nrow(d), -1L]), tolerance = 1e-6)
 })
 
 test_that("tables from settled chains can be pooled when the best fit did not fully converge", {

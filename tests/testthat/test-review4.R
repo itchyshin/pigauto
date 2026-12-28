@@ -14,7 +14,7 @@ row_table <- function(unit = 1, seed = 3) {
   list(d = d, tree = tree, z = data.frame(z = z * unit), gap = gap)
 }
 
-test_that("a covariate effect that the measured rows cannot show gives no SE, in any unit", {
+test_that("a covariate effect that the measured rows cannot show gives a wider SE, in any unit", {
   withr::local_options(pigauto.mar_shift = TRUE)
   fit <- function(unit) {
     s <- row_table(unit)
@@ -23,10 +23,9 @@ test_that("a covariate effect that the measured rows cannot show gives no SE, in
   }
   one <- fit(1)
   s <- row_table()
-  expect_true(all(is.na(one$prediction$se[s$gap, "a"])))
-  expect_true(all(is.finite(one$prediction$se[, "b"])))
-  expect_true(all(is.finite(one$prediction$se[-s$gap, "a"])))
-  expect_match(one$prediction$se_note, "Some rows of a have no SE")
+  # (the weak prior of the effect sets how wide)
+  expect_true(all(is.finite(one$prediction$se)))
+  expect_gt(min(one$prediction$se[s$gap, "a"]), 1.2 * max(one$prediction$se[-s$gap, "a"]))
   expect_lt(max(abs(one$completed$a)), 10)
   for (unit in c(0.1, 10, 100)) {
     other <- fit(unit)
