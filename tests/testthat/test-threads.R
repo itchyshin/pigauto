@@ -520,13 +520,14 @@ test_that("torch first used during the call is limited and put back", {
   local_no_limits(8L)
   before <- torch::torch_get_num_threads()
   withr::defer(torch::torch_set_num_threads(before))
-  torch::torch_set_num_threads(4L)
-  # as if torch were not loaded when the call starts
+  # as if torch were not loaded when the call starts, and came with 4 threads of its own
+  # (set after the guard: on Windows torch can share its number with OpenMP, which the guard sets)
   loaded <- FALSE
   testthat::local_mocked_bindings(.torch_loaded = function() loaded, .package = "pigauto")
   seen <- (function() {
     .local_threads(1)
     loaded <<- TRUE
+    torch::torch_set_num_threads(4L)
     .limit_torch()
     torch::torch_get_num_threads()
   })()
@@ -651,7 +652,11 @@ test_that("torch is limited where it is first used", {
   expect_identical(calls, 2L)
 })
 
-test_that("OpenBLAS built without OpenMP is reported as not tested", {
-  lib <- fake_threads(config = "OpenBLAS 0.3.26 MAX_THREADS=64")
+test_that("OpenBLAS built without OpenMP is reported as not tested, with its largest number", {
+  lib <- fake_threads(config = "OpenBLAS 0.3.26 MAX_THREADS=64", allowed = 100L)
   expect_false(.thread_report()$tested)
+  d <- small_data()
+  out <- capture.output(print(check_pigauto(d$traits, d$tree, threads = 80)))
+  expect_match(out, "The limit has not been tested", fixed = TRUE, all = FALSE)
+  expect_match(out, "This OpenBLAS uses at most 64.", fixed = TRUE, all = FALSE)
 })
