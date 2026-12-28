@@ -21,7 +21,12 @@
 
 # (torch makes a random seed when it is first asked for anything; the user's seed is left as it was)
 .torch_get <- function() withr::with_preserve_seed(torch::torch_get_num_threads())
-.torch_set <- function(n) invisible(withr::with_preserve_seed(torch::torch_set_num_threads(n)))
+.torch_set <- function(n) {
+  if (!.torch_once()) withr::with_preserve_seed(torch::torch_set_num_threads(n))
+  invisible(NULL)
+}
+# On a Mac torch takes a number only once in a session: it could not be put back, so it is left alone.
+.torch_once <- function() Sys.info()[["sysname"]] == "Darwin"
 
 .check_threads <- function(x, name = "threads") {
   if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 1 || x != round(x) || x > .Machine$integer.max) {

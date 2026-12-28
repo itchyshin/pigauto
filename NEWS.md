@@ -4,7 +4,8 @@
 
 - pigauto now limits the threads of the matrix library, OpenMP and torch during its calls, and puts
   the earlier numbers back afterwards. By default it asks for at most 2, fewer if you have set fewer.
-  Before, these libraries could use every core of the computer.
+  Before, these libraries could use every core of the computer. On a Mac, torch's own number is left
+  alone, because torch takes it only once in a session.
 - New last argument `threads` for `impute()`, `multi_impute()`, `multi_impute_trees()`,
   `multi_impute_analysis()`, `fit_baseline()`, `fit_pigauto()`, `predict()` on a fit,
   `cross_validate()`, `compare_methods()` and `simulate_benchmark()`. `options(pigauto.threads = )`

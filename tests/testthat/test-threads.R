@@ -497,6 +497,7 @@ test_that("the guard never loads torch", {
 test_that("torch gets the number of the call, also when an inner call lowers it", {
   testthat::skip_on_cran()
   skip_if_no_libtorch()
+  testthat::skip_if(.torch_once(), "torch takes a number only once here")
   local_no_limits(8L)
   before <- torch::torch_get_num_threads()
   withr::defer(torch::torch_set_num_threads(before))
@@ -517,6 +518,7 @@ test_that("torch gets the number of the call, also when an inner call lowers it"
 test_that("torch first used during the call is limited and put back", {
   testthat::skip_on_cran()
   skip_if_no_libtorch()
+  testthat::skip_if(.torch_once(), "torch takes a number only once here")
   local_no_limits(8L)
   before <- torch::torch_get_num_threads()
   withr::defer(torch::torch_set_num_threads(before))
@@ -638,9 +640,11 @@ test_that("torch is limited where it is first used", {
   old <- .torch_get(); withr::defer(.torch_set(old))
   # (as if torch had been loaded only now: its number is not yet limited)
   after <- function(use) { .local_threads(1); .torch_set(3); use(); .torch_get() }
-  expect_identical(as.integer(after(function() NULL)), 3L)
-  expect_identical(as.integer(after(get_device)), 1L)
-  expect_identical(as.integer(after(.check_pigauto_runtime)), 1L)
+  if (!.torch_once()) {
+    expect_identical(as.integer(after(function() NULL)), 3L)
+    expect_identical(as.integer(after(get_device)), 1L)
+    expect_identical(as.integer(after(.check_pigauto_runtime)), 1L)
+  }
 
   calls <- 0L
   local_mocked_bindings(.limit_torch = function() calls <<- calls + 1L)
@@ -659,4 +663,16 @@ test_that("OpenBLAS built without OpenMP is reported as not tested, with its lar
   out <- capture.output(print(check_pigauto(d$traits, d$tree, threads = 80)))
   expect_match(out, "The limit has not been tested", fixed = TRUE, all = FALSE)
   expect_match(out, "This OpenBLAS uses at most 64.", fixed = TRUE, all = FALSE)
+})
+
+test_that("where torch takes a number only once, as on a Mac, its number is left alone", {
+  testthat::skip_on_cran()
+  skip_if_no_libtorch()
+  local_no_limits(8L)
+  testthat::local_mocked_bindings(.torch_once = function() TRUE)
+  before <- torch::torch_get_num_threads()
+  other <- if (before == 1) 2 else 1
+  seen <- (function() { .local_threads(other); .limit_torch(); torch::torch_get_num_threads() })()
+  expect_equal(seen, before)
+  expect_equal(torch::torch_get_num_threads(), before)
 })
