@@ -553,7 +553,8 @@ print.pigauto_check <- function(x, ...) {
   } else if (!x$tested) {
     cat(sprintf("    Matrix library: %s. The limit has not been tested with it.\n",
                 if (is.na(x$blas)) "not recognised" else x$blas))
-  } else if (!is.na(x$blas_max) && x$threads_per_worker > x$blas_max) {
+  }
+  if (!is.na(x$blas_max) && x$threads_per_worker > x$blas_max) {
     cat(sprintf("    This %s uses at most %d.\n", x$blas, x$blas_max))
   }
   if (x$workers > 1L) cat(sprintf("    In each worker use: threads = %d\n", x$threads_per_worker))
