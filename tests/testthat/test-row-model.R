@@ -83,6 +83,17 @@ test_that("an extreme covariate in a row without measurements does not shrink it
   f <- .rm_fit(.rm_data(matrix(y), cbind(1, x), sp, tree)); expect_equal(f$b[2L], 2, tolerance = 0.05)
 })
 
+test_that("more trait columns than the model takes: the message says the limit and what to do", {
+  set.seed(1); tree <- ape::rcoal(20L); sp <- rep(1:20, each = 3L); z <- stats::rnorm(60L)
+  table_of <- function(K) matrix(stats::rnorm(60L * K), 60L)
+  expect_error(.rm_data(table_of(25L), matrix(1, 60L, 1L), sp, tree), "at most 24 trait columns, or 12 with `species_slopes`")
+  expect_error(.rm_data(table_of(13L), matrix(1, 60L, 1L), sp, tree, z = z), "has 13. Use fewer traits or leave out `species_slopes`")
+  expect_no_error(.rm_data(table_of(12L), matrix(1, 60L, 1L), sp, tree, z = z))
+  x <- data.frame(species = tree$tip.label[sp], table_of(13L)); x$X1[1L] <- NA
+  expect_error(suppressMessages(multi_impute(x, tree, m = 2L, species_col = "species", covariates = data.frame(z = z),
+                                             species_slopes = "z", verbose = FALSE)), "leave out `species_slopes`")
+})
+
 test_that("an interrupt stops the compiled draws before all of them are done", {
   skip_on_cran(); skip_on_os("windows")
   set.seed(2); tree <- ape::rcoal(200L); sp <- rep(1:200, each = 3L)

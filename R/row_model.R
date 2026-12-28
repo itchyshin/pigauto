@@ -13,7 +13,14 @@
 # fixed effects, the first column 1; z: loading of the slopes (NULL: none);
 # sp: species of a row (tip of the tree); grp: group of a row, or NULL.
 .rm_data <- function(Y, X, sp, tree, z = NULL, grp = NULL) {
-  Y <- as.matrix(Y); X <- as.matrix(X); top <- .tree2_topology(tree)
+  Y <- as.matrix(Y); X <- as.matrix(X)
+  # (the compiled pass holds at most 24 columns of species values: a level of every trait, and a slope)
+  if (ncol(Y) * (if (is.null(z)) 1L else 2L) > 24L) {
+    stop("The model for several rows per species takes at most 24 trait columns, or 12 with `species_slopes`, ",
+         "and this table has ", ncol(Y), ". Use fewer traits",
+         if (!is.null(z) && ncol(Y) <= 24L) " or leave out `species_slopes`", ".", call. = FALSE)
+  }
+  top <- .tree2_topology(tree)
   use <- rowSums(!is.na(Y)) > 0
   sdy <- apply(Y, 2L, stats::sd, na.rm = TRUE); sdy[!is.finite(sdy) | sdy == 0] <- 1
   G <- if (is.null(grp)) 0L else max(grp)
