@@ -217,7 +217,9 @@ preserves the pre-lambda Brownian correlation matrix everywhere;
 \code{lambda_block}.
 It is used by \code{"conformal"} and \code{"mc_dropout"} only. There, a value
 other than \code{"estimate"} selects the older model. Asking for that model is
-deprecated (see \code{trait_model} in \code{\link{impute}}).}
+deprecated (see \code{trait_model} in \code{\link{impute}}). The joint draws
+always use the joint model: when \code{\link[=impute]{impute()}} with the same input would use the
+older model, a warning says so.}
 
 \item{posterior_control}{list of settings for \code{draws_method = "posterior"} (not used otherwise, and a message says so). Elements, with defaults:
 \describe{
@@ -339,7 +341,9 @@ eligible downstream multiple-imputation analysis. For the posterior
 route, missing-cell values decode the mean latent value over retained
 posterior predictive draws, not necessarily the \code{m} returned datasets. For the joint
 model they decode the mean latent value of the \code{m} datasets; a class is the most frequent
-one, and an ordered class or zero-heavy count the median.}
+one, and an ordered class or zero-heavy count the median. For a zero-heavy
+count this is the median of the draws, while \code{\link[=impute]{impute()}} fills the gap with the
+probability of not zero times the back-transformed centre of the size.}
 \item{\code{se}}{Matrix of per-cell uncertainty summaries. For the
 conformal and MC-dropout routes, these come from the prediction step;
 for posterior draws, they are original-scale posterior predictive
@@ -353,7 +357,12 @@ class among the datasets, which is not a standard error. Their
 meaning depends on the method and trait type, and they need not
 describe the spread among the returned datasets. They are
 descriptive, not Rubin's-rules pooled standard errors, and must not
-be used for downstream pooling.}
+be used for downstream pooling. With one row per species, \code{\link[=impute]{impute()}}
+widens the standard error of a numeric gap where hidden measured cells
+show larger errors than the model says; the joint draws are not widened.
+When the errors are uneven across species, the two can therefore differ
+about 1.3 to 4 times. Wider draws would add noise to the filled values
+and pull pooled slopes towards zero.}
 \item{\code{draws_method}}{The method actually used, including the selected
 method when \code{draws_method = "auto"}.}
 \item{Diagnostic prediction outputs}{The \code{conformal_lower},

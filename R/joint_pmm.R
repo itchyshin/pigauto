@@ -62,16 +62,18 @@
   model <- if (!set && legacy) "shared" else .pigauto_shift_opt("model")
   # An option that pigauto holds itself (.hold_model()) is not a request of the user.
   asked <- model == "shared" && !isTRUE(getOption("pigauto.model_held"))
-  if (asked) {
-    .warn_older(if (!set) 'network = "legacy"' else
-      if (!is.null(getOption("pigauto.joint_model"))) 'options(pigauto.joint_model = "shared")' else
-        "options(pigauto.mar_shift = FALSE)")
-  }
+  if (asked) .warn_older(.older_asked_by(legacy))
   if (!is.null(getOption("pigauto.mar_shift")) && !isFALSE(getOption("pigauto.mar_shift"))) {
-    .say_once("mar_shift", "options(pigauto.mar_shift) is no longer needed: the joint model ",
+    .say_once("mar_shift", "options(pigauto.mar_shift = TRUE) is no longer needed: the joint model ",
               "for all traits is the default.")
   }
   model
+}
+# What the user set that selects the older model, when `trait_model` is "auto".
+.older_asked_by <- function(legacy) {
+  if (!is.null(getOption("pigauto.joint_model"))) 'options(pigauto.joint_model = "shared")' else
+    if (!is.null(getOption("pigauto.mar_shift"))) "options(pigauto.mar_shift = FALSE)" else
+      if (legacy) 'network = "legacy"'
 }
 .hold_model <- function(model, env = parent.frame()) {
   withr::local_options(pigauto.joint_model = model, pigauto.model_held = TRUE, .local_envir = env)
