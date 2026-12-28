@@ -11,10 +11,13 @@
 #     and that of the rest of the row);
 #   other SDs through the half-normal distribution function; correlations as they are.
 # `share`: the angles, the coordinates that say how much of a variance is tree.
-.rm_coord <- function(d, pr) {
+# `apart`: effects whose row SD is fixed (classes), so that without a non-tree part their
+# tree SD stands on its own.
+.rm_coord <- function(d, pr, apart = integer(0)) {
   D <- if (d$slopes) 2L * d$K else d$K; len <- pr$dims + pr$dims * (pr$dims - 1L) / 2L; from <- cumsum(len) - len
   s0 <- ifelse(pr$is_sd, 2.5 * pr$scale, 1)
   A <- from[1L] + seq_len(D); B <- (if (pr$dims[2L]) from[2L] else from[3L]) + seq_len(D)
+  if (!pr$dims[2L] && length(apart)) { A <- A[-apart]; B <- B[-apart] }
   one <- setdiff(which(pr$is_sd), c(A, B))
   up <- function(v) stats::pnorm(-v, log.p = TRUE)
   half <- function(v) -stats::qnorm(up(v) - log(2), log.p = TRUE)

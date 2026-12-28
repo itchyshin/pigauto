@@ -180,16 +180,12 @@ test_that("tables the joint draws cannot make stop with the reason", {
   p <- data.frame(y = s$d$y, a = 0.2, b = 0.3, c = 0.5, row.names = rownames(s$d)); p$a[1:5] <- p$b[1:5] <- p$c[1:5] <- NA
   expect_error(jt_draw(p, s$tree, multi_proportion_groups = list(g = c("a", "b", "c"))), "composition")
   expect_error(jt_draw(d, s$tree, covariates = data.frame(t = seq_len(nrow(d)))), "must be continuous")
-  two <- rbind(cbind(sp = rownames(d), d), cbind(sp = rownames(d), d))
-  expect_error(jt_draw(two, s$tree, species_col = "sp"), "must be continuous")
   expect_error(jt_draw(s$full[c("y", "yes")], s$tree), "no missing cells")
   # the default stops for the same tables, with no diagnostic draws in their place
   expect_error(multi_impute(p, s$tree, m = 2L, verbose = FALSE, multi_proportion_groups = list(g = c("a", "b", "c"))),
                "'g' \\(a composition with fewer than 3 complete rows, or the same in every row\\)")
   expect_error(multi_impute(d, s$tree, m = 2L, verbose = FALSE, covariates = data.frame(t = seq_len(nrow(d)))),
                "continuous, counts, proportions or compositions \\(yes: binary\\).*No diagnostic fallback")
-  expect_error(multi_impute(two, s$tree, m = 2L, verbose = FALSE, species_col = "sp"),
-               "must be continuous.*No diagnostic fallback")
   # no chain to fall back on when the model cannot be fitted
   local_mocked_bindings(.joint_pmm_tree = function(...) NULL)
   expect_error(jt_draw(d, s$tree), "could not be fitted")

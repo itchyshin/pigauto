@@ -5,8 +5,8 @@ ep_sweeps_cpp <- function(y, A, E, noise, nfull, X, parent, child, edge, depth, 
     .Call(`_pigauto_ep_sweeps_cpp`, y, A, E, noise, nfull, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp, keep, near)
 }
 
-row_model_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what) {
-    .Call(`_pigauto_row_model_cpp`, Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what)
+row_model_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, noise = NULL) {
+    .Call(`_pigauto_row_model_cpp`, Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, noise)
 }
 
 threads_get_cpp <- function() {

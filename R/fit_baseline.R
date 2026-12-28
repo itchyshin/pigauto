@@ -419,7 +419,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   attr(baseline, "cell_order") <- list(
     species = data$species_names, latent = latent,
     rows = if (isTRUE(data$multi_obs)) .row_key(data$X_scaled, data$covariates))
-  for (part in c("se_model", "class_shift", "row_shift", "row_se", "row_se_model")) {
+  for (part in c("se_model", "class_shift", "row_shift", "row_se", "row_se_model", "row_class_shift")) {
     m <- baseline[[part]]
     if (!is.matrix(m) || ncol(m) != length(latent)) next
     if (is.null(colnames(m))) colnames(m) <- latent

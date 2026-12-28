@@ -2353,7 +2353,7 @@ fit_pigauto <- function(
     stop("`", label, "` was fitted to a table with other rows, or with the rows in another order. ",
          "Fit it with this data object: fit_baseline(data, tree).", call. = FALSE)
   }
-  for (part in c("mu", "se", "se_model", "class_shift", "row_shift", "row_se", "row_se_model")) {
+  for (part in c("mu", "se", "se_model", "class_shift", "row_shift", "row_se", "row_se_model", "row_class_shift")) {
     m <- baseline[[part]]
     if (!is.matrix(m)) next
     # `mu` and `se` go by their own names only. The other parts come from

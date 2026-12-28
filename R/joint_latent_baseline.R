@@ -1248,6 +1248,7 @@
   out$row_se <- lat$row_se
   out$row_se_model <- lat$row_se_model
   out$class_shift <- lat$class_shift
+  out$row_class_shift <- lat$row_class_shift
   out$row_model <- lat$row_model
   out$joint_model <- "two_part"
   out$joint_latent <- .latent_params(

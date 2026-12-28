@@ -25,11 +25,13 @@
        sdz = if (is.null(z)) 1 else max(stats::sd(z), 1e-8))
 }
 
-.rm_pass <- function(d, m, what = 0L) {
+# noise: variance added to single cells of Y (classes, R/row_classes.R)
+.rm_pass <- function(d, m, what = 0L, noise = NULL) {
   u <- d$use; t <- d$top
   row_model_cpp(d$Y[u, , drop = FALSE], d$X[u, , drop = FALSE], d$z[u], d$sp[u] - 1L,
                 if (d$G) d$grp[u] - 1L else integer(0), d$S, d$G, d$slopes,
-                t$parent, t$child, t$edge_length, t$sqrt_depth, d$prior, m$SP, m$SS, m$W, m$SG, what)
+                t$parent, t$child, t$edge_length, t$sqrt_depth, d$prior, m$SP, m$SS, m$W, m$SG, what,
+                if (!is.null(noise)) noise[u, , drop = FALSE])
 }
 
 # Parameters: for each covariance matrix its SDs and partial correlations on the

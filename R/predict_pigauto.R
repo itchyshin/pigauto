@@ -1117,9 +1117,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   }
   # Issue 379, version B: an ordered class has its expected value as latent
   # prediction; the class itself is decoded from the class of the baseline.
-  class_shift <- effective_baseline$class_shift
+  # (classes in repeated rows have it row by row, R/row_classes.R)
+  class_shift <- effective_baseline$row_class_shift %||% effective_baseline$class_shift
   if (!is.null(class_shift)) {
-    if (multi_obs) class_shift <- class_shift[obs_to_sp, , drop = FALSE]
+    if (multi_obs && is.null(effective_baseline$row_class_shift)) class_shift <- class_shift[obs_to_sp, , drop = FALSE]
     class_shift <- sweep(class_shift, 2L,
                          if (use_calibrated) r_bm_vec else 1 - rs_val, `*`)
   }

@@ -1504,10 +1504,9 @@ print.pigauto_mi <- function(x, ...) {
                                    multi_proportion_groups, log_transform,
                                    covariates, verbose = TRUE) {
   # Covariates or several rows per species: the joint model for rows (R/row_table.R).
-  rows <- !is.null(covariates) ||
-    (!is.null(species_col) &&
-       anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
-                            .as_species_names(traits[[species_col]]))) > 0L)
+  several <- !is.null(species_col) &&
+    anyDuplicated(Filter(function(sp) sp %in% tree$tip.label, .as_species_names(traits[[species_col]]))) > 0L
+  rows <- !is.null(covariates) || several
   reason <- NULL
   # (names that are not in the tree are reported when the tables are made)
   data <- withCallingHandlers(suppressMessages(preprocess_traits(
@@ -1518,7 +1517,7 @@ print.pigauto_mi <- function(x, ...) {
     })
   types <- vapply(data$trait_map, `[[`, character(1), "type")
   names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
-  bad <- types[!types %in% c(.rt_types, "multi_proportion")]
+  bad <- types[!types %in% c(.rt_types, "multi_proportion", if (several) .cl_types)]
   if (rows && length(bad)) {
     reason <- paste0("with several rows per species or covariates all traits must be continuous, counts, proportions or compositions (",
                      paste(sprintf("%s: %s", names(bad), bad), collapse = ", "), ")")

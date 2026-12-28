@@ -50,26 +50,30 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
                          const Eigen::Map<Eigen::VectorXd> len, const Eigen::Map<Eigen::VectorXd> depth,
                          const Eigen::Map<Eigen::VectorXd> prior,
                          const Eigen::Map<Eigen::MatrixXd> SP, const Eigen::Map<Eigen::MatrixXd> SS,
-                         const Eigen::Map<Eigen::MatrixXd> W, const Eigen::Map<Eigen::MatrixXd> SG, int what) {
+                         const Eigen::Map<Eigen::MatrixXd> W, const Eigen::Map<Eigen::MatrixXd> SG, int what,
+                         const Eigen::MatrixXd& noise) {
   typedef typename Types<DD>::Small Small; typedef typename Types<DD>::Wide Wide;
   const int n = Y.rows(), K = Y.cols(), p = X.cols(), D = slopes ? 2 * K : K;
   const int nb = K * p, nc = K * G, q = nb + nc + 1, E = child.size(), N = E + 1;
   if (D > 24) Rcpp::stop("too many traits for this model");
-  // inverse of W on the measured traits, one per pattern
-  std::vector<int> pat(n); std::vector<MatrixXd> Wi; std::vector<double> ldw; std::vector<long> code;
+  // inverse of W on the measured traits, one per pattern; a row with noise of its
+  // own (R/row_classes.R: a pseudo-value behind a class) has one of its own
+  const bool noisy = noise.size() > 0;
+  std::vector<int> pat(n); std::vector<long> mask(n); std::vector<MatrixXd> Wi; std::vector<double> ldw; std::vector<long> code;
   for (int r = 0; r < n; ++r) {
     long c = 0; for (int k = 0; k < K; ++k) if (std::isfinite(Y(r, k))) c |= 1L << k;
-    int at = -1; for (size_t i = 0; i < code.size(); ++i) if (code[i] == c) at = i;
+    const bool own = noisy && (noise.row(r).array() != 0).any();
+    int at = -1; if (!own) for (size_t i = 0; i < code.size(); ++i) if (code[i] == c) at = i;
     if (at < 0) {
       std::vector<int> o; for (int k = 0; k < K; ++k) if (c >> k & 1L) o.push_back(k);
       const int m = o.size(); MatrixXd A(m, m), B = MatrixXd::Zero(K, K);
-      for (int i = 0; i < m; ++i) for (int j = 0; j < m; ++j) A(i, j) = W(o[i], o[j]);
+      for (int i = 0; i < m; ++i) for (int j = 0; j < m; ++j) A(i, j) = W(o[i], o[j]) + (own && i == j ? noise(r, o[i]) : 0.0);
       Eigen::LLT<MatrixXd> l(A); if (l.info() != Eigen::Success) return Rcpp::List::create(Rcpp::_["ll"] = R_NegInf);
       MatrixXd I = l.solve(MatrixXd::Identity(m, m));
       for (int i = 0; i < m; ++i) for (int j = 0; j < m; ++j) B(o[i], o[j]) = I(i, j);
-      at = code.size(); code.push_back(c); Wi.push_back(B); ldw.push_back(2 * l.matrixLLT().diagonal().array().log().sum());
+      at = code.size(); code.push_back(own ? -1L : c); Wi.push_back(B); ldw.push_back(2 * l.matrixLLT().diagonal().array().log().sum());
     }
-    pat[r] = at;
+    pat[r] = at; mask[r] = c;
   }
   // information of every species, and the crossproduct of [X, G, y]
   std::vector<Small> L(S, Small::Zero(D, D)); Wide H = Wide::Zero(D, q * S); MatrixXd V = MatrixXd::Zero(q, q);
@@ -78,7 +82,7 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
     const MatrixXd& w = Wi[pat[r]]; ld += ldw[pat[r]]; const int i = sp[r]; auto h = H.middleCols(q * i, q);
     for (int k = 0; k < K; ++k) {
       double wy = 0; for (int l = 0; l < K; ++l) if (w(k, l) != 0) wy += w(k, l) * Y(r, l);
-      if (!(code[pat[r]] >> k & 1L)) continue;
+      if (!(mask[r] >> k & 1L)) continue;
       h(k, q - 1) += wy; if (slopes) h(K + k, q - 1) += z(r) * wy;
       V(q - 1, q - 1) += Y(r, k) * wy;
       for (int a = 0; a < p; ++a) V(k * p + a, q - 1) += X(r, a) * wy;
@@ -170,21 +174,30 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
     Small vi = tip[i].F * v[i] * tip[i].F.transpose() / (d * d) + tip[i].C;
     gS += score(h - L[i] * mi, L[i], vi); um.middleCols(q * i, q) = mi;
     for (int j = 0; j < D * D; ++j) uv(j, i) = vi.data()[j]; }
-  MatrixXd Zr(K, D), F(K, q);
+  MatrixXd Zr(K, D), F(K, q), zm, zv_;
+  if (noisy) { zm = MatrixXd::Zero(n, K); zv_ = zm; }
   for (int r = 0; r < n; ++r) { const int i = sp[r]; const MatrixXd& wi = Wi[pat[r]];
     Zr.setZero(); F.setZero();
-    for (int k = 0; k < K; ++k) if (code[pat[r]] >> k & 1L) { Zr(k, k) = 1; if (slopes) Zr(k, K + k) = z(r);
+    for (int k = 0; k < K; ++k) if (mask[r] >> k & 1L) { Zr(k, k) = 1; if (slopes) Zr(k, K + k) = z(r);
       F(k, m) = Y(r, k); for (int a = 0; a < p; ++a) F(k, k * p + a) = X(r, a); if (G) F(k, nb + k * G + grp[r]) = 1; }
     F.noalias() -= Zr * um.middleCols(q * i, q);
     const VectorXd a = wi * (F * w); const MatrixXd g = wi * (F.leftCols(m) * BL), zv = wi * Zr;
-    gW.noalias() += 0.5 * (a * a.transpose() + g * g.transpose() +
-      zv * Eigen::Map<const MatrixXd>(uv.col(i).data(), D, D) * zv.transpose() - wi); }
+    // (without noise the sum is written as it was, so that numbers stay the same to the last bit)
+    if (!noisy) { gW.noalias() += 0.5 * (a * a.transpose() + g * g.transpose() +
+      zv * Eigen::Map<const MatrixXd>(uv.col(i).data(), D, D) * zv.transpose() - wi); continue; }
+    const MatrixXd spread = g * g.transpose() + zv * Eigen::Map<const MatrixXd>(uv.col(i).data(), D, D) * zv.transpose();
+    gW.noalias() += 0.5 * (a * a.transpose() + spread - wi);
+    // mean and variance of the latent value behind a pseudo-value
+    for (int k = 0; k < K; ++k) { const double e = noise(r, k); if (e == 0 || !(mask[r] >> k & 1L)) continue;
+      zm(r, k) = Y(r, k) - e * a(k); zv_(r, k) = e - e * e * (wi(k, k) - spread(k, k)); } }
   if (G) { const VectorXd s = vy - V0 * b; const MatrixXd Q = V0 * BL, R = Q * Q.transpose() - V0;
     for (int k = 0; k < K; ++k) for (int j = 0; j < K; ++j) for (int g = 0; g < G; ++g) {
       const int a = nb + k * G + g, c = nb + j * G + g; gG(k, j) += 0.5 * (s(a) * s(c) + R(a, c)); } }
-  return Rcpp::List::create(Rcpp::_["ll"] = ll, Rcpp::_["b"] = b, Rcpp::_["Vb"] = MatrixXd(BL * BL.transpose()),
+  Rcpp::List out = Rcpp::List::create(Rcpp::_["ll"] = ll, Rcpp::_["b"] = b, Rcpp::_["Vb"] = MatrixXd(BL * BL.transpose()),
     Rcpp::_["gP"] = plain(gP), Rcpp::_["gS"] = plain(gS), Rcpp::_["gW"] = gW, Rcpp::_["gG"] = gG,
     Rcpp::_["u"] = MatrixXd(um), Rcpp::_["uv"] = uv);
+  if (noisy) { out["zm"] = zm; out["zv"] = zv_; }
+  return out;
 }
 
 // Y        rows x K, NaN at gaps; rows without any value are left out before
@@ -194,6 +207,8 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
 // prior    precision of the fixed effects (length p)
 // what     0 log-likelihood; 1 also scores, species values and their variances;
 //          2 one draw of the fixed effects, group effects and species values
+// noise    rows x K, variance added to single cells (empty: none); then also
+//          zm, zv: mean and variance of the value behind such a cell
 // [[Rcpp::export]]
 Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::MatrixXd> X,
                          const Eigen::Map<Eigen::VectorXd> z, const Rcpp::IntegerVector& sp,
@@ -202,15 +217,17 @@ Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<E
                          const Eigen::Map<Eigen::VectorXd> len, const Eigen::Map<Eigen::VectorXd> depth,
                          const Eigen::Map<Eigen::VectorXd> prior,
                          const Eigen::Map<Eigen::MatrixXd> SP, const Eigen::Map<Eigen::MatrixXd> SS,
-                         const Eigen::Map<Eigen::MatrixXd> W, const Eigen::Map<Eigen::MatrixXd> SG, int what) {
+                         const Eigen::Map<Eigen::MatrixXd> W, const Eigen::Map<Eigen::MatrixXd> SG, int what,
+                         Rcpp::Nullable<Rcpp::NumericMatrix> noise = R_NilValue) {
+  const Eigen::MatrixXd E = noise.isNotNull() ? Rcpp::as<Eigen::MatrixXd>(Rcpp::NumericMatrix(noise)) : Eigen::MatrixXd();
   switch (slopes ? 2 * Y.cols() : Y.cols()) {
-    case 1: return row_pass<1>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
-    case 2: return row_pass<2>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
-    case 3: return row_pass<3>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
-    case 4: return row_pass<4>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
-    case 5: return row_pass<5>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
-    case 6: return row_pass<6>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
-    case 8: return row_pass<8>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
-    default: return row_pass<Eigen::Dynamic>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
+    case 1: return row_pass<1>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, E);
+    case 2: return row_pass<2>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, E);
+    case 3: return row_pass<3>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, E);
+    case 4: return row_pass<4>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, E);
+    case 5: return row_pass<5>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, E);
+    case 6: return row_pass<6>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, E);
+    case 8: return row_pass<8>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, E);
+    default: return row_pass<Eigen::Dynamic>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, E);
   }
 }

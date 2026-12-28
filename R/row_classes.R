@@ -1,0 +1,470 @@
+# Yes/no, ordered, unordered-class and zero-heavy count traits in several rows per
+# species (with or without covariates): the model of R/row_model.R for latent values
+# behind the classes.
+#
+#   yes/no        yes when its latent value is above 0
+#   ordered       the class between two cut points; the first cut is 0, the others are free
+#   unordered     one yes/no column per class against the rest; exactly one is yes
+#                 (with two classes, one column does)
+#   zero-heavy    a yes/no column for "not zero" and the log count, not measured at zero
+#
+# The SD of the rest of the row of a class column is 1; its variances among species
+# are free. The evidence for the covariances comes from expectation propagation (EP):
+# every class cell stands for a measurement with noise. Draws of the covariances come
+# from the normal distribution fitted to that (.fit_sampler()), and the latent values
+# given them from Gibbs sampling. impute() and multi_impute() both use .cl_fit(),
+# .cl_draws() and .cl_walk(), so they cannot drift apart.
+# Design and checks: dev/random_slopes/row_classes.md.
+
+.cl_types <- c("binary", "ordinal", "categorical", "zi_count")
+.cl_has <- function(data) any(vapply(data$trait_map, `[[`, "", "type") %in% .cl_types)
+
+# The model data. Class columns hold class numbers 1..C over the classes that were
+# measured; a column with one class only (a class that nobody has, a trait with one
+# class) is left out and filled with that value.
+.cl_data <- function(data, tree, splits = NULL, tell = FALSE) {
+  X <- data$X_scaled; attr(X, "row_labels") <- NULL
+  if (!is.null(splits)) { X[splits$val_idx] <- NA; X[splits$test_idx] <- NA }
+  p <- ncol(X); code <- X; level <- vector("list", p)
+  class <- logical(p); use <- rep(TRUE, p); mate <- rep(NA_integer_, p); group <- list()
+  for (tm in data$trait_map) {
+    lc <- tm$latent_cols
+    at <- if (tm$type %in% c("binary", "categorical")) lc else if (tm$type == "zi_count") lc[1L]
+    if (length(at)) { code[, at] <- X[, at] + 1; class[at] <- TRUE }
+    if (tm$type == "ordinal") { code[, lc] <- ordinal_class(X[, lc], tm)$lower; class[lc] <- TRUE }
+  }
+  for (k in seq_len(p)) {
+    if (!class[k]) { use[k] <- sum(!is.na(code[, k])) >= 3L; next }
+    u <- sort(unique(code[!is.na(code[, k]), k])); level[[k]] <- u; use[k] <- length(u) > 1L
+    code[, k] <- match(code[, k], u)
+  }
+  for (tm in data$trait_map) {
+    if (tm$type != "categorical") next
+    on <- tm$latent_cols[use[tm$latent_cols]]
+    # (of two classes, one is the other not being there)
+    if (length(on) == 2L) { mate[on[2L]] <- on[1L]; use[on[2L]] <- FALSE } else if (length(on)) group[[tm$name]] <- on
+  }
+  m <- which(use)
+  if (!length(m)) stop("Every trait has one value only, so there is nothing to model.", call. = FALSE)
+  if (length(m) > 24L) {
+    n <- vapply(data$trait_map, function(tm) sum(tm$latent_cols %in% m), 1L); big <- data$trait_map[[which.max(n)]]
+    stop("The model for several rows per species takes at most 24 columns, and these traits need ", length(m), ". '",
+         big$name, "' alone has ", max(n), " classes: merge its rare classes, or leave out traits.", call. = FALSE)
+  }
+  part <- data; part$X_scaled <- code[, m, drop = FALSE]; part$row_fixed <- which(m %in% data$row_fixed)
+  d <- .rt_data(part, tree, tell = tell)
+  d$obs <- code[, m, drop = FALSE]; d$cls <- which(class[m])
+  d$ncls <- lengths(level[m]); d$ncut <- ifelse(class[m], pmax(d$ncls - 2L, 0L), 0L)
+  d$sdy[d$cls] <- 1                  # a class level has prior SD 2.5 (dev/random_slopes/row_classes.md)
+  d$group <- lapply(group, match, table = m)
+  d$gate <- Filter(Negate(anyNA), lapply(Filter(function(tm) tm$type == "zi_count", data$trait_map),
+                                         function(tm) match(tm$latent_cols, m)))
+  d$cells <- which(!is.na(d$obs) & col(d$obs) %in% d$cls); d$ck <- col(d$obs)[d$cells]; d$cy <- d$obs[d$cells]
+  d$m <- m; d$level <- level; d$mate <- mate
+  d
+}
+
+# Coordinates with prior N(0, I): those of .rm_coord() for the parameters that are
+# free, then the logs of the gaps between the cut points.
+.cl_model <- function(d, alone = FALSE) {
+  pr <- .rm_par(d); co <- .rm_coord(d, pr, d$cls); fix <- pr$w_sd[d$cls]
+  # alone: the columns of one unordered trait get no row correlation with each other
+  # (the second attempt of .cl_run())
+  from <- sum((pr$dims + pr$dims * (pr$dims - 1L) / 2L)[1:2]) + d$K
+  same <- if (alone) unlist(lapply(d$group, function(g) if (length(g) > 1L) utils::combn(sort(g), 2L, function(x) from + (x[2L] - 1L) * (x[2L] - 2L) / 2L + x[1L])))
+  free <- setdiff(seq_len(co$n), c(fix, same)); nf <- length(free); ng <- sum(d$ncut)
+  full <- function(v) { a <- numeric(co$n); a[free] <- v[seq_len(nf)]; a }
+  th <- function(v) { x <- co$th(full(v)); x[fix] <- 1; x }
+  gaps <- function(v) exp(v[nf + seq_len(ng)])
+  list(pr = pr, n = nf + ng, nf = nf, shares = which(free %in% co$share),
+       mats = function(v) pr$mats(th(v)),
+       cuts = function(v) {
+         gap <- gaps(v); at <- 0L
+         lapply(seq_along(d$ncut), function(k) { g <- gap[at + seq_len(d$ncut[k])]; at <<- at + d$ncut[k]; c(0, cumsum(g)) })
+       },
+       back = function(v, e) {
+         g <- co$back(full(v), pr$back(th(v), e$g))[free]
+         # (a gap moves its cut and all later ones of the trait)
+         gc <- numeric(ng); at <- 0L
+         for (n in d$ncut) { if (n) gc[at + seq_len(n)] <- rev(cumsum(rev(e$gcut[at + seq_len(n)]))); at <- at + n }
+         c(g, gc * gaps(v) - v[nf + seq_len(ng)])
+       },
+       start = c(numeric(nf), rep(-0.3, ng)))
+}
+
+.cl_bounds <- function(d, cuts) {
+  lo <- hi <- numeric(length(d$cells))
+  for (k in d$cls) { i <- d$ck == k; b <- c(-Inf, cuts[[k]], Inf); lo[i] <- b[d$cy[i]]; hi[i] <- b[d$cy[i] + 1L] }
+  list(lo = lo, hi = hi)
+}
+
+# EP: each class cell stands for a value nu / tau measured with variance 1 / tau,
+# updated until they stop moving (with Anderson's (1965) acceleration). Returns the
+# log evidence, its scores, the distribution of every class cell without its own
+# value (mc, vc) and tau and nu. `start`: those of a nearby point.
+.cl_ep <- function(d, m, cuts, start = NULL, near = 1e-4, most = 300L) {
+  b <- .cl_bounds(d, cuts); n <- length(d$cells)
+  if (is.null(start)) {
+    a <- .tn_moments(numeric(n), sqrt(3), b$lo, b$hi); start <- list(tau = 1 / a$var - 1 / 3, nu = a$mean / a$var)
+  }
+  tau <- pmax(start$tau, 1e-8); nu <- start$nu
+  noise <- matrix(0, nrow(d$obs), ncol(d$obs)); damp <- 1; best <- Inf; Z <- Fr <- NULL; passes <- 0L
+  repeat {
+    d$Y[d$cells] <- nu / tau; noise[d$cells] <- 1 / tau
+    f <- .rm_pass(d, m, 1L, noise); passes <- passes + 1L
+    if (!is.finite(f$ll)) return(NULL)
+    for (v in c("zm", "zv")) { A <- noise; A[d$use, ] <- f[[v]]; f[[v]] <- A[d$cells] }
+    prec <- 1 / f$zv - tau
+    vc <- ifelse(prec > 1e-8, 1 / prec, 1e8); mc <- vc * (f$zm / f$zv - nu)
+    a <- .tn_moments(mc, sqrt(vc), b$lo, b$hi)
+    ft <- pmax(1 / a$var - 1 / vc, 1e-8) - tau; fn <- a$mean / a$var - mc / vc - nu
+    size <- max(abs(ft * vc), abs(fn * sqrt(vc)), 0)
+    if (!is.finite(size)) return(NULL)
+    if (size < near || passes >= most) break
+    if (size > 2 * best) { damp <- max(damp / 2, 0.1); Z <- Fr <- NULL; best <- size } else best <- min(best, size)
+    r <- c(ft, fn); w <- c(vc, sqrt(vc)); Z <- cbind(Z, c(tau, nu)); Fr <- cbind(Fr, r)
+    if (ncol(Z) > 5L) { Z <- Z[, -1L]; Fr <- Fr[, -1L] }
+    step <- damp * r
+    if (ncol(Z) > 1L) {
+      dF <- Fr[, -1L, drop = FALSE] - Fr[, -ncol(Fr), drop = FALSE]; dZ <- Z[, -1L, drop = FALSE] - Z[, -ncol(Z), drop = FALSE]
+      co <- qr.coef(qr(dF * w), r * w); co[!is.finite(co)] <- 0
+      step <- step - drop((dZ + damp * dF) %*% co)
+    }
+    tau <- pmax(tau + step[seq_len(n)], tau / 10, 1e-8); nu <- nu + step[n + seq_len(n)]
+  }
+  lZ <- f$ll + sum(a$logZ + 0.5 * log(vc + 1 / tau) + 0.5 * (nu / tau - mc)^2 / (vc + 1 / tau))
+  # score of the free cut points
+  lam <- function(x) ifelse(is.finite(x), exp(stats::dnorm((x - mc) / sqrt(vc), log = TRUE) - a$logZ) / sqrt(vc), 0)
+  up <- lam(b$hi); down <- lam(b$lo)
+  gcut <- unlist(lapply(which(d$ncut > 0), function(k) vapply(seq_len(d$ncut[k]), function(c) {
+    sum(up[d$ck == k & d$cy == c + 1L]) - sum(down[d$ck == k & d$cy == c + 2L]) }, 0)))
+  list(lZ = lZ, g = f[c("gP", "gS", "gW", "gG")], gcut = gcut %||% numeric(0), tau = tau, nu = nu, mc = mc, vc = vc,
+       uv = f$uv, b = f$b, passes = passes, converged = size < near)
+}
+
+# The log target in v and its score, as for .fit_sampler(); EP starts from the
+# nearest point seen before. It is taken further for a point next to one of these,
+# where a curvature is read off from the difference of two scores.
+.cl_target <- function(d, mo) {
+  seen <- list()
+  function(v, score = TRUE) {
+    bad <- list(lp = -Inf, g = numeric(mo$n))
+    if (any(!is.finite(v)) || any(abs(v) > 12)) return(bad)
+    start <- if (length(seen)) seen[[which.min(vapply(seen, function(s) sum((s$v - v)^2), 0))]]
+    near <- if (!is.null(start) && max(abs(start$v - v)) < 0.02) 1e-6 else 1e-3
+    run <- function(start, most) tryCatch(.cl_ep(d, mo$mats(v), mo$cuts(v), start, near, most), error = function(e) NULL)
+    e <- run(start, 100L)
+    if (is.null(e) || !e$converged) e <- run(NULL, 500L)
+    if (is.null(e) || !e$converged) return(bad)
+    seen <<- c(if (length(seen) > 30L) seen[-1L] else seen, list(list(v = v, tau = e$tau, nu = e$nu)))
+    list(lp = e$lZ - sum(v^2) / 2, g = mo$back(v, e))
+  }
+}
+
+# The highest point of the EP target, with what .rt_params() needs of a fit.
+.cl_fit <- function(d, alone = FALSE) {
+  mo <- .cl_model(d, alone); at <- .cl_target(d, mo); last <- NULL
+  f <- function(v) { if (is.null(last) || !identical(last$v, v)) last <<- c(list(v = v), at(v)); last }
+  o <- stats::nlminb(mo$start, function(v) { r <- -f(v)$lp; if (is.finite(r)) r else 1e10 }, function(v) -f(v)$g,
+                     control = list(iter.max = 300L, eval.max = 500L, rel.tol = 1e-8))
+  e <- .cl_ep(d, mo$mats(o$par), mo$cuts(o$par))
+  if (is.null(e)) {
+    stop("The model for several rows per species could not be fitted to these data. Try fewer traits or covariates.", call. = FALSE)
+  }
+  list(v = o$par, mo = mo, at = at, ep = e, mats = mo$mats(o$par), b = e$b, uv = e$uv, n_group = 0L,
+       converged = o$convergence == 0L || max(abs(f(o$par)$g)) < 0.05)
+}
+
+# `m` draws of the coordinates: from the normal distribution fitted to the target;
+# when that fit is poor, weighted draws around the best fit (.profile_sampler()).
+.cl_draws <- function(f, m) {
+  out <- function(v, ok, way, ess, ...) list(v = v, ok = ok, way = way, ess = ess, ..., chains = 0L, rhat = NA_real_)
+  # (fewer pairs of points than for numbers, as a point costs more: with 100 parameters
+  # this halved the time, and the means moved by 0.06 SD on average)
+  g <- tryCatch(.fit_sampler(f$at, f$v, pairs = max(40L, ceiling(1.5 * f$mo$n)), most = 16L), error = function(e) NULL)
+  if (isTRUE(g$ok)) return(out(g$draw(m), TRUE, "fitted", m))
+  p <- tryCatch(.profile_sampler(f$at, list(v = f$v, V = diag(0.05, f$mo$n)), f$mo$shares, m = m, need = 200, aim = 200),
+                error = function(e) NULL)
+  if (isTRUE(p$ok)) return(out(p$v[sample.int(nrow(p$v), m, TRUE, p$w), , drop = FALSE], TRUE, "weighted", p$ess, khat = p$khat))
+  out(matrix(f$v, m, f$mo$n, byrow = TRUE), FALSE, "none", 0)
+}
+
+# Normal values between lo and hi.
+# The fit and its draws. When the draws with unordered classes do not settle, a second
+# attempt leaves out the row correlations within each of these traits. It is not the
+# first choice: there it lowered the share of right classes by 0.01.
+.cl_run <- function(d, m) {
+  f <- .cl_fit(d); ch <- .cl_draws(f, m)
+  if (!ch$ok && any(lengths(d$group) > 1L)) {
+    g <- .cl_fit(d, alone = TRUE); again <- .cl_draws(g, m)
+    if (again$ok) return(list(f = g, ch = again))
+  }
+  list(f = f, ch = ch)
+}
+.cl_tn <- function(m, s, lo, hi) {
+  a <- (lo - m) / s; b <- (hi - m) / s; flip <- (a + b) > 0
+  a2 <- ifelse(flip, -b, a); b2 <- ifelse(flip, -a, b)
+  la <- stats::pnorm(a2, log.p = TRUE); lb <- stats::pnorm(b2, log.p = TRUE); u <- stats::runif(length(m))
+  # (on the log scale, so that an interval far in the tail does not collapse)
+  x <- stats::qnorm(lb + log(u + (1 - u) * exp(la - lb)), log.p = TRUE)
+  m + ifelse(flip, -1, 1) * s * pmin(pmax(x, a2), b2)
+}
+
+# Mean and variance of column k of the latent rows, given the species values and
+# effects (`fit`) and the other values of the row that are there.
+.cl_cond <- function(Z, fit, W, k, rows) {
+  mu <- fit[rows, k]; va <- rep(W[k, k], length(rows))
+  seen <- !is.na(Z[rows, , drop = FALSE]); seen[, k] <- FALSE
+  key <- drop(seen %*% 2^(seq_len(ncol(Z)) - 1L))
+  for (at in unique(key[key > 0])) {
+    r <- which(key == at); o <- which(seen[r[1L], ]); B <- solve(W[o, o, drop = FALSE], W[o, k])
+    mu[r] <- mu[r] + drop((Z[rows[r], o, drop = FALSE] - fit[rows[r], o, drop = FALSE]) %*% B)
+    va[r] <- va[r] - sum(B * W[o, k])
+  }
+  list(mean = mu, var = va)
+}
+
+# Latent values behind the classes, given the covariances: Gibbs sampling. One draw
+# of effects and species values (all rows), then every class cell given those and
+# the other cells of its row. Missing cells are left out. `use(i, m, cuts, Z, fit)`
+# is called with a state for every row of V; the chain runs on between them.
+.cl_walk <- function(d, f, V, use, burn = 20L, sweeps = 8L) {
+  mo <- f$mo; Z <- d$obs
+  b <- .cl_bounds(d, mo$cuts(f$v)); Z[d$cells] <- .cl_tn(f$ep$mc, sqrt(f$ep$vc), b$lo, b$hi)
+  for (i in seq_len(nrow(V))) {
+    m <- mo$mats(V[i, ]); cuts <- mo$cuts(V[i, ]); b <- .cl_bounds(d, cuts); d$Y <- Z
+    for (s in seq_len(if (i == 1L) burn + sweeps else sweeps)) {
+      g <- .rm_pass(d, m, 2L); fit <- .rm_effects(d, g$b) + .rm_rows(d, g$u)
+      for (k in d$cls) {
+        at <- which(d$ck == k); rows <- row(Z)[d$cells[at]]; cd <- .cl_cond(d$Y, fit, m$W, k, rows)
+        d$Y[rows, k] <- .cl_tn(cd$mean, sqrt(cd$var), b$lo[at], b$hi[at])
+      }
+    }
+    Z <- d$Y; use(i, m, cuts, Z, fit)
+  }
+  invisible()
+}
+
+# Rows with gaps, by pattern: the columns to fill, their mean given the rest of the
+# row (rows x gaps) and the covariance that all these rows share.
+.cl_gaps <- function(d, Z, fit, W) {
+  lapply(Filter(function(r) anyNA(d$obs[r[1L], ]), .rm_patterns(d$obs)), function(r) {
+    o <- which(!is.na(d$obs[r[1L], ])); h <- which(is.na(d$obs[r[1L], ]))
+    mean <- fit[r, h, drop = FALSE]; cov <- W[h, h, drop = FALSE]
+    if (length(o)) {
+      B <- solve(W[o, o, drop = FALSE], W[o, h, drop = FALSE])
+      mean <- mean + (Z[r, o, drop = FALSE] - fit[r, o, drop = FALSE]) %*% B; cov <- cov - W[h, o, drop = FALSE] %*% B
+    }
+    list(rows = r, h = h, mean = mean, cov = (cov + t(cov)) / 2,
+         group = Filter(length, lapply(d$group, function(g) which(h %in% g))))
+  })
+}
+.cl_root <- function(S) { e <- eigen(S, symmetric = TRUE); e$vectors %*% (t(e$vectors) * sqrt(pmax(e$values, 0))) }
+# (of each row of x, whether exactly one column of every unordered trait is above 0)
+.cl_one <- function(x, group) Reduce(`&`, lapply(group, function(g) rowSums(x[, g, drop = FALSE] > 0) == 1), rep(TRUE, nrow(x)))
+
+# Distributions of every cell at one state: mean and variance of the latent value
+# given the rest of its row, and the probabilities of the classes. For gaps of
+# unordered traits they come from `S` draws of the row with exactly one class.
+.cl_cells <- function(d, m, cuts, Z, fit, S = 400L) {
+  n <- nrow(Z); K <- ncol(Z); mu <- va <- matrix(0, n, K); prob <- vector("list", K)
+  for (k in seq_len(K)) {
+    cd <- .cl_cond(Z, fit, m$W, k, seq_len(n)); mu[, k] <- cd$mean; va[, k] <- cd$var
+    if (k %in% d$cls) {
+      P <- stats::pnorm((rep(c(cuts[[k]], Inf), each = n) - cd$mean) / sqrt(cd$var)); dim(P) <- c(n, d$ncls[k])
+      prob[[k]] <- P - cbind(0, P[, -ncol(P), drop = FALSE])
+    }
+  }
+  for (g in .cl_gaps(d, Z, fit, m$W)) {
+    r <- g$rows; h <- g$h
+    for (z in d$gate) {
+      a <- match(z, h); if (is.na(a[1L])) next
+      s <- sqrt(g$cov[a[1L], a[1L]]); x <- g$mean[, a[1L]] / s; c_s <- g$cov[a[2L], a[1L]] / s
+      lam <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
+      mu[r, z[2L]] <- g$mean[, a[2L]] + c_s * lam
+      va[r, z[2L]] <- g$cov[a[2L], a[2L]] - c_s^2 * lam * (lam + x)
+    }
+    if (!length(g$group)) next
+    E <- matrix(stats::rnorm(S * length(h)), S) %*% .cl_root(g$cov)
+    x <- lapply(seq_along(h), function(j) outer(g$mean[, j], E[, j], `+`) > 0)   # rows x draws
+    ok <- matrix(TRUE, length(r), S)
+    for (gr in g$group) ok <- ok & Reduce(`+`, x[gr]) == 1
+    none <- rowSums(ok) == 0
+    for (j in unlist(g$group)) {
+      p <- ifelse(none, stats::pnorm(g$mean[, j] / sqrt(g$cov[j, j])), rowSums(x[[j]] & ok) / pmax(rowSums(ok), 1L))
+      prob[[h[j]]][r, ] <- cbind(1 - p, p)
+    }
+    # (without any such draw: the classes one by one, scaled to sum to 1)
+    for (gr in g$group) if (any(none)) {
+      tot <- Reduce(`+`, lapply(h[gr], function(k) prob[[k]][r[none], 2L]))
+      for (k in h[gr]) { q <- prob[[k]][r[none], 2L] / tot; prob[[k]][r[none], ] <- cbind(1 - q, q) }
+    }
+  }
+  list(mean = mu, var = va, prob = prob)
+}
+
+# One completed table: the gaps of every row drawn together, with exactly one class
+# for every unordered trait. Class columns come back as class numbers.
+.cl_complete <- function(d, m, cuts, Z, fit) {
+  out <- d$obs
+  for (g in .cl_gaps(d, Z, fit, m$W)) {
+    r <- g$rows; h <- g$h; R <- .cl_root(g$cov)
+    draw <- function(i) g$mean[i, , drop = FALSE] + matrix(stats::rnorm(length(i) * length(h)), length(i)) %*% R
+    x <- draw(seq_along(r))
+    if (length(g$group)) {
+      for (t in 1:500) {
+        bad <- which(!.cl_one(x, g$group)); if (!length(bad)) break
+        x[bad, ] <- draw(bad)
+      }
+      for (gr in g$group) for (i in which(!.cl_one(x, list(gr)))) x[i, gr] <- ifelse(seq_along(gr) == which.max(x[i, gr]), 1, -1)
+    }
+    for (j in seq_along(h)) {
+      k <- h[j]
+      out[r, k] <- if (k %in% d$cls) findInterval(x[, j], cuts[[k]], left.open = TRUE) + 1L else x[, j]
+    }
+  }
+  out
+}
+
+# Mean, variance and class probabilities of every cell, averaged over the draws V.
+# The size of a zero-heavy count is averaged over the cases where it is not zero.
+.cl_average <- function(d, f, V) {
+  acc <- NULL
+  # (many sets of values with few sweeps each: more exact than the other way round)
+  .cl_walk(d, f, V, sweeps = 3L, use = function(i, m, cuts, Z, fit) {
+    q <- .cl_cells(d, m, cuts, Z, fit, S = 200L)
+    w <- matrix(1, nrow(Z), ncol(Z))
+    for (z in d$gate) w[, z[2L]] <- ifelse(is.na(d$obs[, z[1L]]), q$prob[[z[1L]]][, 2L], 1)
+    new <- list(w = w, m1 = w * q$mean, m2 = w * (q$mean^2 + q$var), prob = q$prob)
+    acc <<- if (is.null(acc)) new else {
+      list(w = acc$w + w, m1 = acc$m1 + new$m1, m2 = acc$m2 + new$m2,
+           prob = Map(function(a, b) if (!is.null(a)) a + b, acc$prob, new$prob))
+    }
+  })
+  w <- pmax(acc$w, 1e-12); mean <- acc$m1 / w
+  list(mean = mean, var = pmax(acc$m2 / w - mean^2, 0),
+       prob = lapply(acc$prob, function(P) if (!is.null(P)) P / nrow(V)))
+}
+
+# Parameters in the columns of the data.
+.cl_wide <- function(d, f, nm) {
+  p <- length(nm); m <- d$m; i <- seq_along(m)
+  wide <- function(M) { A <- matrix(0, p, p, dimnames = list(nm, nm)); A[m, m] <- M; A }
+  SP <- wide(f$mats$SP[i, i, drop = FALSE]); SS <- wide(f$mats$SS[i, i, drop = FALSE]); W <- wide(f$mats$W)
+  B <- if (all(SS == 0)) W else SS
+  mean <- stats::setNames(numeric(p), nm); mean[m] <- f$b[(i - 1L) * ncol(d$X) + 1L]
+  list(Sigma_phy = SP, Sigma_res = B, lambda = stats::setNames(diag(SP) / pmax(diag(SP) + diag(B), 1e-12), nm),
+       mean = mean, prior = NULL, converged = f$converged,
+       engine = list(L = matrix(0, 1L, p, dimnames = list(NULL, nm))))
+}
+
+# The fit in the form of .fit_baseline_latent(), for impute(). `draws`: average over
+# draws of the covariances (the fit that fills the table), else the best fit only.
+.cl_baseline <- function(data, tree, splits = NULL, draws = FALSE) {
+  seen <- data$X_scaled; if (!is.null(splits)) { seen[splits$val_idx] <- NA; seen[splits$test_idx] <- NA }
+  if (is.null(splits)) .rt_enough(seen, data)
+  data$X_scaled <- seen; fx <- .rt_fixed(seen, data)
+  if (!is.null(fx)) { data$X_scaled <- fx$X; data$row_fixed <- fx$k }
+  # (random numbers of their own, so that the result is the same in every call)
+  withr::local_seed(as.integer(data$row_spec$seed %||% 1L))
+  d <- .cl_data(data, tree, tell = draws)
+  ch <- NULL
+  if (draws) {
+    # (500 sets: with 200 the probabilities still moved by 0.02 on average from seed to seed)
+    run <- .cl_run(d, 500L); f <- run$f; ch <- run$ch; V <- ch$v
+    if (!ch$ok) {
+      warning("The draws of the variances did not settle, so probabilities, standard errors and intervals are less ",
+              "sure. These data say too little about some variance; try fewer traits or covariates.", call. = FALSE)
+    }
+  } else {                                      # (the check fit: best values only)
+    f <- .cl_fit(d); V <- matrix(f$v, 50L, f$mo$n, byrow = TRUE)
+  }
+  q <- .cl_average(d, f, V)
+
+  p <- ncol(data$X_scaled); n <- nrow(d$obs); nm <- colnames(data$X_scaled)
+  S <- length(data$species_names); sp <- d$sp_row; at <- match(seq_len(p), d$m)
+  clip <- function(x) pmin(pmax(x, 1e-4), 1 - 1e-4)
+  # P(yes) of a class column, also of one that is left out of the model
+  yes <- function(k) {
+    if (!is.na(at[k])) return(q$prob[[at[k]]][, 2L])
+    if (!is.na(d$mate[k])) return(1 - yes(d$mate[k]))
+    rep(if (length(d$level[[k]])) d$level[[k]][1L] - 1 else 0, n)
+  }
+  mu <- va <- matrix(0, n, p); row_se <- matrix(NA_real_, n, p); shift <- NULL
+  for (tm in data$trait_map) {
+    lc <- tm$latent_cols
+    if (tm$type == "binary") mu[, lc] <- stats::qlogis(clip(yes(lc)))
+    if (tm$type == "categorical") {
+      P <- matrix(vapply(lc, yes, numeric(n)), n); P <- pmax(P / pmax(rowSums(P), 1e-12), 1e-4)
+      mu[, lc] <- log(P / rowSums(P))
+    }
+    if (tm$type == "ordinal") {
+      u <- d$level[[lc]]; K <- length(tm$levels); P <- matrix(0, n, K)
+      if (!is.na(at[lc])) P[, u] <- q$prob[[at[lc]]] else P[, if (length(u)) u else 1L] <- 1
+      # (the latent fill is the expected class number; the filled class is the median one,
+      # as for one row per species)
+      cls <- 1 + Reduce(`+`, lapply(seq_len(K - 1L), function(c) as.numeric(rowSums(P[, seq_len(c), drop = FALSE]) < 0.5 - 1e-9)))
+      ev <- drop(P %*% seq_len(K))
+      mu[, lc] <- (ev - 1 - tm$mean) / tm$sd
+      va[, lc] <- pmax(drop(P %*% seq_len(K)^2) - ev^2, 0) / tm$sd^2
+      if (is.null(shift)) shift <- matrix(0, n, p)
+      shift[, lc] <- (cls - ev) / tm$sd
+    }
+    if (tm$type == "zi_count") mu[, lc[1L]] <- stats::qlogis(clip(yes(lc[1L])))
+    for (j in if (tm$type == "zi_count") lc[2L] else if (!tm$type %in% .cl_types) lc) {
+      if (is.na(at[j])) { va[, j] <- 1; next }
+      mu[, j] <- q$mean[, at[j]]; va[, j] <- q$var[, at[j]]; row_se[, j] <- sqrt(q$var[, at[j]])
+    }
+  }
+  if (!is.null(fx)) {
+    mu <- fx$spread(mu); va <- fx$spread(va); row_se <- fx$spread(row_se)
+    if (!is.null(shift)) shift <- fx$spread(shift)
+  }
+  mean_sp <- function(M) matrix(rowsum(M, factor(sp, seq_len(S))) / pmax(tabulate(sp, S), 1), S)
+  mu_sp <- mean_sp(mu); se <- sqrt(mean_sp(va))
+  # (measured columns: the SE of the species value, as without classes)
+  measured <- which(!is.na(at) & !seq_len(p) %in% d$m[d$cls]); D <- nrow(f$mats$W)
+  for (j in measured) se[, j] <- if (j %in% fx$k) sqrt(va[match(seq_len(S), sp), j]) else
+    sqrt(f$uv[at[j] + D * (at[j] - 1L), d$tip])
+  W <- matrix(0, p, p); W[d$m, d$m] <- f$mats$W
+  par <- .cl_wide(d, f, nm)
+  par$species_cov <- matrix(0, S, p * p)
+  par$species_cov[, as.vector(outer(d$m, p * (d$m - 1L), `+`))] <- t(f$uv[, d$tip, drop = FALSE])
+  dimnames(mu_sp) <- dimnames(se) <- list(data$species_names, nm); colnames(row_se) <- nm
+  out <- list(mu = mu_sp, se = se, se_model = se, cols = seq_len(p), lambda = par$lambda, fit = par,
+              kind = rep("measured", p), meas = measured, within = diag(W), row_W = W[measured, measured, drop = FALSE],
+              latent_cols = seq_len(p), row_shift = unname(mu - mu_sp[sp, , drop = FALSE]),
+              row_se = row_se, row_se_model = row_se, covariates = !is.null(data$covariates),
+              row_model = if (draws) list(sampling = .rt_sampling(ch), species_slopes = FALSE, transformed = character(0)))
+  out$row_class_shift <- shift
+  out
+}
+
+# Filled latent tables for multi_impute(): `add()` gets each in the columns of the
+# data, in the form that decode_from_latent() turns into values.
+.cl_tables <- function(data, d, f, V, add) {
+  sure <- 1e3; base <- data$X_scaled; attr(base, "row_labels") <- NULL
+  at <- match(seq_len(ncol(base)), d$m)
+  .cl_walk(d, f, V, function(i, m, cuts, Z, fit) {
+    C <- .cl_complete(d, m, cuts, Z, fit)
+    Y <- base
+    # (class of column k as the data code it: 0/1 for yes/no, 1..K for ordered)
+    value <- function(k) {
+      if (!is.na(at[k])) return(if (at[k] %in% d$cls) d$level[[k]][C[, at[k]]] - 1 else C[, at[k]])
+      if (!is.na(d$mate[k])) return(1 - value(d$mate[k]))
+      rep(if (length(d$level[[k]])) d$level[[k]][1L] - 1 else 0, nrow(Y))
+    }
+    for (tm in data$trait_map) {
+      for (j in seq_along(tm$latent_cols)) {
+        k <- tm$latent_cols[j]
+        Y[, k] <- if (tm$type %in% c("binary", "categorical") || (tm$type == "zi_count" && j == 1L)) {
+          ifelse(value(k) > 0.5, sure, -sure)
+        } else if (tm$type == "ordinal") {
+          # (value() counts classes from 0 here)
+          (value(k) - tm$mean) / tm$sd
+        } else if (!is.na(at[k])) C[, at[k]] else 0
+      }
+    }
+    add(Y)
+  })
+}
