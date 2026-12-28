@@ -53,7 +53,7 @@ jobs:
           - {os: windows-latest, r: 'release'}
 
     runs-on: ${{ matrix.config.os }}
-    timeout-minutes: 75
+    timeout-minutes: 120
 
     name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
 
