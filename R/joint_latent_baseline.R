@@ -41,7 +41,7 @@
   if (length(data$row_spec)) return(.rt_baseline(data, tree, splits, chains = fits == 0L))
   if (!is.null(data$row_spec)) {
     out <- tryCatch(.rt_baseline(data, tree, splits, chains = fits == 0L), error = function(e) {
-      if (fits == 0L) message("The model of multi_impute() for several rows per species or covariates cannot be fitted here (",
+      if (fits == 0L) message("The model for several rows per species cannot be fitted here (",
                               conditionMessage(e), "). A simpler version of it, fitted to the species means, is used.")
       NULL
     })
@@ -821,16 +821,10 @@
   list(mean = m, var = v, cov = cv)
 }
 
-# Covariates for the latent fit: species means of the numeric covariates as
-# further columns, the columns of factors and of covariates with two values
-# as a design for the means, and, with several rows per species, the
-# deviations of each row from its species mean. design_scale: the unit of the
-# effect of each design column. For the columns of a factor sqrt(2): then the
-# difference between any two levels has the prior SD that the effect of a
-# covariate with two values has, and no level is special.
-.latent_covariates <- function(data, sp, n, K = 0L) {
+# The covariates without those that say nothing new, in an order that depends on their
+# values alone. `level`: the columns of a factor.
+.own_covariates <- function(data) {
   C <- data$covariates
-  if (is.null(C)) return(list(columns = NULL, design = NULL, dev = NULL))
   C <- as.matrix(C)
   # By name, so that the order of the covariates does not matter.
   ord <- order(colnames(C) %||% seq_len(ncol(C)), method = "radix")
@@ -882,7 +876,20 @@
     r <- if (length(kept)) qr.resid(qr(Z[, kept, drop = FALSE]), Z[, j]) else Z[, j]
     if (sum(Z[, j]^2) > 0.5 && sum(r^2) < 1e-16) copy[j] <- TRUE else if (sum(Z[, j]^2) > 0.5) kept <- c(kept, j)
   }
-  ord <- ord[!copy]; C <- C[, !copy, drop = FALSE]; level <- level[!copy]
+  list(C = C[, !copy, drop = FALSE], level = level[!copy])
+}
+
+# Covariates for the latent fit: species means of the numeric covariates as
+# further columns, the columns of factors and of covariates with two values
+# as a design for the means, and, with several rows per species, the
+# deviations of each row from its species mean. design_scale: the unit of the
+# effect of each design column. For the columns of a factor sqrt(2): then the
+# difference between any two levels has the prior SD that the effect of a
+# covariate with two values has, and no level is special.
+.latent_covariates <- function(data, sp, n, K = 0L) {
+  C <- data$covariates
+  if (is.null(C)) return(list(columns = NULL, design = NULL, dev = NULL))
+  own <- .own_covariates(data); C <- own$C; level <- own$level
   mean_sp <- rowsum(C, sp) / tabulate(sp, n)
   mean_sp <- mean_sp[order(as.integer(rownames(mean_sp))), , drop = FALSE]
   dev <- C - mean_sp[sp, , drop = FALSE]

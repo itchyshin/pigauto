@@ -102,11 +102,13 @@
   data
 }
 
-# impute() and multi_impute() fill repeated rows and covariates from one model, that of
-# R/row_model.R. `row_spec` marks a table for it; empty: no species slopes and no groups.
+# impute() and multi_impute() fill repeated rows from one model, that of R/row_model.R (and
+# tables with one row per species from the one of R/joint_latent_baseline.R). `row_spec`
+# marks a table for it; empty: no species slopes and no groups.
 # (The network has fits of its own and keeps the model in .fit_baseline_latent().)
 .rt_same <- function(data) {
-  if (!is.null(data$row_spec) || (!isTRUE(data$multi_obs) && is.null(data$covariates))) return(data)
+  if (!is.null(data$row_spec) || !isTRUE(data$multi_obs)) return(data)
+  if (identical(getOption("pigauto.row_model"), "means")) return(data)      # (option for study: the model for species means)
   type <- vapply(data$trait_map, `[[`, "", "type")
   if (all(type %in% c(.rt_types, "multi_proportion"))) data$row_spec <- list()
   data
@@ -136,7 +138,10 @@
   tip <- match(spp, tree$tip.label)
   Cx <- data$covariates; X <- matrix(1, nrow(Y), 1L); z <- NULL; slope_col <- NULL; can <- NULL
   if (!is.null(Cx)) {
-    first <- match(spec$slope, colnames(Cx)); Cx <- as.matrix(Cx)[, c(first, setdiff(seq_len(ncol(Cx)), first)), drop = FALSE]
+    # (the covariate of the slopes always stays)
+    keep <- union(spec$slope, colnames(.own_covariates(data)$C)); Cx <- as.matrix(Cx)
+    if (!is.null(colnames(Cx))) Cx <- Cx[, keep, drop = FALSE]
+    first <- match(spec$slope, colnames(Cx)); Cx <- Cx[, c(first, setdiff(seq_len(ncol(Cx)), first)), drop = FALSE]
     n_i <- tabulate(sp, length(spp)); between <- (rowsum(Cx, factor(sp, seq_along(spp))) / pmax(n_i, 1))[sp, , drop = FALSE]
     within <- Cx - between; within[abs(within) < 1e-10] <- 0
     between <- sweep(between, 2L, colMeans(between))

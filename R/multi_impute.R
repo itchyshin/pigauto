@@ -906,7 +906,7 @@ multi_impute <- function(traits, tree, m = 100L,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, covariates = covariates,
       verbose = verbose && draws_method == "auto")
-    rows <- identical(chain, "rows")
+    rows <- identical(chain, "rows") || !is.null(row_ask)
     if (rows) draws_method <- "joint"
     if (draws_method == "auto") draws_method <- chain
   }
@@ -945,7 +945,7 @@ multi_impute <- function(traits, tree, m = 100L,
       traits = traits, tree = tree, m = m, species_col = species_col,
       trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
-      log_transform = log_transform, seed = seed,
+      log_transform = log_transform, covariates = covariates, seed = seed,
       ignored_args = ignored)
     note <- .joint_flat_slopes(joint)
     if (verbose && length(note)) message(note)
@@ -1496,18 +1496,17 @@ print.pigauto_mi <- function(x, ...) {
 
 # ---- Internal: resolve draws_method = "auto" --------------------------------
 # "joint" (one row per species: the joint model that impute() uses, for every trait
-# type), "rows" (several rows per species or covariates, continuous traits only),
+# type), "rows" (several rows per species, numeric traits only),
 # or stop with a reason. The Markov chain and the diagnostic draws need an
 # explicit choice. Missing-cell and tree checks are left to the chosen route so
 # its own error messages apply.
 .mi_resolve_draws_auto <- function(traits, tree, species_col, trait_types,
                                    multi_proportion_groups, log_transform,
                                    covariates, verbose = TRUE) {
-  # Covariates or several rows per species: the joint model for rows (R/row_table.R).
-  rows <- !is.null(covariates) ||
-    (!is.null(species_col) &&
-       anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
-                            .as_species_names(traits[[species_col]]))) > 0L)
+  # Several rows per species: the joint model for rows (R/row_table.R).
+  rows <- !is.null(species_col) &&
+    anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
+                         .as_species_names(traits[[species_col]]))) > 0L
   reason <- NULL
   # (names that are not in the tree are reported when the tables are made)
   data <- withCallingHandlers(suppressMessages(preprocess_traits(
@@ -1520,7 +1519,7 @@ print.pigauto_mi <- function(x, ...) {
   names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
   bad <- types[!types %in% c(.rt_types, "multi_proportion")]
   if (rows && length(bad)) {
-    reason <- paste0("with several rows per species or covariates all traits must be continuous, counts, proportions or compositions (",
+    reason <- paste0("with several rows per species all traits must be continuous, counts, proportions or compositions (",
                      paste(sprintf("%s: %s", names(bad), bad), collapse = ", "), ")")
   }
   # A column of names would be a trait with one class per species: useless, and very slow.
@@ -1541,8 +1540,8 @@ print.pigauto_mi <- function(x, ...) {
   }
   if (rows) {
     if (verbose) {
-      message("All gaps are drawn from the joint model for rows, which takes covariates and several ",
-              "rows per species; see ?multi_impute.")
+      message("All gaps are drawn from the joint model for several rows per species, which impute() uses too; ",
+              "see ?multi_impute.")
     }
     return("rows")
   }

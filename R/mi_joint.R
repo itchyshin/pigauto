@@ -8,19 +8,19 @@
 # along the REML profile (R/joint_profile_draws.R), or for classes from a normal
 # distribution around the fit.
 #
-# Scope: every trait type of the joint model, one row per species, no
-# covariates. All traits of a table come from one draw on the
+# Scope: every trait type of the joint model, one row per species, with or
+# without covariates. All traits of a table come from one draw on the
 # latent scale, which .joint_draw_latent() and decode_from_latent() turn into
 # values, so the relations between traits are kept. When the latent model
 # does not cover every trait, the call stops: the Markov chain runs on request only.
 .multi_impute_joint <- function(traits, tree, m, species_col, trait_types,
-                                multi_proportion_groups, log_transform,
+                                multi_proportion_groups, log_transform, covariates = NULL,
                                 seed = NULL, ignored_args = character(0)) {
   if (!is.null(seed)) { withr::local_preserve_seed(); set.seed(seed) }
   data <- suppressMessages(preprocess_traits(
     traits, tree, species_col = species_col, trait_types = trait_types,
     multi_proportion_groups = multi_proportion_groups,
-    log_transform = log_transform))
+    log_transform = log_transform, covariates = covariates))
   .mip_check_branches(tree)
   trait_map <- data$trait_map
   types <- vapply(trait_map, `[[`, character(1), "type")
