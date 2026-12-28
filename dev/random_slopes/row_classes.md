@@ -56,4 +56,32 @@ Chosen before the final simulation: SD 2.5.
 
 So they stay free, and fixing them is the second attempt only.
 
-The share of right classes is the check against the rules; the final numbers follow below.
+## First verdict (2026-12-28, code of commit c4163250)
+
+200 tables per setting (60 with 1,000 species, about 100 with 5 classes), 200 species unless said, against the
+earlier `impute()`. Missing cells depend on the numeric trait.
+
+| trait | share of gaps right, new / earlier | Brier, new / earlier |
+|---|---|---|
+| yes/no (200 species) | .761 / .751 | .160 / .166 |
+| ordered, 3 levels | .615 / .601 | no probabilities from `impute()` |
+| 3 unordered classes | .610 / .602 | .513 / .527 |
+| 5 unordered classes | .498 / .496 | .644 / .645 |
+| zero-heavy: zero or not | .776 / .766 | log RMSE of the count .855 / .841 (worse, SE of the difference .007) |
+
+Calibration of the class probabilities is within .02 in every bin (earlier: .05). `impute()` and `multi_impute()`
+differ by what 20 tables explain.
+
+95% intervals of the draws hold the value of the simulation (x, yes/no, ordered): 92 to 98% at 200 species;
+91 to 99% at 50 species; 84 to 98% at 1,000 species (50 tables only).
+
+Not met:
+
+- `multi_impute()` stops in 40 of 199 tables where a yes/no trait never differs within a species.
+- Against long chains of data augmentation, tree shares and cut points differ by more than the .1 SD asked
+  for, most with mostly one row per species (cut point: .25 SD beyond the chains' own difference, SD ratio .81).
+  Only 17 of 32 pairs of those chains passed their own check.
+- The numeric trait is filled a little worse beside unordered classes (RMSE +.003, SE .001).
+
+Not checked: whether a regression on the filled tables has the right coverage. The interval holds the
+estimate from the same table's full data in 98 to 100%, but that regression ignores the tree.
