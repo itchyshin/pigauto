@@ -11,7 +11,7 @@ traits; 60, 100, 300 species; correlations equal, unequal, of mixed signs, zero;
 suffered less: 97% (90% to 99.9% by setting), standard errors 13% too large on average.
 
 The draws now take the prior of a pair fitted alone for every total correlation: Fisher z ~ N(0, 1).
-The prior of the difference between the tree and the non-tree correlation is unchanged. In the study of the
+The prior of the difference between the tree and the non-tree correlation is unchanged (changed later for two traits: last section). In the study of the
 cause this gave 93% to 96%. One and two traits had this prior already. `impute()` is unchanged.
 
 Traits with classes that fall back to a normal distribution around the fit get the same prior by one Newton step
@@ -70,3 +70,55 @@ or five traits: 200 is still enough to pass), and a pass is taken back when late
 The final sampler on 10 tables of every setting (1,920), against the run above on the same tables: slopes hold 95.6% (96.4%), correlations 93.2%
 (93.4%), standard errors equal within 1%. Short chains ran in 0% of tables with two traits, 0.2% with three, 48% with four and 78% with five (before: 0%, 0%, 8%
 and 61%). Mean time 1.0, 2.4, 5.8 and 11.2 s; 95% of the tables with 300 species took at most 33 s with five traits.
+
+## Two traits: tree minus non-tree correlation, SD 2 (28 December 2026)
+
+The runs above left one fault: with two traits and lambda 0.1 and 1, intervals of the total correlation held 85%. The draws took the tree and the
+non-tree correlation as alike (difference of the Fisher z ~ N(0, 0.5^2)). With such lambda one trait says little about the tree part and the other
+nothing about the rest, so this prior decided the answer. Rules were written before the runs (C1 to C4, D1 to D5).
+
+Stage 1, two traits, 7,200 tables with each prior: 95% intervals of the total correlation.
+
+| Draws | Percentiles | Fisher z, mean +/- 1.96 SD |
+|:--|--:|--:|
+| SD 0.5 (before) | 90.1% | 90.4% |
+| SD 1 | 92.9% | |
+| SD 2 | 93.9% | |
+| SD 5 | 93.8% | |
+| t, 1 df, scale 0.5 | 92.4% | |
+| t, 3 df, scale 0.5 | 91.6% | |
+
+So a Fisher z interval does not repair it, and the prior does. SD 2 had the best interval score.
+
+Stage 2, 3 to 6 traits (4,800 tables, each with three priors), intervals of the total correlation:
+
+| Traits | SD 0.5 or learned (now) | SD 2 | SD 5 |
+|--:|--:|--:|--:|
+| 3 | 94.7% | 95.2% | 95.0% |
+| 4 | 92.2% | 92.8% | 92.7% |
+| 5 | 90.6% | 90.9% | 90.6% |
+| 6 | 88.8% | 89.6% | 89.6% |
+
+SD 2 helps where the two correlations differ (related along the tree only: 91.5% against 86.4%) and harms where they agree (86.5% against 89.9%). Its interval score was
+2.5% worse. It fails C1, so three and more traits keep what they had.
+
+Confirmation, two traits, new tables (48 settings, 200 tables each, both priors on the same tables):
+
+| | SD 0.5 | SD 2 |
+|:--|--:|--:|
+| Correlations hold, all | 89.9% | 93.3% |
+| equal lambda, very unequal lambda | 96.1%, 83.7% | 94.8%, 91.9% |
+| settings clearly below 92.5% | 20 | 3 |
+| Interval score of the correlation | 0.515 | 0.520 |
+| Slopes hold | 96.4% | 96.4% |
+| Slopes that are not zero too small by | 1.2% | 0.8% |
+
+A complete number and a yes/no, ordered, count or proportion trait with 30% gaps (16 settings, 200 tables, both priors): slopes the same within 1.3 points
+of coverage and 0.003 of bias. On 480 tables with lambda 0.1 and 1 the intervals held 92%, against 82% before and 97% with the Markov chain (96 s against 0.8 s
+per table).
+
+The wider prior is for two traits of one column each. A zero-heavy count alone also has two columns but keeps SD 0.5. Not tested: two yes/no or ordered traits together. If both the
+weighted draws and the short chains fail for a table with classes, the normal draws around the fit still have SD 0.5 with two columns (in 0 of 50 small tables).
+
+Not solved: with five or six related traits and equal lambda the intervals hold 82% to 90% by kind of table. The prior of the total correlations, each centred at zero, is the likely cause (estimates are
+too close to zero); not tested.

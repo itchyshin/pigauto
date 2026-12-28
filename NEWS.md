@@ -1,5 +1,16 @@
 # pigauto 0.13.0.9000 (in development)
 
+## All trait types in the default of `multi_impute()`
+
+- `multi_impute()` now takes all trait types by default, also yes/no, ordered and unordered classes and
+  zero-heavy counts. It no longer stops for these. Compositions still stop, and so do traits that are not
+  continuous in tables with several rows per species or covariates.
+- When such a trait has gaps, a note says what our simulations found: slopes on the filled trait could come
+  out too close to zero (yes/no and ordered traits, when they followed the tree closely; unordered classes and
+  zero-heavy counts). `verbose = FALSE` turns the note off.
+- `draws_method = "joint"` remains and gives the same completed data sets as the default with the same seed.
+- `multi_impute()` stops and names a column in which every measured value is a class of its own, such as a species name.
+
 ## Clearer notes
 
 - `check_pigauto()` and `multi_impute()` (not with `draws_method = "conformal"`) now name a numeric trait with 3 to 9 measured values. Its draws can be
@@ -64,9 +75,8 @@
   earlier runs cell by cell.
 - `multi_impute()` now draws from the same joint model by default, fitted by restricted maximum likelihood
   (REML). The covariances of each table are independent draws along the REML profile. If a check of these
-  draws fails, short Markov chains run in their place and a message says so. The default takes continuous, count and
-  proportion traits with one row per species. It stops with the reason for other types;
-  `draws_method = "joint"` makes these tables on request (compositions always stop).
+  draws fails, short Markov chains run in their place and a message says so. The default takes all
+  trait types with one row per species, but no composition (see the first entry).
 - `multi_impute()` finishes each filled table before it draws the next one, and with one row per species it goes through the
   tree once per table, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
   zero-heavy counts take less time, because their inner loop is now compiled: with 10,000 species, 20 tables of a number and a three-class
@@ -77,9 +87,11 @@
   each fit, not the whole fit, when there are many species, and how to pass on the degrees of freedom.
 - The Bayesian model with the long Markov chain, the default before, runs only with `draws_method = "posterior"`
   (continuous traits). If the joint model cannot be fitted, `multi_impute()` stops and does not start the chain.
-- Test of slopes pooled from the new default, with continuous traits: in 11,520 simulated tables (192 settings, 2 to 5
-  traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (92% to 100% by setting). Weak point: with two
-  traits and very unequal lambda, the 95% intervals of the correlation behind the draws held the true one in 85%.
+- Test of slopes pooled from the new default, with continuous traits: in 18,240 simulated tables (192 settings, 2 to 5
+  traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (90% to 100% by setting). The 95% intervals of the
+  correlation behind the draws held the true one in 93% with two traits. When one trait hardly followed the tree and the other followed it fully this was 92%.
+  It was 84% until the draws got a wider prior for the difference between the tree and the non-tree correlation of two traits (two numbers, yes/no or ordered traits, not a class in several columns).
+- The article "How pigauto works" now lists the weak priors of the REML fit and says why they are there.
 - `mi$posterior$cell_probability` holds the share of each class for every gap (yes/no, ordered and unordered classes).
   Printing and `with_imputations()` name the filled traits whose pooled slopes came out too close to zero in our simulations.
 - `impute()` warns about curved relations between traits (with the network, only for traits where it has no weight), and gives a message when a whole group of

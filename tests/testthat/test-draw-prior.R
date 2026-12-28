@@ -29,6 +29,7 @@ test_that("draws give each correlation of three or more traits the prior of a pa
   # (the pull of the tree and the non-tree matrix away from a singular one, which three traits have in the draws only)
   edge <- function(par) { m <- en$mats(par); 0.5 * sum(vapply(m[c("Sp", "Sr")], function(S) sum(log(diag(S) * diag(solve(S)))), 0)) }
   own <- function(par) e$psi_pairs((e$way * z(par) - e$off), en$hyper$mix$weight)$v
+  # (nothing is added for tree minus non-tree: only two traits have another prior there)
   expect_equal((at(p2, en$hyper) - at(p2, fit_prior)) - (at(en$par, en$hyper) - at(en$par, fit_prior)),
                (sum(z(p2)^2) / 2 - own(p2) + edge(p2)) - (sum(z(en$par)^2) / 2 - own(en$par) + edge(en$par)), tolerance = 1e-6)
 })
@@ -69,4 +70,31 @@ test_that("normal draws of a yes/no trait do not move along its scale", {
   k <- which(en$thr)
   total <- apply(P, 1L, function(p) { m <- en$mats(p); log((m$Sp + m$Sr)[k, k]) })
   expect_lt(stats::sd(total), 0.5)              # (1 with that direction left in)
+})
+
+test_that("the draws of two traits do not take the tree and the non-tree correlation as alike", {
+  t <- three_traits(6); t$d$w <- NULL
+  gap_sd <- function(diff) {
+    withr::local_options(pigauto.draw_diff = diff)
+    fit <- fit_three(t); set.seed(4)
+    d <- suppressMessages(.joint_pmm_tree_draws(fit, 100L, TRUE, "profile"))
+    g <- apply(attr(d, "par"), 1L, function(p) {
+      m <- fit$engine$mats(p); atanh(stats::cov2cor(m$Sp)[1, 2]) - atanh(stats::cov2cor(m$Sr)[1, 2]) })
+    list(sd = stats::sd(g), mu = fit$mu)
+  }
+  new <- gap_sd(NULL); old <- gap_sd("fit")
+  expect_gt(new$sd, 1.3 * old$sd)
+  expect_identical(new$mu, old$mu)             # the fills of impute() are not touched
+})
+
+test_that("one zero-heavy count, two columns of one trait, keeps the prior of the fit", {
+  t <- three_traits(7); d <- data.frame(z = as.integer(pmax(round(2 * t$d$y + 1), 0)), row.names = rownames(t$d))
+  data <- suppressMessages(preprocess_traits(d, t$tree, trait_types = c(z = "zi_count")))
+  draw <- function(diff) {
+    withr::local_options(pigauto.draw_diff = diff)
+    fit <- suppressMessages(suppressWarnings(.fit_baseline_latent(data, t$tree)))$fit; set.seed(4)
+    attr(suppressMessages(.joint_pmm_tree_draws(fit, 20L, TRUE, "profile")), "par")
+  }
+  expect_identical(draw(NULL), draw("fit"))
+  expect_false(identical(draw(NULL), draw(2)))
 })

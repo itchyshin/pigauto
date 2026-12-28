@@ -102,7 +102,7 @@ test_that("non-continuous traits, multi-obs data and covariates are clear errors
   df$diet <- factor(sample(c("a", "b"), nrow(df), replace = TRUE))
   expect_error(run_post(df, pd$tree), "continuous traits only.*diet \\(binary\\)")
   # The message does not send users to a path that with_imputations() refuses.
-  expect_error(run_post(df, pd$tree), "default draws of `multi_impute\\(\\)`.*draws_method = \"joint\"")
+  expect_error(run_post(df, pd$tree), "leave out `draws_method`: the default draws of `multi_impute\\(\\)` also take")
   df2 <- pd$df
   df2$clutch <- sample(1:5, nrow(df2), replace = TRUE)
   expect_error(run_post(df2, pd$tree), "clutch \\(count\\)")

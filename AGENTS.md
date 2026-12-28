@@ -106,7 +106,7 @@ preprocess_traits()  →  build_phylo_graph()  →  fit_baseline()  →  fit_pig
 | `pigauto_result` | `impute()` | wraps the above plus `completed` and `imputed_mask` |
 | `pigauto_benchmark` | `simulate_benchmark()` | multi-scenario results data.frame |
 | `pigauto_cv` | `cross_validate()` | per-fold metrics |
-| `pigauto_mi` | `multi_impute()` | `datasets` (list of M; only posterior draws are admitted for pooling, conformal and MC-dropout draws are prediction diagnostics), `m`, `pooled_point`, `se`, `imputed_mask`, `fit`, `tree` |
+| `pigauto_mi` | `multi_impute()` | `datasets` (list of M; only joint and posterior draws are admitted for pooling, conformal and MC-dropout draws are prediction diagnostics), `m`, `pooled_point`, `se`, `imputed_mask`, `fit`, `tree` |
 | `pigauto_analysis_mi` | `multi_impute_analysis()` | analysis-aware datasets admitted to `with_imputations()` |
 | `pigauto_mi_fits` | `with_imputations()` | list of M downstream fits (or `pigauto_mi_error` for failed draws) |
 | `pigauto_pooled` | `pool_mi()` | tidy data.frame with Rubin's-rules pooled coefficients (`estimate`, `std.error`, `df`, `fmi`, `riv`, ...) |
@@ -426,8 +426,9 @@ After training, on the held-out validation set: `score_j = quantile(|truth - ble
 **Used in**: `pred$conformal_lower`, `pred$conformal_upper`. These are prediction bounds for individual cells, not confidence intervals for model parameters.
 
 ### 3. Multiple-imputation draws (`multi_impute()`)
-The default `draws_method = "auto"` selects posterior draws for all-continuous traits with one row per species and no covariates or compositional groups. Otherwise it stops with the unsupported-input reason; diagnostics require explicit opt-in. Check `mi$draws_method` before fitting a downstream model.
-- **`"posterior"`**: Posterior predictive imputations in the documented continuous-trait regime. Software eligibility does not establish inferential calibration; read the registered validation results. `with_imputations()` and `pool_mi()` admit these draws for the analyses described in the help page.
+The default `draws_method = "auto"` selects joint draws (the joint model fitted by REML) for every trait type with one row per species; with several rows per species or covariates it selects the joint model for rows, for continuous traits only. A note names filled yes/no, ordered, categorical and zero-heavy count traits, whose slopes came out too close to zero in simulations. Compositions stop with the reason; diagnostics require explicit opt-in. Check `mi$draws_method` before fitting a downstream model.
+- **`"joint"`**: The same draws as the default, by name. `with_imputations()` and `pool_mi()` admit them.
+- **`"posterior"`**: The Markov chain, on request. Posterior predictive imputations in the documented continuous-trait regime. Software eligibility does not establish inferential calibration; read the registered validation results. `with_imputations()` and `pool_mi()` admit these draws for the analyses described in the help page.
 - **`"conformal"`**: Prediction-diagnostic draws centred on the fitted values, using the conformal residual quantile divided by 1.96 as a Normal standard deviation when available. This conversion does not make them proper multiple imputations.
 - **`"mc_dropout"`**: Prediction-diagnostic independent latent-cell Gaussian perturbations scaled by baseline SD, combined with stochastic GNN passes when `gnn = TRUE`. These are not joint Brownian posterior draws. Conformal and MC-dropout draws are refused by `with_imputations()` and must not be pooled. The separate `multi_impute_analysis()` backend admits its own narrow analysis-aware regime.
 

@@ -46,17 +46,16 @@ datasets; only originally-missing cells vary.}
 \item{draws_method}{character. How stochastic draws are generated for
 missing cells. One of:
 \describe{
-\item{\code{"auto"}}{(default) Use \code{"joint"} when
-every trait is continuous, a count or a proportion, with one row per
-species. With several rows per
+\item{\code{"auto"}}{(default) Use \code{"joint"} for tables with one row per
+species, with any trait types but no composition. With several rows per
 species or with \code{covariates}, use the joint model for rows (see "Repeated rows and
 covariates"; \code{result$draws_method} is then also \code{"joint"}). Otherwise
 stop with the reason. The Markov chain and the diagnostic draws are never
 started automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
 \code{draws_method = "conformal"} or \code{"mc_dropout"}.}
-\item{\code{"joint"}}{Draw all gaps from the joint model for all traits, also when the table has
-yes/no, ordered, categorical or zero-heavy count traits (\code{"auto"} stops for these). It takes no composition
+\item{\code{"joint"}}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
+datasets as \code{"auto"}. It takes no composition
 and no trait of which only one class was measured. See "Draws from one joint model".}
 \item{\code{"conformal"}}{Explicit opt-in for prediction diagnostics only.
 Run the model once, then sample each
@@ -74,8 +73,8 @@ a missing conformal score for a numeric trait stops diagnostic draws,
 unless the joint model for all traits gives an SE for each
 row (see \code{\link{impute}}).
 A trait with fewer than 5 measured values can stop with an error,
-because it has no SE and often no conformal score. For continuous,
-count and proportion traits use \code{"auto"} instead; for other types measure the trait in
+because it has no SE and often no conformal score. Use \code{"auto"} instead,
+which needs three measured values, or measure the trait in
 more species or leave it out.
 Fitted point predictions are
 unchanged. Binary and
@@ -445,9 +444,10 @@ The print method returns \code{x} invisibly.
 \description{
 Return \code{m} completed tables in \verb{$datasets}. Measured values are preserved.
 By default (\code{draws_method = "auto"}), tables with one row per species are drawn from the joint model
-that \code{\link[=impute]{impute()}} uses, if all traits are continuous, counts or proportions. With several rows per
+that \code{\link[=impute]{impute()}} uses. With several rows per
 species or with \code{covariates}, continuous traits are drawn from the joint model
 for rows (see "Repeated rows and covariates"). Other tables stop with the reason.
+Some filled trait types gave slopes too close to zero in our simulations; a note names them.
 }
 \details{
 Use this function when filled traits go into a regression. Put the response
@@ -696,10 +696,10 @@ This section is about tables with one row per species and no \code{covariates}. 
 The default draws all gaps together from one joint model of all traits, fitted once by restricted
 maximum likelihood (REML), without the Markov chain of the posterior route. See the section on this model in
 \code{\link[=impute]{impute()}}. A message names the arguments you set that these draws do not use.
-The default takes continuous, count and proportion traits. A table with other types stops with the reason;
-\code{draws_method = "joint"} makes it on request, except with a composition. In our simulations, slopes on a
+The default takes all trait types, but no composition. In our simulations, slopes on a
 filled trait with 3 or more classes or a zero-heavy count came out too close to zero, and so did
-slopes on a filled yes/no or ordered trait that followed the tree closely.
+slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,
+\code{multi_impute()} says so in a note (\code{verbose = FALSE} turns it off).
 \code{posterior_control} belongs to the chain and
 is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values or only one distinct value, \code{multi_impute()}
 stops; it never starts the chain by itself. If the joint model did not converge, printing
@@ -731,17 +731,20 @@ ordered, unordered or zero-heavy traits and more than four columns in the model 
 zero-heavy count has two), the covariances are drawn from a normal distribution around the fit, without a check. With at most
 four columns such a table gets the weighted draws and their check.
 
-The draws have a wider prior for the correlations than the fit of \code{\link[=impute]{impute()}}: with few traits that prior was too sure, and
-intervals of correlations held the true value too rarely. The filled values of \code{\link[=impute]{impute()}} do not change.
+The draws have wider priors for the single correlations than the fit of \code{\link[=impute]{impute()}}: those of the fit were too sure, and
+intervals of correlations held the true value too rarely. The filled values of \code{\link[=impute]{impute()}} do not change. All priors, and why a
+REML fit has them, are listed under
+\href{https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors}{Why a REML fit has weak priors}.
 
 The validation results under "Posterior draws" are
-for \code{draws_method = "posterior"} only. We tested the present default with continuous traits in 11,520 simulated tables: 192
+for \code{draws_method = "posterior"} only. We tested the present default with continuous traits in 18,240 simulated tables: 192
 settings with 2 to 5 traits, 60, 100 or 300 species, equal or very unequal lambda, correlations equal, unequal, of mixed
 signs or zero, and 30\% gaps, at random or depending on a complete trait (\code{m = 20}). The 95\% intervals of the pooled slopes held the
-true slope in 96\% of cases (92\% to 100\% by setting; none clearly below 95\%), and slopes that are not zero were 2.3\% too small
-on average (3.8\% with 60 species, 0.9\% with 300). The model
-behind the draws is less reliable for correlations: its 95\% intervals held the true one in 95\% of cases with
-equal lambda, but in 85\% with two traits of which one hardly follows the tree and the other follows it fully.
+true slope in 96\% of cases (90\% to 100\% by setting; one of the 192 was clearly below 95\%), and slopes that are not zero were 1.9\% too small
+on average (3.1\% with 60 species, 0.7\% with 300). The model
+behind the draws is a little less reliable for correlations: its 95\% intervals held the true one in 95\% of cases with
+equal lambda, and in 92\% with two traits of which one hardly follows the tree and the other follows it fully. In a harder test,
+in which the tree and the non-tree correlation could differ, they held 95\% with three traits, 92\% with four and about 90\% with five or six.
 See \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default}{the present default}.
 
 \strong{Which filled traits are good enough for a pooled regression?} We simulated tables from the model itself (100 and
@@ -772,8 +775,9 @@ were 2\% to 8\% too small, which is closer than the filled tables for unordered 
 intervals that were too wide: 98\%).
 }
 
-The default takes continuous, count and proportion traits. The others miss the rule we fixed before the run (no kind of table clearly below
-95\%), and so do counts with lambda 1, which the default takes because its intervals hold more often than without gaps.
+Yes/no, ordered, unordered and zero-heavy traits miss the rule we fixed before the run (no kind of table clearly below
+95\%), and so do counts with lambda 1, whose intervals still held more often than without gaps.
+The default takes them all the same. A note names filled yes/no, ordered, unordered and zero-heavy traits, not counts.
 
 A regression on a class is not the model that made
 the data, so the target is not a true effect. Unrelated traits gave slopes near zero (intervals held 0

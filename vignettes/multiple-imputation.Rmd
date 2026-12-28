@@ -31,7 +31,7 @@ table, [Getting started](getting-started.html) is enough.*
 
 ## The short answer {#the-short-answer}
 
-**Does my table qualify?** Yes, if every trait is continuous, a count or a proportion, you have one row per species
+**Does my table qualify?** Yes, if every trait is continuous, a count or a proportion (for other types, see below), you have one row per species
 and no covariates, every species is in your tree, and your model is a straight-line regression
 on those traits. Please check the [full conditions](#choose-a-route) before you follow the five
 steps below.
@@ -40,11 +40,10 @@ steps below.
 another model than the one tested on this page: see
 [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables).
 
-**What if my table has categories?** By default this route does not take
-yes/no traits, ordered states, categories or counts with many zeros. If your regression does not need that column, you
-can leave it out. If it does, `draws_method = "joint"` makes the tables on request, but in our simulations slopes on
-such filled traits could come out too close to zero (see "Draws from one joint model" in `?multi_impute`). You also
-have two choices outside pigauto:
+**What if my table has categories?** `multi_impute()` takes yes/no traits, ordered states, categories and counts with
+many zeros, and prints a note when one of them has gaps. In our simulations slopes on such filled traits could come out
+too close to zero (see "Draws from one joint model" in `?multi_impute`). If your regression does not need that column,
+you can leave it out. If it does, you also have two choices outside pigauto:
 
 - *Complete cases*: fit your model to the species with every value measured. You lose
   species, and your standard errors grow. The slope is still sound if your model is right
@@ -87,7 +86,8 @@ the tree and the model. This is what `multi_impute()` makes by default.
 Pool your fits only if all of the following hold.
 
 - Every trait in the table is continuous, a count or a proportion (declare proportions, e.g.,
-  `trait_types = c(cover = "proportion")`). pigauto reads a numeric 0/1 column as
+  `trait_types = c(cover = "proportion")`). `multi_impute()` fills other types too, with a note, but our results for them
+  were not good enough to list them here ([why](#the-short-answer)). pigauto reads a numeric 0/1 column as
   continuous unless you declare it (e.g., `trait_types = c(migratory = "binary")`),
   so check your yes/no columns: this route would fill them with decimals. Whole numbers stored as
   integers are read as counts; if they are not counts, declare them as `"continuous"`.
@@ -102,7 +102,7 @@ Pool your fits only if all of the following hold.
   for proportions, and for positive continuous traits `log()`). Squared
   terms, interactions and variables added later fall outside this route.
 
-pigauto stops with a reason if your table has a trait of another type, or one with too few values. It cannot check the last
+pigauto stops with a reason if your table has a composition, or a trait with too few values. It cannot check the last
 condition, because it never sees your formula. The rules are the same whether the
 gaps are in a predictor or in the outcome. (In our tests the gaps were in the predictor or in
 both, never in the outcome alone.)
@@ -466,8 +466,9 @@ Only joint draws (the default) and posterior draws are meant for pooling.
 | `"conformal"` | Random noise around each prediction, sized by errors on hidden values | Look at predictions only |
 | `"mc_dropout"` | Random noise around each prediction, sized by the baseline standard deviation | Look at predictions only |
 
-The default, `"auto"`, uses `"joint"`, or stops and says why it cannot. If you ask for `"joint"` by name, it also takes
-yes/no, ordered, categorical and zero-heavy count traits ([with a warning about slopes](#the-short-answer)). With several rows
+The default, `"auto"`, uses `"joint"`, or stops and says why it cannot. With the same seed, the two give the same completed
+data sets. Both take yes/no, ordered, categorical and zero-heavy count traits, with a
+[note about slopes](#the-short-answer). With several rows
 per species or `covariates`, both use the joint model for rows (see [filled tables](repeated-measurements.html#filled-tables)).
 
 `"posterior"` runs only when you ask for it. It needs continuous traits, one row per species and no covariates. It is
@@ -777,7 +778,10 @@ We fixed the criteria in advance in both, so we rely on these tests, not the ear
 </details>
 
 <details>
-<summary>Priors used by the sampler</summary>
+<summary>Priors used by the sampler of `draws_method = "posterior"`</summary>
+
+These are the priors of the long Markov chain only. The default draws have other, weak priors: see
+[Why a REML fit has weak priors](how-it-works.html#weak-priors).
 
 Each trait has a residual standard deviation with a half-Cauchy prior, scaled to the
 observed trait. The residual correlations have an LKJ(1) prior, which favours no

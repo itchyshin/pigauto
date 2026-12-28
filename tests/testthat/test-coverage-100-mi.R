@@ -129,7 +129,7 @@ test_that("automatic and explicit admission respect trait and covariate scope", 
   expect_identical(auto(covs = data.frame(v = 1:8)), "rows")
   expect_error(auto(groups = list(col = c("x", "y"))), "multi_proportion_groups")
   mixed <- d; mixed$y <- factor(rep(c("a", "b"), 4))
-  expect_error(auto(mixed), "y: binary")
+  expect_identical(auto(mixed), "joint")
   expect_error(multi_impute(d, tr, m = 1), "integer >= 2")
   expect_error(multi_impute(d, tr, m = 2, draws_method = "posterior", covariates = data.frame(v = 1:8)), "does not support `covariates`")
   expect_error(multi_impute(mixed, tr, m = 2, draws_method = "posterior", log_transform = FALSE), "continuous traits only")

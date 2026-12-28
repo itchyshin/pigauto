@@ -669,9 +669,11 @@ that follows the tree and a part that does not, and both parts can be
 correlated between traits. Each trait has its own tree signal (lambda).
 Numeric traits are used as they are; a class or a count of zero is treated
 as a cut of an unseen numeric trait. The model is fitted by restricted maximum
-likelihood, with weak priors that pull the correlations and the tree signals
-towards each other when the data say little. One fit gives the filled values and
-their standard errors, and each gap has its own standard error.
+likelihood with weak priors (penalised REML). The priors keep tree signals and correlations away from
+extreme values, and with few species they pull the correlations a little; one numeric trait without
+covariates has none, unless the tree is a star. See
+\href{https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors}{why a REML fit has weak priors}.
+One fit gives the filled values and their standard errors, and each gap has its own standard error.
 
 The filled values are centred on the truth when gaps depend on another
 trait, but only if four things hold.
@@ -778,7 +780,7 @@ older model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
 97 percent in the older model).
 \item \code{\link{multi_impute}} draws from this model by default, and for several rows per
 species or with \code{covariates} from the joint model for rows. These draws may be pooled. Its help
-lists the trait types that the default takes.
+says what we found for each trait type.
 }
 }
 
