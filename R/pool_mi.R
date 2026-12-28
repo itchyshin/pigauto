@@ -189,6 +189,8 @@ pool_mi <- function(fits,
                     vcov_fun   = NULL,
                     df_fun     = NULL,
                     tidy_fun   = NULL) {
+  force(fits)
+  .local_threads(optional = TRUE)
 
   # ---- Validate input ----
   if (!is.list(fits)) {

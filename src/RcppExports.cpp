@@ -39,6 +39,25 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// threads_get_cpp
+Rcpp::List threads_get_cpp();
+RcppExport SEXP _pigauto_threads_get_cpp() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    rcpp_result_gen = Rcpp::wrap(threads_get_cpp());
+    return rcpp_result_gen;
+END_RCPP
+}
+// threads_set_cpp
+void threads_set_cpp(int omp, int blas);
+RcppExport SEXP _pigauto_threads_set_cpp(SEXP ompSEXP, SEXP blasSEXP) {
+BEGIN_RCPP
+    Rcpp::traits::input_parameter< int >::type omp(ompSEXP);
+    Rcpp::traits::input_parameter< int >::type blas(blasSEXP);
+    threads_set_cpp(omp, blas);
+    return R_NilValue;
+END_RCPP
+}
 // tree_reml2_cpp
 Rcpp::List tree_reml2_cpp(Eigen::Map<Eigen::MatrixXd> y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, bool predict);
 RcppExport SEXP _pigauto_tree_reml2_cpp(SEXP ySEXP, SEXP ASEXP, SEXP ESEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP predictSEXP) {
@@ -182,6 +201,8 @@ END_RCPP
 
 static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_row_model_cpp", (DL_FUNC) &_pigauto_row_model_cpp, 18},
+    {"_pigauto_threads_get_cpp", (DL_FUNC) &_pigauto_threads_get_cpp, 0},
+    {"_pigauto_threads_set_cpp", (DL_FUNC) &_pigauto_threads_set_cpp, 2},
     {"_pigauto_tree_reml2_cpp", (DL_FUNC) &_pigauto_tree_reml2_cpp, 8},
     {"_pigauto_tree_reml2_sites_cpp", (DL_FUNC) &_pigauto_tree_reml2_sites_cpp, 9},
     {"_pigauto_tree_reml2_design_cpp", (DL_FUNC) &_pigauto_tree_reml2_design_cpp, 10},

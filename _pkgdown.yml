@@ -78,6 +78,8 @@ navbar:
           href: articles/what-to-measure-next.html
         - text: "Large trees"
           href: articles/large-tree-imputation.html
+        - text: "Processor cores and memory"
+          href: articles/processor-cores.html
         - text: "The neural network"
           href: articles/gnn-architecture.html
         - text: "---------"
@@ -140,6 +142,7 @@ articles:
     contents:
       - articles/what-to-measure-next
       - articles/large-tree-imputation
+      - articles/processor-cores
       - gnn-architecture
 
   - title: "Look up"

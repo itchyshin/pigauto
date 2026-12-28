@@ -13,7 +13,8 @@ multi_impute_analysis(
   m = 50L,
   auxiliary = character(),
   seed = NULL,
-  control = list()
+  control = list(),
+  threads = NULL
 )
 
 \method{print}{pigauto_analysis_mi}(x, ...)
@@ -53,6 +54,9 @@ RNG stream. An explicit seed preserves the caller's R RNG state.}
 controls. The \code{"glm"} route accepts \code{numit} (default 20) and \code{rjlimit}
 (default 100000). The \code{"lmer"} route accepts \code{nburn} (default 1000) and
 \code{nbetween} (default 100).}
+
+\item{threads}{The most threads the call asks for, or \code{NULL} (default).
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 
 \item{x}{An analysis-aware MI object.}
 

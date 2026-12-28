@@ -17,7 +17,8 @@
   match_observed = c("none", "pmm"),
   pmm_K = 5L,
   evaluation = FALSE,
-  ...
+  ...,
+  threads = NULL
 )
 
 \method{print}{pigauto_pred}(x, ...)
@@ -105,6 +106,9 @@ before passing predictions to \code{\link{evaluate_imputation}}.}
 
 \item{...}{Internal compatibility arguments. Unrecognised arguments are an
 error, including misspelled argument names.}
+
+\item{threads}{The most threads the call asks for, or \code{NULL} (default).
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 
 \item{x}{A pigauto prediction object.}
 }

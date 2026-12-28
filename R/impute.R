@@ -396,6 +396,33 @@
 #'   \code{\link{fit_pigauto}} for details. Previously reachable only via
 #'   \code{...}; exposed here for discoverability.
 #' @param ... additional arguments passed to \code{\link{fit_pigauto}}.
+#' @param threads The most threads the call asks for in this R process: a
+#'   single whole number of 1 or more, or `NULL` (default). It limits R's matrix
+#'   library, OpenMP and 'torch' for the length of the call, and the old values
+#'   are put back afterwards, also after an error. It is for the whole call, not
+#'   for each trait, tree or imputation. pigauto starts no workers itself.
+#'
+#'   With `NULL`, pigauto uses `options(pigauto.threads = )` if you set it.
+#'   Otherwise it uses at most 2 threads, and never more than this R process may
+#'   use or than the session is already set to. A number above what the process
+#'   may use is lowered, with a warning. If that limit is detected wrongly, set
+#'   `options(pigauto.max_threads = )`. The limit that R's package checks set
+#'   still applies. A forked R process always uses 1 thread.
+#'
+#'   More threads are often not faster. Without the neural network, results do
+#'   not depend on the number of threads, apart from rounding. With the
+#'   network, a result repeats only with the same `seed` and the same number of
+#'   threads. When you run several R processes at once, the cores used are the
+#'   number of processes times `threads`.
+#'
+#'   This is a request to the libraries, not a hard limit of the operating
+#'   system. It has been tested only with OpenBLAS built with OpenMP on Linux.
+#'   Apple's matrix library (Accelerate) knows only one thread or many, so there
+#'   only `threads = 1` limits it. On a Mac, torch takes a number only once in a
+#'   session, so pigauto leaves torch's own number alone there.
+#'   Some functions without this argument, such as [build_phylo_graph()] and
+#'   [evaluate()], follow the same default and option. [with_imputations()] and
+#'   [pool_mi()] limit threads only if the option is set.
 #' @return An object of class \code{"pigauto_result"} with components:
 #'   \describe{
 #'     \item{completed}{The input \code{traits} data.frame. Observed values
@@ -794,7 +821,10 @@ impute <- function(traits, tree, species_col = NULL,
                    species_slopes = NULL,
                    slope_x = c("within", "raw"),
                    row_group = NULL,
-                   ..., ordinal_levels = NULL) {
+                   ..., ordinal_levels = NULL, threads = NULL) {
+  .check_dots(names(list(...)), "impute", fit_pigauto)
+  force(traits)
+  .local_threads(threads)
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method.
   predict_method_explicit <- !missing(predict_method)
   if (!is.null(seed)) withr::local_preserve_seed()

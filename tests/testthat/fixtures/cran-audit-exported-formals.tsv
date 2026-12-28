@@ -14,6 +14,8 @@ check_pigauto	multi_proportion_groups	NULL
 check_pigauto	covariates	NULL
 check_pigauto	gnn	FALSE
 check_pigauto	ordinal_levels	NULL
+check_pigauto	threads	NULL
+check_pigauto	workers	1L
 compare_methods	data	<required>
 compare_methods	tree	<required>
 compare_methods	splits	NULL
@@ -22,6 +24,7 @@ compare_methods	epochs	500L
 compare_methods	verbose	TRUE
 compare_methods	gnn	TRUE
 compare_methods	...	<required>
+compare_methods	threads	NULL
 completed_data	result	<required>
 confusion_matrix	truth	<required>
 confusion_matrix	predicted	<required>
@@ -34,6 +37,7 @@ cross_validate	epochs	500L
 cross_validate	verbose	TRUE
 cross_validate	holdout	c("cell", "species", "clade")
 cross_validate	...	<required>
+cross_validate	threads	NULL
 evaluate	fit	<required>
 evaluate	data	NULL
 evaluate	splits	NULL
@@ -62,6 +66,7 @@ fit_baseline	joint_refine_iter	0L
 fit_baseline	predict_route	NULL
 fit_baseline	seed	NULL
 fit_baseline	trait_model	c("auto", "joint", "older")
+fit_baseline	threads	NULL
 fit_pigauto	data	<required>
 fit_pigauto	tree	<required>
 fit_pigauto	splits	NULL
@@ -122,6 +127,7 @@ fit_pigauto	multi_obs_aggregation	c("hard", "soft")
 fit_pigauto	em_iterations	0L
 fit_pigauto	em_tol	0.001
 fit_pigauto	em_offdiag	FALSE
+fit_pigauto	threads	NULL
 get_imputed_datasets	mi	<required>
 impute	traits	<required>
 impute	tree	<required>
@@ -163,6 +169,7 @@ impute	slope_x	c("within", "raw")
 impute	row_group	NULL
 impute	...	<required>
 impute	ordinal_levels	NULL
+impute	threads	NULL
 load_pigauto	path	<required>
 make_missing_splits	X	<required>
 make_missing_splits	missing_frac	0.25
@@ -194,6 +201,7 @@ multi_impute	slope_x	c("within", "raw")
 multi_impute	row_group	NULL
 multi_impute	...	<required>
 multi_impute	ordinal_levels	NULL
+multi_impute	threads	NULL
 multi_impute_analysis	data	<required>
 multi_impute_analysis	formula	<required>
 multi_impute_analysis	missing	<required>
@@ -202,6 +210,7 @@ multi_impute_analysis	m	50L
 multi_impute_analysis	auxiliary	character()
 multi_impute_analysis	seed	NULL
 multi_impute_analysis	control	list()
+multi_impute_analysis	threads	NULL
 multi_impute_trees	traits	<required>
 multi_impute_trees	trees	<required>
 multi_impute_trees	m_per_tree	1L
@@ -220,6 +229,7 @@ multi_impute_trees	draws_method	c("mc_dropout", "conformal")
 multi_impute_trees	gnn	FALSE
 multi_impute_trees	...	<required>
 multi_impute_trees	ordinal_levels	NULL
+multi_impute_trees	threads	NULL
 pigauto_report	fit	<required>
 pigauto_report	data	NULL
 pigauto_report	splits	NULL
@@ -286,6 +296,7 @@ simulate_benchmark	verbose	TRUE
 simulate_benchmark	seed	NULL
 simulate_benchmark	gnn	TRUE
 simulate_benchmark	...	<required>
+simulate_benchmark	threads	NULL
 simulate_non_bm	tree	<required>
 simulate_non_bm	n_traits	4
 simulate_non_bm	scenario	c("OU", "regime_shift", "nonlinear")
@@ -320,6 +331,7 @@ S3::predict.pigauto_fit	match_observed	c("none", "pmm")
 S3::predict.pigauto_fit	pmm_K	5L
 S3::predict.pigauto_fit	evaluation	FALSE
 S3::predict.pigauto_fit	...	<required>
+S3::predict.pigauto_fit	threads	NULL
 plot_missingness	x	<required>
 plot_missingness	type	c("summary", "matrix", "phylo", "co_missing")
 plot_missingness	tree	NULL

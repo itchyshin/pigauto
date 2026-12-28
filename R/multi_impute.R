@@ -37,6 +37,8 @@
 #' analysis-aware backend,
 #' [multi_impute_analysis()], covers its own documented narrow regime.
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @section When to use this:
 #'
 #' With `draws_method = "conformal"` or `"mc_dropout"`, this function is
@@ -860,7 +862,10 @@ multi_impute <- function(traits, tree, m = 100L,
                          species_slopes = NULL,
                          slope_x = c("within", "raw"),
                          row_group = NULL,
-                         ..., ordinal_levels = NULL) {
+                         ..., ordinal_levels = NULL, threads = NULL) {
+  .check_dots(names(list(...)), "multi_impute", impute, fit_pigauto)
+  force(traits)
+  .local_threads(threads)
 
   # Recorded before match.arg() reassigns lambda_mode (used only by
   # draws_method = "posterior" to report ignored fitting arguments).

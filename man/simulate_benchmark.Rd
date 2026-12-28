@@ -16,7 +16,8 @@ simulate_benchmark(
   verbose = TRUE,
   seed = NULL,
   gnn = TRUE,
-  ...
+  ...,
+  threads = NULL
 )
 
 \method{print}{pigauto_benchmark}(x, ...)
@@ -59,6 +60,9 @@ GNN-corrected model even though \code{\link{fit_pigauto}} and
 
 \item{...}{additional arguments passed to \code{\link{fit_pigauto}}.
 Those that \code{\link{fit_baseline}} has too are also passed to it.}
+
+\item{threads}{The most threads the call asks for, or \code{NULL} (default).
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 
 \item{x}{A benchmark object.}
 

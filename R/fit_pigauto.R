@@ -9,6 +9,8 @@
 #' See \code{\link{fit_baseline}} for route eligibility and fallbacks.
 #' All eight trait types share a latent representation.
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @details
 #' **Blend:**
 #' A fill is \eqn{(1-r)\mu + r\delta}, where \eqn{\mu} is the baseline,
@@ -626,8 +628,10 @@ fit_pigauto <- function(
     multi_obs_aggregation = c("hard", "soft"),
     em_iterations     = 0L,
     em_tol            = 1e-3,
-    em_offdiag        = FALSE
+    em_offdiag        = FALSE, threads = NULL
 ) {
+  force(data)
+  .local_threads(threads)
   # S3 default flip: capture BEFORE match.arg() reassigns predict_method
   # (see fit_baseline()'s identical comment for why order matters here but
   # reassignment afterwards does not).

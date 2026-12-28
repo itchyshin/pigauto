@@ -1,0 +1,180 @@
+---
+title: "Processor cores and memory"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Processor cores and memory}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+How many processor cores will pigauto take, and can you change it? This matters most on a computer
+that you share with other people, or when you run several analyses at once.
+
+*For anyone who runs pigauto on a server or cluster. Version: the development version
+([how to install it](getting-started.html#install-from-github)).*
+
+A **thread** is one stream of work, which keeps at most one core busy. R's matrix library (often
+OpenBLAS) and Torch (which runs the neural network) can each start many threads, by default about
+one per core. pigauto limits them for the length of each of its calls, and then puts your earlier
+settings back.
+
+## How many threads, and why 2 {#default}
+
+By default pigauto asks for **at most 2 threads**. It asks for fewer if the R process may use fewer
+cores, or if you have set a lower number in R or before R started.
+
+Why so few? More threads often did not help, and sometimes made a run much slower. In one test of
+the default model (1,000 species, five traits of mixed types, 8 cores of a busy Linux server, one
+run each), a fit took 11
+seconds with 1 thread, 12 seconds with 2 and 45 seconds with 8. Your computer may behave
+differently, so time your own table before you ask for more. A low number also leaves room for
+other users of a shared computer.
+
+## Set the number {#set}
+
+Let us make a small table with gaps.
+
+```{r data}
+library(pigauto)
+set.seed(1)
+tree <- ape::rtree(300)
+x <- ape::rTraitCont(tree)[tree$tip.label]
+traits <- data.frame(a = x + rnorm(300), b = x, row.names = tree$tip.label)
+traits$a[sample(300, 90)] <- NA
+```
+
+Give `threads` in the call.
+
+```{r one-call}
+result <- impute(traits, tree, log_transform = FALSE, threads = 1, seed = 1,
+                 verbose = FALSE)
+```
+
+To set it for every call in an R session, use an option.
+
+```{r option}
+options(pigauto.threads = 1)
+result <- impute(traits, tree, log_transform = FALSE, seed = 1, verbose = FALSE)
+options(pigauto.threads = NULL)   # back to the default
+```
+
+`impute()`, `multi_impute()`, `multi_impute_trees()`, `multi_impute_analysis()`, `fit_baseline()`,
+`fit_pigauto()`, `predict()` on a fit, `cross_validate()`, `compare_methods()` and
+`simulate_benchmark()` take the argument. `with_imputations()` and `pool_mi()` run your own model,
+so they limit threads only if you set the option.
+
+If you ask for more than the R process may use, pigauto uses what is allowed and warns you. It
+reads that limit from the operating system, a container or a scheduler such as Slurm, and from the
+environment variables `OMP_NUM_THREADS` and `OMP_THREAD_LIMIT`. If the limit it finds is wrong, set
+`options(pigauto.max_threads = )`. (`OMP_THREAD_LIMIT` always holds.)
+
+## See what would be used {#report}
+
+`check_pigauto()` also reports the number of threads, without fitting anything.
+
+```{r report}
+check_pigauto(traits, tree)
+```
+
+Its argument `workers` says how many R processes you plan to run at the same time, and `threads` is
+then the total for all of them. It shares the total out and shows what to use in each. If you leave
+`threads` out and have not set the option, each gets at most 2, and fewer if there are not enough
+cores.
+
+```{r report-workers}
+plan <- check_pigauto(traits, tree, threads = 4, workers = 2)
+plan$compute[c("allowed", "total", "workers", "threads_per_worker")]
+```
+
+The full list in `plan$compute` also shows the matrix library it found. The numbers on this page
+depend on the computer that built it, so run these lines on yours.
+
+## One large fit on a shared server {#one-large-fit}
+
+Before you start, look at how busy the server is and how much memory is free. On Linux, `uptime`
+and `free -g` show this. pigauto does not check the load, so a large `threads` is accepted even when
+other people are using the cores.
+
+Then start with the default. If you want to try more, time both.
+
+```{r large-fit, eval=FALSE}
+system.time(impute(traits, tree, log_transform = FALSE, seed = 1))
+system.time(impute(traits, tree, log_transform = FALSE, seed = 1, threads = 8))
+```
+
+A matrix library may have its own ceiling. The OpenBLAS on our test server works with at most 64
+threads, however many you ask for. For how long large tables take and how much memory they need, see
+[Large trees](large-tree-imputation.html). More threads do not lower the memory needed: in our
+tests the peak was the same with 1 to 8 threads.
+
+## Several R processes at once {#several-processes}
+
+pigauto starts no extra R processes, and it cannot see the ones that you start. So do the sum
+yourself:
+
+- **cores in use** = number of processes × threads in each;
+- **memory in use** = number of processes × memory of one run.
+
+Here two workers each fill one table with 2 threads, so together they ask for 4. A new worker does
+not take over the options of your session, so give `threads` inside the call.
+
+```{r workers}
+library(parallel)
+cluster <- makeCluster(2)
+tables <- list(traits, traits)
+filled <- parLapply(cluster, tables, function(table, tree) {
+  result <- pigauto::impute(table, tree, log_transform = FALSE, threads = 2,
+                            seed = 1, verbose = FALSE)
+  pigauto::completed_data(result)
+}, tree = tree)
+stopCluster(cluster)
+length(filled)
+```
+
+On macOS and Linux, `mclapply()` makes **forked** processes, which start as copies of your R
+session. In a forked process pigauto always uses 1 thread, whatever you ask for, because starting
+more there can make R stop responding. A fork shares memory with your session until one of them
+changes it, and then holds its own copy of what changed. So plan for memory to grow with the number
+of processes.
+
+To find the memory of one run on Linux, run your script once by itself with `/usr/bin/time`, and
+read the line "Maximum resident set size" (in kilobytes).
+
+```sh
+/usr/bin/time -v Rscript my_analysis.R
+```
+
+## Set limits before R starts {#before-r}
+
+You can also set a limit for the whole R session, which then holds for other packages too. On Linux
+or macOS, set it in the shell (or in your job script) before you start R.
+
+```sh
+OMP_NUM_THREADS=2 Rscript my_analysis.R
+```
+
+Use `OMP_NUM_THREADS`. On the Linux server we tested, `OPENBLAS_NUM_THREADS` alone was ignored, and
+so was `Sys.setenv()` inside a running R session. pigauto does not go above `OMP_NUM_THREADS`, even
+if `threads` asks for more (unless you set `options(pigauto.max_threads = )`).
+
+## What `threads` does not do {#not}
+
+- **It is not a hard limit.** It is a request to the libraries, and a run can briefly use more. If
+  you must not go above a number, ask your scheduler or system administrator to limit the job.
+- **It does not run things side by side.** Trees, filled tables and chains still run one after the
+  other.
+- **It does not lower memory.**
+- **It does not reach other processes**, such as ones that your own model function starts.
+- **It does not control a graphics card.**
+- **With the neural network, it can change the results.** Without the network (the default), filled
+  values do not depend on the number of threads, apart from tiny rounding differences. With
+  `gnn = TRUE`, a run repeats only with the same `seed` **and** the same number of threads. Report
+  both.
+- **It has been tested with one setup only**, OpenBLAS with OpenMP on Linux. `check_pigauto()` says
+  so when it finds something else. Apple's matrix library (Accelerate) knows only "one thread" or
+  "many", so there only `threads = 1` limits it. On a Mac, Torch accepts a number only once in a session, so
+  pigauto leaves Torch's own number alone there. Other libraries may behave differently from what we describe.

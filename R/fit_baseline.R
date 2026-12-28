@@ -3,6 +3,8 @@
 #' Dispatches to pigauto's phylogenetic baseline machinery and returns imputed
 #' latent-scale means and standard errors for every species.
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @details
 #' When \code{splits} is supplied the val and test cells are masked to
 #' \code{NA} before fitting, so the baseline is evaluated under the same
@@ -352,7 +354,9 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                          joint_refine_iter = 0L,
                          predict_route = NULL,
                          seed = NULL,
-                         trait_model = c("auto", "joint", "older")) {
+                         trait_model = c("auto", "joint", "older"), threads = NULL) {
+  force(data)
+  .local_threads(threads)
   trait_model <- match.arg(trait_model)
   .say_older_choice(trait_model)
   .hold_model(.pick_model(trait_model))

@@ -43,6 +43,8 @@
 #' }
 #' @export
 trait_signal <- function(traits, tree, trait_types = NULL, log_transform = FALSE) {
+  force(traits)
+  .local_threads()
   if (!requireNamespace("phylolm", quietly = TRUE)) {
     stop("Install the phylolm package to use trait_signal().", call. = FALSE)
   }

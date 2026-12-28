@@ -37,6 +37,8 @@
 #' }
 #' @export
 save_pigauto <- function(fit, path, compress = TRUE) {
+  force(fit)
+  .local_threads()
   if (inherits(fit, "pigauto_result")) {
     fit <- fit$fit
   }
@@ -46,6 +48,7 @@ save_pigauto <- function(fit, path, compress = TRUE) {
 
   # Convert torch state_dict to a serialisable list of raw vectors
   state <- fit$model_state
+  if (length(state) || length(fit$networks)) .limit_torch()
   serial_state <- lapply(state, function(t) {
     torch::torch_serialize(t)
   })
@@ -90,6 +93,8 @@ save_pigauto <- function(fit, path, compress = TRUE) {
 #' }
 #' @export
 load_pigauto <- function(path) {
+  force(path)
+  .local_threads()
   if (!file.exists(path)) stop("File not found: ", path)
 
   portable <- readRDS(path)
@@ -98,6 +103,7 @@ load_pigauto <- function(path) {
     stop("File does not contain a pigauto_fit object.")
   }
 
+  if (length(portable$model_state) || length(portable$networks)) .limit_torch()
   # Deserialise torch state_dict (raw vectors back to tensors)
   portable$model_state <- lapply(portable$model_state, function(raw) {
     torch::torch_load(raw)

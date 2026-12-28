@@ -19,38 +19,46 @@ them is in this source file.
 -->
 
 You have a tree with thousands of species, and traits with many gaps. Can pigauto cope, and do you
-need a special version? For up to about 10,000 species you probably do not. Here we show how long
-your table is likely to take, how to check whether it fits in memory, and what to do if it does
-not.
+need a special version? With the development version you do not: we have filled tables of 100,000
+species with it. Here we show how long your table is likely to take, how much memory it needs, and
+what to leave out if it is too slow.
 
-*For anyone with more than about 1,000 species. Version: 0.12.0 or later for the first three
-sections and the regular route with your own data; a preview build for the rest. Time: a few seconds for each example.*
+*For anyone with more than about 1,000 species. Version: the development version
+([how to install it](getting-started.html#install-from-github)) for the first four sections; an old
+preview build for the rest. Time: a few seconds for each example.*
 
-pigauto has two engines, which are two ways to do the same job. **Classic** is the regular one,
-and `impute()` uses it unless we ask for something else, whereas **Sparse Joint** is experimental
-and comes only with the preview builds. The tests on this page used the Classic of versions up to 0.13, not
-the joint model that is now the default in the development version. All the data on this page are simulated.
+**If you used `engine = "sparse_joint"` before:** that belonged to a separate preview build. The
+default model of the development version is also fast on large trees, and it takes more kinds of
+traits. Leave out `engine` and `targets`, which it does not have. It fills every species in your
+table, so select the ones you want afterwards. The [second half of this
+page](#when-to-use-sparse-joint) is kept for people who still use a preview build. All the data on
+this page are simulated.
 
-## You may not need the preview build {#classic-times}
+## How long, and how much memory {#classic-times}
 
-We ran the regular package (a version just before 0.13.0), with its default settings (the default
-up to 0.13), on
-simulated tables with 30% of the values missing at random (two threads of a Linux server). Each
-time is one run of `impute()` from start to finish. The development version fits another model by
-default. In one preliminary comparison with 10,000 species and 2 traits, the old default took 394 s
-and the new one 48 s. That was a separate run with one thread, so compare these two times with each other
-and not with the table.
+We ran `impute()` of the development version with its default settings on simulated tables with 30%
+of the values missing at random. Each number is one run from start to finish on a Linux server,
+with at most 2 threads.
 
-| Species | Two continuous traits | Two continuous, one count and one three-class trait | Memory at most |
-|--:|--:|--:|--:|
-| 1,000 | 3 s | 8 s | 0.5 GB |
-| 2,000 | 6 s | 19 s | 0.9 GB |
-| 3,000 | 12 s | 41 s | 1.7 GB |
-| 5,000 | 37 s | 82 s | 3.8 GB |
-| 10,000 | 170 s | 389 s | 11.2 GB |
+| Species | Two continuous traits | Memory at most | Two continuous, one count and one three-class trait | Memory at most |
+|--:|--:|--:|--:|--:|
+| 1,000 | 0.4 s | 0.2 GB | 3 s | 0.2 GB |
+| 3,000 | 0.7 s | 0.2 GB | 10 s | 0.2 GB |
+| 10,000 | 2 s | 0.2 GB | 54 s | 0.4 GB |
+| 30,000 | 7 s | 0.2 GB | 3 min | 0.7 GB |
+| 100,000 | 27 s | 0.4 GB | 9 min | 1.9 GB |
 
-We have not run Classic beyond 10,000 species, and the neural network and posterior draws take much
-longer.
+So the memory grows roughly in line with the number of species. The kind of trait matters more for
+the time: yes/no traits, ordered traits and unordered classes take much longer than numbers, and an
+unordered trait counts once for each of its classes. A table of 50,000 species with 11 traits (four numbers and
+seven yes/no traits, 20% to 90% missing) took 30 minutes and 3.5 GB.
+
+Twenty filled tables from `multi_impute()` for 100,000 species took 1 minute for the two continuous
+traits and 6 minutes for the four mixed ones (with `draws_method = "joint"`), with at most 1.9 GB.
+
+Versions up to 0.13 used another model by default, which kept a value for every pair of species. It
+needed 11.2 GB and 170 seconds for 10,000 species and two continuous traits. It is still there as
+`trait_model = "older"`.
 
 Let us try it on 1,000 species. Suppose we measured leaf thickness on every species, but leaf area
 on only 700. We simulate the data here, so we can hide 300 leaf areas and keep them in `truth` to
@@ -85,11 +93,15 @@ ignores the tree and leaf thickness missed by
 `r round(rmse(median(traits$leaf_area, na.rm = TRUE)), 2)`. (These simulated values need no logs,
 so we set `log_transform = FALSE`.)
 
-## Memory is usually the limit {#memory}
+## What still needs a lot of memory {#memory}
 
-Classic stores a value for every pair of species, so memory grows with the *square* of the number
-of species (i.e., twice the species need four times the memory). It is therefore worth asking
-`check_pigauto()` before a long run (it does not fit anything).
+Some choices keep a value for every pair of species, so their memory grows with the *square* of the
+number of species (i.e., twice the species need four times the memory):
+
+- the older model (`trait_model = "older"`), and
+- the neural network (`gnn = TRUE`).
+
+If you want one of these, ask `check_pigauto()` before a long run (it does not fit anything).
 
 ```{r memory-check}
 check <- check_pigauto(traits, tree)
@@ -102,13 +114,10 @@ stopifnot(isTRUE(all.equal(check$size$dense_lower_bound_gib, floor_gib(1000))))
 ```
 
 This number is a floor in GiB (a GiB is about the same as a GB): the space for four tables with a
-value for every pair of species. A real run needs more. The floor is `r round(floor_gib(5000), 1)`
-GiB for 5,000 species and `r round(floor_gib(10000), 1)` GiB for 10,000, whereas our runs above
-used 3.8 and 11.2 GB, about four to five times as much. We can therefore multiply the floor by five
-and compare that with the memory of the computer.
-
-For 100,000 species the floor alone is `r round(floor_gib(1e5))` GiB, which puts Classic out of the
-question for most of us, and this is what Sparse Joint is for.
+value for every pair of species. **It does not apply to the default model**, which makes no such
+table. With the older model, a run used about four to five times the floor. The floor is
+`r round(floor_gib(10000), 1)` GiB for 10,000 species and `r round(floor_gib(1e5))` GiB for
+100,000, so these choices are out of the question for very large trees.
 
 ## You need a few species, and the tree is large {#few-targets}
 
@@ -119,7 +128,7 @@ need the whole tree. Sort the species into three groups.
 |:--|:--|
 | It has a measured value in at least one trait | Yes, even if it is not on your list. pigauto predicts from relatives. |
 | It has no measured value, but you want one | Yes. If it is not in your table, add a row for it. |
-| It has no measured value, and you do not need one | No. It tells the model nothing, but it takes time and memory. |
+| It has no measured value, and you do not need one | No. It tells the model nothing, but it takes time. |
 
 Here is an example with 20 wanted species. In the first table, only 300 of the 1,000 species have
 any measurement.
@@ -153,9 +162,8 @@ signif(largest_change, 1)
 ```
 
 The largest change was `r format(signif(largest_change, 1), scientific = FALSE)`, for a trait with
-a standard deviation of `r round(sd(traits$leaf_area, na.rm = TRUE), 2)`. The memory floor fell from
-`r signif(floor_gib(nrow(sparse)), 2)` to `r signif(floor_gib(nrow(small)), 2)` GiB. We
-tried this on numeric traits only.
+a standard deviation of `r round(sd(traits$leaf_area, na.rm = TRUE), 2)`. We tried this on numeric
+traits only.
 
 If a wanted species is in the tree but not in your table, give it an empty row first. (If your
 table has a species column, fill in that column too.)
@@ -171,25 +179,31 @@ and are measured on species that lack them. A trait that is missing in the same 
 there. More traits take more time. If you are unsure about a trait, [hide some known
 values](check-accuracy.html) and see whether they are predicted better with it or without it.
 
-**Is it still too large?** Every measured species counts, so a table with measurements on 100,000
-species stays too large for Classic. You could then keep only the larger group (such as an order)
-that holds your wanted species. The model then learns only from that group, and we have not tested
-how much accuracy this costs. Sparse Joint is the other option.
+**Do some yes/no traits exclude each other?** A species is C3 or C4 or CAM, for example. Put them in
+one unordered trait. As three separate yes/no traits, pigauto can fill two of them with "yes" for the
+same species.
+
+**Is it still too slow?** Leave out traits with classes that you do not need. You could also keep only the larger group (such as an order) that
+holds your wanted species. The model then learns only from that group, and we have not tested how
+much accuracy this costs.
 
 **How long will it take?** `impute()` prints each of its three steps as it starts. Steps 2 and 3
 both fit the model. If step 2 took ten seconds or more, pigauto prints its time, and you can expect
-step 3 to take about as long or somewhat longer. There is no setting for the number of processor cores.
+step 3 to take about as long or somewhat longer. The argument `threads` sets how many threads the matrix library may use
+(by default at most 2). More threads do not always make a run faster: see [Processor cores and
+memory](processor-cores.html).
 
 ## When to use Sparse Joint {#when-to-use-sparse-joint}
 
-Sparse Joint is worth trying if your table is too large for Classic, and if you have
+**For new work we suggest the development version instead.** This section and those below describe
+the preview builds (0.11.2.9000 and 0.11.2.9001), which do not have the later corrections. In them,
+"Classic" is the model that was the default up to version 0.13.
+
+Sparse Joint needs
 
 - a tree, and a table with **one row per species** whose row names match the tips, and
 - **at least two traits**, one of them continuous (the others can be continuous
   or binary), each with ten or more measured values.
-
-Everything else (counts, categories, repeated measurements per species, covariates, or the
-neural network) still needs Classic.
 
 Sparse Joint is fast (two simulated traits for 100,000 species took about two seconds on a Linux
 server), and its predictions were about as good as those of Classic where we could compare them.
@@ -213,7 +227,7 @@ engines <- eval(formals(pigauto::impute)$engine)
 | Downloadable prerelease | Adds Sparse Joint when you ask for it | `TRUE` | `FALSE` | [Install the prerelease](#install-the-github-prerelease) |
 | Pinned source | Adds Sparse Joint, and can choose the engine for you | `TRUE` | `TRUE` | [Install the pinned source](#install-the-pinned-source) |
 
-If you are unsure, we suggest the pinned source, because it installs with one command and runs
+If you need a preview build and are unsure which, we suggest the pinned source, because it installs with one command and runs
 every example (the prerelease runs all except
 [letting pigauto choose the engine](#automatic-engine)). We ran the examples on both and got the
 same results.

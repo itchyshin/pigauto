@@ -28,9 +28,37 @@
 #' @param gnn Whether the planned imputation will use the graph neural network.
 #'   The default `FALSE` skips the torch runtime probe, matching [impute()]'s
 #'   default. Set `TRUE` to also check that torch works.
+#' @param threads The total number of threads you plan to use over all
+#'   `workers`, or `NULL` (default). The report gives the share of one worker.
+#'   With `NULL`, one worker gets the default described in [impute()]; several
+#'   workers share what this R process may use, each with no more than that
+#'   default. A number above what the process may use is lowered, and the report
+#'   says so in `messages`.
+#' @param workers The number of R processes you plan to run at once, a whole
+#'   number of 1 or more (default 1). Each gets `threads` divided by `workers`,
+#'   rounded down and at least 1. pigauto does not start them. In each one, give
+#'   that number as `threads`.
 #' @return A list of class `pigauto_check` containing a schema version, status,
-#'   readiness flag, a short input code (`fingerprint`), input summaries, and structured
-#'   messages.
+#'   readiness flag, a short input code (`fingerprint`), input summaries, structured
+#'   messages, and `compute`, a list about threads:
+#'   \describe{
+#'     \item{allowed, allowed_from}{The most threads this R process may use, and
+#'       what sets that limit.}
+#'     \item{asked}{The number asked for by `threads` or
+#'       `options(pigauto.threads)`, or `NA`.}
+#'     \item{total, workers, threads_per_worker}{The total planned, the number of
+#'       workers, and the threads for each.}
+#'     \item{blas, blas_max}{The matrix library found, and the most threads it was
+#'       built for. `NA` if not known.}
+#'     \item{blas_threads, openmp_threads, torch_threads}{What each library
+#'       reports when asked for that number for a moment. `NA` if not known, and
+#'       for 'torch' if it is not loaded. A reported number does not prove that
+#'       so many threads are used.}
+#'     \item{controlled}{`FALSE` if neither the matrix library nor OpenMP can be
+#'       set here.}
+#'     \item{tested}{`TRUE` for OpenBLAS with OpenMP on Linux, the only
+#'       combination tested.}
+#'   }
 #' @section Reading the result:
 #' Printing the result shows its status and, when present, up to three
 #' message/action pairs, or more if there are more than three errors. It also
@@ -68,16 +96,34 @@ check_pigauto <- function(traits, tree, species_col = NULL,
                           multi_proportion_groups = NULL,
                           covariates = NULL,
                           gnn = FALSE,
-                          ordinal_levels = NULL) {
+                          ordinal_levels = NULL, threads = NULL, workers = 1L) {
   if (!is.logical(gnn) || length(gnn) != 1L || is.na(gnn)) {
     stop("`gnn` must be TRUE or FALSE.", call. = FALSE)
   }
-  .check_pigauto_internal(
+  force(traits)
+  compute <- .thread_report(threads, workers)
+  .local_threads(compute$threads_per_worker)
+  check <- .check_pigauto_internal(
     traits, tree, species_col, trait_types, multi_proportion_groups,
     log_transform = TRUE, covariates = covariates,
     probe_runtime = isTRUE(gnn),
     ordinal_levels = ordinal_levels
   )$check
+  note <- function(code, field, text, action) {
+    check$messages <<- .check_pigauto_add(check$messages, "warning", code, field, text, action)
+    if (identical(check$status, "ready")) check$status <<- "ready_with_warnings"
+  }
+  if (!is.null(compute$lowered)) {
+    note("threads_lowered", "threads", compute$lowered, "Ask for fewer threads, or correct the limit.")
+  }
+  if (compute$workers > compute$total) {
+    note("more_workers_than_threads", "workers",
+         sprintf("%d workers with 1 thread each use more than the %d thread%s asked for or allowed.", compute$workers,
+                 compute$total, if (compute$total == 1L) "" else "s"), "Start fewer workers.")
+  }
+  compute$lowered <- NULL
+  check$compute <- compute
+  check
 }
 
 .check_pigauto_messages <- function() {
@@ -145,6 +191,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
     out$detail <- if (inherits(installed, "error")) conditionMessage(installed) else "torch runtime is not installed"
     return(out)
   }
+  .limit_torch()
   cuda <- .check_pigauto_cuda_available()
   mps <- .check_pigauto_mps_available()
   out$device <- .check_pigauto_select_device(cuda, mps)
@@ -482,6 +529,7 @@ print.pigauto_check <- function(x, ...) {
     cat(sprintf("    %s: %d of %d\n", x$traits$trait, x$traits$n_missing,
                 x$traits$n_matched_rows), sep = "")
   }
+  if (!is.null(x$compute)) .print_compute(x$compute)
   if (nrow(x$messages)) {
     # Errors first, then warnings, then blocked log-transformations, which are
     # easy to miss. All errors and all blocked log-transformations are shown.
@@ -497,6 +545,21 @@ print.pigauto_check <- function(x, ...) {
   invisible(x)
 }
 
+.print_compute <- function(x) {
+  cat(sprintf("  Threads: %d%s (this R process may use %d: %s)\n", x$threads_per_worker,
+              if (x$workers > 1L) sprintf(" in each of %d workers", x$workers) else "", x$allowed, x$allowed_from))
+  if (!x$controlled) {
+    cat("    R's matrix library cannot be controlled here; it may be one that always uses 1 thread.\n")
+  } else if (!x$tested) {
+    cat(sprintf("    Matrix library: %s. The limit has not been tested with it.\n",
+                if (is.na(x$blas)) "not recognised" else x$blas))
+  }
+  if (!is.na(x$blas_max) && x$threads_per_worker > x$blas_max) {
+    cat(sprintf("    This %s uses at most %d.\n", x$blas, x$blas_max))
+  }
+  if (x$workers > 1L) cat(sprintf("    In each worker use: threads = %d\n", x$threads_per_worker))
+}
+
 # Up to five names for a message, and how many are left out.
 .first_names <- function(x, n = 5L) {
   more <- length(x) - n
@@ -507,6 +570,22 @@ print.pigauto_check <- function(x, ...) {
 .match_names_hint <- "See the article 'Match species names' (prepR4pcm can help)."
 
 # Shared argument guards used by impute() so bad scalars fail before a fit.
+# An unknown name in `...` would otherwise fail only when the network step is reached,
+# which can be hours into a large fit. (Shortened names work, as elsewhere in R.)
+.check_dots <- function(given, caller, ...) {
+  given <- given[nzchar(given)]
+  if (!length(given)) return(invisible(NULL))
+  known <- setdiff(unlist(lapply(list(...), function(f) names(formals(f)))), "...")
+  # (`thread = 1` would otherwise reach only the inner network step, not the whole call)
+  bad <- given[is.na(pmatch(given, known, duplicates.ok = TRUE)) | startsWith("threads", given)]
+  if (!length(bad)) return(invisible(NULL))
+  stop(caller, "() has no argument ", paste0("`", bad, "`", collapse = ", "), ".",
+       if (any(bad %in% c("engine", "targets"))) paste0(
+         " `engine` and `targets` belong to the separate Sparse Joint preview. This version chooses ",
+         "the fast method for large trees itself and fills every species in the table, so leave them out."),
+       call. = FALSE)
+}
+
 .check_positive_integer <- function(x, name) {
   if (is.character(x) || is.logical(x) || is.complex(x) ||
       !is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) ||

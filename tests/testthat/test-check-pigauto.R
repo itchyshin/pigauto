@@ -49,7 +49,8 @@ test_that("check_pigauto returns a structured no-fit preflight", {
   expect_identical(check$fingerprint$algorithm, "md5-xdr-v1")
   expect_match(check$fingerprint$value, "^[0-9a-f]{32}$")
   expect_named(check, c("schema_version", "status", "ready", "fingerprint",
-                        "species", "tree", "traits", "runtime", "size", "messages"))
+                        "species", "tree", "traits", "runtime", "size", "messages",
+                        "compute"))
 })
 
 test_that("check_pigauto identifies a fully observed matched input as not needed", {

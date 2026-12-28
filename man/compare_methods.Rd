@@ -12,7 +12,8 @@ compare_methods(
   epochs = 500L,
   verbose = TRUE,
   gnn = TRUE,
-  ...
+  ...,
+  threads = NULL
 )
 }
 \arguments{
@@ -37,6 +38,9 @@ GNN-corrected model even though \code{\link{fit_pigauto}} and
 
 \item{...}{additional arguments passed to \code{\link{fit_pigauto}}.
 Those that \code{\link{fit_baseline}} has too are also passed to it.}
+
+\item{threads}{The most threads the call asks for, or \code{NULL} (default).
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 }
 \value{
 A \code{data.frame} with columns: \code{method}, \code{trait},

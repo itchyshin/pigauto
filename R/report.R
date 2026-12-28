@@ -40,6 +40,8 @@ pigauto_report <- function(fit, data = NULL, splits = NULL,
                            output_path = "pigauto_report.html",
                            title = "pigauto Imputation Report",
                            open = TRUE) {
+  force(fit)
+  .local_threads()
 
   .check_report_title(title)
   .check_report_output_path(output_path)

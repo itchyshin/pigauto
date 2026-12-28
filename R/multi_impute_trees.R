@@ -36,6 +36,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' trees does not quantify uncertainty in a regression coefficient. See
 #' `vignette("tree-uncertainty")` for the worked tutorial.
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @section When to use this:
 #'
 #' * **One tree and one completed table:** use [impute()].
@@ -349,7 +351,10 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
                                reference_tree = NULL,
                                draws_method = c("mc_dropout", "conformal"),
                                gnn = FALSE,
-                               ..., ordinal_levels = NULL) {
+                               ..., ordinal_levels = NULL, threads = NULL) {
+  .check_dots(names(list(...)), "multi_impute_trees", impute, fit_pigauto)
+  force(traits)
+  .local_threads(threads)
 
   if (!is.null(seed)) withr::local_preserve_seed()
   draws_method <- match.arg(draws_method)

@@ -45,7 +45,8 @@ impute(
   slope_x = c("within", "raw"),
   row_group = NULL,
   ...,
-  ordinal_levels = NULL
+  ordinal_levels = NULL,
+  threads = NULL
 )
 
 \method{print}{pigauto_result}(x, ...)
@@ -465,6 +466,34 @@ needed), and \code{$completed} returns it as an ordered factor.
 Observed values absent from the declared levels are an error. Same
 semantics as the \code{ordinal_levels} argument of
 \code{\link{read_traits}}. Default \code{NULL}.}
+
+\item{threads}{The most threads the call asks for in this R process: a
+single whole number of 1 or more, or \code{NULL} (default). It limits R's matrix
+library, OpenMP and 'torch' for the length of the call, and the old values
+are put back afterwards, also after an error. It is for the whole call, not
+for each trait, tree or imputation. pigauto starts no workers itself.
+
+With \code{NULL}, pigauto uses \code{options(pigauto.threads = )} if you set it.
+Otherwise it uses at most 2 threads, and never more than this R process may
+use or than the session is already set to. A number above what the process
+may use is lowered, with a warning. If that limit is detected wrongly, set
+\code{options(pigauto.max_threads = )}. The limit that R's package checks set
+still applies. A forked R process always uses 1 thread.
+
+More threads are often not faster. Without the neural network, results do
+not depend on the number of threads, apart from rounding. With the
+network, a result repeats only with the same \code{seed} and the same number of
+threads. When you run several R processes at once, the cores used are the
+number of processes times \code{threads}.
+
+This is a request to the libraries, not a hard limit of the operating
+system. It has been tested only with OpenBLAS built with OpenMP on Linux.
+Apple's matrix library (Accelerate) knows only one thread or many, so there
+only \code{threads = 1} limits it. On a Mac, torch takes a number only once in a
+session, so pigauto leaves torch's own number alone there.
+Some functions without this argument, such as \code{\link[=build_phylo_graph]{build_phylo_graph()}} and
+\code{\link[=evaluate]{evaluate()}}, follow the same default and option. \code{\link[=with_imputations]{with_imputations()}} and
+\code{\link[=pool_mi]{pool_mi()}} limit threads only if the option is set.}
 
 \item{x}{A \code{pigauto_result} object returned by \code{impute()}.}
 }

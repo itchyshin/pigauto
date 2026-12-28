@@ -207,6 +207,8 @@ print.summary_pigauto_result <- function(x, ...) {
 #' }
 #' @export
 far_from_relatives <- function(result, quantile = 0.9) {
+  force(result)
+  .local_threads()
   if (!inherits(result, "pigauto_result")) {
     stop("`result` must be a pigauto_result.", call. = FALSE)
   }

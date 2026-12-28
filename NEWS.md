@@ -1,5 +1,27 @@
 # pigauto 0.13.0.9000 (in development)
 
+## Processor cores
+
+- pigauto now limits the threads of the matrix library, OpenMP and torch during its calls, and puts
+  the earlier numbers back afterwards. By default it asks for at most 2, fewer if you have set fewer.
+  Before, these libraries could use every core of the computer. On a Mac, torch's own number is left
+  alone, because torch takes it only once in a session.
+- New last argument `threads` for `impute()`, `multi_impute()`, `multi_impute_trees()`,
+  `multi_impute_analysis()`, `fit_baseline()`, `fit_pigauto()`, `predict()` on a fit,
+  `cross_validate()`, `compare_methods()` and `simulate_benchmark()`. `options(pigauto.threads = )`
+  sets it for a session, and `options(pigauto.max_threads = )` corrects a wrongly detected limit.
+- `check_pigauto()` has new arguments `threads` and `workers`, and reports in `$compute` how many
+  threads each R process would use.
+- A forked R process (as made by `mclapply()`) always uses 1 thread.
+- `threads` is a request to the libraries, not a hard limit, and does not lower memory. Without the
+  neural network the results do not depend on it, apart from tiny rounding differences. With the
+  network they repeat only with the same seed and the same number of threads. Tested only with
+  OpenBLAS with OpenMP on Linux.
+- `impute()`, `multi_impute()` and `multi_impute_trees()` now stop at once when they are given an
+  argument that does not exist. Before, `impute()` failed only after the first fit, and
+  `multi_impute()` could ignore it.
+- New dependency: parallelly. New article "Processor cores and memory".
+
 ## Change of defaults: one joint model, and an interval for each gap
 
 - `impute()` now fits one joint model to all traits by default. It is a multivariate normal model

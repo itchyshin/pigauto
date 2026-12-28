@@ -15,6 +15,8 @@
 #' go to \code{fit_pigauto()}, and those that \code{fit_baseline()} has too,
 #' such as \code{trait_model} and \code{lambda_mode}, change both fits.
 #'
+#' @param threads The most threads the call asks for, or `NULL` (default).
+#'   See [impute()] for what it limits and how the default is chosen.
 #' @details
 #' **Available scenarios:**
 #' \describe{
@@ -107,8 +109,9 @@ simulate_benchmark <- function(
     verbose    = TRUE,
     seed       = NULL,
     gnn        = TRUE,
-    ...
+    ..., threads = NULL
 ) {
+  .local_threads(threads)
   if (!is.null(seed)) withr::local_preserve_seed()
   .check_no_decimals(list(n_species = n_species, n_traits = n_traits,
                           n_reps = n_reps, epochs = epochs, seed = seed))
