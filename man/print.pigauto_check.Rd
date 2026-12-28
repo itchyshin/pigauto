@@ -22,7 +22,7 @@ Print a pigauto input check
 Prints the status and, when available, species matching, repeated rows,
 and missing counts per trait among matched input rows. Prints at most
 three messages with suggested actions (more if there are more errors), and every message about a trait that is
-not log-transformed because of a few zero or negative values. Inspect \code{x$messages} for the full
+not log-transformed because of a few zero or negative values or has only 3 to 9 measured values. Inspect \code{x$messages} for the full
 message table.
 }
 

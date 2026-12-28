@@ -1323,11 +1323,13 @@ build_trait_map <- function(traits, types, log_set, center, scale,
              "Correct them, or set them to NA if they code missing data.",
              call. = FALSE)
       }
-      if (any(x != round(x))) {
+      part <- abs(x - round(x)) > pmax(1e-8, 8 * .Machine$double.eps * abs(x))   # (0.1 * 3 * 10 is a 3)
+      if (any(part)) {
         stop("Trait '", nm, "' is typed \"zi_count\" but contains values that are not whole ",
-             "numbers (such as ", format(x[x != round(x)][1L]), "). This type is only for counts.",
+             "numbers (such as ", format(x[part][1L], digits = 15), "). This type is only for counts.",
              call. = FALSE)
       }
+      x <- round(x)
       nz <- x[x > 0]
       nz_log <- if (length(nz) > 0) log1p(as.numeric(nz)) else numeric(0)
       m_nz <- if (center && length(nz_log) > 0) mean(nz_log) else 0
@@ -1755,7 +1757,8 @@ print.pigauto_data <- function(x, ...) {
 .zero_one_notes <- function(traits, trait_map, trait_types = NULL) {
   unlist(lapply(trait_map, function(tm) {
     if (tm$type != "count" || tm$name %in% names(trait_types)) return(NULL)
-    if (!all(traits[[tm$name]] %in% c(0L, 1L, NA))) return(NULL)
+    value <- stats::na.omit(traits[[tm$name]])
+    if (!length(value) || !all(value %in% 0:1)) return(NULL)
     paste0("Trait '", tm$name, "' holds only 0 and 1 and is treated as a count. If it is a yes/no trait, use ",
            .check_pigauto_trait_action(tm$name, "binary"), ".")
   }))

@@ -1031,8 +1031,8 @@
   lat <- out$joint_latent
   if (!isTRUE(lat$converged)) {
     warning("The joint model for all traits did not fully converge. The filled ",
-            "values come from its last step; check them, or ",
-            if (anyDuplicated(data$obs_to_species)) "remove rows that are copies of another row." else "try fewer traits.",
+            "values come from its last step; check them, or try fewer traits.",
+            if (anyDuplicated(data$obs_to_species)) " If some rows are copies of another row, remove them.",
             call. = FALSE)
   } else if (identical(earlier$joint_model, "fallback") ||
              (!is.null(earlier$joint_latent) && !isTRUE(earlier$joint_latent$converged))) {

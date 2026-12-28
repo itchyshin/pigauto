@@ -95,7 +95,8 @@ whether two checks were run on the same inputs. It is not a security code.
 Printing the result shows its status and, when present, up to three
 message/action pairs, or more if there are more than three errors. It also
 shows every note about a trait that is not log-transformed only because of a
-few zero or negative values. Inspect \code{check$messages} for the complete table and
+few zero or negative values, and about a trait with only 3 to 9 measured
+values. Inspect \code{check$messages} for the complete table and
 follow its \code{action} column. The four status values mean:
 \itemize{
 \item \code{"ready"}: the implemented checks found no errors or warnings.

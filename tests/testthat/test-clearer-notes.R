@@ -54,7 +54,7 @@ test_that("zi_count refuses values that are not whole numbers", {
   x$d$wood <- rep(c(0, 0.4, 0.7), 20)
   expect_error(preprocess_traits(x$d, x$tree, trait_types = c(wood = "zi_count")), "not whole numbers (such as 0.4)",
                fixed = TRUE)
-  x$d$wood <- rep(c(0, 4, 7), 20)
+  x$d$wood <- rep(c(0, (0.1 + 0.2) * 10, 7), 20)                           # (a 3 with a rounding error)
   expect_no_error(preprocess_traits(x$d, x$tree, trait_types = c(wood = "zi_count")))
 })
 
@@ -104,4 +104,34 @@ test_that("a tree with its branches in another order gives the same fills", {
   x$d$herb <- x$d$size > stats::median(x$d$size, na.rm = TRUE); x$d$herb[c(3, 30:35)] <- NA
   expect_equal(fill(odd), fill(x$tree), tolerance = 1e-5)                  # (this ended the R session)
   expect_equal(build_phylo_graph(odd)$adj, build_phylo_graph(x$tree)$adj)
+})
+
+test_that("tables from repeated rows and from the Markov chain bring the same notes", {
+  x <- notes_data()
+  x$d$wood <- ifelse(seq_len(60) %% 2 == 0, 0, seq(0.3, 0.9, length.out = 60))
+  x$d$wood[c(3, 8, 13, 30, 41)] <- NA
+  x$d$rare <- NA_real_; x$d$rare[c(7, 14, 20, 33, 40)] <- c(3.2, 1, 8, 2, 4)
+  both <- function(got) c(sum(grepl("'rare' has only", got$warned)), sum(grepl("'wood'.*below zero", got$said)))
+  got <- heard(multi_impute(x$d, x$tree, m = 20L, seed = 1L, draws_method = "posterior", verbose = FALSE))
+  skip_if(inherits(got$value, "error"), "the chain did not run")
+  expect_identical(both(got), c(1L, 1L))
+  set.seed(6)
+  rows <- data.frame(sp = rep(x$tree$tip.label, 2), size = rep(exp(rnorm(60)), 2) * exp(rnorm(120, 0, 0.1)), wood = 0)
+  up <- rep(seq_len(60) %% 3 != 0, 2)
+  rows$wood[up] <- abs(rnorm(sum(up), 0.5, 0.2))
+  rows$size[1:5] <- NA; rows$wood[sample(120, 20)] <- NA
+  got <- heard(multi_impute(rows, x$tree, m = 20L, seed = 1L, species_col = "sp", verbose = FALSE))
+  expect_s3_class(got$value, "pigauto_mi")
+  expect_identical(both(got)[2], 1L)
+})
+
+test_that("an empty whole-number column gets no hint, and the check prints few values", {
+  x <- notes_data()
+  x$d$e <- NA_integer_
+  expect_false(any(grepl("only 0 and 1", suppressWarnings(heard(preprocess_traits(x$d, x$tree)))$said)))
+  x$d$e <- NULL
+  x$d$same <- 2; x$d$herb <- rep(0:1, 30); x$d$rare <- NA_real_; x$d$rare[7:11] <- 1:5 + 0.5
+  chk <- check_pigauto(x$d, x$tree)
+  expect_false("zero_integer_may_be_zi_count" %in% chk$messages$code)
+  expect_match(paste(capture.output(print(chk)), collapse = " "), "'rare' has only 5 measured values", fixed = TRUE)
 })
