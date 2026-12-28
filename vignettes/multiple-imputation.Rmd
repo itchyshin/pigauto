@@ -102,7 +102,7 @@ Pool your fits only if all of the following hold.
   for proportions, and for positive continuous traits `log()`). Squared
   terms, interactions and variables added later fall outside this route.
 
-pigauto stops with a reason if your table has a composition, or a trait with too few values. It cannot check the last
+pigauto stops with a reason if your table has a trait with too few values. It cannot check the last
 condition, because it never sees your formula. The rules are the same whether the
 gaps are in a predictor or in the outcome. (In our tests the gaps were in the predictor or in
 both, never in the outcome alone.)

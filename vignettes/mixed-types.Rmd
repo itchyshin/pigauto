@@ -18,7 +18,7 @@ How do you tell pigauto that a column is a diet, a clutch size or a yes/no trait
 A trait table rarely holds one kind of measurement. Body mass is a number,
 clutch size is a count, diet is a category, and threat status has an order.
 pigauto fills all of them in one call (but [a filled mixed table is not ready for a regression](#use-the-filled-traits-in-a-later-analysis)). In most tables the traits can help to
-predict each other (a [composition](#compositions) is filled separately).
+predict each other, [compositions](#compositions) included.
 
 We first fill two gaps in a real bird table, then declare all eight trait types in
 a simulated one, and finally look at what comes back for each type.
@@ -231,9 +231,8 @@ have such results, rerun them with that version.
 The parts of a composition belong together: they are fractions of one whole
 and each row must sum to 1.
 
-A composition in the call does not stop the other traits from informing each other. The
-composition itself is filled separately, from relatives and any covariates. (Up to 0.13, adding a
-composition took away that help from the numeric, yes/no and ordered traits in the same call.)
+In the development version a composition is part of the joint model, so its parts and the other
+traits inform each other. (Version 0.13.0 filled each part on its own, from relatives and covariates.)
 
 Within a composition, you may know some parts and not others (this needs version
 0.13.0). Two species in our simulated table had missing parts, and here is what
@@ -248,8 +247,8 @@ knitr::kable(parts, row.names = FALSE)
 The measured parts stay as they were, and the missing parts share what is
 left. For the first species only `fish` was missing, so it takes the whole remainder. For
 the second, the remainder is split in the proportions that the model predicts for
-`insects` and `fish`. That prediction comes from relatives alone (neither the
-other traits nor the measured part of the same row informs it).
+`insects` and `fish`. That prediction comes from relatives and the other traits of the species
+(the measured part of the same row does not inform it).
 
 A 0 says that a part was absent, so one you did not measure needs `NA`.
 Use fractions rather than percentages, because pigauto stops if a complete row does not
@@ -392,7 +391,7 @@ to each, and combine the results with Rubin's rules.
 In the development version, `multi_impute()` draws from the joint model by default, and these tables may be
 pooled. It takes yes/no, ordered, categorical and zero-heavy count traits too, and prints a note when one of
 them has gaps, because slopes on such filled traits could come out too close to zero in our simulations.
-Compositions are not supported. It also makes tables from several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
+It takes compositions too. It also makes tables from several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
 Its other draws are for looking at predictions. The
 [multiple-imputation guide](multiple-imputation.html#choose-a-route) gives the
 requirements and the test results.

@@ -360,13 +360,20 @@
 
 # Filled tables for repeated rows and covariates: `m` draws of every gap.
 .multi_impute_rows <- function(traits, tree, m, species_col, trait_types, log_transform, covariates, ask,
-                               seed = NULL, ignored_args = character(0)) {
+                               seed = NULL, ignored_args = character(0), multi_proportion_groups = NULL) {
   if (!is.null(seed)) { withr::local_preserve_seed(); set.seed(seed) }
   .hold_model("two_part")
   t0 <- proc.time()[[3L]]
   data <- preprocess_traits(traits, tree, species_col = species_col, trait_types = trait_types,
-                            log_transform = log_transform, covariates = .rt_covariates(covariates, ask))
+                            log_transform = log_transform, covariates = .rt_covariates(covariates, ask),
+                            multi_proportion_groups = multi_proportion_groups)
   .mip_check_branches(tree)
+  cm <- .composition_in(data)          # a composition is K - 1 measured columns (R/composition.R)
+  if (!is.null(multi_proportion_groups) && !is.null(ask)) {
+    stop("`species_slopes` and `row_group` do not take compositions. Leave these columns out.", call. = FALSE)
+  }
+  whole <- data
+  if (!is.null(cm)) data <- cm$data
   data <- .rt_mark(data, ask, rows = TRUE); X <- data$X_scaled; attr(X, "row_labels") <- NULL
   if (!anyNA(X[!is.na(data$input_row_order), , drop = FALSE])) {
     stop("multi_impute(): no missing cells to impute; every trait cell in `traits` is observed.", call. = FALSE)
@@ -389,12 +396,21 @@
             "variances and species slopes in `$posterior$row_model` are less sure.", call. = FALSE)
   }
   P <- .rm_pick(ch, m)
-  kept <- .joint_keep(X, data, traits, species_col, m)
-  for (i in seq_len(m)) { Y <- .rm_complete(d, P[i, ], f$pr); dimnames(Y) <- dimnames(X); kept$add(Y) }
-  .table_notes(traits, data, kept$datasets)
+  out_X <- whole$X_scaled; attr(out_X, "row_labels") <- NULL
+  kept <- .joint_keep(out_X, whole, traits, species_col, m)
+  for (i in seq_len(m)) {
+    Y <- .rm_complete(d, P[i, ], f$pr); dimnames(Y) <- dimnames(X)
+    if (!is.null(cm)) {
+      Z <- .composition_back(Y, cm); Z[!is.na(out_X)] <- out_X[!is.na(out_X)]; Y <- Z
+      dimnames(Y) <- dimnames(out_X)
+    }
+    kept$add(Y)
+  }
+  .table_notes(traits, whole, kept$datasets)
   fit <- .rt_params(f, colnames(X))
   posterior <- list(converged = isTRUE(f$converged), sampling = .rt_sampling(ch),
-                    params = .latent_params(fit, colnames(X), c("lambda", "mean")), pair_counts = .rt_pair_counts(X, data),
+                    params = .composition_params(.latent_params(fit, colnames(X), c("lambda", "mean")), fit, cm),
+                    pair_counts = .rt_pair_counts(X, data),
                     row_model = .rt_summary(data, d, f, ch))
-  .joint_mi_object(kept, X, data, traits, tree, species_col, posterior, t0)
+  .joint_mi_object(kept, out_X, whole, traits, tree, species_col, posterior, t0)
 }
