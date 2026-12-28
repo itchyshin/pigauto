@@ -232,7 +232,9 @@ test_that("draws at a seed are those of the R sweeps, also where the loose stop 
   draw <- function() { set.seed(99); suppressMessages(multi_impute(d, tree, m = 5L, verbose = FALSE, draws_method = "joint"))$datasets }
   new <- draw()
   testthat::local_mocked_bindings(ep_sweeps_cpp = ep_sweeps_r, .package = "pigauto")
-  expect_equal(new, draw(), tolerance = 1e-8)
+  # The fault this guards against moved values by up to 1.3 and changed 9 classes. Rounding moves them by
+  # 4e-7 with the maths libraries of other machines, since this table was picked because it magnifies it.
+  expect_equal(new, draw(), tolerance = 1e-5)
 })
 
 test_that("a chain keeps a factor only when all values that go in are the same", {
