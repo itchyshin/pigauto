@@ -151,7 +151,7 @@ failed for this reason ([why](validation-results.html#why-the-controls-failed);
 The bundled bird data have no gaps in these four traits, so we hide 60 body
 masses and 45 wing lengths. Then we ask for 20 completed tables.
 
-This took 4 seconds on one core of a Linux server. More tables cost little time (also 4 seconds for 100), because all of them
+This took half a second on one core of a Linux server. More tables cost little time (1.3 seconds for 100), because all of them
 come from the same fit.
 
 ```{r impute}
@@ -178,7 +178,7 @@ mi
 #>   Cells    : 105 targeted / 1200 total (8.8%)
 #>   Tree share of each trait: Mass = 0.99, Wing.Length = 0.99, Beak.Length_Culmen = 0.99, Tarsus.Length = 0.99
 #>   Converged: yes
-#>   Covariances: independent draws along the REML profile, worth 932
+#>   Covariances: independent draws from the REML fit
 #>   ...
 ```
 
@@ -208,16 +208,18 @@ unlist(mi$posterior$sampling)
 
 ```
 #> [1] TRUE
-#>        khat         ess          ok 
-#>   0.4893589 931.7276484   1.0000000 
+#>   chains       ok      way 
+#>      "0"   "TRUE" "fitted" 
 ```
 
-pigauto draws many candidate values, and weights them so that they follow the model. `khat` says how far these
-weights can be trusted (smaller is better, and the limit is at most 0.7), and `ess` how many independent draws they are worth.
-`ok` must be `TRUE` (printed as 1 here). If the weights fail the check, pigauto runs four short Markov chains in their place
-and a message says so; `sampling` then holds `rhat`, which compares the chains with each other. A warning
-says when these fail too. If a check fails, stop here and try fewer traits, or
-[the other model](#draw-methods-by-build).
+`way` says how the variances and correlations were drawn. `fitted` means independent draws: pigauto fits a normal distribution to the
+values that agree with the data, and moves each draw a few exact steps, so that the draws follow the model itself. `ok` must be `TRUE`: that
+normal distribution had settled. `chains` is 0, because no Markov chain ran.
+
+A table with one or two traits can get weighted draws in their place (`way` is then `weighted`, or not shown). `khat` says how far those
+weights can be trusted (smaller is better, and the limit is at most 0.7), and `ess` how many independent draws they are worth. If
+these fail too, short Markov chains run and a message says so; `rhat` then compares the chains with each other. If a check
+fails, stop here and try fewer traits, or [the other model](#draw-methods-by-build).
 
 `mi$datasets` now holds 20 completed tables. The measured values are the same in all of
 them; only the gaps differ.
