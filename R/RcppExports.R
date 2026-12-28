@@ -21,8 +21,12 @@ row_many_cpp <- function(plan, TH, dims) {
     .Call(`_pigauto_row_many_cpp`, plan, TH, dims)
 }
 
-row_target_cpp <- function(plan, v, dims, s0, A, B, one, sdy, score) {
-    .Call(`_pigauto_row_target_cpp`, plan, v, dims, s0, A, B, one, sdy, score)
+row_target_cpp <- function(plan, v, dims, s0, A, B, one, sdy, hold, held, score) {
+    .Call(`_pigauto_row_target_cpp`, plan, v, dims, s0, A, B, one, sdy, hold, held, score)
+}
+
+row_info_cpp <- function(plan, th, dims, entries = FALSE) {
+    .Call(`_pigauto_row_info_cpp`, plan, th, dims, entries)
 }
 
 row_model_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what) {

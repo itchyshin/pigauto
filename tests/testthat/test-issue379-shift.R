@@ -804,6 +804,7 @@ test_that("traits measured in the same row inform each other (within-row covaria
 
   skip_on_cran()
   # impute(): hidden cells of rows are predicted from the other trait of the row
+  withr::local_options(pigauto.row_model = "means")   # (the model for species means, still the way out)
   g <- mix379(82, 80); n <- g$n
   s1 <- sqrt(0.5) * drop(g$C %*% rnorm(n)) + sqrt(0.5) * rnorm(n)
   s2 <- sqrt(0.5) * drop(g$C %*% rnorm(n)) + sqrt(0.5) * rnorm(n)

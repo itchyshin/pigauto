@@ -57,7 +57,8 @@
   plan <- .rm_plan(d)
   if (!is.null(plan)) {
     dims <- as.integer(pr$dims); s0 <- as.numeric(co$s0); A <- as.integer(co$A); B <- as.integer(co$B); one <- as.integer(co$one); sdy <- as.numeric(d$sdy)
-    return(function(v, score = TRUE) row_target_cpp(plan, v, dims, s0, A, B, one, sdy, score))
+    hold <- as.integer(pr$hold); held <- as.numeric(pr$held)
+    return(function(v, score = TRUE) row_target_cpp(plan, v, dims, s0, A, B, one, sdy, hold, held, score))
   }
   .rm_target_r(d, pr, co)
 }
@@ -137,8 +138,10 @@
 # the fit (as for one row per species), which are fastest there. They must be worth 1,000
 # independent ones: with 200 the upper tail of the variances came out 0.1 to 0.3 SD short.
 # With more parameters, or when their check fails, draws from the normal distribution fitted to
-# the same target (.fit_sampler(): no chains); then the guided chains; last, .rm_chains().
-.rm_draws <- function(d, f, need = 200L, few = 12L) {
+# the same target, each moved a few exact steps (.fit_sampler()); then the guided chains; last,
+# .rm_chains(). keep: draws that will be used, for data sets or standard errors; the intervals of
+# common slopes take more.
+.rm_draws <- function(d, f, need = 200L, few = 12L, keep = need) {
   pr <- f$pr; co <- .rm_coord(d, pr); out <- p <- NULL
   if (co$n <= few) {
     worth <- max(need, 1000L)
@@ -152,7 +155,8 @@
   if (is.null(out)) {
     g <- tryCatch(.fit_sampler(.rm_target(d, pr, co), co$start(f$par)), error = function(e) NULL)
     if (isTRUE(g$ok)) {
-      out <- list(par = list(g$draw(max(need, 1000L))), ok = TRUE, chains = 0L, rhat = NA_real_, ess = max(need, 1000L), way = "fitted")
+      n <- if (!is.null(d$slope_col)) max(400L, keep + 2L) else max(40L, keep + 2L)
+      out <- list(par = list(g$exact(n)), ok = TRUE, chains = 0L, rhat = NA_real_, ess = n, way = "fitted")
     }
   }
   if (is.null(out)) {

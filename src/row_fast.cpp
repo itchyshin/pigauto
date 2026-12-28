@@ -408,7 +408,8 @@ Rcpp::NumericVector row_many_cpp(SEXP plan, const Rcpp::NumericMatrix& TH, const
 // [[Rcpp::export]]
 Rcpp::List row_target_cpp(SEXP plan, const Rcpp::NumericVector& v, const Rcpp::IntegerVector& dims,
                           const Rcpp::NumericVector& s0, const Rcpp::IntegerVector& A, const Rcpp::IntegerVector& B,
-                          const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy, bool score) {
+                          const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy,
+                          const Rcpp::IntegerVector& hold, const Rcpp::NumericVector& held, bool score) {
   Rcpp::XPtr<RowPlan> ptr(plan); RowPlan& pl = *ptr; const int n = v.size(), nA = A.size(), n1 = one.size(), K = pl.K;
   Rcpp::NumericVector g(score ? n : 0); Rcpp::checkUserInterrupt();
   const Rcpp::List none = score ? Rcpp::List::create(Rcpp::_["lp"] = R_NegInf, Rcpp::_["g"] = Rcpp::NumericVector(n)) : Rcpp::List::create(Rcpp::_["lp"] = R_NegInf);
@@ -419,6 +420,7 @@ Rcpp::List row_target_cpp(SEXP plan, const Rcpp::NumericVector& v, const Rcpp::I
     r[i] = std::sqrt(-2 * R::pnorm(-v[a], 0, 1, 1, 1)); s[i] = std::sin(M_PI / 2 * R::pnorm(v[b], 0, 1, 1, 0)); co[i] = std::sin(M_PI / 2 * R::pnorm(-v[b], 0, 1, 1, 0));
     x[a] = s0[a] * r[i] * s[i]; x[b] = s0[b] * r[i] * co[i]; }
   for (int i = 0; i < n1; ++i) { const int j = one[i] - 1; hf[i] = -R::qnorm(R::pnorm(-v[j], 0, 1, 1, 1) - M_LN2, 0, 1, 1, 1); x[j] = s0[j] * hf[i]; }
+  for (int i = 0; i < hold.size(); ++i) x[hold[i] - 1] = held[i];
   Mats m; mats(pl, x.data(), dims.begin(), m);
   // (the rest of the row of a trait, given the other traits, must have an SD above 1/10,000 of the trait)
   MatrixXd Ws(K, K); for (int a = 0; a < K; ++a) for (int b = 0; b < K; ++b) Ws(a, b) = m.S[2](a, b) / (sdy[a] * sdy[b]);
@@ -433,6 +435,125 @@ Rcpp::List row_target_cpp(SEXP plan, const Rcpp::NumericVector& v, const Rcpp::I
     h[b] = r[i] * (gA * co[i] - gB * s[i]) * M_PI / 2 * R::dnorm(v[b], 0, 1, 0); }
   for (int i = 0; i < n1; ++i) { const int j = one[i] - 1;
     h[j] = g[j] * s0[j] * std::exp(R::dnorm(v[j], 0, 1, 1) - R::dnorm(hf[i], 0, 1, 1) - M_LN2); }
+  for (int i = 0; i < hold.size(); ++i) h[hold[i] - 1] = 0;
   for (int i = 0; i < n; ++i) h[i] -= v[i];
   return Rcpp::List::create(Rcpp::_["lp"] = ll - vv / 2, Rcpp::_["g"] = h);
+}
+
+namespace {
+// Average information of the covariances (Gilmour, Thompson and Cullis 1995), for the entries of
+// the lower triangles of SP, SS (if `nS`) and W, column by column. Entry (i, j) is
+// r_i' P r_j / 2 with r_i = (dV / d entry i) P y. Every r_i is one more column for the pass up the
+// tree with the inverses that pass() left in the plan (what > 0), so no new factorisation is needed:
+//   P y in a row = W^-1 rest = w;  a_i = its sum over the rows of species i (with z for slopes);
+//   entry of SS: value E a_i for species i; of SP: E t_i, t = (tree correlations) a; of W: E w.
+// Not with groups.
+static void average_info(RowPlan& pl, const VectorXd& b, bool nS, MatrixXd& AI) {
+  const int K = pl.K, p = pl.p, S = pl.S, D = pl.D, q = pl.q, m = q - 1, E = pl.E, np = pl.np, DD2 = D * D, Dq = D * q, I = pl.N - S;
+  const bool slopes = pl.slopes; const int KK2 = K * K;
+  std::vector<int> k1, k2, w1, w2;
+  for (int l = 0; l < D; ++l) for (int k = l; k < D; ++k) { k1.push_back(k); k2.push_back(l); }
+  for (int l = 0; l < K; ++l) for (int k = l; k < K; ++k) { w1.push_back(k); w2.push_back(l); }
+  const int nD = k1.size(), nW = w1.size(), oS = nD, oW = nS ? 2 * nD : nD, nc = oW + nW;
+  typedef Eigen::Map<const MatrixXd> CM;
+  // w = P y by row, and its sums
+  std::vector<double> sww(np * KK2, 0.0), sxw(np * p * K, 0.0), gw(pl.ng * K, 0.0), gzw(pl.ng * K, 0.0);
+  MatrixXd a = MatrixXd::Zero(D, S); std::vector<int> grow(pl.n);
+  std::map<std::pair<int, int>, int> key; for (int j = 0; j < pl.ng; ++j) key[std::make_pair(pl.gsp[j], pl.gpat[j])] = j;
+  std::vector<double> av(K), w(K);
+  for (int r = 0; r < pl.n; ++r) {
+    const int i = pl.sp[r], c = pl.pat[r], j = key[std::make_pair(i, c)]; const double zr = slopes ? pl.z[r] : 0; const double* xr = &pl.X[r * p];
+    for (int k = 0; k < K; ++k) { double t = pl.Y0[r * K + k] - pl.Uw[i * D + k]; if (slopes) t -= zr * pl.Uw[i * D + K + k];
+      for (int x = 0; x < p; ++x) t -= xr[x] * b(k * p + x);
+      av[k] = t; }
+    const double* wi = &pl.wi[c * KK2];
+    for (int k = 0; k < K; ++k) { double t = 0; for (int l = 0; l < K; ++l) t += wi[k + K * l] * av[l]; w[k] = t; }
+    for (int k = 0; k < K; ++k) {
+      a(k, i) += w[k]; gw[j * K + k] += w[k]; if (slopes) { a(K + k, i) += zr * w[k]; gzw[j * K + k] += zr * w[k]; }
+      for (int l = 0; l < K; ++l) sww[c * KK2 + k + K * l] += w[k] * w[l];
+      for (int x = 0; x < p; ++x) sxw[c * p * K + x + p * k] += xr[x] * w[k];
+    }
+  }
+  // t = (tree correlations) a
+  MatrixXd up = MatrixXd::Zero(D, I), dn = MatrixXd::Zero(D, I), t(D, S);
+  for (int i = 0; i < S; ++i) up.col(pl.parent[pl.tipedge[i]] - 1 - S) += a.col(i) / pl.depth[i];
+  for (int e = E - 1; e >= 0; --e) { const int c = pl.child[e] - 1 - S; if (c >= 0) up.col(pl.parent[e] - 1 - S) += up.col(c); }
+  for (int e = 0; e < E; ++e) { const int c = pl.child[e] - 1 - S; if (c >= 0) dn.col(c) = dn.col(pl.parent[e] - 1 - S) + pl.len[e] * up.col(c); }
+  for (int i = 0; i < S; ++i) { const int e = pl.tipedge[i]; const double d = pl.depth[i]; t.col(i) = (dn.col(pl.parent[e] - 1 - S) + pl.len[e] * a.col(i) / d) / d; }
+  // columns: h = Z' W^-1 r of every species; crossproducts with themselves and with the fixed effects
+  MatrixXd Vb = MatrixXd::Zero(nc, nc), Vx = MatrixXd::Zero(nc, m), Mb = MatrixXd::Zero(D * I, nc), R(D, oW), h(D, nc), hW = MatrixXd::Zero(D * S, nW), Q;
+  for (int j = 0; j < pl.ng; ++j) {
+    const int i = pl.gsp[j]; const double* wi = &pl.wi[pl.gpat[j] * KK2]; const double* g = &gw[j * K]; const double* gz = &gzw[j * K];
+    for (int s = 0; s < nW; ++s) { const int k = w1[s], l = w2[s];
+      for (int x = 0; x < K; ++x) { double v = wi[x + K * k] * g[l]; if (k != l) v += wi[x + K * l] * g[k]; hW(i * D + x, s) += v;
+        if (slopes) { double u = wi[x + K * k] * gz[l]; if (k != l) u += wi[x + K * l] * gz[k]; hW(i * D + K + x, s) += u; } } }
+  }
+  for (int c = 0; c < np; ++c) {
+    const double* wi = &pl.wi[c * KK2]; const double* s = &sww[c * KK2]; const double* sx = &sxw[c * p * K];
+    for (int u = 0; u < nW; ++u) { const int k = w1[u], l = w2[u];
+      for (int v = 0; v <= u; ++v) { const int x = w1[v], y = w2[v];
+        double g = wi[k + K * x] * s[l + K * y]; if (k != l) g += wi[l + K * x] * s[k + K * y];
+        if (x != y) { g += wi[k + K * y] * s[l + K * x]; if (k != l) g += wi[l + K * y] * s[k + K * x]; }
+        Vb(oW + u, oW + v) += g; }
+      for (int f = 0; f < K; ++f) for (int x = 0; x < p; ++x) { double g = wi[f + K * k] * sx[x + p * l]; if (k != l) g += wi[f + K * l] * sx[x + p * k]; Vx(oW + u, f * p + x) += g; } }
+  }
+  auto less = [&](const double* Cp, const double* hx) {           // take out what the node explains
+    Q.noalias() = CM(Cp, D, D) * h;
+    Vb.triangularView<Eigen::Lower>() -= h.transpose() * Q;
+    Vx.noalias() -= Q.transpose() * CM(hx, D, m);
+  };
+  auto put = [&](int at, const MatrixXd& val, int i) { for (int s = 0; s < nD; ++s) { R.col(at + s).setZero(); R(k1[s], at + s) = val(k2[s], i); if (k1[s] != k2[s]) R(k2[s], at + s) = val(k1[s], i); } };
+  for (int i = 0; i < S; ++i) {
+    put(0, t, i); if (nS) put(oS, a, i);
+    const CM Li(&pl.L[i * DD2], D, D); const double* hx = &pl.H[i * Dq];
+    h.leftCols(oW).noalias() = Li * R; h.rightCols(nW) = hW.middleRows(i * D, D);
+    Vb.topLeftCorner(oW, oW).triangularView<Eigen::Lower>() += R.transpose() * h.leftCols(oW);
+    Vb.bottomLeftCorner(nW, oW).noalias() += h.rightCols(nW).transpose() * R;
+    Vx.topRows(oW).noalias() += R.transpose() * CM(hx, D, m);
+    less(&pl.tC[i * DD2], hx);
+    Mb.middleRows((pl.parent[pl.tipedge[i]] - 1 - S) * D, D) += (h - Li * Q) / pl.depth[i];
+  }
+  for (int e = E - 1; e >= 0; --e) {
+    const int c = pl.child[e] - 1 - S; if (c < 0) continue;
+    h = Mb.middleRows(c * D, D); less(&pl.mC[e * DD2], &pl.M[c * Dq]);
+    Mb.middleRows((pl.parent[e] - 1 - S) * D, D) += h - CM(&pl.P[c * DD2], D, D) * Q;
+  }
+  const MatrixXd A = CM(pl.V.data(), q, q).topLeftCorner(m, m); Eigen::LLT<MatrixXd> l(A);
+  const MatrixXd T = l.matrixL().solve(Vx.transpose());
+  Vb.triangularView<Eigen::Lower>() -= T.transpose() * T;
+  AI = Vb.selfadjointView<Eigen::Lower>(); AI *= 0.5;
+}
+// scores of the matrices -> scores of the parameters (as in theta())
+static void to_theta(const Mats& x, const int* dims, const MatrixXd* const* G4, double* g) {
+  for (int i = 0; i < 4; ++i) if (dims[i]) back(x.pt[i], G4[i]->data(), g + x.at[i]);
+}
+}  // namespace
+
+// Log-likelihood, scores and curvature (minus the second derivatives, the part of the data by its
+// average information) at a parameter vector of .rm_par(). entries: also give the average
+// information of the entries of the matrices.
+// [[Rcpp::export]]
+Rcpp::List row_info_cpp(SEXP plan, const Rcpp::NumericVector& th, const Rcpp::IntegerVector& dims, bool entries = false) {
+  Rcpp::XPtr<RowPlan> ptr(plan); RowPlan& pl = *ptr; if (pl.G) Rcpp::stop("not with groups"); Rcpp::checkUserInterrupt();
+  const int n = th.size(); Mats x; mats(pl, th.begin(), dims.begin(), x);
+  Out o; run(pl, x.S[0].data(), x.S[1].data(), x.S[2].data(), x.S[3], 3, o);
+  if (!o.ok || !std::isfinite(o.ll)) return Rcpp::List::create(Rcpp::_["ll"] = R_NegInf);
+  const MatrixXd* G4[4] = { &o.gP, &o.gS, &o.gW, &o.gG };
+  Rcpp::NumericVector g(n); to_theta(x, dims.begin(), G4, g.begin());
+  MatrixXd AI; average_info(pl, o.b, dims[1] > 0, AI);
+  // J: d entry / d parameter, a row per entry
+  const int nc = AI.rows(); MatrixXd J = MatrixXd::Zero(nc, n); int row = 0;
+  for (int i = 0; i < 3; ++i) { const int d = dims[i]; std::vector<double> out(d * (d + 1) / 2 + 1); MatrixXd B = MatrixXd::Zero(d, d);
+    for (int l = 0; l < d; ++l) for (int k = l; k < d; ++k) { B(k, l) = B(l, k) = k == l ? 1 : 0.5; back(x.pt[i], B.data(), out.data()); B(k, l) = B(l, k) = 0;
+      for (int j = 0; j < d * (d + 1) / 2; ++j) J(row, x.at[i] + j) = out[j]; ++row; } }
+  MatrixXd H = J.transpose() * AI * J;
+  // the part from the bend of the entries: scores of the matrices held, the parameters moved
+  MatrixXd R(n, n); Rcpp::NumericVector t = Rcpp::clone(th); std::vector<double> g1(n), g2(n);
+  for (int j = 0; j < n; ++j) { const double e = 1e-5 * std::max(1.0, std::fabs(th[j])); Mats y;
+    t[j] = th[j] + e; mats(pl, t.begin(), dims.begin(), y); to_theta(y, dims.begin(), G4, g1.data());
+    t[j] = th[j] - e; mats(pl, t.begin(), dims.begin(), y); to_theta(y, dims.begin(), G4, g2.data()); t[j] = th[j];
+    for (int i = 0; i < n; ++i) R(i, j) = (g1[i] - g2[i]) / (2 * e); }
+  H -= 0.5 * (R + R.transpose());
+  if (entries) return Rcpp::List::create(Rcpp::_["ll"] = o.ll, Rcpp::_["g"] = g, Rcpp::_["H"] = H, Rcpp::_["AI"] = AI, Rcpp::_["gP"] = o.gP, Rcpp::_["gS"] = o.gS, Rcpp::_["gW"] = o.gW);
+  return Rcpp::List::create(Rcpp::_["ll"] = o.ll, Rcpp::_["g"] = g, Rcpp::_["H"] = H);
 }

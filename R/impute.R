@@ -952,7 +952,7 @@ impute <- function(traits, tree, species_col = NULL,
                        predict_method = predict_method, joint_refine_iter = joint_refine_iter,
                        multi_obs_aggregation = multi_obs_aggregation))
   pd <- .rt_mark(pd, row_ask)
-  if (!isTRUE(gnn)) pd <- .rt_same(pd)
+  pd <- .rt_same(pd)
 
   # 2. Create val/test splits (unless user opts out).  We give the
   #    validation set a larger share (50%) than the default so that

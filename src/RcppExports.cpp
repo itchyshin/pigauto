@@ -107,8 +107,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // row_target_cpp
-Rcpp::List row_target_cpp(SEXP plan, const Rcpp::NumericVector& v, const Rcpp::IntegerVector& dims, const Rcpp::NumericVector& s0, const Rcpp::IntegerVector& A, const Rcpp::IntegerVector& B, const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy, bool score);
-RcppExport SEXP _pigauto_row_target_cpp(SEXP planSEXP, SEXP vSEXP, SEXP dimsSEXP, SEXP s0SEXP, SEXP ASEXP, SEXP BSEXP, SEXP oneSEXP, SEXP sdySEXP, SEXP scoreSEXP) {
+Rcpp::List row_target_cpp(SEXP plan, const Rcpp::NumericVector& v, const Rcpp::IntegerVector& dims, const Rcpp::NumericVector& s0, const Rcpp::IntegerVector& A, const Rcpp::IntegerVector& B, const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy, const Rcpp::IntegerVector& hold, const Rcpp::NumericVector& held, bool score);
+RcppExport SEXP _pigauto_row_target_cpp(SEXP planSEXP, SEXP vSEXP, SEXP dimsSEXP, SEXP s0SEXP, SEXP ASEXP, SEXP BSEXP, SEXP oneSEXP, SEXP sdySEXP, SEXP holdSEXP, SEXP heldSEXP, SEXP scoreSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -120,8 +120,24 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type B(BSEXP);
     Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type one(oneSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type sdy(sdySEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type hold(holdSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type held(heldSEXP);
     Rcpp::traits::input_parameter< bool >::type score(scoreSEXP);
-    rcpp_result_gen = Rcpp::wrap(row_target_cpp(plan, v, dims, s0, A, B, one, sdy, score));
+    rcpp_result_gen = Rcpp::wrap(row_target_cpp(plan, v, dims, s0, A, B, one, sdy, hold, held, score));
+    return rcpp_result_gen;
+END_RCPP
+}
+// row_info_cpp
+Rcpp::List row_info_cpp(SEXP plan, const Rcpp::NumericVector& th, const Rcpp::IntegerVector& dims, bool entries);
+RcppExport SEXP _pigauto_row_info_cpp(SEXP planSEXP, SEXP thSEXP, SEXP dimsSEXP, SEXP entriesSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type plan(planSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type th(thSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type dims(dimsSEXP);
+    Rcpp::traits::input_parameter< bool >::type entries(entriesSEXP);
+    rcpp_result_gen = Rcpp::wrap(row_info_cpp(plan, th, dims, entries));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -337,7 +353,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_row_fast_cpp", (DL_FUNC) &_pigauto_row_fast_cpp, 6},
     {"_pigauto_row_theta_cpp", (DL_FUNC) &_pigauto_row_theta_cpp, 4},
     {"_pigauto_row_many_cpp", (DL_FUNC) &_pigauto_row_many_cpp, 3},
-    {"_pigauto_row_target_cpp", (DL_FUNC) &_pigauto_row_target_cpp, 9},
+    {"_pigauto_row_target_cpp", (DL_FUNC) &_pigauto_row_target_cpp, 11},
+    {"_pigauto_row_info_cpp", (DL_FUNC) &_pigauto_row_info_cpp, 4},
     {"_pigauto_row_model_cpp", (DL_FUNC) &_pigauto_row_model_cpp, 18},
     {"_pigauto_threads_get_cpp", (DL_FUNC) &_pigauto_threads_get_cpp, 0},
     {"_pigauto_threads_set_cpp", (DL_FUNC) &_pigauto_threads_set_cpp, 2},

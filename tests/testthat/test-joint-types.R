@@ -177,17 +177,14 @@ test_that("no note when only numbers have gaps", {
 test_that("tables the joint draws cannot make stop with the reason", {
   s <- jt_table()
   d <- s$d[c("y", "yes")]
-  p <- data.frame(y = s$d$y, a = 0.2, b = 0.3, c = 0.5, row.names = rownames(s$d)); p$a[1:5] <- p$b[1:5] <- p$c[1:5] <- NA
+  p <- data.frame(y = s$d$y, a = 0.2, b = 0.3, c = 0.5, row.names = rownames(s$d)); p$a[-(1:2)] <- p$b[-(1:2)] <- p$c[-(1:2)] <- NA   # (two complete rows)
   expect_error(jt_draw(p, s$tree, multi_proportion_groups = list(g = c("a", "b", "c"))), "composition")
-  expect_error(jt_draw(d, s$tree, covariates = data.frame(t = seq_len(nrow(d)))), "must be continuous")
   two <- rbind(cbind(sp = rownames(d), d), cbind(sp = rownames(d), d))
   expect_error(jt_draw(two, s$tree, species_col = "sp"), "must be continuous")
   expect_error(jt_draw(s$full[c("y", "yes")], s$tree), "no missing cells")
   # the default stops for the same tables, with no diagnostic draws in their place
   expect_error(multi_impute(p, s$tree, m = 2L, verbose = FALSE, multi_proportion_groups = list(g = c("a", "b", "c"))),
                "'g' \\(a composition with fewer than 3 complete rows, or the same in every row\\)")
-  expect_error(multi_impute(d, s$tree, m = 2L, verbose = FALSE, covariates = data.frame(t = seq_len(nrow(d)))),
-               "continuous, counts, proportions or compositions \\(yes: binary\\).*No diagnostic fallback")
   expect_error(multi_impute(two, s$tree, m = 2L, verbose = FALSE, species_col = "sp"),
                "must be continuous.*No diagnostic fallback")
   # no chain to fall back on when the model cannot be fitted
@@ -195,7 +192,7 @@ test_that("tables the joint draws cannot make stop with the reason", {
   expect_error(jt_draw(d, s$tree), "could not be fitted")
 })
 
-test_that("with classes the number of columns decides how the covariances are drawn, and `sampling` says so", {
+test_that("the covariances are drawn straight from the fit, also with classes, and `sampling` says so", {
   s <- jt_table(); how <- aim <- NULL
   true_draws <- .joint_pmm_tree_draws; true_sampler <- .profile_sampler
   local_mocked_bindings(
@@ -204,10 +201,14 @@ test_that("with classes the number of columns decides how the covariances are dr
   d <- s$d["y"]; for (v in c("a", "b", "c")) d[[v]] <- d$y + stats::rnorm(nrow(d))
   d$yes <- s$d$yes
   mi <- jt_draw(d, s$tree, m = 2L)
-  expect_identical(how, "chain"); expect_null(aim)
-  expect_identical(mi$posterior$sampling, list(chains = 0L, ok = NA))
+  expect_identical(how, "profile"); expect_null(aim)
+  expect_identical(mi$posterior$sampling, list(chains = 0L, ok = TRUE, way = "fitted"))
+  # when that does not work: a normal distribution with many columns, weighted draws with few
+  local_mocked_bindings(.fit_sampler = function(...) NULL)
+  mi <- jt_draw(d, s$tree, m = 2L)
+  expect_null(aim); expect_identical(mi$posterior$sampling, list(chains = 0L, ok = NA))
   mi <- jt_draw(s$d[c("y", "count")], s$tree, m = 20L)
-  expect_identical(how, "profile"); expect_equal(aim, 800)
+  expect_equal(aim, 800)
   expect_gte(mi$posterior$sampling$ess, if (isTRUE(mi$posterior$sampling$ok)) 200 else 0)
 })
 
@@ -215,7 +216,7 @@ test_that("what is asked of the weighted draws depends on the number of datasets
   skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   got <- NULL
   # (only the settings matter here: without weighted draws the normal distribution takes over)
-  local_mocked_bindings(.profile_sampler = function(at, start, corr, m, ...) { got <<- list(...); stop("not needed") })
+  local_mocked_bindings(.fit_sampler = function(...) NULL, .profile_sampler = function(at, start, corr, m, ...) { got <<- list(...); stop("not needed") })
   s <- jt_table()
   jt_draw(s$d[c("y", "yes")], s$tree, m = 20L)
   expect_equal(got$aim, 800); expect_null(got$design); expect_null(got$need); expect_gte(got$size, 500)
@@ -260,4 +261,10 @@ test_that("a trait with one measured value is filled with it, as impute() does",
     for (v in c("yes", "no", "rank", "diet", "num", "zero")) expect_equal(as.character(t[[v]]), as.character(one[[v]]))
   }
   expect_true(all(mi$se[hole, c("yes", "no", "rank", "diet", "num", "zero")] == 0))
+})
+
+test_that("a class and a covariate go together with one row per species", {
+  s <- jt_table(); d <- s$d[c("y", "yes")]
+  mi <- jt_draw(d, s$tree, covariates = data.frame(t = seq_len(nrow(d))))
+  expect_identical(mi$draws_method, "joint"); expect_false(anyNA(mi$datasets[[1]]))
 })

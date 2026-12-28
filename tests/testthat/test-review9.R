@@ -150,6 +150,7 @@ test_that("analysis-aware imputation does not depend on units", {
 })
 
 test_that("the note about missing SEs does not advise a model that is already on", {
+  withr::local_options(pigauto.row_model = "means")   # (the model for species means, still the way out)
   s <- small(); sp <- s$tree$tip.label
   rr <- data.frame(id = c(sp, sp[1:2]), x = c(s$d$x, 1.5, 3), y = sin(1:14))
   withr::local_options(pigauto.mar_shift = TRUE)

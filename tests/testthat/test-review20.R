@@ -39,6 +39,7 @@ test_that("a covariate that says nothing new changes no SE", {
 })
 
 test_that("the fit with values set aside does not cost the table its SE intervals", {
+  withr::local_options(pigauto.row_model = "means")   # (the model for species means, still the way out)
   withr::local_options(pigauto.mar_shift = TRUE)
   set.seed(42); d <- data.frame(sp = rep(s20, each = 2), a = rnorm(48)); d$a[seq(26, 48, 2)] <- NA
   w <- testthat::capture_warnings(r <- impute(d, tree20, species_col = "sp", interval_method = "se", seed = 1, verbose = FALSE))

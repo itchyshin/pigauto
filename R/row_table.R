@@ -171,15 +171,19 @@
             "2 traits, much longer for 1,000). Join small groups, or leave out `row_group`, if this takes too long.")
   }
   d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp)
-  d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
+  d$flat <- data$row_fixed; d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
   # With one row in every species, the part of a species that does not follow the
-  # tree and the rest of the row are one and the same. Only further rows of a
-  # species part them: with fewer than 10 in the table the first is left out, and
-  # with fewer than 10 of one trait the chains need not agree on the split of
-  # that trait (`thin`).
+  # tree and the rest of the row are one and the same: the first is left out.
+  # Only further rows of a species part them. With fewer than 10 of a trait both
+  # stay in, with a prior (`few`, see .rm_fit()), and the chains need not agree
+  # on the split of that trait (`thin`).
   extra <- function(r) sum(r) - length(unique(sp[r]))
   more <- extra(rowSums(!is.na(Y)) > 0); each <- apply(!is.na(Y), 2L, extra)
-  d$single <- more < 10L; d$thin <- unname(!d$single & each < 10L)
+  if (isTRUE(data$multi_obs)) {
+    d$single <- FALSE; d$few <- d$thin <- unname(each < 10L)
+  } else {
+    d$single <- more < 10L; d$thin <- unname(!d$single & each < 10L)
+  }
   few <- setdiff(which(d$thin), data$row_fixed)
   if (tell && more > 0L && (d$single || length(few))) {
     message("Few repeated rows", if (!d$single) paste0(" of ", paste0("'", colnames(Y)[few], "'", collapse = ", ")),
@@ -333,10 +337,10 @@
 
 .rt_chains <- function(data, d, f, need = 200L) {
   withr::local_seed(as.integer(data$row_spec$seed %||% 1L))
-  .rt_sampler()(d, f, need = need)
+  .rt_sampler()(d, f, need = need, keep = 20L)
 }
 # (option for study: "chains", the Markov chains of .rm_chains(), the default up to 0.14.0)
-.rt_sampler <- function() if (identical(getOption("pigauto.row_sampler", "reml"), "chains")) .rm_chains else .rm_draws
+.rt_sampler <- function() if (identical(getOption("pigauto.row_sampler", "reml"), "chains")) function(d, f, need, keep) .rm_chains(d, f, need = need) else .rm_draws
 
 # Covariances of the species values, named as in the model for one row per species.
 .rt_params <- function(f, nm) {
@@ -432,7 +436,7 @@
             ". In each dataset all rows of a species get the same value of such a trait.")
   }
   d <- .rt_data(data, tree, tell = TRUE); f <- .rm_fit(d); need <- max(200L, m)
-  ch <- .rt_sampler()(d, f, need = need)
+  ch <- .rt_sampler()(d, f, need = need, keep = m)
   if (!isTRUE(ch$ok)) {
     stop("multi_impute(): the draws did not settle", if (!is.null(ch$ess)) sprintf(
            " (R-hat %.3f, worth %.0f independent draws)", max(ch$rhat, ch$rest$rhat), min(ch$ess, ch$rest$ess)),

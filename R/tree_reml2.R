@@ -1885,7 +1885,7 @@ NULL
     chains[[k]]$x
   }
   # Independent draws in place of the chains.
-  prof <- pool <- warm <- NULL
+  prof <- pool <- warm <- direct <- NULL
   if (par_draw && sampler == "profile" && !(is.null(en$score) && is.null(en$ep))) {
     # With threshold traits the likelihood is the EP evidence (dev/reml_profile/classes.md).
     # (Points where the priors alone say no are not worth the sweeps.)
@@ -1910,6 +1910,18 @@ NULL
       list(lp = ch$lp + q$jac + a$jac, g = .share_score(v, score_y(a$y, q$x, ch$g), iP, iE)[free])
     }
     v0 <- .share_y_to_v(to_y(en$par), iP, iE); v0[iE] <- pmin(pmax(v0[iE], -1.5), 1.5); v0 <- v0[free]
+    # Draws from the normal distribution fitted to the target, each moved a few exact steps
+    # (.fit_sampler()): as close to very long chains as the weighted draws, in a third to a tenth of
+    # the time. The weighted draws are the way out, what `control` asks for (for study), and stay for
+    # one trait: they are quick there and find a second peak of the tree share. With classes every
+    # step costs EP sweeps over the tree, too many of them above 5,000 species.
+    if (!length(control) && length(v0) > 2L && (is.null(top_prior) || n <= 5000L)) {
+      direct <- tryCatch(.fit_sampler(at_v, v0), error = function(e) NULL)
+      if (!isTRUE(direct$ok)) direct <- NULL
+    }
+    # (with classes and five or more latent columns the weighted draws nearly always fail their check, and
+    # chains on the EP evidence take minutes: the way out is a normal distribution around the fit)
+    weigh <- is.null(direct) && (is.null(top_prior) || K <= 4L || length(control))
     way_out <- control$fallback %||% "warm"; control$fallback <- NULL
     # Classes say less than measurements, so the target is wider and further from
     # normal: more points and more rounds (dev/reml_profile/classes.md).
@@ -1921,10 +1933,10 @@ NULL
       list(design = "laplace", size = max(150L, 15L * length(free)), need = min(max(3 * m, 60), 1000)))
     # (with many species each point takes longer, and the correlations are known better)
     if (n <= 2000L && is.null(control$aim)) control$aim <- min(max(4 * m, 800), 2000)
-    prof <- tryCatch(do.call(.profile_sampler, c(list(at_v, list(v = v0, V = diag(0.1, length(v0))), match(iE, free), m), control)),
+    if (weigh) prof <- tryCatch(do.call(.profile_sampler, c(list(at_v, list(v = v0, V = diag(0.1, length(v0))), match(iE, free), m), control)),
                      error = function(e) NULL)
     warm <- NULL
-    if (is.null(prof) || !(prof$ok || isFALSE(way_out))) {
+    if (weigh && (is.null(prof) || !(prof$ok || isFALSE(way_out)))) {
       if (!is.null(prof) && way_out == "warm") {
         warm <- tryCatch(.warm_chains(at_v, prof, m + 20L, function(v) monitor(from_v(v))), error = function(e) NULL)
       }
@@ -1934,7 +1946,9 @@ NULL
                 "; short Markov chains are used in their place.")
     }
     pool <- if (!is.null(warm)) warm$v else if (!is.null(prof) && (prof$ok || isFALSE(way_out))) prof$v
-    if (!is.null(pool)) {
+    if (!is.null(direct)) {
+      draw_par <- function() from_v(direct$exact(1L)[1L, ])
+    } else if (!is.null(pool)) {
       pick <- if (!is.null(warm)) seq_len(nrow(pool)) else sample.int(nrow(pool), m + 20L, replace = TRUE, prob = prof$w)
       turn_p <- 0L
       draw_par <- function() { turn_p <<- turn_p + 1L; from_v(pool[pick[(turn_p - 1L) %% length(pick) + 1L], ]) }
@@ -1987,7 +2001,7 @@ NULL
   latent_at <- function(q) {
     mm <- en$mats(q)
     # (the classes say something else about the latent values at other covariances)
-    if (!is.null(pool) && !is.null(en$ep)) {
+    if (!(is.null(pool) && is.null(direct)) && !is.null(en$ep)) {
       st <- en$ep$sites(q); if (is.null(st)) return(NULL)
       en$Y <<- st$Y; en$noise <<- st$noise
     }
@@ -2011,7 +2025,7 @@ NULL
   out <- lapply(seq_len(m), function(i) {
     lat <- NULL
     for (try in if (par_draw) 1:20) {
-      q <- if (!is.null(en$nll) || !is.null(pool)) draw_par() else {
+      q <- if (!is.null(en$nll) || !is.null(pool) || !is.null(direct)) draw_par() else {
         if (is.null(near)) near <<- normals()
         s <- near[[sample.int(length(near), 1L)]]
         s$par + drop(s$R %*% stats::rnorm(length(s$par)))
@@ -2038,7 +2052,7 @@ NULL
   if (isTRUE(getOption("pigauto.trace"))) for (ch in Filter(Negate(is.null), chains)) {
     message(sprintf("  chain: step size %.3f, accepted %.0f of %.0f", ch$b, ch$n[2], ch$n[1]))
   }
-  attr(out, "sampling") <- if (!is.null(warm)) warm$agreement else
+  attr(out, "sampling") <- if (!is.null(direct)) list(chains = 0L, ok = TRUE, way = "fitted") else if (!is.null(warm)) warm$agreement else
     # (without a pool: chains ran, or, with classes, a normal distribution that has nothing to check)
     if (!is.null(pool)) prof[c("khat", "ess", "ok")] else agreement()
   attr(out, "par") <- pars

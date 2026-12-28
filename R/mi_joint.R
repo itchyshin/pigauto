@@ -60,11 +60,7 @@
             "estimates the tree signal of each trait and does not use: ",
             paste(ignored_args, collapse = ", "), ".")
   }
-  # With classes and five or more latent columns the weighted draws nearly always fail their
-  # check, and chains on the EP evidence take minutes: a normal distribution around the fit
-  # from the start (dev/reml_profile/classes.md).
-  sampler <- getOption("pigauto.draw_sampler",                                  # (option for study)
-                       if (any(lat$fit$engine$thr) && ncol(Xf) > 4L) "chain" else "profile")
+  sampler <- getOption("pigauto.draw_sampler", "profile")                          # (option for study)
   # (one table is finished before the next is drawn, so only one is held on the latent scale)
   miss <- is.na(X)
   kept <- .joint_keep(X, data, traits, species_col, m)
@@ -85,7 +81,7 @@
       warning("The uncertainty of the covariances could not be worked out, so the draws ",
               "leave it out and standard errors of pooled results can be too small.", call. = FALSE)
     }
-  } else if (is.null(sampling$khat)) sampling$ok <- .chains_ok(sampling, m)
+  } else if (is.null(sampling$khat) && !identical(sampling$way, "fitted")) sampling$ok <- .chains_ok(sampling, m)
   if (isFALSE(sampling$ok)) {
     warning("The draws of the covariances are not reliable (see `mi$posterior$sampling`): these data say ",
             "little about the tree signal or the variance of some trait. Pooled results may be off; try ",

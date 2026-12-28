@@ -61,7 +61,7 @@ test_that("traits measured in different rows still share the species", {
   expect_false(.rt_data(pd, x$tree)$single)
 })
 
-test_that("a few repeated species do not add a part that the data cannot show", {
+test_that("with few repeated species the part that the data cannot show is marked", {
   x <- rows_table(60L, per = 2L); o <- stats::ave(seq_len(nrow(x$d)), x$d$species, FUN = seq_along)
   data_for <- function(k) {
     keep <- o == 1 | x$d$species %in% x$tree$tip.label[seq_len(k)]
@@ -69,7 +69,7 @@ test_that("a few repeated species do not add a part that the data cannot show", 
     .rt_data(pd, x$tree, tell = TRUE)
   }
   expect_message(d <- data_for(1L), "Few repeated rows")
-  expect_true(d$single); expect_false(data_for(20L)$single)
+  expect_false(d$single); expect_true(all(d$few)); expect_false(any(data_for(20L)$few))
   # few species, but many rows of each: these show the scatter of rows well
   y <- rows_table(8L, per = 40L)
   pd <- .rt_mark(preprocess_traits(y$full, y$tree, species_col = "species"), NULL, rows = TRUE)

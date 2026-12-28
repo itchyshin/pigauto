@@ -89,6 +89,7 @@ test_that("draws use the row SE when a trait has no conformal score", {
 })
 
 test_that("too few repeated rows, the network and the older model keep NA", {
+  withr::local_options(pigauto.row_model = "means")   # (the model for species means, still the way out)
   skip_on_cran()
   g <- row_se_data()
   few <- g
@@ -160,6 +161,7 @@ test_that("SEs of rows hold when correlations taken pair by pair do not go toget
 })
 
 test_that("the note says why a trait constant within species has no SE", {
+  withr::local_options(pigauto.row_model = "means")   # (the model for species means, still the way out)
   skip_on_cran()
   g <- row_se_data()
   g$d$size <- rnorm(40)[match(g$d$species, g$tree$tip.label)]; g$d$size[c(2, 9)] <- NA

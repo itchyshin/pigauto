@@ -45,9 +45,8 @@ test_that("auto refuses unsupported inputs rather than substituting diagnostics"
       covariates = covariates, verbose = FALSE)
   }
   expect_identical(auto(), "joint")
-  # covariates do not open the way for a class: the model for rows takes measurements only
-  expect_error(auto(covariates = data.frame(t = seq_len(30))), "continuous, counts, proportions or compositions \\(diet: binary\\).*No diagnostic fallback")
-  expect_identical(auto(x$df[c("mass", "wing")], covariates = data.frame(t = seq_len(30))), "rows")
+  # one row per species: covariates stay in the joint model, also with a class
+  expect_identical(auto(covariates = data.frame(t = seq_len(30))), "joint")
   expect_error(auto(species_col = "species"), "species_col")
   # a composition goes into the joint model (test-composition-joint.R)
   share <- cbind(x$df["mass"], a = stats::plogis(x$df$wing - 10))
