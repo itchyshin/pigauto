@@ -689,10 +689,10 @@ and the script is
 ### The present default of `multi_impute()` {#present-default}
 
 In the development version, `multi_impute()` draws by default from the joint model that `impute()` uses, fitted by
-restricted maximum likelihood. The covariances of each table are independent draws along its profile, and no
+restricted maximum likelihood (AI-REML). The covariances of each completed table are independent draws around that fit, and no
 long Markov chain runs. The results above do not test this method.
 
-We tested it with continuous traits in 18,240 new tables: 192 settings, with 200 tables in each setting with two traits and 60 in the others. The tables had 2 to 5 traits
+We tested it with continuous traits in 11,520 simulated tables: 192 settings with 60 tables each. The tables had 2 to 5 traits
 and 60, 100 or 300 species. Lambda was 0.5 in every trait, or very unequal (0.1, 0.5 and 1; with two traits 0.1 and 1). Correlations were all
 0.6, unequal, of mixed signs, or zero. In each table 30% of the values were hidden, at random or more often where a complete trait was
 high. We made 20 completed tables, fitted a regression with the tree to each, and pooled. The model that made the data is the model that
@@ -700,31 +700,24 @@ fills the gaps, so this is a test under good conditions.
 
 | Traits | 95% intervals of slopes that hold the true slope | Slopes too small by | 95% intervals of correlations that hold the true one: equal lambda | very unequal lambda |
 |--:|--:|--:|--:|--:|
-| 2 | 96.4% | 0.8% | 94.8% | 91.9% |
-| 3 | 96.6% | 1.8% | 95.2% | 94.3% |
-| 4 | 95.1% | 2.7% | 94.8% | 93.0% |
-| 5 | 96.1% | 2.8% | 93.6% | 93.3% |
+| 2 | 96.1% | 1.3% | 93.9% | 92.6% |
+| 3 | 96.9% | 1.9% | 95.6% | 94.7% |
+| 4 | 95.2% | 2.5% | 95.7% | 94.0% |
+| 5 | 96.2% | 2.9% | 94.4% | 94.4% |
 
-By setting, the intervals of the slopes held 90% to 100%, and one of the 192 settings was clearly below 95%. The third column is about slopes that are not
-zero; they were 3.1% too small with 60 species, 1.9% with 100 and 0.7% with 300. The last two columns are about the
+By setting, the intervals of the slopes held 90% to 100%. The third column is about slopes that are not
+zero; they were 3.8% too small with 60 species, 2.6% with 100 and 0.9% with 300. The last two columns are about the
 correlations that the model believes when it draws. They do not enter the regression directly. The weak point is
-two traits when one hardly follows the tree and the other follows it fully: there the model is a little too sure of the correlation (84% to 98% by setting).
-We fitted 480 tables of this kind also with `draws_method = "posterior"`, the default before. Its intervals held 97% of the correlations, against 92% for the new
-default, but the pooled slopes were as good with either (98% held, nearly the same standard errors). The Markov chain took 96 seconds per table and the new default 0.8. If you
-need the correlation itself and not a regression, use `"posterior"`.
+two traits when one hardly follows the tree and the other follows it fully: there the model is a little too sure of the correlation.
 
-These numbers for two traits are with a wider prior for the difference between the tree and the non-tree correlation
-([why there are priors](how-it-works.html#weak-priors)). With the prior used before, the intervals held 84% of the correlations when lambda was
-very unequal, and 96% when it was equal (9,600 tables, each filled with both priors). In another 14,400 fits, of tables with 3 to 6 traits in which the tree and the non-tree correlation could
-differ, the wider prior did not help, so it is used with two traits only (each one column in the model). The present prior held 95% of the correlations there with three traits, 92% with four, 91% with five and
+An earlier way of drawing, with weights, was tested on the same tables. The slopes were nearly the same (they differed by a quarter of a
+standard error in a typical table, by chance), and the new draws held the correlations slightly more often. With the earlier way we also fitted 480 tables of
+the weak kind with `draws_method = "posterior"`. Its intervals held 97% of the correlations, against 92% then for the
+default, but the pooled slopes were as good with either (98% held). If you need the correlation itself and not a regression, use `"posterior"`.
+
+These numbers are with the present [priors](how-it-works.html#weak-priors). In 14,400 fits of tables with 3 to 6 traits in which the tree and the
+non-tree correlation could differ, also with the earlier draws, the intervals held 95% of the correlations with three traits, 92% with four, 91% with five and
 89% with six. It was weakest with five or six related traits and equal lambda (82% to 90% by kind of table).
-
-In this run the draws stopped when they were worth 200 independent ones. Compared with long Markov chains
-of the same model on 38 tables, the ends of the intervals were sometimes off by 1 to 2.6 standard deviations by chance, so with up to 2,000 species pigauto now aims
-for 800. With four or five traits it often stops earlier, and 200 is still enough to pass the check. After this change, no table that passed the check was off by more than 1 standard deviation
-(38 new tables, 4 runs each).
-We then repeated 10 tables in every setting (1,920 tables, with the prior used before): the intervals held the true slope in 95.6% of cases, against 96.4% before on the same
-tables, and the true correlation in 93.2%, against 93.4%.
 
 ## Records and software checks
 

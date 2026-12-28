@@ -719,13 +719,13 @@
 #' [Why a REML fit has weak priors](https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors).
 #'
 #' The validation results under "Posterior draws" are
-#' for `draws_method = "posterior"` only. We tested the present default with continuous traits in 18,240 simulated tables: 192
+#' for `draws_method = "posterior"` only. We tested the present default with continuous traits in 11,520 simulated tables: 192
 #' settings with 2 to 5 traits, 60, 100 or 300 species, equal or very unequal lambda, correlations equal, unequal, of mixed
 #' signs or zero, and 30% gaps, at random or depending on a complete trait (`m = 20`). The 95% intervals of the pooled slopes held the
-#' true slope in 96% of cases (90% to 100% by setting; one of the 192 was clearly below 95%), and slopes that are not zero were 1.9% too small
-#' on average (3.1% with 60 species, 0.7% with 300). The model
+#' true slope in 96% of cases (90% to 100% by setting), and slopes that are not zero were 2.4% too small
+#' on average (3.8% with 60 species, 0.9% with 300). The model
 #' behind the draws is a little less reliable for correlations: its 95% intervals held the true one in 95% of cases with
-#' equal lambda, and in 92% with two traits of which one hardly follows the tree and the other follows it fully. In a harder test,
+#' equal lambda, and in 93% with two traits of which one hardly follows the tree and the other follows it fully. In a harder test,
 #' in which the tree and the non-tree correlation could differ, they held 95% with three traits, 92% with four and about 90% with five or six.
 #' See [the present default](https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default).
 #'

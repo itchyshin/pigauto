@@ -1994,11 +1994,13 @@ NULL
     # Draws from the normal distribution fitted to the target, each moved a few exact steps
     # (.fit_sampler()): as close to very long chains as the weighted draws, in a third to a tenth of
     # the time. The weighted draws are the way out, what `control` asks for (for study), and stay for
-    # one trait: they are quick there and find a second peak of the tree share. With classes every
-    # step costs EP sweeps over the tree, too many of them above 5,000 species.
-    if (!length(control) && length(v0) > 2L && (is.null(top_prior) || n <= 5000L)) {
+    # one trait: they are quick there and find a second peak of the tree share. With classes and
+    # no compiled steps, every step costs EP sweeps over the tree, too many of them above 5,000 species.
+    if (!length(control) && length(v0) > 2L && (is.null(top_prior) || n <= 5000L || !is.null(attr(at_v, "leap")))) {
+      # (With many species the target is close to normal: there is little left for the steps to take away.)
+      if (n > 5000L) attr(at_v, "turns") <- 2L
       direct <- tryCatch(.fit_sampler(at_v, v0, curve = curve_v), error = function(e) NULL)
-      if (!isTRUE(direct$ok)) direct <- NULL
+      if (!isTRUE(direct$ok) || (!is.null(top_prior) && !is.null(attr(at_v, "leap")) && is.null(hold(direct$m)$plan))) direct <- NULL
     }
     # (with classes and five or more latent columns the weighted draws nearly always fail their check, and
     # chains on the EP evidence take minutes: the way out is a normal distribution around the fit)

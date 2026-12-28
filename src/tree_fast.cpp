@@ -519,6 +519,10 @@ Rcpp::NumericVector tree_target_many_cpp(SEXP plan, Rcpp::NumericMatrix V) {
   return out;
 }
 
+// Has the user asked to stop? Asked from R's own thread, without a jump out of the code around it.
+static void ask(void*) { R_CheckUserInterrupt(); }
+static bool stop_asked() { return R_ToplevelExec(ask, NULL) == FALSE; }
+
 // One turn of Hamiltonian steps for every column of Z, in the coordinates z of v = m + C z.
 // free    places of m in the coordinates of the plan (from 0); the others stay at 0
 // Q, e, L momentum, step size and number of steps of every column; G: slope at Z (no columns: find it)
@@ -533,20 +537,22 @@ Rcpp::List tree_walk_cpp(SEXP plan, Rcpp::IntegerVector free, const Eigen::Map<E
   Rcpp::NumericMatrix z1(p, N), q1(p, N), g1(p, N); Rcpp::NumericVector lp(N);
   const int* fr = free.begin(); const int* Lp = L.begin(); const double *z0 = Z.begin(), *q0 = Q.begin(), *g0 = G.ncol() ? G.begin() : 0, *ep = e.begin();
   double *zo = z1.begin(), *qo = q1.begin(), *go = g1.begin(), *lo = lp.begin();
-  std::atomic<int> next(0); std::atomic<bool> failed(false);
-  auto work = [&]() { const bool was = alone; alone = false; try {
+  std::atomic<int> next(0); std::atomic<bool> failed(false), halt(false);
+  auto work = [&](bool own) { const bool was = alone; alone = false; try {
     std::vector<double> v(P, 0.0), h(P); VectorXd z, q, g(p), w(p), u(p);
     auto at = [&]() { w.noalias() = m + C * z; for (int i = 0; i < p; ++i) v[fr[i]] = w(i);
       const double l = target(T, v.data(), h.data()); if (!std::isfinite(l)) { g.setZero(); return -std::numeric_limits<double>::infinity(); }
       for (int i = 0; i < p; ++i) u(i) = h[fr[i]]; g.noalias() = C.transpose() * u; return l; };
-    for (int i; !failed && (i = next++) < N; ) {
+    for (int i; !failed && !halt && (i = next++) < N; ) {
+      if (own && stop_asked()) { halt = true; break; }
       const size_t a = (size_t) p * i; z = Eigen::Map<const VectorXd>(z0 + a, p); q = Eigen::Map<const VectorXd>(q0 + a, p); double l = 0;
       if (g0) g = Eigen::Map<const VectorXd>(g0 + a, p); else l = at();
       for (int s = 0; s < Lp[i] && std::isfinite(l); ++s) { q += ep[i] / 2 * g; z += ep[i] * q; l = at(); q += ep[i] / 2 * g; }
       std::copy(z.data(), z.data() + p, zo + a); std::copy(q.data(), q.data() + p, qo + a); std::copy(g.data(), g.data() + p, go + a); lo[i] = l;
     } } catch (...) { failed = true; } alone = was; };
-  std::vector<std::thread> t; for (int k = 1; k < std::min(threads, N); ++k) { try { t.emplace_back(work); } catch (...) { break; } }
-  work(); for (auto& k : t) k.join();
+  std::vector<std::thread> t; for (int k = 1; k < std::min(threads, N); ++k) { try { t.emplace_back(work, false); } catch (...) { break; } }
+  work(true); for (auto& k : t) k.join();
+  if (halt) throw Rcpp::internal::InterruptedException();
   if (failed) Rcpp::stop("the draws ran out of memory");
   return Rcpp::List::create(Rcpp::_["z"] = z1, Rcpp::_["q"] = q1, Rcpp::_["g"] = g1, Rcpp::_["lp"] = lp);
 }
