@@ -208,3 +208,10 @@ test_that("with several rows per species, every trait type gets an interval from
     }
   }
 })
+
+test_that("few counts above 0 of a zero-heavy trait give a warning before draws go far out of range", {
+  set.seed(1); tree <- ape::rcoal(50); z <- integer(50); z[c(3, 11, 25, 40)] <- c(2L, 8L, 4L, 5L)
+  d <- data.frame(x = stats::rnorm(50), z = z, row.names = tree$tip.label); d$z[c(1, 2, 30)] <- NA
+  expect_warning(suppressMessages(multi_impute(d, tree, trait_types = c(z = "zi_count"), m = 3L, seed = 1, verbose = FALSE)),
+                 "'z' has only 4 counts above 0")
+})

@@ -443,11 +443,13 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 # the measured range (3 to 9 values; with fewer than 3 the draws stop anyway).
 .few_values_notes <- function(prepared) {
   out <- lapply(prepared$trait_map, function(tm) {
-    if (!tm$type %in% c("continuous", "count", "proportion")) return(NULL)
-    n <- sum(!is.na(prepared$X_scaled[, tm$latent_cols[1L]]))
-    if (n < 3L || n > 9L) return(NULL)
+    if (!tm$type %in% c("continuous", "count", "proportion", "zi_count")) return(NULL)
+    # (of a zero-heavy count, the size of the values above 0)
+    zero_heavy <- tm$type == "zi_count"
+    n <- sum(!is.na(prepared$X_scaled[, tm$latent_cols[1L + zero_heavy]]))
+    if (n < (if (zero_heavy) 1L else 3L) || n > 9L) return(NULL)
     list(trait = tm$name, text = paste0(
-      "Trait '", tm$name, "' has only ", n, " measured values. Its intervals, and the values that ",
+      "Trait '", tm$name, "' has only ", n, if (zero_heavy) " counts above 0" else " measured values", ". Its intervals, and the values that ",
       "multi_impute() draws, can be far outside the measured range."))
   })
   unname(Filter(Negate(is.null), out))
