@@ -258,9 +258,9 @@ result <- impute(traits, tree, multi_proportion_groups = list(
 ```
 
 If a row has some components and not others, the observed ones are kept and the
-missing ones share the remainder. The other traits in the same call still inform each other.
-The composition itself is filled separately, from relatives and any covariates. (Up to 0.13, a
-composition stopped most other traits from informing each other.)
+missing ones share the remainder.
+In the development version the composition is part of the joint model, so its parts and the other
+traits inform each other; version 0.13.0 filled each part on its own.
 
 The [guide to trait types](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
 works through each type.
@@ -371,9 +371,9 @@ and your estimates biased.
 with different plausible values. You fit the same model to each table, then
 combine the estimates with Rubin's rules. In the development version, the tables that
 `multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
-the joint model that `impute()` uses, with new covariances for each table. It takes every trait type
-except compositions. With one row per species, give species names as row names. With several rows per species or
-covariates, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes continuous traits only. Otherwise it stops and tells you why.
+the joint model that `impute()` uses, with new covariances for each table. It takes every trait type,
+compositions included. With one row per species, give species names as row names. With several rows per species or
+covariates, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes continuous traits and compositions only. Otherwise it stops and tells you why.
 
 In our simulations, slopes on a filled category or zero-heavy count came out too close to zero, and so did
 slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,

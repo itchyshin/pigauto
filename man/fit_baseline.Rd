@@ -376,6 +376,9 @@ message. So \code{lambda_fixed} cannot replay a fit of the joint model.
 The result then has \code{path = "two_part"}, \code{joint_model} and
 \code{joint_latent}: the two covariance matrices, the tree signal of each trait,
 \code{converged}, and the traits that are not in the model.
+A composition of K parts is in the model as K - 1 columns of log-ratios,
+named after the group, so the covariance matrices have these columns;
+\code{mu}, \code{se} and \code{lambda_per_trait} are given for its K parts.
 \code{trait_model = "older"} brings back the older model.
 }
 

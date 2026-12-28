@@ -318,3 +318,54 @@
   v <- do.call(rbind, lapply(ch, function(c) c$S[at_turn, , drop = FALSE]))[sample.int(4L * length(at_turn)), , drop = FALSE]
   list(v = v, agreement = a, evals = evals, turns = n, eps = mean(vapply(ch, `[[`, 0, "eps")))
 }
+
+# Draws straight from the fit, without chains. `at(v, score)` gives the log target lp and its score g,
+# in coordinates where the prior is N(0, I).
+#   1. The highest point and the curvature there.
+#   2. A normal distribution moved from there until the score averaged over it is zero and its precision
+#      is the average curvature: the normal distribution closest to the target (in Kullback-Leibler terms).
+#      The highest point alone is not good enough: a variance is skewed, and its draws came out 0.3 SD low.
+#      The averages come from pairs of points on both sides of the centre, the same directions in every
+#      round, so `fit` (the mean log target plus log volume) can be compared between rounds: a step
+#      that lowers it is halved.
+# After that a draw costs next to nothing. The distribution is an approximation in those coordinates;
+# against very long chains its means were within 0.05 SD and its SDs within 2 % on average. Bending
+# every coordinate to its own profile was tried and was worse.
+.fit_sampler <- function(at, v, pairs = NULL, most = 12L) {
+  p <- length(v); pairs <- pairs %||% max(60L, 3L * p)
+  o <- stats::nlminb(v, function(v) { r <- -at(v)$lp; if (is.finite(r)) r else 1e10 }, function(v) -at(v)$g,
+                     control = list(iter.max = 300L))
+  m <- o$par; g0 <- at(m)$g
+  H <- vapply(seq_len(p), function(j) (g0 - at(replace(m, j, m[j] + 1e-4))$g) / 1e-4, numeric(p))
+  if (any(!is.finite(H))) return(NULL)
+  solid <- function(H) { e <- eigen((H + t(H)) / 2, symmetric = TRUE); e$vectors %*% (t(e$vectors) * pmax(e$values, 0.5)) }
+  H <- solid(matrix(H, p))
+  # (directions at right angles to each other, with the lengths of normal vectors)
+  Z <- do.call(cbind, lapply(seq_len(ceiling(pairs / p)), function(i) {
+    sweep(qr.Q(qr(matrix(stats::rnorm(p * p), p))), 2L, sqrt(stats::rchisq(p, p)), "*")
+  }))[, seq_len(pairs), drop = FALSE]
+  best <- NULL; far <- size <- Inf
+  for (r in seq_len(most)) {
+    C <- backsolve(chol(H), diag(p)); up <- numeric(p); R <- matrix(0, p, p); lp <- 0      # C C' = H^-1
+    for (j in seq_len(pairs)) {
+      u <- drop(C %*% Z[, j]); a <- at(m + u); b <- at(m - u); lp <- lp + (a$lp + b$lp) / 2
+      if (!is.finite(lp)) break
+      up <- up + (a$g + b$g) / 2; R <- R + tcrossprod((a$g - b$g) / 2 + drop(H %*% u), Z[, j])
+    }
+    fit <- lp / pairs + sum(log(diag(C)))
+    if (!is.finite(fit) || (!is.null(best) && fit < best$fit - 0.02)) {
+      if (is.null(best)) { if (r > 5L) return(NULL); H <- 2 * H; next }
+      m <- (m + best$m) / 2; H <- (H + best$H) / 2; next
+    }
+    best <- list(m = m, H = H, C = C, fit = fit)
+    H <- solid(H - (R / pairs) %*% solve(C))
+    step <- solve(H, up / pairs)
+    e <- eigen(crossprod(C, H %*% C), symmetric = TRUE, only.values = TRUE)$values
+    far <- sqrt(sum(step * (H %*% step))); size <- max(e, 1 / e)
+    m <- m + step * min(1, 2 / max(abs(step)))
+    if (far < 0.15 * sqrt(p) && size < 2 && r > 1L) break
+  }
+  C <- backsolve(chol(H), diag(p)); far <- far / sqrt(p)
+  list(draw = function(n) t(m + C %*% matrix(stats::rnorm(n * p), p)),
+       m = m, C = C, far = far, size = size, rounds = r, ok = far < 0.15 && size < 2)
+}

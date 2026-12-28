@@ -127,7 +127,9 @@ test_that("automatic and explicit admission respect trait and covariate scope", 
     .mi_resolve_draws_auto(data, tr, species_col, types, groups, FALSE, covs, verbose = FALSE)
   expect_identical(auto(), "joint")
   expect_identical(auto(covs = data.frame(v = 1:8)), "rows")
-  expect_error(auto(groups = list(col = c("x", "y"))), "multi_proportion_groups")
+  # a composition goes into the joint model (test-composition-joint.R)
+  parts <- cbind(d[1L], p = seq(0.1, 0.8, length.out = 8)); parts$q <- 1 - parts$p
+  expect_identical(auto(parts, groups = list(col = c("p", "q"))), "joint")
   mixed <- d; mixed$y <- factor(rep(c("a", "b"), 4))
   expect_identical(auto(mixed), "joint")
   expect_error(multi_impute(d, tr, m = 1), "integer >= 2")

@@ -128,7 +128,8 @@
 # The draws, in the form of .rm_chains(). With up to `few` parameters weighted draws around
 # the fit (as for one row per species), which are fastest there. They must be worth 1,000
 # independent ones: with 200 the upper tail of the variances came out 0.1 to 0.3 SD short.
-# With more parameters, or when their check fails, the guided chains; last, .rm_chains().
+# With more parameters, or when their check fails, draws from the normal distribution fitted to
+# the same target (.fit_sampler(): no chains); then the guided chains; last, .rm_chains().
 .rm_draws <- function(d, f, need = 200L, few = 12L) {
   pr <- f$pr; co <- .rm_coord(d, pr); out <- p <- NULL
   if (co$n <= few) {
@@ -138,6 +139,12 @@
     if (isTRUE(p$ok)) {
       v <- p$v[sample.int(nrow(p$v), 2L * worth, TRUE, p$w), , drop = FALSE]
       out <- list(par = list(v), ok = TRUE, chains = 0L, rhat = NA_real_, ess = p$ess, khat = p$khat, way = "weighted")
+    }
+  }
+  if (is.null(out)) {
+    g <- tryCatch(.fit_sampler(.rm_target(d, pr, co), co$start(f$par)), error = function(e) NULL)
+    if (isTRUE(g$ok)) {
+      out <- list(par = list(g$draw(max(need, 1000L))), ok = TRUE, chains = 0L, rhat = NA_real_, ess = max(need, 1000L), way = "fitted")
     }
   }
   if (is.null(out)) {

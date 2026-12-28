@@ -8,8 +8,8 @@
 # along the REML profile (R/joint_profile_draws.R), or for classes from a normal
 # distribution around the fit.
 #
-# Scope: every trait type of the joint model (all but compositions), one row
-# per species, no covariates. All traits of a table come from one draw on the
+# Scope: every trait type of the joint model, one row per species, no
+# covariates. All traits of a table come from one draw on the
 # latent scale, which .joint_draw_latent() and decode_from_latent() turn into
 # values, so the relations between traits are kept. When the latent model
 # does not cover every trait, the call stops: the Markov chain runs on request only.
@@ -34,10 +34,16 @@
          "`traits` is observed.", call. = FALSE)
   }
   t0 <- proc.time()[[3L]]
-  lat <- .fit_baseline_latent(data, tree, for_draws = TRUE)
-  one <- .one_value(X, trait_map, lat$cols)
-  if (is.null(lat) || !all(seq_len(ncol(X)) %in% c(lat$cols, one$cols)) || is.null(lat$fit$engine)) {
-    .stop_joint_types(lat, X, trait_map, chain = numeric_only)
+  # A composition enters the model as K - 1 columns (R/composition.R): the
+  # fit and the draws are on `fit_data`, and each draw is taken back.
+  cm <- .composition_in(data)
+  fit_data <- if (is.null(cm)) data else cm$data
+  Xf <- fit_data$X_scaled
+  rownames(Xf) <- data$species_names
+  lat <- .fit_baseline_latent(fit_data, tree, for_draws = TRUE)
+  one <- .one_value(Xf, fit_data$trait_map, lat$cols)
+  if (is.null(lat) || !all(seq_len(ncol(Xf)) %in% c(lat$cols, one$cols)) || is.null(lat$fit$engine)) {
+    .stop_joint_types(lat, Xf, fit_data$trait_map, chain = numeric_only)
   }
   if (isTRUE(log_transform)) {
     for (note in .log_blocked_notes(traits, data, species_col, trait_types)) message(note$text)
@@ -58,13 +64,14 @@
   # check, and chains on the EP evidence take minutes: a normal distribution around the fit
   # from the start (dev/reml_profile/classes.md).
   sampler <- getOption("pigauto.draw_sampler",                                  # (option for study)
-                       if (any(lat$fit$engine$thr) && ncol(X) > 4L) "chain" else "profile")
+                       if (any(lat$fit$engine$thr) && ncol(Xf) > 4L) "chain" else "profile")
   # (one table is finished before the next is drawn, so only one is held on the latent scale)
   miss <- is.na(X)
   kept <- .joint_keep(X, data, traits, species_col, m)
   draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE, sampler = sampler, each = function(d) {
     Xk <- X
-    Xk[miss] <- .joint_draw_latent(d, lat, X, trait_map, one)[miss]
+    Z <- .joint_draw_latent(d, lat, Xf, fit_data$trait_map, one)
+    Xk[miss] <- (if (is.null(cm)) Z else .composition_back(Z, cm))[miss]
     kept$add(Xk)
   })
   .table_notes(traits, data, kept$datasets)
@@ -82,13 +89,14 @@
   if (isFALSE(sampling$ok)) {
     warning("The draws of the covariances are not reliable (see `mi$posterior$sampling`): these data say ",
             "little about the tree signal or the variance of some trait. Pooled results may be off; try ",
-            if (numeric_only) "`draws_method = \"posterior\"` or ", "fewer traits.", call. = FALSE)
+            if (numeric_only) "`draws_method = \"posterior\"` or ", "fewer traits",
+            if (!is.null(cm)) " (a composition of K parts counts as K - 1; merge rare parts)", ".", call. = FALSE)
   }
   .joint_mi_object(kept, X, data, traits, tree, species_col, t0 = t0, posterior = list(
     converged     = isTRUE(lat$fit$converged),
     sampling      = sampling,
-    params        = .latent_params(lat$fit, colnames(X), c("lambda", "mean", "prior")),
-    pair_counts   = .mip_pair_counts(X)))
+    params        = .composition_params(.latent_params(lat$fit, colnames(Xf), c("lambda", "mean", "prior")), lat$fit, cm),
+    pair_counts   = .mip_pair_counts(Xf)))
 }
 
 # One draw of the joint model as a latent matrix in the columns of `X`, in the
@@ -156,7 +164,8 @@
   why <- vapply(trait_map[out], function(tm) {
     x <- X[, tm$latent_cols[1L]]
     if (tm$type == "categorical") x <- X[, tm$latent_cols, drop = FALSE] %*% seq_along(tm$latent_cols)
-    if (sum(!is.na(x)) < 3L) "fewer than 3 measured values"
+    if (tm$type == "multi_proportion") "a composition with fewer than 3 complete rows, or the same in every row"
+    else if (sum(!is.na(x)) < 3L) "fewer than 3 measured values"
     else if (length(unique(x[!is.na(x)])) == 1L) {
       switch(tm$type, zi_count = if (x[!is.na(x)][1L] == 0) "every measured count is 0" else
                "no measured count is 0, so use the type \"count\"",
@@ -188,7 +197,13 @@
     q <- decode(Xk); i <- done <<- done + 1L
     datasets[[i]] <<- complete(q)$completed
     latent[[i]] <<- Xk[gap]
-    value[[i]] <<- lapply(seq_along(hid), function(k) as.numeric(q[[trait_map[[k]]$name]][hid[[k]]]))
+    value[[i]] <<- lapply(seq_along(hid), function(k) {
+      tm <- trait_map[[k]]
+      if (tm$type == "multi_proportion") {     # (one column per part)
+        return(as.matrix(q[hid[[k]], tm$input_cols %||% tm$levels, drop = FALSE]))
+      }
+      as.numeric(q[[tm$name]][hid[[k]]])
+    })
     invisible()
   }
   environment()
@@ -222,6 +237,29 @@
     tm <- trait_map[[k]]; nm <- tm$name
     hid <- kept$hid[[k]]
     if (!length(hid)) next
+    if (tm$type == "multi_proportion") {
+      # Pooled: the mean of the drawn compositions, as elsewhere in pigauto.
+      # Spread and interval per part from the filled tables, so that a row
+      # with some measured parts is taken as it is filled; the interval is
+      # that of one more draw from a normal distribution of the logit share.
+      cc <- tm$input_cols %||% tm$levels
+      mean_share <- Reduce(`+`, lapply(kept$value, `[[`, k)) / m
+      for (j in seq_along(cc)) {
+        middle[[cc[j]]][hid] <- mean_share[, j]
+        gap <- in_row[hid][is.na(traits[[cc[j]]][in_row[hid]])]
+        if (!length(gap)) next
+        v <- matrix(vapply(kept$datasets, function(d) as.numeric(d[[cc[j]]][gap]), numeric(length(gap))),
+                    nrow = length(gap))
+        se[cbind(gap, match(cc[j], colnames(se)))] <- apply(v, 1L, .column_sd)
+        z <- stats::qlogis(pmin(pmax(v, 1e-12), 1 - 1e-12))
+        half <- stats::qt(0.975, m - 1) * sqrt(1 + 1 / m) * apply(z, 1L, stats::sd)
+        cell_interval[[cc[j]]] <- data.frame(
+          row = as.integer(gap), trait = cc[j], lower = stats::plogis(rowMeans(z) - half),
+          upper = stats::plogis(rowMeans(z) + half), median = apply(v, 1L, stats::median),
+          stringsAsFactors = FALSE)
+      }
+      next
+    }
     v <- matrix(vapply(kept$value, `[[`, numeric(length(hid)), k), nrow = length(hid))
     at <- cbind(in_row[hid], match(nm, colnames(se)))
     if (tm$type %in% c("binary", "categorical", "ordinal")) {
@@ -316,6 +354,8 @@
     if (isFALSE(post$converged)) "NO" else "not recorded"))
   if (!is.null(post$sampling$khat)) {
     cat(sprintf("  Covariances: independent draws along the REML profile, worth %.0f\n", post$sampling$ess))
+  } else if (identical(post$sampling$way, "fitted")) {
+    cat("  Covariances: independent draws from the REML fit\n")
   } else if (!is.null(post$sampling$rhat)) {
     cat(sprintf("  Chains   : R-hat %.2f, worth %.0f independent draws (%s)\n",
                 post$sampling$rhat, post$sampling$ess,

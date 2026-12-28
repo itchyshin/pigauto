@@ -47,7 +47,7 @@ datasets; only originally-missing cells vary.}
 missing cells. One of:
 \describe{
 \item{\code{"auto"}}{(default) Use \code{"joint"} for tables with one row per
-species, with any trait types but no composition. With several rows per
+species, with any trait types and compositions. With several rows per
 species or with \code{covariates}, use the joint model for rows (see "Repeated rows and
 covariates"; \code{result$draws_method} is then also \code{"joint"}). Otherwise
 stop with the reason. The Markov chain and the diagnostic draws are never
@@ -55,8 +55,8 @@ started automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
 \code{draws_method = "conformal"} or \code{"mc_dropout"}.}
 \item{\code{"joint"}}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
-datasets as \code{"auto"}. It takes no composition
-and no trait of which only one class was measured. See "Draws from one joint model".}
+datasets as \code{"auto"}. It takes no trait of which
+only one class was measured. See "Draws from one joint model".}
 \item{\code{"conformal"}}{Explicit opt-in for prediction diagnostics only.
 Run the model once, then sample each
 originally-missing cell from a Normal distribution centred on the
@@ -696,7 +696,14 @@ This section is about tables with one row per species and no \code{covariates}. 
 The default draws all gaps together from one joint model of all traits, fitted once by restricted
 maximum likelihood (REML), without the Markov chain of the posterior route. See the section on this model in
 \code{\link[=impute]{impute()}}. A message names the arguments you set that these draws do not use.
-The default takes all trait types, but no composition. In our simulations, slopes on a
+The default takes all trait types and compositions
+(\code{multi_proportion_groups}). A composition of K parts counts as K - 1
+columns of the model, so it costs about as much as K - 1 traits. In our
+simulations with up to 8 parts and one other trait the draws settled; with 12
+parts they did not, and \code{multi_impute()} then warns. Its cell intervals
+and standard errors are given for each part on the share scale. In a partly
+measured row the measured parts stay, and the drawn ones share the rest; the
+measured parts do not inform the draw. In our simulations, slopes on a
 filled trait with 3 or more classes or a zero-heavy count came out too close to zero, and so did
 slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,
 \code{multi_impute()} says so in a note (\code{verbose = FALSE} turns it off).
@@ -816,7 +823,7 @@ row is the sum of the effects of the covariates (within and between species apar
 of its species (one part follows the tree, another does not), optionally a slope of its species
 (\code{species_slopes}) and the effect of its group (\code{row_group}), and what is left of the row. The traits of one row
 go together in every part, so a gap is filled given the other traits measured in the same row. For
-each dataset, all variances, effects and species values are drawn anew. All traits must be continuous.
+each dataset, all variances, effects and species values are drawn anew. All traits must be continuous or compositions.
 
 Here the draws still come from four Markov chains, also by default. They run until they agree on the common slopes, the variances of slopes and groups
 (R-hat below 1.05, worth at least 200 independent draws) and on the variances and correlations of

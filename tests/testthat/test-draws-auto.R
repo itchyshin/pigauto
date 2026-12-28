@@ -46,10 +46,13 @@ test_that("auto refuses unsupported inputs rather than substituting diagnostics"
   }
   expect_identical(auto(), "joint")
   # covariates do not open the way for a class: the model for rows takes measurements only
-  expect_error(auto(covariates = data.frame(t = seq_len(30))), "continuous, counts or proportions \\(diet: binary\\).*No diagnostic fallback")
+  expect_error(auto(covariates = data.frame(t = seq_len(30))), "continuous, counts, proportions or compositions \\(diet: binary\\).*No diagnostic fallback")
   expect_identical(auto(x$df[c("mass", "wing")], covariates = data.frame(t = seq_len(30))), "rows")
   expect_error(auto(species_col = "species"), "species_col")
-  expect_error(auto(groups = list(g = c("mass", "wing"))), "multi_proportion_groups.*No diagnostic fallback")
+  # a composition goes into the joint model (test-composition-joint.R)
+  share <- cbind(x$df["mass"], a = stats::plogis(x$df$wing - 10))
+  share$b <- 1 - share$a
+  expect_identical(auto(share, groups = list(g = c("a", "b"))), "joint")
 })
 
 test_that("the default draws come from the joint model and never start the Markov chain", {

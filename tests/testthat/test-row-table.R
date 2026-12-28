@@ -218,8 +218,6 @@ test_that("data that ask for species slopes are not scored with a model without 
 
 test_that("columns that the model for rows cannot use are named", {
   x <- rows_table(); d <- x$d; d$mass <- as.numeric(factor(d$species)); d$mass[1:4] <- NA
-  expect_error(suppressMessages(multi_impute(d, x$tree, m = 2, species_col = "species", log_transform = FALSE, verbose = FALSE)),
-               "One value per species: mass")
   x$d$mass <- d$mass
   expect_error(fill_rows(x, covariates = x$cov[-3], species_slopes = "year"), "One value per species: mass"); x$d$mass <- NULL
   blank <- x$cov; blank$src[1:20] <- ""
@@ -258,4 +256,31 @@ test_that("tables from settled chains can be pooled when the best fit did not fu
   expect_true(.joint_usable(post))
   post$sampling$ok <- FALSE; expect_false(.joint_usable(post))
   post$sampling$ok <- TRUE; post$row_model <- NULL; expect_false(.joint_usable(post))
+})
+
+test_that("a trait with one value per species is filled with one value per species, by both functions", {
+  x <- rows_table(); d <- x$d; sp <- factor(d$species); u <- stats::rnorm(nlevels(sp), 5); d$mass <- u[as.integer(sp)]
+  gone <- d$species %in% levels(sp)[1:8]; part <- which(!gone)[c(1, 5)]; d$mass[gone] <- NA; full <- d$mass; d$mass[part] <- NA
+  same <- function(y) max(tapply(y, d$species, function(v) diff(range(v))))
+  expect_message(mi <- multi_impute(d, x$tree, m = 3, species_col = "species", log_transform = FALSE, seed = 1, verbose = FALSE),
+                 "One value per species: 'mass'")
+  r <- suppressMessages(impute(d, x$tree, species_col = "species", log_transform = FALSE, seed = 1, verbose = FALSE))
+  for (t in c(mi$datasets, list(r$completed))) {
+    expect_false(anyNA(t)); expect_lt(same(t$mass), 1e-8); expect_equal(t$mass[!gone], full[!gone])
+  }
+  expect_gt(stats::sd(vapply(mi$datasets, function(t) t$mass[gone][1L], 0)), 0)
+})
+
+test_that("impute() and multi_impute() fill repeated rows and covariates from one model", {
+  skip_on_cran()
+  x <- rows_table(); v <- c("y1", "y2")
+  for (cv in list(NULL, x$cov["year"])) {
+    ask <- list(x$d, x$tree, species_col = "species", covariates = cv, log_transform = FALSE, seed = 1, verbose = FALSE)
+    r <- suppressWarnings(suppressMessages(do.call(impute, ask)))
+    mi <- suppressWarnings(suppressMessages(do.call(multi_impute, c(ask, m = 400L))))
+    for (k in v) {
+      M <- vapply(mi$datasets, `[[`, numeric(nrow(x$d)), k); gap <- is.na(x$d[[k]]); s <- apply(M[gap, ], 1L, stats::sd)
+      expect_lt(max(abs(rowMeans(M)[gap] - r$completed[[k]][gap]) / s), 0.3)
+    }
+  }
 })

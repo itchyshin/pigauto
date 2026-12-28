@@ -71,7 +71,7 @@
 #'   missing cells. One of:
 #'   \describe{
 #'     \item{`"auto"`}{(default) Use `"joint"` for tables with one row per
-#'       species, with any trait types but no composition. With several rows per
+#'       species, with any trait types and compositions. With several rows per
 #'       species or with `covariates`, use the joint model for rows (see "Repeated rows and
 #'       covariates"; `result$draws_method` is then also `"joint"`). Otherwise
 #'       stop with the reason. The Markov chain and the diagnostic draws are never
@@ -79,8 +79,8 @@
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
 #'     \item{`"joint"`}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
-#'       datasets as `"auto"`. It takes no composition.
-#'       A trait of which only one value was measured is filled with that value. See "Draws from one joint model".}
+#'       datasets as `"auto"`. A trait of which only one value was measured is filled with that value.
+#'       See "Draws from one joint model".}
 #'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
 #'       originally-missing cell from a Normal distribution centred on the
@@ -673,7 +673,14 @@
 #' The default draws all gaps together from one joint model of all traits, fitted once by restricted
 #' maximum likelihood (REML), without the Markov chain of the posterior route. See the section on this model in
 #' [impute()]. A message names the arguments you set that these draws do not use.
-#' The default takes all trait types, but no composition. In our simulations, slopes on a
+#' The default takes all trait types and compositions
+#' (\code{multi_proportion_groups}). A composition of K parts counts as K - 1
+#' columns of the model, so it costs about as much as K - 1 traits. In our
+#' simulations with up to 8 parts and one other trait the draws settled; with 12
+#' parts they did not, and \code{multi_impute()} then warns. Its cell intervals
+#' and standard errors are given for each part on the share scale. In a partly
+#' measured row the measured parts stay, and the drawn ones share the rest; the
+#' measured parts do not inform the draw. In our simulations, slopes on a
 #' filled trait with 3 or more classes or a zero-heavy count came out too close to zero, and so did
 #' slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,
 #' `multi_impute()` says so in a note (`verbose = FALSE` turns it off).
@@ -790,7 +797,7 @@
 #' of its species (one part follows the tree, another does not), optionally a slope of its species
 #' (`species_slopes`) and the effect of its group (`row_group`), and what is left of the row. The traits of one row
 #' go together in every part, so a gap is filled given the other traits measured in the same row. For
-#' each dataset, all variances, effects and species values are drawn anew. All traits must be continuous.
+#' each dataset, all variances, effects and species values are drawn anew. All traits must be continuous or compositions.
 #'
 #' Here the draws still come from four Markov chains, also by default. They run until they agree on the common slopes, the variances of slopes and groups
 #' (R-hat below 1.05, worth at least 200 independent draws) and on the variances and correlations of
@@ -932,7 +939,8 @@ multi_impute <- function(traits, tree, m = 100L,
       .set_args(dots, impute, fit_pigauto))
     joint <- if (rows) {
       .multi_impute_rows(traits, tree, m, species_col, trait_types, log_transform, covariates,
-                         row_ask, seed = seed, ignored_args = ignored)
+                         row_ask, seed = seed, ignored_args = ignored,
+                         multi_proportion_groups = multi_proportion_groups)
     } else .multi_impute_joint(
       traits = traits, tree = tree, m = m, species_col = species_col,
       trait_types = trait_types,
@@ -1501,30 +1509,26 @@ print.pigauto_mi <- function(x, ...) {
        anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
                             .as_species_names(traits[[species_col]]))) > 0L)
   reason <- NULL
-  if (!is.null(multi_proportion_groups)) {
-    reason <- "the joint model does not take compositions (`multi_proportion_groups`)"
-  } else {
-    # (names that are not in the tree are reported when the tables are made)
-    data <- withCallingHandlers(suppressMessages(preprocess_traits(
-      traits, tree, species_col = species_col, trait_types = trait_types,
-      multi_proportion_groups = multi_proportion_groups,
-      log_transform = log_transform)), warning = function(w) {
-        if (grepl("species in traits not found in tree", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
-      })
-    types <- vapply(data$trait_map, `[[`, character(1), "type")
-    names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
-    bad <- types[!types %in% .rt_types]
-    if (rows && length(bad)) {
-      reason <- paste0("with several rows per species or covariates all traits must be continuous, counts or proportions (",
-                       paste(sprintf("%s: %s", names(bad), bad), collapse = ", "), ")")
-    }
-    # A column of names would be a trait with one class per species: useless, and very slow.
-    ids <- Filter(function(v) { x <- traits[[v]]; x <- x[!is.na(x)]; length(x) > 3L && !anyDuplicated(x) },
-                  names(types)[types == "categorical"])
-    if (is.null(reason) && length(ids)) {
-      reason <- paste0("each measured value of ", paste(sprintf("`%s`", ids), collapse = ", "),
-                       " is a class of its own, so it looks like a column of names and not like a trait")
-    }
+  # (names that are not in the tree are reported when the tables are made)
+  data <- withCallingHandlers(suppressMessages(preprocess_traits(
+    traits, tree, species_col = species_col, trait_types = trait_types,
+    multi_proportion_groups = multi_proportion_groups,
+    log_transform = log_transform)), warning = function(w) {
+      if (grepl("species in traits not found in tree", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+    })
+  types <- vapply(data$trait_map, `[[`, character(1), "type")
+  names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
+  bad <- types[!types %in% c(.rt_types, "multi_proportion")]
+  if (rows && length(bad)) {
+    reason <- paste0("with several rows per species or covariates all traits must be continuous, counts, proportions or compositions (",
+                     paste(sprintf("%s: %s", names(bad), bad), collapse = ", "), ")")
+  }
+  # A column of names would be a trait with one class per species: useless, and very slow.
+  ids <- Filter(function(v) { x <- traits[[v]]; x <- x[!is.na(x)]; length(x) > 3L && !anyDuplicated(x) },
+                names(types)[types == "categorical"])
+  if (is.null(reason) && length(ids)) {
+    reason <- paste0("each measured value of ", paste(sprintf("`%s`", ids), collapse = ", "),
+                     " is a class of its own, so it looks like a column of names and not like a trait")
   }
   if (!is.null(reason)) {
     stop("multi_impute() cannot make tables for a regression here, because ",

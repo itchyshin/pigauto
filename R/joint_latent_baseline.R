@@ -13,7 +13,8 @@
 #                                   other trait; probabilities are renormalised
 #   zero-heavy count                yes/no column for "not zero" and a measured
 #                                   column for the size (hidden when zero)
-#   composition                     not in the model yet (keeps its own route)
+#   composition of K parts          K - 1 measured columns: orthonormal
+#                                   log-ratios (R/composition.R)
 #
 # Covariates (always fully measured): a numeric covariate is a further
 # measured column of the same normal, with its own tree and non-tree
@@ -34,7 +35,18 @@
 # to be used. The fit itself is the same.
 .fit_baseline_latent <- function(data, tree, splits = NULL, fits = 0L,
                                  covariances = NULL, for_draws = FALSE) {
-  if (!is.null(data$row_spec)) return(.rt_baseline(data, tree, splits, chains = fits == 0L))
+  if (!isTRUE(data$composition) && !is.null(cm <- .composition_in(data, splits))) {
+    return(.composition_latent(cm, tree, fits, covariances, for_draws))
+  }
+  if (length(data$row_spec)) return(.rt_baseline(data, tree, splits, chains = fits == 0L))
+  if (!is.null(data$row_spec)) {
+    out <- tryCatch(.rt_baseline(data, tree, splits, chains = fits == 0L), error = function(e) {
+      if (fits == 0L) message("The model of multi_impute() for several rows per species or covariates cannot be fitted here (",
+                              conditionMessage(e), "). A simpler version of it, fitted to the species means, is used.")
+      NULL
+    })
+    if (!is.null(out)) return(out)
+  }
   multi <- isTRUE(data$multi_obs)
   if (multi) {
     # Several rows per species: the model is for the species value; a row is
@@ -171,11 +183,18 @@
   # construction, so their pairs stay out of the prior of the correlations.
   grp <- rep(NA_integer_, length(kind))
   for (i in which(kind == "class")) grp[i] <- owner[[i]]$latent_cols[1L]
+  # So are the columns of one composition, which are not classes: negative.
+  for (i in which(kind == "measured")) {
+    if (!is.null(owner[[i]]$composition)) grp[i] <- -owner[[i]]$composition
+  }
   if (fits > 0L) .say_slow(n, ncol(L), all(kind %in% c("measured", "cov")), fits)
   trait <- colnames(L)
   own <- which(kind != "cov")
   trait[own] <- vapply(owner[own], function(tm) tm$name, "")
-  any_zi <- !for_draws && any(vapply(owner[own], function(tm) tm$type == "zi_count", NA))
+  # (the covariances of one species between columns: for zero-inflated counts
+  # and compositions)
+  any_zi <- !for_draws && (isTRUE(data$composition) ||
+    any(vapply(owner[own], function(tm) tm$type == "zi_count", NA)))
   # `covariances`: Sigma_phy and Sigma_res of an earlier fit of these columns,
   # given for the folds of the network. With threshold traits a new search in
   # each fold takes most of the time of a call, so they are used as they are.
@@ -360,6 +379,7 @@
   no <- is.na(se_model); se_model[no] <- se[no]
   list(mu = mu, se = se, se_model = se_model, cols = which(done), lambda = lambda, fit = fit,
        latent_cols = col[kind != "cov"], kind = kind, within = within,
+       meas = meas, row_W = rows$W,
        row_shift = row_shift, class_shift = class_shift,
        row_se = if (multi) sqrt(pmax(row_wide, 0)),
        row_se_model = if (multi) sqrt(pmax(row_var, 0)),
@@ -1014,13 +1034,12 @@
   left_out <- function(who) message(structure(
     class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(
-      "Not in the joint model for all traits (a composition, one class only, ",
-      "or too few measured values), so filled by the older model, one trait at a time: ",
+      "Not in the joint model for all traits (one class only, too few measured values, ",
+      "or a composition with too few complete rows), so filled by the older model, one trait at a time: ",
       paste0("'", who, "'", collapse = ", "), ".\n"), call = NULL)))
   if (is.null(out)) {
-    # Nothing to fit: only compositions and traits with one measured class.
+    # Nothing to fit: only traits with one measured value or class.
     alone <- vapply(data$trait_map, function(tm) {
-      if (tm$type == "multi_proportion") return(TRUE)
       x <- data$X_scaled[, tm$latent_cols, drop = FALSE]
       nrow(unique(x[!is.na(x[, 1L]), , drop = FALSE])) < 2L
     }, logical(1))
@@ -1172,8 +1191,8 @@
 }
 
 # Baseline under version B: the latent fit gives every column it covers.
-# Columns it does not cover (a composition; a trait with too few measured
-# values or one class only) get their one-trait route; only then is the
+# Columns it does not cover (a trait with too few measured values or one class
+# only) get their one-trait route; only then is the
 # older code run. Returns NULL when the latent fit cannot be made.
 .fit_baseline_two_part <- function(data, tree, splits, core_args, auto = FALSE,
                                    fits = 0L, covariances = NULL) {

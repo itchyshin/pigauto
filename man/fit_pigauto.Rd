@@ -542,7 +542,8 @@ network is disabled by default (\code{gnn = FALSE}). Baseline routes depend
 on trait type, prediction
 settings, and fit eligibility: they include continuous-family Brownian
 motion, threshold/liability joint fits, categorical one-vs-rest fits,
-label propagation, and component-wise BM on transformed compositions.
+label propagation, and, for compositions, log-ratios in the joint model (or
+component-wise BM in the older model).
 See \code{\link{fit_baseline}} for route eligibility and fallbacks.
 All eight trait types share a latent representation.
 }

@@ -102,6 +102,16 @@
   data
 }
 
+# impute() and multi_impute() fill repeated rows and covariates from one model, that of
+# R/row_model.R. `row_spec` marks a table for it; empty: no species slopes and no groups.
+# (The network has fits of its own and keeps the model in .fit_baseline_latent().)
+.rt_same <- function(data) {
+  if (!is.null(data$row_spec) || (!isTRUE(data$multi_obs) && is.null(data$covariates))) return(data)
+  type <- vapply(data$trait_map, `[[`, "", "type")
+  if (all(type %in% c(.rt_types, "multi_proportion"))) data$row_spec <- list()
+  data
+}
+
 # Can the table show how slopes differ among species? For each trait, x must
 # vary within 10 or more species, and the scatter of rows must be separable from
 # the slopes: some species with three rows, or two rows at different distances.
@@ -165,8 +175,9 @@
   extra <- function(r) sum(r) - length(unique(sp[r]))
   more <- extra(rowSums(!is.na(Y)) > 0); each <- apply(!is.na(Y), 2L, extra)
   d$single <- more < 10L; d$thin <- unname(!d$single & each < 10L)
-  if (tell && more > 0L && (d$single || any(d$thin))) {
-    message("Few repeated rows", if (!d$single) paste0(" of ", paste0("'", colnames(Y)[d$thin], "'", collapse = ", ")),
+  few <- setdiff(which(d$thin), data$row_fixed)
+  if (tell && more > 0L && (d$single || length(few))) {
+    message("Few repeated rows", if (!d$single) paste0(" of ", paste0("'", colnames(Y)[few], "'", collapse = ", ")),
             ": with fewer than 10 rows beyond the first of each species, the difference between species that does not ",
             "follow the tree cannot be told from the scatter of rows.")
   }
@@ -217,7 +228,8 @@
                     converged = TRUE, engine = list(L = matrix(0, 1L, p, dimnames = list(NULL, nm))))
     return(out)
   }
-  .rt_enough(seen, data); if (chains) .rt_varies(seen, data)
+  .rt_enough(seen, data); fx <- .rt_fixed(seen, data)
+  if (!is.null(fx)) { data$X_scaled <- fx$X; data$row_fixed <- fx$k }
   d <- .rt_data(data, tree, splits, tell = chains); f <- .rm_fit(d); q <- .rm_predict(d, f)
   if (chains) {
     # The variances are estimates too: their spread over the draws goes into the SE.
@@ -233,14 +245,23 @@
     q$var <- pmax(q$var, V)
   }
   p <- ncol(d$Y); nm <- colnames(data$X_scaled); multi <- isTRUE(data$multi_obs); sp <- d$sp_row
+  if (!is.null(fx)) {
+    q$mu <- fx$spread(q$mu); q$var <- fx$spread(q$var); q$fit[, fx$k] <- q$mu[, fx$k]
+  }
   S <- length(data$species_names)
   mean_sp <- function(M) { m <- rowsum(M, factor(sp, seq_len(S))) / pmax(tabulate(sp, S), 1); matrix(m, S) }
   mu <- if (multi) mean_sp(q$fit) else q$mu
   se <- if (multi) sqrt(vapply(seq_len(p), function(k) f$uv[k + nrow(f$u) * (k - 1L), d$tip], numeric(S))) else sqrt(q$var)
   se <- matrix(se, S)
+  for (k in fx$k) se[, k] <- sqrt(q$var[match(seq_len(S), sp), k])
+  # (for the parts of a composition: how the errors of its columns go together)
+  par <- .rt_params(f, nm); D <- nrow(f$u); own <- as.vector(outer(seq_len(p), D * (seq_len(p) - 1L), `+`))
+  W <- f$mats$W
+  par$species_cov <- matrix(t(f$uv[own, d$tip, drop = FALSE]), S) + if (multi) 0 else rep(as.vector(W), each = S)
   dimnames(mu) <- dimnames(se) <- list(data$species_names, nm)
   row_se <- sqrt(q$var); colnames(row_se) <- nm
-  list(mu = mu, se = se, se_model = se, cols = seq_len(p), lambda = .rt_params(f, nm)$lambda, fit = .rt_params(f, nm),
+  list(mu = mu, se = se, se_model = se, cols = seq_len(p), lambda = par$lambda, fit = par, kind = rep("measured", p),
+       meas = seq_len(p), within = if (multi) diag(W) else rep(0, p), row_W = if (multi) W,
        latent_cols = seq_len(p), row_shift = if (multi) unname(q$mu - mu[sp, , drop = FALSE]),
        row_se = if (multi) row_se, row_se_model = if (multi) row_se, covariates = !is.null(data$covariates),
        row_model = if (chains) .rt_summary(data, d, f, ch))
@@ -270,19 +291,30 @@
   }
 }
 
-# A trait with one value per species has no scatter of rows: the model for rows has no best fit for it.
-.rt_varies <- function(X, data) {
-  if (!isTRUE(data$multi_obs)) return(invisible())
-  sp <- as.integer(data$obs_to_species)
-  fixed <- apply(X, 2L, function(y) {
-    r <- !is.na(y); s <- factor(sp[r]); m <- rowsum(y[r], s)[, 1L] / tabulate(s)
-    anyDuplicated(sp[r]) > 0L && all(abs(y[r] - m[as.integer(s)]) < 1e-8)
-  })
-  if (any(fixed)) {
-    stop("The model for several rows per species needs traits that differ among the rows of a species. One value per species: ",
-         paste(vapply(data$trait_map[fixed], `[[`, "", "name"), collapse = ", "), ". If only a few rows are copies of another row, remove the copies. If such a trait has no gaps, put it in ",
-         "`covariates`. If it has gaps, fill it first in a table with one row per species.", call. = FALSE)
+# A trait with one value per species (the body mass of a species in a table with several rows
+# of each) has no scatter of rows, and the model for rows has no best fit for one. Such a trait
+# is one measurement per species: only the first measured row of a species is kept as data, and
+# afterwards every row of the species gets the value of that row (`ref`; without a measured row,
+# that of its first row). A count can be the same in a few rows by chance.
+.rt_fixed <- function(X, data) {
+  if (!isTRUE(data$multi_obs)) return(NULL)
+  sp <- as.integer(data$obs_to_species); type <- vapply(data$trait_map, `[[`, "", "type")
+  fixed <- which(vapply(seq_len(ncol(X)), function(k) {
+    y <- X[, k]; r <- which(!is.na(y)); again <- length(unique(sp[r][duplicated(sp[r])]))
+    again >= (if (type[k] == "continuous") 1L else 5L) && all(abs(y[r] - y[r[match(sp[r], sp[r])]]) < 1e-8)
+  }, NA))
+  if (!length(fixed)) return(NULL)
+  ref <- matrix(match(sp, sp), nrow(X), length(fixed))
+  for (h in seq_along(fixed)) {
+    r <- which(!is.na(X[, fixed[h]])); first <- r[match(sp, sp[r])]
+    ref[!is.na(first), h] <- first[!is.na(first)]; X[setdiff(r, first), fixed[h]] <- NA
   }
+  if (length(data$row_spec$slope)) {
+    stop("`species_slopes` needs traits that differ among the rows of a species. One value per species: ",
+         paste(vapply(data$trait_map[fixed], `[[`, "", "name"), collapse = ", "), ". Fill such a trait in a table without ",
+         "`species_slopes`.", call. = FALSE)
+  }
+  list(X = X, k = fixed, spread = function(Y) { for (h in seq_along(fixed)) Y[, fixed[h]] <- Y[ref[, h], fixed[h]]; Y })
 }
 
 # (species in which both traits of a pair were measured)
@@ -292,7 +324,7 @@
 }
 
 .rt_chains <- function(data, d, f, need = 200L) {
-  if (!is.null(data$row_spec$seed)) withr::local_seed(as.integer(data$row_spec$seed))
+  withr::local_seed(as.integer(data$row_spec$seed %||% 1L))
   .rt_sampler()(d, f, need = need)
 }
 # (option for study: "chains", the Markov chains of .rm_chains(), the default up to 0.14.0)
@@ -363,13 +395,20 @@
 
 # Filled tables for repeated rows and covariates: `m` draws of every gap.
 .multi_impute_rows <- function(traits, tree, m, species_col, trait_types, log_transform, covariates, ask,
-                               seed = NULL, ignored_args = character(0)) {
+                               seed = NULL, ignored_args = character(0), multi_proportion_groups = NULL) {
   if (!is.null(seed)) { withr::local_preserve_seed(); set.seed(seed) }
   .hold_model("two_part")
   t0 <- proc.time()[[3L]]
   data <- preprocess_traits(traits, tree, species_col = species_col, trait_types = trait_types,
-                            log_transform = log_transform, covariates = .rt_covariates(covariates, ask))
+                            log_transform = log_transform, covariates = .rt_covariates(covariates, ask),
+                            multi_proportion_groups = multi_proportion_groups)
   .mip_check_branches(tree)
+  cm <- .composition_in(data)          # a composition is K - 1 measured columns (R/composition.R)
+  if (!is.null(multi_proportion_groups) && !is.null(ask)) {
+    stop("`species_slopes` and `row_group` do not take compositions. Leave these columns out.", call. = FALSE)
+  }
+  whole <- data
+  if (!is.null(cm)) data <- cm$data
   data <- .rt_mark(data, ask, rows = TRUE); X <- data$X_scaled; attr(X, "row_labels") <- NULL
   if (!anyNA(X[!is.na(data$input_row_order), , drop = FALSE])) {
     stop("multi_impute(): no missing cells to impute; every trait cell in `traits` is observed.", call. = FALSE)
@@ -378,7 +417,12 @@
     message("The datasets are drawn from the joint model for all traits, which does not use: ",
             paste(ignored_args, collapse = ", "), ".")
   }
-  .rt_enough(X, data); .rt_varies(X, data)
+  .rt_enough(X, data); fx <- .rt_fixed(X, data)
+  if (!is.null(fx)) {
+    data$X_scaled <- fx$X; data$row_fixed <- fx$k
+    message("One value per species: ", paste0("'", vapply(data$trait_map[fx$k], `[[`, "", "name"), "'", collapse = ", "),
+            ". In each dataset all rows of a species get the same value of such a trait.")
+  }
   d <- .rt_data(data, tree, tell = TRUE); f <- .rm_fit(d); need <- max(200L, m)
   ch <- .rt_sampler()(d, f, need = need)
   if (!isTRUE(ch$ok)) {
@@ -395,12 +439,22 @@
             "variances and species slopes in `$posterior$row_model` are less sure.", call. = FALSE)
   }
   P <- .rm_pick(ch, m)
-  kept <- .joint_keep(X, data, traits, species_col, m)
-  for (i in seq_len(m)) { Y <- .rm_complete(d, P[i, ], f$pr); dimnames(Y) <- dimnames(X); kept$add(Y) }
-  .table_notes(traits, data, kept$datasets)
+  out_X <- whole$X_scaled; attr(out_X, "row_labels") <- NULL
+  kept <- .joint_keep(out_X, whole, traits, species_col, m)
+  for (i in seq_len(m)) {
+    Y <- .rm_complete(d, P[i, ], f$pr); if (!is.null(fx)) Y <- fx$spread(Y)
+    dimnames(Y) <- dimnames(X)
+    if (!is.null(cm)) {
+      Z <- .composition_back(Y, cm); Z[!is.na(out_X)] <- out_X[!is.na(out_X)]; Y <- Z
+      dimnames(Y) <- dimnames(out_X)
+    }
+    kept$add(Y)
+  }
+  .table_notes(traits, whole, kept$datasets)
   fit <- .rt_params(f, colnames(X))
   posterior <- list(converged = isTRUE(f$converged), sampling = .rt_sampling(ch),
-                    params = .latent_params(fit, colnames(X), c("lambda", "mean")), pair_counts = .rt_pair_counts(X, data),
+                    params = .composition_params(.latent_params(fit, colnames(X), c("lambda", "mean")), fit, cm),
+                    pair_counts = .rt_pair_counts(X, data),
                     row_model = .rt_summary(data, d, f, ch))
-  .joint_mi_object(kept, X, data, traits, tree, species_col, posterior, t0)
+  .joint_mi_object(kept, out_X, whole, traits, tree, species_col, posterior, t0)
 }

@@ -285,8 +285,8 @@ For multiple imputation, always keep the response in the table that you fill. Wi
 predictors know nothing about the relationship you want to estimate, and the slope tends to
 shrink towards zero.
 
-In pigauto this route is experimental. In the development version it takes all trait types but
-compositions by default, with a note about slopes for some. With [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables) or covariates it takes continuous traits only.
+In pigauto this route is experimental. In the development version it takes all trait types and
+compositions by default, with a note about slopes for some. With [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables) or covariates it takes continuous traits and compositions only.
 Versions 0.12.0 and 0.13.0 take continuous traits only. Our large simulated test was of the method that those two
 versions use by default (now `draws_method = "posterior"`), with one row per species. There, pooled slopes met our criteria in four of six
 settings, failed in one and were too close to call in one
@@ -368,7 +368,7 @@ have not compared accuracy, except for
 | Uses a tree | Yes, required | Yes, required | Yes, in every model | Not by default |
 | Trait types | Continuous, count, yes/no, ordered, categories, proportion, many zeros, composition | One column per trait; its help page names no special types | Continuous, count, yes/no, ordered, categories | Continuous, yes/no, ordered, categories; general methods for other columns |
 | Several rows per species | Yes; numbers differ between rows of a species only if other traits or `covariates` do | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
-| Several filled tables to pool | All trait types but compositions, with a note about slopes for some; experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
+| Several filled tables to pool | All trait types and compositions, with a note about slopes for some; experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
 | Where to get it | [pigauto on CRAN](https://cran.r-project.org/package=pigauto) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
 
 :::

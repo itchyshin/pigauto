@@ -1,10 +1,20 @@
 # pigauto 0.13.0.9000 (in development)
 
+## Compositions in the joint model
+
+- `impute()` and `multi_impute()` now put compositions (`multi_proportion_groups`) in the joint model for all
+  traits, so the parts and the other traits inform each other. A composition of K parts is K - 1 log-ratio
+  columns. Before, `impute()` filled each part on its own, without the other traits, and `multi_impute()` stopped.
+- This also holds for several rows per species and covariates. `species_slopes` and `row_group` do not take
+  compositions.
+- `multi_impute()` gives a 95% interval and a standard error for each missing part, on the share scale.
+- `trait_model = "older"` and the settings of the older model give the same compositions as before.
+
 ## All trait types in the default of `multi_impute()`
 
 - `multi_impute()` now takes all trait types by default, also yes/no, ordered and unordered classes and
-  zero-heavy counts. It no longer stops for these. Compositions still stop, and so do traits that are not
-  continuous in tables with several rows per species or covariates.
+  zero-heavy counts. It no longer stops for these. Traits that are not continuous in tables with several rows
+  per species or covariates still stop (compositions do not, see above).
 - When such a trait has gaps, a note says what our simulations found: slopes on the filled trait could come
   out too close to zero (yes/no and ordered traits, when they followed the tree closely; unordered classes and
   zero-heavy counts). `verbose = FALSE` turns the note off.

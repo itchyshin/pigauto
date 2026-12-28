@@ -185,9 +185,9 @@ test_that("tables the joint draws cannot make stop with the reason", {
   expect_error(jt_draw(s$full[c("y", "yes")], s$tree), "no missing cells")
   # the default stops for the same tables, with no diagnostic draws in their place
   expect_error(multi_impute(p, s$tree, m = 2L, verbose = FALSE, multi_proportion_groups = list(g = c("a", "b", "c"))),
-               "composition.*No diagnostic fallback")
+               "'g' \\(a composition with fewer than 3 complete rows, or the same in every row\\)")
   expect_error(multi_impute(d, s$tree, m = 2L, verbose = FALSE, covariates = data.frame(t = seq_len(nrow(d)))),
-               "continuous, counts or proportions \\(yes: binary\\).*No diagnostic fallback")
+               "continuous, counts, proportions or compositions \\(yes: binary\\).*No diagnostic fallback")
   expect_error(multi_impute(two, s$tree, m = 2L, verbose = FALSE, species_col = "sp"),
                "must be continuous.*No diagnostic fallback")
   # no chain to fall back on when the model cannot be fitted

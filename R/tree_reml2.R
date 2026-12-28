@@ -108,9 +108,10 @@ NULL
 # Sigma, lambda: start values; for threshold traits the start is variance 1.
 # shrink: FALSE keeps the prior of the first fit (no estimated prior).
 # prior_group: optional integer per column; pairs of columns in the same
-#   group (the class columns of one unordered trait) are left out of the
-#   prior and only get the envelope. The columns in such a group are treated as
-#   classes of an unordered trait.
+#   group (the class columns of one unordered trait, or the columns of one
+#   composition) are left out of the prior and only get the envelope. The
+#   columns of a group with a positive number are treated as classes of an
+#   unordered trait; a negative number is a composition.
 # Repeated rows per species (all optional):
 # obs_noise: matrix like L; a measured cell holds the mean of its rows and
 #   obs_noise the variance of that mean (within-species variance / rows).
@@ -1142,7 +1143,7 @@ NULL
       v1 <- eigen(Rt, symmetric = TRUE)$vectors[, 1L]; v1 <- ifelse(v1 < 0, -1, 1)
       wy <- tcrossprod(v1)[up]
       pp <- .z_prior_pairs(zt, vt, inp, K, wy, if (is.null(trait)) seq_len(K) else trait,
-                           if (is.null(prior_group)) rep(FALSE, K) else !is.na(prior_group))
+                           if (is.null(prior_group)) rep(FALSE, K) else !is.na(prior_group) & prior_group > 0)
       # Tree minus non-tree: the spread from a fit with heavy tails (the
       # variances of these differences are rough, and a normal fit takes the
       # rough ones for spread), the prior itself normal with that spread.
@@ -1182,7 +1183,7 @@ NULL
       # Only one of the C classes of an unordered trait can hold, so its
       # columns start with a correlation near the lowest possible, -1 / (C - 1).
       apart <- matrix(NA_real_, K, K)
-      if (!is.null(prior_group)) for (g in unique(prior_group[!is.na(prior_group)])) {
+      if (!is.null(prior_group)) for (g in unique(prior_group[which(prior_group > 0)])) {
         at <- which(prior_group == g); apart[at, at] <- -0.9 / max(length(at) - 1, 1)
       }
       diag(apart) <- NA

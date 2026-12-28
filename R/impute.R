@@ -78,7 +78,10 @@
 #'   simplex (rows summing to 1). Encoded via CLR + per-component z-score.
 #'   Multi_proportion traits \emph{cannot} be declared through
 #'   \code{trait_types} — use this argument instead. Default \code{NULL}
-#'   (no multi_proportion groups).
+#'   (no multi_proportion groups). In the joint model for all traits a
+#'   composition of K parts is K - 1 log-ratio columns, so its parts and the
+#'   other traits inform each other, and the order of the parts does not
+#'   matter.
 #' @param log_transform logical. Log-transform every continuous trait whose
 #'   observed values are all positive
 #'   (default \code{TRUE}), then back-transform the imputations. If only a few
@@ -638,8 +641,16 @@
 #'     \item On the latent scale an ordered trait gets its expected class, which
 #'       can lie between two classes. The filled class is the median one, which is
 #'       on average the fewest classes from the truth.
-#'     \item A composition, a trait with one class only and a trait with too few
-#'       measured values are not in the model. The older model fills them one at a time
+#'     \item A composition of K parts enters as K - 1 columns of log-ratios (the
+#'       centred log-ratios on orthonormal axes, the principal axes of the
+#'       measured rows). The standard error of each part (\code{se_latent}, on
+#'       the centred log-ratio scale) comes from the errors of those columns.
+#'       Zeros are replaced by 1e-6 before the logarithm, which puts them far
+#'       from other values; merge rare parts if many are zero. There are no 95
+#'       percent intervals for the parts; \code{multi_impute()} gives them.
+#'     \item A trait with one class only, a trait with too few measured values
+#'       and a composition with fewer than 3 complete rows are not in the model.
+#'       The older model fills them one at a time
 #'       (the strength of their tree signal can still come from several traits),
 #'       and a message names them. A warning says when the model could not be
 #'       fitted, or did not converge.
@@ -941,6 +952,7 @@ impute <- function(traits, tree, species_col = NULL,
                        predict_method = predict_method, joint_refine_iter = joint_refine_iter,
                        multi_obs_aggregation = multi_obs_aggregation))
   pd <- .rt_mark(pd, row_ask)
+  if (!isTRUE(gnn)) pd <- .rt_same(pd)
 
   # 2. Create val/test splits (unless user opts out).  We give the
   #    validation set a larger share (50%) than the default so that
