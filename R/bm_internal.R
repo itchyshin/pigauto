@@ -42,6 +42,7 @@ phylo_cor_matrix <- function(tree, user = NULL) {
 # A table of all pairs of species has n^2 numbers, and the steps that need one make
 # several copies. Stop before the memory is taken, with the way round it.
 # user: the function of the user that needs the table after the gaps are filled.
+.negative_branch_user <- "A tree with a negative branch length"
 .stop_all_pairs <- function(n, user = NULL) {
   most <- getOption("pigauto.max_all_pairs", 30000L)
   if (n <= most) return(invisible())
@@ -50,6 +51,7 @@ phylo_cor_matrix <- function(tree, user = NULL) {
        if (is.null(user)) paste0("The default settings work along the tree and need no such table, with one exception: a trait with two ",
          "classes beside a composition, or of which only one class was measured and no other trait helps. Leave such a trait out. ",
          "`network = \"legacy\"`, graph layers, and covariates or two classes in the older model need the table too. ") else
+         if (identical(user, .negative_branch_user)) "Correct the branch, and the fit works along the tree instead. " else
          "The filled values do not depend on it. ",
        "If you have the memory, set `options(pigauto.max_all_pairs = Inf)`.", call. = FALSE)
 }
@@ -73,7 +75,10 @@ phylo_cor_matrix <- function(tree, user = NULL) {
   structure(c(top[c("n_tip", "parent", "child", "edge_length", "sqrt_depth")], list(at = at)),
             class = "pigauto_tree_kernel")
 }
-.tree_or_R <- function(tree, spp) .tree_kernel(tree, spp) %||% phylo_cor_matrix(tree)[spp, spp]
+.tree_or_R <- function(tree, spp) {
+  .tree_kernel(tree, spp) %||%
+    phylo_cor_matrix(tree, if (any(tree$edge.length < 0, na.rm = TRUE)) .negative_branch_user)[spp, spp]
+}
 .is_tree_kernel <- function(R) inherits(R, "pigauto_tree_kernel")
 
 # One trait at a fixed lambda. y: in the order of `spp`, at least one value.

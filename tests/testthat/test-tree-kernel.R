@@ -141,3 +141,12 @@ test_that("which settings of the older model need no table of all pairs of speci
   stops(d, t, covariates = data.frame(x = w, row.names = t$tip.label), lambda_mode = "cv")
   stops(d["a"], t, covariates = data.frame(x = w, row.names = t$tip.label), trait_model = "older")
 })
+
+test_that("above the limit, a negative branch is named as the reason", {
+  withr::local_options(pigauto.max_all_pairs = 10L)
+  tree <- withr::with_seed(1, ape::rtree(20))
+  expect_type(.tree_or_R(tree, tree$tip.label), "list")
+  tree$edge.length[3] <- -1e-8
+  expect_error(.tree_or_R(tree, tree$tip.label),
+               "A tree with a negative branch length needs a table .* Correct the branch")
+})

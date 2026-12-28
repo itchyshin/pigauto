@@ -156,8 +156,9 @@
   older model with two traits added 0.2 GB of memory and took 3 s (1.1 GB and 13 s before), and the network
   added 0.2 GB (0.7 GB before). The fills of the network are unchanged; those of the older model agree with the earlier
   ones to about 10 digits. Exception: for species at exactly the same place in the tree and a lambda of 1 the new
-  numbers are the more accurate ones, and standard errors can differ from about the fifth decimal. With only two measured values
-  for a trait, every lambda fits equally well, so the estimated lambda, and with it the fills, can differ from before.
+  numbers are the more accurate ones, and standard errors can differ from about the fifth decimal. When the measured
+  values say nothing about lambda (only two of them, or no two measured species closer than the root of the tree), every lambda fits
+  equally well, so the estimated lambda, and with it the fills, can differ from before.
 - Tables of all pairs of species are still made for: `network = "legacy"`, graph layers in the network (the default with several
   rows per species), `conformal_method = "mondrian"`, the older model with covariates when it fits one trait at a time,
   a trait with two classes beside a composition or alone in the older model, and `suggest_next_observation()` and
