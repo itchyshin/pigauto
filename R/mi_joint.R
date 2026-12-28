@@ -35,13 +35,15 @@
   }
   t0 <- proc.time()[[3L]]
   lat <- .fit_baseline_latent(data, tree, for_draws = TRUE)
-  if (is.null(lat) || length(lat$cols) < ncol(X) || is.null(lat$fit$engine)) {
+  one <- .one_value(X, trait_map, lat$cols)
+  if (is.null(lat) || !all(seq_len(ncol(X)) %in% c(lat$cols, one$cols)) || is.null(lat$fit$engine)) {
     .stop_joint_types(lat, X, trait_map, chain = numeric_only)
   }
   if (isTRUE(log_transform)) {
     for (note in .log_blocked_notes(traits, data, species_col, trait_types)) message(note$text)
   }
   for (note in .zero_one_notes(traits, trait_map, trait_types)) message(note)
+  if (length(one$note)) message(one$note)
   if (!isTRUE(lat$fit$converged)) {
     warning("The joint model for all traits did not fully converge. The draws ",
             "come from its last step; check them, or try fewer traits.",
@@ -62,7 +64,7 @@
   kept <- .joint_keep(X, data, traits, species_col, m)
   draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE, sampler = sampler, each = function(d) {
     Xk <- X
-    Xk[miss] <- .joint_draw_latent(d, lat, X, trait_map)[miss]
+    Xk[miss] <- .joint_draw_latent(d, lat, X, trait_map, one)[miss]
     kept$add(Xk)
   })
   .table_notes(traits, data, kept$datasets)
@@ -96,7 +98,7 @@
 #   ordered             number of the class whose interval holds the latent value
 #   3+ classes          the class with the highest latent value (each class has
 #                       a column "this class against the rest")
-.joint_draw_latent <- function(d, lat, X, trait_map) {
+.joint_draw_latent <- function(d, lat, X, trait_map, one = NULL) {
   sure <- 1e3
   Z <- matrix(-sure, nrow(X), ncol(X), dimnames = dimnames(X))   # (a class that nobody has is never drawn)
   own <- seq_along(lat$latent_cols)
@@ -113,7 +115,32 @@
       Z[, lat$latent_cols[at]] <- latent[, at]
     }
   }
+  for (i in seq_along(one$cols)) Z[, one$cols[i]] <- one$value[i]
   Z
+}
+
+# Columns outside the joint model (`have`: those in it) of traits with one value only among three or
+# more measured cells: one class, one number, or the zero part of a count that is never (or always) zero.
+# There is nothing to model, so every gap gets that value, as in impute().
+.one_value <- function(X, trait_map, have) {
+  cols <- integer(0); value <- numeric(0); who <- what <- character(0)
+  for (tm in trait_map) {
+    lc <- setdiff(tm$latent_cols, have); x <- X[!is.na(X[, tm$latent_cols[1L]]), tm$latent_cols, drop = FALSE]
+    if (!length(lc) || nrow(x) < 3L) next
+    zi <- tm$type == "zi_count"
+    if (zi) { lc <- intersect(lc, tm$latent_cols[1L]); x <- x[, 1L, drop = FALSE] }
+    if (!length(lc) || nrow(unique(x)) > 1L) next
+    v <- if (zi || tm$type %in% c("binary", "categorical")) ifelse(x[1L, ] > 0.5, 1e3, -1e3) else x[1L, ]
+    # (always zero: there is no size to draw)
+    if (zi && v < 0) { lc <- tm$latent_cols; v <- c(v, 0) } else if (zi && !tm$latent_cols[2L] %in% have) next
+    cols <- c(cols, lc); value <- c(value, v)
+    who <- c(who, tm$name); what <- c(what, if (zi && v[1L] > 0) "never zero" else "one value")
+  }
+  list(cols = cols, value = unname(value), note = c(
+    if (any(what == "one value")) paste0("Only one value was measured of ", paste0("'", who[what == "one value"], "'", collapse = ", "),
+      ", so every gap gets it, in all datasets. The spread between the datasets says nothing about that choice."),
+    if (any(what == "never zero")) paste0("No measured count of ", paste0("'", who[what == "never zero"], "'", collapse = ", "),
+      " is zero, so none is drawn.")))
 }
 
 # Stop for a table that the joint model does not cover. `chain`: the Markov chain
@@ -252,7 +279,8 @@
   tm <- mi$data$trait_map
   name <- vapply(tm, function(t) as.character(t$name), character(1))
   type <- vapply(tm, `[[`, character(1), "type")
-  gaps <- vapply(name, function(v) v %in% colnames(mi$imputed_mask) && any(mi$imputed_mask[, v]), NA)
+  gaps <- vapply(name, function(v) v %in% colnames(mi$imputed_mask) && any(mi$imputed_mask[, v]) &&
+                   length(unique(stats::na.omit(mi$pooled_point[[v]]))) > 1L, NA)
   always <- name[gaps & type %in% c("categorical", "zi_count")]
   tree <- name[gaps & type %in% c("binary", "ordinal")]
   if (!length(c(always, tree))) return(NULL)

@@ -79,8 +79,8 @@
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
 #'     \item{`"joint"`}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
-#'       datasets as `"auto"`. It takes no composition
-#'       and no trait of which only one class was measured. See "Draws from one joint model".}
+#'       datasets as `"auto"`. It takes no composition.
+#'       A trait of which only one value was measured is filled with that value. See "Draws from one joint model".}
 #'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
 #'       originally-missing cell from a Normal distribution centred on the

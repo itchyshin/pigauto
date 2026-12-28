@@ -177,8 +177,6 @@ test_that("no note when only numbers have gaps", {
 test_that("tables the joint draws cannot make stop with the reason", {
   s <- jt_table()
   d <- s$d[c("y", "yes")]
-  one <- transform(d, yes = factor(ifelse(is.na(yes), NA, "yes"), levels = c("yes", "no")))
-  expect_error(jt_draw(one, s$tree), "yes.*one class")
   p <- data.frame(y = s$d$y, a = 0.2, b = 0.3, c = 0.5, row.names = rownames(s$d)); p$a[1:5] <- p$b[1:5] <- p$c[1:5] <- NA
   expect_error(jt_draw(p, s$tree, multi_proportion_groups = list(g = c("a", "b", "c"))), "composition")
   expect_error(jt_draw(d, s$tree, covariates = data.frame(t = seq_len(nrow(d)))), "must be continuous")
@@ -244,4 +242,22 @@ test_that("the share of a class among the draws is the probability the model giv
   said <- stats::plogis(lat$mu[rownames(s$d)[pr$row[pr$trait == "yes"]], "yes"])
   isv2 <- pr$class[pr$trait == "yes"] == dat$trait_map$yes$levels[2L]
   expect_lt(max(abs(said - pr$probability[pr$trait == "yes"])[isv2]), 0.12)
+})
+
+test_that("a trait with one measured value is filled with it, as impute() does", {
+  s <- jt_table(); d <- s$d["y"]; n <- nrow(d); hole <- seq(3L, n, by = 4L); put <- function(x) { x[hole] <- NA; x }
+  d$yes <- put(factor(rep("yes", n), levels = c("no", "yes"))); d$no <- put(factor(rep("no", n), levels = c("no", "yes")))
+  d$rank <- put(factor(rep("b", n), levels = c("a", "b", "c"), ordered = TRUE)); d$diet <- put(factor(rep("fish", n), levels = c("seed", "fish", "fruit")))
+  d$num <- put(rep(4.5, n)); d$zero <- put(rep(0L, n)); d$many <- put(rep_len(c(2L, 5L, 9L, 14L), n))
+  types <- c(zero = "zi_count", many = "zi_count")
+  said <- capture_messages(mi <- multi_impute(d, s$tree, m = 3L, seed = 1L, log_transform = FALSE, trait_types = types))
+  expect_match(paste(said, collapse = " "), "Only one value was measured of 'yes', 'no', 'rank', 'diet', 'num', 'zero'")
+  expect_match(paste(said, collapse = " "), "No measured count of 'many' is zero")
+  expect_match(paste(said, collapse = " "), "too close to zero: many\\.")       # (not said of a trait that never varies)
+  one <- suppressWarnings(suppressMessages(impute(d, s$tree, log_transform = FALSE, trait_types = types, verbose = FALSE)))$completed
+  for (t in c(mi$datasets, list(mi$pooled_point))) {
+    expect_false(anyNA(t)); expect_true(all(t$many > 0))
+    for (v in c("yes", "no", "rank", "diet", "num", "zero")) expect_equal(as.character(t[[v]]), as.character(one[[v]]))
+  }
+  expect_true(all(mi$se[hole, c("yes", "no", "rank", "diet", "num", "zero")] == 0))
 })
