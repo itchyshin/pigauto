@@ -2146,7 +2146,7 @@ NULL
   if (isTRUE(getOption("pigauto.trace"))) for (ch in Filter(Negate(is.null), chains)) {
     message(sprintf("  chain: step size %.3f, accepted %.0f of %.0f", ch$b, ch$n[2], ch$n[1]))
   }
-  attr(out, "sampling") <- if (!is.null(direct)) list(chains = 0L, ok = TRUE, way = "fitted") else if (!is.null(warm)) warm$agreement else
+  attr(out, "sampling") <- if (!is.null(direct)) list(chains = 0L, ok = TRUE, way = "fitted", taken = direct$moved()) else if (!is.null(warm)) warm$agreement else
     # (without a pool: chains ran, or, with classes, a normal distribution that has nothing to check)
     if (!is.null(pool)) prof[c("khat", "ess", "ok")] else agreement()
   attr(out, "par") <- pars

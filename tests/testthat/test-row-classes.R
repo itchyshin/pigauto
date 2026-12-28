@@ -170,3 +170,21 @@ test_that("requests that the model for rows cannot take stop with the same messa
   expect_error(suppressWarnings(suppressMessages(multi_impute(few, x$tree, species_col = "species"))),
                "3 or more measured values of every trait. Too few: yes")
 })
+
+test_that("the slope of the target is that of its value, also for a class that never differs within a species", {
+  # The row SD and row correlations of such a trait are held fixed, but had a slope. multi_impute() then made no
+  # data sets in 1 of 5 tables.
+  set.seed(4); n <- 40L; tree <- ape::rcoal(n); sp <- rep(seq_len(n), each = 3L)
+  L <- t(chol(ape::vcv(tree) / max(ape::vcv(tree)))) %*% matrix(stats::rnorm(n * 3L), n)
+  d <- data.frame(species = tree$tip.label[sp], x = L[sp, 1L] + stats::rnorm(3L * n, sd = 0.5),
+                  b = factor(ifelse(L[sp, 1L] + L[sp, 2L] > 0, "u", "v")),
+                  o = cut(L[sp, 3L] + stats::rnorm(3L * n), c(-Inf, -0.5, 0.5, Inf), labels = c("p", "q", "r"), ordered_result = TRUE))
+  for (j in 2:4) d[sample(3L * n, 25L), j] <- NA
+  real <- .fit_sampler; at <- m <- NULL
+  testthat::local_mocked_bindings(.fit_sampler = function(at, v, ...) { at <<- at; m <<- v; real(at, v, ...) })
+  mi <- suppressWarnings(suppressMessages(multi_impute(d, tree, species_col = "species", m = 3L, seed = 1, log_transform = FALSE, verbose = FALSE)))
+  expect_s3_class(mi, "pigauto_mi")
+  v <- m + 0.2 * stats::rnorm(length(m)); h <- 1e-3
+  by_hand <- vapply(seq_along(v), function(j) (at(replace(v, j, v[j] + h))$lp - at(replace(v, j, v[j] - h))$lp) / (2 * h), 0)
+  expect_lt(max(abs(at(v)$g - by_hand)), 0.02)
+})

@@ -86,9 +86,9 @@
   # (the second attempt of .cl_run())
   from <- sum((pr$dims + pr$dims * (pr$dims - 1L) / 2L)[1:2]) + d$K
   same <- if (alone) unlist(lapply(d$group, function(g) if (length(g) > 1L) utils::combn(sort(g), 2L, function(x) from + (x[2L] - 1L) * (x[2L] - 2L) / 2L + x[1L])))
-  free <- setdiff(seq_len(co$n), c(fix, same)); nf <- length(free); ng <- sum(d$ncut)
+  free <- setdiff(seq_len(co$n), c(fix, same, pr$hold)); nf <- length(free); ng <- sum(d$ncut)
   full <- function(v) { a <- numeric(co$n); a[free] <- v[seq_len(nf)]; a }
-  th <- function(v) { x <- co$th(full(v)); x[fix] <- 1; x }
+  th <- function(v) { x <- co$th(full(v)); x[fix] <- 1; x[pr$hold] <- pr$held; x }   # (held: a trait with one value per species, .rm_par())
   gaps <- function(v) exp(v[nf + seq_len(ng)])
   list(pr = pr, n = nf + ng, nf = nf, shares = which(free %in% co$share),
        mats = function(v) pr$mats(th(v)),
