@@ -295,8 +295,8 @@
   if (!is.null(data$row_spec$seed)) withr::local_seed(as.integer(data$row_spec$seed))
   .rt_sampler()(d, f, need = need)
 }
-# ("chains": the Markov chains of .rm_chains(); "reml": .rm_draws(), guided by the REML fit)
-.rt_sampler <- function() if (identical(getOption("pigauto.row_sampler", "chains"), "reml")) .rm_draws else .rm_chains
+# (option for study: "chains", the Markov chains of .rm_chains(), the default up to 0.14.0)
+.rt_sampler <- function() if (identical(getOption("pigauto.row_sampler", "reml"), "chains")) .rm_chains else .rm_draws
 
 # Covariances of the species values, named as in the model for one row per species.
 .rt_params <- function(f, nm) {
@@ -386,6 +386,9 @@
            " (R-hat %.3f, worth %.0f independent draws)", max(ch$rhat, ch$rest$rhat), min(ch$ess, ch$rest$ess)),
          ", so no tables were made. ", .rt_apart(X), "These data say too little about some variance. Try fewer traits or covariates",
          if (d$slopes) ", or leave out `species_slopes`", ".", call. = FALSE)
+  }
+  if (length(apart <- .rt_apart(X))) {
+    warning(apart, "In these tables that part comes from the prior.", call. = FALSE)
   }
   if (!isTRUE(f$converged)) {
     warning("The best fit of the variances did not fully converge. The tables come from draws that settled and can be pooled, but the ",

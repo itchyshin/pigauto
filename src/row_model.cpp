@@ -208,7 +208,9 @@ Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<E
     case 2: return row_pass<2>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
     case 3: return row_pass<3>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
     case 4: return row_pass<4>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
+    case 5: return row_pass<5>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
     case 6: return row_pass<6>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
+    case 8: return row_pass<8>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
     default: return row_pass<Eigen::Dynamic>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what);
   }
 }

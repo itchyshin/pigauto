@@ -50,12 +50,11 @@ test_that("weighted draws and guided chains give the posterior of the Markov cha
   }
 })
 
-test_that("multi_impute() fills repeated rows from these draws when asked, counts and proportions too", {
+test_that("multi_impute() fills repeated rows from these draws, counts and proportions too", {
   skip_on_cran()
   set.seed(3); S <- 30L; tree <- ape::rphylo(S, 1, 0); sp <- rep(tree$tip.label, each = 3L); u <- stats::rnorm(S)[rep(seq_len(S), each = 3L)]
   x <- data.frame(species = sp, size = u + stats::rnorm(90L), eggs = stats::rpois(90L, exp(1 + 0.4 * u)), share = stats::plogis(u + stats::rnorm(90L)))
   x$size[1:10] <- NA; x$eggs[8:20] <- NA; x$share[30:40] <- NA
-  withr::local_options(pigauto.row_sampler = "reml")
   mi <- suppressMessages(multi_impute(x, tree, m = 5L, species_col = "species", trait_types = c(share = "proportion"), seed = 1L, verbose = FALSE))
   expect_true(mi$posterior$sampling$ok); expect_true(mi$posterior$sampling$way %in% c("weighted", "guided"))
   for (t in mi$datasets) {

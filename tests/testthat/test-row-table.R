@@ -85,12 +85,13 @@ test_that("a trait measured once per species gets filled tables, and traits that
   run <- function(d) multi_impute(d, x$tree, m = 3, species_col = "species", log_transform = FALSE, seed = 1, verbose = FALSE)
   expect_message(mi <- run(once), "Few repeated rows of 'y2'")
   expect_true(mi$posterior$sampling$ok); expect_false(anyNA(mi$datasets[[1]]))
-  expect_error(suppressMessages(run(apart)), "Fewer than 10 rows have both 'y1' and 'y2'")
+  expect_warning(mi <- suppressMessages(run(apart)), "Fewer than 10 rows have both 'y1' and 'y2'")
+  expect_true(mi$posterior$sampling$ok)
 })
 
 test_that("draws that did not settle give a warning in impute()", {
-  x <- rows_table(12L); real <- .rm_chains
-  testthat::local_mocked_bindings(.rm_chains = function(...) utils::modifyList(real(..., max_rounds = 1L), list(ok = FALSE)))
+  x <- rows_table(12L); real <- .rm_draws
+  testthat::local_mocked_bindings(.rm_draws = function(...) utils::modifyList(real(...), list(ok = FALSE)))
   expect_warning(suppressMessages(fill_rows(x, covariates = x$cov, row_group = "src")), "did not settle")
 })
 
