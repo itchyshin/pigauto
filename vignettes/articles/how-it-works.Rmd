@@ -282,7 +282,9 @@ By default one joint model fits all traits together. Each trait has a part that 
 a part that does not (and its own lambda for the balance between them), and both parts can be
 correlated between traits. A class or a zero count is treated as a cut of an unseen numeric trait.
 One fit gives the filled values and their standard errors. Compositions and traits with one class
-only are filled by the older model. See "One joint model for all traits" in `?impute`.
+only are filled by the older model. See "One joint model for all traits" in `?impute`. For the
+equations of this model with covariates, and with several rows per species, see
+[the maths of covariates](covariates.html#the-maths).
 
 The equations below describe the **older model** (`trait_model = "older"`, the default up to 0.13),
 which also stays under the older network (`network = "legacy"`). `fit_baseline()` picks a method for each trait type, so you

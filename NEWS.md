@@ -1,5 +1,11 @@
 # pigauto 0.13.0.9000 (in development)
 
+## One method for covariates in `impute()` and `multi_impute()`
+
+- With one row per species, `multi_impute()` now uses the joint model of `impute()` for tables with covariates,
+  and so takes all trait types there. With several rows per species, both use the joint model for rows.
+- The article "Covariates" now describes the present model, with its equations.
+
 ## Compositions in the joint model
 
 - `impute()` and `multi_impute()` now put compositions (`multi_proportion_groups`) in the joint model for all
@@ -13,8 +19,8 @@
 ## All trait types in the default of `multi_impute()`
 
 - `multi_impute()` now takes all trait types by default, also yes/no, ordered and unordered classes and
-  zero-heavy counts. It no longer stops for these. Traits that are not continuous in tables with several rows
-  per species or covariates still stop (compositions do not, see above).
+  zero-heavy counts. It no longer stops for these. Yes/no, ordered, class and zero-heavy traits in tables with several rows
+  per species still stop.
 - When such a trait has gaps, a note says what our simulations found: slopes on the filled trait could come
   out too close to zero (yes/no and ordered traits, when they followed the tree closely; unordered classes and
   zero-heavy counts). `verbose = FALSE` turns the note off.

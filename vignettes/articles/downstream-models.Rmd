@@ -39,8 +39,9 @@ For a table with one row per species, all of these must be true. The [full list]
   MC-dropout draws are diagnostics, and must not be pooled.
 - Every trait in the imputed table is continuous, a count or a proportion, with one row per species and no
   `covariates`. (`multi_impute()` fills other types too, with
-  [a note about slopes](multiple-imputation.html#the-short-answer).) For several rows per species or `covariates`, see
-  [filled tables for repeated rows](repeated-measurements.html#filled-tables).
+  [a note about slopes](multiple-imputation.html#the-short-answer).) For several rows per species, see
+  [filled tables for repeated rows](repeated-measurements.html#filled-tables). For `covariates`, see
+  [the covariates page](covariates.html).
 - Your model uses only traits that were in that table, including the outcome.
 - Your model is linear in those traits, on the scale used for imputation (here, logs).
 

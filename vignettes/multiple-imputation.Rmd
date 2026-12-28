@@ -36,8 +36,8 @@ and no covariates, every species is in your tree, and your model is a straight-l
 on those traits. Please check the [full conditions](#choose-a-route) before you follow the five
 steps below.
 
-**What if my table has repeated rows or covariates?** In the development version `multi_impute()` takes them, with
-another model than the one tested on this page: see
+**What if my table has repeated rows or covariates?** In the development version `multi_impute()` takes both. The
+tests on this page had neither. See [covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) and
 [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables).
 
 **What if my table has categories?** `multi_impute()` takes yes/no traits, ordered states, categories and counts with
@@ -91,8 +91,8 @@ Pool your fits only if all of the following hold.
   continuous unless you declare it (e.g., `trait_types = c(migratory = "binary")`),
   so check your yes/no columns: this route would fill them with decimals. Whole numbers stored as
   integers are read as counts; if they are not counts, declare them as `"continuous"`.
-- There is one row per species, and no `covariates` (with them, `multi_impute()` uses another model). You can
-  add a complete continuous covariate as another trait column.
+- There is one row per species, and no `covariates`. `multi_impute()` takes `covariates`, but our results here
+  are for tables without them. You can add a complete continuous covariate as another trait column.
 - Every species in the table is in the tree. pigauto does not fill the others, and the tree regression
   below then fails for every completed table. Take them out before you impute, with
   `traits <- traits[rownames(traits) %in% tree300$tip.label, ]` (with your own tree in place of `tree300`).
@@ -468,8 +468,9 @@ Only joint draws (the default) and posterior draws are meant for pooling.
 
 The default, `"auto"`, uses `"joint"`, or stops and says why it cannot. With the same seed, the two give the same completed
 data sets. Both take yes/no, ordered, categorical and zero-heavy count traits, with a
-[note about slopes](#the-short-answer). With several rows
-per species or `covariates`, both use the joint model for rows (see [filled tables](repeated-measurements.html#filled-tables)).
+[note about slopes](#the-short-answer). Both take
+[covariates](covariates.html). With several rows per species, both use the joint model for rows (see
+[filled tables](repeated-measurements.html#filled-tables)).
 
 `"posterior"` runs only when you ask for it. It needs continuous traits, one row per species and no covariates. It is
 slow: with this method the main example took 644 seconds on a busy Mac, and simulated data of the same size a median of

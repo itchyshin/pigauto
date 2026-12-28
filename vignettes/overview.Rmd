@@ -286,7 +286,7 @@ predictors know nothing about the relationship you want to estimate, and the slo
 shrink towards zero.
 
 In pigauto this route is experimental. In the development version it takes all trait types and
-compositions by default, with a note about slopes for some. With [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables) or covariates it takes continuous traits and compositions only.
+compositions by default, with a note about slopes for some. With [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables) it takes measurements, counts, proportions and compositions only.
 Versions 0.12.0 and 0.13.0 take continuous traits only. Our large simulated test was of the method that those two
 versions use by default (now `draws_method = "posterior"`), with one row per species. There, pooled slopes met our criteria in four of six
 settings, failed in one and were too close to call in one

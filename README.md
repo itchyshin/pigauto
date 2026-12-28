@@ -372,8 +372,8 @@ with different plausible values. You fit the same model to each table, then
 combine the estimates with Rubin's rules. In the development version, the tables that
 `multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
 the joint model that `impute()` uses, with new covariances for each table. It takes every trait type,
-compositions included. With one row per species, give species names as row names. With several rows per species or
-covariates, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes continuous traits and compositions only. Otherwise it stops and tells you why.
+compositions included. With one row per species, give species names as row names. `multi_impute()` also takes
+[covariates](https://itchyshin.github.io/pigauto/articles/covariates.html). With several rows per species, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes measurements, counts, proportions and compositions only. Otherwise it stops and tells you why.
 
 In our simulations, slopes on a filled category or zero-heavy count came out too close to zero, and so did
 slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,
