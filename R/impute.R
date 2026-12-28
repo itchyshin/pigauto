@@ -2,8 +2,9 @@
 #'
 #' Fill missing values in a trait table using a phylogenetic tree. Start with
 #' \code{impute(traits, tree)}, then call \code{\link{completed_data}} for the
-#' completed table. The default uses the phylogenetic baseline. Set
-#' \code{gnn = TRUE} to train the optional neural network.
+#' completed table. The default is one joint model of all traits together, which
+#' follows the tree (see "One joint model for all traits"). Set
+#' \code{gnn = TRUE} to add the optional neural network.
 #'
 #' Use \code{impute()} when you want one filled table: to look up a value, to
 #' draw a map or a plot. Use \code{\link{multi_impute}} when the filled traits
@@ -108,8 +109,8 @@
 #'   \code{[0, 1)}. \code{0} adds no extra missingness (no val/test
 #'   hold-out).
 #' @param n_imputations Positive integer giving the number of prediction
-#'   diagnostic draws (default \code{1}). With multiple draws, the Classic
-#'   predictor perturbs each latent cell independently using its baseline SD.
+#'   diagnostic draws (default \code{1}). With multiple draws, pigauto
+#'   perturbs each latent cell independently using its baseline SD.
 #'   GNN dropout also varies across runs when \code{gnn = TRUE}. The
 #'   \code{pool_method} combines the decoded draws into one completed table.
 #'   Where available, inspect the diagnostic draws in
@@ -152,21 +153,7 @@
 #'   trait, so the gaps of one species get different values without the GNN. Classes
 #'   get one prediction per species. Only this model gives numeric standard errors of
 #'   repeated rows.
-#'   In the older model (\code{trait_model = "older"}) covariate use depends on the
-#'   selected route: a covariate-aware per-column BM path may use them. Joint MVN and threshold-joint baselines
-#'   omit them and emit a separate baseline warning. One-versus-rest categorical
-#'   baselines also omit them but do not trigger the separate baseline warning
-#'   themselves. In a mixed fit, another selected joint route can still trigger
-#'   it. With \code{gnn = TRUE}, the network reads the covariates too (the older network,
-#'   \code{network = "legacy"}, also has an additive linear component for them). With \code{gnn = FALSE},
-#'   \code{impute()} replaces these route warnings with one that names the
-#'   traits that did not use the covariates and says how to use them.
-#'   \code{predict_method = "per_column"}
-#'   selects predictions within a joint fit; it does not activate
-#'   covariate regression. In multi-observation data the older model aggregates
-#'   observations and covariates to species level; with \code{gnn = FALSE}
-#'   it does not predict observation-specific covariate effects within a
-#'   species. See the article
+#'   For covariates in the older model, see "Older versions of the model". See also the article
 #'   \href{https://itchyshin.github.io/pigauto/articles/covariates.html}{Covariates}.
 #'   Default \code{NULL} (no covariates).
 #' @param epochs integer. Maximum GNN training epochs. The default
@@ -362,13 +349,8 @@
 #'   held-out \code{baseline}, so evaluation never leaks test cells.
 #'   The joint model, the default, uses \code{covariates} for all its traits, and
 #'   the network reads them too. With \code{network = "legacy"} they enter the
-#'   network and its additive fixed-effect term. In the older model
-#'   they may also enter a selected per-column numeric BM fallback, including
-#'   when \code{gnn = FALSE}. There, joint MVN and threshold-joint routes omit covariates and emit a separate
-#'   baseline warning. One-versus-rest categorical routes also omit them but do
-#'   not trigger that warning themselves. In a mixed fit, another selected joint
-#'   route can still trigger it. Covariate use does not imply improved
-#'   predictions. Without a
+#'   network and its additive fixed-effect term. For covariates in the older
+#'   model, see "Older versions of the model". Without a
 #'   validation split (\code{missing_frac = 0}) the fit carries no conformal
 #'   scores. The network can still contribute; the interval of a trait that it helps to fill then comes
 #'   from the training values that each network left out.
@@ -424,6 +406,8 @@
 #'   on. Costs interval width at small validation sizes; see
 #'   \code{\link{fit_pigauto}} for details. Previously reachable only via
 #'   \code{...}; exposed here for discoverability.
+#'   With \code{TRUE}, each trait also gets one width for all its gaps, not an
+#'   interval for each gap (see \code{\link{fit_pigauto}}).
 #' @param ... additional arguments passed to \code{\link{fit_pigauto}}.
 #' @param threads The most threads the call asks for in this R process: a
 #'   single whole number of 1 or more, or `NULL` (default). It limits R's matrix
@@ -759,6 +743,25 @@
 #'   mean term: \code{r_cal_mean = 0} and
 #'   \code{r_cal_bm = 1 - r_cal_gnn}.
 #'
+#' @section Older versions of the model:
+#' This section is only about the older model (\code{trait_model = "older"}), which is deprecated.
+#' For new work leave that argument out: the joint model uses the covariates for all its traits.
+#'
+#' In the older model covariate use depends on the
+#' selected route: a covariate-aware per-column BM path may use them. Joint MVN and threshold-joint baselines
+#' omit them and emit a separate baseline warning. One-versus-rest categorical
+#' baselines also omit them but do not trigger the separate baseline warning
+#' themselves. In a mixed fit, another selected joint route can still trigger
+#' it. With \code{gnn = TRUE}, the network reads the covariates too (the older network,
+#' \code{network = "legacy"}, also has an additive linear component for them). With \code{gnn = FALSE},
+#' \code{impute()} replaces these route warnings with one that names the
+#' traits that did not use the covariates and says how to use them.
+#' \code{predict_method = "per_column"}
+#' selects predictions within a joint fit; it does not activate
+#' covariate regression. In multi-observation data the older model aggregates
+#' observations and covariates to species level; with \code{gnn = FALSE}
+#' it does not predict observation-specific covariate effects within a
+#' species.
 #' @section What gets imputed (read this first):
 #'   pigauto only \emph{imputes} cells that are \code{NA} in the input.
 #'   Observed cells are preserved as-is in \code{result$completed}.  The

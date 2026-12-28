@@ -158,9 +158,8 @@
 #'   draws, so it is an observed value too.
 #'
 #'   \strong{When to use:} PMM is a niche feature in pigauto.  The
-#'   package already provides conformal prediction intervals
-#'   (calibrated against held-out residuals) and
-#'   stochastic conformal-width and mc_dropout prediction-diagnostic draws. PMM is
+#'   package already provides 95% intervals (see "Intervals" above)
+#'   and stochastic prediction-diagnostic draws. PMM is
 #'   only worth enabling for: (a) methodological comparison against
 #'   mice / equivalent packages, or (b) workflows that specifically
 #'   require imputed values to come from the observed data pool.
@@ -325,21 +324,22 @@
 #' uniformly Gaussian standard error, a calibrated total predictive SD, or
 #' an input to Rubin pooling.
 #'
-#' When species have repeated observations, numeric \code{se}
-#' entries and all \code{se_latent} entries are \code{NA}, for both single
-#' and multiple diagnostic draws. Species-summary SEs omit within-species
-#' variation and uncertainty in estimated species means. They cannot be used
-#' as record-level predictive SDs, including for wholly unobserved species.
-#' Binary/categorical probability-based uncertainty scores are retained.
-#' \code{se_note} explains this limitation. Conformal bounds remain available
-#' as prediction diagnostics subject to their calibration assumptions.
-#' The exception is the joint model for all traits with
-#' \code{gnn = FALSE}, or for a trait to which the network gives no weight
+#' When species have repeated observations, the joint model for all traits (the
+#' default) gives standard errors for single rows, when
+#' \code{gnn = FALSE} or when the network gives the trait no weight
 #' (see \code{\link{impute}}). It models the spread of rows
 #' within species, so continuous, count, proportion and zero-inflated count traits
 #' have SEs for single rows, unless too few species have several rows or the
 #' trait is the same in all rows of a species. Ordinal
 #' traits and compositions stay \code{NA}, and \code{se_note} names them.
+#' In other fits with repeated observations, numeric \code{se}
+#' entries and all \code{se_latent} entries are \code{NA}, for both single
+#' and multiple diagnostic draws. Species-summary SEs omit within-species
+#' variation and uncertainty in estimated species means. They cannot be used
+#' as record-level predictive SDs, including for wholly unobserved species.
+#' Binary/categorical probability-based uncertainty scores are retained.
+#' \code{se_note} explains this limitation. Interval limits can still be given,
+#' subject to their assumptions.
 #'
 #' \ifelse{html}{\out{
 #' <table>

@@ -649,9 +649,10 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 # compare_methods
 # ===========================================================================
 
-#' Compare BM baseline and pigauto methods across replicates
+#' Compare the baseline and the network across replicates
 #'
-#' Compares the BM baseline and pigauto (with attention and calibration).
+#' Compares the baseline alone with pigauto's neural network on top of it (with
+#' calibration).
 #' The default performs one run using the current random-number state; supply a
 #' vector of seeds for replicated runs. Returns a tidy data.frame
 #' suitable for plotting or downstream analysis. Both methods use the joint
@@ -666,8 +667,8 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' For each seed the function:
 #' \enumerate{
 #'   \item Creates train/val/test splits.
-#'   \item Fits the phylogenetic BM baseline.
-#'   \item Fits pigauto (with attention and calibration enabled by default).
+#'   \item Fits the phylogenetic baseline.
+#'   \item Fits pigauto with the network and its calibration.
 #'   \item Evaluates both methods on the test split.
 #'   \item Collects results into a single data.frame.
 #' }

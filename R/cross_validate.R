@@ -26,9 +26,10 @@
 #' @param threads The most threads the call asks for, or `NULL` (default).
 #'   See [impute()] for what it limits and how the default is chosen.
 #' @details
-#' \code{cross_validate()} precomputes one graph shared across folds and uses
-#' \code{k_eigen = 8L} for that graph when \code{k_eigen} is omitted. An
-#' explicit \code{k_eigen} is used for the shared graph and forwarded to
+#' Where the fits need parts of a phylogenetic graph, \code{cross_validate()} makes
+#' them once, shares them across folds and uses
+#' \code{k_eigen = 8L} when \code{k_eigen} is omitted. An
+#' explicit \code{k_eigen} is used for the shared parts and forwarded to
 #' \code{fit_pigauto()}. Cell folds divide observed cells within each trait.
 #' Species folds assign entire species at random. Clade folds first cut the
 #' rooted tree into many complete clades, each with at most half as many species
@@ -68,7 +69,7 @@
 #' \code{\link{evaluate_imputation}}; continuous and count RMSE use latent
 #' scales. Conformal coverage is calculated separately after predictions are
 #' decoded. Clade-structured holdouts need not be exchangeable with the
-#' validation cells, so nominal conformal coverage is not guaranteed.
+#' validation cells, so nominal interval coverage is not guaranteed.
 #' @return A list of class \code{"pigauto_cv"} with:
 #'   \describe{
 #'     \item{results}{Data.frame with columns: fold, rep, trait, type,

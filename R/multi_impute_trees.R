@@ -26,7 +26,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' Posterior-tree prediction sensitivity
 #'
 #' How much does the predicted value for a missing trait change across
-#' plausible phylogenies? Start with one Classic point prediction per supplied
+#' plausible phylogenies? Start with one point prediction per supplied
 #' tree (`m_per_tree = 1L`, `gnn = FALSE`, and `draws_method = "mc_dropout"`).
 #' Compare the predictions for the same species and trait across trees.
 #'
@@ -41,15 +41,14 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' @section When to use this:
 #'
 #' * **One tree and one completed table:** use [impute()].
-#' * **One tree and multiple completed tables:** use [multi_impute()] and
-#'   check the available methods in the installed build.
+#' * **One tree and multiple completed tables:** use [multi_impute()].
 #' * **Several plausible trees:** use this function to compare point
 #'   predictions across trees. Choose `m_per_tree > 1L` only to explore
 #'   within-tree variation with the diagnostic methods below.
 #'
 #' This function accepts `"mc_dropout"` and `"conformal"`. The default here is not that of
-#' [multi_impute()]: with one table per tree, the tables differ only because the trees differ. The single-tree
-#' REML profile, bootstrap and posterior methods are separate workflows.
+#' [multi_impute()]: with one table per tree, the tables differ only because the trees differ. The draws of
+#' [multi_impute()] are a separate workflow.
 #' Tree-sensitivity results from this function are rejected by the
 #' downstream fitting and pooling helpers.
 #'
@@ -326,7 +325,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' measured_g <- traits[bird, "Mass"]
 #' traits[bird, "Mass"] <- NA_real_
 #'
-#' # One Classic point prediction per tree, with the GNN off.
+#' # One point prediction per tree, with the GNN off.
 #' mi <- multi_impute_trees(traits, tree_sample, m_per_tree = 1L,
 #'                          share_gnn = FALSE, gnn = FALSE, seed = 7L,
 #'                          verbose = FALSE)

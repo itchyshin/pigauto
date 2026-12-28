@@ -1,13 +1,10 @@
 #' Fit a pigauto model for trait imputation
 #'
 #' Fits a phylogenetic baseline, with an optional neural network on top. The
-#' network is disabled by default (\code{gnn = FALSE}). Baseline routes depend
-#' on trait type, prediction
-#' settings, and fit eligibility: they include continuous-family Brownian
-#' motion, threshold/liability joint fits, categorical one-vs-rest fits,
-#' label propagation, and, for compositions, log-ratios in the joint model (or
-#' component-wise BM in the older model).
-#' See \code{\link{fit_baseline}} for route eligibility and fallbacks.
+#' network is disabled by default (\code{gnn = FALSE}). By default the baseline
+#' is one joint model of all traits (see \code{\link{impute}}). See
+#' \code{\link{fit_baseline}} for the traits that this model cannot take and for
+#' the older model.
 #' All eight trait types share a latent representation.
 #'
 #' @param threads The most threads the call asks for, or `NULL` (default).
@@ -73,14 +70,8 @@
 #'   GNN prediction surface that does not exist here) and raises an error.
 #'   The joint model, the default, uses \code{covariates} for all its traits, and
 #'   the network reads them too (with \code{network = "legacy"} also in an additive
-#'   fixed-effect term). In the older model a selected per-column numeric
-#'   BM baseline (a separate Brownian-motion fit for each numeric trait) can
-#'   also use them when \code{gnn = FALSE}. Joint MVN and threshold-joint
-#'   baselines fit traits together, omit covariates, and emit a separate
-#'   baseline warning. One-versus-rest categorical baselines also omit them
-#'   but do not trigger that separate warning themselves. In a mixed fit,
-#'   another selected joint route can still trigger it.
-#'   Covariate use is route-dependent and does not imply improved predictions.
+#'   fixed-effect term). For covariates in the older model, see "Older versions of
+#'   the model" in \code{\link{impute}}.
 #'   Without a
 #'   validation split (\code{splits = NULL}) the fit is pure baseline
 #'   (\eqn{r_{BM} = 1}) and carries no conformal scores.

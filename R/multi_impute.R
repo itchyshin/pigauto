@@ -18,25 +18,7 @@
 #' completed tables for prediction diagnostics only. Do not fit and pool
 #' downstream estimates from those tables.
 #'
-#' **Validation boundary:** the results in this paragraph are for `draws_method = "posterior"`,
-#' which was the default then, and not for the present default (for that, see "Draws from one joint
-#' model"). In October 2026 the registered validation found
-#' five of eight tested posterior-slope regimes failed and three were
-#' indeterminate; none met the support criteria, and in four the regression
-#' assumed lambda = 1 when it was 0.5. In December 2026 a larger test (4,000
-#' datasets in each of six settings, 300 or 1,000 species, two continuous
-#' traits, 30% missing, one predictor, lambda estimated in the regression) met
-#' the prespecified criteria in four settings (all with lambda = 0.5), failed
-#' in one (lambda = 0.9, 300 species; the pooled slope was 1.2% too small)
-#' and was undecided in one (lambda = 0.9, 1,000 species). At lambda = 1 the
-#' pooled slope is still slightly too small. These results are limited to the
-#' tested settings and do not establish performance for a new analysis. See
-#' [the December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
-#' and [the registered
-#' inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)
-#' before using [with_imputations()] and [pool_mi()]. The separate
-#' analysis-aware backend,
-#' [multi_impute_analysis()], covers its own documented narrow regime.
+#' For what we tested with these draws, see "Draws from one joint model" below.
 #'
 #' @param threads The most threads the call asks for, or `NULL` (default).
 #'   See [impute()] for what it limits and how the default is chosen.
@@ -205,18 +187,10 @@
 #'   validation/test during training (default `0.25`). Passed through
 #'   to [impute()].
 #' @param covariates data.frame or matrix of fully observed environmental
-#'   covariates. For \code{"mc_dropout"} and \code{"conformal"} diagnostic
-#'   draws, forwarded to [impute()]: a selected per-column numeric BM
-#'   baseline may use them even with \code{gnn = FALSE}. Joint MVN and
-#'   threshold-joint baselines omit them and emit a separate baseline warning.
-#'   One-versus-rest categorical baselines also omit them but do not trigger that
-#'   warning themselves. In a mixed fit, another selected joint route can still
-#'   trigger it. The joint model of [impute()] uses them for all its
-#'   traits. With
-#'   \code{gnn = TRUE}, the network reads them too. Choosing
-#'   \code{predict_method = "per_column"} within a joint fit does not enable
-#'   covariate regression. `draws_method = "posterior"` does not take covariates. With `draws_method = "auto"` or `"joint"` they enter the joint
-#'   model in the same way as in [impute()] (see "Repeated rows and covariates"). Default `NULL`.
+#'   covariates, in the format of [impute()]. The default draws use them in the same way
+#'   as [impute()] does (see "Repeated rows and covariates"). `draws_method = "posterior"`
+#'   does not take covariates. The `"conformal"` and `"mc_dropout"` diagnostics pass them
+#'   to [impute()]. Default `NULL`.
 #' @param epochs integer. Maximum GNN training epochs, passed to [impute()].
 #'   The default `NULL` uses 500, or 2000 with `network = "legacy"`.
 #' @param verbose logical. Print progress (default `TRUE`).
@@ -227,14 +201,12 @@
 #'   at least `m` apart. Posterior and joint draws start from
 #'   `seed` itself, so any two seeds give other draws.
 #' @param gnn logical. Passed through to [impute()] / [fit_pigauto()]. When
-#'   `TRUE`, the usual GNN correction is trained. When `FALSE` (default),
-#'   no GNN is used (baseline-only fit; see [fit_pigauto()]). With
+#'   `TRUE`, the neural network is trained. When `FALSE` (default),
+#'   no network is used (see [fit_pigauto()]). With
 #'   `draws_method = "mc_dropout"` this uses independent latent-cell Gaussian
 #'   perturbations scaled by baseline SD, with no GNN dropout; an explanatory
 #'   message is printed for that call. These are not joint BM posterior draws;
-#'   `draws_method = "conformal"` is unaffected. Covariate use is
-#'   route-dependent as described above; the warning under `gnn = FALSE`
-#'   does not rule out covariate-aware per-column BM predictions/draws.
+#'   `draws_method = "conformal"` is unaffected.
 #' @param lambda_mode character. Pagel-lambda mode for the BM baseline,
 #'   forwarded to [impute()] / [fit_pigauto()]. `"estimate"` (default) fits
 #'   a per-trait Pagel's lambda on each continuous-family (BM-eligible)
@@ -546,6 +518,26 @@
 #' and retained campaign evidence separately.
 #'
 #' @section Posterior draws:
+#' **Validation boundary:** the results in this paragraph are for `draws_method = "posterior"`,
+#' which was the default then, and not for the present default (for that, see "Draws from one joint
+#' model"). In October 2026 the registered validation found
+#' five of eight tested posterior-slope regimes failed and three were
+#' indeterminate; none met the support criteria, and in four the regression
+#' assumed lambda = 1 when it was 0.5. In December 2026 a larger test (4,000
+#' datasets in each of six settings, 300 or 1,000 species, two continuous
+#' traits, 30% missing, one predictor, lambda estimated in the regression) met
+#' the prespecified criteria in four settings (all with lambda = 0.5), failed
+#' in one (lambda = 0.9, 300 species; the pooled slope was 1.2% too small)
+#' and was undecided in one (lambda = 0.9, 1,000 species). At lambda = 1 the
+#' pooled slope is still slightly too small. These results are limited to the
+#' tested settings and do not establish performance for a new analysis. See
+#' [the December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
+#' and [the registered
+#' inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)
+#' before using [with_imputations()] and [pool_mi()]. The separate
+#' analysis-aware backend,
+#' [multi_impute_analysis()], covers its own documented narrow regime.
+#'
 #' With `draws_method = "posterior"`, the latent (z-scored, optionally
 #' log-transformed) traits follow the multivariate phylogenetic mixed model
 #' \deqn{\begin{aligned}
@@ -870,8 +862,8 @@
 #'                 c("Mass", "Wing.Length"), drop = FALSE]
 #' rownames(df) <- tree$tip.label
 #' df$Mass[seq_len(3L)] <- NA_real_
-#' mi <- multi_impute(df, tree, m = 2L, draws_method = "conformal",
-#'                    epochs = 5L, verbose = FALSE)
+#' # m = 2 keeps the example short; use more datasets (the default is 100).
+#' mi <- multi_impute(df, tree, m = 2L, verbose = FALSE, seed = 1)
 #' print(mi)
 #' lapply(mi$datasets, head)
 #' }

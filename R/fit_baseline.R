@@ -10,7 +10,12 @@
 #' \code{NA} before fitting, so the baseline is evaluated under the same
 #' conditions as \code{\link{fit_pigauto}}.
 #'
-#' Continuous-family columns use Brownian-motion conditional MVN baselines on
+#' By default (\code{trait_model = "auto"}) one joint model of all traits gives the
+#' baseline; see the section "One joint model for all traits".
+#'
+#' The rest of this help, where it speaks of routes, solvers and per-column fits,
+#' is about the older model, which is deprecated, and about the traits that the
+#' joint model cannot take. There, continuous-family columns use Brownian-motion conditional MVN baselines on
 #' the phylogenetic correlation matrix, either independently or through the
 #' joint MVN path when the data meet its route requirements. The default
 #' in-house joint solver does not require Rphylopars; that package is an
@@ -178,7 +183,9 @@
 #'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
 #'   A value other than the default selects the older model, which is
 #'   deprecated (see \code{trait_model}).
-#' @param predict_method character. Prediction route for the in-house joint
+#' @param predict_method character. A setting of the older model: in the joint
+#'   model \code{"auto"} and \code{"exact"} mean the same, and \code{"per_column"}
+#'   selects the older model. Prediction route for the in-house joint
 #'   solver. \code{"auto"} (default) fits the baseline once with
 #'   the \code{"exact"} route and once with the \code{"per_column"} route,
 #'   then for each TRAIT (each \code{trait_map} entry; a categorical
@@ -308,7 +315,9 @@
 #'       uncertainties in \code{pred$se}.}
 #'     \item{path}{Named character vector, one entry per \code{trait_map}
 #'       entry (name = trait/group name), recording which dispatch branch
-#'       produced that trait's baseline: \code{"joint_mvn"} (continuous-family
+#'       produced that trait's baseline: \code{"two_part"} (the joint model for all
+#'       traits, the default); in the older model and for traits outside the joint
+#'       model, \code{"joint_mvn"} (continuous-family
 #'       joint MVN), \code{"threshold_joint"} (binary, ordinal, and
 #'       continuous-family liability joint), \code{"ovr_categorical"}
 #'       (K one-vs-rest categorical fits), \code{"per_column_bm"}
@@ -335,7 +344,8 @@
 #'       \code{lambda_unestimated} attribute.}
 #'     \item{lambda_block}{Numeric scalar, the shared lambda used internally
 #'       by the joint fit for covariance estimation and cross-trait
-#'       conditional calculations; \code{NA} when no joint fit ran.}
+#'       conditional calculations; \code{NA} with the joint model for all traits,
+#'       and when no joint fit ran.}
 #'     \item{lambda_mode}{Character, echoes the resolved \code{lambda_mode}
 #'       argument.}
 #'     \item{predict_method_used}{Character scalar, \code{"exact"},

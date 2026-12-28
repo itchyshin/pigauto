@@ -130,8 +130,8 @@ We know the hidden masses, so we can measure the ten birds for real and see how 
 the filled values become. We did this for two kinds of gap (120 birds scattered at random, or
 whole groups as above), with 60 different sets of gaps for each. The rival was a random
 choice of ten unmeasured birds, averaged over six draws. The full run took one
-to two minutes for each kind of gap, so the numbers below are saved. They were made with the default of
-version 0.13.0, and the joint model of the development version can give others.
+to two minutes for each kind of gap, so the numbers below are saved. They were made with version 0.13.0,
+whose default was the older model, and the joint model of version 0.14.0 can give others.
 
 The error is the typical ratio between the filled and the true mass, over all the birds that
 were missing at the start. It is a root mean square on the log scale, so large misses count most. A 2-fold error means the filled mass is about double or half the true one. A bird that has since been measured counts as no error.

@@ -231,7 +231,7 @@ hidden values ([check your own predictions](https://itchyshin.github.io/pigauto/
 <summary>R code for this example</summary>
 
 R warns that `Migration`, another trait in the table, may be predicted as its commonest
-class. [Common pitfalls](common-pitfalls.html) explains the warning. The development version also warns
+class. [Common pitfalls](common-pitfalls.html) explains the warning. From version 0.14.0, pigauto also warns
 that the relation between `Mass` and another trait is curved, so filled values can be shifted and their
 intervals too narrow (see the limits in `?impute`).
 
@@ -285,20 +285,21 @@ For multiple imputation, always keep the response in the table that you fill. Wi
 predictors know nothing about the relationship you want to estimate, and the slope tends to
 shrink towards zero.
 
-In pigauto this route is experimental. In the development version it takes all trait types and
+In pigauto this route is experimental. From version 0.14.0 it takes all trait types and
 compositions by default, with a note about slopes for some. With [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables) it takes measurements, counts, proportions and compositions only.
-Versions 0.12.0 and 0.13.0 take continuous traits only. Our large simulated test was of the method that those two
-versions use by default (now `draws_method = "posterior"`), with one row per species. There, pooled slopes met our criteria in four of six
+For the tests of the default, see [the results so far](validation-results.html#present-default). Before you start, read
+[which imputations can be pooled](multiple-imputation.html#choose-a-route). That page also
+covers `multi_impute_analysis()`, an experimental function that fills one continuous predictor
+without the tree.
+
+**Older versions.** Versions 0.12.0 and 0.13.0 take continuous traits only. Our large simulated test was of the method that those two
+versions use by default (a long Markov chain, now `draws_method = "posterior"`, which you use only if you ask), with one row per species. There, pooled slopes met our criteria in four of six
 settings, failed in one and were too close to call in one
 ([results](validation-results.html#pooled-slope-december)). All six had 300 to 1,000 species,
 two continuous traits, 30% missing and Brownian-type evolution. The regression estimated
 Pagel's lambda (how closely the traits follow the tree, from 0 to 1). The four settings that met
 our criteria had a lambda of 0.5. With a lambda of 0.9 the slope was slightly too small (by 1.2%
 with 300 species, which failed our limit, and by 0.3% with 1,000, which was too close to call).
-For the present default, see [the results so far](validation-results.html#present-default). Before you start, read
-[which imputations can be pooled](multiple-imputation.html#choose-a-route). That page also
-covers `multi_impute_analysis()`, an experimental function that fills one continuous predictor
-without the tree.
 
 ## Which version do you need? {#which-version}
 
@@ -308,30 +309,33 @@ Type `packageVersion("pigauto")` to see what you have.
 |:--|:--|
 | 0.11.1, on CRAN | Enough for Getting started |
 | 0.12.0, older GitHub release | Also accuracy checks on whole species or groups, a `seed` that leaves your other random numbers alone, and `NA` in place of a misleading standard error for repeated rows |
-| 0.13.0, latest GitHub release | Also yes/no traits stored as 0/1, partly measured compositions (parts that sum to 1), `trait_signal()`, `calibrate_probabilities`, and a correction for several trees |
-| 0.13.0.9000, development version | Also one joint model for all traits and a 95% interval for each gap, both by default, and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
-| 0.11.2.9001, preview build | Sparse Joint, an earlier and experimental method for very large trees, which the development version no longer needs, without the additions of version 0.13.0. [Install a preview build](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#which-build-do-you-need) |
+| 0.13.0, older GitHub release | Also yes/no traits stored as 0/1, partly measured compositions (parts that sum to 1), `trait_signal()`, `calibrate_probabilities`, and a correction for several trees |
+| 0.14.0, latest GitHub release | Also one joint model for all traits and a 95% interval for each gap, both by default, and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
 
 Run one of these lines. The last two need the `pak` package (`install.packages("pak")`, once).
 
 ```r
 install.packages("pigauto")            # CRAN
-pak::pak("itchyshin/pigauto@v0.13.0")  # latest GitHub release
-pak::pak("itchyshin/pigauto")          # development version
+pak::pak("itchyshin/pigauto@v0.14.0")  # latest GitHub release
+pak::pak("itchyshin/pigauto")          # newest code
 ```
 
 In older versions a yes/no trait stored as 0/1 and declared `"binary"` came back as 1/2 or
 stopped with an error, and `multi_impute_trees()` could give values to the wrong species (the
 [changelog](https://itchyshin.github.io/pigauto/news/index.html) has the full list). So
-**for these tutorials, take the development version**. It has the joint model, the interval for each gap,
+**for these tutorials, take version 0.14.0**. It has the joint model, the interval for each gap,
 species slopes and filled tables for repeated rows, and `expected_counts` for zero-inflated counts. Version 0.13.0 runs most of the same code, but gives other
 filled values and intervals than the pages show.
+
+Older builds: the preview build 0.11.2.9001 has Sparse Joint, an earlier method for very large trees. You no
+longer need it, because the default of 0.14.0 handles large trees
+([details](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#which-build-do-you-need)).
 
 ## How long will it take, and how much memory? {#time-and-memory}
 
 The table gives the time for one call to `impute()` with the default settings on simulated tables
 (30% of the values hidden at random, at most two threads of a Linux server, one run for each time).
-They are for the development version.
+They were measured with 0.13.0.9000, the development version before 0.14.0.
 
 | Species | Two continuous traits | Two continuous, one count, one three-class trait | Memory at most |
 |--:|--:|--:|--:|
@@ -339,16 +343,16 @@ They are for the development version.
 | 10,000 | 2 s | 54 s | 0.4 GB |
 | 100,000 | 27 s | 9 min | 1.9 GB |
 
-The older model (`trait_model = "older"`) and the neural network need far more memory for a large
-tree, because they keep a value for every pair of species. The
+Some choices keep a value for every pair of species, and need far more memory for a large
+tree: for example the neural network with several rows per species. The
 [page on large trees](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html#classic-times)
 has more sizes and tells you what to do if a table is too slow.
 
 Other jobs take longer:
 
-- **Several filled tables for a regression:** with `draws_method = "posterior"`, about ten minutes for 300
-  species and four traits. The default took 4 seconds for the same table on one core of a Linux server. The number of
-  tables changes this little.
+- **Several filled tables for a regression:** the default took 4 seconds for 300 species and four traits on one
+  core of a Linux server. The number of tables changes this little. The older Markov chain
+  (`draws_method = "posterior"`) took about ten minutes for the same table.
 - **The neural network:** about 40 to 80 seconds per fit for 100 to 1,000 species and two to seven traits on one
   processor core, against 1 to 15 seconds without it.
 - **Several trees:** pigauto repeats the fit for every tree, so the time grows with the number
@@ -369,7 +373,7 @@ have not compared accuracy, except for
 | Trait types | Continuous, count, yes/no, ordered, categories, proportion, many zeros, composition | One column per trait; its help page names no special types | Continuous, count, yes/no, ordered, categories | Continuous, yes/no, ordered, categories; general methods for other columns |
 | Several rows per species | Yes; numbers differ between rows of a species only if other traits or `covariates` do | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
 | Several filled tables to pool | All trait types and compositions, with a note about slopes for some; experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
-| Where to get it | [pigauto on CRAN](https://cran.r-project.org/package=pigauto) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
+| Where to get it | [pigauto on GitHub](https://github.com/itchyshin/pigauto) (CRAN has 0.11.1) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
 
 :::
 

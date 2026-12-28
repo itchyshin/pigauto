@@ -11,14 +11,17 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-Sparse Joint is the experimental engine for very large trees. How good are its predictions,
-and can you trust its intervals? It depends on your data and on where the gaps are, so we give all the
-test results here, and you can find the one closest to your own data. *Classic* is the regular engine
-of pigauto up to version 0.13, which we compare it with. The joint model, now the default in the
-development version, was not part of these tests.
+**This page is about older preview builds.** For new work, use the default `impute()` of version
+0.14.0, as [Large trees](large-tree-imputation.html) shows. None of the results below are about it.
 
-*For readers of [Large trees](large-tree-imputation.html) who want the evidence. Version: Sparse Joint
-exists only in the preview builds (0.11.2.9001). Time: ten minutes to read. There is nothing to run.*
+Sparse Joint is an experimental engine for very large trees in the preview builds. How good are its
+predictions, and can you trust its intervals? It depends on your data and on where the gaps are, so we
+give all the test results here. *Classic* is the model that was the default up to version 0.13.0, which
+we compare it with.
+
+*For readers of [Large trees](large-tree-imputation.html#older-preview-builds) who want the evidence.
+Version: Sparse Joint exists only in the preview builds (0.11.2.9000 and 0.11.2.9001). Time: ten
+minutes to read. There is nothing to run.*
 
 ## The short version
 
@@ -203,11 +206,11 @@ target species took 94.4 seconds on four cores (600 warm-up and 3,000 kept steps
 chain). That was one tree, so it tells you about speed and says nothing about coverage.
 Try a smaller tree first, note the time and memory, and then scale up.
 
-For the regular engine, see [the times and memory of Classic](large-tree-imputation.html#classic-times).
+For the times and memory of version 0.14.0, see [Large trees](large-tree-imputation.html#classic-times).
 
 ## Can you repeat these results?
 
-You can run every example on the [Large trees](large-tree-imputation.html) page, including its
+With a preview build, you can run the Sparse Joint examples on the [Large trees](large-tree-imputation.html#older-preview-builds) page, including its
 [coverage check](large-tree-imputation.html#check-a-95-interval-when-we-know-the-truth) on 50
 trees. The scripts for the simulations and timings on this page are not in the release, so you cannot repeat those
 yet.
@@ -220,7 +223,7 @@ yet.
 
 ## Where to go next
 
-Next, you can [fill a large table](large-tree-imputation.html), with these limits in mind.
+Next, you can [fill a large table](large-tree-imputation.html) with version 0.14.0.
 
 Or choose what you need:
 

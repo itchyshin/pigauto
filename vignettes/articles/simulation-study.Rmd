@@ -171,7 +171,7 @@ place without checking the signal.
 The two pigauto solvers mostly gave similar accuracy, but the Rphylopars solver was less stable. It
 returned an absurd value on 50 of 3,600 core fits; pigauto's own solver did so on none. At lambda = 1
 the Rphylopars solver's error was also higher by 0.04 to 0.07. This is why pigauto uses its own solver
-by default.
+by default in the versions of that time.
 
 ## Accuracy for discrete traits
 
@@ -195,12 +195,13 @@ pigauto got 96 to 97% of cells right, whereas BACE got 84%.
 In this study pigauto fixed lambda at 1 for every trait. Two safety checks were also on. The *safety
 floor* let pigauto fall back towards the trait's mean when that predicted held-back cells better, and
 the *phylogenetic-signal gate* made it do so when a trait's estimated lambda was very low. pigauto now
-estimates lambda for continuous and discrete traits, and both checks are off by default. The development
-version also fits one joint model to all traits and gives each gap its own interval. This study tested neither.
+estimates lambda for continuous and discrete traits, and both checks are off by default. Version 0.14.0
+also fits one joint model to all traits and gives each gap its own interval. This study tested neither.
 
-We reran the new defaults for discrete traits on the core datasets with 100 and 300 species. At
+In October 2026, before version 0.14.0, we reran the discrete traits with lambda estimated and both checks
+off, on the core datasets with 100 and 300 species. At
 lambda = 0.3, accuracy rose from 0.462 to 0.526 with 100 species and from 0.476 to 0.546 with 300.
-BACE had 0.526 and 0.566 on the same datasets. pigauto now matched or beat BACE on the binary and
+BACE had 0.526 and 0.566 on the same datasets. pigauto then matched or beat BACE on the binary and
 three-level traits; BACE was still ahead on ordinal traits when signal was weak. The full comparison
 is in `docs/dev-log/discrete-lambda/README.md` in the repository.
 
@@ -227,7 +228,7 @@ if (nrow(cv)) {
 
 pigauto reached 0.95 to 0.96 with 300 or more species. These results were measured with the default up to
 0.13, whose intervals are *conformal*: pigauto
-hides some measured cells from itself, sees how wrong it is on them, and uses those errors to set the
+hid some measured cells from itself, saw how wrong it was on them, and used those errors to set the
 width. With 100 species there are few cells to learn from, and coverage fell to between 0.85 and 0.88.
 This recipe works when the cells you want to fill resemble the cells used for the check (see the
 [conformal calibration details](how-it-works.html#technical-details-conformal-calibration)).

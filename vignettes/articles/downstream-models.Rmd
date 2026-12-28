@@ -23,18 +23,16 @@ another package. What remains is to fit that model to every table and combine th
 and how you combine them depends on the package (we pool some fits and stack others). Below
 we give working code for six packages and say what each example leaves out.
 
-*For readers of [Regression with filled traits](multiple-imputation.html). Version: 0.12.0 or later
+*For readers of [Regression with filled traits](multiple-imputation.html). Version: 0.14.0 or later
 ([how to install it](getting-started.html#install-from-github)), plus the package for your
-model. Time: a few seconds to make the tables (about ten minutes with 0.12.0 and 0.13.0, which use a long Markov chain by
-default), then about three minutes for all the examples.*
+model. Time: a few seconds to make the tables, then about three minutes for all the examples.*
 
 ## What must hold before you report a pooled estimate {#conditions}
 
 For a table with one row per species, all of these must be true. The [full list](multiple-imputation.html#choose-a-route) explains each one.
 
 - Each filled value is drawn from the values that remain
-  plausible given your data, the tree and the model. `multi_impute()` makes such tables by default, and also with
-  [`draws_method = "posterior"`](multiple-imputation.html#draw-methods-by-build). The model must have
+  plausible given your data, the tree and the model. `multi_impute()` makes such tables by default. The model must have
   [converged](multiple-imputation.html#check-that-the-sampler-converged). Conformal and
   MC-dropout draws are diagnostics, and must not be pooled.
 - Every trait in the imputed table is continuous, a count or a proportion, with one row per species. (`multi_impute()` fills other types too, with
@@ -42,17 +40,18 @@ For a table with one row per species, all of these must be true. The [full list]
   [filled tables for repeated rows](repeated-measurements.html#filled-tables).
 - Your model uses only traits that were in that table, including the outcome, and
   [`covariates`](covariates.html) that you gave to `multi_impute()`. You may give `covariates`
-  (development version), but the results for pooled slopes below are for tables without them.
+  (from version 0.14.0), but the results for pooled slopes below are for tables without them.
 - Your model is linear in those traits, on the scale used for imputation (here, logs).
 
-Even then, pooling is experimental. In a large simulated test of `draws_method = "posterior"`, pooled slopes met our criteria
+Even then, pooling is experimental. For the default draws, see
+[the results so far](validation-results.html#present-default). In an earlier large test, of `draws_method = "posterior"`
+(the default of 0.12.0 and 0.13.0), pooled slopes met our criteria
 in four of six settings, failed in one and was too close to call in one
 ([results](validation-results.html#pooled-slope-december)). The six had 300
 to 1,000 species, two continuous traits, 30% missing and Brownian-type evolution, and the
 regression estimated lambda (Pagel's lambda, how closely the traits follow the tree). The four
 that passed had a lambda of 0.5. With a lambda of 0.9 the slope was slightly too small. The
-regression in that test was a phylogenetic one, and none of the packages below. For the default draws, see
-[the results so far](validation-results.html#present-default).
+regression in that test was a phylogenetic one, and none of the packages below.
 
 Most of our examples go beyond what the imputation assumed.
 
@@ -95,8 +94,8 @@ The last line stops with an error if the model did not converge or its draws fai
 before you go on. pigauto logs these positive traits before it fits them and converts the
 filled values back to grams and millimetres, so the models below use `log()`.
 
-All the numbers on this page come from this one set of 20 tables, except those for brms, which we ran on tables
-made with `draws_method = "posterior"`.
+All the numbers on this page come from this one set of 20 tables, except those for brms. We ran brms earlier, on tables
+made with `draws_method = "posterior"`, the default of 0.12.0 and 0.13.0.
 
 ## Models that pool_mi() combines
 
@@ -145,8 +144,8 @@ The lme4 table looks like this, and glmmTMB gives almost the same.
 Each row is a fixed effect, with its pooled estimate, standard error and 95% interval. The
 packages work together, but these numbers are not a result to report. The imputation did not
 know about diet, so the filled values can blur the link between diet and the traits. Can we
-add diet to the imputation? Yes, `multi_impute()` takes it, but diet is a category, so see
-[what we found for categories](multiple-imputation.html#the-short-answer). There are also only four diet levels, and one has a single species, so
+add diet to the imputation? Yes. If diet has no gaps, give it to `multi_impute()` as
+[`covariates`](covariates.html). There are also only four diet levels, and one has a single species, so
 the variance among diets is poorly estimated.
 
 For `glmmTMB`, `pool_mi()` combines the coefficients of the mean only. It leaves out
