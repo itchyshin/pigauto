@@ -1637,8 +1637,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     j <- if (identical(tm$type, "zi_count")) tm$latent_cols[2L] else tm$latent_cols[1L]
     joint <- !is.null(object$baseline) && in_joint(baseline, tm$name)
     (if (identical(tm$type, "continuous")) joint || is.null(object$covariates) else
-      joint && tm$type %in% c("count", "proportion", "ordinal", "zi_count") &&
-        !isTRUE(object$multi_obs)) &&
+      joint && tm$type %in% c("count", "proportion", "ordinal", "zi_count")) &&
       isTRUE(all.equal(unname(object$r_cal_bm[j]), 1)) &&
       isTRUE(all.equal(unname(object$r_cal_mean[j]), 0)) &&
       (!isTRUE(object$multi_obs) ||

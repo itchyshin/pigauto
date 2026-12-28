@@ -188,3 +188,23 @@ test_that("the slope of the target is that of its value, also for a class that n
   by_hand <- vapply(seq_along(v), function(j) (at(replace(v, j, v[j] + h))$lp - at(replace(v, j, v[j] - h))$lp) / (2 * h), 0)
   expect_lt(max(abs(at(v)$g - by_hand)), 0.02)
 })
+
+test_that("with several rows per species, every trait type gets an interval from the standard error of each gap", {
+  set.seed(8); n <- 40L; tree <- ape::rcoal(n); sp <- rep(seq_len(n), each = 3L); N <- 3L * n
+  L <- (t(chol(stats::cov2cor(ape::vcv(tree)))) %*% matrix(stats::rnorm(n * 4L), n))[sp, ] + 0.6 * matrix(stats::rnorm(N * 4L), N)
+  num <- data.frame(species = tree$tip.label[sp], x = L[, 1L], n = as.integer(stats::rpois(N, exp(2 + 0.5 * L[, 2L]))), p = stats::plogis(L[, 3L]))
+  cls <- data.frame(num[1:2], o = cut(L[, 2L], c(-Inf, -0.5, 0.5, Inf), labels = c("a", "b", "c"), ordered_result = TRUE),
+                    z = as.integer(ifelse(L[, 4L] > -0.4, 1 + stats::rpois(N, exp(1.5 + 0.4 * L[, 1L])), 0)))
+  for (d in list(num, cls)) {
+    new <- sp %in% 1:6
+    for (j in names(d)[3:4]) d[new | stats::runif(N) < 0.2, j] <- NA
+    r <- suppressWarnings(suppressMessages(impute(d, tree, species_col = "species", trait_types = c(p = "proportion", z = "zi_count")[intersect(c("p", "z"), names(d))],
+                                                  log_transform = FALSE, verbose = FALSE, seed = 1)))
+    q <- r$prediction; tr <- names(d)[3:4]
+    expect_true(all(q$interval_method[tr] == "se"))
+    for (j in tr) {
+      gap <- is.na(r$data$X_scaled[, if (j == "z") r$data$trait_map[[which(names(r$data$trait_map) == j)]]$latent_cols[2L] else r$data$trait_map[[which(names(r$data$trait_map) == j)]]$latent_cols[1L]])
+      expect_false(anyNA(q$interval_lower[gap, j])); expect_true(all(q$interval_upper[gap, j] >= q$interval_lower[gap, j]))
+    }
+  }
+})

@@ -422,6 +422,7 @@
       ev <- drop(P %*% seq_len(K))
       mu[, lc] <- (ev - 1 - tm$mean) / tm$sd
       va[, lc] <- pmax(drop(P %*% seq_len(K)^2) - ev^2, 0) / tm$sd^2
+      row_se[, lc] <- sqrt(va[, lc])
       if (is.null(shift)) shift <- matrix(0, n, p)
       shift[, lc] <- (cls - ev) / tm$sd
     }

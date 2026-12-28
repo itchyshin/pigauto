@@ -780,7 +780,8 @@
 #' not draws. As above, no species shows the residual covariance of a pair of
 #' traits with 0 in `pair_counts` directly.
 #'
-#' For draws around the REML fit, `sampling` has `ok`, `TRUE` when the fitted normal distribution had settled. For
+#' For draws around the REML fit, `sampling` has `ok`, `TRUE` when the fitted normal distribution had settled,
+#' and, with one row per species, `taken`, the share of the exact steps that were accepted. For
 #' weighted draws it has `khat`, which says how far the weights can be trusted (the shape of
 #' their largest values; smaller is better), `ess`, the number of independent draws that
 #' the weighted ones are worth, and `ok`, `TRUE` when `khat` is below a limit of at most 0.7 and `ess` is at least 200

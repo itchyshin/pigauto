@@ -198,7 +198,8 @@ test_that("the covariances are drawn straight from the fit, also with classes, a
   d$yes <- s$d$yes
   mi <- jt_draw(d, s$tree, m = 2L)
   expect_identical(how, "profile"); expect_null(aim)
-  expect_identical(mi$posterior$sampling, list(chains = 0L, ok = TRUE, way = "fitted"))
+  expect_identical(mi$posterior$sampling[c("chains", "ok", "way")], list(chains = 0L, ok = TRUE, way = "fitted"))
+  expect_gt(mi$posterior$sampling$taken, 0.35)   # (the share of the steps that was taken)
   # when that does not work: a normal distribution with many columns, weighted draws with few
   local_mocked_bindings(.fit_sampler = function(...) NULL)
   expect_warning(mi <- jt_draw(d, s$tree, m = 2L), "normal distribution around the fit")

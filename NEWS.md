@@ -74,6 +74,12 @@
   `multi_impute()`. With a trait of three or more classes beside other traits and 1,000 species, a run can take
   many minutes.
 
+- With several rows per species, counts, proportions, ordered classes and the size of zero-heavy counts now also get an
+  interval of their own for each gap. In 800 simulated tables the 95% intervals held for 94% to 95% of the proportions and for
+  98% to 99% of the others, whose limits are whole numbers or classes and are rounded outwards.
+- With 8 or more traits and species slopes, the fit is several times faster than earlier in development, and long runs can be
+  stopped with Ctrl-C or Esc.
+
 ## All trait types in the default of `multi_impute()`
 
 - `multi_impute()` now takes all trait types by default, also yes/no, ordered and unordered classes and
