@@ -38,7 +38,16 @@ Four rows per species:
 | 1,000 x 5 | 3.3 | 15.5 | 3.2 | 15.4 |
 | 1,000 x 8 | 11.8 | 61.5 | 11.4 | 67.8 |
 
-One row per species: ONE_ROW
+One row per species, three traits (`multi_impute()`; MCMC was the default of 0.13.0; the MCMC times for 1,000 and 5,000 species are from
+an earlier run with the same design):
+
+| Species | AI-REML | MCMC |
+|--:|--:|--:|
+| 200 | 0.2 | 239 |
+| 1,000 | 0.7 | 737 |
+| 5,000 | 3.5 | 4,545 |
+
+Twenty completed data sets for 100,000 species: two numbers 19 s; two numbers, a count and a three-class trait about 30 minutes.
 
 Class traits, AI-REML only (two numbers and one class trait):
 

@@ -52,8 +52,8 @@ the time: yes/no traits, ordered traits and unordered classes take much longer t
 unordered trait counts once for each of its classes. A table of 50,000 species with 11 traits (four numbers and
 seven yes/no traits, 20% to 90% missing) took 6 minutes and 3.8 GB.
 
-Twenty completed data sets from `multi_impute()` for 100,000 species took 1 minute for the two continuous
-traits and 6 minutes for the four mixed ones, with at most 1.9 GB.
+Twenty completed data sets from `multi_impute()` for 100,000 species took 19 seconds for the two continuous
+traits and about 30 minutes for the four mixed ones, with at most 2.3 GB.
 
 For comparison, the default of version 0.13.0 kept a value for every pair of species, and needed
 11.2 GB and 170 seconds for 10,000 species and two continuous traits.
