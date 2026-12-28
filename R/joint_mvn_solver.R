@@ -73,9 +73,8 @@
     "instead. This happens either while predict_method = \"auto\" (the ",
     "default) is comparing its \"exact\" candidate, or when \"exact\" is ",
     "itself the resolved route and fell back. This message is shown at ",
-    "most once per R session; pass predict_method = \"per_column\" to use ",
-    "the per-column path throughout, or predict_method = \"exact\" ",
-    "explicitly if you want a warning every time this happens."
+    "most once per R session; pass predict_method = \"exact\" ",
+    "if you want a warning every time this happens."
   )
   invisible(NULL)
 }

@@ -59,7 +59,7 @@ get_imputed_datasets <- function(mi) {
     text = c("Completed data preserve observed cells and fill only modeled missing cells.",
              "Predictions are all-cell diagnostic outputs, not a second completed dataset.",
              "Uncertainty is type-dependent; discrete values are not Gaussian standard errors.",
-             "Conformal bounds are nominal diagnostic bounds and do not make a broad certification claim.",
+             "Each interval has a nominal 95% level, which holds as far as the model fits the data.",
              paste("This is one filled table. A regression on it treats filled values as measured,",
                    "so its standard errors are usually too small. See ?multi_impute.")),
     stringsAsFactors = FALSE

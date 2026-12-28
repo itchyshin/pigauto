@@ -1231,7 +1231,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
                                                   collapse = ", "), ")"),
           "; numeric SEs ",
           "and baseline coverage_95 are NA. Binary/categorical uncertainty ",
-          "scores remain available. Conformal bounds are prediction diagnostics, ",
+          "scores remain available. The interval bounds are for predictions, ",
           "not downstream coefficient confidence intervals.",
           if (any(has_row_se) || row_model) paste0(
             " A numeric trait has no SE when it is the same in all rows of a ",

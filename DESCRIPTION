@@ -1,6 +1,6 @@
 Package: pigauto
 Title: Phylogenetic Imputation by Graph AUTO-encoder
-Version: 0.13.0.9000
+Version: 0.14.0
 Authors@R:
     c(person("Shinichi", "Nakagawa", role = c("aut", "cre", "cph"),
              email = "itchyshin@gmail.com",
@@ -39,17 +39,16 @@ Description: Imputes missing species trait data for comparative analyses
     continuous measurements, counts, binary variables, ordered categories,
     unordered categories, bounded proportions, zero-inflated counts, and
     compositional multi-proportion data in a single call. The default
-    method is a phylogenetic baseline calibrated on held-out data; an
-    optional graph neural network prediction is blended in through a
-    per-trait gate that retains a baseline fallback. Covariates can inform
-    the network and selected baseline paths. Provides conformal
-    prediction intervals for continuous, count, ordinal, and proportion
-    traits and an experimental analysis-aware multiple-imputation workflow
-    for one missing continuous covariate in Gaussian linear, binomial-logit,
-    and Gaussian random-intercept models, with Rubin pooling limited to
-    fixed effects.
-    Stochastic graph-network and posterior-tree completions are prediction
-    diagnostics rather than validated inferential imputations.
+    method is one joint multivariate normal model of all traits, with
+    phylogenetic and non-phylogenetic covariances and a separate
+    phylogenetic signal for each trait, fitted by restricted maximum
+    likelihood. It takes one or several rows per species and covariates.
+    Each missing value gets its own 95% interval. An optional neural
+    network can add curved relations through a per-trait gate that
+    retains the joint model as a fallback. Multiple imputation draws
+    completed data sets from the same joint model, for regressions pooled
+    with Rubin's rules. Completions over several trees are prediction
+    diagnostics.
     Bundled datasets include 300-species and 9,993-species bird-trait subsets
     with matching example phylogenetic trees.
     Rubin (1987, ISBN:978-0-471-08705-2); Vovk et al. (2005,

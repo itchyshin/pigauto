@@ -516,7 +516,8 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
 
   # Features list
   features <- c(
-    if (gnn_off) "GNN off: phylogenetic baseline only (no torch)" else
+    if (identical((fit_obj$baseline_full %||% fit_obj$baseline)$joint_model, "two_part")) "One joint model for all traits (REML)",
+    if (gnn_off) "GNN off (no torch)" else
       if (has_attention) "Attention message passing" else "Standard message passing",
     if (!gnn_off && .gates_calibrated(fit_obj)) "Validation-calibrated gates",
     if (has_conformal && (is.null(pred$interval_method) ||

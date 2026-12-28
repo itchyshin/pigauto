@@ -1,4 +1,4 @@
-# pigauto 0.13.0.9000 (in development)
+# pigauto 0.14.0
 
 ## One model for `impute()` and `multi_impute()`, and faster
 
@@ -150,7 +150,7 @@
   each fit, not the whole fit, when there are many species, and how to pass on the degrees of freedom.
 - The Bayesian model with the long Markov chain, the default before, runs only with `draws_method = "posterior"`
   (continuous traits). If the joint model cannot be fitted, `multi_impute()` stops and does not start the chain.
-- Test of slopes pooled from the new default, with continuous traits: in 18,240 simulated tables (192 settings, 2 to 5
+- Test of slopes pooled from the new default, with continuous traits: in 11,520 simulated tables (192 settings, 2 to 5
   traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (90% to 100% by setting). The 95% intervals of the
   correlation behind the draws held the true one in 93% with two traits. When one trait hardly followed the tree and the other followed it fully this was 92%.
   It was 84% until the draws got a wider prior for the difference between the tree and the non-tree correlation of two traits (two numbers, yes/no or ordered traits, not a class in several columns).
