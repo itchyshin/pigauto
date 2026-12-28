@@ -93,3 +93,24 @@ test_that("draws with a yes/no trait survive when the class step does not settle
   expect_length(mi$datasets, 3L)
   expect_false(anyNA(mi$datasets[[1L]]))
 })
+
+test_that("few rows for many covariates: the slopes are averaged out, so that the draws move", {
+  skip_on_cran()
+  # A reviewer found draws that stayed where the normal distribution put them (36 rows, 3 traits, 5 covariates).
+  set.seed(8); n <- 12L; tree <- ape::rcoal(n); sp <- rep(seq_len(n), each = 3L); N <- length(sp)
+  Y <- matrix(stats::rnorm(n * 3), n)[sp, ] + matrix(stats::rnorm(N * 3), N) %*% chol(0.6 * diag(3) + 0.3)
+  C <- as.data.frame(matrix(stats::rnorm(N * 7), N)); Y <- Y + 0.3 * C[[1L]]; Y[matrix(stats::runif(N * 3) < 0.25, N)] <- NA
+  d <- data.frame(species = tree$tip.label[sp], Y)
+  data <- suppressMessages(preprocess_traits(d, tree, species_col = "species", log_transform = FALSE, covariates = C))
+  d <- .rt_data(.rt_mark(data, NULL, rows = TRUE), tree)
+  f <- .rm_fit(d); co <- .rm_coord(d, f$pr); at <- .rm_target(d, f$pr, co)
+  expect_gt(attr(at, "extra"), 0)
+  g <- .fit_sampler(at, co$start(f$par), curve = .rm_curve(d, f$pr, co))
+  a <- g$exact(400L)
+  expect_gt(g$moved(), 0.7)
+  expect_identical(environment(g$exact)$extra, 0L)
+  # close to many more steps
+  b <- g$exact(400L, turns = 20L)
+  expect_lt(max(abs(colMeans(a) - colMeans(b)) / apply(b, 2L, stats::sd)), 0.3)
+  expect_equal(dim(a), c(400L, length(f$par)))
+})
