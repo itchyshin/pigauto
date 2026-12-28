@@ -182,8 +182,8 @@
     g <- tryCatch(.fit_sampler(.rm_target(d, pr, co), co$start(f$par), curve = .rm_curve(d, pr, co)), error = function(e) NULL)
     if (isTRUE(g$ok)) {
       n <- if (!is.null(d$slope_col)) max(400L, keep + 2L) else max(40L, keep + 2L)
-      v <- g$exact(n)
-      if (g$moved() > 0.3) out <- list(par = list(v), ok = TRUE, chains = 0L, rhat = NA_real_, ess = n, way = "fitted")
+      v <- tryCatch(g$exact(n), error = function(e) NULL)
+      if (!is.null(v) && g$moved() > 0.3) out <- list(par = list(v), ok = TRUE, chains = 0L, rhat = NA_real_, ess = n, way = "fitted")
     }
   }
   if (is.null(out)) {
