@@ -78,3 +78,18 @@ test_that("slopes drawn along with the covariances leave the covariances as they
   expect_lt(max(abs(colMeans(a) - colMeans(b)) / apply(b, 2L, stats::sd)), 0.15)
   expect_equal(apply(a, 2L, stats::sd), apply(b, 2L, stats::sd), tolerance = 0.1)
 })
+
+test_that("draws with a yes/no trait survive when the class step does not settle at the centre", {
+  skip_on_cran()
+  set.seed(4); tree <- ape::rphylo(60, 1, 0)
+  y <- replicate(3, as.numeric(ape::rTraitCont(tree)) + stats::rnorm(60)); y[cbind(sample(60, 30), rep(1:3, 10))] <- NA
+  d <- data.frame(y, row.names = tree$tip.label); d$X2 <- factor(ifelse(d$X2 > 0, "b", "a"))
+  ns <- asNamespace("pigauto"); old <- get(".fit_sampler", ns); late <- FALSE
+  plan <- get(".tree_target_plan", ns)
+  testthat::local_mocked_bindings(
+    .fit_sampler = function(...) { r <- old(...); late <<- TRUE; r$m <- r$m + 1e-6; r },
+    .tree_target_plan = function(...) if (late) { late <<- FALSE; NULL } else plan(...), .package = "pigauto")
+  mi <- suppressWarnings(suppressMessages(multi_impute(d, tree, m = 3L, log_transform = FALSE, verbose = FALSE, seed = 1L)))
+  expect_length(mi$datasets, 3L)
+  expect_false(anyNA(mi$datasets[[1L]]))
+})

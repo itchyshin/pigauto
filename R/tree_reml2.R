@@ -1978,7 +1978,7 @@ NULL
       en$score <- function(par, ...) en$ep$score(par, ..., near = 1e-3)
       held <- NULL; hold <- function(v) {
         if (is.null(held) || !identical(held$v, v)) {
-          st <- en$ep$sites(from_v(v)); e <- en; if (!is.null(st)) e[c("Y", "noise")] <- st
+          st <- tryCatch(en$ep$sites(from_v(v)), error = function(e) NULL); e <- en; if (!is.null(st)) e[c("Y", "noise")] <- st
           held <<- list(v = v, en = e, plan = if (!is.null(st)) .tree_target_plan(e, TRUE))
         }
         held
