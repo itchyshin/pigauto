@@ -50,7 +50,7 @@ plot_history_gg <- function(x, ...) {
 #' Plot predictions and uncertainty displays for imputed trait values
 #'
 #' @description
-#' For continuous, count, and ordinal traits, plots conformal prediction
+#' For continuous, count, and ordinal traits, plots the 95% prediction
 #' intervals when present; otherwise it shows an approximate
 #' \code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value. The axis of
 #' an ordinal trait shows its ordered classes.
@@ -76,7 +76,7 @@ plot_history_gg <- function(x, ...) {
 #'   Binary and categorical traits are not supported by this interval plot:
 #'   their uncertainty scores are not Gaussian standard errors. Use
 #'   \code{plot(prediction, type = "probabilities")} for those traits.
-#' @details Uses conformal bounds when supplied. Otherwise the displayed
+#' @details Uses the interval limits of the prediction when supplied. Otherwise the displayed
 #'   bands use an analytic standard error and a Normal approximation; these
 #'   bands do not establish calibrated prediction coverage.
 #' @return A \code{ggplot} object.

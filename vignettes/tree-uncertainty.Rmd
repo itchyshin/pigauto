@@ -38,7 +38,7 @@ and the spread across trees is not an uncertainty that you can pool.
 *For readers who have already [filled a first gap](getting-started.html) and have a set of
 trees. Works with pigauto 0.11.1 or later (see the warning below) and needs the package
 `nlme`. The main example takes several minutes. The output and figure shown here were saved
-with the development version (0.13.0.9000).*
+with 0.13.0.9000, the development version before 0.14.0.*
 
 **If you use release 0.12.0 or earlier (`packageVersion("pigauto")` shows which you have), always set `share_gnn = FALSE` in
 `multi_impute_trees()`, the function we use on this page.** In those versions the default
@@ -334,7 +334,7 @@ methods.
 
 ### A neural network on each tree
 
-The optional graph neural network (`gnn = TRUE`) needs extra software
+The optional neural network (`gnn = TRUE`) needs extra software
 (run `torch::install_torch()` once; see [how the network works](gnn-architecture.html)). You can fit it separately on each tree, which
 takes longer, or fit it once and share it.
 

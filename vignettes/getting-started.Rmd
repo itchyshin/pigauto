@@ -25,27 +25,26 @@ install.packages("pigauto")
 packageVersion("pigauto")
 ```
 
-### Latest release from GitHub {#install-from-github}
+### Version 0.14.0 from GitHub {#install-from-github}
 
-The [mixed-type tutorial](mixed-types.html), the
+Version 0.14.0 is on GitHub and not on CRAN, which has 0.11.1. Some pages use
+features that exist only in version 0.13.0 or 0.14.0, such as the
+[mixed-type tutorial](mixed-types.html), the
 [common problems page](common-pitfalls.html) and the
-[visualisation page](visualisation.html) also use features that exist only
-in version 0.13.0 or later. Install it from GitHub if
-you plan to follow them, or if CRAN gives you a version older than 0.11.1. You
-need the build tools for your operating system (e.g., Rtools on Windows).
+[visualisation page](visualisation.html). Install 0.14.0 if you plan to follow
+them, or if CRAN gives you a version older than 0.11.1. It contains C++ code, so
+you need a C++ compiler: Rtools on Windows, the Command Line Tools on a Mac
+(`xcode-select --install`).
 
 ```r
-install.packages("pak")
-pak::pak("itchyshin/pigauto@v0.13.0")
+install.packages("pak") # once, if needed
+pak::pak("itchyshin/pigauto@v0.14.0")
 packageVersion("pigauto")
 ```
 
-### Development version {#install-development}
+### Newest code {#install-development}
 
-Some pages use the new defaults (one joint model for all traits, and an interval for each
-gap). These are not in a release yet. To follow those pages, install the development version, which
-calls itself 0.13.0.9000. It contains C++ code, so you need a C++ compiler: Rtools on Windows, the Command
-Line Tools on a Mac (`xcode-select --install`).
+To get changes made after the release, install from the main branch:
 
 ```r
 pak::pak("itchyshin/pigauto")

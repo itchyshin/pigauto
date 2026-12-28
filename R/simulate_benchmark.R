@@ -1,7 +1,7 @@
 #' Run a simulation benchmark for pigauto
 #'
 #' Generates trait data under various evolutionary models, introduces
-#' missing data, fits the Brownian motion baseline and a pigauto model,
+#' missing data, fits the phylogenetic baseline and a pigauto model,
 #' and compares performance. GNN training in the pigauto model is controlled
 #' by the \code{gnn} argument. Use it for exploratory comparisons
 #' and workflow checks. Its default of three replicates, and the one-replicate
@@ -320,7 +320,7 @@ summary.pigauto_benchmark <- function(object, ...) {
 
 #' Plot a pigauto benchmark
 #'
-#' Creates a multi-panel comparison plot showing BM baseline vs pigauto
+#' Creates a multi-panel comparison plot showing the baseline vs pigauto
 #' performance across all simulation scenarios.
 #'
 #' @param x pigauto_benchmark object.

@@ -14,7 +14,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 How many processor cores will pigauto take, and can you change it? This matters most on a computer
 that you share with other people, or when you run several analyses at once.
 
-*For anyone who runs pigauto on a server or cluster. Version: the development version
+*For anyone who runs pigauto on a server or cluster. Version: 0.14.0
 ([how to install it](getting-started.html#install-from-github)).*
 
 A **thread** is one stream of work, which keeps at most one core busy. R's matrix library (often
@@ -165,8 +165,9 @@ if `threads` asks for more (unless you set `options(pigauto.max_threads = )`).
 
 - **It is not a hard limit.** It is a request to the libraries, and a run can briefly use more. If
   you must not go above a number, ask your scheduler or system administrator to limit the job.
-- **It does not run things side by side.** Trees, filled tables and chains still run one after the
-  other.
+- **It does not run your analyses side by side.** Trees, filled tables and chains still run one after
+  the other. Only some steps inside a call use the threads together, such as the draws of
+  `multi_impute()`.
 - **It does not lower memory.**
 - **It does not reach other processes**, such as ones that your own model function starts.
 - **It does not control a graphics card.**

@@ -88,7 +88,7 @@ navbar:
           href: articles/common-pitfalls.html
         - text: "What we tested and what we found"
           href: articles/validation-results.html
-        - text: "Large trees: how well Sparse Joint did"
+        - text: "Large trees: tests of an older method"
           href: articles/large-tree-evidence.html
         - text: "How it works"
           href: articles/how-it-works.html

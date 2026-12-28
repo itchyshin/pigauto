@@ -12,10 +12,10 @@ filled table will not tell you, because a filled value looks the same whether th
 model was sure of it or not. On this page we (1) plot the gaps, (2) plot
 predictions with their intervals, and (3) read class probabilities.
 
-*For anyone who has [filled a first gap](getting-started.html). You need the development version
+*For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0
 (see
-[how to install it](getting-started.html#install-development)), because version 0.13.0
-gives all gaps of a trait the same interval width. You also need the
+[how to install it](getting-started.html#install-from-github)), because versions up to 0.13.0
+gave all gaps of a trait the same interval width. You also need the
 `knitr` package for the tables. The code runs in a few seconds. The optional
 neural network stays off, so you do not need Torch.*
 
@@ -167,9 +167,9 @@ hidden_wing <- measured[missing_wing, "Wing_mm", drop = FALSE]
 
 ```{r wing-inside, include=FALSE}
 wing_inside <- hidden_wing$Wing_mm >=
-  result$prediction$conformal_lower[missing_wing, "Wing_mm"] &
+  result$prediction$interval_lower[missing_wing, "Wing_mm"] &
   hidden_wing$Wing_mm <=
-  result$prediction$conformal_upper[missing_wing, "Wing_mm"]
+  result$prediction$interval_upper[missing_wing, "Wing_mm"]
 wing_alt <- sprintf(paste(
   "Wing length in millimetres for 80 birds sorted by prediction. A line",
   "of predictions rises slowly, then steeply for the longest wings,",
@@ -217,8 +217,8 @@ missing_mass <- rownames(traits)[is.na(traits$Mass)]
 mass_predictions <- data.frame(
   species = missing_mass,
   predicted_mass_g = result$prediction$imputed[missing_mass, "Mass"],
-  lower_g = result$prediction$conformal_lower[missing_mass, "Mass"],
-  upper_g = result$prediction$conformal_upper[missing_mass, "Mass"],
+  lower_g = result$prediction$interval_lower[missing_mass, "Mass"],
+  upper_g = result$prediction$interval_upper[missing_mass, "Mass"],
   hidden_mass_g = measured[missing_mass, "Mass"],
   row.names = NULL
 )

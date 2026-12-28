@@ -398,8 +398,8 @@ so we would start there. On our simulated heat-tolerance data, the
 typical error (RMSE) for 100 hidden values was 3.9 °C with the default up to 0.13, 1.7 °C with a
 mixed model, and between 2.9 and 3.8 °C over ten fits of the network of version 0.13.0 and earlier (in 3 of those 10
 fits it gained little). The new default, given the temperatures, had an error of 1.75 °C on the
-same 100 values, so in the development version you can also start with `impute()` and `covariates`. The new network
-gave the same fills as this default, because the effect of temperature is a straight line there.
+same 100 values, so in version 0.14.0 you can also start with `impute()` and `covariates`. In our 0.13.0.9000 run, the
+network gave the same fills as this default, because the effect of temperature is a straight line there.
 
 See [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html)
 for the code, a plot of one species, and what to do with a species that you never measured. For an
