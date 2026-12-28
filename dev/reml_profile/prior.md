@@ -117,5 +117,8 @@ A complete number and a yes/no, ordered, count or proportion trait with 30% gaps
 of coverage and 0.003 of bias. On 480 tables with lambda 0.1 and 1 the intervals held 92%, against 82% before and 97% with the Markov chain (96 s against 0.8 s
 per table).
 
+The wider prior is for two traits of one column each. A zero-heavy count alone also has two columns but keeps SD 0.5. Not tested: two yes/no or ordered traits together. If both the
+weighted draws and the short chains fail for a table with classes, the normal draws around the fit still have SD 0.5 with two columns (in 0 of 50 small tables).
+
 Not solved: with five or six related traits and equal lambda the intervals hold 82% to 90% by kind of table. The prior of the total correlations, each centred at zero, is the likely cause (estimates are
 too close to zero); not tested.

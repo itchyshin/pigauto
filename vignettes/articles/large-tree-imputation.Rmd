@@ -660,7 +660,7 @@ per species.** (This is about the preview builds. The development version of the
 [joint model](multiple-imputation.html#draw-methods-by-build) by default.) The other draw methods are for exploring predictions
 ([draw methods by build](multiple-imputation.html#draw-methods-by-build)).
 
-By default the regular package takes no yes/no traits in the table, whereas here a binary trait
+The development version of the regular package also fills yes/no traits, with a note about slopes. Here a binary trait
 may stay in the table only if it has no gaps (the preview does not stop you if it has, so check
 this yourself).
 

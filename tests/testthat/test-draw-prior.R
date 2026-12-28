@@ -86,3 +86,15 @@ test_that("the draws of two traits do not take the tree and the non-tree correla
   expect_gt(new$sd, 1.3 * old$sd)
   expect_identical(new$mu, old$mu)             # the fills of impute() are not touched
 })
+
+test_that("one zero-heavy count, two columns of one trait, keeps the prior of the fit", {
+  t <- three_traits(7); d <- data.frame(z = as.integer(pmax(round(2 * t$d$y + 1), 0)), row.names = rownames(t$d))
+  data <- suppressMessages(preprocess_traits(d, t$tree, trait_types = c(z = "zi_count")))
+  draw <- function(diff) {
+    withr::local_options(pigauto.draw_diff = diff)
+    fit <- suppressMessages(suppressWarnings(.fit_baseline_latent(data, t$tree)))$fit; set.seed(4)
+    attr(suppressMessages(.joint_pmm_tree_draws(fit, 20L, TRUE, "profile")), "par")
+  }
+  expect_identical(draw(NULL), draw("fit"))
+  expect_false(identical(draw(NULL), draw(2)))
+})

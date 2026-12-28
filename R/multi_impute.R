@@ -708,7 +708,7 @@
 #' zero-heavy count has two), the covariances are drawn from a normal distribution around the fit, without a check. With at most
 #' four columns such a table gets the weighted draws and their check.
 #'
-#' The draws have wider priors for the correlations than the fit of [impute()]: those of the fit were too sure, and
+#' The draws have wider priors for the single correlations than the fit of [impute()]: those of the fit were too sure, and
 #' intervals of correlations held the true value too rarely. The filled values of [impute()] do not change. All priors, and why a
 #' REML fit has them, are listed under
 #' [Why a REML fit has weak priors](https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors).
@@ -753,7 +753,7 @@
 #'
 #' Yes/no, ordered, unordered and zero-heavy traits miss the rule we fixed before the run (no kind of table clearly below
 #' 95%), and so do counts with lambda 1, whose intervals still held more often than without gaps.
-#' The default takes them all the same, with a note.
+#' The default takes them all the same. A note names filled yes/no, ordered, unordered and zero-heavy traits, not counts.
 #'
 #' A regression on a class is not the model that made
 #' the data, so the target is not a true effect. Unrelated traits gave slopes near zero (intervals held 0
@@ -1517,6 +1517,13 @@ print.pigauto_mi <- function(x, ...) {
     if (rows && length(bad)) {
       reason <- paste0("with several rows per species or covariates all traits must be continuous (",
                        paste(sprintf("%s: %s", names(bad), bad), collapse = ", "), ")")
+    }
+    # A column of names would be a trait with one class per species: useless, and very slow.
+    ids <- Filter(function(v) { x <- traits[[v]]; x <- x[!is.na(x)]; length(x) > 3L && !anyDuplicated(x) },
+                  names(types)[types == "categorical"])
+    if (is.null(reason) && length(ids)) {
+      reason <- paste0("each measured value of ", paste(sprintf("`%s`", ids), collapse = ", "),
+                       " is a class of its own, so it looks like a column of names and not like a trait")
     }
   }
   if (!is.null(reason)) {

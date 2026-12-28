@@ -498,7 +498,7 @@ between about 0.21 and 0.79.
 #### Why a REML fit has weak priors {#weak-priors}
 
 The default joint model is fitted by restricted maximum likelihood (REML) with a few weak priors. A prior here is a
-penalty that is added to the likelihood. So the fit is *penalised* REML: the covariances are the values with the highest
+term that is added to the log-likelihood and lowers it for unlikely values. So the fit is *penalised* REML: the covariances are the values with the highest
 penalised likelihood, not pure REML estimates.
 
 **Why.** Trait data often say little about some of these quantities. The likelihood can then be highest at the edge of what is possible: a tree
@@ -517,7 +517,7 @@ columns in the model, so some priors apply.
 
 | Prior in `impute()` | On what | Why | How strong |
 |:--|:--|:--|:--|
-| Tree share | Lambda of each trait, with two or more columns | Keep it off 0 and 1 | Weak: adds $-\frac{1}{2}\log\{\lambda(1-\lambda)\}$ |
+| Tree share | Lambda of each trait, with two or more columns | Keep it off 0 and 1 | Weak: adds $\frac{1}{2}\log\{\lambda(1-\lambda)\}$ to the log-likelihood |
 | Ridge | Tree and non-tree correlation matrices, two or more columns | No singular matrix | Very weak: 0.01 times the trace of the inverse |
 | Total correlation, two columns | Fisher z of the correlation | No extreme values | Weak: normal, mean 0, SD 1 |
 | Total correlation, three or more | Fisher z of each pair | Learn from the other pairs | Centre and spread learned from the data |
@@ -529,9 +529,9 @@ Means have a flat prior, and the total variance of a trait has no penalty.
 
 **`multi_impute()` uses weaker priors for correlations.** Its completed data sets must show how unsure the model is. A
 prior that is too sure makes the intervals too narrow. So each total correlation has the prior of a pair (normal, SD 1), also with many traits.
-With two traits, the difference between the tree and the non-tree correlation has SD 2, not 0.5. With 0.5, used before, the
+With two traits of one column each (numbers, yes/no or ordered traits), the difference between the tree and the non-tree correlation has SD 2, not 0.5. With 0.5, used before, the
 95% intervals of a correlation held the true value too rarely when one trait hardly followed the tree and the other followed it
-fully. With three or more traits the wider SD gave no better intervals, so there this difference keeps the prior of the fit. With three or four traits the penalty for many traits is 0.5. The draws also have a standard reference prior on each covariance
+fully. With three or more traits the wider SD gave no better intervals, so there this difference keeps the prior of the fit. One prior is stronger here than in the fit: with three or four traits the penalty for many traits is 0.5 (0 and 0.25 in the fit), which keeps the correlation matrices away from singular ones. The draws also have a standard reference prior on each covariance
 matrix, and, with one numeric trait, a weak prior on the tree share. `draws_method = "posterior"` is another method with its own priors; see
 `?multi_impute`.
 

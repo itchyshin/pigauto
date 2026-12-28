@@ -731,7 +731,7 @@ ordered, unordered or zero-heavy traits and more than four columns in the model 
 zero-heavy count has two), the covariances are drawn from a normal distribution around the fit, without a check. With at most
 four columns such a table gets the weighted draws and their check.
 
-The draws have wider priors for the correlations than the fit of \code{\link[=impute]{impute()}}: those of the fit were too sure, and
+The draws have wider priors for the single correlations than the fit of \code{\link[=impute]{impute()}}: those of the fit were too sure, and
 intervals of correlations held the true value too rarely. The filled values of \code{\link[=impute]{impute()}} do not change. All priors, and why a
 REML fit has them, are listed under
 \href{https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors}{Why a REML fit has weak priors}.
@@ -777,7 +777,7 @@ intervals that were too wide: 98\%).
 
 Yes/no, ordered, unordered and zero-heavy traits miss the rule we fixed before the run (no kind of table clearly below
 95\%), and so do counts with lambda 1, whose intervals still held more often than without gaps.
-The default takes them all the same, with a note.
+The default takes them all the same. A note names filled yes/no, ordered, unordered and zero-heavy traits, not counts.
 
 A regression on a class is not the model that made
 the data, so the target is not a true effect. Unrelated traits gave slopes near zero (intervals held 0

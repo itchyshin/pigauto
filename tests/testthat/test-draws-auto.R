@@ -80,3 +80,13 @@ test_that("mixed-type diagnostics require explicit selection and remain non-pool
   expect_error(with_imputations(mi, function(d) stats::lm(mass ~ wing, data = d)),
                "diagnostic")
 })
+
+test_that("a column of species names is refused by name, not used as a trait", {
+  set.seed(2); tree <- ape::rcoal(12)
+  d <- data.frame(name = paste("Genus", letters[1:12]), mass = c(NA, rnorm(11)), row.names = tree$tip.label)
+  for (m in c("auto", "joint")) {
+    expect_error(multi_impute(d, tree, m = 2L, draws_method = m, verbose = FALSE), "`name`.*column of names")
+  }
+  d$name <- rep(c("a", "b", "c"), 4)             # classes that repeat are a trait
+  expect_s3_class(multi_impute(d, tree, m = 2L, verbose = FALSE, seed = 1L), "pigauto_mi")
+})

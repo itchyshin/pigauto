@@ -714,9 +714,9 @@ default, but the pooled slopes were as good with either (98% held, nearly the sa
 need the correlation itself and not a regression, use `"posterior"`.
 
 These numbers for two traits are with a wider prior for the difference between the tree and the non-tree correlation
-([why there are priors](articles/how-it-works.html#weak-priors)). With the prior used before, the intervals held 84% of the correlations when lambda was
+([why there are priors](how-it-works.html#weak-priors)). With the prior used before, the intervals held 84% of the correlations when lambda was
 very unequal, and 96% when it was equal (9,600 tables, each filled with both priors). In another 14,400 fits, of tables with 3 to 6 traits in which the tree and the non-tree correlation could
-differ, the wider prior did not help, so it is used with two traits only. The present prior held 95% of the correlations there with three traits, 92% with four, 91% with five and
+differ, the wider prior did not help, so it is used with two traits only (each one column in the model). The present prior held 95% of the correlations there with three traits, 92% with four, 91% with five and
 89% with six. It was weakest with five or six related traits and equal lambda (82% to 90% by kind of table).
 
 In this run the draws stopped when they were worth 200 independent ones. Compared with long Markov chains

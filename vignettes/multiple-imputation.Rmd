@@ -781,7 +781,7 @@ We fixed the criteria in advance in both, so we rely on these tests, not the ear
 <summary>Priors used by the sampler of `draws_method = "posterior"`</summary>
 
 These are the priors of the long Markov chain only. The default draws have other, weak priors: see
-[Why a REML fit has weak priors](articles/how-it-works.html#weak-priors).
+[Why a REML fit has weak priors](how-it-works.html#weak-priors).
 
 Each trait has a residual standard deviation with a half-Cauchy prior, scaled to the
 observed trait. The residual correlations have an LKJ(1) prior, which favours no

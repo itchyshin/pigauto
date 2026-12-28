@@ -9,6 +9,7 @@
   out too close to zero (yes/no and ordered traits, when they followed the tree closely; unordered classes and
   zero-heavy counts). `verbose = FALSE` turns the note off.
 - `draws_method = "joint"` remains and gives the same completed data sets as the default with the same seed.
+- `multi_impute()` stops and names a column in which every measured value is a class of its own, such as a species name.
 
 ## Clearer notes
 
@@ -89,7 +90,7 @@
 - Test of slopes pooled from the new default, with continuous traits: in 18,240 simulated tables (192 settings, 2 to 5
   traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (90% to 100% by setting). The 95% intervals of the
   correlation behind the draws held the true one in 93% with two traits. When one trait hardly followed the tree and the other followed it fully this was 92%.
-  It was 84% until the draws got a wider prior for the difference between the tree and the non-tree correlation of two traits.
+  It was 84% until the draws got a wider prior for the difference between the tree and the non-tree correlation of two traits (two numbers, yes/no or ordered traits, not a class in several columns).
 - The article "How pigauto works" now lists the weak priors of the REML fit and says why they are there.
 - `mi$posterior$cell_probability` holds the share of each class for every gap (yes/no, ordered and unordered classes).
   Printing and `with_imputations()` name the filled traits whose pooled slopes came out too close to zero in our simulations.
