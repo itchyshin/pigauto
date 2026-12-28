@@ -260,7 +260,7 @@
   d <- .rt_data(data, tree, splits, tell = chains); f <- .rm_fit(d); q <- .rm_predict(d, f)
   if (chains) {
     # The variances are estimates too: their spread over the draws goes into the SE.
-    ch <- .rt_chains(data, d, f); P <- .rm_pick(ch, 20L)
+    ch <- .rt_chains(data, d, f); P <- .rm_pick(ch, .rt_n_draws(d, ch))
     if (!ch$ok) {
       warning("The draws of the variances did not settle, so standard errors and intervals are less sure. ",
               "These data say too little about some variance; try fewer traits or covariates.", call. = FALSE)
@@ -358,8 +358,12 @@
   .mip_pair_counts(X)
 }
 
+# Draws of the covariances behind a standard error. 20 left about 4 % of noise in the SEs of a table of
+# 64 rows; in a long table the covariances are known better and each draw takes longer.
+.rt_n_draws <- function(d, ch) if (sum(d$use) > 5000L) 20L else if (identical(ch$way, "weighted")) 200L else 40L
 .rt_chains <- function(data, d, f, need = 200L) {
   withr::local_seed(as.integer(data$row_spec$seed %||% 1L))
+  # (without covariance draws to spare .rm_draws() makes 40)
   .rt_sampler()(d, f, need = need, keep = 20L)
 }
 # (option for study: "chains", the Markov chains of .rm_chains(), the default up to 0.14.0)
@@ -400,7 +404,7 @@
         cbind(A[K + k, q, d$tip] + drop(g %*% f$b), f$uv[K + k + D * (K + k - 1L), d$tip] + rowSums((g %*% f$Vb) * g))
       }
       # (as for the fills: the spread over draws of the variances goes into the SE)
-      P <- .rm_pick(ch, 20L); draws <- lapply(seq_len(nrow(P)), function(j) .rm_pass(d, f$pr$mats(P[j, ]), 1L))
+      P <- .rm_pick(ch, .rt_n_draws(d, ch)); draws <- lapply(seq_len(nrow(P)), function(j) .rm_pass(d, f$pr$mats(P[j, ]), 1L))
       out$by_species <- do.call(rbind, lapply(i, function(k) {
         b <- own(f, k); V <- Reduce(`+`, lapply(draws, function(e) { e <- own(e, k); e[, 2L] + (e[, 1L] - b[, 1L])^2 })) / length(draws)
         data.frame(row.names = NULL, species = data$species_names, trait = name[k],

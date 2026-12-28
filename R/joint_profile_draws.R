@@ -101,7 +101,8 @@
   X
 }
 
-# The sampler. at(v): list(lp, g), the log target and its slope; at(v, FALSE) only lp. start: where to
+# The sampler. at(v): list(lp, g), the log target and its slope; at(v, FALSE) only lp. Its attribute "many", if
+# any: a function that gives lp at every row of a matrix. start: where to
 # begin. shares: the coordinates to profile over. m: draws wanted.
 # design "profile": components along the profile of every share. "laplace": one
 # component at the highest point. Both are then refined on the weighted points
@@ -113,6 +114,7 @@
                              size = NULL, need = min(max(2 * m, 200), 1000), aim = need, confirm = FALSE, flat = 2, patience = 2L) {
   design <- match.arg(design); p <- length(start$v); evals <- 0L
   f <- function(v, ...) { evals <<- evals + 1L; at(v, ...) }
+  many <- attr(at, "many")
   size <- size %||% max(500L, 25L * p)
   curv <- function(v, g) {
     H <- vapply(seq_len(p), function(j) { q <- v; q[j] <- q[j] + 1e-4; r <- f(q); if (is.finite(r$lp)) (g - r$g) / 1e-4 else rep(NA_real_, p) }, numeric(p))
@@ -191,7 +193,9 @@
   D <- matrix(0, 0L, 0L); X <- NULL; lp <- numeric(0); used <- list(); first <- NULL; good <- NULL; comp <- list(comp = comp); before <- FALSE
   for (r in 0:rounds) {
     Z <- .unbend(.mix_sample(size, comp$comp), comp$bend)
-    l <- vapply(seq_len(size), function(i) { a <- f(Z[i, ], FALSE); if (is.finite(a$lp)) a$lp else -Inf }, 0)
+    l <- if (is.null(many)) vapply(seq_len(size), function(i) { a <- f(Z[i, ], FALSE); if (is.finite(a$lp)) a$lp else -Inf }, 0) else {
+      evals <- evals + size; many(Z)
+    }
     X <- rbind(X, Z); lp <- c(lp, l)
     D <- cbind(rbind(D, matrix(vapply(used, function(k) dens(Z, k), numeric(size)), size)), dens(X, comp), deparse.level = 0)
     used <- c(used, list(comp)); mx <- apply(D, 1L, max)
@@ -331,13 +335,16 @@
 # After that a draw costs next to nothing. The distribution is an approximation in those coordinates;
 # against very long chains its means were within 0.05 SD and its SDs within 2 % on average. Bending
 # every coordinate to its own profile was tried and was worse.
-.fit_sampler <- function(at, v, pairs = NULL, most = 12L) {
-  p <- length(v); pairs <- pairs %||% max(60L, 3L * p)
-  o <- stats::nlminb(v, function(v) { r <- -at(v)$lp; if (is.finite(r)) r else 1e10 }, function(v) -at(v)$g,
+.fit_sampler <- function(at, v, pairs = NULL, most = 12L, curve = NULL) {
+  p <- length(v); ai <- !is.null(curve); pairs <- pairs %||% if (ai) max(30L, p) else max(60L, 3L * p)
+  # (the search asks for the value and the slope at the same point)
+  last <- NULL; now <- function(v) { if (is.null(last) || !identical(last$v, v)) last <<- c(list(v = v), at(v)); last }
+  bend <- if (ai) function(v) { H <- curve(v); if (is.null(H) || any(!is.finite(H))) diag(p) else H }
+  o <- stats::nlminb(v, function(v) { r <- -now(v)$lp; if (is.finite(r)) r else 1e10 }, function(v) -now(v)$g, bend,
                      control = list(iter.max = 300L))
   m <- o$par; g0 <- at(m)$g
-  H <- vapply(seq_len(p), function(j) (g0 - at(replace(m, j, m[j] + 1e-4))$g) / 1e-4, numeric(p))
-  if (any(!is.finite(H))) return(NULL)
+  H <- if (ai) curve(m) else vapply(seq_len(p), function(j) (g0 - at(replace(m, j, m[j] + 1e-4))$g) / 1e-4, numeric(p))
+  if (is.null(H) || any(!is.finite(H))) return(NULL)
   solid <- function(H) { e <- eigen((H + t(H)) / 2, symmetric = TRUE); e$vectors %*% (t(e$vectors) * pmax(e$values, 0.5)) }
   H <- solid(matrix(H, p))
   # (directions at right angles to each other, with the lengths of normal vectors)
@@ -347,7 +354,10 @@
   best <- NULL; far <- size <- Inf
   for (r in seq_len(most)) {
     C <- backsolve(chol(H), diag(p)); up <- numeric(p); R <- matrix(0, p, p); lp <- 0      # C C' = H^-1
-    for (j in seq_len(pairs)) {
+    if (!is.null(attr(at, "slopes"))) {
+      U <- C %*% Z; a <- attr(at, "slopes")(cbind(m + U, m - U)); lp <- sum(a$lp) / 2; i <- seq_len(pairs)
+      up <- rowSums(a$g) / 2; R <- tcrossprod((a$g[, i, drop = FALSE] - a$g[, -i, drop = FALSE]) / 2 + H %*% U, Z)
+    } else for (j in seq_len(pairs)) {
       u <- drop(C %*% Z[, j]); a <- at(m + u); b <- at(m - u); lp <- lp + (a$lp + b$lp) / 2
       if (!is.finite(lp)) break
       up <- up + (a$g + b$g) / 2; R <- R + tcrossprod((a$g - b$g) / 2 + drop(H %*% u), Z[, j])
@@ -358,38 +368,46 @@
       m <- (m + best$m) / 2; H <- (H + best$H) / 2; next
     }
     best <- list(m = m, H = H, C = C, fit = fit)
-    H <- solid(H - (R / pairs) %*% solve(C))
+    # (few points: only part of what they say about the curvature is taken, the rest stays as it was)
+    H <- solid(H - (if (ai) pairs / (pairs + p) else 1) * (R / pairs) %*% solve(C))
     step <- solve(H, up / pairs)
     e <- eigen(crossprod(C, H %*% C), symmetric = TRUE, only.values = TRUE)$values
     far <- sqrt(sum(step * (H %*% step))); size <- max(e, 1 / e)
     m <- m + step * min(1, 2 / max(abs(step)))
-    if (far < 0.15 * sqrt(p) && size < 2 && r > 1L) break
+    if (far < (if (ai) 0.3 else 0.15) * sqrt(p) && size < (if (ai) 3 else 2) && r > 1L) break
   }
   C <- backsolve(chol(H), diag(p)); far <- far / sqrt(p)
   draw <- function(n) t(m + C %*% matrix(stats::rnorm(n * p), p))
   # Each draw then takes `turns` Hamiltonian steps on the target itself, in the coordinates of the normal
   # distribution. The steps leave the target unchanged, so they only take away what the normal
-  # distribution misses (its variances were up to 14 % too narrow in SD; after 4 steps within 1 %).
-  # The draws stay independent of each other.
-  exact <- function(n, turns = if (p > 20L) 8L else 4L) {
-    az <- function(z) { r <- at(m + drop(C %*% z)); list(z = z, lp = r$lp, g = drop(crossprod(C, r$g))) }
-    v <- vapply(seq_len(n), function(i) {
-      for (k in 1:20) { x <- az(stats::rnorm(p)); if (is.finite(x$lp)) break }
-      if (!is.finite(x$lp)) x <- az(numeric(p))
-      for (t in seq_len(turns)) {
-        q <- q0 <- stats::rnorm(p); y <- x; e <- 1.1 / p^0.25 * stats::runif(1L, 0.7, 1.1)
-        for (l in seq_len(max(1L, round(stats::runif(1L, 1, 2) / e)))) {
-          q <- q + e / 2 * y$g; y <- az(y$z + e * q)
-          if (!is.finite(y$lp)) break
-          q <- q + e / 2 * y$g
+  # distribution misses. The draws stay independent of each other. Few long steps do better than many
+  # short ones: with 5 to 8 traits the mean of the tree share of a trait near 0 or 1 was up to 0.7 SD
+  # off after 8 turns of length 1 to 2, and up to 0.2 SD after 6 turns of length 3 to 6.
+  exact <- function(n, turns = if (p > 20L) 6L else 4L, long = if (p > 20L) c(3, 6) else c(2, 4)) {
+    v <- lapply(split(seq_len(n), (seq_len(n) - 1L) %/% 40L), function(i) {
+      # (extra: slopes of covariates that are drawn along)
+      n <- length(i); a <- p + (attr(at, "extra") %||% 0L); Z <- matrix(stats::rnorm(n * a), a); Q <- matrix(stats::rnorm(n * a * turns), a)
+      e <- matrix((if (p > 20L) 1.5 else 1.1) / a^0.25 * stats::runif(n * turns, 0.7, 1.1), turns); u <- matrix(log(stats::runif(n * turns)), turns)
+      L <- matrix(as.integer(pmax(1, round(stats::runif(n * turns, long[1L], long[2L]) / e))), turns)
+      if (!is.null(attr(at, "walk"))) return(attr(at, "walk")(m, C, Z, Q, e, L, u)$v)
+      az <- function(z) { r <- at(m + drop(C %*% z)); list(z = z, lp = r$lp, g = drop(crossprod(C, r$g))) }
+      vapply(seq_len(n), function(i) {
+        x <- az(Z[, i]); for (k in 1:20) { if (is.finite(x$lp)) break; x <- az(if (k == 20L) numeric(p) else 0.7 * x$z) }
+        for (t in seq_len(turns)) {
+          j <- t + turns * (i - 1L); q <- Q[, j]; y <- x
+          for (l in seq_len(L[j])) {
+            q <- q + e[j] / 2 * y$g; y <- az(y$z + e[j] * q)
+            if (!is.finite(y$lp)) break
+            q <- q + e[j] / 2 * y$g
+          }
+          gain <- if (is.finite(y$lp)) y$lp - x$lp + (sum(Q[, j]^2) - sum(q^2)) / 2 else -Inf
+          if (!is.nan(gain) && u[j] < gain) x <- y
         }
-        gain <- if (is.finite(y$lp)) y$lp - x$lp + (sum(q0^2) - sum(q^2)) / 2 else -Inf
-        if (!is.nan(gain) && log(stats::runif(1L)) < gain) x <- y
-      }
-      m + drop(C %*% x$z)
-    }, numeric(p))
-    t(matrix(v, p))
+        m + drop(C %*% x$z)
+      }, numeric(p))
+    })
+    t(matrix(unlist(v), p))
   }
   list(draw = draw, exact = exact,
-       m = m, C = C, far = far, size = size, rounds = r, ok = far < 0.15 && size < 2)
+       m = m, C = C, far = far, size = size, rounds = r, ok = far < (if (ai) 0.3 else 0.15) && size < (if (ai) 3 else 2))
 }

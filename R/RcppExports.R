@@ -25,12 +25,28 @@ row_target_cpp <- function(plan, v, dims, s0, A, B, one, sdy, hold, held, score)
     .Call(`_pigauto_row_target_cpp`, plan, v, dims, s0, A, B, one, sdy, hold, held, score)
 }
 
+row_targets_cpp <- function(plan, V, dims, s0, A, B, one, sdy, hold, held, threads) {
+    .Call(`_pigauto_row_targets_cpp`, plan, V, dims, s0, A, B, one, sdy, hold, held, threads)
+}
+
+row_walk_cpp <- function(plan, dims, s0, A, B, one, sdy, hold, held, m, C, Z, Q, e, L, u, threads, Y, X, prior, bh, Lb) {
+    .Call(`_pigauto_row_walk_cpp`, plan, dims, s0, A, B, one, sdy, hold, held, m, C, Z, Q, e, L, u, threads, Y, X, prior, bh, Lb)
+}
+
 row_info_cpp <- function(plan, th, dims, entries = FALSE) {
     .Call(`_pigauto_row_info_cpp`, plan, th, dims, entries)
 }
 
+row_curve_cpp <- function(plan, v, dims, s0, A, B, one, sdy, hold, held) {
+    .Call(`_pigauto_row_curve_cpp`, plan, v, dims, s0, A, B, one, sdy, hold, held)
+}
+
 row_model_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, noise = NULL) {
     .Call(`_pigauto_row_model_cpp`, Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, noise)
+}
+
+row_predict_cpp <- function(Y, X, z, sp, grp, G, slopes, S, U, b, uv, Vb, W) {
+    .Call(`_pigauto_row_predict_cpp`, Y, X, z, sp, grp, G, slopes, S, U, b, uv, Vb, W)
 }
 
 threads_get_cpp <- function() {
@@ -39,6 +55,26 @@ threads_get_cpp <- function() {
 
 threads_set_cpp <- function(omp, blas) {
     invisible(.Call(`_pigauto_threads_set_cpp`, omp, blas))
+}
+
+tree_score_fast_cpp <- function(y, A, E, noise, nfull, X, parent, child, edge, depth, value = FALSE, full = FALSE) {
+    .Call(`_pigauto_tree_score_fast_cpp`, y, A, E, noise, nfull, X, parent, child, edge, depth, value, full)
+}
+
+tree_target_plan_cpp <- function(a) {
+    .Call(`_pigauto_tree_target_plan_cpp`, a)
+}
+
+tree_target_cpp <- function(plan, v, slope = TRUE) {
+    .Call(`_pigauto_tree_target_cpp`, plan, v, slope)
+}
+
+tree_target_many_cpp <- function(plan, V) {
+    .Call(`_pigauto_tree_target_many_cpp`, plan, V)
+}
+
+tree_target_curve_cpp <- function(plan, v, h = 1e-5) {
+    .Call(`_pigauto_tree_target_curve_cpp`, plan, v, h)
 }
 
 tree_reml2_cpp <- function(y, A, E, parent, child, edge, depth, predict) {

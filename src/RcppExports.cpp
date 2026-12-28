@@ -127,6 +127,59 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// row_targets_cpp
+Rcpp::List row_targets_cpp(SEXP plan, const Rcpp::NumericMatrix& V, const Rcpp::IntegerVector& dims, const Rcpp::NumericVector& s0, const Rcpp::IntegerVector& A, const Rcpp::IntegerVector& B, const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy, const Rcpp::IntegerVector& hold, const Rcpp::NumericVector& held, int threads);
+RcppExport SEXP _pigauto_row_targets_cpp(SEXP planSEXP, SEXP VSEXP, SEXP dimsSEXP, SEXP s0SEXP, SEXP ASEXP, SEXP BSEXP, SEXP oneSEXP, SEXP sdySEXP, SEXP holdSEXP, SEXP heldSEXP, SEXP threadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type plan(planSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type V(VSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type dims(dimsSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type s0(s0SEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type A(ASEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type B(BSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type one(oneSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type sdy(sdySEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type hold(holdSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type held(heldSEXP);
+    Rcpp::traits::input_parameter< int >::type threads(threadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(row_targets_cpp(plan, V, dims, s0, A, B, one, sdy, hold, held, threads));
+    return rcpp_result_gen;
+END_RCPP
+}
+// row_walk_cpp
+Rcpp::List row_walk_cpp(SEXP plan, const Rcpp::IntegerVector& dims, const Rcpp::NumericVector& s0, const Rcpp::IntegerVector& A, const Rcpp::IntegerVector& B, const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy, const Rcpp::IntegerVector& hold, const Rcpp::NumericVector& held, const Eigen::Map<Eigen::VectorXd> m, const Eigen::Map<Eigen::MatrixXd> C, const Eigen::Map<Eigen::MatrixXd> Z, const Rcpp::NumericVector& Q, const Rcpp::NumericMatrix& e, const Rcpp::IntegerMatrix& L, const Rcpp::NumericMatrix& u, int threads, const Rcpp::NumericMatrix& Y, const Rcpp::NumericMatrix& X, const Rcpp::NumericVector& prior, const Rcpp::NumericVector& bh, const Rcpp::NumericMatrix& Lb);
+RcppExport SEXP _pigauto_row_walk_cpp(SEXP planSEXP, SEXP dimsSEXP, SEXP s0SEXP, SEXP ASEXP, SEXP BSEXP, SEXP oneSEXP, SEXP sdySEXP, SEXP holdSEXP, SEXP heldSEXP, SEXP mSEXP, SEXP CSEXP, SEXP ZSEXP, SEXP QSEXP, SEXP eSEXP, SEXP LSEXP, SEXP uSEXP, SEXP threadsSEXP, SEXP YSEXP, SEXP XSEXP, SEXP priorSEXP, SEXP bhSEXP, SEXP LbSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type plan(planSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type dims(dimsSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type s0(s0SEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type A(ASEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type B(BSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type one(oneSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type sdy(sdySEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type hold(holdSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type held(heldSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type m(mSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type C(CSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type Z(ZSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type Q(QSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type e(eSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerMatrix& >::type L(LSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type u(uSEXP);
+    Rcpp::traits::input_parameter< int >::type threads(threadsSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type prior(priorSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type bh(bhSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type Lb(LbSEXP);
+    rcpp_result_gen = Rcpp::wrap(row_walk_cpp(plan, dims, s0, A, B, one, sdy, hold, held, m, C, Z, Q, e, L, u, threads, Y, X, prior, bh, Lb));
+    return rcpp_result_gen;
+END_RCPP
+}
 // row_info_cpp
 Rcpp::List row_info_cpp(SEXP plan, const Rcpp::NumericVector& th, const Rcpp::IntegerVector& dims, bool entries);
 RcppExport SEXP _pigauto_row_info_cpp(SEXP planSEXP, SEXP thSEXP, SEXP dimsSEXP, SEXP entriesSEXP) {
@@ -138,6 +191,26 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type dims(dimsSEXP);
     Rcpp::traits::input_parameter< bool >::type entries(entriesSEXP);
     rcpp_result_gen = Rcpp::wrap(row_info_cpp(plan, th, dims, entries));
+    return rcpp_result_gen;
+END_RCPP
+}
+// row_curve_cpp
+Rcpp::List row_curve_cpp(SEXP plan, const Rcpp::NumericVector& v, const Rcpp::IntegerVector& dims, const Rcpp::NumericVector& s0, const Rcpp::IntegerVector& A, const Rcpp::IntegerVector& B, const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy, const Rcpp::IntegerVector& hold, const Rcpp::NumericVector& held);
+RcppExport SEXP _pigauto_row_curve_cpp(SEXP planSEXP, SEXP vSEXP, SEXP dimsSEXP, SEXP s0SEXP, SEXP ASEXP, SEXP BSEXP, SEXP oneSEXP, SEXP sdySEXP, SEXP holdSEXP, SEXP heldSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type plan(planSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type v(vSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type dims(dimsSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type s0(s0SEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type A(ASEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type B(BSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type one(oneSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type sdy(sdySEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type hold(holdSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type held(heldSEXP);
+    rcpp_result_gen = Rcpp::wrap(row_curve_cpp(plan, v, dims, s0, A, B, one, sdy, hold, held));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -170,6 +243,29 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// row_predict_cpp
+Rcpp::List row_predict_cpp(Rcpp::NumericMatrix Y, Rcpp::NumericMatrix X, Rcpp::NumericVector z, Rcpp::IntegerVector sp, Rcpp::IntegerVector grp, int G, bool slopes, int S, Rcpp::NumericVector U, Rcpp::NumericVector b, Rcpp::NumericMatrix uv, Eigen::Map<Eigen::MatrixXd> Vb, Eigen::Map<Eigen::MatrixXd> W);
+RcppExport SEXP _pigauto_row_predict_cpp(SEXP YSEXP, SEXP XSEXP, SEXP zSEXP, SEXP spSEXP, SEXP grpSEXP, SEXP GSEXP, SEXP slopesSEXP, SEXP SSEXP, SEXP USEXP, SEXP bSEXP, SEXP uvSEXP, SEXP VbSEXP, SEXP WSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type X(XSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type z(zSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type sp(spSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type grp(grpSEXP);
+    Rcpp::traits::input_parameter< int >::type G(GSEXP);
+    Rcpp::traits::input_parameter< bool >::type slopes(slopesSEXP);
+    Rcpp::traits::input_parameter< int >::type S(SSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type U(USEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type b(bSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type uv(uvSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type Vb(VbSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type W(WSEXP);
+    rcpp_result_gen = Rcpp::wrap(row_predict_cpp(Y, X, z, sp, grp, G, slopes, S, U, b, uv, Vb, W));
+    return rcpp_result_gen;
+END_RCPP
+}
 // threads_get_cpp
 Rcpp::List threads_get_cpp();
 RcppExport SEXP _pigauto_threads_get_cpp() {
@@ -187,6 +283,77 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type blas(blasSEXP);
     threads_set_cpp(omp, blas);
     return R_NilValue;
+END_RCPP
+}
+// tree_score_fast_cpp
+Rcpp::List tree_score_fast_cpp(Eigen::Map<Eigen::MatrixXd> y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E, Eigen::Map<Eigen::MatrixXd> noise, Eigen::Map<Eigen::MatrixXd> nfull, Eigen::Map<Eigen::MatrixXd> X, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, bool value, bool full);
+RcppExport SEXP _pigauto_tree_score_fast_cpp(SEXP ySEXP, SEXP ASEXP, SEXP ESEXP, SEXP noiseSEXP, SEXP nfullSEXP, SEXP XSEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP valueSEXP, SEXP fullSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type A(ASEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type E(ESEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type nfull(nfullSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type parent(parentSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child(childSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type depth(depthSEXP);
+    Rcpp::traits::input_parameter< bool >::type value(valueSEXP);
+    Rcpp::traits::input_parameter< bool >::type full(fullSEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_score_fast_cpp(y, A, E, noise, nfull, X, parent, child, edge, depth, value, full));
+    return rcpp_result_gen;
+END_RCPP
+}
+// tree_target_plan_cpp
+SEXP tree_target_plan_cpp(Rcpp::List a);
+RcppExport SEXP _pigauto_tree_target_plan_cpp(SEXP aSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::List >::type a(aSEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_target_plan_cpp(a));
+    return rcpp_result_gen;
+END_RCPP
+}
+// tree_target_cpp
+Rcpp::List tree_target_cpp(SEXP plan, Rcpp::NumericVector v, bool slope);
+RcppExport SEXP _pigauto_tree_target_cpp(SEXP planSEXP, SEXP vSEXP, SEXP slopeSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type plan(planSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type v(vSEXP);
+    Rcpp::traits::input_parameter< bool >::type slope(slopeSEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_target_cpp(plan, v, slope));
+    return rcpp_result_gen;
+END_RCPP
+}
+// tree_target_many_cpp
+Rcpp::NumericVector tree_target_many_cpp(SEXP plan, Rcpp::NumericMatrix V);
+RcppExport SEXP _pigauto_tree_target_many_cpp(SEXP planSEXP, SEXP VSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type plan(planSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type V(VSEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_target_many_cpp(plan, V));
+    return rcpp_result_gen;
+END_RCPP
+}
+// tree_target_curve_cpp
+Rcpp::List tree_target_curve_cpp(SEXP plan, Rcpp::NumericVector v, double h);
+RcppExport SEXP _pigauto_tree_target_curve_cpp(SEXP planSEXP, SEXP vSEXP, SEXP hSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type plan(planSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type v(vSEXP);
+    Rcpp::traits::input_parameter< double >::type h(hSEXP);
+    rcpp_result_gen = Rcpp::wrap(tree_target_curve_cpp(plan, v, h));
+    return rcpp_result_gen;
 END_RCPP
 }
 // tree_reml2_cpp
@@ -355,10 +522,19 @@ static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_row_theta_cpp", (DL_FUNC) &_pigauto_row_theta_cpp, 4},
     {"_pigauto_row_many_cpp", (DL_FUNC) &_pigauto_row_many_cpp, 3},
     {"_pigauto_row_target_cpp", (DL_FUNC) &_pigauto_row_target_cpp, 11},
+    {"_pigauto_row_targets_cpp", (DL_FUNC) &_pigauto_row_targets_cpp, 11},
+    {"_pigauto_row_walk_cpp", (DL_FUNC) &_pigauto_row_walk_cpp, 22},
     {"_pigauto_row_info_cpp", (DL_FUNC) &_pigauto_row_info_cpp, 4},
+    {"_pigauto_row_curve_cpp", (DL_FUNC) &_pigauto_row_curve_cpp, 10},
     {"_pigauto_row_model_cpp", (DL_FUNC) &_pigauto_row_model_cpp, 19},
+    {"_pigauto_row_predict_cpp", (DL_FUNC) &_pigauto_row_predict_cpp, 13},
     {"_pigauto_threads_get_cpp", (DL_FUNC) &_pigauto_threads_get_cpp, 0},
     {"_pigauto_threads_set_cpp", (DL_FUNC) &_pigauto_threads_set_cpp, 2},
+    {"_pigauto_tree_score_fast_cpp", (DL_FUNC) &_pigauto_tree_score_fast_cpp, 12},
+    {"_pigauto_tree_target_plan_cpp", (DL_FUNC) &_pigauto_tree_target_plan_cpp, 1},
+    {"_pigauto_tree_target_cpp", (DL_FUNC) &_pigauto_tree_target_cpp, 3},
+    {"_pigauto_tree_target_many_cpp", (DL_FUNC) &_pigauto_tree_target_many_cpp, 2},
+    {"_pigauto_tree_target_curve_cpp", (DL_FUNC) &_pigauto_tree_target_curve_cpp, 3},
     {"_pigauto_tree_reml2_cpp", (DL_FUNC) &_pigauto_tree_reml2_cpp, 8},
     {"_pigauto_tree_reml2_sites_cpp", (DL_FUNC) &_pigauto_tree_reml2_sites_cpp, 9},
     {"_pigauto_tree_reml2_design_cpp", (DL_FUNC) &_pigauto_tree_reml2_design_cpp, 10},

@@ -61,9 +61,34 @@
   if (!is.null(plan)) {
     dims <- as.integer(pr$dims); s0 <- as.numeric(co$s0); A <- as.integer(co$A); B <- as.integer(co$B); one <- as.integer(co$one); sdy <- as.numeric(d$sdy)
     hold <- as.integer(pr$hold); held <- as.numeric(pr$held)
-    return(function(v, score = TRUE) row_target_cpp(plan, v, dims, s0, A, B, one, sdy, hold, held, score))
+    n <- .thread_state$budget %||% 1L; u <- d$use; none <- matrix(0, 0L, 0L)
+    # With covariates the exact steps draw their slopes along with the covariances, on a table with the
+    # intercepts only: the same target, at a cost for each point that hardly grows with the covariates.
+    c <- ncol(d$X) - 1L; d1 <- d; d1$X <- d$X[, 1L, drop = FALSE]; d1$prior <- d$prior[1L]
+    plan1 <- if (c > 0L && !d$G) .rm_plan(d1)
+    extra <- if (!is.null(plan1)) c * d$K else 0L
+    walk <- function(m, C, Z, Q, e, L, w) {
+      if (!extra) return(row_walk_cpp(plan, dims, s0, A, B, one, sdy, hold, held, m, C, Z, Q, e, L, w, n, none, none, numeric(0), numeric(0), none))
+      th <- co$th(m); th[pr$hold] <- pr$held; x <- pr$mats(th); f <- row_fast_cpp(plan, x$SP, x$SS, x$W, x$SG, 1L)
+      i <- setdiff(seq_len(ncol(d$X) * d$K), (seq_len(d$K) - 1L) * ncol(d$X) + 1L)
+      row_walk_cpp(plan1, dims, s0, A, B, one, sdy, hold, held, m, C, Z, Q, e, L, w, n, d$Y[u, , drop = FALSE], d$X[u, -1L, drop = FALSE],
+                   d$prior[-1L], f$b[i], t(chol(f$Vb[i, i, drop = FALSE])))
+    }
+    # (with it: the target at many points, and the exact steps of .fit_sampler(), in compiled code)
+    return(structure(function(v, score = TRUE) row_target_cpp(plan, v, dims, s0, A, B, one, sdy, hold, held, score),
+                     slopes = function(V) row_targets_cpp(plan, V, dims, s0, A, B, one, sdy, hold, held, n), walk = walk, extra = extra))
   }
   .rm_target_r(d, pr, co)
+}
+
+# Minus the second derivatives of that target, the part of the data by its average information.
+# NULL where it cannot be had (random effects of a group).
+.rm_curve <- function(d, pr, co) {
+  plan <- if (!d$G) .rm_plan(d)
+  if (is.null(plan)) return(NULL)
+  dims <- as.integer(pr$dims); s0 <- as.numeric(co$s0); A <- as.integer(co$A); B <- as.integer(co$B); one <- as.integer(co$one); sdy <- as.numeric(d$sdy)
+  hold <- as.integer(pr$hold); held <- as.numeric(pr$held)
+  function(v) row_curve_cpp(plan, v, dims, s0, A, B, one, sdy, hold, held)$H
 }
 .rm_target_r <- function(d, pr, co) function(v, score = TRUE) {
   none <- list(lp = -Inf, g = numeric(length(v)))
@@ -156,7 +181,7 @@
     }
   }
   if (is.null(out)) {
-    g <- tryCatch(.fit_sampler(.rm_target(d, pr, co), co$start(f$par)), error = function(e) NULL)
+    g <- tryCatch(.fit_sampler(.rm_target(d, pr, co), co$start(f$par), curve = .rm_curve(d, pr, co)), error = function(e) NULL)
     if (isTRUE(g$ok)) {
       n <- if (!is.null(d$slope_col)) max(400L, keep + 2L) else max(40L, keep + 2L)
       out <- list(par = list(g$exact(n)), ok = TRUE, chains = 0L, rhat = NA_real_, ess = n, way = "fitted")

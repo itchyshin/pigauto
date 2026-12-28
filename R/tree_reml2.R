@@ -458,6 +458,11 @@ NULL
     if (any(colSums(!is.na(L)) < qr(Xd)$rank + 2L)) return(NULL)
   }
   pass <- function(A, E, predict = FALSE, y = Y, nz = noise, nf = noise_off) {
+    # (the same numbers in less time, for up to 16 columns whose errors do not go together)
+    if (is.null(nf) && predict && K <= 16L) {
+      return(c(tree_score_fast_cpp(y, A, E, nz, matrix(0, 0L, 0L), X1, top$parent, top$child, top$edge_length,
+                                   top$sqrt_depth, FALSE, TRUE), list(lat_mu = matrix(0, 0L, 0L), lat_cov = matrix(0, 0L, 0L))))
+    }
     if (!is.null(nf)) {
       nf[, dgK] <- nz
       tree_reml2_block_cpp(y, A, E, nz, nf, if (is.null(Xd)) matrix(1, n, 1L) else Xd,
@@ -474,10 +479,13 @@ NULL
   # quarter for two traits), with the means of the hidden cells: for the
   # searches.
   X1 <- if (is.null(Xd)) matrix(1, n, 1L) else Xd
+  # (tree_score_fast_cpp(): the same numbers as tree_reml2_score_cpp(), in half the time for 2 or 3 columns and
+  # three quarters for 8; no faster beyond)
+  score_cpp <- if (K <= 8L) tree_score_fast_cpp else tree_reml2_score_cpp
   score_pass <- function(A, E, value = FALSE, y = Y, nz = noise) {
     nf <- if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off
-    tree_reml2_score_cpp(y, A, E, nz, nf, X1, top$parent, top$child,
-                         top$edge_length, top$sqrt_depth, value)
+    score_cpp(y, A, E, nz, nf, X1, top$parent, top$child,
+              top$edge_length, top$sqrt_depth, value)
   }
   n_eval <- 0L; last <- NULL
   evaluate <- function(par) {
@@ -1640,7 +1648,49 @@ NULL
                        if (K == 1L && !star) g <- g + 1 - 2 * exp(2 * par) / sum(exp(2 * par))
                        g
                      },
+                     # (what the priors of score() and value() are made of, for the same target in C++)
+                     target = list(inp = inp, way = way, off = off, sd_gap = sd_gap, ridge = ridge, dfc = dfc_fit, dft = dft,
+                                   n_trait = n_trait, star = star, X1 = X1),
                      fill = out$mu, cuts = cuts, thr = thr, L = L, within = vw_col))
+}
+
+# The data and priors of the target of the draws of the covariances for tree_target_cpp(), from the engine
+# of a .joint_pmm_tree() fit. NULL where that target is not written in C++ (classes, options for study).
+.tree_target_plan <- function(en) {
+  tg <- en$target; h <- en$hyper; K <- ncol(en$Y)
+  if (is.null(tg) || is.null(en$score) || any(en$unit) || K > 16L || tg$dft != 0) return(NULL)
+  wide <- isTRUE(h$wide); mix <- h$mix; m <- sum(tg$inp)
+  mode_a <- if (wide) 0L else if (is.null(mix)) 1L else 2L
+  mode_b <- if (wide && !is.null(tg$sd_gap)) 0L else if (is.null(mix)) 1L else 2L
+  if (mode_a == 2L && (!is.matrix(mix$weight) || nrow(mix$weight) != m)) return(NULL)
+  num <- function(x) as.numeric(x %||% 0)
+  tryCatch(tree_target_plan_cpp(list(
+    y = en$Y, noise = en$noise, nfull = if (is.null(en$noise_off)) matrix(0, 0L, 0L) else en$noise_off, X = tg$X1,
+    parent = en$top$parent, child = en$top$child, edge = en$top$edge_length, depth = en$top$sqrt_depth,
+    star = tg$star, inp = as.integer(tg$inp), way = as.numeric(tg$way), off = as.numeric(tg$off),
+    mode_a = mode_a, mode_b = mode_b, m_t = h$t[["m"]], tau_t = h$t[["tau"]], df_t = h$t[["df"]],
+    sd_gap = num(tg$sd_gap), tau_d = h$d[["tau"]], df_d = h$d[["df"]],
+    ridge = tg$ridge, wb = if (K > 1L || tg$star) 0.5 else 0,
+    dfn = if (wide && tg$n_trait > 2) max(tg$dfc, getOption("pigauto.draw_df", 0.5)) else tg$dfc,
+    weight = if (mode_a == 2L) mix$weight else matrix(0, 0L, 0L), spreads = .z_spreads,
+    mix_tau = num(mix$tau), mix_w = num(mix$tau_weight))), error = function(e) NULL)
+}
+
+# Curvature of the target of the draws at v, in the coordinates of the draws: minus the second derivatives of the
+# log target, with the average information (Gilmour, Thompson & Cullis 1995; tree_reml2_info_cpp()) in place of
+# the second derivatives of the likelihood with respect to the two covariances. All the rest is exact up to
+# central differences of exact slopes, which need no tree pass: the priors, the change of coordinates, and
+# the second derivatives of the covariances times the scores of the likelihood (tree_target_curve_cpp()).
+# One tree pass for the scores and one batch of passes for the information, whatever the number of coordinates.
+# NULL where the target is not defined around v.
+.tree_target_curve <- function(plan, en, v) {
+  a <- tree_target_curve_cpp(plan, v)
+  if (!isTRUE(a$ok)) return(NULL)
+  nf <- if (is.null(en$noise_off)) matrix(0, 0L, 0L) else en$noise_off
+  H <- tryCatch(tree_reml2_info_cpp(en$Y, a$A, a$E, en$noise, nf, en$target$X1, en$top$parent, en$top$child,
+                                    en$top$edge_length, en$top$sqrt_depth, a$D, FALSE, FALSE)$H, error = function(e) NULL)
+  if (is.null(H) || any(!is.finite(H))) return(NULL)
+  H - (a$R + t(a$R)) / 2
 }
 
 # Joint conditional draws of all hidden cells, across traits and species, from
@@ -1909,6 +1959,16 @@ NULL
       if (!is.finite(ch$lp)) return(list(lp = -Inf))
       list(lp = ch$lp + q$jac + a$jac, g = .share_score(v, score_y(a$y, q$x, ch$g), iP, iE)[free])
     }
+    # Measured traits only: the same target in C++ (tree_target_cpp(); the R code above is its definition and
+    # the way for everything else), with all the points of a round in one call.
+    plan <- if (is.null(top_prior) && ref && shr && !identical(getOption("pigauto.draw_cpp"), FALSE)) .tree_target_plan(en)   # (option for study: FALSE for the R code)
+    if (!is.null(plan)) {
+      at_v <- function(v, slope = TRUE) tree_target_cpp(plan, v, slope)
+      attr(at_v, "many") <- function(V) tree_target_many_cpp(plan, V)
+    }
+    # Minus the second derivatives of the log target at v, from one tree pass and the average information
+    # (.tree_target_curve()), in place of a score for every coordinate.
+    curve_v <- if (!is.null(plan)) function(v) .tree_target_curve(plan, en, v)
     v0 <- .share_y_to_v(to_y(en$par), iP, iE); v0[iE] <- pmin(pmax(v0[iE], -1.5), 1.5); v0 <- v0[free]
     # Draws from the normal distribution fitted to the target, each moved a few exact steps
     # (.fit_sampler()): as close to very long chains as the weighted draws, in a third to a tenth of
@@ -1916,7 +1976,7 @@ NULL
     # one trait: they are quick there and find a second peak of the tree share. With classes every
     # step costs EP sweeps over the tree, too many of them above 5,000 species.
     if (!length(control) && length(v0) > 2L && (is.null(top_prior) || n <= 5000L)) {
-      direct <- tryCatch(.fit_sampler(at_v, v0), error = function(e) NULL)
+      direct <- tryCatch(.fit_sampler(at_v, v0, curve = curve_v), error = function(e) NULL)
       if (!isTRUE(direct$ok)) direct <- NULL
     }
     # (with classes and five or more latent columns the weighted draws nearly always fail their check, and
