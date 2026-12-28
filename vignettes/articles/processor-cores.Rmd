@@ -176,4 +176,5 @@ if `threads` asks for more (unless you set `options(pigauto.max_threads = )`).
   both.
 - **It has been tested with one setup only**, OpenBLAS with OpenMP on Linux. `check_pigauto()` says
   so when it finds something else. Apple's matrix library (Accelerate) knows only "one thread" or
-  "many", so there only `threads = 1` limits it. Other libraries may behave differently from what we describe.
+  "many", so there only `threads = 1` limits it. On a Mac, Torch accepts a number only once in a session, so
+  pigauto leaves Torch's own number alone there. Other libraries may behave differently from what we describe.
