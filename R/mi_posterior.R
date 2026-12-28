@@ -1322,6 +1322,7 @@
 
   proper <- assemble(fit$ymis)
   datasets <- proper$datasets
+  .table_notes(traits, data, datasets)
   cell_interval <- proper$cell_interval
   Xbar <- X
   Xbar[miss] <- rowMeans(fit$ymis)

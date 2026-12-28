@@ -41,6 +41,7 @@
   if (isTRUE(log_transform)) {
     for (note in .log_blocked_notes(traits, data, species_col, trait_types)) message(note$text)
   }
+  for (note in .zero_one_notes(traits, trait_map, trait_types)) message(note)
   if (!isTRUE(lat$fit$converged)) {
     warning("The joint model for all traits did not fully converge. The draws ",
             "come from its last step; check them, or try fewer traits.",
@@ -64,6 +65,7 @@
     Xk[miss] <- .joint_draw_latent(d, lat, X, trait_map)[miss]
     kept$add(Xk)
   })
+  .table_notes(traits, data, kept$datasets)
   # (about the draws of the covariances; `converged` is about the fit)
   sampling <- attr(draws, "sampling")
   if (any(lat$fit$engine$thr) && is.null(sampling)) {

@@ -63,7 +63,8 @@
 #' Printing the result shows its status and, when present, up to three
 #' message/action pairs, or more if there are more than three errors. It also
 #' shows every note about a trait that is not log-transformed only because of a
-#' few zero or negative values. Inspect `check$messages` for the complete table and
+#' few zero or negative values, and about a trait with only 3 to 9 measured
+#' values. Inspect `check$messages` for the complete table and
 #' follow its `action` column. The four status values mean:
 #'
 #' * `"ready"`: the implemented checks found no errors or warnings.
@@ -294,7 +295,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
                   repeated = list(state = length(repeated) > 0L, count = length(repeated), names = repeated,
                                   examples = utils::head(repeated, 8L), max = if (length(ids)) max(tabulate(match(ids, unique(ids)))) else 0L))
   if (!is.null(species_col) && length(repeated)) messages <- .check_pigauto_add(messages, "info", "repeated_species_rows", species_col,
-                                                                                   sprintf("%d species have more than one row (%s). `species_col` supports this.",
+                                                                                   sprintf("%d species have more than one row (%s). `species_col` supports this, but then multi_impute() makes tables for a regression only if all traits are continuous.",
                                                                                            length(repeated), paste(utils::head(repeated, 3L), collapse = ", ")),
                                                                                    "Nothing to fix if the rows are separate measurements. Remove accidental duplicates.")
   branch_status <- if (is.null(edge_length) || length(edge_length) != nrow(edge %||% matrix(, 0, 2)) ||
@@ -352,11 +353,12 @@ check_pigauto <- function(traits, tree, species_col = NULL,
           target <- if (is.null(species_col)) .row_names_text(traits) %in% matched else .as_species_names(traits[[species_col]]) %in% matched
           values <- traits[[nm]][target & !is.na(traits[[nm]])]
           if (identical(trait_table$type[[i]], "continuous") && is.numeric(values) && length(values) && all(values >= 0 & values <= 1)) messages <- .check_pigauto_add(messages, "info", "bounded_numeric_may_be_proportion", nm, paste0("Bounded numeric trait `", nm, "` may represent a proportion if its 0-1 scale is semantic."), .check_pigauto_trait_action(nm, "proportion"))
-          if (identical(trait_table$type[[i]], "count") && is.integer(values) && any(values == 0L)) messages <- .check_pigauto_add(messages, "info", "zero_integer_may_be_zi_count", nm, paste0("Integer trait `", nm, "` contains zeros and may be zero-inflated if zeros are a separate process."), .check_pigauto_trait_action(nm, "zi_count"))
+          if (identical(trait_table$type[[i]], "count") && is.integer(values) && any(values == 0L) && !all(values %in% 0:1)) messages <- .check_pigauto_add(messages, "info", "zero_integer_may_be_zi_count", nm, paste0("Integer trait `", nm, "` contains zeros and may be zero-inflated if zeros are a separate process."), .check_pigauto_trait_action(nm, "zi_count"))
         }
       }
-      if (any(trait_table$all_missing)) messages <- .check_pigauto_add(messages, "error", "trait_all_missing", "traits", "At least one matched trait is all missing.", "Supply observed values for every trait or remove it.")
-      if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", "At least one matched trait is constant.", "Review whether a constant trait is informative.")
+      if (any(trait_table$all_missing)) messages <- .check_pigauto_add(messages, "error", "trait_all_missing", "traits", paste0("All values are missing in: ", paste(trait_table$trait[trait_table$all_missing], collapse = ", "), "."), "Supply observed values for every trait or remove it.")
+      if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", paste0("All measured values are the same, or only one was measured, in: ", paste(trait_table$trait[trait_table$constant & !trait_table$all_missing], collapse = ", "), ". multi_impute() cannot draw it by default."), "Leave the trait out, or review whether it is informative.")
+      for (note in .few_values_notes(prepared)) messages <- .check_pigauto_add(messages, "info", "few_measured_values", note$trait, note$text, "Leave the trait out, or read its draws and intervals with care.")
     }
   }
   # `probe_runtime = FALSE` (impute(gnn = FALSE)) skips the torch device probe
@@ -370,7 +372,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   }
   nothing_to_fill <- nrow(trait_table) > 0L && all(trait_table$n_missing == 0L)
   if (isTRUE(probe_runtime) && !nothing_to_fill &&
-      (!isTRUE(runtime$torch_is_installed) || isTRUE(runtime$unavailable))) messages <- .check_pigauto_add(messages, "error", "torch_unavailable", "runtime", runtime$detail, "Install or repair torch before fitting.")
+      (!isTRUE(runtime$torch_is_installed) || isTRUE(runtime$unavailable))) messages <- .check_pigauto_add(messages, "error", "torch_unavailable", "runtime", runtime$detail, "Run torch::install_torch(), restart R, and try again.")
   n_species <- if (!is.null(prepared)) prepared$n_species else length(matched)
   n_obs <- if (!is.null(prepared)) prepared$n_obs else sum(ids %in% matched)
   p_latent <- if (!is.null(prepared)) prepared$p_latent else NA_integer_
@@ -435,6 +437,51 @@ check_pigauto <- function(traits, tree, species_col = NULL,
     if (!is.null(text)) list(trait = tm$name, text = text)
   })
   unname(Filter(Negate(is.null), out))
+}
+
+# Numeric traits with so few measured values that their draws can be far outside
+# the measured range (3 to 9 values; with fewer than 3 the draws stop anyway).
+.few_values_notes <- function(prepared) {
+  out <- lapply(prepared$trait_map, function(tm) {
+    if (!tm$type %in% c("continuous", "count", "proportion")) return(NULL)
+    n <- sum(!is.na(prepared$X_scaled[, tm$latent_cols[1L]]))
+    if (n < 3L || n > 9L) return(NULL)
+    list(trait = tm$name, text = paste0(
+      "Trait '", tm$name, "' has only ", n, " measured values. Its intervals, and the values that ",
+      "multi_impute() draws, can be far outside the measured range."))
+  })
+  unname(Filter(Negate(is.null), out))
+}
+
+# Both notes for the tables of multi_impute().
+.table_notes <- function(traits, prepared, datasets) {
+  for (note in .few_values_notes(prepared)) warning(note$text, call. = FALSE)
+  for (note in .zero_heavy_notes(traits, prepared, function(nm) {
+    gap <- is.na(traits[[nm]])
+    unlist(lapply(datasets, function(d) d[[nm]][gap]))
+  })) message(note)
+}
+
+# A trait without negative measured values but with too many zeros for
+# .log_blocked_note(), of which some gaps are filled below zero. `filled`: per
+# trait its filled values, in one table or in all.
+.zero_heavy_notes <- function(traits, prepared, filled) {
+  rows <- prepared$input_row_order %||% seq_len(nrow(traits))
+  notes <- lapply(prepared$trait_map, function(tm) {
+    if (!identical(tm$type, "continuous") || isTRUE(tm$log_transform)) return(NULL)
+    measured <- stats::na.omit(traits[[tm$name]][rows])
+    zero <- sum(measured == 0)
+    if (!length(measured) || any(measured < 0) || zero <= max(1, 0.05 * length(measured))) return(NULL)
+    value <- stats::na.omit(filled(tm$name))
+    n <- sum(value < 0)
+    if (!n) return(NULL)
+    share <- 100 * n / length(value)
+    paste0("Trait '", tm$name, "': ", if (share < 1) "fewer than 1" else round(share), "% of the filled values are below zero, ",
+           "although no measured value is negative. ", zero, " of its ", length(measured), " measured values are exactly zero, ",
+           "and the model treats them like any other value. If zero stands for a group of its own (such as ",
+           "species that lack the organ), leave the trait out, or analyse the values above zero separately.")
+  })
+  unlist(notes)
 }
 
 .log_blocked_note <- function(name, values, species) {
@@ -507,7 +554,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 #' Prints the status and, when available, species matching, repeated rows,
 #' and missing counts per trait among matched input rows. Prints at most
 #' three messages with suggested actions (more if there are more errors), and every message about a trait that is
-#' not log-transformed because of a few zero or negative values. Inspect `x$messages` for the full
+#' not log-transformed because of a few zero or negative values or has only 3 to 9 measured values. Inspect `x$messages` for the full
 #' message table.
 #' @export
 print.pigauto_check <- function(x, ...) {
@@ -531,9 +578,9 @@ print.pigauto_check <- function(x, ...) {
   }
   if (!is.null(x$compute)) .print_compute(x$compute)
   if (nrow(x$messages)) {
-    # Errors first, then warnings, then blocked log-transformations, which are
-    # easy to miss. All errors and all blocked log-transformations are shown.
-    blocked <- x$messages$code == "log_blocked_by_few_values"
+    # Errors first, then warnings, then blocked log-transformations and
+    # traits with few measured values, which are easy to miss. All of these but the warnings are always shown.
+    blocked <- x$messages$code %in% c("log_blocked_by_few_values", "few_measured_values")
     rank <- ifelse(x$messages$severity == "error", 1L,
                    ifelse(x$messages$severity == "warning", 2L, ifelse(blocked, 3L, 4L)))
     shown <- order(rank)

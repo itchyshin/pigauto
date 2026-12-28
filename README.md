@@ -50,6 +50,9 @@ pak::pak("itchyshin/pigauto@v0.13.0") # latest GitHub release
 pak::pak("itchyshin/pigauto")         # or the development version
 ```
 
+The development version contains C++ code, so R needs a C++ compiler to install it: Rtools on Windows, the
+Command Line Tools on a Mac (`xcode-select --install`).
+
 ## Start here
 
 The package comes with traits for 300 bird species (from AVONET) and a matching

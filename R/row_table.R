@@ -391,6 +391,7 @@
   P <- .rm_pick(ch, m)
   kept <- .joint_keep(X, data, traits, species_col, m)
   for (i in seq_len(m)) { Y <- .rm_complete(d, P[i, ], f$pr); dimnames(Y) <- dimnames(X); kept$add(Y) }
+  .table_notes(traits, data, kept$datasets)
   fit <- .rt_params(f, colnames(X))
   posterior <- list(converged = isTRUE(f$converged), sampling = .rt_sampling(ch),
                     params = .latent_params(fit, colnames(X), c("lambda", "mean")), pair_counts = .rt_pair_counts(X, data),

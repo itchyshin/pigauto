@@ -1116,6 +1116,9 @@ impute <- function(traits, tree, species_col = NULL,
 
   for (note in .negative_limit_notes(traits, pd, pred$conformal_lower, imputed_mask,
                                      log_transform)) message(note)
+  for (note in .zero_heavy_notes(traits, pd, function(nm) {
+    if (nm %in% colnames(imputed_mask)) completed[[nm]][which(imputed_mask[, nm])]
+  })) message(note)
 
   # 8. Evaluate on test set (if splits exist)
   evaluation <- NULL

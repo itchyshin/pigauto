@@ -1,5 +1,23 @@
 # pigauto 0.13.0.9000 (in development)
 
+## Clearer notes
+
+- `check_pigauto()` and `multi_impute()` (not with `draws_method = "conformal"`) now name a numeric trait with 3 to 9 measured values. Its draws can be
+  far outside the measured range.
+- `impute()` and `multi_impute()` say so when a trait with many zeros, but no negative measured value, gets
+  filled values below zero.
+- Whole-number columns with only 0 and 1 are still read as counts, but a note now shows how to declare them as
+  yes/no traits.
+- The type `"zi_count"` now stops when values are not whole numbers. Before, it rounded the filled values to
+  whole numbers without saying so.
+- The running time that `impute()` prints for a slow table was far too short for trees with more than 3,000
+  species (19 minutes for a run of 2.5 hours). It now follows runs with up to 100,000 species.
+- `check_pigauto()` names traits without measured values, or with only one distinct value. `multi_impute()` reports species
+  that are not in the tree once instead of twice. The advice for a missing torch library names the command
+  that installs it.
+- `impute()` now gives the same filled values when the branches of a tree have been reordered by hand. Before,
+  the values could differ, or R could crash.
+
 ## Processor cores
 
 - pigauto now limits the threads of the matrix library, OpenMP and torch during its calls, and puts

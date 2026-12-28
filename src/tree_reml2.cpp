@@ -351,7 +351,7 @@ Rcpp::List tree_reml2_block_cpp(Eigen::Map<Eigen::MatrixXd> y,
 // K is the number of traits when known at compile time (2, for the fits by
 // pairs), else Eigen::Dynamic, and Kmax the largest number the matrices have room
 // for. With a Kmax there is no memory allocation in the loops. (A version for each
-// K up to 8 is a little faster still, but took 86 s and 7 GB of memory to compile, not 26 s and 3 GB.)
+// K up to 8 is a little faster still, but needed about 7 GB of memory to compile, not 3.5 GB.)
 // Also returned: mu, the conditional mean of every cell that is hidden or
 // seen through an error (as in reml2_core()), and var, the conditional
 // variance of the cells seen through an error (0 at all others).
