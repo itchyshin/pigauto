@@ -93,6 +93,7 @@ NULL
 # correlation, related traits to what one factor per group of traits would
 # give, not to zero, and a strong pair among weak ones is left almost
 # untouched. Which way a trait points does not matter. tau_d is one value.
+# (This is the prior of the fit. The draws of multi_impute() use fixed, weaker ones: hyper$wide.)
 # 0.01 * trace(R^-1) for each correlation matrix R keeps the covariances
 # away from singular, and -1/2 log(share (1 - share)) keeps the tree share
 # of each trait away from 0 and 1 (not for one trait alone: plain REML).
@@ -312,6 +313,11 @@ NULL
   # First fit: normal priors (tau = NA): SD sd0[1] for the total
   # correlation, sd0[2] for tree minus non-tree, on the z scale.
   sd0 <- c(1, 0.5)
+  # With two traits the draws do not take the two correlations as alike: SD 2. With more
+  # traits this made intervals no better, so they keep the prior of the fit (dev/reml_profile/prior.md).
+  # (option for study: another SD; "fit" for the prior of the fit)
+  sd_gap <- getOption("pigauto.draw_diff", if (K == 2L) 2 else "fit")
+  if (identical(sd_gap, "fit")) sd_gap <- NULL
   hyper <- list(t = c(m = 0, tau = NA, df = prior_df), d = c(m = 0, tau = NA, df = prior_df))
 
   low <- lower.tri(diag(K), diag = TRUE); dg <- which(diag(K)[low] == 1)
@@ -418,7 +424,9 @@ NULL
     } else if (is.null(hyper$mix)) {
       psi((way * zt$z - off)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L], hyper$t[["df"]])
     } else psi_pairs((way * zt$z - off)[inp], hyper$mix$weight)
-    if (is.null(hyper$mix)) {
+    if (isTRUE(hyper$wide) && !is.null(sd_gap)) {
+      b <- psi((zp$z - zr$z)[inp], NA, sd_gap)
+    } else if (is.null(hyper$mix)) {
       b <- psi((zp$z - zr$z)[inp], hyper$d[["tau"]], sd0[2L], hyper$d[["df"]])
     } else {
       b <- psi_all((zp$z - zr$z)[inp], hyper$mix$tau, hyper$mix$tau_weight, hyper$d[["df"]])
@@ -1452,7 +1460,8 @@ NULL
     # not in its direction or spread.)
     parts_of <- function(wide = FALSE) lapply(seq_len(nd), function(i) {
       if (wide) { tau_t[, i] <- sd0[1L]; zt_hat <- zt_hat + off[inp] }
-      w1 <- c(wt(zt_hat, tau_t[, i], Inf), wt(zd_hat, taus[id[i]], hyper$d[["df"]]))
+      w1 <- c(wt(zt_hat, tau_t[, i], Inf),
+              if (wide && !is.null(sd_gap)) wt(zd_hat, sd_gap, Inf) else wt(zd_hat, taus[id[i]], hyper$d[["df"]]))
       V <- inv_floor(H0 + crossprod(J * sqrt(w1)))
       shift <- drop(V %*% crossprod(J, w1 * c(zt_hat, zd_hat) - g0))
       hy <- list(t = list(m = 0, tau = tau_t[, i], df = Inf),
@@ -1478,7 +1487,8 @@ NULL
   # from the same pairs, which gives good fills, but as a prior of the draws it uses
   # these data twice: with three traits a 95% interval of a correlation held the true one in 50% to 80%
   # of simulated tables. The draws so take each total correlation as in a pair fitted
-  # alone, Fisher z ~ N(0, 1) (dev/reml_profile/prior.md).
+  # alone, Fisher z ~ N(0, 1), and with two traits tree minus non-tree ~ N(0, 2^2) (sd_gap;
+  # dev/reml_profile/prior.md).
   hyper_draw <- if (is.null(mix)) hyper_fit else mix$hyper
   hyper_draw$wide <- !identical(getOption("pigauto.draw_prior"), "fit")       # (option for study)
   # Largest score among the parameters that are not held by a bound.

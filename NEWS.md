@@ -77,9 +77,11 @@
   each fit, not the whole fit, when there are many species, and how to pass on the degrees of freedom.
 - The Bayesian model with the long Markov chain, the default before, runs only with `draws_method = "posterior"`
   (continuous traits). If the joint model cannot be fitted, `multi_impute()` stops and does not start the chain.
-- Test of slopes pooled from the new default, with continuous traits: in 11,520 simulated tables (192 settings, 2 to 5
-  traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (92% to 100% by setting). Weak point: with two
-  traits and very unequal lambda, the 95% intervals of the correlation behind the draws held the true one in 85%.
+- Test of slopes pooled from the new default, with continuous traits: in 18,240 simulated tables (192 settings, 2 to 5
+  traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (90% to 100% by setting). The 95% intervals of the
+  correlation behind the draws held the true one in 93% with two traits. When one trait hardly followed the tree and the other followed it fully this was 92%.
+  It was 84% until the draws got a wider prior for the difference between the tree and the non-tree correlation of two traits.
+- The article "How pigauto works" now lists the weak priors of the REML fit and says why they are there.
 - `mi$posterior$cell_probability` holds the share of each class for every gap (yes/no, ordered and unordered classes).
   Printing and `with_imputations()` name the filled traits whose pooled slopes came out too close to zero in our simulations.
 - `impute()` warns about curved relations between traits (with the network, only for traits where it has no weight), and gives a message when a whole group of
