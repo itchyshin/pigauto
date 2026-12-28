@@ -186,9 +186,9 @@
     out$row_se_model <- .composition_se(lat$row_se_model, cm, C_row)
   }
   if (!is.null(lat$row_shift)) out$row_shift <- unname(back(lat$row_shift))
-  if (!is.null(lat$class_shift)) {
-    out$class_shift <- back(lat$class_shift)
-    out$class_shift[is.na(out$class_shift)] <- 0
+  for (part in c("class_shift", "row_class_shift")) if (!is.null(lat[[part]])) {
+    out[[part]] <- back(lat[[part]])
+    out[[part]][is.na(out[[part]])] <- 0
   }
   cols <- known <- integer(0); kind <- character(0)
   for (k in names(cm$map)) {

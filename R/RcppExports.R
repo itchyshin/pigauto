@@ -41,8 +41,8 @@ row_curve_cpp <- function(plan, v, dims, s0, A, B, one, sdy, hold, held) {
     .Call(`_pigauto_row_curve_cpp`, plan, v, dims, s0, A, B, one, sdy, hold, held)
 }
 
-row_model_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what) {
-    .Call(`_pigauto_row_model_cpp`, Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what)
+row_model_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, noise = NULL) {
+    .Call(`_pigauto_row_model_cpp`, Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, noise)
 }
 
 row_predict_cpp <- function(Y, X, z, sp, grp, G, slopes, S, U, b, uv, Vb, W) {

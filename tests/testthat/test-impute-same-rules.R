@@ -99,7 +99,7 @@ test_that("impute() says it when a trait has too few values for multi_impute()",
   expect_error(multi_impute(g$d, g$tree, m = 2L, seed = 1, verbose = FALSE), "fewer than 3 measured")
 })
 
-test_that("impute() says it for several rows per species with a yes/no trait", {
+test_that("several rows per species with a yes/no trait: both functions take the table", {
   new_session()
   g <- same_data(40L)
   n <- 40L
@@ -109,12 +109,9 @@ test_that("impute() says it for several rows per species with a yes/no trait", {
                      k = factor(sample(c("u", "v"), 3L * n, TRUE)))
   long$k[1:12] <- NA
   r <- heard(impute(long, g$tree, species_col = "species", seed = 1, verbose = FALSE))
-  note <- grep(no_mi, r$m, value = TRUE)
-  expect_length(note, 1L)
-  expect_match(note, "one value per species")
-  expect_match(note, "'k'")
-  expect_error(multi_impute(long, g$tree, species_col = "species", m = 2L, seed = 1, verbose = FALSE),
-               "with several rows per species")
+  expect_length(grep(no_mi, r$m), 0L)
+  mi <- heard(multi_impute(long, g$tree, species_col = "species", m = 2L, seed = 1, verbose = FALSE))$value
+  expect_false(anyNA(mi$datasets[[1L]]$k))
 })
 
 test_that("impute() says nothing about multi_impute() when it takes the table", {

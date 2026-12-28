@@ -27,17 +27,15 @@
 - `multi_impute()` warns when `impute()` with the same input would use the older model: its completed data sets
   come from the joint model, so from another model than `impute()`'s fill.
 - `impute()` says when it fills a table for which `multi_impute()` makes no completed data sets (a trait with fewer
-  than 3 measured values; several rows per species with a yes/no, ordered, class or zero-heavy trait).
+  than 3 measured values).
 - The help pages state two differences: the value of a gap in a zero-heavy count, and the standard errors
   with one row per species, which `impute()` widens and the draws do not. No filled value changes.
 
 ## One method for covariates in `impute()` and `multi_impute()`
 
 - With one row per species, `multi_impute()` now uses the joint model of `impute()` for tables with covariates,
-  and so takes all trait types there. With several rows per species, both use the joint model for rows if every
-  trait is a measurement, count, proportion or composition (`impute()` with `gnn = FALSE`, the default). With other
-  trait types, such as classes or zero-heavy counts, `impute()` works with one value per species and
-  `multi_impute()` stops.
+  and so takes all trait types there. With several rows per species, both use the joint model for rows. Only `impute(gnn = TRUE)` with a
+  class or zero-heavy trait still works with one value per species.
 - The article "Covariates" now describes the present model, with its equations.
 
 ## Asking for the older model is deprecated
@@ -57,11 +55,19 @@
 - `multi_impute()` gives a 95% interval and a standard error for each missing part, on the share scale.
 - `trait_model = "older"` and the settings of the older model give the same compositions as before.
 
+## Classes and zero-heavy counts with several rows per species
+
+- Yes/no, ordered, unordered and zero-heavy count traits are now filled in tables with several rows per species,
+  with or without covariates, by one model for both `impute()` and `multi_impute()`. Before, `multi_impute()`
+  stopped for these tables and `impute()` used a simpler route. `species_slopes` and `row_group` still take
+  numeric traits only.
+- `impute()` gives the same result in every call for the same data and seed, with class probabilities where it
+  gave them before.
+
 ## All trait types in the default of `multi_impute()`
 
 - `multi_impute()` now takes all trait types by default, also yes/no, ordered and unordered classes and
-  zero-heavy counts. It no longer stops for these. Yes/no, ordered, class and zero-heavy traits in tables with several rows
-  per species still stop.
+  zero-heavy counts. It no longer stops for these (tables with several rows per species: see above).
 - When such a trait has gaps, a note says what our simulations found: slopes on the filled trait could come
   out too close to zero (yes/no and ordered traits, when they followed the tree closely; unordered classes and
   zero-heavy counts). `verbose = FALSE` turns the note off.

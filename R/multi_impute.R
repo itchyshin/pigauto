@@ -813,8 +813,15 @@
 #' of its species (one part follows the tree, another does not), optionally a slope of its species
 #' (`species_slopes`) and the effect of its group (`row_group`), and what is left of the row. The traits of one row
 #' go together in every part, so a gap is filled given the other traits measured in the same row. For
-#' each dataset, all variances, effects and species values are drawn anew. All traits must be measurements,
-#' counts, proportions or compositions.
+#' each dataset, all variances, effects and species values are drawn anew.
+#'
+#' Yes/no, ordered, unordered and zero-heavy count traits are in the same model, without `species_slopes` and
+#' `row_group`. A yes/no trait is yes when a latent value is above 0, an ordered class lies between two cut points,
+#' an unordered trait has one such column per class with exactly one class in every row, and a zero-heavy count is a
+#' yes/no column for "not zero" and the log count. A class that never differs among the rows of 20 or more species is
+#' filled with one value per species. For these tables the variances come from a normal distribution fitted around the
+#' best fit (with expectation propagation for the classes) and the latent values from Gibbs sampling, not from the
+#' chains below; if that does not settle, `multi_impute()` stops. The model takes at most 24 columns.
 #'
 #' The variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
 #' for models with few variances, and otherwise independent draws with a few exact steps each. The common slopes of the
@@ -1535,7 +1542,7 @@ print.pigauto_mi <- function(x, ...) {
 
 # ---- Internal: resolve draws_method = "auto" --------------------------------
 # "joint" (one row per species: the joint model that impute() uses, for every trait
-# type), "rows" (several rows per species, numeric traits only),
+# type), "rows" (several rows per species, every trait type),
 # or stop with a reason. The Markov chain and the diagnostic draws need an
 # explicit choice. Missing-cell and tree checks are left to the chosen route so
 # its own error messages apply.
@@ -1556,11 +1563,6 @@ print.pigauto_mi <- function(x, ...) {
     })
   types <- vapply(data$trait_map, `[[`, character(1), "type")
   names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
-  bad <- types[!types %in% c(.rt_types, "multi_proportion")]
-  if (rows && length(bad)) {
-    reason <- paste0("with several rows per species all traits must be continuous, counts, proportions or compositions (",
-                     paste(sprintf("%s: %s", names(bad), bad), collapse = ", "), ")")
-  }
   # A column of names would be a trait with one class per species: useless, and very slow.
   ids <- Filter(function(v) { x <- traits[[v]]; x <- x[!is.na(x)]; length(x) > 3L && !anyDuplicated(x) },
                 names(types)[types == "categorical"])

@@ -3,6 +3,21 @@
 
 .rt_types <- c("continuous", "count", "proportion")
 
+# The type of each latent column; the log count of a zero-heavy count is "size".
+.rt_column_types <- function(data) {
+  out <- character(ncol(data$X_scaled))
+  for (tm in data$trait_map) {
+    out[tm$latent_cols] <- tm$type
+    if (tm$type == "zi_count") out[tm$latent_cols[2L]] <- "size"
+  }
+  out
+}
+.rt_column_names <- function(data) {
+  out <- character(ncol(data$X_scaled))
+  for (tm in data$trait_map) out[tm$latent_cols] <- tm$name
+  out
+}
+
 # What the user asked for, checked. NULL when neither argument is used.
 .rt_ask <- function(species_slopes, slope_x, row_group, covariates, gnn = FALSE, seed = NULL, x_given = FALSE,
                     trait_model = NULL) {
@@ -72,9 +87,11 @@
 .rt_mark <- function(data, ask, rows = FALSE) {
   if (is.null(ask) && !rows) return(data)
   type <- vapply(data$trait_map, `[[`, "", "type"); name <- vapply(data$trait_map, `[[`, "", "name")
-  if (length(bad <- which(!type %in% .rt_types))) {
-    stop("`species_slopes` and `row_group` work for numeric traits only. Not numeric here: ",
-         paste0(name[bad], " (", type[bad], ")", collapse = ", "), ". Leave these columns out, or set `trait_types`.",
+  # (without slopes and groups, several rows per species take classes too)
+  ok <- c(.rt_types, if (is.null(ask) && isTRUE(data$multi_obs)) .cl_types)
+  if (length(bad <- which(!type %in% ok))) {
+    stop("Species slopes and group effects work for numeric traits only. Leave out ",
+         paste0(name[bad], " (", type[bad], ")", collapse = ", "), ", or leave out species_slopes / row_group.",
          call. = FALSE)
   }
   if (!identical(.pigauto_shift_opt("model"), "two_part")) {
@@ -110,7 +127,7 @@
   if (!is.null(data$row_spec) || !isTRUE(data$multi_obs)) return(data)
   if (identical(getOption("pigauto.row_model"), "means")) return(data)      # (option for study: the model for species means)
   type <- vapply(data$trait_map, `[[`, "", "type")
-  if (all(type %in% c(.rt_types, "multi_proportion"))) data$row_spec <- list()
+  if (all(type %in% c(.rt_types, "multi_proportion", .cl_types))) data$row_spec <- list()
   data
 }
 
@@ -212,6 +229,7 @@
 # The fit in the form of .fit_baseline_latent(). `chains`: also draw, for the
 # interval of the common slope.
 .rt_baseline <- function(data, tree, splits = NULL, chains = FALSE) {
+  if (.cl_has(data)) return(.cl_baseline(data, tree, splits, draws = chains))
   seen <- data$X_scaled; if (!is.null(splits)) { seen[splits$val_idx] <- NA; seen[splits$test_idx] <- NA }
   thin <- colSums(!is.na(seen)) < 3L
   if (any(thin) && !is.null(splits)) {
@@ -304,7 +322,7 @@
   thin <- colSums(!is.na(X)) < 3L
   if (any(thin)) {
     stop("The model for several rows per species needs 3 or more measured values of every trait. Too few: ",
-         paste(vapply(data$trait_map[thin], `[[`, "", "name"), collapse = ", "), ". Leave these traits out.", call. = FALSE)
+         paste(unique(.rt_column_names(data)[thin]), collapse = ", "), ". Leave these traits out.", call. = FALSE)
   }
 }
 
@@ -315,11 +333,16 @@
 # that of its first row). A count can be the same in a few rows by chance.
 .rt_fixed <- function(X, data) {
   if (!isTRUE(data$multi_obs)) return(NULL)
-  sp <- as.integer(data$obs_to_species); type <- vapply(data$trait_map, `[[`, "", "type")
-  fixed <- which(vapply(seq_len(ncol(X)), function(k) {
+  sp <- as.integer(data$obs_to_species); type <- .rt_column_types(data)
+  # (a class can be the same by chance in far more species than a number)
+  least <- ifelse(type %in% .cl_types, 20L, ifelse(type == "continuous", 1L, 5L))
+  same <- vapply(seq_len(ncol(X)), function(k) {
     y <- X[, k]; r <- which(!is.na(y)); again <- length(unique(sp[r][duplicated(sp[r])]))
-    again >= (if (type[k] == "continuous") 1L else 5L) && all(abs(y[r] - y[r[match(sp[r], sp[r])]]) < 1e-8)
-  }, NA))
+    again >= least[k] && all(abs(y[r] - y[r[match(sp[r], sp[r])]]) < 1e-8)
+  }, NA)
+  # (the columns of an unordered trait go together)
+  for (tm in data$trait_map) if (tm$type == "categorical") same[tm$latent_cols] <- all(same[tm$latent_cols])
+  fixed <- which(same)
   if (!length(fixed)) return(NULL)
   ref <- matrix(match(sp, sp), nrow(X), length(fixed))
   for (h in seq_along(fixed)) {
@@ -328,7 +351,7 @@
   }
   if (length(data$row_spec$slope)) {
     stop("`species_slopes` needs traits that differ among the rows of a species. One value per species: ",
-         paste(vapply(data$trait_map[fixed], `[[`, "", "name"), collapse = ", "), ". Fill such a trait in a table without ",
+         paste(unique(.rt_column_names(data)[fixed]), collapse = ", "), ". Fill such a trait in a table without ",
          "`species_slopes`.", call. = FALSE)
   }
   list(X = X, k = fixed, spread = function(Y) { for (h in seq_along(fixed)) Y[, fixed[h]] <- Y[ref[, h], fixed[h]]; Y })
@@ -441,13 +464,15 @@
   .rt_enough(X, data); fx <- .rt_fixed(X, data)
   if (!is.null(fx)) {
     data$X_scaled <- fx$X; data$row_fixed <- fx$k
-    message("One value per species: ", paste0("'", vapply(data$trait_map[fx$k], `[[`, "", "name"), "'", collapse = ", "),
+    message("One value per species: ", paste0("'", unique(.rt_column_names(data)[fx$k]), "'", collapse = ", "),
             ". In each dataset all rows of a species get the same value of such a trait.")
   }
-  d <- .rt_data(data, tree, tell = TRUE); f <- .rm_fit(d); need <- max(200L, m)
-  ch <- .rt_sampler()(d, f, need = need, keep = m)
+  cls <- .cl_has(data)                # classes: the same model, with latent values (R/row_classes.R)
+  d <- if (cls) .cl_data(data, tree, tell = TRUE) else .rt_data(data, tree, tell = TRUE)
+  need <- max(200L, m)
+  if (cls) { run <- .cl_run(d, m); f <- run$f; ch <- run$ch } else { f <- .rm_fit(d); ch <- .rt_sampler()(d, f, need = need, keep = m) }
   if (!isTRUE(ch$ok)) {
-    stop("multi_impute(): the draws did not settle", if (!is.null(ch$ess)) sprintf(
+    stop("multi_impute(): the draws did not settle", if (!cls && !is.null(ch$ess)) sprintf(
            " (R-hat %.3f, worth %.0f independent draws)", max(ch$rhat, ch$rest$rhat), min(ch$ess, ch$rest$ess)),
          ", so no tables were made. ", .rt_apart(X), "These data say too little about some variance. Try fewer traits or covariates",
          if (d$slopes) ", or leave out `species_slopes`", ".", call. = FALSE)
@@ -459,11 +484,11 @@
     warning("The best fit of the variances did not fully converge. The tables come from draws that settled and can be pooled, but the ",
             "variances and species slopes in `$posterior$row_model` are less sure.", call. = FALSE)
   }
-  P <- .rm_pick(ch, m)
+  P <- if (!cls) .rm_pick(ch, m)
   out_X <- whole$X_scaled; attr(out_X, "row_labels") <- NULL
   kept <- .joint_keep(out_X, whole, traits, species_col, m)
-  for (i in seq_len(m)) {
-    Y <- .rm_complete(d, P[i, ], f$pr); if (!is.null(fx)) Y <- fx$spread(Y)
+  add <- function(Y) {
+    if (!is.null(fx)) Y <- fx$spread(Y)
     dimnames(Y) <- dimnames(X)
     if (!is.null(cm)) {
       Z <- .composition_back(Y, cm); Z[!is.na(out_X)] <- out_X[!is.na(out_X)]; Y <- Z
@@ -471,8 +496,9 @@
     }
     kept$add(Y)
   }
+  if (cls) .cl_tables(data, d, f, ch$v, add) else for (i in seq_len(m)) add(.rm_complete(d, P[i, ], f$pr))
   .table_notes(traits, whole, kept$datasets)
-  fit <- .rt_params(f, colnames(X))
+  fit <- if (cls) .cl_wide(d, f, colnames(X)) else .rt_params(f, colnames(X))
   posterior <- list(converged = isTRUE(f$converged), sampling = .rt_sampling(ch),
                     params = .composition_params(.latent_params(fit, colnames(X), c("lambda", "mean")), fit, cm),
                     pair_counts = .rt_pair_counts(X, data),

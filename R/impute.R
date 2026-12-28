@@ -534,10 +534,8 @@
 #'
 #' @section Tables that multi_impute() does not take:
 #' \code{impute()} fills some tables for which \code{\link{multi_impute}} makes no
-#' completed data sets: a trait with fewer than 3 measured values (filled by the older
-#' model, one trait at a time), and several rows per species with a yes/no, ordered,
-#' class or zero-heavy trait (filled by the joint model for one value per species). A
-#' message says so.
+#' completed data sets: those with a trait that has fewer than 3 measured values (filled
+#' by the older model, one trait at a time). A message says so.
 #'
 #' @section Trait type auto-detection:
 #' pigauto infers each trait's type from its R class — no \code{trait_types}
@@ -658,8 +656,7 @@
 #'       a single class, and the chance of a rare class can be too high.
 #'     \item Covariates are used for all traits in the model. With several rows per
 #'       species, a covariate that varies within species also moves the
-#'       predictions of single rows for numeric traits (not for classes). This
-#'       needs no GNN.
+#'       predictions of single rows. This needs no GNN.
 #'     \item With several rows per species, numeric traits get an SE for each row with
 #'     \code{gnn = FALSE}, and with \code{gnn = TRUE} if the network gives the trait no weight. It covers the uncertainty of the species value
 #'       and the spread of rows within a species, given the other traits measured
@@ -995,7 +992,8 @@ impute <- function(traits, tree, species_col = NULL,
                        predict_method = predict_method, joint_refine_iter = joint_refine_iter,
                        multi_obs_aggregation = multi_obs_aggregation))
   pd <- .rt_mark(pd, row_ask)
-  pd <- .rt_same(pd)
+  # (with the network, classes keep their earlier route: it fits the baseline many times over)
+  if (!(isTRUE(gnn) && .cl_has(pd))) pd <- .rt_same(pd)
 
   # 2. Create val/test splits (unless user opts out).  We give the
   #    validation set a larger share (50%) than the default so that
@@ -1239,16 +1237,12 @@ impute <- function(traits, tree, species_col = NULL,
 
 
 # impute() fills some tables for which multi_impute() makes no data sets: a trait
-# with fewer than 3 measured values (`few`), and several rows per species with a
-# trait that the model for rows does not take (`rows`).
+# with fewer than 3 measured values (`few`).
 .no_mi_traits <- function(data) {
   name <- vapply(data$trait_map, function(tm) as.character(tm$name), "")
   type <- vapply(data$trait_map, function(tm) tm$type, "")
   n <- vapply(data$trait_map, function(tm) sum(!is.na(data$X_scaled[, tm$latent_cols[1L]])), 1L)
-  given <- if (is.null(data$input_row_order)) TRUE else !is.na(data$input_row_order)
-  several <- isTRUE(data$multi_obs) && anyDuplicated(data$obs_to_species[given]) > 0L
-  list(few = name[n < 3L & type != "multi_proportion"],
-       rows = if (several) name[!type %in% c(.rt_types, "multi_proportion")])
+  list(few = name[n < 3L & type != "multi_proportion"])
 }
 
 .muffle_left_out <- function(expr) {
@@ -1259,26 +1253,18 @@ impute <- function(traits, tree, species_col = NULL,
 
 # The one message about such a table. `baseline`: the fit that fills it.
 .say_no_mi <- function(no_mi, data, baseline) {
-  few <- no_mi$few; rows <- no_mi$rows
-  if (!length(few) && !length(rows)) return(invisible())
+  few <- no_mi$few
+  if (!length(few)) return(invisible())
   quoted <- function(x) paste0("'", x, "'", collapse = ", ")
   joint <- identical(baseline$joint_model, "two_part")
   older <- "the older model of pigauto 0.13.0"
   text <- c(
-    # (several rows with yes/no, ordered, class or zero-heavy traits)
-    if (length(rows)) paste0(
-      "With several rows per species and a yes/no, ordered, class or zero-heavy trait (", quoted(rows),
-      "), impute() fills the table with ",
-      if (joint) "the joint model for one value per species, not with the model for several rows per species."
-      else paste0(older, ".")),
-    if (length(few) && joint) paste0(
+    if (joint) paste0(
       "Not in the joint model for all traits, so filled by the older model, one trait at a time: ",
       quoted(union(baseline$joint_latent$traits_not_in_model, few)), "."),
-    if (length(few) && !joint && !length(rows)) paste0("impute() fills this table with ", older, "."),
+    if (!joint) paste0("impute() fills this table with ", older, "."),
     paste0("multi_impute() makes no completed data sets for a regression from a table like this",
-           if (length(few)) paste0(", because ", quoted(few),
-                                   if (length(few) > 1L) " have" else " has", " fewer than 3 measured values"),
-           "."))
+           ", because ", quoted(few), if (length(few) > 1L) " have" else " has", " fewer than 3 measured values."))
   message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(paste(text, collapse = " "), "\n"), call = NULL)))
 }
