@@ -134,7 +134,7 @@
     if (is.null(last) || !identical(last$th, th)) last <<- c(list(th = th), .rm_score(d, pr, th, plan))
     last
   }
-  low <- ifelse(pr$is_sd, -Inf, -4); low[pr$w_sd] <- 1e-3 * pr$scale[pr$w_sd]
+  wide <- 4; low <- ifelse(pr$is_sd, -Inf, -wide); low[pr$w_sd] <- 1e-3 * pr$scale[pr$w_sd]
   few <- which(d$few %||% FALSE); at_few <- pr$w_sd[few]; s_few <- 2.5 * pr$scale[at_few]
   # (minus the second derivatives, the part of the data by its average information)
   bend <- if (!is.null(plan) && !d$G) function(x) {
@@ -145,7 +145,7 @@
     H
   }
   polish <- function(th) stats::nlminb(th, function(x) { v <- -at(x)$ll + sum((x[at_few] / s_few)^2) / 2; if (is.finite(v)) v else 1e10 },
-                                    function(x) { g <- -at(x)$g; g[at_few] <- g[at_few] + x[at_few] / s_few^2; g }, bend, lower = low, upper = ifelse(pr$is_sd, Inf, 4),
+                                    function(x) { g <- -at(x)$g; g[at_few] <- g[at_few] + x[at_few] / s_few^2; g }, bend, lower = low, upper = ifelse(pr$is_sd, Inf, wide),
                                     scale = 1 / pr$scale, control = list(iter.max = 400L, eval.max = 800L, rel.tol = 1e-10))
   # With 10 or more columns of species values the curvature costs much (12 traits with species
   # slopes: minutes), so there each start climbs a while on the factors of the matrices
@@ -175,11 +175,17 @@
   # correlation or an SD).
   if (!is.null(climb)) { o <- climb$end(o); if (o$lost > 0.005) o <- polish(o$par) }
   m <- pr$mats(o$par); f <- .rm_pass(d, m, 1L)
+  # With very few repeats the best fit can have row correlations of 1, where the matrices cannot be
+  # inverted. A second search then keeps the correlations within 0.96 and the row SDs above 5% of the trait's.
+  if (!is.finite(f$ll)) {
+    wide <- 2; low[!pr$is_sd] <- -wide; low[pr$w_sd] <- 0.05 * pr$scale[pr$w_sd]; low[pr$hold] <- -Inf
+    o <- polish(pr$start); m <- pr$mats(o$par); f <- .rm_pass(d, m, 1L)
+  }
   if (!is.finite(f$ll)) {
     stop("The model for several rows per species could not be fitted to these data. Try fewer traits or covariates.", call. = FALSE)
   }
   g <- at(o$par)$g; g[at_few] <- g[at_few] - o$par[at_few] / s_few^2; g <- g * pr$scale
-  inside <- o$par > low + 1e-8 & abs(o$par) < ifelse(pr$is_sd, Inf, 4 - 1e-8)
+  inside <- o$par > low + 1e-8 & abs(o$par) < ifelse(pr$is_sd, Inf, wide - 1e-8)
   c(list(par = o$par, mats = m, pr = pr, n_group = d$G, converged = o$convergence == 0L || max(abs(g[inside]), 0) < 0.05), f)
 }
 

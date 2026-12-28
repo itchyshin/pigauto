@@ -141,3 +141,15 @@ test_that("a trait of three classes: the draws take their steps, with a length t
   expect_gt(g$moved(), 0.35)
   expect_lt(environment(g$exact)$short, 1)
 })
+
+test_that("a table with few repeats whose best fit has row correlations of 1 is still fitted", {
+  # 30 species and 6 repeated rows, 4 traits, 3 covariates: the matrices could not be inverted there, and both functions stopped.
+  set.seed(3); n <- 30L; tree <- ape::rcoal(n); sp <- c(seq_len(n), sample(n, 6L)); N <- length(sp)
+  Y <- matrix(stats::rnorm(n * 4L), n)[sp, ] + matrix(stats::rnorm(N * 4L), N) %*% chol(0.6 * diag(4L) + 0.4)
+  C <- as.data.frame(matrix(stats::rnorm(N * 3L), N)); Y <- Y + 0.3 * C[[1L]]; Y[matrix(stats::runif(N * 4L) < 0.2, N)] <- NA
+  d <- data.frame(species = tree$tip.label[sp], Y)
+  data <- suppressMessages(preprocess_traits(d, tree, species_col = "species", log_transform = FALSE, covariates = C))
+  f <- .rm_fit(.rt_data(.rt_mark(data, NULL, rows = TRUE), tree))
+  expect_true(is.finite(f$ll))
+  expect_true(all(eigen(f$mats$W, only.values = TRUE)$values > 0))
+})
