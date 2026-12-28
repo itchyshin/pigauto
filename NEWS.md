@@ -30,7 +30,8 @@
 - `multi_impute()` finishes each filled table before it draws the next one, and with one row per species it goes through the
   tree once per table, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
   zero-heavy counts take less time, because their inner loop is now compiled: with 10,000 species, 20 tables of a number and a three-class
-  trait took 62 s (103 s before), and of a number and a yes/no trait 8 s (12 s before). The model is the same. With the same seed the
+  trait took 62 s (103 s before), and of a number and a yes/no trait 8 s (12 s before). With 3 to 12 traits and no covariates each pass along the tree also takes less time:
+  20 tables of 5, 8 or 12 number traits took 10% to 14% less time in our checks, and this step changed no number. The model is the same. With the same seed the
   filled classes were the same in our checks, and numbers differed by less than one part in ten million of the standard error of the gap.
 - `?with_imputations` and the article on multiple imputation show how to keep a small table of coefficients from
   each fit, not the whole fit, when there are many species, and how to pass on the degrees of freedom.

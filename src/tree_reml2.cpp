@@ -349,12 +349,14 @@ Rcpp::List tree_reml2_block_cpp(Eigen::Map<Eigen::MatrixXd> y,
 //  - The product (message precision x conditional covariance) is used both
 //    for the score and for the covariance of the child.
 // K is the number of traits when known at compile time (2, for the fits by
-// pairs: no memory allocation in the loops), else Eigen::Dynamic.
+// pairs), else Eigen::Dynamic, and Kmax the largest number the matrices have room
+// for. With a Kmax there is no memory allocation in the loops. (A version for each
+// K up to 8 is a little faster still, but took 86 s and 7 GB of memory to compile, not 26 s and 3 GB.)
 // Also returned: mu, the conditional mean of every cell that is hidden or
 // seen through an error (as in reml2_core()), and var, the conditional
 // variance of the cells seen through an error (0 at all others).
 // With `value` only nll, which needs no way down.
-template <int K>
+template <int K, int Kmax>
 static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
                               const Eigen::Map<Eigen::MatrixXd>& A_,
                               const Eigen::Map<Eigen::MatrixXd>& E_,
@@ -366,12 +368,13 @@ static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
                               const Rcpp::NumericVector& edge,
                               const Rcpp::NumericVector& depth, bool value) {
   const int Dy=Eigen::Dynamic;
-  const int P1=K==Dy?Dy:K+1, PK=K==Dy?Dy:2*K+1;    // (K known: one design column)
-  typedef Eigen::Matrix<double,K,K> MatK;
-  typedef Eigen::Matrix<double,K,PK> MatM;         // [response to (y, design) | K x K]
-  typedef Eigen::Matrix<double,Dy,Dy,0,K,PK> MatQ; // at most K rows
-  typedef Eigen::Matrix<double,Dy,Dy,0,K,K> MatQQ;
-  typedef Eigen::Matrix<double,P1,P1> MatP;
+  const int P1=K==Dy?Dy:K+1, PK=K==Dy?Dy:2*K+1;    // (K or Kmax known: one design column)
+  const int P1m=Kmax==Dy?Dy:Kmax+1, PKm=Kmax==Dy?Dy:2*Kmax+1;
+  typedef Eigen::Matrix<double,K,K,0,Kmax,Kmax> MatK;
+  typedef Eigen::Matrix<double,K,PK,0,Kmax,PKm> MatM;    // [response to (y, design) | K x K]
+  typedef Eigen::Matrix<double,Dy,Dy,0,Kmax,PKm> MatQ;   // at most K rows
+  typedef Eigen::Matrix<double,Dy,Dy,0,Kmax,Kmax> MatQQ;
+  typedef Eigen::Matrix<double,P1,P1,0,P1m,P1m> MatP;
   const int n=y.rows(), k=y.cols(), N=child.size()+1, r_x=X.cols(), km=k*r_x, p=km+1;
   const bool block=nfull.rows()>0;
   if(n<2 || k<1 || N<=n || A_.rows()!=k || A_.cols()!=k || E_.rows()!=k ||
@@ -410,7 +413,7 @@ static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
   };
   MatQ Z, R, FS;
   MatM T;
-  Eigen::Matrix<double,Dy,1,0,K,1> s, My;
+  Eigen::Matrix<double,Dy,1,0,Kmax,1> s, My;
   std::vector<double> inv((size_t)n*k*k);
   for(int e=N-2;e>=0;--e) {
     if(e%4096==0) Rcpp::checkUserInterrupt();
@@ -471,7 +474,7 @@ static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
   turn.bottomRightCorner(km,km)=MatrixXd(cG.matrixU().solve(MatrixXd::Identity(km,km)));
   MatK score=MatK::Zero(k,k), gradE=MatK::Zero(k,k), gradP=MatK::Zero(k,k), KJ(k,k);
   MatrixXd mu=y, var=MatrixXd::Zero(n,k);
-  Eigen::Matrix<double,K,P1> U(k,p);
+  Eigen::Matrix<double,K,P1,0,Kmax,P1m> U(k,p);
   // Downward: each block becomes [responses, turned | conditional covariance].
   node(n).setZero();
   for(int e=0;e<N-1;++e) {
@@ -558,8 +561,10 @@ Rcpp::List tree_reml2_score_cpp(Eigen::Map<Eigen::MatrixXd> y,
                                  Rcpp::NumericVector edge, Rcpp::NumericVector depth,
                                  bool value = false) {
   if(y.cols()==2 && X.cols()==1)
-    return reml2_score<2>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
-  return reml2_score<Eigen::Dynamic>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
+    return reml2_score<2,2>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
+  if(y.cols()<=12 && X.cols()==1)
+    return reml2_score<Eigen::Dynamic,12>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
+  return reml2_score<Eigen::Dynamic,Eigen::Dynamic>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
 }
 
 // Curvature of the likelihood in all parameters at once, for about the price
