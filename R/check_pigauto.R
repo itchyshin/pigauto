@@ -355,7 +355,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
           if (identical(trait_table$type[[i]], "count") && is.integer(values) && any(values == 0L)) messages <- .check_pigauto_add(messages, "info", "zero_integer_may_be_zi_count", nm, paste0("Integer trait `", nm, "` contains zeros and may be zero-inflated if zeros are a separate process."), .check_pigauto_trait_action(nm, "zi_count"))
         }
       }
-      if (any(trait_table$all_missing)) messages <- .check_pigauto_add(messages, "error", "trait_all_missing", "traits", paste0("No measured value in: ", paste(trait_table$trait[trait_table$all_missing], collapse = ", "), "."), "Supply observed values for every trait or remove it.")
+      if (any(trait_table$all_missing)) messages <- .check_pigauto_add(messages, "error", "trait_all_missing", "traits", paste0("All values are missing in: ", paste(trait_table$trait[trait_table$all_missing], collapse = ", "), "."), "Supply observed values for every trait or remove it.")
       if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", paste0("Only one measured value or class in: ", paste(trait_table$trait[trait_table$constant & !trait_table$all_missing], collapse = ", "), ". multi_impute() cannot draw it by default."), "Leave the trait out, or review whether it is informative.")
       for (note in .few_values_notes(prepared)) messages <- .check_pigauto_add(messages, "info", "few_measured_values", note$trait, note$text, "Leave the trait out, or read its draws and intervals with care.")
     }

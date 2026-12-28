@@ -101,4 +101,7 @@ test_that("a tree with its branches in another order gives the same fills", {
   expect_identical(attr(odd, "order"), attr(x$tree, "order"))
   fill <- function(tree) impute(x$d, tree, seed = 1L, verbose = FALSE)$completed
   expect_equal(fill(odd), fill(x$tree), tolerance = 1e-6)
+  x$d$herb <- x$d$size > stats::median(x$d$size, na.rm = TRUE); x$d$herb[c(3, 30:35)] <- NA
+  expect_equal(fill(odd), fill(x$tree), tolerance = 1e-5)                  # (this ended the R session)
+  expect_equal(build_phylo_graph(odd)$adj, build_phylo_graph(x$tree)$adj)
 })

@@ -36,6 +36,7 @@ phylo_cor_matrix <- function(tree, user = NULL) {
 # Distances between all pairs of species. (The only place for them, so that none is made before the stop.)
 .all_pairs_distance <- function(tree, user = NULL) {
   .stop_all_pairs(length(tree$tip.label), user)
+  attr(tree, "order") <- NULL                # (it can be wrong after an edit of the branches)
   ape::cophenetic.phylo(tree)
 }
 

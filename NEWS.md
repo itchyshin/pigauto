@@ -13,7 +13,7 @@
 - `check_pigauto()` names traits without measured values, or with only one. `multi_impute()` reports species
   that are not in the tree once instead of twice. The advice for a missing torch library names the command
   that installs it.
-- A tree whose branches were reordered by hand no longer gives other filled values.
+- A tree whose branches were reordered by hand no longer gives other filled values or ends the R session.
 
 ## Processor cores
 
