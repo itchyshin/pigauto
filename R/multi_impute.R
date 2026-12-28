@@ -249,8 +249,8 @@
 #'   `predict_method = "exact"` / `joint_refine_iter > 0` interaction with
 #'   `lambda_block`.
 #'   It is used by \code{"conformal"} and \code{"mc_dropout"} only. There, a value
-#'   other than \code{"estimate"} selects the older model, which is deprecated and
-#'   will be removed in the next version (see \code{trait_model} in \code{\link{impute}}).
+#'   other than \code{"estimate"} selects the older model. Asking for that model is
+#'   deprecated (see \code{trait_model} in \code{\link{impute}}).
 #' @param posterior_control list of settings for `draws_method =
 #'   "posterior"` (not used otherwise, and a message says so). Elements, with defaults:
 #'   \describe{
@@ -932,7 +932,7 @@ multi_impute <- function(traits, tree, m = 100L,
     if (!is.null(dots$trait_model)) {
       if (match.arg(dots$trait_model, c("auto", "joint", "older")) == "older") {
         warning("draws_method = \"joint\" always draws from the joint model, so trait_model = \"older\" ",
-                "is not used. The older model is deprecated and will be removed in the next version: leave ",
+                "is not used. Asking for the older model is deprecated, and that choice will be removed in the next version: leave ",
                 "`trait_model` out.", call. = FALSE)
       }
       dots$trait_model <- NULL

@@ -123,7 +123,7 @@ still trails BACE's at lambda = 0.3. The categorical one-vs-rest lambdas
 are not reported in \code{$lambda_per_trait}.
 Recorded in the returned list and in a fit's \code{model_config};
 binary and ordinal lambdas are replayed by \code{lambda_fixed}.
-With a yes/no, class or zero-inflated count trait, \code{"fixed_1"} selects
+With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
 the older model, which is deprecated (see \code{trait_model}).}
 
 \item{em_iterations}{integer. Maximum passes through each liability-prior
@@ -263,10 +263,12 @@ there are no validation cells.}
 \item{trait_model}{character. \code{"joint"} or \code{"auto"} (default): the joint model
 for all traits. \code{"older"}: the model of version 0.13.0, to which the
 other arguments about routes, lambda and solvers belong.
-\strong{Deprecated:} the older model will be removed in the next version. It is
-kept only to repeat old results. pigauto warns once in a session when
+\strong{Deprecated:} asking for the older model. This choice will be removed in
+the next version. pigauto warns once in a session when
 \code{trait_model = "older"}, or a setting that selects that model, is asked for.
-For new work leave them out.}
+For new work leave them out. pigauto still uses parts of the older model by itself
+for traits that the joint model cannot take, and when the joint model cannot be
+fitted.}
 
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
 See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}

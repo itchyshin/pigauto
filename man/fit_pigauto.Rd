@@ -378,7 +378,7 @@ fit. Exact joint predictions share \code{lambda_block}; categorical
 class-fit lambdas are not reported in \code{$lambda_per_trait}. See
 \code{\link{fit_baseline}} for route-specific behavior and the evaluated
 benefits and costs. Stored in the fitted model configuration.
-With a yes/no, class or zero-inflated count trait, \code{"fixed_1"} selects
+With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
 the older model, which is deprecated (see \code{trait_model}).}
 
 \item{joint_solver}{character. Solver for the joint MVN,
@@ -490,10 +490,12 @@ when \code{gnn = TRUE}. Default \code{1L}. See the section
 \item{trait_model}{character. \code{"joint"}, \code{"older"} or \code{"auto"} (default); see
 \code{\link{impute}}. If you supply \code{baseline}, \code{"auto"} follows the model
 that made it.
-\strong{Deprecated:} the older model will be removed in the next version. It is
-kept only to repeat old results. pigauto warns once in a session when
+\strong{Deprecated:} asking for the older model. This choice will be removed in
+the next version. pigauto warns once in a session when
 \code{trait_model = "older"}, or a setting that selects that model, is asked for.
-For new work leave them out.}
+For new work leave them out. pigauto still uses parts of the older model by itself
+for traits that the joint model cannot take, and when the joint model cannot be
+fitted.}
 
 \item{network}{character. Which network is trained when \code{gnn = TRUE}.
 \code{"columns"} (default) reads the measured columns of a row, traits and

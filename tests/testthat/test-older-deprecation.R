@@ -81,6 +81,24 @@ test_that("the default and pigauto's own fallback give no deprecation warning", 
   expect_length(r$w, 0L)
 })
 
+test_that("a supplied joint baseline with trait_model = \"older\" gives no deprecation warning", {
+  fresh_warning()
+  g <- dep_data()
+  pd <- preprocess_traits(g$d, g$tree)
+  base <- suppressMessages(fit_baseline(pd, g$tree))
+  got <- character()
+  withCallingHandlers(
+    fit_pigauto(pd, g$tree, baseline = base, trait_model = "older", gnn = FALSE,
+                seed = 1, verbose = FALSE),
+    warning = function(w) { got <<- c(got, conditionMessage(w)); invokeRestart("muffleWarning") },
+    message = function(m) invokeRestart("muffleMessage"))
+  expect_length(grep("selected here by", got), 0L)
+  expect_match(got, "is not used.*\\(deprecated\\)", all = FALSE)
+  # The one warning of the session is still there for a call that runs the older model.
+  r <- deprecations(fit_baseline(pd, g$tree, trait_model = "older"))
+  expect_length(r$w, 1L)
+})
+
 test_that("multi_impute() with the joint draws gives one warning about trait_model", {
   fresh_warning()
   g <- dep_data()

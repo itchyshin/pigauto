@@ -1,10 +1,11 @@
 # pigauto 0.13.0.9000 (in development)
 
-## The older model is deprecated
+## Asking for the older model is deprecated
 
 - `trait_model = "older"`, and the settings that select the older model, now give a warning of class
-  `deprecatedWarning`, once in a session. The model is kept only to repeat old results and will be removed
-  in the next version. Nothing is removed now, and no filled value changes.
+  `deprecatedWarning`, once in a session. This choice will be removed in the next version. pigauto still
+  uses parts of the older model by itself for traits that the joint model cannot take, and when the joint
+  model cannot be fitted. Nothing is removed now, and no filled value changes.
 
 ## Compositions in the joint model
 

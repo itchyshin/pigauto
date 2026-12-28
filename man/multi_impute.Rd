@@ -216,8 +216,8 @@ preserves the pre-lambda Brownian correlation matrix everywhere;
 \code{predict_method = "exact"} / \code{joint_refine_iter > 0} interaction with
 \code{lambda_block}.
 It is used by \code{"conformal"} and \code{"mc_dropout"} only. There, a value
-other than \code{"estimate"} selects the older model, which is deprecated and
-will be removed in the next version (see \code{trait_model} in \code{\link{impute}}).}
+other than \code{"estimate"} selects the older model. Asking for that model is
+deprecated (see \code{trait_model} in \code{\link{impute}}).}
 
 \item{posterior_control}{list of settings for \code{draws_method = "posterior"} (not used otherwise, and a message says so). Elements, with defaults:
 \describe{

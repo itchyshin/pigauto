@@ -261,7 +261,7 @@
 #'   class-fit lambdas are not reported in \code{$lambda_per_trait}. See
 #'   \code{\link{fit_baseline}} for route-specific behavior and the evaluated
 #'   benefits and costs. Stored in the fitted model configuration.
-#'   With a yes/no, class or zero-inflated count trait, \code{"fixed_1"} selects
+#'   With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
 #'   the older model, which is deprecated (see \code{trait_model}).
 #' @param phylo_signal_threshold numeric, default \code{0.2}. Traits
 #'   with Pagel's \eqn{\lambda} below this value are routed to the mean
@@ -382,10 +382,12 @@
 #' @param trait_model character. \code{"joint"}, \code{"older"} or \code{"auto"} (default); see
 #'   \code{\link{impute}}. If you supply \code{baseline}, \code{"auto"} follows the model
 #'   that made it.
-#'   \strong{Deprecated:} the older model will be removed in the next version. It is
-#'   kept only to repeat old results. pigauto warns once in a session when
+#'   \strong{Deprecated:} asking for the older model. This choice will be removed in
+#'   the next version. pigauto warns once in a session when
 #'   \code{trait_model = "older"}, or a setting that selects that model, is asked for.
-#'   For new work leave them out.
+#'   For new work leave them out. pigauto still uses parts of the older model by itself
+#'   for traits that the joint model cannot take, and when the joint model cannot be
+#'   fitted.
 #' @param interval_method character. Which rule makes the 95% intervals in
 #'   \code{interval_lower} and \code{interval_upper} (the same numbers are also in
 #'   \code{conformal_lower} and \code{conformal_upper}, their older names). \code{"se"}
@@ -673,7 +675,11 @@ fit_pigauto <- function(
   n_gnn_layers        <- n_gnn_layers %||%
     (if (network == "legacy") 2L else as.integer(isTRUE(data$multi_obs)))
   trait_model         <- match.arg(trait_model)
-  if (identical(trait_model, "older")) .warn_older('trait_model = "older"')
+  # With a baseline of the joint model the older model does not run, and
+  # .pick_model() says that trait_model is not used.
+  if (identical(trait_model, "older") && is.null(baseline$joint_model)) {
+    .warn_older('trait_model = "older"')
+  }
   .hold_model(.pick_model(trait_model, gnn, baseline, network))
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)

@@ -226,7 +226,7 @@ fit. Exact joint predictions share \code{lambda_block}; categorical
 class-fit lambdas are not reported in \code{$lambda_per_trait}. See
 \code{\link{fit_baseline}} for route-specific behavior and the evaluated
 benefits and costs. Stored in the fitted model configuration.
-With a yes/no, class or zero-inflated count trait, \code{"fixed_1"} selects
+With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
 the older model, which is deprecated (see \code{trait_model}).}
 
 \item{joint_solver}{character. Solver for the joint MVN,
@@ -455,13 +455,15 @@ from the held-out cells, which the networks share. See \strong{Averaging several
 
 \item{trait_model}{character. \code{"joint"}: one model for all traits together, each with
 its own tree signal; see \strong{One joint model for all traits}. \code{"older"}: the
-model of version 0.13.0, kept to repeat old results. \code{"auto"} (default) is
+model of version 0.13.0. \code{"auto"} (default) is
 the joint model, also with \code{gnn = TRUE}. Only the network of version 0.13.0
 (\code{network = "legacy"}, see \code{\link{fit_pigauto}}) starts from the older model.
-\strong{Deprecated:} the older model will be removed in the next version. It is
-kept only to repeat old results. pigauto warns once in a session when
+\strong{Deprecated:} asking for the older model. This choice will be removed in
+the next version. pigauto warns once in a session when
 \code{trait_model = "older"}, or a setting that selects that model, is asked for.
-For new work leave them out.}
+For new work leave them out. pigauto still uses parts of the older model by itself
+for traits that the joint model cannot take, and when the joint model cannot be
+fitted.}
 
 \item{species_slopes}{character. Name of one numeric column of \code{covariates}, such as
 \code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
@@ -725,9 +727,8 @@ depth and whole clades were missing, the intervals held 81 to 89 percent for the
 all hidden proportions, but only 31 percent of the zeros and 17 percent of the ones.
 }
 
-\code{trait_model = "older"} gives the model of version 0.13.0. It is kept so
-that old results can be repeated; it is deprecated and will be removed in the
-next version. With \code{interval_method = "conformal"} as
+\code{trait_model = "older"} gives the model of version 0.13.0, for example to
+repeat old results. Asking for it is deprecated (see \code{trait_model}). With \code{interval_method = "conformal"} as
 well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift}, which
 switched the joint model on in development versions, is no longer needed.
 

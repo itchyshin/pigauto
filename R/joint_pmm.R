@@ -46,7 +46,8 @@
     if (trait_model != "auto" && (trait_model == "older") != (from == "shared")) {
       warning("The supplied 'baseline' comes from the ", if (from == "shared") "older" else "joint",
               " model, so trait_model = \"", trait_model, "\" is not used. Fit the baseline with ",
-              "fit_baseline(..., trait_model = \"", trait_model, "\").", call. = FALSE)
+              "fit_baseline(..., trait_model = \"", trait_model, "\")",
+              if (trait_model == "older") " (deprecated)", ".", call. = FALSE)
     }
     if (legacy && trait_model == "auto" && from == "two_part" &&
         is.null(getOption("pigauto.joint_model"))) {
@@ -83,18 +84,21 @@
   assign(key, TRUE, envir = .said)
   message(...)
 }
-# The older model is deprecated, to be removed in the next version. One warning
-# in a session, when the user asks for it or for a setting that selects it
-# (`what`); never when pigauto falls back to it. TRUE when the warning was given.
+# Asking for the older model is deprecated; that choice is to be removed in the
+# next version. One warning in a session, when the user asks for it or for a
+# setting that selects it (`what`); never when pigauto uses it by itself (the
+# fallback, and traits outside the joint model). TRUE when the warning was given.
 .warn_older <- function(what) {
   if (exists("older_deprecated", envir = .said, inherits = FALSE)) return(invisible(FALSE))
   assign("older_deprecated", TRUE, envir = .said)
   warning(structure(class = c("deprecatedWarning", "simpleWarning", "warning", "condition"),
     list(message = paste0(
       "The older model of pigauto 0.13.0, selected here by ", paste(what, collapse = ", "),
-      ", is deprecated. It is kept only to repeat old results and will be removed in the next ",
-      "version. For new work leave ", if (length(what) > 1L) "these" else "this",
-      " out, so that the joint model for all traits is used."), call = NULL)))
+      ", is deprecated: this choice will be removed in the next version. For new work leave ",
+      if (length(what) > 1L) "these" else "this",
+      " out, so that the joint model for all traits is used. pigauto still uses parts of the ",
+      "older model by itself for traits that the joint model cannot take, and when the joint ",
+      "model cannot be fitted."), call = NULL)))
   invisible(TRUE)
 }
 
