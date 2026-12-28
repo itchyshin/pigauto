@@ -14,6 +14,7 @@ lean_table <- function(n = 80L, seed = 1L, classes = TRUE, share = 0.7, r = 0.5)
 quiet_lean <- function(x) suppressMessages(suppressWarnings(x))
 
 test_that("tables finished one at a time are those of all draws held together", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   s <- lean_table(); m <- 6L
   mi <- quiet_lean(multi_impute(s$data, s$tree, m = m, draws_method = "joint", seed = 3L, verbose = FALSE, log_transform = FALSE))
   # all draws at once, as before
@@ -47,6 +48,7 @@ test_that("a draw is handed over as soon as it is made", {
 })
 
 test_that("one tree pass per table gives the draws of two", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   gap_diff <- function(fit, m = 4L, ...) {
     set.seed(5); one <- .joint_pmm_tree_draws(fit, m, ..., one_pass = TRUE)
     set.seed(5); two <- .joint_pmm_tree_draws(fit, m, ..., one_pass = FALSE)
@@ -72,6 +74,7 @@ test_that("one tree pass per table gives the draws of two", {
 })
 
 test_that("a failed try leaves nothing behind: the next one has the same random numbers and pseudo-values", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   s <- lean_table(classes = FALSE); fit <- .joint_pmm_tree(as.matrix(s$data), s$tree)
   # every pass fails until the covariances are those of the fit
   real <- fit$engine$score_pass; at_fit <- fit$engine$mats(fit$engine$par)$A; n_fail <- 0L
@@ -220,6 +223,7 @@ test_that("the compiled sweeps of threshold traits take the steps of the R code"
 })
 
 test_that("draws at a seed are those of the R sweeps, also where the loose stop would blow up other rounding", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   # (found among 187 small tables: least squares by another route changed all five filled tables here)
   set.seed(3139); n <- 30L
