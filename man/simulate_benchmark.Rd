@@ -46,14 +46,19 @@ Default runs all.}
 \item{verbose}{logical.  Print progress (default \code{TRUE}).}
 
 \item{seed}{optional integer.  When supplied, makes the generated
-benchmark replicates reproducible.}
+benchmark replicates reproducible. Each replicate then starts the tree,
+the traits and the held-out cells from the same seed, so these are not
+independent draws: some changes along the branches are made from the
+same random numbers as branch lengths. This is kept so that a seed
+gives the same results as before.}
 
 \item{gnn}{logical. Whether the pigauto arm trains the GNN. Default
 \code{TRUE}, so this function keeps comparing the baseline with the
 GNN-corrected model even though \code{\link{fit_pigauto}} and
 \code{\link{impute}} default to \code{gnn = FALSE}.}
 
-\item{...}{additional arguments passed to \code{\link{fit_pigauto}}.}
+\item{...}{additional arguments passed to \code{\link{fit_pigauto}}.
+Those that \code{\link{fit_baseline}} has too are also passed to it.}
 
 \item{x}{A benchmark object.}
 

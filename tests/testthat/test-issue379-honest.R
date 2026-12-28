@@ -330,6 +330,7 @@ test_that("AVONET Migration: the baseline is accurate, in either order of the le
 # ---- 5. coding, order and units ----------------------------------------------
 
 test_that("a covariate with two values gives the same fills as factor, 0/1, TRUE/FALSE or 10/20", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   version_b()
   for (rows in c(1L, 3L)) {
@@ -353,6 +354,7 @@ test_that("a covariate with two values gives the same fills as factor, 0/1, TRUE
 })
 
 test_that("order of columns, rows and classes, and units, do not change the fills", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   version_b()
   g <- honest_data(seed = 41, n = 70)

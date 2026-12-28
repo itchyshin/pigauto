@@ -1,4 +1,4 @@
-# Joint conditional multivariate-BM draws (prototype, R/draws_conditional.R).
+# Joint conditional multivariate-BM draws (helper-reference-models.R).
 #
 # The load-bearing test is the first one: the empirical mean AND FULL
 # covariance of many joint draws from draw_conditional_bm() must match a

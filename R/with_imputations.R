@@ -31,7 +31,8 @@
 #' covered: covariates from outside the imputed traits, nonlinear terms
 #' (such as squares) or interactions among imputed traits, and analysing a
 #' log-transformed trait on its raw scale. The formula passed to `.f` is not
-#' checked; this is the analyst's responsibility. Plug-in draws from
+#' checked; this is the analyst's responsibility. If the Markov chain did not
+#' converge, `with_imputations()` warns. Plug-in draws from
 #' `posterior_control$param_uncertainty = "none"` (validation only) are
 #' refused.
 #'
@@ -69,8 +70,8 @@
 #'   `"stop"`, the first error aborts the entire run.
 #'
 #' @return A list of length `M` with class `"pigauto_mi_fits"`. Each
-#'   element is either a model fit or, if `.f` errored on that
-#'   imputation and `.on_error = "continue"`, an object of class
+#'   element is either a model fit or, if `.f` errored or returned `NULL` on
+#'   that imputation and `.on_error = "continue"`, an object of class
 #'   `"pigauto_mi_error"` containing the captured condition. [pool_mi()]
 #'   filters error elements automatically.
 #'
@@ -136,8 +137,13 @@ with_imputations <- function(mi, .f, ...,
     stop("`with_imputations()` requires an analysis-aware object from ",
          "`multi_impute_analysis()`.", call. = FALSE)
   }
+  if (isTRUE(mi$draws_method %in% c("joint", "posterior")) && !.joint_usable(mi$posterior) &&
+      !isFALSE(mi$posterior$converged)) {
+    warning("These datasets do not say whether the model behind them converged ",
+            "(`mi$posterior$converged` is missing), so this cannot be checked. ",
+            "To be sure, run `multi_impute()` again.", call. = FALSE)
   # Issue 379, version B: draws from the joint model for all traits.
-  if (identical(mi$draws_method, "joint") && !.joint_usable(mi$posterior)) {
+  } else if (identical(mi$draws_method, "joint") && !.joint_usable(mi$posterior)) {
     warning("The joint model behind these datasets did not converge, so pooled ",
             "estimates from them can be wrong. Try fewer traits, or ",
             "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
@@ -146,6 +152,11 @@ with_imputations <- function(mi, .f, ...,
             "`mi$posterior$sampling`), so standard errors of pooled estimates can ",
             "be too small. Try fewer traits, or ",
             "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
+  } else if (identical(mi$draws_method, "posterior") && !.joint_usable(mi$posterior)) {
+    warning("The Markov chain behind these datasets did not converge (see ",
+            "`mi$posterior$diagnostics`), so pooled estimates from them can be wrong. ",
+            "Run `multi_impute()` again with a larger `posterior_control$n_iter`.",
+            call. = FALSE)
   }
   datasets <- mi$datasets
 
@@ -170,7 +181,8 @@ with_imputations <- function(mi, .f, ...,
     call_args <- c(list(dataset_i), dots)
 
     result <- tryCatch(
-      do.call(.f, call_args),
+      # (storing a NULL would drop its place in the list)
+      do.call(.f, call_args) %||% stop("`.f` returned NULL, not a fitted model."),
       error = function(e) {
         structure(
           list(index = i, message = conditionMessage(e), call = conditionCall(e)),

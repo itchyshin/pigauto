@@ -82,10 +82,14 @@ columns at lambda = 1. An explicit \code{lambda_fixed} takes precedence.}
 
 \item{lambda_fixed}{optional named numeric vector (names = latent column
 names, i.e. \code{colnames(data$X_scaled)}) giving a FIXED lambda per
-continuous-family column, overriding \code{lambda_mode} entirely for
-those columns. To replay a previous fit's per-trait lambda without
-re-estimating it, supply that fit's \code{$lambda_per_trait}. Columns not present in
-\code{lambda_fixed} keep their lambda = 1 default. \code{NULL}
+column, overriding \code{lambda_mode} and \code{discrete_lambda} for
+those columns. In \code{"per_column"} fits of an ordinal trait both
+candidates, the joint model and per-column BM, use it. The class columns of a categorical trait are not affected;
+they follow \code{discrete_lambda}. A name that matches no latent column
+is an error. To replay a previous fit's per-trait lambda without
+re-estimating it, supply that fit's \code{$lambda_per_trait}. Numeric columns not present in
+\code{lambda_fixed} get lambda = 1; binary and ordinal columns not
+present follow \code{discrete_lambda}. \code{NULL}
 (default) means every continuous-family column follows
 \code{lambda_mode} normally.}
 
@@ -117,9 +121,10 @@ binary and ordinal lambdas are replayed by \code{lambda_fixed}.}
 refinement loop for binary, ordinal, and one-vs-rest categorical
 baselines. Default \code{0L} disables iterative refinement and uses a
 single-pass baseline. \code{1L} also permits only the initial pass;
-\code{2L} permits at most one feedback pass. After each pass, estimated
-liability variances inform the next prior. Refinement can stop early
-on convergence or a later fit failure. A categorical pass may require
+\code{2L} permits at most one feedback pass. The classes do not say how
+large the liability variance is, so every pass keeps it at 1. Later
+passes therefore repeat the first one, except for binary and ordinal
+traits with \code{em_offdiag = TRUE}. A categorical pass may require
 K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
 candidates. Continuous-only joint MVN fits are unaffected.}
 
@@ -132,9 +137,11 @@ one-vs-rest refinement compares the vector of class variances.}
 \item{em_offdiag}{logical. When \code{TRUE} and
 \code{em_iterations >= 2L}, binary/ordinal liability priors use
 conditional-MVN means and SDs based on the other traits and the full
-covariance matrix from the preceding pass. With the default
-\code{FALSE}, refinement updates per-trait prior SDs only. This option
-does not change categorical one-vs-rest refinement.}
+covariance matrix from the preceding pass. If that matrix becomes
+singular (some traits are copies of others), a warning is given and the last good pass is used. In 60
+simulated data sets this option did not improve ordinal classes and
+made binary probabilities worse (Brier score higher by about 0.03).
+It does not change categorical one-vs-rest refinement.}
 
 \item{joint_solver}{character. Solver for the joint MVN,
 threshold-joint, and categorical one-vs-rest baselines.
@@ -201,7 +208,7 @@ conditional SE). Neither option changes covariance estimation or the
 optional cross-trait refinement of joint-baseline cell imputations
 using the estimated covariance matrix. \code{0L} disables this
 refinement. The covariance step must shrink each iteration; otherwise
-the last accepted iterate is restored and \code{$diverged} is set.
+the last accepted iterate is restored.
 This has no effect on traits predicted by the \code{"exact"} route,
 which returns the analytic conditional directly. Under
 \code{predict_method = "auto"}, it can therefore affect only traits

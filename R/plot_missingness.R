@@ -6,6 +6,10 @@
 #' missing completely at random. Trait groups expanded into multiple latent
 #' columns count as missing when all their columns are missing.
 #'
+#' Rows are those of your table, in its order. Tree tips without a row in your
+#' table are left out, as in `print()`. With several rows per species, a row is
+#' named by its row number in your table.
+#'
 #' @param x A preprocessed `pigauto_data` object.
 #' @param type `"summary"`: a bar per trait, with the number of gaps above it.
 #'   `"matrix"`: a grid of rows by traits. `"phylo"`: the same grid in the order
@@ -34,6 +38,14 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
   }, logical(nrow(x$X_scaled)))
   miss <- matrix(miss, nrow = nrow(x$X_scaled),
                  dimnames = list(rownames(x$X_scaled), vapply(x$trait_map, `[[`, character(1), "name")))
+  species <- if (is.null(x$obs_to_species)) x$species_names else x$species_names[x$obs_to_species]
+  # The data are held in tree order: back to the rows of the user's table.
+  if (!is.null(x$input_row_order)) {
+    rows <- order(x$input_row_order, na.last = NA)
+    miss <- miss[rows, , drop = FALSE]
+    species <- species[rows]
+    if (isTRUE(x$multi_obs)) rownames(miss) <- x$input_row_order[rows]
+  }
   types <- vapply(x$trait_map, `[[`, character(1), "type")
   # Horizontal labels on two lines if they fit under their columns, else rotated.
   labels <- paste0(colnames(miss), "\n(", types, ")")
@@ -89,7 +101,6 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
   } else {
     if (type == "phylo") {
       if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object for phylo ordering.")
-      species <- if (is.null(x$obs_to_species)) x$species_names else x$species_names[x$obs_to_species]
       if (anyNA(match(species, tree$tip.label))) stop("All data species must occur in 'tree'.")
       # tip.label order need not be traversal order after tree manipulation
       ordered_tree <- ape::reorder.phylo(tree, "cladewise")

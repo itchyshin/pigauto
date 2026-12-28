@@ -106,7 +106,8 @@ installed, falls back to \code{trees[[1]]} with a warning.}
 \code{"mc_dropout"} (default) or \code{"conformal"}. The methods differ in
 whether they add stochastic variation; see the section below. A single
 \code{mc_dropout} completion is a deterministic prediction, while
-\code{"conformal"} runs its sampling step even when \code{m_per_tree = 1}.}
+\code{"conformal"} runs its sampling step even when \code{m_per_tree = 1}.
+\code{"conformal"} can stop for a trait with fewer than 5 measured values.}
 
 \item{gnn}{logical. Passed through to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pigauto()}} for
 every tree. When \code{TRUE}, the usual GNN correction is trained

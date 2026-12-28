@@ -13,6 +13,10 @@
 #' @param data A data frame containing the analysis variables.
 #' @param formula A two-sided additive model formula. For `model = "lmer"`,
 #'   exactly one random-intercept term of the form `(1 | group)` is required.
+#'   `offset()` terms are not supported. For `"lm"` and `"lmer"`, subtract the
+#'   offset from the outcome in `data` first and name the offset column in
+#'   `auxiliary`. Do not add an `offset =` argument when you fit the model
+#'   later, because the imputations do not use it.
 #' @param missing A single character string naming the double-precision
 #'   continuous covariate to impute. Integer storage is rejected: for a
 #'   scientifically continuous whole-number measurement, convert it first
@@ -83,7 +87,8 @@ multi_impute_analysis <- function(data, formula, missing,
   # A supplied seed fixes the imputations without moving the caller's stream.
   if (!is.null(validated$seed)) withr::local_preserve_seed()
   # The engines build formulas from column names, so they see syntactic ones.
-  original <- validated$data
+  # (smcfcs and jomo refuse a tibble)
+  original <- validated$data <- as.data.frame(validated$data)
   validated <- .analysis_mi_syntactic(validated)
 
   captured <- switch(
@@ -335,6 +340,15 @@ multi_impute_analysis <- function(data, formula, missing,
          call. = FALSE)
   }
   tt <- stats::terms(formula, data = data)
+  # terms() leaves offsets out of the term labels, so the imputations would
+  # silently not use them.
+  if (!is.null(attr(tt, "offset"))) {
+    stop("`offset()` is not supported. For `model = \"lm\"` or `\"lmer\"`, make a ",
+         "column for the outcome minus the offset (for example ",
+         "`data$y_adj <- data$y - data$w`), use it as the outcome, and name the ",
+         "offset column in `auxiliary`. `model = \"glm\"` cannot use an offset.",
+         call. = FALSE)
+  }
   labels <- attr(tt, "term.labels")
   orders <- attr(tt, "order")
   # terms() puts names such as `body mass` in backticks.

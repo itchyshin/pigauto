@@ -53,18 +53,31 @@ read_tree <- function(path) {
   header <- readLines(path, n = 1L, warn = FALSE)
   is_nexus <- isTRUE(grepl("^[[:space:]]*#NEXUS([[:space:]]|$)",
                           header, ignore.case = TRUE))
+  # For a file without the #NEXUS header, the Newick error is the one to report.
+  newick_error <- NULL
   tree <- if (is_nexus) NULL else tryCatch(
     ape::read.tree(path),
-    error = function(e) NULL
+    error = function(e) {
+      newick_error <<- conditionMessage(e)
+      NULL
+    }
   )
   if (is.null(tree)) {
+    fail <- function(msg) {
+      stop("Could not read tree file as Newick or NEXUS: ", path,
+           "\nOriginal error: ", msg, call. = FALSE)
+    }
+    no_tree <- "no tree found in the file."
     tree <- tryCatch(
       ape::read.nexus(path),
       error = function(e) {
-        stop("Could not read tree file as Newick or NEXUS: ", path,
-             "\nOriginal error: ", conditionMessage(e))
+        msg <- conditionMessage(e)
+        # (ape's message for a NEXUS file without a tree)
+        if (msg %in% c("argument of length 0", "subscript out of bounds")) msg <- no_tree
+        fail(if (is_nexus) msg else newick_error %||% no_tree)
       }
     )
+    if (is.null(tree)) fail(newick_error %||% no_tree)
   }
   tree
 }

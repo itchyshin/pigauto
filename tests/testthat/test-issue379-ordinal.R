@@ -57,6 +57,7 @@ test_that("cut-points use only the cells left after masking", {
 })
 
 test_that("level order does not matter when species means fall between classes", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   # two rows per species: many means lie halfway between two classes
   for (K in 3:4) {
     for (seed in 1:3) {

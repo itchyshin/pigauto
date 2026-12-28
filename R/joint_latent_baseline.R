@@ -1008,6 +1008,13 @@
             "read them with care.", call. = FALSE)
   }
   if (length(lat$traits_not_in_model)) left_out(lat$traits_not_in_model)
+  if (length(lat$zi_part)) message(structure(
+    class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
+    list(message = paste0(
+      "Zero-inflated counts with one of their two parts in the joint model for all traits (all measured ",
+      "values are above zero, or too few are); the older model fills the other part: ",
+      paste0("'", names(lat$zi_part), "' (in the joint model: ", lat$zi_part, ")", collapse = ", "),
+      ".\n"), call = NULL)))
   curved <- tryCatch(.curved_traits(data, tree, lat$lambda), error = function(e) character())
   if (length(curved)) {
     warning("Curved relation between traits: ", paste0("'", curved, "'", collapse = ", "),
@@ -1122,13 +1129,17 @@
   trait_names <- vapply(data$trait_map, function(tm) tm$name, character(1))
   covered <- vapply(data$trait_map, function(tm) all(tm$latent_cols %in% lat$cols), TRUE)
   if (length(lat$cols) < p) {
-    out <- do.call(.fit_baseline_core, core_args)
+    out <- withCallingHandlers(do.call(.fit_baseline_core, core_args),
+      pigauto_ovr_warning = function(w) {
+        if (w$trait %in% trait_names[covered]) invokeRestart("muffleWarning")
+      })
     out$mu[, lat$cols] <- lat$mu[, lat$cols]
     out$se[, lat$cols] <- lat$se[, lat$cols]
     out$path[covered] <- "two_part"
     if (lat$covariates) out$covariates_used[lat$cols] <- TRUE
     out$predict_method_by_trait[covered] <- "exact"
-    attributes(out$lambda_per_trait)[c("lambda_block", "lambda_by_route")] <- NULL
+    attributes(out$lambda_per_trait)[c("lambda_block", "lambda_by_route", "joint_lambda",
+                                       "ordinal_bm_lambda")] <- NULL
   } else {
     if (identical(core_args$model, "OU")) message("OU is not yet supported; using BM.")
     out <- list(mu = lat$mu, se = lat$se,
@@ -1173,7 +1184,13 @@
     X <- data$X_scaled; X[c(splits$val_idx, splits$test_idx)] <- NA
     .rt_pair_counts(X[, colnames(seen), drop = FALSE], data)
   } else crossprod(seen)
-  out$joint_latent$traits_not_in_model <- unname(trait_names[!covered])
+  # A zero-inflated count can have one of its two parts in the model.
+  part <- vapply(data$trait_map, function(tm) {
+    if (tm$type != "zi_count" || sum(tm$latent_cols %in% lat$cols) != 1L) return("")
+    c("the chance of a zero", "the size")[tm$latent_cols %in% lat$cols]
+  }, "")
+  out$joint_latent$traits_not_in_model <- unname(trait_names[!covered & part == ""])
+  out$joint_latent$zi_part <- stats::setNames(part, trait_names)[part != ""]
   out
 }
 

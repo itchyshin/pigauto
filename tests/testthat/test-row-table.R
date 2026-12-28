@@ -150,6 +150,7 @@ test_that("too little data gives one common slope and says so", {
 })
 
 test_that("filled tables work for repeated rows, covariates, slopes and groups", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   x <- rows_table()
   mi <- suppressMessages(multi_impute(x$d, x$tree, m = 5L, species_col = "species", covariates = x$cov, species_slopes = "year",

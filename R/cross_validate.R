@@ -13,7 +13,9 @@
 #'   \code{NULL} performs one run using the current RNG stream. Cells are
 #'   assigned to folds by position, so the folds of a seed also depend on the
 #'   order of the tree tips.
-#' @param epochs integer.  Training epochs per fold (default 500).
+#' @param epochs integer.  Training epochs per fold (default 500). They train
+#'   the network only, so they have no effect unless \code{gnn = TRUE} is
+#'   given.
 #' @param verbose logical.  Print progress (default TRUE).
 #' @param holdout One of \code{"cell"} (default), \code{"species"},
 #'   or \code{"clade"}. Species and clade modes mask every trait and

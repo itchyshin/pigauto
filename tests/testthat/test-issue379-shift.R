@@ -1,6 +1,6 @@
 # Issue 379, point 5: gaps in one trait that depend on another trait.
 # The joint model for all traits against the older one, with a tree part and a non-tree part per trait
-# (R/joint_pmm.R), and a margin in the automatic route choice.
+# (helper-reference-models.R), and a margin in the automatic route choice.
 
 sim379 <- function(n, lam, rho, seed, mar = TRUE) {
   set.seed(seed)
@@ -501,6 +501,7 @@ test_that("a 3-class trait informs a measured trait (audit item 1)", {
 })
 
 test_that("twin class traits are filled from each other, with no numeric trait (audit item 2)", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   for (K in 2:3) {
     g <- mix379(52 + K); n <- g$n
@@ -845,6 +846,7 @@ test_that("the centres of the correlations follow one factor, groups of traits, 
 })
 
 test_that("class columns do not pull the correlation of measured traits down", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   mk <- function(seed, rho, n = 150) {
     set.seed(seed)
     tree <- ape::rphylo(n, 1, 0)

@@ -39,6 +39,7 @@ predict_for_names <- function(multi_obs, gnn, n_imputations) {
 }
 
 test_that("prediction names do not depend on gnn, for all eight types", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_if_no_libtorch()
   skip_if_not_installed("ape")
   withr::local_options(list(pigauto.device = "cpu"))

@@ -15,7 +15,8 @@ test_that("baseline helper defaults agree with public and explicit routes", {
   explicit_core <- .fit_baseline_core(data, tree, lambda_mode = "fixed_1",
                                       predict_method = "exact")
 
-  attr(public, "trained_cells") <- NULL   # (the record of fit_baseline())
+  attr(public, "trained_cells") <- attr(public, "cell_order") <- NULL   # (the record of fit_baseline())
+  attr(public$lambda_per_trait, "as_returned") <- NULL
   expect_identical(dispatch, public)
   expect_identical(default_core$predict_method_used, "exact")
   expect_equal(default_core$mu, explicit_core$mu)

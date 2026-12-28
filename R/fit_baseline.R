@@ -97,10 +97,14 @@
 #'   columns at lambda = 1. An explicit \code{lambda_fixed} takes precedence.
 #' @param lambda_fixed optional named numeric vector (names = latent column
 #'   names, i.e. \code{colnames(data$X_scaled)}) giving a FIXED lambda per
-#'   continuous-family column, overriding \code{lambda_mode} entirely for
-#'   those columns. To replay a previous fit's per-trait lambda without
-#'   re-estimating it, supply that fit's \code{$lambda_per_trait}. Columns not present in
-#'   \code{lambda_fixed} keep their lambda = 1 default. \code{NULL}
+#'   column, overriding \code{lambda_mode} and \code{discrete_lambda} for
+#'   those columns. In \code{"per_column"} fits of an ordinal trait both
+#'   candidates, the joint model and per-column BM, use it. The class columns of a categorical trait are not affected;
+#'   they follow \code{discrete_lambda}. A name that matches no latent column
+#'   is an error. To replay a previous fit's per-trait lambda without
+#'   re-estimating it, supply that fit's \code{$lambda_per_trait}. Numeric columns not present in
+#'   \code{lambda_fixed} get lambda = 1; binary and ordinal columns not
+#'   present follow \code{discrete_lambda}. \code{NULL}
 #'   (default) means every continuous-family column follows
 #'   \code{lambda_mode} normally.
 #' @param discrete_lambda character, \code{"estimate"} (default) or
@@ -130,9 +134,10 @@
 #'   refinement loop for binary, ordinal, and one-vs-rest categorical
 #'   baselines. Default \code{0L} disables iterative refinement and uses a
 #'   single-pass baseline. \code{1L} also permits only the initial pass;
-#'   \code{2L} permits at most one feedback pass. After each pass, estimated
-#'   liability variances inform the next prior. Refinement can stop early
-#'   on convergence or a later fit failure. A categorical pass may require
+#'   \code{2L} permits at most one feedback pass. The classes do not say how
+#'   large the liability variance is, so every pass keeps it at 1. Later
+#'   passes therefore repeat the first one, except for binary and ordinal
+#'   traits with \code{em_offdiag = TRUE}. A categorical pass may require
 #'   K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
 #'   candidates. Continuous-only joint MVN fits are unaffected.
 #' @param em_tol numeric. Relative-Frobenius convergence tolerance for
@@ -143,9 +148,11 @@
 #' @param em_offdiag logical. When \code{TRUE} and
 #'   \code{em_iterations >= 2L}, binary/ordinal liability priors use
 #'   conditional-MVN means and SDs based on the other traits and the full
-#'   covariance matrix from the preceding pass. With the default
-#'   \code{FALSE}, refinement updates per-trait prior SDs only. This option
-#'   does not change categorical one-vs-rest refinement.
+#'   covariance matrix from the preceding pass. If that matrix becomes
+#'   singular (some traits are copies of others), a warning is given and the last good pass is used. In 60
+#'   simulated data sets this option did not improve ordinal classes and
+#'   made binary probabilities worse (Brier score higher by about 0.03).
+#'   It does not change categorical one-vs-rest refinement.
 #' @param joint_solver character. Solver for the joint MVN,
 #'   threshold-joint, and categorical one-vs-rest baselines.
 #'   \code{"inhouse"} (default) uses pigauto's joint solver.
@@ -209,7 +216,7 @@
 #'   optional cross-trait refinement of joint-baseline cell imputations
 #'   using the estimated covariance matrix. \code{0L} disables this
 #'   refinement. The covariance step must shrink each iteration; otherwise
-#'   the last accepted iterate is restored and \code{$diverged} is set.
+#'   the last accepted iterate is restored.
 #'   This has no effect on traits predicted by the \code{"exact"} route,
 #'   which returns the analytic conditional directly. Under
 #'   \code{predict_method = "auto"}, it can therefore affect only traits
@@ -378,11 +385,56 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     predict_route = predict_route, seed = seed))
 }
 
-# A baseline with the numbers of the measured cells that it was fitted to.
+# Two numbers for each row, from its trait values and from its covariates, to see
+# whether two tables have the same rows in the same order. The weights follow the
+# names of the columns, so the order of the traits does not matter.
+.row_key <- function(X, covariates, latent = colnames(X)) {
+  key <- function(m) {
+    m[is.na(m)] <- 1234.5
+    drop(m %*% sqrt(1 + seq_len(ncol(m))))
+  }
+  list(traits = unname(key(if (is.null(latent)) X else X[, order(latent), drop = FALSE])),
+       covariates = if (is.matrix(covariates) && ncol(covariates)) unname(key(covariates)))
+}
+.same_rows <- function(a, b) {
+  same <- function(u, v) length(u) == length(v) && all(abs(u - v) <= 1e-6 * (1 + abs(u)))
+  same(a$traits, b$traits) &&
+    (is.null(a$covariates) || is.null(b$covariates) || same(a$covariates, b$covariates))
+}
+
+# A baseline with the record of the table that it was fitted to: the measured
+# cells, the order that their numbers refer to (also if `mu` is reordered later),
+# and names on each of its matrices.
 .note_trained <- function(data, splits, baseline) {
+  latent <- colnames(data$X_scaled)
   attr(baseline, "trained_cells") <- setdiff(which(!is.na(data$X_scaled)),
                                              c(splits$val_idx, splits$test_idx))
+  attr(baseline, "cell_order") <- list(
+    species = data$species_names, latent = latent,
+    rows = if (isTRUE(data$multi_obs)) .row_key(data$X_scaled, data$covariates))
+  for (part in c("se_model", "class_shift", "row_shift", "row_se", "row_se_model")) {
+    m <- baseline[[part]]
+    if (!is.matrix(m) || ncol(m) != length(latent)) next
+    if (is.null(colnames(m))) colnames(m) <- latent
+    if (!startsWith(part, "row_") && is.null(rownames(m)) && nrow(m) == length(data$species_names)) {
+      rownames(m) <- data$species_names
+    }
+    baseline[[part]] <- m
+  }
+  # The lambdas as returned, to see later which of them a user changed by hand.
+  lam <- baseline$lambda_per_trait
+  if (!is.null(attr(lam, "lambda_block")) || !is.null(attr(lam, "lambda_by_route"))) {
+    attr(baseline$lambda_per_trait, "as_returned") <- vapply(lam, as.numeric, 0)
+  }
   baseline
+}
+
+# The lambdas that were changed by hand since fit_baseline() returned them.
+.changed_lambdas <- function(lambda_fixed) {
+  was <- attr(lambda_fixed, "as_returned")
+  if (is.null(was)) return(NULL)
+  now <- vapply(lambda_fixed, as.numeric, 0)
+  names(now)[!(names(now) %in% names(was)) | !(now == was[names(now)])]
 }
 
 # S5b/S5c: "auto" and `predict_route` are dispatcher-level concerns, handled
@@ -528,6 +580,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                          predict_method = c("exact", "per_column"),
                          joint_refine_iter = 0L,
                          predict_method_explicit = NULL) {
+  lambda_fixed <- .drop_old_block(lambda_fixed)
   # S3 default flip (docs/dev-log/exact-default/S3-default-report.md):
   # resolve BEFORE match.arg() reassigns `predict_method` (reassignment
   # does not retroactively change what missing() reports, but this still
@@ -601,6 +654,12 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     stop("'data' must be a pigauto_data object (output of preprocess_traits).")
   }
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
+  unknown <- setdiff(names(lambda_fixed), colnames(data$X_scaled))
+  if (length(unknown)) {
+    stop("'lambda_fixed' has names that match no latent column: ",
+         paste0("'", unknown, "'", collapse = ", "), ". The columns are: ",
+         paste0("'", colnames(data$X_scaled), "'", collapse = ", "), ".", call. = FALSE)
+  }
 
   X   <- data$X_scaled
   p   <- ncol(X)
@@ -626,8 +685,9 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # At n = 10,000 each cophenetic() call is ~15 seconds and ~800 MB of
   # allocation, so caching through `graph` is a meaningful speedup even
   # though this stage is not the dominant scaling bottleneck.
-  if (!is.null(graph) && !is.null(graph$D)) {
-    D_phylo <- graph$D
+  # ([["D"]]: a graph without D, such as that of a fit, would give D_sq for `$D`)
+  if (!is.null(graph) && !is.null(graph[["D"]])) {
+    D_phylo <- graph[["D"]]
   } else {
     D_phylo <- ape::cophenetic.phylo(tree)
   }
@@ -1000,13 +1060,19 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
         tj_pred <- mu[, col]
         # BM-via-MVN alternative on the masked z-scored ordinal column.
         # Ordinal columns are documented to stay at lambda = 1 regardless
-        # of `lambda_mode` (there is no discrete-trait analogue of Pagel's
+        # of `lambda_mode`, unless `lambda_fixed` names them (there is no discrete-trait analogue of Pagel's
         # lambda) -- see "Per-type lambda dispatch" in the roxygen Details
         # above. Do NOT substitute `bm_lambda` here: it tracks the
         # continuous-family setting and would leak an estimated lambda into
         # this candidate even though `lambda_per_trait` keeps reporting 1
         # for ordinal columns (Rose review, 2026-09-23).
-        bm_res <- bm_impute_col(X[, col], R_phy_local, lambda = 1.0)
+        nm_col <- colnames(data$X_scaled)[col]
+        bm_lam <- if (nm_col %in% names(lambda_fixed)) lambda_fixed[[nm_col]] else 1
+        # A replay of an earlier fit whose joint model filled this trait: the
+        # value reported there is that of the joint model, this candidate had its own.
+        earlier <- attr(lambda_fixed, "ordinal_bm_lambda")[[nm_col]]
+        if (isTRUE(earlier[["reported"]] == bm_lam)) bm_lam <- earlier[["candidate"]]
+        bm_res <- bm_impute_col(X[, col], R_phy_local, lambda = bm_lam)
         # Val MSE for both paths.
         truth_j  <- truth_full[val_rows_j, col]
         finite_t <- is.finite(truth_j)
@@ -1044,7 +1110,14 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
             # S5c: this column's own outcome is now a per-column route,
             # regardless of what the threshold-joint fit as a whole did.
             trait_route[col] <- "per_column"
+            # Report the lambda of this fill. The joint fit used another one,
+            # which a replay by `lambda_fixed` needs.
+            attr(lambda_per_trait, "joint_lambda") <- c(
+              attr(lambda_per_trait, "joint_lambda"), lambda_per_trait[col])
+            lambda_per_trait[col] <- bm_lam
           } # else: threshold_joint already in mu/se, col_path, trait_route
+          attr(lambda_per_trait, "ordinal_bm_lambda")[[nm_col]] <-
+            c(reported = lambda_per_trait[[col]], candidate = bm_lam)
           ordinal_path_chosen[as.character(col)] <- chosen
         }
       }
@@ -1116,7 +1189,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
                                     predict_method_explicit = predict_method_explicit,
                                     discrete_lambda = discrete_lambda)
         },
-        error = function(e) NULL
+        error = function(e) {
+          .warn_ovr(tm$name, "every class", conditionMessage(e))
+          NULL
+        }
       )
       if (is.null(probs)) next
       # If OVR came back all-NA (every class's fit failed), leave for LP.
@@ -1745,11 +1821,29 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
 # attribute is absent (a bare vector, or a single-route fit).
 #
 #' @noRd
+.drop_old_block <- function(lambda_fixed) {
+  # The shared lambda of an earlier fit no longer holds once a value was changed by hand.
+  if (length(.changed_lambdas(lambda_fixed))) attr(lambda_fixed, "lambda_block") <- NULL
+  if (!is.null(attr(lambda_fixed, "as_returned"))) attr(lambda_fixed, "as_returned") <- NULL
+  lambda_fixed
+}
+
+#' @noRd
 .pigauto_lambda_fixed_for_route <- function(lambda_fixed, route) {
   if (is.null(lambda_fixed)) return(lambda_fixed)
   by_route <- attr(lambda_fixed, "lambda_by_route")
   if (!is.null(by_route) && !is.null(by_route[[route]])) {
-    return(by_route[[route]])
+    out <- by_route[[route]]
+    # A value changed by hand counts for both routes. (Vectors of older versions
+    # have no record: there, a value that neither route had was changed.)
+    changed <- if (!is.null(attr(lambda_fixed, "as_returned"))) .changed_lambdas(lambda_fixed) else
+      Filter(function(nm) !any(vapply(by_route, function(v) nm %in% names(v) && isTRUE(v[[nm]] == lambda_fixed[[nm]]), TRUE)),
+             intersect(names(lambda_fixed), names(out)))
+    for (nm in intersect(changed, names(out))) {
+      out[[nm]] <- lambda_fixed[[nm]]
+      attr(out, "lambda_block") <- NULL      # (the shared value of the old ones)
+    }
+    return(out)
   }
   lambda_fixed
 }

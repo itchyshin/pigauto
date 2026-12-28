@@ -139,6 +139,7 @@ test_that("mixed public imputation preserves all eight trait contracts", {
 })
 
 test_that("mixed public imputation honors default lambda estimation and repeats by seed", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   fx <- validation_contract_fixture(n = 80L)
   original <- fx$data
   run_default <- function() {

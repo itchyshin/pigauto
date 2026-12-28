@@ -63,12 +63,14 @@
 # @param R      phylogenetic correlation matrix (n x n).
 # @param nugget numeric scalar.  Added to diag(R[obs, obs]) before
 #               solve(); same default as bm_impute_col().
+# @param target logical (length n_species) or NULL. Missing cells that are
+#   suggested and counted; NULL means all of them.
 # @return Named numeric vector of length(miss_idx) with total variance
 #   reduction at each candidate cell.  Empty if n_obs < 5 or
 #   length(miss_idx) == 0.
 # @keywords internal
-bm_variance_reduction <- function(y, R, nugget = 1e-6) {
-  post <- bm_missing_cov(y, R, nugget)
+bm_variance_reduction <- function(y, R, nugget = 1e-6, target = NULL) {
+  post <- bm_missing_cov(y, R, nugget, target)
   if (is.null(post)) return(numeric(0L))
   total_reduction <- bm_total_reduction(post$D, post$sigma2)
   names(total_reduction) <- names(y)[post$miss_idx]
@@ -83,9 +85,9 @@ bm_total_reduction <- function(D, sigma2) {
 
 # Remaining BM correlation of the missing cells given the observed ones (D),
 # and the REML variance (sigma2). NULL if n_obs < 5 or nothing is missing.
-bm_missing_cov <- function(y, R, nugget = 1e-6) {
+bm_missing_cov <- function(y, R, nugget = 1e-6, target = NULL) {
   obs_idx  <- which(!is.na(y))
-  miss_idx <- which(is.na(y))
+  miss_idx <- which(is.na(y) & (target %||% TRUE))
   n_o <- length(obs_idx)
   n_m <- length(miss_idx)
   if (n_o < 5L || n_m == 0L) return(NULL)
@@ -205,9 +207,9 @@ suggest_one_at_a_time <- function(states, top_n, by) {
 #   reduction at each candidate cell.  Empty if no observed or no
 #   missing.  Non-negative (numerical floor at 0).
 # @keywords internal
-lp_entropy_reduction_binary <- function(y, sim) {
+lp_entropy_reduction_binary <- function(y, sim, target = NULL) {
   obs_idx  <- which(!is.na(y))
-  miss_idx <- which(is.na(y))
+  miss_idx <- which(is.na(y) & (target %||% TRUE))
   n_o <- length(obs_idx); n_m <- length(miss_idx)
   if (n_o == 0L || n_m == 0L) return(numeric(0L))
 
@@ -282,11 +284,12 @@ lp_entropy_reduction_binary <- function(y, sim) {
 # @return Named numeric vector of length(miss_rows) with total entropy
 #   reduction.
 # @keywords internal
-lp_entropy_reduction_categorical <- function(oh, sim) {
+lp_entropy_reduction_categorical <- function(oh, sim, target = NULL) {
   K <- ncol(oh)
   n <- nrow(oh)
   obs_idx  <- which(stats::complete.cases(oh))
   miss_idx <- setdiff(seq_len(n), obs_idx)
+  if (!is.null(target)) miss_idx <- miss_idx[target[miss_idx]]
   n_o <- length(obs_idx); n_m <- length(miss_idx)
   if (n_o == 0L || n_m == 0L) return(numeric(0L))
 
@@ -349,8 +352,13 @@ lp_entropy_reduction_categorical <- function(oh, sim) {
 #' reduction for discrete traits. These model-based scores can guide a
 #' shortlist, but they do not guarantee a gain in a field study or downstream
 #' analysis and have not been validated against field-sampling outcomes.
-#' They use the BM or label-propagation baseline formulas, not predictions
-#' from the fitted GNN.
+#' They use the BM or label-propagation formulas for one trait at a time, not
+#' the fitted model, so other measured traits do not change a score.
+#'
+#' Only species with a row in the table given to \code{\link{impute}} are
+#' suggested, and only their missing cells are counted in the totals. Tips of
+#' the tree without a row are left out. To include one, add a row with its tip
+#' name and missing traits.
 #'
 #' @details
 #' \strong{A practical reading guide}
@@ -560,6 +568,9 @@ suggest_next_observation <- function(result, top_n = 10L,
   X <- data$X_scaled
   trait_map <- data$trait_map
   spp <- data$species_names
+  # Tree tips with no row in the user's table are not suggested or counted.
+  listed <- if (is.null(data$input_row_order)) rep(TRUE, length(spp)) else
+    !is.na(data$input_row_order)
 
   # Compositions whose missing components follow from the measured ones: one is
   # missing, or the others sum to 1 already.
@@ -646,7 +657,8 @@ suggest_next_observation <- function(result, top_n = 10L,
       if (!(tm$type %in% types)) next
       # Every component of a composition is missing in the same rows, so the
       # components share D and their variances add up.
-      posts <- lapply(tm$latent_cols, function(j) bm_missing_cov(X[, j], R_phy))
+      posts <- lapply(tm$latent_cols,
+                      function(j) bm_missing_cov(X[, j], R_phy, target = listed))
       if (is.null(posts[[1L]])) next
       open <- if (tm$type == "multi_proportion") !known(tm)[posts[[1L]]$miss_idx] else TRUE
       if (!any(open)) next
@@ -672,11 +684,11 @@ suggest_next_observation <- function(result, top_n = 10L,
       j <- tm$latent_cols[1L]
       y <- X[, j]
       names(y) <- spp
-      if (sum(!is.na(y)) < 5L || sum(is.na(y)) == 0L) next
+      if (sum(!is.na(y)) < 5L || !any(is.na(y) & listed)) next
 
-      delta_v <- bm_variance_reduction(y, R_phy)
+      delta_v <- bm_variance_reduction(y, R_phy, target = listed)
 
-      miss_idx <- which(is.na(y))
+      miss_idx <- which(is.na(y) & listed)
       cell_dfs[[length(cell_dfs) + 1L]] <- data.frame(
         species              = spp[miss_idx],
         trait                = tm$name,
@@ -691,11 +703,11 @@ suggest_next_observation <- function(result, top_n = 10L,
       j <- tm$latent_cols[1L]
       y <- X[, j]
       names(y) <- spp
-      if (sum(!is.na(y)) < 1L || sum(is.na(y)) == 0L) next
+      if (sum(!is.na(y)) < 1L || !any(is.na(y) & listed)) next
 
-      delta_e <- lp_entropy_reduction_binary(y, sim_phylo)
+      delta_e <- lp_entropy_reduction_binary(y, sim_phylo, target = listed)
 
-      miss_idx <- which(is.na(y))
+      miss_idx <- which(is.na(y) & listed)
       cell_dfs[[length(cell_dfs) + 1L]] <- data.frame(
         species              = spp[miss_idx],
         trait                = tm$name,
@@ -712,11 +724,11 @@ suggest_next_observation <- function(result, top_n = 10L,
       rownames(oh) <- spp
       # rows where any latent col is NA -> entire row missing
       row_obs <- stats::complete.cases(oh)
-      if (sum(row_obs) < 1L || sum(!row_obs) == 0L) next
+      if (sum(row_obs) < 1L || !any(!row_obs & listed)) next
 
-      delta_e <- lp_entropy_reduction_categorical(oh, sim_phylo)
+      delta_e <- lp_entropy_reduction_categorical(oh, sim_phylo, target = listed)
 
-      miss_idx <- which(!row_obs)
+      miss_idx <- which(!row_obs & listed)
       cell_dfs[[length(cell_dfs) + 1L]] <- data.frame(
         species              = spp[miss_idx],
         trait                = tm$name,
@@ -738,12 +750,12 @@ suggest_next_observation <- function(result, top_n = 10L,
       names(y_gate) <- spp
       names(y_mag)  <- spp
 
-      miss_gate <- which(is.na(y_gate))    # user-missing cells
+      miss_gate <- which(is.na(y_gate) & listed)    # user-missing cells
       if (length(miss_gate) == 0L)        next
       if (sum(!is.na(y_gate)) < 1L)       next
 
       # Gate entropy reduction (binary LP)
-      delta_e <- lp_entropy_reduction_binary(y_gate, sim_phylo)
+      delta_e <- lp_entropy_reduction_binary(y_gate, sim_phylo, target = listed)
 
       # Probability gate is 1 at user-missing cells (current LP estimate)
       obs_gate_idx <- which(!is.na(y_gate))
@@ -758,8 +770,8 @@ suggest_next_observation <- function(result, top_n = 10L,
       # subset.  bm_variance_reduction returns one value per
       # magnitude-missing cell; we pick the values for user-missing cells
       # (subset of magnitude-missing).
-      delta_v_full <- bm_variance_reduction(y_mag, R_phy)
-      miss_mag <- which(is.na(y_mag))
+      delta_v_full <- bm_variance_reduction(y_mag, R_phy, target = listed)
+      miss_mag <- which(is.na(y_mag) & listed)
       if (length(delta_v_full) != length(miss_mag)) {
         # bm_variance_reduction returned empty (e.g. n_obs < 5); skip
         # variance contribution but still report entropy
@@ -792,7 +804,7 @@ suggest_next_observation <- function(result, top_n = 10L,
       X_mp <- X[, lc, drop = FALSE]
       rownames(X_mp) <- spp
       row_obs <- stats::complete.cases(X_mp)
-      if (sum(row_obs) < 5L || sum(!row_obs) == 0L) next
+      if (sum(row_obs) < 5L || !any(!row_obs & listed)) next
 
       # Whole-row composition masks give each component the same missing cells;
       # each BM call returns one score per cell after the count check above.
@@ -800,7 +812,7 @@ suggest_next_observation <- function(result, top_n = 10L,
       for (k in seq_along(lc)) {
         y_k <- X_mp[, k]
         names(y_k) <- spp
-        delta_k <- bm_variance_reduction(y_k, R_phy)
+        delta_k <- bm_variance_reduction(y_k, R_phy, target = listed)
         if (length(delta_v_per_component) == 0L) {
           delta_v_per_component <- delta_k
         } else {
@@ -810,8 +822,8 @@ suggest_next_observation <- function(result, top_n = 10L,
         }
       }
 
-      open <- !known(tm)[!row_obs]
-      miss_idx <- which(!row_obs)[open]
+      open <- !known(tm)[!row_obs & listed]
+      miss_idx <- which(!row_obs & listed)[open]
       delta_v_per_component <- delta_v_per_component[open]
       if (!length(miss_idx)) next
       cell_dfs[[length(cell_dfs) + 1L]] <- data.frame(

@@ -465,6 +465,7 @@ test_that("cross-validation conformal coverage handles proportion intervals", {
 })
 
 test_that("phylo label propagation gives species-specific discrete baselines", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   # Create mixed-type data
   data(avonet300, tree300, package = "pigauto")
   traits <- avonet300

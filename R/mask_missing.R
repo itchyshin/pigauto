@@ -125,6 +125,19 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
   n <- nrow(X)
   p <- ncol(X)
 
+  allowed <- switch(mechanism, MCAR = character(0),
+                    MAR_trait = c("driver_col", "beta"),
+                    MAR_phylo = c("n_clades", "p_clade", "p_base"),
+                    MNAR = "beta")
+  given <- names(mechanism_args) %||% character(length(mechanism_args))
+  wrong <- given[!given %in% allowed]
+  if (length(wrong)) {
+    stop("'mechanism_args' not used by mechanism \"", mechanism, "\": ",
+         paste(ifelse(nzchar(wrong), wrong, "(unnamed)"), collapse = ", "), ". ",
+         if (length(allowed)) paste0("Allowed: ", paste(allowed, collapse = ", "), ".")
+         else "It takes no arguments.", call. = FALSE)
+  }
+
   if (mechanism == "MAR_phylo" && is.null(tree)) {
     stop("'tree' is required for mechanism = 'MAR_phylo'.")
   }

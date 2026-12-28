@@ -173,6 +173,7 @@ test_that("legacy architecture (use_transformer_blocks = FALSE) still trains", {
 })
 
 test_that("fit_pigauto end-to-end converges with transformer blocks on small data", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_if_no_libtorch()
   skip_if_not_installed("Rphylopars")
 

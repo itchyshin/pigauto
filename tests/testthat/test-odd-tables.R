@@ -54,6 +54,7 @@ test_that("a composition stored as whole numbers is completed to a sum of 1", {
 })
 
 test_that("a measurement stored as whole numbers is not rounded, a count is", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   o <- odd_table()
   d <- transform(o$d, i = as.integer(round(100 + y * 10))); d$i[4:6] <- NA
   r <- odd_379(d, o$tree, trait_types = c(i = "continuous"))$completed$i

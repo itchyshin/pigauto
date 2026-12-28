@@ -26,7 +26,9 @@ read_traits(
 \item{factor_cols}{character vector of columns to coerce to \code{factor}.}
 
 \item{ordered_cols}{character vector of columns to coerce to \code{ordered}.
-Without \code{ordinal_levels}, levels follow R's default sorting order.}
+Text values that are all numbers are ordered by number. Other text is
+ordered alphabetically, and a factor keeps the order of its levels; use
+\code{ordinal_levels} to give the order.}
 
 \item{ordinal_levels}{named list specifying the scientific order of ordinal
 levels, for example \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.
