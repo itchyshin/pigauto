@@ -525,14 +525,17 @@ static bool stop_asked() { return R_ToplevelExec(ask, NULL) == FALSE; }
 
 // One turn of Hamiltonian steps for every column of Z, in the coordinates z of v = m + C z.
 // free    places of m in the coordinates of the plan (from 0); the others stay at 0
+// d, B    added to the log target: d'z + z'Bz / 2 (no elements: nothing)
 // Q, e, L momentum, step size and number of steps of every column; G: slope at Z (no columns: find it)
 // Returned: z, q, slope g and log target lp at the end (-Inf when the way left the region where it is defined).
 // The random numbers come from R, so the number of threads does not change the result.
 // [[Rcpp::export]]
 Rcpp::List tree_walk_cpp(SEXP plan, Rcpp::IntegerVector free, const Eigen::Map<Eigen::VectorXd> m, const Eigen::Map<Eigen::MatrixXd> C, Rcpp::NumericMatrix Z,
-                         Rcpp::NumericMatrix Q, Rcpp::NumericVector e, Rcpp::IntegerVector L, Rcpp::NumericMatrix G, int threads) {
+                         Rcpp::NumericMatrix Q, Rcpp::NumericVector e, Rcpp::IntegerVector L, Rcpp::NumericMatrix G,
+                         const Eigen::Map<Eigen::VectorXd> d, const Eigen::Map<Eigen::MatrixXd> B, int threads) {
   Rcpp::XPtr<Target> ptr(plan); const Target& T = *ptr; const int p = m.size(), N = Z.ncol(), P = 2 * T.np;
-  if (free.size() != p || C.rows() != p || C.cols() != p || Z.nrow() != p || Q.nrow() != p || Q.ncol() != N || e.size() != N || L.size() != N || (G.ncol() && (G.nrow() != p || G.ncol() != N))) Rcpp::stop("sizes do not match");
+  if (free.size() != p || C.rows() != p || C.cols() != p || Z.nrow() != p || Q.nrow() != p || Q.ncol() != N || e.size() != N || L.size() != N || (G.ncol() && (G.nrow() != p || G.ncol() != N)) ||
+      (d.size() && (d.size() != p || B.rows() != p || B.cols() != p))) Rcpp::stop("sizes do not match");
   for (int i = 0; i < p; ++i) if (free[i] < 0 || free[i] >= P) Rcpp::stop("Invalid point");
   Rcpp::NumericMatrix z1(p, N), q1(p, N), g1(p, N); Rcpp::NumericVector lp(N);
   const int* fr = free.begin(); const int* Lp = L.begin(); const double *z0 = Z.begin(), *q0 = Q.begin(), *g0 = G.ncol() ? G.begin() : 0, *ep = e.begin();
@@ -542,7 +545,9 @@ Rcpp::List tree_walk_cpp(SEXP plan, Rcpp::IntegerVector free, const Eigen::Map<E
     std::vector<double> v(P, 0.0), h(P); VectorXd z, q, g(p), w(p), u(p);
     auto at = [&]() { w.noalias() = m + C * z; for (int i = 0; i < p; ++i) v[fr[i]] = w(i);
       const double l = target(T, v.data(), h.data()); if (!std::isfinite(l)) { g.setZero(); return -std::numeric_limits<double>::infinity(); }
-      for (int i = 0; i < p; ++i) u(i) = h[fr[i]]; g.noalias() = C.transpose() * u; return l; };
+      for (int i = 0; i < p; ++i) u(i) = h[fr[i]]; g.noalias() = C.transpose() * u;
+      if (!d.size()) return l;
+      w.noalias() = B * z; g += d + w; return l + z.dot(d) + z.dot(w) / 2; };
     for (int i; !failed && !halt && (i = next++) < N; ) {
       if (own && stop_asked()) { halt = true; break; }
       const size_t a = (size_t) p * i; z = Eigen::Map<const VectorXd>(z0 + a, p); q = Eigen::Map<const VectorXd>(q0 + a, p); double l = 0;

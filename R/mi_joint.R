@@ -74,10 +74,14 @@
   # (about the draws of the covariances; `converged` is about the fit)
   sampling <- attr(draws, "sampling")
   if (any(lat$fit$engine$thr) && is.null(sampling)) {
-    # Classes: no chains, the covariances are drawn from a normal distribution
-    # around the fit, so there is nothing that could fail to settle.
-    sampling <- list(chains = 0L, ok = NA)
-    if (is.null(lat$fit$engine$V_par)) {
+    # Classes, and the exact draws could not be made: the covariances are drawn from a normal
+    # distribution around the fit.
+    sampling <- list(chains = 0L, ok = NA, way = "normal")
+    if (!is.null(lat$fit$engine$V_par)) {
+      warning("The covariances were drawn from a normal distribution around the fit, because better draws could not be made for ",
+              "this table. The filled values can then vary too much between the completed data sets (by 30% to 60% in our tests). Fewer traits or ",
+              "classes may help.", call. = FALSE)
+    } else {
       warning("The uncertainty of the covariances could not be worked out, so the draws ",
               "leave it out and standard errors of pooled results can be too small.", call. = FALSE)
     }

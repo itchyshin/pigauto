@@ -123,7 +123,7 @@ test_that("with classes, quick steps and an exact test give the draws of exact s
   skip_on_cran()
   s <- steps_case(TRUE); at <- s$at; expect_true(is.function(attr(at, "leap"))); expect_true(is.function(attr(at, "value")))
   # the direction is that of the target itself at the centre, where the pseudo-values were made
-  g <- s$g; p <- length(g$m); one <- attr(at, "leap")(g$m, g$C, matrix(0, p, 1L), matrix(0, p, 1L), 0, 0L, matrix(0, p, 0L))
+  g <- s$g; p <- length(g$m); one <- attr(at, "leap")(g$m, g$C, matrix(0, p, 1L), matrix(0, p, 1L), 0, 0L, matrix(0, p, 0L), numeric(0), matrix(0, 0L, 0L))
   expect_equal(drop(one$g), drop(crossprod(g$C, at(g$m)$g)), tolerance = 0.02)
   e <- environment(g$exact); set.seed(3); a <- g$exact(1500L); plain <- at; attributes(plain) <- NULL; e$at <- plain; set.seed(4); b <- g$exact(400L)
   expect_lt(max(abs(colMeans(a) - colMeans(b)) / apply(b, 2L, sd)), 0.25)
