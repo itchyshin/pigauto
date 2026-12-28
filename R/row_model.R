@@ -135,9 +135,19 @@
     H[pr$hold, ] <- H[, pr$hold] <- 0; H[cbind(pr$hold, pr$hold)] <- 1 / pr$scale[pr$hold]^2
     H
   }
-  run <- function(th) stats::nlminb(th, function(x) { v <- -at(x)$ll + sum((x[at_few] / s_few)^2) / 2; if (is.finite(v)) v else 1e10 },
+  polish <- function(th) stats::nlminb(th, function(x) { v <- -at(x)$ll + sum((x[at_few] / s_few)^2) / 2; if (is.finite(v)) v else 1e10 },
                                     function(x) { g <- -at(x)$g; g[at_few] <- g[at_few] + x[at_few] / s_few^2; g }, bend, lower = low, upper = ifelse(pr$is_sd, Inf, 4),
                                     scale = 1 / pr$scale, control = list(iter.max = 400L, eval.max = 800L, rel.tol = 1e-10))
+  # With 10 or more columns of species values the curvature costs much (12 traits with species
+  # slopes: minutes), so there each start climbs a while on the factors of the matrices
+  # (.rm_climb()), and only the best goes on to its highest point. Not with few repeats: there the
+  # best fit lies at the bounds of the SDs and correlations, and polish() finds it better. Nor on
+  # average below two rows a species, or five species a column: there the starts are still far
+  # apart after a while, and the wrong one could go on.
+  climb <- if (!is.null(plan) && !length(few) && pr$dims[1L] >= 10L && sum(d$use) >= 2L * d$S && d$S >= 5L * pr$dims[1L]) {
+    .rm_climb(d, pr, plan, low)
+  }
+  run <- if (is.null(climb)) polish else climb$some
   o <- run(pr$start)
   # More starts: one away from variances of zero; and with few repeats or random slopes, where there
   # can be several peaks, other splits of the variance (tree, species, rows).
@@ -149,7 +159,12 @@
   }
   if (length(few) || d$slopes) more <- c(more, list(split(0.4, 0.4, 0.9)))
   if (length(few)) more <- c(more, list(split(0.2, 0.8, 0.4), split(0.6, 0.6, 0.1)))
+  # (without the curvature a second peak is met less often by chance: one start more)
+  if (!is.null(climb) && d$slopes) more <- c(more, list(split(0.1, 0.1, 0.9)))
   for (th in more) { o2 <- run(th); if (o2$objective < o$objective) o <- o2 }
+  # The curvature finishes it only when the step back from the factors costs height (a bound on a
+  # correlation or an SD).
+  if (!is.null(climb)) { o <- climb$end(o); if (o$lost > 0.005) o <- polish(o$par) }
   m <- pr$mats(o$par); f <- .rm_pass(d, m, 1L)
   if (!is.finite(f$ll)) {
     stop("The model for several rows per species could not be fitted to these data. Try fewer traits or covariates.", call. = FALSE)
@@ -157,6 +172,70 @@
   g <- at(o$par)$g; g[at_few] <- g[at_few] - o$par[at_few] / s_few^2; g <- g * pr$scale
   inside <- o$par > low + 1e-8 & abs(o$par) < ifelse(pr$is_sd, Inf, 4 - 1e-8)
   c(list(par = o$par, mats = m, pr = pr, n_group = d$G, converged = o$convergence == 0L || max(abs(g[inside]), 0) < 0.05), f)
+}
+
+# Climbs to the highest point in other coordinates: every covariance matrix as L L'
+# of a lower triangle L (in units of the traits). There the likelihood is far less bent than in SDs
+# and partial correlations, above all where a matrix loses rank (12 traits with species slopes: 222 s
+# with the curvature at every step, about a tenth of that here, the same height). some(): from
+# parameters of .rm_par(), up to 200 steps, which is enough to tell the starts apart. end(): on from
+# there to the top, given back as parameters within their bounds `low`; `lost`: what that costs in height.
+.rm_climb <- function(d, pr, plan, low) {
+  dims <- pr$dims; use <- which(dims > 0L); len <- dims * (dims + 1L) / 2L; from <- cumsum(len) - len
+  at_par <- cumsum(dims * (dims + 1L) / 2L) - len
+  sc <- lapply(seq_along(dims), function(i) pr$scale[at_par[i] + seq_len(dims[i])])
+  lt <- lapply(dims, function(n) lower.tri(diag(1, n), TRUE))
+  # (the factor of W keeps its diagonal above zero; a trait with one value per species has a held
+  # row SD and no correlations with the rows of other traits)
+  diagonal <- lapply(dims, function(n) diag(1, n) == 1)
+  lo <- unlist(lapply(use, function(i) ifelse(diagonal[[i]][lt[[i]]] & i == 3L, 1e-4, -Inf))); hi <- rep(Inf, length(lo))
+  if (length(d$flat)) {
+    fix <- matrix(FALSE, dims[3L], dims[3L]); fix[d$flat, ] <- fix[, d$flat] <- TRUE; fix <- fix[lt[[3L]]]
+    i <- sum(len[use[use < 3L]]) + which(fix); lo[i] <- hi[i] <- (0.01 * diag(1, dims[3L]))[lt[[3L]]][fix]
+  }
+  factors <- function(x) { at <- 0L; lapply(seq_along(dims), function(i) {
+    L <- matrix(0, dims[i], dims[i]); if (dims[i]) { L[lt[[i]]] <- x[at + seq_len(len[i])]; at <<- at + len[i] }; L }) }
+  last <- NULL
+  at <- function(x) {
+    if (!is.null(last) && identical(last$x, x)) return(last)
+    L <- factors(x); S <- lapply(seq_along(dims), function(i) tcrossprod(sc[[i]] * L[[i]]))
+    if (!dims[2L]) S[[2L]] <- matrix(0, dims[1L], dims[1L])
+    f <- tryCatch(row_fast_cpp(plan, S[[1L]], S[[2L]], S[[3L]], S[[4L]], 3L), error = function(e) list(ll = -Inf))
+    if (!is.finite(f$ll)) return(last <<- list(x = x, v = 1e10, g = numeric(length(x))))
+    G <- f[c("gP", "gS", "gW", "gG")]
+    g <- unlist(lapply(use, function(i) (2 * sc[[i]] * (G[[i]] %*% (sc[[i]] * L[[i]])))[lt[[i]]]))
+    last <<- list(x = x, v = -f$ll, g = -g)
+  }
+  # parameters -> factors (columns turned so that the diagonal is not negative) and back
+  to_factors <- function(th) {
+    th[pr$hold] <- pr$held; p <- pr$parts(th)
+    unlist(lapply(use, function(i) { L <- p[[i]]$s / sc[[i]] * p[[i]]$L
+      sg <- ifelse(diag(as.matrix(L)) < 0, -1, 1); (L * rep(sg, each = dims[i]))[lt[[i]]] }))
+  }
+  to_par <- function(x) {
+    L <- factors(x); most <- tanh(4)
+    th <- unlist(lapply(use, function(i) {
+      n <- dims[i]; M <- L[[i]]; M <- M * rep(ifelse(diag(as.matrix(M)) < 0, -1, 1), each = n)
+      s <- sqrt(rowSums(M^2)); M <- M / ifelse(s > 0, s, 1); z <- numeric(n * (n - 1L) / 2); k <- 0L
+      for (a in seq_len(n)[-1L]) {
+        left <- 1
+        for (b in seq_len(a - 1L)) { k <- k + 1L; r <- min(max(M[a, b] / sqrt(left), -most), most); z[k] <- atanh(r); left <- left * (1 - r^2) }
+      }
+      c(s * sc[[i]], z)
+    }))
+    th[pr$hold] <- pr$held
+    pmax(th, low)
+  }
+  up <- function(x, most) stats::optim(x, function(x) at(x)$v, function(x) at(x)$g, method = "L-BFGS-B",
+                                       lower = lo, upper = hi, control = list(maxit = most, lmm = 100L, factr = 1e3))
+  list(some = function(th) {
+    o <- up(pmin(pmax(to_factors(th), lo), hi), 200L)
+    list(par = to_par(o$par), objective = o$value, x = o$par)
+  }, end = function(best) {
+    o <- up(best$x, 3000L); par <- to_par(o$par); f <- .rm_score(d, pr, par, plan)
+    v <- if (is.finite(f$ll)) -f$ll else 1e10
+    list(par = par, objective = v, convergence = o$convergence, lost = v - o$value)
+  })
 }
 
 # Fixed part of every row and trait, and species values given the effects b.
