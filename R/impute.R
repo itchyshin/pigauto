@@ -532,6 +532,13 @@
 #'   Several species slopes, slopes for classes, and a covariate with gaps are not supported. The number of
 #'   variances grows with the square of the number of traits, so use few traits (up to about 4).
 #'
+#' @section Tables that multi_impute() does not take:
+#' \code{impute()} fills some tables for which \code{\link{multi_impute}} makes no
+#' completed data sets: a trait with fewer than 3 measured values (filled by the older
+#' model, one trait at a time), and several rows per species with a yes/no, ordered,
+#' class or zero-heavy trait (filled by the joint model for one value per species). A
+#' message says so.
+#'
 #' @section Trait type auto-detection:
 #' pigauto infers each trait's type from its R class — no \code{trait_types}
 #' argument is needed for most data:
@@ -555,7 +562,10 @@
 #'   \item{\code{"proportion"}}{A \code{numeric} bounded 0–1, e.g. survival
 #'     rate: \code{trait_types = c(Survival = "proportion")}.}
 #'   \item{\code{"zi_count"}}{An \code{integer} with excess zeros, e.g.
-#'     parasite count: \code{trait_types = c(Parasites = "zi_count")}.}
+#'     parasite count: \code{trait_types = c(Parasites = "zi_count")}. A filled value
+#'     is the probability of not zero times the back-transformed centre of the size,
+#'     rounded, while \code{pooled_point} of \code{\link{multi_impute}} is the median
+#'     of its draws.}
 #' }
 #' Use a named \code{trait_types} override when the inferred type does not
 #' match the measurement. This is an explicit parameter, not a \code{...}
@@ -628,8 +638,9 @@
 #'
 #'   \code{trait_model = "older"} gives the model of version 0.13.0, for example to
 #'   repeat old results. Asking for it is deprecated (see \code{trait_model}). With \code{interval_method = "conformal"} as
-#'   well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift}, which
-#'   switched the joint model on in development versions, is no longer needed.
+#'   well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift} switched
+#'   the joint model on in development versions: \code{TRUE} is no longer needed, and
+#'   \code{FALSE} still selects the older model, which is deprecated.
 #'
 #'   More about the joint model:
 #'   \itemize{
@@ -702,6 +713,12 @@
 #'       tables of 300 to 1,000 species where the gaps depended steeply on a
 #'       trait or the traits had curved relations, and less for some single
 #'       traits. Gaps in whole groups of species are the hardest case.
+#'     \item With one row per species, \code{\link{multi_impute}} does not widen
+#'       its draws in this way. When the errors are uneven across species (larger
+#'       in the part of the table where the gaps are, say), the standard error of
+#'       a gap here and that from \code{multi_impute()} can differ about 1.3 to 4
+#'       times. Wider draws would add noise to the filled values and pull pooled
+#'       slopes towards zero.
 #'     \item A trait with very few measured values says little about its links
 #'       with other traits. They are then pulled to zero and the gaps get
 #'       values near the mean of the trait. In simulated tables with 5 to 15
@@ -1015,6 +1032,13 @@ impute <- function(traits, tree, species_col = NULL,
   #    With gnn = FALSE, .warn_unused_covariates() below replaces the route
   #    warnings of fit_baseline() and fit_pigauto() with one plain warning.
   quiet_routes <- if (isFALSE(gnn)) .muffle_covariate_routes else identity
+  # Tables that multi_impute() refuses: .say_no_mi() says which model fills them,
+  # and takes the place of the note on traits outside the joint model.
+  no_mi <- .no_mi_traits(pd)
+  if (length(no_mi$few)) {
+    covariate_quiet <- quiet_routes
+    quiet_routes <- function(expr) .muffle_left_out(covariate_quiet(expr))
+  }
   if (verbose) message("Step 2 of 3: fitting the model",
                        if (!is.null(splits)) " without the values set aside for checks", ".")
   step_start <- proc.time()[["elapsed"]]
@@ -1112,6 +1136,7 @@ impute <- function(traits, tree, species_col = NULL,
     em_offdiag             = em_offdiag,
     ...
   ))
+  .say_no_mi(no_mi, pd, fit$baseline_full %||% fit$baseline)
 
   # Belt-and-braces GPU memory reclaim before predict().  fit_pigauto()
   # already moves its state_dict to CPU and calls cuda_empty_cache()
@@ -1212,6 +1237,51 @@ impute <- function(traits, tree, species_col = NULL,
   )
 }
 
+
+# impute() fills some tables for which multi_impute() makes no data sets: a trait
+# with fewer than 3 measured values (`few`), and several rows per species with a
+# trait that the model for rows does not take (`rows`).
+.no_mi_traits <- function(data) {
+  name <- vapply(data$trait_map, function(tm) as.character(tm$name), "")
+  type <- vapply(data$trait_map, function(tm) tm$type, "")
+  n <- vapply(data$trait_map, function(tm) sum(!is.na(data$X_scaled[, tm$latent_cols[1L]])), 1L)
+  given <- if (is.null(data$input_row_order)) TRUE else !is.na(data$input_row_order)
+  several <- isTRUE(data$multi_obs) && anyDuplicated(data$obs_to_species[given]) > 0L
+  list(few = name[n < 3L & type != "multi_proportion"],
+       rows = if (several) name[!type %in% c(.rt_types, "multi_proportion")])
+}
+
+.muffle_left_out <- function(expr) {
+  withCallingHandlers(expr, pigauto_model_note = function(m) {
+    if (startsWith(conditionMessage(m), "Not in the joint model")) invokeRestart("muffleMessage")
+  })
+}
+
+# The one message about such a table. `baseline`: the fit that fills it.
+.say_no_mi <- function(no_mi, data, baseline) {
+  few <- no_mi$few; rows <- no_mi$rows
+  if (!length(few) && !length(rows)) return(invisible())
+  quoted <- function(x) paste0("'", x, "'", collapse = ", ")
+  joint <- identical(baseline$joint_model, "two_part")
+  older <- "the older model of pigauto 0.13.0"
+  text <- c(
+    # (several rows with yes/no, ordered, class or zero-heavy traits)
+    if (length(rows)) paste0(
+      "With several rows per species and a yes/no, ordered, class or zero-heavy trait (", quoted(rows),
+      "), impute() fills the table with ",
+      if (joint) "the joint model for one value per species, not with the model for several rows per species."
+      else paste0(older, ".")),
+    if (length(few) && joint) paste0(
+      "Not in the joint model for all traits, so filled by the older model, one trait at a time: ",
+      quoted(union(baseline$joint_latent$traits_not_in_model, few)), "."),
+    if (length(few) && !joint && !length(rows)) paste0("impute() fills this table with ", older, "."),
+    paste0("multi_impute() makes no completed data sets for a regression from a table like this",
+           if (length(few)) paste0(", because ", quoted(few),
+                                   if (length(few) > 1L) " have" else " has", " fewer than 3 measured values"),
+           "."))
+  message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
+    list(message = paste0(paste(text, collapse = " "), "\n"), call = NULL)))
+}
 
 # A binary trait declared on a numeric 0/1 column is decoded as a factor
 # whose levels are the observed values ("0", "1").  Map it back through the

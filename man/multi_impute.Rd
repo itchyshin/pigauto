@@ -217,7 +217,9 @@ preserves the pre-lambda Brownian correlation matrix everywhere;
 \code{lambda_block}.
 It is used by \code{"conformal"} and \code{"mc_dropout"} only. There, a value
 other than \code{"estimate"} selects the older model. Asking for that model is
-deprecated (see \code{trait_model} in \code{\link{impute}}).}
+deprecated (see \code{trait_model} in \code{\link{impute}}). The joint draws
+always use the joint model: when \code{\link[=impute]{impute()}} with the same input would use the
+older model, a warning says so.}
 
 \item{posterior_control}{list of settings for \code{draws_method = "posterior"} (not used otherwise, and a message says so). Elements, with defaults:
 \describe{
@@ -339,7 +341,9 @@ eligible downstream multiple-imputation analysis. For the posterior
 route, missing-cell values decode the mean latent value over retained
 posterior predictive draws, not necessarily the \code{m} returned datasets. For the joint
 model they decode the mean latent value of the \code{m} datasets; a class is the most frequent
-one, and an ordered class or zero-heavy count the median.}
+one, and an ordered class or zero-heavy count the median. For a zero-heavy
+count this is the median of the draws, while \code{\link[=impute]{impute()}} fills the gap with the
+probability of not zero times the back-transformed centre of the size.}
 \item{\code{se}}{Matrix of per-cell uncertainty summaries. For the
 conformal and MC-dropout routes, these come from the prediction step;
 for posterior draws, they are original-scale posterior predictive
@@ -353,7 +357,12 @@ class among the datasets, which is not a standard error. Their
 meaning depends on the method and trait type, and they need not
 describe the spread among the returned datasets. They are
 descriptive, not Rubin's-rules pooled standard errors, and must not
-be used for downstream pooling.}
+be used for downstream pooling. With one row per species, \code{\link[=impute]{impute()}}
+widens the standard error of a numeric gap where hidden measured cells
+show larger errors than the model says; the joint draws are not widened.
+When the errors are uneven across species, the two can therefore differ
+about 1.3 to 4 times. Wider draws would add noise to the filled values
+and pull pooled slopes towards zero.}
 \item{\code{draws_method}}{The method actually used, including the selected
 method when \code{draws_method = "auto"}.}
 \item{Diagnostic prediction outputs}{The \code{conformal_lower},
@@ -730,15 +739,14 @@ above), but the two routes
 are not the same method. The joint model is fitted by REML
 with priors on the correlations. Its covariances are then drawn
 anew for each dataset, and all gaps are drawn given
-them. These are independent draws along the REML profile
-(the best fit at each value of a tree signal): many candidates are drawn, and each gets a weight that corrects
-it to the model (importance sampling). A check then says whether the weights can be trusted. If not, four
-short Markov chains run in the same coordinates in place of the weighted draws, and a message says so. That is no fault
-of your data: in our simulations it happened in almost no table with up to three continuous traits, in half with four, 78\% with five and almost
-all with six or more. For a table with yes/no,
-ordered, unordered or zero-heavy traits and more than four columns in the model (an unordered trait has one column per class, a
-zero-heavy count has two), the covariances are drawn from a normal distribution around the fit, without a check. With at most
-four columns such a table gets the weighted draws and their check.
+them. These are independent draws, not a chain. A normal distribution is fitted to the likelihood with its priors, and
+each draw starts at a random point of it. A few steps on the exact likelihood (Hamiltonian Monte Carlo) then take away
+what the normal distribution misses. With one or two continuous traits a table can get weighted draws in their place:
+many candidates, each with a weight that corrects it to the model (importance sampling), and a check of the weights.
+When no normal distribution can be fitted, the way out is weighted draws, or short Markov chains with a message.
+With yes/no, ordered, unordered or zero-heavy traits and more than 5,000 species, or in the rare case that the fitting fails, a table with
+more than four columns in the model (an unordered trait has one column per class, a zero-heavy count has two) gets
+draws from a normal distribution around the fit, without a check.
 
 The draws have wider priors for the single correlations than the fit of \code{\link[=impute]{impute()}}: those of the fit were too sure, and
 intervals of correlations held the true value too rarely. The filled values of \code{\link[=impute]{impute()}} do not change. All priors, and why a
@@ -746,13 +754,13 @@ REML fit has them, are listed under
 \href{https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors}{Why a REML fit has weak priors}.
 
 The validation results under "Posterior draws" are
-for \code{draws_method = "posterior"} only. We tested the present default with continuous traits in 18,240 simulated tables: 192
+for \code{draws_method = "posterior"} only. We tested the present default with continuous traits in 11,520 simulated tables: 192
 settings with 2 to 5 traits, 60, 100 or 300 species, equal or very unequal lambda, correlations equal, unequal, of mixed
 signs or zero, and 30\% gaps, at random or depending on a complete trait (\code{m = 20}). The 95\% intervals of the pooled slopes held the
-true slope in 96\% of cases (90\% to 100\% by setting; one of the 192 was clearly below 95\%), and slopes that are not zero were 1.9\% too small
-on average (3.1\% with 60 species, 0.7\% with 300). The model
+true slope in 96\% of cases (90\% to 100\% by setting), and slopes that are not zero were 2.4\% too small
+on average (3.8\% with 60 species, 0.9\% with 300). The model
 behind the draws is a little less reliable for correlations: its 95\% intervals held the true one in 95\% of cases with
-equal lambda, and in 92\% with two traits of which one hardly follows the tree and the other follows it fully. In a harder test,
+equal lambda, and in 93\% with two traits of which one hardly follows the tree and the other follows it fully. In a harder test,
 in which the tree and the non-tree correlation could differ, they held 95\% with three traits, 92\% with four and about 90\% with five or six.
 See \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default}{the present default}.
 
@@ -804,7 +812,8 @@ covariances), \code{pair_counts}, \code{wall_s} and \code{params}: single estima
 not draws. As above, no species shows the residual covariance of a pair of
 traits with 0 in \code{pair_counts} directly.
 
-For draws along the profile, \code{sampling} has \code{khat}, which says how far the weights can be trusted (the shape of
+For draws around the REML fit, \code{sampling} has \code{ok}, \code{TRUE} when the fitted normal distribution had settled. For
+weighted draws it has \code{khat}, which says how far the weights can be trusted (the shape of
 their largest values; smaller is better), \code{ess}, the number of independent draws that
 the weighted ones are worth, and \code{ok}, \code{TRUE} when \code{khat} is below a limit of at most 0.7 and \code{ess} is at least 200
 and at least twice \code{m} (for \code{m} above 500, at least 1,000). With more than 2,000 species and a trait with classes, fewer draws are
@@ -833,9 +842,9 @@ go together in every part, so a gap is filled given the other traits measured in
 each dataset, all variances, effects and species values are drawn anew. All traits must be measurements,
 counts, proportions or compositions.
 
-The variances and correlations are drawn from their REML fit, as for one row per species: weighted draws
-for small models, and otherwise draws from a normal distribution around the fit or Markov chains guided by
-it. Long Markov chains run only if these fail their checks. If the draws do not settle, \code{multi_impute()}
+The variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
+for models with few variances, and otherwise independent draws with a few exact steps each. The common slopes of the
+covariates are drawn in the same steps, so more covariates add little time. Markov chains run only if these fail their checks. If the draws do not settle, \code{multi_impute()}
 stops and makes no tables. Without \code{species_slopes} no common slope is reported.
 
 Two rules for the regression that follows:

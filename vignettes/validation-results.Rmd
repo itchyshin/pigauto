@@ -719,6 +719,25 @@ These numbers are with the present [priors](how-it-works.html#weak-priors). In 1
 non-tree correlation could differ, also with the earlier draws, the intervals held 95% of the correlations with three traits, 92% with four, 91% with five and
 89% with six. It was weakest with five or six related traits and equal lambda (82% to 90% by kind of table).
 
+**Yes/no traits and counts, one row per species.** We made 16,000 tables with a yes/no trait or a count as `x2`, a measured `x1` and a measured
+outcome (32 settings: 100 or 300 species, equal or unequal lambda, correlation 0.3 or 0.6, 30% gaps at random or more often at high `x1`), and 20 completed tables
+of each. The true slope is the mean of the same regression over 4,000 tables without gaps.
+
+| Slope on | Lambda | 95% intervals that hold the true slope | Slope too small by |
+|:--|:--|--:|--:|
+| Yes/no trait | equal | 95.2% | 1.4% |
+| Yes/no trait | unequal | 97.0% | 11.4% |
+| log(1 + count) | equal | 94.7% | 0.3% |
+| log(1 + count) | unequal | 95.9% | 3.8% |
+
+So with very unequal lambda, a slope on a filled yes/no trait comes out too close to zero (7% to 18% by setting), with an interval wide enough to hold the true one.
+Take the log of a count before you use it in a regression: with the raw count the intervals held only 55% to 92%, and 34% to 84% in tables without gaps.
+
+**Several rows per species.** In 36,000 tables with covariates (12, 20 or 50 species with three rows each, 2 or 3 traits, 1 to 5 covariates, 20% gaps at random)
+the 95% intervals held 93.5% to 94.9% of the hidden values, and 94.6% to 96.6% of the slopes within species. In another 3,000 tables with other designs
+(15 settings, with and without slopes that differ between species, 50 to 1,000 species) the draws gave the same results as long Markov chains: the
+intervals of variances, correlations and slopes held 94.2% against 94.1%, and those of the pooled slopes 93.9% against 94.1%.
+
 ## Records and software checks
 
 <details id="software-checks">

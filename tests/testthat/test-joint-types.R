@@ -205,8 +205,8 @@ test_that("the covariances are drawn straight from the fit, also with classes, a
   expect_identical(mi$posterior$sampling, list(chains = 0L, ok = TRUE, way = "fitted"))
   # when that does not work: a normal distribution with many columns, weighted draws with few
   local_mocked_bindings(.fit_sampler = function(...) NULL)
-  mi <- jt_draw(d, s$tree, m = 2L)
-  expect_null(aim); expect_identical(mi$posterior$sampling, list(chains = 0L, ok = NA))
+  expect_warning(mi <- jt_draw(d, s$tree, m = 2L), "normal distribution around the fit")
+  expect_null(aim); expect_identical(mi$posterior$sampling, list(chains = 0L, ok = NA, way = "normal"))
   mi <- jt_draw(s$d[c("y", "count")], s$tree, m = 20L)
   expect_equal(aim, 800)
   expect_gte(mi$posterior$sampling$ess, if (isTRUE(mi$posterior$sampling$ok)) 200 else 0)

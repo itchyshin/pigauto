@@ -351,7 +351,7 @@
   Z <- do.call(cbind, lapply(seq_len(ceiling(pairs / p)), function(i) {
     sweep(qr.Q(qr(matrix(stats::rnorm(p * p), p))), 2L, sqrt(stats::rchisq(p, p)), "*")
   }))[, seq_len(pairs), drop = FALSE]
-  best <- NULL; far <- size <- Inf
+  best <- NULL; far <- size <- Inf; keep <- !is.null(attr(at, "value")); seen <- list()
   for (r in seq_len(most)) {
     C <- backsolve(chol(H), diag(p)); up <- numeric(p); R <- matrix(0, p, p); lp <- 0      # C C' = H^-1
     if (!is.null(attr(at, "slopes"))) {
@@ -360,6 +360,7 @@
     } else for (j in seq_len(pairs)) {
       u <- drop(C %*% Z[, j]); a <- at(m + u); b <- at(m - u); lp <- lp + (a$lp + b$lp) / 2
       if (!is.finite(lp)) break
+      if (keep) seen[[length(seen) + 1L]] <- cbind(c(m + u, a$g), c(m - u, b$g))
       up <- up + (a$g + b$g) / 2; R <- R + tcrossprod((a$g - b$g) / 2 + drop(H %*% u), Z[, j])
     }
     fit <- lp / pairs + sum(log(diag(C)))
@@ -388,8 +389,22 @@
   # they follow a target that is only close to the true one and quicker, and value() is the true one at
   # the end of a turn, which says whether the turn is taken. Steps by any function of the place alone can be
   # walked back, so the draws still follow the true target.
+  # The slope of the quicker target is off by an amount that is close to a straight line in the place. It is known at the
+  # points of the last rounds, so that line is fitted and added to the quicker target (without it, 1 turn
+  # in 7 was taken with a trait of three classes and 60 species).
+  off <- list(d = numeric(0), B = matrix(0, 0L, 0L))
+  if (keep && !is.null(attr(at, "leap"))) {
+    S <- do.call(cbind, utils::tail(seen, 4L * pairs)); i <- seq_len(p)
+    X <- backsolve(C, S[i, , drop = FALSE] - m); n <- ncol(X); none <- matrix(0, p, 0L)
+    G <- t(C) %*% S[p + i, , drop = FALSE] - attr(at, "leap")(m, C, X, 0 * X, numeric(n), integer(n), none, off$d, off$B)$g
+    ok <- colSums(!is.finite(G)) == 0 & colSums(X^2) < 4 * p
+    if (sum(ok) > 2 * p) {
+      A <- rbind(1, X[, ok, drop = FALSE]); b <- t(solve(tcrossprod(A) + diag(c(1e-8, rep(1, p))), tcrossprod(A, G[, ok, drop = FALSE])))
+      off <- list(d = b[, 1L], B = (b[, -1L] + t(b[, -1L])) / 2)
+    }
+  }
   turns_by <- function(leap, value, Z, Q, e, L, u) {
-    n <- ncol(Z); go <- function(Z, Q, e, L, G = matrix(0, p, 0L)) leap(m, C, Z, Q, e, as.integer(L), G)
+    n <- ncol(Z); go <- function(Z, Q, e, L, G = matrix(0, p, 0L)) leap(m, C, Z, Q, e, as.integer(L), G, off$d, off$B)
     lp_of <- function(x) if (is.null(value)) x$lp else {
       l <- rep(-Inf, n); i <- which(is.finite(x$lp)); l[i] <- vapply(i, function(j) value(m + drop(C %*% x$z[, j])), 0); l
     }
@@ -408,24 +423,29 @@
   # rows for the slopes it does not fit elsewhere, most turns are refused, and the draws stay where the normal
   # distribution put them (36 rows, 3 traits: SDs up to half too small). So when fewer than 8 of 10 turns are
   # taken, all draws are made again with the slopes averaged out, which is slower.
-  extra <- attr(at, "extra") %||% 0L; taken <- made <- 0
+  # Steps can also be too long for the target. With a trait of three classes or more, the columns of the classes nearly
+  # repeat each other, the target is steep in places, and 1 turn in 7 was taken. So with classes the length is found
+  # first, with 12 trial draws for each length; and all draws are made again with shorter steps when fewer than half
+  # of the turns are taken. What is found is kept for later calls.
+  extra <- attr(at, "extra") %||% 0L; taken <- made <- 0; short <- 1; tuned <- is.null(attr(at, "value"))
   exact <- function(n, turns = attr(at, "turns") %||% 6L, long = c(3, 6)) {
-    taken <<- made <<- 0
-    v <- exact_with(n, turns, long, extra)
-    if (extra && taken < 0.8 * made) { extra <<- 0L; taken <<- made <<- 0; v <- exact_with(n, turns, long, 0L) }
-    v
-  }
-  exact_with <- function(n, turns, long, extra) {
-    v <- list()
-    for (i in split(seq_len(n), (seq_len(n) - 1L) %/% 40L)) {
-      v[[length(v) + 1L]] <- block(length(i), turns, long, extra); made <<- made + length(i) * turns
-      if (extra && taken < 0.8 * made) return(NULL)
+    while (!tuned) {
+      taken <<- 0; block(12L, 3L, long)
+      if (taken >= 0.6 * 36 || short < 0.08) tuned <<- TRUE else short <<- 0.6 * short
     }
-    t(matrix(unlist(v), p))
+    repeat {
+      taken <<- made <<- 0; v <- list(); want <- if (extra) 0.8 else if (short > 0.08) 0.5 else 0
+      for (i in split(seq_len(n), (seq_len(n) - 1L) %/% 40L)) {
+        v[[length(v) + 1L]] <- block(length(i), turns, long); made <<- made + length(i) * turns
+        if (taken < want * made && (made >= 60 || length(i) == n)) break
+      }
+      if (taken >= want * made) return(t(matrix(unlist(v), p)))
+      if (extra) extra <<- 0L else short <<- 0.6 * short
+    }
   }
-  block <- function(n, turns, long, extra) {
+  block <- function(n, turns, long) {
       a <- p + extra; Z <- matrix(stats::rnorm(n * a), a); Q <- matrix(stats::rnorm(n * a * turns), a)
-      e <- matrix((if (p > 20L) 1.5 else 1.1) / a^0.25 * stats::runif(n * turns, 0.7, 1.1), turns); u <- matrix(log(stats::runif(n * turns)), turns)
+      e <- matrix(short * (if (p > 20L) 1.5 else 1.1) / a^0.25 * stats::runif(n * turns, 0.7, 1.1), turns); u <- matrix(log(stats::runif(n * turns)), turns)
       L <- matrix(as.integer(pmax(1, round(stats::runif(n * turns, long[1L], long[2L]) / e))), turns)
       if (!is.null(attr(at, "walk"))) { w <- attr(at, "walk")(m, C, Z, Q, e, L, u); taken <<- taken + sum(w$yes); return(w$v) }
       if (!is.null(attr(at, "leap"))) return(m + C %*% turns_by(attr(at, "leap"), attr(at, "value"), Z, Q, e, L, u))

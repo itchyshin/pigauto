@@ -326,15 +326,17 @@ test_that("impute() multi-obs aligns completed rows when input is shuffled", {
   # of THAT original row (not some other row).
   set.seed(20260426)
   tree <- ape::rtree(20)
-  # Two obs per species, species column SHUFFLED (not tree-tip sorted).
-  sp_shuffled <- sample(rep(tree$tip.label, each = 2L))
+  # Three obs per species, species column SHUFFLED (not tree-tip sorted).
+  # (two measured rows: they show that the rows of a species barely differ; with one
+  # measured row per species nothing shows it, and a fill leans towards the relatives)
+  sp_shuffled <- sample(rep(tree$tip.label, each = 3L))
   # Strong species effect: each species has its own true mean.
   sp_truth <- setNames(rnorm(20, mean = 10, sd = 5), tree$tip.label)
   trait_full <- sp_truth[sp_shuffled] + rnorm(length(sp_shuffled), sd = 0.05)
   df <- data.frame(species = sp_shuffled, trait = trait_full,
                     stringsAsFactors = FALSE)
 
-  # Mask exactly one of each species's two observations (cell-level MCAR).
+  # Mask exactly one of each species's three observations (cell-level MCAR).
   mask_idx <- vapply(unique(df$species),
                       function(sp) sample(which(df$species == sp), 1L),
                       integer(1))

@@ -248,10 +248,15 @@
               "These data say too little about some variance; try fewer traits or covariates.", call. = FALSE)
     }
     each <- lapply(seq_len(nrow(P)), function(i) {
-      m <- f$pr$mats(P[i, ]); .rm_predict(d, c(list(mats = m), .rm_pass(d, m, 1L)))[c("mu", "var")]
+      m <- f$pr$mats(P[i, ]); .rm_predict(d, c(list(mats = m), .rm_pass(d, m, 1L)))[c("mu", "var", "fit")]
     })
-    V <- Reduce(`+`, lapply(each, function(e) e$var + (e$mu - q$mu)^2)) / length(each)
-    q$var <- pmax(q$var, V)
+    over <- function(v) Reduce(`+`, lapply(each, v)) / length(each)
+    # The fill is the mean over the draws, as in multi_impute(), not the value at the best fit: with
+    # variances that are poorly known (one value per species, a species without one) the two differ.
+    # Draws that did not settle (multi_impute() then stops) are used for the standard errors only.
+    mu <- if (ch$ok) over(function(e) e$mu) else q$mu
+    q$var <- pmax(q$var, over(function(e) e$var + (e$mu - mu)^2))
+    if (ch$ok) { q$mu <- mu; q$fit <- over(function(e) e$fit) }
   }
   p <- ncol(d$Y); nm <- colnames(data$X_scaled); multi <- isTRUE(data$multi_obs); sp <- d$sp_row
   if (!is.null(fx)) {

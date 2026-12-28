@@ -2000,7 +2000,16 @@ NULL
       # (With many species the target is close to normal: there is little left for the steps to take away.)
       if (n > 5000L) attr(at_v, "turns") <- 2L
       direct <- tryCatch(.fit_sampler(at_v, v0, curve = curve_v), error = function(e) NULL)
-      if (!isTRUE(direct$ok) || (!is.null(top_prior) && !is.null(attr(at_v, "leap")) && is.null(hold(direct$m)$plan))) direct <- NULL
+      if (!is.null(direct) && !is.null(top_prior) && !is.null(attr(at_v, "leap")) && is.null(hold(direct$m)$plan)) direct <- NULL
+      # What matters is that the exact steps are taken, not that the normal distribution had settled: where it had not
+      # (1 in 24 tables of 60 species with a trait of three classes), each draw takes more.
+      # Draws that hardly move are not used. (All draws at once, which can use the threads.)
+      if (!is.null(direct)) {
+        go <- function(...) tryCatch(direct$exact(m, ...), error = function(e) NULL)
+        stock <- if (direct$ok) go()
+        if (!direct$ok || (!is.null(stock) && direct$moved() < 0.35)) stock <- go(turns = 20L)
+        if (is.null(stock) || !isTRUE(direct$moved() > 0.15)) direct <- NULL
+      }
     }
     # (with classes and five or more latent columns the weighted draws nearly always fail their check, and
     # chains on the EP evidence take minutes: the way out is a normal distribution around the fit)
@@ -2030,8 +2039,8 @@ NULL
     }
     pool <- if (!is.null(warm)) warm$v else if (!is.null(prof) && (prof$ok || isFALSE(way_out))) prof$v
     if (!is.null(direct)) {
-      # (all at once, which can use the threads; one at a time when a draw has to be made again)
-      stock <- direct$exact(m); taken <- 0L
+      # (one more at a time when a draw has to be made again)
+      taken <- 0L
       draw_par <- function() { taken <<- taken + 1L; from_v(if (taken <= m) stock[taken, ] else direct$exact(1L)[1L, ]) }
     } else if (!is.null(pool)) {
       pick <- if (!is.null(warm)) seq_len(nrow(pool)) else sample.int(nrow(pool), m + 20L, replace = TRUE, prob = prof$w)

@@ -361,11 +361,11 @@ data.frame(seed = 1:5,
 
 ```
 #>   seed    error weight
-#> 1    1 1.751499      0
-#> 2    2 1.751499      0
-#> 3    3 1.751499      0
-#> 4    4 1.751499      0
-#> 5    5 1.751499      0
+#> 1    1 1.748617      0
+#> 2    2 1.748617      0
+#> 3    3 1.748617      0
+#> 4    4 1.748617      0
+#> 5    5 1.748617      0
 ```
 
 The `weight` is the share of the prediction that comes from the network. pigauto chooses it on

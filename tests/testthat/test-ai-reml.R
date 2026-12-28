@@ -126,3 +126,18 @@ test_that("with many columns the search on the factors ends as high as the one w
   expect_gt(a$ll, b$ll - 0.01); expect_true(a$converged)
   expect_lt(quick, calls / 3)
 })
+
+test_that("a trait of three classes: the draws take their steps, with a length that fits", {
+  skip_on_cran()
+  # Steps of the usual length were taken in 1 turn of 7, and nothing said so.
+  set.seed(1); n <- 60L; tree <- ape::rphylo(n, 1, 0)
+  U <- chol(matrix(0.5, 5, 5) + diag(0.5, 5)); Z <- 0.7 * t(chol(stats::cov2cor(ape::vcv(tree)))) %*% matrix(stats::rnorm(n * 5), n) %*% U + 0.7 * matrix(stats::rnorm(n * 5), n) %*% U
+  d <- data.frame(x1 = Z[, 1], x2 = Z[, 2], k = factor(letters[max.col(Z[, 3:5])]), row.names = tree$tip.label)
+  for (j in 1:3) d[sample(n, 12L), j] <- NA
+  old <- .fit_sampler; g <- NULL
+  testthat::local_mocked_bindings(.fit_sampler = function(...) g <<- old(...), .package = "pigauto")
+  expect_no_warning(mi <- suppressMessages(multi_impute(d, tree, m = 10L, log_transform = FALSE, verbose = FALSE, seed = 1L)))
+  expect_identical(mi$posterior$sampling$way, "fitted")
+  expect_gt(g$moved(), 0.35)
+  expect_lt(environment(g$exact)$short, 1)
+})
