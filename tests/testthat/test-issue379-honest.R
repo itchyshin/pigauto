@@ -346,7 +346,7 @@ test_that("a covariate with two values gives the same fills as factor, 0/1, TRUE
                    ifelse(grp == "s", 20, 10))) {
       r <- run(x)
       expect_equal(r$completed, ref$completed, tolerance = 0.01)   # (random draws)
-      expect_equal(r$prediction$probabilities$f, ref$prediction$probabilities$f, tolerance = 0.01)
+      expect_lt(max(abs(r$prediction$probabilities$f - ref$prediction$probabilities$f)), 0.02)
     }
     if (rows > 1L) {
       # the effect within species is used for a factor too

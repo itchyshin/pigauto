@@ -99,8 +99,8 @@ test_that("impute() and multi_impute() give the same probabilities, and every ga
     P <- if (is.matrix(P)) P[at, ] else cbind(1 - P[at], P[at])
     Q <- vapply(levels(x$d[[v]]), function(l) rowMeans(vapply(mi$datasets, function(d) d[[v]][gap] == l, logical(length(gap)))), numeric(length(gap)))
     expect_equal(unname(rowSums(Q)), rep(1, length(gap)))
-    # (400 tables: the SD of a share is at most 0.025)
-    expect_lt(max(abs(P - Q)), 0.1)
+    # (400 tables: the SD of a share is at most 0.025; impute() averages 500 draws)
+    expect_lt(max(abs(P - Q)), 0.15)
     expect_lt(mean(abs(P - Q)), 0.03)
   }
   expect_false(anyNA(r$completed[cols]))

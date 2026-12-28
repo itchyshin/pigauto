@@ -78,8 +78,7 @@ test_that("level order does not matter when species means fall between classes",
         z <- as.integer(as.character(out$completed$y[hidden]))
         if (reverse) K + 1L - z else z
       }
-      # (the fills come from random draws: a cell next to a half can go either way)
-      expect_gt(mean(fill(FALSE) == fill(TRUE)), 0.9)
+      expect_identical(fill(FALSE), fill(TRUE))
     }
   }
 })
@@ -107,5 +106,5 @@ test_that("level order does not matter beside a composition", {
     z <- as.integer(as.character(out$completed$y))
     if (reverse) 5L - z else z
   }
-  expect_gt(mean(fill(FALSE) == fill(TRUE)), 0.9)
+  expect_identical(fill(FALSE), fill(TRUE))
 })

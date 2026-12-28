@@ -33,18 +33,32 @@
     if (length(at)) { code[, at] <- X[, at] + 1; class[at] <- TRUE }
     if (tm$type == "ordinal") { code[, lc] <- ordinal_class(X[, lc], tm)$lower; class[lc] <- TRUE }
   }
+  unordered <- unlist(lapply(data$trait_map, function(tm) if (tm$type == "categorical") tm$latent_cols))
   for (k in seq_len(p)) {
     if (!class[k]) { use[k] <- sum(!is.na(code[, k])) >= 3L; next }
-    u <- sort(unique(code[!is.na(code[, k]), k])); level[[k]] <- u; use[k] <- length(u) > 1L
-    code[, k] <- match(code[, k], u)
+    u <- sort(unique(code[!is.na(code[, k]), k])); use[k] <- length(u) > 1L
+    # The model gets the same numbers whatever the order of the levels, so that the
+    # draws are the same: the first row that is not in the middle class has a low one.
+    # level[[k]]: the data's class behind each code.
+    if (!k %in% unordered && use[k]) {
+      seen <- match(code[, k], u); mid <- (length(u) + 1) / 2
+      if (seen[which(!is.na(seen) & seen != mid)[1L]] > mid) u <- rev(u)
+    }
+    level[[k]] <- u; code[, k] <- match(code[, k], u)
   }
   for (tm in data$trait_map) {
     if (tm$type != "categorical") next
+    # (the columns of an unordered trait in the order in which their classes turn up)
     on <- tm$latent_cols[use[tm$latent_cols]]
+    on <- on[order(vapply(on, function(k) which(X[, k] == 1)[1L], 1L))]
     # (of two classes, one is the other not being there)
     if (length(on) == 2L) { mate[on[2L]] <- on[1L]; use[on[2L]] <- FALSE } else if (length(on)) group[[tm$name]] <- on
   }
   m <- which(use)
+  for (tm in data$trait_map) if (tm$type == "categorical") {
+    at <- which(m %in% tm$latent_cols)
+    if (length(at)) m[at] <- m[at][order(vapply(m[at], function(k) which(X[, k] == 1)[1L], 1L))]
+  }
   if (!length(m)) stop("Every trait has one value only, so there is nothing to model.", call. = FALSE)
   if (length(m) > 24L) {
     n <- vapply(data$trait_map, function(tm) sum(tm$latent_cols %in% m), 1L); big <- data$trait_map[[which.max(n)]]
@@ -331,8 +345,7 @@
 # The size of a zero-heavy count is averaged over the cases where it is not zero.
 .cl_average <- function(d, f, V) {
   acc <- NULL
-  # (many sets of values with few sweeps each: more exact than the other way round)
-  .cl_walk(d, f, V, sweeps = 3L, use = function(i, m, cuts, Z, fit) {
+  .cl_walk(d, f, V, use = function(i, m, cuts, Z, fit) {
     q <- .cl_cells(d, m, cuts, Z, fit, S = 200L)
     w <- matrix(1, nrow(Z), ncol(Z))
     for (z in d$gate) w[, z[2L]] <- ifelse(is.na(d$obs[, z[1L]]), q$prob[[z[1L]]][, 2L], 1)
@@ -350,10 +363,11 @@
 # Parameters in the columns of the data.
 .cl_wide <- function(d, f, nm) {
   p <- length(nm); m <- d$m; i <- seq_along(m)
-  wide <- function(M) { A <- matrix(0, p, p, dimnames = list(nm, nm)); A[m, m] <- M; A }
+  s <- ifelse(vapply(d$level[m], function(u) length(u) > 1L && u[1L] > u[2L], NA), -1, 1)   # turned classes
+  wide <- function(M) { A <- matrix(0, p, p, dimnames = list(nm, nm)); A[m, m] <- M * tcrossprod(s); A }
   SP <- wide(f$mats$SP[i, i, drop = FALSE]); SS <- wide(f$mats$SS[i, i, drop = FALSE]); W <- wide(f$mats$W)
   B <- if (all(SS == 0)) W else SS
-  mean <- stats::setNames(numeric(p), nm); mean[m] <- f$b[(i - 1L) * ncol(d$X) + 1L]
+  mean <- stats::setNames(numeric(p), nm); mean[m] <- s * f$b[(i - 1L) * ncol(d$X) + 1L]
   list(Sigma_phy = SP, Sigma_res = B, lambda = stats::setNames(diag(SP) / pmax(diag(SP) + diag(B), 1e-12), nm),
        mean = mean, prior = NULL, converged = f$converged,
        engine = list(L = matrix(0, 1L, p, dimnames = list(NULL, nm))))
@@ -387,7 +401,7 @@
   clip <- function(x) pmin(pmax(x, 1e-4), 1 - 1e-4)
   # P(yes) of a class column, also of one that is left out of the model
   yes <- function(k) {
-    if (!is.na(at[k])) return(q$prob[[at[k]]][, 2L])
+    if (!is.na(at[k])) return(q$prob[[at[k]]][, match(2, d$level[[k]])])
     if (!is.na(d$mate[k])) return(1 - yes(d$mate[k]))
     rep(if (length(d$level[[k]])) d$level[[k]][1L] - 1 else 0, n)
   }
