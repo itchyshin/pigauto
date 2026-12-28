@@ -334,8 +334,7 @@ contract clauses checked by review, not by a test):
   phylo_signal_gate = FALSE`.
 - [T] `fit$baseline` (val/test-masked) feeds every scorer — `evaluate()`,
   `cross_validate()`, `summary()` — never `fit$baseline_full`.
-  `fit$baseline_full` (`splits = NULL`, computed in `impute()` before
-  `graph$D <- NULL`) is used by `predict()` only in production mode
+  `fit$baseline_full` (`splits = NULL`, computed in `impute()`) is used by `predict()` only in production mode
   (no `baseline_override`, no `.mask_observed_idx`). Do not route a scorer to
   `baseline_full`; that is test-cell leakage.
 - `predict()` stores the raw blend at every cell in `latent_runs` (as the
@@ -367,7 +366,7 @@ own bandwidth — one head can attend tightly (fast-evolving traits)
 while another attends broadly (conserved traits). This is the
 multi-scale attention pattern from Graphormer (Ying et al. 2021).
 `build_phylo_graph()` returns `D_sq` alongside `adj`; `D_sq` persists
-through training (not freed like `D`). Pre-B2 saved fits have
+through training; `D` is not kept in the network's graph. Pre-B2 saved fits have
 `D_sq = NULL` and fall back to the old `log(adj)` path.
 
 `ResidualPhyloDAE` accepts three new hyperparams (defaults in parens):

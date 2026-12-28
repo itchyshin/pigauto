@@ -49,6 +49,26 @@
 #' the covariances are not reliable, and a message names the filled traits whose slopes came out too close to
 #' zero in our simulations.
 #'
+#' @section Many species or many tables:
+#' A fitted model holds residuals, fitted values and more for every species, so the list of fits can take more
+#' memory than the completed tables. With 10,000 species and three variables, 20 tables took 7 MB, their `lm()` fits
+#' 11 MB and their `glm()` fits 25 MB. If you need only the pooled coefficients, let `.f`
+#' return a small table, with the complete-data degrees of freedom as a column, and give [pool_mi()] both:
+#' \preformatted{
+#' fits <- with_imputations(mi, function(d) {
+#'   fit <- lm(y ~ x + z, data = d)
+#'   b <- summary(fit)$coefficients
+#'   data.frame(term = rownames(b), estimate = b[, 1], std.error = b[, 2],
+#'              df = df.residual(fit))
+#' })
+#' pool_mi(fits, tidy_fun = identity, df_fun = function(x) x$df[1])
+#' }
+#' The result is that of `pool_mi(fits, df_fun = df.residual)` on the full fits. Without `df_fun`,
+#' `pool_mi()` takes the complete-data degrees of freedom as infinite in both cases. Keep the full fits
+#' while you still check the models: residuals and predictions need them, and [pool_mi()] checks the convergence of
+#' `drmTMB` and `gllvmTMB` fits only when it gets the fits themselves. With small tables, check convergence
+#' inside `.f` and call `stop()` when a fit fails.
+#'
 #' @param mi A `pigauto_analysis_mi` object returned by
 #'   [multi_impute_analysis()], or a `pigauto_posterior_mi` object returned
 #'   by [multi_impute()] from its joint model (the default) or with `draws_method = "posterior"` (and

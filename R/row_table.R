@@ -389,10 +389,11 @@
             "variances and species slopes in `$posterior$row_model` are less sure.", call. = FALSE)
   }
   P <- .rm_pick(ch, m)
-  lat_draw <- lapply(seq_len(m), function(i) { Y <- .rm_complete(d, P[i, ], f$pr); dimnames(Y) <- dimnames(X); Y })
+  kept <- .joint_keep(X, data, traits, species_col, m)
+  for (i in seq_len(m)) { Y <- .rm_complete(d, P[i, ], f$pr); dimnames(Y) <- dimnames(X); kept$add(Y) }
   fit <- .rt_params(f, colnames(X))
   posterior <- list(converged = isTRUE(f$converged), sampling = .rt_sampling(ch),
                     params = .latent_params(fit, colnames(X), c("lambda", "mean")), pair_counts = .rt_pair_counts(X, data),
                     row_model = .rt_summary(data, d, f, ch))
-  .joint_mi_object(lat_draw, X, data, traits, tree, species_col, posterior, t0)
+  .joint_mi_object(kept, X, data, traits, tree, species_col, posterior, t0)
 }

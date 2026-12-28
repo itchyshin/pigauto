@@ -125,8 +125,10 @@ test_that("shared-GNN tree baselines recompute tree-specific graphs", {
   bl_reused_graph <- pigauto::fit_baseline(pd, tree_alt, graph = graph_ref)
   bl_tree_specific <- pigauto::fit_baseline(pd, tree_alt, graph = NULL)
 
-  expect_false(isTRUE(all.equal(bl_reused_graph$mu, bl_tree_specific$mu)))
-  expect_false(isTRUE(all.equal(bl_reused_graph$se, bl_tree_specific$se)))
+  # The baseline works along `tree`, so a graph made from another tree no longer
+  # changes it. (With covariates it still reads graph$R_phy.)
+  expect_equal(bl_reused_graph$mu, bl_tree_specific$mu)
+  expect_equal(bl_reused_graph$se, bl_tree_specific$se)
 
   body_txt <- paste(deparse(body(pigauto:::run_shared_gnn)), collapse = "\n")
   expect_false(grepl("graph_ref", body_txt, fixed = TRUE))

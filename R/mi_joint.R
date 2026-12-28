@@ -34,7 +34,7 @@
          "`traits` is observed.", call. = FALSE)
   }
   t0 <- proc.time()[[3L]]
-  lat <- .fit_baseline_latent(data, tree)
+  lat <- .fit_baseline_latent(data, tree, for_draws = TRUE)
   if (is.null(lat) || length(lat$cols) < ncol(X) || is.null(lat$fit$engine)) {
     .stop_joint_types(lat, X, trait_map, chain = numeric_only)
   }
@@ -56,7 +56,14 @@
   # from the start (dev/reml_profile/classes.md).
   sampler <- getOption("pigauto.draw_sampler",                                  # (option for study)
                        if (any(lat$fit$engine$thr) && ncol(X) > 4L) "chain" else "profile")
-  draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE, sampler = sampler)
+  # (one table is finished before the next is drawn, so only one is held on the latent scale)
+  miss <- is.na(X)
+  kept <- .joint_keep(X, data, traits, species_col, m)
+  draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE, sampler = sampler, each = function(d) {
+    Xk <- X
+    Xk[miss] <- .joint_draw_latent(d, lat, X, trait_map)[miss]
+    kept$add(Xk)
+  })
   # (about the draws of the covariances; `converged` is about the fit)
   sampling <- attr(draws, "sampling")
   if (any(lat$fit$engine$thr) && is.null(sampling)) {
@@ -73,13 +80,7 @@
             "little about the tree signal or the variance of some trait. Pooled results may be off; try ",
             if (numeric_only) "`draws_method = \"posterior\"` or ", "fewer traits.", call. = FALSE)
   }
-  miss <- is.na(X)
-  lat_draw <- lapply(draws, function(d) {
-    Xk <- X
-    Xk[miss] <- .joint_draw_latent(d, lat, X, trait_map)[miss]
-    Xk
-  })
-  .joint_mi_object(lat_draw, X, data, traits, tree, species_col, t0 = t0, posterior = list(
+  .joint_mi_object(kept, X, data, traits, tree, species_col, t0 = t0, posterior = list(
     converged     = isTRUE(lat$fit$converged),
     sampling      = sampling,
     params        = .latent_params(lat$fit, colnames(X), c("lambda", "mean", "prior")),
@@ -140,45 +141,59 @@
        ". Leave ", if (sum(out) > 1L) "these traits" else "this trait", " out, or change the type.", other, call. = FALSE)
 }
 
-# The result object from the draws of the whole table on the latent scale.
-.joint_mi_object <- function(lat_draw, X, data, traits, tree, species_col, posterior, t0) {
-  trait_map <- data$trait_map
-  types <- vapply(trait_map, `[[`, character(1), "type")
-  names(types) <- vapply(trait_map, `[[`, character(1), "name")
-  in_row <- data$input_row_order
+# Takes `m` draws of the whole table on the latent scale, one after another: add(Xk) makes
+# the filled table (`datasets`) and keeps, besides, only the gaps: per draw their latent values
+# (`latent`) and, per trait, their values with classes as numbers (`value`).
+.joint_keep <- function(X, data, traits, species_col, m) {
+  trait_map <- data$trait_map; in_row <- data$input_row_order
   sp <- rownames(X) %||% as.character(seq_len(nrow(X)))
   decode <- function(Xk) decode_from_latent(Xk, trait_map, sp)$imputed
   complete <- function(imputed) {
     build_completed(traits, imputed, species_col = species_col,
                     input_row_order = in_row, trait_map = trait_map)
   }
-  drawn <- lapply(lat_draw, decode)
-  datasets <- lapply(drawn, function(q) complete(q)$completed)
+  gap <- which(is.na(X))
+  hid <- lapply(trait_map, function(tm) which(is.na(X[, tm$latent_cols[1L]]) & !is.na(in_row)))
+  datasets <- latent <- value <- vector("list", m); done <- 0L
+  add <- function(Xk) {
+    q <- decode(Xk); i <- done <<- done + 1L
+    datasets[[i]] <<- complete(q)$completed
+    latent[[i]] <<- Xk[gap]
+    value[[i]] <<- lapply(seq_along(hid), function(k) as.numeric(q[[trait_map[[k]]$name]][hid[[k]]]))
+    invisible()
+  }
+  environment()
+}
+
+# The result object from the draws taken by .joint_keep().
+.joint_mi_object <- function(kept, X, data, traits, tree, species_col, posterior, t0) {
+  trait_map <- data$trait_map; in_row <- data$input_row_order
+  decode <- kept$decode; complete <- kept$complete; m <- kept$done
 
   # One filled table: the mean on the latent scale for measurements, counts and
   # proportions; the most frequent class; the median of an ordered class and of
   # a zero-inflated count.
   # With it the spread of every gap, a 95% interval for numbers and the share
   # of the draws in each class.
-  m <- length(lat_draw)
-  centre <- Reduce(`+`, lat_draw) / m
-  middle <- decode(centre)
+  at_gaps <- function(z) { X[kept$gap] <- z; X }
+  centre <- Reduce(`+`, kept$latent) / m
+  middle <- decode(at_gaps(centre))
   # The 2.5% and 97.5% points of a few draws lie too close together (with 20 they held 86% to 88%), so
   # the interval is that of one more draw from a normal distribution, on the latent scale.
   if (m > 1L) {
-    half <- stats::qt(0.975, m - 1) * sqrt(1 + 1 / m) *
-      sqrt(Reduce(`+`, lapply(lat_draw, function(z) (z - centre)^2)) / (m - 1))
-    low <- decode(centre - half); high <- decode(centre + half)
+    half <- 0
+    for (z in kept$latent) half <- half + (z - centre)^2
+    half <- stats::qt(0.975, m - 1) * sqrt(1 + 1 / m) * sqrt(half / (m - 1))
+    low <- decode(at_gaps(centre - half)); high <- decode(at_gaps(centre + half))
   }
   # 0 for a measured cell, NA for a gap without draws (species not in the tree).
   se <- ifelse(is.na(traits[setdiff(names(traits), species_col)]), NA_real_, 0)
   cell_interval <- cell_probability <- list()
-  for (tm in trait_map) {
-    nm <- tm$name
-    hid <- which(is.na(X[, tm$latent_cols[1L]]) & !is.na(in_row))
+  for (k in seq_along(trait_map)) {
+    tm <- trait_map[[k]]; nm <- tm$name
+    hid <- kept$hid[[k]]
     if (!length(hid)) next
-    v <- vapply(drawn, function(q) as.numeric(q[[nm]][hid]), numeric(length(hid)))
-    v <- matrix(v, nrow = length(hid))
+    v <- matrix(vapply(kept$value, `[[`, numeric(length(hid)), k), nrow = length(hid))
     at <- cbind(in_row[hid], match(nm, colnames(se)))
     if (tm$type %in% c("binary", "categorical", "ordinal")) {
       share <- vapply(seq_along(tm$levels), function(k) rowMeans(v == k), numeric(length(hid)))
@@ -212,8 +227,8 @@
 
   structure(
     list(
-      datasets     = datasets,
-      m            = length(datasets),
+      datasets     = kept$datasets,
+      m            = m,
       draws_method = "joint",
       pooled_point = pooled$completed,
       se           = se,

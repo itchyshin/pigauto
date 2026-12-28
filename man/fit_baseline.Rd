@@ -42,9 +42,9 @@ so. Any other value is an error.}
 \item{graph}{optional list returned by \code{\link{build_phylo_graph}}.
 When supplied, \code{graph$D} (cophenetic distances) is reused for
 label propagation and \code{graph$R_phy} (phylogenetic correlation
-matrix) is reused for BM imputation, avoiding duplicate \eqn{O(n^2)}
-allocations. When \code{NULL} (default), both matrices are computed
-here.}
+matrix) for fits with covariates. When \code{NULL} (default), each is
+computed here when a trait needs it. All other fits work along the tree
+and read neither.}
 
 \item{multi_obs_aggregation}{character. How to aggregate multiple
 observations per species before a joint baseline of binary,

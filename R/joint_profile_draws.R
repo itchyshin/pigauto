@@ -185,14 +185,16 @@
   }
   setup <- evals
   # Rounds: all points so far are weighted against the mixture of all the proposals
-  # they came from (Cornuet et al. 2012), so none is wasted.
-  X <- NULL; lp <- numeric(0); used <- list(); first <- NULL; good <- NULL; comp <- list(comp = comp); before <- FALSE
+  # they came from (Cornuet et al. 2012), so none is wasted. D: the log density of each point (row) under
+  # each proposal (column). It is kept, so a round adds rows for its new points and one column.
+  dens <- function(X, k) { u <- .bend(X, k$bend); .mix_density(u$U, k$comp)$log + u$jac }
+  D <- matrix(0, 0L, 0L); X <- NULL; lp <- numeric(0); used <- list(); first <- NULL; good <- NULL; comp <- list(comp = comp); before <- FALSE
   for (r in 0:rounds) {
     Z <- .unbend(.mix_sample(size, comp$comp), comp$bend)
     l <- vapply(seq_len(size), function(i) { a <- f(Z[i, ], FALSE); if (is.finite(a$lp)) a$lp else -Inf }, 0)
-    X <- rbind(X, Z); lp <- c(lp, l); used <- c(used, list(comp))
-    D <- vapply(used, function(k) { u <- .bend(X, k$bend); .mix_density(u$U, k$comp)$log + u$jac }, numeric(nrow(X)))
-    D <- matrix(D, nrow(X)); mx <- apply(D, 1L, max)
+    X <- rbind(X, Z); lp <- c(lp, l)
+    D <- cbind(rbind(D, matrix(vapply(used, function(k) dens(Z, k), numeric(size)), size)), dens(X, comp), deparse.level = 0)
+    used <- c(used, list(comp)); mx <- apply(D, 1L, max)
     lw <- lp - (mx + log(rowMeans(exp(D - mx))))
     ws <- .psis_weights(lw)
     ok <- ws$khat < min(0.7, 1 - 1 / log10(nrow(X))) && ws$ess >= need

@@ -242,6 +242,11 @@
   obs <- which(!is.na(y))
   n_o <- length(obs)
   if (n_o < 1L) return(list(mean = 0, var = 1))
+  if (.is_tree_kernel(R)) {
+    f <- .tree_one_trait(y, R, lambda, nugget)
+    v <- f$quad / max(n_o - 1L, 1L)
+    return(list(mean = f$mean, var = if (n_o > 1L && is.finite(v) && v > 0) v else 1))
+  }
   R_oo <- R[obs, obs, drop = FALSE]
   if (lambda < 1) {
     diag_R <- diag(R_oo)
@@ -578,8 +583,8 @@
 #   L     : n x K liability matrix with NAs at unobserved cells.
 #           rownames must match tip labels of `tree` (or of `R`).
 #   tree  : phylo. Optional if R is supplied.
-#   R     : n x n phylogenetic correlation matrix. Computed from
-#           `tree` if missing.
+#   R     : n x n phylogenetic correlation matrix. If missing, `tree` is
+#           used directly and no such matrix is made (.tree_kernel()).
 #   max_iter : maximum EM iterations for the L_hat refinement loop
 #              (default 5).
 #   tol   : relative-Frobenius stopping criterion on Sigma.
@@ -673,10 +678,7 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
   sigma_method <- match.arg(sigma_method)
   refine_variance <- match.arg(refine_variance)
   predict_method <- match.arg(predict_method)
-  if (is.null(R)) {
-    if (is.null(tree)) stop("fit_mvn_bm_inhouse: either tree or R must be supplied.")
-    R <- phylo_cor_matrix(tree)
-  }
+  if (is.null(R) && is.null(tree)) stop("fit_mvn_bm_inhouse: either tree or R must be supplied.")
   spp <- rownames(L)
   if (is.null(spp)) stop("fit_mvn_bm_inhouse: L must have rownames.")
   # The Henderson / exact paths index tips by position in tree$tip.label,
@@ -704,7 +706,13 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
       return(res)
     }
   }
-  R <- R[spp, spp]
+  # Without a supplied R the work is done along the tree. Only the refinement
+  # below without the Matrix package needs the table itself.
+  R <- if (is.null(R)) .tree_or_R(tree, spp) else R[spp, spp]
+  R_inverse <- function() {
+    if (.is_tree_kernel(R)) R <- phylo_cor_matrix(tree)[spp, spp]
+    solve(R + diag(eps, n))
+  }
   n <- nrow(L); K <- ncol(L)
 
   L_obs_mask <- !is.na(L)
@@ -991,7 +999,7 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
         .mvn_sigma_kron_M(refined$L_hat, refined$L_var, henderson_bar)
       } else {
         .mvn_sigma_ml(refined$L_hat, refined$L_var,
-                       R_inv = solve(R + diag(eps, n)))
+                       R_inv = R_inverse())
       }
     }
     Sigma_new <- if (identical(sigma_method, "fisher_ml")) {
@@ -1000,7 +1008,7 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
       .mvn_sigma_kron_M(refined$L_hat, refined$L_var, henderson_bar)
     } else {
       .mvn_sigma_ml(refined$L_hat, refined$L_var,
-                     R_inv = solve(R + diag(eps, n)))
+                     R_inv = R_inverse())
     }
     delta <- norm(Sigma_new - Sigma, "F") / max(norm(Sigma, "F"), eps)
     if (!is.finite(delta) || (k > 1L && delta > prev_delta)) {

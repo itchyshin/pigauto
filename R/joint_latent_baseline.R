@@ -28,8 +28,12 @@
 # The latent scale of a threshold column is fixed by total variance 1.
 # Returns NULL when nothing can be fitted; otherwise mu and se for the latent
 # columns it covers (`cols`), in the conventions of fit_baseline().
+# for_draws: only the fit is wanted, for .joint_pmm_tree_draws(). What makes the
+# standard errors honest (the part from estimating the covariances, the wider SEs of
+# .latent_spread(), the gate of a zero-heavy count) is then left out, and `se` is not
+# to be used. The fit itself is the same.
 .fit_baseline_latent <- function(data, tree, splits = NULL, fits = 0L,
-                                 covariances = NULL) {
+                                 covariances = NULL, for_draws = FALSE) {
   if (!is.null(data$row_spec)) return(.rt_baseline(data, tree, splits, chains = fits == 0L))
   multi <- isTRUE(data$multi_obs)
   if (multi) {
@@ -171,7 +175,7 @@
   trait <- colnames(L)
   own <- which(kind != "cov")
   trait[own] <- vapply(owner[own], function(tm) tm$name, "")
-  any_zi <- any(vapply(owner[own], function(tm) tm$type == "zi_count", NA))
+  any_zi <- !for_draws && any(vapply(owner[own], function(tm) tm$type == "zi_count", NA))
   # `covariances`: Sigma_phy and Sigma_res of an earlier fit of these columns,
   # given for the folds of the network. With threshold traits a new search in
   # each fold takes most of the time of a call, so they are used as they are.
@@ -197,12 +201,12 @@
                       })
     } else .joint_pmm_tree(L, tree, cuts = cuts, start = start, iter_max = iter_max, design = design,
                            design_scale = cv$design_scale,
-                           prior_group = grp, trait = trait, need_cov = any_zi),
+                           prior_group = grp, trait = trait, need_cov = any_zi, par_var = !for_draws),
     error = function(e) NULL)
   if (is.null(fit)) return(NULL)
 
   p <- ncol(X)
-  spread <- .latent_spread(fit, kind == "measured", if (!is.null(rows)) {
+  spread <- if (for_draws) matrix(1, n, length(kind)) else .latent_spread(fit, kind == "measured", if (!is.null(rows)) {
     list(V = do.call(cbind, row_val[meas]), sp = sp, W = rows$W, at = meas)
   })
   mu <- se <- se_model <- matrix(NA_real_, n, p, dimnames = list(spp, colnames(X)))

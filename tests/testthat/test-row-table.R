@@ -110,6 +110,7 @@ test_that("slice sampling with a long way to go keeps the distribution", {
 })
 
 test_that("species slopes are found, in the units of the data, and give better fills", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   x <- rows_table(); r <- fill_rows(x, covariates = x$cov[-3], species_slopes = "year")
   s <- r$row_model$slopes; b <- subset(r$row_model$by_species, trait == "y1")

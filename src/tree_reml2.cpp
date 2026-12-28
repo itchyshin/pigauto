@@ -349,12 +349,14 @@ Rcpp::List tree_reml2_block_cpp(Eigen::Map<Eigen::MatrixXd> y,
 //  - The product (message precision x conditional covariance) is used both
 //    for the score and for the covariance of the child.
 // K is the number of traits when known at compile time (2, for the fits by
-// pairs: no memory allocation in the loops), else Eigen::Dynamic.
+// pairs), else Eigen::Dynamic, and Kmax the largest number the matrices have room
+// for. With a Kmax there is no memory allocation in the loops. (A version for each
+// K up to 8 is a little faster still, but took 86 s and 7 GB of memory to compile, not 26 s and 3 GB.)
 // Also returned: mu, the conditional mean of every cell that is hidden or
 // seen through an error (as in reml2_core()), and var, the conditional
 // variance of the cells seen through an error (0 at all others).
 // With `value` only nll, which needs no way down.
-template <int K>
+template <int K, int Kmax>
 static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
                               const Eigen::Map<Eigen::MatrixXd>& A_,
                               const Eigen::Map<Eigen::MatrixXd>& E_,
@@ -366,12 +368,13 @@ static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
                               const Rcpp::NumericVector& edge,
                               const Rcpp::NumericVector& depth, bool value) {
   const int Dy=Eigen::Dynamic;
-  const int P1=K==Dy?Dy:K+1, PK=K==Dy?Dy:2*K+1;    // (K known: one design column)
-  typedef Eigen::Matrix<double,K,K> MatK;
-  typedef Eigen::Matrix<double,K,PK> MatM;         // [response to (y, design) | K x K]
-  typedef Eigen::Matrix<double,Dy,Dy,0,K,PK> MatQ; // at most K rows
-  typedef Eigen::Matrix<double,Dy,Dy,0,K,K> MatQQ;
-  typedef Eigen::Matrix<double,P1,P1> MatP;
+  const int P1=K==Dy?Dy:K+1, PK=K==Dy?Dy:2*K+1;    // (K or Kmax known: one design column)
+  const int P1m=Kmax==Dy?Dy:Kmax+1, PKm=Kmax==Dy?Dy:2*Kmax+1;
+  typedef Eigen::Matrix<double,K,K,0,Kmax,Kmax> MatK;
+  typedef Eigen::Matrix<double,K,PK,0,Kmax,PKm> MatM;    // [response to (y, design) | K x K]
+  typedef Eigen::Matrix<double,Dy,Dy,0,Kmax,PKm> MatQ;   // at most K rows
+  typedef Eigen::Matrix<double,Dy,Dy,0,Kmax,Kmax> MatQQ;
+  typedef Eigen::Matrix<double,P1,P1,0,P1m,P1m> MatP;
   const int n=y.rows(), k=y.cols(), N=child.size()+1, r_x=X.cols(), km=k*r_x, p=km+1;
   const bool block=nfull.rows()>0;
   if(n<2 || k<1 || N<=n || A_.rows()!=k || A_.cols()!=k || E_.rows()!=k ||
@@ -410,7 +413,7 @@ static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
   };
   MatQ Z, R, FS;
   MatM T;
-  Eigen::Matrix<double,Dy,1,0,K,1> s, My;
+  Eigen::Matrix<double,Dy,1,0,Kmax,1> s, My;
   std::vector<double> inv((size_t)n*k*k);
   for(int e=N-2;e>=0;--e) {
     if(e%4096==0) Rcpp::checkUserInterrupt();
@@ -471,7 +474,7 @@ static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
   turn.bottomRightCorner(km,km)=MatrixXd(cG.matrixU().solve(MatrixXd::Identity(km,km)));
   MatK score=MatK::Zero(k,k), gradE=MatK::Zero(k,k), gradP=MatK::Zero(k,k), KJ(k,k);
   MatrixXd mu=y, var=MatrixXd::Zero(n,k);
-  Eigen::Matrix<double,K,P1> U(k,p);
+  Eigen::Matrix<double,K,P1,0,Kmax,P1m> U(k,p);
   // Downward: each block becomes [responses, turned | conditional covariance].
   node(n).setZero();
   for(int e=0;e<N-1;++e) {
@@ -558,8 +561,10 @@ Rcpp::List tree_reml2_score_cpp(Eigen::Map<Eigen::MatrixXd> y,
                                  Rcpp::NumericVector edge, Rcpp::NumericVector depth,
                                  bool value = false) {
   if(y.cols()==2 && X.cols()==1)
-    return reml2_score<2>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
-  return reml2_score<Eigen::Dynamic>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
+    return reml2_score<2,2>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
+  if(y.cols()<=12 && X.cols()==1)
+    return reml2_score<Eigen::Dynamic,12>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
+  return reml2_score<Eigen::Dynamic,Eigen::Dynamic>(y,A,E,noise,nfull,X,parent,child,edge,depth,value);
 }
 
 // Curvature of the likelihood in all parameters at once, for about the price
@@ -808,4 +813,88 @@ Rcpp::List tree_reml2_info_cpp(Eigen::Map<Eigen::MatrixXd> y,
     }
   }
   return Rcpp::List::create(Rcpp::_["H"]=.5*(H+H.transpose()),Rcpp::_["G"]=G);
+}
+
+// One trait along the tree, with the variance of the trait profiled out:
+//
+//   y = mean + error,  Var(error) = s2 * (R(lambda) + nugget * I),
+//   R(lambda) = lambda * R + (1 - lambda) * I.
+//
+// The same numbers as from the n x n table R, in time and memory that grow with
+// n. The messages are means and variances (not precisions, as in reml2_core()),
+// so every term of the sums below is positive and nothing cancels when lambda is
+// 1 and the nugget is small.
+// Returns n_obs; logdet, the log determinant of the matrix in brackets for the
+// measured species; one, the sum of the elements of its inverse; mean, the GLS
+// mean; quad, the generalised sum of squares about that mean; and with predict
+// for every species that was not measured mu, its conditional mean, and var, its
+// conditional variance for s2 = 1, WITHOUT the uncertainty of the mean and
+// without the nugget (0 at measured species).
+// [[Rcpp::export]]
+Rcpp::List tree_one_trait_cpp(Rcpp::NumericVector y, double lambda, double nugget,
+                              Rcpp::IntegerVector parent, Rcpp::IntegerVector child,
+                              Rcpp::NumericVector edge, Rcpp::NumericVector depth,
+                              bool predict) {
+  const int n=depth.size(), N=child.size()+1;
+  if(n<2 || N<=n || y.size()!=n || parent.size()!=N-1 || edge.size()!=N-1)
+    Rcpp::stop("Invalid tree likelihood dimensions");
+  if(!(lambda>=0 && lambda<=1) || !(1-lambda+nugget>0)) Rcpp::stop("Invalid lambda or nugget");
+  // What the tips below a node say about its state: means of y and of the
+  // design (ones), both times depth, and a variance (negative: nothing).
+  std::vector<double> my(N,0.0), m1(N,0.0), V(N,-1.0);
+  // Independent differences between tips and clades, and their variances.
+  std::vector<double> dy, d1, S;
+  dy.reserve(n); d1.reserve(n); S.reserve(n);
+  double logdet=0;
+  for(int i=0;i<n;++i) {
+    if(!(depth[i]>0)) Rcpp::stop("Invalid tip depth");
+    if(!std::isfinite(y[i])) continue;
+    my[i]=depth[i]*y[i]; m1[i]=depth[i]; V[i]=depth[i]*depth[i]*(1-lambda+nugget);
+    logdet-=2*std::log(depth[i]);
+  }
+  for(int e=N-2;e>=0;--e) {
+    if(e%65536==0) Rcpp::checkUserInterrupt();
+    const int a=parent[e]-1, b=child[e]-1;
+    if(a<n || a>=N || b<0 || b>=N || !(edge[e]>=0)) Rcpp::stop("Invalid tree edge");
+    if(V[b]<0) continue;
+    const double v=V[b]+lambda*edge[e];
+    if(V[a]<0) {my[a]=my[b]; m1[a]=m1[b]; V[a]=v; continue;}
+    const double s=V[a]+v, w=V[a]/s;
+    dy.push_back(my[b]-my[a]); d1.push_back(m1[b]-m1[a]); S.push_back(s);
+    my[a]+=w*(my[b]-my[a]); m1[a]+=w*(m1[b]-m1[a]); V[a]*=v/s;
+  }
+  // The state of the root is 0.
+  if(V[n]<0) Rcpp::stop("No measured species");
+  dy.push_back(my[n]); d1.push_back(m1[n]); S.push_back(V[n]);
+  double one=0, sum=0, quad=0;
+  for(size_t i=0;i<S.size();++i) {
+    logdet+=std::log(S[i]); one+=d1[i]*d1[i]/S[i]; sum+=d1[i]*dy[i]/S[i];
+  }
+  const double mean=sum/one;
+  for(size_t i=0;i<S.size();++i) {
+    const double r=dy[i]-mean*d1[i];
+    quad+=r*r/S[i];
+  }
+  Rcpp::NumericVector mu(predict?n:0), var(predict?n:0);
+  if(predict) {
+    // Down the tree: mean and variance of every state given all measured tips.
+    std::vector<double> M(N,0.0), P(N,0.0);
+    for(int e=0;e<N-1;++e) {
+      if(e%65536==0) Rcpp::checkUserInterrupt();
+      const int a=parent[e]-1, b=child[e]-1;
+      const double v=lambda*edge[e];
+      if(V[b]<0) {M[b]=M[a]; P[b]=P[a]+v;}
+      else {
+        const double s=v+V[b], w=V[b]/s;
+        M[b]=w*M[a]+(v/s)*(my[b]-mean*m1[b]);
+        P[b]=v*w+w*w*P[a];
+      }
+      if(b>=n) continue;
+      if(V[b]<0) {mu[b]=mean+M[b]/depth[b]; var[b]=P[b]/(depth[b]*depth[b])+(1-lambda);}
+      else mu[b]=y[b];
+    }
+  }
+  return Rcpp::List::create(Rcpp::_["n_obs"]=(int)S.size(),Rcpp::_["logdet"]=logdet,
+    Rcpp::_["one"]=one,Rcpp::_["mean"]=mean,Rcpp::_["quad"]=quad,
+    Rcpp::_["mu"]=mu,Rcpp::_["var"]=var);
 }

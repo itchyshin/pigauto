@@ -20,8 +20,9 @@ test_that("impute() without the network builds no graph and gives the same fills
   two <- suppressMessages(suppressWarnings(fit_pigauto(pd, tree, splits = sp, gnn = FALSE, seed = 1, verbose = FALSE,
                                                        graph = real(tree))))
   expect_equal(predict(one)$imputed, predict(two)$imputed)
-  # The older model still reads it, once.
+  expect_null(two$graph)
+  # Nor does the older model.
   suppressMessages(suppressWarnings(impute(d, tree, seed = 1, verbose = FALSE, lambda_mode = "fixed_1")))
-  expect_identical(called, 1L)
+  expect_identical(called, 0L)
   expect_error(suppressMessages(impute(d, tree, k_eigen = 100L, verbose = FALSE)), "too large")
 })
