@@ -4,15 +4,15 @@
 test_that("the score pass gives the numbers of the full tree pass", {
   set.seed(71); n <- 30
   top <- .tree2_topology(ape::rtree(n))                 # unequal depths
-  for (K in c(2L, 5L)) {
+  for (K in c(2L, 5L, 1L, 12L, 13L)) {                      # (12: the most that the pass without allocation takes)
     A <- t(chol(crossprod(matrix(rnorm(K^2), K)) / K + diag(0.1, K)))
     E <- crossprod(matrix(rnorm(K^2), K)) / K + diag(0.1, K)
-    Y <- matrix(rnorm(n * K), n); Y[sample(n * K, 0.3 * n * K)] <- NA; Y[2, ] <- NA
+    Y <- matrix(rnorm(n * K), n); Y[sample(n * K, 0.3 * n * K)] <- NA; Y[2, ] <- NA; Y[3, ] <- seq_len(K) / K
     # some cells seen through an error; the errors of a species go together
     noise <- matrix(ifelse(runif(n * K) < 0.5, 0.4, 0), n)
-    joint <- t(vapply(seq_len(n), function(i) {
+    joint <- t(matrix(vapply(seq_len(n), function(i) {
       as.vector(0.5 * tcrossprod(sqrt(noise[i, ])) + diag(0.5 * noise[i, ], K))
-    }, numeric(K^2)))
+    }, numeric(K^2)), K^2))
     for (X in list(matrix(1, n, 1L), cbind(1, rnorm(n)))) for (block in c(FALSE, TRUE)) {
       a <- if (block) {
         tree_reml2_block_cpp(Y, A, E, noise, joint, X, top$parent, top$child,
@@ -23,6 +23,8 @@ test_that("the score pass gives the numbers of the full tree pass", {
       }
       b <- tree_reml2_score_cpp(Y, A, E, noise, if (block) joint else matrix(0, 0L, 0L), X,
                                 top$parent, top$child, top$edge_length, top$sqrt_depth)
+      expect_identical(tree_reml2_score_cpp(Y, A, E, noise, if (block) joint else matrix(0, 0L, 0L), X, top$parent,
+                                            top$child, top$edge_length, top$sqrt_depth, TRUE)$nll, b$nll)
       low <- lower.tri(A, diag = TRUE); site <- !is.na(Y) & noise > 0
       expect_equal(b$nll, a$nll, tolerance = 1e-10)
       expect_equal(b$grad_A[low], a$grad_A[low], tolerance = 1e-8)

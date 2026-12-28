@@ -111,6 +111,27 @@ test_that("a pass is taken back when later points fail the check, and a large m 
   one <- run(c(0.2, 0.9)); expect_true(one$ok); expect_equal(one$rounds, 0)   # (stops at the first pass when that is enough)
 })
 
+test_that("densities kept from earlier rounds give the weights of a full recomputation", {
+  # A skewed target, so that the later proposals are bent mixtures.
+  at <- function(v, slope = TRUE) list(lp = -sum(exp(v) - v) - (v[1] - v[2])^2, g = 1 - exp(v) - 2 * (v[1] - v[2]) * c(1, -1))
+  sample0 <- .mix_sample; unbend0 <- .unbend; density0 <- .mix_density
+  mixes <- bends <- list(); rows <- 0
+  local_mocked_bindings(
+    .mix_sample = function(n, comp) { mixes <<- c(mixes, list(comp)); sample0(n, comp) },
+    .unbend = function(U, bend) { bends <<- c(bends, list(bend)); unbend0(U, bend) },
+    .mix_density = function(X, comp) { rows <<- rows + nrow(X); density0(X, comp) })
+  set.seed(3)
+  p <- .profile_sampler(at, list(v = c(0.1, 0.1), V = diag(2)), 1:2, 20L, rounds = 3L, size = 500L, aim = Inf)
+  expect_identical(p$rounds, 3L); expect_length(mixes, 4L); expect_identical(nrow(p$v), 2000L)
+  expect_false(is.null(bends[[4]]))
+  D <- vapply(1:4, function(k) { u <- .bend(p$v, bends[k][[1]]); density0(u$U, mixes[[k]])$log + u$jac }, numeric(2000))
+  lp <- apply(p$v, 1, function(v) at(v)$lp); mx <- apply(D, 1, max)
+  expect_equal(p$lw, lp - (mx + log(rowMeans(exp(D - mx)))), tolerance = 1e-12)
+  # Rows of density: 500 * (1 + 3 + 5 + 7), and at most 2 * (500 + 1000 + 1500) in the refits. All again in each
+  # round would be 500 * (1 + 4 + 9 + 16) before any refit.
+  expect_lte(rows, 14000)
+})
+
 test_that("many draws pass the same check", {
   at <- function(v, slope = TRUE) list(lp = -sum(v^2) / 2, g = -v)
   set.seed(1)
