@@ -107,6 +107,7 @@ test_that("a tree with its branches in another order gives the same fills", {
 })
 
 test_that("tables from repeated rows and from the Markov chain bring the same notes", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   x <- notes_data()
   x$d$wood <- ifelse(seq_len(60) %% 2 == 0, 0, seq(0.3, 0.9, length.out = 60))
   x$d$wood[c(3, 8, 13, 30, 41)] <- NA
