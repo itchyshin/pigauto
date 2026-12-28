@@ -189,7 +189,7 @@ test_that("tables the joint draws cannot make stop with the reason", {
   expect_error(multi_impute(p, s$tree, m = 2L, verbose = FALSE, multi_proportion_groups = list(g = c("a", "b", "c"))),
                "composition.*No diagnostic fallback")
   expect_error(multi_impute(d, s$tree, m = 2L, verbose = FALSE, covariates = data.frame(t = seq_len(nrow(d)))),
-               "must be continuous \\(yes: binary\\).*No diagnostic fallback")
+               "continuous, counts or proportions \\(yes: binary\\).*No diagnostic fallback")
   expect_error(multi_impute(two, s$tree, m = 2L, verbose = FALSE, species_col = "sp"),
                "must be continuous.*No diagnostic fallback")
   # no chain to fall back on when the model cannot be fitted

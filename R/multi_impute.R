@@ -1513,9 +1513,9 @@ print.pigauto_mi <- function(x, ...) {
       })
     types <- vapply(data$trait_map, `[[`, character(1), "type")
     names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
-    bad <- types[types != "continuous"]
+    bad <- types[!types %in% .rt_types]
     if (rows && length(bad)) {
-      reason <- paste0("with several rows per species or covariates all traits must be continuous (",
+      reason <- paste0("with several rows per species or covariates all traits must be continuous, counts or proportions (",
                        paste(sprintf("%s: %s", names(bad), bad), collapse = ", "), ")")
     }
     # A column of names would be a trait with one class per species: useless, and very slow.

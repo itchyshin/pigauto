@@ -248,7 +248,8 @@
 
 # (the worse of the two groups of values that the chains must agree on)
 .rt_sampling <- function(ch) {
-  list(chains = ch$chains, rhat = max(ch$rhat, ch$rest$rhat), ess = min(ch$ess, ch$rest$ess), ok = ch$ok)
+  c(list(chains = ch$chains, rhat = max(ch$rhat, ch$rest$rhat), ess = min(ch$ess, ch$rest$ess), ok = ch$ok),
+    if (!is.null(ch$khat)) list(khat = ch$khat), if (!is.null(ch$way)) list(way = ch$way))
 }
 
 # Traits that (almost) never share a row: how they go together within a row
@@ -292,8 +293,10 @@
 
 .rt_chains <- function(data, d, f, need = 200L) {
   if (!is.null(data$row_spec$seed)) withr::local_seed(as.integer(data$row_spec$seed))
-  .rm_chains(d, f, need = need)
+  .rt_sampler()(d, f, need = need)
 }
+# ("chains": the Markov chains of .rm_chains(); "reml": .rm_draws(), guided by the REML fit)
+.rt_sampler <- function() if (identical(getOption("pigauto.row_sampler", "chains"), "reml")) .rm_draws else .rm_chains
 
 # Covariances of the species values, named as in the model for one row per species.
 .rt_params <- function(f, nm) {
@@ -377,7 +380,7 @@
   }
   .rt_enough(X, data); .rt_varies(X, data)
   d <- .rt_data(data, tree, tell = TRUE); f <- .rm_fit(d); need <- max(200L, m)
-  ch <- .rm_chains(d, f, need = need)
+  ch <- .rt_sampler()(d, f, need = need)
   if (!isTRUE(ch$ok)) {
     stop("multi_impute(): the draws did not settle", if (!is.null(ch$ess)) sprintf(
            " (R-hat %.3f, worth %.0f independent draws)", max(ch$rhat, ch$rest$rhat), min(ch$ess, ch$rest$ess)),
