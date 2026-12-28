@@ -778,7 +778,7 @@ older model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
 97 percent in the older model).
 \item \code{\link{multi_impute}} draws from this model by default, and for several rows per
 species or with \code{covariates} from the joint model for rows. These draws may be pooled. Its help
-lists the trait types that the default takes.
+says what we found for each trait type.
 }
 }
 

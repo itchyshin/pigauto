@@ -1,5 +1,5 @@
-# multi_impute(draws_method = "auto"): draws from the joint model for the trait
-# types that were tested well enough, otherwise an informative error.
+# multi_impute(draws_method = "auto"): draws from the joint model for every
+# trait type, otherwise an informative error.
 
 da_tree_df <- function(n = 30L, factor_col = FALSE) {
   set.seed(31L)
@@ -44,12 +44,12 @@ test_that("auto refuses unsupported inputs rather than substituting diagnostics"
       multi_proportion_groups = groups, log_transform = TRUE,
       covariates = covariates, verbose = FALSE)
   }
-  expect_error(auto(), "diet: binary.*draws_method = \"joint\".*No diagnostic fallback")
+  expect_identical(auto(), "joint")
   # covariates do not open the way for a class: the model for rows takes measurements only
   expect_error(auto(covariates = data.frame(t = seq_len(30))), "must be continuous \\(diet: binary\\).*No diagnostic fallback")
   expect_identical(auto(x$df[c("mass", "wing")], covariates = data.frame(t = seq_len(30))), "rows")
   expect_error(auto(species_col = "species"), "species_col")
-  expect_error(auto(groups = list(g = c("mass", "wing"))), "multi_proportion_groups")
+  expect_error(auto(groups = list(g = c("mass", "wing"))), "multi_proportion_groups.*No diagnostic fallback")
 })
 
 test_that("the default draws come from the joint model and never start the Markov chain", {
@@ -73,8 +73,6 @@ test_that("the default draws come from the joint model and never start the Marko
 
 test_that("mixed-type diagnostics require explicit selection and remain non-poolable", {
   x <- da_tree_df(factor_col = TRUE)
-  expect_error(multi_impute(x$df, x$tree, m = 2L, verbose = FALSE),
-               "No diagnostic fallback")
   mi <- suppressWarnings(multi_impute(
     x$df, x$tree, m = 2L, draws_method = "conformal", gnn = FALSE,
     verbose = FALSE, seed = 1))

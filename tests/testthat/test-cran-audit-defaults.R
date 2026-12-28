@@ -342,7 +342,7 @@ test_that("automatic multiple-imputation route resolves without sampling", {
       log_transform = TRUE, covariates = covariates, verbose = FALSE))
   }
   expect_identical(route("continuous"), "joint")
-  expect_error(route(c("continuous", "binary")), "No diagnostic fallback")
+  expect_identical(route(c("continuous", "binary")), "joint")
   expect_error(route("continuous", species_col = "species"), "species_col")
   expect_identical(route("continuous", covariates = matrix(1)), "rows")
   expect_error(route(c("continuous", "binary"), covariates = matrix(1)), "No diagnostic fallback")
@@ -395,11 +395,9 @@ test_that("multi_impute actually dispatches the automatic route", {
   expect_identical(seen$lambda_mode, "fixed_1")
 })
 
-test_that("automatic MI refusal leaves diagnostic draws as explicit opt-in", {
+test_that("diagnostic draws stay an explicit opt-in", {
   fx <- cran_defaults_fixture(n = 12L, seed = 1115L)
   d <- fx$traits[, c("continuous", "binary"), drop = FALSE]
-  expect_error(multi_impute(d, fx$tree, m = 2L, verbose = FALSE),
-               "No diagnostic fallback")
   mi <- suppressWarnings(multi_impute(
     d, fx$tree, m = 2L, draws_method = "conformal",
     epochs = 1L, verbose = FALSE, seed = 1115L))

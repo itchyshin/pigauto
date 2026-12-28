@@ -371,14 +371,13 @@ and your estimates biased.
 with different plausible values. You fit the same model to each table, then
 combine the estimates with Rubin's rules. In the development version, the tables that
 `multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
-the joint model that `impute()` uses, with new covariances for each table. The default needs
+the joint model that `impute()` uses, with new covariances for each table. It takes every trait type
+except compositions. With one row per species, give species names as row names. With several rows per species or
+covariates, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes continuous traits only. Otherwise it stops and tells you why.
 
-- traits that are continuous, counts or proportions,
-- one row per species, with species names as row names, and
-- no covariates.
-
-Otherwise it stops and tells you why. (With several rows per species or covariates, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), for continuous traits.) It stops on the bundled bird table, for
-example, because that table has categories and ordered states. The
+In our simulations, slopes on a filled category or zero-heavy count came out too close to zero, and so did
+slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,
+`multi_impute()` says so. The
 [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
 runs the whole route on its four measurements.
 

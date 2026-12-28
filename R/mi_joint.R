@@ -256,11 +256,12 @@
   always <- name[gaps & type %in% c("categorical", "zi_count")]
   tree <- name[gaps & type %in% c("binary", "ordinal")]
   if (!length(c(always, tree))) return(NULL)
+  part <- c(
+    if (length(always)) paste(always, collapse = ", "),
+    if (length(tree)) paste0(paste(tree, collapse = ", "), if (length(tree) > 1L) " (if they follow" else " (if it follows", " the tree closely)"))
   paste0(
-    "In our simulations, slopes on such a filled trait came out too close to zero",
-    if (length(always)) paste0(": ", paste(always, collapse = ", ")),
-    if (length(tree)) paste0(if (length(always)) "; and" else "", " when it followed the tree closely: ",
-                             paste(tree, collapse = ", ")),
+    "A regression with one of these filled traits as a predictor can give a slope too close to zero: ",
+    paste(part, collapse = "; "),
     ". See \"Draws from one joint model\" in ?multi_impute.")
 }
 

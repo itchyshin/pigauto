@@ -2,9 +2,10 @@
 #'
 #' Return `m` completed tables in `$datasets`. Measured values are preserved.
 #' By default (`draws_method = "auto"`), tables with one row per species are drawn from the joint model
-#' that [impute()] uses, if all traits are continuous, counts or proportions. With several rows per
+#' that [impute()] uses. With several rows per
 #' species or with `covariates`, continuous traits are drawn from the joint model
 #' for rows (see "Repeated rows and covariates"). Other tables stop with the reason.
+#' Some filled trait types gave slopes too close to zero in our simulations; a note names them.
 #'
 #' Use this function when filled traits go into a regression. Put the response
 #' and all predictors in `traits`, wherever the gaps are, then use
@@ -69,17 +70,16 @@
 #' @param draws_method character. How stochastic draws are generated for
 #'   missing cells. One of:
 #'   \describe{
-#'     \item{`"auto"`}{(default) Use `"joint"` when
-#'       every trait is continuous, a count or a proportion, with one row per
-#'       species. With several rows per
+#'     \item{`"auto"`}{(default) Use `"joint"` for tables with one row per
+#'       species, with any trait types but no composition. With several rows per
 #'       species or with `covariates`, use the joint model for rows (see "Repeated rows and
 #'       covariates"; `result$draws_method` is then also `"joint"`). Otherwise
 #'       stop with the reason. The Markov chain and the diagnostic draws are never
 #'       started automatically. The chosen method is stored in
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
-#'     \item{`"joint"`}{Draw all gaps from the joint model for all traits, also when the table has
-#'       yes/no, ordered, categorical or zero-heavy count traits (`"auto"` stops for these). It takes no composition
+#'     \item{`"joint"`}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
+#'       datasets as `"auto"`. It takes no composition
 #'       and no trait of which only one class was measured. See "Draws from one joint model".}
 #'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
@@ -97,8 +97,8 @@
 #'       unless the joint model for all traits gives an SE for each
 #'       row (see \code{\link{impute}}).
 #'       A trait with fewer than 5 measured values can stop with an error,
-#'       because it has no SE and often no conformal score. For continuous,
-#'       count and proportion traits use `"auto"` instead; for other types measure the trait in
+#'       because it has no SE and often no conformal score. Use `"auto"` instead,
+#'       which needs three measured values, or measure the trait in
 #'       more species or leave it out.
 #'       Fitted point predictions are
 #'       unchanged. Binary and
@@ -673,10 +673,10 @@
 #' The default draws all gaps together from one joint model of all traits, fitted once by restricted
 #' maximum likelihood (REML), without the Markov chain of the posterior route. See the section on this model in
 #' [impute()]. A message names the arguments you set that these draws do not use.
-#' The default takes continuous, count and proportion traits. A table with other types stops with the reason;
-#' `draws_method = "joint"` makes it on request, except with a composition. In our simulations, slopes on a
+#' The default takes all trait types, but no composition. In our simulations, slopes on a
 #' filled trait with 3 or more classes or a zero-heavy count came out too close to zero, and so did
-#' slopes on a filled yes/no or ordered trait that followed the tree closely.
+#' slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,
+#' `multi_impute()` says so in a note (`verbose = FALSE` turns it off).
 #' `posterior_control` belongs to the chain and
 #' is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values or only one distinct value, `multi_impute()`
 #' stops; it never starts the chain by itself. If the joint model did not converge, printing
@@ -751,8 +751,9 @@
 #' * A filled continuous outcome was good in every kind of table (slopes 1% to 3% too small, 92% to 97%), except beside an unordered trait (4% to 5%, and
 #'   intervals that were too wide: 98%).
 #'
-#' The default takes continuous, count and proportion traits. The others miss the rule we fixed before the run (no kind of table clearly below
-#' 95%), and so do counts with lambda 1, which the default takes because its intervals hold more often than without gaps.
+#' Yes/no, ordered, unordered and zero-heavy traits miss the rule we fixed before the run (no kind of table clearly below
+#' 95%), and so do counts with lambda 1, whose intervals still held more often than without gaps.
+#' The default takes them all the same, with a note.
 #'
 #' A regression on a class is not the model that made
 #' the data, so the target is not a true effect. Unrelated traits gave slopes near zero (intervals held 0
@@ -891,13 +892,13 @@ multi_impute <- function(traits, tree, m = 100L,
   }
   rows <- FALSE
   if (draws_method %in% c("auto", "joint")) {
-    # ("auto" is "joint" for the trait types that were tested well enough)
+    # ("auto" is "joint"; this stops for the tables that the joint model does not take)
     chain <- .mi_resolve_draws_auto(
       traits = traits, tree = tree, species_col = species_col,
       trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, covariates = covariates,
-      verbose = verbose && draws_method == "auto", joint = draws_method == "joint")
+      verbose = verbose && draws_method == "auto")
     rows <- identical(chain, "rows")
     if (rows) draws_method <- "joint"
     if (draws_method == "auto") draws_method <- chain
@@ -938,6 +939,8 @@ multi_impute <- function(traits, tree, m = 100L,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, seed = seed,
       ignored_args = ignored)
+    note <- .joint_flat_slopes(joint)
+    if (verbose && length(note)) message(note)
     if (length(posterior_control)) {
       message("`posterior_control` sets the Markov chain, so it is not used with ",
               "draws_method = \"joint\".")
@@ -1484,14 +1487,14 @@ print.pigauto_mi <- function(x, ...) {
 
 
 # ---- Internal: resolve draws_method = "auto" --------------------------------
-# "joint" (one row per species: the joint model that impute() uses, for the trait
-# types in .mi_default_types), "rows" (several rows per species or covariates),
+# "joint" (one row per species: the joint model that impute() uses, for every trait
+# type), "rows" (several rows per species or covariates, continuous traits only),
 # or stop with a reason. The Markov chain and the diagnostic draws need an
 # explicit choice. Missing-cell and tree checks are left to the chosen route so
 # its own error messages apply.
 .mi_resolve_draws_auto <- function(traits, tree, species_col, trait_types,
                                    multi_proportion_groups, log_transform,
-                                   covariates, verbose = TRUE, joint = FALSE) {
+                                   covariates, verbose = TRUE) {
   # Covariates or several rows per species: the joint model for rows (R/row_table.R).
   rows <- !is.null(covariates) ||
     (!is.null(species_col) &&
@@ -1510,16 +1513,10 @@ print.pigauto_mi <- function(x, ...) {
       })
     types <- vapply(data$trait_map, `[[`, character(1), "type")
     names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
-    ok <- if (rows) "continuous" else if (joint) types else .mi_default_types
-    bad <- types[!types %in% ok]
-    if (length(bad)) {
-      named <- paste(sprintf("%s: %s", names(bad), bad), collapse = ", ")
-      reason <- if (rows) {
-        paste0("with several rows per species or covariates all traits must be continuous (", named, ")")
-      } else {
-        paste0("the default takes only continuous, count and proportion traits (", named,
-               "): in our simulations pooled results were not good enough for some tables with filled traits of other types; draws_method = \"joint\" still makes the tables if you ask for it")
-      }
+    bad <- types[types != "continuous"]
+    if (rows && length(bad)) {
+      reason <- paste0("with several rows per species or covariates all traits must be continuous (",
+                       paste(sprintf("%s: %s", names(bad), bad), collapse = ", "), ")")
     }
   }
   if (!is.null(reason)) {
@@ -1545,6 +1542,3 @@ print.pigauto_mi <- function(x, ...) {
   }
   "joint"
 }
-
-# Trait types whose pooled results held in simulations with the default draws.
-.mi_default_types <- c("continuous", "count", "proportion")

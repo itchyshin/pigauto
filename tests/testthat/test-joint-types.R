@@ -115,7 +115,7 @@ test_that("printing, the summaries of the gaps, fitting and pooling work", {
   expect_true(all(mi$se[!mi$imputed_mask] == 0)); expect_false(anyNA(mi$se))
   expect_true(all(mi$se[, c("yes", "diet")] <= 2 / 3))
   # what the simulations found about slopes is said where the tables are used
-  expect_match(gsub("\\s+", " ", out), "too close to zero: diet, zi; and when it followed the tree closely: yes, ord.", fixed = TRUE)
+  expect_match(gsub("\\s+", " ", out), "too close to zero: diet, zi; yes, ord (if they follow the tree closely).", fixed = TRUE)
   expect_message(fits <- with_imputations(mi, function(q) stats::lm(y ~ yes + count + ord + diet + zi, data = q)),
                  "too close to zero: diet, zi")
   pooled <- pool_mi(fits)
@@ -134,6 +134,46 @@ test_that("tables of numbers only carry no note about slopes, and a class that n
   expect_false(any(unlist(lapply(q, function(x) c(x$diet == "z", x$ord == "mid")))))
 })
 
+# The note about slopes: the messages of one call that hold it.
+jt_flat <- function(expr) {
+  said <- character()
+  value <- withCallingHandlers(expr, message = function(m) {
+    said <<- c(said, conditionMessage(m)); invokeRestart("muffleMessage")
+  })
+  list(value = value, note = grep("too close to zero", said, value = TRUE))
+}
+
+test_that("the default takes every type and gives the same data sets as \"joint\"", {
+  s <- jt_table()
+  run <- function(v, ...) {
+    jt_flat(multi_impute(s$d[v], s$tree, m = 2L, seed = 3L, log_transform = FALSE,
+                         trait_types = if (any(names(jt_types) %in% v)) jt_types[names(jt_types) %in% v], ...))
+  }
+  others <- setdiff(names(s$d), "y")
+  for (v in c(lapply(others, function(v) c("y", v)), list(names(s$d)))) {
+    a <- run(v)
+    b <- run(v, draws_method = "joint")
+    expect_identical(a$value$draws_method, "joint")
+    expect_identical(a$value$datasets, b$value$datasets)
+    # one note in each call, only when a filled trait of such a type has gaps
+    flat <- intersect(v, c("yes", "ord", "diet", "zi"))
+    expect_identical(length(a$note), as.integer(length(flat) > 0L), label = paste(v, collapse = "+"))
+    expect_identical(b$note, a$note)
+    for (name in flat) expect_match(a$note, paste0("\\b", name, "\\b"))
+    expect_length(run(v, verbose = FALSE)$note, 0L)
+  }
+})
+
+test_that("no note when only numbers have gaps", {
+  s <- jt_table()
+  d <- s$d[c("y", "count", "prop", "yes", "diet")]
+  d$yes <- s$full$yes; d$diet <- s$full$diet
+  got <- jt_flat(multi_impute(d, s$tree, m = 2L, seed = 1L, log_transform = FALSE,
+                              trait_types = jt_types[c("prop", "count")]))
+  expect_identical(got$value$draws_method, "joint")
+  expect_length(got$note, 0L)
+})
+
 test_that("tables the joint draws cannot make stop with the reason", {
   s <- jt_table()
   d <- s$d[c("y", "yes")]
@@ -145,13 +185,13 @@ test_that("tables the joint draws cannot make stop with the reason", {
   two <- rbind(cbind(sp = rownames(d), d), cbind(sp = rownames(d), d))
   expect_error(jt_draw(two, s$tree, species_col = "sp"), "must be continuous")
   expect_error(jt_draw(s$full[c("y", "yes")], s$tree), "no missing cells")
-  # the default takes only the types that were tested well enough
-  expect_error(multi_impute(d, s$tree, m = 2L, verbose = FALSE), "yes: binary.*No diagnostic fallback")
-  for (v in setdiff(names(s$d), c("y", "count", "prop"))) {
-    ty <- jt_types[intersect(names(jt_types), v)]
-    expect_error(multi_impute(s$d[c("y", v)], s$tree, m = 2L, verbose = FALSE, trait_types = if (length(ty)) ty),
-                 paste0(v, ": .*No diagnostic fallback"))
-  }
+  # the default stops for the same tables, with no diagnostic draws in their place
+  expect_error(multi_impute(p, s$tree, m = 2L, verbose = FALSE, multi_proportion_groups = list(g = c("a", "b", "c"))),
+               "composition.*No diagnostic fallback")
+  expect_error(multi_impute(d, s$tree, m = 2L, verbose = FALSE, covariates = data.frame(t = seq_len(nrow(d)))),
+               "must be continuous \\(yes: binary\\).*No diagnostic fallback")
+  expect_error(multi_impute(two, s$tree, m = 2L, verbose = FALSE, species_col = "sp"),
+               "must be continuous.*No diagnostic fallback")
   # no chain to fall back on when the model cannot be fitted
   local_mocked_bindings(.joint_pmm_tree = function(...) NULL)
   expect_error(jt_draw(d, s$tree), "could not be fitted")

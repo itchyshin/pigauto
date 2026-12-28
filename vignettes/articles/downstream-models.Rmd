@@ -38,7 +38,8 @@ For a table with one row per species, all of these must be true. The [full list]
   [converged](multiple-imputation.html#check-that-the-sampler-converged). Conformal and
   MC-dropout draws are diagnostics, and must not be pooled.
 - Every trait in the imputed table is continuous, a count or a proportion, with one row per species and no
-  `covariates`. For several rows per species or `covariates`, see
+  `covariates`. (`multi_impute()` fills other types too, with
+  [a note about slopes](multiple-imputation.html#the-short-answer).) For several rows per species or `covariates`, see
   [filled tables for repeated rows](repeated-measurements.html#filled-tables).
 - Your model uses only traits that were in that table, including the outcome.
 - Your model is linear in those traits, on the scale used for imputation (here, logs).
@@ -143,8 +144,8 @@ The lme4 table looks like this, and glmmTMB gives almost the same.
 Each row is a fixed effect, with its pooled estimate, standard error and 95% interval. The
 packages work together, but these numbers are not a result to report. The imputation did not
 know about diet, so the filled values can blur the link between diet and the traits. Can we
-add diet to the imputation? Not by default, because diet is a category. `draws_method = "joint"` takes it on
-request, but see [what we found for categories](multiple-imputation.html#the-short-answer). There are also only four diet levels, and one has a single species, so
+add diet to the imputation? Yes, `multi_impute()` takes it, but diet is a category, so see
+[what we found for categories](multiple-imputation.html#the-short-answer). There are also only four diet levels, and one has a single species, so
 the variance among diets is poorly estimated.
 
 For `glmmTMB`, `pool_mi()` combines the coefficients of the mean only. It leaves out
@@ -344,7 +345,7 @@ priors, and do the same for every table before stacking the draws. The brms auth
   intervals are right.
 - Most packages here change over time. We ran lme4 2.0.6, glmmTMB 1.1.15.2, drmTMB 0.7.0,
   gllvmTMB 0.8.0, brms 2.23.0 and MCMCglmm 2.36.
-- If your model needs a category, repeated rows (see [the other page](repeated-measurements.html#filled-tables)), or covariates that have gaps or were left out of the
+- If your model needs a filled category, repeated rows (see [the other page](repeated-measurements.html#filled-tables)), or covariates that have gaps or were left out of the
   imputation, this route does not fit. See
   [what to do instead](multiple-imputation.html#the-short-answer).
 
