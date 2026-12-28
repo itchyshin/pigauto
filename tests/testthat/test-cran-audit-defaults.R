@@ -185,7 +185,7 @@ test_that("impute forwards explicit k_eigen to graph construction", {
   expect_identical(result$fit$model_config$k_eigen, 2L)
 })
 
-test_that("multi-observation covariates warn under the default GNN-off path", {
+test_that("multi-observation covariates act row by row under the default GNN-off path", {
   fx <- cran_defaults_fixture(n = 12L, seed = 1108L)
   dat <- data.frame(
     species = rep(fx$tree$tip.label, each = 2L),
@@ -203,7 +203,8 @@ test_that("multi-observation covariates warn under the default GNN-off path", {
       warnings <<- c(warnings, conditionMessage(w))
       invokeRestart("muffleWarning")
     })
-  expect_true(any(grepl("averaged for each species", warnings)))
+  expect_false(any(grepl("averaged for each species", warnings)))
+  expect_false(anyNA(res$completed$value))
   expect_false(isTRUE(res$fit$model_config$gnn))
   expect_true(res$data$multi_obs)
 })
@@ -344,8 +345,8 @@ test_that("automatic multiple-imputation route resolves without sampling", {
   expect_identical(route("continuous"), "joint")
   expect_identical(route(c("continuous", "binary")), "joint")
   expect_error(route("continuous", species_col = "species"), "species_col")
-  expect_identical(route("continuous", covariates = matrix(1)), "rows")
-  expect_error(route(c("continuous", "binary"), covariates = matrix(1)), "No diagnostic fallback")
+  expect_identical(route("continuous", covariates = matrix(1)), "joint")
+  expect_identical(route(c("continuous", "binary"), covariates = matrix(1)), "joint")
   expect_identical(route(c("comp_a", "comp_b", "comp_c"),
                          multi_proportion_groups = list(comp =
                            c("comp_a", "comp_b", "comp_c"))), "joint")

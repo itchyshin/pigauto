@@ -119,13 +119,15 @@
   data
 }
 
-# impute() and multi_impute() fill repeated rows and covariates from one model, that of
-# R/row_model.R. `row_spec` marks a table for it; empty: no species slopes and no groups.
+# impute() and multi_impute() fill repeated rows from one model, that of R/row_model.R (and
+# tables with one row per species from the one of R/joint_latent_baseline.R). `row_spec`
+# marks a table for it; empty: no species slopes and no groups.
 # (The network has fits of its own and keeps the model in .fit_baseline_latent().)
 .rt_same <- function(data) {
-  if (!is.null(data$row_spec) || (!isTRUE(data$multi_obs) && is.null(data$covariates))) return(data)
+  if (!is.null(data$row_spec) || !isTRUE(data$multi_obs)) return(data)
+  if (identical(getOption("pigauto.row_model"), "means")) return(data)      # (option for study: the model for species means)
   type <- vapply(data$trait_map, `[[`, "", "type")
-  if (all(type %in% c(.rt_types, "multi_proportion", if (isTRUE(data$multi_obs)) .cl_types))) data$row_spec <- list()
+  if (all(type %in% c(.rt_types, "multi_proportion", .cl_types))) data$row_spec <- list()
   data
 }
 
@@ -153,7 +155,10 @@
   tip <- match(spp, tree$tip.label)
   Cx <- data$covariates; X <- matrix(1, nrow(Y), 1L); z <- NULL; slope_col <- NULL; can <- NULL
   if (!is.null(Cx)) {
-    first <- match(spec$slope, colnames(Cx)); Cx <- as.matrix(Cx)[, c(first, setdiff(seq_len(ncol(Cx)), first)), drop = FALSE]
+    # (the covariate of the slopes always stays)
+    keep <- union(spec$slope, colnames(.own_covariates(data)$C)); Cx <- as.matrix(Cx)
+    if (!is.null(colnames(Cx))) Cx <- Cx[, keep, drop = FALSE]
+    first <- match(spec$slope, colnames(Cx)); Cx <- Cx[, c(first, setdiff(seq_len(ncol(Cx)), first)), drop = FALSE]
     n_i <- tabulate(sp, length(spp)); between <- (rowsum(Cx, factor(sp, seq_along(spp))) / pmax(n_i, 1))[sp, , drop = FALSE]
     within <- Cx - between; within[abs(within) < 1e-10] <- 0
     between <- sweep(between, 2L, colMeans(between))
@@ -183,15 +188,19 @@
             "2 traits, much longer for 1,000). Join small groups, or leave out `row_group`, if this takes too long.")
   }
   d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp)
-  d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
+  d$flat <- data$row_fixed; d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
   # With one row in every species, the part of a species that does not follow the
-  # tree and the rest of the row are one and the same. Only further rows of a
-  # species part them: with fewer than 10 in the table the first is left out, and
-  # with fewer than 10 of one trait the chains need not agree on the split of
-  # that trait (`thin`).
+  # tree and the rest of the row are one and the same: the first is left out.
+  # Only further rows of a species part them. With fewer than 10 of a trait both
+  # stay in, with a prior (`few`, see .rm_fit()), and the chains need not agree
+  # on the split of that trait (`thin`).
   extra <- function(r) sum(r) - length(unique(sp[r]))
   more <- extra(rowSums(!is.na(Y)) > 0); each <- apply(!is.na(Y), 2L, extra)
-  d$single <- more < 10L; d$thin <- unname(!d$single & each < 10L)
+  if (isTRUE(data$multi_obs)) {
+    d$single <- FALSE; d$few <- d$thin <- unname(each < 10L)
+  } else {
+    d$single <- more < 10L; d$thin <- unname(!d$single & each < 10L)
+  }
   few <- setdiff(which(d$thin), data$row_fixed)
   if (tell && more > 0L && (d$single || length(few))) {
     message("Few repeated rows", if (!d$single) paste0(" of ", paste0("'", colnames(Y)[few], "'", collapse = ", ")),
@@ -265,6 +274,9 @@
   p <- ncol(d$Y); nm <- colnames(data$X_scaled); multi <- isTRUE(data$multi_obs); sp <- d$sp_row
   if (!is.null(fx)) {
     q$mu <- fx$spread(q$mu); q$var <- fx$spread(q$var); q$fit[, fx$k] <- q$mu[, fx$k]
+    # a gap in a species with a measured value gets that value, as in multi_impute()
+    known <- fx$spread(d$Y)
+    for (k in fx$k) { r <- which(is.na(seen[, k]) & !is.na(known[, k])); q$mu[r, k] <- known[r, k]; q$var[r, k] <- 1e-8 }
   }
   S <- length(data$species_names)
   mean_sp <- function(M) { m <- rowsum(M, factor(sp, seq_len(S))) / pmax(tabulate(sp, S), 1); matrix(m, S) }
@@ -348,10 +360,10 @@
 
 .rt_chains <- function(data, d, f, need = 200L) {
   withr::local_seed(as.integer(data$row_spec$seed %||% 1L))
-  .rt_sampler()(d, f, need = need)
+  .rt_sampler()(d, f, need = need, keep = 20L)
 }
 # (option for study: "chains", the Markov chains of .rm_chains(), the default up to 0.14.0)
-.rt_sampler <- function() if (identical(getOption("pigauto.row_sampler", "reml"), "chains")) .rm_chains else .rm_draws
+.rt_sampler <- function() if (identical(getOption("pigauto.row_sampler", "reml"), "chains")) function(d, f, need, keep) .rm_chains(d, f, need = need) else .rm_draws
 
 # Covariances of the species values, named as in the model for one row per species.
 .rt_params <- function(f, nm) {
@@ -449,7 +461,7 @@
   cls <- .cl_has(data)                # classes: the same model, with latent values (R/row_classes.R)
   d <- if (cls) .cl_data(data, tree, tell = TRUE) else .rt_data(data, tree, tell = TRUE)
   need <- max(200L, m)
-  if (cls) { run <- .cl_run(d, m); f <- run$f; ch <- run$ch } else { f <- .rm_fit(d); ch <- .rt_sampler()(d, f, need = need) }
+  if (cls) { run <- .cl_run(d, m); f <- run$f; ch <- run$ch } else { f <- .rm_fit(d); ch <- .rt_sampler()(d, f, need = need, keep = m) }
   if (!isTRUE(ch$ok)) {
     stop("multi_impute(): the draws did not settle", if (!cls && !is.null(ch$ess)) sprintf(
            " (R-hat %.3f, worth %.0f independent draws)", max(ch$rhat, ch$rest$rhat), min(ch$ess, ch$rest$ess)),

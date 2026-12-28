@@ -754,6 +754,7 @@ test_that("invalid tree files report the underlying parser failure", {
 })
 
 test_that("multi-observation evaluation expands the held-out species baseline", {
+  withr::local_options(pigauto.row_model = "means")   # (the model for species means, still the way out)
   tree <- ape::read.tree(text = "(((a:1,b:1):1,(c:1,d:1):1):1,((e:1,f:1):1,(g:1,h:1):1):1);")
   d <- data.frame(species = rep(tree$tip.label, each = 2),
                   x = c(1, NA, 2, 1.8, 4, 4.1, 3, 3.2, 6, 6.2, 5, 5.2, 8, 8.1, 7, 7.2))

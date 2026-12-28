@@ -58,7 +58,7 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
   if (D > 24) Rcpp::stop("too many traits for this model");
   // inverse of W on the measured traits, one per pattern; a row with noise of its
   // own (R/row_classes.R: a pseudo-value behind a class) has one of its own
-  const bool noisy = noise.size() > 0;
+  const bool noisy = noise.size() > 0 && (noise.array() != 0).any();
   std::vector<int> pat(n); std::vector<long> mask(n); std::vector<MatrixXd> Wi; std::vector<double> ldw; std::vector<long> code;
   for (int r = 0; r < n; ++r) {
     long c = 0; for (int k = 0; k < K; ++k) if (std::isfinite(Y(r, k))) c |= 1L << k;

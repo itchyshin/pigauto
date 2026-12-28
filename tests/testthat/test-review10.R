@@ -25,6 +25,7 @@ test_that("a pair without evidence has no direction", {
 })
 
 test_that("the SE of a row counts the slope once for the row and once for its species value", {
+  withr::local_options(pigauto.row_model = "means")   # (the model for species means, still the way out)
   o <- rows10()
   r <- on10(suppressWarnings(impute(o$d, o$tree, species_col = "species", covariates = o$z,
                                     verbose = FALSE, seed = 4, interval_method = "se")))

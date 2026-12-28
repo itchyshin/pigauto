@@ -8,19 +8,19 @@
 # along the REML profile (R/joint_profile_draws.R), or for classes from a normal
 # distribution around the fit.
 #
-# Scope: every trait type of the joint model, one row per species, no
-# covariates. All traits of a table come from one draw on the
+# Scope: every trait type of the joint model, one row per species, with or
+# without covariates. All traits of a table come from one draw on the
 # latent scale, which .joint_draw_latent() and decode_from_latent() turn into
 # values, so the relations between traits are kept. When the latent model
 # does not cover every trait, the call stops: the Markov chain runs on request only.
 .multi_impute_joint <- function(traits, tree, m, species_col, trait_types,
-                                multi_proportion_groups, log_transform,
+                                multi_proportion_groups, log_transform, covariates = NULL,
                                 seed = NULL, ignored_args = character(0)) {
   if (!is.null(seed)) { withr::local_preserve_seed(); set.seed(seed) }
   data <- suppressMessages(preprocess_traits(
     traits, tree, species_col = species_col, trait_types = trait_types,
     multi_proportion_groups = multi_proportion_groups,
-    log_transform = log_transform))
+    log_transform = log_transform, covariates = covariates))
   .mip_check_branches(tree)
   trait_map <- data$trait_map
   types <- vapply(trait_map, `[[`, character(1), "type")
@@ -60,11 +60,7 @@
             "estimates the tree signal of each trait and does not use: ",
             paste(ignored_args, collapse = ", "), ".")
   }
-  # With classes and five or more latent columns the weighted draws nearly always fail their
-  # check, and chains on the EP evidence take minutes: a normal distribution around the fit
-  # from the start (dev/reml_profile/classes.md).
-  sampler <- getOption("pigauto.draw_sampler",                                  # (option for study)
-                       if (any(lat$fit$engine$thr) && ncol(Xf) > 4L) "chain" else "profile")
+  sampler <- getOption("pigauto.draw_sampler", "profile")                          # (option for study)
   # (one table is finished before the next is drawn, so only one is held on the latent scale)
   miss <- is.na(X)
   kept <- .joint_keep(X, data, traits, species_col, m)
@@ -85,7 +81,7 @@
       warning("The uncertainty of the covariances could not be worked out, so the draws ",
               "leave it out and standard errors of pooled results can be too small.", call. = FALSE)
     }
-  } else if (is.null(sampling$khat)) sampling$ok <- .chains_ok(sampling, m)
+  } else if (is.null(sampling$khat) && !identical(sampling$way, "fitted")) sampling$ok <- .chains_ok(sampling, m)
   if (isFALSE(sampling$ok)) {
     warning("The draws of the covariances are not reliable (see `mi$posterior$sampling`): these data say ",
             "little about the tree signal or the variance of some trait. Pooled results may be off; try ",

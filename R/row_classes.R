@@ -183,9 +183,7 @@
   # this halved the time, and the means moved by 0.06 SD on average)
   g <- tryCatch(.fit_sampler(f$at, f$v, pairs = max(40L, ceiling(1.5 * f$mo$n)), most = 16L), error = function(e) NULL)
   if (isTRUE(g$ok)) return(out(g$draw(m), TRUE, "fitted", m))
-  p <- tryCatch(.profile_sampler(f$at, list(v = f$v, V = diag(0.05, f$mo$n)), f$mo$shares, m = m, need = 200, aim = 200),
-                error = function(e) NULL)
-  if (isTRUE(p$ok)) return(out(p$v[sample.int(nrow(p$v), m, TRUE, p$w), , drop = FALSE], TRUE, "weighted", p$ess, khat = p$khat))
+  # (no weighted draws as for numbers: in 2,000 tables of the study they never passed where this failed)
   out(matrix(f$v, m, f$mo$n, byrow = TRUE), FALSE, "none", 0)
 }
 
@@ -294,10 +292,13 @@
       p <- ifelse(none, stats::pnorm(g$mean[, j] / sqrt(g$cov[j, j])), rowSums(x[[j]] & ok) / pmax(rowSums(ok), 1L))
       prob[[h[j]]][r, ] <- cbind(1 - p, p)
     }
-    # (without any such draw: the classes one by one, scaled to sum to 1)
+    # (without any such draw: the classes one by one, scaled to sum to 1; on the log
+    # scale, as all of them can be next to 0)
     for (gr in g$group) if (any(none)) {
-      tot <- Reduce(`+`, lapply(h[gr], function(k) prob[[k]][r[none], 2L]))
-      for (k in h[gr]) { q <- prob[[k]][r[none], 2L] / tot; prob[[k]][r[none], ] <- cbind(1 - q, q) }
+      l <- matrix(vapply(h[gr], function(k) stats::pnorm(g$mean[none, match(k, h)] / sqrt(g$cov[match(k, h), match(k, h)]), log.p = TRUE),
+                         numeric(sum(none))), sum(none))
+      q <- exp(l - apply(l, 1L, max)); q <- q / rowSums(q)
+      for (a in seq_along(gr)) prob[[h[gr[a]]]][r[none], ] <- cbind(1 - q[, a], q[, a])
     }
   }
   list(mean = mu, var = va, prob = prob)

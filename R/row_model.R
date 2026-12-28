@@ -18,7 +18,9 @@
   sdy <- apply(Y, 2L, stats::sd, na.rm = TRUE); sdy[!is.finite(sdy) | sdy == 0] <- 1
   G <- if (is.null(grp)) 0L else max(grp)
   # (weak prior on the effects, as in the engine for one row per species)
-  prior <- c(0, 1 / (2.5 * 1)^2 * pmax(colMeans(X[, -1L, drop = FALSE]^2), 1e-12))
+  # (their unit is that of the measured rows: one extreme value elsewhere must not shrink an effect)
+  size <- colMeans(X[use, -1L, drop = FALSE]^2); all <- colMeans(X[, -1L, drop = FALSE]^2)
+  prior <- c(0, 1 / (2.5 * 1)^2 * pmax(ifelse(size > 1e-12 * all, size, all), 1e-12))
   list(Y = Y, X = X, z = if (is.null(z)) numeric(nrow(Y)) else z, slopes = !is.null(z),
        sp = as.integer(sp), grp = if (G) as.integer(grp) else integer(0), G = G, S = top$n_tip,
        K = ncol(Y), top = top, use = use, prior = prior, sdy = sdy,
@@ -55,8 +57,16 @@
     }
     list(s = s, r = r, L = L, R = tcrossprod(L))
   })
+  # A trait with one value per species (`d$flat`) has no scatter of rows: its row SD is held near
+  # zero and apart from the other traits, so that it says something about the species only.
+  hold <- held <- NULL
+  if (length(d$flat)) {
+    pair <- do.call(rbind, lapply(seq_len(K)[-1L], function(a) cbind(a, seq_len(a - 1L))))
+    hold <- from[3L] + c(d$flat, if (K > 1L) K + which(pair[, 1L] %in% d$flat | pair[, 2L] %in% d$flat))
+    held <- c(0.01 * d$sdy[d$flat], numeric(length(hold) - length(d$flat)))
+  }
   mats <- function(th) {
-    x <- parts(th)
+    th[hold] <- held; x <- parts(th)
     x <- stats::setNames(lapply(x, function(p) p$R * tcrossprod(p$s)), names(dims))
     if (!dims[2L]) x$SS <- matrix(0, D, D)
     x
@@ -79,26 +89,48 @@
   }
   start <- ifelse(is_sd, 0.5 * scale, 0)
   w_sd <- from[3L] + seq_len(K)
-  list(parts = parts, mats = mats, back = back, start = start, scale = scale, is_sd = is_sd, w_sd = w_sd, dims = dims)
+  start[hold] <- held
+  list(parts = parts, mats = mats, back = back, start = start, hold = hold, held = held, scale = scale, is_sd = is_sd, w_sd = w_sd, dims = dims)
 }
 
-# log-likelihood and its scores at a parameter vector
-.rm_score <- function(d, pr, th) {
+# What the pass needs of the table and the tree that does not change with the
+# covariances, made once (src/row_fast.cpp). NULL: the pass of row_model_cpp() is used.
+.rm_plan <- function(d) {
+  u <- d$use; t <- d$top
+  tryCatch(row_plan_cpp(d$Y[u, , drop = FALSE], d$X[u, , drop = FALSE], d$z[u], d$sp[u] - 1L,
+                        if (d$G) d$grp[u] - 1L else integer(0), d$S, d$G, d$slopes,
+                        t$parent, t$child, t$edge_length, t$sqrt_depth, d$prior), error = function(e) NULL)
+}
+
+# log-likelihood and its scores at a parameter vector (with `plan`: of the table the plan was made from)
+.rm_score <- function(d, pr, th, plan = NULL) {
+  th[pr$hold] <- pr$held
+  if (!is.null(plan)) {
+    f <- tryCatch(row_theta_cpp(plan, th, as.integer(pr$dims), TRUE), error = function(e) list(ll = -Inf, g = rep(0, length(th))))
+    f$g[pr$hold] <- 0
+    return(f)
+  }
   f <- tryCatch(.rm_pass(d, pr$mats(th), 1L), error = function(e) list(ll = -Inf))
   if (!is.finite(f$ll)) return(list(ll = -Inf, g = rep(0, length(th))))
-  f$g <- pr$back(th, f[c("gP", "gS", "gW", "gG")])
+  f$g <- pr$back(th, f[c("gP", "gS", "gW", "gG")]); f$g[pr$hold] <- 0
   f
 }
 
+# With fewer than 10 repeated measurements of a trait (`d$few`) the data cannot tell the scatter
+# of rows from differences between species. The prior of the draws (half-normal, SD 2.5 times that
+# of the trait) then goes on the row SD in the fit too: a small pull towards zero, so that a gap
+# goes near the measured value of its own species. The draws carry that the split is not known
+# (1,000 tables with 0 to 9 repeats: a stronger prior gave the same error and too narrow intervals).
 .rm_fit <- function(d) {
-  pr <- .rm_par(d); last <- NULL
+  pr <- .rm_par(d); last <- NULL; plan <- .rm_plan(d)
   at <- function(th) {
-    if (is.null(last) || !identical(last$th, th)) last <<- c(list(th = th), .rm_score(d, pr, th))
+    if (is.null(last) || !identical(last$th, th)) last <<- c(list(th = th), .rm_score(d, pr, th, plan))
     last
   }
   low <- ifelse(pr$is_sd, -Inf, -4); low[pr$w_sd] <- 1e-3 * pr$scale[pr$w_sd]
-  run <- function(th) stats::nlminb(th, function(x) { v <- -at(x)$ll; if (is.finite(v)) v else 1e10 },
-                                    function(x) -at(x)$g, lower = low, upper = ifelse(pr$is_sd, Inf, 4),
+  few <- which(d$few %||% FALSE); at_few <- pr$w_sd[few]; s_few <- 2.5 * pr$scale[at_few]
+  run <- function(th) stats::nlminb(th, function(x) { v <- -at(x)$ll + sum((x[at_few] / s_few)^2) / 2; if (is.finite(v)) v else 1e10 },
+                                    function(x) { g <- -at(x)$g; g[at_few] <- g[at_few] + x[at_few] / s_few^2; g }, lower = low, upper = ifelse(pr$is_sd, Inf, 4),
                                     scale = 1 / pr$scale, control = list(iter.max = 400L, eval.max = 800L, rel.tol = 1e-10))
   o <- run(pr$start)
   # (a second start, away from variances of zero)
@@ -108,7 +140,7 @@
   if (!is.finite(f$ll)) {
     stop("The model for several rows per species could not be fitted to these data. Try fewer traits or covariates.", call. = FALSE)
   }
-  g <- at(o$par)$g * pr$scale
+  g <- at(o$par)$g; g[at_few] <- g[at_few] - o$par[at_few] / s_few^2; g <- g * pr$scale
   inside <- o$par > low + 1e-8 & abs(o$par) < ifelse(pr$is_sd, Inf, 4 - 1e-8)
   c(list(par = o$par, mats = m, pr = pr, n_group = d$G, converged = o$convergence == 0L || max(abs(g[inside]), 0) < 0.05), f)
 }
@@ -177,8 +209,9 @@
   own <- seq_len(length(f$par) - ng); gr <- length(own) + seq_len(ng); n <- length(own)
   s0 <- ifelse(pr$is_sd, 2.5 * pr$scale, 1)
   d0 <- d; d0$G <- 0L; pr0 <- if (d$G) .rm_par(d0) else pr
+  plan0 <- if (!d$G) .rm_plan(d0)                # (with groups the table changes at every step)
   at <- function(th, Y) {
-    d0$Y <- Y; r <- .rm_score(d0, pr0, th)
+    d0$Y <- Y; r <- .rm_score(d0, pr0, th, plan0)
     list(th = th, lp = r$ll - 0.5 * sum((th / s0[own])^2), g = r$g - th / s0[own]^2)
   }
   less <- function(ce) if (d$G) d$Y - ce[d$grp, , drop = FALSE] else d$Y

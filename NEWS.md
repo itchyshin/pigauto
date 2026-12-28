@@ -10,11 +10,19 @@
 - `multi_impute()` gives a 95% interval and a standard error for each missing part, on the share scale.
 - `trait_model = "older"` and the settings of the older model give the same compositions as before.
 
+## Classes and zero-heavy counts with several rows per species
+
+- Yes/no, ordered, unordered and zero-heavy count traits are now filled in tables with several rows per species,
+  with or without covariates, by one model for both `impute()` and `multi_impute()`. Before, `multi_impute()`
+  stopped for these tables and `impute()` used a simpler route. `species_slopes` and `row_group` still take
+  numeric traits only.
+- `impute()` gives the same result in every call for the same data and seed, with class probabilities where it
+  gave them before.
+
 ## All trait types in the default of `multi_impute()`
 
 - `multi_impute()` now takes all trait types by default, also yes/no, ordered and unordered classes and
-  zero-heavy counts. It no longer stops for these. Traits that are not continuous in tables with several rows
-  per species or covariates still stop (compositions do not, see above).
+  zero-heavy counts. It no longer stops for these (tables with several rows per species: see above).
 - When such a trait has gaps, a note says what our simulations found: slopes on the filled trait could come
   out too close to zero (yes/no and ordered traits, when they followed the tree closely; unordered classes and
   zero-heavy counts). `verbose = FALSE` turns the note off.

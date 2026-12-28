@@ -621,8 +621,7 @@
 #'       a single class, and the chance of a rare class can be too high.
 #'     \item Covariates are used for all traits in the model. With several rows per
 #'       species, a covariate that varies within species also moves the
-#'       predictions of single rows for numeric traits (not for classes). This
-#'       needs no GNN.
+#'       predictions of single rows. This needs no GNN.
 #'     \item With several rows per species, numeric traits get an SE for each row with
 #'     \code{gnn = FALSE}, and with \code{gnn = TRUE} if the network gives the trait no weight. It covers the uncertainty of the species value
 #'       and the spread of rows within a species, given the other traits measured
@@ -952,7 +951,7 @@ impute <- function(traits, tree, species_col = NULL,
                        predict_method = predict_method, joint_refine_iter = joint_refine_iter,
                        multi_obs_aggregation = multi_obs_aggregation))
   pd <- .rt_mark(pd, row_ask)
-  if (!isTRUE(gnn)) pd <- .rt_same(pd)
+  pd <- .rt_same(pd)
 
   # 2. Create val/test splits (unless user opts out).  We give the
   #    validation set a larger share (50%) than the default so that

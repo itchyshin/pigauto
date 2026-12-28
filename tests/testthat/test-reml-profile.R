@@ -87,13 +87,15 @@ test_that("weighted draws, their way out and the chains agree", {
   expect_identical(eval(formals(.joint_pmm_tree_draws)$sampler)[1L], "chain")
   set.seed(1); a <- what(.joint_pmm_tree_draws(f, 1500L))
   set.seed(2); b <- what(d <- .joint_pmm_tree_draws(f, 1500L, sampler = "profile"))
+  expect_identical(attr(d, "sampling")$way, "fitted")
+  set.seed(4); w <- what(d <- .joint_pmm_tree_draws(f, 1500L, sampler = "profile", control = list(size = 400L)))
   expect_lt(attr(d, "profile")$khat, 0.7)
   set.seed(3)
   expect_message(d <- .joint_pmm_tree_draws(f, 1500L, sampler = "profile",
                                             control = list(design = "laplace", rounds = 0L, need = Inf)),
                  "not good enough")
   c <- what(d); expect_lt(attr(d, "sampling")$rhat, 1.1)
-  for (z in list(b, c)) {
+  for (z in list(b, w, c)) {
     expect_lt(max(abs(colMeans(z) - colMeans(a)) / apply(a, 2, sd)), 0.2)
     expect_lt(max(abs(log(apply(z, 2, sd) / apply(a, 2, sd)))), 0.2)
   }

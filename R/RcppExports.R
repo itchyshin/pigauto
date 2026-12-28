@@ -5,6 +5,30 @@ ep_sweeps_cpp <- function(y, A, E, noise, nfull, X, parent, child, edge, depth, 
     .Call(`_pigauto_ep_sweeps_cpp`, y, A, E, noise, nfull, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp, keep, near)
 }
 
+row_plan_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior) {
+    .Call(`_pigauto_row_plan_cpp`, Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior)
+}
+
+row_fast_cpp <- function(plan, SP, SS, W, SG, what) {
+    .Call(`_pigauto_row_fast_cpp`, plan, SP, SS, W, SG, what)
+}
+
+row_theta_cpp <- function(plan, th, dims, score) {
+    .Call(`_pigauto_row_theta_cpp`, plan, th, dims, score)
+}
+
+row_many_cpp <- function(plan, TH, dims) {
+    .Call(`_pigauto_row_many_cpp`, plan, TH, dims)
+}
+
+row_target_cpp <- function(plan, v, dims, s0, A, B, one, sdy, hold, held, score) {
+    .Call(`_pigauto_row_target_cpp`, plan, v, dims, s0, A, B, one, sdy, hold, held, score)
+}
+
+row_info_cpp <- function(plan, th, dims, entries = FALSE) {
+    .Call(`_pigauto_row_info_cpp`, plan, th, dims, entries)
+}
+
 row_model_cpp <- function(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, noise = NULL) {
     .Call(`_pigauto_row_model_cpp`, Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, noise)
 }

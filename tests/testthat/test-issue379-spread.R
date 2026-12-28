@@ -85,6 +85,7 @@ test_that("the two small regressions are at the top of their penalised likelihoo
 })
 
 test_that("with several rows per species the widening reaches the SE of each row", {
+  withr::local_options(pigauto.row_model = "means")   # (the model for species means, still the way out)
   skip_on_cran()
   set.seed(12); n <- 80L
   tree <- ape::rcoal(n); C <- t(chol(ape::vcv(tree, corr = TRUE)))

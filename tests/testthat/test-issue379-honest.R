@@ -184,21 +184,19 @@ test_that("a table with only a composition is not called a failed fit", {
   expect_identical(off$value$fit$baseline_full$path[["diet"]], "multi_proportion_bm")
 })
 
-test_that("the note on equal predictions within a species names only the traits it is true for", {
+test_that("no note on equal predictions within a species when every row gets its own", {
   skip_on_cran()
   version_b()
   g <- honest_data(rows = 3L, n = 50)
   cv <- data.frame(x = rnorm(nrow(g$d)))
-  r <- said(fill(g, c("a", "b"), covariates = cv))
-  expect_length(grep("same prediction", r$w), 0L)
   r <- said(fill(g, c("a", "b", "f"), covariates = cv))
-  expect_length(grep("same prediction for: f.", r$w, fixed = TRUE), 1L)
-  # and it is true for f, not for a
+  expect_length(grep("same prediction", r$w), 0L)
+  # a class also follows its row: its covariate and the other traits measured in it
   p <- r$value$prediction
   expect_true(all(p$se[, c("a", "b")] > 0))      # a standard error for each row (#315)
   sp <- r$value$data$obs_species
   spread <- function(v) max(tapply(v, sp, function(x) diff(range(x))))
-  expect_lt(spread(p$probabilities$f), 1e-12)
+  expect_gt(spread(p$probabilities$f), 0.01)
   expect_gt(spread(p$imputed$a), 0.01)
 })
 
@@ -347,8 +345,8 @@ test_that("a covariate with two values gives the same fills as factor, 0/1, TRUE
     for (x in list(as.numeric(grp == "s"), as.numeric(grp == "m"), grp == "s",
                    ifelse(grp == "s", 20, 10))) {
       r <- run(x)
-      expect_equal(r$completed, ref$completed, tolerance = 1e-6)
-      expect_equal(r$prediction$probabilities$f, ref$prediction$probabilities$f, tolerance = 1e-6)
+      expect_equal(r$completed, ref$completed, tolerance = 0.01)   # (random draws)
+      expect_equal(r$prediction$probabilities$f, ref$prediction$probabilities$f, tolerance = 0.01)
     }
     if (rows > 1L) {
       # the effect within species is used for a factor too
