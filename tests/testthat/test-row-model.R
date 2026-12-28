@@ -82,3 +82,20 @@ test_that("an extreme covariate in a row without measurements does not shrink it
   y[1L] <- NA; x[1L] <- 1e4
   f <- .rm_fit(.rm_data(matrix(y), cbind(1, x), sp, tree)); expect_equal(f$b[2L], 2, tolerance = 0.05)
 })
+
+test_that("an interrupt stops the compiled draws before all of them are done", {
+  skip_on_cran(); skip_on_os("windows")
+  set.seed(2); tree <- ape::rcoal(200L); sp <- rep(1:200, each = 3L)
+  Y <- matrix(stats::rnorm(600L * 4L), 600L); Y[sample(length(Y), 400L)] <- NA
+  d <- .rm_data(Y, matrix(1, 600L, 1L), sp, tree); pr <- .rm_par(d); co <- .rm_coord(d, pr)
+  old <- .thread_state$budget; on.exit(.thread_state$budget <- old)
+  for (threads in c(1L, 3L)) {
+    .thread_state$budget <- threads; at <- .rm_target(d, pr, co); V <- matrix(0, co$n, 1000L)
+    full <- system.time(attr(at, "slopes")(V))[["elapsed"]]
+    system(sprintf("(sleep %.2f; kill -INT %d) &", full / 8, Sys.getpid()))
+    began <- Sys.time()
+    got <- tryCatch({ attr(at, "slopes")(V); "finished" }, interrupt = function(e) "stopped")
+    expect_identical(got, "stopped")
+    expect_lt(as.numeric(Sys.time() - began, units = "secs"), full / 2)
+  }
+})

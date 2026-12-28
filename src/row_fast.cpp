@@ -474,12 +474,18 @@ struct Extra {
     return lp;
   }
 };
+// Has the user asked to stop? Asked from R's own thread, without a jump out of the code around it.
+static void ask(void*) { R_CheckUserInterrupt(); }
+static bool stop_asked() { return R_ToplevelExec(ask, NULL) == FALSE; }
 // job(i, plan, coordinates) for i = 0 .. N - 1 in up to `threads` threads, each with a copy of the plan
 template<class F> static void share(int N, int threads, const RowPlan& pl, const Coord& c, F job) {
-  std::atomic<int> next(0); std::atomic<bool> failed(false);
-  auto work = [&]() { try { RowPlan own(pl); Coord co(c); for (int i; !failed && (i = next++) < N; ) job(i, own, co); } catch (...) { failed = true; } };
-  std::vector<std::thread> t; for (int k = 1; k < std::min(threads, N); ++k) { try { t.emplace_back(work); } catch (...) { break; } }
-  work(); for (auto& k : t) k.join();
+  std::atomic<int> next(0); std::atomic<bool> failed(false), halt(false);
+  auto work = [&](bool first) { try { RowPlan own(pl); Coord co(c); for (int i; !failed && !halt && (i = next++) < N; ) {
+      if (first && stop_asked()) { halt = true; break; }
+      job(i, own, co); } } catch (...) { failed = true; } };
+  std::vector<std::thread> t; for (int k = 1; k < std::min(threads, N); ++k) { try { t.emplace_back(work, false); } catch (...) { break; } }
+  work(true); for (auto& k : t) k.join();
+  if (halt) throw Rcpp::internal::InterruptedException();
   if (failed) Rcpp::stop("the draws ran out of memory");
 }
 }  // namespace
