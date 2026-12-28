@@ -29,7 +29,7 @@
   size <- colMeans(X[use, -1L, drop = FALSE]^2); all <- colMeans(X[, -1L, drop = FALSE]^2)
   # (with more than four columns each effect is expected to be smaller, so that all together stay as
   # weak a guess as a few: otherwise the draws ran far out of range with nearly as many columns as rows)
-  prior <- c(0, max(1, length(size) - 3) / (2.5 * 1)^2 * pmax(ifelse(size > 1e-12 * all, size, all), 1e-12))
+  prior <- c(0, max(1, sum(size > 1e-12 * all) - 3) / (2.5 * 1)^2 * pmax(ifelse(size > 1e-12 * all, size, all), 1e-12))
   list(Y = Y, X = X, z = if (is.null(z)) numeric(nrow(Y)) else z, slopes = !is.null(z),
        sp = as.integer(sp), grp = if (G) as.integer(grp) else integer(0), G = G, S = top$n_tip,
        K = ncol(Y), top = top, use = use, prior = prior, sdy = sdy,
