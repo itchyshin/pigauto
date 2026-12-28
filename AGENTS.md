@@ -374,7 +374,7 @@ own bandwidth — one head can attend tightly (fast-evolving traits)
 while another attends broadly (conserved traits). This is the
 multi-scale attention pattern from Graphormer (Ying et al. 2021).
 `build_phylo_graph()` returns `D_sq` alongside `adj`; `D_sq` persists
-through training (not freed like `D`). Pre-B2 saved fits have
+through training; `D` is not kept in the network's graph. Pre-B2 saved fits have
 `D_sq = NULL` and fall back to the old `log(adj)` path.
 
 `ResidualPhyloDAE` accepts three new hyperparams (defaults in parens):

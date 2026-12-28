@@ -142,11 +142,27 @@ test_that("which settings of the older model need no table of all pairs of speci
   stops(d["a"], t, covariates = data.frame(x = w, row.names = t$tip.label), trait_model = "older")
 })
 
-test_that("above the limit, a negative branch is named as the reason", {
+test_that("above the limit, a tree that needs the table for its branch lengths is refused with the reason", {
+  tree <- withr::with_seed(1, ape::rtree(20)); tips <- tree$tip.label
+  bad <- tree; bad$edge.length[3] <- -1e-8
+  root <- tree; root$edge.length[] <- 1; root$edge.length[root$edge[, 1] == 21] <- 1
+  root <- ape::bind.tree(root, structure(list(edge = matrix(c(2L, 1L), 1), tip.label = "at_root", edge.length = 0, Nnode = 1L), class = "phylo"))
+  expect_true(is.matrix(.tree_or_R(bad, tips)))
   withr::local_options(pigauto.max_all_pairs = 10L)
-  tree <- withr::with_seed(1, ape::rtree(20))
-  expect_type(.tree_or_R(tree, tree$tip.label), "list")
-  tree$edge.length[3] <- -1e-8
-  expect_error(.tree_or_R(tree, tree$tip.label),
-               "A tree with a negative branch length needs a table .* Correct the branch")
+  expect_true(.is_tree_kernel(.tree_or_R(tree, tips)))
+  expect_error(.tree_or_R(bad, tips), "negative or missing branch length, or a species at no distance from the root")
+  expect_error(.tree_or_R(root, root$tip.label), "negative or missing branch length, or a species at no distance from the root")
+})
+
+test_that("a likelihood that does not depend on lambda gives the lambda and fills of the table, not of rounding", {
+  # one measured species in each of 12 pairs that join at the root
+  tree <- ape::read.tree(text = paste0("(", paste(sprintf("(a%d:1,b%d:1):2", 1:12, 1:12), collapse = ","), ");"))
+  spp <- tree$tip.label
+  for (i in 1:4) {
+    y <- stats::setNames(rep(NA_real_, 24), spp); y[paste0("a", 1:12)] <- withr::with_seed(i, stats::rnorm(12))
+    a <- bm_impute_col(y, phylo_cor_matrix(tree)[spp, spp], lambda = "estimate")
+    b <- bm_impute_col(y, .tree_kernel(tree, spp), lambda = "estimate")
+    expect_equal(b$lambda_hat, a$lambda_hat, tolerance = 1e-8)
+    expect_equal(b$mu, a$mu, tolerance = 1e-8); expect_equal(b$se, a$se, tolerance = 1e-8)
+  }
 })

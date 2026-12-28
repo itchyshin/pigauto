@@ -42,7 +42,6 @@ phylo_cor_matrix <- function(tree, user = NULL) {
 # A table of all pairs of species has n^2 numbers, and the steps that need one make
 # several copies. Stop before the memory is taken, with the way round it.
 # user: the function of the user that needs the table after the gaps are filled.
-.negative_branch_user <- "A tree with a negative branch length"
 .stop_all_pairs <- function(n, user = NULL) {
   most <- getOption("pigauto.max_all_pairs", 30000L)
   if (n <= most) return(invisible())
@@ -51,7 +50,6 @@ phylo_cor_matrix <- function(tree, user = NULL) {
        if (is.null(user)) paste0("The default settings work along the tree and need no such table, with one exception: a trait with two ",
          "classes beside a composition, or of which only one class was measured and no other trait helps. Leave such a trait out. ",
          "`network = \"legacy\"`, graph layers, and covariates or two classes in the older model need the table too. ") else
-         if (identical(user, .negative_branch_user)) "Correct the branch, and the fit works along the tree instead. " else
          "The filled values do not depend on it. ",
        "If you have the memory, set `options(pigauto.max_all_pairs = Inf)`.", call. = FALSE)
 }
@@ -76,8 +74,14 @@ phylo_cor_matrix <- function(tree, user = NULL) {
             class = "pigauto_tree_kernel")
 }
 .tree_or_R <- function(tree, spp) {
-  .tree_kernel(tree, spp) %||%
-    phylo_cor_matrix(tree, if (any(tree$edge.length < 0, na.rm = TRUE)) .negative_branch_user)[spp, spp]
+  kernel <- .tree_kernel(tree, spp)
+  if (!is.null(kernel)) return(kernel)
+  n <- length(tree$tip.label)
+  if (n > getOption("pigauto.max_all_pairs", 30000L) && all(spp %in% tree$tip.label)) {
+    stop("The tree has a negative or missing branch length, or a species at no distance from the root. With ",
+         format(n, big.mark = ","), " species pigauto cannot use such a tree. Repair the tree and try again.", call. = FALSE)
+  }
+  phylo_cor_matrix(tree)[spp, spp]
 }
 .is_tree_kernel <- function(R) inherits(R, "pigauto_tree_kernel")
 

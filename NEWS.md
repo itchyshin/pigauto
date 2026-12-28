@@ -52,7 +52,8 @@
   tree once per table, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
   zero-heavy counts take less time, because their inner loop is now compiled: with 10,000 species, 20 tables of a number and a three-class
   trait took 62 s (103 s before), and of a number and a yes/no trait 8 s (12 s before). The model is the same. With the same seed the
-  filled classes were the same in our checks, and numbers differed by less than one part in ten million of the standard error of the gap.
+  filled classes were the same in our checks, and numbers differed by less than one part in ten million of the standard error of the gap
+  (by up to one part in ten thousand of a standard deviation on the hidden scale when the short Markov chains ran).
 - `?with_imputations` and the article on multiple imputation show how to keep a small table of coefficients from
   each fit, not the whole fit, when there are many species, and how to pass on the degrees of freedom.
 - The Bayesian model with the long Markov chain, the default before, runs only with `draws_method = "posterior"`
@@ -156,12 +157,12 @@
   older model with two traits added 0.2 GB of memory and took 3 s (1.1 GB and 13 s before), and the network
   added 0.2 GB (0.7 GB before). The fills of the network are unchanged; those of the older model agree with the earlier
   ones to about 10 digits. Exception: for species at exactly the same place in the tree and a lambda of 1 the new
-  numbers are the more accurate ones, and standard errors can differ from about the fifth decimal. When the measured
-  values say nothing about lambda (only two of them, or no two measured species closer than the root of the tree), every lambda fits
-  equally well, so the estimated lambda, and with it the fills, can differ from before.
+  numbers are the more accurate ones, and standard errors can differ from about the fifth decimal. With only two measured values
+  for a trait, every lambda fits equally well, so the estimated lambda, and with it the fills, can differ from before.
 - Tables of all pairs of species are still made for: `network = "legacy"`, graph layers in the network (the default with several
   rows per species), `conformal_method = "mondrian"`, the older model with covariates when it fits one trait at a time,
-  a trait with two classes beside a composition or alone in the older model, and `suggest_next_observation()` and
+  a trait with two classes beside a composition or alone in the older model, a trait with two classes of which only one was
+  measured and that no other trait helps, and `suggest_next_observation()` and
   `far_from_relatives()`. Above 30,000 species these stop before the memory is taken; `options(pigauto.max_all_pairs = )` moves the limit.
 - `fit_baseline()` and `fit_pigauto()` now take relatedness from `tree` when there are no covariates, and no longer from
   `graph$R_phy`. This only matters if you passed a graph made from another tree, or changed that table yourself.
