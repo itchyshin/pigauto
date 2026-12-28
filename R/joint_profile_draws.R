@@ -383,7 +383,8 @@
   # distribution misses. The draws stay independent of each other. Few long steps do better than many
   # short ones: with 5 to 8 traits the mean of the tree share of a trait near 0 or 1 was up to 0.7 SD
   # off after 8 turns of length 1 to 2, and up to 0.2 SD after 6 turns of length 3 to 6.
-  exact <- function(n, turns = if (p > 20L) 6L else 4L, long = if (p > 20L) c(3, 6) else c(2, 4)) {
+  # With 2 traits (24 tables, 60 species) the worst was 0.3 SD after 4 turns of 2 to 4, 0.1 SD after 6 of 3 to 6.
+  exact <- function(n, turns = 6L, long = c(3, 6)) {
     v <- lapply(split(seq_len(n), (seq_len(n) - 1L) %/% 40L), function(i) {
       # (extra: slopes of covariates that are drawn along)
       n <- length(i); a <- p + (attr(at, "extra") %||% 0L); Z <- matrix(stats::rnorm(n * a), a); Q <- matrix(stats::rnorm(n * a * turns), a)
