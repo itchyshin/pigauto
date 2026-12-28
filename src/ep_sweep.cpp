@@ -1,4 +1,3 @@
-#define USE_FC_LEN_T
 // [[Rcpp::depends(RcppEigen)]]
 #define EIGEN_DONT_PARALLELIZE
 #include <RcppEigen.h>
@@ -6,10 +5,6 @@
 #include <cmath>
 #include <string>
 #include <R_ext/Applic.h>
-#include <R_ext/BLAS.h>
-#ifndef FCONE
-#define FCONE
-#endif
 using Eigen::MatrixXd;
 using Eigen::VectorXd;
 
@@ -37,7 +32,8 @@ static void tn_moments(double m, double s, double lo, double hi, double& logZ, d
 }
 
 // Least squares as qr.coef(qr(M), b), with the routine R itself calls. (Another way of computing it gives other
-// rounding, which the loose stop of the sweeps can turn into other draws at the same seed. So also dgemv below.)
+// rounding, which the loose stop of the sweeps can turn into other draws at the same seed. So also R's own `%*%` below, called
+// from R because linking to the BLAS would ask Mac users for a Fortran compiler.)
 static VectorXd least_squares(MatrixXd M, VectorXd b) {
   int n=M.rows(), p=M.cols(), ny=1, rank=0; double tol=1e-7;
   VectorXd coef=VectorXd::Zero(p), res(n), qty(n), qraux(p), work(2*p), out=VectorXd::Zero(p);
@@ -72,6 +68,7 @@ Rcpp::List ep_sweeps_cpp(Rcpp::NumericMatrix y, Eigen::Map<Eigen::MatrixXd> A,
   Rcpp::NumericMatrix y_new=Rcpp::clone(y), noise_new=Rcpp::clone(noise);
   Eigen::Map<MatrixXd> Y(y_new.begin(),y.nrow(),y.ncol()), S(noise_new.begin(),y.nrow(),y.ncol());
   VectorXd x(2*N), fr(2*N), w(2*N), m(N), v(N), z(N);
+  const Rcpp::Function times("%*%",Rcpp::Environment::base_namespace());
   for(int i=0;i<N;++i) {x(i)=tau[i]; x(N+i)=nu[i];}
   std::vector<VectorXd> Z, F;                        // the last sites and their steps
   double best=R_PosInf;
@@ -117,10 +114,10 @@ Rcpp::List ep_sweeps_cpp(Rcpp::NumericMatrix y, Eigen::Map<Eigen::MatrixXd> A,
       MatrixXd dF(2*N,c), dZ(2*N,c);
       for(int j=0;j<c;++j) {dF.col(j)=F[j+1]-F[j]; dZ.col(j)=Z[j+1]-Z[j];}
       const VectorXd a=least_squares(w.asDiagonal()*dF,fr.cwiseProduct(w));
-      const MatrixXd G=dZ+damp*dF;
-      VectorXd u=VectorXd::Zero(2*N);
-      {int mm=2*N,kk=c,one=1; double al=1,be=0; F77_CALL(dgemv)("N",&mm,&kk,&al,G.data(),&mm,a.data(),&one,&be,u.data(),&one FCONE);}
-      step-=u;
+      const Rcpp::NumericMatrix moves(Rcpp::wrap(MatrixXd(dZ+damp*dF)));   // (held, so that R does not free them)
+      const Rcpp::NumericVector by(Rcpp::wrap(a));
+      const Rcpp::NumericVector u=times(moves,by);
+      for(int i=0;i<2*N;++i) step(i)-=u[i];
     }
     // (precisions stay positive: at least a tenth of the last one)
     for(int i=0;i<N;++i) x(i)=std::max(std::max(x(i)+step(i),x(i)/10),1e-8);
