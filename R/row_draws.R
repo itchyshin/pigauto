@@ -61,11 +61,12 @@
     n <- .thread_state$budget %||% 1L; u <- d$use; none <- matrix(0, 0L, 0L)
     # With covariates the exact steps draw their slopes along with the covariances, on a table with the
     # intercepts only: the same target, at a cost for each point that hardly grows with the covariates.
+    # With few rows for the slopes these steps are mostly refused; .fit_sampler() then leaves the slopes out.
     c <- ncol(d$X) - 1L; d1 <- d; d1$X <- d$X[, 1L, drop = FALSE]; d1$prior <- d$prior[1L]
     plan1 <- if (c > 0L && !d$G) .rm_plan(d1)
     extra <- if (!is.null(plan1)) c * d$K else 0L
     walk <- function(m, C, Z, Q, e, L, w) {
-      if (!extra) return(row_walk_cpp(plan, dims, s0, A, B, one, sdy, hold, held, m, C, Z, Q, e, L, w, n, none, none, numeric(0), numeric(0), none))
+      if (nrow(Z) == length(m)) return(row_walk_cpp(plan, dims, s0, A, B, one, sdy, hold, held, m, C, Z, Q, e, L, w, n, none, none, numeric(0), numeric(0), none))
       th <- co$th(m); th[pr$hold] <- pr$held; x <- pr$mats(th); f <- row_fast_cpp(plan, x$SP, x$SS, x$W, x$SG, 1L)
       i <- setdiff(seq_len(ncol(d$X) * d$K), (seq_len(d$K) - 1L) * ncol(d$X) + 1L)
       row_walk_cpp(plan1, dims, s0, A, B, one, sdy, hold, held, m, C, Z, Q, e, L, w, n, d$Y[u, , drop = FALSE], d$X[u, -1L, drop = FALSE],
@@ -181,7 +182,8 @@
     g <- tryCatch(.fit_sampler(.rm_target(d, pr, co), co$start(f$par), curve = .rm_curve(d, pr, co)), error = function(e) NULL)
     if (isTRUE(g$ok)) {
       n <- if (!is.null(d$slope_col)) max(400L, keep + 2L) else max(40L, keep + 2L)
-      out <- list(par = list(g$exact(n)), ok = TRUE, chains = 0L, rhat = NA_real_, ess = n, way = "fitted")
+      v <- g$exact(n)
+      if (g$moved() > 0.3) out <- list(par = list(v), ok = TRUE, chains = 0L, rhat = NA_real_, ess = n, way = "fitted")
     }
   }
   if (is.null(out)) {

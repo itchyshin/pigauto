@@ -399,18 +399,35 @@
     }
     for (t in seq_len(nrow(e))) {
       q <- Q[, t + nrow(e) * (seq_len(n) - 1L), drop = FALSE]; y <- go(x$z, q, e[t, ], L[t, ], x$g); y$lp <- lp_of(y)
-      gain <- y$lp - x$lp + (colSums(q^2) - colSums(y$q^2)) / 2; ok <- which(is.finite(y$lp) & !is.nan(gain) & u[t, ] < gain)
+      gain <- y$lp - x$lp + (colSums(q^2) - colSums(y$q^2)) / 2; ok <- which(is.finite(y$lp) & !is.nan(gain) & u[t, ] < gain); x$taken <- (x$taken %||% 0) + length(ok)
       x$z[, ok] <- y$z[, ok]; x$g[, ok] <- y$g[, ok]; x$lp[ok] <- y$lp[ok]
     }
-    x$z
+    taken <<- taken + x$taken; x$z
   }
+  # extra: slopes of covariates that are drawn along. The size of the steps in them is set at the centre. With few
+  # rows for the slopes it does not fit elsewhere, most turns are refused, and the draws stay where the normal
+  # distribution put them (36 rows, 3 traits: SDs up to half too small). So when fewer than 8 of 10 turns are
+  # taken, all draws are made again with the slopes averaged out, which is slower.
+  extra <- attr(at, "extra") %||% 0L; taken <- made <- 0
   exact <- function(n, turns = attr(at, "turns") %||% 6L, long = c(3, 6)) {
-    v <- lapply(split(seq_len(n), (seq_len(n) - 1L) %/% 40L), function(i) {
-      # (extra: slopes of covariates that are drawn along)
-      n <- length(i); a <- p + (attr(at, "extra") %||% 0L); Z <- matrix(stats::rnorm(n * a), a); Q <- matrix(stats::rnorm(n * a * turns), a)
+    taken <<- made <<- 0
+    v <- exact_with(n, turns, long, extra)
+    if (extra && taken < 0.8 * made) { extra <<- 0L; taken <<- made <<- 0; v <- exact_with(n, turns, long, 0L) }
+    v
+  }
+  exact_with <- function(n, turns, long, extra) {
+    v <- list()
+    for (i in split(seq_len(n), (seq_len(n) - 1L) %/% 40L)) {
+      v[[length(v) + 1L]] <- block(length(i), turns, long, extra); made <<- made + length(i) * turns
+      if (extra && taken < 0.8 * made) return(NULL)
+    }
+    t(matrix(unlist(v), p))
+  }
+  block <- function(n, turns, long, extra) {
+      a <- p + extra; Z <- matrix(stats::rnorm(n * a), a); Q <- matrix(stats::rnorm(n * a * turns), a)
       e <- matrix((if (p > 20L) 1.5 else 1.1) / a^0.25 * stats::runif(n * turns, 0.7, 1.1), turns); u <- matrix(log(stats::runif(n * turns)), turns)
       L <- matrix(as.integer(pmax(1, round(stats::runif(n * turns, long[1L], long[2L]) / e))), turns)
-      if (!is.null(attr(at, "walk"))) return(attr(at, "walk")(m, C, Z, Q, e, L, u)$v)
+      if (!is.null(attr(at, "walk"))) { w <- attr(at, "walk")(m, C, Z, Q, e, L, u); taken <<- taken + sum(w$yes); return(w$v) }
       if (!is.null(attr(at, "leap"))) return(m + C %*% turns_by(attr(at, "leap"), attr(at, "value"), Z, Q, e, L, u))
       az <- function(z) { r <- at(m + drop(C %*% z)); list(z = z, lp = r$lp, g = drop(crossprod(C, r$g))) }
       vapply(seq_len(n), function(i) {
@@ -423,13 +440,12 @@
             q <- q + e[j] / 2 * y$g
           }
           gain <- if (is.finite(y$lp)) y$lp - x$lp + (sum(Q[, j]^2) - sum(q^2)) / 2 else -Inf
-          if (!is.nan(gain) && u[j] < gain) x <- y
+          if (!is.nan(gain) && u[j] < gain) { x <- y; taken <<- taken + 1 }
         }
         m + drop(C %*% x$z)
       }, numeric(p))
-    })
-    t(matrix(unlist(v), p))
   }
-  list(draw = draw, exact = exact,
+  # moved(): the share of the turns that were taken in the last exact().
+  list(draw = draw, exact = exact, moved = function() taken / made,
        m = m, C = C, far = far, size = size, rounds = r, ok = far < (if (ai) 0.3 else 0.15) && size < (if (ai) 3 else 2))
 }
