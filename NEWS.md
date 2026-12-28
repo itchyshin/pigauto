@@ -22,6 +22,13 @@
   `multi_impute()` stops.
 - The article "Covariates" now describes the present model, with its equations.
 
+## Asking for the older model is deprecated
+
+- `trait_model = "older"`, and the settings that select the older model, now give a warning of class
+  `deprecatedWarning`, once in a session. This choice will be removed in the next version. pigauto still
+  uses parts of the older model by itself for traits that the joint model cannot take, and when the joint
+  model cannot be fitted. Nothing is removed now, and no filled value changes.
+
 ## Compositions in the joint model
 
 - `impute()` and `multi_impute()` now put compositions (`multi_proportion_groups`) in the joint model for all

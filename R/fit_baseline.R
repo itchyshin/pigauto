@@ -76,6 +76,8 @@
 #'   learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
 #'   probabilities between about 0.21 and 0.79. The name \code{"hard"} comes
 #'   from versions before 0.13.0, which used only the most frequent class.
+#'   With several rows per species, \code{"soft"} selects the older model,
+#'   which is deprecated (see \code{trait_model}).
 #' @param lambda_mode character. Pagel-lambda mode for the CONTINUOUS-FAMILY
 #'   baseline (continuous, count, proportion, zi_count magnitude columns;
 #'   NOT ordinal, which the threshold-joint path treats as a liability
@@ -99,6 +101,8 @@
 #'   \code{"cv"} / \code{"bayes"}. When \code{lambda_fixed = NULL},
 #'   requesting either unsupported mode issues a warning and fits these
 #'   columns at lambda = 1. An explicit \code{lambda_fixed} takes precedence.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param lambda_fixed optional named numeric vector (names = latent column
 #'   names, i.e. \code{colnames(data$X_scaled)}) giving a FIXED lambda per
 #'   column, overriding \code{lambda_mode} and \code{discrete_lambda} for
@@ -111,6 +115,8 @@
 #'   present follow \code{discrete_lambda}. \code{NULL}
 #'   (default) means every continuous-family column follows
 #'   \code{lambda_mode} normally.
+#'   Any value selects the older model, which is deprecated (see
+#'   \code{trait_model}).
 #' @param discrete_lambda character, \code{"estimate"} (default) or
 #'   \code{"fixed_1"}. With \code{"estimate"}, the binary, ordinal and
 #'   zero-inflated-count gate liability columns of the threshold-joint
@@ -134,6 +140,8 @@
 #'   are not reported in \code{$lambda_per_trait}.
 #'   Recorded in the returned list and in a fit's \code{model_config};
 #'   binary and ordinal lambdas are replayed by \code{lambda_fixed}.
+#'   With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
+#'   the older model, which is deprecated (see \code{trait_model}).
 #' @param em_iterations integer. Maximum passes through each liability-prior
 #'   refinement loop for binary, ordinal, and one-vs-rest categorical
 #'   baselines. Default \code{0L} disables iterative refinement and uses a
@@ -144,6 +152,8 @@
 #'   traits with \code{em_offdiag = TRUE}. A categorical pass may require
 #'   K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
 #'   candidates. Continuous-only joint MVN fits are unaffected.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param em_tol numeric. Relative-Frobenius convergence tolerance for
 #'   liability-prior refinement (default \code{1e-3}). The binary/ordinal
 #'   threshold-joint loop compares the variance diagonal by default, or the
@@ -166,6 +176,8 @@
 #'   output. This does not affect routes outside these joint fits.
 #'   \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
 #'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param predict_method character. Prediction route for the in-house joint
 #'   solver. \code{"auto"} (default) fits the baseline once with
 #'   the \code{"exact"} route and once with the \code{"per_column"} route,
@@ -216,6 +228,8 @@
 #'   borrowing in the prediction step; \code{se} is that column's own
 #'   conditional SE). Neither option changes covariance estimation or the
 #'   \code{"rphylopars"} solver.
+#'   \code{"per_column"} selects the older model, which is deprecated
+#'   (see \code{trait_model}).
 #' @param joint_refine_iter integer, default \code{0L}. Maximum passes of
 #'   optional cross-trait refinement of joint-baseline cell imputations
 #'   using the estimated covariance matrix. \code{0L} disables this
@@ -226,6 +240,8 @@
 #'   \code{predict_method = "auto"}, it can therefore affect only traits
 #'   routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
 #'   cells from the intended data.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param predict_route optional named character vector (names = trait
 #'   names, i.e. \code{vapply(data$trait_map, function(tm) tm$name,
 #'   character(1))}; values \code{"exact"} or \code{"per_column"}). Forces
@@ -240,6 +256,8 @@
 #'   \code{splits = NULL}) so that refit reuses the SAME per-trait route
 #'   rather than re-deciding with zero validation evidence. \code{NULL}
 #'   (default) disables forcing; \code{predict_method} governs normally.
+#'   A \code{"per_column"} entry selects the older model, which is deprecated
+#'   (see \code{trait_model}).
 #' @param seed optional integer. Seeds the deterministic half-A (route
 #'   choice) / half-B (reserved for \code{fit_pigauto()}/\code{impute()}'s
 #'   gate calibration and conformal scoring) split of each trait's
@@ -253,6 +271,12 @@
 #' @param trait_model character. \code{"joint"} or \code{"auto"} (default): the joint model
 #'   for all traits. \code{"older"}: the model of version 0.13.0, to which the
 #'   other arguments about routes, lambda and solvers belong.
+#'   \strong{Deprecated:} asking for the older model. This choice will be removed in
+#'   the next version. pigauto warns once in a session when
+#'   \code{trait_model = "older"}, or a setting that selects that model, is asked for.
+#'   For new work leave them out. pigauto still uses parts of the older model by itself
+#'   for traits that the joint model cannot take, and when the joint model cannot be
+#'   fitted.
 #' @section One joint model for all traits:
 #'   By default one joint model gives the baseline of all traits; see the section of that name
 #'   in \code{\link{impute}}. It has no routes and estimates its own tree signals. An
@@ -363,7 +387,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   force(data)
   .local_threads(threads)
   trait_model <- match.arg(trait_model)
-  .say_older_choice(trait_model)
+  if (identical(trait_model, "older")) .warn_older('trait_model = "older"')
   .hold_model(.pick_model(trait_model))
   # S5c (rose-review.md, required change 4): `predict_method_explicit` used
   # to be a documented-but-"internal use only" argument of this exported

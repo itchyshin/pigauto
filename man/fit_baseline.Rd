@@ -55,7 +55,9 @@ towards the overall share, by an amount learned from how often rows of
 one species agree. If no species has two measured rows, this cannot be
 learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
 probabilities between about 0.21 and 0.79. The name \code{"hard"} comes
-from versions before 0.13.0, which used only the most frequent class.}
+from versions before 0.13.0, which used only the most frequent class.
+With several rows per species, \code{"soft"} selects the older model,
+which is deprecated (see \code{trait_model}).}
 
 \item{lambda_mode}{character. Pagel-lambda mode for the CONTINUOUS-FAMILY
 baseline (continuous, count, proportion, zi_count magnitude columns;
@@ -79,7 +81,9 @@ the per-column path switches to \code{bm_impute_col_with_cov()},
 which accepts a numeric lambda or \code{"estimate"} but not
 \code{"cv"} / \code{"bayes"}. When \code{lambda_fixed = NULL},
 requesting either unsupported mode issues a warning and fits these
-columns at lambda = 1. An explicit \code{lambda_fixed} takes precedence.}
+columns at lambda = 1. An explicit \code{lambda_fixed} takes precedence.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{lambda_fixed}{optional named numeric vector (names = latent column
 names, i.e. \code{colnames(data$X_scaled)}) giving a FIXED lambda per
@@ -92,7 +96,9 @@ re-estimating it, supply that fit's \code{$lambda_per_trait}. Numeric columns no
 \code{lambda_fixed} get lambda = 1; binary and ordinal columns not
 present follow \code{discrete_lambda}. \code{NULL}
 (default) means every continuous-family column follows
-\code{lambda_mode} normally.}
+\code{lambda_mode} normally.
+Any value selects the older model, which is deprecated (see
+\code{trait_model}).}
 
 \item{discrete_lambda}{character, \code{"estimate"} (default) or
 \code{"fixed_1"}. With \code{"estimate"}, the binary, ordinal and
@@ -116,7 +122,9 @@ Brier score +0.010 to +0.016; on AVONET300's categorical traits, Brier
 still trails BACE's at lambda = 0.3. The categorical one-vs-rest lambdas
 are not reported in \code{$lambda_per_trait}.
 Recorded in the returned list and in a fit's \code{model_config};
-binary and ordinal lambdas are replayed by \code{lambda_fixed}.}
+binary and ordinal lambdas are replayed by \code{lambda_fixed}.
+With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
+the older model, which is deprecated (see \code{trait_model}).}
 
 \item{em_iterations}{integer. Maximum passes through each liability-prior
 refinement loop for binary, ordinal, and one-vs-rest categorical
@@ -127,7 +135,9 @@ large the liability variance is, so every pass keeps it at 1. Later
 passes therefore repeat the first one, except for binary and ordinal
 traits with \code{em_offdiag = TRUE}. A categorical pass may require
 K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
-candidates. Continuous-only joint MVN fits are unaffected.}
+candidates. Continuous-only joint MVN fits are unaffected.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{em_tol}{numeric. Relative-Frobenius convergence tolerance for
 liability-prior refinement (default \code{1e-3}). The binary/ordinal
@@ -152,7 +162,9 @@ using its lambda model under \code{lambda_mode = "estimate"}, with
 automatic fallback to \code{"inhouse"} on failure or implausible
 output. This does not affect routes outside these joint fits.
 \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
-numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.}
+numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{predict_method}{character. Prediction route for the in-house joint
 solver. \code{"auto"} (default) fits the baseline once with
@@ -203,7 +215,9 @@ every time when \code{"exact"} was requested explicitly.
 prediction route (each column's own posterior, no cross-trait
 borrowing in the prediction step; \code{se} is that column's own
 conditional SE). Neither option changes covariance estimation or the
-\code{"rphylopars"} solver.}
+\code{"rphylopars"} solver.
+\code{"per_column"} selects the older model, which is deprecated
+(see \code{trait_model}).}
 
 \item{joint_refine_iter}{integer, default \code{0L}. Maximum passes of
 optional cross-trait refinement of joint-baseline cell imputations
@@ -214,7 +228,9 @@ This has no effect on traits predicted by the \code{"exact"} route,
 which returns the analytic conditional directly. Under
 \code{predict_method = "auto"}, it can therefore affect only traits
 routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
-cells from the intended data.}
+cells from the intended data.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{predict_route}{optional named character vector (names = trait
 names, i.e. \code{vapply(data$trait_map, function(tm) tm$name,
@@ -229,7 +245,9 @@ matches no trait in \code{data$trait_map} is ignored, with a warning
 cells (e.g. \code{fit_pigauto()}'s \code{baseline_full}, fit with
 \code{splits = NULL}) so that refit reuses the SAME per-trait route
 rather than re-deciding with zero validation evidence. \code{NULL}
-(default) disables forcing; \code{predict_method} governs normally.}
+(default) disables forcing; \code{predict_method} governs normally.
+A \code{"per_column"} entry selects the older model, which is deprecated
+(see \code{trait_model}).}
 
 \item{seed}{optional integer. Seeds the deterministic half-A (route
 choice) / half-B (reserved for \code{fit_pigauto()}/\code{impute()}'s
@@ -244,7 +262,13 @@ there are no validation cells.}
 
 \item{trait_model}{character. \code{"joint"} or \code{"auto"} (default): the joint model
 for all traits. \code{"older"}: the model of version 0.13.0, to which the
-other arguments about routes, lambda and solvers belong.}
+other arguments about routes, lambda and solvers belong.
+\strong{Deprecated:} asking for the older model. This choice will be removed in
+the next version. pigauto warns once in a session when
+\code{trait_model = "older"}, or a setting that selects that model, is asked for.
+For new work leave them out. pigauto still uses parts of the older model by itself
+for traits that the joint model cannot take, and when the joint model cannot be
+fitted.}
 
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
 See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}

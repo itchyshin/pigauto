@@ -59,9 +59,15 @@
 #'   \code{\link{read_traits}}. Default \code{NULL}.
 #' @param trait_model character. \code{"joint"}: one model for all traits together, each with
 #'   its own tree signal; see \strong{One joint model for all traits}. \code{"older"}: the
-#'   model of version 0.13.0, kept to repeat old results. \code{"auto"} (default) is
+#'   model of version 0.13.0. \code{"auto"} (default) is
 #'   the joint model, also with \code{gnn = TRUE}. Only the network of version 0.13.0
 #'   (\code{network = "legacy"}, see \code{\link{fit_pigauto}}) starts from the older model.
+#'   \strong{Deprecated:} asking for the older model. This choice will be removed in
+#'   the next version. pigauto warns once in a session when
+#'   \code{trait_model = "older"}, or a setting that selects that model, is asked for.
+#'   For new work leave them out. pigauto still uses parts of the older model by itself
+#'   for traits that the joint model cannot take, and when the joint model cannot be
+#'   fitted.
 #' @param species_slopes character. Name of one numeric column of \code{covariates}, such as
 #'   \code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
 #'   gives all species the same slope. See "Species slopes and a group effect".
@@ -184,6 +190,8 @@
 #'   learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
 #'   probabilities between about 0.21 and 0.79. Passed to
 #'   \code{\link{fit_baseline}}.
+#'   With several rows per species, \code{"soft"} selects the older model,
+#'   which is deprecated (see \code{trait_model}).
 #' @param lambda_mode character. Pagel-lambda mode for continuous-family
 #'   baseline columns (continuous, count, proportion, and zi_count magnitude).
 #'   \code{"estimate"} (default) estimates each eligible column's lambda
@@ -197,6 +205,8 @@
 #'   BM fit accepts \code{"estimate"} or fixed lambda; unsupported
 #'   \code{"cv"}/\code{"bayes"} requests warn and use lambda = 1. See
 #'   \code{\link{fit_baseline}} for route details and fixed-lambda controls.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param joint_solver character. Solver for the joint MVN,
 #'   threshold-joint, and categorical one-vs-rest baselines.
 #'   \code{"inhouse"} (default) uses pigauto's joint solver.
@@ -206,6 +216,8 @@
 #'   output. This does not affect routes outside these joint fits.
 #'   \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
 #'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param predict_method character. A setting of the older model
 #'   (\code{trait_model = "older"}); in the joint model \code{"auto"} and \code{"exact"}
 #'   mean the same, and \code{"per_column"} selects the older model. Prediction route for the in-house joint
@@ -257,6 +269,8 @@
 #'   \code{"per_column"} from held-out loss, inspect
 #'   \code{fit$model_config$predict_method_by_trait} when this distinction
 #'   matters.
+#'   \code{"per_column"} selects the older model, which is deprecated
+#'   (see \code{trait_model}).
 #' @param joint_refine_iter integer, default \code{0L}. Maximum passes of
 #'   optional cross-trait refinement of joint-baseline cell imputations
 #'   using the estimated covariance matrix. \code{0L} disables this
@@ -267,6 +281,8 @@
 #'   \code{predict_method = "auto"}, it can therefore affect only traits
 #'   routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
 #'   cells from the intended data.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param em_iterations integer. Maximum passes through each liability-prior
 #'   refinement loop for binary, ordinal, and one-vs-rest categorical
 #'   baselines. Default \code{0L} disables iterative refinement and uses a
@@ -278,6 +294,8 @@
 #'   K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
 #'   candidates. Continuous-only joint MVN fits are unaffected.
 #'   Passed to \code{\link{fit_baseline}}.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param em_tol numeric. Relative-Frobenius convergence tolerance for
 #'   liability-prior refinement (default \code{1e-3}). The binary/ordinal
 #'   threshold-joint loop compares the variance diagonal by default, or the
@@ -327,6 +345,8 @@
 #'   class-fit lambdas are not reported in \code{$lambda_per_trait}. See
 #'   \code{\link{fit_baseline}} for route-specific behavior and the evaluated
 #'   benefits and costs. Stored in the fitted model configuration.
+#'   With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
+#'   the older model, which is deprecated (see \code{trait_model}).
 #' @param gnn logical. When \code{TRUE}, trains the
 #'   neural network correction (see \code{\link{fit_pigauto}}). When
 #'   \code{FALSE} (default), no GNN is constructed or trained -- \code{impute()} makes
@@ -606,8 +626,8 @@
 #'       all hidden proportions, but only 31 percent of the zeros and 17 percent of the ones.
 #'   }
 #'
-#'   \code{trait_model = "older"} gives the model of version 0.13.0. It is kept so
-#'   that old results can be repeated. With \code{interval_method = "conformal"} as
+#'   \code{trait_model = "older"} gives the model of version 0.13.0, for example to
+#'   repeat old results. Asking for it is deprecated (see \code{trait_model}). With \code{interval_method = "conformal"} as
 #'   well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift}, which
 #'   switched the joint model on in development versions, is no longer needed.
 #'
@@ -867,7 +887,7 @@ impute <- function(traits, tree, species_col = NULL,
   }
   gnn_fits <- .check_gnn_fits(gnn_fits, gnn, conformal_split_val)
   trait_model <- match.arg(trait_model)
-  .say_older_choice(trait_model)
+  if (identical(trait_model, "older")) .warn_older('trait_model = "older"')
   .hold_model(.pick_model(trait_model, gnn, network = list(...)$network))
   x_given <- !missing(slope_x)
   slope_x <- match.arg(slope_x)

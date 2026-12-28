@@ -46,26 +46,35 @@
     if (trait_model != "auto" && (trait_model == "older") != (from == "shared")) {
       warning("The supplied 'baseline' comes from the ", if (from == "shared") "older" else "joint",
               " model, so trait_model = \"", trait_model, "\" is not used. Fit the baseline with ",
-              "fit_baseline(..., trait_model = \"", trait_model, "\").", call. = FALSE)
+              "fit_baseline(..., trait_model = \"", trait_model, "\")",
+              if (trait_model == "older") " (deprecated)", ".", call. = FALSE)
     }
     if (legacy && trait_model == "auto" && from == "two_part" &&
         is.null(getOption("pigauto.joint_model"))) {
       message("The supplied 'baseline' comes from the joint model, so the network is trained on top of ",
               "that model, which is not tested enough. For the network of pigauto 0.13.0 fit the baseline ",
-              "with fit_baseline(..., trait_model = \"older\").")
+              "with fit_baseline(..., trait_model = \"older\") (deprecated: to be removed in the next version).")
     }
     return(from)
   }
   switch(trait_model, joint = return("two_part"), older = return("shared"))
   set <- !is.null(getOption("pigauto.joint_model")) || !is.null(getOption("pigauto.mar_shift"))
-  if (!is.null(getOption("pigauto.mar_shift"))) {
-    .say_once("mar_shift", "options(pigauto.mar_shift) is no longer needed: the joint model ",
-              "for all traits is the default. For the older model use trait_model = \"older\".")
+  model <- if (!set && legacy) "shared" else .pigauto_shift_opt("model")
+  # An option that pigauto holds itself (.hold_model()) is not a request of the user.
+  asked <- model == "shared" && !isTRUE(getOption("pigauto.model_held"))
+  if (asked) {
+    .warn_older(if (!set) 'network = "legacy"' else
+      if (!is.null(getOption("pigauto.joint_model"))) 'options(pigauto.joint_model = "shared")' else
+        "options(pigauto.mar_shift = FALSE)")
   }
-  if (!set && legacy) "shared" else .pigauto_shift_opt("model")
+  if (!is.null(getOption("pigauto.mar_shift")) && !isFALSE(getOption("pigauto.mar_shift"))) {
+    .say_once("mar_shift", "options(pigauto.mar_shift) is no longer needed: the joint model ",
+              "for all traits is the default.")
+  }
+  model
 }
 .hold_model <- function(model, env = parent.frame()) {
-  withr::local_options(pigauto.joint_model = model, .local_envir = env)
+  withr::local_options(pigauto.joint_model = model, pigauto.model_held = TRUE, .local_envir = env)
 }
 
 # A message that is given once in a session (tests can empty `.said`).
@@ -75,12 +84,22 @@
   assign(key, TRUE, envir = .said)
   message(...)
 }
-.say_older_choice <- function(trait_model) {
-  if (identical(trait_model, "older")) {
-    .say_once("older", "trait_model = \"older\" is kept so that results of pigauto 0.13.0 can be ",
-              "repeated. For new work leave it out: the joint model for all traits had smaller ",
-              "shifts and errors in most of our tests.")
-  }
+# Asking for the older model is deprecated; that choice is to be removed in the
+# next version. One warning in a session, when the user asks for it or for a
+# setting that selects it (`what`); never when pigauto uses it by itself (the
+# fallback, and traits outside the joint model). TRUE when the warning was given.
+.warn_older <- function(what) {
+  if (exists("older_deprecated", envir = .said, inherits = FALSE)) return(invisible(FALSE))
+  assign("older_deprecated", TRUE, envir = .said)
+  warning(structure(class = c("deprecatedWarning", "simpleWarning", "warning", "condition"),
+    list(message = paste0(
+      "The older model of pigauto 0.13.0, selected here by ", paste(what, collapse = ", "),
+      ", is deprecated: this choice will be removed in the next version. For new work leave ",
+      if (length(what) > 1L) "these" else "this",
+      " out, so that the joint model for all traits is used. pigauto still uses parts of the ",
+      "older model by itself for traits that the joint model cannot take, and when the joint ",
+      "model cannot be fitted."), call = NULL)))
+  invisible(TRUE)
 }
 
 # Is trait `col` curved in the other numeric traits? GLS F test of their

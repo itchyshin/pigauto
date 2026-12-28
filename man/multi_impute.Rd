@@ -214,7 +214,10 @@ preserves the pre-lambda Brownian correlation matrix everywhere;
 \code{"cv"} and \code{"bayes"} are alternative per-column estimators. See
 \code{\link[=fit_pigauto]{fit_pigauto()}} for the full contract, including the
 \code{predict_method = "exact"} / \code{joint_refine_iter > 0} interaction with
-\code{lambda_block}.}
+\code{lambda_block}.
+It is used by \code{"conformal"} and \code{"mc_dropout"} only. There, a value
+other than \code{"estimate"} selects the older model. Asking for that model is
+deprecated (see \code{trait_model} in \code{\link{impute}}).}
 
 \item{posterior_control}{list of settings for \code{draws_method = "posterior"} (not used otherwise, and a message says so). Elements, with defaults:
 \describe{
