@@ -1,6 +1,6 @@
 ---
-description: Use the Graft context graph in graft/ before exploring source
-alwaysApply: true
+description: Optional code search with Graft, for unfamiliar code or before changing a shared function
+alwaysApply: false
 ---
 ## Graft — repo context graph
 
