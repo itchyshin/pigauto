@@ -1,5 +1,7 @@
 // [[Rcpp::depends(RcppEigen)]]
 #define EIGEN_DONT_PARALLELIZE
+#include <atomic>
+#include <thread>
 #include <RcppEigen.h>
 #include <vector>
 #include <map>
@@ -26,10 +28,10 @@ struct RowPlan {
   std::vector<long> code; std::vector<int> pat; std::vector<double> pn;          // patterns
   std::vector<double> X, Y0, z; std::vector<int> sp, grp;                       // rows
   std::vector<double> Sxx, Sxy, Syy;                                            // per pattern
-  std::vector<int> gsp, gpat, ggrp; std::vector<double> gn, gz, gzz, gx, gzx, gy, gzy;  // sums of rows
+  std::vector<int> gsp, gpat, ggrp, rowg; std::vector<double> gn, gz, gzz, gx, gzx, gy, gzy;  // sums of rows
   std::vector<int> parent, child, tipedge; std::vector<double> len, depth, prior;
   // work space
-  std::vector<double> wi, ldw, L, H, V, P, M, Ch, mC, mF, tC, tF, xm, vv, Uw, UB, uv, um, Ec, gr, sw;
+  std::vector<double> wi, ldw, L, H, V, P, M, Ch, mC, mF, tC, tF, xm, vv, Uw, UB, uv, um, Ec, gr, sw, res;
 };
 
 template<int DD> struct Types {
@@ -230,7 +232,7 @@ template<int DD> static void pass(RowPlan& pl, const double* SPp, const double* 
       double a = yr[k] - uw[k]; if (slopes) a -= zr * uw[K + k];
       for (int c = 0; c < p; ++c) a -= xr[c] * b(k * p + c);
       if (G) a -= b(nb + k * G + gg);
-      av[k] = a;
+      av[k] = a; pl.res[r * K + k] = a;
       double* g = gr + k * m;
       if (slopes) for (int j = 0; j < m; ++j) g[j] = -ub[k + D * j] - zr * ub[K + k + D * j];
       else for (int j = 0; j < m; ++j) g[j] = -ub[k + D * j];
@@ -308,6 +310,7 @@ SEXP row_plan_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::M
       pl.gn.push_back(0); pl.gz.push_back(0); pl.gzz.push_back(0);
       pl.gx.resize((j + 1) * p, 0.0); pl.gzx.resize((j + 1) * p, 0.0); pl.gy.resize((j + 1) * K, 0.0); pl.gzy.resize((j + 1) * K, 0.0);
     } else j = it->second;
+    pl.rowg.push_back(j);
     const double zr = slopes ? pl.z[r] : 0.0;
     pl.gn[j] += 1; pl.gz[j] += zr; pl.gzz[j] += zr * zr;
     for (int a = 0; a < p; ++a) { pl.gx[j * p + a] += x[a]; pl.gzx[j * p + a] += zr * x[a]; }
@@ -325,7 +328,7 @@ SEXP row_plan_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::M
   pl.wi.resize(np * K * K); pl.ldw.resize(np); pl.L.resize(S * D * D); pl.H.resize(S * D * q); pl.V.resize(q * q);
   pl.P.resize(I * D * D); pl.M.resize(I * D * q); pl.Ch.resize(D * q); pl.mC.resize(E * D * D); pl.mF.resize(E * D * D);
   pl.tC.resize(S * D * D); pl.tF.resize(S * D * D); pl.xm.resize(I * D * q); pl.vv.resize(I * D * D);
-  pl.Uw.resize(S * D); pl.UB.resize(S * D * m); pl.uv.resize(S * D * D); pl.um.resize(S * D * q); pl.Ec.resize(np * K * K); pl.gr.resize(K * m); pl.sw.resize(q);
+  pl.Uw.resize(S * D); pl.UB.resize(S * D * m); pl.uv.resize(S * D * D); pl.um.resize(S * D * q); pl.Ec.resize(np * K * K); pl.gr.resize(K * m); pl.sw.resize(q); pl.res.resize(n * K);
   return ptr;
 }
 
@@ -402,42 +405,150 @@ Rcpp::NumericVector row_many_cpp(SEXP plan, const Rcpp::NumericMatrix& TH, const
   return out;
 }
 
+namespace {
+// The coordinates of .rm_coord(), in which the prior of the draws is N(0, I). s0: SD of the prior of
+// each parameter; A, B: the tree SDs and the SDs paired with them; one: the other SDs (all from 1).
+struct Coord {
+  const double *s0, *held; const int *A, *B, *one, *hold; int nA, n1, nh; std::vector<double> r, s, co, hf;
+  Coord(const Rcpp::NumericVector& s0_, const Rcpp::IntegerVector& A_, const Rcpp::IntegerVector& B_, const Rcpp::IntegerVector& one_,
+        const Rcpp::IntegerVector& hold_, const Rcpp::NumericVector& held_)
+    : s0(s0_.begin()), held(held_.begin()), A(A_.begin()), B(B_.begin()), one(one_.begin()), hold(hold_.begin()),
+      nA(A_.size()), n1(one_.size()), nh(hold_.size()), r(nA), s(nA), co(nA), hf(n1) {}
+  void to_par(const double* v, double* x, int n) {
+    std::copy(v, v + n, x);
+    for (int i = 0; i < nA; ++i) { const int a = A[i] - 1, b = B[i] - 1;
+      r[i] = std::sqrt(-2 * R::pnorm(-v[a], 0, 1, 1, 1)); s[i] = std::sin(M_PI / 2 * R::pnorm(v[b], 0, 1, 1, 0)); co[i] = std::sin(M_PI / 2 * R::pnorm(-v[b], 0, 1, 1, 0));
+      x[a] = s0[a] * r[i] * s[i]; x[b] = s0[b] * r[i] * co[i]; }
+    for (int i = 0; i < n1; ++i) { const int j = one[i] - 1; hf[i] = -R::qnorm(R::pnorm(-v[j], 0, 1, 1, 1) - M_LN2, 0, 1, 1, 1); x[j] = s0[j] * hf[i]; }
+    for (int i = 0; i < nh; ++i) x[hold[i] - 1] = held[i];
+  }
+  // scores of the parameters -> scores of the coordinates, at the point of the last to_par()
+  void score(const double* v, const double* g, double* h, int n) const {
+    std::copy(g, g + n, h);
+    for (int i = 0; i < nA; ++i) { const int a = A[i] - 1, b = B[i] - 1; const double gA = g[a] * s0[a], gB = g[b] * s0[b];
+      h[a] = (gA * s[i] + gB * co[i]) * std::exp(R::dnorm(v[a], 0, 1, 1) - R::pnorm(-v[a], 0, 1, 1, 1)) / r[i];
+      h[b] = r[i] * (gA * co[i] - gB * s[i]) * M_PI / 2 * R::dnorm(v[b], 0, 1, 0); }
+    for (int i = 0; i < n1; ++i) { const int j = one[i] - 1;
+      h[j] = g[j] * s0[j] * std::exp(R::dnorm(v[j], 0, 1, 1) - R::dnorm(hf[i], 0, 1, 1) - M_LN2); }
+    for (int i = 0; i < nh; ++i) h[hold[i] - 1] = 0;
+  }
+};
+// (the rest of the row of a trait, given the other traits, must have an SD above 1/10,000 of the trait)
+static bool rows_apart(const MatrixXd& W, const double* sdy) {
+  const int K = W.rows(); MatrixXd Ws(K, K); for (int a = 0; a < K; ++a) for (int b = 0; b < K; ++b) Ws(a, b) = W(a, b) / (sdy[a] * sdy[b]);
+  Eigen::FullPivLU<MatrixXd> lu(Ws); if (!lu.isInvertible()) return false;
+  const MatrixXd Wi = lu.inverse(); for (int a = 0; a < K; ++a) if (!(1 / Wi(a, a) > 1e-8)) return false;
+  return true;
+}
+// The log target of the draws at v, and its slope h (no R objects). x, g: work space.
+static double target(RowPlan& pl, Coord& c, const int* dims, const double* sdy, const double* v, int n, double* h, std::vector<double>& x, std::vector<double>& g) {
+  double vv = 0; for (int i = 0; i < n; ++i) { if (!std::isfinite(v[i]) || std::fabs(v[i]) > 30) return R_NegInf; vv += v[i] * v[i]; }
+  c.to_par(v, x.data(), n); Mats m; mats(pl, x.data(), dims, m); if (!rows_apart(m.S[2], sdy)) return R_NegInf;
+  const double ll = theta(pl, m, dims, h != nullptr, g.data()); if (!std::isfinite(ll)) return R_NegInf;
+  if (h) { c.score(v, g.data(), h, n); for (int i = 0; i < n; ++i) h[i] -= v[i]; }
+  return ll - vv / 2;
+}
+// Slopes of covariates that are drawn along with the covariances instead of being integrated out. The plan
+// then has the intercepts only, and every point changes its data to y - X b: the cost of a point no longer
+// grows with the square of the number of slopes. Summed over the slopes the target is the same.
+struct Extra {
+  int c, nb; const double *Y, *X, *prior, *bh, *Lb;     // Y: rows x traits (NA: gap); X: rows x c; b: c values for every trait
+  void data(RowPlan& pl, const double* b) const {
+    const int n = pl.n, K = pl.K, p = pl.p;
+    std::fill(pl.Sxy.begin(), pl.Sxy.end(), 0.0); std::fill(pl.Syy.begin(), pl.Syy.end(), 0.0);
+    std::fill(pl.gy.begin(), pl.gy.end(), 0.0); std::fill(pl.gzy.begin(), pl.gzy.end(), 0.0);
+    for (int r = 0; r < n; ++r) {
+      const int pt = pl.pat[r], j = pl.rowg[r]; const double* x = &pl.X[r * p]; double* y = &pl.Y0[r * K]; const double zr = pl.slopes ? pl.z[r] : 0.0;
+      for (int k = 0; k < K; ++k) { double e = 0; if (pl.code[pt] >> k & 1L) { e = Y[r + (size_t) n * k]; for (int a = 0; a < c; ++a) e -= X[r + (size_t) n * a] * b[k * c + a]; } y[k] = e; }
+      double* xy = &pl.Sxy[pt * p * K]; double* yy = &pl.Syy[pt * K * K];
+      for (int l = 0; l < K; ++l) { for (int a = 0; a < p; ++a) xy[a + p * l] += x[a] * y[l]; for (int k = 0; k < K; ++k) yy[k + K * l] += y[k] * y[l]; }
+      for (int k = 0; k < K; ++k) { pl.gy[j * K + k] += y[k]; pl.gzy[j * K + k] += zr * y[k]; }
+    }
+  }
+  // log prior of b, and the scores of b after a pass with scores
+  double finish(const RowPlan& pl, const double* b, double* g) const {
+    const int n = pl.n, K = pl.K; double lp = 0;
+    for (int k = 0; k < K; ++k) for (int a = 0; a < c; ++a) { g[k * c + a] = -prior[a] * b[k * c + a]; lp -= prior[a] * b[k * c + a] * b[k * c + a] / 2; }
+    for (int r = 0; r < n; ++r) { const double* w = &pl.wi[pl.pat[r] * K * K]; const double* e = &pl.res[r * K];
+      for (int k = 0; k < K; ++k) { double t = 0; for (int l = 0; l < K; ++l) t += w[k + K * l] * e[l]; if (t != 0) for (int a = 0; a < c; ++a) g[k * c + a] += t * X[r + (size_t) n * a]; } }
+    return lp;
+  }
+};
+// job(i, plan, coordinates) for i = 0 .. N - 1 in up to `threads` threads, each with a copy of the plan
+template<class F> static void share(int N, int threads, const RowPlan& pl, const Coord& c, F job) {
+  std::atomic<int> next(0); std::atomic<bool> failed(false);
+  auto work = [&]() { try { RowPlan own(pl); Coord co(c); for (int i; !failed && (i = next++) < N; ) job(i, own, co); } catch (...) { failed = true; } };
+  std::vector<std::thread> t; for (int k = 1; k < std::min(threads, N); ++k) { try { t.emplace_back(work); } catch (...) { break; } }
+  work(); for (auto& k : t) k.join();
+  if (failed) Rcpp::stop("the draws ran out of memory");
+}
+}  // namespace
+
 // The log target of the draws and its slope in the coordinates of .rm_coord(), where the
-// prior is N(0, I): .rm_target() without its R parts. s0: SD of the prior of each parameter;
-// A, B: the tree SDs and the SDs paired with them; one: the other SDs (all from 1).
+// prior is N(0, I): .rm_target() without its R parts.
 // [[Rcpp::export]]
 Rcpp::List row_target_cpp(SEXP plan, const Rcpp::NumericVector& v, const Rcpp::IntegerVector& dims,
                           const Rcpp::NumericVector& s0, const Rcpp::IntegerVector& A, const Rcpp::IntegerVector& B,
                           const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy,
                           const Rcpp::IntegerVector& hold, const Rcpp::NumericVector& held, bool score) {
-  Rcpp::XPtr<RowPlan> ptr(plan); RowPlan& pl = *ptr; const int n = v.size(), nA = A.size(), n1 = one.size(), K = pl.K;
-  Rcpp::NumericVector g(score ? n : 0); Rcpp::checkUserInterrupt();
-  const Rcpp::List none = score ? Rcpp::List::create(Rcpp::_["lp"] = R_NegInf, Rcpp::_["g"] = Rcpp::NumericVector(n)) : Rcpp::List::create(Rcpp::_["lp"] = R_NegInf);
-  double vv = 0;
-  for (int i = 0; i < n; ++i) { if (!std::isfinite(v[i]) || std::fabs(v[i]) > 30) return none; vv += v[i] * v[i]; }
-  std::vector<double> x(v.begin(), v.end()), r(nA), s(nA), co(nA), hf(n1);
-  for (int i = 0; i < nA; ++i) { const int a = A[i] - 1, b = B[i] - 1;
-    r[i] = std::sqrt(-2 * R::pnorm(-v[a], 0, 1, 1, 1)); s[i] = std::sin(M_PI / 2 * R::pnorm(v[b], 0, 1, 1, 0)); co[i] = std::sin(M_PI / 2 * R::pnorm(-v[b], 0, 1, 1, 0));
-    x[a] = s0[a] * r[i] * s[i]; x[b] = s0[b] * r[i] * co[i]; }
-  for (int i = 0; i < n1; ++i) { const int j = one[i] - 1; hf[i] = -R::qnorm(R::pnorm(-v[j], 0, 1, 1, 1) - M_LN2, 0, 1, 1, 1); x[j] = s0[j] * hf[i]; }
-  for (int i = 0; i < hold.size(); ++i) x[hold[i] - 1] = held[i];
-  Mats m; mats(pl, x.data(), dims.begin(), m);
-  // (the rest of the row of a trait, given the other traits, must have an SD above 1/10,000 of the trait)
-  MatrixXd Ws(K, K); for (int a = 0; a < K; ++a) for (int b = 0; b < K; ++b) Ws(a, b) = m.S[2](a, b) / (sdy[a] * sdy[b]);
-  Eigen::FullPivLU<MatrixXd> lu(Ws); if (!lu.isInvertible()) return none;
-  const MatrixXd Wi = lu.inverse(); for (int a = 0; a < K; ++a) if (!(1 / Wi(a, a) > 1e-8)) return none;
-  const double ll = theta(pl, m, dims.begin(), score, g.begin());
-  if (!std::isfinite(ll)) return none;
-  if (!score) return Rcpp::List::create(Rcpp::_["lp"] = ll - vv / 2);
-  Rcpp::NumericVector h = Rcpp::clone(g);
-  for (int i = 0; i < nA; ++i) { const int a = A[i] - 1, b = B[i] - 1; const double gA = g[a] * s0[a], gB = g[b] * s0[b];
-    h[a] = (gA * s[i] + gB * co[i]) * std::exp(R::dnorm(v[a], 0, 1, 1) - R::pnorm(-v[a], 0, 1, 1, 1)) / r[i];
-    h[b] = r[i] * (gA * co[i] - gB * s[i]) * M_PI / 2 * R::dnorm(v[b], 0, 1, 0); }
-  for (int i = 0; i < n1; ++i) { const int j = one[i] - 1;
-    h[j] = g[j] * s0[j] * std::exp(R::dnorm(v[j], 0, 1, 1) - R::dnorm(hf[i], 0, 1, 1) - M_LN2); }
-  for (int i = 0; i < hold.size(); ++i) h[hold[i] - 1] = 0;
-  for (int i = 0; i < n; ++i) h[i] -= v[i];
-  return Rcpp::List::create(Rcpp::_["lp"] = ll - vv / 2, Rcpp::_["g"] = h);
+  Rcpp::XPtr<RowPlan> ptr(plan); const int n = v.size(); Rcpp::checkUserInterrupt();
+  Coord c(s0, A, B, one, hold, held); std::vector<double> x(n), g(n); Rcpp::NumericVector h(score ? n : 0);
+  const double lp = target(*ptr, c, dims.begin(), sdy.begin(), v.begin(), n, score ? h.begin() : nullptr, x, g);
+  if (!std::isfinite(lp)) std::fill(h.begin(), h.end(), 0.0);
+  return score ? Rcpp::List::create(Rcpp::_["lp"] = lp, Rcpp::_["g"] = h) : Rcpp::List::create(Rcpp::_["lp"] = lp);
+}
+
+// The same at every column of V, in up to `threads` threads
+// [[Rcpp::export]]
+Rcpp::List row_targets_cpp(SEXP plan, const Rcpp::NumericMatrix& V, const Rcpp::IntegerVector& dims,
+                           const Rcpp::NumericVector& s0, const Rcpp::IntegerVector& A, const Rcpp::IntegerVector& B,
+                           const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy,
+                           const Rcpp::IntegerVector& hold, const Rcpp::NumericVector& held, int threads) {
+  Rcpp::XPtr<RowPlan> ptr(plan); const int n = V.nrow(), N = V.ncol(); Rcpp::checkUserInterrupt();
+  Rcpp::NumericVector lp(N); Rcpp::NumericMatrix G(n, N); double *l = lp.begin(), *h = G.begin(); const double *v = V.begin(), *sd = sdy.begin(); const int* dm = dims.begin();
+  share(N, threads, *ptr, Coord(s0, A, B, one, hold, held), [=](int i, RowPlan& pl, Coord& c) {
+    std::vector<double> x(n), g(n); const size_t a = (size_t) n * i; l[i] = target(pl, c, dm, sd, v + a, n, h + a, x, g);
+    if (!std::isfinite(l[i])) std::fill(h + a, h + a + n, 0.0); });
+  return Rcpp::List::create(Rcpp::_["lp"] = lp, Rcpp::_["g"] = G);
+}
+
+// Exact steps from draws of N(m, C C'): each column of Z (standard normal) takes `turns` Hamiltonian
+// steps on the target. The random numbers come from R, so the number of threads changes nothing:
+// Y, X, prior, bh, Lb: slopes b = bh + Lb z drawn along (see Extra; bh of length 0: none), last in Z.
+// Q: a momentum for every turn and draw; e, L: step size and number of steps; u: log of a uniform number.
+// [[Rcpp::export]]
+Rcpp::List row_walk_cpp(SEXP plan, const Rcpp::IntegerVector& dims,
+                        const Rcpp::NumericVector& s0, const Rcpp::IntegerVector& A, const Rcpp::IntegerVector& B,
+                        const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy,
+                        const Rcpp::IntegerVector& hold, const Rcpp::NumericVector& held,
+                        const Eigen::Map<Eigen::VectorXd> m, const Eigen::Map<Eigen::MatrixXd> C, const Eigen::Map<Eigen::MatrixXd> Z,
+                        const Rcpp::NumericVector& Q, const Rcpp::NumericMatrix& e, const Rcpp::IntegerMatrix& L, const Rcpp::NumericMatrix& u, int threads,
+                        const Rcpp::NumericMatrix& Y, const Rcpp::NumericMatrix& X, const Rcpp::NumericVector& prior,
+                        const Rcpp::NumericVector& bh, const Rcpp::NumericMatrix& Lb) {
+  Rcpp::XPtr<RowPlan> ptr(plan); const int all = Z.rows(), n = m.size(), N = Z.cols(), turns = e.nrow(); Rcpp::checkUserInterrupt();
+  Rcpp::NumericMatrix V(n, N); Rcpp::IntegerVector yes(N); double* out = V.begin(); int* ny = yes.begin();
+  const double *q0 = Q.begin(), *ep = e.begin(), *up = u.begin(), *sd = sdy.begin(); const int *Lp = L.begin(), *dm = dims.begin();
+  const int nb = bh.size(); if (all != n + nb) Rcpp::stop("sizes do not match");
+  const Extra ex = { (int) X.ncol(), nb, Y.begin(), X.begin(), prior.begin(), bh.begin(), Lb.begin() };
+  const Eigen::Map<const VectorXd> bm(ex.bh, nb); const Eigen::Map<const MatrixXd> bL(ex.Lb, nb, nb);
+  share(N, threads, *ptr, Coord(s0, A, B, one, hold, held), [&](int i, RowPlan& pl, Coord& c) {
+    std::vector<double> wx(n), wg(n); VectorXd v(n), h(n), b(nb), hb(nb);
+    auto at = [&](const VectorXd& z, VectorXd& g) {
+      v.noalias() = m + C * z.head(n); if (nb) { b.noalias() = bm + bL * z.tail(nb); ex.data(pl, b.data()); }
+      double lp = target(pl, c, dm, sd, v.data(), n, h.data(), wx, wg); if (!std::isfinite(lp)) return lp;
+      g.head(n).noalias() = C.transpose() * h; if (nb) { lp += ex.finish(pl, b.data(), hb.data()); g.tail(nb).noalias() = bL.transpose() * hb; }
+      return lp; };
+    VectorXd z = Z.col(i), g(all), y, gy, q; double lp = at(z, g);
+    for (int k = 0; k < 20 && !std::isfinite(lp); ++k) { if (k == 19) z.setZero(); else z *= 0.7; lp = at(z, g); }
+    if (std::isfinite(lp)) for (int t = 0; t < turns; ++t) {
+      const size_t j = t + (size_t) turns * i; const double s = ep[j]; const Eigen::Map<const VectorXd> q1(q0 + all * j, all);
+      q = q1; y = z; gy = g; double ly = lp;
+      for (int l = 0; l < Lp[j]; ++l) { q += s / 2 * gy; y += s * q; ly = at(y, gy); if (!std::isfinite(ly)) break; q += s / 2 * gy; }
+      if (std::isfinite(ly) && up[j] < ly - lp + (q1.squaredNorm() - q.squaredNorm()) / 2) { z = y; g = gy; lp = ly; ++ny[i]; }
+    }
+    v.noalias() = m + C * z.head(n); std::copy(v.data(), v.data() + n, out + (size_t) n * i);
+  });
+  return Rcpp::List::create(Rcpp::_["v"] = V, Rcpp::_["yes"] = yes);
 }
 
 namespace {
@@ -527,33 +638,60 @@ static void average_info(RowPlan& pl, const VectorXd& b, bool nS, MatrixXd& AI) 
 static void to_theta(const Mats& x, const int* dims, const MatrixXd* const* G4, double* g) {
   for (int i = 0; i < 4; ++i) if (dims[i]) back(x.pt[i], G4[i]->data(), g + x.at[i]);
 }
+// Minus the second derivatives of the log-likelihood in the unknowns t, the part of the data by its
+// average information. chain(t, G, out): scores of the matrices -> scores of t, at t.
+template<class F> static MatrixXd curvature(const MatrixXd& AI, const MatrixXd* const* G4, const int* dims, const double* t0, int n, F chain) {
+  MatrixXd J(AI.rows(), n); std::vector<double> t(t0, t0 + n), g1(n), g2(n); int row = 0;           // d entry / d t
+  MatrixXd Z[4]; for (int i = 0; i < 4; ++i) Z[i] = MatrixXd::Zero(dims[i], dims[i]);
+  const MatrixXd* B[4] = { &Z[0], &Z[1], &Z[2], &Z[3] };
+  for (int i = 0; i < 3; ++i) for (int l = 0; l < dims[i]; ++l) for (int k = l; k < dims[i]; ++k) {
+    Z[i](k, l) = Z[i](l, k) = k == l ? 1 : 0.5; chain(t0, B, g1.data()); Z[i](k, l) = Z[i](l, k) = 0;
+    for (int j = 0; j < n; ++j) J(row, j) = g1[j];
+    ++row; }
+  MatrixXd H = J.transpose() * AI * J, D(n, n);
+  // the bend of the entries: scores of the matrices held, t moved
+  for (int j = 0; j < n; ++j) { const double e = 1e-5 * std::max(1.0, std::fabs(t0[j]));
+    t[j] = t0[j] + e; chain(t.data(), G4, g1.data()); t[j] = t0[j] - e; chain(t.data(), G4, g2.data()); t[j] = t0[j];
+    for (int i = 0; i < n; ++i) D(i, j) = (g1[i] - g2[i]) / (2 * e); }
+  H -= 0.5 * (D + D.transpose());
+  return H;
+}
 }  // namespace
 
-// Log-likelihood, scores and curvature (minus the second derivatives, the part of the data by its
-// average information) at a parameter vector of .rm_par(). entries: also give the average
-// information of the entries of the matrices.
+// Log-likelihood, scores and curvature at a parameter vector of .rm_par(). entries: also give the
+// average information of the entries of the matrices.
 // [[Rcpp::export]]
 Rcpp::List row_info_cpp(SEXP plan, const Rcpp::NumericVector& th, const Rcpp::IntegerVector& dims, bool entries = false) {
   Rcpp::XPtr<RowPlan> ptr(plan); RowPlan& pl = *ptr; if (pl.G) Rcpp::stop("not with groups"); Rcpp::checkUserInterrupt();
-  const int n = th.size(); Mats x; mats(pl, th.begin(), dims.begin(), x);
+  const int n = th.size(); const int* dm = dims.begin(); Mats x; mats(pl, th.begin(), dm, x);
   Out o; run(pl, x.S[0].data(), x.S[1].data(), x.S[2].data(), x.S[3], 3, o);
   if (!o.ok || !std::isfinite(o.ll)) return Rcpp::List::create(Rcpp::_["ll"] = R_NegInf);
   const MatrixXd* G4[4] = { &o.gP, &o.gS, &o.gW, &o.gG };
-  Rcpp::NumericVector g(n); to_theta(x, dims.begin(), G4, g.begin());
+  Rcpp::NumericVector g(n); to_theta(x, dm, G4, g.begin());
   MatrixXd AI; average_info(pl, o.b, dims[1] > 0, AI);
-  // J: d entry / d parameter, a row per entry
-  const int nc = AI.rows(); MatrixXd J = MatrixXd::Zero(nc, n); int row = 0;
-  for (int i = 0; i < 3; ++i) { const int d = dims[i]; std::vector<double> out(d * (d + 1) / 2 + 1); MatrixXd B = MatrixXd::Zero(d, d);
-    for (int l = 0; l < d; ++l) for (int k = l; k < d; ++k) { B(k, l) = B(l, k) = k == l ? 1 : 0.5; back(x.pt[i], B.data(), out.data()); B(k, l) = B(l, k) = 0;
-      for (int j = 0; j < d * (d + 1) / 2; ++j) J(row, x.at[i] + j) = out[j]; ++row; } }
-  MatrixXd H = J.transpose() * AI * J;
-  // the part from the bend of the entries: scores of the matrices held, the parameters moved
-  MatrixXd R(n, n); Rcpp::NumericVector t = Rcpp::clone(th); std::vector<double> g1(n), g2(n);
-  for (int j = 0; j < n; ++j) { const double e = 1e-5 * std::max(1.0, std::fabs(th[j])); Mats y;
-    t[j] = th[j] + e; mats(pl, t.begin(), dims.begin(), y); to_theta(y, dims.begin(), G4, g1.data());
-    t[j] = th[j] - e; mats(pl, t.begin(), dims.begin(), y); to_theta(y, dims.begin(), G4, g2.data()); t[j] = th[j];
-    for (int i = 0; i < n; ++i) R(i, j) = (g1[i] - g2[i]) / (2 * e); }
-  H -= 0.5 * (R + R.transpose());
+  const MatrixXd H = curvature(AI, G4, dm, th.begin(), n, [&](const double* t, const MatrixXd* const* G, double* out) { Mats y; mats(pl, t, dm, y); to_theta(y, dm, G, out); });
   if (entries) return Rcpp::List::create(Rcpp::_["ll"] = o.ll, Rcpp::_["g"] = g, Rcpp::_["H"] = H, Rcpp::_["AI"] = AI, Rcpp::_["gP"] = o.gP, Rcpp::_["gS"] = o.gS, Rcpp::_["gW"] = o.gW);
   return Rcpp::List::create(Rcpp::_["ll"] = o.ll, Rcpp::_["g"] = g, Rcpp::_["H"] = H);
+}
+
+// The same for the log target of the draws: arguments and coordinates of row_target_cpp()
+// [[Rcpp::export]]
+Rcpp::List row_curve_cpp(SEXP plan, const Rcpp::NumericVector& v, const Rcpp::IntegerVector& dims,
+                         const Rcpp::NumericVector& s0, const Rcpp::IntegerVector& A, const Rcpp::IntegerVector& B,
+                         const Rcpp::IntegerVector& one, const Rcpp::NumericVector& sdy,
+                         const Rcpp::IntegerVector& hold, const Rcpp::NumericVector& held) {
+  Rcpp::XPtr<RowPlan> ptr(plan); RowPlan& pl = *ptr; if (pl.G) Rcpp::stop("not with groups"); Rcpp::checkUserInterrupt();
+  const int n = v.size(); const int* dm = dims.begin(); const Rcpp::List none = Rcpp::List::create(Rcpp::_["lp"] = R_NegInf);
+  double vv = 0; for (int i = 0; i < n; ++i) { if (!std::isfinite(v[i]) || std::fabs(v[i]) > 30) return none; vv += v[i] * v[i]; }
+  Coord c(s0, A, B, one, hold, held); std::vector<double> x(n), g(n); c.to_par(v.begin(), x.data(), n);
+  Mats m; mats(pl, x.data(), dm, m); if (!rows_apart(m.S[2], sdy.begin())) return none;
+  Out o; run(pl, m.S[0].data(), m.S[1].data(), m.S[2].data(), m.S[3], 3, o);
+  if (!o.ok || !std::isfinite(o.ll)) return none;
+  const MatrixXd* G4[4] = { &o.gP, &o.gS, &o.gW, &o.gG };
+  Rcpp::NumericVector h(n); to_theta(m, dm, G4, g.data()); c.score(v.begin(), g.data(), h.begin(), n); for (int i = 0; i < n; ++i) h[i] -= v[i];
+  MatrixXd AI; average_info(pl, o.b, dims[1] > 0, AI);
+  MatrixXd H = curvature(AI, G4, dm, v.begin(), n, [&](const double* t, const MatrixXd* const* G, double* out) {
+    Mats y; c.to_par(t, x.data(), n); mats(pl, x.data(), dm, y); to_theta(y, dm, G, g.data()); c.score(t, g.data(), out, n); });
+  H.diagonal().array() += 1;
+  return Rcpp::List::create(Rcpp::_["lp"] = o.ll - vv / 2, Rcpp::_["g"] = h, Rcpp::_["H"] = H);
 }

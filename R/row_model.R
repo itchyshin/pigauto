@@ -127,13 +127,29 @@
   }
   low <- ifelse(pr$is_sd, -Inf, -4); low[pr$w_sd] <- 1e-3 * pr$scale[pr$w_sd]
   few <- which(d$few %||% FALSE); at_few <- pr$w_sd[few]; s_few <- 2.5 * pr$scale[at_few]
+  # (minus the second derivatives, the part of the data by its average information)
+  bend <- if (!is.null(plan) && !d$G) function(x) {
+    x[pr$hold] <- pr$held; H <- row_info_cpp(plan, x, as.integer(pr$dims))$H
+    if (is.null(H) || any(!is.finite(H))) return(diag(1 / pr$scale^2, length(x)))
+    H[cbind(at_few, at_few)] <- H[cbind(at_few, at_few)] + 1 / s_few^2
+    H[pr$hold, ] <- H[, pr$hold] <- 0; H[cbind(pr$hold, pr$hold)] <- 1 / pr$scale[pr$hold]^2
+    H
+  }
   run <- function(th) stats::nlminb(th, function(x) { v <- -at(x)$ll + sum((x[at_few] / s_few)^2) / 2; if (is.finite(v)) v else 1e10 },
-                                    function(x) { g <- -at(x)$g; g[at_few] <- g[at_few] + x[at_few] / s_few^2; g }, lower = low, upper = ifelse(pr$is_sd, Inf, 4),
+                                    function(x) { g <- -at(x)$g; g[at_few] <- g[at_few] + x[at_few] / s_few^2; g }, bend, lower = low, upper = ifelse(pr$is_sd, Inf, 4),
                                     scale = 1 / pr$scale, control = list(iter.max = 400L, eval.max = 800L, rel.tol = 1e-10))
   o <- run(pr$start)
-  # (a second start, away from variances of zero)
-  o2 <- run(ifelse(pr$is_sd, pmax(abs(o$par), 0.15 * pr$scale), o$par / 2))
-  if (o2$objective < o$objective) o <- o2
+  # More starts: one away from variances of zero; and with few repeats or random slopes, where there
+  # can be several peaks, other splits of the variance (tree, species, rows).
+  more <- list(ifelse(pr$is_sd, pmax(abs(o$par), 0.15 * pr$scale), o$par / 2))
+  split <- function(tree, species, row) {
+    x <- numeric(length(pr$start)); D <- pr$dims[1L]; i <- seq_len(D); x[pr$is_sd] <- pr$scale[pr$is_sd] / 2
+    x[i] <- tree * pr$scale[i]; if (pr$dims[2L]) { i <- i + D * (D + 1L) / 2L; x[i] <- species * pr$scale[i] }
+    x[pr$w_sd] <- row * pr$scale[pr$w_sd]; x[pr$hold] <- pr$held; x
+  }
+  if (length(few) || d$slopes) more <- c(more, list(split(0.4, 0.4, 0.9)))
+  if (length(few)) more <- c(more, list(split(0.2, 0.8, 0.4), split(0.6, 0.6, 0.1)))
+  for (th in more) { o2 <- run(th); if (o2$objective < o$objective) o <- o2 }
   m <- pr$mats(o$par); f <- .rm_pass(d, m, 1L)
   if (!is.finite(f$ll)) {
     stop("The model for several rows per species could not be fitted to these data. Try fewer traits or covariates.", call. = FALSE)
@@ -161,7 +177,13 @@
 
 # Every cell of the table from the fitted model, given what is measured in the
 # rows (its own value is not used), with the variance of a new measurement.
+# (row_predict_cpp(): the same numbers as .rm_predict_r() below, which is kept as its definition and for the tests.)
 .rm_predict <- function(d, f) {
+  row_predict_cpp(d$Y, d$X, if (d$slopes) as.numeric(d$z) else numeric(0), as.integer(d$sp) - 1L,
+                  if (d$G) as.integer(d$grp) - 1L else integer(0), as.integer(d$G), isTRUE(d$slopes), as.integer(d$S),
+                  f$u, f$b, f$uv, f$Vb, f$mats$W)
+}
+.rm_predict_r <- function(d, f) {
   K <- d$K; p <- ncol(d$X); m <- length(f$b); q <- m + 1L; D <- nrow(f$u); n <- nrow(d$Y); W <- f$mats$W
   A <- array(f$u, c(D, q, d$S)); u <- matrix(A[, q, ], D) - vapply(seq_len(d$S), function(i) drop(matrix(A[, -q, i], D) %*% f$b), numeric(D))
   u <- t(matrix(u, D)); fit <- .rm_effects(d, f$b) + .rm_rows(d, u)
