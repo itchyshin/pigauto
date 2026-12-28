@@ -351,7 +351,7 @@ something else that you measured. We therefore suggest that you report both.
 The figure shows why we need more than one table. The slope moves from table to table, and
 the pooled interval includes that movement.
 
-![Slope of log wing length on log body mass. Each of 20 completed tables is an open circle on its own row, and the slopes range from 0.344 to 0.371. Below them, a filled circle labelled Pooled is at 0.357, with an interval from 0.334 to 0.380. A dashed line labelled Nothing hidden, at 0.357, lies inside that interval.](figures/bird-mass-pooled-slope.png){width=100%}
+![Slope of log wing length on log body mass. Each of 20 completed tables is an open circle on its own row, and the slopes range from 0.345 to 0.367. Below them, a filled circle labelled Pooled is at 0.357, with an interval from 0.336 to 0.379. A dashed line labelled Nothing hidden, at 0.357, lies inside that interval.](figures/bird-mass-pooled-slope.png){width=100%}
 
 [Open the full-size pooled slope plot](figures/bird-mass-pooled-slope.png).
 
@@ -556,7 +556,7 @@ bird_traits$Mass[bird_row] <- NA_real_
 bird_traits[bird_row, , drop = FALSE]
 ```
 
-We fit both traits together, so that wing length can inform mass. This took 3 seconds on one core of a Linux server.
+We fit both traits together, so that wing length can inform mass. This took 2 seconds on one core of a Linux server.
 
 ```{r bird-mass-fit}
 bird_mi <- multi_impute(
@@ -629,7 +629,8 @@ ggplot2::ggplot(data.frame(mass_g = mass_draws_g), ggplot2::aes(mass_g)) +
   ggplot2::annotate("text", x = measured_g, y = -14, hjust = -0.1,
                     label = "Hidden value, 300.7 g",
                     colour = "#1A1A1A", size = 4.5) +
-  ggplot2::scale_x_continuous(labels = function(x) format(x, big.mark = ",", trim = TRUE)) +
+  ggplot2::scale_x_continuous(labels = function(x) format(x, big.mark = ",", trim = TRUE),
+                              expand = ggplot2::expansion(mult = c(0.05, 0.2))) +
   ggplot2::scale_y_continuous(breaks = seq(0, 100, 25)) +
   ggplot2::labs(x = "Body mass (g)", y = "Number of draws") +
   ggplot2::theme_minimal(base_size = 15) +
