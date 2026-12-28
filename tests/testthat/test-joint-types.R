@@ -174,6 +174,7 @@ test_that("with classes the number of columns decides how the covariances are dr
 })
 
 test_that("what is asked of the weighted draws depends on the number of datasets and species", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   got <- NULL
   # (only the settings matter here: without weighted draws the normal distribution takes over)
   local_mocked_bindings(.profile_sampler = function(at, start, corr, m, ...) { got <<- list(...); stop("not needed") })
