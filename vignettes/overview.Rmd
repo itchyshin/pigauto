@@ -195,13 +195,13 @@ ggplot2::ggplot() +
   # class probabilities
   ggplot2::annotate("text", x = 2, y = 87, hjust = 0, size = txt, fontface = "bold", colour = ink,
                     label = "How sure is the diet? (probability)") +
-  ggplot2::geom_rect(data = bars, ggplot2::aes(xmin = 88, xmax = 88 + 230 * p, ymin = y - 6, ymax = y + 6,
+  ggplot2::geom_rect(data = bars, ggplot2::aes(xmin = 88, xmax = 88 + 175 * p, ymin = y - 6, ymax = y + 6,
                                                fill = best), colour = orange, linewidth = 0.6,
                      show.legend = FALSE) +
   ggplot2::scale_fill_manual(values = c("TRUE" = orange, "FALSE" = "white")) +
   ggplot2::geom_text(data = bars, ggplot2::aes(83, y, label = class), hjust = 1, size = txt, colour = ink) +
   ggplot2::geom_text(data = bars, ggplot2::aes(
-    88 + 230 * p + 5, y,
+    88 + 175 * p + 5, y,
     label = paste0(round(100 * p), "%", ifelse(best, " (predicted)", ""))),
     hjust = 0, size = txt, colour = ink) +
   ggplot2::scale_x_continuous(limits = c(0, 360), expand = c(0, 0)) +

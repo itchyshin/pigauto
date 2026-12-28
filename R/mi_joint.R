@@ -40,6 +40,7 @@
   fit_data <- if (is.null(cm)) data else cm$data
   Xf <- fit_data$X_scaled
   rownames(Xf) <- data$species_names
+  if (.has_covariates(data$covariates)) .tell_many_covariates(ncol(.own_covariates(data)$C), X[in_traits, , drop = FALSE])
   lat <- .fit_baseline_latent(fit_data, tree, for_draws = TRUE)
   one <- .one_value(Xf, fit_data$trait_map, lat$cols)
   if (is.null(lat) || !all(seq_len(ncol(Xf)) %in% c(lat$cols, one$cols)) || is.null(lat$fit$engine)) {

@@ -64,7 +64,7 @@ Most of our examples go beyond what the imputation assumed.
 
 **None of these examples uses the tree in the regression.** Related species then count as
 independent, so the standard errors tend to be too small. For the slope of wing length on
-body mass, the standard error was 0.012 in the
+body mass, the standard error was 0.011 in the
 [phylogenetic regression](multiple-imputation.html#fit-and-pool) and 0.007 in the lme4 model
 below, from the same 20 tables. We show [how to add the tree](#add-the-tree) for MCMCglmm.
 
@@ -94,8 +94,7 @@ The last line stops with an error if the model did not converge or its draws fai
 before you go on. pigauto logs these positive traits before it fits them and converts the
 filled values back to grams and millimetres, so the models below use `log()`.
 
-All the numbers on this page come from this one set of 20 tables, except those for brms. We ran brms earlier, on tables
-made with `draws_method = "posterior"`, the default of 0.12.0 and 0.13.0.
+All the numbers on this page come from this one set of 20 tables, made with version 0.14.0.
 
 ## Models that pool_mi() combines
 
@@ -232,9 +231,9 @@ fit_summaries[[1]]
 ```
 
 The code prints the summary of the first fit only. For every fit, look at R-hat (whether the chains agree), the effective sample sizes (how many
-independent draws they are worth) and any divergence warnings. We ran this block four times on one set of 20 tables from `draws_method = "posterior"`. In every run the largest R-hat was below **1.01**, the smallest effective sample size
-was above **1,000**, and there were no divergences. (Your values will differ slightly from run
-to run, even with the same seed.) The checks look fine, so we
+independent draws they are worth) and any divergence warnings. On our 20 tables the largest R-hat
+was below **1.01**, the smallest effective sample size was about **780**, and there were no
+divergences. (Your values will differ slightly from run to run, even with the same seed.) The checks look fine, so we
 combine the fits.
 
 ```{r brms-combine}
@@ -276,7 +275,7 @@ fit_ess[[1]]
 ```
 
 In our 20 pairs of chains, the largest Gelman-Rubin value (another name for R-hat) was
-**1.004** and the smallest effective sample size was about **1,906**. Each table contributes
+**1.004** and the smallest effective sample size was about **1,868**. Each table contributes
 2,000 draws.
 
 ```{r mcmcglmm-combine}
@@ -322,10 +321,10 @@ fit_tree <- MCMCglmm::MCMCglmm(
 summary(fit_tree)
 ```
 
-What does the tree change? For this one table, the slope was 0.354, with a 95% interval
-of 0.337 to 0.372. Without the tree, the same table gave 0.351, with a narrower interval, 0.338 to 0.363.
-We ran only one chain, which took about 85 seconds, and the effective sample size of the
-residual variance was only 132. For a real analysis we would run longer chains, try other
+What does the tree change? For this one table, the slope was 0.367, with a 95% interval
+of 0.347 to 0.387. Without the tree, the same table gave 0.357, with a narrower interval, 0.343 to 0.371.
+We ran only one chain, which took about a minute, and the effective sample size of the
+residual variance was only 111. For a real analysis we would run longer chains, try other
 priors, and do the same for every table before stacking the draws. The brms authors have a
 [guide to phylogenetic models](https://paulbuerkner.com/brms/articles/brms_phylogenetics.html).
 

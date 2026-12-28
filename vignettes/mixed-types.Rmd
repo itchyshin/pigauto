@@ -65,6 +65,10 @@ a light one, and pigauto can use that.
 Both gaps came back in the form of their columns: mass as a number, and trophic level as a factor with
 its original levels (the wing length was never hidden).
 
+pigauto also warns that the relation between body mass and the other traits looks curved. When
+you see this warning for your own data, plot the traits against each other before you trust the
+intervals.
+
 For trophic level, we can also look at the probabilities behind the label.
 
 ```{r bird-probs}
@@ -438,8 +442,8 @@ pooled <- pool_mi(fits)
 pooled[pooled$term == "mass", c("estimate", "std.error", "conf.low", "conf.high")]
 ```
 
-With these seeds, the slope for mass is **0.47** (standard error **0.18**, 95%
-interval **0.12 to 0.82**): heavier animals breed more successfully at the same
+With these seeds, the slope for mass is **0.42** (standard error **0.18**, 95%
+interval **0.07 to 0.77**): heavier animals breed more successfully at the same
 habitat quality. The slope we simulated was 0.60, which lies inside the
 interval. The table from `pool_mi()` also gives `fmi`, the share of information
 lost to the gaps.

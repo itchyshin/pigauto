@@ -48,8 +48,13 @@ deviations too low in one check), the relation between the traits is curved (`im
 the gaps depend on the missing value itself. For a curved relation, the [neural network](#network) makes the shift
 smaller but does not remove it (from 0.75 to 0.30 standard deviations too low, in simulations with 300 species).
 
-Measured with the default up to 0.13, in simulations with a weak tree signal: its fills were on
-average 0.09 standard deviations too low with 300 species and 0.30 with 100.
+<details>
+<summary>Older versions: the shift with the default up to 0.13</summary>
+
+In simulations with a weak tree signal, its fills were on average 0.09 standard deviations too low with 300
+species and 0.30 with 100. For new work, use the default call of version 0.14.0.
+
+</details>
 
 Real gaps are often not scattered. AVONET, a trait database for all birds, marks
 805 of its 9,993 body masses as estimates. Those species have small ranges (median
@@ -613,7 +618,7 @@ c(off = typical_error(off$predicted, off$hidden),
   on  = typical_error(on$predicted, on$hidden))
 ```
 
-We ran it separately on a CPU. The typical error was 1.35-fold with the network off and 1.36-fold with it on, so we
+We ran it separately on a CPU with version 0.14.0. The typical error was 1.35-fold with the network off and 1.36-fold with it on, so we
 leave it off. This is one set of 60 birds, so use several for a real decision. The
 [neural network page](gnn-architecture.html#compare-the-baseline-with-the-gnn) shows five sets, and says when the
 network is worth trying.

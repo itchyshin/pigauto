@@ -144,9 +144,10 @@
   select it, with a message. Compositions and traits with one class only are filled by the older model.
 - New default `interval_method = "auto"`. Each gap gets its own 95% interval (fill plus or minus
   1.96 standard errors) for numbers, counts, proportions, ordered classes and the size of zero-heavy
-  counts. One width for all gaps of a trait (conformal) remains with `network = "legacy"`, for traits without
-  a valid standard error, for counts, proportions, ordered and zero-heavy traits with several rows per
-  species, for traits with several rows per species that the network helps to fill, and on request. The limits are `interval_lower` and `interval_upper`; `conformal_lower` and
+  counts, with one or several rows per species. One width for all gaps of a trait (conformal) remains with
+  `network = "legacy"`, with the older model, for traits without a valid standard error, for traits with several
+  rows per species that the network helps to fill, for ordered traits with several rows per species under
+  `gnn = TRUE`, and on request. The limits are `interval_lower` and `interval_upper`; `conformal_lower` and
   `conformal_upper` hold the same numbers.
 - To get the old numbers back, use `trait_model = "older"` and `interval_method = "conformal"`. If you make
   the splits yourself with `make_missing_splits()`, also set `options(pigauto.joint_model = "shared")` first.
@@ -207,7 +208,8 @@
   gives no weight, and whose intervals come from the standard error, keeps them unchanged there.
 - With the new network and one row per species, each gap has its own interval. With the default settings, a trait
   without network weight has exactly the fills and intervals of `gnn = FALSE`. With several rows per species its fills are also the
-  same, but where `gnn = FALSE` gives a trait one width for all gaps (for example a count), that width can differ.
+  same if the table has no yes/no, ordered, unordered or zero-heavy count trait. With such a trait, the fills can
+  differ also without network weight, and an ordered trait has one width for all its gaps.
   For a trait with weight, the half-width is the standard error of the joint model for that gap times one factor for the trait, taken from the errors at the values left out
   (`interval_method` in the prediction says `"conformal_se"`). With fewer than 20 such values, or several rows per
   species, such a trait has one width for all its gaps; rows of a species without any measured value of the trait get at

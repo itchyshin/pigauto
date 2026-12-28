@@ -36,7 +36,7 @@ seconds, except the comparison in section 7 (about 20 seconds).*
 
 The examples use data that come with pigauto. Run the blocks of a section in
 order, because the fix often reuses objects from the check. The output below the
-code is saved from our own runs with version 0.13.0.9000, so other
+code is saved from our own runs with version 0.14.0, so other
 versions can give slightly different numbers.
 
 Several sections below began as questions from users, so if your problem is not
@@ -385,8 +385,8 @@ The default is one joint model for all traits. It needs no network. It uses `cov
 number of traits, and their effect within species can differ from their effect between species. This holds for
 measurements, counts, proportions and classes. See "One joint model for all
 traits" in `?impute`. Each row also gets its own standard error if enough species
-have several rows, and measurements get their own 95% interval from it. Counts, proportions and ordered
-classes keep one interval width for all gaps when species have several rows.
+have several rows. Measurements, counts, proportions, ordered classes and the size of zero-heavy counts
+get their own 95% interval from it. With `gnn = TRUE`, an ordered class with several rows has one width for all its gaps.
 
 The older model (the default up to 0.13) averages the rows of a species and their covariates, so it
 cannot tell a measurement at 15 °C from one at 33 °C. With two or more numeric traits in the table,
@@ -400,8 +400,9 @@ so we would start there. On our simulated heat-tolerance data, the
 typical error (RMSE) for 100 hidden values was 3.9 °C with the default up to 0.13, 1.7 °C with a
 mixed model, and between 2.9 and 3.8 °C over ten fits of the network of version 0.13.0 and earlier (in 3 of those 10
 fits it gained little). The new default, given the temperatures, had an error of 1.75 °C on the
-same 100 values, so in version 0.14.0 you can also start with `impute()` and `covariates`. In our 0.13.0.9000 run, the
-network gave the same fills as this default, because the effect of temperature is a straight line there.
+same 100 values, so in version 0.14.0 you can also start with `impute()` and `covariates`. In five runs with
+version 0.14.0, the network got no weight and gave the same fills as this default, because the effect of temperature
+is a straight line there.
 
 See [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html)
 for the code, a plot of one species, and what to do with a species that you never measured. For an

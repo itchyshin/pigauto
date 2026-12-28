@@ -24,8 +24,8 @@ trust the answer. The main example gives one slope whose standard error allows f
 experimental (see the warning below).
 
 *For tables of measurements with one row per species. Version: 0.14.0 or later
-([how to install it](getting-started.html#install-from-github)). The outputs were saved with 0.13.0.9000, the
-development version before 0.14.0. Time: a few minutes
+([how to install it](getting-started.html#install-from-github)). The outputs were saved with version 0.14.0.
+Time: about two minutes
 of computing, most of it for the full check in step 5. If you only want one filled
 table, [Getting started](getting-started.html) is enough.*
 
@@ -126,7 +126,7 @@ are under [How we tested posterior draws](#posterior-tests).
 The bundled bird data have no gaps in these four traits, so we hide 60 body
 masses and 45 wing lengths. Then we ask for 20 completed tables.
 
-This took half a second on one core of a Linux server. More tables cost little time (1.3 seconds for 100), because all of them
+This took 0.6 seconds on one core of a Linux server. More tables cost little time (1.6 seconds for 100), because all of them
 come from the same fit.
 
 ```{r impute}
@@ -183,13 +183,13 @@ unlist(mi$posterior$sampling)
 
 ```
 #> [1] TRUE
-#>   chains       ok      way 
-#>      "0"   "TRUE" "fitted" 
+#>              chains                  ok                 way               taken 
+#>                 "0"              "TRUE"            "fitted" "0.891666666666667" 
 ```
 
 `way` says how the variances and correlations were drawn. `fitted` means independent draws: pigauto fits a normal distribution to the
 values that agree with the data, and moves each draw a few exact steps, so that the draws follow the model itself. `ok` must be `TRUE`: that
-normal distribution had settled. `chains` is 0, because no Markov chain ran.
+normal distribution had settled. `taken` is the share of the exact steps that were accepted. `chains` is 0, because no Markov chain ran.
 
 A table with one or two traits can get weighted draws in their place (`way` is then `weighted`, or not shown). `khat` says how far those
 weights can be trusted (smaller is better, and the limit is at most 0.7), and `ess` how many independent draws they are worth. If

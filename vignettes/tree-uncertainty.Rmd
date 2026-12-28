@@ -37,8 +37,8 @@ and the spread across trees is not an uncertainty that you can pool.
 
 *For readers who have already [filled a first gap](getting-started.html) and have a set of
 trees. Works with pigauto 0.11.1 or later (see the warning below) and needs the package
-`nlme`. The main example takes several minutes. The output and figure shown here were saved
-with 0.13.0.9000, the development version before 0.14.0.*
+`nlme`. The main example takes about 9 minutes on one core of a Linux server. The output and figure
+shown here were saved with version 0.14.0.*
 
 **If you use release 0.12.0 or earlier (`packageVersion("pigauto")` shows which you have), always set `share_gnn = FALSE` in
 `multi_impute_trees()`, the function we use on this page.** In those versions the default
@@ -140,14 +140,14 @@ c(RMSE = sqrt(mean(results$error_g^2, na.rm = TRUE)),
 ```
 #>                         species measured_g predicted_g   sd_g n_trees error_g
 #> 1    Phoenicurus_erythrogastrus       24.5       27.42 1.5773      50   2.915
-#> 2            Upucerthia_jelskii       40.1       36.78 0.5394      50   3.325
+#> 2            Upucerthia_jelskii       40.1       36.77 0.5394      50   3.325
 #> 3        Campethera_cailliautii       41.1       34.01 1.9044      50   7.087
 #> 4           Gallinula_tenebrosa      530.1      425.04 12.084      50 105.057
 #> 5  Epinecrophylla_leucophthalma        9.4        9.38 0.2401      50   0.018
 #> 6        Thamnophilus_atrinucha       23.6       20.38 0.0618      50   3.225
 #> 7            Zosterops_rotensis       10.0        9.44 0.4008      50   0.563
 #> 8        Stachyris_erythroptera       12.6       15.28 0.1753      50   2.677
-#> 9         Megalaima_pulcherrima       65.4       63.78 1.3506      50   1.625
+#> 9         Megalaima_pulcherrima       65.4       63.77 1.3506      50   1.625
 #> 10         Scolopax_rosenbergii      205.0      181.66 3.8250      50  23.337
 #>     RMSE      MAE
 #> 34.16414 14.98293

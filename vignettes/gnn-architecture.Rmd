@@ -170,7 +170,7 @@ compare_once <- function(s) {
 t(sapply(1:5, compare_once))
 ```
 
-We ran this separately with the development version that became 0.14.0 (0.13.0.9000), because Torch is not available where these pages are built:
+We ran this separately with version 0.14.0, because Torch is not available where these pages are built:
 
 | Set of 60 hidden masses | Typical error, network off | Typical error, network on | Gate for mass |
 |---|--:|--:|--:|
@@ -181,8 +181,8 @@ We ran this separately with the development version that became 0.14.0 (0.13.0.9
 | 5 | 1.52 | 1.52 | 0 |
 
 The network did not help in any of the five sets, although `impute()` warned about a curve in three of them. A typical error of 1.35 means that a prediction is typically wrong by a
-factor of 1.35 (e.g., about 135 g or 74 g for a bird of 100 g). The network was also slow: each fit took 34 to
-41 seconds on one processor core, against about half a second without it.
+factor of 1.35 (e.g., about 135 g or 74 g for a bird of 100 g). The network was also slow: each fit took 29 to
+37 seconds on one processor core, against less than half a second without it.
 
 ### Hide what you will really be missing
 
@@ -271,7 +271,8 @@ All gates are 0, so the gated GNN component has zero weight. This is not an erro
 ```
 
 A gate of 0 means that the network did not help on the values set aside. The fills of that trait are then the same as without the
-network. If all gates are 0, leave out `gnn = TRUE` next time, because it only costs time. A gate above 0 means that the
+network. There is one exception: with several rows per species and a class or zero-heavy trait in the table, the model
+under the network is not quite the same, so fills can differ even at a gate of 0. If all gates are 0, leave out `gnn = TRUE` next time, because it only costs time. A gate above 0 means that the
 network did help there. This is encouraging, but the gate comes from few set-aside values, so trust the comparison
 more than the gate.
 
@@ -318,15 +319,15 @@ states and the size of zero-heavy counts, and the widths differ between species.
 With `gnn = TRUE`, this also holds for traits to which the network gives no weight. For a trait with weight and one row per species,
 the standard error is multiplied by a factor taken from errors on values left out, in place of 1.96.
 
-One width for all gaps of a trait (conformal) remains in these cases:
+With several rows per species, each row gets its own interval too. One width for all gaps of a trait (conformal) remains
+in these cases:
 
 1. a trait with network weight and several rows per species or fewer than 20 values left out,
 2. a trait outside the joint model that has no valid standard error,
-3. a count, proportion, ordered or zero-heavy trait with several rows per species (with `gnn = TRUE` the fills of such a trait
-   stay the same when its gate is 0, but the width can differ from that without the network),
+3. an ordered trait with several rows per species and `gnn = TRUE`, even at a gate of 0,
 4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` gave weight to
    the trait mean, and
-5. `interval_method = "conformal"`, or the deprecated `network = "legacy"`.
+5. `interval_method = "conformal"`, or the deprecated older model and `network = "legacy"`.
 
 With `missing_frac = 0` the training values that each network left out set the width of a trait with network weight.
 
@@ -343,8 +344,8 @@ are too narrow (see [Check your own predictions](check-accuracy.html)).
 - For binary and categorical traits, `se` is an uncertainty score and not a standard error. It is
   $\min(p, 1-p)$ for binary traits and $1 - \max_k p_k$ for categorical traits, where $p$ is a predicted probability and $k$ a
   class. Use it to rank cells, never in Rubin's rules.
-- For ordinal traits, `se` is the standard deviation of the class position. One of the baseline methods
-  does not calculate it and gives zero for gaps. This zero does not mean certainty.
+- For ordinal traits, `se` is the standard deviation of the class position, and gaps get a value above zero.
+  With several rows per species and `gnn = TRUE` it is `NA`, and the conformal interval is given.
 - With one prediction run (`n_imputations = 1`), log and logit transformations are handled by the delta
   method (an approximation). With several runs, `se` also includes the variation that the
   neural network adds. Without the network (the default), the number of runs does not change `se` for numeric traits.

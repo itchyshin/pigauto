@@ -996,6 +996,9 @@ impute <- function(traits, tree, species_col = NULL,
                        predict_method = predict_method, joint_refine_iter = joint_refine_iter,
                        multi_obs_aggregation = multi_obs_aggregation))
   pd <- .rt_mark(pd, row_ask)
+  if (!isTRUE(pd$multi_obs) && .has_covariates(pd$covariates)) {
+    .tell_many_covariates(ncol(.own_covariates(pd)$C), pd$X_scaled)
+  }
   # (with the network, classes keep their earlier route: it fits the baseline many times over)
   if (!(isTRUE(gnn) && .cl_has(pd))) pd <- .rt_same(pd)
 

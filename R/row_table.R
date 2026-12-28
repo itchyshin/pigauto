@@ -187,6 +187,7 @@
     message("'", spec$group, "' has ", n_g, " groups. The time rises steeply with groups times traits (minutes for 300 groups and ",
             "2 traits, much longer for 1,000). Join small groups, or leave out `row_group`, if this takes too long.")
   }
+  if (tell) .tell_many_covariates(ncol(X) - 1L, Y)
   d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp)
   d$flat <- data$row_fixed; d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
   # With one row in every species, the part of a species that does not follow the
@@ -504,4 +505,15 @@
                     pair_counts = .rt_pair_counts(X, data),
                     row_model = .rt_summary(data, d, f, ch))
   .joint_mi_object(kept, out_X, whole, traits, tree, species_col, posterior, t0)
+}
+
+# Many covariate columns for the values measured: the result is little more than a guess.
+.tell_many_covariates <- function(p, Y) {
+  n <- min(colSums(!is.na(Y)))
+  if (p > n / 2) {
+    warning("There are ", p, " covariate columns, but only ", n, " measured values of one trait. Fills can then be poor and ",
+            "their intervals wide. Use fewer covariates (each level of a factor is a column",
+            "; with several rows per species, a covariate that varies within species takes two).", call. = FALSE)
+  }
+  invisible()
 }

@@ -278,8 +278,8 @@ result <- impute(traits_obs, tree, species_col = "species")
 ```
 
 pigauto estimates how much rows of one species scatter, and gives numeric traits a
-standard error (`se`) for each row, if enough species have several rows. Prediction
-intervals are returned. (Up to 0.13, the default used one summary per species, and
+standard error (`se`) for each row, if enough species have several rows. Each gap in a number or an
+ordered state gets its own 95% prediction interval. (Up to 0.13, the default used one summary per species, and
 numeric `se` was `NA`.)
 
 A bird recorded as migratory in 6 of 10 rows gets a less certain probability than
@@ -294,7 +294,8 @@ predictions, also for classes. They can also differ when other traits measured i
 that never differs within a species is filled with one value per species (if at least 20 species have two or
 more measured rows of it). With `gnn = TRUE`, the model under the network still works with one value per species
 for classes and zero-heavy counts. For a curved effect, add a squared column to the
-covariates, or try the network (`gnn = TRUE`), which can learn the curve. A trait that the network helps to fill has
+covariates, or try the network (`gnn = TRUE`), which can learn the curve. Under the network, an ordered trait with
+several rows has one interval width for all its gaps. A trait that the network helps to fill has
 no numeric `se` when species have several rows, and one interval width for all its gaps.
 
 If species respond differently, add `species_slopes = "year"` (with the name of your covariate), and each species
@@ -342,10 +343,11 @@ The width shows how much is known near a gap. It does not know that some clades 
 others: with one clade twice as variable, the intervals held 75% there and 98% elsewhere. A
 missing clade that had evolved 4 times as fast was covered about 70% of the time (41% to 58% up to 0.13).
 
-pigauto still uses a *conformal* interval (one width for all gaps of a trait, set from errors on
-hidden values) for counts, proportions, ordered and zero-heavy
-traits with several rows per species, for traits with several rows per species that the network (`gnn = TRUE`) helps to fill,
-for a few cases without a valid standard error, and when you ask
+This holds with several rows per species too, also for counts, proportions, ordered states and
+zero-heavy counts. pigauto still uses a *conformal* interval (one width for all gaps of a trait, set
+from errors on hidden values) for traits that the network (`gnn = TRUE`) helps to fill when species
+have several rows, for ordered states with several rows under `gnn = TRUE`, for the older model and
+its network, for a few cases without a valid standard error, and when you ask
 with `interval_method = "conformal"`.
 
 Measured with the default up to 0.13, which used conformal intervals: across 82 simulated
@@ -448,7 +450,7 @@ check that the model converged
 Try it when one trait follows a curve in another (`impute()` warns when it finds one), and leave it
 off otherwise. With `gnn = TRUE`, a graph neural network makes a second
 prediction for each gap, and the hidden values then set its weight (the *gate*) for
-each trait. The weight can be zero, and the fills are then the same as without the network.
+each trait. The weight can be zero, and with one row per species the fills are then the same as without the network.
 
 The default model draws straight lines between traits, and the network can learn a curve. In simulations with one
 row per species (200 tables per setting, 100 to 1,000 species), it cut the error by 21% to 48% when one trait

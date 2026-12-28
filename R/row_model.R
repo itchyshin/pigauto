@@ -27,7 +27,9 @@
   # (weak prior on the effects, as in the engine for one row per species)
   # (their unit is that of the measured rows: one extreme value elsewhere must not shrink an effect)
   size <- colMeans(X[use, -1L, drop = FALSE]^2); all <- colMeans(X[, -1L, drop = FALSE]^2)
-  prior <- c(0, 1 / (2.5 * 1)^2 * pmax(ifelse(size > 1e-12 * all, size, all), 1e-12))
+  # (with more than four columns each effect is expected to be smaller, so that all together stay as
+  # weak a guess as a few: otherwise the draws ran far out of range with nearly as many columns as rows)
+  prior <- c(0, max(1, length(size) - 3) / (2.5 * 1)^2 * pmax(ifelse(size > 1e-12 * all, size, all), 1e-12))
   list(Y = Y, X = X, z = if (is.null(z)) numeric(nrow(Y)) else z, slopes = !is.null(z),
        sp = as.integer(sp), grp = if (G) as.integer(grp) else integer(0), G = G, S = top$n_tip,
        K = ncol(Y), top = top, use = use, prior = prior, sdy = sdy,
@@ -184,9 +186,20 @@
   if (!is.finite(f$ll)) {
     stop("The model for several rows per species could not be fitted to these data. Try fewer traits or covariates.", call. = FALSE)
   }
-  g <- at(o$par)$g; g[at_few] <- g[at_few] - o$par[at_few] / s_few^2; g <- g * pr$scale
-  inside <- o$par > low + 1e-8 & abs(o$par) < ifelse(pr$is_sd, Inf, wide - 1e-8)
-  c(list(par = o$par, mats = m, pr = pr, n_group = d$G, converged = o$convergence == 0L || max(abs(g[inside]), 0) < 0.05), f)
+  done <- function(o) {
+    g <- at(o$par)$g; g[at_few] <- g[at_few] - o$par[at_few] / s_few^2; g <- g * pr$scale
+    inside <- o$par > low + 1e-8 & abs(o$par) < ifelse(pr$is_sd, Inf, wide - 1e-8)
+    o$convergence == 0L || max(abs(g[inside]), 0) < 0.05
+  }
+  # Close to a variance of zero or a correlation of 1 the scores can be large at the highest point.
+  # Then a second search from nearby decides: the first had arrived if this one gains nothing.
+  ok <- done(o)
+  for (i in 1:2) if (!ok) {
+    o2 <- polish(ifelse(pr$is_sd, o$par * 1.02, o$par * 0.98)); gain <- o$objective - o2$objective
+    if (gain > 0 && is.finite((f2 <- .rm_pass(d, m2 <- pr$mats(o2$par), 1L))$ll)) { o <- o2; m <- m2; f <- f2 }
+    ok <- gain < 0.01 || done(o)
+  }
+  c(list(par = o$par, mats = m, pr = pr, n_group = d$G, converged = ok), f)
 }
 
 # Climbs to the highest point in other coordinates: every covariance matrix as L L'

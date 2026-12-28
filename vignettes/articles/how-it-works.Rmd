@@ -512,9 +512,12 @@ By default each gap gets its filled value plus or minus 1.96 of its standard err
 hold the same numbers). With `gnn = TRUE`, a trait that the network helps to fill (one row per species) gets the
 standard error of the gap times one factor for the trait, taken from errors on values left out.
 
-One width for all gaps of a trait (conformal) is used with `interval_method = "conformal"`, and where there is no
-valid standard error. Examples are counts, proportions, ordered and zero-heavy traits with several rows per
-species, and traits with several rows per species that the network helps to fill.
+This also holds for counts, proportions, ordered classes and zero-heavy counts (their size when not zero), with
+one row or several rows per species.
+
+One width for all gaps of a trait (conformal) is used with `interval_method = "conformal"` (on request), and
+otherwise only with `network = "legacy"`, with the older model in some cases, for a trait without a valid standard
+error, and for some traits that the network helps to fill (e.g., with several rows per species).
 
 A conformal interval takes its width from errors on values that were set aside. Let $n_\mathrm{val}$ be the number of set-aside values with a usable error for one
 trait, and let $1 - \alpha$ be the level you ask for (0.95 by default, so $\alpha = 0.05$). Sort the absolute errors from small to large.

@@ -153,3 +153,18 @@ test_that("a table with few repeats whose best fit has row correlations of 1 is 
   expect_true(is.finite(f$ll))
   expect_true(all(eigen(f$mats$W, only.values = TRUE)$values > 0))
 })
+
+test_that("many covariate columns in a small table give no draws far out of range, and a warning", {
+  # A reviewer found draws of 1e7 where the largest value was 8: a factor with 24 levels, 30 species, 60 rows.
+  set.seed(2); n <- 30L; tree <- ape::rcoal(n); sp <- rep(seq_len(n), each = 2L); N <- 2L * n
+  site <- factor(sample(rep_len(paste0("s", 1:24), N))); eff <- stats::rnorm(24L, 0, 0.7)
+  Y <- (t(chol(stats::cov2cor(ape::vcv(tree)))) %*% matrix(stats::rnorm(2L * n), n))[sp, ] + 0.6 * matrix(stats::rnorm(2L * N), N) + eff[site]
+  gap <- matrix(stats::runif(2L * N) < 0.25, N); Y[gap] <- NA; colnames(Y) <- c("a", "b")
+  d <- data.frame(species = tree$tip.label[sp], Y)
+  expect_warning(mi <- suppressMessages(multi_impute(d, tree, m = 50L, species_col = "species", covariates = data.frame(site = site),
+                                                     log_transform = FALSE, seed = 1, verbose = FALSE)), "covariate columns")
+  expect_warning(suppressMessages(impute(d, tree, species_col = "species", covariates = data.frame(site = site), log_transform = FALSE,
+                                         seed = 1, verbose = FALSE)), "covariate columns")
+  Z <- vapply(mi$datasets, function(x) as.matrix(x[, c("a", "b")])[gap], numeric(sum(gap)))
+  expect_lt(max(abs(Z)), 5 * max(abs(Y), na.rm = TRUE))
+})

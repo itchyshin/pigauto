@@ -20,7 +20,7 @@ same model for the same table by default. (With one row per species, `multi_impu
 [priors](how-it-works.html#weak-priors) on the correlations, so that its intervals are not too narrow.)
 
 *You need version 0.14.0 or later (`pak::pak("itchyshin/pigauto@v0.14.0")`).
-The code runs in a few minutes, with no extra download. Versions up to 0.13 treat covariates
+The code runs in under a minute, with no extra download. Versions up to 0.13 treat covariates
 differently ([see the end](#older)).*
 
 ## Covariate or trait?
