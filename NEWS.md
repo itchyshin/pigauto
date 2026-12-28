@@ -1,5 +1,20 @@
 # pigauto 0.13.0.9000 (in development)
 
+## Clearer notes
+
+- `check_pigauto()` and `multi_impute()` now name a numeric trait with 3 to 9 measured values. Its draws can be
+  far outside the measured range.
+- `impute()` and `multi_impute()` say so when a trait with many zeros, but no negative measured value, gets
+  filled values below zero.
+- Whole-number columns with only 0 and 1 are still read as counts, but a note now shows how to declare them as
+  yes/no traits.
+- The type `"zi_count"` now stops when values are not whole numbers. Before, it rounded the filled values to
+  whole numbers without saying so.
+- `check_pigauto()` names traits without measured values, or with only one. `multi_impute()` reports species
+  that are not in the tree once instead of twice. The advice for a missing torch library names the command
+  that installs it.
+- A tree whose branches were reordered by hand no longer gives other filled values.
+
 ## Processor cores
 
 - pigauto now limits the threads of the matrix library, OpenMP and torch during its calls, and puts

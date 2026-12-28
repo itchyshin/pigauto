@@ -1498,10 +1498,13 @@ print.pigauto_mi <- function(x, ...) {
   if (!is.null(multi_proportion_groups)) {
     reason <- "the joint model does not take compositions (`multi_proportion_groups`)"
   } else {
-    data <- suppressMessages(preprocess_traits(
+    # (names that are not in the tree are reported when the tables are made)
+    data <- withCallingHandlers(suppressMessages(preprocess_traits(
       traits, tree, species_col = species_col, trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
-      log_transform = log_transform))
+      log_transform = log_transform)), warning = function(w) {
+        if (grepl("species in traits not found in tree", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+      })
     types <- vapply(data$trait_map, `[[`, character(1), "type")
     names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
     ok <- if (rows) "continuous" else if (joint) types else .mi_default_types

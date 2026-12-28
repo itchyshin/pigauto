@@ -44,7 +44,8 @@ packageVersion("pigauto")
 
 Some pages use the new defaults (one joint model for all traits, and an interval for each
 gap). These are not in a release yet. To follow those pages, install the development version, which
-calls itself 0.13.0.9000:
+calls itself 0.13.0.9000. It contains C++ code, so you need a C++ compiler: Rtools on Windows, the Command
+Line Tools on a Mac (`xcode-select --install`).
 
 ```r
 pak::pak("itchyshin/pigauto")

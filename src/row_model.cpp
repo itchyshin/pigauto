@@ -108,12 +108,14 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
   std::vector<Small> P(N, Small::Zero(D, D)); Wide M = Wide::Zero(D, q * N);
   std::vector<Msg<Small> > tip(S), edge(E);
   for (int i = 0; i < S; ++i) {
+    if (i % 256 == 0) Rcpp::checkUserInterrupt();
     auto h = H.middleCols(q * i, q); Msg<Small> o = message<Small>(TS, L[i]); Ch.noalias() = o.C * h;
     V.noalias() -= h.transpose() * Ch; ld += o.ld; const double d = depth(i);
     P[i] = (L[i] - L[i] * o.C * L[i]) / (d * d); M.middleCols(q * i, q) = (h - L[i] * Ch) / d;
     if (what) tip[i] = o;
   }
   for (int e = E - 1; e >= 0; --e) {
+    if (e % 256 == 0) Rcpp::checkUserInterrupt();
     const int c = child[e] - 1, a = parent[e] - 1; auto h = M.middleCols(q * c, q);
     Msg<Small> o = message<Small>(Small(len(e) * SP), P[c]); Ch.noalias() = o.C * h;
     V.noalias() -= h.transpose() * Ch; ld += o.ld;
@@ -161,7 +163,9 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
     v[c] = edge[e].F * v[a] * edge[e].F.transpose() + edge[e].C;
     gP += len(e) * score(h - P[c] * mc, P[c], v[c]); x.middleCols(q * c, q) = mc; }
   Wide um(D, q * S); MatrixXd uv(D * D, S);
-  for (int i = 0; i < S; ++i) { auto h = H.middleCols(q * i, q); const double d = depth(i);
+  for (int i = 0; i < S; ++i) {
+    if (i % 256 == 0) Rcpp::checkUserInterrupt();
+    auto h = H.middleCols(q * i, q); const double d = depth(i);
     Wide mi = tip[i].F * x.middleCols(q * i, q) / d + tip[i].C * h;
     Small vi = tip[i].F * v[i] * tip[i].F.transpose() / (d * d) + tip[i].C;
     gS += score(h - L[i] * mi, L[i], vi); um.middleCols(q * i, q) = mi;

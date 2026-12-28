@@ -7,6 +7,7 @@ NULL
 # observed on the correlation scale (state / sqrt(depth)), which is
 # phylo_cor_matrix() also on trees with unequal depths.
 .tree2_topology <- function(tree) {
+  attr(tree, "order") <- NULL                # (it can be wrong after an edit of the branches)
   tree <- ape::reorder.phylo(tree, "cladewise")
   n <- length(tree$tip.label)
   if (is.null(tree$edge.length) || any(!is.finite(tree$edge.length)) ||

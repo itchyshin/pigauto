@@ -369,8 +369,9 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
   n_dropped_sp <- sum(!in_tree)
   unmatched <- unique_species[!in_tree]
   if (n_dropped_sp > 0) {
-    warning(n_dropped_sp, " species in traits not found in tree: excluded from modeling; ",
-            "impute() keeps their input rows unchanged in completed data. ",
+    # (with no match at all, the error below says so)
+    if (any(in_tree)) warning(n_dropped_sp, " species in traits not found in tree: excluded from modeling; ",
+            "impute() and multi_impute() keep their input rows unchanged in completed data. ",
             "Not found: ", .first_names(unmatched), ". ", .match_names_hint,
             call. = FALSE)
     # With no match at all, the tree's names may sit in an ordinary column.
@@ -1141,6 +1142,7 @@ detect_trait_types <- function(traits, overrides = NULL) {
             "(common after read.csv), override it: ",
             .check_pigauto_trait_action(auto_count_cols[1], "continuous"), ".")
   }
+  for (note in .zero_one_notes(traits, lapply(auto_count_cols, function(nm) list(name = nm, type = "count")))) message(note)
   if (length(neg_int_cols)) {
     message("Integer column(s) with negative values treated as continuous, ",
             "not count: ", paste(neg_int_cols, collapse = ", "),
@@ -1319,6 +1321,11 @@ build_trait_map <- function(traits, types, log_set, center, scale,
         stop("Trait '", nm, "' is typed \"zi_count\" but contains negative ",
              "value(s) (min = ", min(x), "). Counts cannot be negative. ",
              "Correct them, or set them to NA if they code missing data.",
+             call. = FALSE)
+      }
+      if (any(x != round(x))) {
+        stop("Trait '", nm, "' is typed \"zi_count\" but contains values that are not whole ",
+             "numbers (such as ", format(x[x != round(x)][1L]), "). This type is only for counts.",
              call. = FALSE)
       }
       nz <- x[x > 0]
@@ -1742,4 +1749,14 @@ print.pigauto_data <- function(x, ...) {
     }
   }
   invisible(NULL)
+}
+
+# Whole-number columns with only 0 and 1 that were taken for counts.
+.zero_one_notes <- function(traits, trait_map, trait_types = NULL) {
+  unlist(lapply(trait_map, function(tm) {
+    if (tm$type != "count" || tm$name %in% names(trait_types)) return(NULL)
+    if (!all(traits[[tm$name]] %in% c(0L, 1L, NA))) return(NULL)
+    paste0("Trait '", tm$name, "' holds only 0 and 1 and is treated as a count. If it is a yes/no trait, use ",
+           .check_pigauto_trait_action(tm$name, "binary"), ".")
+  }))
 }
