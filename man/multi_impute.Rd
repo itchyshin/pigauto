@@ -731,17 +731,20 @@ ordered, unordered or zero-heavy traits and more than four columns in the model 
 zero-heavy count has two), the covariances are drawn from a normal distribution around the fit, without a check. With at most
 four columns such a table gets the weighted draws and their check.
 
-The draws have a wider prior for the correlations than the fit of \code{\link[=impute]{impute()}}: with few traits that prior was too sure, and
-intervals of correlations held the true value too rarely. The filled values of \code{\link[=impute]{impute()}} do not change.
+The draws have wider priors for the correlations than the fit of \code{\link[=impute]{impute()}}: those of the fit were too sure, and
+intervals of correlations held the true value too rarely. The filled values of \code{\link[=impute]{impute()}} do not change. All priors, and why a
+REML fit has them, are listed under
+\href{https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors}{Why a REML fit has weak priors}.
 
 The validation results under "Posterior draws" are
-for \code{draws_method = "posterior"} only. We tested the present default with continuous traits in 11,520 simulated tables: 192
+for \code{draws_method = "posterior"} only. We tested the present default with continuous traits in 18,240 simulated tables: 192
 settings with 2 to 5 traits, 60, 100 or 300 species, equal or very unequal lambda, correlations equal, unequal, of mixed
 signs or zero, and 30\% gaps, at random or depending on a complete trait (\code{m = 20}). The 95\% intervals of the pooled slopes held the
-true slope in 96\% of cases (92\% to 100\% by setting; none clearly below 95\%), and slopes that are not zero were 2.3\% too small
-on average (3.8\% with 60 species, 0.9\% with 300). The model
-behind the draws is less reliable for correlations: its 95\% intervals held the true one in 95\% of cases with
-equal lambda, but in 85\% with two traits of which one hardly follows the tree and the other follows it fully.
+true slope in 96\% of cases (90\% to 100\% by setting; one of the 192 was clearly below 95\%), and slopes that are not zero were 1.9\% too small
+on average (3.1\% with 60 species, 0.7\% with 300). The model
+behind the draws is a little less reliable for correlations: its 95\% intervals held the true one in 95\% of cases with
+equal lambda, and in 92\% with two traits of which one hardly follows the tree and the other follows it fully. In a harder test,
+in which the tree and the non-tree correlation could differ, they held 95\% with three traits, 92\% with four and about 90\% with five or six.
 See \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default}{the present default}.
 
 \strong{Which filled traits are good enough for a pooled regression?} We simulated tables from the model itself (100 and
