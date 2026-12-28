@@ -3,8 +3,8 @@
 #' Return `m` completed tables in `$datasets`. Measured values are preserved.
 #' By default (`draws_method = "auto"`), tables with one row per species are drawn from the joint model
 #' that [impute()] uses, with or without `covariates`. With several rows per
-#' species, measurements, counts, proportions and compositions are drawn from the joint model
-#' for rows (see "Repeated rows and covariates"). Other tables stop with the reason.
+#' species, all trait types are drawn from the joint model
+#' for rows (see "Repeated rows and covariates"). When no tables can be made, it stops with the reason.
 #' Some filled trait types gave slopes too close to zero in our simulations; a note names them.
 #'
 #' Use this function when filled traits go into a regression. Put the response
@@ -810,8 +810,8 @@
 #' Yes/no, ordered, unordered and zero-heavy count traits are in the same model, without `species_slopes` and
 #' `row_group`. A yes/no trait is yes when a latent value is above 0, an ordered class lies between two cut points,
 #' an unordered trait has one such column per class with exactly one class in every row, and a zero-heavy count is a
-#' yes/no column for "not zero" and the log count. A class that never differs among the rows of 20 or more species is
-#' filled with one value per species. For these tables the variances come from a normal distribution fitted around the
+#' yes/no column for "not zero" and the log count. A class that never differs within a species is
+#' filled with one value per species, if 20 or more species have two or more measured rows of it. For these tables the variances come from a normal distribution fitted around the
 #' best fit (with expectation propagation for the classes) and the latent values from Gibbs sampling, not from the
 #' chains below; if that does not settle, `multi_impute()` stops. The model takes at most 24 columns.
 #'

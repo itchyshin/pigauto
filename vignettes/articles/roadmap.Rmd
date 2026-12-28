@@ -55,7 +55,7 @@ only that, because accuracy depends on your data.
   ([issue 257 on plots of missing data](https://github.com/itchyshin/pigauto/issues/257)).
 - Estimate how much relatives resemble each other with `trait_signal()`, for continuous and
   yes/no traits (from version 0.13.0; needs the `phylolm` package).
-- Use one row or many rows per species (with many, the gaps of a species in a numeric trait differ only if other traits
+- Use one row or many rows per species (with many, the gaps of a species differ only if other traits
   or `covariates` differ between its rows).
 - Fill 100,000 species (from version 0.14.0). Measured with 0.13.0.9000, two continuous traits took about half a minute and
   0.4 GB of memory in one run on a Linux server (see the
@@ -196,7 +196,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Pooling over several trees | Report the pooled slope on one tree, and beside it the range of slopes across trees. See [what you can and cannot pool](tree-uncertainty.html#what-you-can-and-cannot-pool) |
 | Pooling the other kinds of draw, `"conformal"` and `"mc_dropout"` | These draws show the spread of predictions. They are diagnostics and [must not be pooled](multiple-imputation.html#older-scripts) |
 | Covariates with gaps | Put the variable in the trait table |
-| Different predictions for rows of one species without the neural network | Classes get one prediction per species. Numbers differ between rows when `covariates` do. For other patterns, [use a mixed model, or turn the network on](repeated-measurements.html) |
+| Different predictions for rows of one species when nothing differs among its rows | Predictions differ between rows when `covariates` or other traits of the row do. For other patterns, [use a mixed model, or turn the network on](repeated-measurements.html) |
 | A standard error for a single record when too few species have repeated rows | Use the prediction interval (see `?impute`) |
 | An interval from `impute()` for a yes/no trait, a category or a composition | For a yes/no trait or a category, use the class probabilities. For a composition, `multi_impute()` gives an interval for each missing part |
 | An Ornstein-Uhlenbeck model (`model = "OU"` is accepted, but it is fitted as Brownian motion) | [Rphylopars lets you choose the model](overview.html#other-packages) |

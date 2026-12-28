@@ -101,6 +101,11 @@ memory):
 - `conformal_method = "mondrian"`, and
 - `suggest_next_observation()` and `far_from_relatives()`.
 
+Time, more than memory, can limit yes/no, ordered, class and zero-heavy traits with several rows per species.
+In our timings, 200 species, 600 rows and 3 traits took about 12 s with `impute()` and 4 s with
+`multi_impute()`. With a trait of three or more classes beside other traits and 1,000 species, a run can take
+many minutes.
+
 Above 30,000 species these stop before the memory is taken. If you want one of them, ask
 `check_pigauto()` before a long run (it does not fit anything).
 

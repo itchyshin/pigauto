@@ -63,6 +63,16 @@
   numeric traits only.
 - `impute()` gives the same result in every call for the same data and seed, with class probabilities where it
   gave them before.
+- Rows of one species can now get different predictions for these traits, when covariates or other traits of the
+  row differ. A class that never differs within a species still gets one value per species (with at least 20
+  species with two or more measured rows). With `gnn = TRUE` these traits work as before. The model takes at
+  most 24 columns.
+- In 200 simulated tables with 200 species, 0.761 of the gaps in a yes/no trait were filled correctly by
+  `impute()`, against 0.751 before. For zero-heavy counts, zero or not was right more often (0.776 against
+  0.766), and the error of the log count was a little larger (0.855 against 0.841).
+- In our timings, 200 species, 600 rows and 3 traits took about 12 s with `impute()` and 4 s with
+  `multi_impute()`. With a trait of three or more classes beside other traits and 1,000 species, a run can take
+  many minutes.
 
 ## All trait types in the default of `multi_impute()`
 
@@ -231,7 +241,8 @@
 - New argument `row_group`: a random effect for groups of rows, such as the study or observer.
 - `multi_impute()` now makes tables for a regression from data with several rows per species (#315). It stopped
   there before. The draws come from the joint model for rows, and `with_imputations()` and `pool_mi()` work with
-  them. Traits must be measurements, counts, proportions or compositions. For `covariates`, see the first section
+  them. Traits must be measurements, counts, proportions or compositions when slopes or groups are used; classes and
+  zero-heavy counts without them are covered above. For `covariates`, see the first section
   above.
 - All three arguments are off by default, and results without them do not change. They need the joint model, without the network.
 - In simulations with 200 species (2,000 tables per setting), pooled 95% intervals of a mixed model with the tree held the true
@@ -834,7 +845,7 @@
   species still matters. Scores and intervals of such fits change; filled values do not.
 
 - The README, articles and help now describe both models: the joint model predicts single
-  rows of a species from covariates without the network (numeric traits only), and its multiple
+  rows of a species from covariates without the network (classes and zero-heavy counts too, see above), and its multiple
   imputations may be pooled for the same tables as posterior draws, with less testing behind them.
 
 - `evaluate_imputation()` stops when the row names show that the truth is in another order than

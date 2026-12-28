@@ -284,18 +284,29 @@ numeric `se` was `NA`.)
 
 A bird recorded as migratory in 6 of 10 rows gets a less certain probability than
 one recorded so in all 10. How certain depends on how often rows of one species
-agree in your table.
+agree in your table. From version 0.14.0, yes/no, ordered, unordered-class and zero-heavy count traits
+with several rows are part of the joint model too, in both `impute()` and `multi_impute()`, with or without
+covariates.
 
 If the rows differ in something you measured, such as test temperature, supply it
-through `covariates`. The joint model fits a straight line within species for each number
-(a measurement, count or proportion), so rows of one species can get different values.
-Classes still get one prediction per species. For a curved effect, add a squared column to the
+through `covariates`. The joint model then uses it within species, so gaps in one species can get different
+predictions, also for classes. They can also differ when other traits measured in the same row differ. A class
+that never differs within a species is filled with one value per species (if at least 20 species have two or
+more measured rows of it). With `gnn = TRUE`, the model under the network still works with one value per species
+for classes and zero-heavy counts. For a curved effect, add a squared column to the
 covariates, or try the network (`gnn = TRUE`), which can learn the curve. A trait that the network helps to fill has
 no numeric `se` when species have several rows, and one interval width for all its gaps.
 
 If species respond differently, add `species_slopes = "year"` (with the name of your covariate), and each species
 gets its own slope. `row_group = "study"` adds an effect of the study or observer. `multi_impute()` takes the same arguments and
 makes filled tables for a regression ([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#species-slopes)).
+These two arguments take numeric traits only. With several rows per species the model takes at most 24 columns
+(an unordered trait with three or more classes takes one for each class).
+
+In a check with 200 species (200 simulated tables), 0.761 of the gaps in a yes/no trait were filled correctly,
+against 0.751 with the simpler route used before. In our timings, a table with 200 species, 600 rows and 3 traits
+took about 12 s with `impute()` and 4 s with `multi_impute()`. With a trait of three or more classes beside other
+traits and 1,000 species, a run can take many minutes.
 See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
 
 ## Read the result
@@ -371,7 +382,7 @@ combine the estimates with Rubin's rules. From version 0.14.0, the tables that
 `multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
 the joint model that `impute()` uses, with new covariances for each table. It takes every trait type,
 compositions included. With one row per species, give species names as row names. `multi_impute()` also takes
-[covariates](https://itchyshin.github.io/pigauto/articles/covariates.html). With several rows per species, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes measurements, counts, proportions and compositions only. Otherwise it stops and tells you why.
+[covariates](https://itchyshin.github.io/pigauto/articles/covariates.html). With several rows per species, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes every trait type too. When it cannot make the tables, it stops and tells you why.
 
 In our simulations, slopes on a filled category or zero-heavy count came out too close to zero, and so did
 slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,

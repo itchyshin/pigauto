@@ -449,7 +449,7 @@ The default, `"auto"`, uses `"joint"`, or stops and says why it cannot. With the
 data sets. Both take yes/no, ordered, categorical and zero-heavy count traits, with a
 [note about slopes](#the-short-answer). Both take
 [covariates](covariates.html). With several rows per species, both use the joint model for rows, which takes
-measurements, counts, proportions and compositions only (see
+these trait types too (see
 [filled tables](repeated-measurements.html#filled-tables)).
 
 `"posterior"` runs only when you ask for it. It needs continuous traits, one row per species and no covariates. It is
@@ -688,7 +688,9 @@ the page of other models, for [brms](https://itchyshin.github.io/pigauto/article
 
 From version 0.14.0 `multi_impute()` makes tables from several rows per species, with
 covariates, species slopes and a group effect
-([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)). If your table
+([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)). Yes/no, ordered,
+class and zero-heavy traits are taken too, but not with species slopes or a group effect, which are for numeric
+traits only. If your table
 cannot be filled this way, you could average to one row per species, but you then lose the
 variation within species. When you need that variation, use a model that includes the
 repeated measurements, the covariates and the phylogeny. You can often fit such a model to

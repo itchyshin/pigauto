@@ -75,9 +75,13 @@ differ by what 20 tables explain.
 95% intervals of the draws hold the value of the simulation (x, yes/no, ordered): 92 to 98% at 200 species;
 91 to 99% at 50 species; 84 to 98% at 1,000 species (50 tables only).
 
+Fixed after this verdict (2026-12-28, commit 52e258ff): `multi_impute()` stopped in 40 of 199 tables (1 in 5)
+where a yes/no trait never differs within a species. Such a trait holds its row SD and correlations fixed, but the
+slope of the target treated them as free. With the held values taken out of the free parameters, tables are made
+in 200 of 200.
+
 Not met:
 
-- `multi_impute()` stops in 40 of 199 tables where a yes/no trait never differs within a species.
 - Against long chains of data augmentation, tree shares and cut points differ by more than the .1 SD asked
   for, most with mostly one row per species (cut point: .25 SD beyond the chains' own difference, SD ratio .81).
   Only 17 of 32 pairs of those chains passed their own check.

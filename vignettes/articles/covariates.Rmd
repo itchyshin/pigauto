@@ -54,22 +54,20 @@ Covariates go in their own table. A few rules:
 | Your table | A number with 3 or more different values | A factor, text, yes/no, or a number with 2 values |
 |:--|:--|:--|
 | One row per species | One more column of the joint model. Its link with each trait has a part that follows the tree and a part that does not | In the mean of every trait, with one slope for each trait (and each class) |
-| Several rows per species, all traits numbers or compositions | Split in two: the mean of the species, and how far a row is from that mean. Each part has its own slope for every trait | The same split, on the 0/1 columns |
-| Several rows per species, with a yes/no, ordered or other class trait, or a zero-heavy count | The species mean is used as with one row. The distance of a row from it adds one slope within species to each numeric trait. A class gets one prediction per species | The same |
+| Several rows per species | Split in two: the mean of the species, and how far a row is from that mean. Each part has its own slope for every trait | The same split, on the 0/1 columns |
+| Several rows per species with a class trait or a zero-heavy count, and `gnn = TRUE` | Under the network, the species mean is used as with one row. The distance of a row from it adds one slope within species to each numeric trait. A class gets one prediction per species from this model | The same |
 
 Notes:
 
-- *Numbers* (for traits) means measurements, counts and proportions. A zero-heavy count (`zi_count`)
-  is not one of these: with several rows per species, it is in the last row of the table. Whether it
-  is zero is treated as a class, and its size as a number.
+- A zero-heavy count (`zi_count`) has two parts: whether it is zero is treated as a class, and its size
+  as a number.
 - With one row per species, numbers go into the mean too when the model has many columns for the
   number of species. Count one column for each numeric, yes/no or ordered trait, one for each class of
   an unordered trait, two for a zero-heavy count, K - 1 for a composition of K parts, and one for each
   numeric covariate with 3 or more different values. Call the total $q$. If $q(q+1)$ is more than half
   the number of species, all covariates go into the mean.
-- With one row per species, `multi_impute()` takes every trait type, with or without covariates. With
-  several rows per species it takes measurements, counts, proportions and compositions. It stops for
-  the last row of the table above.
+- `multi_impute()` takes every trait type, with or without covariates, with one or several rows per
+  species. With several rows, `species_slopes` and `row_group` are for numeric traits only.
 - All effects are straight lines on the model scale of a trait (e.g., the log scale for a trait that
   pigauto logs).
 - Everything is estimated together, so the slopes allow for the tree. Relatives are not counted as
@@ -415,7 +413,8 @@ the tree part and the other part of a correlation to be alike unless the data sa
 ### Several rows per species
 
 Let $y_{ijk}$ be trait $k$ in row $j$ of species $i$, and $\mathbf{x}_{ij}$ the covariates of that
-row. When all traits are numbers or compositions,
+row. For a class trait, $y_{ijk}$ is a hidden number behind the class (e.g., "yes" when it is above 0).
+Then
 
 $$
 y_{ijk} = \mu_k
@@ -460,8 +459,8 @@ have weak normal priors, and the covariances are fitted by restricted maximum li
 - With fewer than 10 rows beyond the first of each species, the data can hardly tell $s_{ik}$ from
   $e_{ijk}$. Both stay in the model, and a weak prior on the spread of $e_{ijk}$ pulls it a little towards zero.
 
-For tables with several rows per species and a class trait or a zero-heavy count, pigauto works with one
-value per species: the model of one row per species, with the
+With `gnn = TRUE`, for tables with several rows per species and a class trait or a zero-heavy count, the
+model under the network works with one value per species: the model of one row per species, with the
 species mean of each covariate, plus a slope within species for each number.
 
 ## Versions up to 0.13 {#older}

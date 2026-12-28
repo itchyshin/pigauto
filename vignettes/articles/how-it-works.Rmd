@@ -347,7 +347,7 @@ $$
 where $\mathbf{u}$ (tree) and $\mathbf{v}$ (independent) are what the covariates do not explain. If the two
 slopes are equal, this is an ordinary regression whose errors partly follow the tree.
 
-**Several rows per species** (all traits numbers or compositions). Every covariate enters as a fixed effect,
+**Several rows per species.** Every covariate enters as a fixed effect,
 split in two: the mean of the species, and how far a row is from that mean. For trait $k$ in row $j$ of
 species $i$,
 
@@ -368,14 +368,22 @@ other traits measured in the same row. A filled value is the mean over draws of 
 standard error includes their spread. `species_slopes` adds a slope for each species, and `row_group` an effect
 for each group of rows ([repeated measurements](repeated-measurements.html#species-slopes)).
 
-With several rows per species and a class trait or a count with many zeros, pigauto works with one value per
-species: the model for one row per species, with the species mean of each covariate, plus one slope within
+For a class, $y_{ijk}$ is a latent value in the same model. A yes/no trait is yes when it is above 0, an ordered
+class lies between two cut points, and an unordered trait has one such column per class (one column for two
+classes), with exactly one above 0. A count with many zeros has a yes/no column for "not zero" and the log
+count. The SD of $e_{ijk}$ of a class column is fixed at 1. The covariances come from a normal distribution
+fitted around the best fit, with expectation propagation for the classes, and the latent values from Gibbs
+sampling. This takes at most 24 columns, and no `species_slopes` or `row_group`. A class that never differs
+within a species is used once per species (with at least 20 species with two or more measured rows).
+
+With `gnn = TRUE`, several rows per species and a class trait or a count with many zeros, the model under the
+network works with one value per species: the model for one row per species, with the species mean of each covariate, plus one slope within
 species for each numeric trait.
 
 #### Why a REML fit has weak priors {#weak-priors}
 
 The joint model is fitted by restricted maximum likelihood (REML) with a few weak priors. This section is about one
-row per species (and the species-value model for classes with several rows). For the model for several rows per
+row per species (and the species-value model that `gnn = TRUE` uses for classes with several rows). For the model for several rows per
 species, see the last paragraph. A prior here is a
 term that is added to the log-likelihood and lowers it for unlikely values. So the fit is *penalised* REML: the covariances are the values with the highest
 penalised likelihood, not pure REML estimates.
@@ -414,10 +422,12 @@ fully. With three or more traits the wider SD gave no better intervals, so there
 matrix, and, with one numeric trait, a weak prior on the tree share. `draws_method = "posterior"` is another method with its own priors; see
 `?multi_impute`.
 
-**Several rows per species** (numbers and compositions). The fit has a weak normal prior on the effects. It adds a
+**Several rows per species.** For numbers and compositions, the fit has a weak normal prior on the effects. It adds a
 prior on the scatter of rows (half-normal, SD 2.5 times that of the trait) only for a trait with fewer than 10 rows
 beyond the first of each species. The draws of the covariances have that half-normal prior on every standard
-deviation, and a standard normal prior on each partial correlation (on the Fisher z scale).
+deviation, and a standard normal prior on each partial correlation (on the Fisher z scale). With a class trait
+or a count with many zeros, the fit uses these priors of the draws too, and the gaps between the cut points of an
+ordered trait have a standard normal prior on their logs.
 
 **Others do this too.** Animal breeders add mild penalties to REML to estimate genetic
 covariances between several traits (Meyer 2016). The R package `blme` puts a weak prior on the covariances of random effects by default, to keep them off the edge
@@ -902,7 +912,7 @@ half, and uses the other half for the weights and intervals.
 | Concept | File |
 |---------|------|
 | Joint model, one row per species | `R/joint_latent_baseline.R`, `R/tree_reml2.R`, `R/joint_pmm.R` |
-| Several rows per species | `R/row_model.R`, `R/row_table.R`, `R/row_draws.R` |
+| Several rows per species | `R/row_model.R`, `R/row_table.R`, `R/row_draws.R`, `R/row_classes.R` |
 | Network (`"columns"`) | `R/model_residual_dae.R`, `R/fit_pigauto.R`, `R/fit_helpers.R` |
 | Prediction and intervals | `R/predict_pigauto.R` |
 | Multiple imputation and pooling | `R/multi_impute.R`, `R/multi_impute_analysis.R`, `R/pool_mi.R` |

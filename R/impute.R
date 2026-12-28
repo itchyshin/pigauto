@@ -147,12 +147,12 @@
 #'   three or more values is one more column of the joint model, so its link with each trait has a part that
 #'   follows the tree and a part that does not; a factor, a covariate with two values, and all covariates when
 #'   the table has many columns for the number of species, go into the mean of every trait. With several rows per
-#'   species, only measurements, counts, proportions and compositions, and \code{gnn = FALSE}, each covariate is split into the mean
-#'   of the species and the distance of a row from it, each with its own slope for every trait. With classes or a
-#'   zero-heavy count in such a table, or with \code{gnn = TRUE}, it fits a straight line within species for each numeric
-#'   trait, so the gaps of one species get different values without the GNN. Classes
-#'   get one prediction per species. Only this model gives numeric standard errors of
-#'   repeated rows.
+#'   species, each covariate is split into the mean
+#'   of the species and the distance of a row from it, each with its own slope for every trait, so the gaps of
+#'   one species can get different predictions, also for classes. Classes and zero-heavy counts take at most 24
+#'   columns. With \code{gnn = TRUE} and a class or zero-heavy trait in such a table, the model under the network
+#'   fits a straight line within species for each numeric trait, and classes get one prediction per species from it.
+#'   Only the joint model gives numeric standard errors of repeated rows.
 #'   For covariates in the older model, see "Older versions of the model". See also the article
 #'   \href{https://itchyshin.github.io/pigauto/articles/covariates.html}{Covariates}.
 #'   Default \code{NULL} (no covariates).
@@ -176,7 +176,8 @@
 #'   one species agree. If no species has two measured rows, this cannot be
 #'   learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
 #'   probabilities between about 0.21 and 0.79. Passed to
-#'   \code{\link{fit_baseline}}.
+#'   \code{\link{fit_baseline}}. With \code{gnn = FALSE}, the joint model for rows uses every row and not
+#'   these shares; \code{impute()} uses them with \code{gnn = TRUE} and in the older model.
 #'   With several rows per species, \code{"soft"} selects the older model,
 #'   which is deprecated (see \code{trait_model}).
 #' @param lambda_mode character. Pagel-lambda mode for continuous-family
@@ -634,7 +635,7 @@
 #'       \code{joint_refine_iter} and \code{multi_obs_aggregation} with a value
 #'       other than the default. If you set one of them, pigauto uses the older
 #'       model with that setting, and says so.
-#'     \item Each class of a categorical trait has its own cut, and the chances of
+#'     \item With one row per species, each class of a categorical trait has its own cut, and the chances of
 #'       the classes are scaled to add up to 1. That is an approximation: they
 #'       are not the exact probabilities of one model in which a species has
 #'       a single class, and the chance of a rare class can be too high.
