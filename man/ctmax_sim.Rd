@@ -44,12 +44,17 @@ Use this dataset with \code{\link{tree300}} to try tables with several rows
 per species. Pass the trait and the covariate separately:
 \code{impute(ctmax_sim[c("species", "CTmax")], tree300, species_col = "species", covariates = ctmax_sim["acclim_temp"])}.
 By default the joint model fits a straight line for the covariate within
-species, so the rows of a species get different predictions. In the older model
-(\code{trait_model = "older"}) the covariate is averaged for each
-species, and every row of a species gets the same prediction. See
+species, so the rows of a species get different predictions. See
 \code{\link{impute}}. The repeated-measurements
 article shows how to add the effect with a mixed model.
 }
+\section{Older versions of the model}{
+
+In the older model (\code{trait_model = "older"}, deprecated; leave it out in new
+work) the covariate is averaged for each species, and every row of a species
+gets the same prediction.
+}
+
 \seealso{
 \code{\link{tree300}}, \code{\link{impute}}
 }

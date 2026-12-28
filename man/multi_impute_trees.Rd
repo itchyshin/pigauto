@@ -193,7 +193,7 @@ The print method returns \code{x} invisibly.
 }
 \description{
 How much does the predicted value for a missing trait change across
-plausible phylogenies? Start with one Classic point prediction per supplied
+plausible phylogenies? Start with one point prediction per supplied
 tree (\code{m_per_tree = 1L}, \code{gnn = FALSE}, and \code{draws_method = "mc_dropout"}).
 Compare the predictions for the same species and trait across trees.
 }
@@ -242,16 +242,15 @@ estimate the intended tree and sample setting before a campaign.
 
 \itemize{
 \item \strong{One tree and one completed table:} use \code{\link[=impute]{impute()}}.
-\item \strong{One tree and multiple completed tables:} use \code{\link[=multi_impute]{multi_impute()}} and
-check the available methods in the installed build.
+\item \strong{One tree and multiple completed data sets:} use \code{\link[=multi_impute]{multi_impute()}}.
 \item \strong{Several plausible trees:} use this function to compare point
 predictions across trees. Choose \code{m_per_tree > 1L} only to explore
 within-tree variation with the diagnostic methods below.
 }
 
 This function accepts \code{"mc_dropout"} and \code{"conformal"}. The default here is not that of
-\code{\link[=multi_impute]{multi_impute()}}: with one table per tree, the tables differ only because the trees differ. The single-tree
-REML profile, bootstrap and posterior methods are separate workflows.
+\code{\link[=multi_impute]{multi_impute()}}: with one table per tree, the tables differ only because the trees differ. The draws of
+\code{\link[=multi_impute]{multi_impute()}} are a separate workflow.
 Tree-sensitivity results from this function are rejected by the
 downstream fitting and pooling helpers.
 }
@@ -359,7 +358,7 @@ rownames(traits) <- species
 measured_g <- traits[bird, "Mass"]
 traits[bird, "Mass"] <- NA_real_
 
-# One Classic point prediction per tree, with the GNN off.
+# One point prediction per tree, with the GNN off.
 mi <- multi_impute_trees(traits, tree_sample, m_per_tree = 1L,
                          share_gnn = FALSE, gnn = FALSE, seed = 7L,
                          verbose = FALSE)
@@ -382,6 +381,6 @@ global diversity of birds in space and time." \emph{Nature}
 491(7424): 444-448.
 }
 \seealso{
-\code{\link[=multi_impute]{multi_impute()}} for several completed tables on one tree, whose default draws may be
+\code{\link[=multi_impute]{multi_impute()}} for several completed data sets on one tree, whose default draws may be
 pooled; \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} for analysis-aware MI; and \link{trees300}
 }

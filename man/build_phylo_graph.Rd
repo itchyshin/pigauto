@@ -41,9 +41,8 @@ Returned so downstream functions can reuse it instead of calling
 \code{ape::cophenetic.phylo()} again.}
 \item{D_sq}{Numeric matrix (n x n). Element-wise squared cophenetic
 distances (\code{D * D}). Used to add a learnable per-head
-Gaussian distance bias to attention scores. During \code{impute()}
-training, \code{D_sq} remains allocated while \code{D} and
-\code{R_phy} are cleared before model fitting.}
+Gaussian distance bias to attention scores. \code{impute()}
+builds a graph only when a part of the fit reads it.}
 \item{R_phy}{Numeric matrix (n x n). Phylogenetic correlation matrix
 \code{cov2cor(ape::vcv(tree))} (diagonal = 1). Used by
 \code{\link{fit_baseline}} for BM conditional imputation.}

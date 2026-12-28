@@ -109,14 +109,8 @@ pure traditional-stats arm.
 GNN prediction surface that does not exist here) and raises an error.
 The joint model, the default, uses \code{covariates} for all its traits, and
 the network reads them too (with \code{network = "legacy"} also in an additive
-fixed-effect term). In the older model a selected per-column numeric
-BM baseline (a separate Brownian-motion fit for each numeric trait) can
-also use them when \code{gnn = FALSE}. Joint MVN and threshold-joint
-baselines fit traits together, omit covariates, and emit a separate
-baseline warning. One-versus-rest categorical baselines also omit them
-but do not trigger that separate warning themselves. In a mixed fit,
-another selected joint route can still trigger it.
-Covariate use is route-dependent and does not imply improved predictions.
+fixed-effect term). For covariates in the older model, see "Older versions of
+the model" in \code{\link{impute}}.
 Without a
 validation split (\code{splits = NULL}) the fit is pure baseline
 (\eqn{r_{BM} = 1}) and carries no conformal scores.
@@ -559,13 +553,10 @@ The print method returns \code{x} invisibly.
 }
 \description{
 Fits a phylogenetic baseline, with an optional neural network on top. The
-network is disabled by default (\code{gnn = FALSE}). Baseline routes depend
-on trait type, prediction
-settings, and fit eligibility: they include continuous-family Brownian
-motion, threshold/liability joint fits, categorical one-vs-rest fits,
-label propagation, and, for compositions, log-ratios in the joint model (or
-component-wise BM in the older model).
-See \code{\link{fit_baseline}} for route eligibility and fallbacks.
+network is disabled by default (\code{gnn = FALSE}). By default the baseline
+is one joint model of all traits (see \code{\link{impute}}). See
+\code{\link{fit_baseline}} for the traits that this model cannot take and for
+the older model.
 All eight trait types share a latent representation.
 }
 \details{
@@ -601,14 +592,14 @@ plus MSE for the conditional magnitude}
 
 Each gap can have its own interval. In the
 joint model for all traits (the default, see \code{\link{impute}}) this holds for
-continuous traits, also with covariates or several rows per species, and with
-one row per species for counts, proportions, ordered classes and the size of a
-zero-heavy count as well. In the older model it holds only for continuous
-traits with one row per species and no covariates. All other cases keep one width
-for each trait: fits with \code{gnn = TRUE} and \code{network = "legacy"} or the older
-model, traits outside the joint
-model, and traits of these older fits whose calibrated prediction is not the baseline
-alone. For the default network see \strong{Intervals with the neural network} below.
+continuous traits, counts, proportions, ordered classes and the size of a
+zero-heavy count, with one row or several rows per species, also with
+covariates. In the older model it holds only for continuous
+traits with one row per species and no covariates. One width for each trait
+remains with \code{network = "legacy"}, for other traits of the older model, for
+traits without a valid standard error, for traits whose calibrated prediction is
+not the baseline alone, and on request. For traits that the default network helps to
+fill, see \strong{Intervals with the neural network} below.
 A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
 a message. \code{$interval_method} of the prediction
 says which rule each trait got, and \code{print()} shows it. With one row per
@@ -659,8 +650,8 @@ rules are centred on the model's prediction before
 
 With \code{gnn = TRUE} on the joint model, a trait to which the network gives no
 weight has the fills of \code{gnn = FALSE}, and with the default settings the same intervals
-where these come from the standard error. (With several rows per species some types have one
-width for all gaps, which can then differ.) For a trait with weight, the
+where these come from the standard error. (Not with several rows per species and a yes/no, ordered, unordered or zero-heavy trait: there
+the model under the network has one value per species.) For a trait with weight, the
 half-width at a gap is the standard error of the joint model for that gap, times one factor for the
 trait: the conformal quantile of error divided by standard error over the
 values left out. This needs 20 such values and one row per

@@ -124,7 +124,9 @@ test_that("a categorical trait measured in one species still informs the others"
                   y = factor(NA, levels = c("a", "b", "c")))
   d$y[1:3] <- c("b", "b", "a")
   r <- fill_table(d, tree)
-  expect_gt(mean(r$completed$y[5:120] == "b"), 0.95)   # (a few species are close to even)
+  # (two "b" and one "a": the probability of "b" is 0.55 in the middle species, and close to even in the farthest)
+  expect_gt(mean(r$completed$y[5:120] == "b"), 0.7)
+  expect_gt(stats::median(r$prediction$probabilities$y[, "b"]), 0.5)
 })
 
 test_that("a species far from every measured one gets the overall share", {

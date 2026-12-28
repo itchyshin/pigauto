@@ -21,15 +21,39 @@ The values have a standard deviation of about 1.
   0.5 s now; with a yes/no trait and classes 2.0 s before and 1.9 s now.
 - Repeated on 28 December with the final code: the same errors and coverage to three decimals.
 
-## `multi_impute()`, 40 completed data sets, one row per species, 3 traits, 2 cores
+## AI-REML and MCMC times in both functions (final code, 28 December 2026)
 
-| Species | MCMC (default of 0.13.0) | AI-REML (default of 0.14.0) |
-|--:|--:|--:|
-| 200 | 240 s | 0.3 s |
-| 1,000 | 737 s | 0.7 s |
-| 5,000 | 4,545 s | 3.4 s |
+Seconds, 2 threads, simulated numbers with 25% missing; `multi_impute()` makes 40 completed data sets. Totoro, few other jobs. Script:
+`tmg.R` in the Totoro folder `rowsreml/tmfinal`.
 
-Before release: repeat this second table with the final version on a quiet server.
+Four rows per species:
+
+| Species x traits (covariates) | `impute()` AI-REML | `impute()` MCMC | `multi_impute()` AI-REML | `multi_impute()` MCMC |
+|:--|--:|--:|--:|--:|
+| 200 x 3 | 0.4 | 1.3 | 0.4 | 1.2 |
+| 200 x 5 | 0.9 | 4.3 | 0.7 | 4.1 |
+| 200 x 5 (4) | 1.9 | 20.9 | 1.4 | 20.3 |
+| 200 x 8 | 3.3 | 25.6 | 2.8 | 25.1 |
+| 1,000 x 3 | 1.3 | 5.4 | 1.4 | 5.3 |
+| 1,000 x 5 | 3.3 | 15.5 | 3.2 | 15.4 |
+| 1,000 x 8 | 11.8 | 61.5 | 11.4 | 67.8 |
+
+One row per species: ONE_ROW
+
+Class traits, AI-REML only (two numbers and one class trait):
+
+| Species, rows each | Class trait | `impute()` | `multi_impute()` |
+|:--|:--|--:|--:|
+| 200, 1 | yes/no | 1.0 | 2.0 |
+| 200, 1 | three classes | 1.5 | 24 |
+| 1,000, 1 | yes/no | 1.1 | 4.0 |
+| 1,000, 1 | three classes | 2.3 | 51 |
+| 200, 3 | yes/no | 2.4 | 0.6 |
+| 200, 3 | three classes | 8.0 | 2.5 |
+| 1,000, 3 | yes/no | 9.7 | 2.2 |
+| 1,000, 3 | three classes | 33 | 11 |
+
+Before the compiled code of 28 December, the last row took 228 s and 155 s.
 
 ## Classic, Sparse Joint and the new model
 

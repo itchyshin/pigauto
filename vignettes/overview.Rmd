@@ -335,13 +335,13 @@ longer need it, because the default of 0.14.0 handles large trees
 
 The table gives the time for one call to `impute()` with the default settings on simulated tables
 (30% of the values hidden at random, at most two threads of a Linux server, one run for each time).
-They were measured with 0.13.0.9000, the development version before 0.14.0.
+They were measured with version 0.14.0.
 
 | Species | Two continuous traits | Two continuous, one count, one three-class trait | Memory at most |
 |--:|--:|--:|--:|
 | 1,000 | 0.4 s | 3 s | 0.2 GB |
-| 10,000 | 2 s | 54 s | 0.4 GB |
-| 100,000 | 27 s | 9 min | 1.9 GB |
+| 10,000 | 1 s | 30 s | 0.4 GB |
+| 100,000 | 13 s | 6 min | 2.2 GB |
 
 Some choices keep a value for every pair of species, and need far more memory for a large
 tree: for example the neural network with several rows per species. The

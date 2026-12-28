@@ -30,7 +30,7 @@ their uncertainty scores are not Gaussian standard errors. Use
 A \code{ggplot} object.
 }
 \description{
-For continuous, count, and ordinal traits, plots conformal prediction
+For continuous, count, and ordinal traits, plots the 95\% prediction
 intervals when present; otherwise it shows an approximate
 \code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value. The axis of
 an ordinal trait shows its ordered classes.
@@ -41,7 +41,7 @@ through \code{plot(prediction, type = "probabilities")}.
 See \code{\link{predict.pigauto_fit}} for type-specific uncertainty meanings.
 }
 \details{
-Uses conformal bounds when supplied. Otherwise the displayed
+Uses the interval limits of the prediction when supplied. Otherwise the displayed
 bands use an analytic standard error and a Normal approximation; these
 bands do not establish calibrated prediction coverage.
 }

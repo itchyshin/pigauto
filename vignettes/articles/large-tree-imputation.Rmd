@@ -35,22 +35,22 @@ see [Older preview builds](#older-preview-builds), at the end of the page.
 
 ## How long, and how much memory {#classic-times}
 
-We ran `impute()` with its default settings, while version 0.14.0 was being developed, on simulated
+We ran `impute()` of version 0.14.0 with its default settings on simulated
 tables with 30% of the values missing at random. Each number is one run from start to finish on a Linux server,
 with at most 2 threads.
 
 | Species | Two continuous traits | Memory at most | Two continuous, one count and one three-class trait | Memory at most |
 |--:|--:|--:|--:|--:|
 | 1,000 | 0.4 s | 0.2 GB | 3 s | 0.2 GB |
-| 3,000 | 0.7 s | 0.2 GB | 10 s | 0.2 GB |
-| 10,000 | 2 s | 0.2 GB | 54 s | 0.4 GB |
-| 30,000 | 7 s | 0.2 GB | 3 min | 0.7 GB |
-| 100,000 | 27 s | 0.4 GB | 9 min | 1.9 GB |
+| 3,000 | 0.6 s | 0.2 GB | 8 s | 0.3 GB |
+| 10,000 | 1 s | 0.2 GB | 30 s | 0.4 GB |
+| 30,000 | 4 s | 0.3 GB | 2 min | 0.8 GB |
+| 100,000 | 13 s | 0.4 GB | 6 min | 2.2 GB |
 
 So the memory grows roughly in line with the number of species. The kind of trait matters more for
 the time: yes/no traits, ordered traits and unordered classes take much longer than numbers, and an
 unordered trait counts once for each of its classes. A table of 50,000 species with 11 traits (four numbers and
-seven yes/no traits, 20% to 90% missing) took 30 minutes and 3.5 GB.
+seven yes/no traits, 20% to 90% missing) took 6 minutes and 3.8 GB.
 
 Twenty completed data sets from `multi_impute()` for 100,000 species took 1 minute for the two continuous
 traits and 6 minutes for the four mixed ones, with at most 1.9 GB.
@@ -102,9 +102,9 @@ memory):
 - `suggest_next_observation()` and `far_from_relatives()`.
 
 Time, more than memory, can limit yes/no, ordered, class and zero-heavy traits with several rows per species.
-In our timings, 200 species, 600 rows and 3 traits took about 12 s with `impute()` and 4 s with
-`multi_impute()`. With a trait of three or more classes beside other traits and 1,000 species, a run can take
-many minutes.
+In our timings (three rows per species, two numbers and one class trait, 2 threads), `impute()` took 2 s for 200 species with a
+yes/no or ordered trait and 8 s with an unordered trait of three classes. For 1,000 species it took 10 s and 33 s, and `multi_impute()` 2 s and
+11 s. More class traits take longer: 330 rows with three of them took one to two minutes.
 
 Above 30,000 species these stop before the memory is taken. If you want one of them, ask
 `check_pigauto()` before a long run (it does not fit anything).

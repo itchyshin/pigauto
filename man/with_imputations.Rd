@@ -109,8 +109,7 @@ zero in our simulations.
 \section{Many species or many tables}{
 
 A fitted model holds residuals, fitted values and more for every species, so the list of fits can take more
-memory than the completed tables. With 10,000 species and three variables, 20 tables took 7 MB, their \code{lm()} fits
-11 MB and their \code{glm()} fits 25 MB. If you need only the pooled coefficients, let \code{.f}
+memory than the completed data sets. If you need only the pooled coefficients, let \code{.f}
 return a small table, with the complete-data degrees of freedom as a column, and give \code{\link[=pool_mi]{pool_mi()}} both:
 \preformatted{
 fits <- with_imputations(mi, function(d) {

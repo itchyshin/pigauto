@@ -167,18 +167,10 @@ validation/test during training (default \code{0.25}). Passed through
 to \code{\link[=impute]{impute()}}.}
 
 \item{covariates}{data.frame or matrix of fully observed environmental
-covariates. For \code{"mc_dropout"} and \code{"conformal"} diagnostic
-draws, forwarded to \code{\link[=impute]{impute()}}: a selected per-column numeric BM
-baseline may use them even with \code{gnn = FALSE}. Joint MVN and
-threshold-joint baselines omit them and emit a separate baseline warning.
-One-versus-rest categorical baselines also omit them but do not trigger that
-warning themselves. In a mixed fit, another selected joint route can still
-trigger it. The joint model of \code{\link[=impute]{impute()}} uses them for all its
-traits. With
-\code{gnn = TRUE}, the network reads them too. Choosing
-\code{predict_method = "per_column"} within a joint fit does not enable
-covariate regression. \code{draws_method = "posterior"} does not take covariates. With \code{draws_method = "auto"} or \code{"joint"} they enter the joint
-model in the same way as in \code{\link[=impute]{impute()}} (see "Repeated rows and covariates"). Default \code{NULL}.}
+covariates, in the format of \code{\link[=impute]{impute()}}. The default draws use them in the same way
+as \code{\link[=impute]{impute()}} does (see "Repeated rows and covariates"). \code{draws_method = "posterior"}
+does not take covariates. The \code{"conformal"} and \code{"mc_dropout"} diagnostics pass them
+to \code{\link[=impute]{impute()}}. Default \code{NULL}.}
 
 \item{epochs}{integer. Maximum GNN training epochs, passed to \code{\link[=impute]{impute()}}.
 The default \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.}
@@ -190,17 +182,16 @@ draws reproducible; the default \code{NULL} uses the current RNG stream.
 With \code{draws_method = "conformal"}, draw \code{i} uses \code{seed + i}, so runs whose
 seeds are less than \code{m} apart share draws: for independent repeats, use seeds
 at least \code{m} apart. Posterior and joint draws start from
-\code{seed} itself, so any two seeds give other draws.}
+\code{seed} itself, so any two seeds give other draws. The same tree with its tips in another order
+gives other draws from the same distribution.}
 
 \item{gnn}{logical. Passed through to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pigauto()}}. When
-\code{TRUE}, the usual GNN correction is trained. When \code{FALSE} (default),
-no GNN is used (baseline-only fit; see \code{\link[=fit_pigauto]{fit_pigauto()}}). With
+\code{TRUE}, the neural network is trained. When \code{FALSE} (default),
+no network is used (see \code{\link[=fit_pigauto]{fit_pigauto()}}). With
 \code{draws_method = "mc_dropout"} this uses independent latent-cell Gaussian
 perturbations scaled by baseline SD, with no GNN dropout; an explanatory
 message is printed for that call. These are not joint BM posterior draws;
-\code{draws_method = "conformal"} is unaffected. Covariate use is
-route-dependent as described above; the warning under \code{gnn = FALSE}
-does not rule out covariate-aware per-column BM predictions/draws.}
+\code{draws_method = "conformal"} is unaffected.}
 
 \item{lambda_mode}{character. Pagel-lambda mode for the BM baseline,
 forwarded to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pigauto()}}. \code{"estimate"} (default) fits
@@ -454,11 +445,11 @@ Not for downstream inference: it ignores parameter uncertainty.}
 The print method returns \code{x} invisibly.
 }
 \description{
-Return \code{m} completed tables in \verb{$datasets}. Measured values are preserved.
+Return \code{m} completed data sets in \verb{$datasets}. Measured values are preserved.
 By default (\code{draws_method = "auto"}), tables with one row per species are drawn from the joint model
 that \code{\link[=impute]{impute()}} uses, with or without \code{covariates}. With several rows per
-species, measurements, counts, proportions and compositions are drawn from the joint model
-for rows (see "Repeated rows and covariates"). Other tables stop with the reason.
+species, all trait types are drawn from the joint model
+for rows (see "Repeated rows and covariates"). When no tables can be made, it stops with the reason.
 Some filled trait types gave slopes too close to zero in our simulations; a note names them.
 }
 \details{
@@ -470,27 +461,10 @@ species and traits to include, and how to add a species without any
 measurement.
 
 The explicit \code{"conformal"} and \code{"mc_dropout"} methods produce
-completed tables for prediction diagnostics only. Do not fit and pool
+completed data sets for prediction diagnostics only. Do not fit and pool
 downstream estimates from those tables.
 
-\strong{Validation boundary:} the results in this paragraph are for \code{draws_method = "posterior"},
-which was the default then, and not for the present default (for that, see "Draws from one joint
-model"). In October 2026 the registered validation found
-five of eight tested posterior-slope regimes failed and three were
-indeterminate; none met the support criteria, and in four the regression
-assumed lambda = 1 when it was 0.5. In December 2026 a larger test (4,000
-datasets in each of six settings, 300 or 1,000 species, two continuous
-traits, 30\% missing, one predictor, lambda estimated in the regression) met
-the prespecified criteria in four settings (all with lambda = 0.5), failed
-in one (lambda = 0.9, 300 species; the pooled slope was 1.2\% too small)
-and was undecided in one (lambda = 0.9, 1,000 species). At lambda = 1 the
-pooled slope is still slightly too small. These results are limited to the
-tested settings and do not establish performance for a new analysis. See
-\href{https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december}{the December results}
-and \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results}{the registered inferential results}
-before using \code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}}. The separate
-analysis-aware backend,
-\code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, covers its own documented narrow regime.
+For what we tested with these draws, see "Draws from one joint model" below.
 
 With the default \code{draws_method = "auto"}, the gaps are drawn from the joint model;
 unsupported inputs produce an error explaining why.
@@ -566,6 +540,25 @@ not currently supported.
 }
 
 \section{Posterior draws}{
+
+\strong{Validation boundary:} the results in this paragraph are for \code{draws_method = "posterior"},
+which was the default then, and not for the present default (for that, see "Draws from one joint
+model"). In October 2026 the registered validation found
+five of eight tested posterior-slope regimes failed and three were
+indeterminate; none met the support criteria, and in four the regression
+assumed lambda = 1 when it was 0.5. In December 2026 a larger test (4,000
+datasets in each of six settings, 300 or 1,000 species, two continuous
+traits, 30\% missing, one predictor, lambda estimated in the regression) met
+the prespecified criteria in four settings (all with lambda = 0.5), failed
+in one (lambda = 0.9, 300 species; the pooled slope was 1.2\% too small)
+and was undecided in one (lambda = 0.9, 1,000 species). At lambda = 1 the
+pooled slope is still slightly too small. These results are limited to the
+tested settings and do not establish performance for a new analysis. See
+\href{https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december}{the December results}
+and \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results}{the registered inferential results}
+before using \code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}}. The separate
+analysis-aware backend,
+\code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, covers its own documented narrow regime.
 
 With \code{draws_method = "posterior"}, the latent (z-scored, optionally
 log-transformed) traits follow the multivariate phylogenetic mixed model
@@ -785,9 +778,9 @@ regression gives on average without gaps. The slope of the species without gaps 
 
 \itemize{
 \item With lambda 1 and a predictor that is not continuous, this regression misses its target too often even without any gaps. That is a
-fault of the regression, not of the filling, and the filled tables did not make it worse.
+fault of the regression, not of the filling, and the completed data sets did not make it worse.
 \item The species without gaps are not a clear way out. With lambda 1 their slopes were 12\% to 36\% too large for classes. With lambda 0.5 they
-were 2\% to 8\% too small, which is closer than the filled tables for unordered classes and some others.
+were 2\% to 8\% too small, which is closer than the completed data sets for unordered classes and some others.
 \item A filled continuous outcome was good in every kind of table (slopes 1\% to 3\% too small, 92\% to 97\%), except beside an unordered trait (4\% to 5\%, and
 intervals that were too wide: 98\%).
 }
@@ -812,7 +805,8 @@ covariances), \code{pair_counts}, \code{wall_s} and \code{params}: single estima
 not draws. As above, no species shows the residual covariance of a pair of
 traits with 0 in \code{pair_counts} directly.
 
-For draws around the REML fit, \code{sampling} has \code{ok}, \code{TRUE} when the fitted normal distribution had settled. For
+For draws around the REML fit, \code{sampling} has \code{ok}, \code{TRUE} when the fitted normal distribution had settled,
+and, with one row per species, \code{taken}, the share of the exact steps that were accepted. For
 weighted draws it has \code{khat}, which says how far the weights can be trusted (the shape of
 their largest values; smaller is better), \code{ess}, the number of independent draws that
 the weighted ones are worth, and \code{ok}, \code{TRUE} when \code{khat} is below a limit of at most 0.7 and \code{ess} is at least 200
@@ -839,8 +833,15 @@ row is the sum of the effects of the covariates (within and between species apar
 of its species (one part follows the tree, another does not), optionally a slope of its species
 (\code{species_slopes}) and the effect of its group (\code{row_group}), and what is left of the row. The traits of one row
 go together in every part, so a gap is filled given the other traits measured in the same row. For
-each dataset, all variances, effects and species values are drawn anew. All traits must be measurements,
-counts, proportions or compositions.
+each dataset, all variances, effects and species values are drawn anew.
+
+Yes/no, ordered, unordered and zero-heavy count traits are in the same model, without \code{species_slopes} and
+\code{row_group}. A yes/no trait is yes when a latent value is above 0, an ordered class lies between two cut points,
+an unordered trait has one such column per class with exactly one class in every row, and a zero-heavy count is a
+yes/no column for "not zero" and the log count. A class that never differs within a species is
+filled with one value per species, if 20 or more species have two or more measured rows of it. For these tables the variances come from a normal distribution fitted around the
+best fit (with expectation propagation for the classes) and the latent values from Gibbs sampling, not from the
+chains below; if that does not settle, \code{multi_impute()} stops. The model takes at most 24 columns.
 
 The variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
 for models with few variances, and otherwise independent draws with a few exact steps each. The common slopes of the
@@ -851,7 +852,7 @@ Two rules for the regression that follows:
 \itemize{
 \item Fill with at least the terms of the regression. If the regression has species slopes, use
 \code{species_slopes}: tables filled with one common slope make the slopes look too much alike.
-\item If only the outcome has gaps and the covariates are complete, filled tables add nothing about the slope to what
+\item If only the outcome has gaps and the covariates are complete, completed data sets add nothing about the slope to what
 the measured rows say. They help when another trait, measured in the same rows, is not in the regression.
 }
 
@@ -899,8 +900,8 @@ df <- avonet300[match(tree$tip.label, avonet300$Species_Key),
                 c("Mass", "Wing.Length"), drop = FALSE]
 rownames(df) <- tree$tip.label
 df$Mass[seq_len(3L)] <- NA_real_
-mi <- multi_impute(df, tree, m = 2L, draws_method = "conformal",
-                   epochs = 5L, verbose = FALSE)
+# m = 2 keeps the example short; use more datasets (the default is 100).
+mi <- multi_impute(df, tree, m = 2L, verbose = FALSE, seed = 1)
 print(mi)
 lapply(mi$datasets, head)
 }

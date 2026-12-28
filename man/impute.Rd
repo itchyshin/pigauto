@@ -119,8 +119,8 @@ validation/test evaluation (default \code{0.25}). Must be in
 hold-out).}
 
 \item{n_imputations}{Positive integer giving the number of prediction
-diagnostic draws (default \code{1}). With multiple draws, the Classic
-predictor perturbs each latent cell independently using its baseline SD.
+diagnostic draws (default \code{1}). With multiple draws, pigauto
+perturbs each latent cell independently using its baseline SD.
 GNN dropout also varies across runs when \code{gnn = TRUE}. The
 \code{pool_method} combines the decoded draws into one completed table.
 Where available, inspect the diagnostic draws in
@@ -158,27 +158,13 @@ The joint model uses covariates for all its traits. With one row per species, a 
 three or more values is one more column of the joint model, so its link with each trait has a part that
 follows the tree and a part that does not; a factor, a covariate with two values, and all covariates when
 the table has many columns for the number of species, go into the mean of every trait. With several rows per
-species, only measurements, counts, proportions and compositions, and \code{gnn = FALSE}, each covariate is split into the mean
-of the species and the distance of a row from it, each with its own slope for every trait. With classes or a
-zero-heavy count in such a table, or with \code{gnn = TRUE}, it fits a straight line within species for each numeric
-trait, so the gaps of one species get different values without the GNN. Classes
-get one prediction per species. Only this model gives numeric standard errors of
-repeated rows.
-In the older model (\code{trait_model = "older"}) covariate use depends on the
-selected route: a covariate-aware per-column BM path may use them. Joint MVN and threshold-joint baselines
-omit them and emit a separate baseline warning. One-versus-rest categorical
-baselines also omit them but do not trigger the separate baseline warning
-themselves. In a mixed fit, another selected joint route can still trigger
-it. With \code{gnn = TRUE}, the network reads the covariates too (the older network,
-\code{network = "legacy"}, also has an additive linear component for them). With \code{gnn = FALSE},
-\code{impute()} replaces these route warnings with one that names the
-traits that did not use the covariates and says how to use them.
-\code{predict_method = "per_column"}
-selects predictions within a joint fit; it does not activate
-covariate regression. In multi-observation data the older model aggregates
-observations and covariates to species level; with \code{gnn = FALSE}
-it does not predict observation-specific covariate effects within a
-species. See the article
+species, each covariate is split into the mean
+of the species and the distance of a row from it, each with its own slope for every trait, so the gaps of
+one species can get different predictions, also for classes. Classes and zero-heavy counts take at most 24
+columns. With \code{gnn = TRUE} and a yes/no, ordered, unordered or zero-heavy trait in such a table, the model under the network
+fits a straight line within species for each numeric trait, and classes get one prediction per species from it.
+Only the joint model gives numeric standard errors of repeated rows.
+For covariates in the older model, see "Older versions of the model". See also the article
 \href{https://itchyshin.github.io/pigauto/articles/covariates.html}{Covariates}.
 Default \code{NULL} (no covariates).}
 
@@ -205,7 +191,8 @@ towards the overall share, by an amount learned from how often rows of
 one species agree. If no species has two measured rows, this cannot be
 learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
 probabilities between about 0.21 and 0.79. Passed to
-\code{\link{fit_baseline}}.
+\code{\link{fit_baseline}}. With \code{gnn = FALSE}, the joint model for rows uses every row and not
+these shares; \code{impute()} uses them with \code{gnn = TRUE} and in the older model.
 With several rows per species, \code{"soft"} selects the older model,
 which is deprecated (see \code{trait_model}).}
 
@@ -419,7 +406,9 @@ gate-calibration half and a conformal-scoring half, so the conformal
 quantile is not post-selected on the same cells the gate was tuned
 on. Costs interval width at small validation sizes; see
 \code{\link{fit_pigauto}} for details. Previously reachable only via
-\code{...}; exposed here for discoverability.}
+\code{...}; exposed here for discoverability.
+With \code{TRUE}, each trait also gets one width for all its gaps, not an
+interval for each gap (see \code{\link{fit_pigauto}}).}
 
 \item{gnn}{logical. When \code{TRUE}, trains the
 neural network correction (see \code{\link{fit_pigauto}}). When
@@ -436,13 +425,8 @@ no validation/test hold-out);
 held-out \code{baseline}, so evaluation never leaks test cells.
 The joint model, the default, uses \code{covariates} for all its traits, and
 the network reads them too. With \code{network = "legacy"} they enter the
-network and its additive fixed-effect term. In the older model
-they may also enter a selected per-column numeric BM fallback, including
-when \code{gnn = FALSE}. There, joint MVN and threshold-joint routes omit covariates and emit a separate
-baseline warning. One-versus-rest categorical routes also omit them but do
-not trigger that warning themselves. In a mixed fit, another selected joint
-route can still trigger it. Covariate use does not imply improved
-predictions. Without a
+network and its additive fixed-effect term. For covariates in the older
+model, see "Older versions of the model". Without a
 validation split (\code{missing_frac = 0}) the fit carries no conformal
 scores. The network can still contribute; the interval of a trait that it helps to fill then comes
 from the training values that each network left out.
@@ -588,8 +572,9 @@ Invisibly returns \code{x}.
 \description{
 Fill missing values in a trait table using a phylogenetic tree. Start with
 \code{impute(traits, tree)}, then call \code{\link{completed_data}} for the
-completed table. The default uses the phylogenetic baseline. Set
-\code{gnn = TRUE} to train the optional neural network.
+completed table. The default is one joint model of all traits together, which
+follows the tree (see "One joint model for all traits"). Set
+\code{gnn = TRUE} to add the optional neural network.
 }
 \details{
 Use \code{impute()} when you want one filled table: to look up a value, to
@@ -637,10 +622,8 @@ variances grows with the square of the number of traits, so use few traits (up t
 \section{Tables that multi_impute() does not take}{
 
 \code{impute()} fills some tables for which \code{\link{multi_impute}} makes no
-completed data sets: a trait with fewer than 3 measured values (filled by the older
-model, one trait at a time), and several rows per species with a yes/no, ordered,
-class or zero-heavy trait (filled by the joint model for one value per species). A
-message says so.
+completed data sets: those with a trait that has fewer than 3 measured values (filled
+by the older model, one trait at a time). A message says so.
 }
 
 \section{Trait type auto-detection}{
@@ -761,14 +744,13 @@ and \code{lambda_mode}, \code{em_iterations}, \code{joint_solver},
 \code{joint_refine_iter} and \code{multi_obs_aggregation} with a value
 other than the default. If you set one of them, pigauto uses the older
 model with that setting, and says so.
-\item Each class of a categorical trait has its own cut, and the chances of
+\item With one row per species, each class of a categorical trait has its own cut, and the chances of
 the classes are scaled to add up to 1. That is an approximation: they
 are not the exact probabilities of one model in which a species has
 a single class, and the chance of a rare class can be too high.
 \item Covariates are used for all traits in the model. With several rows per
 species, a covariate that varies within species also moves the
-predictions of single rows for numeric traits (not for classes). This
-needs no GNN.
+predictions of single rows. This needs no GNN.
 \item With several rows per species, numeric traits get an SE for each row with
 \code{gnn = FALSE}, and with \code{gnn = TRUE} if the network gives the trait no weight. It covers the uncertainty of the species value
 and the spread of rows within a species, given the other traits measured
@@ -872,6 +854,28 @@ counted right and wrong classes and gave ties to the average.
 With the default \code{safety_floor = FALSE}, calibration uses no
 mean term: \code{r_cal_mean = 0} and
 \code{r_cal_bm = 1 - r_cal_gnn}.
+}
+
+\section{Older versions of the model}{
+
+This section is only about the older model (\code{trait_model = "older"}), which is deprecated.
+For new work leave that argument out: the joint model uses the covariates for all its traits.
+
+In the older model covariate use depends on the
+selected route: a covariate-aware per-column BM path may use them. Joint MVN and threshold-joint baselines
+omit them and emit a separate baseline warning. One-versus-rest categorical
+baselines also omit them but do not trigger the separate baseline warning
+themselves. In a mixed fit, another selected joint route can still trigger
+it. With \code{gnn = TRUE}, the network reads the covariates too (the older network,
+\code{network = "legacy"}, also has an additive linear component for them). With \code{gnn = FALSE},
+\code{impute()} replaces these route warnings with one that names the
+traits that did not use the covariates and says how to use them.
+\code{predict_method = "per_column"}
+selects predictions within a joint fit; it does not activate
+covariate regression. In multi-observation data the older model aggregates
+observations and covariates to species level; with \code{gnn = FALSE}
+it does not predict observation-specific covariate effects within a
+species.
 }
 
 \section{What gets imputed (read this first)}{

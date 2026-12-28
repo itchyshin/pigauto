@@ -306,8 +306,8 @@ These two arguments take numeric traits only. With several rows per species the 
 
 In a check with 200 species (200 simulated tables), 0.761 of the gaps in a yes/no trait were filled correctly,
 against 0.751 with the simpler route used before. In our timings, a table with 200 species, 600 rows and 3 traits
-took about 12 s with `impute()` and 4 s with `multi_impute()`. With a trait of three or more classes beside other
-traits and 1,000 species, a run can take many minutes.
+took 2 to 8 s with `impute()` and 1 to 3 s with `multi_impute()`, and one with 1,000 species 10 to 33 s and 2 to 11 s. More class traits
+take longer.
 See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
 
 ## Read the result

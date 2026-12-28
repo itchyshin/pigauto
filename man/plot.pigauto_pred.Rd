@@ -47,11 +47,11 @@ every cell outside the desired validation/test subset set to NA.}
 \item{type}{Character.
 \code{"scatter"} (default): grid of observed-vs-predicted scatter
 plots for continuous, count, and proportion traits, with 1:1 line and
-a vertical line for the conformal interval of each point where
+a vertical line for the 95\% interval of each point where
 available. An interval covers the observed value when its line crosses
 the 1:1 line.
 \code{"intervals"}: for each trait, species sorted by predicted
-value with conformal-interval ribbon; observed values shown as
+value with a ribbon for the 95\% intervals; observed values shown as
 crosses where available. The axis of an ordinal trait shows its
 ordered classes.
 \code{"probabilities"}: for binary traits, the probability of the

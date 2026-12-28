@@ -43,8 +43,8 @@ SVG and work offline; GNN charts load Chart.js from its public CDN. The
 report compares the fitted baseline with the calibrated blend, which may
 include the neural component and other baseline contributions. This is not
 a comparison isolating the neural component. With \code{gnn = FALSE},
-no neural network is fitted. Per-trait metrics, gate values, and held-out
-diagnostic conformal coverage are included when available.
+no neural network is fitted. Per-trait metrics, gate values, and, as a
+diagnostic, the held-out coverage of the 95\% intervals are included when available.
 }
 \examples{
 \donttest{

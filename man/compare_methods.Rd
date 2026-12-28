@@ -2,7 +2,7 @@
 % Please edit documentation in R/evaluate.R
 \name{compare_methods}
 \alias{compare_methods}
-\title{Compare BM baseline and pigauto methods across replicates}
+\title{Compare the baseline and the network across replicates}
 \usage{
 compare_methods(
   data,
@@ -47,7 +47,8 @@ A \code{data.frame} with columns: \code{method}, \code{trait},
 \code{type}, \code{metric}, \code{value}, \code{rep}.
 }
 \description{
-Compares the BM baseline and pigauto (with attention and calibration).
+Compares the baseline alone with pigauto's neural network on top of it (with
+calibration).
 The default performs one run using the current random-number state; supply a
 vector of seeds for replicated runs. Returns a tidy data.frame
 suitable for plotting or downstream analysis. Both methods use the joint
@@ -60,8 +61,8 @@ in \code{...} that \code{\link[=fit_baseline]{fit_baseline()}} has too, such as 
 For each seed the function:
 \enumerate{
 \item Creates train/val/test splits.
-\item Fits the phylogenetic BM baseline.
-\item Fits pigauto (with attention and calibration enabled by default).
+\item Fits the phylogenetic baseline.
+\item Fits pigauto with the network and its calibration.
 \item Evaluates both methods on the test split.
 \item Collects results into a single data.frame.
 }

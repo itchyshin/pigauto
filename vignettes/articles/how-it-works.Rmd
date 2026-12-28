@@ -422,7 +422,8 @@ fully. With three or more traits the wider SD gave no better intervals, so there
 matrix, and, with one numeric trait, a weak prior on the tree share. `draws_method = "posterior"` is another method with its own priors; see
 `?multi_impute`.
 
-**Several rows per species.** For numbers and compositions, the fit has a weak normal prior on the effects. It adds a
+**Several rows per species.** For numbers and compositions, the fit has a weak normal prior on the effects of covariates: SD 2.5
+times that of the trait, for a covariate with SD 1. With more than four covariate columns the SD of each is smaller, so that all of them together are as weak a guess as a few. The fit adds a
 prior on the scatter of rows (half-normal, SD 2.5 times that of the trait) only for a trait with fewer than 10 rows
 beyond the first of each species. The draws of the covariances have that half-normal prior on every standard
 deviation, and a standard normal prior on each partial correlation (on the Fisher z scale). With a class trait

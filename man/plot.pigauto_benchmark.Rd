@@ -17,7 +17,7 @@
 Invisible \code{NULL}.
 }
 \description{
-Creates a multi-panel comparison plot showing BM baseline vs pigauto
+Creates a multi-panel comparison plot showing the baseline vs pigauto
 performance across all simulation scenarios.
 }
 \examples{

@@ -27,10 +27,10 @@ settings back.
 By default pigauto asks for **at most 2 threads**. It asks for fewer if the R process may use fewer
 cores, or if you have set a lower number in R or before R started.
 
-Why so few? More threads often did not help, and sometimes made a run much slower. In one test of
-the default model (1,000 species, five traits of mixed types, 8 cores of a busy Linux server, one
-run each), a fit took 11
-seconds with 1 thread, 12 seconds with 2 and 45 seconds with 8. Your computer may behave
+Why so few? More threads often do not help. In one test of
+the default model (1,000 species, five traits of mixed types, a Linux server, one
+run each), a fit took about 6 seconds with 1, 2 or 8 threads. On a busy computer, more threads can even make a run slower.
+Your computer may behave
 differently, so time your own table before you ask for more. A low number also leaves room for
 other users of a shared computer.
 
