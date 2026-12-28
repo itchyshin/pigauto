@@ -403,19 +403,42 @@
       off <- list(d = b[, 1L], B = (b[, -1L] + t(b[, -1L])) / 2)
     }
   }
+  # The line does not take away all of it. With five classes and 150 species 1 turn in 14 was taken; and where turns were
+  # refused the draws stayed near the normal distribution (means up to 0.5 SD off). So the rest of the slope is added
+  # too, in `kicks` + 1 places of a turn: half of it before and half of it after each run of quick steps (a splitting
+  # with two time steps: Tuckerman, Berne & Martyna 1992). It keeps volume and can be walked back, as the usual steps do, so
+  # the draws follow the true target. It needs `kicks` true slopes for a turn, not one for every step.
   turns_by <- function(leap, value, Z, Q, e, L, u) {
     n <- ncol(Z); go <- function(Z, Q, e, L, G = matrix(0, p, 0L)) leap(m, C, Z, Q, e, as.integer(L), G, off$d, off$B)
     lp_of <- function(x) if (is.null(value)) x$lp else {
       l <- rep(-Inf, n); i <- which(is.finite(x$lp)); l[i] <- vapply(i, function(j) value(m + drop(C %*% x$z[, j])), 0); l
     }
+    # the true log target and what its slope has more than the quicker one
+    true <- function(x) {
+      x$more <- matrix(0, p, n)
+      for (j in which(is.finite(x$lp))) {
+        a <- at(m + drop(C %*% x$z[, j])); x$lp[j] <- if (all(is.finite(a$g))) a$lp else -Inf
+        if (is.finite(x$lp[j])) x$more[, j] <- drop(crossprod(C, a$g)) - x$g[, j]
+      }
+      x
+    }
+    full <- if (kicks) true else function(x) { x$lp <- lp_of(x); x }
     for (k in 1:20) {
-      x <- go(Z, 0 * Z, numeric(n), integer(n)); x$lp <- lp_of(x); bad <- !is.finite(x$lp); if (!any(bad)) break
+      x <- full(go(Z, 0 * Z, numeric(n), integer(n))); bad <- !is.finite(x$lp); if (!any(bad)) break
       Z[, bad] <- if (k == 19L) 0 else 0.7 * Z[, bad]
     }
     for (t in seq_len(nrow(e))) {
-      q <- Q[, t + nrow(e) * (seq_len(n) - 1L), drop = FALSE]; y <- go(x$z, q, e[t, ], L[t, ], x$g); y$lp <- lp_of(y)
+      q <- Q[, t + nrow(e) * (seq_len(n) - 1L), drop = FALSE]
+      if (kicks) {
+        y <- x; y$q <- q; l <- pmax(1, round(L[t, ] / kicks)); half <- rep(e[t, ] * l / 2, each = p); dead <- logical(n)
+        for (k in seq_len(kicks)) {
+          y <- true(go(y$z, y$q + half * y$more, e[t, ], l, y$g)); y$q <- y$q + half * y$more; dead <- dead | !is.finite(y$lp)
+          if (any(dead)) { y$z[, dead] <- x$z[, dead]; y$g[, dead] <- x$g[, dead]; y$q[, dead] <- 0; y$more[, dead] <- 0 }
+        }
+        y$lp[dead] <- -Inf
+      } else y <- full(go(x$z, q, e[t, ], L[t, ], x$g))
       gain <- y$lp - x$lp + (colSums(q^2) - colSums(y$q^2)) / 2; ok <- which(is.finite(y$lp) & !is.nan(gain) & u[t, ] < gain); x$taken <- (x$taken %||% 0) + length(ok)
-      x$z[, ok] <- y$z[, ok]; x$g[, ok] <- y$g[, ok]; x$lp[ok] <- y$lp[ok]
+      x$z[, ok] <- y$z[, ok]; x$g[, ok] <- y$g[, ok]; x$lp[ok] <- y$lp[ok]; if (kicks) x$more[, ok] <- y$more[, ok]
     }
     taken <<- taken + x$taken; x$z
   }
@@ -427,11 +450,15 @@
   # repeat each other, the target is steep in places, and 1 turn in 7 was taken. So with classes the length is found
   # first, with 12 trial draws for each length; and all draws are made again with shorter steps when fewer than half
   # of the turns are taken. What is found is kept for later calls.
+  # When two lengths fail, the rest of the true slope is added (`kicks`, see turns_by()), and the length is found again.
+  kicks <- as.integer(getOption("pigauto.kicks", 0L))
   extra <- attr(at, "extra") %||% 0L; taken <- made <- 0; short <- 1; tuned <- is.null(attr(at, "value"))
   exact <- function(n, turns = attr(at, "turns") %||% 6L, long = c(3, 6)) {
     while (!tuned) {
       taken <<- 0; block(12L, 3L, long)
-      if (taken >= 0.6 * 36 || short < 0.08) tuned <<- TRUE else short <<- 0.6 * short
+      if (taken >= 0.6 * 36 || short < 0.08) tuned <<- TRUE
+      else if (short < 0.7 && !kicks && !is.null(attr(at, "leap"))) { kicks <<- 9L; short <<- 1 }
+      else short <<- 0.6 * short
     }
     repeat {
       taken <<- made <<- 0; v <- list(); want <- if (extra) 0.8 else if (short > 0.08) 0.5 else 0
