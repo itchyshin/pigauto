@@ -31,7 +31,9 @@ from the eligible observed cells.}
 \item{seed}{optional integer. When supplied, makes split construction
 reproducible; the default \code{NULL} uses the current RNG stream. The
 same seed gives other cells than in version 0.13.0. For the old ones, set
-\code{options(pigauto.joint_model = "shared")} first.}
+\code{options(pigauto.joint_model = "shared")} first.
+(The same option selects the older model, which is deprecated, so set it
+for this call only.)}
 
 \item{trait_map}{list of trait descriptors (from \code{pigauto_data}).
 Supply it: \code{NULL} hides cells column by column (v0.1 behaviour), so a

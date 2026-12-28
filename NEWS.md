@@ -1,5 +1,11 @@
 # pigauto 0.13.0.9000 (in development)
 
+## The older model is deprecated
+
+- `trait_model = "older"`, and the settings that select the older model, now give a warning of class
+  `deprecatedWarning`, once in a session. The model is kept only to repeat old results and will be removed
+  in the next version. Nothing is removed now, and no filled value changes.
+
 ## Compositions in the joint model
 
 - `impute()` and `multi_impute()` now put compositions (`multi_proportion_groups`) in the joint model for all

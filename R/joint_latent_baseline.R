@@ -1001,6 +1001,8 @@
 # Notes about which model ran carry a class, so that a function that fits many
 # times (one tree or fold after another) can say them once.
 .say_older_model <- function(set) {
+  # The first time in a session the deprecation warning says this instead.
+  if (.warn_older(set)) return(invisible())
   message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(
       paste(set, collapse = ", "), if (length(set) > 1L) " are settings" else " is a setting",

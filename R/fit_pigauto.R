@@ -261,6 +261,8 @@
 #'   class-fit lambdas are not reported in \code{$lambda_per_trait}. See
 #'   \code{\link{fit_baseline}} for route-specific behavior and the evaluated
 #'   benefits and costs. Stored in the fitted model configuration.
+#'   With a yes/no, class or zero-inflated count trait, \code{"fixed_1"} selects
+#'   the older model, which is deprecated (see \code{trait_model}).
 #' @param phylo_signal_threshold numeric, default \code{0.2}. Traits
 #'   with Pagel's \eqn{\lambda} below this value are routed to the mean
 #'   corner when the safety floor is enabled, or to the Brownian baseline
@@ -298,6 +300,8 @@
 #'   BM fit accepts \code{"estimate"} or fixed lambda; unsupported
 #'   \code{"cv"}/\code{"bayes"} requests warn and use lambda = 1. See
 #'   \code{\link{fit_baseline}} for route details and fixed-lambda controls.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param joint_solver character. Solver for the joint MVN,
 #'   threshold-joint, and categorical one-vs-rest baselines.
 #'   \code{"inhouse"} (default) uses pigauto's joint solver.
@@ -307,6 +311,8 @@
 #'   output. This does not affect routes outside these joint fits.
 #'   \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
 #'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param predict_method character. A setting of the older model
 #'   (\code{trait_model = "older"}); in the joint model \code{"auto"} and
 #'   \code{"exact"} mean the same, and \code{"per_column"} selects the older model. Prediction route for the in-house joint
@@ -345,6 +351,8 @@
 #'   calibration and conformal scoring (see \code{\link{fit_baseline}}'s
 #'   \code{predict_method} docs); both are \code{NULL} under an explicit
 #'   \code{"exact"}/\code{"per_column"} request.
+#'   \code{"per_column"} selects the older model, which is deprecated
+#'   (see \code{trait_model}).
 #' @param joint_refine_iter integer, default \code{0L}. Maximum passes of
 #'   optional cross-trait refinement of joint-baseline cell imputations
 #'   using the estimated covariance matrix. \code{0L} disables this
@@ -355,6 +363,8 @@
 #'   \code{predict_method = "auto"}, it can therefore affect only traits
 #'   routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
 #'   cells from the intended data.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param verbose logical. Print training progress (default \code{TRUE}).
 #' @param calibrate_probabilities logical. If \code{TRUE}, rescale binary and
 #'   categorical probabilities with one slope per trait fitted on the
@@ -372,6 +382,10 @@
 #' @param trait_model character. \code{"joint"}, \code{"older"} or \code{"auto"} (default); see
 #'   \code{\link{impute}}. If you supply \code{baseline}, \code{"auto"} follows the model
 #'   that made it.
+#'   \strong{Deprecated:} the older model will be removed in the next version. It is
+#'   kept only to repeat old results. pigauto warns once in a session when
+#'   \code{trait_model = "older"}, or a setting that selects that model, is asked for.
+#'   For new work leave them out.
 #' @param interval_method character. Which rule makes the 95% intervals in
 #'   \code{interval_lower} and \code{interval_upper} (the same numbers are also in
 #'   \code{conformal_lower} and \code{conformal_upper}, their older names). \code{"se"}
@@ -500,9 +514,14 @@
 #'   \code{lambda_gate} have no effect on it.
 #'   \code{"legacy"} is the network of version 0.13.0 and earlier, whose
 #'   training inputs contain the target value through the baseline mean.
+#'   With \code{gnn = TRUE} and \code{trait_model = "auto"}, \code{"legacy"} starts from
+#'   the older model, which is deprecated (see \code{trait_model}).
 #' @param multi_obs_aggregation,em_iterations,em_tol,em_offdiag Settings of the
 #'   baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
 #'   here, so give the values that a supplied \code{baseline} was fitted with.
+#'   \code{em_iterations} above 0, or \code{multi_obs_aggregation = "soft"} with
+#'   several rows per species, selects the older model, which is deprecated
+#'   (see \code{trait_model}).
 #' @section Averaging several networks:
 #'   Two networks trained on the same data with different seeds can differ
 #'   clearly in single predictions. With \code{gnn_fits = 3L} pigauto trains three
@@ -654,7 +673,7 @@ fit_pigauto <- function(
   n_gnn_layers        <- n_gnn_layers %||%
     (if (network == "legacy") 2L else as.integer(isTRUE(data$multi_obs)))
   trait_model         <- match.arg(trait_model)
-  .say_older_choice(trait_model)
+  if (identical(trait_model, "older")) .warn_older('trait_model = "older"')
   .hold_model(.pick_model(trait_model, gnn, baseline, network))
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)

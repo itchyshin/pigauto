@@ -69,6 +69,7 @@ test_that("the older model and the older intervals can be asked for, and say wha
   rm(list = ls(env), envir = env)
   said <- notes_of(r <- fill(s, trait_model = "older", interval_method = "conformal"))
   expect_match(said, "older", all = FALSE)
+  expect_match(said, "deprecated", all = FALSE)
   expect_match(said, "same width", all = FALSE)
   expect_false(any(r$fit$baseline$path == "two_part"))
   expect_identical(r$prediction$interval_method, c(a = "conformal", b = "conformal"))

@@ -367,7 +367,9 @@ prediction and optional cross-trait cell refinement also use a shared
 continuous-family column-specific lambdas. A covariate-aware per-column
 BM fit accepts \code{"estimate"} or fixed lambda; unsupported
 \code{"cv"}/\code{"bayes"} requests warn and use lambda = 1. See
-\code{\link{fit_baseline}} for route details and fixed-lambda controls.}
+\code{\link{fit_baseline}} for route details and fixed-lambda controls.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{discrete_lambda}{character, \code{"estimate"} (default) or
 \code{"fixed_1"}. Controls lambda for binary, ordinal, and zi_count gate
@@ -375,7 +377,9 @@ liabilities in threshold-joint fits and for each categorical one-vs-rest
 fit. Exact joint predictions share \code{lambda_block}; categorical
 class-fit lambdas are not reported in \code{$lambda_per_trait}. See
 \code{\link{fit_baseline}} for route-specific behavior and the evaluated
-benefits and costs. Stored in the fitted model configuration.}
+benefits and costs. Stored in the fitted model configuration.
+With a yes/no, class or zero-inflated count trait, \code{"fixed_1"} selects
+the older model, which is deprecated (see \code{trait_model}).}
 
 \item{joint_solver}{character. Solver for the joint MVN,
 threshold-joint, and categorical one-vs-rest baselines.
@@ -385,7 +389,9 @@ using its lambda model under \code{lambda_mode = "estimate"}, with
 automatic fallback to \code{"inhouse"} on failure or implausible
 output. This does not affect routes outside these joint fits.
 \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
-numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.}
+numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{predict_method}{character. A setting of the older model
 (\code{trait_model = "older"}); in the joint model \code{"auto"} and
@@ -424,7 +430,9 @@ trait, in \code{$model_config$predict_method_by_trait}. Under
 its validation cells chose the route versus were reserved for gate
 calibration and conformal scoring (see \code{\link{fit_baseline}}'s
 \code{predict_method} docs); both are \code{NULL} under an explicit
-\code{"exact"}/\code{"per_column"} request.}
+\code{"exact"}/\code{"per_column"} request.
+\code{"per_column"} selects the older model, which is deprecated
+(see \code{trait_model}).}
 
 \item{joint_refine_iter}{integer, default \code{0L}. Maximum passes of
 optional cross-trait refinement of joint-baseline cell imputations
@@ -435,7 +443,9 @@ This has no effect on traits predicted by the \code{"exact"} route,
 which returns the analytic conditional directly. Under
 \code{predict_method = "auto"}, it can therefore affect only traits
 routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
-cells from the intended data.}
+cells from the intended data.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{verbose}{logical. Print training progress (default \code{TRUE}).}
 
@@ -479,7 +489,11 @@ when \code{gnn = TRUE}. Default \code{1L}. See the section
 
 \item{trait_model}{character. \code{"joint"}, \code{"older"} or \code{"auto"} (default); see
 \code{\link{impute}}. If you supply \code{baseline}, \code{"auto"} follows the model
-that made it.}
+that made it.
+\strong{Deprecated:} the older model will be removed in the next version. It is
+kept only to repeat old results. pigauto warns once in a session when
+\code{trait_model = "older"}, or a setting that selects that model, is asked for.
+For new work leave them out.}
 
 \item{network}{character. Which network is trained when \code{gnn = TRUE}.
 \code{"columns"} (default) reads the measured columns of a row, traits and
@@ -506,11 +520,16 @@ no network and no internal baseline sees any test cell.
 \code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
 \code{lambda_gate} have no effect on it.
 \code{"legacy"} is the network of version 0.13.0 and earlier, whose
-training inputs contain the target value through the baseline mean.}
+training inputs contain the target value through the baseline mean.
+With \code{gnn = TRUE} and \code{trait_model = "auto"}, \code{"legacy"} starts from
+the older model, which is deprecated (see \code{trait_model}).}
 
 \item{multi_obs_aggregation, em_iterations, em_tol, em_offdiag}{Settings of the
 baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
-here, so give the values that a supplied \code{baseline} was fitted with.}
+here, so give the values that a supplied \code{baseline} was fitted with.
+\code{em_iterations} above 0, or \code{multi_obs_aggregation = "soft"} with
+several rows per species, selects the older model, which is deprecated
+(see \code{trait_model}).}
 
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
 See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}

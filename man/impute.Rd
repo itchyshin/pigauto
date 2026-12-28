@@ -199,7 +199,9 @@ towards the overall share, by an amount learned from how often rows of
 one species agree. If no species has two measured rows, this cannot be
 learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
 probabilities between about 0.21 and 0.79. Passed to
-\code{\link{fit_baseline}}.}
+\code{\link{fit_baseline}}.
+With several rows per species, \code{"soft"} selects the older model,
+which is deprecated (see \code{trait_model}).}
 
 \item{lambda_mode}{character. Pagel-lambda mode for continuous-family
 baseline columns (continuous, count, proportion, and zi_count magnitude).
@@ -213,7 +215,9 @@ prediction and optional cross-trait cell refinement also use a shared
 continuous-family column-specific lambdas. A covariate-aware per-column
 BM fit accepts \code{"estimate"} or fixed lambda; unsupported
 \code{"cv"}/\code{"bayes"} requests warn and use lambda = 1. See
-\code{\link{fit_baseline}} for route details and fixed-lambda controls.}
+\code{\link{fit_baseline}} for route details and fixed-lambda controls.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{discrete_lambda}{character, \code{"estimate"} (default) or
 \code{"fixed_1"}. Controls lambda for binary, ordinal, and zi_count gate
@@ -221,7 +225,9 @@ liabilities in threshold-joint fits and for each categorical one-vs-rest
 fit. Exact joint predictions share \code{lambda_block}; categorical
 class-fit lambdas are not reported in \code{$lambda_per_trait}. See
 \code{\link{fit_baseline}} for route-specific behavior and the evaluated
-benefits and costs. Stored in the fitted model configuration.}
+benefits and costs. Stored in the fitted model configuration.
+With a yes/no, class or zero-inflated count trait, \code{"fixed_1"} selects
+the older model, which is deprecated (see \code{trait_model}).}
 
 \item{joint_solver}{character. Solver for the joint MVN,
 threshold-joint, and categorical one-vs-rest baselines.
@@ -231,7 +237,9 @@ using its lambda model under \code{lambda_mode = "estimate"}, with
 automatic fallback to \code{"inhouse"} on failure or implausible
 output. This does not affect routes outside these joint fits.
 \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
-numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.}
+numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{predict_method}{character. A setting of the older model
 (\code{trait_model = "older"}); in the joint model \code{"auto"} and \code{"exact"}
@@ -283,7 +291,9 @@ cross-trait conditional information when available, but does not guarantee
 distinct predictions or better accuracy. Since \code{"auto"} can select
 \code{"per_column"} from held-out loss, inspect
 \code{fit$model_config$predict_method_by_trait} when this distinction
-matters.}
+matters.
+\code{"per_column"} selects the older model, which is deprecated
+(see \code{trait_model}).}
 
 \item{joint_refine_iter}{integer, default \code{0L}. Maximum passes of
 optional cross-trait refinement of joint-baseline cell imputations
@@ -294,7 +304,9 @@ This has no effect on traits predicted by the \code{"exact"} route,
 which returns the analytic conditional directly. Under
 \code{predict_method = "auto"}, it can therefore affect only traits
 routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
-cells from the intended data.}
+cells from the intended data.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{em_iterations}{integer. Maximum passes through each liability-prior
 refinement loop for binary, ordinal, and one-vs-rest categorical
@@ -306,7 +318,9 @@ passes therefore repeat the first one, except for binary and ordinal
 traits with \code{em_offdiag = TRUE}. A categorical pass may require
 K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
 candidates. Continuous-only joint MVN fits are unaffected.
-Passed to \code{\link{fit_baseline}}.}
+Passed to \code{\link{fit_baseline}}.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{em_tol}{numeric. Relative-Frobenius convergence tolerance for
 liability-prior refinement (default \code{1e-3}). The binary/ordinal
@@ -443,7 +457,11 @@ from the held-out cells, which the networks share. See \strong{Averaging several
 its own tree signal; see \strong{One joint model for all traits}. \code{"older"}: the
 model of version 0.13.0, kept to repeat old results. \code{"auto"} (default) is
 the joint model, also with \code{gnn = TRUE}. Only the network of version 0.13.0
-(\code{network = "legacy"}, see \code{\link{fit_pigauto}}) starts from the older model.}
+(\code{network = "legacy"}, see \code{\link{fit_pigauto}}) starts from the older model.
+\strong{Deprecated:} the older model will be removed in the next version. It is
+kept only to repeat old results. pigauto warns once in a session when
+\code{trait_model = "older"}, or a setting that selects that model, is asked for.
+For new work leave them out.}
 
 \item{species_slopes}{character. Name of one numeric column of \code{covariates}, such as
 \code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
@@ -708,7 +726,8 @@ all hidden proportions, but only 31 percent of the zeros and 17 percent of the o
 }
 
 \code{trait_model = "older"} gives the model of version 0.13.0. It is kept so
-that old results can be repeated. With \code{interval_method = "conformal"} as
+that old results can be repeated; it is deprecated and will be removed in the
+next version. With \code{interval_method = "conformal"} as
 well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift}, which
 switched the joint model on in development versions, is no longer needed.
 
