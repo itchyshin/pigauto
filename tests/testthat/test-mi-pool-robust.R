@@ -169,3 +169,13 @@ test_that("[Phase H] mode falls back to median for log-transformed continuous", 
   expect_equal(as.numeric(out$imputed$mass[4]), 40,
                label = "[Phase H] mode pool method must fall back to median for log-cont")
 })
+
+test_that("a very small p-value prints short", {
+  p <- structure(data.frame(term = c("a", "b", "c"), estimate = c(1.5, 0, 2), p.value = c(1.2345e-160, 0, 0.0312),
+                            fmi = c(0.1, NA, 0.2)), m = 20L, conf.level = 0.95,
+                 class = c("pigauto_pooled", "data.frame"))
+  out <- capture.output(print(p))
+  expect_match(out, "1.23[45]e-160", all = FALSE)
+  expect_match(out, "0.03120", all = FALSE, fixed = TRUE)
+  expect_lt(max(nchar(out)), 80L)
+})

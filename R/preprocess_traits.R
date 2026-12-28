@@ -1119,7 +1119,8 @@ detect_trait_types <- function(traits, overrides = NULL) {
       warning("Trait '", nm, "' has levels that no row has: ",
               paste(utils::head(unused, 5), collapse = ", "),
               if (length(unused) > 5) ", ...",
-              ". They still take part of the probability. Remove them with ",
+              ". They still take part of the probability (almost none with the joint model, more with ",
+              "`trait_model = \"older\"`). Remove them with ",
               "droplevels() unless a missing value could be one of them.",
               call. = FALSE)
     }

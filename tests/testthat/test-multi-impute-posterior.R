@@ -102,8 +102,7 @@ test_that("non-continuous traits, multi-obs data and covariates are clear errors
   df$diet <- factor(sample(c("a", "b"), nrow(df), replace = TRUE))
   expect_error(run_post(df, pd$tree), "continuous traits only.*diet \\(binary\\)")
   # The message does not send users to a path that with_imputations() refuses.
-  expect_error(run_post(df, pd$tree),
-               "no analysis-aware MI path.*`with_imputations\\(\\)` and `pool_mi\\(\\)` refuse")
+  expect_error(run_post(df, pd$tree), "default draws of `multi_impute\\(\\)`.*draws_method = \"joint\"")
   df2 <- pd$df
   df2$clutch <- sample(1:5, nrow(df2), replace = TRUE)
   expect_error(run_post(df2, pd$tree), "clutch \\(count\\)")
@@ -155,12 +154,12 @@ test_that("with_imputations() and pool_mi() run on a posterior object", {
   # pool_mi() on the MI object itself says what to do instead.
   expect_error(pool_mi(mi),
                "takes the list of fits returned by `with_imputations\\(\\)`")
-  # Diagnostic completions are refused with a pointer to the posterior path.
+  # Diagnostic completions are refused with a pointer to the default draws.
   diag_obj <- structure(list(datasets = mi$datasets,
                              mi_workflow = "pigauto_diagnostic_mi"),
                         class = c("pigauto_mi", "list"))
   expect_error(with_imputations(diag_obj, stats::lm, .progress = FALSE),
-               "prediction-diagnostic.*multi_impute\\(draws_method = \"posterior\"\\)")
+               "prediction-diagnostic.*default draws of `multi_impute\\(\\)`")
 })
 
 test_that("print() reports the method and convergence", {
@@ -299,7 +298,7 @@ test_that("conformal multi_impute() objects are still refused by with_imputation
     multi_impute(pd$df, pd$tree, m = 2L, draws_method = "conformal",
                  epochs = 5L, verbose = FALSE, seed = 1L))
   expect_error(with_imputations(mi, stats::lm, .progress = FALSE),
-               "prediction-diagnostic completions.*draws_method = \"posterior\"")
+               "prediction-diagnostic completions.*default draws of `multi_impute\\(\\)`")
 })
 
 test_that("param_uncertainty = 'both' adds plug-in draws from the same run", {

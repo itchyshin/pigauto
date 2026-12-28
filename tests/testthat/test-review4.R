@@ -181,7 +181,7 @@ test_that("draws from chains that did not settle are not recommended", {
                        posterior = list(converged = TRUE,
                                         sampling = list(rhat = 1.6, ess = 3, ok = FALSE))),
                   class = c("pigauto_posterior_mi", "pigauto_mi", "list"))
-  expect_warning(with_imputations(mi, function(d) lm(x ~ 1, d)), "did not settle")
+  expect_warning(with_imputations(mi, function(d) lm(x ~ 1, d)), "not reliable")
 })
 
 test_that("the paths of the chains use the right score", {

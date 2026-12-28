@@ -45,7 +45,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   predictions across trees. Choose `m_per_tree > 1L` only to explore
 #'   within-tree variation with the diagnostic methods below.
 #'
-#' This function accepts `"mc_dropout"` and `"conformal"`. The single-tree
+#' This function accepts `"mc_dropout"` and `"conformal"`. The default here is not that of
+#' [multi_impute()]: with one table per tree, the tables differ only because the trees differ. The single-tree
 #' REML profile, bootstrap and posterior methods are separate workflows.
 #' Tree-sensitivity results from this function are rejected by the
 #' downstream fitting and pooling helpers.
@@ -306,9 +307,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   per-tree baseline without re-calibrating the safety floor; it does not
 #'   establish downstream inferential validity.
 #'
-#' @seealso [multi_impute()] for single-tree prediction diagnostics or,
-#'   with `draws_method = "posterior"`, single-tree inference on continuous
-#'   traits; [multi_impute_analysis()] for analysis-aware MI; and [trees300]
+#' @seealso [multi_impute()] for several completed tables on one tree, whose default draws may be
+#'   pooled; [multi_impute_analysis()] for analysis-aware MI; and [trees300]
 #'
 #' @examples
 #' \donttest{

@@ -721,11 +721,8 @@ fit_mvn_bm_inhouse <- function(L, tree = NULL, R = NULL,
   # Build Hadfield-Nakagawa (2010) sparse S^{-1} on demand, one per
   # distinct lambda (at most K + 1). The key must not be rounded: standard
   # errors scale with 1 - lambda, so 0.9986 and 0.9994 are far apart. The
-  # build itself is O(n^2) in time and memory (build_henderson_S_inv
-  # opens with `diag(ape::vcv(tree))`, which forms the dense n x n
-  # covariance just to read its diagonal); it is the downstream SOLVE
-  # that is O(n) via the sparse Q. Both are cheap relative to the
-  # O(n^3) dense R^{-1} this replaces (>= 10x speed-up at n=2000).
+  # build and the solve are O(n) via the sparse Q, in place of the
+  # O(n^3) dense R^{-1} (>= 10x speed-up at n=2000).
   # Falls back to dense when tree is unset or Matrix package is
   # unavailable.
   #

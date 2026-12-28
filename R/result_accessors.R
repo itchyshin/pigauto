@@ -26,7 +26,7 @@ completed_data <- function(result) {
 #' @return A list of `mi$m` input-shaped data frames. Observed cells are
 #'   preserved; missing trait cells vary across datasets according to the
 #'   draw mechanism. Check `mi$draws_method` before analysing them:
-#'   `"posterior"` draws support the documented pooling workflow via
+#'   `"joint"` (the default) and `"posterior"` draws support the documented pooling workflow via
 #'   [with_imputations()] and [pool_mi()], while `"conformal"` and
 #'   `"mc_dropout"` draws are prediction diagnostics that describe the
 #'   spread of plausible imputed values and are refused by the pooling
@@ -252,7 +252,7 @@ far_from_relatives <- function(result, quantile = 0.9) {
     if (length(measured) >= 2L) {
       if (is.null(dsq)) {
         # (squared in units of the largest one, or they could overflow)
-        dsq <- ape::cophenetic.phylo(tree); unit <- max(dsq); dsq <- (dsq / unit)^2
+        dsq <- .all_pairs_distance(tree, "far_from_relatives()"); unit <- max(dsq); dsq <- (dsq / unit)^2
       }
       dist <- mondrian_locality(dsq, tip_idx[measured], tip_idx[filled], k = 5L)
       ref <- mondrian_locality(dsq, tip_idx[measured], tip_idx[measured], k = 5L)

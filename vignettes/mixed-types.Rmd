@@ -389,11 +389,11 @@ if you had measured them, and your standard errors are usually too small. Multip
 imputation is the usual answer: draw several completed tables, fit the model
 to each, and combine the results with Rubin's rules.
 
-For mixed traits, pigauto does not support this yet. `multi_impute()` can draw
-from the posterior (the range of values that remain plausible given the data)
-only for continuous traits with one row per species. Only those draws, and the draws of the
-joint model (`draws_method = "joint"`) for the same kind of table, may
-be pooled. In the development version it also makes tables from several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
+In the development version, `multi_impute()` draws continuous, count and proportion traits from the joint
+model by default, and these tables may be pooled. With yes/no, ordered, categorical or zero-heavy count
+traits it stops, because slopes on such filled traits could come out too close to zero in our simulations;
+`draws_method = "joint"` still makes the tables if you ask for it. Compositions are not
+supported. It also makes tables from several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
 Its other draws are for looking at predictions. The
 [multiple-imputation guide](multiple-imputation.html#choose-a-route) gives the
 requirements and the test results.
@@ -466,7 +466,7 @@ Or choose what you need:
   never predicted.
 - [Plot missing data and uncertainty](visualisation.html).
 - [Choose a multiple-imputation workflow](multiple-imputation.html) for
-  continuous traits.
+  continuous, count and proportion traits.
 - [Compare predictions and slopes across several trees](tree-uncertainty.html).
   Do not pool them.
 - [See the steps and the mathematics](https://itchyshin.github.io/pigauto/articles/how-it-works.html).

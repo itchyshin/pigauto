@@ -1232,12 +1232,10 @@
     stop("draws_method = \"posterior\" supports continuous traits only. ",
          "Non-continuous trait(s): ",
          paste(sprintf("%s (%s)", names(bad), bad), collapse = ", "),
-         ". Drop them from `traits` to use posterior MI for the continuous ",
-         "traits. pigauto has no analysis-aware MI path for missing ",
-         "non-continuous traits: draws_method = \"conformal\" or ",
-         "\"mc_dropout\" imputes them, but only as prediction-diagnostic ",
-         "completions, which `with_imputations()` and `pool_mi()` refuse.",
-         call. = FALSE)
+         ". Drop them from `traits`, or leave out `draws_method`: the default ",
+         "draws of `multi_impute()` also take counts and proportions. For other ",
+         "types, draws_method = \"joint\" makes tables on request; see ",
+         "\"Draws from one joint model\" in ?multi_impute.", call. = FALSE)
   }
 
   X <- data$X_scaled

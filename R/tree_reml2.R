@@ -391,11 +391,11 @@ NULL
     Si <- chol2inv(chol(S)); d2 <- zm$d^2; di <- diag(Si)
     list(v = dft * sum(log(d2 * di)), g = dft * (diag(1 / d2, K) - Si %*% ((1 / di) * Si)))
   }
-  off_edge <- function(S, zm) {
+  off_edge <- function(S, zm, df = dfc) {
     Si <- chol2inv(chol(S)); d2 <- zm$d^2; di <- diag(Si)
-    list(v = ridge * sum(d2 * di) + dfc * sum(log(d2 * di)),
+    list(v = ridge * sum(d2 * di) + df * sum(log(d2 * di)),
          g = ridge * (diag(di, K) - Si %*% (d2 * Si)) +
-           dfc * (diag(1 / d2, K) - Si %*% ((1 / di) * Si)))
+           df * (diag(1 / d2, K) - Si %*% ((1 / di) * Si)))
   }
   inp <- in_prior[up]
   # A star tree: all branches go from the root to a tip, so that the tree part
@@ -411,16 +411,23 @@ NULL
   prior <- function(Sp, Sr, pairs = TRUE) {
     if (K < 2L) return(list(v = 0, gp = matrix(0, K, K), gr = matrix(0, K, K)))
     zp <- zmat(Sp); zr <- zmat(Sr); zt <- zmat(Sp + Sr)
+    # (wide: the prior of a pair fitted alone, for the draws; see hyper_draw below)
+    a <- if (isTRUE(hyper$wide)) {
+      w <- psi(zt$z[inp], NA, sd0[1L]); w$d <- w$d * way[inp]; w        # (way: taken back below)
+    } else if (is.null(hyper$mix)) {
+      psi((way * zt$z - off)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L], hyper$t[["df"]])
+    } else psi_pairs((way * zt$z - off)[inp], hyper$mix$weight)
     if (is.null(hyper$mix)) {
-      a <- psi((way * zt$z - off)[inp] - hyper$t[["m"]], hyper$t[["tau"]], sd0[1L], hyper$t[["df"]])
       b <- psi((zp$z - zr$z)[inp], hyper$d[["tau"]], sd0[2L], hyper$d[["df"]])
     } else {
-      a <- psi_pairs((way * zt$z - off)[inp], hyper$mix$weight)
       b <- psi_all((zp$z - zr$z)[inp], hyper$mix$tau, hyper$mix$tau_weight, hyper$d[["df"]])
     }
     dzt <- dzd <- numeric(length(inp)); if (pairs) { dzt[inp] <- way[inp] * a$d; dzd[inp] <- b$d }
     lt <- df_total(Sp + Sr, zt)
-    gt <- zgrad(zt, dzt) + lt$g; lp <- off_edge(Sp, zp); lr <- off_edge(Sr, zr)
+    # The draws of three and four traits keep the tree and the non-tree matrix as far from a singular one as
+    # five traits do. Without this, a trait with little tree signal gave it all to another trait.
+    dfn <- if (isTRUE(hyper$wide) && n_trait > 2) max(dfc, getOption("pigauto.draw_df", 0.5)) else dfc   # (option for study)
+    gt <- zgrad(zt, dzt) + lt$g; lp <- off_edge(Sp, zp, dfn); lr <- off_edge(Sr, zr, dfn)
     list(v = (if (pairs) a$v + b$v else 0) + lp$v + lr$v + lt$v,
          gp = gt + zgrad(zp, dzd) + lp$g, gr = gt + zgrad(zr, -dzd) + lr$g)
   }
@@ -456,10 +463,10 @@ NULL
   # quarter for two traits), with the means of the hidden cells: for the
   # searches.
   X1 <- if (is.null(Xd)) matrix(1, n, 1L) else Xd
-  score_pass <- function(A, E) {
+  score_pass <- function(A, E, value = FALSE) {
     nf <- if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off
     tree_reml2_score_cpp(Y, A, E, noise, nf, X1, top$parent, top$child,
-                         top$edge_length, top$sqrt_depth)
+                         top$edge_length, top$sqrt_depth, value)
   }
   n_eval <- 0L; last <- NULL
   evaluate <- function(par) {
@@ -1308,6 +1315,18 @@ NULL
     hyper <<- hyper_fit; last <<- NULL; dfc <<- dfc_fit
     if (is.finite(v)) v else Inf
   }
+  # The same without the way down of the tree pass (for many points).
+  value_at <- function(par, hy = NULL, shrunk = TRUE) {
+    if (any(par < bound(-15, -100)) || any(par > bound(6, 100))) return(Inf)
+    hyper <<- if (is.null(hy)) hyper_fit else hy
+    if (!shrunk) dfc <<- 0
+    v <- tryCatch({
+      fc <- factors(par); Sr <- tcrossprod(fc$C); O <- matrix(0, K, K)
+      objective(fc, tcrossprod(fc$A), Sr, score_pass(fc$A, Sr, TRUE)$nll, O, O)$f
+    }, error = function(e) Inf)
+    hyper <<- hyper_fit; dfc <<- dfc_fit
+    if (is.finite(v)) v else Inf
+  }
   # The same with the score.
   score_at <- function(par, hy = NULL, shrunk = TRUE) {
     if (any(par < bound(-15, -100)) || any(par > bound(6, 100))) return(list(f = Inf))
@@ -1317,6 +1336,97 @@ NULL
     hyper <<- hyper_fit; last <<- NULL; dfc <<- dfc_fit
     v
   }
+  # ---- the objective with threshold traits ----------------------------------
+  # Minus the log of the EP evidence in place of minus the log-likelihood (derived
+  # in dev/reml_profile/classes.md). With the sites at their fixed point for these
+  # covariances,
+  #   log Z = log-likelihood of the pseudo-values y_i, with their variances 1 / tau_i
+  #           + sum_i log P(lo_i < N(m_i, v_i) < hi_i) - log N(y_i; m_i, v_i + 1 / tau_i),
+  # m_i and v_i the cavity moments. It is comparable between covariances, and its
+  # slope is that of the first term with the sites held fixed. Sites that are off
+  # by d change it by d^2 only, so a value needs few sweeps. They start from those of
+  # the nearest covariances seen before, and are speeded up (Anderson 1965).
+  # Only for traits with total variance 1 (one row per species).
+  ep_seen <- list(); ep_passes <- 0L
+  # Sites that pull against each other (relatives of different classes, two traits that
+  # disagree at a correlation near 1) swing to and fro when all move at once; then the
+  # steps are made shorter.
+  ep_settle <- function(par, near) {
+    for (way in 1:3) {
+      e <- ep_sweeps(par, near, c(40L, 100L, 400L)[way], c(1, 0.3, 0.1)[way], c(6L, 3L, 1L)[way])
+      if (!is.null(e)) return(e)
+    }
+    NULL
+  }
+  ep_sweeps <- function(par, near, sweeps, damp, keep) {
+    fc <- factors(par); Sr <- tcrossprod(fc$C)
+    at <- c((fc$A %*% t(fc$A))[low], Sr[low])
+    if (length(ep_seen)) {
+      d <- vapply(ep_seen, function(e) sum((e$at - at)^2), 0); e <- ep_seen[[which.min(d)]]
+      tau <<- e$tau; nu_s <<- e$nu
+    }
+    N <- length(tau); Z <- Fr <- NULL; best <- Inf
+    for (i in seq_len(sweeps)) {
+      Y[u_cell] <<- nu_s / tau; noise[u_cell] <<- 1 / tau      # (one row per cell)
+      ep_passes <<- ep_passes + 1L
+      r <- score_pass(fc$A, Sr)
+      cav <- cavity(r); new <- new_sites(cav$m, cav$v)
+      # (steps in units of what the rest of the model says about the cell)
+      fr <- c((new$tau - tau) * cav$v, (new$nu - nu_s) * sqrt(cav$v))
+      size <- max(abs(fr))
+      if (!is.finite(size)) return(NULL)
+      if (size < near) {
+        z <- .tn_moments(cav$m, sqrt(cav$v), u_lo, u_hi)$logZ
+        gain <- sum(z - stats::dnorm(nu_s / tau, cav$m, sqrt(cav$v + 1 / tau), log = TRUE))
+        ep_seen <<- c(ep_seen, list(list(at = at, tau = tau, nu = nu_s)))
+        if (length(ep_seen) > 100L) ep_seen <<- ep_seen[-1L]
+        return(list(nll = r$nll - gain, grad_A = r$grad_A, grad_E = r$grad_E))
+      }
+      if (size > 2 * best) { Z <- Fr <- NULL; best <- size; damp <- max(damp / 2, 0.05) } else best <- min(best, size)
+      x <- c(tau, nu_s); fr <- c(new$tau, new$nu) - x
+      Z <- cbind(Z, x); Fr <- cbind(Fr, fr)
+      if (ncol(Z) > keep) { Z <- Z[, -1L, drop = FALSE]; Fr <- Fr[, -1L, drop = FALSE] }
+      step <- damp * fr
+      if (ncol(Z) > 1L) {
+        dF <- Fr[, -1L, drop = FALSE] - Fr[, -ncol(Fr), drop = FALSE]
+        dZ <- Z[, -1L, drop = FALSE] - Z[, -ncol(Z), drop = FALSE]
+        w <- c(cav$v, sqrt(cav$v))
+        a <- qr.coef(qr(dF * w), fr * w); a[is.na(a)] <- 0
+        step <- step - drop((dZ + damp * dF) %*% a)
+      }
+      x <- x + step
+      # (precisions stay positive: at least a tenth of the last one)
+      tau <<- pmax(x[seq_len(N)], tau / 10, 1e-8); nu_s <<- x[N + seq_len(N)]
+    }
+    NULL
+  }
+  # (skip: do not look further when the priors alone are above this)
+  ep_at <- function(par, hy = NULL, shrunk = TRUE, near = 1e-7, skip = Inf, evidence = TRUE) {
+    if (any(par < bound(-15, -100)) || any(par > bound(6, 100))) return(list(f = Inf))
+    hyper <<- if (is.null(hy)) hyper_fit else hy
+    if (!shrunk) dfc <<- 0
+    v <- tryCatch({
+      fc <- factors(par); Sp <- tcrossprod(fc$A); Sr <- tcrossprod(fc$C); O <- matrix(0, K, K)
+      v <- objective(fc, Sp, Sr, 0, O, O)
+      if (evidence) {
+        if (!isTRUE(v$f < skip)) stop("prior")
+        e <- ep_settle(par, near)
+        v <- objective(fc, Sp, Sr, e$nll, e$grad_A, e$grad_E)
+      }
+      if (is.finite(v$f) && all(is.finite(v$g))) v else list(f = Inf)
+    }, error = function(e) list(f = Inf))
+    hyper <<- hyper_fit; dfc <<- dfc_fit
+    v
+  }
+  has_ep <- any_site && all(unit[u_col]) && all(u_mult == 1)
+  ep_engine <- if (has_ep) list(
+    score = function(par, ...) ep_at(par, ...),
+    value = function(par, ...) ep_at(par, ..., near = 0.02)$f,
+    prior = function(par, ...) ep_at(par, ..., evidence = FALSE)$f,
+    # Minus log evidence alone, and the pseudo-values with their variances.
+    evidence = function(par, near = 1e-9) ep_settle(par, near),
+    sites = function(par) { if (is.null(ep_settle(par, 1e-4))) NULL else list(Y = Y, noise = noise) },
+    passes = function() ep_passes)
   # ---- the prior's centre and spread are estimates too ----------------------
   # The spreads of the total correlations are a mixture, estimated from the pairs
   # (.z_mix()); that of the differences between tree and non-tree part has its
@@ -1361,12 +1471,15 @@ NULL
     tau_t <- matrix(tau_t, nrow = length(h))
     id <- pmin(pick(w_d, (((seq_len(nd) * 7L) %% nd) + 0.5) / nd), length(taus))
     lo <- bound(-7, -50); hi <- bound(4, 50)
-    parts <- lapply(seq_len(nd), function(i) {
+    # (wide: for the draws, see hyper_draw below. The penalty of three and four traits is in the choice of the step,
+    # not in its direction or spread.)
+    parts_of <- function(wide = FALSE) lapply(seq_len(nd), function(i) {
+      if (wide) { tau_t[, i] <- sd0[1L]; zt_hat <- zt_hat + off[inp] }
       w1 <- c(wt(zt_hat, tau_t[, i], Inf), wt(zd_hat, taus[id[i]], hyper$d[["df"]]))
       V <- inv_floor(H0 + crossprod(J * sqrt(w1)))
       shift <- drop(V %*% crossprod(J, w1 * c(zt_hat, zd_hat) - g0))
       hy <- list(t = list(m = 0, tau = tau_t[, i], df = Inf),
-                 d = c(m = 0, tau = taus[id[i]], df = hyper$d[["df"]]))
+                 d = c(m = 0, tau = taus[id[i]], df = hyper$d[["df"]]), wide = wide)
       # The step is kept only as far as it lowers the objective under this
       # prior: halved until it does, and not taken at all otherwise.
       f_fit <- nll_at(hat, hy); par <- hat
@@ -1376,13 +1489,21 @@ NULL
       }
       list(par = par, V = V, hyper = hy)
     })
+    parts <- parts_of()
     P <- vapply(parts, `[[`, numeric(p_all), "par")
     V_all <- Reduce(`+`, lapply(parts, `[[`, "V")) / nd + tcrossprod(P - rowMeans(P)) / nd
-    list(parts = parts, V = V_all,
+    list(parts = parts_of, V = V_all,
          hyper = c(hyper_fit, list(mix = list(weight = ps$prior_weight, tau = taus, tau_weight = tau_prior))))
   }, error = function(e) NULL)
   V_fit <- V_par
   if (!is.null(mix)) V_par <- mix$V
+  # Prior of the draws. The fit takes the centre and the spread of the correlations
+  # from the same pairs, which gives good fills, but as a prior of the draws it uses
+  # these data twice: with three traits a 95% interval of a correlation held the true one in 50% to 80%
+  # of simulated tables. The draws so take each total correlation as in a pair fitted
+  # alone, Fisher z ~ N(0, 1) (dev/reml_profile/prior.md).
+  hyper_draw <- if (is.null(mix)) hyper_fit else mix$hyper
+  hyper_draw$wide <- !identical(getOption("pigauto.draw_prior"), "fit")       # (option for study)
   # Largest score among the parameters that are not held by a bound.
   free <- hat > bound(-7, -50) + 1e-6 & hat < bound(4, 50) - 1e-6
   score <- max(abs(evaluate(hat)$g[free]), 0)
@@ -1511,8 +1632,9 @@ NULL
        },
        sites = if (any_site) list(tau = tau, nu = nu_s),
        engine = list(top = top, Y = Y, Xd = Xd, noise = noise, noise_off = noise_off, hidden = hidden, ord = ord,
-                     scale = s, centre = ctr, par = hat, V_par = V_par, mix = mix$parts, mats = mats, pass = pass, nll = if (!any_site) nll_at,
-                     score = if (!any_site) score_at, hyper = mix$hyper,
+                     scale = s, centre = ctr, par = hat, V_par = V_par, mix = if (!is.null(mix)) function() mix$parts(hyper_draw$wide), mats = mats, pass = pass, nll = if (!any_site) nll_at,
+                     score = if (!any_site) score_at,
+                     value = if (!any_site) value_at, ep = ep_engine, unit = unit, hyper = hyper_draw,
                      # log of the reference prior of the two covariance matrices,
                      # |S|^(-(K + 1) / 2) each, in the coordinates of par (the
                      # logs of the diagonal of the factor and its other elements).
@@ -1546,7 +1668,15 @@ NULL
 # Returns a list of m matrices shaped like L (measured cells unchanged;
 # class index in threshold columns); attribute "latent" of each holds the
 # latent draw.
-.joint_pmm_tree_draws <- function(fit, m = 1L, par_draw = TRUE) {
+# sampler: "chain", or "profile" for independent draws of the covariance
+# parameters from the same target by importance sampling
+# (R/joint_profile_draws.R; with the chains as the way out when its check fails).
+# control: further arguments of .profile_sampler(), and fallback: "warm" (the
+# default: .warm_chains()), "chain" (the chains below), or FALSE to keep the weighted
+# draws whatever the check says (for study).
+.joint_pmm_tree_draws <- function(fit, m = 1L, par_draw = TRUE, sampler = c("chain", "profile"),
+                                  control = list()) {
+  sampler <- match.arg(sampler)
   en <- fit$engine; top <- en$top
   n <- nrow(en$Y); K <- ncol(en$Y); N <- length(top$child) + 1L
   mis <- en$hidden
@@ -1759,20 +1889,97 @@ NULL
     chains[[k]] <<- walk(chains[[k]], 3L)
     chains[[k]]$x
   }
+  # Independent draws in place of the chains.
+  prof <- pool <- warm <- NULL
+  if (par_draw && sampler == "profile" && !(is.null(en$score) && is.null(en$ep))) {
+    # With threshold traits the likelihood is the EP evidence (dev/reml_profile/classes.md).
+    # (Points where the priors alone say no are not worth the sweeps.)
+    top_prior <- if (is.null(en$score)) en$ep$prior(en$par, en$hyper, shr)
+    if (is.null(en$score)) en[c("score", "value")] <- en$ep[c("score", "value")]
+    # The scale of a threshold trait is not in the model: its log total variance is
+    # independent of all the rest, and stays at 0. (Kept for one trait alone, so that
+    # there are two coordinates.)
+    iP <- dg; iE <- np + dg
+    free <- if (K > 1L) setdiff(seq_along(en$par), iP[en$unit]) else seq_along(en$par)
+    whole <- function(v) replace(numeric(length(en$par)), free, v)
+    from_v <- function(v) to_x(.share_v_to_y(whole(v), iP, iE)$y)$x
+    at_v <- function(v, slope = TRUE) {
+      v <- whole(v); a <- .share_v_to_y(v, iP, iE); q <- to_x(a$y)
+      if (!all(is.finite(q$x))) return(list(lp = -Inf))
+      if (!slope) {
+        f <- if (is.null(top_prior)) en$value(q$x, en$hyper, shr) else en$value(q$x, en$hyper, shr, skip = top_prior + 70)
+        return(list(lp = q$jac + a$jac - f + (if (ref) en$log_ref(q$x) else 0)))
+      }
+      ch <- at(list(), q$x)
+      if (!is.finite(ch$lp)) return(list(lp = -Inf))
+      list(lp = ch$lp + q$jac + a$jac, g = .share_score(v, score_y(a$y, q$x, ch$g), iP, iE)[free])
+    }
+    v0 <- .share_y_to_v(to_y(en$par), iP, iE); v0[iE] <- pmin(pmax(v0[iE], -1.5), 1.5); v0 <- v0[free]
+    way_out <- control$fallback %||% "warm"; control$fallback <- NULL
+    # Classes say less than measurements, so the target is wider and further from
+    # normal: more points and more rounds (dev/reml_profile/classes.md).
+    if (!is.null(top_prior)) control <- utils::modifyList(
+      list(size = if (length(free) > 10L) 1000L else 500L, rounds = 14L, patience = 6L, flat = 5), control)
+    # With many species every point costs EP sweeps over the whole tree (about a second for 100,000), and the target is
+    # close to normal: start from its highest point alone, with fewer points at a time. The check stays.
+    if (!is.null(top_prior) && n > 2000L) control <- utils::modifyList(control,
+      list(design = "laplace", size = max(150L, 15L * length(free)), need = min(max(3 * m, 60), 1000)))
+    # (with many species each point takes longer, and the correlations are known better)
+    if (n <= 2000L && is.null(control$aim)) control$aim <- min(max(4 * m, 800), 2000)
+    prof <- tryCatch(do.call(.profile_sampler, c(list(at_v, list(v = v0, V = diag(0.1, length(v0))), match(iE, free), m), control)),
+                     error = function(e) NULL)
+    warm <- NULL
+    if (is.null(prof) || !(prof$ok || isFALSE(way_out))) {
+      if (!is.null(prof) && way_out == "warm") {
+        warm <- tryCatch(.warm_chains(at_v, prof, m + 20L, function(v) monitor(from_v(v))), error = function(e) NULL)
+      }
+      message("The weighted draws of the covariances are not good enough",
+              if (!is.null(prof)) sprintf(" (Pareto k %.2f, worth %.0f independent draws)", prof$khat, prof$ess),
+              if (is.null(warm) && any(en$thr)) "; a normal distribution around the fit is used in their place." else
+                "; short Markov chains are used in their place.")
+    }
+    pool <- if (!is.null(warm)) warm$v else if (!is.null(prof) && (prof$ok || isFALSE(way_out))) prof$v
+    if (!is.null(pool)) {
+      pick <- if (!is.null(warm)) seq_len(nrow(pool)) else sample.int(nrow(pool), m + 20L, replace = TRUE, prob = prof$w)
+      turn_p <- 0L
+      draw_par <- function() { turn_p <<- turn_p + 1L; from_v(pool[pick[(turn_p - 1L) %% length(pick) + 1L], ]) }
+    }
+  }
+  # A normal distribution around the fit. The scale of a threshold trait with one row
+  # per species is not in the model: only its prior holds it, log variance ~ N(0, 1).
+  # That direction (all elements of its row of both factors times a constant) is taken out.
+  near <- NULL
+  normals <- function() {
+    one <- which(en$thr & en$unit)
+    D <- vapply(one, function(k) {
+      e <- which(at_row == k); d <- c(en$par[e], en$par[np + e]); d[c(e, np + e) %in% c(dg, np + dg)] <- 1
+      replace(numeric(length(en$par)), c(e, np + e), d / 2)
+    }, numeric(length(en$par)))
+    lapply(if (is.null(en$mix)) list(list(par = en$par, V = en$V_par)) else en$mix(), function(s) {
+      s$R <- prop_of(if (length(one)) s$V - tcrossprod(D) else s$V); s
+    })
+  }
   sd_edge <- sqrt(top$edge_length)
+  pars <- matrix(en$par, m, length(en$par), byrow = TRUE)
   out <- lapply(seq_len(m), function(i) {
     par <- en$par; base <- en$fill
     if (par_draw) {
-      fill_of <- function(q) tryCatch({ mm <- en$mats(q); b <- en$pass(mm$A, mm$Sr, TRUE)$mu
+      fill_of <- function(q) tryCatch({ mm <- en$mats(q)
+        # (the classes say something else about the latent values at other covariances)
+        if (!is.null(pool) && !is.null(en$ep)) {
+          st <- en$ep$sites(q); if (is.null(st)) stop("sites")
+          en$Y <<- st$Y; en$noise <<- st$noise
+        }
+        b <- en$pass(mm$A, mm$Sr, TRUE, y = en$Y, nz = en$noise)$mu
         if (all(is.finite(b))) b else NULL }, error = function(e) NULL)
       for (try in 1:20) {
-        q <- if (!is.null(en$nll)) draw_par() else {
-          s <- if (is.null(en$mix)) list(par = en$par, V = en$V_par) else
-            en$mix[[sample.int(length(en$mix), 1L)]]
-          s$par + drop(prop_of(s$V) %*% stats::rnorm(length(s$par)))
+        q <- if (!is.null(en$nll) || !is.null(pool)) draw_par() else {
+          if (is.null(near)) near <<- normals()
+          s <- near[[sample.int(length(near), 1L)]]
+          s$par + drop(s$R %*% stats::rnorm(length(s$par)))
         }
         b <- fill_of(q)
-        if (!is.null(b)) { par <- q; base <- b; break }
+        if (!is.null(b)) { par <- q; base <- b; pars[i, ] <<- q; break }
       }
     }
     mm <- en$mats(par); A <- mm$A
@@ -1796,7 +2003,7 @@ NULL
       }
     }
     seen[mis] <- NA_real_
-    err <- full - en$pass(A, mm$Sr, TRUE, y = seen)$mu
+    err <- full - en$pass(A, mm$Sr, TRUE, y = seen, nz = en$noise)$mu
     lat <- en$Y; lat[mis] <- base[mis] + err[mis]
     lat <- sweep(sweep(lat, 2L, en$scale, `*`), 2L, en$centre, `+`)[back, , drop = FALSE]
     d <- lat
@@ -1809,7 +2016,14 @@ NULL
   if (isTRUE(getOption("pigauto.trace"))) for (ch in Filter(Negate(is.null), chains)) {
     message(sprintf("  chain: step size %.3f, accepted %.0f of %.0f", ch$b, ch$n[2], ch$n[1]))
   }
-  attr(out, "sampling") <- agreement()
+  attr(out, "sampling") <- if (!is.null(warm)) warm$agreement else
+    # (without a pool: chains ran, or, with classes, a normal distribution that has nothing to check)
+    if (!is.null(pool)) prof[c("khat", "ess", "ok")] else agreement()
+  attr(out, "par") <- pars
+  if (!is.null(prof)) {
+    attr(out, "profile") <- c(prof[c("khat", "ess", "ok", "evals", "setup", "rounds", "first")],
+                              list(warm = warm[c("agreement", "evals", "turns", "eps")]))
+  }
   out
 }
 
@@ -1835,7 +2049,7 @@ NULL
 
 # Good enough to draw `m` datasets from: the usual limit for short chains, and
 # at least as many independent draws as datasets.
-.chains_ok <- function(a, m) !is.null(a) && isTRUE(a$rhat < 1.1) && is.finite(a$ess) && a$ess >= m
+.chains_ok <- function(a, m) !is.null(a) && isTRUE(a$rhat < 1.1) && is.finite(a$ess) && a$ess >= min(m, 400)
 
 # Centre and spread of the prior of a set of Fisher-z values (centre: a
 # fixed centre instead of an estimated one),

@@ -1,5 +1,5 @@
-# multi_impute(draws_method = "auto"): posterior when the data fit the
-# posterior route's contract, otherwise an informative error.
+# multi_impute(draws_method = "auto"): draws from the joint model for the trait
+# types that were tested well enough, otherwise an informative error.
 
 da_tree_df <- function(n = 30L, factor_col = FALSE) {
   set.seed(31L)
@@ -19,7 +19,7 @@ test_that("draws_method defaults to \"auto\"", {
   expect_identical(eval(formals(multi_impute)$draws_method)[1], "auto")
 })
 
-test_that("auto resolves to posterior for continuous-only, one-row-per-species data", {
+test_that("auto resolves to the joint model for one row per species", {
   withr::local_options(pigauto.joint_model = "shared")   # about the older model
   x <- da_tree_df()
   expect_message(
@@ -27,8 +27,8 @@ test_that("auto resolves to posterior for continuous-only, one-row-per-species d
       x$df, x$tree, species_col = NULL, trait_types = NULL,
       multi_proportion_groups = NULL, log_transform = TRUE,
       covariates = NULL, verbose = TRUE),
-    "input conditions for \"posterior\" draws.*does not establish downstream inferential validity")
-  expect_identical(out, "posterior")
+    "joint model that impute\\(\\) uses.*does not show that your pooled regression is valid.*\"posterior\"")
+  expect_identical(out, "joint")
   expect_silent(pigauto:::.mi_resolve_draws_auto(
     x$df, x$tree, species_col = NULL, trait_types = NULL,
     multi_proportion_groups = NULL, log_transform = TRUE,
@@ -44,28 +44,31 @@ test_that("auto refuses unsupported inputs rather than substituting diagnostics"
       multi_proportion_groups = groups, log_transform = TRUE,
       covariates = covariates, verbose = FALSE)
   }
-  expect_error(auto(), "not continuous.*No diagnostic fallback")
+  expect_error(auto(), "diet: binary.*draws_method = \"joint\".*No diagnostic fallback")
   # covariates do not open the way for a class: the model for rows takes measurements only
-  expect_error(auto(covariates = data.frame(t = seq_len(30))), "not continuous.*No diagnostic fallback")
+  expect_error(auto(covariates = data.frame(t = seq_len(30))), "must be continuous \\(diet: binary\\).*No diagnostic fallback")
   expect_identical(auto(x$df[c("mass", "wing")], covariates = data.frame(t = seq_len(30))), "rows")
   expect_error(auto(species_col = "species"), "species_col")
   expect_error(auto(groups = list(g = c("mass", "wing"))), "multi_proportion_groups")
 })
 
-test_that("default multi_impute() on continuous data gives poolable posterior draws", {
+test_that("the default draws come from the joint model and never start the Markov chain", {
   skip_on_cran()
   x <- da_tree_df()
-  ctl <- list(n_chains = 2L, burnin = 60L, n_iter = 120L, keep_draws = 40L,
-              auto_extend = FALSE)
-  mi <- suppressWarnings(suppressMessages(
-    multi_impute(x$df, x$tree, m = 3L, posterior_control = ctl, seed = 1,
-                 verbose = FALSE)))
-  expect_identical(mi$draws_method, "posterior")
+  local_mocked_bindings(.multi_impute_posterior = function(...) stop("the Markov chain ran"))
+  x$df$eggs <- as.integer(round(exp(x$df$wing - 9))); x$df$eggs[c(1, 9)] <- NA
+  x$df$share <- stats::plogis(x$df$wing - 10); x$df$share[c(6, 7)] <- NA
+  run <- function(d = x$df) multi_impute(d, x$tree, m = 3L, seed = 1, verbose = FALSE,
+                                         trait_types = c(eggs = "count", share = "proportion")[intersect(names(d), c("eggs", "share"))])
+  mi <- suppressMessages(run())
+  expect_identical(mi$draws_method, "joint")
   expect_s3_class(mi, "pigauto_posterior_mi")
-  # (this short chain has not converged, so with_imputations() warns)
-  fits <- suppressWarnings(with_imputations(mi, function(d) stats::lm(mass ~ wing, data = d)))
-  pooled <- pool_mi(fits)
+  expect_identical(suppressMessages(run())$datasets, mi$datasets)
+  pooled <- pool_mi(suppressWarnings(with_imputations(mi, function(d) stats::lm(mass ~ wing + eggs, data = d))))
   expect_true(all(is.finite(pooled$estimate)))
+  # A table that the joint model does not cover stops; the chain is only named.
+  few <- x$df["mass"]; few$two <- NA_real_; few$two[1:2] <- c(1, 2)
+  expect_error(run(few), "'two' \\(fewer than 3 measured values\\).*draws_method = \"posterior\"")
 })
 
 test_that("mixed-type diagnostics require explicit selection and remain non-poolable", {

@@ -274,7 +274,7 @@ tell where they came from. It warns you and pools them anyway.
 | Your question | Use | Can you pool? |
 |:--|:--|:--|
 | How much does a filled value or a slope depend on the tree? | `multi_impute_trees()`, then a range across trees | No |
-| How uncertain is a slope, given missing values and one tree? | `multi_impute()` with posterior draws | Yes, for [eligible analyses](multiple-imputation.html#choose-a-route), and still experimental |
+| How uncertain is a slope, given missing values and one tree? | `multi_impute()` with its default draws | Yes, for [eligible analyses](multiple-imputation.html#choose-a-route), and still experimental |
 | How uncertain is a slope, given missing values and many trees? | Not available in this build | No |
 
 Nakagawa and de Villemereuil (2019) explain how Rubin's rules can combine results over trees

@@ -336,7 +336,7 @@ test_that("automatic multiple-imputation route resolves without sampling", {
       multi_proportion_groups = multi_proportion_groups,
       log_transform = TRUE, covariates = covariates, verbose = FALSE))
   }
-  expect_identical(route("continuous"), "posterior")
+  expect_identical(route("continuous"), "joint")
   expect_error(route(c("continuous", "binary")), "No diagnostic fallback")
   expect_error(route("continuous", species_col = "species"), "species_col")
   expect_identical(route("continuous", covariates = matrix(1)), "rows")
@@ -352,10 +352,11 @@ test_that("multi_impute actually dispatches the automatic route", {
   reached <- NULL
   seen <- NULL
   testthat::local_mocked_bindings(
-    .multi_impute_posterior = function(...) {
-      reached <<- "posterior"
-      list(route = "posterior")
+    .multi_impute_joint = function(...) {
+      reached <<- "joint"
+      list(route = "joint")
     },
+    .multi_impute_posterior = function(...) stop("the Markov chain ran"),
     impute = function(...) {
       reached <<- "conformal"
       seen <<- list(...)
@@ -364,8 +365,8 @@ test_that("multi_impute actually dispatches the automatic route", {
   )
   out <- multi_impute(fx$traits[, "continuous", drop = FALSE], fx$tree,
                       m = 2L, verbose = FALSE)
-  expect_identical(out$route, "posterior")
-  expect_identical(reached, "posterior")
+  expect_identical(out$route, "joint")
+  expect_identical(reached, "joint")
   expect_error(multi_impute(fx$traits[, c("continuous", "binary"), drop = FALSE],
                             fx$tree, m = 2L, verbose = FALSE,
                             draws_method = "conformal", gnn = TRUE,

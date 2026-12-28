@@ -12,7 +12,7 @@ test_that("fit_pigauto() aligns the graph with the data when tree tips are reord
   df$x[1:5] <- NA
   pd <- preprocess_traits(df, tree)
   sp <- make_missing_splits(pd$X_scaled, seed = 1, trait_map = pd$trait_map)
-  fit <- function(tr, graph = NULL) suppressMessages(suppressWarnings(
+  fit <- function(tr, graph = build_phylo_graph(tr, k_eigen = "auto")) suppressMessages(suppressWarnings(
     fit_pigauto(pd, tr, splits = sp, graph = graph, gnn = FALSE,
                 verbose = FALSE, seed = 2)))
   a <- fit(tree)$graph

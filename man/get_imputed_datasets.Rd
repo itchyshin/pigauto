@@ -14,7 +14,7 @@ get_imputed_datasets(mi)
 A list of \code{mi$m} input-shaped data frames. Observed cells are
 preserved; missing trait cells vary across datasets according to the
 draw mechanism. Check \code{mi$draws_method} before analysing them:
-\code{"posterior"} draws support the documented pooling workflow via
+\code{"joint"} (the default) and \code{"posterior"} draws support the documented pooling workflow via
 \code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}}, while \code{"conformal"} and
 \code{"mc_dropout"} draws are prediction diagnostics that describe the
 spread of plausible imputed values and are refused by the pooling

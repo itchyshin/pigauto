@@ -7,8 +7,8 @@
 #' incompatible imputation model inferentially valid. To pool an analysis,
 #' first use [with_imputations()] to fit one eligible downstream model to each
 #' completed dataset, then pass those fits here. Start with the analysis-aware
-#' [multi_impute_analysis()] workflow or, for eligible continuous-trait data,
-#' [multi_impute()] with `draws_method = "posterior"`. Check those help topics
+#' [multi_impute_analysis()] workflow or the default draws of
+#' [multi_impute()]. Check those help topics
 #' for input restrictions and inferential limits. This pooling function is
 #' experimental and supports fixed-effect coefficients only. Variance
 #' components, correlations, random-effect predictions, BLUPs/conditional
@@ -201,8 +201,7 @@ pool_mi <- function(fits,
       inherits(fits, "pigauto_diagnostic_mi")) {
     stop("Prediction-diagnostic completions from `multi_impute()` cannot be ",
          "pooled. Use `multi_impute_analysis()` for the supported narrow ",
-         "workflow, or, for continuous traits, ",
-         "`multi_impute(draws_method = \"posterior\")`.", call. = FALSE)
+         "workflow, or the default draws of `multi_impute()`.", call. = FALSE)
   } else if (identical(workflow, "pigauto_tree_sensitivity_diagnostic") ||
              inherits(fits, "pigauto_tree_sensitivity_diagnostic") ||
              inherits(fits, "pigauto_mi_trees")) {
@@ -709,7 +708,9 @@ print.pigauto_pooled <- function(x, digits = 4, ...) {
   df_show <- x
   num_cols <- vapply(df_show, is.numeric, logical(1))
   df_show[num_cols] <- lapply(df_show[num_cols], function(v) {
-    formatC(v, digits = digits, format = "fg", flag = "#")
+    # (a very small p-value as 1.2e-160, not as a row of zeros)
+    ifelse(!is.na(v) & v != 0 & abs(v) < 1e-4, formatC(v, digits = max(1L, digits - 1L), format = "e"),
+           formatC(v, digits = digits, format = "fg", flag = "#"))
   })
   class(df_show) <- "data.frame"
   print(df_show, row.names = FALSE)

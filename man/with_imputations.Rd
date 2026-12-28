@@ -18,9 +18,8 @@ with_imputations(
 \arguments{
 \item{mi}{A \code{pigauto_analysis_mi} object returned by
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, or a \code{pigauto_posterior_mi} object returned
-by \code{\link[=multi_impute]{multi_impute()}} with \code{draws_method = "posterior"} (and
-\code{param_uncertainty = "full"}, the default, or \code{"both"}) or from its
-joint model. Legacy
+by \code{\link[=multi_impute]{multi_impute()}} from its joint model (the default) or with \code{draws_method = "posterior"} (and
+\code{param_uncertainty = "full"}, the default, or \code{"both"}). Legacy
 \code{pigauto_mi} objects, diagnostic completions, tree-sensitivity
 completions, plug-in posterior draws, and bare dataset lists are not
 supported fitting inputs.}
@@ -59,7 +58,7 @@ Apply a user-supplied model-fitting function \code{.f} to each of the \code{M}
 complete datasets stored in an analysis-aware MI object and return the list
 of fits. This is the documented software fitting entry for
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} and for
-\code{\link[=multi_impute]{multi_impute()}} with \code{draws_method = "posterior"}. Prediction-diagnostic
+\code{\link[=multi_impute]{multi_impute()}} with its default draws or \code{draws_method = "posterior"}. Prediction-diagnostic
 (\code{"conformal"}, \code{"mc_dropout"}) and posterior-tree sensitivity completions
 stop with an actionable error before any model is fitted. The workflow is
 experimental and limited to fixed-effect coefficients and their covariance
@@ -76,7 +75,8 @@ they were imputed (the log scale for traits log-transformed by
 that are linear in the imputed traits on that scale and whose variables
 are among the imputed traits. This eligibility does not establish that an
 analysis model is compatible with the imputation model or that inference
-is calibrated. In the October registered validation, five tested posterior
+is calibrated. The test results in this section are for \code{draws_method = "posterior"}, not for the
+default draws. In the October registered validation, five tested posterior
 slope regimes failed and three were indeterminate. In a larger December
 test with lambda estimated in the regression, four of six settings met
 the criteria; see the
@@ -97,10 +97,12 @@ covariates given to \code{\link[=multi_impute]{multi_impute()}} may also be in t
 "Repeated rows and covariates" in its help.
 
 Datasets from the joint model of \code{\link[=multi_impute]{multi_impute()}}
-(\code{draws_method = "joint"}) are
+(its default, \code{draws_method = "joint"}) are
 accepted under the same conditions. They come from another method, so the
 validation results above do not apply to them; see "Draws from one joint
-model" in \code{\link[=multi_impute]{multi_impute()}}.
+model" in \code{\link[=multi_impute]{multi_impute()}}. They can hold counts, proportions and classes. A warning says when the draws of
+the covariances are not reliable, and a message names the filled traits whose slopes came out too close to
+zero in our simulations.
 }
 
 \section{Printing}{

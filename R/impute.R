@@ -642,9 +642,9 @@
 #'       values among 60 species its errors were 0 to 5 percent larger than those of the
 #'       older model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
 #'       97 percent in the older model).
-#'     \item \code{\link{multi_impute}} can draw continuous traits from a joint model: with
-#'       \code{draws_method = "joint"} for one row per species, and by default for several rows per
-#'       species or with \code{covariates}. These draws may be pooled; see its help.
+#'     \item \code{\link{multi_impute}} draws from this model by default, and for several rows per
+#'       species or with \code{covariates} from the joint model for rows. These draws may be pooled. Its help
+#'       lists the trait types that the default takes.
 #'   }
 #'
 #' @section Safety floor:
@@ -935,7 +935,12 @@ impute <- function(traits, tree, species_col = NULL,
   #    computed exactly once for the whole pipeline.
   if (verbose) message("Step 1 of 3: preparing the tree (",
                        format(length(tree$tip.label), big.mark = ","), " species).")
-  graph <- build_phylo_graph(tree, k_eigen = k_eigen)
+  #    Only the network and the older model read it. Its tables of all pairs of
+  #    species need about 80 GB each for 100,000 species, so the joint model
+  #    goes without them.
+  k_eigen <- .resolve_k_eigen(k_eigen, length(tree$tip.label))
+  older <- !identical(.pigauto_shift_opt("model"), "two_part")
+  graph <- if (isTRUE(gnn) || older) build_phylo_graph(tree, k_eigen = k_eigen)
 
   # 4. Fit phylogenetic baseline (reuses graph$D for label propagation).
   #    With gnn = FALSE, .warn_unused_covariates() below replaces the route
@@ -1007,8 +1012,7 @@ impute <- function(traits, tree, species_col = NULL,
   # D matrix held in R memory during training caused a large
   # per-epoch slowdown. This is safe because no downstream caller
   # reads graph$D -- see the v0.3.1 NEWS entry.
-  graph$D     <- NULL
-  graph$R_phy <- NULL
+  if (!is.null(graph)) graph$D <- graph$R_phy <- NULL
   invisible(gc(full = TRUE, verbose = FALSE))
 
   # 5. Train GNN (or, when gnn = FALSE, fit the baseline-only pigauto_fit --
@@ -1018,6 +1022,7 @@ impute <- function(traits, tree, species_col = NULL,
     tree                   = tree,
     splits                 = splits,
     graph                  = graph,
+    k_eigen                = k_eigen,
     baseline               = baseline,
     gnn                    = gnn,
     gnn_fits               = gnn_fits,

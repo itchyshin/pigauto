@@ -22,8 +22,18 @@
   the splits yourself with `make_missing_splits()`, also set `options(pigauto.joint_model = "shared")` first.
 - With the joint model, the same `seed` now holds out other cells, so do not compare scores with
   earlier runs cell by cell.
-- `multi_impute()` still draws from the Markov chain by default (`draws_method = "posterior"`). Draws
-  from the joint model must now be asked for with `draws_method = "joint"`.
+- `multi_impute()` now draws from the same joint model by default, fitted by restricted maximum likelihood
+  (REML). The covariances of each table are independent draws along the REML profile. If a check of these
+  draws fails, short Markov chains run in their place and a message says so. The default takes continuous, count and
+  proportion traits with one row per species. It stops with the reason for other types;
+  `draws_method = "joint"` makes these tables on request (compositions always stop).
+- The Bayesian model with the long Markov chain, the default before, runs only with `draws_method = "posterior"`
+  (continuous traits). If the joint model cannot be fitted, `multi_impute()` stops and does not start the chain.
+- Test of slopes pooled from the new default, with continuous traits: in 11,520 simulated tables (192 settings, 2 to 5
+  traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (92% to 100% by setting). Weak point: with two
+  traits and very unequal lambda, the 95% intervals of the correlation behind the draws held the true one in 85%.
+- `mi$posterior$cell_probability` holds the share of each class for every gap (yes/no, ordered and unordered classes).
+  Printing and `with_imputations()` name the filled traits whose pooled slopes came out too close to zero in our simulations.
 - `impute()` warns about curved relations between traits (with the network, only for traits where it has no weight), and gives a message when a whole group of
   relatives has no measured value.
 - In simulations (200 tables per setting, 60 with 1,000 species): with 100 species and gaps that
@@ -108,6 +118,13 @@
 
 ## Fixes of older problems found in an audit
 
+- `impute()` and `multi_impute()` are much faster for large trees: one step of the standard errors took time
+  in proportion to the square of the number of species. Its results are unchanged.
+- `impute()` no longer builds tables of all pairs of species when the joint model runs without the network.
+  Nothing read them, and for 100,000 species each would have needed about 80 GB. The filled values are
+  unchanged. `fit$graph` is `NULL` in these fits.
+- Printing pooled results now shows a very small p-value as, for example, `1.234e-160`. Before, it was a
+  long row of zeros that broke the table.
 - `read_traits()` now orders the levels of a text column in `ordered_cols` by number when every value
   is a number (1, 2, 10, not 1, 10, 2).
 - `make_missing_splits()` now stops if `mechanism_args` has a name that the chosen mechanism does
@@ -437,7 +454,8 @@
   were cut off without a message.
 - `suggest_next_observation()` stops when `types` contains an unknown trait type.
 - The help of `multi_impute()` and `with_imputations()` describes draws from the joint
-  model separately from posterior draws, with coverage from a simulation of 4,000 tables.
+  model separately from posterior draws, with coverage from a simulation of 4,000 tables (made when the
+  covariances still came from short Markov chains).
 - In the joint model, a covariate in the mean of the traits (a factor, one with two values, or
   any covariate when there are many for the number of species) has an effect with a weak prior (SD 2.5,
   with the trait in SDs; for the difference between two levels or two values, and for a change of one SD
@@ -462,7 +480,7 @@
 
 - The joint model for all traits (see "Change of defaults" above). Numeric, two-class, ordered,
   categorical and zero-inflated traits inform each other in one fit. `multi_impute(draws_method =
-  "joint")` draws numeric traits from the same model, in much less time than the "posterior" route.
+  "joint")` draws from the same model, in much less time than the "posterior" route.
   `trait_model = "older"` brings back the older model. See the section "One joint model for all
   traits" in `?impute` (#379).
 
@@ -495,9 +513,9 @@
 
 - `multi_impute()` with the joint model: with few species and a weakly known tree signal, the
   draws of the covariances could stay near the fitted value, which biased the pooled result.
-  They now follow the posterior given the data, within wide numerical limits. `mi$posterior$sampling` reports how well the
-  chains agree, and a warning says when they do not. The warning comes most often with
-  about 100 species or fewer; see the section on the joint model in `?multi_impute` for what it means.
+  They now follow the posterior given the data, within wide numerical limits. `mi$posterior$sampling` holds the
+  check of these draws, and a warning says when they are not reliable; see the section on the joint
+  model in `?multi_impute`.
 
 - With `safety_floor = TRUE`, the average that a class trait can be pulled towards now has the
   class frequencies of the data (each taken as at least 1% and at most 99%). Before, common classes came out too likely.

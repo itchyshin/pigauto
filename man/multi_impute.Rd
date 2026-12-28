@@ -45,17 +45,18 @@ datasets; only originally-missing cells vary.}
 \item{draws_method}{character. How stochastic draws are generated for
 missing cells. One of:
 \describe{
-\item{\code{"auto"}}{(default; previously \code{"conformal"}) Use \code{"posterior"} when
-the data fit its requirements (every trait continuous, one row per
-species, no \code{covariates}, no \code{multi_proportion_groups}). With several rows per
+\item{\code{"auto"}}{(default) Use \code{"joint"} when
+every trait is continuous, a count or a proportion, with one row per
+species. With several rows per
 species or with \code{covariates}, use the joint model for rows (see "Repeated rows and
-covariates"; \code{result$draws_method} is then \code{"joint"}). Otherwise
-stop with the unsupported-input reason. Diagnostic draws are never
-substituted automatically. The chosen method is stored in
+covariates"; \code{result$draws_method} is then also \code{"joint"}). Otherwise
+stop with the reason. The Markov chain and the diagnostic draws are never
+started automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
 \code{draws_method = "conformal"} or \code{"mc_dropout"}.}
-\item{\code{"joint"}}{Draw all gaps from the joint model for all traits; see "Draws
-from one joint model".}
+\item{\code{"joint"}}{Draw all gaps from the joint model for all traits, also when the table has
+yes/no, ordered, categorical or zero-heavy count traits (\code{"auto"} stops for these). It takes no composition
+and no trait of which only one class was measured. See "Draws from one joint model".}
 \item{\code{"conformal"}}{Explicit opt-in for prediction diagnostics only.
 Run the model once, then sample each
 originally-missing cell from a Normal distribution centred on the
@@ -72,8 +73,8 @@ a missing conformal score for a numeric trait stops diagnostic draws,
 unless the joint model for all traits gives an SE for each
 row (see \code{\link{impute}}).
 A trait with fewer than 5 measured values can stop with an error,
-because it has no SE and often no conformal score. For continuous
-traits use \code{"auto"} instead; for other types measure the trait in
+because it has no SE and often no conformal score. For continuous,
+count and proportion traits use \code{"auto"} instead; for other types measure the trait in
 more species or leave it out.
 Fitted point predictions are
 unchanged. Binary and
@@ -87,7 +88,7 @@ draws; when the GNN is enabled, its network runs use dropout in
 training mode. These prediction-diagnostic draws are not joint
 phylogenetic BM posterior draws and are unsupported for downstream
 inference.}
-\item{\code{"posterior"}}{Continuous traits only, one row per species, no
+\item{\code{"posterior"}}{The Markov chain, on request only. Continuous traits only, one row per species, no
 covariates. Fit a Bayesian multivariate phylogenetic mixed model by
 MCMC and return \code{m} completions drawn from the posterior predictive
 distribution of the missing cells. No GNN is fitted. See "Posterior
@@ -117,11 +118,11 @@ downstream phylogenetic regression (PGLS slope, two traits, 120
 replicates per regime), conformal draws biased the pooled slope by
 -0.20 to -0.46, and the pooled 95\% intervals covered the truth in 0 to
 17\% of replicates, in all 16 regimes; MC-dropout draws biased it by
--0.03 to -0.38. For continuous traits, the documented route permits
-eligible \code{"posterior"} draws to be fitted with
+-0.03 to -0.38. The documented route permits
+\code{"joint"} and eligible \code{"posterior"} draws to be fitted with
 \code{\link[=with_imputations]{with_imputations()}} and pooled with \code{\link[=pool_mi]{pool_mi()}} under the conditions
 below. Software eligibility does not show that the resulting estimates
-and uncertainty are reliable. In the October registered validation, five
+and uncertainty are reliable. In the October registered validation of \code{"posterior"}, five
 of eight tested posterior-slope regimes failed the prespecified
 criteria and three were indeterminate; none was supported. In a larger
 December test with lambda estimated in the regression, four of six
@@ -176,8 +177,7 @@ trigger it. The joint model of \code{\link[=impute]{impute()}} uses them for all
 traits. With
 \code{gnn = TRUE}, the network reads them too. Choosing
 \code{predict_method = "per_column"} within a joint fit does not enable
-covariate regression. The posterior sampler is a separate model route;
-see its eligibility requirements below. With \code{draws_method = "auto"} or \code{"joint"} they enter the joint
+covariate regression. \code{draws_method = "posterior"} does not take covariates. With \code{draws_method = "auto"} or \code{"joint"} they enter the joint
 model for rows (see "Repeated rows and covariates"). Default \code{NULL}.}
 
 \item{epochs}{integer. Maximum GNN training epochs, passed to \code{\link[=impute]{impute()}}.
@@ -189,7 +189,7 @@ The default \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.}
 draws reproducible; the default \code{NULL} uses the current RNG stream.
 With \code{draws_method = "conformal"}, draw \code{i} uses \code{seed + i}, so runs whose
 seeds are less than \code{m} apart share draws: for independent repeats, use seeds
-at least \code{m} apart. Posterior and joint draws come from chains that start from
+at least \code{m} apart. Posterior and joint draws start from
 \code{seed} itself, so any two seeds give other draws.}
 
 \item{gnn}{logical. Passed through to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pigauto()}}. When
@@ -216,7 +216,7 @@ preserves the pre-lambda Brownian correlation matrix everywhere;
 \code{predict_method = "exact"} / \code{joint_refine_iter > 0} interaction with
 \code{lambda_block}.}
 
-\item{posterior_control}{list of settings for \code{draws_method = "posterior"} (ignored otherwise). Elements, with defaults:
+\item{posterior_control}{list of settings for \code{draws_method = "posterior"} (not used otherwise, and a message says so). Elements, with defaults:
 \describe{
 \item{\code{n_chains}}{\code{4L}. Number of MCMC chains. Chain 1 starts at the
 per-trait REML Pagel's lambda clamped to [0.02, 0.98] (up to 2,000
@@ -318,10 +318,9 @@ declared as \code{"continuous"}, \code{"proportion"} or part of a composition be
 with stochastic draws where available. A cell marked for imputation
 can remain \code{NA} if no prediction is available. These datasets are
 for prediction diagnostics, not downstream inference, except those of
-the joint model (see "Draws from one joint model") and with
+the joint model (the default; see "Draws from one joint model") and with
 \code{draws_method = "posterior"} (unless
-\code{posterior_control$param_uncertainty = "none"}), whose datasets are
-posterior imputations: fit the analysis to them with
+\code{posterior_control$param_uncertainty = "none"}). Fit the analysis to them with
 \code{\link[=with_imputations]{with_imputations()}} and pool the fits with \code{\link[=pool_mi]{pool_mi()}} (see
 \code{posterior} below and "Posterior draws").}
 \item{\code{m}}{Number of stochastic completion datasets.}
@@ -332,14 +331,19 @@ the point completion returned by the selected route, not generally
 an average of the \code{m} decoded datasets. Use \code{datasets} for an
 eligible downstream multiple-imputation analysis. For the posterior
 route, missing-cell values decode the mean latent value over retained
-posterior predictive draws, not necessarily the \code{m} returned datasets.}
+posterior predictive draws, not necessarily the \code{m} returned datasets. For the joint
+model they decode the mean latent value of the \code{m} datasets; a class is the most frequent
+one, and an ordered class or zero-heavy count the median.}
 \item{\code{se}}{Matrix of per-cell uncertainty summaries. For the
 conformal and MC-dropout routes, these come from the prediction step;
 for posterior draws, they are original-scale posterior predictive
 standard deviations calculated from all retained draws (from the \code{m}
-datasets with \code{draws_method} \code{"joint"}). On these two routes a measured
+datasets with \code{draws_method} \code{"joint"}, where a yes/no trait or a category has 1 minus the share of
+its most frequent class). On these two routes a measured
 cell has 0, and a gap without draws, such as that of a species that is
-not in the tree, has \code{NA}. Their
+not in the tree, has \code{NA}. With \code{"joint"}, an ordered trait has the SD of its class
+number, and a yes/no or class trait has 1 minus the share of its most frequent
+class among the datasets, which is not a standard error. Their
 meaning depends on the method and trait type, and they need not
 describe the spread among the returned datasets. They are
 descriptive, not Rubin's-rules pooled standard errors, and must not
@@ -348,8 +352,8 @@ be used for downstream pooling.}
 method when \code{draws_method = "auto"}.}
 \item{Diagnostic prediction outputs}{The \code{conformal_lower},
 \code{conformal_upper}, \code{probabilities}, and \code{evaluation} components are
-returned for the conformal and MC-dropout routes, not the posterior
-route.}
+returned for the conformal and MC-dropout routes, not for joint or posterior
+draws.}
 \item{\code{conformal_lower}, \code{conformal_upper}}{For diagnostic routes,
 lower and upper prediction-bound matrices. By default they are made
 from the standard error of each gap where it is valid, and otherwise
@@ -372,8 +376,8 @@ test cells or when evaluation fails.}
 matrices, and probability rows follow the fitted model's internal row
 order. \code{data$input_row_order[k]} gives the original input row placed
 at internal row \code{k}; \code{NA} marks a tree tip without an input row; use \code{order(data$input_row_order, na.last = NA)} to restore input-row order.
-\code{datasets} and \code{pooled_point} use original input row order. Posterior-
-route \code{se} uses original input row order.}
+\code{datasets} and \code{pooled_point} use original input row order, and so does \code{se} of joint and
+posterior draws.}
 \item{\code{mi_workflow}}{Method-dependent provenance. Prediction-diagnostic
 conformal and MC-dropout draws use \code{"pigauto_diagnostic_mi"}.
 Eligible posterior draws with parameter uncertainty use
@@ -393,7 +397,7 @@ cell can remain \code{NA} if no prediction was available. When
 \code{species_col} is supplied, its column is excluded.}
 \item{\code{fit}}{The underlying \code{\link[=fit_pigauto]{pigauto_fit}}
 object, retained for diagnostics and calls to \link[=predict.pigauto_fit]{predict()} on the
-fitted data. New-species prediction is not implemented.}
+fitted data. New-species prediction is not implemented. \code{NULL} for joint and posterior draws.}
 \item{\code{data}}{The \code{\link[=preprocess_traits]{pigauto_data}} object.}
 \item{\code{tree}}{The input phylogeny.}
 \item{\code{species_col}}{Passed-through species-column name or
@@ -436,9 +440,10 @@ The print method returns \code{x} invisibly.
 }
 \description{
 Return \code{m} completed tables in \verb{$datasets}. Measured values are preserved.
-With \code{draws_method = "auto"}, continuous traits with one row per species use posterior
-draws. With several rows per species or with \code{covariates}, they are drawn from the joint model
-for rows (see "Repeated rows and covariates"). Counts, classes, proportions and compositions raise an error.
+By default (\code{draws_method = "auto"}), tables with one row per species are drawn from the joint model
+that \code{\link[=impute]{impute()}} uses, if all traits are continuous, counts or proportions. With several rows per
+species or with \code{covariates}, continuous traits are drawn from the joint model
+for rows (see "Repeated rows and covariates"). Other tables stop with the reason.
 }
 \details{
 Use this function when filled traits go into a regression. Put the response
@@ -452,7 +457,9 @@ The explicit \code{"conformal"} and \code{"mc_dropout"} methods produce
 completed tables for prediction diagnostics only. Do not fit and pool
 downstream estimates from those tables.
 
-\strong{Validation boundary:} in October 2026 the registered validation found
+\strong{Validation boundary:} the results in this paragraph are for \code{draws_method = "posterior"},
+which was the default then, and not for the present default (for that, see "Draws from one joint
+model"). In October 2026 the registered validation found
 five of eight tested posterior-slope regimes failed and three were
 indeterminate; none met the support criteria, and in four the regression
 assumed lambda = 1 when it was 0.5. In December 2026 a larger test (4,000
@@ -469,10 +476,10 @@ before using \code{\link[=with_imputations]{with_imputations()}} and \code{\link
 analysis-aware backend,
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, covers its own documented narrow regime.
 
-With the default \code{draws_method = "auto"}, eligible continuous-trait data
-use posterior draws; unsupported inputs produce an error explaining why.
+With the default \code{draws_method = "auto"}, the gaps are drawn from the joint model;
+unsupported inputs produce an error explaining why.
 Conformal and MC-dropout diagnostics require explicit selection.
-These completed datasets are for exploring predictions only.
+The completed datasets of these two are for exploring predictions only.
 \code{with_imputations()} refuses them for downstream analysis.
 The bounds from \code{impute()} instead describe a prediction
 interval for a particular missing measurement. Check
@@ -525,12 +532,12 @@ about this workflow; they do not establish validity of pigauto draws.
 
 With \code{draws_method = "conformal"} or \code{"mc_dropout"}, this function is
 useful for comparing stochastic prediction behavior from one tree; those
-draws are not for downstream inference. With \code{draws_method = "posterior"}
-(continuous traits), it returns posterior predictive draws that the
+draws are not for downstream inference. With the default, or with
+\code{draws_method = "posterior"}, it returns draws that the
 documented software route permits analysts to fit and pool under the
-conditions in "Posterior draws". This software eligibility does not
+conditions in "Draws from one joint model" and "Posterior draws". This software eligibility does not
 establish model compatibility or inferential performance across regimes;
-the registered validation had five tested slope regimes fail and three
+the registered validation of \code{"posterior"} had five tested slope regimes fail and three
 remain indeterminate. \code{\link[=with_imputations]{with_imputations()}} fits eligible analyses and
 \code{\link[=pool_mi]{pool_mi()}} pools those fits.
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} is the separate analysis-aware backend for its
@@ -682,14 +689,16 @@ of \code{traits} (tree tips absent from \code{traits} do not count) are errors.
 This section is about tables with one row per species and no \code{covariates}. For others, see
 "Repeated rows and covariates" below.
 
-\code{draws_method = "joint"} draws all gaps together from one joint model of the
-numeric traits, fitted once, without
-the Markov chain of the posterior route. See the section on this model in
+The default draws all gaps together from one joint model of all traits, fitted once by restricted
+maximum likelihood (REML), without the Markov chain of the posterior route. See the section on this model in
 \code{\link[=impute]{impute()}}. A message names the arguments you set that these draws do not use.
-It takes the same tables as the chain and is faster, but it was tested in fewer
-settings, so the chain stays the default. \code{posterior_control} belongs to the chain and
-is not used here. The chain runs, with a warning, if the
-joint model cannot be fitted. If the joint model did not converge, printing
+The default takes continuous, count and proportion traits. A table with other types stops with the reason;
+\code{draws_method = "joint"} makes it on request, except with a composition. In our simulations, slopes on a
+filled trait with 3 or more classes or a zero-heavy count came out too close to zero, and so did
+slopes on a filled yes/no or ordered trait that followed the tree closely.
+\code{posterior_control} belongs to the chain and
+is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values or only one distinct value, \code{multi_impute()}
+stops; it never starts the chain by itself. If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
 warns. (With several rows per species or covariates, only the chains count: no tables are made
 if they do not settle.)
@@ -697,35 +706,99 @@ The draws keep the spread of the model itself: the widening of the standard
 errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
 trait towards zero.
 
-These datasets can also be fitted with \code{\link[=with_imputations]{with_imputations()}} and pooled with
-\code{\link[=pool_mi]{pool_mi()}}, under the same conditions as posterior draws, but the two routes
-are not the same method. The joint model is fitted by restricted maximum
-likelihood with priors on the correlations. Its covariances are then drawn
-anew for each dataset, by four short Markov chains, and all gaps are drawn given
-them. The validation results under "Posterior draws" are
-for \code{draws_method = "posterior"} only. For the joint route we simulated
-2,000 tables in each of two settings (100 species, three traits with the same
-tree signal, lambda 0.5, all correlations 0.5; 30\% missing completely at
-random, or depending on a complete trait; \code{m = 20}). The pooled slopes of a
-regression of one trait on the two others were 0.333 to 0.337 on average (true
-value 0.333), and their 95\% intervals covered the true slope in 95.4\% to
-96.8\% of tables (93.8\% to 94.2\% with nothing missing). In 27\% of these tables a
-warning said that the chains had not settled; there the intervals covered
-it in 95.4\% to 96.4\%. The warning is more frequent with fewer species. Other
-settings were not tested in this simulation.
+All traits of a dataset come from the same draw. Each trait that is not a number has a hidden
+value on a continuous scale, drawn together with all other traits, and that value decides
+the class: above or below a cut point (yes/no, ordered classes, zero or not zero), or the class
+with the highest value (three or more unordered classes). Counts are whole numbers of 0 or more.
 
-Here \code{mi$posterior} holds only \code{cell_interval} (from the \code{m} datasets, so it
-is rough when \code{m} is small), \code{converged} (of the fit), \code{sampling} (of the
-chains behind the draws: \code{chains}, \code{rhat}, the largest R-hat of the tree
+These datasets can also be fitted with \code{\link[=with_imputations]{with_imputations()}} and pooled with
+\code{\link[=pool_mi]{pool_mi()}}, under the same conditions on the regression as posterior draws (for the trait types and the number of values see
+above), but the two routes
+are not the same method. The joint model is fitted by REML
+with priors on the correlations. Its covariances are then drawn
+anew for each dataset, and all gaps are drawn given
+them. These are independent draws along the REML profile
+(the best fit at each value of a tree signal): many candidates are drawn, and each gets a weight that corrects
+it to the model (importance sampling). A check then says whether the weights can be trusted. If not, four
+short Markov chains run in the same coordinates in place of the weighted draws, and a message says so. That is no fault
+of your data: in our simulations it happened in almost no table with up to three continuous traits, in half with four, 78\% with five and almost
+all with six or more. For a table with yes/no,
+ordered, unordered or zero-heavy traits and more than four columns in the model (an unordered trait has one column per class, a
+zero-heavy count has two), the covariances are drawn from a normal distribution around the fit, without a check. With at most
+four columns such a table gets the weighted draws and their check.
+
+The draws have a wider prior for the correlations than the fit of \code{\link[=impute]{impute()}}: with few traits that prior was too sure, and
+intervals of correlations held the true value too rarely. The filled values of \code{\link[=impute]{impute()}} do not change.
+
+The validation results under "Posterior draws" are
+for \code{draws_method = "posterior"} only. We tested the present default with continuous traits in 11,520 simulated tables: 192
+settings with 2 to 5 traits, 60, 100 or 300 species, equal or very unequal lambda, correlations equal, unequal, of mixed
+signs or zero, and 30\% gaps, at random or depending on a complete trait (\code{m = 20}). The 95\% intervals of the pooled slopes held the
+true slope in 96\% of cases (92\% to 100\% by setting; none clearly below 95\%), and slopes that are not zero were 2.3\% too small
+on average (3.8\% with 60 species, 0.9\% with 300). The model
+behind the draws is less reliable for correlations: its 95\% intervals held the true one in 95\% of cases with
+equal lambda, but in 85\% with two traits of which one hardly follows the tree and the other follows it fully.
+See \href{https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default}{the present default}.
+
+\strong{Which filled traits are good enough for a pooled regression?} We simulated tables from the model itself (100 and
+300 species, lambda 0.5 and 1, all hidden correlations 0 or 0.6, 30\% gaps at random or depending on a complete trait,
+\code{m = 20}, 100 tables per setting) and compared the pooled slope of a regression with the tree with the slope that the same
+regression gives on average without gaps. The slope of the species without gaps is the usual alternative. Averages with correlation 0.6:\tabular{lllll}{
+   Filled predictor \tab lambda \tab Slope too small by \tab 95\% intervals hold the target \tab the same without any gaps \cr
+   continuous, proportion \tab 0.5 \tab 1\% to 2\% \tab 95\% to 96\% \tab 94\% to 96\% \cr
+    \tab 1 \tab 3\% to 4\% \tab 93\% to 96\% \tab 93\% to 96\% \cr
+   count, as \code{log1p(count)} \tab 0.5 \tab 2\% to 5\% \tab 93\% to 95\% \tab 91\% to 95\% \cr
+    \tab 1 \tab 5\% to 8\% \tab 87\% to 89\% \tab 82\% to 86\% \cr
+   yes/no \tab 0.5 \tab 3\% to 8\% \tab 95\% to 99\% \tab 95\% to 97\% \cr
+    \tab 1 \tab 17\% to 18\% \tab 91\% to 94\% \tab 82\% to 88\% \cr
+   ordered, as 1, 2, 3 \tab 0.5 \tab 1\% to 5\% \tab 94\% to 97\% \tab 95\% \cr
+    \tab 1 \tab 11\% to 13\% \tab 90\% to 93\% \tab 82\% to 85\% \cr
+   three unordered classes \tab 0.5 \tab 10\% to 16\% \tab 95\% to 97\% \tab 94\% to 95\% \cr
+    \tab 1 \tab 16\% to 30\% \tab 90\% to 97\% \tab 88\% to 89\% \cr
+   zero-heavy count, as \code{log1p(count)} \tab 0.5 \tab 3\% to 9\% \tab 87\% to 91\% \tab 81\% to 84\% \cr
+    \tab 1 \tab 12\% to 17\% \tab 78\% to 80\% \tab 59\% to 64\% \cr
+}
+
+\itemize{
+\item With lambda 1 and a predictor that is not continuous, this regression misses its target too often even without any gaps. That is a
+fault of the regression, not of the filling, and the filled tables did not make it worse.
+\item The species without gaps are not a clear way out. With lambda 1 their slopes were 12\% to 36\% too large for classes. With lambda 0.5 they
+were 2\% to 8\% too small, which is closer than the filled tables for unordered classes and some others.
+\item A filled continuous outcome was good in every kind of table (slopes 1\% to 3\% too small, 92\% to 97\%), except beside an unordered trait (4\% to 5\%, and
+intervals that were too wide: 98\%).
+}
+
+The default takes continuous, count and proportion traits. The others miss the rule we fixed before the run (no kind of table clearly below
+95\%), and so do counts with lambda 1, which the default takes because its intervals hold more often than without gaps.
+
+A regression on a class is not the model that made
+the data, so the target is not a true effect. Unrelated traits gave slopes near zero (intervals held 0
+in 89\% to 100\% of tables). The share of each class among the draws was within 3 percentage points of the true share on average, but
+up to 8 points off for unordered traits with lambda 0.5 when gaps depended on another trait. For
+single gaps, a class that came up in all 20 datasets was right in 94\% to 98\% of cases for yes/no and ordered traits, and in 86\% (lambda 0.5) to 96\%
+(lambda 1) for unordered ones.
+
+Here \code{mi$posterior} holds only \code{cell_interval} (from the mean and the spread of the \code{m} datasets on the scale of the
+model, with a t distribution, so it is wide when \code{m} is small; for zero-heavy counts the 2.5\% and 97.5\% points of
+the datasets, which are too narrow with few), with classes \code{cell_probability} (\code{row}, \code{trait}, \code{class} and
+\code{probability}, the share of the \code{m} datasets with that class), \code{converged} (of the fit), \code{sampling} (the check of the draws of the
+covariances), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
+\code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
+not draws. As above, no species shows the residual covariance of a pair of
+traits with 0 in \code{pair_counts} directly.
+
+For draws along the profile, \code{sampling} has \code{khat}, which says how far the weights can be trusted (the shape of
+their largest values; smaller is better), \code{ess}, the number of independent draws that
+the weighted ones are worth, and \code{ok}, \code{TRUE} when \code{khat} is below a limit of at most 0.7 and \code{ess} is at least 200
+and at least twice \code{m} (for \code{m} above 500, at least 1,000). With more than 2,000 species and a trait with classes, fewer draws are
+made and 60, or three times \code{m}, are enough. When short chains ran in their place, it has \code{chains}, \code{rhat} (the largest R-hat of the tree
 signals, log variances and correlations (each in total and as the parts that the tree
 does and does not make, not the correlation inside a part) over the kept part of the chains (split and
 rank-normalised, for centre and spread), \code{ess}, the smallest number of independent
 draws which that part is worth (not a number for the \code{m} datasets, which are taken
 from the chains a few steps apart), and \code{ok}, \code{FALSE} with a warning when \code{rhat} is 1.1 or
-more or \code{ess} is below \code{m}), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
-\code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
-not draws. As above, no species shows the residual covariance of a pair of
-traits with 0 in \code{pair_counts} directly.
+more or \code{ess} is below \code{m} (below 400 for a larger \code{m}). Where the normal distribution
+around the fit was used, \code{chains} is 0 and \code{ok} is \code{NA}, because there is nothing to check.
 }
 
 \section{Repeated rows and covariates}{
@@ -737,7 +810,7 @@ of its species (one part follows the tree, another does not), optionally a slope
 go together in every part, so a gap is filled given the other traits measured in the same row. For
 each dataset, all variances, effects and species values are drawn anew. All traits must be continuous.
 
-The draws come from four Markov chains. They run until they agree on the common slopes, the variances of slopes and groups
+Here the draws still come from four Markov chains, also by default. They run until they agree on the common slopes, the variances of slopes and groups
 (R-hat below 1.05, worth at least 200 independent draws) and on the variances and correlations of
 levels and rows (1.1 and 100). If they do not get there, \code{multi_impute()} stops and makes no tables. Not checked are how a
 variance divides between the tree and the rest (few tables settle that well), the correlation of slope and level, the

@@ -501,9 +501,7 @@
   turn <- order(order(signif(near, 8), signif(size, 8), signif(place[, 1L], 8),
                       signif(rowSums(abs(place[, -1L, drop = FALSE])), 8), method = "radix"))
   donor <- which(rowSums(hid) > 0)
-  donor <- vapply(seq_len(n), function(i) {
-    donor[order(abs(near[donor] - near[i]), turn[donor])[rep_len(seq_len(min(3L, length(donor))), 3L)]]
-  }, integer(3))
+  donor <- .three_nearest(near, turn, donor)
   m <- en$mats(en$par)
   truth <- en$Y; truth_var <- en$noise
   if (!is.null(rows)) {
@@ -552,6 +550,28 @@
     out[h, j] <- sqrt(pmax(exp(b[1L] + b[2L] * at), 1)) * stats::qt(0.975, df) / stats::qnorm(0.975)
   }
   out[order(en$ord), , drop = FALSE]
+}
+
+# For every value of `near`, the three of `donor` whose value is closest; of
+# equally close ones those with the lowest `turn` (recycled when there are fewer
+# than three). One sort serves all: the three are among the donors with the three
+# closest values on either side, and of donors with one value the first three.
+.three_nearest <- function(near, turn, donor) {
+  donor <- donor[order(near[donor], turn[donor])]
+  v <- near[donor]; first <- which(!duplicated(v)); u <- v[first]
+  size <- diff(c(first, length(v) + 1L))
+  below <- findInterval(near, u)
+  at <- outer(below, -2:3, "+")
+  at[at < 1L | at > length(u)] <- NA
+  cand <- do.call(cbind, lapply(0:2, function(k) {
+    g <- first[at] + k; g[k >= size[at]] <- NA
+    matrix(donor[g], nrow(at))
+  }))
+  i <- row(cand); ok <- which(!is.na(cand)); i <- i[ok]; cand <- cand[ok]
+  o <- order(i, abs(near[cand] - near[i]), turn[cand])
+  cand <- cand[o]; start <- which(!duplicated(i[o]))
+  k <- rep_len(seq_len(min(3L, length(donor))), 3L)
+  matrix(cand[outer(k - 1L, start, "+")], 3L)
 }
 
 # Linear predictor of a logistic regression with a ridge penalty on all
