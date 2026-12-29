@@ -228,7 +228,7 @@
     # (a draw that the data rule out, or where the model has no value, is drawn again)
     v <- g$draw(m); low <- rep(TRUE, m); l <- numeric(m); band <- 2 * (f$mo$n / 2 + 5 * sqrt(f$mo$n / 2)) + 10
     for (i in 1:20) {
-      l[low] <- attr(f$at, "slopes")(t(v[low, , drop = FALSE]))$lp; l[!is.finite(l)] <- -Inf; low <- l < max(l) - band
+      l[low] <- attr(f$at, "slopes")(t(v[low, , drop = FALSE]))$lp; l[!is.finite(l)] <- -Inf; low <- l == -Inf | l < max(l) - band
       if (!any(low)) return(out(v, TRUE, "fitted", m))
       v[low, ] <- g$draw(sum(low))
     }

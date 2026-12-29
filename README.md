@@ -374,17 +374,17 @@ lists everything else.
 
 ## Before you analyse filled values
 
-A filled value is a prediction. If you fit a regression to one filled table as
+A filled value is a prediction. If you fit a regression to one filled data set as
 if every value had been measured, your confidence intervals can be too narrow
 and your estimates biased.
 
 *Multiple imputation* deals with this by making several completed data sets, each
-with different plausible values. You fit the same model to each table, then
-combine the estimates with Rubin's rules. From version 0.14.0, the tables that
+with different plausible values. You fit the same model to each data set, then
+combine the estimates with Rubin's rules. From version 0.14.0, the completed data sets that
 `multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
-the joint model that `impute()` uses, with new covariances for each table. It takes every trait type,
+the joint model that `impute()` uses, with new covariances for each data set. It takes every trait type,
 compositions included. With one row per species, give species names as row names. `multi_impute()` also takes
-[covariates](https://itchyshin.github.io/pigauto/articles/covariates.html). With several rows per species, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes every trait type too. When it cannot make the tables, it stops and tells you why.
+[covariates](https://itchyshin.github.io/pigauto/articles/covariates.html). With several rows per species, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes every trait type too. When it cannot make them, it stops and tells you why.
 
 In our simulations, slopes on a filled category or zero-heavy count came out too close to zero, and so did
 slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,

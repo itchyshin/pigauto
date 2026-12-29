@@ -96,3 +96,23 @@ test_that("the compiled sweeps give the numbers of the R code they replace", {
   ns$.cl_walk(x, f, V, function(i, m, cuts, Z, fit) fast[[i]] <<- list(Z = unname(Z), fit = unname(fit)))
   expect_equal(fast, slow, tolerance = 1e-6)
 })
+
+test_that("rounding in the covariances does not turn the draws of class traits", {
+  # (before, 1 and 2 threads differed by 0.08 here)
+  set.seed(5); tree <- ape::rtree(30); sp <- rep(tree$tip.label, each = 3)
+  u <- as.numeric(scale(ape::rTraitCont(tree)))[match(sp, tree$tip.label)]; z <- function() .7 * u + .7 * rnorm(90)
+  d <- data.frame(species = sp, x = z(), yn = factor(ifelse(z() > 0, "yes", "no")), o = factor(findInterval(z(), c(-.5, .5)), ordered = TRUE),
+                  k = factor(c("a", "b", "c")[findInterval(z(), c(-.4, .4)) + 1L]), zc = as.integer(ifelse(z() > 0, rpois(90, exp(1 + .5 * u)), 0)))
+  for (j in 2:6) d[[j]][sample(90, 20)] <- NA
+  fill <- function(t) suppressMessages(suppressWarnings(
+    impute(d, tree, species_col = "species", trait_types = c(zc = "zi_count"), seed = 1, threads = t)))$prediction
+  one <- fill(1L); two <- fill(2L)
+  expect_equal(two$imputed_latent, one$imputed_latent, tolerance = 1e-6)
+  expect_equal(two$se, one$se, tolerance = 1e-6)
+})
+
+test_that("draws without a value are never taken as settled", {
+  v <- matrix(0, 1L, 3L)
+  expect_null(pigauto:::.settled_draws(v, function(x) -Inf, function(v) v))
+  expect_identical(pigauto:::.settled_draws(v, function(x) 0, function(v) v), v)
+})

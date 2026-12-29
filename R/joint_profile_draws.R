@@ -511,7 +511,7 @@
 .settled_draws <- function(v, lp, again, tries = 3L) {
   p <- ncol(v); band <- 2 * (p / 2 + 5 * sqrt(p / 2)) + 10
   for (i in 0:tries) {
-    l <- apply(v, 1L, lp); l[!is.finite(l)] <- -Inf; low <- l < max(l) - band
+    l <- apply(v, 1L, lp); l[!is.finite(l)] <- -Inf; low <- l == -Inf | l < max(l) - band
     if (!any(low)) return(v)
     if (i == tries || mean(low) > 0.5) return(NULL)
     good <- which(!low); v[low, ] <- v[good[sample.int(length(good), sum(low), TRUE)], ]

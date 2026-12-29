@@ -694,18 +694,18 @@ answers change (the first row is now `t60908`, with a size of 0.93 and an interv
 
 A filled-in value is a guess, and a regression that treats it as a measurement will be too
 confident. **Multiple imputation** deals with this in three steps: we make many plausible completed
-tables, fit the same regression to each, and combine the slopes with Rubin's rules. You may know
+data sets, fit the same regression to each, and combine the slopes with Rubin's rules. You may know
 these steps from **mice**, and the [multiple imputation guide](multiple-imputation.html#impute)
 explains them for the regular package.
 
-The plausible tables must be draws from the *posterior* (i.e., the range of values that remain
+The plausible data sets must be draws from the *posterior* (i.e., the range of values that remain
 credible once the model has seen your data), and we ask for them with `draws_method = "posterior"`.
 **Pool only posterior draws, only when the traits you fill are continuous, and only with one row
 per species.** (This is about the preview builds. Version 0.14.0 of the regular package draws from its
 [joint model](multiple-imputation.html#draw-methods-by-build) by default.) The other draw methods are for exploring predictions
 ([draw methods by build](multiple-imputation.html#draw-methods-by-build)).
 
-Version 0.14.0 also fills yes/no traits in these draws, with a note about slopes. Here a binary trait
+The default draws of version 0.14.0 also fill yes/no traits, with a note about slopes. In the preview, a binary trait
 may stay in the table only if it has no gaps (the preview does not stop you if it has, so check
 this yourself).
 
@@ -713,7 +713,7 @@ this yourself).
 
 In this example `size` is a predictor with 50 gaps in 160 species. The outcome and a binary trait
 are complete, and both help to predict size (we should always include the outcome when we impute a
-predictor). The 40 tables take a few seconds.
+predictor). The 40 completed data sets take a few seconds.
 
 ```{r missing-predictor, eval=FALSE}
 set.seed(87401)
@@ -761,7 +761,7 @@ pooled <- pigauto::pool_mi(fits, df_fun = stats::df.residual)
 pooled
 ```
 
-Pooled over the 40 tables, the slope (in the `predictor` row) is 0.688, with a standard error of
+Pooled over the 40 completed data sets, the slope (in the `predictor` row) is 0.688, with a standard error of
 0.077 and a 95% interval from 0.536 to 0.840, which includes the true slope of 0.60. The `fmi`
 column is the share of information lost to the gaps, about a quarter for this slope. (`df_fun` gives
 `pool_mi()` the residual degrees of freedom of each `lm()` fit.)

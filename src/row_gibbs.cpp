@@ -17,9 +17,10 @@ template<int DD> struct Types {
   typedef Eigen::Matrix<double, DD, Eigen::Dynamic> Wide;
 };
 template<class Small> static Small root_of(const Small& S) {
+  // (the symmetric root: it moves smoothly with S, so rounding, as from another number of threads, cannot turn a draw)
   Eigen::SelfAdjointEigenSolver<Small> e(S); Small A = e.eigenvectors();
   for (int j = 0; j < S.cols(); ++j) A.col(j) *= std::sqrt(std::max(e.eigenvalues()(j), 0.0));
-  return A;
+  return A * e.eigenvectors().transpose();
 }
 template<class Small, class Wide> struct Node { Small C, F, R, P; Wide H, CH; };   // P: what lies below; H, CH: its columns of X, and C times these
 template<class Small, class Wide> static double message(Node<Small, Wide>& o, const Small& T) {

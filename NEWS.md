@@ -72,7 +72,7 @@
   0.766), and the error of the log count was a little larger (0.855 against 0.841).
 - In our timings (three rows per species, two numbers and one class trait, 2 threads), 200 species took 2 s with a yes/no or
   ordered trait and 8 s with an unordered trait of three classes in `impute()`, and 1,000 species took 10 s and 33 s.
-  `multi_impute()` was faster (40 tables: 0.6 s and 2.5 s, and 2 s and 11 s).
+  `multi_impute()` was faster (40 completed data sets: 0.6 s and 2.5 s, and 2 s and 11 s).
 
 - With several rows per species, counts, proportions, ordered classes and the size of zero-heavy counts now also get an
   interval of their own for each gap. In 800 simulated tables the 95% intervals held for 94% to 95% of the proportions and for
