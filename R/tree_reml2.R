@@ -1999,12 +1999,22 @@ NULL
     if (!length(control) && length(v0) > 2L && (is.null(top_prior) || n <= 5000L || !is.null(attr(at_v, "leap")))) {
       # (With many species the target is close to normal: there is little left for the steps to take away.)
       if (n > 5000L) attr(at_v, "turns") <- 2L
-      direct <- tryCatch(.fit_sampler(at_v, v0, curve = curve_v), error = function(e) NULL)
-      if (!is.null(direct) && !is.null(top_prior) && !is.null(attr(at_v, "leap")) && is.null(hold(direct$m)$plan)) direct <- NULL
+      # With classes every point is EP over the whole tree, and exact steps take 1,000 of them or more. A normal
+      # distribution around the fit, with the width of its weak directions taken from the target, takes 30 to 100 and
+      # gives the same pooled slopes and standard errors (.fit_normal()). The exact steps are the way out, and stay for
+      # up to 100 species: there a normal distribution has too thin tails (pooled standard errors 4% to 5% too small with 60
+      # species), and the steps take seconds. (option for study: "exact" or "normal")
+      way <- getOption("pigauto.class_draws", if (n <= 100L) "exact" else "normal")
+      plain <- if (!is.null(top_prior) && !is.null(curve_v) && way == "normal")
+        tryCatch(.fit_normal(at_v, v0, curve_v), error = function(e) NULL)
+      stock <- if (!is.null(plain)) tryCatch(plain$checked(m), error = function(e) NULL)
+      if (!is.null(stock)) direct <- list(exact = function(n) plain$checked(n), info = list(way = "fitted", from = "normal", points = plain$points(), redone = plain$redone()))
+      else direct <- tryCatch(.fit_sampler(at_v, v0, curve = curve_v), error = function(e) NULL)
+      if (is.null(direct$info) && !is.null(direct) && !is.null(top_prior) && !is.null(attr(at_v, "leap")) && is.null(hold(direct$m)$plan)) direct <- NULL
       # What matters is that the exact steps are taken, not that the normal distribution had settled: where it had not
       # (1 in 24 tables of 60 species with a trait of three classes), each draw takes more.
       # Draws that hardly move are not used. (All draws at once, which can use the threads.)
-      if (!is.null(direct)) {
+      if (!is.null(direct) && is.null(direct$info)) {
         go <- function(...) tryCatch(direct$exact(m, ...), error = function(e) NULL)
         stock <- if (direct$ok) go()
         if (!direct$ok || (!is.null(stock) && direct$moved() < 0.35)) stock <- go(turns = 20L)
@@ -2149,7 +2159,7 @@ NULL
   if (isTRUE(getOption("pigauto.trace"))) for (ch in Filter(Negate(is.null), chains)) {
     message(sprintf("  chain: step size %.3f, accepted %.0f of %.0f", ch$b, ch$n[2], ch$n[1]))
   }
-  attr(out, "sampling") <- if (!is.null(direct)) list(chains = 0L, ok = TRUE, way = "fitted", taken = round(direct$moved(), 2)) else if (!is.null(warm)) warm$agreement else
+  attr(out, "sampling") <- if (!is.null(direct$info)) c(list(chains = 0L, ok = TRUE), direct$info) else if (!is.null(direct)) list(chains = 0L, ok = TRUE, way = "fitted", taken = round(direct$moved(), 2)) else if (!is.null(warm)) warm$agreement else
     # (without a pool: chains ran, or, with classes, a normal distribution that has nothing to check)
     if (!is.null(pool)) prof[c("khat", "ess", "ok")] else agreement()
   attr(out, "par") <- pars

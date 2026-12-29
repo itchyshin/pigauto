@@ -503,6 +503,50 @@
        m = m, C = C, far = far, size = size, rounds = r, ok = far < (if (ai) 0.3 else 0.15) && size < (if (ai) 3 else 2))
 }
 
+# Draws from a normal distribution at the highest point of the target, for targets where every point is costly (with
+# classes: EP over the whole tree). `curve(v)`: minus the second derivatives of the log target at v.
+# Where the data say much, a normal distribution with that curvature is right. In the few directions where they say little
+# (the tree share of a trait of three classes, say) it is too wide or too narrow by up to a factor of 2. So in every
+# direction with less than `weak` times the information of the prior, the width on each side is taken from the target
+# itself, `span` SDs from the centre: two points for a direction. These directions become fewer as the tree grows
+# (51 coordinates, 5 mixed traits: about 22 with 400 species, 14 with 1,000, 11 with 2,500).
+# Pooled slopes and their standard errors against exact steps: dev/release-0.14.0/fast-draws.md. The width from the target is a
+# small profile likelihood, which Meyer & Houle (2013) advise where a normal distribution at the REML estimate does not do.
+.fit_normal <- function(at, v, curve, weak = 32, span = 1.5) {
+  p <- length(v); points <- 0L
+  last <- NULL; now <- function(v) { if (is.null(last) || !identical(last$v, v)) { points <<- points + 1L; last <<- c(list(v = v), at(v)) }; last }
+  o <- stats::nlminb(v, function(v) { r <- -now(v)$lp; if (is.finite(r)) r else 1e10 }, function(v) -now(v)$g,
+                     function(v) { H <- curve(v); if (is.null(H) || any(!is.finite(H))) diag(p) else H }, control = list(iter.max = 50L, rel.tol = 1e-8))
+  m <- o$par; top <- now(m); H <- curve(m)
+  if (!is.finite(top$lp) || is.null(H) || any(!is.finite(H))) return(NULL)
+  e <- eigen((H + t(H)) / 2, symmetric = TRUE); info <- pmax(e$values, 0.5); A <- e$vectors %*% diag(1 / sqrt(info), p)
+  # (is this the highest point? the step left to take, in SDs)
+  if (sqrt(sum(crossprod(A, top$g)^2) / p) > 0.3) return(NULL)
+  lp_at <- function(v) { points <<- points + 1L; l <- at(v)$lp; if (is.finite(l)) l else -Inf }
+  up <- down <- rep(1, p)
+  side <- function(k, s) min(2, max(0.3, span / sqrt(2 * max(top$lp - lp_at(m + s * span * A[, k]), 1e-3))))
+  for (k in which(info < weak)) { up[k] <- side(k, 1); down[k] <- side(k, -1) }
+  draw <- function(n) {
+    z <- matrix(abs(stats::rnorm(n * p)), p); right <- matrix(stats::runif(n * p), p) < up / (up + down)
+    t(m + A %*% ifelse(right, z * up, -z * down))
+  }
+  # Draws checked against the target: half the squared distance of a normal vector is p / 2 on average. A draw much lower
+  # than that is in a place the data rule out, and is made again. NULL when that is common: the target is not of this kind.
+  low <- top$lp - (p / 2 + 6 * sqrt(p / 2) + 10)
+  checked <- function(n) {
+    v <- draw(n); bad <- seq_len(n); again <- 0L
+    for (i in 1:20) {
+      bad <- bad[apply(v[bad, , drop = FALSE], 1L, lp_at) < low]
+      if (!length(bad)) { redone <<- redone + again; return(v) }
+      again <- again + length(bad); if (again > max(3, n / 2)) return(NULL)
+      v[bad, ] <- draw(length(bad))
+    }
+    NULL
+  }
+  redone <- 0L
+  list(draw = draw, checked = checked, m = m, A = A, info = info, up = up, down = down, points = function() points, redone = function() redone)
+}
+
 # Have all draws arrived? The log target of draws that follow it lies in a band: for a normal distribution, half a
 # chi-squared value with one degree of freedom for each coordinate. A draw far below the band is still where it
 # started, in a place that the data rule out. (With a trait that is an exact function of others the target is a narrow ridge, the
