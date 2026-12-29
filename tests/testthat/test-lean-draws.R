@@ -336,3 +336,18 @@ test_that("the compiled loop of the site updates gives the fit of the loop in R"
   expect_identical(b$mu, a$mu); expect_identical(b$se, a$se)
   expect_identical(b$fit$Sigma_phy, a$fit$Sigma_phy); expect_identical(b$fit$Sigma_res, a$fit$Sigma_res)
 })
+
+test_that("a very narrow class keeps a finite probability", {
+  r <- tn_moments_cpp(0, 1, 0, 1e-20)
+  expect_equal(r$logZ, dnorm(0, log = TRUE) + log(1e-20)); expect_true(is.finite(r$mean) && r$var > 0)
+  # the usual widths are not touched
+  expect_equal(tn_moments_cpp(0, 1, 0, 0.5)$logZ, log(pnorm(0.5) - 0.5))
+})
+
+test_that("the compiled models refuse places outside their tables", {
+  Y <- matrix(rnorm(4), 2); X <- matrix(1, 2, 1); I <- diag(2)
+  go <- function(sp = 0:1, child = 1:2) row_model_cpp(Y, X, numeric(), sp, integer(), 2L, 0L, FALSE, c(3L, 3L), child, c(1, 1), c(1, 1), 0.01, I, I, I, I, 0L)
+  expect_true(is.finite(go()$ll))
+  expect_error(go(sp = c(0L, 2L)), "out of range"); expect_error(go(child = c(1L, 4L)), "out of range")
+  expect_error(row_plan_cpp(Y, X, numeric(), c(0L, 2L), integer(), 2L, 0L, FALSE, c(3L, 3L), 1:2, c(1, 1), c(1, 1), 0.01), "out of range")
+})

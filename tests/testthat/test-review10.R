@@ -1,6 +1,7 @@
 # Findings of the last review before 0.14.0.
 
 test_that("draws that the data rule out are drawn again, not used", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   # A proportion that is an exact function of a composition makes the target a narrow ridge. Two of 40 tables
   # had counts above 1e50 where the largest measured count was 28.
   skip_on_cran()

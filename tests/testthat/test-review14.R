@@ -4,6 +4,7 @@ on14 <- function(code) { withr::local_options(pigauto.mar_shift = TRUE); code }
 quiet14 <- function(...) suppressWarnings(suppressMessages(impute(..., seed = 1, verbose = FALSE)))
 
 test_that("an effect within species that explains everything is used", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   tree <- ape::rtree(16); sp <- rep(tree$tip.label, each = 4); temp <- rep(c(-1, -1, 1, 1), 16)
   for (e in c(0, 1e-6, 1e-4, .01)) {
     y <- 2 * temp + e * rep(c(-1, 1), 32); y[1:4] <- NA

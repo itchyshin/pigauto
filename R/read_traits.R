@@ -59,6 +59,8 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
                        na.strings = na.strings)
       x[as_text] <- lapply(text[as_text], function(v) { v <- trimws(v); v[!nzchar(v)] <- NA; v })
     }
+    # (spaces around a species name are typing slips, and would keep it from its place in the tree)
+    if (length(species_col) == 1L && species_col %in% names(x)) x[[species_col]] <- trimws(x[[species_col]])
     used <- setdiff(if (is.null(trait_cols)) names(x) else intersect(trait_cols, names(x)), species_col)
     blank <- used[vapply(x[used], function(v) is.character(v) && any(!nzchar(trimws(v)), na.rm = TRUE), TRUE)]
     if (length(blank)) {

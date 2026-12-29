@@ -95,6 +95,7 @@ test_that("draws with a yes/no trait survive when the class step does not settle
 })
 
 test_that("few rows for many covariates: the slopes are averaged out, so that the draws move", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   # A reviewer found draws that stayed where the normal distribution put them (36 rows, 3 traits, 5 covariates).
   set.seed(8); n <- 12L; tree <- ape::rcoal(n); sp <- rep(seq_len(n), each = 3L); N <- length(sp)

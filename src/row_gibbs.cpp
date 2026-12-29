@@ -2,6 +2,7 @@
 #define EIGEN_DONT_PARALLELIZE
 #include "coverage_build.h"
 #include <RcppEigen.h>
+#include <map>
 #include <vector>
 #include <cmath>
 #include "row_size.h"
@@ -45,16 +46,16 @@ template<int DD> static Rcpp::List walk(Rcpp::NumericMatrix Y0, const Eigen::Map
   typedef typename Types<DD>::Small Small; typedef typename Types<DD>::Vec Vec; typedef typename Types<DD>::Wide Wide; typedef Node<Small, Wide> Nd;
   const int n = Y0.nrow(), K = Y0.ncol(), p = X.cols(), m = K * p, E = child.size(), N = E + 1; const Rcpp::List bad = Rcpp::List::create(Rcpp::_["ok"] = false);
   Rcpp::NumericMatrix Yr = Rcpp::clone(Y0); double* Y = Yr.begin();
-  std::vector<long> code; std::vector<MatrixXd> Wi; std::vector<int> pat(n, -1);
+  std::vector<long> code; std::vector<MatrixXd> Wi; std::vector<int> pat(n, -1); std::map<long, int> seen;
   for (int r = 0; r < n; ++r) { if (!use[r]) continue;
     long c = 0; for (int k = 0; k < K; ++k) if (std::isfinite(Y[r + n * k])) c |= 1L << k;
-    int at = -1; for (size_t i = 0; i < code.size(); ++i) if (code[i] == c) at = i;
+    const auto it = seen.find(c); int at = it == seen.end() ? -1 : it->second;
     if (at < 0) {
       std::vector<int> o; for (int k = 0; k < K; ++k) if (c >> k & 1L) o.push_back(k);
       const int q = o.size(); MatrixXd A(q, q), B = MatrixXd::Zero(K, K); for (int i = 0; i < q; ++i) for (int j = 0; j < q; ++j) A(i, j) = W(o[i], o[j]);
       Eigen::LLT<MatrixXd> l(A); if (l.info() != Eigen::Success) return bad;
       const MatrixXd I = l.solve(MatrixXd::Identity(q, q)); for (int i = 0; i < q; ++i) for (int j = 0; j < q; ++j) B(o[i], o[j]) = I(i, j);
-      at = code.size(); code.push_back(c); Wi.push_back(B);
+      at = code.size(); seen[c] = at; code.push_back(c); Wi.push_back(B);
     }
     pat[r] = at;
   }
@@ -110,10 +111,11 @@ Rcpp::List row_gibbs_cpp(Rcpp::NumericMatrix Y, const Eigen::Map<Eigen::MatrixXd
                          Rcpp::IntegerVector cell, Rcpp::IntegerVector trait, Rcpp::NumericVector lo, Rcpp::NumericVector hi, int sweeps) {
   const int n = Y.nrow(), K = Y.ncol(), J = cell.size();
   if (K > 24) Rcpp::stop("too many traits for this model");
+  if (sweeps < 1) Rcpp::stop("one sweep or more");
   row_size(n, K, X.cols(), 0, false, S, child.size() + 1.0);
+  row_places(n, sp, S, sp, 0, parent, child, len.size(), depth.size());
   if (X.rows() != n || use.size() != n || sp.size() != n || prior.size() != X.cols() || SP.rows() != K || SS.rows() != K || W.rows() != K || depth.size() < S ||
       parent.size() != child.size() || len.size() != child.size() || trait.size() != J || lo.size() != J || hi.size() != J) Rcpp::stop("sizes do not match");
-  for (int r = 0; r < n; ++r) if (sp[r] < 0 || sp[r] >= S) Rcpp::stop("species out of range");
   for (int j = 0; j < J; ++j) if (cell[j] < 0 || cell[j] >= n || trait[j] < 0 || trait[j] >= K || !use[cell[j]] || !std::isfinite(Y(cell[j], trait[j]))) Rcpp::stop("cell out of range");
 #define GO(DD) return walk<DD>(Y, X, use, sp, S, parent, child, len, depth, prior, SP, SS, W, cell, trait, lo, hi, sweeps)
   switch (K) { case 2: GO(2); case 3: GO(3); case 4: GO(4); case 5: GO(5); case 6: GO(6); default: GO(Eigen::Dynamic); }

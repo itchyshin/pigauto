@@ -337,6 +337,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     }
   }
 
+  if (!nrow(traits)) stop("`traits` has no rows.", call. = FALSE)
   # ---- Determine species identity per row -----------------------------------
   multi_obs <- !is.null(species_col)
   if (multi_obs) {
@@ -938,6 +939,12 @@ align_covariates_to_obs <- function(covariates,
     for (i in which(idx == 0L)) {
       hit <- which(!used & cov_sp == target_sp[[i]])
       if (!length(hit)) {
+        have <- sum(cov_sp == target_sp[[i]])
+        if (have) {
+          stop("`covariates` has ", have, if (have == 1L) " row" else " rows", " for ", target_sp[[i]], ", but `traits` has ",
+               sum(target_sp == target_sp[[i]]), ". Give `covariates` one row for each row of `traits`. If it holds one row ",
+               "per species, repeat the rows: covariates[match(traits$", id_col, ", covariates$", id_col, "), ].", call. = FALSE)
+        }
         stop_unmatched(target_sp[[i]], "observations")
       }
       idx[[i]] <- hit[[1L]]
@@ -989,6 +996,12 @@ align_covariates_to_obs <- function(covariates,
     } else {
       identical(sub("[.][0-9]+$", "", rn), input_sp)
     }
+  }
+  # Numbers given as text that name neither species nor rows of `traits`.
+  if (isTRUE(in_order) && numbered && is.character(row_attr) && !same_names && !multi_obs) {
+    warning("The row names of `covariates` (", .first_names(rn, 3L), ") are no species and no row names of `traits`, so its ",
+            "rows were paired with the rows of `traits` by position. To pair them by species, add the '", species_col,
+            "' column to `covariates`. If the order is right, remove the row names with rownames(covariates) <- NULL.", call. = FALSE)
   }
   # Both tables cut from one keep the same row numbers.
   one_table <- !automatic && identical(row_attr, input_row_attr)

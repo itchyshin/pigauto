@@ -153,6 +153,8 @@
   spp <- data$species_names; sp <- if (isTRUE(data$multi_obs)) as.integer(data$obs_to_species) else seq_len(nrow(Y))
   if (length(tree$tip.label) > length(spp)) tree <- ape::keep.tip(tree, spp)
   tip <- match(spp, tree$tip.label)
+  # (a star tree: the tree part and the rest among species have the same form, so the data cannot tell lambda)
+  star <- all(tree$edge.length[tree$edge[, 2L] > length(tree$tip.label)] == 0)
   Cx <- data$covariates; X <- matrix(1, nrow(Y), 1L); z <- NULL; slope_col <- NULL; can <- NULL
   if (!is.null(Cx)) {
     # (the covariate of the slopes always stays)
@@ -189,7 +191,7 @@
   }
   if (tell) .tell_many_covariates(ncol(X) - 1L, Y)
   d <- .rm_data(Y, X, tip[sp], tree, z, spec$grp)
-  d$flat <- data$row_fixed; d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n
+  d$flat <- data$row_fixed; d$slope_col <- slope_col; d$sp_row <- sp; d$tip <- tip; d$informative <- can$n; d$star <- star
   # With one row in every species, the part of a species that does not follow the
   # tree and the rest of the row are one and the same: the first is left out.
   # Only further rows of a species part them. With fewer than 10 of a trait both
@@ -248,6 +250,7 @@
     q$var <- pmax(q$var, over(function(e) e$var + (e$mu - mu)^2))
     if (ch$ok) { q$mu <- mu; q$fit <- over(function(e) e$fit) }
   }
+  f$star <- d$star
   list(f = f, q = q, ch = ch)
 }
 
@@ -268,7 +271,10 @@
     out <- list(cols = seq_len(p), latent_cols = seq_len(p), covariates = !is.null(data$covariates))
     wide <- function(M, n, fill) { W <- matrix(fill, n, p, dimnames = list(NULL, nm)); if (!is.null(M)) W[, !thin] <- M; W }
     S <- length(data$species_names); n <- nrow(seen)
-    out$mu <- wide(some$mu, S, 0); out$se <- out$se_model <- wide(some$se, S, 1)
+    out$mu <- wide(some$mu, S, 0)
+    # (the mean of the values that are left: 0 is the mean with the check cells)
+    for (k in which(thin)) if (any(!is.na(seen[, k]))) out$mu[, k] <- mean(seen[, k], na.rm = TRUE)
+    out$se <- out$se_model <- wide(some$se, S, 1)
     rownames(out$mu) <- rownames(out$se) <- rownames(out$se_model) <- data$species_names
     if (isTRUE(data$multi_obs)) {
       out$row_shift <- unname(wide(some$row_shift, n, 0)); out$row_se <- out$row_se_model <- wide(some$row_se, n, 1)
@@ -347,7 +353,7 @@
   least <- ifelse(type %in% .cl_types, 20L, ifelse(type == "continuous", 1L, 5L))
   same <- vapply(seq_len(ncol(X)), function(k) {
     y <- X[, k]; r <- which(!is.na(y)); again <- length(unique(sp[r][duplicated(sp[r])]))
-    again >= least[k] && all(abs(y[r] - y[r[match(sp[r], sp[r])]]) < 1e-8)
+    again >= least[k] && all(abs(y[r] - y[r[match(sp[r], sp[r])]]) <= 1e-8 * max(stats::sd(y[r]), 1e-300, na.rm = TRUE))
   }, NA)
   # (the columns of an unordered trait go together)
   for (tm in data$trait_map) if (tm$type == "categorical") same[tm$latent_cols] <- all(same[tm$latent_cols])
@@ -388,7 +394,7 @@
   K <- length(nm); i <- seq_len(K); cut <- function(M) { M <- M[i, i, drop = FALSE]; dimnames(M) <- list(nm, nm); M }
   A <- cut(f$mats$SP); B <- cut(f$mats$SS)
   if (all(B == 0)) B <- cut(f$mats$W)
-  list(Sigma_phy = A, Sigma_res = B, lambda = stats::setNames(diag(A) / pmax(diag(A) + diag(B), 1e-12), nm),
+  list(Sigma_phy = A, Sigma_res = B, lambda = stats::setNames(if (isTRUE(f$star)) rep(NA_real_, K) else diag(A) / pmax(diag(A) + diag(B), 1e-12), nm),
        mean = stats::setNames(f$b[(i - 1L) * (length(f$b) - K * f$n_group) / K + 1L], nm), prior = NULL,
        converged = f$converged, engine = list(L = matrix(0, 1L, K, dimnames = list(NULL, nm))))
 }
@@ -509,6 +515,7 @@
   back <- if (cls) .cl_back(data, d) else identity
   if (drawn) .cl_tables(data, d, f, ch$v, add) else for (i in seq_len(m)) add(back(.rm_complete(d, P[i, ], f$pr)))
   .table_notes(traits, whole, kept$datasets)
+  f$star <- d$star
   fit <- if (cls) .cl_fitted(.cl_wide(d, f, colnames(X)), if (is.null(cm)) d$m else seq_len(ncol(X))) else .rt_params(f, colnames(X))
   posterior <- list(converged = isTRUE(f$converged), sampling = .rt_sampling(ch),
                     params = .composition_params(.latent_params(fit, colnames(X), c("lambda", "mean")), fit, cm),

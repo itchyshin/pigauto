@@ -539,6 +539,7 @@ Rcpp::List tree_walk_cpp(SEXP plan, Rcpp::IntegerVector free, const Eigen::Map<E
   if (free.size() != p || C.rows() != p || C.cols() != p || Z.nrow() != p || Q.nrow() != p || Q.ncol() != N || e.size() != N || L.size() != N || (G.ncol() && (G.nrow() != p || G.ncol() != N)) ||
       (d.size() && (d.size() != p || B.rows() != p || B.cols() != p))) Rcpp::stop("sizes do not match");
   for (int i = 0; i < p; ++i) if (free[i] < 0 || free[i] >= P) Rcpp::stop("Invalid point");
+  if (G.ncol()) for (int i = 0; i < N; ++i) if (L[i] < 1) Rcpp::stop("one step or more");      // (no value of the target without one)
   Rcpp::NumericMatrix z1(p, N), q1(p, N), g1(p, N); Rcpp::NumericVector lp(N);
   const int* fr = free.begin(); const int* Lp = L.begin(); const double *z0 = Z.begin(), *q0 = Q.begin(), *g0 = G.ncol() ? G.begin() : 0, *ep = e.begin();
   double *zo = z1.begin(), *qo = q1.begin(), *go = g1.begin(), *lo = lp.begin();

@@ -35,6 +35,7 @@ steps_table <- function(rows = 1L, n = 60L, seed = 4L) {
 }
 
 test_that("impute() and multi_impute() fit K - 1 columns, with one row and several rows per species", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   for (rows in c(1L, 3L)) {
     s <- steps_table(rows)
     f <- suppressWarnings(suppressMessages(impute(s$d, s$tree, species_col = s$species, seed = 1L, verbose = FALSE)))
@@ -58,6 +59,7 @@ test_that("the order of the levels does not matter", {
 })
 
 test_that("with several rows per species the steps of impute() are those of fit_pigauto() and cross_validate()", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   s <- steps_table(3L)
   s$d$x2 <- NULL; w <- data.frame(w = stats::rnorm(nrow(s$d)))
   f <- suppressWarnings(suppressMessages(impute(s$d, s$tree, species_col = "species", covariates = w, missing_frac = 0, seed = 1L, verbose = FALSE)))

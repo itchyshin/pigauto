@@ -12,10 +12,11 @@
 
 # The prepared data with each composition replaced by its columns, or NULL when
 # no composition can enter (fewer than 3 measured rows, or rows all equal; the
-# older one-column route then fills it). `splits`: cells to hide, after the
-# axes are taken from all measured rows, so that folds share their axes.
+# older one-column route then fills it). `splits`: cells to hide, before
+# the axes are worked out, so that hidden rows have no say in them.
 .composition_in <- function(data, splits = NULL) {
   X <- data$X_scaled
+  if (!is.null(splits)) { X[splits$val_idx] <- NA; X[splits$test_idx] <- NA }
   map <- list()
   for (tm in data$trait_map) {
     if (!identical(tm$type, "multi_proportion")) next
@@ -23,6 +24,8 @@
     dev <- sweep(X[, lc, drop = FALSE], 2L, tm$sd, "*")     # CLR minus its mean
     all_rows <- dev[stats::complete.cases(dev), , drop = FALSE]
     if (nrow(all_rows) < 3L) next
+    mid <- if (is.null(splits)) 0 * tm$sd else colMeans(all_rows)      # (zero when no row is hidden)
+    if (!is.null(splits)) all_rows <- sweep(all_rows, 2L, mid)
     e <- eigen(crossprod(all_rows) / nrow(all_rows), symmetric = TRUE)
     # (the floor: parts that never differ leave rounding, not variation)
     r <- min(sum(e$values > max(1e-10 * sum(e$values), 1e-12)), length(lc) - 1L)
@@ -31,10 +34,10 @@
     # (a sign for each axis that does not depend on the order of the parts)
     V <- sweep(V, 2L, ifelse(colSums((all_rows %*% V)^3) < 0, -1, 1), "*")
     map[[as.character(lc[1L])]] <- list(name = tm$name, cols = lc, V = V, A = V / tm$sd,
+                                        off = drop(mid - V %*% crossprod(V, mid)) / tm$sd,   # (mean in the directions left out)
                                         sd = tm$sd, parts = tm$input_cols %||% tm$levels)
   }
   if (!length(map)) return(NULL)
-  if (!is.null(splits)) { X[splits$val_idx] <- NA; X[splits$test_idx] <- NA }
   values <- list(); trait_map <- list(); names_new <- character(0); at <- 0L
   for (tm in data$trait_map) {
     lc <- tm$latent_cols
@@ -178,6 +181,7 @@
   back <- function(M) .composition_back(M, cm)
   out <- lat
   out$mu <- back(lat$mu)
+  for (m in cm$map) if (!is.null(m$V) && any(m$off != 0)) out$mu[, m$cols] <- sweep(out$mu[, m$cols, drop = FALSE], 2L, m$off, "+")
   out$se <- .composition_se(lat$se, cm, C_species)
   out$se_model <- .composition_se(lat$se_model, cm, C_species)
   dimnames(out$mu) <- dimnames(out$se) <- dimnames(out$se_model) <- list(rownames(lat$mu), cm$names)

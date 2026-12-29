@@ -2,6 +2,7 @@
 #define EIGEN_DONT_PARALLELIZE
 #include "coverage_build.h"
 #include <RcppEigen.h>
+#include <map>
 #include <vector>
 #include <cmath>
 #include "row_size.h"
@@ -61,11 +62,11 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
   // inverse of W on the measured traits, one per pattern; a row with noise of its
   // own (R/row_classes.R: a pseudo-value behind a class) has one of its own
   const bool noisy = noise.size() > 0 && (noise.array() != 0).any();
-  std::vector<int> pat(n); std::vector<long> mask(n); std::vector<MatrixXd> Wi; std::vector<double> ldw; std::vector<long> code;
+  std::vector<int> pat(n); std::vector<long> mask(n); std::vector<MatrixXd> Wi; std::vector<double> ldw; std::map<long, int> seen;
   for (int r = 0; r < n; ++r) {
     long c = 0; for (int k = 0; k < K; ++k) if (std::isfinite(Y(r, k))) c |= 1L << k;
     const bool own = noisy && (noise.row(r).array() != 0).any();
-    int at = -1; if (!own) for (size_t i = 0; i < code.size(); ++i) if (code[i] == c) at = i;
+    int at = -1; if (!own) { const auto it = seen.find(c); if (it != seen.end()) at = it->second; }
     if (at < 0) {
       std::vector<int> o; for (int k = 0; k < K; ++k) if (c >> k & 1L) o.push_back(k);
       const int m = o.size(); MatrixXd A(m, m), B = MatrixXd::Zero(K, K);
@@ -73,7 +74,7 @@ template<int DD> static Rcpp::List row_pass(const Eigen::Map<Eigen::MatrixXd> Y,
       Eigen::LLT<MatrixXd> l(A); if (l.info() != Eigen::Success) return Rcpp::List::create(Rcpp::_["ll"] = R_NegInf);
       MatrixXd I = l.solve(MatrixXd::Identity(m, m));
       for (int i = 0; i < m; ++i) for (int j = 0; j < m; ++j) B(o[i], o[j]) = I(i, j);
-      at = code.size(); code.push_back(own ? -1L : c); Wi.push_back(B); ldw.push_back(2 * l.matrixLLT().diagonal().array().log().sum());
+      at = Wi.size(); if (!own) seen[c] = at; Wi.push_back(B); ldw.push_back(2 * l.matrixLLT().diagonal().array().log().sum());
     }
     pat[r] = at; mask[r] = c;
   }
@@ -222,6 +223,8 @@ Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<E
                          const Eigen::Map<Eigen::MatrixXd> W, const Eigen::Map<Eigen::MatrixXd> SG, int what,
                          Rcpp::Nullable<Rcpp::NumericMatrix> noise = R_NilValue) {
   row_size(Y.rows(), Y.cols(), X.cols(), G, slopes, S, child.size() + 1.0);
+  if (X.rows() != Y.rows() || (slopes && z.size() != Y.rows()) || prior.size() != X.cols()) Rcpp::stop("sizes do not match");
+  row_places(Y.rows(), sp, S, grp, G, parent, child, len.size(), depth.size());
   const Eigen::MatrixXd E = noise.isNotNull() ? Rcpp::as<Eigen::MatrixXd>(Rcpp::NumericMatrix(noise)) : Eigen::MatrixXd();
   switch (slopes ? 2 * Y.cols() : Y.cols()) {
     case 1: return row_pass<1>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, E);

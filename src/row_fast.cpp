@@ -165,6 +165,8 @@ SEXP row_plan_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::M
   if (D > 24) Rcpp::stop("too many traits for this model");
   if (S < 2 || N - S < 1) Rcpp::stop("the tree needs two species or more");
   row_size(n, K, p, G, slopes, S, N);
+  if (X.rows() != n || (slopes && z.size() != n) || prior.size() != p) Rcpp::stop("sizes do not match");
+  row_places(n, sp, S, grp, G, parent, child, len.size(), depth.size());
   pl.n = n; pl.K = K; pl.p = p; pl.S = S; pl.G = G; pl.D = D; pl.slopes = slopes; pl.nb = K * p; pl.q = K * p + K * G + 1; pl.E = E; pl.N = N;
   const int q = pl.q, m = q - 1;
   pl.pat.resize(n); pl.X.resize((size_t) n * p); pl.Y0.resize((size_t) n * K); pl.z.assign(z.data(), z.data() + n); pl.sp.assign(sp.begin(), sp.end());

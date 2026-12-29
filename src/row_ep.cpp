@@ -17,7 +17,8 @@ static void moments(double m, double s, double lo, double hi, double& logZ, doub
   const double ra = fa ? std::exp(R::dnorm(a2, 0, 1, 1) - logZ) : 0, rb = fb ? std::exp(R::dnorm(b2, 0, 1, 1) - logZ) : 0;
   double d = ra - rb, v = 1 + (fa ? a2 * ra : 0) - (fb ? b2 * rb : 0) - d * d;
   if (!fa && b2 < -30) { d = b2 + 1 / b2; v = 1 / (b2 * b2); }
-  if (!std::isfinite(d) || !std::isfinite(v)) { d = (std::max(a2, -1e8) + std::min(b2, 1e8)) / 2; v = 1e-8; }
+  if (!std::isfinite(d) || !std::isfinite(v)) { d = (std::max(a2, -1e8) + std::min(b2, 1e8)) / 2; v = 1e-8;
+    if (fa && fb && b2 > a2 && !std::isfinite(logZ)) logZ = R::dnorm(d, 0, 1, 1) + std::log(b2 - a2); }   // (narrow: height times width)
   v = std::min(std::max(v, 1e-8), 1.0); mean = m + (flip ? -1 : 1) * s * d; var = s * s * v;
 }
 // cell: row and trait of every class cell (from 0) and its class (from 1); ncut: free cut points of every trait

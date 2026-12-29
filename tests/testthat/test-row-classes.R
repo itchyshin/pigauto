@@ -108,6 +108,7 @@ test_that("impute() and multi_impute() give the same probabilities, and every ga
 })
 
 test_that("every pair of trait types is filled by both functions, with and without covariates", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   x <- cl_table(40L, seed = 3L)
   types <- c(x = "continuous", n = "count", share = "proportion", yes = "binary", size = "ordinal", kind = "categorical",

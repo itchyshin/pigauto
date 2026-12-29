@@ -40,7 +40,11 @@
   }
   unordered <- unlist(lapply(data$trait_map, function(tm) if (tm$type == "categorical") tm$latent_cols))
   for (k in seq_len(p)) {
-    if (!class[k]) { use[k] <- sum(!is.na(code[, k])) >= 3L; next }
+    if (!class[k]) {
+      # (one value per species: a value stands for all rows of its species, so one is enough, as without classes)
+      use[k] <- sum(!is.na(code[, k])) >= if (k %in% data$row_fixed) 1L else 3L
+      next
+    }
     u <- sort(unique(code[!is.na(code[, k]), k])); use[k] <- length(u) > 1L
     # The model gets the same numbers whatever the order of the levels, so that the
     # draws are the same: the first row that is not in the middle class has a low one.
@@ -396,7 +400,7 @@
   SP <- wide(f$mats$SP[i, i, drop = FALSE]); SS <- wide(f$mats$SS[i, i, drop = FALSE]); W <- wide(f$mats$W)
   B <- if (all(SS == 0)) W else SS
   mean <- stats::setNames(numeric(p), nm); mean[m] <- s * f$b[(i - 1L) * ncol(d$X) + 1L]
-  list(Sigma_phy = SP, Sigma_res = B, lambda = stats::setNames(diag(SP) / pmax(diag(SP) + diag(B), 1e-12), nm),
+  list(Sigma_phy = SP, Sigma_res = B, lambda = stats::setNames(if (isTRUE(d$star)) rep(NA_real_, p) else diag(SP) / pmax(diag(SP) + diag(B), 1e-12), nm),
        mean = mean, prior = NULL, converged = f$converged,
        engine = list(L = matrix(0, 1L, p, dimnames = list(NULL, nm))))
 }
@@ -466,13 +470,23 @@
     }
     if (tm$type == "zi_count") mu[, lc[1L]] <- stats::qlogis(clip(yes(lc[1L])))
     for (j in if (tm$type == "zi_count") lc[2L] else if (!tm$type %in% .cl_types) lc) {
-      if (is.na(at[j])) { va[, j] <- 1; next }
+      if (is.na(at[j])) { va[, j] <- 1; if (any(!is.na(seen[, j]))) mu[, j] <- mean(seen[, j], na.rm = TRUE); next }
       mu[, j] <- q$mean[, at[j]]; va[, j] <- q$var[, at[j]]; row_se[, j] <- sqrt(q$var[, at[j]])
     }
   }
   if (!is.null(fx)) {
     mu <- fx$spread(mu); va <- fx$spread(va); row_se <- fx$spread(row_se)
     if (!is.null(shift)) shift <- fx$spread(shift)
+    # a gap in a species with a measured value gets that value, as in multi_impute() and .rt_baseline()
+    # (a yes/no or unordered class is certain there already)
+    known <- fx$spread(data$X_scaled)
+    number <- unlist(lapply(data$trait_map, function(tm)
+      if (tm$type %in% c("binary", "categorical")) NULL else if (tm$type == "zi_count") tm$latent_cols[2L] else tm$latent_cols))
+    for (k in intersect(fx$k, number)) {
+      r <- which(is.na(seen[, k]) & !is.na(known[, k]))
+      mu[r, k] <- known[r, k]; va[r, k] <- 1e-8; row_se[r, k] <- 1e-4
+      if (!is.null(shift)) shift[r, k] <- 0
+    }
   }
   mean_sp <- function(M) matrix(rowsum(M, factor(sp, seq_len(S))) / pmax(tabulate(sp, S), 1), S)
   mu_sp <- mean_sp(mu); se <- sqrt(mean_sp(va))

@@ -142,6 +142,7 @@ test_that("the covariance within rows is the restricted maximum likelihood one",
 })
 
 test_that("SEs of rows hold when correlations taken pair by pair do not go together", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   # head, trunk and tail add up to the total length, and gaps are scattered
   hit <- vapply(1:6, function(seed) {

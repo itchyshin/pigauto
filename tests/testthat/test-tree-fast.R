@@ -120,6 +120,7 @@ test_that("compiled turns equal those in R, and do not depend on the number of t
 })
 
 test_that("with classes, quick steps and an exact test give the draws of exact steps", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   s <- steps_case(TRUE); at <- s$at; expect_true(is.function(attr(at, "leap"))); expect_true(is.function(attr(at, "value")))
   # the direction is that of the target itself at the centre, where the pseudo-values were made

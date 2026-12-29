@@ -60,7 +60,7 @@
 #' @param data object of class \code{"pigauto_data"}.
 #' @param tree object of class \code{"phylo"}.
 #' @param splits list (output of \code{\link{make_missing_splits}}) or
-#'   \code{NULL}.
+#'   \code{NULL}. Its cells are hidden before the fit.
 #' @param model character. Evolutionary model: \code{"BM"} (default) or
 #'   \code{"OU"}. Only Brownian motion is implemented. \code{"OU"} is
 #'   accepted, but the baseline is still fitted with BM and a message says
@@ -711,6 +711,19 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     stop("'data' must be a pigauto_data object (output of preprocess_traits).")
   }
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
+  if (is.null(tree$edge.length) || !all(is.finite(tree$edge.length) & tree$edge.length >= 0)) {
+    stop("Tree branch lengths must be finite and non-negative.", call. = FALSE)
+  }
+  absent <- setdiff(data$species_names, tree$tip.label)
+  if (length(absent)) {
+    stop("Species in `data` that are not in `tree`: ", .first_names(absent), ". Use the tree that ",
+         "preprocess_traits() was given.", call. = FALSE)
+  }
+  empty <- vapply(data$trait_map, function(tm) all(is.na(data$X_scaled[, tm$latent_cols])), NA)
+  if (any(empty)) {
+    stop("All values are missing in: ", paste(vapply(data$trait_map[empty], `[[`, "", "name"), collapse = ", "),
+         ". Leave the trait out.", call. = FALSE)
+  }
   unknown <- setdiff(names(lambda_fixed), colnames(data$X_scaled))
   if (length(unknown)) {
     stop("'lambda_fixed' has names that match no latent column: ",

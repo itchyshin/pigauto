@@ -1,84 +1,108 @@
-# Findings of the sixteenth outside review.
-
-quiet16 <- function(...) suppressWarnings(suppressMessages(impute(..., verbose = FALSE)))
-off_on <- function(f) for (on in c(FALSE, TRUE)) { withr::local_options(pigauto.mar_shift = on); f(on) }
-
-test_that("a count on the bound of its interval is inside", {
-  tree <- ape::stree(90); tree$edge.length <- rep(1, 90)
-  d <- data.frame(y = rep(c(1L, 1L, 4L), 30), row.names = tree$tip.label)
-  off_on(function(on) {
-    a <- preprocess_traits(d, tree, trait_types = c(y = "count"))
-    cv <- suppressWarnings(cross_validate(a, tree, k = 3, seeds = 1L, verbose = FALSE,
-                                          interval_method = "conformal"))
-    expect_true(all(cv$conformal_coverage$coverage > .9))
-  })
-  expect_true(all(.inside(c(0.3, 4), c(0.1 + 0.2, 1), c(1, 4 * (1 - 1e-16)))))
-  expect_identical(.inside(c(1, 2, 5), 1.001, c(3, Inf, 4.99)), c(FALSE, TRUE, FALSE))
+# Findings of the last review before 0.14.0
+quiet16 <- function(x) suppressWarnings(suppressMessages(x))
+rows16 <- function() withr::with_seed(5, {
+  S <- 40L; tr <- ape::rcoal(S); tr$tip.label <- paste0("s", 1:S)
+  a <- drop(t(chol(ape::vcv(tr))) %*% rnorm(S)); names(a) <- tr$tip.label
+  sp <- rep(tr$tip.label, 3); n <- length(sp)
+  d <- data.frame(sp = sp, y = a[sp] + rnorm(n), mass = unname(round(exp(2 + 3 * a))[sp]), size = unname(cut(a, c(-Inf, -0.5, 0.5, Inf),
+                  c("low", "mid", "high"), ordered_result = TRUE)[match(sp, names(a))]), b = factor(ifelse(a[sp] + rnorm(n) > 0, "u", "v")))
+  full <- d; d$mass[c(1:10, 41:45)] <- NA; d$size[c(3:12, 50:60)] <- NA; d$y[11:20] <- NA; d$b[21:30] <- NA
+  list(d = d, full = full, tree = tr)
 })
 
-test_that("SEs in the units of the traits are refused also when the two are close", {
-  set.seed(3)
-  tree <- ape::rtree(40); x <- rnorm(40); x <- x / sd(x) * 1.005; x[1:6] <- NA
-  f <- quiet16(data.frame(x, row.names = tree$tip.label), tree, log_transform = FALSE, seed = 1)$fit
-  p <- predict(f, evaluation = TRUE)
-  expect_error(evaluate_imputation(p, f$X_scaled, f$splits, pred_se = p$se), "in the units of the traits")
-  expect_no_error(evaluate_imputation(p, f$X_scaled, f$splits, pred_se = p$se_latent))
+test_that("with a class trait too, a gap gets the measured value of its species", {
+  s <- rows16(); r <- quiet16(impute(s$d, s$tree, species_col = "sp", verbose = FALSE, seed = 1))
+  gap <- is.na(s$d$mass); expect_equal(r$completed$mass[gap], s$full$mass[gap], tolerance = 1e-6)
+  expect_identical(as.character(r$completed$size), as.character(s$full$size))
 })
 
-test_that("splits must hold whole numbers of cells", {
-  tree <- ape::rtree(24)
-  d <- preprocess_traits(data.frame(v = rnorm(24), row.names = tree$tip.label), tree, log_transform = FALSE)
-  fit <- function(v, t) fit_pigauto(d, tree, splits = list(val_idx = v, test_idx = t, n = 24, p = 1L), verbose = FALSE)
-  expect_error(fit(c(7.1, 8:12), c(7.2, 13:15)), "whole numbers")
-  expect_error(fit(1:6, c(7, 25)), "from 1 to 24")
-  expect_error(fit(1:6, c(7, NA)), "whole numbers")
+test_that("a median longitude across the date line stays near it", {
+  lon <- function(x) .gbif_centroid_one(data.frame(decimalLatitude = -17, decimalLongitude = x, hasGeospatialIssues = FALSE,
+                                                   basisOfRecord = "HUMAN_OBSERVATION"))$centroid_lon
+  expect_equal(abs(lon(c(179.5, 179.8, -179.6, -179.9))), 180, tolerance = 0.01)
+  expect_equal(lon(c(10, 20, 60)), 20); expect_equal(lon(c(-120, 100, 110)), 110)
+  expect_equal(lon(c(0, 90, 180, -90)), 45)
 })
 
-test_that("a copy of a factor covariate changes nothing in the joint model", {
-  withr::local_options(pigauto.mar_shift = TRUE)
-  set.seed(4)
-  tree <- ape::rtree(24); x <- as.numeric(1:24 <= 7); g <- factor(rep(c("a", "b", "c"), 8))
-  y <- rnorm(24) + x; y[c(3, 9, 14, 20)] <- NA
-  go <- function(...) {
-    r <- quiet16(data.frame(y, row.names = tree$tip.label), tree, log_transform = FALSE, seed = 1, missing_frac = 0,
-                 covariates = data.frame(..., row.names = tree$tip.label))
-    c(r$completed$y, r$prediction$se[, "y"])
+test_that("input errors say what to do", {
+  s <- rows16(); cov <- data.frame(sp = s$tree$tip.label, temp = seq_len(40))
+  expect_error(quiet16(impute(s$d, s$tree, species_col = "sp", covariates = cov, verbose = FALSE)), "1 row for s1, but `traits` has 3")
+  expect_error(quiet16(impute(s$d[0, ], s$tree, species_col = "sp", verbose = FALSE)), "no rows")
+  k <- data.frame(sp = s$d$sp, y = s$d$y, k = 5); w <- quiet16(check_pigauto(k, s$tree, species_col = "sp"))$messages
+  expect_false(any(grepl("cannot draw it", unlist(w)))); expect_true(any(grepl("measured values are the same", unlist(w))))
+})
+
+test_that("fit_baseline() checks its tree and its traits", {
+  withr::local_seed(2); tree <- ape::rcoal(40); sp <- tree$tip.label; x <- ape::rTraitCont(tree)
+  d <- data.frame(a = x + rnorm(40, 0, 0.2), b = rnorm(40), row.names = sp); d$a[1:8] <- NA
+  pd <- quiet16(preprocess_traits(d, tree)); bad <- tree; bad$edge.length[1L] <- -1
+  expect_error(fit_baseline(pd, bad), "finite and non-negative")
+  expect_error(fit_baseline(pd, ape::drop.tip(tree, sp[1:2])), "not in `tree`")
+  empty <- pd; empty$X_scaled[, "a"] <- NA; expect_error(fit_baseline(empty, tree), "All values are missing in: a")
+})
+
+test_that("species names lose the spaces around them in a CSV", {
+  f <- withr::local_tempfile(fileext = ".csv"); writeLines(c("species,mass", "A ,1", "B,2"), f)
+  expect_identical(rownames(read_traits(f)), c("A", "B"))
+})
+
+test_that("a tree with most tips at distance zero still gives a graph", {
+  a <- withr::with_seed(1, ape::rtree(20)); a$edge.length[] <- 0; a$edge.length[1:3] <- 1
+  expect_true(all(is.finite(build_phylo_graph(a, k_eigen = 4L)$adj)))
+})
+
+test_that("the summary of a cross-validation shows r for counts and proportions", {
+  s <- data.frame(trait = "n", type = "count", metric = c("rmse", "pearson_r"), mean = c(1, 0.29), sd = 0.1)
+  out <- capture.output(summary(structure(list(k = 3L, n_reps = 1L, summary = s), class = "pigauto_cv")))
+  expect_match(paste(out, collapse = " "), "0.290", fixed = TRUE)
+})
+
+tree16 <- ape::read.tree(text = "((a:1,b:1):1,((c:1,d:1):0.5,(e:1,f:1):0.5):0.5);")
+sp16 <- rep(letters[1:6], each = 3)
+
+test_that("one value per species in only two species is still copied, with a class trait in the table", {
+  d <- data.frame(sp = sp16, x = c(2, 2, NA, 8, 8, NA, rep(NA_real_, 12)), b = rep(c(TRUE, FALSE), 9))
+  r <- quiet16(impute(d, tree16, species_col = "sp", log_transform = FALSE, missing_frac = 0, verbose = FALSE))
+  expect_equal(r$completed$x[c(3, 6)], c(2, 8), tolerance = 1e-6)
+  m <- quiet16(multi_impute(d, tree16, m = 2, species_col = "sp", log_transform = FALSE, verbose = FALSE, seed = 1))
+  for (z in m$datasets) expect_equal(z$x[c(3, 6)], c(2, 8), tolerance = 1e-6)
+})
+
+test_that("hidden values do not change what is predicted for them", {
+  few <- function(z, class) {
+    x <- rep(NA_real_, 18); x[c(1, 4, 7)] <- c(1, 3, z); d <- data.frame(sp = sp16, x); if (class) d$b <- rep(c(TRUE, FALSE), 9)
+    p <- quiet16(preprocess_traits(d, tree16, species_col = "sp", log_transform = FALSE))
+    b <- quiet16(fit_baseline(p, tree16, splits = list(val_idx = integer(), test_idx = 7L)))
+    unname(b$mu[3, 1] * p$sds[1] + p$means[1])
   }
-  one <- go(x = factor(x))
-  expect_equal(go(x = factor(x), xx = factor(x)), one, tolerance = 1e-6)
-  expect_equal(go(x = factor(x), a = factor(1 - x), b = x), one, tolerance = 1e-6)
-  h <- factor(c(a = "z", b = "y", c = "x")[as.character(g)])
-  expect_equal(go(g = g, h = h), go(g = g), tolerance = 1e-6)
-  expect_gt(max(abs(go(g = g, x = factor(x)) - go(g = g))), 1e-3)
-})
-
-test_that("rows of species outside the tree do not turn off matching by name", {
-  set.seed(42)
-  tree <- ape::rtree(12); sp <- rep(tree$tip.label, each = 4); rn <- as.character(101:148)
-  a <- data.frame(sp = c(sp, "outside"), y = rnorm(49), row.names = c(rn, "149"))
-  cv <- data.frame(sp, z = 1:48 + 0, row.names = rn)[c(4:1, 5:48), ]
-  p <- suppressWarnings(preprocess_traits(a, tree, species_col = "sp", covariates = cv, log_transform = FALSE))
-  o <- order(p$input_row_order)
-  expect_equal(unname(p$covariates[o, 1] * p$cov_sds + p$cov_means), 1:48)
-})
-
-test_that("clades are refused for several rows per species, whatever the names", {
-  tree <- ape::read.tree(text = "((1:1,2:1):1,3:2);")
-  p <- preprocess_traits(data.frame(sp = rep(c("1", "2", "3"), each = 2), y = sin(1:6)), tree, species_col = "sp")
-  expect_error(make_missing_splits(p$X_scaled, tree = tree, trait_map = p$trait_map, mechanism = "MAR_phylo",
-                                   mechanism_args = list(n_clades = 1)), "needs species names")
-})
-
-test_that("weights for gaps do not depend on scale or unit", {
-  tree <- ape::read.tree(text = "((A:1,B:1):1,C:2);")
-  X <- matrix(1:3, 3, dimnames = list(LETTERS[1:3], "x"))
-  w <- function(k, base = .1) generate_missing_probs(X, 3, 1, "MAR_phylo",
-    list(n_clades = 1, p_clade = .7 * k, p_base = base * k), tree, NULL)
-  expect_equal(w(.01) * 100, w(1)); expect_equal(w(1)[1] / w(1)[3], 7)
-  expect_error(w(0), "not both 0"); expect_error(w(1, -1), "0 or more")
-  for (m in c("MAR_trait", "MNAR")) {
-    s <- lapply(c(1, 1e200, 1e-200), function(k)
-      make_missing_splits(matrix(1:12 * k, 12), seed = 1, mechanism = m)[c("val_idx", "test_idx")])
-    expect_identical(s[[2]], s[[1]]); expect_identical(s[[3]], s[[1]])
+  expect_equal(few(5, FALSE), few(11, FALSE)); expect_equal(few(5, TRUE), few(11, TRUE))
+  # a composition: its axes come from the rows that are left
+  part <- function(z) {
+    a <- c(.1, .2, .3, .4, .15, .2); b <- a; b[6] <- z
+    p <- quiet16(preprocess_traits(data.frame(a, b, c = 1 - a - b, row.names = tree16$tip.label), tree16,
+                                   multi_proportion_groups = list(diet = c("a", "b", "c"))))
+    s <- list(val_idx = integer(), test_idx = c(6L, 12L, 18L)); tm <- p$trait_map[[1L]]
+    f <- quiet16(fit_baseline(p, tree16, splits = s))$mu["f", tm$latent_cols]
+    list(cols = ncol(.composition_in(p, s)$data$X_scaled), fill = unname(f * tm$sd + tm$mean))
   }
+  one <- part(.2); two <- part(.3); expect_equal(c(one$cols, two$cols), c(1L, 1L)); expect_equal(one$fill, two$fill, tolerance = 1e-5)
+})
+
+test_that("measurement units do not turn different rows into one value per species", {
+  for (u in c(1, 1e-9)) {
+    p <- quiet16(preprocess_traits(data.frame(sp = sp16, x = (1:18) * u), tree16, species_col = "sp", log_transform = FALSE, scale = FALSE))
+    expect_null(.rt_fixed(p$X_scaled, p))
+  }
+})
+
+test_that("a star tree gives no lambda with several rows per species", {
+  star <- ape::read.tree(text = "(a:1,b:1,c:1,d:1,e:1,f:1);"); d <- data.frame(sp = sp16, x = as.numeric(1:18)); d$x[3] <- NA
+  expect_true(is.na(quiet16(fit_baseline(preprocess_traits(d, star, species_col = "sp", log_transform = FALSE), star))$lambda_per_trait))
+})
+
+test_that("covariates paired by position under foreign numbers give a warning, and an empty ordered trait an error", {
+  d <- data.frame(sp = letters[1:6], x = c(1:5, NA_real_)); cv <- data.frame(temp = 10:15, row.names = as.character(101:106))
+  expect_warning(preprocess_traits(d, tree16, species_col = "sp", covariates = cv), "no species and no row names")
+  o <- data.frame(size = ordered(rep(NA_character_, 6), levels = c("small", "medium", "large")), row.names = tree16$tip.label)
+  expect_error(quiet16(impute(o, tree16, verbose = FALSE)), "missing in: size")
 })

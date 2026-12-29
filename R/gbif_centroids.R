@@ -78,8 +78,14 @@
                  centroid_lon = NA_real_,
                  n_occurrences = 0L))
   }
+  # The median longitude is taken around the mean direction, so that 179 and -179 degrees are neighbours.
+  # (records spread evenly around the globe have no mean direction: then around 0)
+  lon <- kept$decimalLongitude; x <- mean(cos(lon * pi / 180)); y <- mean(sin(lon * pi / 180))
+  mid <- if (sqrt(x^2 + y^2) > 1e-8) atan2(y, x) * 180 / pi else 0
+  if (all(abs(lon - mid) <= 180)) mid <- 0                     # (nothing crosses the date line: the plain median)
+  wrap <- function(v) (v + 180) %% 360 - 180
   list(centroid_lat = stats::median(kept$decimalLatitude),
-        centroid_lon = stats::median(kept$decimalLongitude),
+        centroid_lon = if (mid == 0) stats::median(lon) else wrap(mid + stats::median(wrap(lon - mid))),
         n_occurrences = nrow(kept))
 }
 

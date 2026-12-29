@@ -15,4 +15,13 @@ inline void row_size(double n, double K, double p, double G, bool slopes, double
     Rcpp::stop("The table is too large for this model, the one for several rows per species: %.0f rows, %.0f species, %.0f trait columns, "
                "%.0f covariate columns and %.0f groups. Use fewer covariates, traits or groups.", n, S, K, p - 1, G);
 }
+
+// Are the places in the tables all inside them? sp, grp: species and group of a row, from 0; parent, child: from 1.
+inline void row_places(int n, const Rcpp::IntegerVector& sp, int S, const Rcpp::IntegerVector& grp, int G,
+                       const Rcpp::IntegerVector& parent, const Rcpp::IntegerVector& child, double len, double depth) {
+  const int E = child.size(), N = E + 1;
+  if (sp.size() != n || (G && grp.size() != n) || parent.size() != E || len != E || depth < S || S > N) Rcpp::stop("sizes do not match");
+  for (int r = 0; r < n; ++r) if (sp[r] < 0 || sp[r] >= S || (G && (grp[r] < 0 || grp[r] >= G))) Rcpp::stop("species or group out of range");
+  for (int e = 0; e < E; ++e) if (child[e] < 1 || child[e] > N || parent[e] < 1 || parent[e] > N) Rcpp::stop("node out of range");
+}
 #endif

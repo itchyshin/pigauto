@@ -666,7 +666,7 @@ summary.pigauto_cv <- function(object, ...) {
     }
 
     rmse_str <- fmt_metric("rmse")
-    r_str    <- if (tp == "continuous") {
+    r_str    <- if (!tp %in% c("ordinal", "binary", "categorical")) {
       fmt_metric("pearson_r")
     } else if (tp == "ordinal") {
       s <- fmt_metric("spearman_rho")

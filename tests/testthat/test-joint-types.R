@@ -144,6 +144,7 @@ jt_flat <- function(expr) {
 }
 
 test_that("the default takes every type and gives the same data sets as \"joint\"", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   s <- jt_table()
   run <- function(v, ...) {
     jt_flat(multi_impute(s$d[v], s$tree, m = 2L, seed = 3L, log_transform = FALSE,
