@@ -500,7 +500,7 @@ test_that("pooling keeps aligned metadata after a failed bare-list fit", {
   expect_length(warnings, 2L)
   expect_identical(attr(pooled, "tree_index"), c(1L, 2L))
   expect_identical(attr(pooled, "n_trees"), 2L)
-  expect_identical(attr(pooled, "m_per_tree"), 2L)
+  expect_identical(attr(pooled, "m_per_tree"), 1L)   # (one fit is left for each tree)
   expect_equal(attr(pooled, "m"), 2L)
 })
 
