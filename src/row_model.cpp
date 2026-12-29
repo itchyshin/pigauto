@@ -3,6 +3,7 @@
 #include <RcppEigen.h>
 #include <vector>
 #include <cmath>
+#include "row_size.h"
 using Eigen::MatrixXd;
 using Eigen::VectorXd;
 
@@ -219,6 +220,7 @@ Rcpp::List row_model_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<E
                          const Eigen::Map<Eigen::MatrixXd> SP, const Eigen::Map<Eigen::MatrixXd> SS,
                          const Eigen::Map<Eigen::MatrixXd> W, const Eigen::Map<Eigen::MatrixXd> SG, int what,
                          Rcpp::Nullable<Rcpp::NumericMatrix> noise = R_NilValue) {
+  row_size(Y.rows(), Y.cols(), X.cols(), G, slopes, S, child.size() + 1.0);
   const Eigen::MatrixXd E = noise.isNotNull() ? Rcpp::as<Eigen::MatrixXd>(Rcpp::NumericMatrix(noise)) : Eigen::MatrixXd();
   switch (slopes ? 2 * Y.cols() : Y.cols()) {
     case 1: return row_pass<1>(Y, X, z, sp, grp, S, G, slopes, parent, child, len, depth, prior, SP, SS, W, SG, what, E);

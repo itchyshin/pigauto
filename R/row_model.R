@@ -104,11 +104,14 @@
 
 # What the pass needs of the table and the tree that does not change with the
 # covariances, made once (src/row_fast.cpp). NULL: the pass of row_model_cpp() is used.
+# A table whose sizes do not fit (src/row_size.h) fits in neither, and stops here.
 .rm_plan <- function(d) {
   u <- d$use; t <- d$top
   tryCatch(row_plan_cpp(d$Y[u, , drop = FALSE], d$X[u, , drop = FALSE], d$z[u], d$sp[u] - 1L,
                         if (d$G) d$grp[u] - 1L else integer(0), d$S, d$G, d$slopes,
-                        t$parent, t$child, t$edge_length, t$sqrt_depth, d$prior), error = function(e) NULL)
+                        t$parent, t$child, t$edge_length, t$sqrt_depth, d$prior), error = function(e) {
+                          if (grepl("too large for this model", conditionMessage(e), fixed = TRUE)) stop(conditionMessage(e), call. = FALSE)
+                        })
 }
 
 # log-likelihood and its scores at a parameter vector (with `plan`: of the table the plan was made from)

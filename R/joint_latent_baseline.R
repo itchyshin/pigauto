@@ -1267,8 +1267,11 @@
   # Species in which each pair of columns was measured: with none, the
   # non-tree covariance of the pair comes from the prior.
   seen <- !is.na(lat$fit$engine$L[, names(out$joint_latent$lambda), drop = FALSE])
-  out$joint_latent$pair_counts <- if (length(data$row_spec)) {
-    X <- data$X_scaled; X[c(splits$val_idx, splits$test_idx)] <- NA
+  # (the model for the rows does not keep the values in its fit: from the table)
+  out$joint_latent$pair_counts <- if (!is.null(data$row_spec)) {
+    cm <- .composition_in(data, splits)
+    X <- if (is.null(cm)) data$X_scaled else cm$data$X_scaled
+    if (is.null(cm)) X[c(splits$val_idx, splits$test_idx)] <- NA
     .rt_pair_counts(X[, colnames(seen), drop = FALSE], data)
   } else crossprod(seen)
   # A zero-inflated count can have one of its two parts in the model.

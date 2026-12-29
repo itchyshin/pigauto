@@ -79,7 +79,7 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   }
 
   # Get truth in latent scale
-  trait_map <- fit$trait_map
+  trait_map <- .fit_trait_map(fit)
 
   # Truth in latent scale. Current fits retain X_scaled (Phase G',
   # 2026-05-01) so evaluate(fit) can score the stored test split
@@ -827,7 +827,7 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
   force(object)
   .local_threads()
   cfg       <- object$model_config
-  trait_map <- object$trait_map
+  trait_map <- .fit_trait_map(object)
   n_species <- object$n_species %||% length(object$species_names)
   n_traits  <- if (!is.null(trait_map)) length(trait_map) else length(object$trait_names)
 

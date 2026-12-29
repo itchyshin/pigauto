@@ -27,7 +27,7 @@ typedef Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, 0, 24, 24> KK;
 // and variance of the value behind it; with `score` also the scores of SP, SS and W.
 struct Pass {
   RowPlan& pl; std::vector<double> Wi; std::vector<int> obs, nobs; double ll; MatrixXd gP, gS, gW; Eff x;
-  Pass(RowPlan& pl_) : pl(pl_), Wi((size_t) pl_.n * pl_.K * pl_.K), obs(pl_.n * pl_.K), nobs(pl_.n) {
+  Pass(RowPlan& pl_) : pl(pl_), Wi((size_t) pl_.n * pl_.K * pl_.K), obs((size_t) pl_.n * pl_.K), nobs(pl_.n) {
     for (int r = 0; r < pl.n; ++r) { int m = 0; for (int k = 0; k < pl.K; ++k) if (pl.code[pl.pat[r]] >> k & 1L) obs[r * pl.K + m++] = k; nobs[r] = m; }
   }
   bool operator()(const Mats& M, const double* Y, const double* E, bool score, double* zm, double* zv) {
@@ -129,6 +129,7 @@ Rcpp::List row_ep_cpp(SEXP plan, const Rcpp::NumericMatrix& V, const Rcpp::Numer
                       const Rcpp::IntegerVector& cls, const Rcpp::IntegerVector& ncut, const Rcpp::NumericVector& near, int most, int threads) {
   Rcpp::XPtr<RowPlan> ptr(plan); if (ptr->G || ptr->slopes) Rcpp::stop("not with groups or slopes");
   const int n = V.nrow(), P = V.ncol(), nf = free.size(), np = s0.size(), ng = n - nf, N = row.size(), K = ptr->K; Rcpp::checkUserInterrupt();
+  if (N > ptr->n * K) Rcpp::stop("sizes do not match");            // (then 2 * N fits in an int, see row_size.h)
   if (start.nrow() != 2 * N || start.ncol() != P || ncut.size() != K || near.size() != P) Rcpp::stop("sizes do not match");
   int cuts = 0; for (int k = 0; k < K; ++k) { if (ncut[k] < 0) Rcpp::stop("sizes do not match"); cuts += ncut[k]; }
   bool good = ng == cuts && trait.size() == N && cls.size() == N; for (int j = 0; j < nf; ++j) good = good && free[j] >= 1 && free[j] <= np;
@@ -149,7 +150,7 @@ Rcpp::List row_ep_cpp(SEXP plan, const Rcpp::NumericMatrix& V, const Rcpp::Numer
     for (int j = 0; j < N; ++j) { const int k = c.trait[j], y = c.cls[j];                 // class y: from cut y - 1 to cut y; the first cut is 0
       auto at = [&](int b) { return b == 0 ? R_NegInf : b == 1 ? 0.0 : b - 2 < nc[k] ? cut[from[k] + b - 2] : R_PosInf; }; lo[j] = at(y - 1); hi[j] = at(y); }
     Pass run(pl); double lZ = 0; bool ok = false;
-    if (std::isfinite(s_in[0])) { for (int j = 0; j < N; ++j) { s[j] = std::max(std::exp(s_in[j]), 1e-8); s[N + j] = s_in[N + j]; } ok = settle(run, M, c, lo, hi, s, nr[i], most, lZ, gcut, ps[i]); }
+    if (N && std::isfinite(s_in[0])) { for (int j = 0; j < N; ++j) { s[j] = std::max(std::exp(s_in[j]), 1e-8); s[N + j] = s_in[N + j]; } ok = settle(run, M, c, lo, hi, s, nr[i], most, lZ, gcut, ps[i]); }
     if (!ok) { for (int j = 0; j < N; ++j) { double z, m1, v1; moments(0, std::sqrt(3.0), lo[j], hi[j], z, m1, v1); s[j] = std::max(1 / v1 - 1.0 / 3, 1e-8); s[N + j] = m1 / v1; }
       ok = settle(run, M, c, lo, hi, s, nr[i], 500, lZ, gcut, ps[i]); }
     if (!ok) { std::fill(s, s + 2 * N, NA_REAL); return; }
