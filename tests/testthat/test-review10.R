@@ -99,6 +99,7 @@ test_that("the compiled sweeps give the numbers of the R code they replace", {
 })
 
 test_that("rounding in the covariances does not turn the draws of class traits", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   # (before, 1 and 2 threads differed by 0.08 here)
   set.seed(5); tree <- ape::rtree(30); sp <- rep(tree$tip.label, each = 3)
   u <- as.numeric(scale(ape::rTraitCont(tree)))[match(sp, tree$tip.label)]; z <- function() .7 * u + .7 * rnorm(90)

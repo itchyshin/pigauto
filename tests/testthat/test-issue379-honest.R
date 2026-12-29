@@ -185,6 +185,7 @@ test_that("a table with only a composition is not called a failed fit", {
 })
 
 test_that("no note on equal predictions within a species when every row gets its own", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   version_b()
   g <- honest_data(rows = 3L, n = 50)
@@ -439,6 +440,7 @@ test_that("a very slow fit is announced, and only that", {
   expect_message(.say_slow(100000, 11, FALSE, 2L), "roughly 13 minutes to 2\\.6 hours")
   expect_message(.say_slow(100000, 60, FALSE, 2L), "roughly 4\\.4 hours to")
   expect_silent(.say_slow(100000, 2, FALSE, 2L))
+  expect_message(.say_slow(50000, 11, FALSE, 12L), "roughly 38 minutes to 3\\.1 hours")
   expect_message(.say_slow(10000, 28, FALSE, 2L), class = "pigauto_model_note")
 })
 

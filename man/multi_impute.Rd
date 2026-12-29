@@ -308,7 +308,7 @@ See \code{\link[=impute]{impute()}} for what it limits and how the default is ch
 
 \item{profile_precision}{\code{"default"} or \code{"fast"}: how the variances and covariances are drawn in tables of more than
 100 species with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes as many points of the likelihood as
-accurate draws need (about 1,000 for 11 traits). \code{"fast"} takes 100 to 250, for a first look: in our tests with 11 traits it
+accurate draws need (about 1,000 to 2,500 for 50 data sets and 11 traits). \code{"fast"} takes 100 to 400, for a first look: in our tests with 11 traits it
 was about 4 times as quick, its pooled standard errors were on average 7\% (150 species) to 2\% (1,000 species) too small, and a single pooled
 slope was typically 0.2 standard errors away. Tables of numbers only always get accurate draws.}
 
@@ -745,7 +745,7 @@ them. A normal distribution is fitted to the likelihood with its priors, on
 the scale of log variances and Fisher z correlations, and each draw starts at a random point of it. A few long
 steps on the exact likelihood (Hamiltonian Monte Carlo) then take away what the normal distribution misses. With traits that are
 numbers, or with 100 species or fewer, each draw takes its own steps, so the draws are independent. With classes and more
-species a step costs more, so four chains run from such points: the first 8 steps of each are not kept, and
+species a step costs more, so four chains run from such points: the first 8 to 24 steps of each are not kept, and set how long a step is, and
 then one or two steps lead to the next draw. In our tests (16 tables each of 150, 400 and 1,000 species, 11 traits) pooled
 slopes and standard errors did not differ from those of independent draws, or of a second run, by more than chance.
 \code{profile_precision = "fast"} leaves the steps out: the draws come from the normal distribution itself, with its widths

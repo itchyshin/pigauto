@@ -86,6 +86,7 @@ test_that("Gibbs draws of the classes agree with a sampler on the dense covarian
 })
 
 test_that("impute() and multi_impute() give the same probabilities, and every gap one class", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   x <- cl_table(40L)
   cols <- c("species", "x", "yes", "size", "kind")

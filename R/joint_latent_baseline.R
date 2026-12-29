@@ -189,7 +189,8 @@
     if (!is.null(owner[[i]]$composition)) grp[i] <- -owner[[i]]$composition
   }
   # (one fit and the draws take about as long as the two fits of impute())
-  if (fits > 0L || for_draws) .say_slow(n, ncol(L), all(kind %in% c("measured", "cov")), if (for_draws) 2L else fits)
+  if (fits > 0L || for_draws) .say_slow(n, ncol(L), all(kind %in% c("measured", "cov")), if (!for_draws) fits else if (all(kind %in% c("measured", "cov"))) 2L else
+    if (identical(getOption("pigauto.class_draws"), "normal")) 3L else 12L)   # (the draws cost as much as so many fits)
   trait <- colnames(L)
   own <- which(kind != "cov")
   own_name <- setdiff(own, which(kind == "class"))          # (a step of an unordered trait stands for itself)
@@ -1094,7 +1095,7 @@
 # 100,000 species: that is the upper end.
 .say_slow <- function(n, K, numeric, fits) {
   mins <- fits * 0.0009 * (n + 400) * (K / 5)^1.8 * (if (numeric) 0.7 else 1) / 60
-  most <- mins * max(3, n / 8000)
+  most <- mins * max(3, if (fits > 3L) min(5, n / 8000) else n / 8000)
   if (most <= 10) return(invisible())
   say <- function(m) if (m > 120) paste(round(m / 60, 1), "hours") else paste(ceiling(m), if (m > 1) "minutes" else "minute")
   message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),

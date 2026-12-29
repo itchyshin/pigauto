@@ -95,6 +95,7 @@ test_that("more trait columns than the model takes: the message says the limit a
 })
 
 test_that("an interrupt stops the compiled draws before all of them are done", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran(); skip_on_os("windows")
   set.seed(2); tree <- ape::rcoal(200L); sp <- rep(1:200, each = 3L)
   Y <- matrix(stats::rnorm(600L * 4L), 600L); Y[sample(length(Y), 400L)] <- NA

@@ -46,6 +46,7 @@ tie_pd <- function(y, x = NULL, levels, ...) {
 }
 
 test_that("swapping the levels of a two-class trait does not change the fills", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   for (seed in 1:3) {
     d <- make_tie_data(2L, seed)
     expect_gt(n_tied(d), 5)
