@@ -319,7 +319,7 @@
 .rt_sampling <- function(ch) {
   c(list(chains = ch$chains, rhat = max(ch$rhat, ch$rest$rhat), ess = min(ch$ess, ch$rest$ess), ok = ch$ok),
     if (!is.null(ch$khat)) list(khat = ch$khat), if (!is.null(ch$way)) list(way = ch$way),
-    if (!is.null(ch$from)) list(from = ch$from, moved = ch$moved))
+    if (!is.null(ch$from)) c(list(from = ch$from), if (!is.null(ch$moved)) list(moved = ch$moved)))
 }
 
 # Traits that (almost) never share a row: how they go together within a row

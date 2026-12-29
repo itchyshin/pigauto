@@ -137,8 +137,8 @@ levels, coerced to ordered factors before fitting. See \code{\link[=impute]{impu
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
 See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 
-\item{profile_precision}{\code{"default"} or \code{"fast"}: how the variances and covariances are drawn in tables of more than
-100 species with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes as many points of the likelihood as
+\item{profile_precision}{\code{"default"} or \code{"fast"}: how the variances and covariances are drawn in tables
+with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes as many points of the likelihood as
 accurate draws need (about 1,000 for 11 traits). \code{"fast"} takes 100 to 250, for a first look: in our tests with 11 traits it
 was about 4 times as quick, its pooled standard errors were on average 7\% (150 species) to 2\% (1,000 species) too small, and a single pooled
 slope was typically 0.2 standard errors away. Tables of numbers only always get accurate draws.}

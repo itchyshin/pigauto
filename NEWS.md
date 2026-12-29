@@ -8,9 +8,10 @@
 - The REML search uses average information (AI-REML; Gilmour, Thompson and Cullis 1995) for several rows per
   species. With 5 or 8 traits the search is several times faster than before.
 - The completed data sets come from draws around the REML fit, and no longer from long Markov chains. With
-  numbers only, or 100 species or fewer, each draw is moved by a few exact steps of its own. With classes and more species four short
+  numbers only, or 100 species or fewer (one row for each), each draw is moved by a few exact steps of its own. With classes and more species four short
   chains take such steps. On one core, 50 data sets of 50,000 species and 11 mixed traits took 36 minutes, and a harder table of that
-  size 67 minutes (`impute()`: 6 and 16 minutes). With numbers only, 50 data sets take little longer than one fit. The long chains remain as the way out when the draws cannot be made.
+  size 67 minutes (`impute()`: 6 and 16 minutes). With numbers only, 50 data sets take little longer than one fit. When the draws cannot be made, weighted draws, Markov chains or a normal distribution around
+  the fit take their place, with a message or a warning.
 - New argument `profile_precision` of `multi_impute()` and `multi_impute_trees()`. `"default"` takes as many points of the likelihood as
   accurate draws need. `"fast"` takes a normal distribution around the fit in place of the short chains, for a first look at a table with classes. In 16 tables each
   of 150, 400 and 1,000 species with 11 traits its pooled standard errors were 7%, 5% and 2% too small on average, and a pooled slope was typically 0.2

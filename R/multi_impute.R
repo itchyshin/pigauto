@@ -22,8 +22,8 @@
 #'
 #' @param threads The most threads the call asks for, or `NULL` (default).
 #'   See [impute()] for what it limits and how the default is chosen.
-#' @param profile_precision `"default"` or `"fast"`: how the variances and covariances are drawn in tables of more than
-#'   100 species with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
+#' @param profile_precision `"default"` or `"fast"`: how the variances and covariances are drawn in tables
+#'   with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
 #'   accurate draws need (about 1,000 to 2,500 for 50 data sets and 11 traits). `"fast"` takes 100 to 400, for a first look: in our tests with 11 traits it
 #'   was about 4 times as quick, its pooled standard errors were on average 7% (150 species) to 2% (1,000 species) too small, and a single pooled
 #'   slope was typically 0.2 standard errors away. Tables of numbers only always get accurate draws.
@@ -719,7 +719,7 @@
 #' them. A normal distribution is fitted to the likelihood with its priors, on
 #' the scale of log variances and Fisher z correlations, and each draw starts at a random point of it. A few long
 #' steps on the exact likelihood (Hamiltonian Monte Carlo) then take away what the normal distribution misses. With traits that are
-#' numbers, or with 100 species or fewer, each draw takes its own steps, so the draws are independent. With classes and more
+#' numbers, or with 100 species or fewer (one row for each), each draw takes its own steps, so the draws are independent. With classes and more
 #' species a step costs more, so four chains run from such points: the first 8 to 24 steps of each are not kept, and set how long a step is, and
 #' then one or two steps lead to the next draw. In our tests (16 tables each of 150, 400 and 1,000 species, 11 traits) pooled
 #' slopes and standard errors did not differ from those of independent draws, or of a second run, by more than chance.
@@ -728,7 +728,7 @@
 #' little (SDs about two thirds of the right ones), with the effect on pooled results given under that argument. With one or two continuous traits a table can get weighted draws in their place:
 #' many candidates, each with a weight that corrects it to the model (importance sampling), and a check of the weights.
 #' When no normal distribution can be fitted, the way out is weighted draws, or short Markov chains with a message.
-#' With yes/no, ordered, unordered or zero-heavy traits and more than 5,000 species, or in the rare case that the fitting fails, a table with
+#' In the rare case that the fitting fails with yes/no, ordered, unordered or zero-heavy traits, a table with
 #' more than four columns in the model (an unordered trait with K classes has K - 1, a zero-heavy count has two) gets
 #' draws from a normal distribution around the fit, without a check.
 #'

@@ -2006,10 +2006,12 @@ NULL
       if (way == "chains" && !is.null(top_prior) && !is.null(curve_v)) {
         walk <- tryCatch(.fit_sampler(at_v, v0, pairs = 30L, most = 3L, curve = curve_v), error = function(e) NULL)
         near_ep <- 0.01       # (for the chains: a quarter less time, and the same draws)
-        turns <- 0L; tick <- .progress_bar(8L + ceiling(m / 4), "Covariances", verbose, wait = 5)
-        stock <- if (!is.null(walk)) tryCatch(walk$chained(m, function() if (turns < 8L + ceiling(m / 4)) tick(turns <<- turns + 1L)), error = function(e) NULL)
+        turns <- shown <- 0L; bar_n <- as.integer(8L + ceiling(m / 4)); tick <- .progress_bar(bar_n, "Covariances", verbose, wait = 5)
+        # (more turns can be needed than thought at first: the bar shows the share done)
+        step <- function(left) { turns <<- turns + 1L; s <- floor(bar_n * turns / (turns + left)); if (s > shown) tick(shown <<- s) }
+        stock <- if (!is.null(walk)) tryCatch(walk$chained(m, step), error = function(e) NULL)
         if (!is.null(stock)) direct <- list(exact = function(n) walk$chained(n), info = list(way = "fitted", from = "chains", moved = walk$moved()))
-        else { near_ep <- 1e-3; message("The accurate draws of the covariances could not be made for this table. The quick ones of profile_precision = \"fast\" are used."); plain <- tryCatch(.fit_normal(at_v, v0, curve_v, draws = m, bar = NULL), error = function(e) NULL) }
+        else { near_ep <- 1e-3; message(.no_chains); plain <- tryCatch(.fit_normal(at_v, v0, curve_v, draws = m, bar = NULL), error = function(e) NULL) }
       }
       if (is.null(stock) && !is.null(plain)) stock <- tryCatch(plain$checked(m), error = function(e) NULL)
       if (!is.null(stock) && is.null(direct)) direct <- list(exact = function(n) plain$checked(n), info = list(way = "fitted", from = "normal", points = plain$points(), redone = plain$redone()))

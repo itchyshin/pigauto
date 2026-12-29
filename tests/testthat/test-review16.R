@@ -225,5 +225,25 @@ test_that("profile_precision picks the draws of the covariances", {
   from <- function(...) suppressMessages(suppressWarnings(multi_impute(d, tree, m = 5L, seed = 1L, verbose = FALSE, ...)))$posterior$sampling$from
   expect_identical(from(), "chains"); expect_identical(from(profile_precision = "fast"), "normal")
   expect_error(from(profile_precision = "quick"), "should be one of")
+  # (several rows per species: another model, the same names)
+  r <- data.frame(species = rep(tree$tip.label[1:40], each = 2)); r$x <- stats::rnorm(80) + rep(x[1:40], each = 2); r$a <- r$x + stats::rnorm(80) > 0
+  r$x[sample(80, 15)] <- NA; r$a[sample(80, 15)] <- NA
+  rows <- function(...) suppressMessages(suppressWarnings(multi_impute(r, ape::keep.tip(tree, tree$tip.label[1:40]), species_col = "species", m = 5L, seed = 1L,
+                                                                       verbose = FALSE, ...)))$posterior$sampling$from
+  expect_identical(rows(), "chains"); expect_identical(rows(profile_precision = "fast"), "normal")
   expect_null(getOption("pigauto.class_draws"))
+})
+
+test_that("when the chains do not move, the quick draws take their place with a message, for one or several rows per species", {
+  skip_on_cran(); skip_on_covr()
+  real <- .fit_sampler
+  local_mocked_bindings(.fit_sampler = function(...) { r <- real(...); if (!is.null(r)) r$chained <- function(...) NULL; r })
+  set.seed(3); n <- 110L; tree <- ape::rcoal(n); x <- stats::rnorm(n)
+  d <- data.frame(x = x, y = x + stats::rnorm(n), a = x > 0.2, row.names = tree$tip.label); for (j in 1:3) d[sample(n, 20), j] <- NA
+  expect_message(m <- suppressWarnings(multi_impute(d, tree, m = 5L, seed = 1L, verbose = FALSE)), "accurate draws of the covariances could not be made")
+  expect_identical(m$posterior$sampling$from, "normal")
+  small <- ape::keep.tip(tree, tree$tip.label[1:40]); r <- data.frame(species = rep(small$tip.label, each = 2)); r$x <- stats::rnorm(80); r$a <- r$x + stats::rnorm(80) > 0
+  r$x[sample(80, 15)] <- NA; r$a[sample(80, 15)] <- NA
+  expect_message(m <- suppressWarnings(multi_impute(r, small, species_col = "species", m = 5L, seed = 1L, verbose = FALSE)), "accurate draws of the covariances could not be made")
+  expect_identical(m$posterior$sampling$from, "normal")
 })

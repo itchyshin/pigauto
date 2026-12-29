@@ -426,6 +426,7 @@
     message = "multi_impute(): no missing cells to impute; every trait cell in `traits` is observed.")))
 }
 
+.no_chains <- "The accurate draws of the covariances could not be made for this table. The quick ones of profile_precision = \"fast\" are used."
 # profile_precision = "fast": see .joint_pmm_tree_draws() and .cl_draws().
 .local_precision <- function(how, frame = parent.frame()) {
   if (how == "fast") withr::local_options(pigauto.class_draws = "normal", .local_envir = frame)

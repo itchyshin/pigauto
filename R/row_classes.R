@@ -230,6 +230,7 @@
   if (isTRUE(g$ok) && !identical(getOption("pigauto.class_draws"), "normal")) {
     v <- tryCatch(g$chained(m), error = function(e) NULL)
     if (!is.null(v)) return(out(v, TRUE, "fitted", m, from = "chains", moved = g$moved()))
+    message(.no_chains)
   }
   if (isTRUE(g$ok)) {
     # (a draw that the data rule out, or where the model has no value, is drawn again)
@@ -239,7 +240,7 @@
     lp_of <- function(k) unlist(lapply(split(k, (seq_along(k) - 1L) %/% some), function(j) attr(f$at, "slopes")(t(v[j, , drop = FALSE]))$lp))
     for (i in 1:20) {
       l[low] <- lp_of(which(low)); l[!is.finite(l)] <- -Inf; low <- l == -Inf | l < max(l) - band
-      if (!any(low)) return(out(v, TRUE, "fitted", m))
+      if (!any(low)) return(out(v, TRUE, "fitted", m, from = "normal"))
       v[low, ] <- g$draw(sum(low))
     }
   }

@@ -506,14 +506,15 @@
   # (150 to 1,000 species, 11 traits with 7 yes/no ones: SDs of the variances and correlations 0.98 to 1.00 times those of
   # independent runs of 20 turns; the normal distribution alone 0.65)
   chain <- NULL
+  # each(left): called after every turn with the number of turns left, as far as known.
   chained <- function(n, each = NULL) {
-    turn <- function() { v <- block(4L, 1L, c(3, 6) * chain$long, chain$z); made <<- made + 4; if (!is.null(each)) each(); chain$z <<- solve(C, v - m); v }
+    turn <- function(left) { v <- block(4L, 1L, c(3, 6) * chain$long, chain$z); made <<- made + 4; if (!is.null(each)) each(left); chain$z <<- solve(C, v - m); v }
     if (is.null(chain)) {
       kicks <<- 9L; tuned <<- TRUE; chain <<- list(long = 1)
       for (more in 1:3) {
         late <- 0
         for (i in 1:8) {
-          short <<- 0.7 * max(chain$long, 0.5); taken <<- made <<- 0; turn()
+          short <<- 0.7 * max(chain$long, 0.5); taken <<- made <<- 0; turn(8L - i + ceiling(n / 4))
           if (i < 6L) chain$long <<- min(1, max(0.25, chain$long * c(0.6, 0.75, 0.9, 1, 1.1)[taken + 1])) else late <- late + taken
         }
         if (late >= 6) break
@@ -521,7 +522,8 @@
       if (late < 4) { chain <<- NULL; return(NULL) }
       chain$gap <<- if (late < 8 || chain$long < 0.6) 2L else 1L; taken <<- made <<- 0
     }
-    v <- lapply(seq_len(ceiling(n / 4)), function(i) { for (k in seq_len(chain$gap)) v <- turn(); v })
+    sets <- as.integer(ceiling(n / 4))
+    v <- lapply(seq_len(sets), function(i) { for (k in seq_len(chain$gap)) v <- turn((sets - i + 1L) * chain$gap - k); v })
     t(matrix(unlist(v), p))[seq_len(n), , drop = FALSE]
   }
   # moved(): the share of the turns that were taken in the last exact().
