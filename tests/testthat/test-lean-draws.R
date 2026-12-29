@@ -199,7 +199,7 @@ test_that("the compiled sweeps of threshold traits take the steps of the R code"
     how(en$Y, m$A, m$Sr, en$noise, matrix(0, 0L, 0L), matrix(1, nrow(en$Y), 1L), top$parent, top$child, top$edge_length,
         top$sqrt_depth, cell, lo, hi, tau, nu, sweeps, damp, keep, near)
   }
-  set.seed(1); hit <- 0L
+  set.seed(1); hit <- compared <- 0L
   for (i in 1:12) {
     par <- en$par + stats::rnorm(length(en$par), 0, 0.3)
     for (set in list(list(40L, 1, 6L), list(100L, 0.3, 3L), list(5L, 0.1, 1L))) for (near in c(0.02, 1e-7)) {
@@ -208,11 +208,15 @@ test_that("the compiled sweeps of threshold traits take the steps of the R code"
       hit <- hit + !is.null(a$nll)
       expect_equal(b$nll, a$nll, tolerance = 1e-10); expect_equal(b$grad_A, a$grad_A, tolerance = 1e-7); expect_equal(b$grad_E, a$grad_E, tolerance = 1e-7)
       # (a site that says next to nothing has a precision near 0 and a value that rounding moves: the two together are compared)
-      expect_equal(b$tau, a$tau, tolerance = 1e-7); expect_equal(b$nu, a$nu, tolerance = 1e-7)
-      expect_equal(b$y[cell] * b$tau, a$y[cell] * a$tau, tolerance = 1e-6)
+      # (After 100 passes that never settle, a change of 4e-16 in the start moves the sites of the R code itself by 18%; such sites are not used.)
+      if (!is.null(a$nll) || set[[1L]] <= 5L) {
+        compared <- compared + 1L
+        expect_equal(b$tau, a$tau, tolerance = 1e-7); expect_equal(b$nu, a$nu, tolerance = 1e-7)
+        expect_equal(b$y[cell] * b$tau, a$y[cell] * a$tau, tolerance = 1e-6)
+      }
     }
   }
-  expect_gt(hit, 20L)
+  expect_gt(hit, 20L); expect_gt(compared, 60L)
   # what it is given stays as it is
   Y <- en$Y + 0; tau <- rep(1, length(cell)); run(ep_sweeps_cpp, en$par, tau = tau); expect_identical(en$Y, Y); expect_identical(tau, rep(1, length(cell)))
   # a pass that fails is reported, not thrown
