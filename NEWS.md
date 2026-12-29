@@ -9,11 +9,12 @@
   species. With 5 or 8 traits the search is several times faster than before.
 - The completed data sets come from draws around the REML fit, and no longer from long Markov chains. With
   numbers only, or 100 species or fewer, each draw is moved by a few exact steps of its own. With classes and more species four short
-  chains take such steps. @@TIMES@@ The long chains remain as the way out when the draws cannot be made.
+  chains take such steps. On one core, 50 data sets of 50,000 species and 11 mixed traits took 36 minutes, and a harder table of that
+  size 67 minutes (`impute()`: 6 and 16 minutes). With numbers only, 50 data sets take little longer than one fit. The long chains remain as the way out when the draws cannot be made.
 - New argument `profile_precision` of `multi_impute()` and `multi_impute_trees()`. `"default"` takes as many points of the likelihood as
   accurate draws need. `"fast"` takes a normal distribution around the fit in place of the short chains, for a first look at a table with classes. In 16 tables each
   of 150, 400 and 1,000 species with 11 traits its pooled standard errors were 7%, 5% and 2% too small on average, and a pooled slope was typically 0.2
-  standard errors from that of the default (two runs of the default: 0.1).
+  standard errors from that of the default (two runs of the default: 0.1). It takes about a quarter of the time.
 - An unordered trait with K classes now takes K - 1 columns of the joint model, not K, in both functions and with one or
   several rows per species (Hadfield and Nakagawa 2010). Each species has exactly one class in this model, so the
   probabilities need no rescaling. In about 700 simulated tables the fills were as accurate as before, the
@@ -28,7 +29,7 @@
   the same for any number.
 
 - Fits with yes/no, ordered or unordered traits are faster again, with the same results to the last digit: 11 mixed traits of a
-  harder table took 40% less time in `impute()`, and 16% to 18% less in `multi_impute()` (5,000 and 10,000 species).
+  harder table took 30% to 45% less time in `impute()` (5,000 to 50,000 species).
 
 ## Progress
 

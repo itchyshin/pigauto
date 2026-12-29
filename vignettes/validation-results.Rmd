@@ -696,7 +696,7 @@ and the script is
 ### The present default of `multi_impute()` {#present-default}
 
 From version 0.14.0, `multi_impute()` draws by default from the joint model that `impute()` uses, fitted by
-restricted maximum likelihood (AI-REML). We ran these tests with development versions (0.13.0.9000). The covariances of each completed data set are independent draws around that fit, and no
+restricted maximum likelihood (AI-REML). We ran these tests with development versions (0.13.0.9000). The covariances of each completed data set were independent draws around that fit, and no
 long Markov chain runs. The results above do not test this method.
 
 We tested it with continuous traits in 11,520 simulated tables: 192 settings with 60 tables each. The tables had 2 to 5 traits

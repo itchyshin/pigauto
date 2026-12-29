@@ -220,7 +220,7 @@
   # (how long this will take: from the time of a few points)
   slopes <- attr(f$at, "slopes"); k <- 8L; near <- f$v + matrix(stats::rnorm(f$mo$n * k, 0, 0.1), f$mo$n)
   slopes(near); each <- system.time(slopes(near + 0.01))[[3L]] / k
-  long <- each * (2 * max(40, 1.5 * f$mo$n) * 10 + 13 * (32 + m))
+  long <- each * (2 * max(40, 1.5 * f$mo$n) * 10 + (if (identical(getOption("pigauto.class_draws"), "normal")) 0 else 13 * (32 + m)))
   if (long > 60) message("Yes/no, ordered, unordered or zero-heavy traits with several rows per species: the fit takes roughly ",
                          ceiling(long / 60), " minute", if (long > 60) "s", " here.")
   out <- function(v, ok, way, ess, ...) list(v = v, ok = ok, way = way, ess = ess, ..., chains = 0L, rhat = NA_real_)
@@ -426,6 +426,9 @@
   if (!is.null(fx)) { data$X_scaled <- fx$X; data$row_fixed <- fx$k }
   # (random numbers of their own, so that the result is the same in every call)
   withr::local_seed(as.integer(data$row_spec$seed %||% 1L))
+  # (a fill and its interval are means over 500 draws. The quick draws do for that: in 12 tables of 60 and 200 species the
+  # chains took three times as long, moved a fill by 0.03 SE, and left the errors and the widths of the intervals as they were)
+  if (is.null(getOption("pigauto.class_draws"))) .local_precision("fast")
   d <- .cl_data(data, tree, tell = draws)
   ch <- NULL
   if (!length(d$cells)) {                       # (every class trait has one value only: numbers alone are left)

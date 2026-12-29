@@ -318,7 +318,8 @@
 # (the worse of the two groups of values that the chains must agree on)
 .rt_sampling <- function(ch) {
   c(list(chains = ch$chains, rhat = max(ch$rhat, ch$rest$rhat), ess = min(ch$ess, ch$rest$ess), ok = ch$ok),
-    if (!is.null(ch$khat)) list(khat = ch$khat), if (!is.null(ch$way)) list(way = ch$way))
+    if (!is.null(ch$khat)) list(khat = ch$khat), if (!is.null(ch$way)) list(way = ch$way),
+    if (!is.null(ch$from)) list(from = ch$from, moved = ch$moved))
 }
 
 # Traits that (almost) never share a row: how they go together within a row
