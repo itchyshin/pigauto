@@ -41,11 +41,11 @@ with at most 2 threads.
 
 | Species | Two continuous traits | Memory at most | Two continuous, one count and one three-class trait | Memory at most |
 |--:|--:|--:|--:|--:|
-| 1,000 | 0.4 s | 0.2 GB | 3 s | 0.2 GB |
-| 3,000 | 0.6 s | 0.2 GB | 6 s | 0.2 GB |
-| 10,000 | 1 s | 0.2 GB | 18 s | 0.3 GB |
-| 30,000 | 4 s | 0.3 GB | 55 s | 0.6 GB |
-| 100,000 | 17 s | 0.4 GB | 3 min | 1.5 GB |
+| 1,000 | 0.3 s | 0.2 GB | 2 s | 0.2 GB |
+| 3,000 | 0.4 s | 0.2 GB | 4 s | 0.3 GB |
+| 10,000 | 1 s | 0.2 GB | 19 s | 0.3 GB |
+| 30,000 | 3 s | 0.2 GB | 39 s | 0.6 GB |
+| 100,000 | 10 s | 0.4 GB | 3 min | 1.4 GB |
 
 So the memory grows roughly in line with the number of species. The kind of trait matters more for
 the time: yes/no traits, ordered traits and unordered classes take much longer than numbers, and an
@@ -55,8 +55,9 @@ the same as others, took 16 minutes. With 100,000 species they took 15 minutes a
 
 Twenty completed data sets from `multi_impute()` for 100,000 species took 28 seconds for the two continuous
 traits and 23 minutes for four mixed ones (1.7 minutes for 10,000 species). With yes/no traits or classes the draws of the variances and
-covariances take most of the time: 50 data sets of the two tables with 11 traits and 50,000 species took 36 and 67 minutes. For a first look,
-`profile_precision = "fast"` takes about a quarter of that, with pooled standard errors that can be a few percent too small.
+covariances take most of the time: 50 data sets of the two tables with 11 traits and 50,000 species took 36 and 67 minutes, and the easier one with 100,000 species 73 minutes. For a first look,
+`profile_precision = "fast"` takes about a quarter of that, but its pooled standard errors are less accurate, also with many species (11% larger than with the default, on average in 16 tables of 10,000 species). More cores do not
+make these draws faster in this version.
 
 For comparison, the default of version 0.13.0 kept a value for every pair of species, and needed
 11.2 GB and 170 seconds for 10,000 species and two continuous traits.

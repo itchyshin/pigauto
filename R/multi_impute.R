@@ -25,7 +25,8 @@
 #' @param profile_precision `"default"` or `"fast"`: how the variances and covariances are drawn in tables
 #'   with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
 #'   accurate draws need (about 1,000 to 2,500 for 50 data sets and 11 traits). `"fast"` takes 100 to 400, for a first look: in our tests with 11 traits it
-#'   was about 4 times as quick, its pooled standard errors were on average 7% (150 species) to 2% (1,000 species) too small, and a single pooled
+#'   was about 4 times as quick. Against those of the default, its pooled standard errors were on average 7% smaller with 150 species, within 2% with
+#'   1,000 and 3,000, and 11% larger with 10,000, so it does not get safer with more species. A single pooled
 #'   slope was typically 0.2 standard errors away. Tables of numbers only always get accurate draws.
 #' @section When to use this:
 #'

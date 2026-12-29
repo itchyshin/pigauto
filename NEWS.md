@@ -14,7 +14,7 @@
   the fit take their place, with a message or a warning.
 - New argument `profile_precision` of `multi_impute()` and `multi_impute_trees()`. `"default"` takes as many points of the likelihood as
   accurate draws need. `"fast"` takes a normal distribution around the fit in place of the short chains, for a first look at a table with classes. In 16 tables each
-  of 150, 400 and 1,000 species with 11 traits its pooled standard errors were 7%, 5% and 2% too small on average, and a pooled slope was typically 0.2
+  of 150, 400 and 1,000 species with 11 traits its pooled standard errors were 7%, 5% and 2% smaller than those of the default on average, with 3,000 and 10,000 species 2% and 11% larger, and a pooled slope was typically 0.2
   standard errors from that of the default (two runs of the default: 0.1). It takes about a quarter of the time.
 - An unordered trait with K classes now takes K - 1 columns of the joint model, not K, in both functions and with one or
   several rows per species (Hadfield and Nakagawa 2010). Each species has exactly one class in this model, so the
