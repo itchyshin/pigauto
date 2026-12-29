@@ -137,7 +137,8 @@ test_that("which settings of the older model need no table of all pairs of speci
   # Label propagation for a trait with two classes, and covariates for one trait at a time, still do.
   one <- d; one$b <- factor(ifelse(is.na(d$b), NA, "y"), levels = c("n", "y")); none(one, t); stops(one["b"], t)
   stops(mix["g"], t, trait_model = "older")
-  stops(cbind(mix["g"], p), t, multi_proportion_groups = list(p = colnames(p)))
+  # two classes beside a composition: both are in the joint model
+  none(cbind(mix["g"], p), t, multi_proportion_groups = list(p = colnames(p)))
   stops(d, t, covariates = data.frame(x = w, row.names = t$tip.label), lambda_mode = "cv")
   stops(d["a"], t, covariates = data.frame(x = w, row.names = t$tip.label), trait_model = "older")
 })

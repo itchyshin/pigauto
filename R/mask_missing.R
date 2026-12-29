@@ -39,7 +39,7 @@ mask_missing <- function(X) {
 #'   \code{\link{preprocess_traits}}). Existing missing values are excluded
 #'   from the eligible holdout units. Values also determine weights for
 #'   \code{"MAR_trait"} and \code{"MNAR"}.
-#' @param missing_frac numeric. Fraction of all (species, trait) cells to
+#' @param missing_frac numeric. Fraction of the measured (species, trait) cells to
 #'   designate as missing (default \code{0.25}); the realised count is fixed
 #'   from the eligible observed cells.
 #' @param val_frac numeric. Fraction of missing cells for validation
@@ -48,6 +48,8 @@ mask_missing <- function(X) {
 #'   reproducible; the default \code{NULL} uses the current RNG stream. The
 #'   same seed gives other cells than in version 0.13.0. For the old ones, set
 #'   \code{options(pigauto.joint_model = "shared")} first.
+#'   (The same option selects the older model, which is deprecated, so set it
+#'   for this call only.)
 #' @param trait_map list of trait descriptors (from \code{pigauto_data}).
 #'   Supply it: \code{NULL} hides cells column by column (v0.1 behaviour), so a
 #'   class, a composition or a zero-inflated count can be hidden in part.
@@ -140,6 +142,15 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
 
   if (mechanism == "MAR_phylo" && is.null(tree)) {
     stop("'tree' is required for mechanism = 'MAR_phylo'.")
+  }
+  if (mechanism == "MAR_trait") {
+    # (without different values in the driver every cell would be equally likely, which is MCAR)
+    driver <- mechanism_args$driver_col %||% 1L
+    v <- if (length(driver) == 1L && driver %in% seq_len(p)) X[, driver]
+    if (!is.null(v) && length(unique(v[is.finite(v)])) < 2L) {
+      stop("Column ", driver, " of 'X' cannot drive the gaps: it has fewer than two different measured values. ",
+           "Choose another 'driver_col', or use mechanism = \"MCAR\".", call. = FALSE)
+    }
   }
 
   if (is.null(trait_map)) {

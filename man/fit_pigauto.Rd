@@ -109,14 +109,8 @@ pure traditional-stats arm.
 GNN prediction surface that does not exist here) and raises an error.
 The joint model, the default, uses \code{covariates} for all its traits, and
 the network reads them too (with \code{network = "legacy"} also in an additive
-fixed-effect term). In the older model a selected per-column numeric
-BM baseline (a separate Brownian-motion fit for each numeric trait) can
-also use them when \code{gnn = FALSE}. Joint MVN and threshold-joint
-baselines fit traits together, omit covariates, and emit a separate
-baseline warning. One-versus-rest categorical baselines also omit them
-but do not trigger that separate warning themselves. In a mixed fit,
-another selected joint route can still trigger it.
-Covariate use is route-dependent and does not imply improved predictions.
+fixed-effect term). For covariates in the older model, see "Older versions of
+the model" in \code{\link{impute}}.
 Without a
 validation split (\code{splits = NULL}) the fit is pure baseline
 (\eqn{r_{BM} = 1}) and carries no conformal scores.
@@ -127,7 +121,8 @@ baseline settings, the network of version 0.13.0 did not lower the error and too
 for that study). These results do not establish performance on new data.}
 
 \item{baseline_full}{list (output of \code{\link{fit_baseline}} with
-\code{splits = NULL}) or \code{NULL}. Not used with \code{network = "legacy"}:
+\code{splits = NULL}) or \code{NULL}. Not used with \code{gnn = TRUE} and
+\code{network = "legacy"}. It is
 the production-mode baseline, fit on ALL observed cells (no val/test
 hold-out), used by \code{predict.pigauto_fit()} for ordinary
 (non-evaluation) predictions. \code{baseline} itself always stays the
@@ -150,7 +145,7 @@ layers. \code{NULL} (default) means \code{2} with
 without a layer the network reads the row itself, and related species enter
 through the baseline only. With one row per species and 300 species in
 simulated data, a layer made the error slightly larger. With 1000 species
-one layer made it 2 to 7\\% smaller and took 9 times as long, so
+one layer made it 2 to 7\% smaller and took 9 times as long, so
 \code{n_gnn_layers = 1} may be worth trying on large trees.
 In the legacy network each layer has its own learnable alpha gate, layer
 normalisation, and ResNet-style skip connection.}
@@ -166,12 +161,10 @@ for all others.}
 \code{TRUE}).}
 
 \item{use_transformer_blocks}{logical. Replace the legacy attention
-stack with pre-norm transformer-encoder blocks (multi-head attention
-\itemize{
-\item FFN + two residual skips). Default \code{TRUE}. Set \code{FALSE}
+stack with pre-norm transformer-encoder blocks (multi-head attention, a
+feed-forward layer and two residual skips). Default \code{TRUE}. Set \code{FALSE}
 to reconstruct pre-v0.9.0 fits (single-head attention with a
-learnable alpha gate per layer).
-}}
+learnable alpha gate per layer).}
 
 \item{n_heads}{integer. Number of attention heads when
 \code{use_transformer_blocks = TRUE} (default \code{4}). Each head
@@ -336,7 +329,7 @@ corner otherwise.}
 \item{phylo_signal_method}{character, currently only \code{"lambda"}
 is fully implemented.  Reserved \code{"blomberg_k"} path returns
 Blomberg's K via \code{phytools::phylosig()} but uses the same
-threshold --- which is NOT dimensionally comparable; users
+threshold, which is NOT dimensionally comparable; users
 selecting K must supply a K-appropriate threshold.}
 
 \item{min_val_cells}{integer. Warn at fit time if any trait has fewer
@@ -367,7 +360,9 @@ prediction and optional cross-trait cell refinement also use a shared
 continuous-family column-specific lambdas. A covariate-aware per-column
 BM fit accepts \code{"estimate"} or fixed lambda; unsupported
 \code{"cv"}/\code{"bayes"} requests warn and use lambda = 1. See
-\code{\link{fit_baseline}} for route details and fixed-lambda controls.}
+\code{\link{fit_baseline}} for route details and fixed-lambda controls.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{discrete_lambda}{character, \code{"estimate"} (default) or
 \code{"fixed_1"}. Controls lambda for binary, ordinal, and zi_count gate
@@ -375,7 +370,9 @@ liabilities in threshold-joint fits and for each categorical one-vs-rest
 fit. Exact joint predictions share \code{lambda_block}; categorical
 class-fit lambdas are not reported in \code{$lambda_per_trait}. See
 \code{\link{fit_baseline}} for route-specific behavior and the evaluated
-benefits and costs. Stored in the fitted model configuration.}
+benefits and costs. Stored in the fitted model configuration.
+With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
+the older model, which is deprecated (see \code{trait_model}).}
 
 \item{joint_solver}{character. Solver for the joint MVN,
 threshold-joint, and categorical one-vs-rest baselines.
@@ -385,7 +382,9 @@ using its lambda model under \code{lambda_mode = "estimate"}, with
 automatic fallback to \code{"inhouse"} on failure or implausible
 output. This does not affect routes outside these joint fits.
 \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
-numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.}
+numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{predict_method}{character. A setting of the older model
 (\code{trait_model = "older"}); in the joint model \code{"auto"} and
@@ -424,7 +423,9 @@ trait, in \code{$model_config$predict_method_by_trait}. Under
 its validation cells chose the route versus were reserved for gate
 calibration and conformal scoring (see \code{\link{fit_baseline}}'s
 \code{predict_method} docs); both are \code{NULL} under an explicit
-\code{"exact"}/\code{"per_column"} request.}
+\code{"exact"}/\code{"per_column"} request.
+\code{"per_column"} selects the older model, which is deprecated
+(see \code{trait_model}).}
 
 \item{joint_refine_iter}{integer, default \code{0L}. Maximum passes of
 optional cross-trait refinement of joint-baseline cell imputations
@@ -435,7 +436,9 @@ This has no effect on traits predicted by the \code{"exact"} route,
 which returns the analytic conditional directly. Under
 \code{predict_method = "auto"}, it can therefore affect only traits
 routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
-cells from the intended data.}
+cells from the intended data.
+A value other than the default selects the older model, which is
+deprecated (see \code{trait_model}).}
 
 \item{verbose}{logical. Print training progress (default \code{TRUE}).}
 
@@ -479,7 +482,13 @@ when \code{gnn = TRUE}. Default \code{1L}. See the section
 
 \item{trait_model}{character. \code{"joint"}, \code{"older"} or \code{"auto"} (default); see
 \code{\link{impute}}. If you supply \code{baseline}, \code{"auto"} follows the model
-that made it.}
+that made it.
+\strong{Deprecated:} asking for the older model. This choice will be removed in
+the next version. pigauto warns once in a session when
+\code{trait_model = "older"}, or a setting that selects that model, is asked for.
+For new work leave them out. pigauto still uses parts of the older model by itself
+for traits that the joint model cannot take, and when the joint model cannot be
+fitted.}
 
 \item{network}{character. Which network is trained when \code{gnn = TRUE}.
 \code{"columns"} (default) reads the measured columns of a row, traits and
@@ -506,11 +515,16 @@ no network and no internal baseline sees any test cell.
 \code{edge_dropout}, \code{corruption_start}, \code{corruption_ramp} and
 \code{lambda_gate} have no effect on it.
 \code{"legacy"} is the network of version 0.13.0 and earlier, whose
-training inputs contain the target value through the baseline mean.}
+training inputs contain the target value through the baseline mean.
+With \code{gnn = TRUE} and \code{trait_model = "auto"}, \code{"legacy"} starts from
+the older model, which is deprecated (see \code{trait_model}).}
 
 \item{multi_obs_aggregation, em_iterations, em_tol, em_offdiag}{Settings of the
 baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
-here, so give the values that a supplied \code{baseline} was fitted with.}
+here, so give the values that a supplied \code{baseline} was fitted with.
+\code{em_iterations} above 0, or \code{multi_obs_aggregation = "soft"} with
+several rows per species, selects the older model, which is deprecated
+(see \code{trait_model}).}
 
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
 See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
@@ -538,12 +552,10 @@ The print method returns \code{x} invisibly.
 }
 \description{
 Fits a phylogenetic baseline, with an optional neural network on top. The
-network is disabled by default (\code{gnn = FALSE}). Baseline routes depend
-on trait type, prediction
-settings, and fit eligibility: they include continuous-family Brownian
-motion, threshold/liability joint fits, categorical one-vs-rest fits,
-label propagation, and component-wise BM on transformed compositions.
-See \code{\link{fit_baseline}} for route eligibility and fallbacks.
+network is disabled by default (\code{gnn = FALSE}). By default the baseline
+is one joint model of all traits (see \code{\link{impute}}). See
+\code{\link{fit_baseline}} for the traits that this model cannot take and for
+the older model.
 All eight trait types share a latent representation.
 }
 \details{
@@ -579,14 +591,14 @@ plus MSE for the conditional magnitude}
 
 Each gap can have its own interval. In the
 joint model for all traits (the default, see \code{\link{impute}}) this holds for
-continuous traits, also with covariates or several rows per species, and with
-one row per species for counts, proportions, ordered classes and the size of a
-zero-heavy count as well. In the older model it holds only for continuous
-traits with one row per species and no covariates. All other cases keep one width
-for each trait: fits with \code{gnn = TRUE} and \code{network = "legacy"} or the older
-model, traits outside the joint
-model, and traits of these older fits whose calibrated prediction is not the baseline
-alone. For the default network see \strong{Intervals with the neural network} below.
+continuous traits, counts, proportions, ordered classes and the size of a
+zero-heavy count, with one row or several rows per species, also with
+covariates. In the older model it holds only for continuous
+traits with one row per species and no covariates. One width for each trait
+remains with \code{network = "legacy"}, for other traits of the older model, for
+traits without a valid standard error, for traits whose calibrated prediction is
+not the baseline alone, and on request. For traits that the default network helps to
+fill, see \strong{Intervals with the neural network} below.
 A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
 a message. \code{$interval_method} of the prediction
 says which rule each trait got, and \code{print()} shows it. With one row per
@@ -637,8 +649,8 @@ rules are centred on the model's prediction before
 
 With \code{gnn = TRUE} on the joint model, a trait to which the network gives no
 weight has the fills of \code{gnn = FALSE}, and with the default settings the same intervals
-where these come from the standard error. (With several rows per species some types have one
-width for all gaps, which can then differ.) For a trait with weight, the
+where these come from the standard error. (Not with several rows per species and a yes/no, ordered, unordered or zero-heavy trait: there
+the model under the network has one value per species.) For a trait with weight, the
 half-width at a gap is the standard error of the joint model for that gap, times one factor for the
 trait: the conformal quantile of error divided by standard error over the
 values left out. This needs 20 such values and one row per

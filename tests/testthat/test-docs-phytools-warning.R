@@ -22,8 +22,8 @@ test_that("visualisation uses matrix indexing and evaluate() for coverage", {
     expect_false(grepl('conformal_lower\\[\\["Mass"\\]\\]', page))
     expect_false(grepl("pred\\$conformal_coverage", page))
   }
-  expect_match(text, 'conformal_lower[missing_mass, "Mass"]', fixed = TRUE)
-  expect_match(text, 'conformal_upper[missing_mass, "Mass"]', fixed = TRUE)
+  expect_match(text, 'interval_lower[missing_mass, "Mass"]', fixed = TRUE)
+  expect_match(text, 'interval_upper[missing_mass, "Mass"]', fixed = TRUE)
   expect_match(text, "evaluate(result$fit)", fixed = TRUE)
 })
 

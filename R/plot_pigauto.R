@@ -1,12 +1,14 @@
 #' Plot training history (ggplot2, deprecated)
 #'
 #' @description
-#' Deprecated. If the fit has GNN training history, use the base-R S3 method
+#' Deprecated: gives a warning and will be removed in the next version. If the fit has GNN training history, use the base-R S3 method
 #' with \code{type = "history"}. The default \code{gnn = FALSE} fit has no
 #' training history; for that fit, use \code{plot(fit)} to show its gates or
 #' request \code{type = "gates"} explicitly.
 #'
-#' Produces a ggplot2 validation loss training curve.
+#' Produces a ggplot2 validation loss training curve. With \code{gnn = TRUE},
+#' the default network (\code{network = "columns"}) records no validation
+#' loss, so for it this plot is empty. Use \code{plot(fit)} instead.
 #'
 #' @param x object of class \code{"pigauto_fit"}.
 #' @param ... ignored.
@@ -22,6 +24,8 @@
 #' plot_history_gg(fit)
 #' @export
 plot_history_gg <- function(x, ...) {
+  .Deprecated(msg = paste0("plot_history_gg() is deprecated and will be removed in the next version. ",
+                           "Use plot(fit, type = \"history\")."))
   if (!inherits(x, "pigauto_fit")) {
     stop("'x' must be a pigauto_fit object.")
   }
@@ -50,7 +54,8 @@ plot_history_gg <- function(x, ...) {
 #' Plot predictions and uncertainty displays for imputed trait values
 #'
 #' @description
-#' For continuous, count, and ordinal traits, plots conformal prediction
+#' For continuous, count, proportion and ordinal traits, and for zero-inflated
+#' counts (where it shows the count if it is not zero), plots the 95% prediction
 #' intervals when present; otherwise it shows an approximate
 #' \code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value. The axis of
 #' an ordinal trait shows its ordered classes.
@@ -76,7 +81,7 @@ plot_history_gg <- function(x, ...) {
 #'   Binary and categorical traits are not supported by this interval plot:
 #'   their uncertainty scores are not Gaussian standard errors. Use
 #'   \code{plot(prediction, type = "probabilities")} for those traits.
-#' @details Uses conformal bounds when supplied. Otherwise the displayed
+#' @details Uses the interval limits of the prediction when supplied. Otherwise the displayed
 #'   bands use an analytic standard error and a Normal approximation; these
 #'   bands do not establish calibrated prediction coverage.
 #' @return A \code{ggplot} object.

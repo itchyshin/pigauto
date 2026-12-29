@@ -71,15 +71,14 @@ proportion).  For each missing cell, finds the \code{pmm_K}
 observed cells whose own predictions are closest to the missing
 cell's prediction, samples one, and returns its observed
 value.  Imputed values are guaranteed to lie in the observed
-data range -- no extrapolation is possible by construction.
+data range, so no extrapolation is possible.
 With several draws, the pooled value is the draw nearest to the
 median (or mean) of the draws, and the smaller of two equally near
 draws, so it is an observed value too.
 
 \strong{When to use:} PMM is a niche feature in pigauto.  The
-package already provides conformal prediction intervals
-(calibrated against held-out residuals) and
-stochastic conformal-width and mc_dropout prediction-diagnostic draws. PMM is
+package already provides 95\% intervals (see "Intervals" above)
+and stochastic prediction-diagnostic draws. PMM is
 only worth enabling for: (a) methodological comparison against
 mice / equivalent packages, or (b) workflows that specifically
 require imputed values to come from the observed data pool.
@@ -147,7 +146,8 @@ column has a summary.}
 \item{se_note}{Explanation of standard errors that are unavailable: for
 single rows of repeated-observation fits, and for traits whose measured
 values do not vary or, when the intervals come from the standard error,
-fewer than 5 are measured. Otherwise \code{NULL}.}
+fewer than 5 are measured. With several rows per species also for rows that need the effect of a covariate
+which does not vary among the measured rows, and for compositions. Otherwise \code{NULL}.}
 \item{probabilities}{Named list. Binary traits: numeric probability
 vector; categorical traits: n x K class-probability matrix;
 zi_count traits: probability of nonzero. A single-run
@@ -197,6 +197,9 @@ downstream inference.}
 used in this prediction call.}
 \item{evaluation_safe_idx}{Latent indices excluded from fitting and
 prediction input, used to check held-out scoring.}
+\item{few_training}{Names of traits with fewer than two values left for
+training, which are not scored.}
+\item{calibrated_gates}{The gate weights used for this prediction.}
 }
 
 The print method returns \code{x} invisibly.
@@ -238,12 +241,12 @@ lifecycle documentation.
 
 \strong{\code{gnn = FALSE} fits (traditional-stats mode):} when the fit was
 produced with \code{gnn = FALSE}, no GNN was ever trained, so this
-function makes no \code{torch::} calls at all -- prediction is the
+function makes no \code{torch::} calls at all. Prediction is the
 calibrated baseline blend \code{r_cal_bm * baseline + r_cal_mean *
 mean_baseline_per_col} (\code{r_cal_gnn} is always zero) computed on
 plain R matrices. Two baselines are available: in production mode (the
 default, \code{evaluation = FALSE}) predictions use \code{baseline_full}
--- fit with \code{splits = NULL}, so every observed cell can inform every
+(fitted with \code{splits = NULL}), so every observed cell can inform every
 other cell; in evaluation mode (\code{evaluation = TRUE}) predictions use the held-out
 \code{baseline} instead, so scored cells never see their own value.
 \code{n_imputations > 1} adds independent Gaussian perturbations per
@@ -277,7 +280,9 @@ trait with fewer than 5 measured values then gets no standard error and no limit
 \code{se_note} says so. (With \code{interval_method = "conformal"} it keeps its standard error.) The limits describe the prediction of the model, so a fill changed by
 \code{match_observed} or \code{clamp_outliers} can lie outside them.
 
-\strong{Conformal intervals} (\code{interval_method = "conformal"})
+\strong{Conformal intervals} (\code{interval_method = "conformal"}) were the rule
+up to version 0.13.0. You get them on request, and for some traits and
+settings. They
 use whatever \code{conformal_method} the fit was trained with
 (\code{\link{fit_pigauto}}). For \code{"mondrian"}, the half-width is not
 constant across rows: each target cell's phylogenetic locality (mean
@@ -359,21 +364,21 @@ Its construction also depends on \code{n_imputations}. It is not a
 uniformly Gaussian standard error, a calibrated total predictive SD, or
 an input to Rubin pooling.
 
-When species have repeated observations, numeric \code{se}
+When species have repeated observations, the joint model for all traits (the
+default) gives standard errors for single rows, when
+\code{gnn = FALSE} or when the network gives the trait no weight
+(see \code{\link{impute}}). It models the spread of rows
+within species, so continuous, count, proportion, ordinal and zero-inflated count
+traits have SEs for single rows, unless too few species have several rows or the
+trait is the same in all rows of a species. Compositions stay \code{NA}.
+In other fits with repeated observations, numeric \code{se}
 entries and all \code{se_latent} entries are \code{NA}, for both single
 and multiple diagnostic draws. Species-summary SEs omit within-species
 variation and uncertainty in estimated species means. They cannot be used
 as record-level predictive SDs, including for wholly unobserved species.
 Binary/categorical probability-based uncertainty scores are retained.
-\code{se_note} explains this limitation. Conformal bounds remain available
-as prediction diagnostics subject to their calibration assumptions.
-The exception is the joint model for all traits with
-\code{gnn = FALSE}, or for a trait to which the network gives no weight
-(see \code{\link{impute}}). It models the spread of rows
-within species, so continuous, count, proportion and zero-inflated count traits
-have SEs for single rows, unless too few species have several rows or the
-trait is the same in all rows of a species. Ordinal
-traits and compositions stay \code{NA}, and \code{se_note} names them.
+\code{se_note} explains this limitation. Interval limits can still be given,
+subject to their assumptions.
 
 \ifelse{html}{\out{
 <table>

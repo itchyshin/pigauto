@@ -30,8 +30,9 @@ completed_data <- function(result) {
 #'   [with_imputations()] and [pool_mi()], while `"conformal"` and
 #'   `"mc_dropout"` draws are prediction diagnostics that describe the
 #'   spread of plausible imputed values and are refused by the pooling
-#'   functions. Datasets from [multi_impute_trees()] are tree-sensitivity
-#'   diagnostics; `mi$tree_index` records the tree behind each one.
+#'   functions. Datasets from [multi_impute_analysis()] have `"analysis_aware"`
+#'   and can also be pooled. So can the datasets that [multi_impute_trees()] makes by
+#'   default (`"joint"`); `mi$tree_index` records the tree behind each one.
 #' @seealso [multi_impute()], [with_imputations()], [pool_mi()], and
 #'   [completed_data()] for the single completion returned by [impute()].
 #' @examples
@@ -59,7 +60,7 @@ get_imputed_datasets <- function(mi) {
     text = c("Completed data preserve observed cells and fill only modeled missing cells.",
              "Predictions are all-cell diagnostic outputs, not a second completed dataset.",
              "Uncertainty is type-dependent; discrete values are not Gaussian standard errors.",
-             "Conformal bounds are nominal diagnostic bounds and do not make a broad certification claim.",
+             "Each interval has a nominal 95% level, which holds as far as the model fits the data.",
              paste("This is one filled table. A regression on it treats filled values as measured,",
                    "so its standard errors are usually too small. See ?multi_impute.")),
     stringsAsFactors = FALSE

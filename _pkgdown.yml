@@ -25,10 +25,8 @@ home:
     information from other traits, and optional environmental data. Supports
     continuous, count, binary, categorical, ordinal, proportion,
     zero-inflated count, and compositional traits in one workflow.
-    Experimental: use at your own risk. CRAN availability is not scientific
-    maturity; point estimates are the supported claim. Prediction-interval
-    coverage is not certified, and covariance routes have focused-test
-    evidence only.
+    Experimental: results for intervals and pooled slopes hold for the
+    settings we tested; see the page of validation results.
 
 navbar:
   structure:
@@ -68,7 +66,7 @@ navbar:
           href: articles/table-to-methods.html
         - text: "Regression with filled traits"
           href: articles/multiple-imputation.html
-        - text: "More models for completed tables"
+        - text: "More models for completed data sets"
           href: articles/downstream-models.html
         - text: "Does my tree matter?"
           href: articles/tree-uncertainty.html
@@ -88,7 +86,7 @@ navbar:
           href: articles/common-pitfalls.html
         - text: "What we tested and what we found"
           href: articles/validation-results.html
-        - text: "Large trees: how well Sparse Joint did"
+        - text: "Large trees: tests of an older method"
           href: articles/large-tree-evidence.html
         - text: "How it works"
           href: articles/how-it-works.html
@@ -162,7 +160,7 @@ reference:
   - title: "Fill missing traits"
     desc: >
       Read and check inputs, fill gaps with impute(), and get one completed
-      table with completed_data().
+      data set with completed_data().
     contents:
       - read_traits
       - read_tree
@@ -181,8 +179,14 @@ reference:
       - get_imputed_datasets
       - with_imputations
       - pool_mi
-      - multi_impute_analysis
+
+  - title: "Other routes (experimental)"
+    desc: >
+      How much predictions depend on the tree, and imputation of one covariate
+      for one regression. Neither uses the default draws of multi_impute().
+    contents:
       - multi_impute_trees
+      - multi_impute_analysis
 
   - title: "Inspect and report results"
     contents:
@@ -202,17 +206,9 @@ reference:
       - calibration_df
       - confusion_matrix
 
-  - title: "Deprecated compatibility functions"
-    desc: Existing scripts can still use these functions. For new code, follow the replacement on the help page.
-    contents:
-      - plot_history_gg
-
   - title: "Validate predictions"
     contents:
       - cross_validate
-      - compare_methods
-      - simulate_benchmark
-      - simulate_non_bm
       - evaluate
       - evaluate_imputation
 
@@ -229,6 +225,13 @@ reference:
       - fit_pigauto
       - predict.pigauto_fit
 
+  - title: "Tests of the neural network"
+    desc: Compare fits with and without the network (gnn = TRUE), on your data or on simulated tables.
+    contents:
+      - compare_methods
+      - simulate_benchmark
+      - simulate_non_bm
+
   - title: "Specialised helpers"
     contents:
       - suggest_next_observation
@@ -236,6 +239,11 @@ reference:
       - pull_worldclim_per_species
       - save_pigauto
       - load_pigauto
+
+  - title: "Deprecated compatibility functions"
+    desc: Existing scripts can still use these functions. For new code, follow the replacement on the help page.
+    contents:
+      - plot_history_gg
 
   - title: "Bundled data"
     contents:

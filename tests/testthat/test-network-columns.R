@@ -512,7 +512,7 @@ test_that("the shared network fills each tree from a baseline of all values", {
   })
   suppressWarnings(suppressMessages(multi_impute_trees(
     d$df, trees, m_per_tree = 2L, gnn = TRUE, epochs = 2L, seed = 1L,
-    verbose = FALSE)))
+    verbose = FALSE, draws_method = "mc_dropout")))
   # the last two: one for each tree
   expect_identical(utils::tail(held, 2L), list(TRUE, TRUE))
   expect_length(held, 9L)

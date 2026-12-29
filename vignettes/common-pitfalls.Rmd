@@ -36,7 +36,7 @@ seconds, except the comparison in section 7 (about 20 seconds).*
 
 The examples use data that come with pigauto. Run the blocks of a section in
 order, because the fix often reuses objects from the check. The output below the
-code is saved from our own runs with version 0.13.0.9000, so other
+code is saved from our own runs with version 0.14.0, so other
 versions can give slightly different numbers.
 
 Several sections below began as questions from users, so if your problem is not
@@ -133,10 +133,10 @@ birds in an older version.
 
 ### The commonest class is the safest guess {#why-the-commonest-class-is-the-safest-guess}
 
-pigauto returns the single most likely class, and in these birds about 78% are
-residents, 11% partial and 12% full migrants. Resident is therefore the safest
-guess unless close relatives point clearly to another class, and the rare classes
-lose out. With several draws (i.e., `n_imputations` above 1), the default also
+For an ordered trait, pigauto fills the median class: going up the order, it is the first class at which the
+probabilities add up to one half or more. In these birds about 78% are residents, 11% partial and 12% full
+migrants. A bird is therefore filled as Resident unless relatives and the other traits put more than half of
+the probability on Partial and Full together, and the rare classes lose out. With several draws (i.e., `n_imputations` above 1), the default also
 averages the class positions and rounds, which pulls predictions towards the
 middle class.
 
@@ -372,19 +372,21 @@ factor you can defend for your organisms and report it (see also `?impute`,
 
 ## 5. "All rows of a species get the same prediction" {#repeated-observations-seeds-and-interval-widths}
 
-This happens with `trait_model = "older"`, with versions
-up to 0.13, and for classes. The default now can give rows of one species different values for
-numbers, if you supply covariates that differ among the rows, or if other numbers were measured in the same
-rows. If nothing differs among the rows, all gaps in a species still get the same value.
+This happens with versions up to 0.13, and it can happen with `trait_model = "older"`, which asks for that
+older model (it is deprecated, so pigauto warns). The default now can give rows of one species different predictions, for numbers and for classes,
+if you supply covariates that differ among the rows, or if other traits were measured in the same
+rows. If nothing differs among the rows, all gaps in a species still get the same value. A class that never
+differs within a species also gets one value per species, and so do classes and zero-heavy counts with
+`gnn = TRUE` (before the network adds to them).
 
 ### What the default does now {#why-the-default-predicts-one-value-per-species}
 
-The default is one joint model for all traits. It needs no network. It fits a straight line
-within species for each number (a measurement, count or proportion), and uses `covariates` with any
-number of traits. Classes still get one prediction per species. See "One joint model for all
+The default is one joint model for all traits. It needs no network. It uses `covariates` with any
+number of traits, and their effect within species can differ from their effect between species. This holds for
+measurements, counts, proportions and classes. See "One joint model for all
 traits" in `?impute`. Each row also gets its own standard error if enough species
-have several rows, and measurements get their own 95% interval from it. Counts, proportions and ordered
-classes keep one interval width for all gaps when species have several rows.
+have several rows. Measurements, counts, proportions, ordered classes and the size of zero-heavy counts
+get their own 95% interval from it. With `gnn = TRUE`, an ordered class with several rows has one width for all its gaps.
 
 The older model (the default up to 0.13) averages the rows of a species and their covariates, so it
 cannot tell a measurement at 15 °C from one at 33 °C. With two or more numeric traits in the table,
@@ -398,8 +400,9 @@ so we would start there. On our simulated heat-tolerance data, the
 typical error (RMSE) for 100 hidden values was 3.9 °C with the default up to 0.13, 1.7 °C with a
 mixed model, and between 2.9 and 3.8 °C over ten fits of the network of version 0.13.0 and earlier (in 3 of those 10
 fits it gained little). The new default, given the temperatures, had an error of 1.75 °C on the
-same 100 values, so in the development version you can also start with `impute()` and `covariates`. The new network
-gave the same fills as this default, because the effect of temperature is a straight line there.
+same 100 values, so in version 0.14.0 you can also start with `impute()` and `covariates`. In five runs with
+version 0.14.0, the network got no weight and gave the same fills as this default, because the effect of temperature
+is a straight line there.
 
 See [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html)
 for the code, a plot of one species, and what to do with a species that you never measured. For an

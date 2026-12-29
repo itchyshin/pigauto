@@ -31,8 +31,8 @@ test_that("no distance table is made before the stop, whatever needs it", {
   one <- d; one$b[!is.na(one$b)] <- "y"
   stops(impute(one["b"], tree, verbose = FALSE))                               # one class, no other trait
   p <- matrix(rexp(180), 60); p <- p / rowSums(p); colnames(p) <- c("p1", "p2", "p3")
-  whole <- cbind(d, p); whole[30:35, 3:5] <- NA                                # two classes beside a composition
-  stops(impute(whole, tree, multi_proportion_groups = list(p = colnames(p)), verbose = FALSE))
+  whole <- cbind(d, p); whole[30:35, 3:5] <- NA                                # a composition is in the joint model: no table
+  expect_no_error(quiet(impute(whole, tree, multi_proportion_groups = list(p = colnames(p)), verbose = FALSE)))
   stops(suggest_next_observation(fill, types = "binary"))
   stops(far_from_relatives(fill))
   expect_identical(made, 0L)

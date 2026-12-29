@@ -39,12 +39,12 @@
 #'
 #' **\code{gnn = FALSE} fits (traditional-stats mode):** when the fit was
 #' produced with \code{gnn = FALSE}, no GNN was ever trained, so this
-#' function makes no \code{torch::} calls at all -- prediction is the
+#' function makes no \code{torch::} calls at all. Prediction is the
 #' calibrated baseline blend \code{r_cal_bm * baseline + r_cal_mean *
 #' mean_baseline_per_col} (\code{r_cal_gnn} is always zero) computed on
 #' plain R matrices. Two baselines are available: in production mode (the
 #' default, \code{evaluation = FALSE}) predictions use \code{baseline_full}
-#' -- fit with \code{splits = NULL}, so every observed cell can inform every
+#' (fitted with \code{splits = NULL}), so every observed cell can inform every
 #' other cell; in evaluation mode (\code{evaluation = TRUE}) predictions use the held-out
 #' \code{baseline} instead, so scored cells never see their own value.
 #' \code{n_imputations > 1} adds independent Gaussian perturbations per
@@ -78,7 +78,9 @@
 #' \code{se_note} says so. (With \code{interval_method = "conformal"} it keeps its standard error.) The limits describe the prediction of the model, so a fill changed by
 #' \code{match_observed} or \code{clamp_outliers} can lie outside them.
 #'
-#' **Conformal intervals** (\code{interval_method = "conformal"})
+#' **Conformal intervals** (\code{interval_method = "conformal"}) were the rule
+#' up to version 0.13.0. You get them on request, and for some traits and
+#' settings. They
 #' use whatever \code{conformal_method} the fit was trained with
 #' (\code{\link{fit_pigauto}}). For \code{"mondrian"}, the half-width is not
 #' constant across rows: each target cell's phylogenetic locality (mean
@@ -152,15 +154,14 @@
 #'   observed cells whose own predictions are closest to the missing
 #'   cell's prediction, samples one, and returns its observed
 #'   value.  Imputed values are guaranteed to lie in the observed
-#'   data range -- no extrapolation is possible by construction.
+#'   data range, so no extrapolation is possible.
 #'   With several draws, the pooled value is the draw nearest to the
 #'   median (or mean) of the draws, and the smaller of two equally near
 #'   draws, so it is an observed value too.
 #'
 #'   \strong{When to use:} PMM is a niche feature in pigauto.  The
-#'   package already provides conformal prediction intervals
-#'   (calibrated against held-out residuals) and
-#'   stochastic conformal-width and mc_dropout prediction-diagnostic draws. PMM is
+#'   package already provides 95% intervals (see "Intervals" above)
+#'   and stochastic prediction-diagnostic draws. PMM is
 #'   only worth enabling for: (a) methodological comparison against
 #'   mice / equivalent packages, or (b) workflows that specifically
 #'   require imputed values to come from the observed data pool.
@@ -218,7 +219,8 @@
 #'     \item{se_note}{Explanation of standard errors that are unavailable: for
 #'       single rows of repeated-observation fits, and for traits whose measured
 #'       values do not vary or, when the intervals come from the standard error,
-#'       fewer than 5 are measured. Otherwise \code{NULL}.}
+#'       fewer than 5 are measured. With several rows per species also for rows that need the effect of a covariate
+#'       which does not vary among the measured rows, and for compositions. Otherwise \code{NULL}.}
 #'     \item{probabilities}{Named list. Binary traits: numeric probability
 #'       vector; categorical traits: n x K class-probability matrix;
 #'       zi_count traits: probability of nonzero. A single-run
@@ -268,6 +270,9 @@
 #'       used in this prediction call.}
 #'     \item{evaluation_safe_idx}{Latent indices excluded from fitting and
 #'       prediction input, used to check held-out scoring.}
+#'     \item{few_training}{Names of traits with fewer than two values left for
+#'       training, which are not scored.}
+#'     \item{calibrated_gates}{The gate weights used for this prediction.}
 #'   }
 #' @section Pooling decoded draws:
 #' These rules apply to \code{n_imputations > 1}, on the decoded scale.
@@ -325,21 +330,21 @@
 #' uniformly Gaussian standard error, a calibrated total predictive SD, or
 #' an input to Rubin pooling.
 #'
-#' When species have repeated observations, numeric \code{se}
+#' When species have repeated observations, the joint model for all traits (the
+#' default) gives standard errors for single rows, when
+#' \code{gnn = FALSE} or when the network gives the trait no weight
+#' (see \code{\link{impute}}). It models the spread of rows
+#' within species, so continuous, count, proportion, ordinal and zero-inflated count
+#' traits have SEs for single rows, unless too few species have several rows or the
+#' trait is the same in all rows of a species. Compositions stay \code{NA}.
+#' In other fits with repeated observations, numeric \code{se}
 #' entries and all \code{se_latent} entries are \code{NA}, for both single
 #' and multiple diagnostic draws. Species-summary SEs omit within-species
 #' variation and uncertainty in estimated species means. They cannot be used
 #' as record-level predictive SDs, including for wholly unobserved species.
 #' Binary/categorical probability-based uncertainty scores are retained.
-#' \code{se_note} explains this limitation. Conformal bounds remain available
-#' as prediction diagnostics subject to their calibration assumptions.
-#' The exception is the joint model for all traits with
-#' \code{gnn = FALSE}, or for a trait to which the network gives no weight
-#' (see \code{\link{impute}}). It models the spread of rows
-#' within species, so continuous, count, proportion and zero-inflated count traits
-#' have SEs for single rows, unless too few species have several rows or the
-#' trait is the same in all rows of a species. Ordinal
-#' traits and compositions stay \code{NA}, and \code{se_note} names them.
+#' \code{se_note} explains this limitation. Interval limits can still be given,
+#' subject to their assumptions.
 #'
 #' \ifelse{html}{\out{
 #' <table>
@@ -477,7 +482,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     cfg$refine_steps <- .check_positive_integer(cfg$refine_steps, "refine_steps")
   }
   device    <- if (!gnn_off) get_device() else NULL
-  trait_map <- object$trait_map
+  trait_map <- .fit_trait_map(object)
   has_trait_map <- !is.null(trait_map)
 
   mps_cov_linear <- NULL
@@ -1117,9 +1122,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
   }
   # Issue 379, version B: an ordered class has its expected value as latent
   # prediction; the class itself is decoded from the class of the baseline.
-  class_shift <- effective_baseline$class_shift
+  # (classes in repeated rows have it row by row, R/row_classes.R)
+  class_shift <- effective_baseline$row_class_shift %||% effective_baseline$class_shift
   if (!is.null(class_shift)) {
-    if (multi_obs) class_shift <- class_shift[obs_to_sp, , drop = FALSE]
+    if (multi_obs && is.null(effective_baseline$row_class_shift)) class_shift <- class_shift[obs_to_sp, , drop = FALSE]
     class_shift <- sweep(class_shift, 2L,
                          if (use_calibrated) r_bm_vec else 1 - rs_val, `*`)
   }
@@ -1230,7 +1236,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
                                                   collapse = ", "), ")"),
           "; numeric SEs ",
           "and baseline coverage_95 are NA. Binary/categorical uncertainty ",
-          "scores remain available. Conformal bounds are prediction diagnostics, ",
+          "scores remain available. The interval bounds are for predictions, ",
           "not downstream coefficient confidence intervals.",
           if (any(has_row_se) || row_model) paste0(
             " A numeric trait has no SE when it is the same in all rows of a ",
@@ -1274,6 +1280,9 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
       }
       row_bse[gone, j] <- NA_real_
     }
+    mixes <- if (return_se && multi_obs) {
+      vapply(Filter(function(tm) tm$type == "multi_proportion" && all(has_row_se[tm$latent_cols]), trait_map), `[[`, "", "name")
+    }
     if (!return_se && (!is.null(baseline_override) || !length(.se_interval_traits(object, trait_map, effective_baseline)))) {
       one <- part <- character()          # (`few` also takes an interval away)
     }
@@ -1288,7 +1297,10 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
         "effect of a covariate that does not vary among the measured rows of a species.",
         if (identical(object$interval_requested, "auto") && multi_obs) {
           " Their intervals have the same width for all such rows of a trait."
-        }))
+        }),
+      if (length(mixes)) paste0(
+        "No SE for ", paste(mixes, collapse = ", "), ": the parts of a composition vary together. multi_impute() gives ",
+        "a standard error and an interval for each missing part."))
     if (length(se_note)) se_note <- paste(se_note, collapse = " ")
   }
 
@@ -1636,8 +1648,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     j <- if (identical(tm$type, "zi_count")) tm$latent_cols[2L] else tm$latent_cols[1L]
     joint <- !is.null(object$baseline) && in_joint(baseline, tm$name)
     (if (identical(tm$type, "continuous")) joint || is.null(object$covariates) else
-      joint && tm$type %in% c("count", "proportion", "ordinal", "zi_count") &&
-        !isTRUE(object$multi_obs)) &&
+      joint && tm$type %in% c("count", "proportion", "ordinal", "zi_count")) &&
       isTRUE(all.equal(unname(object$r_cal_bm[j]), 1)) &&
       isTRUE(all.equal(unname(object$r_cal_mean[j]), 0)) &&
       (!isTRUE(object$multi_obs) ||
@@ -1807,13 +1818,14 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
       colnames(prob_mat) <- tm$levels
       rownames(prob_mat) <- species_names
       probs[[nm]] <- prob_mat
-      pred_idx <- apply(prob_mat, 1, which.max)
+      pred_idx <- .top_class(prob_mat, tm$levels)
       imputed[[nm]] <- factor(tm$levels[pred_idx], levels = tm$levels)
 
     } else if (tm$type == "proportion") {
       # Inverse logit: latent -> logit scale -> (0,1)
       vals_logit <- latent_mat[, lc] * tm$sd + tm$mean
       vals <- stats::plogis(vals_logit)
+      if (!is.null(tm$constant)) vals[!is.na(vals)] <- tm$constant
       imputed[[nm]] <- vals
 
     } else if (tm$type == "zi_count") {
@@ -1996,7 +2008,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       avg_prob <- Reduce("+", prob_mats) / M
       colnames(avg_prob) <- tm$levels
       probs[[nm]] <- avg_prob
-      pred_idx <- apply(avg_prob, 1, which.max)
+      pred_idx <- .top_class(avg_prob, tm$levels)
       imputed[[nm]] <- factor(tm$levels[pred_idx], levels = tm$levels)
 
     } else if (tm$type == "proportion") {
@@ -2044,7 +2056,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
 .fill_likely_zeros <- function(decoded, trait_map, matched = FALSE) {
   imputed <- decoded$imputed
   for (tm in trait_map) {
-    if (identical(tm$type, "zi_count")) {
+    if (identical(tm$type, "zi_count") && !isTRUE(tm$rule_013)) {
       p <- decoded$probabilities[[tm$name]]
       imputed[[tm$name]][which(p < 0.5)] <- 0L
       # (a donor of match_observed = "pmm" stays a measured value)
@@ -2052,6 +2064,15 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
     }
   }
   imputed
+}
+
+# The trait map of a fit. A fit made by 0.13.0 or earlier (it has no `interval_requested`) keeps the
+# rule of that time for a zero-heavy count: the rounded product of P(not zero) and the size.
+.fit_trait_map <- function(fit) {
+  if (is.null(fit$interval_requested)) for (k in seq_along(fit$trait_map)) {
+    if (identical(fit$trait_map[[k]]$type, "zi_count")) fit$trait_map[[k]]$rule_013 <- TRUE
+  }
+  fit$trait_map
 }
 
 
@@ -2290,7 +2311,8 @@ print.pigauto_fit <- function(x, ...) {
   }
   if (!is.null(x$conformal_scores)) {
     cs <- x$conformal_scores[!is.na(x$conformal_scores)]
-    cat("  Conformal scores:", length(cs), "traits\n")
+    cs <- cs[names(cs) %in% .conformal_score_traits(x)]     # only those that the intervals use
+    if (length(cs)) cat("  Conformal scores:", length(cs), "traits\n")
   }
   if (!is.null(x$phylo_gate_triggered) &&
       any(!is.na(x$phylo_signal_per_trait))) {

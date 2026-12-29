@@ -61,7 +61,7 @@ test_that("traits measured in different rows still share the species", {
   expect_false(.rt_data(pd, x$tree)$single)
 })
 
-test_that("a few repeated species do not add a part that the data cannot show", {
+test_that("with few repeated species the part that the data cannot show is marked", {
   x <- rows_table(60L, per = 2L); o <- stats::ave(seq_len(nrow(x$d)), x$d$species, FUN = seq_along)
   data_for <- function(k) {
     keep <- o == 1 | x$d$species %in% x$tree$tip.label[seq_len(k)]
@@ -69,7 +69,7 @@ test_that("a few repeated species do not add a part that the data cannot show", 
     .rt_data(pd, x$tree, tell = TRUE)
   }
   expect_message(d <- data_for(1L), "Few repeated rows")
-  expect_true(d$single); expect_false(data_for(20L)$single)
+  expect_false(d$single); expect_true(all(d$few)); expect_false(any(data_for(20L)$few))
   # few species, but many rows of each: these show the scatter of rows well
   y <- rows_table(8L, per = 40L)
   pd <- .rt_mark(preprocess_traits(y$full, y$tree, species_col = "species"), NULL, rows = TRUE)
@@ -85,12 +85,13 @@ test_that("a trait measured once per species gets filled tables, and traits that
   run <- function(d) multi_impute(d, x$tree, m = 3, species_col = "species", log_transform = FALSE, seed = 1, verbose = FALSE)
   expect_message(mi <- run(once), "Few repeated rows of 'y2'")
   expect_true(mi$posterior$sampling$ok); expect_false(anyNA(mi$datasets[[1]]))
-  expect_error(suppressMessages(run(apart)), "Fewer than 10 rows have both 'y1' and 'y2'")
+  expect_warning(mi <- suppressMessages(run(apart)), "Fewer than 10 rows have both 'y1' and 'y2'")
+  expect_true(mi$posterior$sampling$ok)
 })
 
 test_that("draws that did not settle give a warning in impute()", {
-  x <- rows_table(12L); real <- .rm_chains
-  testthat::local_mocked_bindings(.rm_chains = function(...) utils::modifyList(real(..., max_rounds = 1L), list(ok = FALSE)))
+  x <- rows_table(12L); real <- .rm_draws
+  testthat::local_mocked_bindings(.rm_draws = function(...) utils::modifyList(real(...), list(ok = FALSE)))
   expect_warning(suppressMessages(fill_rows(x, covariates = x$cov, row_group = "src")), "did not settle")
 })
 
@@ -217,8 +218,6 @@ test_that("data that ask for species slopes are not scored with a model without 
 
 test_that("columns that the model for rows cannot use are named", {
   x <- rows_table(); d <- x$d; d$mass <- as.numeric(factor(d$species)); d$mass[1:4] <- NA
-  expect_error(suppressMessages(multi_impute(d, x$tree, m = 2, species_col = "species", log_transform = FALSE, verbose = FALSE)),
-               "One value per species: mass")
   x$d$mass <- d$mass
   expect_error(fill_rows(x, covariates = x$cov[-3], species_slopes = "year"), "One value per species: mass"); x$d$mass <- NULL
   blank <- x$cov; blank$src[1:20] <- ""
@@ -245,11 +244,10 @@ test_that("many groups give a message about the time", {
   expect_message(.rt_data(pd, x$tree, tell = TRUE), "'src' has 250 groups")
 })
 
-test_that("one copied row gives a stop that says to remove the copy", {
-  x <- rows_table(); one <- x$full[!duplicated(x$full$species), ]
-  d <- rbind(one, one[1, ])
-  pd <- preprocess_traits(d, x$tree, species_col = "species")
-  expect_error(.rt_varies(pd$X_scaled[, 1, drop = FALSE], pd), "remove the copies")
+test_that("a table with one copied row is filled, with the copy alike", {
+  x <- rows_table(); one <- x$d[!duplicated(x$d$species), ]; d <- rbind(one, one[1, ])
+  r <- suppressWarnings(suppressMessages(impute(d, x$tree, species_col = "species", log_transform = FALSE, seed = 1, verbose = FALSE)))
+  expect_false(anyNA(r$completed)); expect_equal(unlist(r$completed[1L, -1L]), unlist(r$completed[nrow(d), -1L]), tolerance = 1e-6)
 })
 
 test_that("tables from settled chains can be pooled when the best fit did not fully converge", {
@@ -257,4 +255,31 @@ test_that("tables from settled chains can be pooled when the best fit did not fu
   expect_true(.joint_usable(post))
   post$sampling$ok <- FALSE; expect_false(.joint_usable(post))
   post$sampling$ok <- TRUE; post$row_model <- NULL; expect_false(.joint_usable(post))
+})
+
+test_that("a trait with one value per species is filled with one value per species, by both functions", {
+  x <- rows_table(); d <- x$d; sp <- factor(d$species); u <- stats::rnorm(nlevels(sp), 5); d$mass <- u[as.integer(sp)]
+  gone <- d$species %in% levels(sp)[1:8]; part <- which(!gone)[c(1, 5)]; d$mass[gone] <- NA; full <- d$mass; d$mass[part] <- NA
+  same <- function(y) max(tapply(y, d$species, function(v) diff(range(v))))
+  expect_message(mi <- multi_impute(d, x$tree, m = 3, species_col = "species", log_transform = FALSE, seed = 1, verbose = FALSE),
+                 "One value per species: 'mass'")
+  r <- suppressMessages(impute(d, x$tree, species_col = "species", log_transform = FALSE, seed = 1, verbose = FALSE))
+  for (t in c(mi$datasets, list(r$completed))) {
+    expect_false(anyNA(t)); expect_lt(same(t$mass), 1e-8); expect_equal(t$mass[!gone], full[!gone])
+  }
+  expect_gt(stats::sd(vapply(mi$datasets, function(t) t$mass[gone][1L], 0)), 0)
+})
+
+test_that("impute() and multi_impute() fill repeated rows and covariates from one model", {
+  skip_on_cran()
+  x <- rows_table(); v <- c("y1", "y2")
+  for (cv in list(NULL, x$cov["year"])) {
+    ask <- list(x$d, x$tree, species_col = "species", covariates = cv, log_transform = FALSE, seed = 1, verbose = FALSE)
+    r <- suppressWarnings(suppressMessages(do.call(impute, ask)))
+    mi <- suppressWarnings(suppressMessages(do.call(multi_impute, c(ask, m = 400L))))
+    for (k in v) {
+      M <- vapply(mi$datasets, `[[`, numeric(nrow(x$d)), k); gap <- is.na(x$d[[k]]); s <- apply(M[gap, ], 1L, stats::sd)
+      expect_lt(max(abs(rowMeans(M)[gap] - r$completed[[k]][gap]) / s), 0.3)
+    }
+  }
 })

@@ -179,25 +179,25 @@ test_that("a table with only a composition is not called a failed fit", {
   version_b()
   on <- run()
   expect_length(grep("could not be fitted", on$w), 0L)
-  expect_length(grep("Not in the joint model.*'diet'", on$m), 1L)
-  expect_identical(on$value$fit$baseline_full$mu, off$value$fit$baseline_full$mu)
+  expect_length(grep("Not in the joint model", on$m), 0L)
+  expect_identical(on$value$fit$baseline_full$path[["diet"]], "two_part")
+  expect_identical(off$value$fit$baseline_full$path[["diet"]], "multi_proportion_bm")
 })
 
-test_that("the note on equal predictions within a species names only the traits it is true for", {
+test_that("no note on equal predictions within a species when every row gets its own", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   version_b()
   g <- honest_data(rows = 3L, n = 50)
   cv <- data.frame(x = rnorm(nrow(g$d)))
-  r <- said(fill(g, c("a", "b"), covariates = cv))
-  expect_length(grep("same prediction", r$w), 0L)
   r <- said(fill(g, c("a", "b", "f"), covariates = cv))
-  expect_length(grep("same prediction for: f.", r$w, fixed = TRUE), 1L)
-  # and it is true for f, not for a
+  expect_length(grep("same prediction", r$w), 0L)
+  # a class also follows its row: its covariate and the other traits measured in it
   p <- r$value$prediction
   expect_true(all(p$se[, c("a", "b")] > 0))      # a standard error for each row (#315)
   sp <- r$value$data$obs_species
   spread <- function(v) max(tapply(v, sp, function(x) diff(range(x))))
-  expect_lt(spread(p$probabilities$f), 1e-12)
+  expect_gt(spread(p$probabilities$f), 0.01)
   expect_gt(spread(p$imputed$a), 0.01)
 })
 
@@ -267,7 +267,7 @@ test_that("multi_impute_trees() names the trees with trouble, once", {
   trees <- list(g$tree, g$tree, g$tree)
   run <- function(...) said(multi_impute_trees(g$d[1:3], trees, m_per_tree = 1L,
                                                species_col = "species", log_transform = FALSE,
-                                               verbose = FALSE, seed = 1L, ...))
+                                               verbose = FALSE, seed = 1L, ..., draws_method = "mc_dropout"))
   expect_length(grep("older model", run(joint_refine_iter = 2L)$m), 1L)
   expect_length(grep("older model", run(joint_refine_iter = 2L, share_gnn = FALSE)$m), 1L)
   real <- .fit_baseline_latent; calls <- 0L
@@ -346,8 +346,9 @@ test_that("a covariate with two values gives the same fills as factor, 0/1, TRUE
     for (x in list(as.numeric(grp == "s"), as.numeric(grp == "m"), grp == "s",
                    ifelse(grp == "s", 20, 10))) {
       r <- run(x)
-      expect_equal(r$completed, ref$completed, tolerance = 1e-6)
-      expect_equal(r$prediction$probabilities$f, ref$prediction$probabilities$f, tolerance = 1e-6)
+      expect_equal(r$completed, ref$completed, tolerance = 0.01)   # (random draws)
+      # (random draws: turning the covariate round turns some of them, and the largest of 240 such changes was 0.0225)
+      expect_lt(max(abs(r$prediction$probabilities$f - ref$prediction$probabilities$f)), 0.04)
     }
     if (rows > 1L) {
       # the effect within species is used for a factor too
@@ -435,9 +436,11 @@ test_that("posterior_control is named when the chosen draws do not use it", {
 
 test_that("a very slow fit is announced, and only that", {
   expect_silent(.say_slow(1000, 20, TRUE, 2L))
-  expect_message(.say_slow(10000, 28, FALSE, 2L), "28 columns.*10,000 species.*roughly (30|31|32) minutes.*factor of two")
-  expect_message(.say_slow(100000, 11, FALSE, 2L), "roughly 2\\.[34] hours")
+  expect_message(.say_slow(10000, 28, FALSE, 2L), "28 columns.*10,000 species.*roughly 7 minutes to 21 minutes")
+  expect_message(.say_slow(100000, 11, FALSE, 2L), "roughly 13 minutes to 2\\.6 hours")
+  expect_message(.say_slow(100000, 60, FALSE, 2L), "roughly 4\\.4 hours to")
   expect_silent(.say_slow(100000, 2, FALSE, 2L))
+  expect_message(.say_slow(50000, 11, FALSE, 12L), "roughly 38 minutes to 3\\.1 hours")
   expect_message(.say_slow(10000, 28, FALSE, 2L), class = "pigauto_model_note")
 })
 

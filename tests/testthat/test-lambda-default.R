@@ -131,7 +131,7 @@ test_that("[lambda-default] multi_impute_trees stores different lambda_per_trait
 
   mi <- suppressWarnings(multi_impute_trees(
     df, trees, m_per_tree = 1L, gnn = FALSE,
-    missing_frac = 0.2, verbose = FALSE, seed = 70L
+    missing_frac = 0.2, verbose = FALSE, seed = 70L, draws_method = "mc_dropout"
   ))
 
   lpt <- mi$lambda_per_trait_by_tree

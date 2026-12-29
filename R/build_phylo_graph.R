@@ -26,7 +26,7 @@
 # phylogenies.
 spectral_features_from_D <- function(D, k, sigma_mult,
                                      dense_threshold = 7500L) {
-  sigma <- stats::median(D) * sigma_mult
+  sigma <- .typical_distance(D) * sigma_mult
   A     <- exp(-(D / sigma)^2 / 2)      # (the ratio first: squares of extreme units overflow)
   diag(A) <- 0
 
@@ -101,10 +101,13 @@ spectral_features_from_D <- function(D, k, sigma_mult,
   if (is.finite(u) && u > 0) u else 1
 }
 
+# The median distance, or the mean when most pairs of tips have distance zero.
+.typical_distance <- function(D) { m <- stats::median(D); if (m > 0) m else mean(D) }
+
 # Symmetric-normalised Gaussian kernel adjacency + self-loops,
 # computed from a precomputed cophenetic distance matrix.
 adj_symnorm_from_D <- function(D, sigma_mult) {
-  sigma <- stats::median(D) * sigma_mult
+  sigma <- .typical_distance(D) * sigma_mult
   A     <- exp(-(D / sigma)^2 / 2)      # (the ratio first: squares of extreme units overflow)
   diag(A) <- 1  # self-loops for stability
 
@@ -180,9 +183,8 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
 #'       \code{ape::cophenetic.phylo()} again.}
 #'     \item{D_sq}{Numeric matrix (n x n). Element-wise squared cophenetic
 #'       distances (\code{D * D}). Used to add a learnable per-head
-#'       Gaussian distance bias to attention scores. During \code{impute()}
-#'       training, \code{D_sq} remains allocated while \code{D} and
-#'       \code{R_phy} are cleared before model fitting.}
+#'       Gaussian distance bias to attention scores. \code{impute()}
+#'       builds a graph only when a part of the fit reads it.}
 #'     \item{R_phy}{Numeric matrix (n x n). Phylogenetic correlation matrix
 #'       \code{cov2cor(ape::vcv(tree))} (diagonal = 1). Used by
 #'       \code{\link{fit_baseline}} for BM conditional imputation.}

@@ -79,7 +79,7 @@ evaluate <- function(fit, data = NULL, splits = NULL) {
   }
 
   # Get truth in latent scale
-  trait_map <- fit$trait_map
+  trait_map <- .fit_trait_map(fit)
 
   # Truth in latent scale. Current fits retain X_scaled (Phase G',
   # 2026-05-01) so evaluate(fit) can score the stored test split
@@ -456,7 +456,7 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
       n_ok <- sum(ok)
       truth_class <- apply(truth_oh[ok, , drop = FALSE], 1, which.max)
       scores <- pred_obj$probabilities[[nm]] %||% pred_latent[, lc, drop = FALSE]
-      pred_class <- apply(scores[ri[ok], , drop = FALSE], 1, which.max)
+      pred_class <- .top_class(scores[ri[ok], , drop = FALSE], tm$levels)
 
       acc_val <- mean(truth_class == pred_class)
 
@@ -649,9 +649,10 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 # compare_methods
 # ===========================================================================
 
-#' Compare BM baseline and pigauto methods across replicates
+#' Compare the baseline and the network across replicates
 #'
-#' Compares the BM baseline and pigauto (with attention and calibration).
+#' Compares the baseline alone with pigauto's neural network on top of it (with
+#' calibration).
 #' The default performs one run using the current random-number state; supply a
 #' vector of seeds for replicated runs. Returns a tidy data.frame
 #' suitable for plotting or downstream analysis. Both methods use the joint
@@ -666,8 +667,8 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' For each seed the function:
 #' \enumerate{
 #'   \item Creates train/val/test splits.
-#'   \item Fits the phylogenetic BM baseline.
-#'   \item Fits pigauto (with attention and calibration enabled by default).
+#'   \item Fits the phylogenetic baseline.
+#'   \item Fits pigauto with the network and its calibration.
 #'   \item Evaluates both methods on the test split.
 #'   \item Collects results into a single data.frame.
 #' }
@@ -687,7 +688,7 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' @param ... additional arguments passed to \code{\link{fit_pigauto}}.
 #'   Those that \code{\link{fit_baseline}} has too are also passed to it.
 #' @return A \code{data.frame} with columns: \code{method}, \code{trait},
-#'   \code{type}, \code{metric}, \code{value}, \code{rep}.
+#'   \code{type}, \code{metric}, \code{value}, \code{n_test}, \code{rep}.
 #' @details The default comparison trains the optional torch GNN. The example
 #'   checks that torch can create a tensor before fitting; it reports a skip
 #'   when the Lantern runtime is unavailable.
@@ -791,7 +792,8 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
 #' Summary method for pigauto_fit objects
 #'
 #' Prints a formatted evaluation table including per-trait metrics,
-#' gate calibration, and conformal coverage. For a trait represented by
+#' gate weights, conformal scores (for the traits whose intervals use them) and
+#' the coverage of the 95% intervals on the test cells. For a trait represented by
 #' multiple latent columns, the displayed gate uses its first latent column.
 #' Requires the original
 #' \code{pigauto_data} object to compute test-set performance.
@@ -826,7 +828,7 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
   force(object)
   .local_threads()
   cfg       <- object$model_config
-  trait_map <- object$trait_map
+  trait_map <- .fit_trait_map(object)
   n_species <- object$n_species %||% length(object$species_names)
   n_traits  <- if (!is.null(trait_map)) length(trait_map) else length(object$trait_names)
 
@@ -931,7 +933,7 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
       # Baseline comparison row (if available)
       bl_df <- eval_df[eval_df$method == "baseline", ]
       if (nrow(bl_df) > 0L) {
-        cat("\n  Baseline (BM) for comparison:\n")
+        cat("\n  Baseline only, for comparison:\n")
         cat("  ", strrep("-", nchar(hdr) - 2), "\n", sep = "")
 
         for (tnm in trait_names_unique) {

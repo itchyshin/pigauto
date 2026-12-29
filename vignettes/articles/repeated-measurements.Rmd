@@ -12,15 +12,15 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 You measured each species several times, under different conditions, and some
-measurements are missing. How should you fill them? We try
-three ways, compare them on values we hid, and show when pigauto adds something to
-an ordinary mixed model. In short: in the development version, give the default your covariates. In our simulation it did as
+measurements are missing. How should you fill them? We use
+pigauto's default, compare it with an ordinary mixed model on values we hid, and show when
+pigauto adds something. In short: give pigauto your covariates and keep its default settings. In our simulation this did as
 well as a mixed model for species measured under other conditions, and better for species you never
-measured. With version 0.13.0, use a mixed model for the first kind of gap and combine it with pigauto for the second. The [table near the end](#use-your-own-data) sorts out your case.
+measured. The [table near the end](#use-your-own-data) sorts out your case.
 
-*For tables with several rows per species. You need the development version
-([how to install it](getting-started.html#install-development)), and the `lme4`
-package. The code runs in about a minute. The neural network section is optional and
+*For tables with several rows per species. You need version 0.14.0 or later
+(`pak::pak("itchyshin/pigauto@v0.14.0")`), and the `lme4`
+package. The code runs in under a minute. The neural network section is optional and
 needs one more download.*
 
 All measurements on this page are **simulated**. The species names and the tree
@@ -50,6 +50,7 @@ How does pigauto know which rows belong together? You tell it: keep the species 
 in `species_col`. The tree has one tip per species but the table has several rows, and row names
 cannot do this job because R does not allow the same row name twice.
 
+[Covariates](covariates.html#how-used) says how pigauto uses them, with the equations.
 If you use covariates, there are two more rules. Keep the species column in the covariate table too, so
 that pigauto pairs the rows by species, in order within each species. Without that column it pairs them by
 position, and usually cannot tell whether the order is right. If the rows within a species are not in the
@@ -77,115 +78,66 @@ traits$CTmax[hidden] <- NA
 rmse <- function(predicted) sqrt(mean((predicted - hidden_values)^2))
 ```
 
-## What the older model does: one value per species
+## Give pigauto your covariates {#covariates-default}
 
-The development version fits one joint model by default. It uses the temperature of each row (a
-straight line within species), so rows of one species can get different values, and each row gets its
-own standard error if enough species have several rows. See "One joint model for all traits" in
-`?impute`. The numbers on this page were measured with the default up to 0.13, so the code says
-`trait_model = "older"`. Version 0.13.0 does not have that argument, so leave it out there. Below, "the
-default" means that older default. In [the network section](#network) and in [Use your own data](#use-your-own-data) we use the new one, so
-leave the argument out there too.
-
-First, we run the default and give it the temperatures. Then we look at one species,
-*Bradypterus caudatus*. In the output, `measured` is what pigauto saw, `hidden` is the
-original value, and `default` is its prediction.
+pigauto fits one joint model. It uses the tree, and it uses the temperature of each row (here a
+straight line within species), so rows of one species can get different values. Run the default
+and give it the temperatures. Then look at one species, *Bradypterus caudatus*.
 
 ```{r default}
 default <- impute(traits, tree300, species_col = "species",
-                  covariates = temperature, seed = 1, verbose = FALSE,
-                  trait_model = "older")
+                  covariates = temperature, seed = 1, verbose = FALSE)
 filled <- completed_data(default)$CTmax
+se <- default$prediction$se[, "CTmax"]
+lower <- default$prediction$interval_lower[, "CTmax"]
+upper <- default$prediction$interval_upper[, "CTmax"]
 
 warbler <- which(traits$species == "Bradypterus_caudatus")
+for_gaps <- function(x) ifelse(is.na(traits$CTmax), round(x, 2), NA)
 data.frame(temperature = temperature$acclim_temp, measured = traits$CTmax,
-           hidden = ctmax_sim$CTmax, default = filled)[warbler, ]
+           hidden = ctmax_sim$CTmax, filled = round(filled, 2), se = for_gaps(se),
+           interval_lower = for_gaps(lower), interval_upper = for_gaps(upper))[warbler, ]
 ```
 
-Every gap in this species gets the same value, `r sprintf("%.1f", filled[warbler[2]])` °C. The
-default averages the rows of a species, and their temperatures, and predicts one value
-for the whole species. It cannot tell a measurement at 15 °C from one at 33 °C, even
-though we gave it the temperatures. The warning says the same. (In the second gap,
-`hidden` is also `NA`, because the value is missing in the data themselves.)
+`measured` is what pigauto saw, `hidden` is the original value, and `filled` is the completed
+column. Measured values stay as they were. (In the second gap, `hidden` is also `NA`, because the
+value is missing in the data themselves.)
 
-Over the 100 hidden values, the error is `r sprintf("%.1f", rmse(filled[hidden]))` °C. One value per
-species is fine if you want a species average, but not if the rows differ for a reason you know.
+Each gap has its own standard error (`se`) and its own 95% interval (`interval_lower`,
+`interval_upper`). The table shows them for gaps only. The interval at 15.2 °C misses the hidden
+value, which is unusually low even for this species.
 
-### No standard errors for repeated rows
-
-How many rows have a standard error?
-
-```{r no-se}
-sum(!is.na(default$prediction$se))
+```{r coverage}
+inside <- hidden_values >= lower[hidden] & hidden_values <= upper[hidden]
+c(error = rmse(filled[hidden]), inside_interval = sum(inside))
 ```
 
-None of them. A species average says nothing about how much single
-measurements scatter around it, so since version 0.12.0 pigauto returns `NA` and does not guess.
-The joint model, the default in the development version (0.13.0.9000), does estimate that scatter and
-gives numeric traits a standard error for each row.
+Over the 100 hidden values, the error is `r sprintf("%.2f", rmse(filled[hidden]))` °C, and
+`r sum(inside)` of the intervals hold the hidden value. We added scatter with a standard deviation
+of 1.5 °C to every measurement, so no method can do much better than that error.
 
-You still get a prediction interval. pigauto logs traits that are always positive, as here,
-and on that log scale the interval has the same width for every row (e.g., a species with nine
-measurements gets no narrower an interval than one with two). Read it as an average for the trait.
+## Compare with a mixed model {#start-with-a-mixed-model}
 
-Trust the interval less for a species with no measured row at all. pigauto sets the width from hidden
-rows, and most of those belong to species with other measured rows, which are easier to predict. In 60
-simulated data sets with a weak tree signal (80 species with four rows each, and a lambda of 0.5 for the
-species averages), the 95% intervals held 84% of the values of unmeasured species, against 98% for
-species with some rows measured. With a strong signal (lambda of 1) they held 98% and 97%.
-
-The joint model, with an interval for each row, can help here. Both are now the default. In 200 other simulated data sets of this size, now with two related
-traits and a lambda of 0.5, its intervals held 95% of the values of unmeasured species. Those of the
-default up to 0.13 held 92% there.
-
-## Start with a mixed model
-
-An ordinary mixed model can use the temperature of each row. It fits one slope for
+An ordinary mixed model can also use the temperature of each row. It fits one slope for
 temperature and gives each species its own level.
 
 ```{r mixed}
 rows <- cbind(traits, temperature)
 mixed <- lme4::lmer(CTmax ~ acclim_temp + (1 | species), data = rows)
-slope <- lme4::fixef(mixed)[["acclim_temp"]]
 from_mixed <- predict(mixed, newdata = rows, allow.new.levels = TRUE)
 
-c(slope = slope, default = rmse(filled[hidden]),
-  mixed_model = rmse(from_mixed[hidden]))
+c(default = rmse(filled[hidden]), mixed_model = rmse(from_mixed[hidden]))
 ```
 
-The error falls from `r sprintf("%.1f", rmse(filled[hidden]))` to
-`r sprintf("%.1f", rmse(from_mixed[hidden]))` °C. We added scatter with a standard
-deviation of 1.5 °C to every measurement, so no method can do much better than that.
+The two errors are close. Most of these gaps are in species measured at other temperatures, and
+here the mixed model does about as well as pigauto.
 
-If your gaps are all in species that you have measured under other conditions, and you know
-which condition matters, the mixed model is a better tool than the older default.
+## Species with no measurements at all {#species-with-no-measurements-at-all}
 
-## Species with no measurements at all
-
-The mixed model does not use the tree, so for a species it has never seen, it can only
-use the average level of all species. Here the tree can help, and the two methods
-work well together.
-
-1. We take the effect of temperature out of every measurement, using the slope from the
-   mixed model. Each value is then what we expect at 20 °C (a reference temperature that
-   we chose).
-2. pigauto fills the species values at 20 °C, using the tree.
-3. We put the effect of temperature back.
-
-```{r combine}
-shift <- slope * (temperature$acclim_temp - 20)
-at_20 <- traits
-at_20$CTmax <- traits$CTmax - shift
-
-filled_20 <- impute(at_20, tree300, species_col = "species",
-                    seed = 1, verbose = FALSE, trait_model = "older")
-combined <- completed_data(filled_20)$CTmax + shift
-c(mixed_model = rmse(from_mixed[hidden]), combined = rmse(combined[hidden]))
-```
-
-For these scattered gaps the two are close. To see the difference, we compare the
-methods in both situations: 100 scattered values, or every value of 30 species,
-ten times each.
+The mixed model does not use the tree. For a species it has never seen, it has only the
+temperature slope and the average level of all species. pigauto also learns from the relatives of
+that species. To see the difference, we compare the two in both situations: 100 scattered values,
+or every value of 30 species, ten times each.
 
 ```{r repeat-check}
 measured_rows <- which(!is.na(ctmax_sim$CTmax))
@@ -195,23 +147,17 @@ score_once <- function(hide) {
   d <- ctmax_sim
   truth <- d$CTmax[hide]
   d$CTmax[hide] <- NA
+  result <- impute(d[c("species", "CTmax")], tree300, species_col = "species",
+                   covariates = d["acclim_temp"], seed = 1, verbose = FALSE)
   model <- lme4::lmer(CTmax ~ acclim_temp + (1 | species), data = d)
-  b <- lme4::fixef(model)[["acclim_temp"]]
-  shift <- b * (d$acclim_temp - 20)
-  fill <- function(y, ...) {
-    result <- suppressWarnings(
-      impute(data.frame(species = d$species, CTmax = y), tree300,
-             species_col = "species", seed = 1, verbose = FALSE,
-             trait_model = "older", ...)
-    )
-    completed_data(result)$CTmax
-  }
   predictions <- cbind(
-    default = fill(d$CTmax, covariates = d["acclim_temp"])[hide],
-    mixed_model = predict(model, newdata = d[hide, ], allow.new.levels = TRUE),
-    combined = (fill(d$CTmax - shift) + shift)[hide]
+    default = completed_data(result)$CTmax[hide],
+    mixed_model = predict(model, newdata = d[hide, ], allow.new.levels = TRUE)
   )
-  sqrt(colMeans((predictions - truth)^2))
+  low <- result$prediction$interval_lower[hide, "CTmax"]
+  high <- result$prediction$interval_upper[hide, "CTmax"]
+  c(sqrt(colMeans((predictions - truth)^2)),
+    coverage = mean(truth >= low & truth <= high))
 }
 
 scattered <- t(vapply(1:10, function(i) {
@@ -226,27 +172,22 @@ whole_species <- t(vapply(1:10, function(i) {
 
 knitr::kable(
   data.frame(gaps = c("Scattered values", "Whole species"),
-             rbind(colMeans(scattered), colMeans(whole_species))),
+             rbind(colMeans(scattered), colMeans(whole_species))[, 1:2]),
   digits = 2,
-  col.names = c("Hidden values", "Default", "Mixed model", "Combined"),
+  col.names = c("Hidden values", "Default", "Mixed model"),
   caption = "Mean error (RMSE in °C) over ten sets of hidden values"
 )
 ```
 
-For scattered values, the mixed model and the combination are almost equally good. For whole
-species, the combination was better than the mixed model in
-`r sum(whole_species[, "combined"] < whole_species[, "mixed_model"])` of 10 sets. On average, the default was
-the worst of the three in both.
+For scattered values, the two are almost equally good. For whole species, pigauto had the smaller
+error in `r sum(whole_species[, "default"] < whole_species[, "mixed_model"])` of 10 sets. On average,
+its 95% intervals held `r sprintf("%.0f", 100 * mean(scattered[, "coverage"]))`% of the hidden
+values when they were scattered, and `r sprintf("%.0f", 100 * mean(whole_species[, "coverage"]))`%
+when whole species were hidden.
 
-These results are for the default up to 0.13. The new default, with `covariates = d["acclim_temp"]` and without
-`trait_model = "older"`, had an error of 1.71 °C for scattered values and 2.31 °C for whole species on
-the same ten sets.
-
-This recipe suits our simulation, where all species share one slope and relatives have
-similar heat tolerance. If the slope differs between species, taking out one common
-slope will mislead you (see [below](#species-slopes)). The slope is also treated as known, so the intervals from step 2
-leave out its uncertainty. A phylogenetic mixed model (e.g., in `brms` or `MCMCglmm`)
-estimates the slope, the species and the tree together, and is the more complete answer
+This is one simulation, in which all species share one slope and relatives have similar heat
+tolerance. If the slope differs between species, see [below](#species-slopes). A phylogenetic mixed
+model (e.g., in `brms` or `MCMCglmm`) also estimates the slope, the species and the tree together,
 if you are happy to fit one.
 
 ## When slopes differ among species {#species-slopes}
@@ -285,7 +226,7 @@ own_slopes$row_model$slopes
 head(own_slopes$row_model$by_species, 3)
 ```
 
-The error falls by 4% in this table. In 12 tables made this way it fell by 12% on average, and it was
+The error falls by 5% in this table. In 12 tables made this way it fell by 12% on average, and it was
 the same as with `lme4::lmer()` with random slopes (0.56 and 0.55). The table gives the common slope with its interval, the variance of the slopes (the
 truth is 0.20), and its two parts. The last table has the slope of each species.
 
@@ -299,7 +240,7 @@ A few rules:
 - When slopes follow the tree, the common slope is the slope at the root of the tree. Its interval can be wide,
   because one tree is one history.
 
-### Filled tables for a regression {#filled-tables}
+### Completed data sets for a regression {#filled-tables}
 
 `multi_impute()` takes the same arguments. It fills every gap many times, and `with_imputations()` and `pool_mi()`
 combine the regressions.
@@ -320,27 +261,18 @@ held the true common slope in only 33% to 82% of tables, even without any fillin
 which case you have, so compare with the interval in `tables$posterior$row_model$slopes`, which takes the tree
 into account. If the two differ much, use that one, or a mixed model with tree slopes.
 
-Ask yourself first whether you need filled tables. If only the outcome has gaps, as here, the measured rows
-alone say as much about the slope. The tables help when another trait, measured in the same rows, is
+Ask yourself first whether you need completed data sets. If only the outcome has gaps, as here, the measured rows
+alone say as much about the slope. Completed data sets help when another trait, measured in the same rows, is
 not in your regression (e.g., body mass for rows without wing length). Fill with at least the terms of your regression:
-tables filled with one common slope make species look too much alike.
+data sets filled with one common slope make species look too much alike.
 
 ## Try the neural network {#network}
 
-First, what does the new default do with the same rows? It uses the temperature of each row, so we give it the same
-table and covariates and leave out `trait_model = "older"`.
-
-```{r new-default}
-new_default <- impute(traits, tree300, species_col = "species",
-                      covariates = temperature, seed = 1, verbose = FALSE)
-filled_new <- completed_data(new_default)$CTmax
-rmse(filled_new[hidden])
-```
-
-It draws a straight line for temperature, and here that is the truth. If the response is a curve, a straight line is wrong.
-pigauto has an optional neural network that reads the covariates row by row and can learn a curve. It needs Torch, which you
-install once with `torch::install_torch()`. We did not run this block when building the page; the output
-below is saved from our own run with the development version (about one minute for each fit).
+The default draws a straight line for temperature, and here that is the truth. If the response is a
+curve, a straight line is wrong. pigauto has an optional neural network that reads the covariates row
+by row and can learn a curve. It needs Torch, which you install once with `torch::install_torch()`.
+We did not run this block when building the page; the output below is saved from our own run with
+version 0.14.0 (about one minute for each fit).
 
 ```{r network, eval=FALSE, purl=FALSE}
 options(pigauto.device = "cpu")   # avoids errors on Macs with Apple silicon
@@ -360,43 +292,67 @@ data.frame(seed = 1:5,
 
 ```
 #>   seed    error weight
-#> 1    1 1.751499      0
-#> 2    2 1.751499      0
-#> 3    3 1.751499      0
-#> 4    4 1.751499      0
-#> 5    5 1.751499      0
+#> 1    1 1.747662      0
+#> 2    2 1.747662      0
+#> 3    3 1.747662      0
+#> 4    4 1.747662      0
+#> 5    5 1.747662      0
 ```
 
 The `weight` is the share of the prediction that comes from the network. pigauto chooses it on
-measured values that it set aside. A weight of 0 means that the network did not improve on the new default there. The fills are then
-those of the new default, so all five errors are the same. That is the right answer for these data, because the effect of
-temperature is a straight line.
+measured values that it set aside. A weight of 0 means that the network did not improve on the default
+there. The fills are then those of the default, so all five errors are the same. That is the right
+answer for these data, because the effect of temperature is a straight line.
 
 ### When the effect is a curve {#curved-effect}
 
-We made ten other tables (150 species with four rows each), in which the trait depended on the *square* of a covariate, and hid
-a quarter of the values. The mean error was:
+We made ten other tables (150 species with four rows each), in which the trait depended on the
+*square* of a covariate, and hid a quarter of the values. This is the code for one table. It takes
+about one minute per table, so we did not run it when building the page.
+
+```{r curve, eval=FALSE, purl=FALSE}
+curve_once <- function(i) {
+  set.seed(i)
+  tree <- ape::keep.tip(tree300, tree300$tip.label[1:150])
+  sp <- rep(tree$tip.label, each = 4)
+  level <- ape::rTraitCont(tree, sigma = 1 / sqrt(max(ape::node.depth.edgelength(tree))))
+  x <- rnorm(length(sp))
+  truth <- unname(10 + level[sp]) + x^2 + rnorm(length(sp), 0, 0.45)
+  hide <- sample(length(sp), length(sp) / 4)
+  d <- data.frame(species = sp, y = replace(truth, hide, NA))
+  error <- function(covariates, ...) {
+    r <- impute(d, tree, species_col = "species", covariates = covariates,
+                log_transform = FALSE, seed = 1, verbose = FALSE, ...)
+    sqrt(mean((completed_data(r)$y[hide] - truth[hide])^2))
+  }
+  line <- data.frame(species = sp, x = x)
+  c(line = error(line),
+    network = error(line, gnn = TRUE, epochs = 200L),
+    square = error(cbind(line, x2 = x^2)))
+}
+colMeans(t(sapply(1:10, curve_once)))
+```
+
+The mean error over the ten tables was:
 
 | Method | Mean error (RMSE) |
 |:--|--:|
-| New default, with the covariate | 1.39 |
-| New default with the network (`gnn = TRUE`) | 0.64 |
-| New default, with the covariate and its square | 0.47 |
+| Default, with the covariate | 1.63 |
+| Default with the network (`gnn = TRUE`) | 0.75 |
+| Default, with the covariate and its square | 0.52 |
 
-The network was better than a straight line in all ten tables, but adding the square was better still, and it took about one second in place of
-two minutes. So if you can guess the shape, add a squared column to `covariates`. If you cannot, or if many covariates act together, try the network. This is a small check
-of one shape. We have not tested the new network in larger simulations with repeated rows.
+The network was better than a straight line in all ten tables, but adding the square was better
+still in all ten, and it took far less time. So if you can guess the shape, add a squared column to `covariates`. If you cannot, or if
+many covariates act together, try the network. This is a small check of one shape. We have not tested
+the network in larger simulations with repeated rows.
 
-*Up to version 0.13.0 there was another network (now `network = "legacy"`). On the 100 hidden values above its error was 2.9 to
-3.9 °C, against 3.9 °C for the default of that time, and it changed with the seed, the device and the number of threads.*
-
-When the network has weight, its fills can change with the seed. So do not judge it from one fit. We recommend several seeds, compared on the
-same hidden rows.
+When the network has weight, its fills can change with the seed. So do not judge it from one fit. We
+recommend several seeds, compared on the same hidden rows.
 
 ### Does it help to average the seeds? {#average-seeds}
 
-It can, when the network has weight. This code averages three fits and compares the average with each fit and
-with the new default. Three fits take about three minutes. In our example all of them are the same, because the weight is 0.
+It can, when the network has weight. This code averages three fits and compares the average with each
+fit and with the default. In our example all of them are the same, because the weight is 0.
 
 ```{r seed-average, eval=FALSE, purl=FALSE}
 by_seed <- sapply(1:3, function(seed) {
@@ -407,26 +363,27 @@ by_seed <- sapply(1:3, function(seed) {
 })
 data.frame(what = c(paste("seed", 1:3), "average", "default"),
            error = c(apply(by_seed, 2, rmse), rmse(rowMeans(by_seed)),
-                     rmse(filled_new[hidden])))
+                     rmse(filled[hidden])))
+```
+
+```
+#>      what    error
+#> 1  seed 1 1.747662
+#> 2  seed 2 1.747662
+#> 3  seed 3 1.747662
+#> 4 average 1.747662
+#> 5 default 1.747662
 ```
 
 `gnn_fits = 3` does the averaging inside one call to `impute()` (see `?fit_pigauto`).
 
-We tried averaging with the network of version 0.13.0 and earlier on real data, 2,661 heat tolerances of 524 amphibian species, in a separate five-fold test
-([full results](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/seed-validation-260/RESULTS.md)).
-The error was 1.99 °C for the default of that time, 1.63 to 1.71 °C for single fits, and 1.53 and 1.56 °C for
-two averages of three fits. But for the 237 values whose species had no other measurement, the
-default was better (2.29 °C, against 2.38 and 2.41 °C for the averages). We looked at that group only
-after we saw the main results, and in
-[a second test](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
-the average was slightly better for such species.
+We have not tested averaging with the present network on real data. In
+[a test of the older network](#older-versions), averaging helped species with at least one measurement
+more than species with none. An average that you calculate yourself has no interval of its own.
 
-So try averaging when most of your species have at least one measurement. For species with none,
-start with the default. An average that you calculate yourself has no interval of its own.
+## Compare the methods for one species {#compare-the-methods-for-one-species}
 
-## Compare the methods for one species
-
-Here is *Bradypterus caudatus* again, with the older default, the new default and the mixed model.
+Here is *Bradypterus caudatus* again, with the default and the mixed model.
 
 ```{r one-species, echo=FALSE, fig.width=8, fig.height=5.2, out.width="100%", fig.alt=one_alt}
 rows_bird <- warbler[order(temperature$acclim_temp[warbler])]
@@ -435,38 +392,35 @@ bird <- data.frame(temperature = temperature$acclim_temp[rows_bird],
                    hidden = ifelse(rows_bird %in% hidden, ctmax_sim$CTmax[rows_bird], NA),
                    default = filled[rows_bird], mixed = from_mixed[rows_bird])
 gaps <- bird[is.na(bird$measured), ]
-gaps$new <- filled_new[rows_bird][is.na(bird$measured)]
 stopifnot(identical(gaps$temperature, c(14.0, 15.2, 23.8, 32.7)))
 
 one_alt <- sprintf(paste(
   "Heat tolerance against acclimation temperature for one simulated species.",
   "Two measured and three hidden values rise with temperature, from %.1f to",
-  "%.1f degrees Celsius. The older default predicts %.1f for every gap. The new default",
-  "rises from %.1f to %.1f and the mixed model from %.1f to %.1f. All three are",
-  "several degrees too high for the coldest hidden value."),
+  "%.1f degrees Celsius. At the four gaps, pigauto rises from %.1f to %.1f and",
+  "the mixed model from %.1f to %.1f. Both are several degrees too high for the",
+  "coldest hidden value."),
   min(bird$hidden, na.rm = TRUE), max(bird$hidden, na.rm = TRUE), gaps$default[1],
-  gaps$new[1], gaps$new[4], gaps$mixed[1], gaps$mixed[4])
+  gaps$default[4], gaps$mixed[1], gaps$mixed[4])
+stopifnot(!is.unsorted(gaps$default), !is.unsorted(gaps$mixed))
 
-shapes <- c("Measured" = 17, "Hidden value" = 4, "Older default" = 16, "New default" = 15)
-colours <- c("Measured" = "#236859", "Hidden value" = "#1A1A1A",
-             "Older default" = "#B85400", "New default" = "#376DA0")
+shapes <- c("Measured" = 17, "Hidden value" = 4, "pigauto" = 15)
+colours <- c("Measured" = "#236859", "Hidden value" = "#1A1A1A", "pigauto" = "#376DA0")
 points <- rbind(
   data.frame(temperature = bird$temperature, y = bird$measured, what = "Measured"),
   data.frame(temperature = bird$temperature, y = bird$hidden, what = "Hidden value"),
-  data.frame(temperature = gaps$temperature, y = gaps$default, what = "Older default"),
-  data.frame(temperature = gaps$temperature, y = gaps$new, what = "New default")
+  data.frame(temperature = gaps$temperature, y = gaps$default, what = "pigauto")
 )
 points <- points[!is.na(points$y), ]
 points$what <- factor(points$what, levels = names(shapes))
-lines <- points[points$what %in% c("Older default", "New default"), ]
 labels <- data.frame(temperature = 33.2,
-                     y = c(gaps$default[4], gaps$new[4], gaps$mixed[4] - 0.8),
-                     label = c("Older default", "New default", "Mixed model"))
+                     y = c(gaps$default[4] + 0.4, gaps$mixed[4] - 0.6),
+                     label = c("pigauto", "Mixed model"))
 ggplot2::ggplot(points, ggplot2::aes(temperature, y)) +
   ggplot2::geom_line(data = bird, ggplot2::aes(y = mixed), linetype = "dashed",
                      colour = "#5F6368", linewidth = 0.8) +
-  ggplot2::geom_line(data = lines, ggplot2::aes(colour = what), linewidth = 0.8,
-                     show.legend = FALSE) +
+  ggplot2::geom_line(data = points[points$what == "pigauto", ], ggplot2::aes(colour = what),
+                     linewidth = 0.8, show.legend = FALSE) +
   ggplot2::geom_point(ggplot2::aes(colour = what, shape = what), size = 3.6, stroke = 1.2) +
   ggplot2::geom_text(data = labels, ggplot2::aes(label = label), hjust = 0, size = 4.6) +
   ggplot2::scale_shape_manual(values = shapes, breaks = names(shapes), name = NULL) +
@@ -478,18 +432,19 @@ ggplot2::ggplot(points, ggplot2::aes(temperature, y)) +
                  plot.background = ggplot2::element_rect(fill = "white", colour = NA))
 ```
 
-The triangles are the values we left in, and the crosses are the values we hid. The
-older default (circles) is a flat line. The new default (squares) and the mixed model (dashed line)
-both rise with temperature, as the crosses do. None of the three gets close to the cross at 15 °C,
-which is unusually low even for this species.
+The triangles are the values we left in, and the crosses are the values we hid. pigauto (squares)
+and the mixed model (dashed line) both rise with temperature, as the crosses do. Neither gets close
+to the cross at 15 °C, which is unusually low even for this species.
 
 ## What is not available for repeated rows
 
-- **Standard errors** for single rows with the older model, as shown above.
-- **Filled tables with counts or classes.** `multi_impute()` makes tables for a regression from
-  repeated rows when all traits are continuous ([above](#filled-tables)). Its conformal and MC-dropout
-  draws take other traits, but they are only for checking predictions. Do not pool them.
-- **More than one covariate with species slopes**, and slopes for classes.
+- **Species slopes on more than one covariate.** You can give several covariates, but only one of them
+  can have species slopes. The others keep one common slope.
+- **Species slopes or `row_group` with yes/no, ordered, unordered or zero-heavy traits**, or with
+  compositions. Without these two arguments, pigauto fills such traits from repeated rows, and
+  `multi_impute()` makes [completed data sets](#filled-tables) for them.
+- **Very many traits.** The model takes at most 24 columns, or 12 with `species_slopes`. A number is one
+  column, and an unordered trait takes one column fewer than it has classes.
 - **Hiding whole studies.** `cross_validate()` can hide single cells, whole species or
   whole groups of relatives. It cannot hide all rows of one study or laboratory. If your
   rows come from several studies, hide them yourself by row number, as we did here.
@@ -517,30 +472,125 @@ Which gaps do you have?
 | Your gaps | Start with |
 |---|---|
 | In species you measured under other conditions | The default with `covariates`, or a mixed model |
-| In species you never measured, and the slope is similar across species | The default with `covariates` (with 0.13.0, the combination above) |
+| In species you never measured, and the slope is similar across species | The default with `covariates` |
 | You only need one average per species | The default |
 | Species respond differently to the covariate | The default with `covariates` and [`species_slopes`](#species-slopes) |
 | The response is a curve | The default with `covariates` and a squared column, or a mixed model with a curve |
-| The response has an unknown shape, or many covariates act together | A mixed model, then the network with several seeds |
+| The response has an unknown shape, or many covariates act together | The default with `covariates`, then the network with several seeds |
 
 To give the default your covariates, add `covariates = my_rows[c("species", "temperature")]` to the call
 below, with your own column names.
 
 If one average per species is enough, run the default without covariates. The result still has one row per
-measurement. Measured values stay as they were, and every gap in a species gets the same value.
+measurement. Measured values stay as they were. With one trait, every gap in a species gets the same value.
 
 ```{r own-data-fill, eval=FALSE, purl=FALSE}
 my_result <- impute(my_traits, my_tree, species_col = "species", seed = 1)
 my_filled <- completed_data(my_result)
 ```
 
-For the mixed model or the combination, use the blocks above with your own column names.
+For the mixed model, use the [block above](#start-with-a-mixed-model) with your own column names.
 
 Whatever you choose, hide some of your own values in the same pattern as your real gaps, and
-compare. On real heat tolerance data from 524 amphibian species, the average of three fits of the older network was
+compare. Our simulated example is only one case. We have not compared the network with the default on real data.
+
+## Older versions {#older-versions}
+
+These results are about the models and the network of version 0.13.0 and earlier. For new work, use
+the default call.
+
+### What the older model did: one value per species {#what-the-older-model-does-one-value-per-species}
+
+The older model is still available as `trait_model = "older"`. It is deprecated: it gives a warning,
+and the next version removes it. It averaged the rows of a species, and their temperatures, and
+predicted one value for the whole species, even though we gave it the temperatures.
+
+```{r older-default, eval=FALSE, purl=FALSE}
+older <- impute(traits, tree300, species_col = "species",
+                covariates = temperature, seed = 1, verbose = FALSE,
+                trait_model = "older")
+older_filled <- completed_data(older)$CTmax
+data.frame(temperature = temperature$acclim_temp, measured = traits$CTmax,
+           hidden = ctmax_sim$CTmax, older = older_filled)[warbler, ]
+c(error = rmse(older_filled[hidden]),
+  standard_errors = sum(!is.na(older$prediction$se)))
+```
+
+```
+#>     temperature measured hidden    older
+#> 858        23.8       NA  51.63 51.18531
+#> 859        14.0       NA     NA 51.18531
+#> 860        15.7    49.62  49.62 49.62000
+#> 861        15.2       NA  43.49 51.18531
+#> 862        25.7    52.80  52.80 52.80000
+#> 863        32.7       NA  55.03 51.18531
+#>           error standard_errors 
+#>        3.938084        0.000000
+```
+
+### No standard errors with the older model {#no-standard-errors-for-repeated-rows}
+
+The older model gave no standard error for any row (the 0 above). A species average says nothing about
+how much single measurements scatter around it, so since version 0.12.0 pigauto returns `NA` and does
+not guess. The joint model estimates that scatter.
+
+You still got a prediction interval. pigauto logs traits that are always positive, as here, and on
+that log scale the interval had the same width for every row (e.g., a species with nine measurements
+got no narrower an interval than one with two).
+
+That interval was less reliable for a species with no measured row at all. In 60 simulated data sets
+with a weak tree signal (80 species with four rows each, and a lambda of 0.5 for the species
+averages), the 95% intervals held 84% of the values of unmeasured species, against 98% for species
+with some rows measured. With a strong signal (lambda of 1) they held 98% and 97%. In 200 other
+simulated data sets of this size, with two related traits and a lambda of 0.5, the intervals of the
+joint model held 95% of the values of unmeasured species, and those of the default up to 0.13 held
+92%.
+
+### Combining a mixed model with the older model {#combine}
+
+With the older model we suggested a recipe in three steps: take the effect of temperature out of each
+measurement with the slope of the mixed model, let pigauto fill the species values using the tree,
+and put the effect back. You do not need it with the joint model.
+
+```{r combine, eval=FALSE, purl=FALSE}
+slope <- lme4::fixef(mixed)[["acclim_temp"]]
+shift <- slope * (temperature$acclim_temp - 20)
+at_20 <- traits
+at_20$CTmax <- traits$CTmax - shift
+filled_20 <- impute(at_20, tree300, species_col = "species",
+                    seed = 1, verbose = FALSE, trait_model = "older")
+combined <- completed_data(filled_20)$CTmax + shift
+```
+
+On the same hidden values as in the [check above](#species-with-no-measurements-at-all), the mean
+errors (RMSE in °C) of the older model and of this recipe were:
+
+| Hidden values | Older model, with the covariate | Recipe |
+|:--|--:|--:|
+| Scattered values | 3.93 | 1.75 |
+| Whole species | 3.49 | 2.32 |
+
+### The older network {#older-network}
+
+Up to version 0.13.0 there was another network (now `network = "legacy"`, deprecated). On the 100 hidden values above its error was 2.9 to
+3.8 °C, against 3.9 °C for the default of that time, and it changed with the seed, the device and the number of threads.
+
+We tried averaging with the network of version 0.13.0 and earlier on real data, 2,661 heat tolerances of 524 amphibian species, in a separate five-fold test
+([full results](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/seed-validation-260/RESULTS.md)).
+The error was 1.99 °C for the default of that time, 1.63 to 1.71 °C for single fits, and 1.53 and 1.56 °C for
+two averages of three fits. But for the 237 values whose species had no other measurement, the
+default was better (2.29 °C, against 2.38 and 2.41 °C for the averages). We looked at that group only
+after we saw the main results, and in
+[a second test](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
+the average was slightly better for such species.
+
+On real heat tolerance data from 524 amphibian species, the average of three fits of that older network was
 [better than the default of version 0.11.2](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax)
-for hidden rows of measured species (an error of 1.9 against 2.5 °C in a test on 52 species), so our simulated
-example is only one case. We have not compared the network with the new default on real data.
+for hidden rows of measured species (an error of 1.9 against 2.5 °C in a test on 52 species).
+
+With version 0.13.0, a mixed model is the better choice for gaps in species measured under other conditions. For
+species never measured, combine it with pigauto as in [the recipe above](#combine), and leave
+`trait_model` out, which that version does not have.
 
 ## Where to go next
 

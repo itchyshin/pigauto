@@ -26,7 +26,7 @@ test_that("pool_mi reports absent and aliased terms explicitly", {
                   list(beta = c(a = 2, b = NA_real_)))
   expect_error(pool_mi(aliased, coef_fun = function(f) f$beta,
                        vcov_fun = function(f) diag(length(f$beta))),
-               "finite, uniquely named")
+               "Fit 2 has no finite estimate for: b")
 
   missing_name <- list(list(beta = c(a = 1, b = 2)),
                        list(beta = stats::setNames(c(2, 3), c("a", NA))))

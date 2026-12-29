@@ -17,35 +17,34 @@ here takes seconds.
 
 ## Install pigauto
 
-This page works with pigauto 0.11.1 or later. Install the package from CRAN,
-then check which version you have.
+The numbers on this page are from version 0.14.0. The code also runs with 0.11.1 from CRAN, but that version uses an
+older model and gives other numbers and intervals. For 0.14.0, use [the next section](#install-from-github).
 
 ```{r install, eval=FALSE, purl=FALSE}
 install.packages("pigauto")
 packageVersion("pigauto")
 ```
 
-### Latest release from GitHub {#install-from-github}
+### Version 0.14.0 from GitHub {#install-from-github}
 
-The [mixed-type tutorial](mixed-types.html), the
+Version 0.14.0 is on GitHub and not on CRAN, which has 0.11.1. Some pages use
+features that exist only in version 0.13.0 or 0.14.0, such as the
+[mixed-type tutorial](mixed-types.html), the
 [common problems page](common-pitfalls.html) and the
-[visualisation page](visualisation.html) also use features that exist only
-in version 0.13.0 or later. Install it from GitHub if
-you plan to follow them, or if CRAN gives you a version older than 0.11.1. You
-need the build tools for your operating system (e.g., Rtools on Windows).
+[visualisation page](visualisation.html). Install 0.14.0 if you plan to follow
+them, or if CRAN gives you a version older than 0.11.1. It contains C++ code, so
+you need a C++ compiler: Rtools on Windows, the Command Line Tools on a Mac
+(`xcode-select --install`).
 
 ```r
-install.packages("pak")
-pak::pak("itchyshin/pigauto@v0.13.0")
+install.packages("pak") # once, if needed
+pak::pak("itchyshin/pigauto@v0.14.0")
 packageVersion("pigauto")
 ```
 
-### Development version {#install-development}
+### Newest code {#install-development}
 
-Some pages use the new defaults (one joint model for all traits, and an interval for each
-gap). These are not in a release yet. To follow those pages, install the development version, which
-calls itself 0.13.0.9000. It contains C++ code, so you need a C++ compiler: Rtools on Windows, the Command
-Line Tools on a Mac (`xcode-select --install`).
+To get changes made after the release, install from the main branch:
 
 ```r
 pak::pak("itchyshin/pigauto")
@@ -127,8 +126,8 @@ How sure is pigauto about this mass? One number does not say, so we also ask for
 prediction <- result$prediction
 interval <- data.frame(
   value = "Imputed",
-  lower_g = prediction$conformal_lower[bird, "Mass"],
-  upper_g = prediction$conformal_upper[bird, "Mass"]
+  lower_g = prediction$interval_lower[bird, "Mass"],
+  upper_g = prediction$interval_upper[bird, "Mass"]
 )
 interval
 ```
@@ -207,7 +206,9 @@ Before you run the code, please check whether your table needs one more step:
   pigauto logs every continuous trait whose values are all positive.
 - With **several rows per species**, keep the species column, read the file with
   `read.csv()`, and pass `species_col = "species"` to `check_pigauto()` and
-  `impute()`.
+  `impute()`. In the saving code further down, write `data.frame(my_completed, filled)`
+  without `species = rownames(my_completed)`, because `my_completed` already has the
+  species column.
 - pigauto fills only the rows you supply, so a **species without any data** needs its
   own row (the tip label, and `NA` for every trait).
 
@@ -222,7 +223,7 @@ check$species$data_only$names
 The last line lists species that are in the CSV but not on the tree. If it is
 empty, every species matches. The tree needs branch lengths, but it does not have
 to be rooted or fully resolved, and the check tells you if something is wrong.
-Once the check says `ready`, we fill the gaps and save the table under a new file
+Once the check says `ready`, or `ready_with_warnings` and you have read the warnings, we fill the gaps and save the table under a new file
 name, with columns that mark the filled cells.
 
 ```{r save-own-files, eval=FALSE}

@@ -34,7 +34,9 @@
 #' @param type Character.
 #'   \code{"history"} (default when a GNN was trained): 2x2 panel of
 #'     training loss components (reconstruction, shrinkage, gate
-#'     regularisation) and validation loss over epochs. A fit with
+#'     regularisation) and validation loss over epochs. The default network
+#'     (\code{network = "columns"}) records only the first two, so the other
+#'     two panels say "no data". A fit with
 #'     \code{gnn = FALSE} (the default) has no training history, so
 #'     \code{plot(fit)} then shows \code{"gates"} instead.
 #'   \code{"gates"}: bar plot of calibrated gate values per trait,
@@ -299,7 +301,8 @@ plot.pigauto_result <- function(x, ...) {
   if (length(se) && isTRUE(fit$multi_obs) && identical(fit$interval_requested, "auto")) {
     row_se <- (fit$baseline_full %||% fit$baseline)$row_se
     some <- vapply(fit$trait_map, function(tm) {
-      j <- tm$latent_cols[1L]
+      # (a zero-heavy count: the size, as in .se_interval_traits())
+      j <- tm$latent_cols[if (identical(tm$type, "zi_count")) 2L else 1L]
       gap <- if (is.null(fit$X_scaled)) TRUE else is.na(fit$X_scaled[, j])
       if (!any(gap)) gap <- TRUE
       tm$name %in% se && anyNA(row_se[gap, j])
@@ -348,11 +351,11 @@ plot.pigauto_result <- function(x, ...) {
 #' @param type Character.
 #'   \code{"scatter"} (default): grid of observed-vs-predicted scatter
 #'     plots for continuous, count, and proportion traits, with 1:1 line and
-#'     a vertical line for the conformal interval of each point where
+#'     a vertical line for the 95% interval of each point where
 #'     available. An interval covers the observed value when its line crosses
 #'     the 1:1 line.
 #'   \code{"intervals"}: for each trait, species sorted by predicted
-#'     value with conformal-interval ribbon; observed values shown as
+#'     value with a ribbon for the 95% intervals; observed values shown as
 #'     crosses where available. The axis of an ordinal trait shows its
 #'     ordered classes.
 #'   \code{"probabilities"}: for binary traits, the probability of the
@@ -926,7 +929,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 #' Forest-plot style comparison of benchmark results
 #'
 #' Takes a data.frame of benchmark results and produces a forest-plot
-#' style figure comparing baseline and GNN performance per trait.
+#' style figure comparing baseline and pigauto performance per trait.
 #' Each trait appears on the y-axis; points mark RMSE (continuous/count)
 #' or accuracy (binary/categorical) for the two methods, connected by
 #' a line that is solid for an improvement and dashed for a worse result.

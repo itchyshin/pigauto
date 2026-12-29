@@ -279,7 +279,7 @@ test_that("multi_impute_trees(gnn = FALSE) works and calls no torch", {
   # T * m_per_tree = 4 datasets.
   expect_warning(
     mi_t <- multi_impute_trees(
-      fx$df, trees, m_per_tree = 2L, gnn = FALSE, verbose = FALSE, seed = 5L
+      fx$df, trees, m_per_tree = 2L, gnn = FALSE, verbose = FALSE, seed = 5L, draws_method = "mc_dropout"
     ),
     "Few tree-sensitivity datasets"
   )

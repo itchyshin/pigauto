@@ -1,8 +1,8 @@
 ---
-title: "More models for completed tables"
+title: "More models for completed data sets"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{More models for completed tables}
+  %\VignetteIndexEntry{More models for completed data sets}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -18,44 +18,44 @@ knitr::opts_chunk$set(
 **The examples on this page show that the software connects. Most of them do not meet the
 conditions for pooling, so do not report their pooled estimates.**
 
-You have made several completed tables with pigauto, and your model lives in lme4, brms or
-another package. What remains is to fit that model to every table and combine the results,
+You have made several completed data sets with pigauto, and your model lives in lme4, brms or
+another package. What remains is to fit that model to every completed data set and combine the results,
 and how you combine them depends on the package (we pool some fits and stack others). Below
 we give working code for six packages and say what each example leaves out.
 
-*For readers of [Regression with filled traits](multiple-imputation.html). Version: 0.12.0 or later
+*For readers of [Regression with filled traits](multiple-imputation.html). Version: 0.14.0 or later
 ([how to install it](getting-started.html#install-from-github)), plus the package for your
-model. Time: a few seconds to make the tables (about ten minutes with 0.12.0 and 0.13.0, which use a long Markov chain by
-default), then about three minutes for all the examples.*
+model. Time: a few seconds to make the completed data sets, then about three minutes for all the examples.*
 
 ## What must hold before you report a pooled estimate {#conditions}
 
 For a table with one row per species, all of these must be true. The [full list](multiple-imputation.html#choose-a-route) explains each one.
 
 - Each filled value is drawn from the values that remain
-  plausible given your data, the tree and the model. `multi_impute()` makes such tables by default, and also with
-  [`draws_method = "posterior"`](multiple-imputation.html#draw-methods-by-build). The model must have
+  plausible given your data, the tree and the model. `multi_impute()` makes completed data sets of this kind by default. The model must have
   [converged](multiple-imputation.html#check-that-the-sampler-converged). Conformal and
   MC-dropout draws are diagnostics, and must not be pooled.
-- Every trait in the imputed table is continuous, a count or a proportion, with one row per species and no
-  `covariates`. (`multi_impute()` fills other types too, with
-  [a note about slopes](multiple-imputation.html#the-short-answer).) For several rows per species or `covariates`, see
-  [filled tables for repeated rows](repeated-measurements.html#filled-tables).
-- Your model uses only traits that were in that table, including the outcome.
+- Every trait in the imputed table is continuous, a count or a proportion, with one row per species. (`multi_impute()` fills other types too, with
+  [a note about slopes](multiple-imputation.html#the-short-answer).) For several rows per species, see
+  [completed data sets for repeated rows](repeated-measurements.html#filled-tables).
+- Your model uses only traits that were in that table, including the outcome, and
+  [`covariates`](covariates.html) that you gave to `multi_impute()`. You may give `covariates`
+  (from version 0.14.0), but the results for pooled slopes below are for tables without them.
 - Your model is linear in those traits, on the scale used for imputation (here, logs).
 
-Even then, pooling is experimental. In a large simulated test of `draws_method = "posterior"`, pooled slopes met our criteria
+Even then, pooling is experimental. For the default draws, see
+[the results so far](validation-results.html#present-default). In an earlier large test, of `draws_method = "posterior"`
+(the default of 0.12.0 and 0.13.0), pooled slopes met our criteria
 in four of six settings, failed in one and was too close to call in one
 ([results](validation-results.html#pooled-slope-december)). The six had 300
 to 1,000 species, two continuous traits, 30% missing and Brownian-type evolution, and the
 regression estimated lambda (Pagel's lambda, how closely the traits follow the tree). The four
 that passed had a lambda of 0.5. With a lambda of 0.9 the slope was slightly too small. The
-regression in that test was a phylogenetic one, and none of the packages below. For the default draws, see
-[the results so far](validation-results.html#present-default).
+regression in that test was a phylogenetic one, and none of the packages below.
 
 Most of our examples go beyond what the imputation assumed.
 
-| Example | What it adds | Do the tables suit the model? |
+| Example | What it adds | Do the completed data sets suit the model? |
 |:--|:--|:--|
 | [lme4 and glmmTMB](#mixed-models-lme4-and-glmmtmb) | Diet, as a random intercept | No, the imputation did not know about diet |
 | [drmTMB](#location-scale-model-drmtmb) | A spread that changes with body mass | No, the imputation assumes a constant spread |
@@ -64,13 +64,13 @@ Most of our examples go beyond what the imputation assumed.
 
 **None of these examples uses the tree in the regression.** Related species then count as
 independent, so the standard errors tend to be too small. For the slope of wing length on
-body mass, the standard error was 0.012 in the
+body mass, the standard error was 0.011 in the
 [phylogenetic regression](multiple-imputation.html#fit-and-pool) and 0.007 in the lme4 model
-below, from the same 20 tables. We show [how to add the tree](#add-the-tree) for MCMCglmm.
+below, from the same 20 completed data sets. We show [how to add the tree](#add-the-tree) for MCMCglmm.
 
-## Make the completed tables
+## Make the completed data sets
 
-These are the tables from the regression page: 300 birds with 60 body masses and 45 wing
+These are the completed data sets from the regression page: 300 birds with 60 body masses and 45 wing
 lengths hidden. If you already have `mi` from that page, skip this block.
 
 ```{r make-tables}
@@ -94,22 +94,21 @@ The last line stops with an error if the model did not converge or its draws fai
 before you go on. pigauto logs these positive traits before it fits them and converts the
 filled values back to grams and millimetres, so the models below use `log()`.
 
-All the numbers on this page come from this one set of 20 tables, except those for brms, which we ran on tables
-made with `draws_method = "posterior"`.
+All the numbers on this page come from this one set of 20 completed data sets, made with version 0.14.0.
 
 ## Models that pool_mi() combines
 
 `pool_mi()` recognises fits from several packages. It combines the coefficients with *Rubin's
-rules*, which add the variation among tables to the usual standard error.
+rules*, which add the variation among completed data sets to the usual standard error.
 
 ### Mixed models (lme4 and glmmTMB)
 
 Here the average wing length can differ among diets: we add diet (`Trophic.Level`) to each
-completed table and use it as a random intercept. To install both packages, run
+completed data set and use it as a random intercept. To install both packages, run
 `install.packages(c("lme4", "glmmTMB"))`.
 
-`with_imputations()` fits one model to every completed table. It calls your function once
-per table, passing the table as `d`, and collects the fits.
+`with_imputations()` fits one model to every completed data set. It calls your function once
+per data set, passing it as `d`, and collects the fits.
 
 ```{r mixed}
 add_diet <- function(d) {
@@ -137,15 +136,15 @@ The lme4 table looks like this, and glmmTMB gives almost the same.
 
 ```
 #>         term estimate std.error conf.low conf.high
-#>  (Intercept)     3.28   0.03544    3.214     3.353
-#>    log(Mass)     0.35   0.00708    0.336     0.364
+#>  (Intercept)    3.285   0.03623    3.214     3.356
+#>    log(Mass)    0.351   0.00742    0.336     0.365
 ```
 
 Each row is a fixed effect, with its pooled estimate, standard error and 95% interval. The
 packages work together, but these numbers are not a result to report. The imputation did not
 know about diet, so the filled values can blur the link between diet and the traits. Can we
-add diet to the imputation? Yes, `multi_impute()` takes it, but diet is a category, so see
-[what we found for categories](multiple-imputation.html#the-short-answer). There are also only four diet levels, and one has a single species, so
+add diet to the imputation? Yes. If diet has no gaps, give it to `multi_impute()` as
+[`covariates`](covariates.html). There are also only four diet levels, and one has a single species, so
 the variance among diets is poorly estimated.
 
 For `glmmTMB`, `pool_mi()` combines the coefficients of the mean only. It leaves out
@@ -177,7 +176,7 @@ the `sigma:` slope. We have not measured by how much.
 Sometimes the question is how several traits vary together, and not how one trait depends on
 another. The [`gllvmTMB` package](https://itchyshin.github.io/gllvmTMB/)
 (`install.packages("gllvmTMB")`) fits all traits together, with a shared hidden (latent)
-variable. It needs one row per species and trait, so we reshape each table first.
+variable. It needs one row per species and trait, so we reshape each completed data set first.
 `pool_mi()` combines the trait means.
 
 ```{r gllvmtmb}
@@ -213,7 +212,7 @@ the details.
 
 Rubin's rules combine estimates and standard errors, but a Bayesian model already returns
 draws, so `pool_mi()` refuses `brms` and `MCMCglmm` fits. Instead, we check each fit on its
-own and then stack the draws from all the completed tables, with the same number from each.
+own and then stack the draws from all the completed data sets, with the same number from each.
 The conditions above still apply to the imputations.
 
 ### brms
@@ -232,9 +231,9 @@ fit_summaries[[1]]
 ```
 
 The code prints the summary of the first fit only. For every fit, look at R-hat (whether the chains agree), the effective sample sizes (how many
-independent draws they are worth) and any divergence warnings. We ran this block four times on one set of 20 tables from `draws_method = "posterior"`. In every run the largest R-hat was below **1.01**, the smallest effective sample size
-was above **1,000**, and there were no divergences. (Your values will differ slightly from run
-to run, even with the same seed.) The checks look fine, so we
+independent draws they are worth) and any divergence warnings. On our 20 completed data sets the largest R-hat
+was below **1.01**, the smallest effective sample size was about **780**, and there were no
+divergences. (Your values will differ slightly from run to run, even with the same seed.) The checks look fine, so we
 combine the fits.
 
 ```{r brms-combine}
@@ -243,13 +242,13 @@ summary(fit_b)
 ```
 
 The combined summary warned that some R-hat values were above 1.05 (the largest was about 1.1),
-although every single fit was fine. The tables differ on purpose, so their chains do not agree with each
+although every single fit was fine. The completed data sets differ on purpose, so their chains do not agree with each
 other. Judge convergence from the separate fits (see the
 [brms guide to multiple imputation](https://paulbuerkner.com/brms/reference/brm_multiple.html)).
 
 ### MCMCglmm
 
-We run two chains for each completed table and compare them (you need
+We run two chains for each completed data set and compare them (you need
 `install.packages("MCMCglmm")`).
 
 ```{r mcmcglmm}
@@ -276,7 +275,7 @@ fit_ess[[1]]
 ```
 
 In our 20 pairs of chains, the largest Gelman-Rubin value (another name for R-hat) was
-**1.004** and the smallest effective sample size was about **1,868**. Each table contributes
+**1.004** and the smallest effective sample size was about **1,868**. Each completed data set contributes
 2,000 draws.
 
 ```{r mcmcglmm-combine}
@@ -289,17 +288,17 @@ round(apply(sol, 2, quantile, probs = c(0.025, 0.5, 0.975)), 3)
 
 ```
 #>       (Intercept) log(Mass)
-#> 2.5%        3.233     0.336
-#> 50%         3.292     0.350
-#> 97.5%       3.351     0.364
+#> 2.5%        3.232     0.336
+#> 50%         3.293     0.350
+#> 97.5%       3.354     0.365
 ```
 
-The median slope is 0.350, with a 95% interval of 0.336 to 0.364 (the rows give the lower end,
+The median slope is 0.350, with a 95% interval of 0.336 to 0.365 (the rows give the lower end,
 median and upper end for each coefficient). This model still leaves out the tree, which we add
 below.
 
-Stacked draws can give intervals that are too narrow if you use few tables. Zhou and
-Reiter (2010) saw this with 5 tables and sometimes with 20, compared with 100, so raise `m`
+Stacked draws can give intervals that are too narrow if you use few completed data sets. Zhou and
+Reiter (2010) saw this with 5 data sets and sometimes with 20, compared with 100, so raise `m`
 and check that your intervals stay put.
 
 ### Add the tree to MCMCglmm {#add-the-tree}
@@ -322,20 +321,20 @@ fit_tree <- MCMCglmm::MCMCglmm(
 summary(fit_tree)
 ```
 
-What does the tree change? For this one table, the slope was 0.354, with a 95% interval
-of 0.337 to 0.372. Without the tree, the same table gave 0.351, with a narrower interval, 0.338 to 0.363.
-We ran only one chain, which took about 85 seconds, and the effective sample size of the
-residual variance was only 132. For a real analysis we would run longer chains, try other
-priors, and do the same for every table before stacking the draws. The brms authors have a
+What does the tree change? For this one completed data set, the slope was 0.367, with a 95% interval
+of 0.347 to 0.387. Without the tree, the same data set gave 0.357, with a narrower interval, 0.343 to 0.371.
+We ran only one chain, which took about a minute, and the effective sample size of the
+residual variance was only 111. For a real analysis we would run longer chains, try other
+priors, and do the same for every completed data set before stacking the draws. The brms authors have a
 [guide to phylogenetic models](https://paulbuerkner.com/brms/articles/brms_phylogenetics.html).
 
 ## Use your own data
 
 1. Check your table against [the conditions](#conditions), and include every trait that
    your model uses.
-2. Replace `traits` and `tree300` with your table and tree, and make the tables.
+2. Replace `traits` and `tree300` with your table and tree, and make the completed data sets.
 3. Put your own model inside `with_imputations()`, in place of ours. The function receives one
-   completed table (`d`) and must return one fit.
+   completed data set (`d`) and must return one fit.
 4. Before you rely on the answer, [check that you recover a slope you
    know](multiple-imputation.html#check-a-known-slope), with your model in place of `gls()`.
 

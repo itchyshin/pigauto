@@ -338,7 +338,7 @@ evaluate_imputation <- function(pred, truth, splits, pred_se = NULL,
         truth_class <- apply(truth_oh[ok, , drop = FALSE], 1, which.max)
 
         scores <- probs[[nm]] %||% pred_mat[, lc, drop = FALSE]
-        pred_class <- apply(scores[ri[ok], , drop = FALSE], 1, which.max)
+        pred_class <- .top_class(scores[ri[ok], , drop = FALSE], tm$levels %||% as.character(seq_along(lc)))
 
         acc_val <- mean(truth_class == pred_class)
 

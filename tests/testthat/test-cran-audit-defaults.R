@@ -185,7 +185,7 @@ test_that("impute forwards explicit k_eigen to graph construction", {
   expect_identical(result$fit$model_config$k_eigen, 2L)
 })
 
-test_that("multi-observation covariates warn under the default GNN-off path", {
+test_that("multi-observation covariates act row by row under the default GNN-off path", {
   fx <- cran_defaults_fixture(n = 12L, seed = 1108L)
   dat <- data.frame(
     species = rep(fx$tree$tip.label, each = 2L),
@@ -203,7 +203,8 @@ test_that("multi-observation covariates warn under the default GNN-off path", {
       warnings <<- c(warnings, conditionMessage(w))
       invokeRestart("muffleWarning")
     })
-  expect_true(any(grepl("averaged for each species", warnings)))
+  expect_false(any(grepl("averaged for each species", warnings)))
+  expect_false(anyNA(res$completed$value))
   expect_false(isTRUE(res$fit$model_config$gnn))
   expect_true(res$data$multi_obs)
 })
@@ -215,7 +216,7 @@ test_that("two-tree diagnostic runs with the default GNN-off fit", {
   trees <- list(fx$tree, tree2)
   out <- suppressWarnings(multi_impute_trees(
     fx$traits[, c("continuous", "count"), drop = FALSE], trees,
-    m_per_tree = 1L, verbose = FALSE, seed = 1109L
+    m_per_tree = 1L, verbose = FALSE, seed = 1109L, draws_method = "mc_dropout"
   ))
   expect_s3_class(out, "pigauto_mi_trees")
   expect_equal(out$n_trees, 2L)
@@ -243,7 +244,7 @@ test_that("tree diagnostic forwards explicit baseline options to each fit", {
       fx$traits[, "continuous", drop = FALSE], list(fx$tree, tree2),
       m_per_tree = 1L, share_gnn = FALSE, verbose = FALSE,
       lambda_mode = "fixed_1", predict_method = "per_column",
-      joint_solver = "inhouse"
+      joint_solver = "inhouse", draws_method = "mc_dropout"
     ), "tree fit captured"),
     warning = function(w) {
       warnings <<- c(warnings, conditionMessage(w))
@@ -344,11 +345,11 @@ test_that("automatic multiple-imputation route resolves without sampling", {
   expect_identical(route("continuous"), "joint")
   expect_identical(route(c("continuous", "binary")), "joint")
   expect_error(route("continuous", species_col = "species"), "species_col")
-  expect_identical(route("continuous", covariates = matrix(1)), "rows")
-  expect_error(route(c("continuous", "binary"), covariates = matrix(1)), "No diagnostic fallback")
-  expect_error(route(c("comp_a", "comp_b", "comp_c"),
+  expect_identical(route("continuous", covariates = matrix(1)), "joint")
+  expect_identical(route(c("continuous", "binary"), covariates = matrix(1)), "joint")
+  expect_identical(route(c("comp_a", "comp_b", "comp_c"),
                          multi_proportion_groups = list(comp =
-                           c("comp_a", "comp_b", "comp_c"))), "multi_proportion_groups")
+                           c("comp_a", "comp_b", "comp_c"))), "joint")
 })
 
 test_that("multi_impute actually dispatches the automatic route", {

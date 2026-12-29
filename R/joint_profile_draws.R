@@ -101,7 +101,8 @@
   X
 }
 
-# The sampler. at(v): list(lp, g), the log target and its slope; at(v, FALSE) only lp. start: where to
+# The sampler. at(v): list(lp, g), the log target and its slope; at(v, FALSE) only lp. Its attribute "many", if
+# any: a function that gives lp at every row of a matrix. start: where to
 # begin. shares: the coordinates to profile over. m: draws wanted.
 # design "profile": components along the profile of every share. "laplace": one
 # component at the highest point. Both are then refined on the weighted points
@@ -113,6 +114,7 @@
                              size = NULL, need = min(max(2 * m, 200), 1000), aim = need, confirm = FALSE, flat = 2, patience = 2L) {
   design <- match.arg(design); p <- length(start$v); evals <- 0L
   f <- function(v, ...) { evals <<- evals + 1L; at(v, ...) }
+  many <- attr(at, "many")
   size <- size %||% max(500L, 25L * p)
   curv <- function(v, g) {
     H <- vapply(seq_len(p), function(j) { q <- v; q[j] <- q[j] + 1e-4; r <- f(q); if (is.finite(r$lp)) (g - r$g) / 1e-4 else rep(NA_real_, p) }, numeric(p))
@@ -191,7 +193,9 @@
   D <- matrix(0, 0L, 0L); X <- NULL; lp <- numeric(0); used <- list(); first <- NULL; good <- NULL; comp <- list(comp = comp); before <- FALSE
   for (r in 0:rounds) {
     Z <- .unbend(.mix_sample(size, comp$comp), comp$bend)
-    l <- vapply(seq_len(size), function(i) { a <- f(Z[i, ], FALSE); if (is.finite(a$lp)) a$lp else -Inf }, 0)
+    l <- if (is.null(many)) vapply(seq_len(size), function(i) { a <- f(Z[i, ], FALSE); if (is.finite(a$lp)) a$lp else -Inf }, 0) else {
+      evals <- evals + size; many(Z)
+    }
     X <- rbind(X, Z); lp <- c(lp, l)
     D <- cbind(rbind(D, matrix(vapply(used, function(k) dens(Z, k), numeric(size)), size)), dens(X, comp), deparse.level = 0)
     used <- c(used, list(comp)); mx <- apply(D, 1L, max)
@@ -317,4 +321,280 @@
   at_turn <- round(seq(1, n, length.out = ceiling(m / 4)))
   v <- do.call(rbind, lapply(ch, function(c) c$S[at_turn, , drop = FALSE]))[sample.int(4L * length(at_turn)), , drop = FALSE]
   list(v = v, agreement = a, evals = evals, turns = n, eps = mean(vapply(ch, `[[`, 0, "eps")))
+}
+
+# Draws straight from the fit, without chains. `at(v, score)` gives the log target lp and its score g,
+# in coordinates where the prior is N(0, I).
+#   1. The highest point and the curvature there.
+#   2. A normal distribution moved from there until the score averaged over it is zero and its precision
+#      is the average curvature: the normal distribution closest to the target (in Kullback-Leibler terms).
+#      The highest point alone is not good enough: a variance is skewed, and its draws came out 0.3 SD low.
+#      The averages come from pairs of points on both sides of the centre, the same directions in every
+#      round, so `fit` (the mean log target plus log volume) can be compared between rounds: a step
+#      that lowers it is halved.
+# After that a draw costs next to nothing. The distribution is an approximation in those coordinates;
+# against very long chains its means were within 0.05 SD and its SDs within 2 % on average. Bending
+# every coordinate to its own profile was tried and was worse.
+.fit_sampler <- function(at, v, pairs = NULL, most = 12L, curve = NULL) {
+  p <- length(v); ai <- !is.null(curve); pairs <- pairs %||% if (ai) max(30L, p) else max(60L, 3L * p)
+  # (the search asks for the value and the slope at the same point)
+  last <- NULL; now <- function(v) { if (is.null(last) || !identical(last$v, v)) last <<- c(list(v = v), at(v)); last }
+  bend <- if (ai) function(v) { H <- curve(v); if (is.null(H) || any(!is.finite(H))) diag(p) else H }
+  o <- stats::nlminb(v, function(v) { r <- -now(v)$lp; if (is.finite(r)) r else 1e10 }, function(v) -now(v)$g, bend,
+                     control = list(iter.max = 300L))
+  m <- o$par; g0 <- at(m)$g
+  H <- if (ai) curve(m) else if (!is.null(attr(at, "slopes"))) (g0 - attr(at, "slopes")(m + diag(1e-4, p))$g) / 1e-4 else vapply(seq_len(p), function(j) (g0 - at(replace(m, j, m[j] + 1e-4))$g) / 1e-4, numeric(p))
+  if (is.null(H) || any(!is.finite(H))) return(NULL)
+  solid <- function(H) { e <- eigen((H + t(H)) / 2, symmetric = TRUE); e$vectors %*% (t(e$vectors) * pmax(e$values, 0.5)) }
+  H <- solid(matrix(H, p))
+  # (directions at right angles to each other, with the lengths of normal vectors)
+  Z <- do.call(cbind, lapply(seq_len(ceiling(pairs / p)), function(i) {
+    sweep(qr.Q(qr(matrix(stats::rnorm(p * p), p))), 2L, sqrt(stats::rchisq(p, p)), "*")
+  }))[, seq_len(pairs), drop = FALSE]
+  part <- ai || !is.null(attr(at, "slopes")); short_step <- 1        # (many points at once: shorter steps after one that went too far)
+  best <- NULL; far <- size <- Inf; keep <- !is.null(attr(at, "value")); seen <- list()
+  for (r in seq_len(most)) {
+    C <- backsolve(chol(H), diag(p)); up <- numeric(p); R <- matrix(0, p, p); lp <- 0      # C C' = H^-1
+    if (!is.null(attr(at, "slopes"))) {
+      U <- C %*% Z; a <- attr(at, "slopes")(cbind(m + U, m - U)); lp <- sum(a$lp) / 2; i <- seq_len(pairs)
+      up <- rowSums(a$g) / 2; R <- tcrossprod((a$g[, i, drop = FALSE] - a$g[, -i, drop = FALSE]) / 2 + H %*% U, Z)
+    } else for (j in seq_len(pairs)) {
+      u <- drop(C %*% Z[, j]); a <- at(m + u); b <- at(m - u); lp <- lp + (a$lp + b$lp) / 2
+      if (!is.finite(lp)) break
+      if (keep) seen[[length(seen) + 1L]] <- cbind(c(m + u, a$g), c(m - u, b$g))
+      up <- up + (a$g + b$g) / 2; R <- R + tcrossprod((a$g - b$g) / 2 + drop(H %*% u), Z[, j])
+    }
+    fit <- lp / pairs + sum(log(diag(C)))
+    if (!is.finite(fit) || (!is.null(best) && fit < best$fit - 0.02)) {
+      if (is.null(best)) { if (r > 5L) return(NULL); H <- 2 * H; next }
+      if (part && !ai) short_step <- max(0.25, 0.6 * short_step)
+      m <- (m + best$m) / 2; H <- (H + best$H) / 2; next
+    }
+    gain <- if (part && !ai && !is.null(best)) fit - best$fit else 0     # (smaller steps: has the fit stopped rising?)
+    if (!is.null(best)) short_step <- min(1, 1.25 * short_step)
+    best <- list(m = m, H = H, C = C, fit = fit)
+    # (few points: only part of what they say about the curvature is taken, the rest stays as it was)
+    H <- solid(H - short_step * (if (part) pairs / (pairs + p) else 1) * (R / pairs) %*% solve(C))
+    step <- solve(H, up / pairs)
+    e <- eigen(crossprod(C, H %*% C), symmetric = TRUE, only.values = TRUE)$values
+    far <- sqrt(sum(step * (H %*% step))); size <- max(e, 1 / e)
+    m <- m + short_step * step * min(1, 2 / max(abs(step)))
+    if (far < (if (ai) 0.3 else 0.15) * sqrt(p) && size < (if (ai) 3 else 2) && r > 1L && gain < 1) break
+  }
+  C <- backsolve(chol(H), diag(p)); far <- far / sqrt(p)
+  draw <- function(n) t(m + C %*% matrix(stats::rnorm(n * p), p))
+  # Each draw then takes `turns` Hamiltonian steps on the target itself, in the coordinates of the normal
+  # distribution. The steps leave the target unchanged, so they only take away what the normal
+  # distribution misses. The draws stay independent of each other. Few long steps do better than many
+  # short ones: with 5 to 8 traits the mean of the tree share of a trait near 0 or 1 was up to 0.7 SD
+  # off after 8 turns of length 1 to 2, and up to 0.2 SD after 6 turns of length 3 to 6.
+  # With 2 traits (24 tables, 60 species) the worst was 0.3 SD after 4 turns of 2 to 4, 0.1 SD after 6 of 3 to 6.
+  # The same for all draws at once, one turn after the other. leap() makes the steps in compiled code. With value(),
+  # they follow a target that is only close to the true one and quicker, and value() is the true one at
+  # the end of a turn, which says whether the turn is taken. Steps by any function of the place alone can be
+  # walked back, so the draws still follow the true target.
+  # The slope of the quicker target is off by an amount that is close to a straight line in the place. It is known at the
+  # points of the last rounds, so that line is fitted and added to the quicker target (without it, 1 turn
+  # in 7 was taken with a trait of three classes and 60 species).
+  off <- list(d = numeric(0), B = matrix(0, 0L, 0L))
+  if (keep && !is.null(attr(at, "leap"))) {
+    S <- do.call(cbind, utils::tail(seen, 4L * pairs)); i <- seq_len(p)
+    X <- backsolve(C, S[i, , drop = FALSE] - m); n <- ncol(X); none <- matrix(0, p, 0L)
+    G <- t(C) %*% S[p + i, , drop = FALSE] - attr(at, "leap")(m, C, X, 0 * X, numeric(n), integer(n), none, off$d, off$B)$g
+    ok <- colSums(!is.finite(G)) == 0 & colSums(X^2) < 4 * p
+    if (sum(ok) > 2 * p) {
+      A <- rbind(1, X[, ok, drop = FALSE]); b <- t(solve(tcrossprod(A) + diag(c(1e-8, rep(1, p))), tcrossprod(A, G[, ok, drop = FALSE])))
+      off <- list(d = b[, 1L], B = (b[, -1L] + t(b[, -1L])) / 2)
+    }
+  }
+  # The line does not take away all of it. With five classes and 150 species 1 turn in 14 was taken; and where turns were
+  # refused the draws stayed near the normal distribution (means up to 0.5 SD off). So the rest of the slope is added
+  # too, in `kicks` + 1 places of a turn: half of it before and half of it after each run of quick steps (a splitting
+  # with two time steps: Tuckerman, Berne & Martyna 1992). It keeps volume and can be walked back, as the usual steps do, so
+  # the draws follow the true target. It needs `kicks` true slopes for a turn, not one for every step.
+  turns_by <- function(leap, value, Z, Q, e, L, u) {
+    n <- ncol(Z); go <- function(Z, Q, e, L, G = matrix(0, p, 0L)) leap(m, C, Z, Q, e, as.integer(L), G, off$d, off$B)
+    lp_of <- function(x) if (is.null(value)) x$lp else {
+      l <- rep(-Inf, n); i <- which(is.finite(x$lp)); l[i] <- vapply(i, function(j) value(m + drop(C %*% x$z[, j])), 0); l
+    }
+    # the true log target and what its slope has more than the quicker one
+    true <- function(x) {
+      x$more <- matrix(0, p, n)
+      for (j in which(is.finite(x$lp))) {
+        a <- at(m + drop(C %*% x$z[, j])); x$lp[j] <- if (all(is.finite(a$g))) a$lp else -Inf
+        if (is.finite(x$lp[j])) x$more[, j] <- drop(crossprod(C, a$g)) - x$g[, j]
+      }
+      x
+    }
+    full <- if (kicks) true else function(x) { x$lp <- lp_of(x); x }
+    for (k in 1:20) {
+      x <- full(go(Z, 0 * Z, numeric(n), integer(n))); bad <- !is.finite(x$lp); if (!any(bad)) break
+      Z[, bad] <- if (k == 19L) 0 else 0.7 * Z[, bad]
+    }
+    for (t in seq_len(nrow(e))) {
+      q <- Q[, t + nrow(e) * (seq_len(n) - 1L), drop = FALSE]
+      if (kicks) {
+        y <- x; y$q <- q; l <- pmax(1, round(L[t, ] / kicks)); half <- rep(e[t, ] * l / 2, each = p); dead <- logical(n)
+        for (k in seq_len(kicks)) {
+          y <- true(go(y$z, y$q + half * y$more, e[t, ], l, y$g)); y$q <- y$q + half * y$more; dead <- dead | !is.finite(y$lp)
+          if (any(dead)) { y$z[, dead] <- x$z[, dead]; y$g[, dead] <- x$g[, dead]; y$q[, dead] <- 0; y$more[, dead] <- 0 }
+        }
+        y$lp[dead] <- -Inf
+      } else y <- full(go(x$z, q, e[t, ], L[t, ], x$g))
+      gain <- y$lp - x$lp + (colSums(q^2) - colSums(y$q^2)) / 2; ok <- which(is.finite(y$lp) & !is.nan(gain) & u[t, ] < gain); x$taken <- (x$taken %||% 0) + length(ok)
+      x$z[, ok] <- y$z[, ok]; x$g[, ok] <- y$g[, ok]; x$lp[ok] <- y$lp[ok]; if (kicks) x$more[, ok] <- y$more[, ok]
+    }
+    taken <<- taken + x$taken; x$z
+  }
+  # extra: slopes of covariates that are drawn along. The size of the steps in them is set at the centre. With few
+  # rows for the slopes it does not fit elsewhere, most turns are refused, and the draws stay where the normal
+  # distribution put them (36 rows, 3 traits: SDs up to half too small). So when fewer than 8 of 10 turns are
+  # taken, all draws are made again with the slopes averaged out, which is slower.
+  # Steps can also be too long for the target. With a trait of three classes or more, the columns of the classes nearly
+  # repeat each other, the target is steep in places, and 1 turn in 7 was taken. So with classes the length is found
+  # first, with 12 trial draws for each length; and all draws are made again with shorter steps when fewer than half
+  # of the turns are taken. What is found is kept for later calls.
+  # When two lengths fail, the rest of the true slope is added (`kicks`, see turns_by()), and the length is found again.
+  kicks <- as.integer(getOption("pigauto.kicks", 0L))
+  extra <- attr(at, "extra") %||% 0L; taken <- made <- 0; short <- 1; tuned <- is.null(attr(at, "value"))
+  # start: where the draws begin (n x p), in place of new draws from the normal distribution.
+  exact <- function(n, turns = attr(at, "turns") %||% 6L, long = c(3, 6), start = NULL) {
+    begin <- if (!is.null(start)) solve(C, t(start) - m)
+    while (!tuned) {
+      taken <<- 0; block(12L, 3L, long)
+      if (taken >= 0.6 * 36 || short < 0.08) tuned <<- TRUE
+      else if (short < 0.7 && !kicks && !is.null(attr(at, "leap"))) { kicks <<- 9L; short <<- 1 }
+      else short <<- 0.6 * short
+    }
+    repeat {
+      taken <<- made <<- 0; v <- list(); want <- if (extra) 0.8 else if (short > 0.08) 0.5 else 0
+      for (i in split(seq_len(n), (seq_len(n) - 1L) %/% 40L)) {
+        v[[length(v) + 1L]] <- block(length(i), turns, long, begin[, i, drop = FALSE]); made <<- made + length(i) * turns
+        if (taken < want * made && (made >= 60 || length(i) == n)) break
+      }
+      if (taken >= want * made) return(t(matrix(unlist(v), p)))
+      if (extra) extra <<- 0L else short <<- 0.6 * short
+    }
+  }
+  block <- function(n, turns, long, begin = NULL) {
+      a <- p + extra; Z <- matrix(stats::rnorm(n * a), a); if (!is.null(begin)) Z[seq_len(p), ] <- begin; Q <- matrix(stats::rnorm(n * a * turns), a)
+      e <- matrix(short * (if (p > 20L) 1.5 else 1.1) / a^0.25 * stats::runif(n * turns, 0.7, 1.1), turns); u <- matrix(log(stats::runif(n * turns)), turns)
+      L <- matrix(as.integer(pmax(1, round(stats::runif(n * turns, long[1L], long[2L]) / e))), turns)
+      if (!is.null(attr(at, "walk"))) { w <- attr(at, "walk")(m, C, Z, Q, e, L, u); taken <<- taken + sum(w$yes); return(w$v) }
+      if (!is.null(attr(at, "leap"))) return(m + C %*% turns_by(attr(at, "leap"), attr(at, "value"), Z, Q, e, L, u))
+      az <- function(z) { r <- at(m + drop(C %*% z)); list(z = z, lp = r$lp, g = drop(crossprod(C, r$g))) }
+      vapply(seq_len(n), function(i) {
+        x <- az(Z[, i]); for (k in 1:20) { if (is.finite(x$lp)) break; x <- az(if (k == 20L) numeric(p) else 0.7 * x$z) }
+        for (t in seq_len(turns)) {
+          j <- t + turns * (i - 1L); q <- Q[, j]; y <- x
+          for (l in seq_len(L[j])) {
+            q <- q + e[j] / 2 * y$g; y <- az(y$z + e[j] * q)
+            if (!is.finite(y$lp)) break
+            q <- q + e[j] / 2 * y$g
+          }
+          gain <- if (is.finite(y$lp)) y$lp - x$lp + (sum(Q[, j]^2) - sum(q^2)) / 2 else -Inf
+          if (!is.nan(gain) && u[j] < gain) { x <- y; taken <<- taken + 1 }
+        }
+        m + drop(C %*% x$z)
+      }, numeric(p))
+  }
+  # Four chains of such turns in place of a run of turns for every draw. From the normal distribution they reach the
+  # target in 8 turns, and one or two turns then lead to the next draw. How long a turn can be is found in those first
+  # turns, which are not kept, and stays the same after them: with many species the target is steeper, and turns of the full
+  # length were often refused (5,000 species: 1 in 2). When few of the last three rounds are taken, up to 16 more turns are made for this.
+  # NULL when that does not help.
+  # (150 to 1,000 species, 11 traits with 7 yes/no ones: SDs of the variances and correlations 0.98 to 1.00 times those of
+  # independent runs of 20 turns; the normal distribution alone 0.65)
+  chain <- NULL
+  # each(left): called after every turn with the number of turns left, as far as known.
+  chained <- function(n, each = NULL) {
+    turn <- function(left) { v <- block(4L, 1L, c(3, 6) * chain$long, chain$z); made <<- made + 4; if (!is.null(each)) each(left); chain$z <<- solve(C, v - m); v }
+    if (is.null(chain)) {
+      kicks <<- 9L; tuned <<- TRUE; chain <<- list(long = 1)
+      for (more in 1:3) {
+        late <- 0
+        for (i in 1:8) {
+          short <<- 0.7 * max(chain$long, 0.5); taken <<- made <<- 0; turn(8L - i + ceiling(n / 4))
+          if (i < 6L) chain$long <<- min(1, max(0.25, chain$long * c(0.6, 0.75, 0.9, 1, 1.1)[taken + 1])) else late <- late + taken
+        }
+        if (late >= 6) break
+      }
+      if (late < 4) { chain <<- NULL; return(NULL) }
+      chain$gap <<- if (late < 8 || chain$long < 0.6) 2L else 1L; taken <<- made <<- 0
+    }
+    sets <- as.integer(ceiling(n / 4))
+    v <- lapply(seq_len(sets), function(i) { for (k in seq_len(chain$gap)) v <- turn((sets - i + 1L) * chain$gap - k); v })
+    t(matrix(unlist(v), p))[seq_len(n), , drop = FALSE]
+  }
+  # moved(): the share of the turns that were taken in the last exact().
+  list(draw = draw, exact = exact, chained = chained, moved = function() taken / made,
+       m = m, C = C, far = far, size = size, rounds = r, ok = far < (if (ai) 0.3 else 0.15) && size < (if (ai) 3 else 2))
+}
+
+# Draws from a normal distribution at the highest point of the target, for targets where every point is costly (with
+# classes: EP over the whole tree). `curve(v)`: minus the second derivatives of the log target at v.
+# Where the data say much, a normal distribution with that curvature is right. In the few directions where they say little
+# (the tree share of a trait of three classes, say) it is too wide or too narrow by up to a factor of 2. So in every
+# direction with less than `weak` times the information of the prior, the width on each side is taken from the target
+# itself, `span` SDs from the centre: two points for a direction. These directions become fewer as the tree grows
+# (51 coordinates, 5 mixed traits: about 22 with 400 species, 14 with 1,000, 11 with 2,500).
+# Pooled slopes and their standard errors against exact steps: dev/release-0.14.0/fast-draws.md. The width from the target is a
+# small profile likelihood, which Meyer & Houle (2013) advise where a normal distribution at the REML estimate does not do.
+# bar(total): makes a function to call with the number of points done; `draws`: how many will be asked for.
+.fit_normal <- function(at, v, curve, weak = 32, span = 1.5, draws = 0L, bar = NULL) {
+  p <- length(v); points <- 0L; tick <- NULL; at_bar <- 0L
+  last <- NULL; now <- function(v) { if (is.null(last) || !identical(last$v, v)) { points <<- points + 1L; last <<- c(list(v = v), at(v)) }; last }
+  o <- stats::nlminb(v, function(v) { r <- -now(v)$lp; if (is.finite(r)) r else 1e10 }, function(v) -now(v)$g,
+                     function(v) { H <- curve(v); if (is.null(H) || any(!is.finite(H))) diag(p) else H }, control = list(iter.max = 50L, rel.tol = 1e-8))
+  m <- o$par; top <- now(m); H <- curve(m)
+  if (!is.finite(top$lp) || is.null(H) || any(!is.finite(H))) return(NULL)
+  e <- eigen((H + t(H)) / 2, symmetric = TRUE); info <- pmax(e$values, 0.5); A <- e$vectors %*% diag(1 / sqrt(info), p)
+  # (is this the highest point? the step left to take, in SDs)
+  if (sqrt(sum(crossprod(A, top$g)^2) / p) > 0.3) return(NULL)
+  all_points <- 2L * sum(info < weak) + draws; if (!is.null(bar) && all_points) tick <- bar(all_points)
+  # (the widths need the height of the target to about 0.01 only: `rough`, where there is a quicker way to that)
+  rough <- attr(at, "rough") %||% at
+  lp_at <- function(v, at) {
+    points <<- points + 1L; l <- at(v)$lp
+    if (!is.null(tick) && at_bar < all_points) tick(at_bar <<- at_bar + 1L)      # (a few draws may be made again)
+    if (is.finite(l)) l else -Inf
+  }
+  up <- down <- rep(1, p)
+  side <- function(k, s) min(2, max(0.3, span / sqrt(2 * max(top$lp - lp_at(m + s * span * A[, k], rough), 1e-3))))
+  for (k in which(info < weak)) { up[k] <- side(k, 1); down[k] <- side(k, -1) }
+  draw <- function(n) {
+    z <- matrix(abs(stats::rnorm(n * p)), p); right <- matrix(stats::runif(n * p), p) < up / (up + down)
+    t(m + A %*% ifelse(right, z * up, -z * down))
+  }
+  # Draws checked against the target: half the squared distance of a normal vector is p / 2 on average. A draw much lower
+  # than that is in a place the data rule out, and is made again. NULL when that is common: the target is not of this kind.
+  low <- top$lp - (p / 2 + 6 * sqrt(p / 2) + 10)
+  checked <- function(n) {
+    v <- draw(n); bad <- seq_len(n); again <- 0L
+    for (i in 1:20) {
+      bad <- bad[apply(v[bad, , drop = FALSE], 1L, lp_at, at) < low]
+      if (!length(bad)) { redone <<- redone + again; return(v) }
+      again <- again + length(bad); if (again > max(3, n / 2)) return(NULL)
+      v[bad, ] <- draw(length(bad))
+    }
+    NULL
+  }
+  redone <- 0L
+  list(draw = draw, checked = checked, m = m, A = A, info = info, up = up, down = down, points = function() points, redone = function() redone)
+}
+
+# Have all draws arrived? The log target of draws that follow it lies in a band: for a normal distribution, half a
+# chi-squared value with one degree of freedom for each coordinate. A draw far below the band is still where it
+# started, in a place that the data rule out. (With a trait that is an exact function of others the target is a narrow ridge, the
+# normal distribution does not fit it, and total SDs of 100 and more were drawn where 1 was right.) Such draws start again from
+# those in the band; NULL when some never get there, or when most are outside. `again(v)`: exact steps from the rows of v, or NULL.
+.settled_draws <- function(v, lp, again, tries = 3L) {
+  p <- ncol(v); band <- 2 * (p / 2 + 5 * sqrt(p / 2)) + 10
+  for (i in 0:tries) {
+    l <- apply(v, 1L, lp); l[!is.finite(l)] <- -Inf; low <- l == -Inf | l < max(l) - band
+    if (!any(low)) return(v)
+    if (i == tries || mean(low) > 0.5) return(NULL)
+    good <- which(!low); v[low, ] <- v[good[sample.int(length(good), sum(low), TRUE)], ]
+    v <- again(v); if (is.null(v)) return(NULL)
+  }
 }

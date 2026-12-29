@@ -4,8 +4,8 @@
 #' complete datasets stored in an analysis-aware MI object and return the list
 #' of fits. This is the documented software fitting entry for
 #' [multi_impute_analysis()] and for
-#' [multi_impute()] with its default draws or `draws_method = "posterior"`. Prediction-diagnostic
-#' (`"conformal"`, `"mc_dropout"`) and posterior-tree sensitivity completions
+#' [multi_impute()] with its default draws or `draws_method = "posterior"`, and [multi_impute_trees()] with its default draws. Prediction-diagnostic
+#' (`"conformal"`, `"mc_dropout"`) completions, also those of [multi_impute_trees()],
 #' stop with an actionable error before any model is fitted. The workflow is
 #' experimental and limited to fixed-effect coefficients and their covariance
 #' matrices. Passing software eligibility checks means the package permits
@@ -18,7 +18,7 @@
 #' they were imputed (the log scale for traits log-transformed by
 #' `log_transform`). The documented software route permits fitting analyses
 #' that are linear in the imputed traits on that scale and whose variables
-#' are among the imputed traits. This eligibility does not establish that an
+#' are among the imputed traits or the `covariates` given to [multi_impute()]. This eligibility does not establish that an
 #' analysis model is compatible with the imputation model or that inference
 #' is calibrated. The test results in this section are for `draws_method = "posterior"`, not for the
 #' default draws. In the October registered validation, five tested posterior
@@ -29,7 +29,7 @@
 #' and the
 #' [registered inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
 #' The route has not established support outside its measured regimes. Not
-#' covered: covariates from outside the imputed traits, nonlinear terms
+#' covered: variables from outside the imputation, nonlinear terms
 #' (such as squares) or interactions among imputed traits, and analysing a
 #' log-transformed trait on its raw scale. The formula passed to `.f` is not
 #' checked; this is the analyst's responsibility. If the Markov chain did not
@@ -37,9 +37,10 @@
 #' `posterior_control$param_uncertainty = "none"` (validation only) are
 #' refused.
 #'
-#' Tables made from several rows per species or with `covariates` come from the joint model for rows. There, the
-#' covariates given to [multi_impute()] may also be in the regression, as linear terms; see
-#' "Repeated rows and covariates" in its help.
+#' Covariates given to [multi_impute()] may also be in the regression, as linear terms. The test results above are
+#' for tables without covariates. Completed data sets made from several
+#' rows per species come from the joint model for rows; see "Repeated rows and covariates" in the help of
+#' [multi_impute()].
 #'
 #' Datasets from the joint model of [multi_impute()]
 #' (its default, `draws_method = "joint"`) are
@@ -51,8 +52,7 @@
 #'
 #' @section Many species or many tables:
 #' A fitted model holds residuals, fitted values and more for every species, so the list of fits can take more
-#' memory than the completed tables. With 10,000 species and three variables, 20 tables took 7 MB, their `lm()` fits
-#' 11 MB and their `glm()` fits 25 MB. If you need only the pooled coefficients, let `.f`
+#' memory than the completed data sets. If you need only the pooled coefficients, let `.f`
 #' return a small table, with the complete-data degrees of freedom as a column, and give [pool_mi()] both:
 #' \preformatted{
 #' fits <- with_imputations(mi, function(d) {
@@ -77,7 +77,8 @@
 #'   completions, plug-in posterior draws, and bare dataset lists are not
 #'   supported fitting inputs.
 #' @param .f A function of the form `function(dataset, ...)` that fits
-#'   a model to one complete data.frame and returns a model object.
+#'   a model to one complete data.frame and returns a model object. With data sets of [multi_impute_trees()], a function
+#'   that has an argument `tree` gets the tree of its data set.
 #'   [pool_mi()] supplies automatic fixed-effect adapters for its documented
 #'   model classes. Other classes require `coef()` and `vcov()` methods that
 #'   return compatible fixed-effect quantities, or explicit extractor
@@ -139,10 +140,9 @@ with_imputations <- function(mi, .f, ...,
   }
   if (identical(workflow, "pigauto_tree_sensitivity_diagnostic") ||
       inherits(mi, "pigauto_tree_sensitivity_diagnostic") ||
-      inherits(mi, "pigauto_mi_trees")) {
-    stop("`multi_impute_trees()` returns tree-sensitivity diagnostics, not ",
-         "analysis-aware MI. Tree-aware downstream pooling is unsupported; ",
-         "use `multi_impute_analysis()` for the supported narrow workflow.",
+      (inherits(mi, "pigauto_mi_trees") && !inherits(mi, "pigauto_posterior_mi"))) {
+    stop("These data sets of `multi_impute_trees()` are tree-sensitivity diagnostics, which ",
+         "cannot be pooled. Use its default draws (draws_method = \"joint\").",
          call. = FALSE)
   }
   if (identical(workflow, "pigauto_posterior_plugin_diagnostic")) {
@@ -199,6 +199,8 @@ with_imputations <- function(mi, .f, ...,
   }
 
   dots <- list(...)
+  # (a function with an argument `tree` gets the tree on which its data set was filled)
+  with_tree <- !is.null(mi$tree_index) && "tree" %in% names(formals(args(.f))) && !"tree" %in% names(dots)
 
   fits <- vector("list", M)
   failures <- integer(0)
@@ -211,6 +213,7 @@ with_imputations <- function(mi, .f, ...,
 
     dataset_i <- datasets[[i]]
     call_args <- c(list(dataset_i), dots)
+    if (with_tree) call_args$tree <- mi$trees[[mi$tree_index[i]]]
 
     result <- tryCatch(
       # (storing a NULL would drop its place in the list)
@@ -249,6 +252,7 @@ with_imputations <- function(mi, .f, ...,
   attr(fits, "n_failed") <- length(failures)
   attr(fits, "failed")   <- failures
   attr(fits, "mi_workflow") <- workflow
+  for (what in c("tree_index", "n_trees", "m_per_tree")) attr(fits, what) <- mi[[what]]
   class(fits) <- c("pigauto_mi_fits", "list")
   fits
 }

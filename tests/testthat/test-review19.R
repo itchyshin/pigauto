@@ -29,7 +29,7 @@ test_that("a class that was never seen has no tree signal", {
   tree <- ape::rtree(24)
   g <- factor(rep(c("x", "y", NA), 8), levels = c("x", "y", "z"))
   l <- quiet19(data.frame(g, row.names = tree$tip.label), tree, seed = 13)$fit$baseline_full$lambda_per_trait
-  expect_identical(is.na(unname(l)), c(FALSE, FALSE, TRUE))
+  expect_identical(is.na(unname(l)), c(FALSE, TRUE, TRUE))   # (y, the last class of the steps, has no column of its own)
 })
 
 test_that("different values that are one value to the model are reported", {

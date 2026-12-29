@@ -10,7 +10,12 @@
 #' \code{NA} before fitting, so the baseline is evaluated under the same
 #' conditions as \code{\link{fit_pigauto}}.
 #'
-#' Continuous-family columns use Brownian-motion conditional MVN baselines on
+#' By default (\code{trait_model = "auto"}) one joint model of all traits gives the
+#' baseline; see the section "One joint model for all traits".
+#'
+#' The rest of this help, where it speaks of routes, solvers and per-column fits,
+#' is about the older model, which is deprecated, and about the traits that the
+#' joint model cannot take. There, continuous-family columns use Brownian-motion conditional MVN baselines on
 #' the phylogenetic correlation matrix, either independently or through the
 #' joint MVN path when the data meet its route requirements. The default
 #' in-house joint solver does not require Rphylopars; that package is an
@@ -19,7 +24,9 @@
 #' label-propagation or threshold/liability baseline candidates, with
 #' per-column fallbacks when a joint path is not available.
 #'
-#' \strong{Covariates and baseline routes}: \code{data$covariates} are
+#' \strong{Covariates and baseline routes}: the joint model for all traits, the default, uses
+#' \code{data$covariates} for all its traits (see \code{\link{impute}}). The rest of this paragraph is about
+#' the older model (\code{trait_model = "older"}). There, \code{data$covariates} are
 #' used by the per-column BM path (a separate Brownian-motion fit for each
 #' eligible numeric trait). Joint MVN paths fit eligible numeric traits
 #' together; threshold-joint paths add discrete liabilities to a joint fit.
@@ -53,7 +60,7 @@
 #' @param data object of class \code{"pigauto_data"}.
 #' @param tree object of class \code{"phylo"}.
 #' @param splits list (output of \code{\link{make_missing_splits}}) or
-#'   \code{NULL}.
+#'   \code{NULL}. Its cells are hidden before the fit.
 #' @param model character. Evolutionary model: \code{"BM"} (default) or
 #'   \code{"OU"}. Only Brownian motion is implemented. \code{"OU"} is
 #'   accepted, but the baseline is still fitted with BM and a message says
@@ -66,7 +73,10 @@
 #'   and read neither.
 #' @param multi_obs_aggregation character. How to aggregate multiple
 #'   observations per species before a joint baseline of binary,
-#'   categorical and zero-inflated traits. With \code{"hard"} (default), the
+#'   categorical and zero-inflated traits. The joint model for all traits,
+#'   the default, uses every row and not these shares. They are used by the
+#'   older model and for traits that the joint model cannot take.
+#'   With \code{"hard"} (default), the
 #'   share of each class among the rows of a species is used to predict
 #'   other species. For the species' own missing rows, that share is pulled
 #'   towards the overall share, by an amount learned from how often rows of
@@ -74,6 +84,8 @@
 #'   learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
 #'   probabilities between about 0.21 and 0.79. The name \code{"hard"} comes
 #'   from versions before 0.13.0, which used only the most frequent class.
+#'   With several rows per species, \code{"soft"} selects the older model,
+#'   which is deprecated (see \code{trait_model}).
 #' @param lambda_mode character. Pagel-lambda mode for the CONTINUOUS-FAMILY
 #'   baseline (continuous, count, proportion, zi_count magnitude columns;
 #'   NOT ordinal, which the threshold-joint path treats as a liability
@@ -97,6 +109,8 @@
 #'   \code{"cv"} / \code{"bayes"}. When \code{lambda_fixed = NULL},
 #'   requesting either unsupported mode issues a warning and fits these
 #'   columns at lambda = 1. An explicit \code{lambda_fixed} takes precedence.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param lambda_fixed optional named numeric vector (names = latent column
 #'   names, i.e. \code{colnames(data$X_scaled)}) giving a FIXED lambda per
 #'   column, overriding \code{lambda_mode} and \code{discrete_lambda} for
@@ -109,6 +123,8 @@
 #'   present follow \code{discrete_lambda}. \code{NULL}
 #'   (default) means every continuous-family column follows
 #'   \code{lambda_mode} normally.
+#'   Any value selects the older model, which is deprecated (see
+#'   \code{trait_model}).
 #' @param discrete_lambda character, \code{"estimate"} (default) or
 #'   \code{"fixed_1"}. With \code{"estimate"}, the binary, ordinal and
 #'   zero-inflated-count gate liability columns of the threshold-joint
@@ -132,6 +148,8 @@
 #'   are not reported in \code{$lambda_per_trait}.
 #'   Recorded in the returned list and in a fit's \code{model_config};
 #'   binary and ordinal lambdas are replayed by \code{lambda_fixed}.
+#'   With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
+#'   the older model, which is deprecated (see \code{trait_model}).
 #' @param em_iterations integer. Maximum passes through each liability-prior
 #'   refinement loop for binary, ordinal, and one-vs-rest categorical
 #'   baselines. Default \code{0L} disables iterative refinement and uses a
@@ -142,6 +160,8 @@
 #'   traits with \code{em_offdiag = TRUE}. A categorical pass may require
 #'   K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
 #'   candidates. Continuous-only joint MVN fits are unaffected.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param em_tol numeric. Relative-Frobenius convergence tolerance for
 #'   liability-prior refinement (default \code{1e-3}). The binary/ordinal
 #'   threshold-joint loop compares the variance diagonal by default, or the
@@ -164,7 +184,11 @@
 #'   output. This does not affect routes outside these joint fits.
 #'   \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
 #'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
-#' @param predict_method character. Prediction route for the in-house joint
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
+#' @param predict_method character. A setting of the older model: in the joint
+#'   model \code{"auto"} and \code{"exact"} mean the same, and \code{"per_column"}
+#'   selects the older model. Prediction route for the in-house joint
 #'   solver. \code{"auto"} (default) fits the baseline once with
 #'   the \code{"exact"} route and once with the \code{"per_column"} route,
 #'   then for each TRAIT (each \code{trait_map} entry; a categorical
@@ -214,6 +238,8 @@
 #'   borrowing in the prediction step; \code{se} is that column's own
 #'   conditional SE). Neither option changes covariance estimation or the
 #'   \code{"rphylopars"} solver.
+#'   \code{"per_column"} selects the older model, which is deprecated
+#'   (see \code{trait_model}).
 #' @param joint_refine_iter integer, default \code{0L}. Maximum passes of
 #'   optional cross-trait refinement of joint-baseline cell imputations
 #'   using the estimated covariance matrix. \code{0L} disables this
@@ -224,6 +250,8 @@
 #'   \code{predict_method = "auto"}, it can therefore affect only traits
 #'   routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
 #'   cells from the intended data.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param predict_route optional named character vector (names = trait
 #'   names, i.e. \code{vapply(data$trait_map, function(tm) tm$name,
 #'   character(1))}; values \code{"exact"} or \code{"per_column"}). Forces
@@ -238,6 +266,8 @@
 #'   \code{splits = NULL}) so that refit reuses the SAME per-trait route
 #'   rather than re-deciding with zero validation evidence. \code{NULL}
 #'   (default) disables forcing; \code{predict_method} governs normally.
+#'   A \code{"per_column"} entry selects the older model, which is deprecated
+#'   (see \code{trait_model}).
 #' @param seed optional integer. Seeds the deterministic half-A (route
 #'   choice) / half-B (reserved for \code{fit_pigauto()}/\code{impute()}'s
 #'   gate calibration and conformal scoring) split of each trait's
@@ -251,6 +281,12 @@
 #' @param trait_model character. \code{"joint"} or \code{"auto"} (default): the joint model
 #'   for all traits. \code{"older"}: the model of version 0.13.0, to which the
 #'   other arguments about routes, lambda and solvers belong.
+#'   \strong{Deprecated:} asking for the older model. This choice will be removed in
+#'   the next version. pigauto warns once in a session when
+#'   \code{trait_model = "older"}, or a setting that selects that model, is asked for.
+#'   For new work leave them out. pigauto still uses parts of the older model by itself
+#'   for traits that the joint model cannot take, and when the joint model cannot be
+#'   fitted.
 #' @section One joint model for all traits:
 #'   By default one joint model gives the baseline of all traits; see the section of that name
 #'   in \code{\link{impute}}. It has no routes and estimates its own tree signals. An
@@ -263,6 +299,9 @@
 #'   The result then has \code{path = "two_part"}, \code{joint_model} and
 #'   \code{joint_latent}: the two covariance matrices, the tree signal of each trait,
 #'   \code{converged}, and the traits that are not in the model.
+#'   A composition of K parts is in the model as K - 1 columns of log-ratios,
+#'   named after the group, so the covariance matrices have these columns;
+#'   \code{mu}, \code{se} and \code{lambda_per_trait} are given for its K parts.
 #'   \code{trait_model = "older"} brings back the older model.
 #' @return A list with:
 #'   \describe{
@@ -279,7 +318,9 @@
 #'       uncertainties in \code{pred$se}.}
 #'     \item{path}{Named character vector, one entry per \code{trait_map}
 #'       entry (name = trait/group name), recording which dispatch branch
-#'       produced that trait's baseline: \code{"joint_mvn"} (continuous-family
+#'       produced that trait's baseline: \code{"two_part"} (the joint model for all
+#'       traits, the default); in the older model and for traits outside the joint
+#'       model, \code{"joint_mvn"} (continuous-family
 #'       joint MVN), \code{"threshold_joint"} (binary, ordinal, and
 #'       continuous-family liability joint), \code{"ovr_categorical"}
 #'       (K one-vs-rest categorical fits), \code{"per_column_bm"}
@@ -306,7 +347,8 @@
 #'       \code{lambda_unestimated} attribute.}
 #'     \item{lambda_block}{Numeric scalar, the shared lambda used internally
 #'       by the joint fit for covariance estimation and cross-trait
-#'       conditional calculations; \code{NA} when no joint fit ran.}
+#'       conditional calculations; \code{NA} with the joint model for all traits,
+#'       and when no joint fit ran.}
 #'     \item{lambda_mode}{Character, echoes the resolved \code{lambda_mode}
 #'       argument.}
 #'     \item{predict_method_used}{Character scalar, \code{"exact"},
@@ -358,7 +400,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   force(data)
   .local_threads(threads)
   trait_model <- match.arg(trait_model)
-  .say_older_choice(trait_model)
+  if (identical(trait_model, "older")) .warn_older('trait_model = "older"')
   .hold_model(.pick_model(trait_model))
   # S5c (rose-review.md, required change 4): `predict_method_explicit` used
   # to be a documented-but-"internal use only" argument of this exported
@@ -378,6 +420,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
                         paste0("splits$", part))
   }
+  if (inherits(data, "pigauto_data")) data <- .rt_same(data)              # (the model that impute() uses)
   .note_trained(data, splits, .fit_baseline_dispatch(
     data = data, tree = tree, splits = splits, model = model, graph = graph,
     multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,
@@ -416,7 +459,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   attr(baseline, "cell_order") <- list(
     species = data$species_names, latent = latent,
     rows = if (isTRUE(data$multi_obs)) .row_key(data$X_scaled, data$covariates))
-  for (part in c("se_model", "class_shift", "row_shift", "row_se", "row_se_model")) {
+  for (part in c("se_model", "class_shift", "row_shift", "row_se", "row_se_model", "row_class_shift")) {
     m <- baseline[[part]]
     if (!is.matrix(m) || ncol(m) != length(latent)) next
     if (is.null(colnames(m))) colnames(m) <- latent
@@ -668,6 +711,19 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     stop("'data' must be a pigauto_data object (output of preprocess_traits).")
   }
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
+  if (is.null(tree$edge.length) || !all(is.finite(tree$edge.length) & tree$edge.length >= 0)) {
+    stop("Tree branch lengths must be finite and non-negative.", call. = FALSE)
+  }
+  absent <- setdiff(data$species_names, tree$tip.label)
+  if (length(absent)) {
+    stop("Species in `data` that are not in `tree`: ", .first_names(absent), ". Use the tree that ",
+         "preprocess_traits() was given.", call. = FALSE)
+  }
+  empty <- vapply(data$trait_map, function(tm) all(is.na(data$X_scaled[, tm$latent_cols])), NA)
+  if (any(empty)) {
+    stop("All values are missing in: ", paste(vapply(data$trait_map[empty], `[[`, "", "name"), collapse = ", "),
+         ". Leave the trait out.", call. = FALSE)
+  }
   unknown <- setdiff(names(lambda_fixed), colnames(data$X_scaled))
   if (length(unknown)) {
     stop("'lambda_fixed' has names that match no latent column: ",

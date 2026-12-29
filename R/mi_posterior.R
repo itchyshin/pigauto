@@ -1247,8 +1247,8 @@
          "Non-continuous trait(s): ",
          paste(sprintf("%s (%s)", names(bad), bad), collapse = ", "),
          ". Drop them from `traits`, or leave out `draws_method`: the default ",
-         "draws of `multi_impute()` also take counts, proportions and classes ",
-         "(but no composition). See \"Draws from one joint model\" in ?multi_impute.",
+         "draws of `multi_impute()` also take counts, proportions, classes and ",
+         "compositions. See \"Draws from one joint model\" in ?multi_impute.",
          call. = FALSE)
   }
 

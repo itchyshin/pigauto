@@ -18,13 +18,13 @@ How do you tell pigauto that a column is a diet, a clutch size or a yes/no trait
 A trait table rarely holds one kind of measurement. Body mass is a number,
 clutch size is a count, diet is a category, and threat status has an order.
 pigauto fills all of them in one call (but [a filled mixed table is not ready for a regression](#use-the-filled-traits-in-a-later-analysis)). In most tables the traits can help to
-predict each other (a [composition](#compositions) is filled separately).
+predict each other, [compositions](#compositions) included.
 
 We first fill two gaps in a real bird table, then declare all eight trait types in
 a simulated one, and finally look at what comes back for each type.
 
 *For anyone whose table holds more than continuous measurements. If pigauto
-is new to you, start with [Getting started](getting-started.html). You need the development version ([how to install it](getting-started.html#install-development)).
+is new to you, start with [Getting started](getting-started.html). You need version 0.14.0 ([how to install it](getting-started.html#install-from-github)).
 The code runs in under a minute.*
 
 Values in your table are **measured**. Those we take out on purpose are **hidden**, and what
@@ -65,6 +65,10 @@ a light one, and pigauto can use that.
 Both gaps came back in the form of their columns: mass as a number, and trophic level as a factor with
 its original levels (the wing length was never hidden).
 
+pigauto also warns that the relation between body mass and the other traits looks curved. When
+you see this warning for your own data, plot the traits against each other before you trust the
+intervals.
+
 For trophic level, we can also look at the probabilities behind the label.
 
 ```{r bird-probs}
@@ -92,7 +96,7 @@ declare them.
 | Categorical | Nothing | `factor` or `character` with 3 or more classes | Diet class |
 | Ordinal | `ordinal_levels = list(threat = c("LC", "VU", "EN"))`, or nothing if already `ordered` | `ordered`, or `character` with declared levels | Threat status, LC < VU < EN |
 | Proportion | `trait_types = c(cover = "proportion")` | `numeric`, 0 to 1 | Habitat cover |
-| Zero-inflated count | `trait_types = c(parasites = "zi_count")` | `integer` | Parasite load, mostly zeros |
+| Zero-heavy (zero-inflated) count | `trait_types = c(parasites = "zi_count")` | `integer` | Parasite load, mostly zeros |
 | Composition (multi-proportion) | `multi_proportion_groups = list(eaten = c("plants", "insects", "fish"))` | Several `numeric` columns that sum to 1 | Share of plants, insects and fish in the diet |
 
 We cannot yet tell you how accurate the final predictions are for zero-inflated counts and compositions
@@ -171,9 +175,7 @@ filled <- impute(gaps, tree, trait_types = types,
 completed <- completed_data(filled)
 ```
 
-When you run this, R says that `eaten` is not in the joint model, so the older model fills it by
-itself. For a real analysis you want more
-species, or fewer gaps, than we have here.
+For a real analysis you want more species, or fewer gaps, than we have here.
 
 Here is each hidden value next to the value pigauto predicted.
 
@@ -231,9 +233,8 @@ have such results, rerun them with that version.
 The parts of a composition belong together: they are fractions of one whole
 and each row must sum to 1.
 
-A composition in the call does not stop the other traits from informing each other. The
-composition itself is filled separately, from relatives and any covariates. (Up to 0.13, adding a
-composition took away that help from the numeric, yes/no and ordered traits in the same call.)
+From version 0.14.0 a composition is part of the joint model, so its parts and the other
+traits inform each other. (Version 0.13.0 filled each part on its own, from relatives and covariates.)
 
 Within a composition, you may know some parts and not others (this needs version
 0.13.0). Two species in our simulated table had missing parts, and here is what
@@ -248,8 +249,8 @@ knitr::kable(parts, row.names = FALSE)
 The measured parts stay as they were, and the missing parts share what is
 left. For the first species only `fish` was missing, so it takes the whole remainder. For
 the second, the remainder is split in the proportions that the model predicts for
-`insects` and `fish`. That prediction comes from relatives alone (neither the
-other traits nor the measured part of the same row informs it).
+`insects` and `fish`. That prediction comes from relatives and the other traits of the species
+(the measured part of the same row does not inform it).
 
 A 0 says that a part was absent, so one you did not measure needs `NA`.
 Use fractions rather than percentages, because pigauto stops if a complete row does not
@@ -265,7 +266,7 @@ sum to 1 (within 1%).
 - An ordered factor with only two levels is treated as binary.
 - Continuous traits with all values above zero are logged by default. Set
   `log_transform = FALSE` if yours are already on a log scale. One zero or negative value switches
-  the logging off for the whole trait. If only a few values do so, the development version
+  the logging off for the whole trait. If only a few values do so, version 0.14.0
   names their species.
 
 ## Read the results for each type
@@ -273,17 +274,17 @@ sum to 1 (within 1%).
 `filled$prediction` holds more than the filled values, and what you can use
 depends on the trait type.
 
-| Trait type | 95% interval (`conformal_lower`, `conformal_upper`) | Uncertainty (`se`) | `probabilities` |
+| Trait type | 95% interval (`interval_lower`, `interval_upper`) | Uncertainty (`se`) | `probabilities` |
 |:-----------|:-----------------------------|:-------------------|:----------------|
 | Continuous, count, proportion | Yes, on the original scale | Model-based standard deviation. With several rows per species, numbers have one for each row if enough species have several rows (see `?impute`) | None |
-| Ordinal | Yes, as class positions counted from 0 | Standard deviation of the class position. One older method gives 0 for gaps, which does not mean certainty | None |
+| Ordinal | Yes, as class positions counted from 0 | Standard deviation of the class position | None |
 | Zero-inflated count | Yes, for the size of a non-zero count | Combines both parts of the model | Probability that the count is above 0 |
 | Binary | None | Uncertainty score, 0 to 0.5 | Probability of the second level (or of a 1) |
 | Categorical | None | Uncertainty score, 1 minus the largest probability | One column per class |
 | Composition | None | `NA` | Predicted share of each part |
 
-The filled value is a best guess for one species, so be careful when you add filled values up. In the development version
-(0.13.0.9000), a gap in a
+The filled value is a best guess for one species, so be careful when you add filled values up. From version 0.14.0,
+a gap in a
 zero-inflated count is filled with 0 whenever zero is more likely than not, so filled counts are often too low on
 average. `filled$prediction$expected_counts` is closer to a mean, but it is also too low when the counts are very
 skewed. In the same way, counting filled classes (or filled zeros) can give a wrong share of species
@@ -307,8 +308,8 @@ labels:
 
 ```{r ordinal-interval}
 species <- rownames(gaps)[1]
-positions <- c(lower = filled$prediction$conformal_lower[species, "threat"],
-               upper = filled$prediction$conformal_upper[species, "threat"])
+positions <- c(lower = filled$prediction$interval_lower[species, "threat"],
+               upper = filled$prediction$interval_upper[species, "threat"])
 positions
 levels(completed$threat)[positions + 1]
 ```
@@ -361,7 +362,7 @@ my_completed <- completed_data(my_result)
 
 The `seed` decides which measured values pigauto sets aside to judge its own errors. With the default,
 the filled values and their intervals hardly depend on it, but the scores from `evaluate()` do. With
-`interval_method = "conformal"`, or for a trait that the neural network helps to fill, the width of an interval can change a lot, so try a few seeds there.
+the older setting `interval_method = "conformal"` (one width for all gaps of a trait), or for a trait that the neural network helps to fill, the width of an interval can change a lot, so try a few seeds there.
 
 ## Step through the fit yourself {#preprocessing}
 
@@ -386,16 +387,17 @@ score.
 
 If you put one completed table into a regression, the filled values count as
 if you had measured them, and your standard errors are usually too small. Multiple
-imputation is the usual answer: draw several completed tables, fit the model
+imputation is the usual answer: draw several completed data sets, fit the model
 to each, and combine the results with Rubin's rules.
 
-In the development version, `multi_impute()` draws from the joint model by default, and these tables may be
-pooled. It takes yes/no, ordered, categorical and zero-heavy count traits too, and prints a note when one of
-them has gaps, because slopes on such filled traits could come out too close to zero in our simulations.
-Compositions are not supported. It also makes tables from several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
-Its other draws are for looking at predictions. The
-[multiple-imputation guide](multiple-imputation.html#choose-a-route) gives the
-requirements and the test results.
+From version 0.14.0, `multi_impute()` makes completed data sets with draws from the joint model by default. Pool
+your analyses of them only if your data meet the [conditions for pooling](multiple-imputation.html#choose-a-route):
+for example, one row per species, and only continuous, count and proportion traits. `multi_impute()` also fills
+yes/no, ordered, categorical and zero-heavy count traits, and prints a note when one of them has gaps, because
+slopes on such filled traits could come out too close to zero in our simulations. It takes compositions too, and
+several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
+The `"conformal"` and `"mc_dropout"` draws are only for looking at predictions. The
+[multiple-imputation guide](multiple-imputation.html#choose-a-route) also gives the test results.
 
 ### One incomplete predictor in a known model {#experimental-analysis-aware-multiple-imputation}
 
@@ -441,8 +443,8 @@ pooled <- pool_mi(fits)
 pooled[pooled$term == "mass", c("estimate", "std.error", "conf.low", "conf.high")]
 ```
 
-With these seeds, the slope for mass is **0.47** (standard error **0.18**, 95%
-interval **0.12 to 0.82**): heavier animals breed more successfully at the same
+With these seeds, the slope for mass is **0.42** (standard error **0.18**, 95%
+interval **0.07 to 0.77**): heavier animals breed more successfully at the same
 habitat quality. The slope we simulated was 0.60, which lies inside the
 interval. The table from `pool_mi()` also gives `fmi`, the share of information
 lost to the gaps.
@@ -464,8 +466,8 @@ Or choose what you need:
 - [Fix common problems](common-pitfalls.html), such as rare classes that are
   never predicted.
 - [Plot missing data and uncertainty](visualisation.html).
-- [Choose a multiple-imputation workflow](multiple-imputation.html) for
-  continuous, count and proportion traits.
+- [Choose a multiple-imputation workflow](multiple-imputation.html) before you
+  use filled values in a regression.
 - [Compare predictions and slopes across several trees](tree-uncertainty.html).
   Do not pool them.
 - [See the steps and the mathematics](https://itchyshin.github.io/pigauto/articles/how-it-works.html).

@@ -59,6 +59,8 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
                        na.strings = na.strings)
       x[as_text] <- lapply(text[as_text], function(v) { v <- trimws(v); v[!nzchar(v)] <- NA; v })
     }
+    # (spaces around a species name are typing slips, and would keep it from its place in the tree)
+    if (length(species_col) == 1L && species_col %in% names(x)) x[[species_col]] <- trimws(x[[species_col]])
     used <- setdiff(if (is.null(trait_cols)) names(x) else intersect(trait_cols, names(x)), species_col)
     blank <- used[vapply(x[used], function(v) is.character(v) && any(!nzchar(trimws(v)), na.rm = TRUE), TRUE)]
     if (length(blank)) {
@@ -121,7 +123,7 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
 
   # Coerce to factor / ordered as requested
   for (nm in intersect(factor_cols %||% character(0), names(out))) {
-    out[[nm]] <- factor(out[[nm]])
+    if (!is.factor(out[[nm]])) out[[nm]] <- factor(out[[nm]])      # (a factor keeps its levels)
   }
   for (nm in intersect(ordered_cols %||% character(0), names(out))) {
     out[[nm]] <- .as_ordered(out[[nm]])
@@ -141,7 +143,7 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
     num <- suppressWarnings(as.numeric(lev))
     if (!anyNA(num)) return(factor(v, levels = lev[order(num, lev)], ordered = TRUE))
   }
-  factor(v, ordered = TRUE)
+  if (is.factor(v)) factor(v, levels = levels(v), ordered = TRUE) else factor(v, ordered = TRUE)
 }
 
 

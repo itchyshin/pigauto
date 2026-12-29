@@ -21,9 +21,9 @@ test_that("a covariate that varies only among unmeasured rows does not remove th
   b <- fit(x)
   expect_equal(b$completed$y[47:48], a$completed$y[47:48], tolerance = 1e-3)
   expect_gt(diff(b$completed$y[47:48]), 2)
-  # a gap that needs the effect of z1, which no measured row shows, has no SE
-  k <- which(d$sp == sp[13])
-  expect_true(all(is.na(b$prediction$se[rownames(b$prediction$se) == sp[13], "y"])))
+  # a gap that needs the effect of z1, which no measured row shows, has a wider SE
+  se <- function(r) r$prediction$se[rownames(r$prediction$se) == sp[13], "y"]
+  expect_true(all(se(b) > se(a)))
 })
 
 test_that("rows that need an unknown effect have no variance, also when no slope can be fitted", {
@@ -150,6 +150,7 @@ test_that("analysis-aware imputation does not depend on units", {
 })
 
 test_that("the note about missing SEs does not advise a model that is already on", {
+  withr::local_options(pigauto.row_model = "means")   # (the model for species means, still the way out)
   s <- small(); sp <- s$tree$tip.label
   rr <- data.frame(id = c(sp, sp[1:2]), x = c(s$d$x, 1.5, 3), y = sin(1:14))
   withr::local_options(pigauto.mar_shift = TRUE)

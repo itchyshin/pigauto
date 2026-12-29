@@ -18,8 +18,9 @@ draw mechanism. Check \code{mi$draws_method} before analysing them:
 \code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}}, while \code{"conformal"} and
 \code{"mc_dropout"} draws are prediction diagnostics that describe the
 spread of plausible imputed values and are refused by the pooling
-functions. Datasets from \code{\link[=multi_impute_trees]{multi_impute_trees()}} are tree-sensitivity
-diagnostics; \code{mi$tree_index} records the tree behind each one.
+functions. Datasets from \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} have \code{"analysis_aware"}
+and can also be pooled. So can the datasets that \code{\link[=multi_impute_trees]{multi_impute_trees()}} makes by
+default (\code{"joint"}); \code{mi$tree_index} records the tree behind each one.
 }
 \description{
 Returns the list of completed datasets stored in a multiple-imputation

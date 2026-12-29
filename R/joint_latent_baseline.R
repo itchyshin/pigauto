@@ -7,13 +7,16 @@
 #   yes/no                          threshold column, cut point 0, free mean
 #   ordered classes                 threshold column, cut points from the class
 #                                   frequencies (ordinal_thresholds()), free mean
-#   3+ unordered classes            one threshold column per class (that class
-#                                   against the rest); the columns are
-#                                   correlated with each other and with every
-#                                   other trait; probabilities are renormalised
+#   K unordered classes             K - 1 threshold columns (Hadfield & Nakagawa
+#                                   2010), here as nested steps: the commonest
+#                                   class or not; if not, the second or not; ...
+#                                   (hidden in species of an earlier class); see
+#                                   .class_steps(). They are correlated with each
+#                                   other and with every other trait
 #   zero-heavy count                yes/no column for "not zero" and a measured
 #                                   column for the size (hidden when zero)
-#   composition                     not in the model yet (keeps its own route)
+#   composition of K parts          K - 1 measured columns: orthonormal
+#                                   log-ratios (R/composition.R)
 #
 # Covariates (always fully measured): a numeric covariate is a further
 # measured column of the same normal, with its own tree and non-tree
@@ -34,7 +37,19 @@
 # to be used. The fit itself is the same.
 .fit_baseline_latent <- function(data, tree, splits = NULL, fits = 0L,
                                  covariances = NULL, for_draws = FALSE) {
-  if (!is.null(data$row_spec)) return(.rt_baseline(data, tree, splits, chains = fits == 0L))
+  if (!isTRUE(data$composition) && !is.null(cm <- .composition_in(data, splits))) {
+    return(.composition_latent(cm, tree, fits, covariances, for_draws))
+  }
+  if (length(data$row_spec)) return(.rt_baseline(data, tree, splits, chains = fits == 0L))
+  if (!is.null(data$row_spec)) {
+    out <- tryCatch(.rt_baseline(data, tree, splits, chains = fits == 0L), error = function(e) {
+      if (fits == 0L) warning("The model for several rows per species could not be fitted to these data, so a simpler version of it ",
+                              "was fitted to the species means. Fills then do not use differences between rows of one species. ",
+                              "Fewer traits, or merged rare classes, usually help. (Reason: ", conditionMessage(e), ")", call. = FALSE)
+      NULL
+    })
+    if (!is.null(out)) return(out)
+  }
   multi <- isTRUE(data$multi_obs)
   if (multi) {
     # Several rows per species: the model is for the species value; a row is
@@ -54,7 +69,7 @@
   n <- length(spp)
   if (!multi) rownames(X) <- spp
 
-  col <- integer(0); kind <- character(0); cuts <- list(); owner <- list()
+  col <- integer(0); kind <- character(0); cuts <- list(); owner <- list(); steps <- list()
   counts <- list(); within <- numeric(0)
   L <- noise <- matrix(NA_real_, n, 0L)
   add <- function(j, values, kd, ct, tm, cnt = NULL, vw = 0, nz = NULL) {
@@ -129,11 +144,10 @@
       ct <- cummax(ct) + 1e-6 * seq_along(ct)       # strictly increasing
       classes(lc, k$lower, length(tm$levels), "ordinal", ct, tm)
     } else if (tm$type == "categorical") {
-      hot <- X[, lc, drop = FALSE]
-      whole <- ifelse(rowSums(is.na(hot)) > 0, NA, max.col(replace(hot, is.na(hot), 0), ties.method = "first"))
-      for (j in lc[by_label(tm$levels)]) {
-        if (all(X[, j] %in% c(0, 1, NA))) classes(j, X[, j] + 1L, 2L, "class", 0, tm, one_value(whole))
-      }
+      if (!all(X[, lc] %in% c(0, 1, NA))) next
+      st <- .class_steps(X[, lc, drop = FALSE], tm$levels); steps[[tm$name]] <- st
+      fixed <- one_value(st$class)
+      for (i in seq_len(ncol(st$step))) classes(lc[st$order[i]], st$step[, i] + 1L, 2L, "class", 0, tm, fixed)
     } else if (tm$type == "zi_count") {
       if (all(X[, lc[1]] %in% c(0, 1, NA))) {
         classes(lc[1], X[, lc[1]] + 1L, 2L, "binary", 0, tm)
@@ -167,24 +181,36 @@
   # Two columns can have the same name: the zero part of a count `z` is
   # called z_gate, and so may be another trait.
   dimnames(L) <- list(spp, make.unique(nm_l))
-  # The class columns of one unordered trait are tied to each other by
-  # construction, so their pairs stay out of the prior of the correlations.
+  # The columns of one composition are tied to each other by construction, so
+  # their pairs stay out of the prior of the correlations. (The steps of an
+  # unordered trait are not: each is a yes/no trait like any other.)
   grp <- rep(NA_integer_, length(kind))
-  for (i in which(kind == "class")) grp[i] <- owner[[i]]$latent_cols[1L]
-  if (fits > 0L) .say_slow(n, ncol(L), all(kind %in% c("measured", "cov")), fits)
+  for (i in which(kind == "measured")) {
+    if (!is.null(owner[[i]]$composition)) grp[i] <- -owner[[i]]$composition
+  }
+  # (one fit and the draws take about as long as the two fits of impute())
+  if (fits > 0L || for_draws) .say_slow(n, ncol(L), all(kind %in% c("measured", "cov")), if (!for_draws) fits else if (all(kind %in% c("measured", "cov"))) 2L else
+    if (identical(getOption("pigauto.class_draws"), "normal")) 3L else 12L)   # (the draws cost as much as so many fits)
   trait <- colnames(L)
   own <- which(kind != "cov")
-  trait[own] <- vapply(owner[own], function(tm) tm$name, "")
-  any_zi <- !for_draws && any(vapply(owner[own], function(tm) tm$type == "zi_count", NA))
+  own_name <- setdiff(own, which(kind == "class"))          # (a step of an unordered trait stands for itself)
+  trait[own_name] <- vapply(owner[own_name], function(tm) tm$name, "")
+  # (the covariances of one species between columns: for zero-inflated counts
+  # and compositions)
+  any_zi <- !for_draws && (isTRUE(data$composition) ||
+    any(vapply(owner[own], function(tm) tm$type == "zi_count", NA)) || anyDuplicated(vapply(owner[kind == "class"], function(tm) tm$name, "")) > 0L)
   # `covariances`: Sigma_phy and Sigma_res of an earlier fit of these columns,
   # given for the folds of the network. With threshold traits a new search in
   # each fold takes most of the time of a call, so they are used as they are.
   # They were fitted with the fold, which makes its errors a little small
   # (coverage 0 to 1 point lower). Measured traits alone are fitted anew.
   start <- NULL; iter_max <- 500L
-  if (setequal(colnames(L), colnames(covariances$Sigma_phy)) &&
+  # (not where the steps of an unordered trait stand for other classes than in that fit: another order, or a class
+  # that no species of this fold has)
+  same_steps <- identical(lapply(steps, `[[`, "order"), covariances$step_order %||% lapply(steps, `[[`, "order"))
+  if (same_steps && setequal(colnames(L), colnames(covariances$Sigma_phy)) &&
       !all(vapply(cuts, is.null, TRUE))) {
-    start <- lapply(covariances, function(S) S[colnames(L), colnames(L), drop = FALSE])
+    start <- lapply(covariances[c("Sigma_phy", "Sigma_res")], function(S) S[colnames(L), colnames(L), drop = FALSE])
     iter_max <- 0L
   }
   fit <- tryCatch(
@@ -261,16 +287,21 @@
     }
     done[j] <- kind[i] != "class"
   }
-  # Unordered classes: probability of each class against the rest, renormalised.
+  # Unordered classes: the probability of a class is that of all steps before it being "no", and its own "yes".
   for (tm in data$trait_map) {
-    if (tm$type != "categorical") next
-    lc <- tm$latent_cols
-    here <- match(lc, col); here[kind[here] != "class"] <- NA
-    if (all(is.na(here))) next
-    probs <- vapply(here, function(i) {
-      if (is.na(i)) rep(NA_real_, n) else fit$prob[[colnames(L)[i]]][, 2L]
-    }, numeric(n))
-    probs[is.na(probs)] <- 0
+    if (tm$type != "categorical" || is.null(st <- steps[[tm$name]])) next
+    lc <- tm$latent_cols; here <- match(lc[st$order[seq_along(st$share)]], col); on <- which(!is.na(here)); h <- here[on]
+    if (!length(on)) next
+    K <- length(kind); v <- sweep(fit$var[, h, drop = FALSE], 2L, within[h], "+")
+    C <- array(0, c(n, length(h), length(h)))
+    if (length(h) > 1L && is.null(fit$species_cov) && !for_draws) {      # (the draws give the shares themselves)
+      warning("The covariance between the classes of '", tm$name, "' could not be worked out, so their probabilities are less sure.", call. = FALSE)
+    }
+    if (length(h) > 1L && !is.null(fit$species_cov)) for (a in seq_along(h)) C[, , a] <- fit$species_cov[, h + K * (h[a] - 1L)]
+    for (a in seq_along(h)) C[, a, a] <- v[, a]
+    # (the mean that gives the probability of the fit for this step alone)
+    m <- vapply(seq_along(h), function(a) stats::qnorm(clip(fit$prob[[colnames(L)[h[a]]]][, 2L])) * sqrt(pmax(v[, a], 1e-12)), numeric(n))
+    probs <- .step_probs(matrix(m, n), C, on, st, length(lc))
     probs <- pmax(probs, 1e-4)
     mu[, lc] <- log(probs / rowSums(probs)); se[, lc] <- 0
     done[lc] <- TRUE
@@ -358,12 +389,77 @@
   lambda <- stats::setNames(rep(NA_real_, p), colnames(X))
   lambda[col[kind != "cov"]] <- fit$lambda[kind != "cov"]
   no <- is.na(se_model); se_model[no] <- se[no]
-  list(mu = mu, se = se, se_model = se_model, cols = which(done), lambda = lambda, fit = fit,
+  list(mu = mu, se = se, se_model = se_model, cols = which(done), lambda = lambda, fit = fit, steps = steps,
        latent_cols = col[kind != "cov"], kind = kind, within = within,
+       meas = meas, row_W = rows$W,
        row_shift = row_shift, class_shift = class_shift,
        row_se = if (multi) sqrt(pmax(row_wide, 0)),
        row_se_model = if (multi) sqrt(pmax(row_var, 0)),
        covariates = !is.null(data$covariates))
+}
+
+# An unordered trait with K classes as K - 1 yes/no columns, in steps: the first class or not; the second or not, for
+# those that are not in the first; and so on. The last step decides between the last two classes. A species in an earlier
+# class has nothing to say in later steps (NA). Every pattern that can occur is one class, so the likelihood
+# is that of the classes, and K classes take K - 1 columns of the normal distribution, as in the multinomial model of
+# Hadfield & Nakagawa (2010) and Mizuno et al. (2025). (One column per class against the rest, as before, gives weight to
+# patterns that cannot occur, and its columns nearly repeat each other.) The classes go from the commonest to the
+# rarest, ties by label, so that later steps lose as few species as they can. With another order the
+# probabilities of a class moved by 0.03 to 0.05 on average, and were as good (dev/release-0.14.0/class-steps.md).
+# hot: 0/1 columns, one per level. Returned: class (number of the level), order (of the levels that were seen), step
+# (rows x (K - 1), 0/1/NA), share (part of "yes" in each step).
+.class_steps <- function(hot, levels) {
+  cls <- ifelse(rowSums(is.na(hot)) > 0, NA_integer_, max.col(replace(hot, is.na(hot), 0), ties.method = "first"))
+  size <- tabulate(cls, ncol(hot))
+  o <- order(-size, order(order(levels, method = "radix"))); o <- o[size[o] > 0]
+  at <- match(cls, o); k <- max(length(o) - 1L, 0L)
+  step <- vapply(seq_len(k), function(i) ifelse(at < i, NA, as.numeric(at == i)), numeric(length(cls)))
+  step <- matrix(step, length(cls), k)
+  list(class = cls, order = o, step = step, share = colMeans(step, na.rm = TRUE))
+}
+
+# Probability of each class (rows x classes) from the means m (rows x steps) and covariances C (rows x steps x steps)
+# of the latent values of its steps. After each step the later ones are conditioned on its "no", with the mean and variance
+# of a normal distribution cut at 0 (Mendell & Elston 1974); without covariance this is the product of the steps.
+# at: which steps these are; the others have too few species for the model and get their share.
+.step_probs <- function(m, C, at, st, classes) {
+  n <- nrow(m); out <- matrix(0, n, classes); left <- rep(1, n)
+  for (i in seq_along(st$share)) {
+    a <- match(i, at)
+    if (is.na(a)) q <- rep(st$share[i], n) else {
+      s <- sqrt(pmax(C[, a, a], 1e-12)); z <- m[, a] / s; q <- stats::pnorm(z)
+      r <- exp(stats::dnorm(z, log = TRUE) - stats::pnorm(-z, log.p = TRUE)); shrink <- r * (r - z)
+      for (b in seq_len(ncol(m))[-seq_len(a)]) {
+        c_b <- C[, b, a] / s; m[, b] <- m[, b] - c_b * r
+        for (d in seq_len(ncol(m))[-seq_len(a)]) C[, b, d] <- C[, b, d] - c_b * C[, d, a] / s * shrink
+      }
+    }
+    out[, st$order[i]] <- left * q; left <- left * (1 - q)
+  }
+  out[, st$order[length(st$order)]] <- left
+  out
+}
+
+# The table with the steps in the columns of the unordered traits (NA in the columns that no step has).
+.step_columns <- function(X, trait_map) {
+  for (tm in trait_map) if (tm$type == "categorical") {
+    lc <- tm$latent_cols; st <- .class_steps(X[, lc, drop = FALSE], tm$levels)
+    X[, lc] <- NA; X[, lc[st$order[seq_len(ncol(st$step))]]] <- st$step
+  }
+  X
+}
+
+# The most likely class (number of the level) of each row of P; ties by label, whatever the order of the levels.
+.top_class <- function(P, levels) {
+  o <- order(levels, method = "radix")
+  o[max.col(P[, o, drop = FALSE], ties.method = "first")]
+}
+
+# The class of each row from its steps (yes: rows x steps): that of the first "yes", else the last class.
+.step_class <- function(yes, order) {
+  cls <- rep(if (length(order)) order[length(order)] else 1L, nrow(yes))
+  for (i in rev(seq_len(ncol(yes)))) cls[yes[, i]] <- order[i]
+  cls
 }
 
 # Weights of the measured traits of a row in the fill of its hidden ones: one
@@ -801,16 +897,10 @@
   list(mean = m, var = v, cov = cv)
 }
 
-# Covariates for the latent fit: species means of the numeric covariates as
-# further columns, the columns of factors and of covariates with two values
-# as a design for the means, and, with several rows per species, the
-# deviations of each row from its species mean. design_scale: the unit of the
-# effect of each design column. For the columns of a factor sqrt(2): then the
-# difference between any two levels has the prior SD that the effect of a
-# covariate with two values has, and no level is special.
-.latent_covariates <- function(data, sp, n, K = 0L) {
+# The covariates without those that say nothing new, in an order that depends on their
+# values alone. `level`: the columns of a factor.
+.own_covariates <- function(data) {
   C <- data$covariates
-  if (is.null(C)) return(list(columns = NULL, design = NULL, dev = NULL))
   C <- as.matrix(C)
   # By name, so that the order of the covariates does not matter.
   ord <- order(colnames(C) %||% seq_len(ncol(C)), method = "radix")
@@ -862,7 +952,20 @@
     r <- if (length(kept)) qr.resid(qr(Z[, kept, drop = FALSE]), Z[, j]) else Z[, j]
     if (sum(Z[, j]^2) > 0.5 && sum(r^2) < 1e-16) copy[j] <- TRUE else if (sum(Z[, j]^2) > 0.5) kept <- c(kept, j)
   }
-  ord <- ord[!copy]; C <- C[, !copy, drop = FALSE]; level <- level[!copy]
+  list(C = C[, !copy, drop = FALSE], level = level[!copy])
+}
+
+# Covariates for the latent fit: species means of the numeric covariates as
+# further columns, the columns of factors and of covariates with two values
+# as a design for the means, and, with several rows per species, the
+# deviations of each row from its species mean. design_scale: the unit of the
+# effect of each design column. For the columns of a factor sqrt(2): then the
+# difference between any two levels has the prior SD that the effect of a
+# covariate with two values has, and no level is special.
+.latent_covariates <- function(data, sp, n, K = 0L) {
+  C <- data$covariates
+  if (is.null(C)) return(list(columns = NULL, design = NULL, dev = NULL))
+  own <- .own_covariates(data); C <- own$C; level <- own$level
   mean_sp <- rowsum(C, sp) / tabulate(sp, n)
   mean_sp <- mean_sp[order(as.integer(rownames(mean_sp))), , drop = FALSE]
   dev <- C - mean_sp[sp, , drop = FALSE]
@@ -974,6 +1077,8 @@
 # Notes about which model ran carry a class, so that a function that fits many
 # times (one tree or fold after another) can say them once.
 .say_older_model <- function(set) {
+  # The first time in a session the deprecation warning says this instead.
+  if (.warn_older(set)) return(invisible())
   message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(
       paste(set, collapse = ", "), if (length(set) > 1L) " are settings" else " is a setting",
@@ -983,22 +1088,22 @@
       call = NULL)))
 }
 # Said before the first of `fits` fits when they will take more than five
-# minutes. The rule is from impute() runs on one core (two fits each) with 100
-# to 3000 species and 7 to 28 columns; it was within 30% of nine in ten, and
-# within 41% of the others. Larger trees take longer than that rule says: one
-# table of 11 mixed columns took 4, 29 and 150 minutes with 10,000, 50,000 and
-# 100,000 species, where the corrected rule gives 5, 51 and 144.
+# minutes. The rule is from impute() runs on one core (two fits each) with 0.14.0
+# on Totoro: 5 columns took 188 s with 100,000 species, and 11 mixed columns 376 s
+# with 50,000. A harder table of 11 columns (traits that say almost the same, up to
+# 90% missing) took 207 s, 29 minutes and about 2.6 hours with 10,000, 50,000 and
+# 100,000 species: that is the upper end.
 .say_slow <- function(n, K, numeric, fits) {
-  mins <- fits * 0.0045 * (n + 400) * (K / 10)^2 * (if (numeric) 0.7 else 1) / 60
-  if (n > 3000) mins <- mins * 2.5 * sqrt(max(1, n / 1e4))
-  if (mins <= 5) return(invisible())
+  mins <- fits * 0.0009 * (n + 400) * (K / 5)^1.8 * (if (numeric) 0.7 else 1) / 60
+  most <- mins * max(3, if (fits > 3L) min(5, n / 8000) else n / 8000)
+  if (most <= 10) return(invisible())
+  say <- function(m) if (m > 120) paste(round(m / 60, 1), "hours") else paste(ceiling(m), if (m > 1) "minutes" else "minute")
   message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(
       "The joint model for all traits has ", K, " columns here ",
-      if (!numeric) "(each class of an unordered trait counts as one) ",
+      if (!numeric) "(an unordered trait with K classes counts as K - 1) ",
       "and ", format(n, big.mark = ","), " species. Expect roughly ",
-      if (mins > 120) paste(round(mins / 60, 1), "hours") else paste(ceiling(mins), "minutes"),
-      " on one core", if (n > 3000) " (a guess that can be wrong by a factor of two)", ". Fewer traits or classes make it much faster.\n"),
+      say(mins), " to ", say(most), " on one core, depending on the data. Fewer traits or classes make it much faster.\n"),
       call = NULL)))
 }
 .muffle_model_notes <- function(expr) {
@@ -1014,13 +1119,12 @@
   left_out <- function(who) message(structure(
     class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(
-      "Not in the joint model for all traits (a composition, one class only, ",
-      "or too few measured values), so filled by the older model, one trait at a time: ",
+      "Not in the joint model for all traits (one class only, too few measured values, ",
+      "or a composition with too few complete rows), so filled by the older model, one trait at a time: ",
       paste0("'", who, "'", collapse = ", "), ".\n"), call = NULL)))
   if (is.null(out)) {
-    # Nothing to fit: only compositions and traits with one measured class.
+    # Nothing to fit: only traits with one measured value or class.
     alone <- vapply(data$trait_map, function(tm) {
-      if (tm$type == "multi_proportion") return(TRUE)
       x <- data$X_scaled[, tm$latent_cols, drop = FALSE]
       nrow(unique(x[!is.na(x[, 1L]), , drop = FALSE])) < 2L
     }, logical(1))
@@ -1086,7 +1190,7 @@
             "intervals too narrow where species lie outside the measured range of the other ",
             "traits. Plot these traits against the others, and try a transformation such as a log",
             if (is.null(weight)) ", or `gnn = TRUE`, a network that can learn a curve",
-            ". See the section on limits in ?impute.")
+            ". See \"One joint model for all traits\" in ?impute.")
     warning(structure(class = c("pigauto_curve_warning", "simpleWarning", "warning", "condition"),
                       list(message = text, call = NULL)))
   }
@@ -1172,8 +1276,8 @@
 }
 
 # Baseline under version B: the latent fit gives every column it covers.
-# Columns it does not cover (a composition; a trait with too few measured
-# values or one class only) get their one-trait route; only then is the
+# Columns it does not cover (a trait with too few measured values or one class
+# only) get their one-trait route; only then is the
 # older code run. Returns NULL when the latent fit cannot be made.
 .fit_baseline_two_part <- function(data, tree, splits, core_args, auto = FALSE,
                                    fits = 0L, covariances = NULL) {
@@ -1229,17 +1333,24 @@
   out$row_se <- lat$row_se
   out$row_se_model <- lat$row_se_model
   out$class_shift <- lat$class_shift
+  out$row_class_shift <- lat$row_class_shift
   out$row_model <- lat$row_model
   out$joint_model <- "two_part"
+  out$by_row <- !is.null(data$row_spec)          # (the model for several rows per species, which the network cannot use with classes)
   out$joint_latent <- .latent_params(
     lat$fit, colnames(data$X_scaled),
     c("lambda", "mean", "prior", "converged", "n_outer", "n_iter", "score"))
+  out$joint_latent$step_order <- lapply(lat$steps, `[[`, "order")
   # Species in which each pair of columns was measured: with none, the
   # non-tree covariance of the pair comes from the prior.
   seen <- !is.na(lat$fit$engine$L[, names(out$joint_latent$lambda), drop = FALSE])
-  out$joint_latent$pair_counts <- if (length(data$row_spec)) {
-    X <- data$X_scaled; X[c(splits$val_idx, splits$test_idx)] <- NA
-    .rt_pair_counts(X[, colnames(seen), drop = FALSE], data)
+  # (the model for the rows does not keep the values in its fit: from the table)
+  out$joint_latent$pair_counts <- if (!is.null(data$row_spec)) {
+    cm <- .composition_in(data, splits)
+    X <- if (is.null(cm)) data$X_scaled else cm$data$X_scaled
+    if (is.null(cm)) X[c(splits$val_idx, splits$test_idx)] <- NA
+    trait_map <- if (is.null(cm)) data$trait_map else cm$data$trait_map
+    .rt_pair_counts(.step_columns(X, trait_map)[, colnames(seen), drop = FALSE], data)
   } else crossprod(seen)
   # A zero-inflated count can have one of its two parts in the model.
   part <- vapply(data$trait_map, function(tm) {

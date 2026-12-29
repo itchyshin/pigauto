@@ -24,7 +24,17 @@ test_that("two groups of traits without a link between them stay unlinked", {
 
 test_that("every slope that is used has its error in the SE", {
   set.seed(142)
+  # the model for rows: an untested part of a covariate, 50 or 5,000 times what was measured
   n <- 24; tree <- ape::rtree(n); sp <- rep(1:n, each = 3)
+  y0 <- withr::with_seed(5, rnorm(n)[sp] + rnorm(3 * n)); y0[2:3] <- NA
+  z0 <- rep(c(1, 1, -2), n)
+  far <- vapply(c(1e2, 1e4), function(h) {
+    z0[1:3] <- c(0, h, -h)
+    quiet11(data.frame(species = tree$tip.label[sp], y = y0), tree, species_col = "species",
+            covariates = data.frame(z = z0), log_transform = FALSE)$prediction$se[2, 1] / h
+  }, 0)
+  expect_gt(far[1], 0.03); expect_lt(far[1], 0.3); expect_equal(far[2], far[1], tolerance = 0.1)
+  withr::local_options(pigauto.row_model = "means")   # (the model for species means, still the way out)
   z1 <- rep(c(1, -1, 0), n); z2 <- rep(c(1, 1, -2), n)
   d <- data.frame(species = tree$tip.label[sp], y = rnorm(n)[sp] + rnorm(3 * n)); d$y[2:3] <- NA
   for (h in c(1e2, 1e8, 3e8)) {

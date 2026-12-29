@@ -94,7 +94,7 @@ The summary method returns \code{object$summary} invisibly.
 }
 \description{
 Generates trait data under various evolutionary models, introduces
-missing data, fits the Brownian motion baseline and a pigauto model,
+missing data, fits the phylogenetic baseline and a pigauto model,
 and compares performance. GNN training in the pigauto model is controlled
 by the \code{gnn} argument. Use it for exploratory comparisons
 and workflow checks. Its default of three replicates, and the one-replicate

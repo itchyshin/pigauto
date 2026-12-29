@@ -5,8 +5,8 @@
 #' report compares the fitted baseline with the calibrated blend, which may
 #' include the neural component and other baseline contributions. This is not
 #' a comparison isolating the neural component. With \code{gnn = FALSE},
-#' no neural network is fitted. Per-trait metrics, gate values, and held-out
-#' diagnostic conformal coverage are included when available.
+#' no neural network is fitted. Per-trait metrics, gate values, and, as a
+#' diagnostic, the held-out coverage of the 95% intervals are included when available.
 #'
 #' @param fit A \code{pigauto_fit} object (or a \code{pigauto_result} from
 #'   \code{\link{impute}}).
@@ -516,7 +516,8 @@ build_report_html <- function(title, fit_obj, pred, metrics, trait_map) {
 
   # Features list
   features <- c(
-    if (gnn_off) "GNN off: phylogenetic baseline only (no torch)" else
+    if (identical((fit_obj$baseline_full %||% fit_obj$baseline)$joint_model, "two_part")) "One joint model for all traits (REML)",
+    if (gnn_off) "GNN off (no torch)" else
       if (has_attention) "Attention message passing" else "Standard message passing",
     if (!gnn_off && .gates_calibrated(fit_obj)) "Validation-calibrated gates",
     if (has_conformal && (is.null(pred$interval_method) ||

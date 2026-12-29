@@ -38,7 +38,7 @@ Invisible \code{NULL}. Called for its side effect (plotting).
 }
 \description{
 Takes a data.frame of benchmark results and produces a forest-plot
-style figure comparing baseline and GNN performance per trait.
+style figure comparing baseline and pigauto performance per trait.
 Each trait appears on the y-axis; points mark RMSE (continuous/count)
 or accuracy (binary/categorical) for the two methods, connected by
 a line that is solid for an improvement and dashed for a worse result.

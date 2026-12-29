@@ -12,7 +12,7 @@
 #'
 #' @details
 #' **Automatic type detection** (when \code{trait_types = NULL}) follows the
-#' R class of each column — no user input is required for most data:
+#' R class of each column. No user input is required for most data:
 #'
 #' \ifelse{html}{\out{
 #' <table>
@@ -71,7 +71,7 @@
 #'   \item Diet (\code{factor} with >2 levels) → \code{categorical}.
 #'   \item IUCN status (\code{ordered} factor, LC < NT < VU < EN < CR) →
 #'     \code{ordinal}.  If left as an unordered factor, it becomes
-#'     \code{categorical} — both are valid depending on the question.
+#'     \code{categorical}. Both are valid, depending on the question.
 #'   \item Parasite load (\code{integer} with many zeros) → needs
 #'     \code{trait_types = c(Parasites = "zi_count")}.
 #'   \item Survival rate (\code{numeric}, values in 0 to 1) → needs
@@ -118,14 +118,14 @@
 #'   \code{"ordinal"}, \code{"count"}, \code{"proportion"}, \code{"zi_count"}.
 #'   Proportion and zi_count are override-only (not auto-detected).
 #'   Unspecified traits are auto-detected.  Note that
-#'   \code{"multi_proportion"} is NOT set here — use
+#'   \code{"multi_proportion"} is NOT set here; use
 #'   \code{multi_proportion_groups} instead.
 #' @param ordinal_levels named list giving the scientific order of ordinal
 #'   levels, e.g. \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.
 #'   Each named column is coerced to an ordered factor with exactly those
 #'   levels before type detection, so no \code{trait_types} entry is needed:
 #'   the coerced column detects as \code{"ordinal"}, or as \code{"binary"}
-#'   (order preserved) when exactly two levels are declared — the same
+#'   (order preserved) when exactly two levels are declared. This is the same
 #'   detection an \code{ordered()} column with those levels receives.
 #'   Observed values absent from the declared levels are an error.  Same
 #'   semantics as the \code{ordinal_levels} argument of
@@ -160,7 +160,7 @@
 #'   unchanged. Default \code{TRUE}.
 #' @param covariates data.frame or numeric matrix of environmental covariates.
 #'   Covariates are conditioners: they inform imputation but are not themselves
-#'   imputed, so they must be \strong{fully observed} (no NAs — if a variable
+#'   imputed, so they must be \strong{fully observed} (no NAs; if a variable
 #'   has missing values, put it in \code{traits} instead).  Rows are aligned
 #'   to the same species / observation order as \code{X_scaled} after traits
 #'   are matched to the tree.  Single-obs: rownames should match
@@ -180,7 +180,7 @@
 #'   row for each row of \code{traits}, counted before species outside the
 #'   tree are dropped.  With \code{species_col} and one row per species, text
 #'   row names must be species names or the row names of \code{traits}.  Matching
-#'   \code{nrow} alone is not enough — unmatched species names are an error.
+#'   \code{nrow} alone is not enough: unmatched species names are an error.
 #'   Every species in the tree needs a covariate row; if the tree has more
 #'   species, cut it first with \code{ape::keep.tip()}.
 #'   \describe{
@@ -219,6 +219,12 @@
 #'       single-obs).}
 #'     \item{multi_obs}{Logical, \code{TRUE} when \code{species_col} is
 #'       supplied and at least one species has more than one row.}
+#'     \item{input_row_order}{Integer vector: for each row of \code{X_scaled},
+#'       the row of your table that it came from (\code{NA} for a tree tip that
+#'       had no row).}
+#'     \item{covariates, cov_means, cov_sds, cov_names}{The encoded covariates,
+#'       their means and SDs (\code{NA} for the columns of a factor), and their
+#'       column names; \code{NULL} without covariates.}
 #'     \item{trait_names}{Character vector of original trait names.}
 #'     \item{latent_names}{Character vector of latent column names.}
 #'     \item{trait_map}{List of trait descriptors (see Details).}
@@ -331,6 +337,7 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
     }
   }
 
+  if (!nrow(traits)) stop("`traits` has no rows.", call. = FALSE)
   # ---- Determine species identity per row -----------------------------------
   multi_obs <- !is.null(species_col)
   if (multi_obs) {
@@ -932,6 +939,12 @@ align_covariates_to_obs <- function(covariates,
     for (i in which(idx == 0L)) {
       hit <- which(!used & cov_sp == target_sp[[i]])
       if (!length(hit)) {
+        have <- sum(cov_sp == target_sp[[i]])
+        if (have) {
+          stop("`covariates` has ", have, if (have == 1L) " row" else " rows", " for ", target_sp[[i]], ", but `traits` has ",
+               sum(target_sp == target_sp[[i]]), ". Give `covariates` one row for each row of `traits`. If it holds one row ",
+               "per species, repeat the rows: covariates[match(traits$", id_col, ", covariates$", id_col, "), ].", call. = FALSE)
+        }
         stop_unmatched(target_sp[[i]], "observations")
       }
       idx[[i]] <- hit[[1L]]
@@ -983,6 +996,12 @@ align_covariates_to_obs <- function(covariates,
     } else {
       identical(sub("[.][0-9]+$", "", rn), input_sp)
     }
+  }
+  # Numbers given as text that name neither species nor rows of `traits`.
+  if (isTRUE(in_order) && numbered && is.character(row_attr) && !same_names && !multi_obs) {
+    warning("The row names of `covariates` (", .first_names(rn, 3L), ") are no species and no row names of `traits`, so its ",
+            "rows were paired with the rows of `traits` by position. To pair them by species, add the '", species_col,
+            "' column to `covariates`. If the order is right, remove the row names with rownames(covariates) <- NULL.", call. = FALSE)
   }
   # Both tables cut from one keep the same row numbers.
   one_table <- !automatic && identical(row_attr, input_row_attr)
@@ -1308,6 +1327,8 @@ build_trait_map <- function(traits, types, log_set, center, scale,
       s <- if (scale && length(vals) > 1) stats::sd(vals) else 1
       if (s == 0) s <- 1
       entry$spread_known <- !.is_flat(vals)
+      # (one value in all rows, such as 0: gaps get that value and not its clamped form)
+      if (length(xnum) >= 3L && all(xnum == xnum[1L])) entry$constant <- xnum[1L]
       entry$n_latent      <- 1L
       entry$latent_cols   <- col_offset + 1L
       entry$levels        <- NULL

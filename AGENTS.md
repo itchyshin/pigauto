@@ -20,7 +20,7 @@ Before recommending changes or framing findings, hold yourself to these standard
 2. **Pigauto's actual architectural advantages.** The package's unique selling points, in order:
    (a) unified mixed-type imputation in one model (continuous, binary, categorical, ordinal, count, proportion, zi_count, multi_proportion);
    (b) calibrated conformal prediction intervals tied to validation residuals;
-   (c) multi-tree posterior prediction-sensitivity workflow;
+   (c) multiple imputation over a posterior sample of trees;
    (d) multi-obs covariate refinement via the obs_refine MLP;
    (e) active-imputation guidance via `suggest_next_observation()` (added 2026-04-30 evening): closed-form expected variance reduction (continuous BM via Sherman-Morrison) and entropy reduction (binary/categorical via LP) over all currently-missing cells per candidate observation. To my knowledge no other phylogenetic-imputation package exposes a sampling-design helper.
    Recommendations that compromise any of these need an explicit case for why the trade-off is worth it. Suggesting "replace pigauto's BM baseline with phylolm" is wrong on its face because phylolm is monotype continuous and would dismantle (a). Suggesting "use Rphylopars" is similarly wrong unless you can show the proposal preserves all five.
@@ -150,6 +150,8 @@ Critical: because categorical traits expand to K latent columns, `length(trait_n
 When `preprocess_traits(traits, tree, species_col = "species")` is used, `data$X_scaled` has `n_obs` rows and `data$obs_to_species` maps each row to a species index. The GNN operates at species level: `scatter_mean(h, obs_to_species, n_species)` aggregates before message passing, and `index_select(1L, obs_to_species)` broadcasts back after. The baseline `mu` is species-level and is expanded to observation level in `fit_pigauto` before blending.
 
 **Observation-level refinement** (v0.6.0+): when `covariates` are supplied in multi-obs mode, the model creates an `obs_refine` MLP (`nn_sequential(linear(hidden + n_user_cov, hidden), relu, linear(hidden, hidden))`) that re-injects user covariates after the species-level broadcast via a residual connection: `h = h + obs_refine(cat(h, user_covs))`. This allows different observations of the same species to receive different predictions based on their covariate context (e.g., CTmax at 20°C vs 30°C acclimation). The refinement is controlled by `n_user_cov` in model_config; when 0, no refinement MLP is created. The bundled `ctmax_sim` dataset + `tree300` exercises this code path. Benchmark: `script/bench_multi_obs.R`.
+
+**Compositions in the joint model** (`R/composition.R`). The latent joint model (and the model for rows in `multi_impute()`) takes a composition of K parts as K - 1 measured columns: the unscaled CLR values on their principal axes (an isometric log-ratio whose basis comes from the data, so the order of the parts changes nothing). Fits and draws are mapped back linearly to the K z-scored CLR columns; SEs per part combine the columns' SEs with their correlations (`species_cov`, plus the within-row covariance with repeated rows). The pairs of columns of one composition get no estimated prior (negative `prior_group` in `.joint_pmm_tree()`). The older model is unchanged.
 
 ### Liability encoding (Phase 1 of Level C — shipped; first written for v0.8.0-alpha)
 
@@ -426,7 +428,7 @@ After training, on the held-out validation set: `score_j = quantile(|truth - ble
 **Used in**: `pred$conformal_lower`, `pred$conformal_upper`. These are prediction bounds for individual cells, not confidence intervals for model parameters.
 
 ### 3. Multiple-imputation draws (`multi_impute()`)
-The default `draws_method = "auto"` selects joint draws (the joint model fitted by REML) for every trait type with one row per species; with several rows per species or covariates it selects the joint model for rows, for continuous traits only. A note names filled yes/no, ordered, categorical and zero-heavy count traits, whose slopes came out too close to zero in simulations. Compositions stop with the reason; diagnostics require explicit opt-in. Check `mi$draws_method` before fitting a downstream model.
+The default `draws_method = "auto"` selects joint draws (the joint model fitted by REML) for every trait type with one row per species; with several rows per species it selects the joint model for rows, for measured traits only so far. `impute()` uses the same model and routes. The covariances are independent draws around the AI-REML fit (`dev/random_slopes/reml_draws.md`), not a chain. A note names filled yes/no, ordered, categorical and zero-heavy count traits, whose slopes came out too close to zero in simulations. Compositions go through both (as K - 1 log-ratio columns, `R/composition.R`); diagnostics require explicit opt-in. Check `mi$draws_method` before fitting a downstream model.
 - **`"joint"`**: The same draws as the default, by name. `with_imputations()` and `pool_mi()` admit them.
 - **`"posterior"`**: The Markov chain, on request. Posterior predictive imputations in the documented continuous-trait regime. Software eligibility does not establish inferential calibration; read the registered validation results. `with_imputations()` and `pool_mi()` admit these draws for the analyses described in the help page.
 - **`"conformal"`**: Prediction-diagnostic draws centred on the fitted values, using the conformal residual quantile divided by 1.96 as a Normal standard deviation when available. This conversion does not make them proper multiple imputations.
@@ -442,13 +444,13 @@ Categorical: `1 - max(p_k)` — margin from certainty (0 = certain, (K-1)/K = ma
 - Do not back-calculate a "±1.96×SE" interval for discrete types.
 - Do not use BM SE alone as a 95% interval. Inspect the conformal prediction bounds for a nominal held-out diagnostic, subject to their calibration assumptions.
 
-## Tree uncertainty — prediction sensitivity
+## Tree uncertainty
 
-`multi_impute_trees(traits, trees = trees300, m_per_tree = 5L)` runs pigauto on each posterior tree, producing `T × m_per_tree` completed datasets. Each completion is conditional on a tree and `mi$tree_index[i]` records that tree. Use these outputs descriptively to assess prediction sensitivity across the tree sample. Neither tree-draw mechanism is validated for downstream fitting or pooling, and `with_imputations()` / `pool_mi()` refuse them.
+`multi_impute_trees(traits, trees)` runs `multi_impute()` on each tree (`draws_method = "joint"`, the default since 0.14.0): 50 trees with one data set each, or several per tree when there are fewer trees. The data sets are draws of the tree and of the gaps given the tree, so `with_imputations()` (which passes the matching tree to a function with an argument `tree`) and `pool_mi()` take them (Nakagawa & de Villemereuil 2019). Evidence: `dev/release-0.14.0/trees.md`.
 
-**Compute cost grows with T.** Earlier GNN-on planning estimates were n=300 × T=50 ≈ 25–50 min, n=5,000 × T=50 ≈ 4–8 hr, and n=10,000 × T=50 ≈ 17–33 hr. They are not measurements of the current GNN-off default. Estimate the actual tree/sample setting before a campaign.
+`draws_method = "mc_dropout"` keeps the older use, one prediction per tree to see how far predictions depend on the tree. Those data sets are refused by pooling. `share_gnn`, `reference_tree` and `gnn` work there only. `"conformal"` is deprecated.
 
-**Implemented tree sharing:** `share_gnn = TRUE` trains one GNN on the reference tree when `gnn = TRUE`, then recomputes the baseline per tree. The default `gnn = FALSE` trains no GNN. All tree completions are descriptive prediction-sensitivity outputs and are refused by downstream pooling.
+**Compute cost grows with the number of trees**: one fit of the joint model per tree.
 
 ## Non-obvious gotchas
 

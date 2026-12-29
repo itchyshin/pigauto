@@ -17,8 +17,8 @@ that, but your own measurements can. We hide values we know, let pigauto predict
 them, and compare the two. The comparison tells you how large the errors are, how
 often the intervals catch the truth, and whether to use the filled values at all.
 
-*For anyone who has [filled a first gap](getting-started.html). You need the development version
-([how to install it](getting-started.html#install-development)) and the `knitr` package for the
+*For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0
+([how to install it](getting-started.html#install-from-github)) and the `knitr` package for the
 tables. The code on this page runs in about a minute, and the neural network stays off.*
 
 Three words keep the same meaning throughout. A **measured** value is in your
@@ -38,8 +38,8 @@ to gaps like the ones you hid).
 | It depends on the missing value itself | Small, shy species are never weighed | [No check can fully repair this](#when-the-missing-value-itself-is-the-reason) |
 
 In the second row, filled values can also be shifted to one side: all a little too high, or
-all too low. This happens when related species are not much alike. The default now fits one joint
-model to all traits, which removes most of this shift when the related trait that drives the gaps is
+all too low. This happens when related species are not much alike. From version 0.14.0 the default fits one
+joint model to all traits, which removes most of this shift when the related trait that drives the gaps is
 measured. In simulations (200 tables, 100 species), gaps that depended on a measured
 related trait gave fills 0.01 standard deviations too low, and 0.19 with the default up to 0.13.
 
@@ -48,8 +48,13 @@ deviations too low in one check), the relation between the traits is curved (`im
 the gaps depend on the missing value itself. For a curved relation, the [neural network](#network) makes the shift
 smaller but does not remove it (from 0.75 to 0.30 standard deviations too low, in simulations with 300 species).
 
-Measured with the default up to 0.13, in simulations with a weak tree signal: its fills were on
-average 0.09 standard deviations too low with 300 species and 0.30 with 100.
+<details>
+<summary>Older versions: the shift with the default up to 0.13</summary>
+
+In simulations with a weak tree signal, its fills were on average 0.09 standard deviations too low with 300
+species and 0.30 with 100. For new work, use the default call of version 0.14.0.
+
+</details>
 
 Real gaps are often not scattered. AVONET, a trait database for all birds, marks
 805 of its 9,993 body masses as estimates. Those species have small ranges (median
@@ -78,8 +83,8 @@ ask <- function(columns, also_hide = character()) {
   x <- birds[columns]
   x[c(tinamou, also_hide), "Mass"] <- NA
   p <- impute(x, tree300, seed = 42L, verbose = FALSE)$prediction
-  c(p$imputed[tinamou, "Mass"], p$conformal_lower[tinamou, "Mass"],
-    p$conformal_upper[tinamou, "Mass"])
+  c(p$imputed[tinamou, "Mass"], p$interval_lower[tinamou, "Mass"],
+    p$interval_upper[tinamou, "Mass"])
 }
 said <- rbind(
   ask("Mass"),
@@ -133,8 +138,8 @@ check_gaps <- function(traits, tree, trait, hidden, seed = 1L, ...) {
     species   = hidden,
     hidden    = traits[hidden, trait],
     predicted = pred$imputed[hidden, trait],
-    lower     = pred$conformal_lower[hidden, trait],
-    upper     = pred$conformal_upper[hidden, trait],
+    lower     = pred$interval_lower[hidden, trait],
+    upper     = pred$interval_upper[hidden, trait],
     median    = median(gaps[[trait]], na.rm = TRUE)
   )
 }
@@ -200,7 +205,7 @@ to use it for this trait.
 <summary>Compare several traits with the median</summary>
 
 Does the tree help every trait? We hide both body mass and wing length for the same 30 birds,
-as if a survey had missed them, and compare Classic (the default engine in pigauto) with the median. Grams
+as if a survey had missed them, and compare pigauto with the median. Grams
 and millimetres cannot be compared directly, so we divide each RMSE by the standard deviation of that
 trait in the birds left.
 
@@ -216,7 +221,7 @@ two_scores <- do.call(rbind, lapply(names(both), function(trait) {
   hidden <- both[held_out, trait]
   scaled <- function(p) sqrt(mean((hidden - p)^2)) / sd(training[[trait]], na.rm = TRUE)
   data.frame(trait = trait, type = "continuous", metric = "rmse",
-             method = c("Median", "Classic"),
+             method = c("Median", "pigauto"),
              value = c(scaled(median(training[[trait]], na.rm = TRUE)),
                        scaled(filled[held_out, trait])))
 }))
@@ -224,8 +229,8 @@ knitr::kable(two_scores[c("trait", "method", "value")], digits = 2,
              col.names = c("Trait", "Method", "Scaled RMSE"))
 ```
 
-Classic has the smaller error for both traits. This is one draw of 30 birds, so repeat it before you
-choose a method. If your gaps affect one trait at a time, hide one trait at a time. `plot_comparison(two_scores, methods = c("Median", "Classic"))` draws the table.
+pigauto has the smaller error for both traits. This is one draw of 30 birds, so repeat it before you
+choose a method. If your gaps affect one trait at a time, hide one trait at a time. `plot_comparison(two_scores, methods = c("Median", "pigauto"))` draws the table.
 
 </details>
 
@@ -422,11 +427,12 @@ ggplot2::ggplot(cover, ggplot2::aes(100 * coverage, y)) +
 ```
 
 Each point is one repeat. For scattered gaps the intervals did what they promise. For
-whole groups the average fell to `r pct(by_pattern["Whole groups", "coverage"])`, and in the
+whole groups the average was `r pct(by_pattern["Whole groups", "coverage"])`, and in the
 worst repeat only `r pct(worst_run["Whole groups"])` of the hidden masses were inside.
 
 The reason lies in how pigauto makes an interval. With the default, each gap gets its own: the
-filled value plus or minus 1.96 standard errors. The width grows where less is measured near the gap,
+filled value plus or minus 1.96 standard errors, on the scale the model works on (for body mass, the
+log scale, so in grams the interval reaches further up than down). The width grows where less is measured near the gap,
 so a missing family gets wider intervals. In simulations with 100 species, 95% intervals for whole
 missing clades held 95% of the values (74% with the default up to 0.13).
 
@@ -435,8 +441,12 @@ intervals held 75% there and 98% elsewhere. A missing clade that had evolved 4 t
 covered about 70% of the time (41% to 58% up to 0.13). So 95% is a target and not a guarantee, and
 `impute()` gives a message when a whole group of relatives has no measured value.
 
-With `interval_method = "conformal"`, all gaps of a trait get the same width,
-set from errors on measured values that pigauto set aside (a **conformal interval**). Its promise
+The rule up to version 0.13.0 gives all gaps of a trait the same width,
+set from errors on measured values that pigauto set aside (a **conformal interval**). pigauto still
+uses it in some cases, for example for a trait with several rows per species that the neural network
+helps to fill. You can also ask for it with `interval_method = "conformal"`, and pigauto may then say
+that one width was too narrow for groups of species without measured relatives. The promise of a
+conformal interval
 holds only when your gaps and the set-aside values are **exchangeable**, that is, when either could
 have been the missing one.
 
@@ -613,7 +623,7 @@ c(off = typical_error(off$predicted, off$hidden),
   on  = typical_error(on$predicted, on$hidden))
 ```
 
-We ran it separately on a CPU. The typical error was 1.35-fold with the network off and 1.36-fold with it on, so we
+We ran it separately on a CPU with version 0.14.0. The typical error was 1.35-fold with the network off and 1.36-fold with it on, so we
 leave it off. This is one set of 60 birds, so use several for a real decision. The
 [neural network page](gnn-architecture.html#compare-the-baseline-with-the-gnn) shows five sets, and says when the
 network is worth trying.
@@ -685,7 +695,7 @@ Leave the gap empty when:
 - It says nothing about gaps unlike the ones you hid.
 - It judges single values. A regression on filled values needs a
   [separate check of the slope](multiple-imputation.html#check-a-known-slope). If you have several completed
-  tables, read [what to score](multiple-imputation.html#what-to-score).
+  data sets, read [what to score](multiple-imputation.html#what-to-score).
 - Our numbers come from 300 birds and a few traits, so yours will differ.
 
 ## Where to go next
@@ -699,5 +709,4 @@ Other choices:
 - [Fix common problems](common-pitfalls.html) when a score looks wrong.
 - [Fit a regression with filled traits](multiple-imputation.html), and learn which draws may be pooled.
 - [Read what we tested](validation-results.html), with coverage and accuracy over many simulated settings.
-- [Check an interval on thousands of simulated species](large-tree-imputation.html#check-a-95-interval-when-we-know-the-truth)
-  with the preview build.
+- [See how long large trees take](large-tree-imputation.html#classic-times), and how much memory.

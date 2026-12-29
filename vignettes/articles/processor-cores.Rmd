@@ -14,7 +14,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 How many processor cores will pigauto take, and can you change it? This matters most on a computer
 that you share with other people, or when you run several analyses at once.
 
-*For anyone who runs pigauto on a server or cluster. Version: the development version
+*For anyone who runs pigauto on a server or cluster. Version: 0.14.0
 ([how to install it](getting-started.html#install-from-github)).*
 
 A **thread** is one stream of work, which keeps at most one core busy. R's matrix library (often
@@ -27,10 +27,25 @@ settings back.
 By default pigauto asks for **at most 2 threads**. It asks for fewer if the R process may use fewer
 cores, or if you have set a lower number in R or before R started.
 
-Why so few? More threads often did not help, and sometimes made a run much slower. In one test of
-the default model (1,000 species, five traits of mixed types, 8 cores of a busy Linux server, one
-run each), a fit took 11
-seconds with 1 thread, 12 seconds with 2 and 45 seconds with 8. Your computer may behave
+Why so few? More threads often do not help. In one test of
+the default model (1,000 species, five traits of mixed types, a Linux server, one
+run each), a fit took about 6 seconds with 1, 2 or 8 threads. On a busy computer, more threads can even make a run slower.
+
+With a very large tree, `threads = 4` can be worth it for `multi_impute()`. We timed 100,000 species with 1, 4 and 8 threads (one run
+each, 50 completed data sets, on a server that was also in use for other work):
+
+| Table | Function | 1 thread | 4 threads | 8 threads |
+|:--|:--|--:|--:|--:|
+| Two numbers | `impute()` | 13 s | 11 s | 11 s |
+| Two numbers | `multi_impute()` | 57 s | 28 s | 28 s |
+| One number, one yes/no trait | `impute()` | 26 s | 41 s | not run |
+| One number, one yes/no trait | `multi_impute()` | 397 s | 342 s | not run |
+
+More than 4 threads gave nothing more. The fit goes step by step along the tree, and each step needs the one before, so it
+runs on one core, whatever number you give. With numbers only, the draws of the variances and covariances do share the cores. With yes/no traits or classes
+those draws also run on one core in this version, so extra threads save little there.
+
+Your computer may behave
 differently, so time your own table before you ask for more. A low number also leaves room for
 other users of a shared computer.
 
@@ -165,8 +180,9 @@ if `threads` asks for more (unless you set `options(pigauto.max_threads = )`).
 
 - **It is not a hard limit.** It is a request to the libraries, and a run can briefly use more. If
   you must not go above a number, ask your scheduler or system administrator to limit the job.
-- **It does not run things side by side.** Trees, filled tables and chains still run one after the
-  other.
+- **It does not run your analyses side by side.** Trees, completed data sets and chains still run one after
+  the other. Only some steps inside a call use the threads together, such as the draws of
+  `multi_impute()`.
 - **It does not lower memory.**
 - **It does not reach other processes**, such as ones that your own model function starts.
 - **It does not control a graphics card.**

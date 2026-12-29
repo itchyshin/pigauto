@@ -295,7 +295,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
                   repeated = list(state = length(repeated) > 0L, count = length(repeated), names = repeated,
                                   examples = utils::head(repeated, 8L), max = if (length(ids)) max(tabulate(match(ids, unique(ids)))) else 0L))
   if (!is.null(species_col) && length(repeated)) messages <- .check_pigauto_add(messages, "info", "repeated_species_rows", species_col,
-                                                                                   sprintf("%d species have more than one row (%s). `species_col` supports this, but then multi_impute() makes tables for a regression only if all traits are continuous.",
+                                                                                   sprintf("%d species have more than one row (%s). `species_col` supports this, in impute() and in multi_impute().",
                                                                                            length(repeated), paste(utils::head(repeated, 3L), collapse = ", ")),
                                                                                    "Nothing to fix if the rows are separate measurements. Remove accidental duplicates.")
   branch_status <- if (is.null(edge_length) || length(edge_length) != nrow(edge %||% matrix(, 0, 2)) ||
@@ -357,7 +357,8 @@ check_pigauto <- function(traits, tree, species_col = NULL,
         }
       }
       if (any(trait_table$all_missing)) messages <- .check_pigauto_add(messages, "error", "trait_all_missing", "traits", paste0("All values are missing in: ", paste(trait_table$trait[trait_table$all_missing], collapse = ", "), "."), "Supply observed values for every trait or remove it.")
-      if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", paste0("All measured values are the same, or only one was measured, in: ", paste(trait_table$trait[trait_table$constant & !trait_table$all_missing], collapse = ", "), ". multi_impute() cannot draw it by default."), "Leave the trait out, or review whether it is informative.")
+      if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", paste0("All measured values are the same, or only one was measured, in: ", paste(trait_table$trait[trait_table$constant & !trait_table$all_missing], collapse = ", "), ".", if (!isTRUE(prepared$multi_obs)) " multi_impute() cannot draw it by default."), "Leave the trait out, or review whether it is informative.")
+      if (length(ids <- .name_columns(traits, prepared, species_col))) messages <- .check_pigauto_add(messages, "warning", "names_as_trait", "traits", .name_columns_note(ids), "Leave the column out of `traits`.")
       for (note in .few_values_notes(prepared)) messages <- .check_pigauto_add(messages, "info", "few_measured_values", note$trait, note$text, "Leave the trait out, or read its draws and intervals with care.")
     }
   }
@@ -400,7 +401,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
     vals <- unlist(observed, use.names = FALSE)
     correction <- if (length(cols) == 1L && is.integer(traits[[cols]]) && source(tm$name, tm$type) == "auto") {
       .check_pigauto_trait_action(tm$name, "continuous")
-    } else if (tm$type %in% c("proportion", "zi_count")) {
+    } else if (tm$type %in% c("proportion", "zi_count") && source(tm$name, tm$type) == "auto") {
       .check_pigauto_trait_action(tm$name, tm$type)
     } else if (tm$type == "multi_proportion") {
       .check_pigauto_group_action(tm$name, cols)
@@ -443,14 +444,30 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 # the measured range (3 to 9 values; with fewer than 3 the draws stop anyway).
 .few_values_notes <- function(prepared) {
   out <- lapply(prepared$trait_map, function(tm) {
-    if (!tm$type %in% c("continuous", "count", "proportion")) return(NULL)
-    n <- sum(!is.na(prepared$X_scaled[, tm$latent_cols[1L]]))
-    if (n < 3L || n > 9L) return(NULL)
+    if (!tm$type %in% c("continuous", "count", "proportion", "zi_count")) return(NULL)
+    # (of a zero-heavy count, the size of the values above 0)
+    zero_heavy <- tm$type == "zi_count"
+    n <- sum(!is.na(prepared$X_scaled[, tm$latent_cols[1L + zero_heavy]]))
+    if (n < (if (zero_heavy) 1L else 3L) || n > 9L) return(NULL)
     list(trait = tm$name, text = paste0(
-      "Trait '", tm$name, "' has only ", n, " measured values. Its intervals, and the values that ",
+      "Trait '", tm$name, "' has only ", n, if (zero_heavy) " counts above 0" else " measured values", ". Its intervals, and the values that ",
       "multi_impute() draws, can be far outside the measured range."))
   })
   unname(Filter(Negate(is.null), out))
+}
+
+# Columns of classes in which every value belongs to one species only: names, not a trait.
+.name_columns <- function(traits, prepared, species_col = NULL) {
+  types <- vapply(prepared$trait_map, `[[`, "", "type")
+  sp <- if (is.null(species_col)) seq_len(nrow(traits)) else .as_species_names(traits[[species_col]])
+  Filter(function(v) {
+    x <- as.character(traits[[v]]); ok <- !is.na(x) & !is.na(sp); pairs <- unique(data.frame(sp[ok], x[ok]))
+    length(unique(x[ok])) > 3L && !anyDuplicated(pairs[[2L]])
+  }, unlist(lapply(prepared$trait_map[types == "categorical"], `[[`, "name")))
+}
+.name_columns_note <- function(ids) {
+  paste0("Each value of ", paste(sprintf("'%s'", ids), collapse = ", "), " belongs to one species only, so it looks like a column of names. ",
+         "As a trait it says nothing about the gaps and makes the run slow.")
 }
 
 # Both notes for the tables of multi_impute().

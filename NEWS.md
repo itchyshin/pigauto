@@ -1,10 +1,159 @@
-# pigauto 0.13.0.9000 (in development)
+# pigauto 0.14.0
+
+## One model for `impute()` and `multi_impute()`, and faster
+
+- `impute()` and `multi_impute()` now use the same model for every table: one row or several rows per species, with or
+  without covariates. (With one row per species, the draws of `multi_impute()` use somewhat different priors on the correlations; see the article "How it works".) Before, some tables with several rows or covariates were filled by
+  different models in the two functions.
+- The REML search uses average information (AI-REML; Gilmour, Thompson and Cullis 1995) for several rows per
+  species. With 5 or 8 traits the search is several times faster than before.
+- The completed data sets come from draws around the REML fit, and no longer from long Markov chains. With
+  numbers only, or 100 species or fewer (one row for each), each draw is moved by a few exact steps of its own. With classes and more species four short
+  chains take such steps. On one core, 50 data sets of 50,000 species and 11 mixed traits took 36 minutes, and a harder table of that
+  size 67 minutes (`impute()`: 6 and 16 minutes). With numbers only, 50 data sets take little longer than one fit. When the draws cannot be made, weighted draws, Markov chains or a normal distribution around
+  the fit take their place, with a message or a warning.
+- New argument `profile_precision` of `multi_impute()` and `multi_impute_trees()`. `"default"` takes as many points of the likelihood as
+  accurate draws need. `"fast"` takes a normal distribution around the fit in place of the short chains, for a first look at a table with classes. In 16 tables each
+  of 150, 400 and 1,000 species with 11 traits its pooled standard errors were 7%, 5% and 2% smaller than those of the default on average, with 3,000 and 10,000 species 2% and 11% larger, and a pooled slope was typically 0.2
+  standard errors from that of the default (two runs of the default: 0.1). It takes about a quarter of the time.
+- An unordered trait with K classes now takes K - 1 columns of the joint model, not K, in both functions and with one or
+  several rows per species (Hadfield and Nakagawa 2010). Each species has exactly one class in this model, so the
+  probabilities need no rescaling. In about 700 simulated tables the fills were as accurate as before, the
+  probabilities closer to the share of correct fills in most settings, and the time up to half. Fills of tables with
+  an unordered trait change a little.
+- With several rows per species, `fit_pigauto()`, `fit_baseline()` and `cross_validate()` now use the model of `impute()`. They
+  used a simpler one.
+- More covariates add little time to these draws in tables with several rows per species.
+- `multi_impute()` now makes 50 completed data sets by default, not 100, as `multi_impute_analysis()` and
+  `multi_impute_trees()` do (Nakagawa and de Villemereuil 2019 recommend at least 50 for trees). Set `m` for more.
+- The draws use the number of cores in `threads` (at most 2 unless you ask for more). The results are
+  the same for any number.
+
+- Fits with yes/no, ordered or unordered traits are faster again, with the same results to the last digit: 11 mixed traits of a
+  harder table took 30% to 45% less time in `impute()` (5,000 to 50,000 species).
+
+## Progress
+
+- `multi_impute_trees()` shows a bar with the number of trees done and the time left. `multi_impute()` names its steps, says when
+  a fit will be long, and shows such a bar for the draws of the covariances (the longest step for tables with classes) and of the data sets. In a log or a report the bar is a few lines.
+  While the model is
+  fitted, where nobody knows how many steps are left, `impute()` and `multi_impute()` show the time so far. `verbose = FALSE` turns all this off.
+
+## Fixes from a review of all main functions
+
+- With several rows per species and a class trait in the table, a trait with one value per species is now copied to the other
+  rows of the species also when only one or two species have it. Before, those gaps got the mean.
+- `impute()` fills the gaps of a measured species with its own value for such a trait, not with a value next to it.
+- Values set aside for checks, in `fit_baseline(splits = )` and `cross_validate()`, no longer have any say in the axes of a composition or in the fill of a
+  trait with fewer than 3 other values.
+- A proportion that is 0 (or 1) in all measured rows is filled with 0 (or 1), not 0.001 (or 0.999).
+- `multi_impute_trees()`: `$pooled_point` gives a class stored as 0/1 its most frequent class, not a fraction. A warning names species that
+  are not in every tree, because `pool_mi()` would then pool fits to different species.
+- With `scale = FALSE` and very small units, rows that differ are no longer taken for one value per species.
+- On a star tree, tables with several rows per species give `NA` for lambda, as those with one row do: the data cannot tell it.
+- `suggest_next_observation()`: species whose relatives are all far away no longer look certain, and a composition whose last part
+  follows from the others is not counted.
+- Accuracy with tied class probabilities is counted for the class that is filled.
+- `read_traits()` keeps all levels of a factor. `pull_gbif_centroids()` is right for species on both sides of the date line.
+- Clear messages in place of internal errors or silence: branch lengths that are missing or negative, a table without rows, an ordered trait without
+  any value, covariates whose row names match nothing, a driver without different values in `make_missing_splits()`, and models with a predictor that follows from others in `pool_mi()`.
+
+## `multi_impute_trees()` is now `multi_impute()` over many trees
+
+- By default `multi_impute_trees()` now runs `multi_impute()` on each tree, with the joint model for all trait types. The
+  completed data sets carry the uncertainty of the gaps and of the tree, and `with_imputations()` and `pool_mi()` take them
+  (Nakagawa and de Villemereuil 2019). Before, the data sets could not be pooled.
+- The default is 50 data sets: 50 trees with one each, spread evenly over a longer sample (new argument `n_trees`), or
+  several for each tree when there are fewer trees.
+- `with_imputations()` gives your function the tree of each data set when it has an argument `tree`.
+- In 400 simulated tables whose true tree was not among those given, 95% intervals of a slope held the truth in 95% of tables with
+  50 trees, and in 81% with one tree.
+- The predictions of before are there with `draws_method = "mc_dropout"`. `share_gnn` and `reference_tree` work with that
+  choice only. `draws_method = "conformal"` is deprecated here too.
+
+## Repeated rows: `impute()` fills as `multi_impute()` does
+
+- With several rows per species, `impute()` now fills a gap with the mean over its draws of the covariances, as `multi_impute()` does,
+  not with the value at the best fit. In our checks the two functions then differed no more than two runs of `multi_impute()` with
+  other seeds.
+- If no species has two measured rows of a trait, the data cannot tell differences between species from differences between rows. A gap in a
+  measured species then leans more towards its relatives than before. The errors were 7% to 18% smaller in our tests, except when the rows of a
+  species hardly differ (0.05 SD), where they were two to three times larger.
+
+## Where `impute()` and `multi_impute()` differ, they now say so
+
+- `multi_impute()` warns when `impute()` with the same input would use the older model: its completed data sets
+  come from the joint model, so from another model than `impute()`'s fill.
+- `impute()` says when it fills a table for which `multi_impute()` makes no completed data sets (a trait with fewer
+  than 3 measured values).
+- The help pages state two differences: the value of a gap in a zero-heavy count, and the standard errors
+  with one row per species, which `impute()` widens and the draws do not. No filled value changes.
+
+## One method for covariates in `impute()` and `multi_impute()`
+
+- With one row per species, `multi_impute()` now uses the joint model of `impute()` for tables with covariates,
+  and so takes all trait types there. With several rows per species, both use the joint model for rows. Only `impute(gnn = TRUE)` with a
+  yes/no, ordered, unordered or zero-heavy trait still works with one value per species.
+- The article "Covariates" now describes the present model, with its equations.
+
+## Asking for the older model is deprecated
+
+- `trait_model = "older"`, and the settings that select the older model, now give a warning of class
+  `deprecatedWarning`, once in a session. This choice will be removed in the next version. pigauto still
+  uses parts of the older model by itself for traits that the joint model cannot take, and when the joint
+  model cannot be fitted. Nothing is removed now, and no filled value changes.
+- These choices now warn too, once in a session, and will be removed in the next version: `interval_method = "conformal"` and its
+  settings `conformal_method` and `conformal_split_val`, `draws_method = "conformal"`, `network = "legacy"`,
+  and `plot_history_gg()` (use `plot(fit, type = "history")`).
+
+## Compositions in the joint model
+
+- `impute()` and `multi_impute()` now put compositions (`multi_proportion_groups`) in the joint model for all
+  traits, so the parts and the other traits inform each other. A composition of K parts is K - 1 log-ratio
+  columns. Before, `impute()` filled each part on its own, without the other traits, and `multi_impute()` stopped.
+- This also holds for several rows per species and covariates. `species_slopes` and `row_group` do not take
+  compositions.
+- `multi_impute()` gives a 95% interval and a standard error for each missing part, on the share scale.
+- `trait_model = "older"` and the settings of the older model give the same compositions as before.
+
+## Classes and zero-heavy counts with several rows per species
+
+- Yes/no, ordered, unordered and zero-heavy count traits are now filled in tables with several rows per species,
+  with or without covariates, by one model for both `impute()` and `multi_impute()`. Before, `multi_impute()`
+  stopped for these tables and `impute()` used a simpler route. `species_slopes` and `row_group` still take
+  numeric traits only.
+- `impute()` gives the same result in every call for the same data and seed, with class probabilities where it
+  gave them before.
+- Rows of one species can now get different predictions for these traits, when covariates or other traits of the
+  row differ. A class that never differs within a species still gets one value per species (with at least 20
+  species with two or more measured rows). With `gnn = TRUE` these traits work as before. The model takes at
+  most 24 columns.
+- In 200 simulated tables with 200 species, 0.761 of the gaps in a yes/no trait were filled correctly by
+  `impute()`, against 0.751 before. For zero-heavy counts, zero or not was right more often (0.776 against
+  0.766), and the error of the log count was a little larger (0.855 against 0.841).
+- In our timings (three rows per species, two numbers and one class trait, 2 threads), 200 species took 3 s with a yes/no or
+  ordered trait and 6 to 7 s with an unordered trait of three classes in `impute()`, and 1,000 species took 13 to 16 s and 27 s.
+  `multi_impute()` was faster (40 completed data sets: about 1 s and 1.4 s, and 4 s and 8 s).
+
+- With several rows per species, counts, proportions, ordered classes and the size of zero-heavy counts now also get an
+  interval of their own for each gap. In 800 simulated tables the 95% intervals held for 94% to 95% of the proportions and for
+  98% to 99% of the others, whose limits are whole numbers or classes and are rounded outwards.
+- With many covariate columns for the rows (for example a factor with 24 levels and 60 rows), the prior on each effect is now narrower,
+  so that all effects together stay as weak a guess as a few. Both functions warn when there are more covariate columns than half the measured values of a trait.
+- With 8 or more traits and species slopes, the fit is several times faster than earlier in development, and long runs can be
+  stopped with Ctrl-C or Esc.
+
+- The fit of classes and zero-heavy counts with several rows per species now runs in compiled code. In our timings it was 5 to
+  20 times faster than earlier in development. When it will take more than a minute, a message says roughly how long.
+- `multi_impute()` checks that every draw of the covariances agrees with the data, and makes the others again. Without this check, a
+  table with a trait that is an exact function of others (a proportion and a composition made from the same values) could
+  get a few completed data sets with absurd counts.
+- `check_pigauto()` and `impute()` now warn about a column of names among the traits.
 
 ## All trait types in the default of `multi_impute()`
 
 - `multi_impute()` now takes all trait types by default, also yes/no, ordered and unordered classes and
-  zero-heavy counts. It no longer stops for these. Compositions still stop, and so do traits that are not
-  continuous in tables with several rows per species or covariates.
+  zero-heavy counts. It no longer stops for these (tables with several rows per species: see above).
 - When such a trait has gaps, a note says what our simulations found: slopes on the filled trait could come
   out too close to zero (yes/no and ordered traits, when they followed the tree closely; unordered classes and
   zero-heavy counts). `verbose = FALSE` turns the note off.
@@ -21,8 +170,8 @@
   yes/no traits.
 - The type `"zi_count"` now stops when values are not whole numbers. Before, it rounded the filled values to
   whole numbers without saying so.
-- The running time that `impute()` prints for a slow table was far too short for trees with more than 3,000
-  species (19 minutes for a run of 2.5 hours). It now follows runs with up to 100,000 species.
+- The running time that `impute()` prints for a slow table was far off for large trees. It now follows
+  runs of this version with up to 100,000 species.
 - `check_pigauto()` names traits without measured values, or with only one distinct value. `multi_impute()` reports species
   that are not in the tree once instead of twice. The advice for a missing torch library names the command
   that installs it.
@@ -62,36 +211,36 @@
   network of 0.13.0. `fit_baseline()` alone does not know about
   the network: before `fit_pigauto(gnn = TRUE, network = "legacy")`, give it `trait_model = "older"` to repeat 0.13.0
   (a message says so). Settings that only the older model has
-  select it, with a message. Compositions and traits with one class only are filled by the older model.
+  select it, with a message. Traits with one class only, and compositions with fewer than 3 complete rows, are filled by the older model.
 - New default `interval_method = "auto"`. Each gap gets its own 95% interval (fill plus or minus
   1.96 standard errors) for numbers, counts, proportions, ordered classes and the size of zero-heavy
-  counts. One width for all gaps of a trait (conformal) remains with `network = "legacy"`, for traits without
-  a valid standard error, for counts, proportions, ordered and zero-heavy traits with several rows per
-  species, for traits with several rows per species that the network helps to fill, and on request. The limits are `interval_lower` and `interval_upper`; `conformal_lower` and
+  counts, with one or several rows per species. One width for all gaps of a trait (conformal) remains with
+  `network = "legacy"`, with the older model, for traits without a valid standard error, for traits with several
+  rows per species that the network helps to fill, for ordered traits with several rows per species under
+  `gnn = TRUE`, and on request. The limits are `interval_lower` and `interval_upper`; `conformal_lower` and
   `conformal_upper` hold the same numbers.
 - To get the old numbers back, use `trait_model = "older"` and `interval_method = "conformal"`. If you make
   the splits yourself with `make_missing_splits()`, also set `options(pigauto.joint_model = "shared")` first.
 - With the joint model, the same `seed` now holds out other cells, so do not compare scores with
   earlier runs cell by cell.
 - `multi_impute()` now draws from the same joint model by default, fitted by restricted maximum likelihood
-  (REML). The covariances of each table are independent draws along the REML profile. If a check of these
+  (REML). The covariances of each completed data set are independent draws around the REML fit. If a check of these
   draws fails, short Markov chains run in their place and a message says so. The default takes all
-  trait types with one row per species, but no composition (see the first entry).
-- `multi_impute()` finishes each filled table before it draws the next one, and with one row per species it goes through the
-  tree once per table, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
-  zero-heavy counts take less time, because their inner loop is now compiled: with 10,000 species, 20 tables of a number and a three-class
-  trait took 62 s (103 s before), and of a number and a yes/no trait 8 s (12 s before). With 3 to 12 traits and no covariates each pass along the tree also takes less time:
+  trait types and compositions, with one or several rows per species.
+- `multi_impute()` finishes each completed data set before it draws the next one, and with one row per species it goes through the
+  tree once per data set, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
+  zero-heavy counts take less time, because their inner loop is now compiled. With 3 to 12 traits and no covariates each pass along the tree also takes less time:
   20 tables of 5, 8 or 12 number traits took 10% to 14% less time in our checks, and this step changed no number. The model is the same. With the same seed the
   filled classes were the same in our checks, and numbers differed by less than one part in ten million of the standard error of the gap.
 - `?with_imputations` and the article on multiple imputation show how to keep a small table of coefficients from
   each fit, not the whole fit, when there are many species, and how to pass on the degrees of freedom.
 - The Bayesian model with the long Markov chain, the default before, runs only with `draws_method = "posterior"`
   (continuous traits). If the joint model cannot be fitted, `multi_impute()` stops and does not start the chain.
-- Test of slopes pooled from the new default, with continuous traits: in 18,240 simulated tables (192 settings, 2 to 5
-  traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (90% to 100% by setting). The 95% intervals of the
-  correlation behind the draws held the true one in 93% with two traits. When one trait hardly followed the tree and the other followed it fully this was 92%.
+- Test of slopes pooled from the new default, with continuous traits: in 11,520 simulated tables (192 settings, 2 to 5
+  traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (90% to 100% by setting; this run came before the last change of the prior for two traits, and a smaller run after it gave the same 96%). The 95% intervals of the
+  correlation behind the draws held the true one in 93% with two traits. When one trait hardly followed the tree and the other followed it fully this was 92.6%.
   It was 84% until the draws got a wider prior for the difference between the tree and the non-tree correlation of two traits (two numbers, yes/no or ordered traits, not a class in several columns).
-- The article "How pigauto works" now lists the weak priors of the REML fit and says why they are there.
+- The article "How it works" now lists the weak priors of the REML fit and says why they are there.
 - `mi$posterior$cell_probability` holds the share of each class for every gap (yes/no, ordered and unordered classes).
   Printing and `with_imputations()` name the filled traits whose pooled slopes came out too close to zero in our simulations.
 - `impute()` warns about curved relations between traits (with the network, only for traits where it has no weight), and gives a message when a whole group of
@@ -101,7 +250,7 @@
   intervals held 95% of the values of whole missing clades (74% before). Errors were 13% to
   22% lower when tree signal differed between traits, and 0% to 1% higher when traits were
   unrelated. Curved relations stay a weak point: when the gaps depended on the other trait, errors were 4% to
-  11% higher than before, and the intervals held only 77% to 79% (72% to 85% before). With 10,000 species and 2 traits, a run took 48 s (394 s before).
+  11% higher than before, and the intervals held only 77% to 79% (72% to 85% before). A run with many species is much faster: see the article "Large trees" for times.
 - Limits: the shift stays when the related trait has gaps itself (0.17 to 0.20 SD too low in a check),
   when the relation is curved, and when gaps depend on the missing value. Interval width reflects how
   much is known near a gap, not that some clades vary more: with one clade twice as variable,
@@ -128,7 +277,8 @@
   gives no weight, and whose intervals come from the standard error, keeps them unchanged there.
 - With the new network and one row per species, each gap has its own interval. With the default settings, a trait
   without network weight has exactly the fills and intervals of `gnn = FALSE`. With several rows per species its fills are also the
-  same, but where `gnn = FALSE` gives a trait one width for all gaps (for example a count), that width can differ.
+  same if the table has no yes/no, ordered, unordered or zero-heavy count trait. With such a trait, the fills can
+  differ also without network weight, and an ordered trait has one width for all its gaps.
   For a trait with weight, the half-width is the standard error of the joint model for that gap times one factor for the trait, taken from the errors at the values left out
   (`interval_method` in the prediction says `"conformal_se"`). With fewer than 20 such values, or several rows per
   species, such a trait has one width for all its gaps; rows of a species without any measured value of the trait get at
@@ -158,7 +308,7 @@
   `impute()` passes them on. With `gnn = TRUE` the baselines refitted inside `fit_pigauto()` ignored
   these settings.
 
-## Several rows per species: slopes, groups and filled tables
+## Several rows per species: slopes, groups and completed data sets
 
 - New argument `species_slopes` in `impute()` and `multi_impute()`: each species gets its own slope on one
   covariate, such as year. Slopes can follow the tree, and can go together with the levels of the species.
@@ -166,9 +316,11 @@
   species. With too little data pigauto keeps the common slope and says so. `slope_x` chooses between the distance from the
   species mean and the covariate itself.
 - New argument `row_group`: a random effect for groups of rows, such as the study or observer.
-- `multi_impute()` now makes tables for a regression from data with several rows per species and with `covariates`
-  (#315). It stopped there before. The draws come from the joint model for rows, and `with_imputations()` and
-  `pool_mi()` work with them. Traits must be continuous.
+- `multi_impute()` now makes completed data sets for a regression from data with several rows per species (#315). It stopped
+  there before. The draws come from the joint model for rows, and `with_imputations()` and `pool_mi()` work with
+  them. Traits must be measurements, counts or proportions when slopes or groups are used; classes and
+  zero-heavy counts without them are covered above. For `covariates`, see the first section
+  above.
 - All three arguments are off by default, and results without them do not change. They need the joint model, without the network.
 - In simulations with 200 species (2,000 tables per setting), pooled 95% intervals of a mixed model with the tree held the true
   common slope in 96% of tables when species had the same slope, and in 91% to 98% when slopes differed. The same model on
@@ -307,8 +459,6 @@
 
 ## Other changes
 
-- The development version now has its own number, 0.13.0.9000, so that `packageVersion("pigauto")` tells it from
-  release 0.13.0 (#261).
 - `preprocess_traits()` says when a few zero or negative values are the only reason that a trait is not
   log-transformed, and names the species. Only the `impute()` and `multi_impute()` functions
   and `check_pigauto()` did (#387).
@@ -529,8 +679,7 @@
   were cut off without a message.
 - `suggest_next_observation()` stops when `types` contains an unknown trait type.
 - The help of `multi_impute()` and `with_imputations()` describes draws from the joint
-  model separately from posterior draws, with coverage from a simulation of 4,000 tables (made when the
-  covariances still came from short Markov chains).
+  model separately from posterior draws.
 - In the joint model, a covariate in the mean of the traits (a factor, one with two values, or
   any covariate when there are many for the number of species) has an effect with a weak prior (SD 2.5,
   with the trait in SDs; for the difference between two levels or two values, and for a change of one SD
@@ -685,6 +834,7 @@
   the absolute error fell by about 15%. The filled values are therefore too low on average.
   A new entry, `prediction$expected_counts`, has the earlier product without rounding. It is closer to a
   mean, but it is also too low when the counts are very skewed (see `?predict.pigauto_fit`). The probabilities, `$se` and the intervals did not change (#379).
+  A fit saved by 0.13.0 keeps the old rule, so `predict()` still gives the values it gave before.
 
 - `cross_validate(holdout = "clade")` now makes folds of similar size. Before, five folds of the
   300 bundled birds held 3, 9, 12, 56 and 220 species. They now hold about 60 each. pigauto cuts the
@@ -770,7 +920,7 @@
   species still matters. Scores and intervals of such fits change; filled values do not.
 
 - The README, articles and help now describe both models: the joint model predicts single
-  rows of a species from covariates without the network (numeric traits only), and its multiple
+  rows of a species from covariates without the network (classes and zero-heavy counts too, see above), and its multiple
   imputations may be pooled for the same tables as posterior draws, with less testing behind them.
 
 - `evaluate_imputation()` stops when the row names show that the truth is in another order than
@@ -1016,7 +1166,7 @@
 
 - The website has ten new pages: an overview, a roadmap, how to check your own
   predictions, covariates, repeated measurements, a full route from a table with
-  gaps to a Methods paragraph, more models for completed tables, what to measure
+  gaps to a Methods paragraph, more models for completed data sets, what to measure
   next, how pigauto works, and test results for large trees. Several long pages
   are now shorter, and the menu groups them by task.
 

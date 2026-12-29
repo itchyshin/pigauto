@@ -20,8 +20,8 @@ between opening the files and writing the Methods? Here we go the whole way with
 one table of 300 birds, and finish with a filled table that marks every filled cell
 and a Methods paragraph to adapt.
 
-*For readers who have [filled a first gap](getting-started.html). You need the development version
-([how to install it](getting-started.html#install-development)). All the code
+*For readers who have [filled a first gap](getting-started.html). You need version 0.14.0
+([how to install it](getting-started.html#install-from-github)). All the code
 runs in under a minute.*
 
 ## Make the example files
@@ -198,8 +198,8 @@ scores <- data.frame(
   hidden_g    = birds[hidden_birds, "mass_g"],
   predicted_g = practice_filled[hidden_birds, "mass_g"],
   # The two ends of the 95% prediction interval
-  lower_g     = limits$conformal_lower[hidden_birds, "mass_g"],
-  upper_g     = limits$conformal_upper[hidden_birds, "mass_g"]
+  lower_g     = limits$interval_lower[hidden_birds, "mass_g"],
+  upper_g     = limits$interval_upper[hidden_birds, "mass_g"]
 )
 
 # How many times too heavy or too light is each prediction?
@@ -262,8 +262,7 @@ ggplot(scores, aes(y = label)) +
 </details>
 
 The 95% intervals contain `r inside` of the `r n_hidden` hidden masses, but most are
-much wider than the errors. We return to this when we
-[check how steady the intervals are](#check-how-steady-the-intervals-are).
+much wider than the errors.
 
 Migration needs a different check. Most birds are residents, so a model can score
 well by always saying "resident", and we therefore look at migrants and residents
@@ -323,8 +322,9 @@ times_wide <- exp(score_mass * sd_mass)
 - **`Cells: 51 targeted`** is the number of gaps in matched species. They are
   our 33 masses and 18 migration codes.
 - **`Far from relatives: 1 of 33`** counts the filled masses whose closest measured
-  relatives are further away than for 90% of the measured birds. The intervals of
-  these values can be too narrow. `far_from_relatives()` lists them. A value without
+  relatives are further away than for 90% of the measured birds. Their intervals are
+  wider, but they assume that all groups of species vary at about the same rate, so they
+  can still be too narrow. `far_from_relatives()` lists them. A value without
   a mark is not shown to be safe.
 - **`Held-out test-set metrics`** are scores on measured values that pigauto hid
   at random. The RMSE (a typical error) is in standard deviations of the logged
@@ -346,8 +346,8 @@ by_seed <- sapply(1:8, function(s) {
   p <- impute(birds, tree, trait_types = types, seed = s,
               verbose = FALSE)$prediction
   c(predicted_g = p$imputed["Columba_bollii", "mass_g"],
-    lower_g = p$conformal_lower["Columba_bollii", "mass_g"],
-    upper_g = p$conformal_upper["Columba_bollii", "mass_g"])
+    lower_g = p$interval_lower["Columba_bollii", "mass_g"],
+    upper_g = p$interval_upper["Columba_bollii", "mass_g"])
 })
 colnames(by_seed) <- paste("seed", 1:8)
 round(by_seed)
@@ -390,14 +390,14 @@ filled$migratory <- birds$migratory          # leave these gaps empty
 is_filled <- result$imputed_mask[, "mass_g"]
 intervals <- result$prediction
 species <- rownames(filled)
-i <- match(species, rownames(intervals$conformal_lower))   # NA for a species that is not in the tree
+i <- match(species, rownames(intervals$interval_lower))   # NA for a species that is not in the tree
 
 final <- data.frame(
   species      = species,
   filled,
   mass_filled  = is_filled,
-  mass_lower_g = ifelse(is_filled, intervals$conformal_lower[i, "mass_g"], NA),
-  mass_upper_g = ifelse(is_filled, intervals$conformal_upper[i, "mass_g"], NA),
+  mass_lower_g = ifelse(is_filled, intervals$interval_lower[i, "mass_g"], NA),
+  mass_upper_g = ifelse(is_filled, intervals$interval_upper[i, "mass_g"], NA),
   row.names    = NULL
 )
 filled_file <- tempfile(fileext = ".csv")   # use your own file name here
@@ -435,7 +435,7 @@ Here is a paragraph to adapt. The numbers come from the run above.
 > phylogeny, wing length, tarsus length and migration (resident or migrant) with
 > the R package pigauto (version `r packageVersion("pigauto")`; neural network
 > off; seed 2026). The model was one joint multivariate normal model with a part
-> that follows the tree and a part that does not, with Pagel's lambda estimated for each trait. The three measurements were logged, and
+> that follows the tree and a part that does not, fitted by restricted maximum likelihood (REML), with Pagel's lambda estimated for each trait. The three measurements were logged, and
 > migration entered through a threshold. We matched one species name
 > to the tree by hand (*Symposiachrus loricatus*, listed in the tree as
 > *Monarcha loricatus*). To test the predictions, we hid the mass and
@@ -486,7 +486,7 @@ columns and one of your species that has a gap. Then change four things.
 
 **Next:** if you will use the filled trait in a regression, read
 [how to fit a regression with filled traits](multiple-imputation.html). It
-makes several completed tables in place of one, and says when you may combine the
+makes several completed data sets in place of one, and says when you may combine the
 results.
 
 Or choose another page:

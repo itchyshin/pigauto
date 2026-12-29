@@ -4,6 +4,7 @@ on15 <- function(code) { withr::local_options(pigauto.mar_shift = TRUE); code }
 quiet15 <- function(...) suppressWarnings(suppressMessages(impute(..., verbose = FALSE)))
 
 test_that("an effect within species that explains everything works for any tree", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   for (s in c(2, 3, 10, 12, 19)) {
     set.seed(s)
     tree <- ape::rtree(16); sp <- rep(tree$tip.label, each = 4); temp <- rep(c(-1, -1, 1, 1), 16)
@@ -22,9 +23,9 @@ test_that("rows have an SE when covariates explain all differences within specie
   se <- function(y, temp) on15(quiet15(data.frame(sp, y), tree, species_col = "sp",
     covariates = data.frame(temp), log_transform = FALSE, seed = 1, missing_frac = 0))$prediction$se[1:4, "y"]
   expect_true(all(is.finite(se(y, temp)) & se(y, temp) > .1))
-  # a trait that is constant within species still has none
-  z <- rep(x, each = 4); z[1:4] <- NA
-  expect_true(all(is.na(se(z, temp))))
+  # a trait that is constant within species: the same SE in all rows
+  z <- rep(x, each = 4); z[1:4] <- NA; s <- se(z, temp)
+  expect_true(all(is.finite(s) & s > .1)); expect_equal(max(s), min(s))
 })
 
 test_that("the prior centres are in the order of the traits", {

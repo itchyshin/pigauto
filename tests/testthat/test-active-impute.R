@@ -242,7 +242,7 @@ test_that("[active] suggest_next_observation rejects multi-obs input with clear 
                               verbose = FALSE, seed = 2113L)
   expect_error(
     pigauto::suggest_next_observation(result, top_n = 5),
-    regexp = "multi_obs"
+    regexp = "one row per species"
   )
 })
 

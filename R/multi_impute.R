@@ -1,10 +1,10 @@
 #' Draw completed trait datasets
 #'
-#' Return `m` completed tables in `$datasets`. Measured values are preserved.
+#' Return `m` completed data sets in `$datasets`. Measured values are preserved.
 #' By default (`draws_method = "auto"`), tables with one row per species are drawn from the joint model
-#' that [impute()] uses. With several rows per
-#' species or with `covariates`, continuous traits are drawn from the joint model
-#' for rows (see "Repeated rows and covariates"). Other tables stop with the reason.
+#' that [impute()] uses, with or without `covariates`. With several rows per
+#' species, all trait types are drawn from the joint model
+#' for rows (see "Repeated rows and covariates"). When no completed data sets can be made, it stops with the reason.
 #' Some filled trait types gave slopes too close to zero in our simulations; a note names them.
 #'
 #' Use this function when filled traits go into a regression. Put the response
@@ -15,31 +15,19 @@
 #' measurement.
 #'
 #' The explicit `"conformal"` and `"mc_dropout"` methods produce
-#' completed tables for prediction diagnostics only. Do not fit and pool
-#' downstream estimates from those tables.
+#' completed data sets for prediction diagnostics only. Do not fit and pool
+#' downstream estimates from those data sets.
 #'
-#' **Validation boundary:** the results in this paragraph are for `draws_method = "posterior"`,
-#' which was the default then, and not for the present default (for that, see "Draws from one joint
-#' model"). In October 2026 the registered validation found
-#' five of eight tested posterior-slope regimes failed and three were
-#' indeterminate; none met the support criteria, and in four the regression
-#' assumed lambda = 1 when it was 0.5. In December 2026 a larger test (4,000
-#' datasets in each of six settings, 300 or 1,000 species, two continuous
-#' traits, 30% missing, one predictor, lambda estimated in the regression) met
-#' the prespecified criteria in four settings (all with lambda = 0.5), failed
-#' in one (lambda = 0.9, 300 species; the pooled slope was 1.2% too small)
-#' and was undecided in one (lambda = 0.9, 1,000 species). At lambda = 1 the
-#' pooled slope is still slightly too small. These results are limited to the
-#' tested settings and do not establish performance for a new analysis. See
-#' [the December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
-#' and [the registered
-#' inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)
-#' before using [with_imputations()] and [pool_mi()]. The separate
-#' analysis-aware backend,
-#' [multi_impute_analysis()], covers its own documented narrow regime.
+#' For what we tested with these draws, see "Draws from one joint model" below.
 #'
 #' @param threads The most threads the call asks for, or `NULL` (default).
 #'   See [impute()] for what it limits and how the default is chosen.
+#' @param profile_precision `"default"` or `"fast"`: how the variances and covariances are drawn in tables
+#'   with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
+#'   accurate draws need (about 1,000 to 2,500 for 50 data sets and 11 traits). `"fast"` takes 100 to 400, for a first look: in our tests with 11 traits it
+#'   was about 4 times as quick. Against those of the default, its pooled standard errors were on average 7% smaller with 150 species, within 2% with
+#'   1,000 and 3,000, and 11% larger with 10,000, so it does not get safer with more species. A single pooled
+#'   slope was typically 0.2 standard errors away. Tables of numbers only always get accurate draws.
 #' @section When to use this:
 #'
 #' With `draws_method = "conformal"` or `"mc_dropout"`, this function is
@@ -55,33 +43,31 @@
 #' [multi_impute_analysis()] is the separate analysis-aware backend for its
 #' own documented regime.
 #'
-#' [multi_impute_trees()] provides an experimental posterior-tree sensitivity
-#' check. Its outputs are diagnostic and are not accepted by
-#' [with_imputations()] or [pool_mi()], so tree-aware downstream inference is
-#' not currently supported.
+#' [multi_impute_trees()] runs this function on each tree of a sample of trees, so that pooled results carry the
+#' uncertainty of the tree too.
 #'
 #' @param traits data.frame with species as rownames and trait columns.
 #'   Same input format as [impute()]. Supported column types are
 #'   numeric, integer, factor, ordered factor, and logical.
 #' @param tree object of class `phylo` aligned with `traits`.
 #' @param m integer. Number of stochastic completion datasets to generate
-#'   (default `100`). Observed cells are identical across all `M`
+#'   (default `50`). More data sets make pooled standard errors steadier when many values are missing. Observed cells are identical across all `M`
 #'   datasets; only originally-missing cells vary.
 #' @param draws_method character. How stochastic draws are generated for
 #'   missing cells. One of:
 #'   \describe{
 #'     \item{`"auto"`}{(default) Use `"joint"` for tables with one row per
-#'       species, with any trait types but no composition. With several rows per
-#'       species or with `covariates`, use the joint model for rows (see "Repeated rows and
+#'       species, with any trait types and compositions, with or without `covariates`. With several rows per
+#'       species, use the joint model for rows (see "Repeated rows and
 #'       covariates"; `result$draws_method` is then also `"joint"`). Otherwise
 #'       stop with the reason. The Markov chain and the diagnostic draws are never
 #'       started automatically. The chosen method is stored in
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
 #'     \item{`"joint"`}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
-#'       datasets as `"auto"`. It takes no composition
-#'       and no trait of which only one class was measured. See "Draws from one joint model".}
-#'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
+#'       datasets as `"auto"`. A trait whose measured values are all the same (three or more of them) is filled with that value.
+#'       See "Draws from one joint model".}
+#'     \item{`"conformal"`}{Deprecated: to be removed in the next version. Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
 #'       originally-missing cell from a Normal distribution centred on the
 #'       point estimate with SD = conformal_score / 1.96. Converting a
@@ -205,49 +191,47 @@
 #'   validation/test during training (default `0.25`). Passed through
 #'   to [impute()].
 #' @param covariates data.frame or matrix of fully observed environmental
-#'   covariates. For \code{"mc_dropout"} and \code{"conformal"} diagnostic
-#'   draws, forwarded to [impute()]: a selected per-column numeric BM
-#'   baseline may use them even with \code{gnn = FALSE}. Joint MVN and
-#'   threshold-joint baselines omit them and emit a separate baseline warning.
-#'   One-versus-rest categorical baselines also omit them but do not trigger that
-#'   warning themselves. In a mixed fit, another selected joint route can still
-#'   trigger it. The joint model of [impute()] uses them for all its
-#'   traits. With
-#'   \code{gnn = TRUE}, the network reads them too. Choosing
-#'   \code{predict_method = "per_column"} within a joint fit does not enable
-#'   covariate regression. `draws_method = "posterior"` does not take covariates. With `draws_method = "auto"` or `"joint"` they enter the joint
-#'   model for rows (see "Repeated rows and covariates"). Default `NULL`.
+#'   covariates, in the format of [impute()]. The default draws use them in the same way
+#'   as [impute()] does (see "Repeated rows and covariates"). `draws_method = "posterior"`
+#'   does not take covariates. The `"conformal"` and `"mc_dropout"` diagnostics pass them
+#'   to [impute()]. Default `NULL`.
 #' @param epochs integer. Maximum GNN training epochs, passed to [impute()].
 #'   The default `NULL` uses 500, or 2000 with `network = "legacy"`.
-#' @param verbose logical. Print progress (default `TRUE`).
+#' @param verbose logical. Print progress (default `TRUE`): each step as it starts, and a bar with the
+#'   time left where a step can be counted and takes more than 5 seconds.
 #' @param seed optional integer. When supplied, makes fitting and imputation
 #'   draws reproducible; the default `NULL` uses the current RNG stream.
 #'   With `draws_method = "conformal"`, draw `i` uses `seed + i`, so runs whose
 #'   seeds are less than `m` apart share draws: for independent repeats, use seeds
 #'   at least `m` apart. Posterior and joint draws start from
-#'   `seed` itself, so any two seeds give other draws.
+#'   `seed` itself, so any two seeds give other draws. The same tree with its tips in another order
+#'   gives other draws from the same distribution.
 #' @param gnn logical. Passed through to [impute()] / [fit_pigauto()]. When
-#'   `TRUE`, the usual GNN correction is trained. When `FALSE` (default),
-#'   no GNN is used (baseline-only fit; see [fit_pigauto()]). With
+#'   `TRUE`, the neural network is trained. When `FALSE` (default),
+#'   no network is used (see [fit_pigauto()]). With
 #'   `draws_method = "mc_dropout"` this uses independent latent-cell Gaussian
 #'   perturbations scaled by baseline SD, with no GNN dropout; an explanatory
 #'   message is printed for that call. These are not joint BM posterior draws;
-#'   `draws_method = "conformal"` is unaffected. Covariate use is
-#'   route-dependent as described above; the warning under `gnn = FALSE`
-#'   does not rule out covariate-aware per-column BM predictions/draws.
+#'   `draws_method = "conformal"` is unaffected.
 #' @param lambda_mode character. Pagel-lambda mode for the BM baseline,
 #'   forwarded to [impute()] / [fit_pigauto()]. `"estimate"` (default) fits
 #'   a per-trait Pagel's lambda on each continuous-family (BM-eligible)
 #'   latent column. Discrete traits estimate their own lambda by default
 #'   (`discrete_lambda = "estimate"`, passed through `...` to [impute()]);
-#'   set `discrete_lambda = "fixed_1"` to retain lambda = 1 for their
-#'   baseline. Joint exact prediction can also use a shared `lambda_block`
+#'   with a yes/no, class (ordered or not) or zero-inflated count trait,
+#'   `discrete_lambda = "fixed_1"` selects the older model, which is
+#'   deprecated. In that model, exact prediction can also use a shared `lambda_block`
 #'   for its cross-trait conditional. `"fixed_1"`
 #'   preserves the pre-lambda Brownian correlation matrix everywhere;
 #'   `"cv"` and `"bayes"` are alternative per-column estimators. See
 #'   [fit_pigauto()] for the full contract, including the
 #'   `predict_method = "exact"` / `joint_refine_iter > 0` interaction with
 #'   `lambda_block`.
+#'   It is used by \code{"conformal"} and \code{"mc_dropout"} only. There, a value
+#'   other than \code{"estimate"} selects the older model. Asking for that model is
+#'   deprecated (see \code{trait_model} in \code{\link{impute}}). The joint draws
+#'   always use the joint model: when [impute()] with the same input would use the
+#'   older model, a warning says so.
 #' @param posterior_control list of settings for `draws_method =
 #'   "posterior"` (not used otherwise, and a message says so). Elements, with defaults:
 #'   \describe{
@@ -344,7 +328,10 @@
 #'       route, missing-cell values decode the mean latent value over retained
 #'       posterior predictive draws, not necessarily the `m` returned datasets. For the joint
 #'       model they decode the mean latent value of the `m` datasets; a class is the most frequent
-#'       one, and an ordered class or zero-heavy count the median.}
+#'       one, and an ordered class or zero-heavy count the median. For a zero-heavy
+#'       count this is the median of the draws. [impute()] fills 0 when zero is more
+#'       likely than not, and otherwise the probability of not zero times the
+#'       back-transformed centre of the size, at least 1.}
 #'     \item{`se`}{Matrix of per-cell uncertainty summaries. For the
 #'       conformal and MC-dropout routes, these come from the prediction step;
 #'       for posterior draws, they are original-scale posterior predictive
@@ -358,7 +345,12 @@
 #'       meaning depends on the method and trait type, and they need not
 #'       describe the spread among the returned datasets. They are
 #'       descriptive, not Rubin's-rules pooled standard errors, and must not
-#'       be used for downstream pooling.}
+#'       be used for downstream pooling. With one row per species, [impute()]
+#'       widens the standard error of a numeric gap where hidden measured cells
+#'       show larger errors than the model says; the joint draws are not widened.
+#'       When the errors are uneven across species, the two can therefore differ
+#'       about 1.3 to 4 times. Wider draws would add noise to the filled values
+#'       and pull pooled slopes towards zero.}
 #'     \item{`draws_method`}{The method actually used, including the selected
 #'       method when `draws_method = "auto"`.}
 #'     \item{Diagnostic prediction outputs}{The `conformal_lower`,
@@ -478,7 +470,7 @@
 #' probability vector. For \code{zi_count} the gate is Bernoulli from
 #' P(nonzero) and the conditional magnitude is drawn on the log1p-z
 #' latent using the conformal score (or the magnitude latent SE when
-#' scores are unavailable) — not the reported SE of expected count. For
+#' scores are unavailable), not the reported SE of expected count. For
 #' \code{multi_proportion} groups it draws the
 #' K CLR latent columns with their BM latent SEs, projects back to
 #' sum-zero CLR space, and decodes to the simplex. In a partly observed
@@ -534,6 +526,26 @@
 #' and retained campaign evidence separately.
 #'
 #' @section Posterior draws:
+#' **Validation boundary:** the results in this paragraph are for `draws_method = "posterior"`,
+#' which was the default then, and not for the present default (for that, see "Draws from one joint
+#' model"). In October 2026 the registered validation found
+#' five of eight tested posterior-slope regimes failed and three were
+#' indeterminate; none met the support criteria, and in four the regression
+#' assumed lambda = 1 when it was 0.5. In December 2026 a larger test (4,000
+#' datasets in each of six settings, 300 or 1,000 species, two continuous
+#' traits, 30% missing, one predictor, lambda estimated in the regression) met
+#' the prespecified criteria in four settings (all with lambda = 0.5), failed
+#' in one (lambda = 0.9, 300 species; the pooled slope was 1.2% too small)
+#' and was undecided in one (lambda = 0.9, 1,000 species). At lambda = 1 the
+#' pooled slope is still slightly too small. These results are limited to the
+#' tested settings and do not establish performance for a new analysis. See
+#' [the December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
+#' and [the registered
+#' inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)
+#' before using [with_imputations()] and [pool_mi()]. The separate
+#' analysis-aware backend,
+#' [multi_impute_analysis()], covers its own documented narrow regime.
+#'
 #' With `draws_method = "posterior"`, the latent (z-scored, optionally
 #' log-transformed) traits follow the multivariate phylogenetic mixed model
 #' \deqn{\begin{aligned}
@@ -663,34 +675,41 @@
 #' trait on its raw scale. The GNN is not used,
 #' and `gnn`, `epochs`, `missing_frac`, `lambda_mode` and other fitting
 #' arguments are ignored (a message lists any that were supplied).
-#' Non-continuous traits, multiple observations per species, `covariates`, and input with no missing cells in the rows
+#' For this method, non-continuous traits, multiple observations per species, `covariates`, and input with no missing cells in the rows
 #' of `traits` (tree tips absent from `traits` do not count) are errors.
 #'
 #' @section Draws from one joint model:
-#' This section is about tables with one row per species and no `covariates`. For others, see
-#' "Repeated rows and covariates" below.
+#' This section is about tables with one row per species, with or without `covariates`. For several rows
+#' per species, see "Repeated rows and covariates" below. The simulations in this section had no covariates.
 #'
 #' The default draws all gaps together from one joint model of all traits, fitted once by restricted
 #' maximum likelihood (REML), without the Markov chain of the posterior route. See the section on this model in
 #' [impute()]. A message names the arguments you set that these draws do not use.
-#' The default takes all trait types, but no composition. In our simulations, slopes on a
+#' The default takes all trait types and compositions
+#' (\code{multi_proportion_groups}). A composition of K parts counts as K - 1
+#' columns of the model, so it costs about as much as K - 1 traits. In our
+#' simulations with up to 8 parts and one other trait the draws settled; with 12
+#' parts they did not, and \code{multi_impute()} then warns. Its cell intervals
+#' and standard errors are given for each part on the share scale. In a partly
+#' measured row the measured parts stay, and the drawn ones share the rest; the
+#' measured parts do not inform the draw. In our simulations, slopes on a
 #' filled trait with 3 or more classes or a zero-heavy count came out too close to zero, and so did
 #' slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,
 #' `multi_impute()` says so in a note (`verbose = FALSE` turns it off).
 #' `posterior_control` belongs to the chain and
-#' is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values or only one distinct value, `multi_impute()`
-#' stops; it never starts the chain by itself. If the joint model did not converge, printing
+#' is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values, `multi_impute()`
+#' stops; it never starts the chain by itself. A trait whose three or more measured values are all the same does not stop it: every gap gets that value, and a message says so (if that holds for every trait, there is nothing to draw and it stops). (A `zi_count` trait with the same count above 0 everywhere does stop it: use the type "count" for it.) If the joint model did not converge, printing
 #' the object says so instead of recommending to pool, and [with_imputations()]
-#' warns. (With several rows per species or covariates, only the chains count: no tables are made
-#' if they do not settle.)
+#' warns. (With several rows per species, no completed data sets are made if the draws do not settle.)
 #' The draws keep the spread of the model itself: the widening of the standard
 #' errors that [impute()] does is not used, because it pulls slopes on a filled
 #' trait towards zero.
 #'
 #' All traits of a dataset come from the same draw. Each trait that is not a number has a hidden
 #' value on a continuous scale, drawn together with all other traits, and that value decides
-#' the class: above or below a cut point (yes/no, ordered classes, zero or not zero), or the class
-#' with the highest value (three or more unordered classes). Counts are whole numbers of 0 or more.
+#' the class: above or below a cut point (yes/no, ordered classes, zero or not zero). An unordered trait with K
+#' classes has K - 1 such values, for K - 1 yes/no steps: the commonest class or not; if not, the second or not; and so on
+#' (see [impute()]). Counts are whole numbers of 0 or more.
 #'
 #' These datasets can also be fitted with [with_imputations()] and pooled with
 #' [pool_mi()], under the same conditions on the regression as posterior draws (for the trait types and the number of values see
@@ -698,29 +717,39 @@
 #' are not the same method. The joint model is fitted by REML
 #' with priors on the correlations. Its covariances are then drawn
 #' anew for each dataset, and all gaps are drawn given
-#' them. These are independent draws along the REML profile
-#' (the best fit at each value of a tree signal): many candidates are drawn, and each gets a weight that corrects
-#' it to the model (importance sampling). A check then says whether the weights can be trusted. If not, four
-#' short Markov chains run in the same coordinates in place of the weighted draws, and a message says so. That is no fault
-#' of your data: in our simulations it happened in almost no table with up to three continuous traits, in half with four, 78% with five and almost
-#' all with six or more. For a table with yes/no,
-#' ordered, unordered or zero-heavy traits and more than four columns in the model (an unordered trait has one column per class, a
-#' zero-heavy count has two), the covariances are drawn from a normal distribution around the fit, without a check. With at most
-#' four columns such a table gets the weighted draws and their check.
+#' them. A normal distribution is fitted to the likelihood with its priors, on
+#' the scale of log variances and Fisher z correlations, and each draw starts at a random point of it. A few long
+#' steps on the exact likelihood (Hamiltonian Monte Carlo) then take away what the normal distribution misses. With traits that are
+#' numbers, or with 100 species or fewer (one row for each), each draw takes its own steps, so the draws are independent. With classes and more
+#' species a step costs more, so four chains run from such points: the first 8 to 24 steps of each are not kept, and set how long a step is, and
+#' then one or two steps lead to the next draw. In our tests (16 tables each of 150, 400 and 1,000 species, 11 traits) pooled
+#' slopes and standard errors did not differ from those of independent draws, or of a second run, by more than chance.
+#' `profile_precision = "fast"` leaves the steps out: the draws come from the normal distribution itself, with its widths
+#' measured on the likelihood in directions about which the data say little. The variances and correlations then vary too
+#' little (SDs about two thirds of the right ones), with the effect on pooled results given under that argument. With one or two continuous traits a table can get weighted draws in their place:
+#' many candidates, each with a weight that corrects it to the model (importance sampling), and a check of the weights.
+#' When no normal distribution can be fitted, the way out is weighted draws, or short Markov chains with a message.
+#' In the rare case that the fitting fails with yes/no, ordered, unordered or zero-heavy traits, a table with
+#' more than four columns in the model (an unordered trait with K classes has K - 1, a zero-heavy count has two) gets
+#' draws from a normal distribution around the fit, without a check.
 #'
 #' The draws have wider priors for the single correlations than the fit of [impute()]: those of the fit were too sure, and
-#' intervals of correlations held the true value too rarely. The filled values of [impute()] do not change. All priors, and why a
+#' intervals of correlations held the true value too rarely. The filled values of [impute()] do not change. So with one row per species, the class
+#' probabilities of [impute()] are not exactly the class shares among these data sets,
+#' and the most likely class can differ, mostly in small tables. The mean of a number over the data sets can differ from the value of
+#' [impute()] too, because the draws average over what the data leave open about the covariances: in 30 small tables (two traits, 40 species),
+#' the largest difference in a table was typically 0.3 standard errors, and at most 0.9. All priors, and why a
 #' REML fit has them, are listed under
 #' [Why a REML fit has weak priors](https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors).
 #'
 #' The validation results under "Posterior draws" are
-#' for `draws_method = "posterior"` only. We tested the present default with continuous traits in 18,240 simulated tables: 192
+#' for `draws_method = "posterior"` only. We tested the present default with continuous traits in 11,520 simulated tables: 192
 #' settings with 2 to 5 traits, 60, 100 or 300 species, equal or very unequal lambda, correlations equal, unequal, of mixed
 #' signs or zero, and 30% gaps, at random or depending on a complete trait (`m = 20`). The 95% intervals of the pooled slopes held the
-#' true slope in 96% of cases (90% to 100% by setting; one of the 192 was clearly below 95%), and slopes that are not zero were 1.9% too small
-#' on average (3.1% with 60 species, 0.7% with 300). The model
+#' true slope in 96% of cases (90% to 100% by setting), and slopes that are not zero were 2.4% too small
+#' on average (3.8% with 60 species, 0.9% with 300). The model
 #' behind the draws is a little less reliable for correlations: its 95% intervals held the true one in 95% of cases with
-#' equal lambda, and in 92% with two traits of which one hardly follows the tree and the other follows it fully. In a harder test,
+#' equal lambda, and in 93% with two traits of which one hardly follows the tree and the other follows it fully. In a harder test,
 #' in which the tree and the non-tree correlation could differ, they held 95% with three traits, 92% with four and about 90% with five or six.
 #' See [the present default](https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default).
 #'
@@ -735,28 +764,32 @@
 #' | | 1 | 3% to 4% | 93% to 96% | 93% to 96% |
 #' | count, as `log1p(count)` | 0.5 | 2% to 5% | 93% to 95% | 91% to 95% |
 #' | | 1 | 5% to 8% | 87% to 89% | 82% to 86% |
-#' | yes/no | 0.5 | 3% to 8% | 95% to 99% | 95% to 97% |
-#' | | 1 | 17% to 18% | 91% to 94% | 82% to 88% |
-#' | ordered, as 1, 2, 3 | 0.5 | 1% to 5% | 94% to 97% | 95% |
-#' | | 1 | 11% to 13% | 90% to 93% | 82% to 85% |
-#' | three unordered classes | 0.5 | 10% to 16% | 95% to 97% | 94% to 95% |
-#' | | 1 | 16% to 30% | 90% to 97% | 88% to 89% |
-#' | zero-heavy count, as `log1p(count)` | 0.5 | 3% to 9% | 87% to 91% | 81% to 84% |
-#' | | 1 | 12% to 17% | 78% to 80% | 59% to 64% |
+#' | yes/no | 0.5 | 3% to 10% | 94% to 97% | 92% to 97% |
+#' | | 1 | 14% to 22% | 89% to 94% | 82% to 90% |
+#' | ordered, as 1, 2, 3 | 0.5 | 2% to 6% | 94% to 96% | 94% to 96% |
+#' | | 1 | 12% to 14% | 86% to 94% | 80% to 84% |
+#' | three unordered classes | 0.5 | 6% to 14% | 94% to 97% | 93% to 96% |
+#' | | 1 | 23% to 32% | 94% to 95% | 86% to 89% |
+#' | zero-heavy count, as `log1p(count)` | 0.5 | 2% to 8% | 86% to 92% | 80% to 87% |
+#' | | 1 | 9% to 20% | 76% to 83% | 56% to 73% |
 #'
 #' * With lambda 1 and a predictor that is not continuous, this regression misses its target too often even without any gaps. That is a
-#'   fault of the regression, not of the filling, and the filled tables did not make it worse.
+#'   fault of the regression, not of the filling, and the completed data sets did not make it worse.
 #' * The species without gaps are not a clear way out. With lambda 1 their slopes were 12% to 36% too large for classes. With lambda 0.5 they
-#'   were 2% to 8% too small, which is closer than the filled tables for unordered classes and some others.
-#' * A filled continuous outcome was good in every kind of table (slopes 1% to 3% too small, 92% to 97%), except beside an unordered trait (4% to 5%, and
-#'   intervals that were too wide: 98%).
+#'   were up to 5% too small, which is closer than the completed data sets for unordered classes and some others.
+#' * A filled continuous outcome was good in every kind of table (slopes up to 4% too small, 92% to 98%).
 #'
 #' Yes/no, ordered, unordered and zero-heavy traits miss the rule we fixed before the run (no kind of table clearly below
 #' 95%), and so do counts with lambda 1, whose intervals still held more often than without gaps.
 #' The default takes them all the same. A note names filled yes/no, ordered, unordered and zero-heavy traits, not counts.
 #'
-#' A regression on a class is not the model that made
-#' the data, so the target is not a true effect. Unrelated traits gave slopes near zero (intervals held 0
+#' In these tables a regression on a class is not the model that made
+#' the data, so the target is not a true effect. In a second test it was: an outcome that depends on a number, a trait of three
+#' unordered classes and a yes/no trait, with gaps in all of them, and a regression of just that form (150 or 400 species, or
+#' 100 species with three rows each and a mixed model; gaps at random or depending on a complete trait; `m = 40`, 373 to 400
+#' tables per setting). The 95% intervals from Rubin's rules held the true slope in 93.9% to 97.3% of tables, and without gaps in
+#' 93.8% to 95.8%. Slopes of 0.4 to 0.5 for a class were too close to zero by up to 0.09 with 150 species and 0.06 with 400.
+#' Unrelated traits gave slopes near zero (intervals held 0
 #' in 89% to 100% of tables). The share of each class among the draws was within 3 percentage points of the true share on average, but
 #' up to 8 points off for unordered traits with lambda 0.5 when gaps depended on another trait. For
 #' single gaps, a class that came up in all 20 datasets was right in 94% to 98% of cases for yes/no and ordered traits, and in 86% (lambda 0.5) to 96%
@@ -768,10 +801,14 @@
 #' `probability`, the share of the `m` datasets with that class), `converged` (of the fit), `sampling` (the check of the draws of the
 #' covariances), `pair_counts`, `wall_s` and `params`: single estimates
 #' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,
-#' not draws. As above, no species shows the residual covariance of a pair of
+#' not draws. An unordered trait has one row and column for each of its steps, named after the class that the step asks about:
+#' that class against all rarer ones. The rarest class has none. As above, no species shows the residual covariance of a pair of
 #' traits with 0 in `pair_counts` directly.
 #'
-#' For draws along the profile, `sampling` has `khat`, which says how far the weights can be trusted (the shape of
+#' For draws around the REML fit, `sampling` has `ok`, `TRUE` when the fitted normal distribution had settled or its draws passed their
+#' checks, for tables with classes `from` (`"chains"`, or `"normal"` for the fast draws), with `moved`, the share of the steps of the chains that was accepted,
+#' and, where exact steps were made (one row per species, and numbers only or at most 100 species), `taken`, the share of them that was accepted. For
+#' weighted draws it has `khat`, which says how far the weights can be trusted (the shape of
 #' their largest values; smaller is better), `ess`, the number of independent draws that
 #' the weighted ones are worth, and `ok`, `TRUE` when `khat` is below a limit of at most 0.7 and `ess` is at least 200
 #' and at least twice `m` (for `m` above 500, at least 1,000). With more than 2,000 species and a trait with classes, fewer draws are
@@ -785,26 +822,35 @@
 #' around the fit was used, `chains` is 0 and `ok` is `NA`, because there is nothing to check.
 #'
 #' @section Repeated rows and covariates:
-#' With several rows per species, or with `covariates`, all gaps are drawn from a joint model for rows. A
+#' With one row per species, `covariates` enter the joint model of [impute()]. A numeric covariate with three or
+#' more values is one more column of that model, so its link with each trait has a part that follows the tree and
+#' a part that does not. A factor, a covariate with two values, and all covariates when the table has many columns
+#' for the number of species, go into the mean of every trait, with one slope for each.
+#'
+#' With several rows per species, all gaps are drawn from a joint model for rows. A
 #' row is the sum of the effects of the covariates (within and between species apart), the level
 #' of its species (one part follows the tree, another does not), optionally a slope of its species
 #' (`species_slopes`) and the effect of its group (`row_group`), and what is left of the row. The traits of one row
 #' go together in every part, so a gap is filled given the other traits measured in the same row. For
-#' each dataset, all variances, effects and species values are drawn anew. All traits must be continuous.
+#' each dataset, all variances, effects and species values are drawn anew.
 #'
-#' Here the draws still come from four Markov chains, also by default. They run until they agree on the common slopes, the variances of slopes and groups
-#' (R-hat below 1.05, worth at least 200 independent draws) and on the variances and correlations of
-#' levels and rows (1.1 and 100). If they do not get there, `multi_impute()` stops and makes no tables. Not checked are how a
-#' variance divides between the tree and the rest (few tables settle that well), the correlation of slope and level, the
-#' correlations of slopes or of group effects between traits, the slopes of the other covariates, and, for a trait
-#' that hardly any species repeats, how its variance and its correlations divide between species
-#' and rows. The gaps rest on these too. Without
-#' `species_slopes` no common slope is reported or checked.
+#' Yes/no, ordered, unordered and zero-heavy count traits are in the same model, without `species_slopes` and
+#' `row_group`. A yes/no trait is yes when a latent value is above 0, an ordered class lies between two cut points,
+#' an unordered trait with K classes has K - 1 yes/no columns (the steps described in [impute()]), and a zero-heavy count is a
+#' yes/no column for "not zero" and the log count. A class that never differs within a species is
+#' filled with one value per species, if 20 or more species have two or more measured rows of it. For these tables the variances come from four short chains that start from a normal distribution fitted around the
+#' best fit (with expectation propagation for the classes; `profile_precision = "fast"` leaves the chains out) and the latent values from Gibbs sampling, not from the
+#' long chains below; if that does not settle, `multi_impute()` stops. The model takes at most 24 columns.
+#'
+#' The variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
+#' for models with few variances, and otherwise independent draws with a few exact steps each. The common slopes of the
+#' covariates are drawn in the same steps, so more covariates add little time. Markov chains run only if these fail their checks. If the draws do not settle, `multi_impute()`
+#' stops and makes no completed data sets. Without `species_slopes` no common slope is reported.
 #'
 #' Two rules for the regression that follows:
 #' * Fill with at least the terms of the regression. If the regression has species slopes, use
-#'   `species_slopes`: tables filled with one common slope make the slopes look too much alike.
-#' * If only the outcome has gaps and the covariates are complete, filled tables add nothing about the slope to what
+#'   `species_slopes`: data sets filled with one common slope make the slopes look too much alike.
+#' * If only the outcome has gaps and the covariates are complete, completed data sets add nothing about the slope to what
 #'   the measured rows say. They help when another trait, measured in the same rows, is not in the regression.
 #'
 #' **If slopes may follow the tree, do not trust the interval of a regression without the tree.** In our simulations with
@@ -843,14 +889,14 @@
 #'                 c("Mass", "Wing.Length"), drop = FALSE]
 #' rownames(df) <- tree$tip.label
 #' df$Mass[seq_len(3L)] <- NA_real_
-#' mi <- multi_impute(df, tree, m = 2L, draws_method = "conformal",
-#'                    epochs = 5L, verbose = FALSE)
+#' # m = 2 keeps the example short; use more datasets (the default is 50).
+#' mi <- multi_impute(df, tree, m = 2L, verbose = FALSE, seed = 1)
 #' print(mi)
 #' lapply(mi$datasets, head)
 #' }
 #'
 #' @export
-multi_impute <- function(traits, tree, m = 100L,
+multi_impute <- function(traits, tree, m = 50L,
                          draws_method = c("auto", "conformal", "mc_dropout",
                                           "posterior", "joint"),
                          species_col = NULL,
@@ -866,7 +912,9 @@ multi_impute <- function(traits, tree, m = 100L,
                          species_slopes = NULL,
                          slope_x = c("within", "raw"),
                          row_group = NULL,
-                         ..., ordinal_levels = NULL, threads = NULL) {
+                         ..., ordinal_levels = NULL, threads = NULL,
+                         profile_precision = c("default", "fast")) {
+  .local_precision(match.arg(profile_precision))
   .check_dots(names(list(...)), "multi_impute", impute, fit_pigauto)
   force(traits)
   .local_threads(threads)
@@ -880,6 +928,10 @@ multi_impute <- function(traits, tree, m = 100L,
   if (!is.null(seed)) withr::local_preserve_seed()
 
   draws_method <- match.arg(draws_method)
+  if (identical(draws_method, "conformal")) {
+    .warn_deprecated_once("draws_conformal", "draws_method = \"conformal\" of multi_impute() is deprecated and will be ",
+                          "removed in the next version. Its draws are for looking at predictions only. The default draws come from the joint model.")
+  }
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
@@ -899,7 +951,7 @@ multi_impute <- function(traits, tree, m = 100L,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, covariates = covariates,
       verbose = verbose && draws_method == "auto")
-    rows <- identical(chain, "rows")
+    rows <- identical(chain, "rows") || !is.null(row_ask)
     if (rows) draws_method <- "joint"
     if (draws_method == "auto") draws_method <- chain
   }
@@ -915,36 +967,37 @@ multi_impute <- function(traits, tree, m = 100L,
             "draws_method = \"", draws_method, "\".")
   }
 
+  if (!missing(profile_precision) && draws_method != "joint") {
+    message("`profile_precision` is about the draws from the joint model, so it is not used with draws_method = \"", draws_method, "\".")
+  }
+
   # All gaps drawn together from the one joint model fitted by REML
   # (R/mi_joint.R): the default.
   if (draws_method == "joint") {
     dots <- list(...)
-    if (!is.null(dots$trait_model)) {
-      if (match.arg(dots$trait_model, c("auto", "joint", "older")) == "older") {
-        warning("draws_method = \"joint\" always draws from the joint model, so trait_model = \"older\" ",
-                "is not used. For draws from the older model use draws_method = \"conformal\".", call. = FALSE)
-      }
-      dots$trait_model <- NULL
-    }
+    trait_model <- match.arg(dots$trait_model %||% "auto", c("auto", "joint", "older"))
+    dots$trait_model <- NULL
     ignored <- c(
       .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
                      lambda_mode = lambda_mode)),
       .set_args(dots, impute, fit_pigauto))
     joint <- if (rows) {
       .multi_impute_rows(traits, tree, m, species_col, trait_types, log_transform, covariates,
-                         row_ask, seed = seed, ignored_args = ignored)
+                         row_ask, seed = seed, ignored_args = ignored, verbose = verbose,
+                         multi_proportion_groups = multi_proportion_groups)
     } else .multi_impute_joint(
       traits = traits, tree = tree, m = m, species_col = species_col,
       trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
-      log_transform = log_transform, seed = seed,
-      ignored_args = ignored)
+      log_transform = log_transform, covariates = covariates, seed = seed,
+      ignored_args = ignored, verbose = verbose)
     note <- .joint_flat_slopes(joint)
     if (verbose && length(note)) message(note)
     if (length(posterior_control)) {
       message("`posterior_control` sets the Markov chain, so it is not used with ",
               "draws_method = \"joint\".")
     }
+    .warn_not_impute_model(joint$data, trait_model, lambda_mode, dots, gnn)
     return(joint)
   }
 
@@ -1486,59 +1539,78 @@ print.pigauto_mi <- function(x, ...) {
 }
 
 
+# The joint draws always come from the joint model. One warning when impute()
+# with the same input would use the older model (see .pick_model() and .hold_older()).
+.warn_not_impute_model <- function(data, trait_model, lambda_mode, dots, gnn) {
+  legacy <- isTRUE(gnn) && identical(dots$network[1L], "legacy")
+  by <- if (trait_model == "older") {
+    'trait_model = "older"'
+  } else if (trait_model == "auto") {
+    set <- !is.null(getOption("pigauto.joint_model")) || !is.null(getOption("pigauto.mar_shift"))
+    if ((!set && legacy) || identical(.pigauto_shift_opt("model"), "shared")) .older_asked_by(legacy)
+  }
+  by <- c(by, .older_model_args(
+    data, lambda_mode = lambda_mode, lambda_fixed = NULL,
+    discrete_lambda = dots$discrete_lambda %||% "estimate",
+    em_iterations = dots$em_iterations %||% 0L, joint_solver = dots$joint_solver %||% "inhouse",
+    predict_method = dots$predict_method %||% "auto",
+    joint_refine_iter = dots$joint_refine_iter %||% 0L,
+    multi_obs_aggregation = dots$multi_obs_aggregation %||% "hard", predict_route = NULL))
+  if (!length(by)) return(invisible())
+  one <- length(by) == 1L
+  warning(structure(class = c("deprecatedWarning", "simpleWarning", "warning", "condition"),
+    list(message = paste0(
+      "multi_impute() draws its completed data sets from the joint model, but impute() with the ",
+      "same input would use the older model of pigauto 0.13.0, because of ",
+      paste(by, collapse = ", "), ". So these data sets come from another model than impute()'s fill.",
+      if (trait_model == "older") " Here trait_model = \"older\" is not used.",
+      " The older model is deprecated and this choice will be removed in the next version: leave ",
+      if (one) "it" else "them", " out, so that both functions use the joint model."), call = NULL)))
+  invisible()
+}
+
 # ---- Internal: resolve draws_method = "auto" --------------------------------
 # "joint" (one row per species: the joint model that impute() uses, for every trait
-# type), "rows" (several rows per species or covariates, continuous traits only),
+# type), "rows" (several rows per species, every trait type),
 # or stop with a reason. The Markov chain and the diagnostic draws need an
 # explicit choice. Missing-cell and tree checks are left to the chosen route so
 # its own error messages apply.
 .mi_resolve_draws_auto <- function(traits, tree, species_col, trait_types,
                                    multi_proportion_groups, log_transform,
                                    covariates, verbose = TRUE) {
-  # Covariates or several rows per species: the joint model for rows (R/row_table.R).
-  rows <- !is.null(covariates) ||
-    (!is.null(species_col) &&
-       anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
-                            .as_species_names(traits[[species_col]]))) > 0L)
+  # Several rows per species: the joint model for rows (R/row_table.R).
+  rows <- !is.null(species_col) &&
+    anyDuplicated(Filter(function(sp) sp %in% tree$tip.label,
+                         .as_species_names(traits[[species_col]]))) > 0L
   reason <- NULL
-  if (!is.null(multi_proportion_groups)) {
-    reason <- "the joint model does not take compositions (`multi_proportion_groups`)"
-  } else {
-    # (names that are not in the tree are reported when the tables are made)
-    data <- withCallingHandlers(suppressMessages(preprocess_traits(
-      traits, tree, species_col = species_col, trait_types = trait_types,
-      multi_proportion_groups = multi_proportion_groups,
-      log_transform = log_transform)), warning = function(w) {
-        if (grepl("species in traits not found in tree", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
-      })
-    types <- vapply(data$trait_map, `[[`, character(1), "type")
-    names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
-    bad <- types[types != "continuous"]
-    if (rows && length(bad)) {
-      reason <- paste0("with several rows per species or covariates all traits must be continuous (",
-                       paste(sprintf("%s: %s", names(bad), bad), collapse = ", "), ")")
-    }
-    # A column of names would be a trait with one class per species: useless, and very slow.
-    ids <- Filter(function(v) { x <- traits[[v]]; x <- x[!is.na(x)]; length(x) > 3L && !anyDuplicated(x) },
-                  names(types)[types == "categorical"])
-    if (is.null(reason) && length(ids)) {
-      reason <- paste0("each measured value of ", paste(sprintf("`%s`", ids), collapse = ", "),
-                       " is a class of its own, so it looks like a column of names and not like a trait")
-    }
+  # (names that are not in the tree are reported when the tables are made)
+  data <- withCallingHandlers(suppressMessages(preprocess_traits(
+    traits, tree, species_col = species_col, trait_types = trait_types,
+    multi_proportion_groups = multi_proportion_groups,
+    log_transform = log_transform)), warning = function(w) {
+      if (grepl("species in traits not found in tree", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+    })
+  types <- vapply(data$trait_map, `[[`, character(1), "type")
+  names(types) <- vapply(data$trait_map, `[[`, character(1), "name")
+  # A column of names would be a trait with one class per species: useless, and very slow.
+  ids <- .name_columns(traits, data, species_col)
+  if (is.null(reason) && length(ids)) {
+    reason <- paste0("each value of ", paste(sprintf("`%s`", ids), collapse = ", "),
+                     " belongs to one species only, so it looks like a column of names and not like a trait")
   }
   if (!is.null(reason)) {
-    stop("multi_impute() cannot make tables for a regression here, because ",
+    stop("multi_impute() cannot make completed data sets for a regression here, because ",
          reason, ". No diagnostic fallback was used. ",
          "If your regression does not use the columns that are in the way, leave ",
          "them out. To see only how much the predictions vary, set ",
-         "draws_method = \"conformal\"; those tables are not for a regression. ",
+         "draws_method = \"conformal\"; those data sets are not for a regression. ",
          "For one filled table, use impute(). Other routes are in the article ",
          "'Regression with filled traits'.", call. = FALSE)
   }
   if (rows) {
     if (verbose) {
-      message("All gaps are drawn from the joint model for rows, which takes covariates and several ",
-              "rows per species; see ?multi_impute.")
+      message("All gaps are drawn from the joint model for several rows per species, which impute() uses too; ",
+              "see ?multi_impute.")
     }
     return("rows")
   }

@@ -25,12 +25,12 @@ traits["Nothoprocta_pentlandii", "Mass"] <- NA
 
 result <- impute(traits, tree300, seed = 42)
 completed_data(result)["Nothoprocta_pentlandii", "Mass"]
-#> [1] 285.5777
+#> [1] 311.4352
 ```
 
-The prediction (286 g, from version 0.13.0) is close to the measured mass, but one bird
-cannot tell us how accurate pigauto is, and the 95% prediction interval is wide (from 63 g
-to about 1.3 kg). `impute()` also prints its progress and warns about another trait,
+The prediction (311 g, from version 0.14.0) is close to the measured mass, but one bird
+cannot tell us how accurate pigauto is, and the 95% prediction interval is wide (from 142 g
+to 683 g). Version 0.14.0 is on GitHub; CRAN has 0.11.1. `impute()` also prints its progress and warns about another trait,
 `Migration`, which [Common pitfalls](articles/common-pitfalls.html) explains.
 
 **[Get started with one missing bird body mass](articles/getting-started.html)**
@@ -50,10 +50,10 @@ alone, so its prediction for the same bird is different (about 926 g).
 | Find out what does and does not work | [Roadmap](articles/roadmap.html) |
 
 pigauto can also train a neural network and blend its predictions with those of
-the phylogenetic model (off by default, `gnn = FALSE`). In our tests it helped
-when species had repeated measurements and informative covariates, and made
-predictions worse with one row per species. To decide for
-your own data, see
+the phylogenetic model (off by default, `gnn = FALSE`). It can learn a curve between
+traits. In simulations with one row per species it cut the error by 21% to 48% when one trait
+depended strongly on the square of another, and gained nothing when relations were straight or
+absent. To decide for your own data, see
 [when the network is worth trying](articles/gnn-architecture.html#when-is-the-gnn-worth-trying).
 
 If something looks wrong in your output, start with

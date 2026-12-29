@@ -199,7 +199,7 @@ test_that("the compiled sweeps of threshold traits take the steps of the R code"
     how(en$Y, m$A, m$Sr, en$noise, matrix(0, 0L, 0L), matrix(1, nrow(en$Y), 1L), top$parent, top$child, top$edge_length,
         top$sqrt_depth, cell, lo, hi, tau, nu, sweeps, damp, keep, near)
   }
-  set.seed(1); hit <- 0L
+  set.seed(1); hit <- compared <- 0L
   for (i in 1:12) {
     par <- en$par + stats::rnorm(length(en$par), 0, 0.3)
     for (set in list(list(40L, 1, 6L), list(100L, 0.3, 3L), list(5L, 0.1, 1L))) for (near in c(0.02, 1e-7)) {
@@ -208,11 +208,15 @@ test_that("the compiled sweeps of threshold traits take the steps of the R code"
       hit <- hit + !is.null(a$nll)
       expect_equal(b$nll, a$nll, tolerance = 1e-10); expect_equal(b$grad_A, a$grad_A, tolerance = 1e-7); expect_equal(b$grad_E, a$grad_E, tolerance = 1e-7)
       # (a site that says next to nothing has a precision near 0 and a value that rounding moves: the two together are compared)
-      expect_equal(b$tau, a$tau, tolerance = 1e-7); expect_equal(b$nu, a$nu, tolerance = 1e-7)
-      expect_equal(b$y[cell] * b$tau, a$y[cell] * a$tau, tolerance = 1e-6)
+      # (After 100 passes that never settle, a change of 4e-16 in the start moves the sites of the R code itself by 18%; such sites are not used.)
+      if (!is.null(a$nll) || set[[1L]] <= 5L) {
+        compared <- compared + 1L
+        expect_equal(b$tau, a$tau, tolerance = 1e-7); expect_equal(b$nu, a$nu, tolerance = 1e-7)
+        expect_equal(b$y[cell] * b$tau, a$y[cell] * a$tau, tolerance = 1e-6)
+      }
     }
   }
-  expect_gt(hit, 20L)
+  expect_gt(hit, 20L); expect_gt(compared, 60L)
   # what it is given stays as it is
   Y <- en$Y + 0; tau <- rep(1, length(cell)); run(ep_sweeps_cpp, en$par, tau = tau); expect_identical(en$Y, Y); expect_identical(tau, rep(1, length(cell)))
   # a pass that fails is reported, not thrown
@@ -286,4 +290,71 @@ test_that("intervals and SDs of the chain come from all draws, over several bloc
   expect_identical(ci$lower, apply(v, 1L, stats::quantile, 0.025, names = FALSE))
   expect_identical(ci$upper, apply(v, 1L, stats::quantile, 0.975, names = FALSE))
   expect_identical(unname(mi$se[ci$row, "a"]), apply(v, 1L, stats::sd))
+})
+
+# The R code that src/ep_sweep.cpp replaces. On most machines the numbers are the same to the last digit. Other compilers and
+# mathematics libraries can round the last digits differently (up to 1e-11 in a variance on GitHub's Ubuntu 26.04), so the limit is 1e-10.
+same_moments <- function(x, y, s) {
+  expect_identical(lapply(x, is.finite), lapply(y, is.finite))
+  far <- function(v, size) max(abs(x[[v]] - y[[v]]) / size)
+  expect_lt(far("mean", pmax(1, abs(y$mean))), 1e-10); expect_lt(far("var", pmax(1, s^2)), 1e-10); expect_lt(far("logZ", pmax(1, abs(y$logZ))), 1e-10)
+}
+tn_moments_r <- function(m, s, lo, hi) {
+  a <- (lo - m) / s; b <- (hi - m) / s
+  flip <- (a + b) > 0
+  a2 <- ifelse(flip, -b, a); b2 <- ifelse(flip, -a, b)
+  lpb <- stats::pnorm(b2, log.p = TRUE); lpa <- stats::pnorm(a2, log.p = TRUE)
+  logZ <- lpb + log1p(-pmin(exp(lpa - lpb), 1 - 1e-300))
+  ra <- ifelse(is.finite(a2), exp(stats::dnorm(a2, log = TRUE) - logZ), 0)
+  rb <- ifelse(is.finite(b2), exp(stats::dnorm(b2, log = TRUE) - logZ), 0)
+  d1 <- ra - rb
+  v <- 1 + ifelse(is.finite(a2), a2 * ra, 0) - ifelse(is.finite(b2), b2 * rb, 0) - d1^2
+  # far tail, one side open: the difference above cancels; use the limit
+  far <- !is.finite(a2) & b2 < -30
+  d1[far] <- b2[far] + 1 / b2[far]; v[far] <- 1 / b2[far]^2
+  bad <- !is.finite(d1) | !is.finite(v)
+  d1[bad] <- ((pmax(a2, -1e8) + pmin(b2, 1e8)) / 2)[bad]; v[bad] <- 1e-8
+  v <- pmin(pmax(v, 1e-8), 1)
+  list(logZ = logZ, mean = m + ifelse(flip, -1, 1) * s * d1, var = s^2 * v)
+}
+
+test_that("the compiled steps of threshold traits give the numbers of the R code", {
+  set.seed(1); n <- 5000L
+  m <- stats::rnorm(n, 0, 3); s <- exp(stats::rnorm(n, 0, 1)); k <- sample(3L, n, TRUE)
+  lo <- c(-Inf, -0.4, 0.9)[k]; hi <- c(-0.4, 0.9, Inf)[k]; m[1:40] <- m[1:40] * 60
+  same_moments(.tn_moments(m, s, lo, hi), tn_moments_r(m, s, lo, hi), s)
+  same_moments(.tn_moments(numeric(3), 2, lo[1:3], hi[1:3]), tn_moments_r(numeric(3), 2, lo[1:3], hi[1:3]), 2)
+  cell <- sample(2000L, n, TRUE); p <- exp(stats::rnorm(n)); q <- stats::rnorm(n); one <- unique(cell)
+  a <- site_sums_cpp(p, q, match(cell, one), length(one))
+  P <- rowsum(p, cell); Q <- rowsum(q, cell); at <- match(one, as.integer(rownames(P)))
+  expect_equal(a$value, unname(Q[at, 1L] / P[at, 1L]), tolerance = 1e-13); expect_equal(a$noise, unname(1 / P[at, 1L]), tolerance = 1e-13)
+  mu <- stats::rnorm(2000L); var <- exp(stats::rnorm(2000L)); vw <- rep(c(0, 0.5), length.out = n); pr <- 1 / (1 / p + vw)
+  left <- 1 / var[cell] - pr; ok <- left > 1e-8; v <- ifelse(ok, 1 / left, 1)
+  expect_equal(site_cavity_cpp(mu, var, cell, p, q, vw), list(m = ifelse(ok, v * (mu[cell] / var[cell] - pr * q / p), 0), v = v), tolerance = 1e-10)
+  expect_error(site_sums_cpp(p, q, rep(3L, n), 2L), "Invalid sites"); expect_error(site_cavity_cpp(mu, var, cell + 2000L, p, q, vw), "Invalid sites")
+})
+
+test_that("the compiled loop of the site updates gives the fit of the loop in R", {
+  skip_on_cran()
+  s <- lean_table(seed = 3L); d <- quiet_lean(preprocess_traits(s$data, s$tree, log_transform = FALSE))
+  fit <- function(compiled) withr::with_options(list(pigauto.ep_compiled = compiled), quiet_lean(.fit_baseline_latent(d, s$tree)))
+  a <- fit(FALSE); b <- fit(TRUE)
+  # (last digits, see above: 3e-10 at most on GitHub's Ubuntu 26.04)
+  expect_equal(b$mu, a$mu, tolerance = 1e-7); expect_equal(b$se, a$se, tolerance = 1e-7)
+  expect_equal(b$fit$Sigma_phy, a$fit$Sigma_phy, tolerance = 1e-7); expect_equal(b$fit$Sigma_res, a$fit$Sigma_res, tolerance = 1e-7)
+})
+
+test_that("a very narrow class keeps a finite probability", {
+  r <- tn_moments_cpp(0, 1, 0, 1e-20)
+  expect_equal(r$logZ, dnorm(0, log = TRUE) + log(1e-20)); expect_true(is.finite(r$mean) && r$var > 0)
+  # the usual widths are not touched
+  expect_equal(tn_moments_cpp(0, 1, 0, 0.5)$logZ, log(pnorm(0.5) - 0.5))
+})
+
+test_that("the compiled models refuse places outside their tables", {
+  Y <- matrix(rnorm(4), 2); X <- matrix(1, 2, 1); I <- diag(2)
+  go <- function(sp = 0:1, child = 1:2) row_model_cpp(Y, X, numeric(), sp, integer(), 2L, 0L, FALSE, c(3L, 3L), child, c(1, 1), c(1, 1), 0.01, I, I, I, I, 0L)
+  expect_true(is.finite(go()$ll))
+  expect_error(go(sp = c(0L, 2L)), "out of range"); expect_error(go(child = c(1L, 4L)), "out of range")
+  expect_error(row_plan_cpp(Y, X, numeric(), c(0L, 2L), integer(), 2L, 0L, FALSE, c(3L, 3L), 1:2, c(1, 1), c(1, 1), 0.01), "out of range")
 })

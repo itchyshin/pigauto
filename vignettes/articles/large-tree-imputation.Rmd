@@ -19,46 +19,48 @@ them is in this source file.
 -->
 
 You have a tree with thousands of species, and traits with many gaps. Can pigauto cope, and do you
-need a special version? With the development version you do not: we have filled tables of 100,000
-species with it. Here we show how long your table is likely to take, how much memory it needs, and
-what to leave out if it is too slow.
+need a special version? You do not: the default `impute()` of version 0.14.0 does this, and we have
+completed data sets of 100,000 species with it. Here we show how long your table is likely to take, how
+much memory it needs, and what to leave out if it is too slow.
 
-*For anyone with more than about 1,000 species. Version: the development version
-([how to install it](getting-started.html#install-from-github)) for the first four sections; an old
-preview build for the rest. Time: a few seconds for each example.*
+*For anyone with more than about 1,000 species. Version: 0.14.0, a GitHub release
+([how to install it](getting-started.html#install-from-github)). Time: a few seconds for each example.*
 
-**If you used `engine = "sparse_joint"` before:** that belonged to a separate preview build. The
-default model of the development version is also fast on large trees, and it takes more kinds of
-traits. Leave out `engine` and `targets`, which it does not have. It fills every species in your
-table, so select the ones you want afterwards. The [second half of this
-page](#when-to-use-sparse-joint) is kept for people who still use a preview build. All the data on
-this page are simulated.
+```r
+pak::pak("itchyshin/pigauto@v0.14.0")
+```
+
+All the data on this page are simulated. If you used a preview build with `engine = "sparse_joint"`,
+see [Older preview builds](#older-preview-builds), at the end of the page.
 
 ## How long, and how much memory {#classic-times}
 
-We ran `impute()` of the development version with its default settings on simulated tables with 30%
-of the values missing at random. Each number is one run from start to finish on a Linux server,
+We ran `impute()` of version 0.14.0 with its default settings on simulated
+tables with 30% of the values missing at random. Each number is one run from start to finish on a Linux server,
 with at most 2 threads.
 
 | Species | Two continuous traits | Memory at most | Two continuous, one count and one three-class trait | Memory at most |
 |--:|--:|--:|--:|--:|
-| 1,000 | 0.4 s | 0.2 GB | 3 s | 0.2 GB |
-| 3,000 | 0.7 s | 0.2 GB | 10 s | 0.2 GB |
-| 10,000 | 2 s | 0.2 GB | 54 s | 0.4 GB |
-| 30,000 | 7 s | 0.2 GB | 3 min | 0.7 GB |
-| 100,000 | 27 s | 0.4 GB | 9 min | 1.9 GB |
+| 1,000 | 0.3 s | 0.2 GB | 2 s | 0.2 GB |
+| 3,000 | 0.4 s | 0.2 GB | 4 s | 0.3 GB |
+| 10,000 | 1 s | 0.2 GB | 19 s | 0.3 GB |
+| 30,000 | 3 s | 0.2 GB | 39 s | 0.6 GB |
+| 100,000 | 10 s | 0.4 GB | 3 min | 1.4 GB |
 
 So the memory grows roughly in line with the number of species. The kind of trait matters more for
 the time: yes/no traits, ordered traits and unordered classes take much longer than numbers, and an
-unordered trait counts once for each of its classes. A table of 50,000 species with 11 traits (four numbers and
-seven yes/no traits, 20% to 90% missing) took 30 minutes and 3.5 GB.
+unordered trait with K classes counts as K - 1 of them. The data matter too. We made two tables with 11 traits (four numbers and
+seven yes/no traits, 20% to 90% missing). With 50,000 species `impute()` took 6 minutes for the easier one. The harder one, in which some traits say almost
+the same as others, took 16 minutes. With 100,000 species they took 15 minutes and 1.6 hours, with up to 8 GB. Try a part of your tree first.
 
-Twenty filled tables from `multi_impute()` for 100,000 species took 1 minute for the two continuous
-traits and 6 minutes for the four mixed ones, with at most 1.9 GB.
+Twenty completed data sets from `multi_impute()` for 100,000 species took 28 seconds for the two continuous
+traits and 23 minutes for four mixed ones (1.7 minutes for 10,000 species). With yes/no traits or classes the draws of the variances and
+covariances take most of the time: 50 data sets of the two tables with 11 traits and 50,000 species took 36 and 67 minutes, and the easier one with 100,000 species 73 minutes. For a first look,
+`profile_precision = "fast"` takes about a quarter of that, but its pooled standard errors are less accurate, also with many species (11% larger than with the default, on average in 16 tables of 10,000 species). More cores do not
+make these draws faster in this version.
 
-Versions up to 0.13 used another model by default, which kept a value for every pair of species. It
-needed 11.2 GB and 170 seconds for 10,000 species and two continuous traits. It is still there as
-`trait_model = "older"`.
+For comparison, the default of version 0.13.0 kept a value for every pair of species, and needed
+11.2 GB and 170 seconds for 10,000 species and two continuous traits.
 
 Let us try it on 1,000 species. Suppose we measured leaf thickness on every species, but leaf area
 on only 700. We simulate the data here, so we can hide 300 leaf areas and keep them in `truth` to
@@ -95,13 +97,21 @@ so we set `log_transform = FALSE`.)
 
 ## What still needs a lot of memory {#memory}
 
-Some choices keep a value for every pair of species, so their memory grows with the *square* of the
-number of species (i.e., twice the species need four times the memory):
+The default model keeps no table of all pairs of species. A few choices still do, so their memory
+grows with the *square* of the number of species (i.e., twice the species need four times the
+memory):
 
-- the older model (`trait_model = "older"`), and
-- the neural network (`gnn = TRUE`).
+- the neural network (`gnn = TRUE`) with several rows per species,
+- `conformal_method = "mondrian"`, and
+- `suggest_next_observation()` and `far_from_relatives()`.
 
-If you want one of these, ask `check_pigauto()` before a long run (it does not fit anything).
+Time, more than memory, can limit yes/no, ordered, class and zero-heavy traits with several rows per species.
+In our timings (three rows per species, two numbers and one class trait, 2 threads), `impute()` took 4 s for 200 species with an
+unordered trait of three classes. For 1,000 species it took 7 s with a yes/no trait and 14 s with three classes, and `multi_impute()`
+(50 data sets) 7 s and 9 s. More class traits take longer: 330 rows with three of them took one to two minutes.
+
+Above 30,000 species, the choices in the list above stop before the memory is taken. If you want one of them, ask
+`check_pigauto()` before a long run (it does not fit anything).
 
 ```{r memory-check}
 check <- check_pigauto(traits, tree)
@@ -115,9 +125,9 @@ stopifnot(isTRUE(all.equal(check$size$dense_lower_bound_gib, floor_gib(1000))))
 
 This number is a floor in GiB (a GiB is about the same as a GB): the space for four tables with a
 value for every pair of species. **It does not apply to the default model**, which makes no such
-table. With the older model, a run used about four to five times the floor. The floor is
-`r round(floor_gib(10000), 1)` GiB for 10,000 species and `r round(floor_gib(1e5))` GiB for
-100,000, so these choices are out of the question for very large trees.
+table. The floor is `r round(floor_gib(10000), 1)` GiB for 10,000 species and
+`r round(floor_gib(1e5))` GiB for 100,000, so these choices are out of the question for very large
+trees.
 
 ## You need a few species, and the tree is large {#few-targets}
 
@@ -193,11 +203,50 @@ step 3 to take about as long or somewhat longer. The argument `threads` sets how
 (by default at most 2). More threads do not always make a run faster: see [Processor cores and
 memory](processor-cores.html).
 
-## When to use Sparse Joint {#when-to-use-sparse-joint}
+## Use your own data {#use-your-own-data}
 
-**For new work we suggest the development version instead.** This section and those below describe
-the preview builds (0.11.2.9000 and 0.11.2.9001), which do not have the later corrections. In them,
-"Classic" is the model that was the default up to version 0.13.
+Replace the file names with yours. The check comes first: it fits nothing.
+
+```{r own-data, eval=FALSE}
+my_traits <- read_traits("traits.csv", species_col = "species")
+my_tree <- read_tree("tree.nwk")
+check_pigauto(my_traits, my_tree)
+my_result <- impute(my_traits, my_tree, seed = 42L)
+write.csv(completed_data(my_result), "completed-traits.csv")
+```
+
+The check prints how many of your species match the tree, how many values are missing for each
+trait, and what to fix first. Each filled number has its own 95% interval, in
+`my_result$prediction$interval_lower` and `interval_upper`. It is wise to note the time and memory
+on a smaller tree before scaling up.
+
+## Limits {#limits}
+
+- The times and memory are single runs on one computer.
+- The neural network has not been tested above 1,000 species.
+- The intervals can be too narrow for a missing group of relatives that evolved much faster than the
+  rest of the tree. [Hide whole groups of your own species](check-accuracy.html#hide-whole-groups-and-score-them)
+  to see how the model does there.
+
+## Where to go next {#where-to-go-next}
+
+Next, we recommend [checking your own predictions](check-accuracy.html), with gaps like yours.
+
+Or choose what you need:
+
+- [Fit a regression with filled traits](multiple-imputation.html), and learn what you may
+  pool.
+- [Find out why a prediction looks wrong](common-pitfalls.html).
+
+## Older preview builds: Sparse Joint {#older-preview-builds}
+
+**For new work, use the default `impute()` of version 0.14.0, described above.** This part is kept for
+people who still use a preview build (0.11.2.9000 or 0.11.2.9001). Those builds do not have the later
+corrections. In this part, "Classic" is the model that was the default up to version 0.13.0. The
+default model of version 0.14.0 has no `engine` or `targets` argument: leave them out, and select the
+species you want after filling.
+
+### What Sparse Joint needs {#when-to-use-sparse-joint}
 
 Sparse Joint needs
 
@@ -210,7 +259,7 @@ server), and its predictions were about as good as those of Classic where we cou
 However, **its intervals failed when a whole group of species had no measurements and that group
 varied more than the rest of the tree** ([see the numbers](#how-well-does-it-work)).
 
-## Which build do you need?
+### Which build do you need? {#which-build-do-you-need}
 
 The version number cannot tell you which preview build you have, because both call themselves
 0.11.2.9001. We therefore ask the installed copy which engines it knows:
@@ -223,7 +272,7 @@ engines <- eval(formals(pigauto::impute)$engine)
 
 | Build | What it can do | `"sparse_joint"` | `"auto"` | How to install |
 |---|---|---|---|---|
-| Regular pigauto (CRAN, GitHub releases 0.12.0 and 0.13.0) | Classic only | `FALSE` | `FALSE` | [Getting started](getting-started.html) |
+| Regular pigauto (CRAN, GitHub releases 0.12.0 to 0.14.0) | No Sparse Joint and no `engine` choice | `FALSE` | `FALSE` | [Getting started](getting-started.html) |
 | Downloadable prerelease | Adds Sparse Joint when you ask for it | `TRUE` | `FALSE` | [Install the prerelease](#install-the-github-prerelease) |
 | Pinned source | Adds Sparse Joint, and can choose the engine for you | `TRUE` | `TRUE` | [Install the pinned source](#install-the-pinned-source) |
 
@@ -236,7 +285,7 @@ A preview build replaces the pigauto that you have. To go back, we install the r
 again (restart R before loading pigauto each time you switch). Both preview builds are source
 packages, so you also need the C++ build tools for your operating system.
 
-### Install the pinned source
+#### Install the pinned source {#install-the-pinned-source}
 
 This installs one fixed commit of the
 [Sparse Joint preview source](https://github.com/itchyshin/pigauto/tree/c61940ac981e9d28d049acd96d66b7f6bc32df90).
@@ -306,7 +355,7 @@ testthat::test_file("quick-test.R", stop_on_failure = TRUE)
 
 </details>
 
-## Fill the same table with Sparse Joint {#fill-the-gaps-in-a-table-of-1000-species}
+### Fill the same table with Sparse Joint {#fill-the-gaps-in-a-table-of-1000-species}
 
 *Works with either preview build.*
 
@@ -322,7 +371,7 @@ fit <- pigauto::impute(traits, tree, engine = "sparse_joint",
 
 The table with the gaps filled is `fit$completed`, but **the uncertainty is in a different place**.
 With Sparse Joint it is in `fit$predictions`, a table with one row per species and trait (the
-`result$prediction` on other pages exists only for Classic).
+`result$prediction` of the regular package is not there).
 
 ```{r sparse-point-table, eval=FALSE}
 p <- subset(fit$predictions, trait == "leaf_area" & status == "imputed")
@@ -344,7 +393,7 @@ thickness to predict 0.40, and a value between 0.18 and 0.63 would not be surpri
 0.33). The predictive SD (the expected size of the error) is larger for a species with few measured
 relatives nearby, so it shows us which predictions are least certain.
 
-### How close were the predictions? {#check-rmse}
+#### How close were the predictions? {#check-rmse}
 
 We score both engines on the same 300 hidden leaf areas.
 
@@ -366,7 +415,7 @@ round(scores, 3)
 The two engines were about equally close (0.097 and 0.095), and both missed by less than half as
 much as the median did (0.259).
 
-### Should you log your measurements first? {#log-scale}
+#### Should you log your measurements first? {#log-scale}
 
 By default (`log_transform = TRUE`), pigauto takes logs of any continuous trait whose values are
 all positive (e.g., body mass), and gives the predictions back in the original units. The estimate
@@ -374,7 +423,7 @@ is then the median, so the symmetric interval above is no longer right. For an i
 better to log the trait yourself, fit with `log_transform = FALSE`, calculate the two ends on the
 log scale, and take `exp()` of each.
 
-### Return only the species you need
+#### Return only the species you need {#return-only-the-species-you-need}
 
 If we have measurements for 1,000 species but need only 15 of them, we can name those in `targets`.
 
@@ -437,7 +486,7 @@ also names its draw method.
 
 </details>
 
-## Check a 95% interval when we know the truth
+### Check a 95% interval when we know the truth {#check-a-95-interval-when-we-know-the-truth}
 
 *Works with either preview build.*
 
@@ -522,7 +571,7 @@ ggplot2::ggplot(coverage_counts, ggplot2::aes(covered)) +
 These gaps were scattered at random and the data followed the model's assumptions, so this is the
 easy case.
 
-## When the intervals fail {#how-well-does-it-work}
+### When the intervals fail {#how-well-does-it-work}
 
 We tested the intervals of Sparse Joint on simulated trees of up to 10,000 species. They did well
 when gaps were scattered, less well when a whole *clade* was missing (a group of close relatives,
@@ -574,7 +623,7 @@ unusual clade (in a separate test with a clade of this kind, coverage of the usu
 
 We therefore suggest hiding whole groups of your own species, in the pattern of your real gaps, and
 counting how many the intervals hold ([the accuracy page](check-accuracy.html#hide-whole-groups-and-score-them)
-shows one way to hide groups, using Classic). Scattered gaps are easier, and will make any method look
+shows one way to hide groups, with the regular package). Scattered gaps are easier, and will make any method look
 better than it will be.
 
 All the tables are in [how well Sparse Joint did](large-tree-evidence.html):
@@ -586,7 +635,7 @@ All the tables are in [how well Sparse Joint did](large-tree-evidence.html):
 - [Times for Sparse Joint](large-tree-evidence.html#how-long-does-it-take){#how-long-does-it-take}
 - [What you can and cannot repeat](large-tree-evidence.html#can-you-repeat-these-results){#can-you-repeat-these-results}
 
-## Add a binary trait, then scale up to 100,000 species {#fill-a-simulated-table-for-100000-species}
+### Add a binary trait, then scale up to 100,000 species {#fill-a-simulated-table-for-100000-species}
 
 *Works with either preview build.*
 
@@ -643,32 +692,32 @@ answers change (the first row is now `t60908`, with a size of 0.93 and an interv
 1.74). The whole `impute()` call took about four seconds on a Mac. More traits take longer, and
 [the full timings](large-tree-evidence.html#how-long-does-it-take) go up to ten.
 
-## Carry a missing predictor into a regression
+### Carry a missing predictor into a regression {#carry-a-missing-predictor-into-a-regression}
 
 *Works with either preview build. This part is experimental.*
 
 A filled-in value is a guess, and a regression that treats it as a measurement will be too
 confident. **Multiple imputation** deals with this in three steps: we make many plausible completed
-tables, fit the same regression to each, and combine the slopes with Rubin's rules. You may know
+data sets, fit the same regression to each, and combine the slopes with Rubin's rules. You may know
 these steps from **mice**, and the [multiple imputation guide](multiple-imputation.html#impute)
 explains them for the regular package.
 
-The plausible tables must be draws from the *posterior* (i.e., the range of values that remain
+The plausible data sets must be draws from the *posterior* (i.e., the range of values that remain
 credible once the model has seen your data), and we ask for them with `draws_method = "posterior"`.
 **Pool only posterior draws, only when the traits you fill are continuous, and only with one row
-per species.** (This is about the preview builds. The development version of the regular package draws from its
-[joint model](multiple-imputation.html#draw-methods-by-build) by default.) The other draw methods are for exploring predictions
+per species.** (This is about the preview builds. Version 0.14.0 of the regular package draws from its
+[joint model](multiple-imputation.html#draw-methods-by-build) by default.) In the preview builds, the other draw methods are for exploring predictions
 ([draw methods by build](multiple-imputation.html#draw-methods-by-build)).
 
-The development version of the regular package also fills yes/no traits, with a note about slopes. Here a binary trait
+The default draws of version 0.14.0 also fill yes/no traits, with a note about slopes. In the preview, a binary trait
 may stay in the table only if it has no gaps (the preview does not stop you if it has, so check
 this yourself).
 
-### Make the completed tables
+#### Make the completed data sets {#make-the-completed-tables}
 
 In this example `size` is a predictor with 50 gaps in 160 species. The outcome and a binary trait
 are complete, and both help to predict size (we should always include the outcome when we impute a
-predictor). The 40 tables take a few seconds.
+predictor). The 40 completed data sets take a few seconds.
 
 ```{r missing-predictor, eval=FALSE}
 set.seed(87401)
@@ -698,7 +747,7 @@ sample size, above 400 (the chains are long enough). Our worst values are 1.001 
 If `stopifnot()` stops you, do not use the draws, but run longer chains, for example with
 `posterior_control = list(n_iter = 20000L)` (Sparse Joint keeps 6,000 steps per chain by default).
 
-### Fit the regression and pool the slopes
+#### Fit the regression and pool the slopes {#fit-the-regression-and-pool-the-slopes}
 
 Species are not independent, so we fit a phylogenetic regression. Because we simulated the data, we
 know the correlation among species (`L` above), and can use it to turn the problem into an ordinary
@@ -716,12 +765,12 @@ pooled <- pigauto::pool_mi(fits, df_fun = stats::df.residual)
 pooled
 ```
 
-Pooled over the 40 tables, the slope (in the `predictor` row) is 0.688, with a standard error of
+Pooled over the 40 completed data sets, the slope (in the `predictor` row) is 0.688, with a standard error of
 0.077 and a 95% interval from 0.536 to 0.840, which includes the true slope of 0.60. The `fmi`
 column is the share of information lost to the gaps, about a quarter for this slope. (`df_fun` gives
 `pool_mi()` the residual degrees of freedom of each `lm()` fit.)
 
-```{r pooled-slope-figure, echo=FALSE, dpi=180, fig.width=7.4, fig.height=4.8, fig.alt="Forty fitted slopes, one open circle per completed table with its 95 percent interval as a thin line, and one pooled slope below them. All but one fitted slope lie above the true value of 0.60, marked by a labelled dashed line. The pooled slope is 0.69, and its interval, 0.54 to 0.84, includes 0.60.", eval=FALSE}
+```{r pooled-slope-figure, echo=FALSE, dpi=180, fig.width=7.4, fig.height=4.8, fig.alt="Forty fitted slopes, one open circle per completed data set with its 95 percent interval as a thin line, and one pooled slope below them. All but one fitted slope lie above the true value of 0.60, marked by a labelled dashed line. The pooled slope is 0.69, and its interval, 0.54 to 0.84, includes 0.60.", eval=FALSE}
 intervals <- t(vapply(fits, function(f) confint(f)["predictor", ], numeric(2)))
 estimates <- vapply(fits, function(f) unname(coef(f)["predictor"]), numeric(1))
 slope <- pooled[pooled$term == "predictor", ]
@@ -739,18 +788,18 @@ ggplot2::ggplot(series, ggplot2::aes(estimate, index)) +
   ggplot2::annotate("point", x = slope$estimate, y = -3, colour = "#B85400", size = 4) +
   ggplot2::scale_y_continuous(breaks = c(-3, 10, 20, 30, 40), limits = c(-5, 45),
                               labels = c("Pooled", 10, 20, 30, 40)) +
-  ggplot2::labs(x = "Slope of outcome on size", y = "Completed table") +
+  ggplot2::labs(x = "Slope of outcome on size", y = "Completed data set") +
   ggplot2::theme_minimal(base_size = 15) +
   ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 ```
 
-![Forty fitted slopes, one open circle per completed table with its 95 percent interval as a thin line, and one pooled slope below them. All but one fitted slope lie above the true value of 0.60, marked by a labelled dashed line. The pooled slope is 0.69, and its interval, 0.54 to 0.84, includes 0.60.](figures/sparse-joint-pooled-slope.png)
+![Forty fitted slopes, one open circle per completed data set with its 95 percent interval as a thin line, and one pooled slope below them. All but one fitted slope lie above the true value of 0.60, marked by a labelled dashed line. The pooled slope is 0.69, and its interval, 0.54 to 0.84, includes 0.60.](figures/sparse-joint-pooled-slope.png)
 
 [Open the full-size pooled slope figure](figures/sparse-joint-pooled-slope.png).
 
-Each open circle is the slope from one completed table, and the filled circle at the bottom
+Each open circle is the slope from one completed data set, and the filled circle at the bottom
 (labelled "Pooled") combines two kinds of uncertainty: how well each regression estimates its
-slope, and how much the slope moves from table to table.
+slope, and how much the slope moves from one data set to another.
 
 <details id="look-at-one-missing-value">
 <summary>Look at the 40 draws for one missing value</summary>
@@ -789,7 +838,7 @@ ggplot2::ggplot(data.frame(size = draws), ggplot2::aes(size)) +
 
 [Open the full-size predictive draws figure](figures/sparse-joint-predictive-draws.png).
 
-Each tick is the size of this species in one completed table. The cross marks the value we hid (at
+Each tick is the size of this species in one completed data set. The cross marks the value we hid (at
 0.32), and the circle the mean of the 40 draws (at 0.47). The draws have an SD of 0.40, and their
 central 95% run from -0.23 to 1.27, so the hidden value is well inside (forty draws give only a
 rough idea of where the two ends are). That spread is what the regression needs to know about.
@@ -821,14 +870,14 @@ each. One fit failed the chain checks and gave no interval. Over the other 199, 
 0.594 (truth 0.6) and 193 intervals (97%) contained the truth. However, the outcome was complete
 here and the regression used the correct species correlation. We have not tested harder cases
 (e.g., the `gls()` version above), and our
-[main simulation tests](validation-results.html#pooled-slope-december) of pooling in the regular
-package supported its slope intervals in some settings and not in others.
+[main simulation tests](validation-results.html#pooled-slope-december) of pooling posterior draws in the
+regular package supported its slope intervals in some settings and not in others.
 
 <details id="options-for-the-sampler">
 <summary>Options for the sampler</summary>
 
 These options go into `posterior_control`. If you only want predictions, `list(targets = wanted)`
-works as it does in `impute()` and saves memory. The completed tables then hold only those species
+works as it does in `impute()` and saves memory. The completed data sets then hold only those species
 (50 rows in the example below, not 160), so they are no use for the regression above, which needs
 every species. To save time, `cores = 4L` uses four cores, but only in a script run with `Rscript`
 on macOS or Linux (in an interactive session or on Windows, more than one core gives an error).
@@ -889,30 +938,10 @@ of each state, which is an approximation.
 
 </details>
 
-## Use your own data
+### Use your own data with a preview build {#own-data-preview}
 
-We start with the check, which runs in either version of the package (replace the file names with
-yours).
-
-```{r own-data, eval=FALSE}
-my_traits <- read_traits("traits.csv", species_col = "species")
-my_tree <- read_tree("tree.nwk")
-check <- check_pigauto(my_traits, my_tree)
-check
-5 * check$size$dense_lower_bound_gib   # a rough guess at the memory, in GiB
-```
-
-The check prints how many of your species match the tree, how many values are missing for each
-trait, and what to fix first. The last line gives a rough memory guess in GiB, as [above](#memory). If it is well
-below the memory of your computer, use the regular package.
-
-```{r own-classic, eval=FALSE}
-my_result <- impute(my_traits, my_tree, seed = 42L)
-write.csv(completed_data(my_result), "completed-traits.csv")
-```
-
-If it does not, and your table [suits Sparse Joint](#when-to-use-sparse-joint), use a preview
-build, and log positive traits yourself first, as explained [above](#log-scale).
+If your table [suits Sparse Joint](#when-to-use-sparse-joint) and you must use a preview build, log
+positive traits yourself first, as explained [above](#log-scale).
 
 ```{r own-sparse, eval=FALSE}
 my_fit <- impute(my_traits, my_tree, engine = "sparse_joint",
@@ -921,28 +950,16 @@ write.csv(my_fit$completed, "completed-traits.csv")
 write.csv(my_fit$predictions, "predictions.csv", row.names = FALSE)
 ```
 
-It is wise to note the time and memory on a smaller tree before scaling up.
-
-## Limits
+### Limits of the preview builds {#preview-limits}
 
 - Sparse Joint is experimental, and all its tests here used simulated data, most of it from the
   model that we then fitted. Real data are usually harder.
 - Its intervals should not be trusted for a clade without measurements, unless you have a reason to
   think that this clade varies as much as the rest.
-- The preview builds do not have the additions of version 0.13.0, such as
-  `trait_signal()`.
-- The Classic times are single runs on one computer.
+- The preview builds do not have the later additions, such as `trait_signal()`.
 
-## Where to go next
-
-Next, we recommend [checking your own predictions](check-accuracy.html), with gaps like yours.
-
-Or choose what you need:
+For the results of these builds:
 
 - [See how well Sparse Joint did in our tests](large-tree-evidence.html), with every table.
-- [Fit a regression with filled traits](multiple-imputation.html), and learn what you may
-  pool.
-- [Find out why a prediction looks wrong](common-pitfalls.html).
 - [Testing Sparse Joint on plant traits (GitHub issue 321)](https://github.com/itchyshin/pigauto/issues/321#issuecomment-7672172228):
-  the discussion with collaborators who have about 100,000 species, where you can report your own
-  tests (without posting private data).
+  the discussion with collaborators who have about 100,000 species.

@@ -79,7 +79,7 @@ test_that("`threads` must be a single whole number of 1 or more, in every functi
   msg <- "`threads` must be a single whole number"
   expect_error(impute(NULL, NULL, threads = 0), msg)
   expect_error(multi_impute(NULL, NULL, threads = 1.5), msg)
-  expect_error(multi_impute_trees(NULL, NULL, threads = NA), msg)
+  expect_error(multi_impute_trees(NULL, NULL, threads = NA, draws_method = "mc_dropout"), msg)
   expect_error(multi_impute_analysis(NULL, NULL, NULL, threads = Inf), msg)
   expect_error(fit_baseline(NULL, NULL, threads = TRUE), msg)
   expect_error(fit_pigauto(NULL, NULL, threads = "2"), msg)

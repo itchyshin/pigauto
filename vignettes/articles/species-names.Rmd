@@ -18,8 +18,8 @@ find these names and pair them with the tree before you call `impute()`.
 
 *For tables and trees whose species names may differ. You need the `prepR4pcm` package
 (`install.packages("prepR4pcm")`), which pigauto does not install for you. The output
-below is saved from our own run with prepR4pcm 1.0.3 (installed from GitHub) and
-pigauto 0.13.0 (the two filled masses were updated with 0.13.0.9000).*
+below is saved from our own runs. The name matching used prepR4pcm 1.0.3 (installed from
+GitHub), and the filled table is from pigauto version 0.14.0.*
 
 ## A table and a tree with typical problems
 
@@ -174,24 +174,25 @@ completed_data(result)
 ```
 
 ```
-#>               species       mass wing
-#> 1         Parus major   18.00000   76
-#> 2     Parus caeruleus   11.00000   65
-#> 3   Passer domesticus   30.00000   79
-#> 4    Passer montanuss   24.00000   70
-#> 5       Turdus merula  100.00000  130
-#> 6       Turdus merula  105.00000  130
-#> 7   Turdus philomelos   69.08645  115
-#> 8    Sturnus vulgaris   80.00000  130
-#> 9        Corvus corax 1200.00000  430
-#> 10          Pica pica  183.14090  190
-#> 11 Erithacus rubecula   18.00000   NA
+#>               species       mass     wing
+#> 1         Parus major   18.00000  76.0000
+#> 2     Parus caeruleus   11.00000  65.0000
+#> 3   Passer domesticus   30.00000  79.0000
+#> 4    Passer montanuss   24.00000  70.0000
+#> 5       Turdus merula  100.00000 129.2573
+#> 6       Turdus merula  105.00000 130.0000
+#> 7   Turdus philomelos   72.45001 115.0000
+#> 8    Sturnus vulgaris   80.00000 130.0000
+#> 9        Corvus corax 1200.00000 430.0000
+#> 10          Pica pica  263.23915 190.0000
+#> 11 Erithacus rubecula   18.00000       NA
 ```
 
 Species that are not on the tree stay in the table, but the model does not use them: the
 wing length of *Erithacus rubecula* is still `NA`, and pigauto warns you and names the
-species. It also warns that the table is far too small to calibrate intervals, so do not
-read anything into these filled values.
+species. It also says that there are too few repeated rows, and warns that the model did
+not fully converge. The table is far too small for a model, so do not read anything into
+these filled values.
 
 The two rows for `Turdus merula` are now treated as
 [repeated measurements](repeated-measurements.html). If they are one record entered

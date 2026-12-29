@@ -1,12 +1,10 @@
 #' Fit a pigauto model for trait imputation
 #'
 #' Fits a phylogenetic baseline, with an optional neural network on top. The
-#' network is disabled by default (\code{gnn = FALSE}). Baseline routes depend
-#' on trait type, prediction
-#' settings, and fit eligibility: they include continuous-family Brownian
-#' motion, threshold/liability joint fits, categorical one-vs-rest fits,
-#' label propagation, and component-wise BM on transformed compositions.
-#' See \code{\link{fit_baseline}} for route eligibility and fallbacks.
+#' network is disabled by default (\code{gnn = FALSE}). By default the baseline
+#' is one joint model of all traits (see \code{\link{impute}}). See
+#' \code{\link{fit_baseline}} for the traits that this model cannot take and for
+#' the older model.
 #' All eight trait types share a latent representation.
 #'
 #' @param threads The most threads the call asks for, or `NULL` (default).
@@ -72,14 +70,8 @@
 #'   GNN prediction surface that does not exist here) and raises an error.
 #'   The joint model, the default, uses \code{covariates} for all its traits, and
 #'   the network reads them too (with \code{network = "legacy"} also in an additive
-#'   fixed-effect term). In the older model a selected per-column numeric
-#'   BM baseline (a separate Brownian-motion fit for each numeric trait) can
-#'   also use them when \code{gnn = FALSE}. Joint MVN and threshold-joint
-#'   baselines fit traits together, omit covariates, and emit a separate
-#'   baseline warning. One-versus-rest categorical baselines also omit them
-#'   but do not trigger that separate warning themselves. In a mixed fit,
-#'   another selected joint route can still trigger it.
-#'   Covariate use is route-dependent and does not imply improved predictions.
+#'   fixed-effect term). For covariates in the older model, see "Older versions of
+#'   the model" in \code{\link{impute}}.
 #'   Without a
 #'   validation split (\code{splits = NULL}) the fit is pure baseline
 #'   (\eqn{r_{BM} = 1}) and carries no conformal scores.
@@ -89,7 +81,8 @@
 #'   \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
 #'   for that study). These results do not establish performance on new data.
 #' @param baseline_full list (output of \code{\link{fit_baseline}} with
-#'   \code{splits = NULL}) or \code{NULL}. Not used with \code{network = "legacy"}:
+#'   \code{splits = NULL}) or \code{NULL}. Not used with \code{gnn = TRUE} and
+#'   \code{network = "legacy"}. It is
 #'   the production-mode baseline, fit on ALL observed cells (no val/test
 #'   hold-out), used by \code{predict.pigauto_fit()} for ordinary
 #'   (non-evaluation) predictions. \code{baseline} itself always stays the
@@ -115,7 +108,7 @@
 #'   without a layer the network reads the row itself, and related species enter
 #'   through the baseline only. With one row per species and 300 species in
 #'   simulated data, a layer made the error slightly larger. With 1000 species
-#'   one layer made it 2 to 7\% smaller and took 9 times as long, so
+#'   one layer made it 2 to 7% smaller and took 9 times as long, so
 #'   \code{n_gnn_layers = 1} may be worth trying on large trees.
 #'   In the legacy network each layer has its own learnable alpha gate, layer
 #'   normalisation, and ResNet-style skip connection.
@@ -128,8 +121,8 @@
 #' @param use_attention logical. Use attention in the GNN layers (default
 #'   \code{TRUE}).
 #' @param use_transformer_blocks logical. Replace the legacy attention
-#'   stack with pre-norm transformer-encoder blocks (multi-head attention
-#'   + FFN + two residual skips). Default \code{TRUE}. Set \code{FALSE}
+#'   stack with pre-norm transformer-encoder blocks (multi-head attention, a
+#'   feed-forward layer and two residual skips). Default \code{TRUE}. Set \code{FALSE}
 #'   to reconstruct pre-v0.9.0 fits (single-head attention with a
 #'   learnable alpha gate per layer).
 #' @param n_heads integer. Number of attention heads when
@@ -260,6 +253,8 @@
 #'   class-fit lambdas are not reported in \code{$lambda_per_trait}. See
 #'   \code{\link{fit_baseline}} for route-specific behavior and the evaluated
 #'   benefits and costs. Stored in the fitted model configuration.
+#'   With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
+#'   the older model, which is deprecated (see \code{trait_model}).
 #' @param phylo_signal_threshold numeric, default \code{0.2}. Traits
 #'   with Pagel's \eqn{\lambda} below this value are routed to the mean
 #'   corner when the safety floor is enabled, or to the Brownian baseline
@@ -267,7 +262,7 @@
 #' @param phylo_signal_method character, currently only \code{"lambda"}
 #'   is fully implemented.  Reserved \code{"blomberg_k"} path returns
 #'   Blomberg's K via \code{phytools::phylosig()} but uses the same
-#'   threshold --- which is NOT dimensionally comparable; users
+#'   threshold, which is NOT dimensionally comparable; users
 #'   selecting K must supply a K-appropriate threshold.
 #' @param min_val_cells integer. Warn at fit time if any trait has fewer
 #'   than \code{min_val_cells} validation cells available for gate
@@ -297,6 +292,8 @@
 #'   BM fit accepts \code{"estimate"} or fixed lambda; unsupported
 #'   \code{"cv"}/\code{"bayes"} requests warn and use lambda = 1. See
 #'   \code{\link{fit_baseline}} for route details and fixed-lambda controls.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param joint_solver character. Solver for the joint MVN,
 #'   threshold-joint, and categorical one-vs-rest baselines.
 #'   \code{"inhouse"} (default) uses pigauto's joint solver.
@@ -306,6 +303,8 @@
 #'   output. This does not affect routes outside these joint fits.
 #'   \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
 #'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param predict_method character. A setting of the older model
 #'   (\code{trait_model = "older"}); in the joint model \code{"auto"} and
 #'   \code{"exact"} mean the same, and \code{"per_column"} selects the older model. Prediction route for the in-house joint
@@ -344,6 +343,8 @@
 #'   calibration and conformal scoring (see \code{\link{fit_baseline}}'s
 #'   \code{predict_method} docs); both are \code{NULL} under an explicit
 #'   \code{"exact"}/\code{"per_column"} request.
+#'   \code{"per_column"} selects the older model, which is deprecated
+#'   (see \code{trait_model}).
 #' @param joint_refine_iter integer, default \code{0L}. Maximum passes of
 #'   optional cross-trait refinement of joint-baseline cell imputations
 #'   using the estimated covariance matrix. \code{0L} disables this
@@ -354,6 +355,8 @@
 #'   \code{predict_method = "auto"}, it can therefore affect only traits
 #'   routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
 #'   cells from the intended data.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param verbose logical. Print training progress (default \code{TRUE}).
 #' @param calibrate_probabilities logical. If \code{TRUE}, rescale binary and
 #'   categorical probabilities with one slope per trait fitted on the
@@ -371,6 +374,12 @@
 #' @param trait_model character. \code{"joint"}, \code{"older"} or \code{"auto"} (default); see
 #'   \code{\link{impute}}. If you supply \code{baseline}, \code{"auto"} follows the model
 #'   that made it.
+#'   \strong{Deprecated:} asking for the older model. This choice will be removed in
+#'   the next version. pigauto warns once in a session when
+#'   \code{trait_model = "older"}, or a setting that selects that model, is asked for.
+#'   For new work leave them out. pigauto still uses parts of the older model by itself
+#'   for traits that the joint model cannot take, and when the joint model cannot be
+#'   fitted.
 #' @param interval_method character. Which rule makes the 95% intervals in
 #'   \code{interval_lower} and \code{interval_upper} (the same numbers are also in
 #'   \code{conformal_lower} and \code{conformal_upper}, their older names). \code{"se"}
@@ -388,14 +397,14 @@
 #' @section Intervals from the standard error:
 #'   Each gap can have its own interval. In the
 #'   joint model for all traits (the default, see \code{\link{impute}}) this holds for
-#'   continuous traits, also with covariates or several rows per species, and with
-#'   one row per species for counts, proportions, ordered classes and the size of a
-#'   zero-heavy count as well. In the older model it holds only for continuous
-#'   traits with one row per species and no covariates. All other cases keep one width
-#'   for each trait: fits with \code{gnn = TRUE} and \code{network = "legacy"} or the older
-#'   model, traits outside the joint
-#'   model, and traits of these older fits whose calibrated prediction is not the baseline
-#'   alone. For the default network see \strong{Intervals with the neural network} below.
+#'   continuous traits, counts, proportions, ordered classes and the size of a
+#'   zero-heavy count, with one row or several rows per species, also with
+#'   covariates. In the older model it holds only for continuous
+#'   traits with one row per species and no covariates. One width for each trait
+#'   remains with \code{network = "legacy"}, for other traits of the older model, for
+#'   traits without a valid standard error, for traits whose calibrated prediction is
+#'   not the baseline alone, and on request. For traits that the default network helps to
+#'   fill, see \strong{Intervals with the neural network} below.
 #'   A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too, with
 #'   a message. \code{$interval_method} of the prediction
 #'   says which rule each trait got, and \code{print()} shows it. With one row per
@@ -443,8 +452,8 @@
 #' @section Intervals with the neural network:
 #'   With \code{gnn = TRUE} on the joint model, a trait to which the network gives no
 #'   weight has the fills of \code{gnn = FALSE}, and with the default settings the same intervals
-#'   where these come from the standard error. (With several rows per species some types have one
-#'   width for all gaps, which can then differ.) For a trait with weight, the
+#'   where these come from the standard error. (Not with several rows per species and a yes/no, ordered, unordered or zero-heavy trait: there
+#'   the model under the network has one value per species.) For a trait with weight, the
 #'   half-width at a gap is the standard error of the joint model for that gap, times one factor for the
 #'   trait: the conformal quantile of error divided by standard error over the
 #'   values left out. This needs 20 such values and one row per
@@ -499,9 +508,14 @@
 #'   \code{lambda_gate} have no effect on it.
 #'   \code{"legacy"} is the network of version 0.13.0 and earlier, whose
 #'   training inputs contain the target value through the baseline mean.
+#'   With \code{gnn = TRUE} and \code{trait_model = "auto"}, \code{"legacy"} starts from
+#'   the older model, which is deprecated (see \code{trait_model}).
 #' @param multi_obs_aggregation,em_iterations,em_tol,em_offdiag Settings of the
 #'   baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
 #'   here, so give the values that a supplied \code{baseline} was fitted with.
+#'   \code{em_iterations} above 0, or \code{multi_obs_aggregation = "soft"} with
+#'   several rows per species, selects the older model, which is deprecated
+#'   (see \code{trait_model}).
 #' @section Averaging several networks:
 #'   Two networks trained on the same data with different seeds can differ
 #'   clearly in single predictions. With \code{gnn_fits = 3L} pigauto trains three
@@ -653,8 +667,17 @@ fit_pigauto <- function(
   n_gnn_layers        <- n_gnn_layers %||%
     (if (network == "legacy") 2L else as.integer(isTRUE(data$multi_obs)))
   trait_model         <- match.arg(trait_model)
-  .say_older_choice(trait_model)
+  # With a baseline of the joint model the older model does not run, and
+  # .pick_model() says that trait_model is not used.
+  if (identical(trait_model, "older") && is.null(baseline$joint_model)) {
+    .warn_older('trait_model = "older"')
+  }
   .hold_model(.pick_model(trait_model, gnn, baseline, network))
+  # (where this choice selects the older model, .pick_model() has warned already)
+  if (isTRUE(gnn) && identical(network, "legacy") && identical(.pigauto_shift_opt("model"), "two_part")) {
+    .warn_deprecated_once("network_legacy", "network = \"legacy\" is deprecated and will be removed in the next version. ",
+                          "Leave it out to use the present network.")
+  }
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)
   joint_solver        <- match.arg(joint_solver)
@@ -689,6 +712,12 @@ fit_pigauto <- function(
     stop("'data' must be a pigauto_data object.")
   }
   if (isTRUE(gnn)) .stop_row_spec(data)
+  # (as in impute(): several rows per species are fitted by the model for rows)
+  if (inherits(data, "pigauto_data") && !(isTRUE(gnn) && .cl_has(data))) data <- .rt_same(data)
+  if (isTRUE(gnn) && .cl_has(data) && any(isTRUE(baseline$by_row), isTRUE(baseline_full$by_row))) {
+    stop("With gnn = TRUE and classes or zero-heavy counts, several rows per species are fitted by another model than in `baseline`. ",
+         "Leave `baseline` out: fit_pigauto() then makes its own.", call. = FALSE)
+  }
   # The cap has to be above the values at which the gates of these traits start.
   start <- if (identical(network, "columns")) 0 else max(.gate_start(data$trait_map, ncol(data$X_scaled)))
   if (!isFALSE(gnn) && (!is.numeric(gate_cap) || length(gate_cap) != 1L ||
@@ -874,9 +903,11 @@ fit_pigauto <- function(
       if (!identical(conformal_method, "split")) "conformal_method",
       if (isTRUE(conformal_split_val)) "conformal_split_val")
     if (length(conformal_only) && se_ok) {
-      message(paste0("`", conformal_only, "`", collapse = ", "), " belongs to the older conformal ",
-              "intervals (one width for all gaps of a trait), so those are used. Leave it out to ",
-              "give each gap its own interval.")
+      .warn_deprecated_once("conformal_args",
+              paste0("`", conformal_only, "`", collapse = ", "), " belongs to the older conformal ",
+              "intervals (one width for all gaps of a trait), so those are used. This choice is ",
+              "deprecated and will be removed in the next version. Leave it out to give each gap ",
+              "its own interval.")
     }
     interval_method <- if (se_ok && !length(conformal_only)) "se" else "conformal"
   } else if (identical(interval_method, "se") && !se_ok) {
@@ -888,8 +919,9 @@ fit_pigauto <- function(
     )
     interval_method <- "conformal"
   } else if (identical(interval_method, "conformal") && se_ok) {
-    .say_once("conformal", "interval_method = \"conformal\" gives all gaps of a trait the same width, ",
-              "which was too narrow for groups of species without measured relatives. ",
+    .warn_deprecated_once("conformal", "interval_method = \"conformal\" gives all gaps of a trait the same width, ",
+              "which was too narrow for groups of species without measured relatives. Where a standard ",
+              "error is valid, this choice is deprecated and will be removed in the next version. ",
               "Leave it out to give each gap its own interval.")
   }
 
@@ -2352,7 +2384,7 @@ fit_pigauto <- function(
     stop("`", label, "` was fitted to a table with other rows, or with the rows in another order. ",
          "Fit it with this data object: fit_baseline(data, tree).", call. = FALSE)
   }
-  for (part in c("mu", "se", "se_model", "class_shift", "row_shift", "row_se", "row_se_model")) {
+  for (part in c("mu", "se", "se_model", "class_shift", "row_shift", "row_se", "row_se_model", "row_class_shift")) {
     m <- baseline[[part]]
     if (!is.matrix(m)) next
     # `mu` and `se` go by their own names only. The other parts come from

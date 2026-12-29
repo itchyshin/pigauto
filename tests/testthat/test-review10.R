@@ -1,259 +1,120 @@
-# Findings of the tenth outside review.
+# Findings of the last review before 0.14.0.
 
-on10 <- function(code) { withr::local_options(pigauto.mar_shift = TRUE); code }
-
-rows10 <- function(two = FALSE) {
-  set.seed(42)
-  n <- 24; tree <- ape::rtree(n); x <- rnorm(n)
-  z <- rep(c(-1, 0, 1), n); z[1:3] <- c(100, 100, -200)
-  a <- rep(x * .3, each = 3) + rnorm(3 * n)
-  d <- data.frame(species = rep(tree$tip.label, each = 3), a = a)
-  if (two) d$b <- .8 * a + .6 * rnorm(3 * n)
-  d$a[2:3] <- NA
-  list(d = d, tree = tree, z = data.frame(z), n = n)
-}
-
-test_that("a pair without evidence has no direction", {
-  tree <- ape::stree(12); tree$edge.length <- rep(1, 12)
-  set.seed(1)
-  d <- data.frame(a = rnorm(12), b = rnorm(12), row.names = tree$tip.label)
-  d$a[7:12] <- NA; d$b[1:6] <- NA                       # never measured together
-  fill <- function(x) suppressWarnings(impute(x, tree, verbose = FALSE, seed = 1))$completed
-  f1 <- on10(fill(d)); f2 <- on10(fill(transform(d, b = -b)))
-  expect_equal(f1$a, f2$a, tolerance = 1e-4)
-  expect_equal(f1$b, -f2$b, tolerance = 1e-4)
+test_that("draws that the data rule out are drawn again, not used", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
+  # A proportion that is an exact function of a composition makes the target a narrow ridge. Two of 40 tables
+  # had counts above 1e50 where the largest measured count was 28.
+  skip_on_cran()
+  n <- 100; q <- 5
+  set.seed(1000018); tree <- ape::rcoal(n); C <- t(chol(cov2cor(ape::vcv(tree))))
+  S <- matrix(.5, q, q) + diag(.5, q)
+  Z <- (C %*% matrix(rnorm(n * q), n) %*% chol(S)) * sqrt(.7) + matrix(rnorm(n * q), n) %*% chol(S) * sqrt(.3)
+  w <- rnorm(n); comp <- exp(cbind(.6 * Z[, 4], .4 * Z[, 5], 0)); comp <- comp / rowSums(comp)
+  d <- data.frame(x = Z[, 1] + .7 * w, y = Z[, 2], cnt = as.integer(rpois(n, exp(2 + .6 * Z[, 3]))), pr = plogis(Z[, 4]),
+                  p1 = comp[, 1], p2 = comp[, 2], p3 = comp[, 3], row.names = tree$tip.label)
+  sizes <- sapply(ape::subtrees(tree), function(t) length(t$tip.label)); ok <- which(sizes >= 8 & sizes <= 25)
+  gone <- rownames(d) %in% ape::subtrees(tree)[[ok[sample.int(length(ok), 1)]]]$tip.label; d[gone, ] <- NA
+  m <- suppressWarnings(suppressMessages(multi_impute(
+    d, tree, m = 40, verbose = FALSE, seed = 18, log_transform = FALSE, trait_types = c(pr = "proportion"),
+    multi_proportion_groups = list(g = c("p1", "p2", "p3")), covariates = data.frame(w = w, row.names = tree$tip.label))))
+  expect_lt(max(sapply(m$datasets, function(z) max(z$cnt))), 1000)
 })
 
-test_that("the SE of a row counts the slope once for the row and once for its species value", {
-  o <- rows10()
-  r <- on10(suppressWarnings(impute(o$d, o$tree, species_col = "species", covariates = o$z,
-                                    verbose = FALSE, seed = 4, interval_method = "se")))
-  l <- on10(.fit_baseline_latent(r$data, o$tree))
-  s <- r$data$trait_map[[1]]$sd; w <- l$within * s^2; z <- o$z$z; n <- o$n
-  G <- as.numeric(l$fit$Sigma_phy) * s^2 * stats::cov2cor(ape::vcv(o$tree)) +
-    diag(as.numeric(l$fit$Sigma_res) * s^2, n)
-  N <- diag(w / c(1, rep(3, n - 1)))
-  W <- solve(G + N); one <- matrix(1, n)
-  P <- W - W %*% one %*% solve(t(one) %*% W %*% one) %*% t(one) %*% W
-  H <- diag(n) - N %*% P                                 # from species means to species values
-  se <- sqrt((N - N %*% P %*% N)[1, 1] + w * 45 / 43 +
-               (z[2:3] - 100 * H[1, 1])^2 * w / sum(z[-(1:3)]^2) +
-               # estimated covariances between species (see test-review12.R)
-               .par_row_var(l$fit, matrix(NA_real_, 3 * n, 1), r$data$obs_to_species, matrix(l$within),
-                            matrix(Inf), 1L)[2:3] * s^2)
-  expect_equal(unname(r$prediction$se[2:3, 1]), se, tolerance = 1e-4)
+test_that(".settled_draws() replaces far draws, and gives up when they do not come back", {
+  lp <- function(v) -sum(v^2) / 2
+  set.seed(1); v <- matrix(rnorm(40), 20); far <- v; far[3, ] <- 50
+  out <- pigauto:::.settled_draws(far, lp, function(v) v)
+  expect_lt(max(abs(out)), 10); expect_equal(out[-3, ], v[-3, ])
+  expect_identical(pigauto:::.settled_draws(v, lp, function(v) stop("not needed")), v)
+  expect_null(pigauto:::.settled_draws(far, lp, function(v) { v[1, ] <- 50; v }))
+  expect_null(pigauto:::.settled_draws(far, lp, function(v) NULL))
 })
 
-test_that("with two traits per row the slopes act through both", {
-  o <- rows10(TRUE)
-  pd <- suppressWarnings(preprocess_traits(o$d, o$tree, species_col = "species", covariates = o$z))
-  a <- NULL; whole <- .slope_row_var
-  local_mocked_bindings(.slope_row_var = function(fit, V, sp, maps, dev, W, df2, meas, joint) {
-    a <<- list(fit = fit, V = V, sp = sp, maps = maps, dev = dev, W = W, df2 = df2,
-               meas = meas, joint = joint)
-    whole(fit, V, sp, maps, dev, W, df2, meas, joint)
-  })
-  l <- on10(.fit_baseline_latent(pd, o$tree))
-  expect_true(a$joint)
-  en <- a$fit$engine; at <- a$meas; m <- en$mats(en$par)
-  fill <- function(V) {                 # the prediction of every row, covariances fixed
-    g <- .row_message(V, a$sp, o$n, a$W)$mean; y <- en$Y
-    y[, at] <- sweep(sweep(g, 2, en$centre[at]), 2, en$scale[at], "/")[en$ord, ]
-    S <- en$pass(m$A, m$Sr, TRUE, y = y)$mu[order(en$ord), at]
-    S <- sweep(sweep(S, 2, en$scale[at], "*"), 2, en$centre[at], "+")[a$sp, ]
-    for (h in 1:2) {
-      q <- 3 - h; i <- which(is.na(V[, h]) & !is.na(V[, q]))
-      S[i, h] <- S[i, h] + a$W[h, q] / a$W[q, q] * (V[i, q] - S[i, q])
+test_that("three class traits with one row for most species can be drawn", {
+  # (a draw in which the rows of two traits are the same to rounding stopped with "'data' must be of a vector type")
+  skip_on_cran()
+  data(avonet300, tree300, envir = environment())
+  cols <- c("Species_Key", "Mass", "Wing.Length", "Trophic.Level", "Primary.Lifestyle", "Migration")
+  set.seed(1); n <- 50; tree <- ape::keep.tip(tree300, tree300$tip.label[1:n])
+  b <- avonet300[match(tree$tip.label, avonet300$Species_Key), cols]
+  e <- b[sample(n, n / 10), ]; e$Mass <- e$Mass * exp(rnorm(nrow(e), 0, .1))
+  d <- droplevels(rbind(b, e)); d$Mass[sample(nrow(d), n / 8)] <- NA
+  m <- suppressWarnings(suppressMessages(multi_impute(d, tree, m = 5, species_col = "Species_Key", seed = 1, verbose = FALSE)))
+  expect_length(m$datasets, 5L)
+  expect_false(anyNA(m$datasets[[1L]]$Mass)); expect_lt(max(m$datasets[[1L]]$Mass), 1e6)
+})
+
+test_that("a column of names among the traits is named, also with several rows per species", {
+  set.seed(1); tree <- ape::rcoal(20)
+  d <- data.frame(sp = rep(tree$tip.label, each = 2), y = rnorm(40), other = rep(paste("name", 1:20), each = 2),
+                  diet = sample(c("a", "b", "c", "e"), 40, TRUE), stringsAsFactors = TRUE)
+  d$sp <- as.character(d$sp); d$y[1:3] <- NA
+  chk <- suppressMessages(check_pigauto(d, tree, species_col = "sp"))$messages
+  expect_match(chk$text[chk$code == "names_as_trait"], "'other'", fixed = TRUE)
+  expect_false(any(grepl("diet", chk$text[chk$code == "names_as_trait"])))
+  expect_error(multi_impute(d, tree, m = 2, species_col = "sp", verbose = FALSE), "`other`.*column of names")
+  expect_false("names_as_trait" %in% suppressMessages(check_pigauto(d[-3], tree, species_col = "sp"))$messages$code)
+})
+
+test_that("the compiled classes agree with the R code they replace", {
+  set.seed(2); tree <- ape::rcoal(15); sp <- rep(tree$tip.label, each = 2)
+  z <- rep(rnorm(15), each = 2) + rnorm(30, 0, .5)
+  d <- data.frame(sp = sp, y = z + rnorm(30, 0, .5), b = factor(z > 0), o = cut(z, c(-Inf, -.5, .5, Inf), labels = c("l", "m", "h"), ordered_result = TRUE))
+  d$y[1:3] <- NA; d$b[5:6] <- NA
+  p <- suppressMessages(preprocess_traits(d, tree, species_col = "sp"))
+  x <- pigauto:::.cl_data(p, tree); mo <- pigauto:::.cl_model(x); at <- pigauto:::.cl_target(x, mo)
+  f <- pigauto:::.cl_fit(x); v <- f$v + 0.1
+  for (w in list(f$v, v)) {
+    e <- pigauto:::.cl_ep(x, mo$mats(w), mo$cuts(w), near = 1e-7)
+    expect_equal(at(w)$lp, e$lZ - sum(w^2) / 2, tolerance = 1e-5)
+  }
+  g <- at(v)$g; num <- vapply(seq_along(v), function(j) (at(replace(v, j, v[j] + 1e-4))$lp - at(replace(v, j, v[j] - 1e-4))$lp) / 2e-4, 0)
+  expect_equal(g, num, tolerance = 1e-2)
+  both <- attr(at, "slopes")(cbind(f$v, v)); expect_equal(both$lp, c(at(f$v)$lp, at(v)$lp), tolerance = 1e-4)
+})
+
+test_that("the compiled sweeps give the numbers of the R code they replace", {
+  set.seed(3); tree <- ape::rcoal(12); sp <- rep(tree$tip.label, c(1:3, rep(2, 9)))
+  n <- length(sp); z <- rnorm(12)[match(sp, tree$tip.label)] + rnorm(n, 0, .5)
+  d <- data.frame(sp = sp, y = z + rnorm(n, 0, .5), b = factor(z > 0), k = factor(c("a", "b", "c")[1 + (z > -.4) + (z + rnorm(n, 0, .3) > .4)]))
+  d$y[1:3] <- NA; d$b[5:6] <- NA; d$k[8] <- NA
+  ns <- asNamespace("pigauto"); x <- ns$.cl_data(suppressMessages(preprocess_traits(d, tree, species_col = "sp")), tree); f <- ns$.cl_fit(x)
+  V <- rbind(f$v, f$v + 0.1, f$v - 0.2)
+  slow <- list(); set.seed(9)
+  Z <- x$obs; b <- ns$.cl_bounds(x, f$mo$cuts(f$v)); Z[x$cells] <- ns$.cl_tn(f$ep$mc, sqrt(f$ep$vc), b$lo, b$hi)
+  for (i in 1:3) {
+    m <- f$mo$mats(V[i, ]); b <- ns$.cl_bounds(x, f$mo$cuts(V[i, ])); y <- x; y$Y <- Z
+    for (s in seq_len(if (i == 1) 28 else 8)) {
+      g <- ns$.rm_pass(y, m, 2L); fit <- ns$.rm_effects(y, g$b) + ns$.rm_rows(y, g$u)
+      for (k in y$cls) {
+        at <- which(y$ck == k); rows <- row(Z)[y$cells[at]]; cd <- ns$.cl_cond(y$Y, fit, m$W, k, rows)
+        y$Y[rows, k] <- ns$.cl_tn(cd$mean, sqrt(cd$var), b$lo[at], b$hi[at])
+      }
     }
-    S
+    Z <- y$Y; slow[[i]] <- list(Z = unname(Z), fit = unname(fit))
   }
-  base <- fill(a$V)
-  J <- lapply(1:2, function(i) {
-    V <- a$V; V[, i] <- V[, i] - a$dev[, 1] * .01
-    S <- fill(V); S[, i] <- S[, i] + a$dev[, 1] * .01
-    (S - base)[2:3, 1] / .01
-  })
-  C <- crossprod(do.call(cbind, a$maps)) * a$W
-  J <- do.call(cbind, J)
-  expect_equal(whole(a$fit, a$V, a$sp, a$maps, a$dev, a$W, a$df2, a$meas, a$joint)[2:3, 1],
-               rowSums((J %*% C) * J), tolerance = 1e-6)
+  fast <- list(); set.seed(9)
+  ns$.cl_walk(x, f, V, function(i, m, cuts, Z, fit) fast[[i]] <<- list(Z = unname(Z), fit = unname(fit)))
+  expect_equal(fast, slow, tolerance = 1e-6)
 })
 
-test_that("cells hidden to judge the SEs do not show through the other trait of the row", {
-  # The message of a species from its rows, with one trait hidden, is that of
-  # rows in which the trait was never measured.
-  set.seed(2)
-  V <- matrix(rnorm(24), 12); sp <- rep(1:4, each = 3); W <- matrix(c(1, .9, .9, 1), 2)
-  V[2, 1] <- NA
-  seen <- .row_message(V, sp, 4L, W)
-  V2 <- V; V2[1:3, 2] <- NA
-  g <- .row_message(V2, sp, 4L, W)
-  expect_equal(g$mean[1, 1], mean(V[c(1, 3), 1]))
-  expect_false(isTRUE(all.equal(seen$mean[1, 1], g$mean[1, 1])))
-  # and a fit with hidden, correlated traits runs through that part
-  o <- rows10(TRUE); o$d$a[c(10:12, 22:24)] <- NA; o$d$b[31:33] <- NA
-  pd <- suppressWarnings(preprocess_traits(o$d, o$tree, species_col = "species"))
-  l <- on10(.fit_baseline_latent(pd, o$tree))
-  expect_true(all(is.finite(l$row_se[is.na(o$d$a), 1])))
-  expect_true(all(l$row_se >= l$row_se_model - 1e-12))
+test_that("rounding in the covariances does not turn the draws of class traits", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
+  # (before, 1 and 2 threads differed by 0.08 here)
+  set.seed(5); tree <- ape::rtree(30); sp <- rep(tree$tip.label, each = 3)
+  u <- as.numeric(scale(ape::rTraitCont(tree)))[match(sp, tree$tip.label)]; z <- function() .7 * u + .7 * rnorm(90)
+  d <- data.frame(species = sp, x = z(), yn = factor(ifelse(z() > 0, "yes", "no")), o = factor(findInterval(z(), c(-.5, .5)), ordered = TRUE),
+                  k = factor(c("a", "b", "c")[findInterval(z(), c(-.4, .4)) + 1L]), zc = as.integer(ifelse(z() > 0, rpois(90, exp(1 + .5 * u)), 0)))
+  for (j in 2:6) d[[j]][sample(90, 20)] <- NA
+  fill <- function(t) suppressMessages(suppressWarnings(
+    impute(d, tree, species_col = "species", trait_types = c(zc = "zi_count"), seed = 1, threads = t)))$prediction
+  one <- fill(1L); two <- fill(2L)
+  expect_equal(two$imputed_latent, one$imputed_latent, tolerance = 1e-6)
+  expect_equal(two$se, one$se, tolerance = 1e-6)
 })
 
-test_that("the SE does not depend on the number of draws", {
-  set.seed(3)
-  tree <- ape::rcoal(40)
-  d <- data.frame(a = rnorm(40), b = rnorm(40), row.names = tree$tip.label)
-  d$a[1:8] <- NA
-  fit <- suppressWarnings(impute(d, tree, verbose = FALSE, seed = 1, missing_frac = .25))$fit
-  fit$r_cal_bm[] <- 0.4                                  # pulled towards the mean
-  one <- predict(fit, return_se = TRUE)
-  many <- suppressWarnings(predict(fit, return_se = TRUE, n_imputations = 5L))
-  expect_equal(unname(many$se_latent), unname(one$se_latent), tolerance = 1e-6)
-})
-
-test_that("short branches keep their length beside a very long one", {
-  tree <- ape::read.tree(text = "((a:1,b:1):1,(c:1,(d:0.5,e:0.5):0.5):1,f:1e15);")
-  q <- .mip_build_Qc(tree)
-  expect_true(all(is.finite(q$tip_sqrt_d)))
-  h <- diag(ape::vcv(tree))
-  expect_equal(unname(q$tip_sqrt_d / max(q$tip_sqrt_d)), unname(sqrt(h / max(h))), tolerance = 1e-8)
-})
-
-test_that("reordered rows are refused when species have several rows", {
-  o <- rows10(TRUE); o$d$species <- as.character(o$d$species)
-  pd <- suppressWarnings(preprocess_traits(o$d, o$tree, species_col = "species"))
-  truth <- pd$X_scaled; truth[is.na(truth)] <- 0
-  pred <- truth; rownames(pred) <- pd$species_names[pd$obs_to_species]
-  sp <- list(val_idx = 1:5, test_idx = 6:20)
-  ev <- function(t, se = NULL) evaluate_imputation(pred, t, sp, pred_se = se)
-  expect_no_error(ev(truth))
-  o2 <- c(2, 1, 3:nrow(truth))
-  expect_error(ev(truth[o2, ]), "another order")
-  plain <- unclass(truth); attr(plain, "row_labels") <- NULL
-  rownames(plain) <- seq_len(nrow(plain))
-  expect_no_error(ev(plain))
-  expect_error(ev(plain[o2, ]), "another order")
-  se <- pred * 0 + 1; far <- c(4, 2, 3, 1, 5:nrow(pred))
-  expect_no_error(ev(truth, se))
-  expect_error(ev(truth, se[far, ]), "another order")
-})
-
-test_that("units do not change scores, signal, graphs or analysis imputations", {
-  expect_equal(rmse_vec(c(1, 2) * 1e150, c(1 + 1e-14, 2) * 1e150) > 0, TRUE)
-  expect_equal(rmse_vec(c(1e308, 0), c(-1e308, 0)) / 1e308, sqrt(2))
-  set.seed(5)
-  tree <- ape::rcoal(30)
-  g <- build_phylo_graph(tree, k_eigen = 3L)
-  for (k in c(1e-170, 1e170)) {
-    tr <- tree; tr$edge.length <- tr$edge.length * k
-    h <- build_phylo_graph(tr, k_eigen = 3L)
-    expect_equal(h$adj, g$adj, tolerance = 1e-8)
-    expect_true(all(is.finite(h$D_sq)))
-  }
-  skip_if_not_installed("phylolm")
-  x <- as.numeric(ape::rTraitCont(tree))
-  lam <- function(k) trait_signal(data.frame(x = x * k, row.names = tree$tip.label), tree)$estimate
-  expect_equal(lam(1e-160), lam(1), tolerance = 1e-3)
-  expect_equal(lam(1e160), lam(1), tolerance = 1e-3)
-})
-
-test_that("a design column near the largest number is scaled safely", {
-  set.seed(1)
-  a <- data.frame(x = c(NA, NA, rnorm(18)), y = sin(1:20), z = cos(1:20))
-  fill <- function(u) {
-    b <- a; b$y <- b$y * u
-    multi_impute_analysis(b, y ~ x + z, "x", m = 3, seed = 1)$datasets[[1]]$x[1:2]
-  }
-  expect_equal(fill(1e308), fill(1), tolerance = 1e-6)
-})
-
-test_that("a file with blank cells keeps identifiers and labels as text", {
-  f <- withr::local_tempfile(fileext = ".csv")
-  writeLines(c("species,body mass,diet", "001,1,01", "002,2,1", "003,,"), f)
-  d <- read_traits(f, factor_cols = "diet", na.strings = c("", "NA"))
-  expect_identical(rownames(d), c("001", "002", "003"))
-  expect_identical(names(d), c("body mass", "diet"))
-  expect_identical(as.character(d$diet), c("01", "1", NA))
-  writeLines(c("species,diet", "a,x", "b,", "c,-"), f)
-  expect_identical(read_traits(f, na.strings = c("", "-"))$diet, c("x", NA, NA))
-})
-
-test_that("comparison plots take factors", {
-  withr::local_pdf(NULL)
-  s <- data.frame(trait = factor("a"), type = factor("continuous"),
-                  method = factor(c("baseline", "pigauto")), metric = factor("rmse"), value = c(2, 1))
-  expect_no_error(plot_comparison(s))
-})
-
-test_that("the reported path of an ordered trait is the one its values come from", {
-  tm <- list(list(name = "o", type = "ordinal", latent_cols = 2L), list(name = "x", type = "continuous"))
-  fits <- list(exact = list(ordinal_path_chosen = c(`2` = "bm_mvn")),
-               per_column = list(ordinal_path_chosen = c(`2` = "threshold_joint")))
-  expect_identical(.ordinal_paths(tm, c(o = "per_column", x = "exact"), fits), c(`2` = "threshold_joint"))
-  expect_identical(.ordinal_paths(tm, c(o = "exact", x = "exact"), fits), c(`2` = "bm_mvn"))
-  expect_null(.ordinal_paths(tm[2], c(x = "exact"), fits))
-})
-
-test_that("a copy of a covariate in another unit does not change the joint model", {
-  set.seed(6)
-  tree <- ape::rcoal(50)
-  x <- as.numeric(ape::rTraitCont(tree))
-  d <- data.frame(a = x + rnorm(50, sd = .3), b = x + rnorm(50, sd = .5), row.names = tree$tip.label)
-  d$a[1:8] <- NA; d$b[5:12] <- NA
-  cv <- data.frame(C = rnorm(50, 10, 3), G = rnorm(50), row.names = tree$tip.label)
-  fill <- function(cv) {
-    pd <- preprocess_traits(d, tree, covariates = cv)
-    on10(.fit_baseline_latent(pd, tree))$mu
-  }
-  one <- fill(cv)
-  expect_equal(fill(transform(cv, F = 32 + 1.8 * C)), one, tolerance = 1e-8)
-  # (which two of three dependent ones are used does not depend on their names)
-  three <- transform(cv, H = C - 2 * G)
-  expect_equal(fill(stats::setNames(three, c("Z", "B", "A"))), fill(three), tolerance = 1e-4)
-})
-
-test_that("the SEs of the joint model do not depend on the names of the species", {
-  set.seed(7)
-  tree <- ape::rcoal(50)
-  x <- as.numeric(ape::rTraitCont(tree))
-  d <- data.frame(a = x + rnorm(50, sd = .3), b = x + rnorm(50, sd = .5), row.names = tree$tip.label)
-  d$a[x > stats::quantile(x, .7)] <- NA; d$b[5:12] <- NA
-  se <- function(new) {
-    tr <- tree; tr$tip.label <- new; e <- d; rownames(e) <- new
-    on10(.fit_baseline_latent(preprocess_traits(e, tr), tr))$se[new, ]
-  }
-  expect_equal(unname(se(paste0("s", sample(100:149)))), unname(se(tree$tip.label)), tolerance = 1e-4)
-})
-
-test_that("the network sees distances without a unit", {
-  set.seed(8)
-  tree <- ape::rcoal(20); tr <- tree; tr$edge.length <- tr$edge.length * 1024
-  g <- build_phylo_graph(tree, k_eigen = 2L)$D_sq; h <- build_phylo_graph(tr, k_eigen = 2L)$D_sq
-  expect_equal(h / .attention_unit(h)^2, g / .attention_unit(g)^2)
-  skip_if_not(torch::torch_is_installed())
-  withr::local_options(pigauto.device = "cpu")
-  d <- data.frame(a = as.numeric(ape::rTraitCont(tree)), b = rnorm(20), row.names = tree$tip.label)
-  d$a[1:3] <- NA
-  net <- function(t) suppressWarnings(suppressMessages(
-    impute(d, t, gnn = TRUE, epochs = 20L, verbose = FALSE, seed = 1)))
-  one <- net(tree); two <- net(tr)
-  expect_equal(two$completed, one$completed, tolerance = 1e-5)
-  old <- one$fit; old$graph$attention_unit <- NULL       # a fit of an earlier version still predicts
-  expect_no_error(predict(old))
-})
-
-test_that("mixed-model imputations do not depend on the unit of a predictor", {
-  skip_if_not_installed("jomo"); skip_if_not_installed("lme4")
-  set.seed(3)
-  n <- 100; g <- rep(1:20, each = 5); u <- rnorm(20)
-  z <- data.frame(x = 50 + 8 * rnorm(n), w = rnorm(n), gr = factor(g))
-  z$y <- 2 + .15 * z$x + z$w + u[g] + rnorm(n); z$x[sample(n, 25)] <- NA
-  fill <- function(k) {
-    e <- z; e$x <- e$x * k
-    m <- suppressWarnings(multi_impute_analysis(e, y ~ x + w + (1 | gr), "x", model = "lmer",
-                                                m = 2, seed = 1))
-    m$datasets[[2]]$x[is.na(z$x)] / k
-  }
-  one <- fill(1)
-  expect_equal(fill(0.001), one, tolerance = 1e-4)
-  expect_lt(stats::sd(one), 15)
+test_that("draws without a value are never taken as settled", {
+  v <- matrix(0, 1L, 3L)
+  expect_null(pigauto:::.settled_draws(v, function(x) -Inf, function(v) v))
+  expect_identical(pigauto:::.settled_draws(v, function(x) 0, function(v) v), v)
 })

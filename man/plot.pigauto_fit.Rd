@@ -12,7 +12,9 @@
 \item{type}{Character.
 \code{"history"} (default when a GNN was trained): 2x2 panel of
 training loss components (reconstruction, shrinkage, gate
-regularisation) and validation loss over epochs. A fit with
+regularisation) and validation loss over epochs. The default network
+(\code{network = "columns"}) records only the first two, so the other
+two panels say "no data". A fit with
 \code{gnn = FALSE} (the default) has no training history, so
 \code{plot(fit)} then shows \code{"gates"} instead.
 \code{"gates"}: bar plot of calibrated gate values per trait,

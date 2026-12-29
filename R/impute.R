@@ -2,8 +2,9 @@
 #'
 #' Fill missing values in a trait table using a phylogenetic tree. Start with
 #' \code{impute(traits, tree)}, then call \code{\link{completed_data}} for the
-#' completed table. The default uses the phylogenetic baseline. Set
-#' \code{gnn = TRUE} to train the optional neural network.
+#' completed table. The default is one joint model of all traits together, which
+#' follows the tree (see "One joint model for all traits"). Set
+#' \code{gnn = TRUE} to add the optional neural network.
 #'
 #' Use \code{impute()} when you want one filled table: to look up a value, to
 #' draw a map or a plot. Use \code{\link{multi_impute}} when the filled traits
@@ -59,9 +60,15 @@
 #'   \code{\link{read_traits}}. Default \code{NULL}.
 #' @param trait_model character. \code{"joint"}: one model for all traits together, each with
 #'   its own tree signal; see \strong{One joint model for all traits}. \code{"older"}: the
-#'   model of version 0.13.0, kept to repeat old results. \code{"auto"} (default) is
+#'   model of version 0.13.0. \code{"auto"} (default) is
 #'   the joint model, also with \code{gnn = TRUE}. Only the network of version 0.13.0
 #'   (\code{network = "legacy"}, see \code{\link{fit_pigauto}}) starts from the older model.
+#'   \strong{Deprecated:} asking for the older model. This choice will be removed in
+#'   the next version. pigauto warns once in a session when
+#'   \code{trait_model = "older"}, or a setting that selects that model, is asked for.
+#'   For new work leave them out. pigauto still uses parts of the older model by itself
+#'   for traits that the joint model cannot take, and when the joint model cannot be
+#'   fitted.
 #' @param species_slopes character. Name of one numeric column of \code{covariates}, such as
 #'   \code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
 #'   gives all species the same slope. See "Species slopes and a group effect".
@@ -77,8 +84,11 @@
 #'   element names a group and gives the K trait columns that form a
 #'   simplex (rows summing to 1). Encoded via CLR + per-component z-score.
 #'   Multi_proportion traits \emph{cannot} be declared through
-#'   \code{trait_types} — use this argument instead. Default \code{NULL}
-#'   (no multi_proportion groups).
+#'   \code{trait_types}. Use this argument instead. Default \code{NULL}
+#'   (no multi_proportion groups). In the joint model for all traits a
+#'   composition of K parts is K - 1 log-ratio columns, so its parts and the
+#'   other traits inform each other, and the order of the parts does not
+#'   matter.
 #' @param log_transform logical. Log-transform every continuous trait whose
 #'   observed values are all positive
 #'   (default \code{TRUE}), then back-transform the imputations. If only a few
@@ -99,8 +109,8 @@
 #'   \code{[0, 1)}. \code{0} adds no extra missingness (no val/test
 #'   hold-out).
 #' @param n_imputations Positive integer giving the number of prediction
-#'   diagnostic draws (default \code{1}). With multiple draws, the Classic
-#'   predictor perturbs each latent cell independently using its baseline SD.
+#'   diagnostic draws (default \code{1}). With multiple draws, pigauto
+#'   perturbs each latent cell independently using its baseline SD.
 #'   GNN dropout also varies across runs when \code{gnn = TRUE}. The
 #'   \code{pool_method} combines the decoded draws into one completed table.
 #'   Where available, inspect the diagnostic draws in
@@ -108,7 +118,7 @@
 #'   use \code{\link{multi_impute}} and set \code{m}. Check whether the
 #'   chosen method supports your downstream analysis.
 #' @param covariates data.frame or matrix of environmental covariates
-#'   (fully observed — no NAs).  Covariates are conditioners: they inform
+#'   (fully observed, with no NAs).  Covariates are conditioners: they inform
 #'   imputation but are not themselves imputed.  Numeric/integer columns are
 #'   z-scored; factor/ordered columns are one-hot encoded automatically.
 #'   If a variable has missing values, include it in \code{traits} instead.
@@ -133,36 +143,30 @@
 #'   too few measured values for the number of columns means that every species
 #'   without a measured value gets the same average, without using the tree. A
 #'   warning says so.
-#'   The joint model uses covariates for all its traits. With several rows per
-#'   species it also fits a straight line within species for each numeric
-#'   trait, so the gaps of one species get different values without the GNN. Classes
-#'   get one prediction per species. Only this model gives numeric standard errors of
-#'   repeated rows.
-#'   In the older model (\code{trait_model = "older"}) covariate use depends on the
-#'   selected route: a covariate-aware per-column BM path may use them. Joint MVN and threshold-joint baselines
-#'   omit them and emit a separate baseline warning. One-versus-rest categorical
-#'   baselines also omit them but do not trigger the separate baseline warning
-#'   themselves. In a mixed fit, another selected joint route can still trigger
-#'   it. With \code{gnn = TRUE}, the network reads the covariates too (the older network,
-#'   \code{network = "legacy"}, also has an additive linear component for them). With \code{gnn = FALSE},
-#'   \code{impute()} replaces these route warnings with one that names the
-#'   traits that did not use the covariates and says how to use them.
-#'   \code{predict_method = "per_column"}
-#'   selects predictions within a joint fit; it does not activate
-#'   covariate regression. In multi-observation data the baseline aggregates
-#'   observations and covariates to species level; with \code{gnn = FALSE}
-#'   it does not predict observation-specific covariate effects within a
-#'   species.
+#'   The joint model uses covariates for all its traits. With one row per species, a numeric covariate with
+#'   three or more values is one more column of the joint model, so its link with each trait has a part that
+#'   follows the tree and a part that does not; a factor, a covariate with two values, and all covariates when
+#'   the table has many columns for the number of species, go into the mean of every trait. With several rows per
+#'   species, each covariate is split into the mean
+#'   of the species and the distance of a row from it, each with its own slope for every trait, so the gaps of
+#'   one species can get different predictions, also for classes. Classes and zero-heavy counts take at most 24
+#'   columns. With \code{gnn = TRUE} and a yes/no, ordered, unordered or zero-heavy trait in such a table, the model under the network
+#'   fits a straight line within species for each numeric trait, and classes get one prediction per species from it.
+#'   Only the joint model gives numeric standard errors of repeated rows.
+#'   For covariates in the older model, see "Older versions of the model". See also the article
+#'   \href{https://itchyshin.github.io/pigauto/articles/covariates.html}{Covariates}.
 #'   Default \code{NULL} (no covariates).
 #' @param epochs integer. Maximum GNN training epochs. The default
 #'   \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.
 #'   Must be a positive integer.
 #' @param verbose logical. Print each step as it starts, and notes about the
-#'   fit (default \code{TRUE}). When step 2 took ten seconds or more, its time is shown.
+#'   fit (default \code{TRUE}). While a long fit runs, the time so far is shown; how much is left is not known.
 #' @param seed optional integer. When supplied, makes the stochastic fitting
 #'   and prediction steps reproducible; the default \code{NULL} uses the
 #'   current RNG stream. An explicit seed preserves the caller's R RNG state. Predictions can vary between seeds; a fixed seed
-#'   supports reproducibility, not a measure of predictive uncertainty. With
+#'   supports reproducibility, not a measure of predictive uncertainty. With several rows per
+#'   species the joint model averages over draws with fixed random numbers of its own, so its
+#'   predictions are the same for every seed. With
 #'   \code{gnn = TRUE} on a graphics processor, results can still differ a little
 #'   between runs, from rounding; \code{options(pigauto.device = "cpu")} avoids that.
 #' @param multi_obs_aggregation character. How to aggregate multiple
@@ -174,7 +178,10 @@
 #'   one species agree. If no species has two measured rows, this cannot be
 #'   learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
 #'   probabilities between about 0.21 and 0.79. Passed to
-#'   \code{\link{fit_baseline}}.
+#'   \code{\link{fit_baseline}}. With \code{gnn = FALSE}, the joint model for rows uses every row and not
+#'   these shares; \code{impute()} uses them with \code{gnn = TRUE} and in the older model.
+#'   With several rows per species, \code{"soft"} selects the older model,
+#'   which is deprecated (see \code{trait_model}).
 #' @param lambda_mode character. Pagel-lambda mode for continuous-family
 #'   baseline columns (continuous, count, proportion, and zi_count magnitude).
 #'   \code{"estimate"} (default) estimates each eligible column's lambda
@@ -188,6 +195,8 @@
 #'   BM fit accepts \code{"estimate"} or fixed lambda; unsupported
 #'   \code{"cv"}/\code{"bayes"} requests warn and use lambda = 1. See
 #'   \code{\link{fit_baseline}} for route details and fixed-lambda controls.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param joint_solver character. Solver for the joint MVN,
 #'   threshold-joint, and categorical one-vs-rest baselines.
 #'   \code{"inhouse"} (default) uses pigauto's joint solver.
@@ -197,6 +206,8 @@
 #'   output. This does not affect routes outside these joint fits.
 #'   \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
 #'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param predict_method character. A setting of the older model
 #'   (\code{trait_model = "older"}); in the joint model \code{"auto"} and \code{"exact"}
 #'   mean the same, and \code{"per_column"} selects the older model. Prediction route for the in-house joint
@@ -248,6 +259,8 @@
 #'   \code{"per_column"} from held-out loss, inspect
 #'   \code{fit$model_config$predict_method_by_trait} when this distinction
 #'   matters.
+#'   \code{"per_column"} selects the older model, which is deprecated
+#'   (see \code{trait_model}).
 #' @param joint_refine_iter integer, default \code{0L}. Maximum passes of
 #'   optional cross-trait refinement of joint-baseline cell imputations
 #'   using the estimated covariance matrix. \code{0L} disables this
@@ -258,6 +271,8 @@
 #'   \code{predict_method = "auto"}, it can therefore affect only traits
 #'   routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
 #'   cells from the intended data.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param em_iterations integer. Maximum passes through each liability-prior
 #'   refinement loop for binary, ordinal, and one-vs-rest categorical
 #'   baselines. Default \code{0L} disables iterative refinement and uses a
@@ -269,6 +284,8 @@
 #'   K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
 #'   candidates. Continuous-only joint MVN fits are unaffected.
 #'   Passed to \code{\link{fit_baseline}}.
+#'   A value other than the default selects the older model, which is
+#'   deprecated (see \code{trait_model}).
 #' @param em_tol numeric. Relative-Frobenius convergence tolerance for
 #'   liability-prior refinement (default \code{1e-3}). The binary/ordinal
 #'   threshold-joint loop compares the variance diagonal by default, or the
@@ -287,7 +304,7 @@
 #' @param pool_method character. How to pool stochastic prediction-diagnostic
 #'   draws (\code{n_imputations > 1}) for count, proportion, and zi_count
 #'   magnitude traits: \code{"median"} (default) takes the per-cell
-#'   median of the \code{M} decoded draws — robust to dropout-noisy
+#'   median of the \code{M} decoded draws. This is robust to dropout-noisy
 #'   latents amplified by \code{expm1()} / \code{plogis()} decoders.
 #'   \code{"mean"} takes the arithmetic mean.
 #'   \code{"mode"} is intended for ordinal
@@ -318,6 +335,8 @@
 #'   class-fit lambdas are not reported in \code{$lambda_per_trait}. See
 #'   \code{\link{fit_baseline}} for route-specific behavior and the evaluated
 #'   benefits and costs. Stored in the fitted model configuration.
+#'   With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
+#'   the older model, which is deprecated (see \code{trait_model}).
 #' @param gnn logical. When \code{TRUE}, trains the
 #'   neural network correction (see \code{\link{fit_pigauto}}). When
 #'   \code{FALSE} (default), no GNN is constructed or trained -- \code{impute()} makes
@@ -333,13 +352,8 @@
 #'   held-out \code{baseline}, so evaluation never leaks test cells.
 #'   The joint model, the default, uses \code{covariates} for all its traits, and
 #'   the network reads them too. With \code{network = "legacy"} they enter the
-#'   network and its additive fixed-effect term. In the older model
-#'   they may also enter a selected per-column numeric BM fallback, including
-#'   when \code{gnn = FALSE}. There, joint MVN and threshold-joint routes omit covariates and emit a separate
-#'   baseline warning. One-versus-rest categorical routes also omit them but do
-#'   not trigger that warning themselves. In a mixed fit, another selected joint
-#'   route can still trigger it. Covariate use does not imply improved
-#'   predictions. Without a
+#'   network and its additive fixed-effect term. For covariates in the older
+#'   model, see "Older versions of the model". Without a
 #'   validation split (\code{missing_frac = 0}) the fit carries no conformal
 #'   scores. The network can still contribute; the interval of a trait that it helps to fill then comes
 #'   from the training values that each network left out.
@@ -395,6 +409,8 @@
 #'   on. Costs interval width at small validation sizes; see
 #'   \code{\link{fit_pigauto}} for details. Previously reachable only via
 #'   \code{...}; exposed here for discoverability.
+#'   With \code{TRUE}, each trait also gets one width for all its gaps, not an
+#'   interval for each gap (see \code{\link{fit_pigauto}}).
 #' @param ... additional arguments passed to \code{\link{fit_pigauto}}.
 #' @param threads The most threads the call asks for in this R process: a
 #'   single whole number of 1 or more, or `NULL` (default). It limits R's matrix
@@ -451,11 +467,12 @@
 #'       uncertainty (\code{$se} -- see \code{\link{predict.pigauto_fit}}'s
 #'       "What \code{$se} means per trait type" section; it is
 #'       \strong{not} uniformly a standard error), class probabilities, and
-#'       95\% intervals (\code{$interval_lower} and \code{$interval_upper}; the
+#'       95% intervals (\code{$interval_lower} and \code{$interval_upper}; the
 #'       \code{conformal_*} names hold the same numbers). By default each gap
 #'       has its own interval width. \code{$interval_method} names the traits
-#'       that have one width for all gaps (\code{"conformal"}).
-#'       Its rows are in the order of the tree, not of \code{traits}, so do not
+#'       that have one width for all gaps (\code{"conformal"}). For
+#'       \code{"zi_count"} traits the interval is for the count when it is not zero.
+#'       The rows of \code{prediction} are in the order of the tree, not of \code{traits}, so do not
 #'       combine them with your table or with \code{imputed_mask} by row
 #'       position. With species names as the row names of \code{traits}, find the
 #'       rows with
@@ -503,8 +520,13 @@
 #'   Several species slopes, slopes for classes, and a covariate with gaps are not supported. The number of
 #'   variances grows with the square of the number of traits, so use few traits (up to about 4).
 #'
+#' @section Tables that multi_impute() does not take:
+#' \code{impute()} fills some tables for which \code{\link{multi_impute}} makes no
+#' completed data sets: those with a trait that has fewer than 3 measured values (filled
+#' by the older model, one trait at a time). A message says so.
+#'
 #' @section Trait type auto-detection:
-#' pigauto infers each trait's type from its R class — no \code{trait_types}
+#' pigauto infers each trait's type from its R class, so no \code{trait_types}
 #' argument is needed for most data:
 #' The defaults are:
 #' \itemize{
@@ -526,7 +548,13 @@
 #'   \item{\code{"proportion"}}{A \code{numeric} bounded 0–1, e.g. survival
 #'     rate: \code{trait_types = c(Survival = "proportion")}.}
 #'   \item{\code{"zi_count"}}{An \code{integer} with excess zeros, e.g.
-#'     parasite count: \code{trait_types = c(Parasites = "zi_count")}.}
+#'     parasite count: \code{trait_types = c(Parasites = "zi_count")}. A filled value
+#'     is 0 when zero is more likely than not. Otherwise it is the probability of
+#'     not zero times the back-transformed centre of the size, rounded, and at
+#'     least 1. So filled counts are often lower than the mean of the draws.
+#'     In contrast, \code{pooled_point} of \code{\link{multi_impute}} is the median
+#'     of its draws. The 95% interval is for the count when it is not zero, so a
+#'     filled 0 can lie below it.}
 #' }
 #' Use a named \code{trait_types} override when the inferred type does not
 #' match the measurement. This is an explicit parameter, not a \code{...}
@@ -597,10 +625,11 @@
 #'       all hidden proportions, but only 31 percent of the zeros and 17 percent of the ones.
 #'   }
 #'
-#'   \code{trait_model = "older"} gives the model of version 0.13.0. It is kept so
-#'   that old results can be repeated. With \code{interval_method = "conformal"} as
-#'   well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift}, which
-#'   switched the joint model on in development versions, is no longer needed.
+#'   \code{trait_model = "older"} gives the model of version 0.13.0, for example to
+#'   repeat old results. Asking for it is deprecated (see \code{trait_model}). With \code{interval_method = "conformal"} as
+#'   well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift} switched
+#'   the joint model on in development versions: \code{TRUE} is no longer needed, and
+#'   \code{FALSE} still selects the older model, which is deprecated.
 #'
 #'   More about the joint model:
 #'   \itemize{
@@ -612,20 +641,23 @@
 #'       \code{joint_refine_iter} and \code{multi_obs_aggregation} with a value
 #'       other than the default. If you set one of them, pigauto uses the older
 #'       model with that setting, and says so.
-#'     \item Each class of a categorical trait has its own cut, and the chances of
-#'       the classes are scaled to add up to 1. That is an approximation: they
-#'       are not the exact probabilities of one model in which a species has
-#'       a single class, and the chance of a rare class can be too high.
+#'     \item A categorical trait with K classes takes K - 1 columns of the model, as in the
+#'       multinomial models of Hadfield and Nakagawa (2010). The columns are yes/no steps, from the
+#'       commonest class to the rarest: the first class or not; if not, the second or not; and
+#'       so on. So every species has exactly one class, and the probabilities add up to 1. In
+#'       tests with the classes in another order, the probability of a class
+#'       moved by 0.03 to 0.05 on average, and the fills were about as accurate.
 #'     \item Covariates are used for all traits in the model. With several rows per
 #'       species, a covariate that varies within species also moves the
-#'       predictions of single rows for numeric traits (not for classes). This
-#'       needs no GNN.
+#'       predictions of single rows. This needs no GNN.
 #'     \item With several rows per species, numeric traits get an SE for each row with
 #'     \code{gnn = FALSE}, and with \code{gnn = TRUE} if the network gives the trait no weight. It covers the uncertainty of the species value
 #'       and the spread of rows within a species, given the other traits measured
 #'       in that row. For a measured cell it is the SE of a further row of the species
 #'       with the same covariates, of which no other trait is known.
-#'       A trait has \code{NA} when it is the same in all rows of a species, and
+#'       When a trait is the same in all rows of each species, the joint model gives a gap the value
+#'       measured in another row of that species, with an SE of practically zero.
+#'       In the older model a trait has \code{NA} when it is the same in all rows of a species, and
 #'       when too few species have two or more rows: its rows minus its species,
 #'       and minus the covariate effects estimated within species,
 #'       must be at least 10, and at least 5 times the number of numeric traits.
@@ -635,11 +667,25 @@
 #'       relies on the model, as few or no rows show the two together. Two traits with
 #'       fewer than 10 and no such link do not predict each other within a row. The spread within
 #'       species is taken to be the same in all species.
+#'     \item With several rows per species and a yes/no, ordered, unordered or
+#'       zero-heavy trait, a fill is the mean over 500 draws of the covariances from
+#'       a normal distribution around the best fit (as `profile_precision = "fast"`
+#'       does in [multi_impute()]). In 12 simulated tables of 60 or 200 species, more accurate draws moved a number
+#'       by 0.03 of its standard error and a class probability by 0.01 on average.
+#'       With one row per species no draws are made: the fill comes from the best fit.
 #'     \item On the latent scale an ordered trait gets its expected class, which
 #'       can lie between two classes. The filled class is the median one, which is
 #'       on average the fewest classes from the truth.
-#'     \item A composition, a trait with one class only and a trait with too few
-#'       measured values are not in the model. The older model fills them one at a time
+#'     \item A composition of K parts enters as K - 1 columns of log-ratios (the
+#'       centred log-ratios on orthonormal axes, the principal axes of the
+#'       measured rows). The standard error of each part (\code{se_latent}, on
+#'       the centred log-ratio scale) comes from the errors of those columns.
+#'       Zeros are replaced by 1e-6 before the logarithm, which puts them far
+#'       from other values; merge rare parts if many are zero. There are no 95
+#'       percent intervals for the parts; \code{multi_impute()} gives them.
+#'     \item A trait with one class only, a trait with too few measured values
+#'       and a composition with fewer than 3 complete rows are not in the model.
+#'       The older model fills them one at a time
 #'       (the strength of their tree signal can still come from several traits),
 #'       and a message names them. A warning says when the model could not be
 #'       fitted, or did not converge.
@@ -665,14 +711,20 @@
 #'       tables of 300 to 1,000 species where the gaps depended steeply on a
 #'       trait or the traits had curved relations, and less for some single
 #'       traits. Gaps in whole groups of species are the hardest case.
+#'     \item With one row per species, \code{\link{multi_impute}} does not widen
+#'       its draws in this way. When the errors are uneven across species (larger
+#'       in the part of the table where the gaps are, say), the standard error of
+#'       a gap here and that from \code{multi_impute()} can differ about 1.3 to 4
+#'       times. Wider draws would add noise to the filled values and pull pooled
+#'       slopes towards zero.
 #'     \item A trait with very few measured values says little about its links
 #'       with other traits. They are then pulled to zero and the gaps get
 #'       values near the mean of the trait. In simulated tables with 5 to 15
 #'       values among 60 species its errors were 0 to 5 percent larger than those of the
 #'       older model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
 #'       97 percent in the older model).
-#'     \item \code{\link{multi_impute}} draws from this model by default, and for several rows per
-#'       species or with \code{covariates} from the joint model for rows. These draws may be pooled. Its help
+#'     \item \code{\link{multi_impute}} draws from this model by default (with or without \code{covariates}),
+#'       and for several rows per species from the joint model for rows. These draws may be pooled. Its help
 #'       says what we found for each trait type.
 #'   }
 #'
@@ -708,6 +760,25 @@
 #'   mean term: \code{r_cal_mean = 0} and
 #'   \code{r_cal_bm = 1 - r_cal_gnn}.
 #'
+#' @section Older versions of the model:
+#' This section is only about the older model (\code{trait_model = "older"}), which is deprecated.
+#' For new work leave that argument out: the joint model uses the covariates for all its traits.
+#'
+#' In the older model covariate use depends on the
+#' selected route: a covariate-aware per-column BM path may use them. Joint MVN and threshold-joint baselines
+#' omit them and emit a separate baseline warning. One-versus-rest categorical
+#' baselines also omit them but do not trigger the separate baseline warning
+#' themselves. In a mixed fit, another selected joint route can still trigger
+#' it. With \code{gnn = TRUE}, the network reads the covariates too (the older network,
+#' \code{network = "legacy"}, also has an additive linear component for them). With \code{gnn = FALSE},
+#' \code{impute()} replaces these route warnings with one that names the
+#' traits that did not use the covariates and says how to use them.
+#' \code{predict_method = "per_column"}
+#' selects predictions within a joint fit; it does not activate
+#' covariate regression. In multi-observation data the older model aggregates
+#' observations and covariates to species level; with \code{gnn = FALSE}
+#' it does not predict observation-specific covariate effects within a
+#' species.
 #' @section What gets imputed (read this first):
 #'   pigauto only \emph{imputes} cells that are \code{NA} in the input.
 #'   Observed cells are preserved as-is in \code{result$completed}.  The
@@ -736,13 +807,13 @@
 #'
 #'   \strong{Imbalanced K-class traits.}  At default settings
 #'   (\code{n_imputations = 1L}, \code{pool_method = "median"}), a
-#'   small ordinal / categorical trait whose marginal distribution is
-#'   heavily skewed (e.g. AVONET \code{Migration} is about 78 percent Resident,
-#'   11 percent Partial, and 12 percent Full at n=300) can have its calibrated gate
-#'   collapse onto a corner that predicts the majority class
-#'   everywhere. Compare candidate settings, including
-#'   \code{pool_method = "mode"}, with \code{cross_validate()} on the
-#'   intended trait table rather than applying a generic setting.
+#'   small ordered or unordered trait with one very common class
+#'   (e.g. AVONET \code{Migration} is about 78 percent Resident,
+#'   11 percent Partial, and 12 percent Full at n=300) can be filled with
+#'   the common class almost everywhere. Look at the filled classes with
+#'   \code{table()}. To check them class by class, hide some measured values,
+#'   run \code{impute()}, and compare the fills with the hidden values
+#'   (\code{cross_validate()} gives overall scores only).
 #'
 #' @section Which species and traits to include:
 #'   \strong{Species.} Keep every species that has a measured value in one of the
@@ -850,7 +921,7 @@ impute <- function(traits, tree, species_col = NULL,
   }
   gnn_fits <- .check_gnn_fits(gnn_fits, gnn, conformal_split_val)
   trait_model <- match.arg(trait_model)
-  .say_older_choice(trait_model)
+  if (identical(trait_model, "older")) .warn_older('trait_model = "older"')
   .hold_model(.pick_model(trait_model, gnn, network = list(...)$network))
   x_given <- !missing(slope_x)
   slope_x <- match.arg(slope_x)
@@ -887,7 +958,7 @@ impute <- function(traits, tree, species_col = NULL,
       # Is it an Ordinal factor with K >= 3?
       is_ordinal_k3 <- is.factor(col) && is.ordered(col) && length(levels(col)) >= 3
       
-      if (is_ordinal_k3) {
+      if (is_ordinal_k3 && any(!is.na(col))) {
         # Is it highly imbalanced? (Majority class > 70%)
         class_freqs <- table(col) / sum(table(col), na.rm = TRUE)
         is_imbalanced <- max(class_freqs) > 0.7
@@ -941,6 +1012,11 @@ impute <- function(traits, tree, species_col = NULL,
                        predict_method = predict_method, joint_refine_iter = joint_refine_iter,
                        multi_obs_aggregation = multi_obs_aggregation))
   pd <- .rt_mark(pd, row_ask)
+  if (!isTRUE(pd$multi_obs) && .has_covariates(pd$covariates)) {
+    .tell_many_covariates(ncol(.own_covariates(pd)$C), pd$X_scaled)
+  }
+  # (with the network, classes keep their earlier route: it fits the baseline many times over)
+  if (!(isTRUE(gnn) && .cl_has(pd))) pd <- .rt_same(pd)
 
   # 2. Create val/test splits (unless user opts out).  We give the
   #    validation set a larger share (50%) than the default so that
@@ -962,8 +1038,8 @@ impute <- function(traits, tree, species_col = NULL,
   }
 
   # 3. Build phylogenetic graph (auto k_eigen scales with tree size).
-  if (verbose) message("Step 1 of 3: preparing the tree (",
-                       format(length(tree$tip.label), big.mark = ","), " species).")
+  .local_steps(verbose)
+  .say_step(paste0("Step 1 of 3: preparing the tree (", format(length(tree$tip.label), big.mark = ","), " species)."), verbose)
   #    Its tables of all pairs of species need about 80 GB each for 100,000
   #    species. fit_pigauto() makes those that the network needs; `graph` here
   #    only carries the tables that several fits of the older model share.
@@ -977,8 +1053,14 @@ impute <- function(traits, tree, species_col = NULL,
   #    With gnn = FALSE, .warn_unused_covariates() below replaces the route
   #    warnings of fit_baseline() and fit_pigauto() with one plain warning.
   quiet_routes <- if (isFALSE(gnn)) .muffle_covariate_routes else identity
-  if (verbose) message("Step 2 of 3: fitting the model",
-                       if (!is.null(splits)) " without the values set aside for checks", ".")
+  # Tables that multi_impute() refuses: .say_no_mi() says which model fills them,
+  # and takes the place of the note on traits outside the joint model.
+  no_mi <- .no_mi_traits(pd)
+  if (length(no_mi$few)) {
+    covariate_quiet <- quiet_routes
+    quiet_routes <- function(expr) .muffle_left_out(covariate_quiet(expr))
+  }
+  .say_step(paste0("Step 2 of 3: fitting the model", if (!is.null(splits)) " without the values set aside for checks", "."), verbose)
   step_start <- proc.time()[["elapsed"]]
   baseline <- .note_trained(pd, splits, quiet_routes(.fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
                            multi_obs_aggregation = multi_obs_aggregation,
@@ -996,9 +1078,9 @@ impute <- function(traits, tree, species_col = NULL,
 
   if (verbose) {
     took <- proc.time()[["elapsed"]] - step_start
-    message("Step 3 of 3: ", if (isTRUE(gnn)) "training the neural network" else
+    .say_step(paste0("Step 3 of 3: ", if (isTRUE(gnn)) "training the neural network" else
               "fitting the model again, with all measured values",
-            if (took >= 10) sprintf(" (step 2 took %.0f s)", took), ".")
+            if (took >= 10) sprintf(" (step 2 took %s)", .time_text(took)), "."))
   }
 
   # gnn = FALSE (S3, docs/dev-log/arc/2026-09-18-gnn-off-contract.md): also
@@ -1074,6 +1156,7 @@ impute <- function(traits, tree, species_col = NULL,
     em_offdiag             = em_offdiag,
     ...
   ))
+  .say_no_mi(no_mi, pd, fit$baseline_full %||% fit$baseline)
 
   # Belt-and-braces GPU memory reclaim before predict().  fit_pigauto()
   # already moves its state_dict to CPU and calls cuda_empty_cache()
@@ -1174,6 +1257,39 @@ impute <- function(traits, tree, species_col = NULL,
   )
 }
 
+
+# impute() fills some tables for which multi_impute() makes no data sets: a trait
+# with fewer than 3 measured values (`few`).
+.no_mi_traits <- function(data) {
+  name <- vapply(data$trait_map, function(tm) as.character(tm$name), "")
+  type <- vapply(data$trait_map, function(tm) tm$type, "")
+  n <- vapply(data$trait_map, function(tm) sum(!is.na(data$X_scaled[, tm$latent_cols[1L]])), 1L)
+  list(few = name[n < 3L & type != "multi_proportion"])
+}
+
+.muffle_left_out <- function(expr) {
+  withCallingHandlers(expr, pigauto_model_note = function(m) {
+    if (startsWith(conditionMessage(m), "Not in the joint model")) invokeRestart("muffleMessage")
+  })
+}
+
+# The one message about such a table. `baseline`: the fit that fills it.
+.say_no_mi <- function(no_mi, data, baseline) {
+  few <- no_mi$few
+  if (!length(few)) return(invisible())
+  quoted <- function(x) paste0("'", x, "'", collapse = ", ")
+  joint <- identical(baseline$joint_model, "two_part")
+  older <- "the older model of pigauto 0.13.0"
+  text <- c(
+    if (joint) paste0(
+      "Not in the joint model for all traits, so filled by the older model, one trait at a time: ",
+      quoted(union(baseline$joint_latent$traits_not_in_model, few)), "."),
+    if (!joint) paste0("impute() fills this table with ", older, "."),
+    paste0("multi_impute() makes no completed data sets for a regression from a table like this",
+           ", because ", quoted(few), if (length(few) > 1L) " have" else " has", " fewer than 3 measured values."))
+  message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
+    list(message = paste0(paste(text, collapse = " "), "\n"), call = NULL)))
+}
 
 # A binary trait declared on a numeric 0/1 column is decoded as a factor
 # whose levels are the observed values ("0", "1").  Map it back through the

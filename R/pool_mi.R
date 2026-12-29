@@ -1,14 +1,14 @@
 #' Pool downstream model fits across multiple imputations (Rubin's rules)
 #'
-#' Combine regression coefficients from `M` model fits -- one per imputed
-#' dataset -- into a single pooled table using Rubin's rules. The pooled
+#' Combine regression coefficients from `M` model fits (one per imputed
+#' dataset) into a single pooled table using Rubin's rules. The pooled
 #' standard errors combine within-imputation sampling variance and
 #' between-imputation variance. Correct Rubin arithmetic does not make an
 #' incompatible imputation model inferentially valid. To pool an analysis,
 #' first use [with_imputations()] to fit one eligible downstream model to each
-#' completed dataset, then pass those fits here. Start with the analysis-aware
-#' [multi_impute_analysis()] workflow or the default draws of
-#' [multi_impute()]. Check those help topics
+#' completed dataset, then pass those fits here. Start with the default draws of
+#' [multi_impute()], or with the analysis-aware [multi_impute_analysis()]
+#' workflow. Check those help topics
 #' for input restrictions and inferential limits. This pooling function is
 #' experimental and supports fixed-effect coefficients only. Variance
 #' components, correlations, random-effect predictions, BLUPs/conditional
@@ -206,10 +206,9 @@ pool_mi <- function(fits,
          "workflow, or the default draws of `multi_impute()`.", call. = FALSE)
   } else if (identical(workflow, "pigauto_tree_sensitivity_diagnostic") ||
              inherits(fits, "pigauto_tree_sensitivity_diagnostic") ||
-             inherits(fits, "pigauto_mi_trees")) {
+             (inherits(fits, "pigauto_mi_trees") && !inherits(fits, "pigauto_posterior_mi"))) {
     stop("Tree-sensitivity diagnostics from `multi_impute_trees()` cannot be ",
-         "pooled. Tree-aware downstream pooling is unsupported; use ",
-         "`multi_impute_analysis()` for the supported narrow workflow.",
+         "pooled. Use its default draws (draws_method = \"joint\") and `with_imputations()`.",
          call. = FALSE)
   } else if (identical(workflow, "pigauto_posterior_plugin_diagnostic") ||
              (inherits(fits, "pigauto_posterior_mi") &&
@@ -263,7 +262,13 @@ pool_mi <- function(fits,
                     sum(is_err), if (sum(is_err) == 1L) "" else "s"),
             call. = FALSE)
     fits <- fits[!is_err]
-    if (!is.null(tree_index)) tree_index <- tree_index[!is_err]
+    if (!is.null(tree_index)) {
+      tree_index <- tree_index[!is_err]
+      # (count what is left; NA when the trees no longer have the same number of fits)
+      left <- as.integer(table(tree_index)); n_trees <- length(left)
+      m_per_tree <- if (length(unique(left)) == 1L) left[1L] else NA_integer_
+      if (is.na(m_per_tree)) warning("The trees no longer have the same number of fits, so they do not count equally in the pooled result.", call. = FALSE)
+    }
   }
 
   # Known optional backends must pass convergence and Hessian checks even
@@ -352,6 +357,11 @@ pool_mi <- function(fits,
       !anyDuplicated(names(x)) && all(is.finite(x))
   }, logical(1))
   if (!all(coef_classes)) {
+    bad <- which(!coef_classes)[1L]; x <- coefs[[bad]]
+    if (is.numeric(x) && length(x) && !is.null(names(x)) && !anyNA(names(x)) && any(gone <- !is.finite(x))) {
+      stop("Fit ", bad, " has no finite estimate for: ", .first_names(names(x)[gone], 5L), ". That happens when a predictor follows ",
+           "from others (or a class is empty). Take it out of the model, and fit all data sets again.", call. = FALSE)
+    }
     stop("The coefficient extractor must return a finite, uniquely named ",
          "numeric vector for every fit.",
          call. = FALSE)
@@ -376,9 +386,16 @@ pool_mi <- function(fits,
 
   # M x p matrix of coefficients
   coef_mat <- do.call(rbind, lapply(coefs, function(x) unname(x[nm_ref])))
-  # Each coefficient in units of its own size (a power of two, so without
-  # rounding): squares of very small or large numbers do not fit in a double.
+  # Each coefficient in units of its own size, and each variance in units of its
+  # own (`by`: the ratio of the two). They are powers of two, so without rounding:
+  # squares of very small or large numbers do not fit in a double, and next to a
+  # very large coefficient a small standard error would become 0.
   unit <- function(size) { size[!(size > 0)] <- 1; 2^pmin(floor(log2(size)), 1023) }
+
+  ratio <- function(se) {
+    spread <- pmax(se / size, apply(sweep(coef_mat, 2L, size, "/"), 2L, stats::sd))
+    1 / pmax(unit(spread), 2^-1000)
+  }
 
   # Per-fit diagonal of vcov (within-imputation variance of each coef)
   vars_mat <- matrix(NA_real_, nrow = M, ncol = length(nm_ref))
@@ -387,7 +404,8 @@ pool_mi <- function(fits,
       unname(stats::setNames(x$std.error, x$term)[nm_ref])
     }))
     size <- unit(pmax(apply(abs(coef_mat), 2L, max), apply(se_mat, 2L, max)))
-    vars_mat[,] <- sweep(se_mat, 2L, size, "/")^2
+    by <- ratio(apply(se_mat, 2L, max))
+    vars_mat[,] <- sweep(se_mat, 2L, size / by, "/")^2
   } else {
     for (i in seq_len(M)) {
       V <- .pool_mi_validate_vcov(vcov_extractor(fits[[i]]), nm_ref, i,
@@ -395,7 +413,8 @@ pool_mi <- function(fits,
       vars_mat[i, ] <- diag(V)
     }
     size <- unit(pmax(apply(abs(coef_mat), 2L, max), sqrt(apply(vars_mat, 2L, max))))
-    vars_mat <- sweep(sweep(vars_mat, 2L, size, "/"), 2L, size, "/")
+    by <- ratio(sqrt(apply(vars_mat, 2L, max)))
+    vars_mat <- sweep(sweep(vars_mat, 2L, size / by, "/"), 2L, size / by, "/")
   }
 
   coef_mat <- sweep(coef_mat, 2L, size, "/")
@@ -404,7 +423,7 @@ pool_mi <- function(fits,
   theta_bar <- colMeans(coef_mat)
   W <- colMeans(vars_mat)                         # within-imputation
   # M >= 2 was required after removing failed fits. apply(var) uses M-1.
-  B <- apply(coef_mat, 2, stats::var)
+  B <- apply(coef_mat, 2, stats::var) * by * by
   total_var <- W + (1 + 1 / M) * B                # total variance T
   se_pool   <- sqrt(total_var)
 
@@ -452,7 +471,7 @@ pool_mi <- function(fits,
     (r[finite_r] + 2 / (v_bar[finite_r] + 3)) / (r[finite_r] + 1)
   fmi[total_var == 0] <- 0
 
-  t_stat <- ifelse(se_pool > 0, theta_bar / se_pool, NA_real_)
+  t_stat <- ifelse(se_pool > 0, theta_bar / se_pool * by, NA_real_)
   # Two-sided p-value. Guard against se_pool == 0 (constant coefficient).
   p_val <- ifelse(
     se_pool > 0,
@@ -461,6 +480,7 @@ pool_mi <- function(fits,
   )
   alpha <- 1 - conf.level
   q <- stats::qt(1 - alpha / 2, df = v_bar)
+  se_pool <- se_pool / by
   conf_lo <- theta_bar - q * se_pool
   conf_hi <- theta_bar + q * se_pool
   theta_bar <- theta_bar * size; se_pool <- se_pool * size   # back to the units given
