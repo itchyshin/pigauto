@@ -15,7 +15,7 @@
 # does not cover every trait, the call stops: the Markov chain runs on request only.
 .multi_impute_joint <- function(traits, tree, m, species_col, trait_types,
                                 multi_proportion_groups, log_transform, covariates = NULL,
-                                seed = NULL, ignored_args = character(0)) {
+                                seed = NULL, ignored_args = character(0), verbose = FALSE) {
   if (!is.null(seed)) { withr::local_preserve_seed(); set.seed(seed) }
   data <- suppressMessages(preprocess_traits(
     traits, tree, species_col = species_col, trait_types = trait_types,
@@ -40,7 +40,9 @@
   Xf <- fit_data$X_scaled
   rownames(Xf) <- data$species_names
   if (.has_covariates(data$covariates)) .tell_many_covariates(ncol(.own_covariates(data)$C), X[in_traits, , drop = FALSE])
-  lat <- .fit_baseline_latent(fit_data, tree, for_draws = TRUE)
+  .say_step(paste0("Step 1 of 3: fitting the joint model (", format(nrow(X), big.mark = ","), " species)."), verbose)
+  quiet <- if (verbose) identity else .muffle_model_notes
+  lat <- quiet(.fit_baseline_latent(fit_data, tree, for_draws = TRUE))
   one <- .one_value(Xf, fit_data$trait_map, lat$cols)
   if (is.null(lat) || !all(seq_len(ncol(Xf)) %in% c(lat$cols, one$cols)) || is.null(lat$fit$engine)) {
     .stop_joint_types(lat, Xf, fit_data$trait_map, chain = numeric_only)
@@ -64,11 +66,17 @@
   # (one table is finished before the next is drawn, so only one is held on the latent scale)
   miss <- is.na(X)
   kept <- .joint_keep(X, data, traits, species_col, m)
-  draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE, sampler = sampler, each = function(d) {
+  .say_step("Step 2 of 3: drawing the variances and covariances (often the longest step).", verbose)
+  tick <- NULL
+  draws <- .joint_pmm_tree_draws(lat$fit, m, par_draw = TRUE, sampler = sampler, verbose = verbose, each = function(d) {
+    if (is.null(tick)) {
+      .say_step(paste0("Step 3 of 3: filling ", m, " completed data sets."), verbose)
+      tick <<- .progress_bar(m, "Data sets", verbose, wait = 5)
+    }
     Xk <- X
     Z <- .joint_draw_latent(d, lat, Xf, fit_data$trait_map, one)
     Xk[miss] <- (if (is.null(cm)) Z else .composition_back(Z, cm))[miss]
-    kept$add(Xk)
+    kept$add(Xk); tick(kept$done)
   })
   .table_notes(traits, data, kept$datasets)
   # (about the draws of the covariances; `converged` is about the fit)
@@ -165,6 +173,11 @@
   other <- if (chain) " The Markov chain runs on request: draws_method = \"posterior\"."
   name <- vapply(trait_map, function(tm) as.character(tm$name), character(1))
   out <- vapply(trait_map, function(tm) !all(tm$latent_cols %in% lat$cols), NA)
+  flat <- vapply(trait_map, function(tm) nrow(unique(X[!is.na(X[, tm$latent_cols[1L]]), tm$latent_cols, drop = FALSE])) < 2L, NA)
+  if (is.null(lat) && all(flat)) {
+    stop("Every trait has only one measured value, so there is nothing to draw and no spread to estimate. ",
+         "Fill the gaps with that value, or use impute().", call. = FALSE)
+  }
   if (is.null(lat) || !any(out)) {
     stop("The joint model for all traits could not be fitted to these data, so no completed data sets were made. ",
          "Try fewer traits, or leave out traits with few measured values.", other, call. = FALSE)

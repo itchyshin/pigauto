@@ -1327,6 +1327,8 @@ build_trait_map <- function(traits, types, log_set, center, scale,
       s <- if (scale && length(vals) > 1) stats::sd(vals) else 1
       if (s == 0) s <- 1
       entry$spread_known <- !.is_flat(vals)
+      # (one value in all rows, such as 0: gaps get that value and not its clamped form)
+      if (length(xnum) >= 3L && all(xnum == xnum[1L])) entry$constant <- xnum[1L]
       entry$n_latent      <- 1L
       entry$latent_cols   <- col_offset + 1L
       entry$levels        <- NULL

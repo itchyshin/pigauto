@@ -171,6 +171,13 @@ suggest_one_at_a_time <- function(states, top_n, by) {
   do.call(rbind, picks)
 }
 
+# Weights with 1 for the nearest relative of each row. Shares do not change, and the
+# floors below then do not touch species whose relatives are all far away.
+.row_scaled <- function(sim) {
+  top <- apply(sim, 1L, max)
+  sim / ifelse(top > 0, top, 1)
+}
+
 # ---- lp_entropy_reduction_binary --------------------------------------------
 #
 # Closed-form expected entropy reduction (single-obs binary trait, LP).
@@ -212,6 +219,7 @@ lp_entropy_reduction_binary <- function(y, sim, target = NULL) {
   miss_idx <- which(is.na(y) & (target %||% TRUE))
   n_o <- length(obs_idx); n_m <- length(miss_idx)
   if (n_o == 0L || n_m == 0L) return(numeric(0L))
+  sim <- .row_scaled(sim)
 
   H <- function(p) {
     # Vectorised binary entropy with H(0) = H(1) = 0
@@ -292,6 +300,7 @@ lp_entropy_reduction_categorical <- function(oh, sim, target = NULL) {
   if (!is.null(target)) miss_idx <- miss_idx[target[miss_idx]]
   n_o <- length(obs_idx); n_m <- length(miss_idx)
   if (n_o == 0L || n_m == 0L) return(numeric(0L))
+  sim <- .row_scaled(sim)
 
   H_cat <- function(P) {
     # Row-wise K-ary entropy: P is m x K with rows summing to 1
@@ -761,7 +770,7 @@ suggest_next_observation <- function(result, top_n = 10L,
 
       # Probability gate is 1 at user-missing cells (current LP estimate)
       obs_gate_idx <- which(!is.na(y_gate))
-      sim_obs_g    <- sim_phylo[, obs_gate_idx, drop = FALSE]
+      sim_obs_g    <- .row_scaled(sim_phylo)[, obs_gate_idx, drop = FALSE]
       row_w_g      <- rowSums(sim_obs_g)
       row_w_g_safe <- pmax(row_w_g, 1e-12)
       p_gate_all   <- as.numeric(sim_obs_g %*% y_gate[obs_gate_idx]) / row_w_g_safe
@@ -806,7 +815,9 @@ suggest_next_observation <- function(result, top_n = 10L,
       X_mp <- X[, lc, drop = FALSE]
       rownames(X_mp) <- spp
       row_obs <- stats::complete.cases(X_mp)
-      if (sum(row_obs) < 5L || !any(!row_obs & listed)) next
+      # (a composition whose last part follows from the others is no gap)
+      want <- listed & !known(tm)
+      if (sum(row_obs) < 5L || !any(!row_obs & want)) next
 
       # Whole-row composition masks give each component the same missing cells;
       # each BM call returns one score per cell after the count check above.
@@ -814,7 +825,7 @@ suggest_next_observation <- function(result, top_n = 10L,
       for (k in seq_along(lc)) {
         y_k <- X_mp[, k]
         names(y_k) <- spp
-        delta_k <- bm_variance_reduction(y_k, R_phy, target = listed)
+        delta_k <- bm_variance_reduction(y_k, R_phy, target = want)
         if (length(delta_v_per_component) == 0L) {
           delta_v_per_component <- delta_k
         } else {
@@ -824,10 +835,7 @@ suggest_next_observation <- function(result, top_n = 10L,
         }
       }
 
-      open <- !known(tm)[!row_obs & listed]
-      miss_idx <- which(!row_obs & listed)[open]
-      delta_v_per_component <- delta_v_per_component[open]
-      if (!length(miss_idx)) next
+      miss_idx <- which(!row_obs & want)
       cell_dfs[[length(cell_dfs) + 1L]] <- data.frame(
         species              = spp[miss_idx],
         trait                = tm$name,

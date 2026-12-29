@@ -512,8 +512,9 @@
 # (51 coordinates, 5 mixed traits: about 22 with 400 species, 14 with 1,000, 11 with 2,500).
 # Pooled slopes and their standard errors against exact steps: dev/release-0.14.0/fast-draws.md. The width from the target is a
 # small profile likelihood, which Meyer & Houle (2013) advise where a normal distribution at the REML estimate does not do.
-.fit_normal <- function(at, v, curve, weak = 32, span = 1.5) {
-  p <- length(v); points <- 0L
+# bar(total): makes a function to call with the number of points done; `draws`: how many will be asked for.
+.fit_normal <- function(at, v, curve, weak = 32, span = 1.5, draws = 0L, bar = NULL) {
+  p <- length(v); points <- 0L; tick <- NULL; at_bar <- 0L
   last <- NULL; now <- function(v) { if (is.null(last) || !identical(last$v, v)) { points <<- points + 1L; last <<- c(list(v = v), at(v)) }; last }
   o <- stats::nlminb(v, function(v) { r <- -now(v)$lp; if (is.finite(r)) r else 1e10 }, function(v) -now(v)$g,
                      function(v) { H <- curve(v); if (is.null(H) || any(!is.finite(H))) diag(p) else H }, control = list(iter.max = 50L, rel.tol = 1e-8))
@@ -522,7 +523,12 @@
   e <- eigen((H + t(H)) / 2, symmetric = TRUE); info <- pmax(e$values, 0.5); A <- e$vectors %*% diag(1 / sqrt(info), p)
   # (is this the highest point? the step left to take, in SDs)
   if (sqrt(sum(crossprod(A, top$g)^2) / p) > 0.3) return(NULL)
-  lp_at <- function(v) { points <<- points + 1L; l <- at(v)$lp; if (is.finite(l)) l else -Inf }
+  all_points <- 2L * sum(info < weak) + draws; if (!is.null(bar) && all_points) tick <- bar(all_points)
+  lp_at <- function(v) {
+    points <<- points + 1L; l <- at(v)$lp
+    if (!is.null(tick) && at_bar < all_points) tick(at_bar <<- at_bar + 1L)      # (a few draws may be made again)
+    if (is.finite(l)) l else -Inf
+  }
   up <- down <- rep(1, p)
   side <- function(k, s) min(2, max(0.3, span / sqrt(2 * max(top$lp - lp_at(m + s * span * A[, k]), 1e-3))))
   for (k in which(info < weak)) { up[k] <- side(k, 1); down[k] <- side(k, -1) }

@@ -178,7 +178,9 @@ fit (default \code{TRUE}). When step 2 took ten seconds or more, its time is sho
 \item{seed}{optional integer. When supplied, makes the stochastic fitting
 and prediction steps reproducible; the default \code{NULL} uses the
 current RNG stream. An explicit seed preserves the caller's R RNG state. Predictions can vary between seeds; a fixed seed
-supports reproducibility, not a measure of predictive uncertainty. With
+supports reproducibility, not a measure of predictive uncertainty. With several rows per
+species the joint model averages over draws with fixed random numbers of its own, so its
+predictions are the same for every seed. With
 \code{gnn = TRUE} on a graphics processor, results can still differ a little
 between runs, from rounding; \code{options(pigauto.device = "cpu")} avoids that.}
 
@@ -542,8 +544,9 @@ uncertainty (\code{$se} -- see \code{\link{predict.pigauto_fit}}'s
 95\% intervals (\code{$interval_lower} and \code{$interval_upper}; the
 \code{conformal_*} names hold the same numbers). By default each gap
 has its own interval width. \code{$interval_method} names the traits
-that have one width for all gaps (\code{"conformal"}).
-Its rows are in the order of the tree, not of \code{traits}, so do not
+that have one width for all gaps (\code{"conformal"}). For
+\code{"zi_count"} traits the interval is for the count when it is not zero.
+The rows of \code{prediction} are in the order of the tree, not of \code{traits}, so do not
 combine them with your table or with \code{imputed_mask} by row
 position. With species names as the row names of \code{traits}, find the
 rows with
@@ -655,7 +658,8 @@ is 0 when zero is more likely than not. Otherwise it is the probability of
 not zero times the back-transformed centre of the size, rounded, and at
 least 1. So filled counts are often lower than the mean of the draws.
 In contrast, \code{pooled_point} of \code{\link{multi_impute}} is the median
-of its draws.}
+of its draws. The 95\% interval is for the count when it is not zero, so a
+filled 0 can lie below it.}
 }
 Use a named \code{trait_types} override when the inferred type does not
 match the measurement. This is an explicit parameter, not a \code{...}
@@ -760,7 +764,9 @@ predictions of single rows. This needs no GNN.
 and the spread of rows within a species, given the other traits measured
 in that row. For a measured cell it is the SE of a further row of the species
 with the same covariates, of which no other trait is known.
-A trait has \code{NA} when it is the same in all rows of a species, and
+When a trait is the same in all rows of each species, the joint model gives a gap the value
+measured in another row of that species, with an SE of practically zero.
+In the older model a trait has \code{NA} when it is the same in all rows of a species, and
 when too few species have two or more rows: its rows minus its species,
 and minus the covariate effects estimated within species,
 must be at least 10, and at least 5 times the number of numeric traits.

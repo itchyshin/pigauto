@@ -1825,6 +1825,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
       # Inverse logit: latent -> logit scale -> (0,1)
       vals_logit <- latent_mat[, lc] * tm$sd + tm$mean
       vals <- stats::plogis(vals_logit)
+      if (!is.null(tm$constant)) vals[!is.na(vals)] <- tm$constant
       imputed[[nm]] <- vals
 
     } else if (tm$type == "zi_count") {

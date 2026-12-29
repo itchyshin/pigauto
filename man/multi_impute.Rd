@@ -175,7 +175,8 @@ to \code{\link[=impute]{impute()}}. Default \code{NULL}.}
 \item{epochs}{integer. Maximum GNN training epochs, passed to \code{\link[=impute]{impute()}}.
 The default \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.}
 
-\item{verbose}{logical. Print progress (default \code{TRUE}).}
+\item{verbose}{logical. Print progress (default \code{TRUE}): each step as it starts, and a bar with the
+time left where a step can be counted and takes more than 5 seconds.}
 
 \item{seed}{optional integer. When supplied, makes fitting and imputation
 draws reproducible; the default \code{NULL} uses the current RNG stream.
@@ -714,7 +715,7 @@ slopes on a filled yes/no or ordered trait that followed the tree closely. When 
 \code{multi_impute()} says so in a note (\code{verbose = FALSE} turns it off).
 \code{posterior_control} belongs to the chain and
 is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values, \code{multi_impute()}
-stops; it never starts the chain by itself. A trait whose three or more measured values are all the same does not stop it: every gap gets that value, and a message says so. (A \code{zi_count} trait with the same count above 0 everywhere does stop it: use the type "count" for it.) If the joint model did not converge, printing
+stops; it never starts the chain by itself. A trait whose three or more measured values are all the same does not stop it: every gap gets that value, and a message says so (if that holds for every trait, there is nothing to draw and it stops). (A \code{zi_count} trait with the same count above 0 everywhere does stop it: use the type "count" for it.) If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
 warns. (With several rows per species, no completed data sets are made if the draws do not settle.)
 The draws keep the spread of the model itself: the widening of the standard
@@ -749,7 +750,9 @@ draws from a normal distribution around the fit, without a check.
 The draws have wider priors for the single correlations than the fit of \code{\link[=impute]{impute()}}: those of the fit were too sure, and
 intervals of correlations held the true value too rarely. The filled values of \code{\link[=impute]{impute()}} do not change. So with one row per species, the class
 probabilities of \code{\link[=impute]{impute()}} are not exactly the class shares among these data sets,
-and the most likely class can differ, mostly in small tables. All priors, and why a
+and the most likely class can differ, mostly in small tables. The mean of a number over the data sets can differ from the value of
+\code{\link[=impute]{impute()}} too, because the draws average over what the data leave open about the covariances: in 30 small tables (two traits, 40 species),
+the largest difference in a table was typically 0.3 standard errors, and at most 0.9. All priors, and why a
 REML fit has them, are listed under
 \href{https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors}{Why a REML fit has weak priors}.
 

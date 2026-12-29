@@ -188,7 +188,8 @@
   for (i in which(kind == "measured")) {
     if (!is.null(owner[[i]]$composition)) grp[i] <- -owner[[i]]$composition
   }
-  if (fits > 0L) .say_slow(n, ncol(L), all(kind %in% c("measured", "cov")), fits)
+  # (one fit and the draws take about as long as the two fits of impute())
+  if (fits > 0L || for_draws) .say_slow(n, ncol(L), all(kind %in% c("measured", "cov")), if (for_draws) 2L else fits)
   trait <- colnames(L)
   own <- which(kind != "cov")
   own_name <- setdiff(own, which(kind == "class"))          # (a step of an unordered trait stands for itself)

@@ -24,6 +24,34 @@
 - The draws use the number of cores in `threads` (at most 2 unless you ask for more). The results are
   the same for any number.
 
+- Fits with yes/no, ordered or unordered traits are faster again, with the same results to the last digit: 11 mixed traits of a
+  harder table took 40% less time in `impute()`, and 16% to 18% less in `multi_impute()` (5,000 and 10,000 species).
+
+## Progress
+
+- `multi_impute_trees()` shows a bar with the number of trees done and the time left. `multi_impute()` names its steps, says when
+  a fit will be long, and shows such a bar for the draws of the covariances (the longest step for tables with classes) and of the data sets. In a log or a report the bar is a few lines.
+  `verbose = FALSE` turns it off.
+
+## Fixes from a review of all main functions
+
+- With several rows per species and a class trait in the table, a trait with one value per species is now copied to the other
+  rows of the species also when only one or two species have it. Before, those gaps got the mean.
+- `impute()` fills the gaps of a measured species with its own value for such a trait, not with a value next to it.
+- Values set aside for checks, in `fit_baseline(splits = )` and `cross_validate()`, no longer have any say in the axes of a composition or in the fill of a
+  trait with fewer than 3 other values.
+- A proportion that is 0 (or 1) in all measured rows is filled with 0 (or 1), not 0.001 (or 0.999).
+- `multi_impute_trees()`: `$pooled_point` gives a class stored as 0/1 its most frequent class, not a fraction. A warning names species that
+  are not in every tree, because `pool_mi()` would then pool fits to different species.
+- With `scale = FALSE` and very small units, rows that differ are no longer taken for one value per species.
+- On a star tree, tables with several rows per species give `NA` for lambda, as those with one row do: the data cannot tell it.
+- `suggest_next_observation()`: species whose relatives are all far away no longer look certain, and a composition whose last part
+  follows from the others is not counted.
+- Accuracy with tied class probabilities is counted for the class that is filled.
+- `read_traits()` keeps all levels of a factor. `pull_gbif_centroids()` is right for species on both sides of the date line.
+- Clear messages in place of internal errors or silence: branch lengths that are missing or negative, a table without rows, an ordered trait without
+  any value, covariates whose row names match nothing, a driver without different values in `make_missing_splits()`, and models with a predictor that follows from others in `pool_mi()`.
+
 ## `multi_impute_trees()` is now `multi_impute()` over many trees
 
 - By default `multi_impute_trees()` now runs `multi_impute()` on each tree, with the joint model for all trait types. The

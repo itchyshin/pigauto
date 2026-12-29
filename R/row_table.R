@@ -454,7 +454,7 @@
 
 # Filled tables for repeated rows and covariates: `m` draws of every gap.
 .multi_impute_rows <- function(traits, tree, m, species_col, trait_types, log_transform, covariates, ask,
-                               seed = NULL, ignored_args = character(0), multi_proportion_groups = NULL) {
+                               seed = NULL, ignored_args = character(0), multi_proportion_groups = NULL, verbose = FALSE) {
   if (!is.null(seed)) { withr::local_preserve_seed(); set.seed(seed) }
   .hold_model("two_part")
   t0 <- proc.time()[[3L]]
@@ -485,6 +485,7 @@
   cls <- .cl_has(data)                # classes: the same model, with latent values (R/row_classes.R)
   d <- if (cls) .cl_data(data, tree, tell = TRUE) else .rt_data(data, tree, tell = TRUE)
   need <- max(200L, m)
+  .say_step("Step 1 of 2: fitting the joint model for all rows and drawing its variances and covariances (the longest step).", verbose)
   drawn <- cls && length(d$cells)     # (class traits with one value only leave nothing to draw)
   if (drawn) { run <- .cl_run(d, m); f <- run$f; ch <- run$ch } else { f <- .rm_fit(d); ch <- .rt_sampler()(d, f, need = need, keep = m) }
   if (!isTRUE(ch$ok)) {
@@ -503,6 +504,8 @@
   P <- if (!drawn) .rm_pick(ch, m)
   out_X <- whole$X_scaled; attr(out_X, "row_labels") <- NULL
   kept <- .joint_keep(out_X, whole, traits, species_col, m)
+  .say_step(paste0("Step 2 of 2: filling ", m, " completed data sets."), verbose)
+  tick <- .progress_bar(m, "Data sets", verbose, wait = 5)
   add <- function(Y) {
     if (!is.null(fx)) Y <- fx$spread(Y)
     dimnames(Y) <- dimnames(X)
@@ -510,16 +513,16 @@
       Z <- .composition_back(Y, cm); Z[!is.na(out_X)] <- out_X[!is.na(out_X)]; Y <- Z
       dimnames(Y) <- dimnames(out_X)
     }
-    kept$add(Y)
+    kept$add(Y); tick(kept$done)
   }
   back <- if (cls) .cl_back(data, d) else identity
   if (drawn) .cl_tables(data, d, f, ch$v, add) else for (i in seq_len(m)) add(back(.rm_complete(d, P[i, ], f$pr)))
   .table_notes(traits, whole, kept$datasets)
   f$star <- d$star
-  fit <- if (cls) .cl_fitted(.cl_wide(d, f, colnames(X)), if (is.null(cm)) d$m else seq_len(ncol(X))) else .rt_params(f, colnames(X))
+  fit <- if (cls) .cl_fitted(.cl_wide(d, f, colnames(X)), d$m) else .rt_params(f, colnames(X))
   posterior <- list(converged = isTRUE(f$converged), sampling = .rt_sampling(ch),
                     params = .composition_params(.latent_params(fit, colnames(X), c("lambda", "mean")), fit, cm),
-                    pair_counts = .rt_pair_counts(if (cls && is.null(cm)) .step_columns(X, data$trait_map)[, d$m, drop = FALSE] else X, data),
+                    pair_counts = .rt_pair_counts(if (cls) .step_columns(X, data$trait_map)[, d$m, drop = FALSE] else X, data),
                     row_model = .rt_summary(data, d, f, ch))
   .joint_mi_object(kept, out_X, whole, traits, tree, species_col, posterior, t0)
 }

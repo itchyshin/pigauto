@@ -106,3 +106,84 @@ test_that("covariates paired by position under foreign numbers give a warning, a
   o <- data.frame(size = ordered(rep(NA_character_, 6), levels = c("small", "medium", "large")), row.names = tree16$tip.label)
   expect_error(quiet16(impute(o, tree16, verbose = FALSE)), "missing in: size")
 })
+
+tr16 <- ape::compute.brlen(ape::stree(8, type = "balanced")); tr16$tip.label <- paste0("t", 1:8)
+
+test_that("a proportion that is always 0 is filled with 0", {
+  d <- data.frame(y = c(2, 5, 1, 3, 8, 4, 6, NA), p = c(rep(0, 7), NA), row.names = tr16$tip.label)
+  z <- quiet16(multi_impute(d, tr16, m = 2, trait_types = c(p = "proportion"), seed = 1, verbose = FALSE))
+  expect_equal(vapply(z$datasets, function(x) x$p[8], 0), c(0, 0))
+  expect_equal(quiet16(impute(d, tr16, trait_types = c(p = "proportion"), seed = 1, verbose = FALSE))$completed$p[8], 0)
+})
+
+test_that("the pooled table over trees gives a class stored as 0/1 its most frequent class", {
+  t2 <- tr16; t2$tip.label[1:7] <- paste0("t", 9:15)
+  d <- data.frame(y = as.numeric(1:15), b = c(rep(0, 7), NA, rep(1, 7)), row.names = paste0("t", 1:15)); d$y[8] <- NA
+  z <- quiet16(multi_impute_trees(d, list(tr16, tr16, t2), m_per_tree = 1, trait_types = c(b = "binary"), seed = 1, verbose = FALSE))
+  one <- vapply(z$datasets, function(x) x$b[8], 0)
+  expect_equal(z$pooled_point$b[8], as.numeric(sum(one) >= 2)); expect_true(is.numeric(z$pooled_point$b))
+})
+
+test_that("gaps that only some trees can fill give a warning with the species", {
+  set.seed(3); d <- data.frame(a = rnorm(8), n = rnorm(8), row.names = tr16$tip.label); d$a[1:2] <- NA
+  run <- function() suppressMessages(multi_impute_trees(d, list(tr16, ape::drop.tip(tr16, "t1")), n_trees = 2, m_per_tree = 1, seed = 1, verbose = FALSE))
+  said <- character(0); withCallingHandlers(run(), warning = function(w) { said <<- c(said, conditionMessage(w)); invokeRestart("muffleWarning") })
+  expect_true(any(grepl("Not every tree has this species: t1", said, fixed = TRUE)))
+})
+
+test_that("classes beside a composition are counted by their steps", {
+  a <- (1:16) / 20
+  d <- data.frame(sp = rep(tr16$tip.label, each = 2), k = factor(rep(c("A", "A", "A", "A", "B", "B", "C", "C"), each = 2)), a = a, b = 1 - a)
+  d[1, c("a", "b")] <- NA
+  z <- quiet16(multi_impute(d, tr16, species_col = "sp", m = 2, multi_proportion_groups = list(g = c("a", "b")), seed = 1, verbose = FALSE))
+  expect_equal(unname(diag(z$posterior$pair_counts)[1:2]), c(8, 4)); expect_equal(ncol(z$posterior$params$Sigma_phy), 3L)
+})
+
+test_that("the ranking of what to measure next holds for far relatives and for known compositions", {
+  s <- matrix(exp(-50), 5, 5); diag(s) <- 0
+  expect_equal(lp_entropy_reduction_binary(c(1, 1, 0, 0, NA), s), log(2), tolerance = 1e-6)
+  oh <- cbind(c(1, 1, 0, 0, NA), c(0, 0, 1, 1, NA)); expect_equal(lp_entropy_reduction_categorical(oh, s), log(2), tolerance = 1e-6)
+  t7 <- ape::read.tree(text = "((a:1,b:1):1,(c:1,d:1,e:1,f:1,g:1):1);"); u <- c(NA, .4, (1:5) / 6)
+  d <- data.frame(x = u, y = 1 - u, row.names = letters[1:7]); d$y[2] <- NA
+  r <- quiet16(impute(d, t7, missing_frac = 0, multi_proportion_groups = list(g = c("x", "y")), verbose = FALSE))
+  expect_equal(suggest_next_observation(r)$delta, suggest_next_observation(r, method = "one_at_a_time")$delta, tolerance = 1e-6)
+})
+
+test_that("tied class probabilities are scored as they are filled", {
+  tm <- list(name = "k", type = "categorical", levels = c("b", "a", "c"), n_latent = 3L, latent_cols = 1:3)
+  p <- matrix(c(1, 1, 0), 1); expect_equal(as.character(decode_from_latent(p, list(tm), "s")$imputed$k), "a")
+  expect_equal(evaluate_imputation(p, matrix(c(0, 1, 0), 1), list(test_idx = 1:3, val_idx = integer()), trait_map = list(tm))$accuracy, 1)
+})
+
+test_that("read_traits() keeps all levels of a factor", {
+  f <- factor(c("low", "high"), levels = c("low", "mid", "high"))
+  for (how in c("ordered_cols", "factor_cols")) {
+    expect_equal(levels(do.call(read_traits, c(list(data.frame(species = c("a", "b"), x = f)), stats::setNames(list("x"), how)))$x), levels(f))
+  }
+})
+
+test_that("requests that cannot be met say why", {
+  expect_error(make_missing_splits(cbind(c(1, NA, NA, NA), 1:4), seed = 4, mechanism = "MAR_trait"), "cannot drive the gaps")
+  d <- data.frame(x = c(rep(4, 7), NA), row.names = tr16$tip.label)
+  expect_error(multi_impute(d, tr16, m = 2, log_transform = FALSE, verbose = FALSE), "only one measured value")
+  z <- data.frame(y = c(1, 3, 2, 5), x = 1:4); z$x2 <- z$x
+  expect_error(pool_mi(list(lm(y ~ x + x2, z), lm(y ~ x + x2, z))), "no finite estimate for: x2")
+})
+
+test_that("progress is shown by steps and by a bar with the time left", {
+  bar <- function(live) {
+    done <- .progress_bar(4, "Trees", live = live); out <- character(0)
+    withCallingHandlers(for (i in 1:4) done(i), message = function(m) { out <<- c(out, conditionMessage(m)); invokeRestart("muffleMessage") }); out
+  }
+  line <- bar(FALSE); expect_length(line, 4L); expect_match(line[2], "^Trees: 2 of 4, about .* left"); expect_match(line[4], "4 of 4, done in")
+  # (the count goes on while the bar waits)
+  k <- 0; slow <- .progress_bar(4, "Trees", wait = 0.2); slow(k <- k + 1); slow(k <- k + 1); Sys.sleep(0.3)
+  expect_message(slow(k <- k + 1), "3 of 4")
+  live <- bar(TRUE); expect_match(live[1], "[=====               ] 1 of 4", fixed = TRUE); expect_match(live[length(live)], "4 of 4, done in .*\n$")
+  expect_equal(c(.time_text(30), .time_text(600), .time_text(7200)), c("30 s", "10 min", "2 h"))
+  set.seed(3); d <- data.frame(a = rnorm(8), n = rnorm(8), row.names = tr16$tip.label); d$a[1] <- NA
+  said <- function(expr) { out <- character(0); withCallingHandlers(suppressWarnings(expr), message = function(m) { out <<- c(out, conditionMessage(m)); invokeRestart("muffleMessage") }); paste(out, collapse = "") }
+  one <- said(multi_impute(d, tr16, m = 2, seed = 1)); expect_match(one, "Step 1 of 3.*Step 2 of 3.*Step 3 of 3: filling 2 completed data sets")
+  all <- said(multi_impute_trees(d, list(tr16, tr16), n_trees = 2, seed = 1)); expect_match(all, "2 of 2, done in"); expect_no_match(all, "epochs"); expect_no_match(all, "Step 1 of 3")
+  expect_no_match(said(multi_impute_trees(d, list(tr16, tr16), n_trees = 2, seed = 1, verbose = FALSE)), "Trees|Step")
+})

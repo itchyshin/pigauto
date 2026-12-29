@@ -88,7 +88,8 @@ without trait rows. Default \code{NULL} (no covariates).}
 \item{epochs}{integer. Maximum GNN training epochs per tree. The default
 \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.}
 
-\item{verbose}{logical. Print progress (default \code{TRUE}).}
+\item{verbose}{logical. Print progress (default \code{TRUE}). With the default draws this is a bar with the number of trees
+done and the time left; outside an interactive session it is a line after each tenth of the trees.}
 
 \item{seed}{optional integer. Base random seed. How it is used depends on
 \code{share_gnn} and \code{draws_method}; see the "Reproducibility" section.

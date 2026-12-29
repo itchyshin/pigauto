@@ -143,6 +143,15 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
   if (mechanism == "MAR_phylo" && is.null(tree)) {
     stop("'tree' is required for mechanism = 'MAR_phylo'.")
   }
+  if (mechanism == "MAR_trait") {
+    # (without different values in the driver every cell would be equally likely, which is MCAR)
+    driver <- mechanism_args$driver_col %||% 1L
+    v <- if (length(driver) == 1L && driver %in% seq_len(p)) X[, driver]
+    if (!is.null(v) && length(unique(v[is.finite(v)])) < 2L) {
+      stop("Column ", driver, " of 'X' cannot drive the gaps: it has fewer than two different measured values. ",
+           "Choose another 'driver_col', or use mechanism = \"MCAR\".", call. = FALSE)
+    }
+  }
 
   if (is.null(trait_map)) {
     # ---- v0.1 behaviour: mask per latent column ----------------------------

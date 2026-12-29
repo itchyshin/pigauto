@@ -107,7 +107,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   without trait rows. Default `NULL` (no covariates).
 #' @param epochs integer. Maximum GNN training epochs per tree. The default
 #'   `NULL` uses 500, or 2000 with `network = "legacy"`.
-#' @param verbose logical. Print progress (default `TRUE`).
+#' @param verbose logical. Print progress (default `TRUE`). With the default draws this is a bar with the number of trees
+#'   done and the time left; outside an interactive session it is a line after each tenth of the trees.
 #' @param seed optional integer. Base random seed. How it is used depends on
 #'   `share_gnn` and `draws_method`; see the "Reproducibility" section.
 #'   The default `NULL` uses the current RNG stream.
@@ -384,6 +385,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
   # ---- Validate inputs -------------------------------------------------------
   n_trees <- .check_positive_integer(n_trees, "n_trees")
   if (!is.null(m_per_tree) || !joint) m_per_tree <- .check_positive_integer(m_per_tree %||% 1L, "m_per_tree")
+  epochs_given <- !missing(epochs)
   epochs <- .check_positive_integer(
     epochs %||% .default_epochs(list(...)$network, legacy = 2000L), "epochs")
   if (!is.null(seed)) {
@@ -442,7 +444,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
       list(traits = traits, species_col = species_col, trait_types = trait_types,
            multi_proportion_groups = multi_proportion_groups, log_transform = log_transform,
            covariates = covariates, gnn = gnn),
-      if (!missing(missing_frac)) list(missing_frac = missing_frac), list(...)),
+      if (!missing(missing_frac)) list(missing_frac = missing_frac), if (epochs_given) list(epochs = epochs), list(...)),
       trees, m_per_tree, seed, verbose, not_used))
   }
 
@@ -507,24 +509,25 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
   }
   said <- character(0)             # (each message and warning once, not once per tree)
   once <- function(expr) withCallingHandlers(expr,
-    message = function(m) if (conditionMessage(m) %in% said) invokeRestart("muffleMessage") else said <<- c(said, conditionMessage(m)),
+    message = function(m) if (inherits(m, "pigauto_step")) invokeRestart("muffleMessage") else if (conditionMessage(m) %in% said) invokeRestart("muffleMessage") else said <<- c(said, conditionMessage(m)),
     warning = function(w) if (conditionMessage(w) %in% said) invokeRestart("muffleWarning") else said <<- c(said, conditionMessage(w)))
   datasets <- list(); posterior <- vector("list", n); mask <- NULL; data <- NULL; empty <- integer(0); last <- NULL
+  .say_step(paste0("Fitting the joint model on each of ", n, " trees."), verbose)
+  tick <- .progress_bar(n, "Trees", verbose)
   for (t in seq_len(n)) {
-    t0 <- proc.time()[[3L]]
     # (multi_impute() makes two or more data sets; the fit takes the time, not the draws)
     one <- tryCatch(once(do.call(multi_impute, c(args, list(tree = trees[[t]], m = max(m_per_tree, 2L), seed = .offset_seed(seed, t - 1L),
                                                             draws_method = "joint", verbose = verbose && t == 1L)))),
                     pigauto_no_gaps = function(e) e)
     if (inherits(one, "pigauto_no_gaps")) {   # (the species with gaps are not in this tree: its data sets keep them)
-      empty <- c(empty, t); datasets <- c(datasets, rep(list(NULL), m_per_tree)); next
+      empty <- c(empty, t); datasets <- c(datasets, rep(list(NULL), m_per_tree)); tick(t); next
     }
     datasets <- c(datasets, one$datasets[seq_len(m_per_tree)])
     posterior[[t]] <- one$posterior[setdiff(names(one$posterior), c("cell_interval", "cell_probability"))]
     mask <- if (is.null(mask)) one$imputed_mask else mask | one$imputed_mask
     if (is.null(data)) data <- one$data
     last <- one
-    if (verbose) cat(sprintf("  Tree %d of %d: %.1f s\n", t, n, proc.time()[[3L]] - t0))
+    tick(t)
   }
   if (length(empty)) {
     if (is.null(last)) stop("multi_impute_trees(): no missing cells to impute; every trait cell of the species in the trees is observed.", call. = FALSE)
@@ -536,10 +539,21 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
   }
   # One filled table: the mean of a number, the most frequent class (ties by label).
   pooled <- datasets[[1L]]
+  classes <- unlist(lapply(data$trait_map, function(tm) if (tm$type %in% c("binary", "categorical", "ordinal")) tm$name))
+  # A gap that some data sets fill and others do not: models then see other species in some of them.
+  open <- vapply(colnames(mask), function(nm) rowSums(matrix(vapply(datasets, function(d) is.na(d[[nm]]), logical(nrow(mask))), nrow(mask))), numeric(nrow(mask)))
+  part <- which(rowSums(matrix(mask & open > 0 & open < length(datasets), nrow(mask))) > 0)
+  if (length(part)) {
+    who <- unique(if (is.null(args$species_col)) rownames(traits)[part] else as.character(traits[[args$species_col]])[part])
+    warning("Not every tree has ", if (length(who) > 1L) "these species" else "this species", ": ", .first_names(who, 5L),
+            ". The gaps there are filled in some data sets and stay in others, so a model leaves out rows in some of them, and pool_mi() ",
+            "would pool fits to different species. Use trees with all species, or take these species out of `traits`.", call. = FALSE)
+  }
   for (nm in colnames(mask)) {
     gap <- which(mask[, nm]); if (!length(gap)) next
     x <- pooled[[nm]]
-    if (is.numeric(x)) {
+    # (a class can be stored as a number, such as 0 and 1)
+    if (is.numeric(x) && !nm %in% classes) {
       v <- matrix(vapply(datasets, function(d) as.numeric(d[[nm]][gap]), numeric(length(gap))), length(gap))
       x <- as.numeric(x); x[gap] <- rowMeans(v, na.rm = TRUE); x[is.nan(x)] <- NA
     } else {
@@ -548,7 +562,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
       n_of <- matrix(vapply(of, function(k) rowSums(v == k, na.rm = TRUE), numeric(length(gap))), length(gap))
       best <- of[.top_class(n_of, of)]
       best[rowSums(!is.na(v)) == 0L] <- NA
-      x[gap] <- if (is.logical(x)) as.logical(best) else best
+      x[gap] <- if (is.logical(x)) as.logical(best) else if (is.integer(x)) as.integer(best) else if (is.numeric(x)) as.numeric(best) else best
     }
     pooled[[nm]] <- x
   }

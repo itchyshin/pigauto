@@ -357,6 +357,11 @@ pool_mi <- function(fits,
       !anyDuplicated(names(x)) && all(is.finite(x))
   }, logical(1))
   if (!all(coef_classes)) {
+    bad <- which(!coef_classes)[1L]; x <- coefs[[bad]]
+    if (is.numeric(x) && length(x) && !is.null(names(x)) && !anyNA(names(x)) && any(gone <- !is.finite(x))) {
+      stop("Fit ", bad, " has no finite estimate for: ", .first_names(names(x)[gone], 5L), ". That happens when a predictor follows ",
+           "from others (or a class is empty). Take it out of the model, and fit all data sets again.", call. = FALSE)
+    }
     stop("The coefficient extractor must return a finite, uniquely named ",
          "numeric vector for every fit.",
          call. = FALSE)

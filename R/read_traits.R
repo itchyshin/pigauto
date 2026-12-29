@@ -123,7 +123,7 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
 
   # Coerce to factor / ordered as requested
   for (nm in intersect(factor_cols %||% character(0), names(out))) {
-    out[[nm]] <- factor(out[[nm]])
+    if (!is.factor(out[[nm]])) out[[nm]] <- factor(out[[nm]])      # (a factor keeps its levels)
   }
   for (nm in intersect(ordered_cols %||% character(0), names(out))) {
     out[[nm]] <- .as_ordered(out[[nm]])
@@ -143,7 +143,7 @@ read_traits <- function(x, species_col = "species", trait_cols = NULL,
     num <- suppressWarnings(as.numeric(lev))
     if (!anyNA(num)) return(factor(v, levels = lev[order(num, lev)], ordered = TRUE))
   }
-  factor(v, ordered = TRUE)
+  if (is.factor(v)) factor(v, levels = levels(v), ordered = TRUE) else factor(v, ordered = TRUE)
 }
 
 

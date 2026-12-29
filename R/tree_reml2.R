@@ -1708,7 +1708,7 @@ NULL
 # of the draws.
 # one_pass: FALSE for the two fills one after the other, as with several rows per species (for tests).
 .joint_pmm_tree_draws <- function(fit, m = 1L, par_draw = TRUE, sampler = c("chain", "profile"),
-                                  control = list(), each = identity, one_pass = NULL) {
+                                  control = list(), each = identity, one_pass = NULL, verbose = FALSE) {
   sampler <- match.arg(sampler)
   en <- fit$engine; top <- en$top
   n <- nrow(en$Y); K <- ncol(en$Y); N <- length(top$child) + 1L
@@ -1994,7 +1994,7 @@ NULL
       # species), and the steps take seconds. (option for study: "exact" or "normal")
       way <- getOption("pigauto.class_draws", if (n <= 100L) "exact" else "normal")
       plain <- if (!is.null(top_prior) && !is.null(curve_v) && way == "normal")
-        tryCatch(.fit_normal(at_v, v0, curve_v), error = function(e) NULL)
+        tryCatch(.fit_normal(at_v, v0, curve_v, draws = m, bar = function(k) .progress_bar(k, "Covariances", verbose, wait = 5)), error = function(e) NULL)
       stock <- if (!is.null(plain)) tryCatch(plain$checked(m), error = function(e) NULL)
       if (!is.null(stock)) direct <- list(exact = function(n) plain$checked(n), info = list(way = "fitted", from = "normal", points = plain$points(), redone = plain$redone()))
       else direct <- tryCatch(.fit_sampler(at_v, v0, curve = curve_v), error = function(e) NULL)

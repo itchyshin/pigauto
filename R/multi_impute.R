@@ -191,7 +191,8 @@
 #'   to [impute()]. Default `NULL`.
 #' @param epochs integer. Maximum GNN training epochs, passed to [impute()].
 #'   The default `NULL` uses 500, or 2000 with `network = "legacy"`.
-#' @param verbose logical. Print progress (default `TRUE`).
+#' @param verbose logical. Print progress (default `TRUE`): each step as it starts, and a bar with the
+#'   time left where a step can be counted and takes more than 5 seconds.
 #' @param seed optional integer. When supplied, makes fitting and imputation
 #'   draws reproducible; the default `NULL` uses the current RNG stream.
 #'   With `draws_method = "conformal"`, draw `i` uses `seed + i`, so runs whose
@@ -691,7 +692,7 @@
 #' `multi_impute()` says so in a note (`verbose = FALSE` turns it off).
 #' `posterior_control` belongs to the chain and
 #' is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values, `multi_impute()`
-#' stops; it never starts the chain by itself. A trait whose three or more measured values are all the same does not stop it: every gap gets that value, and a message says so. (A `zi_count` trait with the same count above 0 everywhere does stop it: use the type "count" for it.) If the joint model did not converge, printing
+#' stops; it never starts the chain by itself. A trait whose three or more measured values are all the same does not stop it: every gap gets that value, and a message says so (if that holds for every trait, there is nothing to draw and it stops). (A `zi_count` trait with the same count above 0 everywhere does stop it: use the type "count" for it.) If the joint model did not converge, printing
 #' the object says so instead of recommending to pool, and [with_imputations()]
 #' warns. (With several rows per species, no completed data sets are made if the draws do not settle.)
 #' The draws keep the spread of the model itself: the widening of the standard
@@ -726,7 +727,9 @@
 #' The draws have wider priors for the single correlations than the fit of [impute()]: those of the fit were too sure, and
 #' intervals of correlations held the true value too rarely. The filled values of [impute()] do not change. So with one row per species, the class
 #' probabilities of [impute()] are not exactly the class shares among these data sets,
-#' and the most likely class can differ, mostly in small tables. All priors, and why a
+#' and the most likely class can differ, mostly in small tables. The mean of a number over the data sets can differ from the value of
+#' [impute()] too, because the draws average over what the data leave open about the covariances: in 30 small tables (two traits, 40 species),
+#' the largest difference in a table was typically 0.3 standard errors, and at most 0.9. All priors, and why a
 #' REML fit has them, are listed under
 #' [Why a REML fit has weak priors](https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors).
 #'
@@ -964,14 +967,14 @@ multi_impute <- function(traits, tree, m = 50L,
       .set_args(dots, impute, fit_pigauto))
     joint <- if (rows) {
       .multi_impute_rows(traits, tree, m, species_col, trait_types, log_transform, covariates,
-                         row_ask, seed = seed, ignored_args = ignored,
+                         row_ask, seed = seed, ignored_args = ignored, verbose = verbose,
                          multi_proportion_groups = multi_proportion_groups)
     } else .multi_impute_joint(
       traits = traits, tree = tree, m = m, species_col = species_col,
       trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
       log_transform = log_transform, covariates = covariates, seed = seed,
-      ignored_args = ignored)
+      ignored_args = ignored, verbose = verbose)
     note <- .joint_flat_slopes(joint)
     if (verbose && length(note)) message(note)
     if (length(posterior_control)) {

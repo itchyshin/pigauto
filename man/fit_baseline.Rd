@@ -32,7 +32,7 @@ fit_baseline(
 \item{tree}{object of class \code{"phylo"}.}
 
 \item{splits}{list (output of \code{\link{make_missing_splits}}) or
-\code{NULL}.}
+\code{NULL}. Its cells are hidden before the fit.}
 
 \item{model}{character. Evolutionary model: \code{"BM"} (default) or
 \code{"OU"}. Only Brownian motion is implemented. \code{"OU"} is
