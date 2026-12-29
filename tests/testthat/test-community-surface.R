@@ -136,11 +136,11 @@ test_that("tree benchmark and interval help retain current boundaries", {
     expect_match(tombstone, "not MI, Rubin pooling, SE, or FMI", fixed = TRUE)
     expect_false(grepl("Pooled estimates|Rubin's rules", tombstone, fixed = TRUE))
   }
-  expect_match(tree_vignette, "prediction-sensitivity diagnostic", fixed = TRUE)
-  expect_match(tree_plain, "does not measure uncertainty in a downstream effect estimate", fixed = TRUE)
-  expect_match(tree_vignette, "Do not use them for downstream inference", fixed = TRUE)
-  expect_match(tree_vignette, "pass them to", fixed = TRUE)
-  expect_match(tree_vignette, "`pool_mi()`", fixed = TRUE)
+  # (the draws are pooled with the tree of each data set; the fixed predictions are not pooled)
+  expect_match(tree_vignette, "with_imputations(mi, function(d, tree)", fixed = TRUE)
+  expect_match(tree_plain, "The true tree was not among the 50 trees that we gave", fixed = TRUE)
+  expect_match(tree_plain, "Neither is a standard error or a confidence interval", fixed = TRUE)
+  expect_match(tree_plain, "`with_imputations()` and `pool_mi()` refuse them", fixed = TRUE)
 
   for (text in list(predict_source, predict_rd)) {
     plain <- gsub("[[:space:]]+", " ", gsub("#' ?", "", text))

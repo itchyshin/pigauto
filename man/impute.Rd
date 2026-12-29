@@ -628,7 +628,7 @@ by the older model, one trait at a time). A message says so.
 
 \section{Trait type auto-detection}{
 
-pigauto infers each trait's type from its R class — no \code{trait_types}
+pigauto infers each trait's type from its R class, so no \code{trait_types}
 argument is needed for most data:
 The defaults are:
 \itemize{
@@ -651,8 +651,10 @@ via \code{trait_types}:
 rate: \code{trait_types = c(Survival = "proportion")}.}
 \item{\code{"zi_count"}}{An \code{integer} with excess zeros, e.g.
 parasite count: \code{trait_types = c(Parasites = "zi_count")}. A filled value
-is the probability of not zero times the back-transformed centre of the size,
-rounded, while \code{pooled_point} of \code{\link{multi_impute}} is the median
+is 0 when zero is more likely than not. Otherwise it is the probability of
+not zero times the back-transformed centre of the size, rounded, and at
+least 1. So filled counts are often lower than the mean of the draws.
+In contrast, \code{pooled_point} of \code{\link{multi_impute}} is the median
 of its draws.}
 }
 Use a named \code{trait_types} override when the inferred type does not
@@ -744,10 +746,12 @@ and \code{lambda_mode}, \code{em_iterations}, \code{joint_solver},
 \code{joint_refine_iter} and \code{multi_obs_aggregation} with a value
 other than the default. If you set one of them, pigauto uses the older
 model with that setting, and says so.
-\item With one row per species, each class of a categorical trait has its own cut, and the chances of
-the classes are scaled to add up to 1. That is an approximation: they
-are not the exact probabilities of one model in which a species has
-a single class, and the chance of a rare class can be too high.
+\item A categorical trait with K classes takes K - 1 columns of the model, as in the
+multinomial models of Hadfield and Nakagawa (2010). The columns are yes/no steps, from the
+commonest class to the rarest: the first class or not; if not, the second or not; and
+so on. So every species has exactly one class, and the probabilities add up to 1. In
+tests with the classes in another order, the probability of a class
+moved by 0.03 to 0.05 on average, and the fills were about as accurate.
 \item Covariates are used for all traits in the model. With several rows per
 species, a covariate that varies within species also moves the
 predictions of single rows. This needs no GNN.

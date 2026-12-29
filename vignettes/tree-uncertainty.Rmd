@@ -36,7 +36,7 @@ differed from the measured mass, and the slope of wing length on body mass ran o
 
 *For readers who have already [filled a first gap](getting-started.html) and have a set of
 trees. The pooled regression needs pigauto 0.14.0 or later, and the package
-`nlme`. The main example takes about 9 minutes on one core of a Linux server. The output and figure
+`nlme`. Each of the two examples takes several minutes on one core of a Linux server. The output and figure
 shown here were saved with version 0.14.0.*
 
 **If you use release 0.12.0 or earlier (`packageVersion("pigauto")` shows which you have), always set `share_gnn = FALSE` in
@@ -200,18 +200,18 @@ c(RMSE = sqrt(mean(results$error_g^2, na.rm = TRUE)),
 
 ```
 #>                         species measured_g predicted_g   sd_g n_trees error_g
-#> 1    Phoenicurus_erythrogastrus       24.5       27.42 1.5773      50   2.915
-#> 2            Upucerthia_jelskii       40.1       36.77 0.5394      50   3.325
-#> 3        Campethera_cailliautii       41.1       34.01 1.9044      50   7.087
-#> 4           Gallinula_tenebrosa      530.1      425.04 12.084      50 105.057
-#> 5  Epinecrophylla_leucophthalma        9.4        9.38 0.2401      50   0.018
-#> 6        Thamnophilus_atrinucha       23.6       20.38 0.0618      50   3.225
-#> 7            Zosterops_rotensis       10.0        9.44 0.4008      50   0.563
-#> 8        Stachyris_erythroptera       12.6       15.28 0.1753      50   2.677
-#> 9         Megalaima_pulcherrima       65.4       63.77 1.3506      50   1.625
-#> 10         Scolopax_rosenbergii      205.0      181.66 3.8250      50  23.337
+#> 1    Phoenicurus_erythrogastrus       24.5       27.20  1.4984      50   2.700
+#> 2            Upucerthia_jelskii       40.1       36.91  0.5323      50   3.190
+#> 3        Campethera_cailliautii       41.1       33.94  1.2400      50   7.160
+#> 4           Gallinula_tenebrosa      530.1      409.38 11.9944      50 120.720
+#> 5  Epinecrophylla_leucophthalma        9.4        9.40  0.1487      50   0.002
+#> 6        Thamnophilus_atrinucha       23.6       20.32  0.0603      50   3.280
+#> 7            Zosterops_rotensis       10.0        9.43  0.3326      50   0.572
+#> 8        Stachyris_erythroptera       12.6       15.16  0.1305      50   2.560
+#> 9         Megalaima_pulcherrima       65.4       63.14  1.2028      50   2.260
+#> 10         Scolopax_rosenbergii      205.0      185.57  4.5594      50  19.400
 #>     RMSE      MAE
-#> 34.16414 14.98293
+#> 38.78415 16.18687
 ```
 
 Each row is one bird. `predicted_g` is the average over the trees, `error_g` is its
@@ -220,13 +220,13 @@ across trees.
 
 Look at the dusky moorhen, *Gallinula tenebrosa*. The 50 trees agree with each other: its
 predictions vary by a standard deviation of 12 g. Yet they are all far off, because
-the bird weighs 530 g and the mean prediction is 425 g. A small spread across trees
+the bird weighs 530 g and the mean prediction is 409 g. A small spread across trees
 therefore tells you that the choice of tree matters little for this bird, but it says
 nothing about whether the prediction is good (here it is not).
 
-Over all ten birds, the mean absolute error (MAE) is 15.0 g, but the root mean square error
-(RMSE), which gives large misses more weight, is 34.2 g. The moorhen is the main reason: it
-causes about 95% of the squared error. Ten birds are enough to show the method. To judge accuracy on your own
+Over all ten birds, the mean absolute error (MAE) is 16.2 g, but the root mean square error
+(RMSE), which gives large misses more weight, is 38.8 g. The moorhen is the main reason: it
+causes about 97% of the squared error. Ten birds are enough to show the method. To judge accuracy on your own
 data, decide beforehand which values to hide, and hide more of them.
 
 If a species is missing from a tree, `n_trees` drops below 50 and the summaries use the
@@ -238,7 +238,7 @@ give each prediction as a percentage of the mass we hid.
 <figure style="max-width: 46rem; margin: 1.5rem auto;">
 <picture>
 <source media="(max-width: 640px)" srcset="figures/tree-sensitivity-mobile.svg">
-<img src="figures/tree-sensitivity-overview.svg" alt="Ten birds, one row each, with 50 ticks for the predictions on 50 trees and a cross for the hidden mass, set at 100 percent. For the dusky moorhen, Gallinula tenebrosa, the ticks sit between 74 and 84 percent, so all trees agree and all are wrong. The widest spread is for Campethera cailliautii, from 73 to 97 percent. The ticks reach the hidden mass for four of the ten birds." style="display: block; width: 100%; height: auto;">
+<img src="figures/tree-sensitivity-overview.svg" alt="Ten birds, one row each, with 50 ticks for the predictions on 50 trees and a cross for the hidden mass, set at 100 percent. For the dusky moorhen, Gallinula tenebrosa, the ticks sit between 72 and 81 percent, so all trees agree and all are wrong. The widest spread is for Phoenicurus erythrogastrus, from 97 to 118 percent. The ticks reach the hidden mass for four of the ten birds." style="display: block; width: 100%; height: auto;">
 </picture>
 <figcaption>Ten hidden body masses, each predicted on 50 trees. The width of a group of ticks is the tree sensitivity. Its distance from the cross is the prediction error.</figcaption>
 </figure>

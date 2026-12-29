@@ -25,7 +25,8 @@ completions, plug-in posterior draws, and bare dataset lists are not
 supported fitting inputs.}
 
 \item{.f}{A function of the form \verb{function(dataset, ...)} that fits
-a model to one complete data.frame and returns a model object.
+a model to one complete data.frame and returns a model object. With data sets of \code{\link[=multi_impute_trees]{multi_impute_trees()}}, a function
+that has an argument \code{tree} gets the tree of its data set.
 \code{\link[=pool_mi]{pool_mi()}} supplies automatic fixed-effect adapters for its documented
 model classes. Other classes require \code{coef()} and \code{vcov()} methods that
 return compatible fixed-effect quantities, or explicit extractor
@@ -58,8 +59,8 @@ Apply a user-supplied model-fitting function \code{.f} to each of the \code{M}
 complete datasets stored in an analysis-aware MI object and return the list
 of fits. This is the documented software fitting entry for
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} and for
-\code{\link[=multi_impute]{multi_impute()}} with its default draws or \code{draws_method = "posterior"}. Prediction-diagnostic
-(\code{"conformal"}, \code{"mc_dropout"}) and posterior-tree sensitivity completions
+\code{\link[=multi_impute]{multi_impute()}} and \code{\link[=multi_impute_trees]{multi_impute_trees()}} with their default draws or \code{draws_method = "posterior"}. Prediction-diagnostic
+(\code{"conformal"}, \code{"mc_dropout"}) completions, also those of \code{\link[=multi_impute_trees]{multi_impute_trees()}},
 stop with an actionable error before any model is fitted. The workflow is
 experimental and limited to fixed-effect coefficients and their covariance
 matrices. Passing software eligibility checks means the package permits

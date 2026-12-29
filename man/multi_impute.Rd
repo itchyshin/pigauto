@@ -8,7 +8,7 @@
 multi_impute(
   traits,
   tree,
-  m = 100L,
+  m = 50L,
   draws_method = c("auto", "conformal", "mc_dropout", "posterior", "joint"),
   species_col = NULL,
   trait_types = NULL,
@@ -40,7 +40,7 @@ numeric, integer, factor, ordered factor, and logical.}
 \item{tree}{object of class \code{phylo} aligned with \code{traits}.}
 
 \item{m}{integer. Number of stochastic completion datasets to generate
-(default \code{100}). Observed cells are identical across all \code{M}
+(default \code{50}). More data sets make pooled standard errors steadier when many values are missing. Observed cells are identical across all \code{M}
 datasets; only originally-missing cells vary.}
 
 \item{draws_method}{character. How stochastic draws are generated for
@@ -57,7 +57,7 @@ started automatically. The chosen method is stored in
 \item{\code{"joint"}}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
 datasets as \code{"auto"}. A trait whose measured values are all the same (three or more of them) is filled with that value.
 See "Draws from one joint model".}
-\item{\code{"conformal"}}{Explicit opt-in for prediction diagnostics only.
+\item{\code{"conformal"}}{Deprecated: to be removed in the next version. Explicit opt-in for prediction diagnostics only.
 Run the model once, then sample each
 originally-missing cell from a Normal distribution centred on the
 point estimate with SD = conformal_score / 1.96. Converting a
@@ -334,8 +334,9 @@ route, missing-cell values decode the mean latent value over retained
 posterior predictive draws, not necessarily the \code{m} returned datasets. For the joint
 model they decode the mean latent value of the \code{m} datasets; a class is the most frequent
 one, and an ordered class or zero-heavy count the median. For a zero-heavy
-count this is the median of the draws, while \code{\link[=impute]{impute()}} fills the gap with the
-probability of not zero times the back-transformed centre of the size.}
+count this is the median of the draws. \code{\link[=impute]{impute()}} fills 0 when zero is more
+likely than not, and otherwise the probability of not zero times the
+back-transformed centre of the size, at least 1.}
 \item{\code{se}}{Matrix of per-cell uncertainty summaries. For the
 conformal and MC-dropout routes, these come from the prediction step;
 for posterior draws, they are original-scale posterior predictive
@@ -534,10 +535,8 @@ remain indeterminate. \code{\link[=with_imputations]{with_imputations()}} fits e
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} is the separate analysis-aware backend for its
 own documented regime.
 
-\code{\link[=multi_impute_trees]{multi_impute_trees()}} provides an experimental posterior-tree sensitivity
-check. Its outputs are diagnostic and are not accepted by
-\code{\link[=with_imputations]{with_imputations()}} or \code{\link[=pool_mi]{pool_mi()}}, so tree-aware downstream inference is
-not currently supported.
+\code{\link[=multi_impute_trees]{multi_impute_trees()}} runs this function on each tree of a sample of trees, so that pooled results carry the
+uncertainty of the tree too.
 }
 
 \section{Posterior draws}{
@@ -724,8 +723,9 @@ trait towards zero.
 
 All traits of a dataset come from the same draw. Each trait that is not a number has a hidden
 value on a continuous scale, drawn together with all other traits, and that value decides
-the class: above or below a cut point (yes/no, ordered classes, zero or not zero), or the class
-with the highest value (three or more unordered classes). Counts are whole numbers of 0 or more.
+the class: above or below a cut point (yes/no, ordered classes, zero or not zero). An unordered trait with K
+classes has K - 1 such values, for K - 1 yes/no steps: the commonest class or not; if not, the second or not; and so on
+(see \code{\link[=impute]{impute()}}). Counts are whole numbers of 0 or more.
 
 These datasets can also be fitted with \code{\link[=with_imputations]{with_imputations()}} and pooled with
 \code{\link[=pool_mi]{pool_mi()}}, under the same conditions on the regression as posterior draws (for the trait types and the number of values see
@@ -733,17 +733,23 @@ above), but the two routes
 are not the same method. The joint model is fitted by REML
 with priors on the correlations. Its covariances are then drawn
 anew for each dataset, and all gaps are drawn given
-them. These are independent draws, not a chain. A normal distribution is fitted to the likelihood with its priors, and
-each draw starts at a random point of it. A few steps on the exact likelihood (Hamiltonian Monte Carlo) then take away
-what the normal distribution misses. With one or two continuous traits a table can get weighted draws in their place:
+them. These are independent draws, not a chain. A normal distribution is fitted to the likelihood with its priors, on
+the scale of log variances and Fisher z correlations, and each draw starts at a random point of it. With traits that are
+numbers, or with 100 species or fewer, a few steps on the exact likelihood (Hamiltonian Monte Carlo) then take away
+what the normal distribution misses. With classes and more than 100 species those steps took most of the time and changed
+little. There the draws come from the normal distribution itself, with its widths measured on the likelihood in
+directions about which the data say little. In our tests, standard errors of pooled slopes were then within 3\%
+of those with exact steps. With one or two continuous traits a table can get weighted draws in their place:
 many candidates, each with a weight that corrects it to the model (importance sampling), and a check of the weights.
 When no normal distribution can be fitted, the way out is weighted draws, or short Markov chains with a message.
 With yes/no, ordered, unordered or zero-heavy traits and more than 5,000 species, or in the rare case that the fitting fails, a table with
-more than four columns in the model (an unordered trait has one column per class, a zero-heavy count has two) gets
+more than four columns in the model (an unordered trait with K classes has K - 1, a zero-heavy count has two) gets
 draws from a normal distribution around the fit, without a check.
 
 The draws have wider priors for the single correlations than the fit of \code{\link[=impute]{impute()}}: those of the fit were too sure, and
-intervals of correlations held the true value too rarely. The filled values of \code{\link[=impute]{impute()}} do not change. All priors, and why a
+intervals of correlations held the true value too rarely. The filled values of \code{\link[=impute]{impute()}} do not change. So with one row per species, the class
+probabilities of \code{\link[=impute]{impute()}} are not exactly the class shares among these data sets,
+and the most likely class can differ, mostly in small tables. All priors, and why a
 REML fit has them, are listed under
 \href{https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors}{Why a REML fit has weak priors}.
 
@@ -767,31 +773,35 @@ regression gives on average without gaps. The slope of the species without gaps 
     \tab 1 \tab 3\% to 4\% \tab 93\% to 96\% \tab 93\% to 96\% \cr
    count, as \code{log1p(count)} \tab 0.5 \tab 2\% to 5\% \tab 93\% to 95\% \tab 91\% to 95\% \cr
     \tab 1 \tab 5\% to 8\% \tab 87\% to 89\% \tab 82\% to 86\% \cr
-   yes/no \tab 0.5 \tab 3\% to 8\% \tab 95\% to 99\% \tab 95\% to 97\% \cr
-    \tab 1 \tab 17\% to 18\% \tab 91\% to 94\% \tab 82\% to 88\% \cr
-   ordered, as 1, 2, 3 \tab 0.5 \tab 1\% to 5\% \tab 94\% to 97\% \tab 95\% \cr
-    \tab 1 \tab 11\% to 13\% \tab 90\% to 93\% \tab 82\% to 85\% \cr
-   three unordered classes \tab 0.5 \tab 10\% to 16\% \tab 95\% to 97\% \tab 94\% to 95\% \cr
-    \tab 1 \tab 16\% to 30\% \tab 90\% to 97\% \tab 88\% to 89\% \cr
-   zero-heavy count, as \code{log1p(count)} \tab 0.5 \tab 3\% to 9\% \tab 87\% to 91\% \tab 81\% to 84\% \cr
-    \tab 1 \tab 12\% to 17\% \tab 78\% to 80\% \tab 59\% to 64\% \cr
+   yes/no \tab 0.5 \tab 3\% to 10\% \tab 94\% to 97\% \tab 92\% to 97\% \cr
+    \tab 1 \tab 14\% to 22\% \tab 89\% to 94\% \tab 82\% to 90\% \cr
+   ordered, as 1, 2, 3 \tab 0.5 \tab 2\% to 6\% \tab 94\% to 96\% \tab 94\% to 96\% \cr
+    \tab 1 \tab 12\% to 14\% \tab 86\% to 94\% \tab 80\% to 84\% \cr
+   three unordered classes \tab 0.5 \tab 6\% to 14\% \tab 94\% to 97\% \tab 93\% to 96\% \cr
+    \tab 1 \tab 23\% to 32\% \tab 94\% to 95\% \tab 86\% to 89\% \cr
+   zero-heavy count, as \code{log1p(count)} \tab 0.5 \tab 2\% to 8\% \tab 86\% to 92\% \tab 80\% to 87\% \cr
+    \tab 1 \tab 9\% to 20\% \tab 76\% to 83\% \tab 56\% to 73\% \cr
 }
 
 \itemize{
 \item With lambda 1 and a predictor that is not continuous, this regression misses its target too often even without any gaps. That is a
 fault of the regression, not of the filling, and the completed data sets did not make it worse.
 \item The species without gaps are not a clear way out. With lambda 1 their slopes were 12\% to 36\% too large for classes. With lambda 0.5 they
-were 2\% to 8\% too small, which is closer than the completed data sets for unordered classes and some others.
-\item A filled continuous outcome was good in every kind of table (slopes 1\% to 3\% too small, 92\% to 97\%), except beside an unordered trait (4\% to 5\%, and
-intervals that were too wide: 98\%).
+were up to 5\% too small, which is closer than the completed data sets for unordered classes and some others.
+\item A filled continuous outcome was good in every kind of table (slopes up to 4\% too small, 92\% to 98\%).
 }
 
 Yes/no, ordered, unordered and zero-heavy traits miss the rule we fixed before the run (no kind of table clearly below
 95\%), and so do counts with lambda 1, whose intervals still held more often than without gaps.
 The default takes them all the same. A note names filled yes/no, ordered, unordered and zero-heavy traits, not counts.
 
-A regression on a class is not the model that made
-the data, so the target is not a true effect. Unrelated traits gave slopes near zero (intervals held 0
+In these tables a regression on a class is not the model that made
+the data, so the target is not a true effect. In a second test it was: an outcome that depends on a number, a trait of three
+unordered classes and a yes/no trait, with gaps in all of them, and a regression of just that form (150 or 400 species, or
+100 species with three rows each and a mixed model; gaps at random or depending on a complete trait; \code{m = 40}, 373 to 400
+tables per setting). The 95\% intervals from Rubin's rules held the true slope in 93.9\% to 97.3\% of tables, and without gaps in
+93.8\% to 95.8\%. Slopes of 0.4 to 0.5 for a class were too close to zero by up to 0.09 with 150 species and 0.06 with 400.
+Unrelated traits gave slopes near zero (intervals held 0
 in 89\% to 100\% of tables). The share of each class among the draws was within 3 percentage points of the true share on average, but
 up to 8 points off for unordered traits with lambda 0.5 when gaps depended on another trait. For
 single gaps, a class that came up in all 20 datasets was right in 94\% to 98\% of cases for yes/no and ordered traits, and in 86\% (lambda 0.5) to 96\%
@@ -803,11 +813,12 @@ the datasets, which are too narrow with few), with classes \code{cell_probabilit
 \code{probability}, the share of the \code{m} datasets with that class), \code{converged} (of the fit), \code{sampling} (the check of the draws of the
 covariances), \code{pair_counts}, \code{wall_s} and \code{params}: single estimates
 \code{Sigma_phy} and \code{Sigma_res} (\verb{K x K} matrices), \code{lambda}, \code{mean} and \code{prior},
-not draws. As above, no species shows the residual covariance of a pair of
+not draws. An unordered trait has one row and column for each of its steps, named after the class that the step asks about:
+that class against all rarer ones. The rarest class has none. As above, no species shows the residual covariance of a pair of
 traits with 0 in \code{pair_counts} directly.
 
 For draws around the REML fit, \code{sampling} has \code{ok}, \code{TRUE} when the fitted normal distribution had settled,
-and, with one row per species, \code{taken}, the share of the exact steps that were accepted. For
+and, where exact steps were made (one row per species, and numbers only or at most 100 species), \code{taken}, the share of them that was accepted. For
 weighted draws it has \code{khat}, which says how far the weights can be trusted (the shape of
 their largest values; smaller is better), \code{ess}, the number of independent draws that
 the weighted ones are worth, and \code{ok}, \code{TRUE} when \code{khat} is below a limit of at most 0.7 and \code{ess} is at least 200
@@ -838,7 +849,7 @@ each dataset, all variances, effects and species values are drawn anew.
 
 Yes/no, ordered, unordered and zero-heavy count traits are in the same model, without \code{species_slopes} and
 \code{row_group}. A yes/no trait is yes when a latent value is above 0, an ordered class lies between two cut points,
-an unordered trait has one such column per class with exactly one class in every row, and a zero-heavy count is a
+an unordered trait with K classes has K - 1 yes/no columns (the steps described in \code{\link[=impute]{impute()}}), and a zero-heavy count is a
 yes/no column for "not zero" and the log count. A class that never differs within a species is
 filled with one value per species, if 20 or more species have two or more measured rows of it. For these tables the variances come from a normal distribution fitted around the
 best fit (with expectation propagation for the classes) and the latent values from Gibbs sampling, not from the
@@ -901,7 +912,7 @@ df <- avonet300[match(tree$tip.label, avonet300$Species_Key),
                 c("Mass", "Wing.Length"), drop = FALSE]
 rownames(df) <- tree$tip.label
 df$Mass[seq_len(3L)] <- NA_real_
-# m = 2 keeps the example short; use more datasets (the default is 100).
+# m = 2 keeps the example short; use more datasets (the default is 50).
 mi <- multi_impute(df, tree, m = 2L, verbose = FALSE, seed = 1)
 print(mi)
 lapply(mi$datasets, head)

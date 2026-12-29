@@ -1086,22 +1086,19 @@
       call = NULL)))
 }
 # Said before the first of `fits` fits when they will take more than five
-# minutes. The rule is from impute() runs on one core (two fits each) with 100
-# to 3000 species and 7 to 28 columns; it was within 30% of nine in ten, and
-# within 41% of the others. Larger trees take longer than that rule says: one
-# table of 11 mixed columns took 4, 29 and 150 minutes with 10,000, 50,000 and
-# 100,000 species, where the corrected rule gives 5, 51 and 144.
+# minutes. The rule is from impute() runs on one core (two fits each) with 0.14.0
+# on Totoro: 5 columns took 188 s with 100,000 species, and 11 mixed columns 376 s
+# with 50,000. Hard tables can take several times as long.
 .say_slow <- function(n, K, numeric, fits) {
-  mins <- fits * 0.0045 * (n + 400) * (K / 10)^2 * (if (numeric) 0.7 else 1) / 60
-  if (n > 3000) mins <- mins * 2.5 * sqrt(max(1, n / 1e4))
+  mins <- fits * 0.0009 * (n + 400) * (K / 5)^1.8 * (if (numeric) 0.7 else 1) / 60
   if (mins <= 5) return(invisible())
   message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(
       "The joint model for all traits has ", K, " columns here ",
-      if (!numeric) "(each class of an unordered trait counts as one) ",
+      if (!numeric) "(an unordered trait with K classes counts as K - 1) ",
       "and ", format(n, big.mark = ","), " species. Expect roughly ",
       if (mins > 120) paste(round(mins / 60, 1), "hours") else paste(ceiling(mins), "minutes"),
-      " on one core", if (n > 3000) " (a guess that can be wrong by a factor of two)", ". Fewer traits or classes make it much faster.\n"),
+      " on one core (a guess; it can take several times as long). Fewer traits or classes make it much faster.\n"),
       call = NULL)))
 }
 .muffle_model_notes <- function(expr) {

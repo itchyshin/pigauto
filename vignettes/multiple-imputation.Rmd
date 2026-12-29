@@ -829,7 +829,7 @@ slope or an interval.
 Or choose what you need:
 
 - [Connect other models to your completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html), such as lme4, brms and MCMCglmm.
-- [Compare predictions across several trees](tree-uncertainty.html) if you are unsure
+- [Pool a regression over many trees](tree-uncertainty.html) if you are unsure
   about the phylogeny.
 - [Go from a table with gaps to a Methods paragraph](https://itchyshin.github.io/pigauto/articles/table-to-methods.html).
 - [Work with thousands of species](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html).

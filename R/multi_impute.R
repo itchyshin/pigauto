@@ -752,21 +752,20 @@
 #' | | 1 | 3% to 4% | 93% to 96% | 93% to 96% |
 #' | count, as `log1p(count)` | 0.5 | 2% to 5% | 93% to 95% | 91% to 95% |
 #' | | 1 | 5% to 8% | 87% to 89% | 82% to 86% |
-#' | yes/no | 0.5 | 3% to 8% | 95% to 99% | 95% to 97% |
-#' | | 1 | 17% to 18% | 91% to 94% | 82% to 88% |
-#' | ordered, as 1, 2, 3 | 0.5 | 1% to 5% | 94% to 97% | 95% |
-#' | | 1 | 11% to 13% | 90% to 93% | 82% to 85% |
-#' | three unordered classes | 0.5 | 10% to 16% | 95% to 97% | 94% to 95% |
-#' | | 1 | 16% to 30% | 90% to 97% | 88% to 89% |
-#' | zero-heavy count, as `log1p(count)` | 0.5 | 3% to 9% | 87% to 91% | 81% to 84% |
-#' | | 1 | 12% to 17% | 78% to 80% | 59% to 64% |
+#' | yes/no | 0.5 | 3% to 10% | 94% to 97% | 92% to 97% |
+#' | | 1 | 14% to 22% | 89% to 94% | 82% to 90% |
+#' | ordered, as 1, 2, 3 | 0.5 | 2% to 6% | 94% to 96% | 94% to 96% |
+#' | | 1 | 12% to 14% | 86% to 94% | 80% to 84% |
+#' | three unordered classes | 0.5 | 6% to 14% | 94% to 97% | 93% to 96% |
+#' | | 1 | 23% to 32% | 94% to 95% | 86% to 89% |
+#' | zero-heavy count, as `log1p(count)` | 0.5 | 2% to 8% | 86% to 92% | 80% to 87% |
+#' | | 1 | 9% to 20% | 76% to 83% | 56% to 73% |
 #'
 #' * With lambda 1 and a predictor that is not continuous, this regression misses its target too often even without any gaps. That is a
 #'   fault of the regression, not of the filling, and the completed data sets did not make it worse.
 #' * The species without gaps are not a clear way out. With lambda 1 their slopes were 12% to 36% too large for classes. With lambda 0.5 they
-#'   were 2% to 8% too small, which is closer than the completed data sets for unordered classes and some others.
-#' * A filled continuous outcome was good in every kind of table (slopes 1% to 3% too small, 92% to 97%), except beside an unordered trait (4% to 5%, and
-#'   intervals that were too wide: 98%).
+#'   were up to 5% too small, which is closer than the completed data sets for unordered classes and some others.
+#' * A filled continuous outcome was good in every kind of table (slopes up to 4% too small, 92% to 98%).
 #'
 #' Yes/no, ordered, unordered and zero-heavy traits miss the rule we fixed before the run (no kind of table clearly below
 #' 95%), and so do counts with lambda 1, whose intervals still held more often than without gaps.
@@ -775,9 +774,9 @@
 #' In these tables a regression on a class is not the model that made
 #' the data, so the target is not a true effect. In a second test it was: an outcome that depends on a number, a trait of three
 #' unordered classes and a yes/no trait, with gaps in all of them, and a regression of just that form (150 or 400 species, or
-#' 100 species with three rows each and a mixed model; gaps at random or depending on a complete trait; `m = 40`, @@TABLES@@
-#' tables per setting). The 95% intervals from Rubin's rules held the true slope in @@LOW@@% to @@HIGH@@% of tables, and without gaps in
-#' @@FLOW@@% to @@FHIGH@@%. Slopes of 0.4 to 0.5 for a class were too close to zero by up to 0.09 with 150 species and 0.05 with 400.
+#' 100 species with three rows each and a mixed model; gaps at random or depending on a complete trait; `m = 40`, 373 to 400
+#' tables per setting). The 95% intervals from Rubin's rules held the true slope in 93.9% to 97.3% of tables, and without gaps in
+#' 93.8% to 95.8%. Slopes of 0.4 to 0.5 for a class were too close to zero by up to 0.09 with 150 species and 0.06 with 400.
 #' Unrelated traits gave slopes near zero (intervals held 0
 #' in 89% to 100% of tables). The share of each class among the draws was within 3 percentage points of the true share on average, but
 #' up to 8 points off for unordered traits with lambda 0.5 when gaps depended on another trait. For

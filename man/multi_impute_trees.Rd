@@ -3,12 +3,12 @@
 \name{multi_impute_trees}
 \alias{multi_impute_trees}
 \alias{print.pigauto_mi_trees}
-\title{Posterior-tree prediction sensitivity}
+\title{Multiple imputation over a set of trees}
 \usage{
 multi_impute_trees(
   traits,
   trees,
-  m_per_tree = 1L,
+  m_per_tree = NULL,
   species_col = NULL,
   trait_types = NULL,
   multi_proportion_groups = NULL,
@@ -20,9 +20,10 @@ multi_impute_trees(
   seed = NULL,
   share_gnn = TRUE,
   reference_tree = NULL,
-  draws_method = c("mc_dropout", "conformal"),
+  draws_method = c("joint", "mc_dropout", "conformal"),
   gnn = FALSE,
   ...,
+  n_trees = 50L,
   ordinal_levels = NULL,
   threads = NULL
 )
@@ -42,8 +43,9 @@ represented internally as all-missing rows. Posterior samples from BirdTree.org
 (Jetz et al. 2012) are an example; the bundled
 \link{trees300} dataset provides 50 posterior trees for \link{avonet300}.}
 
-\item{m_per_tree}{integer. Number of completed datasets returned per
-tree (default \code{1}). Total datasets = \code{length(trees) * m_per_tree}.
+\item{m_per_tree}{Number of completed datasets returned per
+tree. The default \code{NULL} is one with 50 trees or more, and otherwise as many as give at least \code{n_trees} data sets
+in all. With the other \code{draws_method}s the default is one, and all trees are used.
 With \code{draws_method = "mc_dropout"} and the default of one, the
 prediction is deterministic conditional on each fitted model; this
 setting does not estimate within-tree variation.}
@@ -103,8 +105,8 @@ See the "Share-GNN" section below.}
 tree via \code{phangorn::maxCladeCred(trees)}. If \code{phangorn} is not
 installed, falls back to \code{trees[[1]]} with a warning.}
 
-\item{draws_method}{character. How missing cells are completed. One of
-\code{"mc_dropout"} (default) or \code{"conformal"}. The methods differ in
+\item{draws_method}{character. How missing cells are completed: \code{"joint"} (default; draws that can be pooled),
+\code{"mc_dropout"} (one prediction per tree) or \code{"conformal"} (deprecated). The last two differ in
 whether they add stochastic variation; see the section below. A single
 \code{mc_dropout} completion is a deterministic prediction, while
 \code{"conformal"} runs its sampling step even when \code{m_per_tree = 1}.
@@ -123,6 +125,8 @@ splits (\code{splits = NULL}), matching the production
 \code{\link[=impute]{impute()}}. With \code{share_gnn = TRUE} (the default), \code{clamp_outliers},
 \code{clamp_factor}, \code{match_observed} and \code{pmm_K} do not change the returned
 datasets; set \code{share_gnn = FALSE} to use them.}
+
+\item{n_trees}{The number of trees to use with the default draws (default 50). See "The default draws".}
 
 \item{ordinal_levels}{named list giving the scientific order of ordinal
 levels, coerced to ordered factors before fitting. See \code{\link[=impute]{impute()}} /
@@ -167,11 +171,13 @@ describes the first tree only. A species missing from that tree is
 \code{FALSE} even where later trees imputed it, so use \code{is.na(traits)} to
 find the originally missing cells.}
 \item{\code{share_gnn}}{Logical; \code{TRUE} if the shared-GNN path was used.}
-\item{\code{draws_method}}{Character; \code{"mc_dropout"} or \code{"conformal"},
-echoing the argument this call used.}
+\item{\code{draws_method}}{The argument this call used.}
 \item{\code{mi_workflow}}{\code{"pigauto_tree_sensitivity_diagnostic"},
 recording that these are prediction-sensitivity completions and
-cannot be passed to \code{\link[=with_imputations]{with_imputations()}} or \code{\link[=pool_mi]{pool_mi()}}.}
+cannot be passed to \code{\link[=with_imputations]{with_imputations()}} or \code{\link[=pool_mi]{pool_mi()}}. With \code{draws_method = "joint"} it is
+\code{"pigauto_posterior_mi_v1"}, and they can.}
+\item{\code{posterior}}{With \code{draws_method = "joint"}: \code{converged} (all trees), \code{bad_trees} (numbers of the trees whose fit
+or draws are not reliable) and \code{by_tree} (for each tree what \code{\link[=multi_impute]{multi_impute()}} returns there, without the values per cell).}
 \item{\code{fit}}{Single \code{pigauto_fit} fitted on the reference
 tree when \code{share_gnn = TRUE}; \code{NULL} otherwise.}
 \item{\code{fits}}{List of \code{T} \code{pigauto_fit} objects (one per tree)
@@ -192,18 +198,12 @@ for a categorical column is then not an estimate.}
 The print method returns \code{x} invisibly.
 }
 \description{
-How much does the predicted value for a missing trait change across
-plausible phylogenies? Start with one point prediction per supplied
-tree (\code{m_per_tree = 1L}, \code{gnn = FALSE}, and \code{draws_method = "mc_dropout"}).
-Compare the predictions for the same species and trait across trees.
+A phylogeny is never known exactly. Give this function a sample of plausible trees (for example from the
+posterior of a Bayesian tree analysis). It runs \code{\link[=multi_impute]{multi_impute()}} on each tree, so that every completed data set
+belongs to one tree. The data sets then differ because the gaps are uncertain and because the tree is, and a
+regression pooled over them with \code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}} carries both.
 }
 \details{
-The posterior trees come from a separate phylogenetic analysis. Pigauto
-fits the trait model on the supplied trees without MCMC in this workflow.
-This is an experimental prediction-sensitivity check. The spread across
-trees does not quantify uncertainty in a regression coefficient. See
-\code{vignette("tree-uncertainty")} for the worked tutorial.
-
 For each tree the function runs preprocessing, baseline fitting and
 prediction. A GNN is also fitted only when \code{gnn = TRUE}; with
 \code{share_gnn = TRUE}, that GNN is trained once on a reference tree.
@@ -212,8 +212,7 @@ baseline covariance differs for each
 tree.
 
 The returned datasets may be compared descriptively to assess sensitivity
-of point imputations to the tree sample. No calibrated downstream standard
-error or Rubin-pooling claim is made for this path.
+of point imputations to the tree sample. This holds for \code{"mc_dropout"} and \code{"conformal"}, which cannot be pooled.
 
 \strong{Computation time.} The following historical planning estimates apply
 to \code{gnn = TRUE}, with one shared GNN fit plus T baseline passes when
@@ -238,21 +237,30 @@ estimate the intended tree and sample setting before a campaign.
 }
 }
 }
-\section{When to use this}{
+\section{The default draws}{
 
-\itemize{
-\item \strong{One tree and one completed data set:} use \code{\link[=impute]{impute()}}.
-\item \strong{One tree and multiple completed data sets:} use \code{\link[=multi_impute]{multi_impute()}}.
-\item \strong{Several plausible trees:} use this function to compare point
-predictions across trees. Choose \code{m_per_tree > 1L} only to explore
-within-tree variation with the diagnostic methods below.
+With \code{draws_method = "joint"} each tree gets the joint model of \code{\link[=multi_impute]{multi_impute()}}, with its own fit: all types of
+traits, covariates, compositions and several rows per species work as they do there. The time is that of one
+\code{\link[=multi_impute]{multi_impute()}} call for each tree.
+
+A tree is treated as a missing value, as in Nakagawa and de Villemereuil (2019): each data set is one draw of the tree and
+of the gaps given that tree, and Rubin's rules combine them. They recommend 50 trees or more, so the default is 50 trees with
+one data set each. Of a longer sample, 50 trees spread evenly over it are used (\code{n_trees} sets the number). With fewer
+trees, all are used and each gets several data sets, so that there are at least 50. \code{\link[=pool_mi]{pool_mi()}} treats all data
+sets as independent, so with few trees standard errors can be too small.
+
+\strong{Analyse each data set with its own tree.} \code{\link[=with_imputations]{with_imputations()}} passes the tree to your function when that
+has an argument called \code{tree}; \code{mi$trees[[mi$tree_index[i]]]} is the tree of data set \code{i}.
+
+The trees are taken as given: traits do not change how likely each tree is.
 }
 
-This function accepts \code{"mc_dropout"} and \code{"conformal"}. The default here is not that of
-\code{\link[=multi_impute]{multi_impute()}}: with one completed data set per tree, the data sets differ only because the trees differ. The draws of
-\code{\link[=multi_impute]{multi_impute()}} are a separate workflow.
-Tree-sensitivity results from this function are rejected by the
-downstream fitting and pooling helpers.
+\section{Point predictions on each tree}{
+
+To see only how far a prediction depends on the tree, use \code{draws_method = "mc_dropout"} with
+\code{m_per_tree = 1}. Each gap then gets one fixed prediction per tree. These data sets leave out the uncertainty of
+the gaps, so \code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}} refuse them. See \code{vignette("tree-uncertainty")}.
+The arguments \code{share_gnn}, \code{reference_tree} and \code{gnn} work with this choice only.
 }
 
 \section{Reproducibility}{
@@ -291,17 +299,18 @@ Set \code{share_gnn = FALSE} with \code{gnn = TRUE} to fit a separate GNN for ea
 tree. With the default \code{gnn = FALSE}, there is no GNN channel.
 }
 
-\section{How the completion methods vary (and their limitations)}{
+\section{The other completion methods}{
 
-With \code{draws_method = "mc_dropout"} (the default), one completion per
+With \code{draws_method = "mc_dropout"}, one completion per
 tree is a deterministic prediction conditional on that tree's fitted
 model. When \code{m_per_tree > 1}, pigauto adds independent Gaussian
 perturbations to latent cells, scaled by their baseline standard
 deviations. If \code{gnn = TRUE}, dropout can add further variation. These
-perturbations are not joint Brownian-motion posterior draws. Variation
-can be zero when a source has no uncertainty or its contribution is
-weighted out; decoding can also map different latent values to the same
-category.
+perturbations are not joint Brownian-motion posterior draws. A yes/no trait,
+an unordered trait and the zero or not-zero part of a zero-heavy count get
+no perturbation, so with \code{gnn = FALSE} all completions from one tree have
+the same class there. The default draws do draw classes. For other traits, variation can also be zero
+when a source has no uncertainty.
 
 With \code{draws_method = "conformal"}, missing-value sampling occurs even
 when \code{m_per_tree = 1}. For continuous, count, ordinal and proportion
@@ -359,14 +368,26 @@ measured_g <- traits[bird, "Mass"]
 traits[bird, "Mass"] <- NA_real_
 
 # One point prediction per tree, with the GNN off.
-mi <- multi_impute_trees(traits, tree_sample, m_per_tree = 1L,
-                         share_gnn = FALSE, gnn = FALSE, seed = 7L,
-                         verbose = FALSE)
+mi <- multi_impute_trees(traits, tree_sample, draws_method = "mc_dropout",
+                         share_gnn = FALSE, seed = 7L, verbose = FALSE)
 predicted_g <- vapply(mi$datasets, function(d) d[bird, "Mass"], numeric(1))
 data.frame(tree = mi$tree_index, predicted_g = round(predicted_g, 1),
            measured_g = measured_g)
 # The range describes sensitivity to these three trees.
 range(predicted_g)
+
+# A regression that carries the uncertainty of the gaps and of the tree.
+# (three trees keep the example short; use 50 or more)
+birds <- avonet300[match(species, avonet300$Species_Key), c("Mass", "Wing.Length")]
+rownames(birds) <- species
+birds$Mass[1:15] <- NA
+draws <- multi_impute_trees(birds, tree_sample, seed = 7L, verbose = FALSE)
+fits <- with_imputations(draws, function(d, tree) {
+  d$species <- rownames(d)
+  nlme::gls(log(Wing.Length) ~ log(Mass), data = d,
+            correlation = ape::corPagel(0.9, tree, form = ~species))
+})
+pool_mi(fits)
 }
 
 }

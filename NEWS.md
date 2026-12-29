@@ -136,8 +136,8 @@
   yes/no traits.
 - The type `"zi_count"` now stops when values are not whole numbers. Before, it rounded the filled values to
   whole numbers without saying so.
-- The running time that `impute()` prints for a slow table was far too short for trees with more than 3,000
-  species (19 minutes for a run of 2.5 hours). It now follows runs with up to 100,000 species.
+- The running time that `impute()` prints for a slow table was far off for large trees. It now follows
+  runs of this version with up to 100,000 species.
 - `check_pigauto()` names traits without measured values, or with only one distinct value. `multi_impute()` reports species
   that are not in the tree once instead of twice. The advice for a missing torch library names the command
   that installs it.

@@ -47,22 +47,23 @@ an earlier run with the same design):
 | 1,000 | 0.7 | 737 |
 | 5,000 | 3.5 | 4,545 |
 
-Twenty completed data sets for 100,000 species: two numbers 19 s; two numbers, a count and a three-class trait about 30 minutes.
+Twenty completed data sets for 100,000 species: two numbers 28 s; two numbers, a count and a three-class trait 3 minutes.
 
-Class traits, AI-REML only (two numbers and one class trait):
+Class traits, AI-REML only (two numbers and one class trait, 2 threads, 40 completed data sets, final code):
 
 | Species, rows each | Class trait | `impute()` | `multi_impute()` |
 |:--|:--|--:|--:|
-| 200, 1 | yes/no | 1.0 | 2.0 |
-| 200, 1 | three classes | 1.5 | 24 |
-| 1,000, 1 | yes/no | 1.1 | 4.0 |
-| 1,000, 1 | three classes | 2.3 | 51 |
-| 200, 3 | yes/no | 2.4 | 0.6 |
-| 200, 3 | three classes | 8.0 | 2.5 |
-| 1,000, 3 | yes/no | 9.7 | 2.2 |
-| 1,000, 3 | three classes | 33 | 11 |
+| 200, 1 | yes/no | 0.6 | 0.5 |
+| 200, 1 | three classes | 1.2 | 0.8 |
+| 1,000, 1 | yes/no | 1.1 | 1.3 |
+| 1,000, 1 | three classes | 1.8 | 1.8 |
+| 200, 3 | yes/no | 2.8 | 0.9 |
+| 200, 3 | three classes | 5.6 | 1.4 |
+| 1,000, 3 | yes/no | 12.8 | 3.9 |
+| 1,000, 3 | three classes | 26.9 | 7.7 |
 
-Before the compiled code of 28 December, the last row took 228 s and 155 s.
+With 100 species or fewer and class traits, `multi_impute()` uses exact steps and is slower: 12 to 41 s for 80 species with 10 or more
+columns, against 3 to 7 s for `impute()`.
 
 ## Classic, Sparse Joint and the new model
 

@@ -746,6 +746,42 @@ the 95% intervals held 93.5% to 94.9% of the hidden values, and 94.6% to 96.6% o
 (15 settings, with and without slopes that differ between species, 50 to 1,000 species) the draws gave the same results as long Markov chains: the
 intervals of variances, correlations and slopes held 94.2% against 94.1%, and those of the pooled slopes 93.9% against 94.1%.
 
+**Unordered classes, with a known slope.** In the tables above the true slope of a class is not a simple number. So here the outcome was made as
+0.5 times a number, plus 0.5 for class B, minus 0.4 for class C, plus 0.4 for "yes", plus an error that partly follows the tree. The number, the classes, the yes/no
+trait and the outcome had gaps (about 20% to 30% each). We made 40 completed data sets, fitted the regression that made the data to each, and pooled with Rubin's rules (373 to 400 tables
+per setting, so a true 95% gives 93% to 97% by chance).
+
+| Tables | Slope of (true value) | Too close to zero by | 95% interval holds: completed data sets | Without any gaps | Species without gaps only |
+|:--|:--|--:|--:|--:|--:|
+| Classes, gaps at random, 150 species | number (0.5) | -0.016 | 97.3% | 95.2% | 93.1% |
+|  | class B (0.5) | 0.088 | 97.1% | 94.2% | 96.0% |
+|  | class C (-0.4) | 0.065 | 95.5% | 93.9% | 94.2% |
+|  | yes/no (0.4) | 0.065 | 95.5% | 94.4% | 95.5% |
+| the same, 400 species | number (0.5) | -0.012 | 97.0% | 94.9% | 94.4% |
+|  | class B (0.5) | 0.056 | 93.9% | 94.4% | 91.9% |
+|  | class C (-0.4) | 0.040 | 94.9% | 94.7% | 94.2% |
+|  | yes/no (0.4) | 0.031 | 94.9% | 95.2% | 92.4% |
+| Classes, gaps depend on a complete trait, 150 species | number (0.5) | -0.015 | 94.9% | 95.4% | 92.8% |
+|  | class B (0.5) | 0.088 | 96.2% | 94.1% | 93.6% |
+|  | class C (-0.4) | 0.053 | 95.4% | 93.8% | 93.6% |
+|  | yes/no (0.4) | 0.050 | 97.1% | 94.4% | 94.6% |
+| the same, 400 species | number (0.5) | -0.008 | 96.2% | 95.0% | 94.0% |
+|  | class B (0.5) | 0.054 | 94.7% | 94.5% | 93.7% |
+|  | class C (-0.4) | 0.026 | 95.0% | 94.7% | 94.0% |
+|  | yes/no (0.4) | 0.026 | 97.0% | 95.2% | 93.2% |
+| Numbers only, 150 species | number (0.5) | 0.014 | 94.2% | 94.0% | 90.8% |
+| the same, 400 species | number (0.5) | 0.004 | 95.0% | 95.2% | 95.2% |
+| Classes, 100 species with three rows each | number (0.5) | -0.005 | 96.0% | 94.2% | 96.2% |
+|  | class B (0.5) | 0.062 | 94.5% | 94.0% | 95.2% |
+|  | class C (-0.4) | 0.036 | 94.8% | 95.0% | 91.8% |
+|  | yes/no (0.4) | 0.021 | 95.5% | 95.8% | 94.8% |
+
+The intervals held 94% to 97% everywhere, as well as without gaps. The slopes of filled classes were too close to zero by up to 0.09 with 150 species, and by up to 0.06 with 400.
+The estimates still varied less from table to table than those from the species without gaps (for the number with 150 species, a standard deviation of 0.11 and not 0.17).
+
+**Trees that may be wrong.** With 50 trees and one completed data set for each, the intervals of a slope held the truth in 95% of 400 tables, and in 81% with one tree. See
+[Does my tree matter?](tree-uncertainty.html#what-you-can-and-cannot-pool).
+
 ## Records and software checks
 
 <details id="software-checks">
