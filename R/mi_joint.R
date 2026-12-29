@@ -105,8 +105,8 @@
 # random number, because the latent draw has decided it:
 #   yes/no, zero part   latent value above or below 0, as a certain logit
 #   ordered             number of the class whose interval holds the latent value
-#   3+ classes          the class with the highest latent value (each class has
-#                       a column "this class against the rest")
+#   unordered classes   the class of the first step with a latent value above 0,
+#                       the last class when there is none (.class_steps())
 .joint_draw_latent <- function(d, lat, X, trait_map, one = NULL) {
   sure <- 1e3
   Z <- matrix(-sure, nrow(X), ncol(X), dimnames = dimnames(X))   # (a class that nobody has is never drawn)
@@ -120,8 +120,13 @@
     } else if (tm$type == "ordinal") {
       Z[, lc] <- (Z[, lc] - 1 - tm$mean) / tm$sd
     } else if (tm$type == "categorical") {
-      at <- own[lat$latent_cols %in% lc]
-      Z[, lat$latent_cols[at]] <- latent[, at]
+      st <- lat$steps[[tm$name]]; if (is.null(st) || !length(st$share)) next
+      at <- match(lc[st$order], lat$latent_cols); cls <- rep(st$order[length(st$order)], nrow(X))
+      for (i in rev(seq_along(st$share))) {                        # (a step with too few species for the model: its share)
+        yes <- if (is.na(at[i])) stats::runif(nrow(X)) < st$share[i] else latent[, at[i]] > 0
+        cls[yes] <- st$order[i]
+      }
+      Z[, lc] <- -sure; Z[cbind(seq_len(nrow(X)), lc[cls])] <- sure
     }
   }
   for (i in seq_along(one$cols)) Z[, one$cols[i]] <- one$value[i]

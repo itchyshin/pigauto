@@ -7,10 +7,12 @@
 #   yes/no                          threshold column, cut point 0, free mean
 #   ordered classes                 threshold column, cut points from the class
 #                                   frequencies (ordinal_thresholds()), free mean
-#   3+ unordered classes            one threshold column per class (that class
-#                                   against the rest); the columns are
-#                                   correlated with each other and with every
-#                                   other trait; probabilities are renormalised
+#   K unordered classes             K - 1 threshold columns (Hadfield & Nakagawa
+#                                   2010), here as nested steps: the commonest
+#                                   class or not; if not, the second or not; ...
+#                                   (hidden in species of an earlier class); see
+#                                   .class_steps(). They are correlated with each
+#                                   other and with every other trait
 #   zero-heavy count                yes/no column for "not zero" and a measured
 #                                   column for the size (hidden when zero)
 #   composition of K parts          K - 1 measured columns: orthonormal
@@ -67,7 +69,7 @@
   n <- length(spp)
   if (!multi) rownames(X) <- spp
 
-  col <- integer(0); kind <- character(0); cuts <- list(); owner <- list()
+  col <- integer(0); kind <- character(0); cuts <- list(); owner <- list(); steps <- list()
   counts <- list(); within <- numeric(0)
   L <- noise <- matrix(NA_real_, n, 0L)
   add <- function(j, values, kd, ct, tm, cnt = NULL, vw = 0, nz = NULL) {
@@ -142,11 +144,10 @@
       ct <- cummax(ct) + 1e-6 * seq_along(ct)       # strictly increasing
       classes(lc, k$lower, length(tm$levels), "ordinal", ct, tm)
     } else if (tm$type == "categorical") {
-      hot <- X[, lc, drop = FALSE]
-      whole <- ifelse(rowSums(is.na(hot)) > 0, NA, max.col(replace(hot, is.na(hot), 0), ties.method = "first"))
-      for (j in lc[by_label(tm$levels)]) {
-        if (all(X[, j] %in% c(0, 1, NA))) classes(j, X[, j] + 1L, 2L, "class", 0, tm, one_value(whole))
-      }
+      if (!all(X[, lc] %in% c(0, 1, NA))) next
+      st <- .class_steps(X[, lc, drop = FALSE], tm$levels); steps[[tm$name]] <- st
+      fixed <- one_value(st$class)
+      for (i in seq_len(ncol(st$step))) classes(lc[st$order[i]], st$step[, i] + 1L, 2L, "class", 0, tm, fixed)
     } else if (tm$type == "zi_count") {
       if (all(X[, lc[1]] %in% c(0, 1, NA))) {
         classes(lc[1], X[, lc[1]] + 1L, 2L, "binary", 0, tm)
@@ -180,18 +181,18 @@
   # Two columns can have the same name: the zero part of a count `z` is
   # called z_gate, and so may be another trait.
   dimnames(L) <- list(spp, make.unique(nm_l))
-  # The class columns of one unordered trait are tied to each other by
-  # construction, so their pairs stay out of the prior of the correlations.
+  # The columns of one composition are tied to each other by construction, so
+  # their pairs stay out of the prior of the correlations. (The steps of an
+  # unordered trait are not: each is a yes/no trait like any other.)
   grp <- rep(NA_integer_, length(kind))
-  for (i in which(kind == "class")) grp[i] <- owner[[i]]$latent_cols[1L]
-  # So are the columns of one composition, which are not classes: negative.
   for (i in which(kind == "measured")) {
     if (!is.null(owner[[i]]$composition)) grp[i] <- -owner[[i]]$composition
   }
   if (fits > 0L) .say_slow(n, ncol(L), all(kind %in% c("measured", "cov")), fits)
   trait <- colnames(L)
   own <- which(kind != "cov")
-  trait[own] <- vapply(owner[own], function(tm) tm$name, "")
+  own_name <- setdiff(own, which(kind == "class"))          # (a step of an unordered trait stands for itself)
+  trait[own_name] <- vapply(owner[own_name], function(tm) tm$name, "")
   # (the covariances of one species between columns: for zero-inflated counts
   # and compositions)
   any_zi <- !for_draws && (isTRUE(data$composition) ||
@@ -281,16 +282,17 @@
     }
     done[j] <- kind[i] != "class"
   }
-  # Unordered classes: probability of each class against the rest, renormalised.
+  # Unordered classes: the probability of a class is that of all steps before it being "no", and its own "yes".
   for (tm in data$trait_map) {
-    if (tm$type != "categorical") next
-    lc <- tm$latent_cols
-    here <- match(lc, col); here[kind[here] != "class"] <- NA
+    if (tm$type != "categorical" || is.null(st <- steps[[tm$name]])) next
+    lc <- tm$latent_cols; here <- match(lc[st$order], col)
     if (all(is.na(here))) next
-    probs <- vapply(here, function(i) {
-      if (is.na(i)) rep(NA_real_, n) else fit$prob[[colnames(L)[i]]][, 2L]
-    }, numeric(n))
-    probs[is.na(probs)] <- 0
+    probs <- matrix(0, n, length(lc)); left <- rep(1, n)
+    for (i in seq_along(st$share)) {
+      q <- if (is.na(here[i])) st$share[i] else fit$prob[[colnames(L)[here[i]]]][, 2L]
+      probs[, st$order[i]] <- left * q; left <- left * (1 - q)
+    }
+    probs[, st$order[length(st$order)]] <- left
     probs <- pmax(probs, 1e-4)
     mu[, lc] <- log(probs / rowSums(probs)); se[, lc] <- 0
     done[lc] <- TRUE
@@ -378,13 +380,33 @@
   lambda <- stats::setNames(rep(NA_real_, p), colnames(X))
   lambda[col[kind != "cov"]] <- fit$lambda[kind != "cov"]
   no <- is.na(se_model); se_model[no] <- se[no]
-  list(mu = mu, se = se, se_model = se_model, cols = which(done), lambda = lambda, fit = fit,
+  list(mu = mu, se = se, se_model = se_model, cols = which(done), lambda = lambda, fit = fit, steps = steps,
        latent_cols = col[kind != "cov"], kind = kind, within = within,
        meas = meas, row_W = rows$W,
        row_shift = row_shift, class_shift = class_shift,
        row_se = if (multi) sqrt(pmax(row_wide, 0)),
        row_se_model = if (multi) sqrt(pmax(row_var, 0)),
        covariates = !is.null(data$covariates))
+}
+
+# An unordered trait with K classes as K - 1 yes/no columns, in steps: the first class or not; the second or not, for
+# those that are not in the first; and so on. The last step decides between the last two classes. A species in an earlier
+# class has nothing to say in later steps (NA). Every pattern that can occur is one class, so the likelihood
+# is that of the classes, and K classes take K - 1 columns of the normal distribution, as in the multinomial model of
+# Hadfield & Nakagawa (2010) and Mizuno et al. (2025). (One column per class against the rest, as before, gives weight to
+# patterns that cannot occur, and its columns nearly repeat each other.) The classes go from the commonest to the
+# rarest, ties by label, so that later steps lose as few species as they can. With another order the
+# probabilities of a class moved by 0.03 to 0.05 on average, and were as good (dev/release-0.14.0/class-steps.md).
+# hot: 0/1 columns, one per level. Returned: class (number of the level), order (of the levels that were seen), step
+# (rows x (K - 1), 0/1/NA), share (part of "yes" in each step).
+.class_steps <- function(hot, levels) {
+  cls <- ifelse(rowSums(is.na(hot)) > 0, NA_integer_, max.col(replace(hot, is.na(hot), 0), ties.method = "first"))
+  size <- tabulate(cls, ncol(hot))
+  o <- order(-size, order(order(levels, method = "radix"))); o <- o[size[o] > 0]
+  at <- match(cls, o); k <- max(length(o) - 1L, 0L)
+  step <- vapply(seq_len(k), function(i) ifelse(at < i, NA, as.numeric(at == i)), numeric(length(cls)))
+  step <- matrix(step, length(cls), k)
+  list(class = cls, order = o, step = step, share = colMeans(step, na.rm = TRUE))
 }
 
 # Weights of the measured traits of a row in the fill of its hidden ones: one
