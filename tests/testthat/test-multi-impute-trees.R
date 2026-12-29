@@ -222,3 +222,28 @@ test_that("50 data sets are the default: 50 trees of a longer sample, or several
   suppressMessages(multi_impute_trees(d, many[1:3], m_per_tree = 2L)); expect_equal(got[1:2], c(3, 2))
   expect_error(suppressMessages(multi_impute_trees(d, many, n_trees = 1L)), "2 or more")
 })
+
+test_that("a tree without the species that have gaps keeps the gaps, and what the fits say is passed on", {
+  set.seed(8); tree <- ape::rcoal(20L); d <- data.frame(x = rnorm(20L), y = rnorm(20L), row.names = tree$tip.label)
+  d$x[1L] <- NA; small <- ape::drop.tip(tree, rownames(d)[1L]); quiet <- function(e) suppressWarnings(suppressMessages(e))
+  expect_message(suppressWarnings(mi <- multi_impute_trees(d, list(small, tree), m_per_tree = 2L, log_transform = FALSE, seed = 1L, verbose = FALSE)),
+                 "not in tree 1, so the gaps stay in the data sets of that tree")
+  expect_identical(mi$tree_index, c(1L, 1L, 2L, 2L)); expect_equal(mi$datasets[[1L]], d); expect_false(anyNA(mi$datasets[[3L]]))
+  expect_equal(mi$pooled_point$x[1L], mean(c(mi$datasets[[3L]]$x[1L], mi$datasets[[4L]]$x[1L])))
+  expect_error(quiet(multi_impute_trees(d, list(small, small), verbose = FALSE)), "no missing cells")
+  # one fit that did not converge (its draws settled), and one that does not say whether its draws are good
+  real <- multi_impute; t <- 0L
+  local_mocked_bindings(multi_impute = function(...) { t <<- t + 1L; r <- real(...); r$posterior$row_model <- list(1); r$posterior$converged <- t != 2L
+                                                       r$posterior$sampling$ok <- if (t == 3L) NA else TRUE; r })
+  mi <- quiet(multi_impute_trees(d, list(tree, tree, tree), m_per_tree = 1L, log_transform = FALSE, seed = 1L, verbose = FALSE))
+  expect_false(mi$posterior$converged); expect_true(is.na(mi$posterior$sampling$ok)); expect_identical(mi$posterior$not_converged, 2L)
+  expect_length(mi$posterior$bad_trees, 0L); expect_output(print(mi), "best fit did not fully converge on tree 2")
+})
+
+test_that("pool_mi() counts the trees whose fits are left", {
+  set.seed(9); tree <- ape::rcoal(20L); d <- data.frame(x = rnorm(20L), y = rnorm(20L), row.names = tree$tip.label); d$x[1:4] <- NA
+  mi <- suppressWarnings(suppressMessages(multi_impute_trees(d, list(tree, tree, tree), m_per_tree = 2L, log_transform = FALSE, seed = 1L, verbose = FALSE)))
+  drop <- function(bad) { i <- 0L; fits <- suppressWarnings(with_imputations(mi, function(d) { i <<- i + 1L; if (i %in% bad) stop("no"); lm(y ~ x, d) }, .progress = FALSE)); pool_mi(fits) }
+  p <- suppressWarnings(drop(3:4)); expect_identical(attr(p, "tree_index"), c(1L, 1L, 3L, 3L)); expect_identical(attr(p, "n_trees"), 2L); expect_identical(attr(p, "m_per_tree"), 2L)
+  expect_warning(expect_warning(p <- drop(3L), "Dropping 1 fit"), "do not count equally"); expect_identical(attr(p, "m_per_tree"), NA_integer_)
+})

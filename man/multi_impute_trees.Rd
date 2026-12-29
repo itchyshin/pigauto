@@ -141,22 +141,18 @@ See \code{\link[=impute]{impute()}} for what it limits and how the default is ch
 An object of class \code{"pigauto_mi_trees"}, inheriting from
 \code{"pigauto_mi"}, with components:
 \describe{
-\item{\code{datasets}}{List of \code{T * m_per_tree} data.frames. Observed
-cells are preserved. Missing cells are filled with tree-conditional
-predictions or draws where available. A cell marked for imputation
-can remain \code{NA} if no prediction is available. These datasets are
-for sensitivity diagnostics.}
+\item{\code{datasets}}{List of \code{T * m_per_tree} data.frames, with T the number of trees used. Observed
+cells are preserved. Missing cells are filled with draws (the default) or
+predictions given the tree. A cell marked for imputation
+can remain \code{NA} if no prediction is available, for example when its species is not in that tree.}
 \item{\code{m}}{Total number of datasets (\code{T * m_per_tree}).}
-\item{\code{n_trees}}{Number of posterior trees used.}
+\item{\code{n_trees}}{Number of trees used.}
 \item{\code{m_per_tree}}{Number of prediction or completion datasets per tree.}
 \item{\code{tree_index}}{Integer vector of length \code{m}; element \code{i} gives
-the tree index (1..T) for dataset \code{i}.}
-\item{\code{pooled_point}}{Single data.frame averaging numeric trait columns
-across all \code{T * m_per_tree} datasets; an \code{NA} in a numeric trait cell
-propagates to its average. Factor and ordered-factor columns are
-taken from the first dataset. Compare the
-\code{datasets} directly to describe nonnumeric prediction sensitivity.
-For reporting, not inference.}
+the place in \code{trees} (below, not in the sample you gave) of the tree of dataset \code{i}.}
+\item{\code{pooled_point}}{One filled data.frame, for reporting and not for inference. With the default draws a gap in a number
+holds the mean over the data sets that fill it, and a gap in a class the most frequent class. With the other
+\code{draws_method}s numbers are averages over all data sets (\code{NA} if one of them is \code{NA}), and classes come from the first data set.}
 \item{\code{se}}{On the shared-GNN path, the arithmetic average of the
 per-tree prediction uncertainty summaries (see \code{\link[=predict.pigauto_fit]{predict.pigauto_fit()}}).
 Descriptive reporting only, not a pooled inferential SE. \code{NULL}
@@ -165,26 +161,24 @@ when unavailable, including the separate-fit path.}
 trait columns; \code{TRUE} marks an originally missing target in a row
 included in the fit, not necessarily a successful fill. A marked
 cell can remain \code{NA} if no prediction was available. When
-\code{species_col} is supplied, its column is excluded. With
-\code{share_gnn = FALSE} and trees that have different tips, the mask
-describes the first tree only. A species missing from that tree is
-\code{FALSE} even where later trees imputed it, so use \code{is.na(traits)} to
+\code{species_col} is supplied, its column is excluded. With trees that have different tips, the default draws
+mark a cell when at least one tree has its species. With \code{share_gnn = FALSE} and the other \code{draws_method}s
+the mask describes the first tree only, so use \code{is.na(traits)} to
 find the originally missing cells.}
 \item{\code{share_gnn}}{Logical; \code{TRUE} if the shared-GNN path was used.}
 \item{\code{draws_method}}{The argument this call used.}
-\item{\code{mi_workflow}}{\code{"pigauto_tree_sensitivity_diagnostic"},
-recording that these are prediction-sensitivity completions and
-cannot be passed to \code{\link[=with_imputations]{with_imputations()}} or \code{\link[=pool_mi]{pool_mi()}}. With \code{draws_method = "joint"} it is
-\code{"pigauto_posterior_mi_v1"}, and they can.}
-\item{\code{posterior}}{With \code{draws_method = "joint"}: \code{converged} (all trees), \code{bad_trees} (numbers of the trees whose fit
-or draws are not reliable) and \code{by_tree} (for each tree what \code{\link[=multi_impute]{multi_impute()}} returns there, without the values per cell).}
+\item{\code{mi_workflow}}{\code{"pigauto_posterior_mi_v1"} with the default draws, which
+\code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}} take. With the other \code{draws_method}s
+\code{"pigauto_tree_sensitivity_diagnostic"}: these data sets cannot be pooled.}
+\item{\code{posterior}}{With \code{draws_method = "joint"}: \code{converged} (\code{TRUE} when the fits on all trees converged), \code{not_converged} (the trees where the fit did not), \code{bad_trees} (the trees whose
+draws are not reliable) and \code{by_tree} (for each tree what \code{\link[=multi_impute]{multi_impute()}} returns there, without the values per cell).}
 \item{\code{fit}}{Single \code{pigauto_fit} fitted on the reference
 tree when \code{share_gnn = TRUE}; \code{NULL} otherwise.}
 \item{\code{fits}}{List of \code{T} \code{pigauto_fit} objects (one per tree)
-when \code{share_gnn = FALSE}; \code{NULL} when \code{share_gnn = TRUE}.}
+when \code{share_gnn = FALSE} with \code{"mc_dropout"} or \code{"conformal"}; \code{NULL} otherwise.}
 \item{\code{reference_tree}}{The reference \code{phylo} used for the shared fit
 when \code{share_gnn = TRUE}; \code{NULL} otherwise.}
-\item{\code{trees}}{The input posterior trees.}
+\item{\code{trees}}{The trees used, in the order of \code{tree_index}. From a longer sample these are the \code{n_trees} picked trees.}
 \item{\code{species_col}}{Passed-through species column name.}
 \item{\code{lambda_per_trait_by_tree}}{Returned only when
 \code{share_gnn = TRUE}. A list indexed in the same order as \code{trees};
@@ -266,7 +260,9 @@ The arguments \code{share_gnn}, \code{reference_tree} and \code{gnn} work with t
 \section{Reproducibility}{
 
 
-Pigauto routes the base seed separately to tree fits and sampling steps,
+With the default draws, the first tree used gets \code{seed}, the second \code{seed + 1}, and so on.
+
+With the other \code{draws_method}s, pigauto routes the base seed separately to tree fits and sampling steps,
 so the offset depends on the fitting mode. Here, \eqn{t} is a tree's
 position in the supplied list. With \code{share_gnn = FALSE}, the separate fit
 for tree \eqn{t} receives

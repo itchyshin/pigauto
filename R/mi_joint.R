@@ -30,8 +30,7 @@
   rownames(X) <- data$species_names
   in_traits <- !is.na(data$input_row_order)
   if (!.any_gap(data)) {
-    stop("multi_impute(): no missing cells to impute; every trait cell in ",
-         "`traits` is observed.", call. = FALSE)
+    .stop_no_gaps()
   }
   t0 <- proc.time()[[3L]]
   # A composition enters the model as K - 1 columns (R/composition.R): the
@@ -406,3 +405,8 @@
 
 # (rows: the tables come from chains that settled, whatever happened to the best fit they started from)
 .joint_usable <- function(post) isTRUE(post$converged) || (!is.null(post$row_model) && isTRUE(post$sampling$ok))
+# (an error of its own class: multi_impute_trees() goes on when only some trees lack the species with gaps)
+.stop_no_gaps <- function() {
+  stop(structure(class = c("pigauto_no_gaps", "error", "condition"), list(call = NULL,
+    message = "multi_impute(): no missing cells to impute; every trait cell in `traits` is observed.")))
+}

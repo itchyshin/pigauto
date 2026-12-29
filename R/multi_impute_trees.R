@@ -142,22 +142,18 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' @return An object of class `"pigauto_mi_trees"`, inheriting from
 #'   `"pigauto_mi"`, with components:
 #'   \describe{
-#'     \item{`datasets`}{List of `T * m_per_tree` data.frames. Observed
-#'       cells are preserved. Missing cells are filled with tree-conditional
-#'       predictions or draws where available. A cell marked for imputation
-#'       can remain `NA` if no prediction is available. These datasets are
-#'       for sensitivity diagnostics.}
+#'     \item{`datasets`}{List of `T * m_per_tree` data.frames, with T the number of trees used. Observed
+#'       cells are preserved. Missing cells are filled with draws (the default) or
+#'       predictions given the tree. A cell marked for imputation
+#'       can remain `NA` if no prediction is available, for example when its species is not in that tree.}
 #'     \item{`m`}{Total number of datasets (`T * m_per_tree`).}
-#'     \item{`n_trees`}{Number of posterior trees used.}
+#'     \item{`n_trees`}{Number of trees used.}
 #'     \item{`m_per_tree`}{Number of prediction or completion datasets per tree.}
 #'     \item{`tree_index`}{Integer vector of length `m`; element `i` gives
-#'       the tree index (1..T) for dataset `i`.}
-#'     \item{`pooled_point`}{Single data.frame averaging numeric trait columns
-#'       across all `T * m_per_tree` datasets; an `NA` in a numeric trait cell
-#'       propagates to its average. Factor and ordered-factor columns are
-#'       taken from the first dataset. Compare the
-#'       `datasets` directly to describe nonnumeric prediction sensitivity.
-#'       For reporting, not inference.}
+#'       the place in `trees` (below, not in the sample you gave) of the tree of dataset `i`.}
+#'     \item{`pooled_point`}{One filled data.frame, for reporting and not for inference. With the default draws a gap in a number
+#'       holds the mean over the data sets that fill it, and a gap in a class the most frequent class. With the other
+#'       `draws_method`s numbers are averages over all data sets (`NA` if one of them is `NA`), and classes come from the first data set.}
 #'     \item{`se`}{On the shared-GNN path, the arithmetic average of the
 #'       per-tree prediction uncertainty summaries (see [predict.pigauto_fit()]).
 #'       Descriptive reporting only, not a pooled inferential SE. `NULL`
@@ -166,26 +162,24 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'       trait columns; `TRUE` marks an originally missing target in a row
 #'       included in the fit, not necessarily a successful fill. A marked
 #'       cell can remain `NA` if no prediction was available. When
-#'       `species_col` is supplied, its column is excluded. With
-#'       `share_gnn = FALSE` and trees that have different tips, the mask
-#'       describes the first tree only. A species missing from that tree is
-#'       `FALSE` even where later trees imputed it, so use `is.na(traits)` to
+#'       `species_col` is supplied, its column is excluded. With trees that have different tips, the default draws
+#'       mark a cell when at least one tree has its species. With `share_gnn = FALSE` and the other `draws_method`s
+#'       the mask describes the first tree only, so use `is.na(traits)` to
 #'       find the originally missing cells.}
 #'     \item{`share_gnn`}{Logical; `TRUE` if the shared-GNN path was used.}
 #'     \item{`draws_method`}{The argument this call used.}
-#'     \item{`mi_workflow`}{`"pigauto_tree_sensitivity_diagnostic"`,
-#'       recording that these are prediction-sensitivity completions and
-#'       cannot be passed to [with_imputations()] or [pool_mi()]. With `draws_method = "joint"` it is
-#'       `"pigauto_posterior_mi_v1"`, and they can.}
-#'     \item{`posterior`}{With `draws_method = "joint"`: `converged` (all trees), `bad_trees` (numbers of the trees whose fit
-#'       or draws are not reliable) and `by_tree` (for each tree what [multi_impute()] returns there, without the values per cell).}
+#'     \item{`mi_workflow`}{`"pigauto_posterior_mi_v1"` with the default draws, which
+#'       [with_imputations()] and [pool_mi()] take. With the other `draws_method`s
+#'       `"pigauto_tree_sensitivity_diagnostic"`: these data sets cannot be pooled.}
+#'     \item{`posterior`}{With `draws_method = "joint"`: `converged` (`TRUE` when the fits on all trees converged), `not_converged` (the trees where the fit did not), `bad_trees` (the trees whose
+#'       draws are not reliable) and `by_tree` (for each tree what [multi_impute()] returns there, without the values per cell).}
 #'     \item{`fit`}{Single \code{pigauto_fit} fitted on the reference
 #'       tree when `share_gnn = TRUE`; `NULL` otherwise.}
 #'     \item{`fits`}{List of `T` \code{pigauto_fit} objects (one per tree)
-#'       when `share_gnn = FALSE`; `NULL` when `share_gnn = TRUE`.}
+#'       when `share_gnn = FALSE` with `"mc_dropout"` or `"conformal"`; `NULL` otherwise.}
 #'     \item{`reference_tree`}{The reference `phylo` used for the shared fit
 #'       when `share_gnn = TRUE`; `NULL` otherwise.}
-#'     \item{`trees`}{The input posterior trees.}
+#'     \item{`trees`}{The trees used, in the order of `tree_index`. From a longer sample these are the `n_trees` picked trees.}
 #'     \item{`species_col`}{Passed-through species column name.}
 #'     \item{`lambda_per_trait_by_tree`}{Returned only when
 #'       `share_gnn = TRUE`. A list indexed in the same order as `trees`;
@@ -198,7 +192,9 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'
 #' @section Reproducibility:
 #'
-#' Pigauto routes the base seed separately to tree fits and sampling steps,
+#' With the default draws, the first tree used gets `seed`, the second `seed + 1`, and so on.
+#'
+#' With the other `draws_method`s, pigauto routes the base seed separately to tree fits and sampling steps,
 #' so the offset depends on the fitting mode. Here, \eqn{t} is a tree's
 #' position in the supplied list. With `share_gnn = FALSE`, the separate fit
 #' for tree \eqn{t} receives
@@ -513,17 +509,30 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
   once <- function(expr) withCallingHandlers(expr,
     message = function(m) if (conditionMessage(m) %in% said) invokeRestart("muffleMessage") else said <<- c(said, conditionMessage(m)),
     warning = function(w) if (conditionMessage(w) %in% said) invokeRestart("muffleWarning") else said <<- c(said, conditionMessage(w)))
-  datasets <- list(); posterior <- vector("list", n); mask <- NULL; data <- NULL
+  datasets <- list(); posterior <- vector("list", n); mask <- NULL; data <- NULL; empty <- integer(0); last <- NULL
   for (t in seq_len(n)) {
     t0 <- proc.time()[[3L]]
     # (multi_impute() makes two or more data sets; the fit takes the time, not the draws)
-    one <- once(do.call(multi_impute, c(args, list(tree = trees[[t]], m = max(m_per_tree, 2L), seed = .offset_seed(seed, t - 1L),
-                                                   draws_method = "joint", verbose = verbose && t == 1L))))
+    one <- tryCatch(once(do.call(multi_impute, c(args, list(tree = trees[[t]], m = max(m_per_tree, 2L), seed = .offset_seed(seed, t - 1L),
+                                                            draws_method = "joint", verbose = verbose && t == 1L)))),
+                    pigauto_no_gaps = function(e) e)
+    if (inherits(one, "pigauto_no_gaps")) {   # (the species with gaps are not in this tree: its data sets keep them)
+      empty <- c(empty, t); datasets <- c(datasets, rep(list(NULL), m_per_tree)); next
+    }
     datasets <- c(datasets, one$datasets[seq_len(m_per_tree)])
     posterior[[t]] <- one$posterior[setdiff(names(one$posterior), c("cell_interval", "cell_probability"))]
     mask <- if (is.null(mask)) one$imputed_mask else mask | one$imputed_mask
     if (is.null(data)) data <- one$data
+    last <- one
     if (verbose) cat(sprintf("  Tree %d of %d: %.1f s\n", t, n, proc.time()[[3L]] - t0))
+  }
+  if (length(empty)) {
+    if (is.null(last)) stop("multi_impute_trees(): no missing cells to impute; every trait cell of the species in the trees is observed.", call. = FALSE)
+    message("The species with gaps are not in tree ", paste(utils::head(empty, 10L), collapse = ", "), if (length(empty) > 10L) ", ...",
+            ", so the gaps stay in the data sets of ", if (length(empty) > 1L) "those trees." else "that tree.")
+    plain <- last$datasets[[1L]]
+    for (nm in colnames(mask)) plain[[nm]][is.na(traits[[nm]])] <- NA
+    datasets[rep(seq_len(n), each = m_per_tree) %in% empty] <- list(plain)
   }
   # One filled table: the mean of a number, the most frequent class (ties by label).
   pooled <- datasets[[1L]]
@@ -543,15 +552,20 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
     }
     pooled[[nm]] <- x
   }
-  usable <- vapply(posterior, .joint_usable, NA)
-  ok <- vapply(posterior, function(p) if (is.null(p$sampling$ok)) NA else p$sampling$ok, NA)
+  fitted <- setdiff(seq_len(n), empty)
+  # (`all()` gives NA when a tree does not say and no tree says no)
+  usable <- conv <- ok <- rep(TRUE, n)
+  usable[fitted] <- vapply(posterior[fitted], .joint_usable, NA)
+  conv[fitted] <- vapply(posterior[fitted], function(p) as.logical(p$converged %||% NA), NA)
+  ok[fitted] <- vapply(posterior[fitted], function(p) as.logical(p$sampling$ok %||% NA), NA)
   structure(
     list(datasets = datasets, m = length(datasets), n_trees = n, m_per_tree = m_per_tree,
          tree_index = rep(seq_len(n), each = m_per_tree), pooled_point = pooled, se = NULL, imputed_mask = mask,
          fits = NULL, fit = NULL, draws_method = "joint", share_gnn = FALSE, reference_tree = NULL, trees = trees,
          species_col = args$species_col, data = data,
-         posterior = list(converged = all(usable), sampling = list(ok = if (any(ok %in% FALSE)) FALSE else TRUE),
-                          row_model = posterior[[1L]]$row_model, bad_trees = which(!usable | ok %in% FALSE), by_tree = posterior),
+         posterior = list(converged = all(conv), sampling = list(ok = all(ok)),
+                          row_model = posterior[[fitted[1L]]]$row_model, bad_trees = which(!usable | ok %in% FALSE),
+                          not_converged = which(!conv %in% TRUE), by_tree = posterior),
          mi_workflow = "pigauto_posterior_mi_v1"),
     class = c("pigauto_mi_trees", "pigauto_posterior_mi", "pigauto_mi"))
 }
@@ -975,8 +989,10 @@ print.pigauto_mi_trees <- function(x, ...) {
     cat(sprintf("  Cells    : %d targeted / %d total (%s)\n", sum(x$imputed_mask), length(x$imputed_mask),
                 .fmt_pct(100 * mean(x$imputed_mask))))
     bad <- x$posterior$bad_trees
-    cat("  Fits     : ", if (length(bad)) paste0("not reliable on tree ", paste(utils::head(bad, 10L), collapse = ", "),
-                                               if (length(bad) > 10L) ", ...") else "converged on all trees", "\n", sep = "")
+    part <- setdiff(x$posterior$not_converged, bad)
+    few <- function(i) paste0(paste(utils::head(i, 10L), collapse = ", "), if (length(i) > 10L) ", ...")
+    cat("  Fits     : ", if (length(bad)) paste0("not reliable on tree ", few(bad)) else if (!length(part)) "converged on all trees",
+        if (length(bad) && length(part)) "; ", if (length(part)) paste0("the draws can be used, but the best fit did not fully converge on tree ", few(part)), "\n", sep = "")
     cat("\n  Tree of data set i: mi$trees[[mi$tree_index[i]]]\n")
     cat("  Next: with_imputations(mi, function(d, tree) ...), then pool_mi()\n")
     return(invisible(x))

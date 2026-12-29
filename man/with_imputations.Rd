@@ -59,7 +59,7 @@ Apply a user-supplied model-fitting function \code{.f} to each of the \code{M}
 complete datasets stored in an analysis-aware MI object and return the list
 of fits. This is the documented software fitting entry for
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} and for
-\code{\link[=multi_impute]{multi_impute()}} and \code{\link[=multi_impute_trees]{multi_impute_trees()}} with their default draws or \code{draws_method = "posterior"}. Prediction-diagnostic
+\code{\link[=multi_impute]{multi_impute()}} with its default draws or \code{draws_method = "posterior"}, and \code{\link[=multi_impute_trees]{multi_impute_trees()}} with its default draws. Prediction-diagnostic
 (\code{"conformal"}, \code{"mc_dropout"}) completions, also those of \code{\link[=multi_impute_trees]{multi_impute_trees()}},
 stop with an actionable error before any model is fitted. The workflow is
 experimental and limited to fixed-effect coefficients and their covariance

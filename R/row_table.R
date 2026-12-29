@@ -464,7 +464,7 @@
   if (!is.null(cm)) data <- cm$data
   data <- .rt_mark(data, ask, rows = TRUE); X <- data$X_scaled; attr(X, "row_labels") <- NULL
   if (!.any_gap(data)) {
-    stop("multi_impute(): no missing cells to impute; every trait cell in `traits` is observed.", call. = FALSE)
+    .stop_no_gaps()
   }
   if (length(ignored_args)) {
     message("The datasets are drawn from the joint model for all traits, which does not use: ",

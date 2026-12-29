@@ -4,7 +4,7 @@
 #' complete datasets stored in an analysis-aware MI object and return the list
 #' of fits. This is the documented software fitting entry for
 #' [multi_impute_analysis()] and for
-#' [multi_impute()] and [multi_impute_trees()] with their default draws or `draws_method = "posterior"`. Prediction-diagnostic
+#' [multi_impute()] with its default draws or `draws_method = "posterior"`, and [multi_impute_trees()] with its default draws. Prediction-diagnostic
 #' (`"conformal"`, `"mc_dropout"`) completions, also those of [multi_impute_trees()],
 #' stop with an actionable error before any model is fitted. The workflow is
 #' experimental and limited to fixed-effect coefficients and their covariance

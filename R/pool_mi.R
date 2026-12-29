@@ -262,7 +262,13 @@ pool_mi <- function(fits,
                     sum(is_err), if (sum(is_err) == 1L) "" else "s"),
             call. = FALSE)
     fits <- fits[!is_err]
-    if (!is.null(tree_index)) tree_index <- tree_index[!is_err]
+    if (!is.null(tree_index)) {
+      tree_index <- tree_index[!is_err]
+      # (count what is left; NA when the trees no longer have the same number of fits)
+      left <- as.integer(table(tree_index)); n_trees <- length(left)
+      m_per_tree <- if (length(unique(left)) == 1L) left[1L] else NA_integer_
+      if (is.na(m_per_tree)) warning("The trees no longer have the same number of fits, so they do not count equally in the pooled result.", call. = FALSE)
+    }
   }
 
   # Known optional backends must pass convergence and Hessian checks even

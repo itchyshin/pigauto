@@ -11,7 +11,7 @@ The values have a standard deviation of about 1.
 | Gaps depend on a related trait | 0.521 | 0.479 | 81.7% | 95.0% |
 | A whole clade missing | 0.686 | 0.686 | 79.7% | 95.1% |
 | Traits follow the tree differently | 0.586 | 0.532 | 89.2% | 95.0% |
-| With a yes/no trait and classes | 0.495 | 0.469 | 90.1% | 95.5% |
+| With a yes/no trait and classes | 0.495 | 0.468 | 90.1% | 95.7% |
 | Three rows per species, a covariate | 0.834 | 0.607 | 96.7% | 94.7% |
 | 3,000 species | 0.439 | 0.439 | 96.2% | 94.8% |
 
@@ -19,7 +19,7 @@ The values have a standard deviation of about 1.
 - Correct classes in the fifth row: 65.5% before, 66.9% now.
 - Time per table, same script on a busy server, so only a guide: 3,000 species 22 s before and 1.1 s now; 100 species about 1 s before and
   0.5 s now; with a yes/no trait and classes 2.0 s before and 1.9 s now.
-- Repeated on 28 December with the final code: the same errors and coverage to three decimals.
+- Repeated on 28 December with the final code: the same errors and coverage, except for the row with classes, which shows the new values (K - 1 columns).
 
 ## AI-REML and MCMC times in both functions (final code, 28 December 2026)
 
