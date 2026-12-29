@@ -106,7 +106,7 @@ In our timings (three rows per species, two numbers and one class trait, 2 threa
 yes/no or ordered trait and 8 s with an unordered trait of three classes. For 1,000 species it took 10 s and 33 s, and `multi_impute()` 2 s and
 11 s. More class traits take longer: 330 rows with three of them took one to two minutes.
 
-Above 30,000 species these stop before the memory is taken. If you want one of them, ask
+Above 30,000 species, the choices in the list above stop before the memory is taken. If you want one of them, ask
 `check_pigauto()` before a long run (it does not fit anything).
 
 ```{r memory-check}
@@ -702,7 +702,7 @@ The plausible data sets must be draws from the *posterior* (i.e., the range of v
 credible once the model has seen your data), and we ask for them with `draws_method = "posterior"`.
 **Pool only posterior draws, only when the traits you fill are continuous, and only with one row
 per species.** (This is about the preview builds. Version 0.14.0 of the regular package draws from its
-[joint model](multiple-imputation.html#draw-methods-by-build) by default.) The other draw methods are for exploring predictions
+[joint model](multiple-imputation.html#draw-methods-by-build) by default.) In the preview builds, the other draw methods are for exploring predictions
 ([draw methods by build](multiple-imputation.html#draw-methods-by-build)).
 
 The default draws of version 0.14.0 also fill yes/no traits, with a note about slopes. In the preview, a binary trait
@@ -766,7 +766,7 @@ Pooled over the 40 completed data sets, the slope (in the `predictor` row) is 0.
 column is the share of information lost to the gaps, about a quarter for this slope. (`df_fun` gives
 `pool_mi()` the residual degrees of freedom of each `lm()` fit.)
 
-```{r pooled-slope-figure, echo=FALSE, dpi=180, fig.width=7.4, fig.height=4.8, fig.alt="Forty fitted slopes, one open circle per completed table with its 95 percent interval as a thin line, and one pooled slope below them. All but one fitted slope lie above the true value of 0.60, marked by a labelled dashed line. The pooled slope is 0.69, and its interval, 0.54 to 0.84, includes 0.60.", eval=FALSE}
+```{r pooled-slope-figure, echo=FALSE, dpi=180, fig.width=7.4, fig.height=4.8, fig.alt="Forty fitted slopes, one open circle per completed data set with its 95 percent interval as a thin line, and one pooled slope below them. All but one fitted slope lie above the true value of 0.60, marked by a labelled dashed line. The pooled slope is 0.69, and its interval, 0.54 to 0.84, includes 0.60.", eval=FALSE}
 intervals <- t(vapply(fits, function(f) confint(f)["predictor", ], numeric(2)))
 estimates <- vapply(fits, function(f) unname(coef(f)["predictor"]), numeric(1))
 slope <- pooled[pooled$term == "predictor", ]
@@ -784,18 +784,18 @@ ggplot2::ggplot(series, ggplot2::aes(estimate, index)) +
   ggplot2::annotate("point", x = slope$estimate, y = -3, colour = "#B85400", size = 4) +
   ggplot2::scale_y_continuous(breaks = c(-3, 10, 20, 30, 40), limits = c(-5, 45),
                               labels = c("Pooled", 10, 20, 30, 40)) +
-  ggplot2::labs(x = "Slope of outcome on size", y = "Completed table") +
+  ggplot2::labs(x = "Slope of outcome on size", y = "Completed data set") +
   ggplot2::theme_minimal(base_size = 15) +
   ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 ```
 
-![Forty fitted slopes, one open circle per completed table with its 95 percent interval as a thin line, and one pooled slope below them. All but one fitted slope lie above the true value of 0.60, marked by a labelled dashed line. The pooled slope is 0.69, and its interval, 0.54 to 0.84, includes 0.60.](figures/sparse-joint-pooled-slope.png)
+![Forty fitted slopes, one open circle per completed data set with its 95 percent interval as a thin line, and one pooled slope below them. All but one fitted slope lie above the true value of 0.60, marked by a labelled dashed line. The pooled slope is 0.69, and its interval, 0.54 to 0.84, includes 0.60.](figures/sparse-joint-pooled-slope.png)
 
 [Open the full-size pooled slope figure](figures/sparse-joint-pooled-slope.png).
 
-Each open circle is the slope from one completed table, and the filled circle at the bottom
+Each open circle is the slope from one completed data set, and the filled circle at the bottom
 (labelled "Pooled") combines two kinds of uncertainty: how well each regression estimates its
-slope, and how much the slope moves from table to table.
+slope, and how much the slope moves from one data set to another.
 
 <details id="look-at-one-missing-value">
 <summary>Look at the 40 draws for one missing value</summary>
@@ -834,7 +834,7 @@ ggplot2::ggplot(data.frame(size = draws), ggplot2::aes(size)) +
 
 [Open the full-size predictive draws figure](figures/sparse-joint-predictive-draws.png).
 
-Each tick is the size of this species in one completed table. The cross marks the value we hid (at
+Each tick is the size of this species in one completed data set. The cross marks the value we hid (at
 0.32), and the circle the mean of the 40 draws (at 0.47). The draws have an SD of 0.40, and their
 central 95% run from -0.23 to 1.27, so the hidden value is well inside (forty draws give only a
 rough idea of where the two ends are). That spread is what the regression needs to know about.

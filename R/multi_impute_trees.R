@@ -40,14 +40,14 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   See [impute()] for what it limits and how the default is chosen.
 #' @section When to use this:
 #'
-#' * **One tree and one completed table:** use [impute()].
+#' * **One tree and one completed data set:** use [impute()].
 #' * **One tree and multiple completed data sets:** use [multi_impute()].
 #' * **Several plausible trees:** use this function to compare point
 #'   predictions across trees. Choose `m_per_tree > 1L` only to explore
 #'   within-tree variation with the diagnostic methods below.
 #'
 #' This function accepts `"mc_dropout"` and `"conformal"`. The default here is not that of
-#' [multi_impute()]: with one table per tree, the tables differ only because the trees differ. The draws of
+#' [multi_impute()]: with one completed data set per tree, the data sets differ only because the trees differ. The draws of
 #' [multi_impute()] are a separate workflow.
 #' Tree-sensitivity results from this function are rejected by the
 #' downstream fitting and pooling helpers.
@@ -185,9 +185,9 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'       `share_gnn = TRUE`. A list indexed in the same order as `trees`;
 #'       element `i` is the named `lambda_per_trait` vector returned by
 #'       [fit_baseline()] for `trees[[i]]`. Values can be fixed rather than
-#'       estimated. Categorical one-vs-rest lambda estimates are not included
-#'       in this vector, so a categorical column's default value of 1 is not
-#'       an estimated class-specific lambda.}
+#'       estimated. In the joint model (the default) categorical columns have
+#'       estimated values too. In the older model they do not: a value of 1
+#'       for a categorical column is then not an estimate.}
 #'   }
 #'
 #' @section Reproducibility:

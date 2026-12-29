@@ -21,7 +21,7 @@ GBIF lookups, output row names, and (when caching) cache-key
 generation.}
 
 \item{cache_dir}{directory to cache per-species RDS files.
-\code{NULL} (default) disables caching — not recommended for
+\code{NULL} (default) disables caching, which is not recommended for
 production use.}
 
 \item{occurrence_limit}{integer, maximum number of occurrences to

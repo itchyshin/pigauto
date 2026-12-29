@@ -55,7 +55,7 @@ started automatically. The chosen method is stored in
 \code{result$draws_method}. For prediction diagnostics only, explicitly set
 \code{draws_method = "conformal"} or \code{"mc_dropout"}.}
 \item{\code{"joint"}}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
-datasets as \code{"auto"}. A trait of which only one value was measured is filled with that value.
+datasets as \code{"auto"}. A trait whose measured values are all the same (three or more of them) is filled with that value.
 See "Draws from one joint model".}
 \item{\code{"conformal"}}{Explicit opt-in for prediction diagnostics only.
 Run the model once, then sample each
@@ -198,8 +198,9 @@ forwarded to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pig
 a per-trait Pagel's lambda on each continuous-family (BM-eligible)
 latent column. Discrete traits estimate their own lambda by default
 (\code{discrete_lambda = "estimate"}, passed through \code{...} to \code{\link[=impute]{impute()}});
-set \code{discrete_lambda = "fixed_1"} to retain lambda = 1 for their
-baseline. Joint exact prediction can also use a shared \code{lambda_block}
+with a yes/no, class (ordered or not) or zero-inflated count trait,
+\code{discrete_lambda = "fixed_1"} selects the older model, which is
+deprecated. In that model, exact prediction can also use a shared \code{lambda_block}
 for its cross-trait conditional. \code{"fixed_1"}
 preserves the pre-lambda Brownian correlation matrix everywhere;
 \code{"cv"} and \code{"bayes"} are alternative per-column estimators. See
@@ -449,7 +450,7 @@ Return \code{m} completed data sets in \verb{$datasets}. Measured values are pre
 By default (\code{draws_method = "auto"}), tables with one row per species are drawn from the joint model
 that \code{\link[=impute]{impute()}} uses, with or without \code{covariates}. With several rows per
 species, all trait types are drawn from the joint model
-for rows (see "Repeated rows and covariates"). When no tables can be made, it stops with the reason.
+for rows (see "Repeated rows and covariates"). When no completed data sets can be made, it stops with the reason.
 Some filled trait types gave slopes too close to zero in our simulations; a note names them.
 }
 \details{
@@ -462,7 +463,7 @@ measurement.
 
 The explicit \code{"conformal"} and \code{"mc_dropout"} methods produce
 completed data sets for prediction diagnostics only. Do not fit and pool
-downstream estimates from those tables.
+downstream estimates from those data sets.
 
 For what we tested with these draws, see "Draws from one joint model" below.
 
@@ -496,7 +497,7 @@ categorical) it uses Bernoulli / categorical draws from the estimated
 probability vector. For \code{zi_count} the gate is Bernoulli from
 P(nonzero) and the conditional magnitude is drawn on the log1p-z
 latent using the conformal score (or the magnitude latent SE when
-scores are unavailable) — not the reported SE of expected count. For
+scores are unavailable), not the reported SE of expected count. For
 \code{multi_proportion} groups it draws the
 K CLR latent columns with their BM latent SEs, projects back to
 sum-zero CLR space, and decodes to the simplex. In a partly observed
@@ -713,10 +714,10 @@ filled trait with 3 or more classes or a zero-heavy count came out too close to 
 slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,
 \code{multi_impute()} says so in a note (\code{verbose = FALSE} turns it off).
 \code{posterior_control} belongs to the chain and
-is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values or only one distinct value, \code{multi_impute()}
-stops; it never starts the chain by itself. If the joint model did not converge, printing
+is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values, \code{multi_impute()}
+stops; it never starts the chain by itself. A trait whose three or more measured values are all the same does not stop it: every gap gets that value, and a message says so. (A \code{zi_count} trait with the same count above 0 everywhere does stop it: use the type "count" for it.) If the joint model did not converge, printing
 the object says so instead of recommending to pool, and \code{\link[=with_imputations]{with_imputations()}}
-warns. (With several rows per species, no tables are made if the draws do not settle.)
+warns. (With several rows per species, no completed data sets are made if the draws do not settle.)
 The draws keep the spread of the model itself: the widening of the standard
 errors that \code{\link[=impute]{impute()}} does is not used, because it pulls slopes on a filled
 trait towards zero.
@@ -846,12 +847,12 @@ chains below; if that does not settle, \code{multi_impute()} stops. The model ta
 The variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
 for models with few variances, and otherwise independent draws with a few exact steps each. The common slopes of the
 covariates are drawn in the same steps, so more covariates add little time. Markov chains run only if these fail their checks. If the draws do not settle, \code{multi_impute()}
-stops and makes no tables. Without \code{species_slopes} no common slope is reported.
+stops and makes no completed data sets. Without \code{species_slopes} no common slope is reported.
 
 Two rules for the regression that follows:
 \itemize{
 \item Fill with at least the terms of the regression. If the regression has species slopes, use
-\code{species_slopes}: tables filled with one common slope make the slopes look too much alike.
+\code{species_slopes}: data sets filled with one common slope make the slopes look too much alike.
 \item If only the outcome has gaps and the covariates are complete, completed data sets add nothing about the slope to what
 the measured rows say. They help when another trait, measured in the same rows, is not in the regression.
 }

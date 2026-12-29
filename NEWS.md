@@ -3,7 +3,7 @@
 ## One model for `impute()` and `multi_impute()`, and faster
 
 - `impute()` and `multi_impute()` now use the same model for every table: one row or several rows per species, with or
-  without covariates. (With one row per species, the draws of `multi_impute()` use weaker priors on the correlations; see the article "How it works".) Before, some tables with several rows or covariates were filled by
+  without covariates. (With one row per species, the draws of `multi_impute()` use somewhat different priors on the correlations; see the article "How it works".) Before, some tables with several rows or covariates were filled by
   different models in the two functions.
 - The REML search uses average information (AI-REML; Gilmour, Thompson and Cullis 1995) for several rows per
   species. With 5 or 8 traits the search is several times faster than before.
@@ -172,11 +172,11 @@
 - With the joint model, the same `seed` now holds out other cells, so do not compare scores with
   earlier runs cell by cell.
 - `multi_impute()` now draws from the same joint model by default, fitted by restricted maximum likelihood
-  (REML). The covariances of each table are independent draws around the REML fit. If a check of these
+  (REML). The covariances of each completed data set are independent draws around the REML fit. If a check of these
   draws fails, short Markov chains run in their place and a message says so. The default takes all
   trait types and compositions, with one or several rows per species.
-- `multi_impute()` finishes each filled table before it draws the next one, and with one row per species it goes through the
-  tree once per table, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
+- `multi_impute()` finishes each completed data set before it draws the next one, and with one row per species it goes through the
+  tree once per data set, not twice. Interval widths that the draws do not use are no longer worked out. Yes/no, ordered and unordered classes and
   zero-heavy counts take less time, because their inner loop is now compiled. With 3 to 12 traits and no covariates each pass along the tree also takes less time:
   20 tables of 5, 8 or 12 number traits took 10% to 14% less time in our checks, and this step changed no number. The model is the same. With the same seed the
   filled classes were the same in our checks, and numbers differed by less than one part in ten million of the standard error of the gap.
@@ -188,7 +188,7 @@
   traits, 60 to 300 species) the 95% intervals held the true slope in 96% of cases (90% to 100% by setting; this run came before the last change of the prior for two traits, and a smaller run after it gave the same 96%). The 95% intervals of the
   correlation behind the draws held the true one in 93% with two traits. When one trait hardly followed the tree and the other followed it fully this was 92.6%.
   It was 84% until the draws got a wider prior for the difference between the tree and the non-tree correlation of two traits (two numbers, yes/no or ordered traits, not a class in several columns).
-- The article "How pigauto works" now lists the weak priors of the REML fit and says why they are there.
+- The article "How it works" now lists the weak priors of the REML fit and says why they are there.
 - `mi$posterior$cell_probability` holds the share of each class for every gap (yes/no, ordered and unordered classes).
   Printing and `with_imputations()` name the filled traits whose pooled slopes came out too close to zero in our simulations.
 - `impute()` warns about curved relations between traits (with the network, only for traits where it has no weight), and gives a message when a whole group of
@@ -198,7 +198,7 @@
   intervals held 95% of the values of whole missing clades (74% before). Errors were 13% to
   22% lower when tree signal differed between traits, and 0% to 1% higher when traits were
   unrelated. Curved relations stay a weak point: when the gaps depended on the other trait, errors were 4% to
-  11% higher than before, and the intervals held only 77% to 79% (72% to 85% before). A run with many species is much faster: see the article "How pigauto works" for times.
+  11% higher than before, and the intervals held only 77% to 79% (72% to 85% before). A run with many species is much faster: see the article "Large trees" for times.
 - Limits: the shift stays when the related trait has gaps itself (0.17 to 0.20 SD too low in a check),
   when the relation is curved, and when gaps depend on the missing value. Interval width reflects how
   much is known near a gap, not that some clades vary more: with one clade twice as variable,
@@ -264,9 +264,9 @@
   species. With too little data pigauto keeps the common slope and says so. `slope_x` chooses between the distance from the
   species mean and the covariate itself.
 - New argument `row_group`: a random effect for groups of rows, such as the study or observer.
-- `multi_impute()` now makes tables for a regression from data with several rows per species (#315). It stopped
+- `multi_impute()` now makes completed data sets for a regression from data with several rows per species (#315). It stopped
   there before. The draws come from the joint model for rows, and `with_imputations()` and `pool_mi()` work with
-  them. Traits must be measurements, counts, proportions or compositions when slopes or groups are used; classes and
+  them. Traits must be measurements, counts or proportions when slopes or groups are used; classes and
   zero-heavy counts without them are covered above. For `covariates`, see the first section
   above.
 - All three arguments are off by default, and results without them do not change. They need the joint model, without the network.
@@ -627,8 +627,7 @@
   were cut off without a message.
 - `suggest_next_observation()` stops when `types` contains an unknown trait type.
 - The help of `multi_impute()` and `with_imputations()` describes draws from the joint
-  model separately from posterior draws, with coverage from a simulation of 4,000 tables (made when the
-  covariances still came from short Markov chains).
+  model separately from posterior draws.
 - In the joint model, a covariate in the mean of the traits (a factor, one with two values, or
   any covariate when there are many for the number of species) has an effect with a weak prior (SD 2.5,
   with the trait in SDs; for the difference between two levels or two values, and for a change of one SD

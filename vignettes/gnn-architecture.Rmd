@@ -114,7 +114,7 @@ ggplot2::ggplot(gap, ggplot2::aes(x, 1)) +
                  plot.background = ggplot2::element_rect(fill = "white", colour = NA))
 ```
 
-*Figure 2. A gate of 0.2 moves the prediction one fifth of the way towards the network.*
+*Figure 1. A gate of 0.2 moves the prediction one fifth of the way towards the network.*
 
 By default, pigauto logs traits such as wing length and does this averaging on the log scale. Here the answer is still 112 mm.
 
@@ -126,7 +126,7 @@ prediction comes from the baseline.
   <img src="figures/pigauto-workflow-overview.svg" alt="Six steps. 1, match the table to the tree: line up species names and find the gaps. 2, prepare each trait: put it on a scale the model can use. 3, make a first prediction, the baseline, from relatives and, where possible, other traits. 4, add the neural network, which is optional and off by default, for a second prediction. 5, test on measured values that were set aside: their errors show how wrong the filled values may be, and set the weights if the network is on. 6, return the results: a filled table, predictions and their uncertainty." style="max-width: 100%; height: auto;">
 </picture>
 
-*Figure 3. The six steps of a pigauto run. The network is step 4, and it is optional.*
+*Figure 2. The six steps of a pigauto run. The network is step 4, and it is optional.*
 
 ## Test it on your own data {#compare-the-baseline-with-the-gnn}
 
@@ -414,7 +414,7 @@ ggplot2::ggplot(settings, ggplot2::aes(extra, label)) +
                  plot.background = ggplot2::element_rect(fill = "white", colour = NA))
 ```
 
-*Figure 1. The network of version 0.13.0 and earlier. With one row per species and no covariates, every setting was worse with it on. Error is the root mean
+*Figure 3. The network of version 0.13.0 and earlier. With one row per species and no covariates, every setting was worse with it on. Error is the root mean
 squared error (RMSE) of the continuous traits. We hid 30% of the values at random, 20 times per setting. In the
 Brownian motion data, traits drift freely along the tree. In the Ornstein-Uhlenbeck data, they are also pulled back
 towards an average. "Weak signal" means that relatives resembled each other only a little.*
@@ -446,7 +446,8 @@ In the comparison of 60 hidden bird masses above, the network of version 0.13.0 
 The difference was in which measured values were used at the end. With the network off, pigauto sets some measured
 values aside, learns from its errors, and then fills the gaps again from *all* measured values. With the
 network on, it skipped that last step, so a quarter of the measured values never helped to fill the gaps. This is
-repaired: with a gate of 0 the fills are now the same as without the network (with one prediction run, the default).
+repaired: with a gate of 0 the fills are now the same as without the network (with one prediction run, the default;
+for the one exception, see [Turn it on for your table](#turn-on-the-gnn)).
 
 ## Where to go next
 

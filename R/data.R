@@ -175,7 +175,7 @@
 #' By default the joint model fits a straight line for the covariate within
 #' species, so the rows of a species get different predictions. See
 #' \code{\link{impute}}. The repeated-measurements
-#' article shows how to add the effect with a mixed model.
+#' article compares this with an ordinary mixed model.
 #'
 #' @section Older versions of the model:
 #' In the older model (\code{trait_model = "older"}, deprecated; leave it out in new

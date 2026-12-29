@@ -289,7 +289,7 @@
 #'   GBIF lookups, output row names, and (when caching) cache-key
 #'   generation.
 #' @param cache_dir         directory to cache per-species RDS files.
-#'   \code{NULL} (default) disables caching — not recommended for
+#'   \code{NULL} (default) disables caching, which is not recommended for
 #'   production use.
 #' @param occurrence_limit  integer, maximum number of occurrences to
 #'   fetch per species (default 500; paginated if > 300). A cached species is

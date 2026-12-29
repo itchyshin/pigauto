@@ -184,9 +184,9 @@ when \code{share_gnn = TRUE}; \code{NULL} otherwise.}
 \code{share_gnn = TRUE}. A list indexed in the same order as \code{trees};
 element \code{i} is the named \code{lambda_per_trait} vector returned by
 \code{\link[=fit_baseline]{fit_baseline()}} for \code{trees[[i]]}. Values can be fixed rather than
-estimated. Categorical one-vs-rest lambda estimates are not included
-in this vector, so a categorical column's default value of 1 is not
-an estimated class-specific lambda.}
+estimated. In the joint model (the default) categorical columns have
+estimated values too. In the older model they do not: a value of 1
+for a categorical column is then not an estimate.}
 }
 
 The print method returns \code{x} invisibly.
@@ -241,7 +241,7 @@ estimate the intended tree and sample setting before a campaign.
 \section{When to use this}{
 
 \itemize{
-\item \strong{One tree and one completed table:} use \code{\link[=impute]{impute()}}.
+\item \strong{One tree and one completed data set:} use \code{\link[=impute]{impute()}}.
 \item \strong{One tree and multiple completed data sets:} use \code{\link[=multi_impute]{multi_impute()}}.
 \item \strong{Several plausible trees:} use this function to compare point
 predictions across trees. Choose \code{m_per_tree > 1L} only to explore
@@ -249,7 +249,7 @@ within-tree variation with the diagnostic methods below.
 }
 
 This function accepts \code{"mc_dropout"} and \code{"conformal"}. The default here is not that of
-\code{\link[=multi_impute]{multi_impute()}}: with one table per tree, the tables differ only because the trees differ. The draws of
+\code{\link[=multi_impute]{multi_impute()}}: with one completed data set per tree, the data sets differ only because the trees differ. The draws of
 \code{\link[=multi_impute]{multi_impute()}} are a separate workflow.
 Tree-sensitivity results from this function are rejected by the
 downstream fitting and pooling helpers.

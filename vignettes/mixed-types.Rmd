@@ -96,7 +96,7 @@ declare them.
 | Categorical | Nothing | `factor` or `character` with 3 or more classes | Diet class |
 | Ordinal | `ordinal_levels = list(threat = c("LC", "VU", "EN"))`, or nothing if already `ordered` | `ordered`, or `character` with declared levels | Threat status, LC < VU < EN |
 | Proportion | `trait_types = c(cover = "proportion")` | `numeric`, 0 to 1 | Habitat cover |
-| Zero-inflated count | `trait_types = c(parasites = "zi_count")` | `integer` | Parasite load, mostly zeros |
+| Zero-heavy (zero-inflated) count | `trait_types = c(parasites = "zi_count")` | `integer` | Parasite load, mostly zeros |
 | Composition (multi-proportion) | `multi_proportion_groups = list(eaten = c("plants", "insects", "fish"))` | Several `numeric` columns that sum to 1 | Share of plants, insects and fish in the diet |
 
 We cannot yet tell you how accurate the final predictions are for zero-inflated counts and compositions
@@ -362,7 +362,7 @@ my_completed <- completed_data(my_result)
 
 The `seed` decides which measured values pigauto sets aside to judge its own errors. With the default,
 the filled values and their intervals hardly depend on it, but the scores from `evaluate()` do. With
-`interval_method = "conformal"`, or for a trait that the neural network helps to fill, the width of an interval can change a lot, so try a few seeds there.
+the older setting `interval_method = "conformal"` (one width for all gaps of a trait), or for a trait that the neural network helps to fill, the width of an interval can change a lot, so try a few seeds there.
 
 ## Step through the fit yourself {#preprocessing}
 
@@ -390,13 +390,14 @@ if you had measured them, and your standard errors are usually too small. Multip
 imputation is the usual answer: draw several completed data sets, fit the model
 to each, and combine the results with Rubin's rules.
 
-From version 0.14.0, `multi_impute()` draws from the joint model by default, and these tables may be
-pooled. It takes yes/no, ordered, categorical and zero-heavy count traits too, and prints a note when one of
-them has gaps, because slopes on such filled traits could come out too close to zero in our simulations.
-It takes compositions too. It also makes tables from several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
-Its other draws are for looking at predictions. The
-[multiple-imputation guide](multiple-imputation.html#choose-a-route) gives the
-requirements and the test results.
+From version 0.14.0, `multi_impute()` makes completed data sets with draws from the joint model by default. Pool
+your analyses of them only if your data meet the [conditions for pooling](multiple-imputation.html#choose-a-route):
+for example, one row per species, and only continuous, count and proportion traits. `multi_impute()` also fills
+yes/no, ordered, categorical and zero-heavy count traits, and prints a note when one of them has gaps, because
+slopes on such filled traits could come out too close to zero in our simulations. It takes compositions too, and
+several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
+The `"conformal"` and `"mc_dropout"` draws are only for looking at predictions. The
+[multiple-imputation guide](multiple-imputation.html#choose-a-route) also gives the test results.
 
 ### One incomplete predictor in a known model {#experimental-analysis-aware-multiple-imputation}
 

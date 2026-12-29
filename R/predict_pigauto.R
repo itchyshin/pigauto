@@ -39,12 +39,12 @@
 #'
 #' **\code{gnn = FALSE} fits (traditional-stats mode):** when the fit was
 #' produced with \code{gnn = FALSE}, no GNN was ever trained, so this
-#' function makes no \code{torch::} calls at all -- prediction is the
+#' function makes no \code{torch::} calls at all. Prediction is the
 #' calibrated baseline blend \code{r_cal_bm * baseline + r_cal_mean *
 #' mean_baseline_per_col} (\code{r_cal_gnn} is always zero) computed on
 #' plain R matrices. Two baselines are available: in production mode (the
 #' default, \code{evaluation = FALSE}) predictions use \code{baseline_full}
-#' -- fit with \code{splits = NULL}, so every observed cell can inform every
+#' (fitted with \code{splits = NULL}), so every observed cell can inform every
 #' other cell; in evaluation mode (\code{evaluation = TRUE}) predictions use the held-out
 #' \code{baseline} instead, so scored cells never see their own value.
 #' \code{n_imputations > 1} adds independent Gaussian perturbations per
@@ -78,7 +78,9 @@
 #' \code{se_note} says so. (With \code{interval_method = "conformal"} it keeps its standard error.) The limits describe the prediction of the model, so a fill changed by
 #' \code{match_observed} or \code{clamp_outliers} can lie outside them.
 #'
-#' **Conformal intervals** (\code{interval_method = "conformal"})
+#' **Conformal intervals** (\code{interval_method = "conformal"}) were the rule
+#' up to version 0.13.0. You get them on request, and for some traits and
+#' settings. They
 #' use whatever \code{conformal_method} the fit was trained with
 #' (\code{\link{fit_pigauto}}). For \code{"mondrian"}, the half-width is not
 #' constant across rows: each target cell's phylogenetic locality (mean
@@ -152,7 +154,7 @@
 #'   observed cells whose own predictions are closest to the missing
 #'   cell's prediction, samples one, and returns its observed
 #'   value.  Imputed values are guaranteed to lie in the observed
-#'   data range -- no extrapolation is possible by construction.
+#'   data range, so no extrapolation is possible.
 #'   With several draws, the pooled value is the draw nearest to the
 #'   median (or mean) of the draws, and the smaller of two equally near
 #'   draws, so it is an observed value too.
@@ -268,6 +270,9 @@
 #'       used in this prediction call.}
 #'     \item{evaluation_safe_idx}{Latent indices excluded from fitting and
 #'       prediction input, used to check held-out scoring.}
+#'     \item{few_training}{Names of traits with fewer than two values left for
+#'       training, which are not scored.}
+#'     \item{calibrated_gates}{The gate weights used for this prediction.}
 #'   }
 #' @section Pooling decoded draws:
 #' These rules apply to \code{n_imputations > 1}, on the decoded scale.

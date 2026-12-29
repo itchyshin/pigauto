@@ -42,7 +42,7 @@ Valid types: \code{"continuous"}, \code{"binary"}, \code{"categorical"},
 \code{"ordinal"}, \code{"count"}, \code{"proportion"}, \code{"zi_count"}.
 Proportion and zi_count are override-only (not auto-detected).
 Unspecified traits are auto-detected.  Note that
-\code{"multi_proportion"} is NOT set here — use
+\code{"multi_proportion"} is NOT set here; use
 \code{multi_proportion_groups} instead.}
 
 \item{multi_proportion_groups}{named list declaring compositional
@@ -80,7 +80,7 @@ unchanged. Default \code{TRUE}.}
 
 \item{covariates}{data.frame or numeric matrix of environmental covariates.
 Covariates are conditioners: they inform imputation but are not themselves
-imputed, so they must be \strong{fully observed} (no NAs — if a variable
+imputed, so they must be \strong{fully observed} (no NAs; if a variable
 has missing values, put it in \code{traits} instead).  Rows are aligned
 to the same species / observation order as \code{X_scaled} after traits
 are matched to the tree.  Single-obs: rownames should match
@@ -100,7 +100,7 @@ A warning says when position and row numbers disagree.  They need exactly one
 row for each row of \code{traits}, counted before species outside the
 tree are dropped.  With \code{species_col} and one row per species, text
 row names must be species names or the row names of \code{traits}.  Matching
-\code{nrow} alone is not enough — unmatched species names are an error.
+\code{nrow} alone is not enough: unmatched species names are an error.
 Every species in the tree needs a covariate row; if the tree has more
 species, cut it first with \code{ape::keep.tip()}.
 \describe{
@@ -118,7 +118,7 @@ levels, e.g. \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.
 Each named column is coerced to an ordered factor with exactly those
 levels before type detection, so no \code{trait_types} entry is needed:
 the coerced column detects as \code{"ordinal"}, or as \code{"binary"}
-(order preserved) when exactly two levels are declared — the same
+(order preserved) when exactly two levels are declared. This is the same
 detection an \code{ordered()} column with those levels receives.
 Observed values absent from the declared levels are an error.  Same
 semantics as the \code{ordinal_levels} argument of
@@ -157,6 +157,12 @@ observation to its species index in \code{species_names}.
 single-obs).}
 \item{multi_obs}{Logical, \code{TRUE} when \code{species_col} is
 supplied and at least one species has more than one row.}
+\item{input_row_order}{Integer vector: for each row of \code{X_scaled},
+the row of your table that it came from (\code{NA} for a tree tip that
+had no row).}
+\item{covariates, cov_means, cov_sds, cov_names}{The encoded covariates,
+their means and SDs (\code{NA} for the columns of a factor), and their
+column names; \code{NULL} without covariates.}
 \item{trait_names}{Character vector of original trait names.}
 \item{latent_names}{Character vector of latent column names.}
 \item{trait_map}{List of trait descriptors (see Details).}
@@ -180,7 +186,7 @@ one row per observation, plus an \code{obs_to_species} mapping for the
 GNN (which operates at species level).
 
 \strong{Automatic type detection} (when \code{trait_types = NULL}) follows the
-R class of each column — no user input is required for most data:
+R class of each column. No user input is required for most data:
 
 \ifelse{html}{\out{
 <table>
@@ -239,7 +245,7 @@ auto-log-transformed.
 \item Diet (\code{factor} with >2 levels) → \code{categorical}.
 \item IUCN status (\code{ordered} factor, LC < NT < VU < EN < CR) →
 \code{ordinal}.  If left as an unordered factor, it becomes
-\code{categorical} — both are valid depending on the question.
+\code{categorical}. Both are valid, depending on the question.
 \item Parasite load (\code{integer} with many zeros) → needs
 \code{trait_types = c(Parasites = "zi_count")}.
 \item Survival rate (\code{numeric}, values in 0 to 1) → needs

@@ -39,7 +39,7 @@ comparison on amphibian heat tolerance. For each we give the data, the sample si
 <dd class="col-md-8">In version 0.11.0: close when a continuous trait or a class follows the tree strongly, less close for counts and proportions, and little better than the mean when a trait does not follow the tree. See <a href="#accuracy-results">How good are the filled values?</a></dd>
 
 <dt class="col-md-4">Do the 95% prediction intervals cover 95% of missing values?</dt>
-<dd class="col-md-8">Not always. These intervals are those of 0.11.0. Average coverage was about 91% to 92%. It was 96.5% with 1,000 species and gaps scattered at random, but 81.5% with 100 species and whole groups missing. See <a href="#prediction-interval-results">Prediction interval results</a>.</dd>
+<dd class="col-md-8">Not always. These intervals are those of 0.11.0. Average coverage was about 91% to 92%. It was 96.5% with 1,000 species and gaps scattered at random, but 81.5% with 100 species and whole groups missing. See <a href="#prediction-interval-results">Prediction interval results</a>. For the intervals that <code>impute()</code> gives by default in 0.14.0, see the numbers in <a href="../reference/impute.html"><code>?impute</code></a>.</dd>
 
 <dt class="col-md-4">Did the optional GNN improve prediction?</dt>
 <dd class="col-md-8">These results are for the GNN of version 0.13.0 and earlier (<a href="gnn-architecture.html#new-network-results">results of the new one</a>). Not with one row per species and no covariates: predictions were worse in all ten settings we compared. Yes, when covariates mattered and the default up to 0.13 had to leave them out, and when species had repeated observations and the covariates carried signal. A regression with the right terms sometimes did better still. See <a href="#when-does-the-neural-component-add-predictive-value">When does the neural component add predictive value?</a></dd>
@@ -520,7 +520,7 @@ Here *posterior draws* are plausible values for each gap, sampled from a Bayesia
 phylogenetic model (`draws_method = "posterior"`), so they give several completed data sets. This was the default then.
 Version 0.14.0 draws from another model by default, and only [the last part of this section](#present-default)
 is about it. We fit the same regression to
-each table, and `pool_mi()` then combines the results into one slope and one standard error.
+each completed data set, and `pool_mi()` then combines the results into one slope and one standard error.
 We tested this in the campaign with version 0.11.0, 500 datasets per setting and 100 to
 1,000 species (300 or 1,000 for posterior draws). A result had to meet three criteria, fixed in
 advance. For each one, the whole 95% range of uncertainty had to lie inside the limits, not only
@@ -598,7 +598,7 @@ We made 4,000 new datasets in each of six settings (24,000 in all) and used piga
 and every sampler converged. The true slope was 0.7. Each dataset had two continuous traits
 (a predictor and an outcome) following Brownian-type evolution with a Pagel's lambda of 0.5 or
 0.9, 300 or 1,000 species, and 30% of values hidden. We filled the gaps with
-`multi_impute(draws_method = "posterior")` (50 tables), fitted the regression to each table with
+`multi_impute(draws_method = "posterior")` (50 completed data sets), fitted the regression to each one with
 lambda estimated, and pooled with `pool_mi()`. We used the same three criteria as in October, and
 we wrote the pass rule down before we saw any result. We had run a 20-dataset trial of the same
 settings first. The table gives the result for each setting. Coverage is how often the 95% interval
@@ -651,8 +651,8 @@ slightly too small: by 0.5% to 2.6% of the slope in October and by 0.9% to 1.6% 
 in December, which traced most of it to how pigauto estimates the parameters of its model. The
 test also does not cover fewer than 300 species, real data, several predictors, counts or
 categories, other models of evolution, a wrong tree, repeated measurements, or the logistic
-regression in `multi_impute_analysis()`. The package is unchanged: no safeguard was removed or
-loosened, and pooled slopes stay experimental. The full record, with every row and the cost, is in
+regression in `multi_impute_analysis()`. We changed nothing in the package because of this test: no safeguard was removed or
+loosened, and pooled slopes stayed experimental. The full record, with every row and the cost, is in
 [the results page](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-12-22-pooled-slope/results.md).
 
 ### What if mice fills the gaps? {#slopes-with-mice}
@@ -696,7 +696,7 @@ and the script is
 ### The present default of `multi_impute()` {#present-default}
 
 From version 0.14.0, `multi_impute()` draws by default from the joint model that `impute()` uses, fitted by
-restricted maximum likelihood (AI-REML). We ran these tests with development versions (0.13.0.9000). The covariances of each completed table are independent draws around that fit, and no
+restricted maximum likelihood (AI-REML). We ran these tests with development versions (0.13.0.9000). The covariances of each completed data set are independent draws around that fit, and no
 long Markov chain runs. The results above do not test this method.
 
 We tested it with continuous traits in 11,520 simulated tables: 192 settings with 60 tables each. The tables had 2 to 5 traits
@@ -739,6 +739,7 @@ of each. The true slope is the mean of the same regression over 4,000 tables wit
 
 So with very unequal lambda, a slope on a filled yes/no trait comes out too close to zero (7% to 18% by setting), with an interval wide enough to hold the true one.
 Take the log of a count before you use it in a regression: with the raw count the intervals held only 55% to 92%, and 34% to 84% in tables without gaps.
+Some other filled traits can have the same fault. In other simulations, slopes on a filled unordered class (three or more classes) or a zero-heavy count (a count with many zeros) came out too close to zero, and so did slopes on a filled ordered trait that followed the tree closely.
 
 **Several rows per species.** In 36,000 tables with covariates (12, 20 or 50 species with three rows each, 2 or 3 traits, 1 to 5 covariates, 20% gaps at random)
 the 95% intervals held 93.5% to 94.9% of the hidden values, and 94.6% to 96.6% of the slopes within species. In another 3,000 tables with other designs
@@ -789,8 +790,8 @@ are stored with the documents of the campaign:
 - The older studies tested versions 0.11.0 to 0.12.0.9000. Later versions changed some results, as noted above.
   Only [the present default](#present-default) was tested with the development versions of 0.14.0.
 - The coverage results on this page are for fits with the GNN off. In the ten settings with one row per
-  species, coverage with the GNN of that time on was 0.2 to 2.8 percentage points lower. We did not check intervals in
-  the simulations with repeated measurements and covariates.
+  species, coverage with the GNN of that time on was 0.2 to 2.8 percentage points lower. The GNN test with repeated
+  measurements and covariates did not check intervals.
 - The separate Sparse Joint preview, which you no longer need, was not part of these studies. It has
   [its own test results](https://itchyshin.github.io/pigauto/articles/large-tree-evidence.html).
 

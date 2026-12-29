@@ -90,8 +90,8 @@ calculations; it can be smaller than the supplied list.
 The print method returns \code{x} invisibly.
 }
 \description{
-Combine regression coefficients from \code{M} model fits -- one per imputed
-dataset -- into a single pooled table using Rubin's rules. The pooled
+Combine regression coefficients from \code{M} model fits (one per imputed
+dataset) into a single pooled table using Rubin's rules. The pooled
 standard errors combine within-imputation sampling variance and
 between-imputation variance. Correct Rubin arithmetic does not make an
 incompatible imputation model inferentially valid. To pool an analysis,

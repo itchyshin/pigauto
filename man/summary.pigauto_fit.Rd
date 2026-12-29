@@ -22,7 +22,8 @@ fails. If evaluation fails, the method prints a message and returns
 }
 \description{
 Prints a formatted evaluation table including per-trait metrics,
-gate calibration, and conformal coverage. For a trait represented by
+gate weights, conformal scores (for the traits whose intervals use them) and
+the coverage of the 95\% intervals on the test cells. For a trait represented by
 multiple latent columns, the displayed gate uses its first latent column.
 Requires the original
 \code{pigauto_data} object to compute test-set performance.

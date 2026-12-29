@@ -30,7 +30,7 @@ test_that("chains that disagree are reported", {
                                 draws_method = "joint")
   mi <- run()
   expect_true(mi$posterior$sampling$ok)
-  expect_output(print(mi), "Covariances: independent draws")
+  expect_output(print(mi), "Covariances: weighted draws")
   # the profile fails and the chains in its place disagree
   local_mocked_bindings(.chain_agreement = function(x) list(chains = 4L, rhat = 3, ess = 1),
                         .profile_sampler = function(...) stop("no"))

@@ -72,7 +72,7 @@ as exploratory.
 ### A regression pooled over several completed data sets
 
 A regression on one filled table treats every guess as a measurement, which is why we pool
-(i.e., combine the fits to several completed data sets into one estimate). The tables hold
+(i.e., combine the fits to several completed data sets into one estimate). The data sets hold
 plausible values drawn from a model of your traits and tree. From version 0.14.0 this is by default the joint model
 that `impute()` uses. It has been tested mainly in simulations from its own model
 ([results so far](validation-results.html#present-default)). Still open: real data, other models of evolution,
@@ -191,6 +191,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Not available | What you can do |
 |:--|:--|
 | `species_slopes` or `row_group` with a composition | Leave the composition out of that call |
+| The full model for several rows per species with more than 24 columns (an unordered trait takes one for each class), or more than 12 with `species_slopes` | Use fewer traits, or merge rare classes |
 | A pooled slope you can rely on for a filled yes/no, category, ordered or zero-heavy count trait. `multi_impute()` makes the data sets, but slopes on such filled traits could come out too close to zero in our simulations | Drop the trait if your analysis does not need it, or use [a package that pools categories](overview.html#other-packages) |
 | Species slopes on more than one covariate, or on one with gaps | Choose the covariate that matters most, and leave out the rows without it ([species slopes](repeated-measurements.html#species-slopes)) |
 | Pooling over several trees | Report the pooled slope on one tree, and beside it the range of slopes across trees. See [what you can and cannot pool](tree-uncertainty.html#what-you-can-and-cannot-pool) |
@@ -203,7 +204,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Hiding groups that you define yourself, such as one laboratory, in `cross_validate()` | Set those values to `NA`, run `impute()`, and compare |
 | Running the chains of one `draws_method = "posterior"` run side by side (`threads` does not do this) | Run [separate analyses side by side](processor-cores.html#several-processes) |
 
-The first two rows are about filling with the tree. If one continuous predictor is the only
+There is also a separate tool for a simpler case. If one continuous predictor is the only
 column with gaps, `multi_impute_analysis()` fills it without the tree, and its results can be
 pooled. It accepts a yes/no response, or repeated rows with a random effect for each group
 (but is [experimental](#experimental) too).
@@ -220,7 +221,7 @@ no longer need Sparse Joint. It has filled simulated tables of 100,000 species i
 it exists only in the preview build and takes continuous and yes/no traits only. Its intervals
 can be far too narrow: in tests where a missing group was twice as variable as the rest of the
 tree, the 95% intervals held only 57% to 64% of its true values. Sparse Joint can also draw
-tables for pooling, which is just as experimental. You can read more in
+completed data sets for pooling, which is just as experimental. You can read more in
 [Large trees](large-tree-imputation.html) and in
 [issue 321 on 100,000 plant species](https://github.com/itchyshin/pigauto/issues/321).
 

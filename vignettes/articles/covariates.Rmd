@@ -138,7 +138,7 @@ tables <- multi_impute(two_traits, tree300, covariates = climate,
 length(tables$datasets)
 ```
 
-`with_imputations()` and `pool_mi()` accept these tables. The results for pooled slopes on
+`with_imputations()` and `pool_mi()` accept these completed data sets. The results for pooled slopes on
 [the multiple imputation page](multiple-imputation.html#choose-a-route) are for tables without
 covariates. Read its conditions, and
 [check that you recover a slope you know](multiple-imputation.html#check-a-known-slope).
@@ -328,7 +328,8 @@ tables, check four things.
    `rownames(climate) <- gsub(" ", "_", rownames(climate))`.
 3. Many of the 19 variables are strongly correlated. Choose the few that make biological sense, and
    leave out `species` and the counts of records.
-4. GBIF records show where people looked. Check `n_occurrences`, and plot a few species you know.
+4. GBIF records show where people looked. Check `places$n_occurrences` (the number of records), and plot a
+   few species you know.
 
 ## The maths {#the-maths}
 

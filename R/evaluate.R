@@ -688,7 +688,7 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' @param ... additional arguments passed to \code{\link{fit_pigauto}}.
 #'   Those that \code{\link{fit_baseline}} has too are also passed to it.
 #' @return A \code{data.frame} with columns: \code{method}, \code{trait},
-#'   \code{type}, \code{metric}, \code{value}, \code{rep}.
+#'   \code{type}, \code{metric}, \code{value}, \code{n_test}, \code{rep}.
 #' @details The default comparison trains the optional torch GNN. The example
 #'   checks that torch can create a tensor before fitting; it reports a skip
 #'   when the Lantern runtime is unavailable.
@@ -792,7 +792,8 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
 #' Summary method for pigauto_fit objects
 #'
 #' Prints a formatted evaluation table including per-trait metrics,
-#' gate calibration, and conformal coverage. For a trait represented by
+#' gate weights, conformal scores (for the traits whose intervals use them) and
+#' the coverage of the 95% intervals on the test cells. For a trait represented by
 #' multiple latent columns, the displayed gate uses its first latent column.
 #' Requires the original
 #' \code{pigauto_data} object to compute test-set performance.

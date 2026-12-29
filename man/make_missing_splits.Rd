@@ -21,7 +21,7 @@ make_missing_splits(
 from the eligible holdout units. Values also determine weights for
 \code{"MAR_trait"} and \code{"MNAR"}.}
 
-\item{missing_frac}{numeric. Fraction of all (species, trait) cells to
+\item{missing_frac}{numeric. Fraction of the measured (species, trait) cells to
 designate as missing (default \code{0.25}); the realised count is fixed
 from the eligible observed cells.}
 

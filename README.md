@@ -82,13 +82,13 @@ completed[bird, "Mass"]
 #> [1] 311.4352
 
 # A 95% prediction interval for that value, in grams
-c(result$prediction$conformal_lower[bird, "Mass"],
-  result$prediction$conformal_upper[bird, "Mass"])
+c(result$prediction$interval_lower[bird, "Mass"],
+  result$prediction$interval_upper[bird, "Mass"])
 #> [1] 141.9055 683.4959
 ```
 
 The numbers in this example came from version 0.14.0, which fits one joint model
-to all traits and gives each gap its own interval (also called `interval_lower` and `interval_upper`).
+to all traits and gives each gap its own interval (in `interval_lower` and `interval_upper`).
 Version 0.13.0 gives 286 g, with an interval from 63 g to 1.3 kg.
 
 pigauto predicts 311 g for a bird that weighs 301 g, using its wing, beak and leg
@@ -302,7 +302,7 @@ If species respond differently, add `species_slopes = "year"` (with the name of 
 gets its own slope. `row_group = "study"` adds an effect of the study or observer. `multi_impute()` takes the same arguments and
 makes completed data sets for a regression ([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#species-slopes)).
 These two arguments take numeric traits only. With several rows per species the model takes at most 24 columns
-(an unordered trait with three or more classes takes one for each class).
+(an unordered trait with three or more classes takes one for each class), or 12 columns with `species_slopes`.
 
 In a check with 200 species (200 simulated tables), 0.761 of the gaps in a yes/no trait were filled correctly,
 against 0.751 with the simpler route used before. In our timings, a table with 200 species, 600 rows and 3 traits
@@ -383,7 +383,8 @@ with different plausible values. You fit the same model to each data set, then
 combine the estimates with Rubin's rules. From version 0.14.0, the completed data sets that
 `multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
 the joint model that `impute()` uses, with new covariances for each data set. It takes every trait type,
-compositions included. With one row per species, give species names as row names. `multi_impute()` also takes
+compositions included, but we recommend pooling only when every trait in the table is a measurement, a count or a proportion
+([why](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#the-short-answer)). With one row per species, give species names as row names. `multi_impute()` also takes
 [covariates](https://itchyshin.github.io/pigauto/articles/covariates.html). With several rows per species, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes every trait type too. When it cannot make them, it stops and tells you why.
 
 In our simulations, slopes on a filled category or zero-heavy count came out too close to zero, and so did
@@ -399,7 +400,7 @@ intervals contained the true slope in at most 17% of data sets.
 `with_imputations()` refuses both kinds. Setting `n_imputations` in `impute()`
 does not help either, because you still get one table.
 
-The default tables have been tested mainly in simulations
+The default completed data sets have been tested mainly in simulations
 ([results](https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default)),
 so treat a pooled estimate as exploratory. Your
 regression must also suit the imputation (e.g., a trait that was logged for imputation
@@ -412,8 +413,8 @@ instead of using Rubin's rules.
 
 For new work, leave `draws_method` at its default. `multi_impute(..., draws_method = "posterior")`
 samples from a Bayesian phylogenetic model with a long Markov chain, for continuous traits only, one row per species
-and no covariates. It was the default in versions 0.12.0 and 0.13.0, and you can still ask for it. Its tables may be combined
-too. The results here are for it, not for the present default.
+and no covariates. It was the default in versions 0.12.0 and 0.13.0, and you can still ask for it. Its completed data sets may be
+combined too. The results here are for it, not for the present default.
 
 How good are slopes pooled from these posterior draws? It depends on the data. In October, none of eight settings met our criteria, but in four of them
 [our test used the wrong regression](https://itchyshin.github.io/pigauto/articles/validation-results.html#why-the-controls-failed).
@@ -438,9 +439,9 @@ check that the model converged
    the end.
 2. Some measured values are hidden, so that predictions can be checked against
    known answers.
-3. A phylogenetic model predicts the gaps. It relies on *phylogenetic signal*,
-   the tendency of close relatives to have similar trait values. When traits can
-   be modelled together, a bird's wing length also informs its mass.
+3. One joint model of all your traits predicts the gaps. It relies on *phylogenetic signal*,
+   the tendency of close relatives to have similar trait values, and on the links
+   between traits, so a bird's wing length also informs its mass.
 4. The gaps in your table are then filled using all your data. A gap in a number usually gets
    a 95% interval, from its own standard error where it has one, and a gap in a class gets the
    probability of each class.

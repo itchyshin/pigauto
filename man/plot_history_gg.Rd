@@ -20,7 +20,9 @@ with \code{type = "history"}. The default \code{gnn = FALSE} fit has no
 training history; for that fit, use \code{plot(fit)} to show its gates or
 request \code{type = "gates"} explicitly.
 
-Produces a ggplot2 validation loss training curve.
+Produces a ggplot2 validation loss training curve. With \code{gnn = TRUE},
+the default network (\code{network = "columns"}) records no validation
+loss, so for it this plot is empty. Use \code{plot(fit)} instead.
 }
 \examples{
 fit <- structure(

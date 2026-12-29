@@ -484,14 +484,14 @@
   if (!isTRUE(ch$ok)) {
     stop("multi_impute(): the draws did not settle", if (!drawn && !is.null(ch$ess)) sprintf(
            " (R-hat %.3f, worth %.0f independent draws)", max(ch$rhat, ch$rest$rhat), min(ch$ess, ch$rest$ess)),
-         ", so no tables were made. ", .rt_apart(X), "These data say too little about some variance. Try fewer traits or covariates",
+         ", so no completed data sets were made. ", .rt_apart(X), "These data say too little about some variance. Try fewer traits or covariates",
          if (d$slopes) ", or leave out `species_slopes`", ".", call. = FALSE)
   }
   if (length(apart <- .rt_apart(X))) {
-    warning(apart, "In these tables that part comes from the prior.", call. = FALSE)
+    warning(apart, "In these data sets that part comes from the prior.", call. = FALSE)
   }
   if (!isTRUE(f$converged)) {
-    warning("The best fit of the variances did not fully converge. The tables come from draws that settled and can be pooled, but the ",
+    warning("The best fit of the variances did not fully converge. The completed data sets come from draws that settled and can be pooled, but the ",
             "variances and species slopes in `$posterior$row_model` are less sure.", call. = FALSE)
   }
   P <- if (!drawn) .rm_pick(ch, m)

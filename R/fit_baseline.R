@@ -73,7 +73,10 @@
 #'   and read neither.
 #' @param multi_obs_aggregation character. How to aggregate multiple
 #'   observations per species before a joint baseline of binary,
-#'   categorical and zero-inflated traits. With \code{"hard"} (default), the
+#'   categorical and zero-inflated traits. The joint model for all traits,
+#'   the default, uses every row and not these shares. They are used by the
+#'   older model and for traits that the joint model cannot take.
+#'   With \code{"hard"} (default), the
 #'   share of each class among the rows of a species is used to predict
 #'   other species. For the species' own missing rows, that share is pulled
 #'   towards the overall share, by an amount learned from how often rows of
