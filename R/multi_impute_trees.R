@@ -32,6 +32,11 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'
 #' @param threads The most threads the call asks for, or `NULL` (default).
 #'   See [impute()] for what it limits and how the default is chosen.
+#' @param profile_precision `"default"` or `"fast"`: how the variances and covariances are drawn in tables of more than
+#'   100 species with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
+#'   accurate draws need (about 1,000 for 11 traits). `"fast"` takes 100 to 250, for a first look: in our tests with 11 traits it
+#'   was about 4 times as quick, its pooled standard errors were on average 7% (150 species) to 2% (1,000 species) too small, and a single pooled
+#'   slope was typically 0.2 standard errors away. Tables of numbers only always get accurate draws.
 #' @section The default draws:
 #' With `draws_method = "joint"` each tree gets the joint model of [multi_impute()], with its own fit: all types of
 #' traits, covariates, compositions and several rows per species work as they do there. The time is that of one
@@ -365,7 +370,9 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
                                reference_tree = NULL,
                                draws_method = c("joint", "mc_dropout", "conformal"),
                                gnn = FALSE,
-                               ..., n_trees = 50L, ordinal_levels = NULL, threads = NULL) {
+                               ..., n_trees = 50L, ordinal_levels = NULL, threads = NULL,
+                               profile_precision = c("default", "fast")) {
+  .local_precision(match.arg(profile_precision))
   .check_dots(names(list(...)), "multi_impute_trees", impute, fit_pigauto)
   force(traits)
   .local_threads(threads)
@@ -509,11 +516,13 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
   }
   said <- character(0)             # (each message and warning once, not once per tree)
   once <- function(expr) withCallingHandlers(expr,
-    message = function(m) if (inherits(m, "pigauto_step")) invokeRestart("muffleMessage") else if (conditionMessage(m) %in% said) invokeRestart("muffleMessage") else said <<- c(said, conditionMessage(m)),
+    message = function(m) if (inherits(m, "pigauto_step")) NULL else if (conditionMessage(m) %in% said) invokeRestart("muffleMessage") else said <<- c(said, conditionMessage(m)),
     warning = function(w) if (conditionMessage(w) %in% said) invokeRestart("muffleWarning") else said <<- c(said, conditionMessage(w)))
   datasets <- list(); posterior <- vector("list", n); mask <- NULL; data <- NULL; empty <- integer(0); last <- NULL
   .say_step(paste0("Fitting the joint model on each of ", n, " trees."), verbose)
   tick <- .progress_bar(n, "Trees", verbose)
+  # (until the first tree is done there is no time left to give)
+  .local_steps(verbose, label = paste("tree 1 of", n), hold = TRUE)
   for (t in seq_len(n)) {
     # (multi_impute() makes two or more data sets; the fit takes the time, not the draws)
     one <- tryCatch(once(do.call(multi_impute, c(args, list(tree = trees[[t]], m = max(m_per_tree, 2L), seed = .offset_seed(seed, t - 1L),
@@ -527,7 +536,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
     mask <- if (is.null(mask)) one$imputed_mask else mask | one$imputed_mask
     if (is.null(data)) data <- one$data
     last <- one
-    tick(t)
+    tick(t); .steps$on <- FALSE
   }
   if (length(empty)) {
     if (is.null(last)) stop("multi_impute_trees(): no missing cells to impute; every trait cell of the species in the trees is observed.", call. = FALSE)

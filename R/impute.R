@@ -160,7 +160,7 @@
 #'   \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.
 #'   Must be a positive integer.
 #' @param verbose logical. Print each step as it starts, and notes about the
-#'   fit (default \code{TRUE}). When step 2 took ten seconds or more, its time is shown.
+#'   fit (default \code{TRUE}). While a long fit runs, the time so far is shown; how much is left is not known.
 #' @param seed optional integer. When supplied, makes the stochastic fitting
 #'   and prediction steps reproducible; the default \code{NULL} uses the
 #'   current RNG stream. An explicit seed preserves the caller's R RNG state. Predictions can vary between seeds; a fixed seed
@@ -1032,8 +1032,8 @@ impute <- function(traits, tree, species_col = NULL,
   }
 
   # 3. Build phylogenetic graph (auto k_eigen scales with tree size).
-  if (verbose) message("Step 1 of 3: preparing the tree (",
-                       format(length(tree$tip.label), big.mark = ","), " species).")
+  .local_steps(verbose)
+  .say_step(paste0("Step 1 of 3: preparing the tree (", format(length(tree$tip.label), big.mark = ","), " species)."), verbose)
   #    Its tables of all pairs of species need about 80 GB each for 100,000
   #    species. fit_pigauto() makes those that the network needs; `graph` here
   #    only carries the tables that several fits of the older model share.
@@ -1054,8 +1054,7 @@ impute <- function(traits, tree, species_col = NULL,
     covariate_quiet <- quiet_routes
     quiet_routes <- function(expr) .muffle_left_out(covariate_quiet(expr))
   }
-  if (verbose) message("Step 2 of 3: fitting the model",
-                       if (!is.null(splits)) " without the values set aside for checks", ".")
+  .say_step(paste0("Step 2 of 3: fitting the model", if (!is.null(splits)) " without the values set aside for checks", "."), verbose)
   step_start <- proc.time()[["elapsed"]]
   baseline <- .note_trained(pd, splits, quiet_routes(.fit_baseline_dispatch(pd, tree, splits = splits, graph = graph,
                            multi_obs_aggregation = multi_obs_aggregation,
@@ -1073,9 +1072,9 @@ impute <- function(traits, tree, species_col = NULL,
 
   if (verbose) {
     took <- proc.time()[["elapsed"]] - step_start
-    message("Step 3 of 3: ", if (isTRUE(gnn)) "training the neural network" else
+    .say_step(paste0("Step 3 of 3: ", if (isTRUE(gnn)) "training the neural network" else
               "fitting the model again, with all measured values",
-            if (took >= 10) sprintf(" (step 2 took %.0f s)", took), ".")
+            if (took >= 10) sprintf(" (step 2 took %s)", .time_text(took)), "."))
   }
 
   # gnn = FALSE (S3, docs/dev-log/arc/2026-09-18-gnn-off-contract.md): also

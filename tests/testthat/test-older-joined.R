@@ -75,6 +75,7 @@ test_that("each matrix of a supplied baseline is matched by its own names", {
 })
 
 test_that("a baseline with values for single rows needs the species order of the data", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   s <- oj_table(30)
   set.seed(6)
   d <- data.frame(species = rep(s$tree$tip.label, each = 3), x = rep(s$z[, 1], each = 3),

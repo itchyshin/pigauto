@@ -40,6 +40,7 @@
   Xf <- fit_data$X_scaled
   rownames(Xf) <- data$species_names
   if (.has_covariates(data$covariates)) .tell_many_covariates(ncol(.own_covariates(data)$C), X[in_traits, , drop = FALSE])
+  .local_steps(verbose)
   .say_step(paste0("Step 1 of 3: fitting the joint model (", format(nrow(X), big.mark = ","), " species)."), verbose)
   quiet <- if (verbose) identity else .muffle_model_notes
   lat <- quiet(.fit_baseline_latent(fit_data, tree, for_draws = TRUE))
@@ -391,7 +392,8 @@
   if (!is.null(post$sampling$khat)) {
     cat(sprintf("  Covariances: weighted draws around the REML fit, worth %.0f independent draws\n", post$sampling$ess))
   } else if (identical(post$sampling$way, "fitted")) {
-    cat("  Covariances: independent draws from the REML fit\n")
+    cat("  Covariances:", switch(post$sampling$from %||% "", chains = "short chains of exact steps from the REML fit",
+                                 normal = "quick draws from a normal distribution around the REML fit", "independent draws from the REML fit"), "\n")
   } else if (!is.null(post$sampling$rhat)) {
     cat(sprintf("  Chains   : R-hat %.2f, worth %.0f independent draws (%s)\n",
                 post$sampling$rhat, post$sampling$ess,
@@ -422,4 +424,9 @@
 .stop_no_gaps <- function() {
   stop(structure(class = c("pigauto_no_gaps", "error", "condition"), list(call = NULL,
     message = "multi_impute(): no missing cells to impute; every trait cell in `traits` is observed.")))
+}
+
+# profile_precision = "fast": see .joint_pmm_tree_draws() and .cl_draws().
+.local_precision <- function(how, frame = parent.frame()) {
+  if (how == "fast") withr::local_options(pigauto.class_draws = "normal", .local_envir = frame)
 }

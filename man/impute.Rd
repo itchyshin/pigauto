@@ -173,7 +173,7 @@ Default \code{NULL} (no covariates).}
 Must be a positive integer.}
 
 \item{verbose}{logical. Print each step as it starts, and notes about the
-fit (default \code{TRUE}). When step 2 took ten seconds or more, its time is shown.}
+fit (default \code{TRUE}). While a long fit runs, the time so far is shown; how much is left is not known.}
 
 \item{seed}{optional integer. When supplied, makes the stochastic fitting
 and prediction steps reproducible; the default \code{NULL} uses the

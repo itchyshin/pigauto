@@ -187,3 +187,43 @@ test_that("progress is shown by steps and by a bar with the time left", {
   all <- said(multi_impute_trees(d, list(tr16, tr16), n_trees = 2, seed = 1)); expect_match(all, "2 of 2, done in"); expect_no_match(all, "epochs"); expect_no_match(all, "Step 1 of 3")
   expect_no_match(said(multi_impute_trees(d, list(tr16, tr16), n_trees = 2, seed = 1, verbose = FALSE)), "Trees|Step")
 })
+
+test_that("a search says how long it has been running, in a call that shows its steps", {
+  said <- function(live, ago) {
+    f <- function() { .local_steps(TRUE); .steps$from <- .steps$from - ago; .steps$last <- .steps$last - ago; .still_running(live); .still_running(live) }
+    out <- character(0); withCallingHandlers(f(), message = function(m) { out <<- c(out, conditionMessage(m)); invokeRestart("muffleMessage") }); out
+  }
+  expect_length(said(TRUE, 2), 0L); live <- said(TRUE, 30)
+  expect_length(live, 2L); expect_match(live[1], "^\r  still searching for the best fit, 3[01] s so far"); expect_equal(live[2], "\n")
+  expect_length(said(FALSE, 30), 0L); expect_match(said(FALSE, 130), "3 min so far")
+  expect_silent(.still_running(TRUE)); expect_false(isTRUE(.steps$on))
+})
+
+test_that("the variances and covariances of class tables vary as much as separate runs of exact steps say", {
+  skip_on_cran(); skip_on_covr()   # (a minute or more)
+  set.seed(4); n <- 130L; tree <- ape::rcoal(n); L <- t(chol(stats::cov2cor(ape::vcv(tree))))
+  z <- sapply(1:4, function(k) 0.8 * L %*% stats::rnorm(n) + 0.6 * stats::rnorm(n)); z[, 2:4] <- z[, 2:4] + 0.7 * z[, 1]
+  d <- data.frame(x = z[, 1], y = z[, 2], a = z[, 3] > 0, b = z[, 4] > 0.3, row.names = tree$tip.label)
+  for (j in 1:4) d[sample(n, 50), j] <- NA
+  dat <- suppressMessages(preprocess_traits(d, tree)); lat <- .fit_baseline_latent(dat, tree, for_draws = TRUE)
+  spread <- function(way) {
+    withr::local_options(pigauto.class_draws = way); set.seed(1)
+    r <- .joint_pmm_tree_draws(lat$fit, 200L, par_draw = TRUE, sampler = "profile", each = function(q) NULL)
+    p <- attr(r, "par"); list(sd = apply(p, 2L, stats::sd), from = attr(r, "sampling")$from)
+  }
+  chains <- spread("chains"); exact <- spread("exact"); quick <- spread("normal")
+  expect_identical(chains$from, "chains"); expect_identical(quick$from, "normal")
+  v <- exact$sd > 0; off <- function(r) log(r$sd / exact$sd)[v]
+  expect_lt(max(abs(off(chains))), 0.6); expect_lt(abs(mean(off(chains))), 0.1)
+  expect_lt(mean(off(quick)), -0.05)       # (the fast draws vary too little, as the help page says)
+})
+
+test_that("profile_precision picks the draws of the covariances", {
+  skip_on_cran()
+  set.seed(2); n <- 110L; tree <- ape::rcoal(n); x <- stats::rnorm(n)
+  d <- data.frame(x = x, y = x + stats::rnorm(n), a = x > 0.2, row.names = tree$tip.label); for (j in 1:3) d[sample(n, 20), j] <- NA
+  from <- function(...) suppressMessages(suppressWarnings(multi_impute(d, tree, m = 5L, seed = 1L, verbose = FALSE, ...)))$posterior$sampling$from
+  expect_identical(from(), "chains"); expect_identical(from(profile_precision = "fast"), "normal")
+  expect_error(from(profile_precision = "quick"), "should be one of")
+  expect_null(getOption("pigauto.class_draws"))
+})

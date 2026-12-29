@@ -498,8 +498,25 @@
         m + drop(C %*% x$z)
       }, numeric(p))
   }
+  # Four chains of such turns in place of a run of turns for every draw. From the normal distribution they reach the
+  # target in 8 turns, and one or two turns then lead to the next draw. The length of the steps is found in those first
+  # turns, which are not kept, and stays the same after them. NULL when few turns are taken.
+  # (150 to 1,000 species, 11 traits with 7 yes/no ones: SDs of the variances and correlations 0.98 to 1.00 times those of
+  # independent runs of 20 turns; the normal distribution alone 0.65)
+  chain <- NULL
+  chained <- function(n, each = NULL) {
+    turn <- function() { v <- block(4L, 1L, c(3, 6), chain$z); made <<- made + 4; if (!is.null(each)) each(); chain$z <<- solve(C, v - m); v }
+    if (is.null(chain)) {
+      kicks <<- 9L; short <<- 0.7; tuned <<- TRUE; chain <<- list(); late <- 0
+      for (i in 1:8) { taken <<- made <<- 0; turn(); if (i < 6L) short <<- short * c(0.5, 0.7, 0.85, 1, 1.1)[taken + 1] else late <- late + taken }
+      if (late < 4) { chain <<- NULL; return(NULL) }
+      chain$gap <<- if (late < 8) 2L else 1L; taken <<- made <<- 0
+    }
+    v <- lapply(seq_len(ceiling(n / 4)), function(i) { for (k in seq_len(chain$gap)) v <- turn(); v })
+    t(matrix(unlist(v), p))[seq_len(n), , drop = FALSE]
+  }
   # moved(): the share of the turns that were taken in the last exact().
-  list(draw = draw, exact = exact, moved = function() taken / made,
+  list(draw = draw, exact = exact, chained = chained, moved = function() taken / made,
        m = m, C = C, far = far, size = size, rounds = r, ok = far < (if (ai) 0.3 else 0.15) && size < (if (ai) 3 else 2))
 }
 
@@ -524,13 +541,15 @@
   # (is this the highest point? the step left to take, in SDs)
   if (sqrt(sum(crossprod(A, top$g)^2) / p) > 0.3) return(NULL)
   all_points <- 2L * sum(info < weak) + draws; if (!is.null(bar) && all_points) tick <- bar(all_points)
-  lp_at <- function(v) {
+  # (the widths need the height of the target to about 0.01 only: `rough`, where there is a quicker way to that)
+  rough <- attr(at, "rough") %||% at
+  lp_at <- function(v, at) {
     points <<- points + 1L; l <- at(v)$lp
     if (!is.null(tick) && at_bar < all_points) tick(at_bar <<- at_bar + 1L)      # (a few draws may be made again)
     if (is.finite(l)) l else -Inf
   }
   up <- down <- rep(1, p)
-  side <- function(k, s) min(2, max(0.3, span / sqrt(2 * max(top$lp - lp_at(m + s * span * A[, k]), 1e-3))))
+  side <- function(k, s) min(2, max(0.3, span / sqrt(2 * max(top$lp - lp_at(m + s * span * A[, k], rough), 1e-3))))
   for (k in which(info < weak)) { up[k] <- side(k, 1); down[k] <- side(k, -1) }
   draw <- function(n) {
     z <- matrix(abs(stats::rnorm(n * p)), p); right <- matrix(stats::runif(n * p), p) < up / (up + down)
@@ -542,7 +561,7 @@
   checked <- function(n) {
     v <- draw(n); bad <- seq_len(n); again <- 0L
     for (i in 1:20) {
-      bad <- bad[apply(v[bad, , drop = FALSE], 1L, lp_at) < low]
+      bad <- bad[apply(v[bad, , drop = FALSE], 1L, lp_at, at) < low]
       if (!length(bad)) { redone <<- redone + again; return(v) }
       again <- again + length(bad); if (again > max(3, n / 2)) return(NULL)
       v[bad, ] <- draw(length(bad))

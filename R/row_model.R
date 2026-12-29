@@ -118,6 +118,7 @@
 .rm_score <- function(d, pr, th, plan = NULL) {
   th[pr$hold] <- pr$held
   if (!is.null(plan)) {
+    .still_running()
     f <- tryCatch(row_theta_cpp(plan, th, as.integer(pr$dims), TRUE), error = function(e) list(ll = -Inf, g = rep(0, length(th))))
     f$g[pr$hold] <- 0
     return(f)

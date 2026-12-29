@@ -202,6 +202,7 @@ multi_impute	row_group	NULL
 multi_impute	...	<required>
 multi_impute	ordinal_levels	NULL
 multi_impute	threads	NULL
+multi_impute	profile_precision	c("default", "fast")
 multi_impute_analysis	data	<required>
 multi_impute_analysis	formula	<required>
 multi_impute_analysis	missing	<required>
@@ -231,6 +232,7 @@ multi_impute_trees	...	<required>
 multi_impute_trees	n_trees	50L
 multi_impute_trees	ordinal_levels	NULL
 multi_impute_trees	threads	NULL
+multi_impute_trees	profile_precision	c("default", "fast")
 pigauto_report	fit	<required>
 pigauto_report	data	NULL
 pigauto_report	splits	NULL

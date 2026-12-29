@@ -485,6 +485,7 @@
   cls <- .cl_has(data)                # classes: the same model, with latent values (R/row_classes.R)
   d <- if (cls) .cl_data(data, tree, tell = TRUE) else .rt_data(data, tree, tell = TRUE)
   need <- max(200L, m)
+  .local_steps(verbose)
   .say_step("Step 1 of 2: fitting the joint model for all rows and drawing its variances and covariances (the longest step).", verbose)
   drawn <- cls && length(d$cells)     # (class traits with one value only leave nothing to draw)
   if (drawn) { run <- .cl_run(d, m); f <- run$f; ch <- run$ch } else { f <- .rm_fit(d); ch <- .rt_sampler()(d, f, need = need, keep = m) }

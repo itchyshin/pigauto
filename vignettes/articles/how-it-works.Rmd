@@ -371,7 +371,7 @@ for each group of rows ([repeated measurements](repeated-measurements.html#speci
 For a class, $y_{ijk}$ is a latent value in the same model. A yes/no trait is yes when it is above 0, an ordered
 class lies between two cut points, and an unordered trait with $K$ classes has $K - 1$ yes/no columns, in the
 steps of the table above. A count with many zeros has a yes/no column for "not zero" and the log
-count. The SD of $e_{ijk}$ of a class column is fixed at 1. The covariances come from a normal distribution
+count. The SD of $e_{ijk}$ of a class column is fixed at 1. The covariances come from short chains that start from a normal distribution
 fitted around the best fit, with expectation propagation for the classes, and the latent values from Gibbs
 sampling. Class traits cannot be used with `species_slopes` or `row_group`. Any table with several rows per
 species takes at most 24 trait columns, or 12 with `species_slopes`. A class that never differs

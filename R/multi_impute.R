@@ -22,6 +22,11 @@
 #'
 #' @param threads The most threads the call asks for, or `NULL` (default).
 #'   See [impute()] for what it limits and how the default is chosen.
+#' @param profile_precision `"default"` or `"fast"`: how the variances and covariances are drawn in tables of more than
+#'   100 species with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
+#'   accurate draws need (about 1,000 for 11 traits). `"fast"` takes 100 to 250, for a first look: in our tests with 11 traits it
+#'   was about 4 times as quick, its pooled standard errors were on average 7% (150 species) to 2% (1,000 species) too small, and a single pooled
+#'   slope was typically 0.2 standard errors away. Tables of numbers only always get accurate draws.
 #' @section When to use this:
 #'
 #' With `draws_method = "conformal"` or `"mc_dropout"`, this function is
@@ -711,13 +716,16 @@
 #' are not the same method. The joint model is fitted by REML
 #' with priors on the correlations. Its covariances are then drawn
 #' anew for each dataset, and all gaps are drawn given
-#' them. These are independent draws, not a chain. A normal distribution is fitted to the likelihood with its priors, on
-#' the scale of log variances and Fisher z correlations, and each draw starts at a random point of it. With traits that are
-#' numbers, or with 100 species or fewer, a few steps on the exact likelihood (Hamiltonian Monte Carlo) then take away
-#' what the normal distribution misses. With classes and more than 100 species those steps took most of the time and changed
-#' little. There the draws come from the normal distribution itself, with its widths measured on the likelihood in
-#' directions about which the data say little. In our tests, standard errors of pooled slopes were then within 3%
-#' of those with exact steps. With one or two continuous traits a table can get weighted draws in their place:
+#' them. A normal distribution is fitted to the likelihood with its priors, on
+#' the scale of log variances and Fisher z correlations, and each draw starts at a random point of it. A few long
+#' steps on the exact likelihood (Hamiltonian Monte Carlo) then take away what the normal distribution misses. With traits that are
+#' numbers, or with 100 species or fewer, each draw takes its own steps, so the draws are independent. With classes and more
+#' species a step costs more, so four chains run from such points: the first 8 steps of each are not kept, and
+#' then one or two steps lead to the next draw. In our tests (16 tables each of 150, 400 and 1,000 species, 11 traits) pooled
+#' slopes and standard errors did not differ from those of independent draws, or of a second run, by more than chance.
+#' `profile_precision = "fast"` leaves the steps out: the draws come from the normal distribution itself, with its widths
+#' measured on the likelihood in directions about which the data say little. The variances and correlations then vary too
+#' little (SDs about two thirds of the right ones), with the effect on pooled results given under that argument. With one or two continuous traits a table can get weighted draws in their place:
 #' many candidates, each with a weight that corrects it to the model (importance sampling), and a check of the weights.
 #' When no normal distribution can be fitted, the way out is weighted draws, or short Markov chains with a message.
 #' With yes/no, ordered, unordered or zero-heavy traits and more than 5,000 species, or in the rare case that the fitting fails, a table with
@@ -796,7 +804,8 @@
 #' that class against all rarer ones. The rarest class has none. As above, no species shows the residual covariance of a pair of
 #' traits with 0 in `pair_counts` directly.
 #'
-#' For draws around the REML fit, `sampling` has `ok`, `TRUE` when the fitted normal distribution had settled,
+#' For draws around the REML fit, `sampling` has `ok`, `TRUE` when the fitted normal distribution had settled or its draws passed their
+#' checks, for tables with classes `from` (`"chains"`, or `"normal"` for the fast draws), with `moved`, the share of the steps of the chains that was accepted,
 #' and, where exact steps were made (one row per species, and numbers only or at most 100 species), `taken`, the share of them that was accepted. For
 #' weighted draws it has `khat`, which says how far the weights can be trusted (the shape of
 #' their largest values; smaller is better), `ess`, the number of independent draws that
@@ -828,9 +837,9 @@
 #' `row_group`. A yes/no trait is yes when a latent value is above 0, an ordered class lies between two cut points,
 #' an unordered trait with K classes has K - 1 yes/no columns (the steps described in [impute()]), and a zero-heavy count is a
 #' yes/no column for "not zero" and the log count. A class that never differs within a species is
-#' filled with one value per species, if 20 or more species have two or more measured rows of it. For these tables the variances come from a normal distribution fitted around the
-#' best fit (with expectation propagation for the classes) and the latent values from Gibbs sampling, not from the
-#' chains below; if that does not settle, `multi_impute()` stops. The model takes at most 24 columns.
+#' filled with one value per species, if 20 or more species have two or more measured rows of it. For these tables the variances come from four short chains that start from a normal distribution fitted around the
+#' best fit (with expectation propagation for the classes; `profile_precision = "fast"` leaves the chains out) and the latent values from Gibbs sampling, not from the
+#' long chains below; if that does not settle, `multi_impute()` stops. The model takes at most 24 columns.
 #'
 #' The variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
 #' for models with few variances, and otherwise independent draws with a few exact steps each. The common slopes of the
@@ -902,7 +911,9 @@ multi_impute <- function(traits, tree, m = 50L,
                          species_slopes = NULL,
                          slope_x = c("within", "raw"),
                          row_group = NULL,
-                         ..., ordinal_levels = NULL, threads = NULL) {
+                         ..., ordinal_levels = NULL, threads = NULL,
+                         profile_precision = c("default", "fast")) {
+  .local_precision(match.arg(profile_precision))
   .check_dots(names(list(...)), "multi_impute", impute, fit_pigauto)
   force(traits)
   .local_threads(threads)
@@ -953,6 +964,10 @@ multi_impute <- function(traits, tree, m = 50L,
   if (length(posterior_control) && !draws_method %in% c("posterior", "joint")) {
     message("`posterior_control` sets the Markov chain, so it is not used with ",
             "draws_method = \"", draws_method, "\".")
+  }
+
+  if (!missing(profile_precision) && draws_method != "joint") {
+    message("`profile_precision` is about the draws from the joint model, so it is not used with draws_method = \"", draws_method, "\".")
   }
 
   # All gaps drawn together from the one joint model fitted by REML

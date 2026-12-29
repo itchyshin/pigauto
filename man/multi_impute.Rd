@@ -27,7 +27,8 @@ multi_impute(
   row_group = NULL,
   ...,
   ordinal_levels = NULL,
-  threads = NULL
+  threads = NULL,
+  profile_precision = c("default", "fast")
 )
 
 \method{print}{pigauto_mi}(x, ...)
@@ -304,6 +305,12 @@ error. See \code{\link[=impute]{impute()}} / \code{\link[=read_traits]{read_trai
 
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
 See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
+
+\item{profile_precision}{\code{"default"} or \code{"fast"}: how the variances and covariances are drawn in tables of more than
+100 species with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes as many points of the likelihood as
+accurate draws need (about 1,000 for 11 traits). \code{"fast"} takes 100 to 250, for a first look: in our tests with 11 traits it
+was about 4 times as quick, its pooled standard errors were on average 7\% (150 species) to 2\% (1,000 species) too small, and a single pooled
+slope was typically 0.2 standard errors away. Tables of numbers only always get accurate draws.}
 
 \item{x}{A stochastic-completion or posterior MI object.}
 }
@@ -734,13 +741,16 @@ above), but the two routes
 are not the same method. The joint model is fitted by REML
 with priors on the correlations. Its covariances are then drawn
 anew for each dataset, and all gaps are drawn given
-them. These are independent draws, not a chain. A normal distribution is fitted to the likelihood with its priors, on
-the scale of log variances and Fisher z correlations, and each draw starts at a random point of it. With traits that are
-numbers, or with 100 species or fewer, a few steps on the exact likelihood (Hamiltonian Monte Carlo) then take away
-what the normal distribution misses. With classes and more than 100 species those steps took most of the time and changed
-little. There the draws come from the normal distribution itself, with its widths measured on the likelihood in
-directions about which the data say little. In our tests, standard errors of pooled slopes were then within 3\%
-of those with exact steps. With one or two continuous traits a table can get weighted draws in their place:
+them. A normal distribution is fitted to the likelihood with its priors, on
+the scale of log variances and Fisher z correlations, and each draw starts at a random point of it. A few long
+steps on the exact likelihood (Hamiltonian Monte Carlo) then take away what the normal distribution misses. With traits that are
+numbers, or with 100 species or fewer, each draw takes its own steps, so the draws are independent. With classes and more
+species a step costs more, so four chains run from such points: the first 8 steps of each are not kept, and
+then one or two steps lead to the next draw. In our tests (16 tables each of 150, 400 and 1,000 species, 11 traits) pooled
+slopes and standard errors did not differ from those of independent draws, or of a second run, by more than chance.
+\code{profile_precision = "fast"} leaves the steps out: the draws come from the normal distribution itself, with its widths
+measured on the likelihood in directions about which the data say little. The variances and correlations then vary too
+little (SDs about two thirds of the right ones), with the effect on pooled results given under that argument. With one or two continuous traits a table can get weighted draws in their place:
 many candidates, each with a weight that corrects it to the model (importance sampling), and a check of the weights.
 When no normal distribution can be fitted, the way out is weighted draws, or short Markov chains with a message.
 With yes/no, ordered, unordered or zero-heavy traits and more than 5,000 species, or in the rare case that the fitting fails, a table with
@@ -820,7 +830,8 @@ not draws. An unordered trait has one row and column for each of its steps, name
 that class against all rarer ones. The rarest class has none. As above, no species shows the residual covariance of a pair of
 traits with 0 in \code{pair_counts} directly.
 
-For draws around the REML fit, \code{sampling} has \code{ok}, \code{TRUE} when the fitted normal distribution had settled,
+For draws around the REML fit, \code{sampling} has \code{ok}, \code{TRUE} when the fitted normal distribution had settled or its draws passed their
+checks, for tables with classes \code{from} (\code{"chains"}, or \code{"normal"} for the fast draws), with \code{moved}, the share of the steps of the chains that was accepted,
 and, where exact steps were made (one row per species, and numbers only or at most 100 species), \code{taken}, the share of them that was accepted. For
 weighted draws it has \code{khat}, which says how far the weights can be trusted (the shape of
 their largest values; smaller is better), \code{ess}, the number of independent draws that
@@ -854,9 +865,9 @@ Yes/no, ordered, unordered and zero-heavy count traits are in the same model, wi
 \code{row_group}. A yes/no trait is yes when a latent value is above 0, an ordered class lies between two cut points,
 an unordered trait with K classes has K - 1 yes/no columns (the steps described in \code{\link[=impute]{impute()}}), and a zero-heavy count is a
 yes/no column for "not zero" and the log count. A class that never differs within a species is
-filled with one value per species, if 20 or more species have two or more measured rows of it. For these tables the variances come from a normal distribution fitted around the
-best fit (with expectation propagation for the classes) and the latent values from Gibbs sampling, not from the
-chains below; if that does not settle, \code{multi_impute()} stops. The model takes at most 24 columns.
+filled with one value per species, if 20 or more species have two or more measured rows of it. For these tables the variances come from four short chains that start from a normal distribution fitted around the
+best fit (with expectation propagation for the classes; \code{profile_precision = "fast"} leaves the chains out) and the latent values from Gibbs sampling, not from the
+long chains below; if that does not settle, \code{multi_impute()} stops. The model takes at most 24 columns.
 
 The variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
 for models with few variances, and otherwise independent draws with a few exact steps each. The common slopes of the

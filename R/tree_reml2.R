@@ -469,7 +469,7 @@ NULL
   n_eval <- 0L; last <- NULL
   evaluate <- function(par) {
     if (!is.null(last) && identical(last$par, par)) return(last)
-    n_eval <<- n_eval + 1L
+    n_eval <<- n_eval + 1L; .still_running()
     fc <- factors(par); A <- fc$A; C <- fc$C
     Sp <- tcrossprod(A); Sr <- tcrossprod(C)
     r <- tryCatch(score_pass(A, Sr), error = function(e) NULL)
@@ -573,6 +573,7 @@ NULL
   if (!is.finite(evaluate(par0)$f)) return(NULL)
   # Site updates at fixed covariances (parallel, damped).
   ep <- function(par, sweeps = 40L, near = tol) {
+    .still_running()
     fc <- factors(par); A <- fc$A; Sr <- tcrossprod(fc$C)
     # Fixed cut points: the loop below, compiled (src/ep_sweep.cpp)
     if (!(any(own_scale) && cuts_set) && !isFALSE(getOption("pigauto.ep_compiled"))) {
@@ -1373,6 +1374,7 @@ NULL
       tau <<- e$tau; nu_s <<- e$nu
     }
     # (the sweeps themselves: src/ep_sweep.cpp)
+    .still_running()
     r <- ep_sweeps_cpp(Y, fc$A, Sr, noise, if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off, X1,
                        top$parent, top$child, top$edge_length, top$sqrt_depth,
                        u_cell, u_lo, u_hi, tau, nu_s, sweeps, damp, keep, near)
@@ -1963,7 +1965,8 @@ NULL
     leap <- function(plan) function(...) tree_walk_cpp(plan, free - 1L, ..., .thread_state$budget %||% 1L)
     if (!is.null(plan)) attr(at_v, "leap") <- leap(plan)
     if (!is.null(top_prior) && ref && shr) {
-      en$score <- function(par, ...) en$ep$score(par, ..., near = 1e-3)
+      near_ep <- 1e-3
+      en$score <- function(par, ...) en$ep$score(par, ..., near = near_ep)
       held <- NULL; hold <- function(v) {
         if (is.null(held) || !identical(held$v, v)) {
           st <- tryCatch(en$ep$sites(from_v(v)), error = function(e) NULL); e <- en; if (!is.null(st)) e[c("Y", "noise")] <- st
@@ -1987,17 +1990,30 @@ NULL
     if (!length(control) && length(v0) > 2L && (is.null(top_prior) || n <= 5000L || !is.null(attr(at_v, "leap")))) {
       # (With many species the target is close to normal: there is little left for the steps to take away.)
       if (n > 5000L) attr(at_v, "turns") <- 2L
-      # With classes every point is EP over the whole tree, and exact steps take 1,000 of them or more. A normal
-      # distribution around the fit, with the width of its weak directions taken from the target, takes 30 to 100 and
-      # gives the same pooled slopes and standard errors (.fit_normal()). The exact steps are the way out, and stay for
-      # up to 100 species: there a normal distribution has too thin tails (pooled standard errors 4% to 5% too small with 60
-      # species), and the steps take seconds. (option for study: "exact" or "normal")
-      way <- getOption("pigauto.class_draws", if (n <= 100L) "exact" else "normal")
+      # With classes every point is EP over the whole tree, and a run of exact steps for every draw takes thousands of
+      # them. Four chains of the same steps take about 1,000 and give the same draws ("chains"); up to 100 species the
+      # separate runs take seconds and stay ("exact"). "normal" is a normal distribution around the fit, with the widths of its
+      # weak directions taken from the target (.fit_normal()): 100 to 250 points. The target is curved, so its draws vary too
+      # little (SDs of the variances and correlations 0.65 of the true ones). In 16 tables each of 150, 400 and 1,000 species
+      # with 11 traits, 7 of them yes/no, its pooled standard errors were 7%, 5% and 2% too small, and a pooled slope was
+      # typically 0.2 SE away from that of the chains (two runs of the chains: 0.1). It runs with
+      # profile_precision = "fast", and where the chains do not move.
+      if (!is.null(top_prior)) attr(at_v, "rough") <- function(v) at_v(v, FALSE)
+      way <- getOption("pigauto.class_draws", if (n <= 100L) "exact" else "chains")
       plain <- if (!is.null(top_prior) && !is.null(curve_v) && way == "normal")
         tryCatch(.fit_normal(at_v, v0, curve_v, draws = m, bar = function(k) .progress_bar(k, "Covariances", verbose, wait = 5)), error = function(e) NULL)
-      stock <- if (!is.null(plain)) tryCatch(plain$checked(m), error = function(e) NULL)
-      if (!is.null(stock)) direct <- list(exact = function(n) plain$checked(n), info = list(way = "fitted", from = "normal", points = plain$points(), redone = plain$redone()))
-      else direct <- tryCatch(.fit_sampler(at_v, v0, curve = curve_v), error = function(e) NULL)
+      stock <- NULL
+      if (way == "chains" && !is.null(top_prior) && !is.null(curve_v)) {
+        walk <- tryCatch(.fit_sampler(at_v, v0, pairs = 30L, most = 3L, curve = curve_v), error = function(e) NULL)
+        near_ep <- 0.01       # (for the chains: a quarter less time, and the same draws)
+        turns <- 0L; tick <- .progress_bar(8L + ceiling(m / 4), "Covariances", verbose, wait = 5)
+        stock <- if (!is.null(walk)) tryCatch(walk$chained(m, function() if (turns < 8L + ceiling(m / 4)) tick(turns <<- turns + 1L)), error = function(e) NULL)
+        if (!is.null(stock)) direct <- list(exact = function(n) walk$chained(n), info = list(way = "fitted", from = "chains", moved = walk$moved()))
+        else { near_ep <- 1e-3; plain <- tryCatch(.fit_normal(at_v, v0, curve_v, draws = m, bar = NULL), error = function(e) NULL) }
+      }
+      if (is.null(stock) && !is.null(plain)) stock <- tryCatch(plain$checked(m), error = function(e) NULL)
+      if (!is.null(stock) && is.null(direct)) direct <- list(exact = function(n) plain$checked(n), info = list(way = "fitted", from = "normal", points = plain$points(), redone = plain$redone()))
+      if (is.null(direct)) direct <- tryCatch(.fit_sampler(at_v, v0, curve = curve_v), error = function(e) NULL)
       if (is.null(direct$info) && !is.null(direct) && !is.null(top_prior) && !is.null(attr(at_v, "leap")) && is.null(hold(direct$m)$plan)) direct <- NULL
       # What matters is that the exact steps are taken, not that the normal distribution had settled: where it had not
       # (1 in 24 tables of 60 species with a trait of three classes), each draw takes more.

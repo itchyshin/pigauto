@@ -68,8 +68,8 @@ test_that("public active rankings retain whole-row composition and ZI fallbacks"
 
   # Independently recompute each continuous BM variance reduction by
   # conditioning on each candidate while holding the original rate fixed.
-  bm_reference <- function(y) {
-    obs <- which(!is.na(y)); miss <- which(is.na(y)); R <- phylo_cor_matrix(tree)
+  bm_reference <- function(y, miss = which(is.na(y))) {
+    obs <- which(!is.na(y)); R <- phylo_cor_matrix(tree)
     nugget <- 1e-6
     Roo <- R[obs, obs, drop = FALSE] + diag(nugget, length(obs))
     inv1 <- solve(Roo, rep(1, length(obs)))
@@ -91,10 +91,11 @@ test_that("public active rankings retain whole-row composition and ZI fallbacks"
   ranked_x <- rankings$continuous
   expect_equal(unname(ranked_x$delta[match(expected_species, ranked_x$species)]),
                unname(ref_x), tolerance = 1e-5)
-  ref_comp <- Reduce(`+`, lapply(comp_cols, function(j) bm_reference(X[, j])))
+  # (tip 10 is no gap here, so only tip 11 counts)
+  ref_comp <- Reduce(`+`, lapply(comp_cols, function(j) bm_reference(X[, j], 11L)))
   ranked_comp <- rankings$multi_proportion
   expect_equal(unname(ranked_comp$delta[match(expected_species[2L], ranked_comp$species)]),
-               unname(ref_comp)[2L], tolerance = 1e-5)
+               unname(ref_comp), tolerance = 1e-5)
   # Older saved results can lack multi_obs and the cached correlation matrix.
   # Their valid whole-row composition mask is retained while the tree rebuilds R.
   legacy <- result

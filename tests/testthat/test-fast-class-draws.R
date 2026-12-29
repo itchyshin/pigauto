@@ -42,14 +42,15 @@ test_that("draws in places the data rule out are made again, and given up when c
   expect_null(.fit_normal(function(v) list(lp = v[1], g = c(1, 0)), c(0, 0), function(v) diag(2)))
 })
 
-test_that("multi_impute() with class traits draws from the fit, with the exact steps as the way out", {
+test_that("the fast draws of multi_impute() come from a normal distribution at the fit, with the exact steps as the way out", {
   skip_on_cran()
   set.seed(1); n <- 130L; tree <- ape::rcoal(n)
   bm <- function() as.numeric(scale(ape::rTraitCont(tree)[tree$tip.label])); x <- bm()
   d <- data.frame(a = x, b = 0.6 * x + 0.8 * bm(), yn = 0.6 * x + 0.8 * bm() > 0,
                   k = factor(c("u", "v", "w")[max.col(cbind(x, bm(), bm()))]), row.names = tree$tip.label)
   gaps <- lapply(d, function(z) sample(n, 25L)); for (j in names(d)) d[[j]][gaps[[j]]] <- NA
-  run <- function(...) suppressMessages(multi_impute(d, tree, m = 6L, seed = 1, log_transform = FALSE, verbose = FALSE, ...))
+  run <- function(...) suppressMessages(multi_impute(d, tree, m = 6L, seed = 1, log_transform = FALSE, verbose = FALSE,
+                                                 profile_precision = "fast", ...))
   mi <- run(); s <- mi$posterior$sampling
   expect_identical(s$from, "normal"); expect_true(s$ok); expect_lt(s$points, 250L)
   expect_false(anyNA(do.call(rbind, mi$datasets)))

@@ -231,7 +231,7 @@ test_that("what is asked of the weighted draws depends on the number of datasets
 })
 
 test_that("the share of a class among the draws is the probability the model gives", {
-  skip_on_cran()
+  skip_on_cran(); skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   # (the same prior for both: the draws have a wider one, and are then less sure of a class than the fill)
   withr::local_options(pigauto.draw_prior = "fit")
   s <- jt_all()

@@ -167,6 +167,7 @@
   co <- mo$co; dims <- as.integer(mo$pr$dims); int <- function(x) as.integer(x)
   row <- cumsum(d$use)[row(d$obs)[d$cells]] - 1L
   run <- function(V, start, near, threads) {
+    .still_running()
     row_ep_cpp(plan, V, start, dims, as.numeric(co$s0), int(co$A), int(co$B), int(co$one), int(mo$hold), as.numeric(mo$held),
                int(mo$free), int(row), int(d$ck - 1L), int(d$cy), int(d$ncut), near, 100L, int(threads))
   }
@@ -213,19 +214,23 @@
        converged = o$convergence == 0L || max(abs(f(o$par)$g)) < 0.05)
 }
 
-# `m` draws of the coordinates: from the normal distribution fitted to the target;
-# when that fit is poor, weighted draws around the best fit (.profile_sampler()).
+# `m` draws of the coordinates: four chains that start from the normal distribution fitted to the target (.fit_sampler()). With
+# profile_precision = "fast", and where the chains do not move, from that distribution itself.
 .cl_draws <- function(f, m) {
   # (how long this will take: from the time of a few points)
   slopes <- attr(f$at, "slopes"); k <- 8L; near <- f$v + matrix(stats::rnorm(f$mo$n * k, 0, 0.1), f$mo$n)
   slopes(near); each <- system.time(slopes(near + 0.01))[[3L]] / k
-  long <- each * 2 * max(40, 1.5 * f$mo$n) * 10
+  long <- each * (2 * max(40, 1.5 * f$mo$n) * 10 + 13 * (32 + m))
   if (long > 60) message("Yes/no, ordered, unordered or zero-heavy traits with several rows per species: the fit takes roughly ",
                          ceiling(long / 60), " minute", if (long > 60) "s", " here.")
   out <- function(v, ok, way, ess, ...) list(v = v, ok = ok, way = way, ess = ess, ..., chains = 0L, rhat = NA_real_)
   # (fewer pairs of points than for numbers, as a point costs more: with 100 parameters
   # this halved the time, and the means moved by 0.06 SD on average)
   g <- tryCatch(.fit_sampler(f$at, f$v, pairs = max(40L, ceiling(1.5 * f$mo$n)), most = 16L), error = function(e) NULL)
+  if (isTRUE(g$ok) && !identical(getOption("pigauto.class_draws"), "normal")) {
+    v <- tryCatch(g$chained(m), error = function(e) NULL)
+    if (!is.null(v)) return(out(v, TRUE, "fitted", m, from = "chains", moved = g$moved()))
+  }
   if (isTRUE(g$ok)) {
     # (a draw that the data rule out, or where the model has no value, is drawn again)
     v <- g$draw(m); low <- rep(TRUE, m); l <- numeric(m); band <- 2 * (f$mo$n / 2 + 5 * sqrt(f$mo$n / 2)) + 10

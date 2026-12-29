@@ -7,10 +7,13 @@
   different models in the two functions.
 - The REML search uses average information (AI-REML; Gilmour, Thompson and Cullis 1995) for several rows per
   species. With 5 or 8 traits the search is several times faster than before.
-- The completed data sets come from independent draws around the REML fit, and no longer from Markov chains. With
-  numbers only, or 100 species or fewer, each draw is moved by a few exact steps. With classes and more species the draws
-  come from the fit directly, which made `multi_impute()` about ten times faster there: 40 data sets of 50,000 species and 11
-  mixed traits took 6 to 10 minutes on one core, and `impute()` 6. A harder table of that size took 27 and 29 minutes. The chains remain as the way out when the draws cannot be made.
+- The completed data sets come from draws around the REML fit, and no longer from long Markov chains. With
+  numbers only, or 100 species or fewer, each draw is moved by a few exact steps of its own. With classes and more species four short
+  chains take such steps. @@TIMES@@ The long chains remain as the way out when the draws cannot be made.
+- New argument `profile_precision` of `multi_impute()` and `multi_impute_trees()`. `"default"` takes as many points of the likelihood as
+  accurate draws need. `"fast"` takes a normal distribution around the fit in place of the short chains, for a first look at a table with classes. In 16 tables each
+  of 150, 400 and 1,000 species with 11 traits its pooled standard errors were 7%, 5% and 2% too small on average, and a pooled slope was typically 0.2
+  standard errors from that of the default (two runs of the default: 0.1).
 - An unordered trait with K classes now takes K - 1 columns of the joint model, not K, in both functions and with one or
   several rows per species (Hadfield and Nakagawa 2010). Each species has exactly one class in this model, so the
   probabilities need no rescaling. In about 700 simulated tables the fills were as accurate as before, the
@@ -31,7 +34,8 @@
 
 - `multi_impute_trees()` shows a bar with the number of trees done and the time left. `multi_impute()` names its steps, says when
   a fit will be long, and shows such a bar for the draws of the covariances (the longest step for tables with classes) and of the data sets. In a log or a report the bar is a few lines.
-  `verbose = FALSE` turns it off.
+  While the model is
+  fitted, where nobody knows how many steps are left, `impute()` and `multi_impute()` show the time so far. `verbose = FALSE` turns all this off.
 
 ## Fixes from a review of all main functions
 

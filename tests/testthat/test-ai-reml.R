@@ -68,6 +68,7 @@ test_that("compiled steps equal the steps in R, for any number of threads", {
 })
 
 test_that("slopes drawn along with the covariances leave the covariances as they were", {
+  skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()
   d <- ai_case(60L, 2L, covariates = 3L); f <- .rm_fit(d); co <- .rm_coord(d, f$pr); at <- .rm_target(d, f$pr, co)
   g <- .fit_sampler(at, co$start(f$par), curve = .rm_curve(d, f$pr, co)); expect_equal(attr(at, "extra"), 6L)
