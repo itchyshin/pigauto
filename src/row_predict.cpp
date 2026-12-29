@@ -3,6 +3,7 @@
 #include <RcppEigen.h>
 #include <vector>
 #include <map>
+#include "row_size.h"
 using Eigen::MatrixXd;
 using Eigen::VectorXd;
 
@@ -17,6 +18,7 @@ Rcpp::List row_predict_cpp(Rcpp::NumericMatrix Y, Rcpp::NumericMatrix X, Rcpp::N
                            Rcpp::IntegerVector grp, int G, bool slopes, int S, Rcpp::NumericVector U,
                            Rcpp::NumericVector b, Rcpp::NumericMatrix uv, Eigen::Map<Eigen::MatrixXd> Vb,
                            Eigen::Map<Eigen::MatrixXd> W) {
+  row_size(Y.nrow(), Y.ncol(), X.ncol(), G, slopes, S, 2.0 * S);
   const int n = Y.nrow(), K = Y.ncol(), p = X.ncol(), m = b.size(), q = m + 1, D = slopes ? 2 * K : K;
   if (K > 30 || X.nrow() != n || sp.size() != n || (G && grp.size() != n) || (slopes && z.size() != n) || m != K * p + K * G ||
       U.size() != (R_xlen_t) D * q * S || uv.nrow() != D * D || uv.ncol() != S || Vb.rows() != m || Vb.cols() != m || W.rows() != K || W.cols() != K)

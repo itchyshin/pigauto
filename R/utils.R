@@ -370,6 +370,6 @@ calibration_df <- function(truth, prob, n_bins = 10L) {
 # Size of a zero-inflated count, given that it is not zero, from its latent value:
 # never below 1 (or the smallest measured size, for data with decimals).
 .zi_size <- function(latent, tm) {
-  low <- min(1, tm$obs_min, na.rm = TRUE)
+  low <- if (isTRUE(tm$rule_013)) 0 else min(1, tm$obs_min, na.rm = TRUE)
   pmax(count_from_latent(latent, tm), low)
 }

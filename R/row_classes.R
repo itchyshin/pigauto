@@ -71,8 +71,9 @@
   d$ncls <- lengths(level[m]); d$ncut <- ifelse(class[m], pmax(d$ncls - 2L, 0L), 0L)
   d$sdy[d$cls] <- 1                  # a class level has prior SD 2.5 (dev/random_slopes/row_classes.md)
   d$group <- lapply(group, match, table = m)
+  # (the two columns of each zero-heavy count, and the code that means "not zero" in the first)
   d$gate <- Filter(Negate(anyNA), lapply(Filter(function(tm) tm$type == "zi_count", data$trait_map),
-                                         function(tm) match(tm$latent_cols, m)))
+                                         function(tm) c(match(tm$latent_cols, m), match(2, level[[tm$latent_cols[1L]]]))))
   d$cells <- which(!is.na(d$obs) & col(d$obs) %in% d$cls); d$ck <- col(d$obs)[d$cells]; d$cy <- d$obs[d$cells]
   d$m <- m; d$level <- level; d$mate <- mate
   d
@@ -328,8 +329,9 @@
   for (g in .cl_gaps(d, Z, fit, m$W)) {
     r <- g$rows; h <- g$h
     for (z in d$gate) {
-      a <- match(z, h); if (is.na(a[1L])) next
-      s <- sqrt(g$cov[a[1L], a[1L]]); x <- g$mean[, a[1L]] / s; c_s <- g$cov[a[2L], a[1L]] / s
+      a <- match(z[1:2], h); if (is.na(a[1L])) next
+      s <- sqrt(g$cov[a[1L], a[1L]]) * if (z[3L] == 2L) 1 else -1    # (not zero: the latent value above or below 0)
+      x <- g$mean[, a[1L]] / s; c_s <- g$cov[a[2L], a[1L]] / s
       lam <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
       mu[r, z[2L]] <- g$mean[, a[2L]] + c_s * lam
       va[r, z[2L]] <- g$cov[a[2L], a[2L]] - c_s^2 * lam * (lam + x)
@@ -386,7 +388,7 @@
   .cl_walk(d, f, V, use = function(i, m, cuts, Z, fit) {
     q <- .cl_cells(d, m, cuts, Z, fit, S = 200L)
     w <- matrix(1, nrow(Z), ncol(Z))
-    for (z in d$gate) w[, z[2L]] <- ifelse(is.na(d$obs[, z[1L]]), q$prob[[z[1L]]][, 2L], 1)
+    for (z in d$gate) w[, z[2L]] <- ifelse(is.na(d$obs[, z[1L]]), q$prob[[z[1L]]][, z[3L]], 1)
     new <- list(w = w, m1 = w * q$mean, m2 = w * (q$mean^2 + q$var), prob = q$prob)
     acc <<- if (is.null(acc)) new else {
       list(w = acc$w + w, m1 = acc$m1 + new$m1, m2 = acc$m2 + new$m2,
@@ -422,7 +424,9 @@
   withr::local_seed(as.integer(data$row_spec$seed %||% 1L))
   d <- .cl_data(data, tree, tell = draws)
   ch <- NULL
-  if (draws) {
+  if (!length(d$cells)) {                       # (every class trait has one value only: numbers alone are left)
+    r <- .rt_fill(data, d, draws); f <- r$f; ch <- r$ch; q <- list(mean = r$q$mu, var = r$q$var)
+  } else if (draws) {
     # (500 sets: with 200 the probabilities still moved by 0.02 on average from seed to seed)
     run <- .cl_run(d, 500L); f <- run$f; ch <- run$ch; V <- ch$v
     if (!ch$ok) {
@@ -432,7 +436,7 @@
   } else {                                      # (the check fit: best values only)
     f <- .cl_fit(d); V <- matrix(f$v, 50L, f$mo$n, byrow = TRUE)
   }
-  q <- .cl_average(d, f, V)
+  if (length(d$cells)) q <- .cl_average(d, f, V)
 
   p <- ncol(data$X_scaled); n <- nrow(d$obs); nm <- colnames(data$X_scaled)
   S <- length(data$species_names); sp <- d$sp_row; at <- match(seq_len(p), d$m)
@@ -497,10 +501,15 @@
 # Filled latent tables for multi_impute(): `add()` gets each in the columns of the
 # data, in the form that decode_from_latent() turns into values.
 .cl_tables <- function(data, d, f, V, add) {
+  back <- .cl_back(data, d)
+  .cl_walk(d, f, V, function(i, m, cuts, Z, fit) add(back(.cl_complete(d, m, cuts, Z, fit))))
+}
+
+# From a completed table in the columns of the model to one in the columns of the data.
+.cl_back <- function(data, d) {
   sure <- 1e3; base <- data$X_scaled; attr(base, "row_labels") <- NULL
   at <- match(seq_len(ncol(base)), d$m)
-  .cl_walk(d, f, V, function(i, m, cuts, Z, fit) {
-    C <- .cl_complete(d, m, cuts, Z, fit)
+  function(C) {
     Y <- base
     # (class of column k as the data code it: 0/1 for yes/no, 1..K for ordered)
     value <- function(k) {
@@ -519,6 +528,6 @@
         } else if (!is.na(at[k])) C[, at[k]] else 0
       }
     }
-    add(Y)
-  })
+    Y
+  }
 }

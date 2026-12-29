@@ -774,6 +774,7 @@
   the absolute error fell by about 15%. The filled values are therefore too low on average.
   A new entry, `prediction$expected_counts`, has the earlier product without rounding. It is closer to a
   mean, but it is also too low when the counts are very skewed (see `?predict.pigauto_fit`). The probabilities, `$se` and the intervals did not change (#379).
+  A fit saved by 0.13.0 keeps the old rule, so `predict()` still gives the values it gave before.
 
 - `cross_validate(holdout = "clade")` now makes folds of similar size. Before, five folds of the
   300 bundled birds held 3, 9, 12, 56 and 220 species. They now hold about 60 each. pigauto cuts the

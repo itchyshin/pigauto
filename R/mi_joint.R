@@ -29,7 +29,7 @@
   X <- data$X_scaled
   rownames(X) <- data$species_names
   in_traits <- !is.na(data$input_row_order)
-  if (!anyNA(X[in_traits, , drop = FALSE])) {
+  if (!.any_gap(data)) {
     stop("multi_impute(): no missing cells to impute; every trait cell in ",
          "`traits` is observed.", call. = FALSE)
   }
@@ -185,6 +185,12 @@
        ". Leave ", if (sum(out) > 1L) "these traits" else "this trait", " out, or change the type.", other, call. = FALSE)
 }
 
+# Is any cell of the user's table a gap? The size of a zero-heavy count is NA at a measured
+# zero, which is no gap: the first latent column of a trait tells.
+.any_gap <- function(data) {
+  anyNA(data$X_scaled[!is.na(data$input_row_order), vapply(data$trait_map, function(tm) tm$latent_cols[1L], 1L)])
+}
+
 # Takes `m` draws of the whole table on the latent scale, one after another: add(Xk) makes
 # the filled table (`datasets`) and keeps, besides, only the gaps: per draw their latent values
 # (`latent`) and, per trait, their values with classes as numbers (`value`).
@@ -238,7 +244,7 @@
   }
   # 0 for a measured cell, NA for a gap without draws (species not in the tree).
   se <- ifelse(is.na(traits[setdiff(names(traits), species_col)]), NA_real_, 0)
-  cell_interval <- cell_probability <- list()
+  cell_interval <- cell_probability <- parts <- list()
   for (k in seq_along(trait_map)) {
     tm <- trait_map[[k]]; nm <- tm$name
     hid <- kept$hid[[k]]
@@ -250,18 +256,26 @@
       # that of one more draw from a normal distribution of the logit share.
       cc <- tm$input_cols %||% tm$levels
       mean_share <- Reduce(`+`, lapply(kept$value, `[[`, k)) / m
+      # What the measured parts of a row leave for its gaps (1 without any).
+      have <- as.matrix(traits[in_row[hid], cc, drop = FALSE])
+      left <- pmax(1 - rowSums(have, na.rm = TRUE), 0)
       for (j in seq_along(cc)) {
         middle[[cc[j]]][hid] <- mean_share[, j]
-        gap <- in_row[hid][is.na(traits[[cc[j]]][in_row[hid]])]
+        open <- is.na(have[, j]); gap <- in_row[hid][open]; rest <- left[open]
         if (!length(gap)) next
         v <- matrix(vapply(kept$datasets, function(d) as.numeric(d[[cc[j]]][gap]), numeric(length(gap))),
                     nrow = length(gap))
         se[cbind(gap, match(cc[j], colnames(se)))] <- apply(v, 1L, .column_sd)
-        z <- stats::qlogis(pmin(pmax(v, 1e-12), 1 - 1e-12))
+        # (the logit of the share of what is left)
+        z <- stats::qlogis(pmin(pmax(v / ifelse(rest > 0, rest, 1), 1e-12), 1 - 1e-12))
         half <- stats::qt(0.975, m - 1) * sqrt(1 + 1 / m) * apply(z, 1L, stats::sd)
+        # A row with measured parts is pooled as it is filled. One gap in it is known: no width.
+        known <- rowSums(is.na(have[open, , drop = FALSE])) == 1L | rest == 0
+        shared <- rowSums(is.na(have[open, , drop = FALSE])) < length(cc)
+        parts[[cc[j]]] <- list(row = gap[shared], value = rowMeans(v)[shared])
         cell_interval[[cc[j]]] <- data.frame(
-          row = as.integer(gap), trait = cc[j], lower = stats::plogis(rowMeans(z) - half),
-          upper = stats::plogis(rowMeans(z) + half), median = apply(v, 1L, stats::median),
+          row = as.integer(gap), trait = cc[j], lower = ifelse(known, v[, 1L], rest * stats::plogis(rowMeans(z) - half)),
+          upper = ifelse(known, v[, 1L], rest * stats::plogis(rowMeans(z) + half)), median = apply(v, 1L, stats::median),
           stringsAsFactors = FALSE)
       }
       next
@@ -291,6 +305,7 @@
     }
   }
   pooled <- complete(middle)
+  for (nm in names(parts)) pooled$completed[[nm]][parts[[nm]]$row] <- parts[[nm]]$value
   imputed_mask <- pooled$imputed_mask
   dimnames(se) <- dimnames(imputed_mask)
   bind <- function(x) { x <- do.call(rbind, unname(x)); rownames(x) <- NULL; x }

@@ -376,9 +376,16 @@ pool_mi <- function(fits,
 
   # M x p matrix of coefficients
   coef_mat <- do.call(rbind, lapply(coefs, function(x) unname(x[nm_ref])))
-  # Each coefficient in units of its own size (a power of two, so without
-  # rounding): squares of very small or large numbers do not fit in a double.
+  # Each coefficient in units of its own size, and each variance in units of its
+  # own (`by`: the ratio of the two). They are powers of two, so without rounding:
+  # squares of very small or large numbers do not fit in a double, and next to a
+  # very large coefficient a small standard error would become 0.
   unit <- function(size) { size[!(size > 0)] <- 1; 2^pmin(floor(log2(size)), 1023) }
+
+  ratio <- function(se) {
+    spread <- pmax(se / size, apply(sweep(coef_mat, 2L, size, "/"), 2L, stats::sd))
+    1 / pmax(unit(spread), 2^-1000)
+  }
 
   # Per-fit diagonal of vcov (within-imputation variance of each coef)
   vars_mat <- matrix(NA_real_, nrow = M, ncol = length(nm_ref))
@@ -387,7 +394,8 @@ pool_mi <- function(fits,
       unname(stats::setNames(x$std.error, x$term)[nm_ref])
     }))
     size <- unit(pmax(apply(abs(coef_mat), 2L, max), apply(se_mat, 2L, max)))
-    vars_mat[,] <- sweep(se_mat, 2L, size, "/")^2
+    by <- ratio(apply(se_mat, 2L, max))
+    vars_mat[,] <- sweep(se_mat, 2L, size / by, "/")^2
   } else {
     for (i in seq_len(M)) {
       V <- .pool_mi_validate_vcov(vcov_extractor(fits[[i]]), nm_ref, i,
@@ -395,7 +403,8 @@ pool_mi <- function(fits,
       vars_mat[i, ] <- diag(V)
     }
     size <- unit(pmax(apply(abs(coef_mat), 2L, max), sqrt(apply(vars_mat, 2L, max))))
-    vars_mat <- sweep(sweep(vars_mat, 2L, size, "/"), 2L, size, "/")
+    by <- ratio(sqrt(apply(vars_mat, 2L, max)))
+    vars_mat <- sweep(sweep(vars_mat, 2L, size / by, "/"), 2L, size / by, "/")
   }
 
   coef_mat <- sweep(coef_mat, 2L, size, "/")
@@ -404,7 +413,7 @@ pool_mi <- function(fits,
   theta_bar <- colMeans(coef_mat)
   W <- colMeans(vars_mat)                         # within-imputation
   # M >= 2 was required after removing failed fits. apply(var) uses M-1.
-  B <- apply(coef_mat, 2, stats::var)
+  B <- apply(coef_mat, 2, stats::var) * by * by
   total_var <- W + (1 + 1 / M) * B                # total variance T
   se_pool   <- sqrt(total_var)
 
@@ -452,7 +461,7 @@ pool_mi <- function(fits,
     (r[finite_r] + 2 / (v_bar[finite_r] + 3)) / (r[finite_r] + 1)
   fmi[total_var == 0] <- 0
 
-  t_stat <- ifelse(se_pool > 0, theta_bar / se_pool, NA_real_)
+  t_stat <- ifelse(se_pool > 0, theta_bar / se_pool * by, NA_real_)
   # Two-sided p-value. Guard against se_pool == 0 (constant coefficient).
   p_val <- ifelse(
     se_pool > 0,
@@ -461,6 +470,7 @@ pool_mi <- function(fits,
   )
   alpha <- 1 - conf.level
   q <- stats::qt(1 - alpha / 2, df = v_bar)
+  se_pool <- se_pool / by
   conf_lo <- theta_bar - q * se_pool
   conf_hi <- theta_bar + q * se_pool
   theta_bar <- theta_bar * size; se_pool <- se_pool * size   # back to the units given

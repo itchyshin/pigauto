@@ -1,5 +1,6 @@
 // [[Rcpp::depends(RcppEigen)]]
 #include "row_fast_par.h"
+#include "row_size.h"
 #include <map>
 using Eigen::MatrixXd;
 using Eigen::VectorXd;
@@ -162,9 +163,10 @@ SEXP row_plan_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::M
   const int n = Y.rows(), K = Y.cols(), p = X.cols(), D = slopes ? 2 * K : K, E = child.size(), N = E + 1;
   if (D > 24) Rcpp::stop("too many traits for this model");
   if (S < 2 || N - S < 1) Rcpp::stop("the tree needs two species or more");
+  row_size(n, K, p, G, slopes, S, N);
   pl.n = n; pl.K = K; pl.p = p; pl.S = S; pl.G = G; pl.D = D; pl.slopes = slopes; pl.nb = K * p; pl.q = K * p + K * G + 1; pl.E = E; pl.N = N;
   const int q = pl.q, m = q - 1;
-  pl.pat.resize(n); pl.X.resize(n * p); pl.Y0.resize(n * K); pl.z.assign(z.data(), z.data() + n); pl.sp.assign(sp.begin(), sp.end());
+  pl.pat.resize(n); pl.X.resize((size_t) n * p); pl.Y0.resize((size_t) n * K); pl.z.assign(z.data(), z.data() + n); pl.sp.assign(sp.begin(), sp.end());
   if (G) pl.grp.assign(grp.begin(), grp.end());
   std::map<long, int> seen;
   for (int r = 0; r < n; ++r) {
@@ -174,7 +176,8 @@ SEXP row_plan_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::M
     pl.pat[r] = it->second;
   }
   const int np = pl.np = pl.code.size();
-  pl.pn.assign(np, 0.0); pl.Sxx.assign(np * p * p, 0.0); pl.Sxy.assign(np * p * K, 0.0); pl.Syy.assign(np * K * K, 0.0);
+  row_size(n, K, p, G, slopes, S, N, np);
+  pl.pn.assign(np, 0.0); pl.Sxx.assign((size_t) np * p * p, 0.0); pl.Sxy.assign((size_t) np * p * K, 0.0); pl.Syy.assign((size_t) np * K * K, 0.0);
   std::map<std::vector<int>, int> key;
   for (int r = 0; r < n; ++r) {
     const int c = pl.pat[r]; const double* x = &pl.X[r * p]; const double* y = &pl.Y0[r * K]; pl.pn[c] += 1;
@@ -185,7 +188,7 @@ SEXP row_plan_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::M
     auto it = key.find(id); int j;
     if (it == key.end()) { j = pl.gsp.size(); key[id] = j; pl.gsp.push_back(id[0]); pl.gpat.push_back(c); pl.ggrp.push_back(id[2]);
       pl.gn.push_back(0); pl.gz.push_back(0); pl.gzz.push_back(0);
-      pl.gx.resize((j + 1) * p, 0.0); pl.gzx.resize((j + 1) * p, 0.0); pl.gy.resize((j + 1) * K, 0.0); pl.gzy.resize((j + 1) * K, 0.0);
+      const size_t to = (size_t) j + 1; pl.gx.resize(to * p, 0.0); pl.gzx.resize(to * p, 0.0); pl.gy.resize(to * K, 0.0); pl.gzy.resize(to * K, 0.0);
     } else j = it->second;
     pl.rowg.push_back(j);
     const double zr = slopes ? pl.z[r] : 0.0;
@@ -201,11 +204,11 @@ SEXP row_plan_cpp(const Eigen::Map<Eigen::MatrixXd> Y, const Eigen::Map<Eigen::M
   for (int i = 0; i < S; ++i) if (pl.tipedge[i] < 0) Rcpp::stop("a tip without an edge");
   pl.root = -1; for (int v = S; v < N; ++v) if (!isc[v]) pl.root = v - S;
   if (pl.root < 0) Rcpp::stop("no root");
-  const int I = N - S;
-  pl.wi.resize(np * K * K); pl.ldw.resize(np); pl.L.resize(S * D * D); pl.H.resize(S * D * q); pl.V.resize(q * q);
-  pl.P.resize(I * D * D); pl.M.resize(I * D * q); pl.Ch.resize(D * q); pl.mC.resize(E * D * D); pl.mF.resize(E * D * D);
-  pl.tC.resize(S * D * D); pl.tF.resize(S * D * D); pl.xm.resize(I * D * q); pl.vv.resize(I * D * D);
-  pl.Uw.resize(S * D); pl.UB.resize(S * D * m); pl.uv.resize(S * D * D); pl.um.resize(S * D * q); pl.Ec.resize(np * K * K); pl.gr.resize(K * m); pl.sw.resize(q); pl.res.resize(n * K);
+  const size_t I = N - S, DD2 = (size_t) D * D, Dq = (size_t) D * q, KK2 = (size_t) K * K;
+  pl.wi.resize(np * KK2); pl.ldw.resize(np); pl.L.resize(S * DD2); pl.H.resize(S * Dq); pl.V.resize((size_t) q * q);
+  pl.P.resize(I * DD2); pl.M.resize(I * Dq); pl.Ch.resize(Dq); pl.mC.resize(E * DD2); pl.mF.resize(E * DD2);
+  pl.tC.resize(S * DD2); pl.tF.resize(S * DD2); pl.xm.resize(I * Dq); pl.vv.resize(I * DD2);
+  pl.Uw.resize((size_t) S * D); pl.UB.resize((size_t) S * D * m); pl.uv.resize(S * DD2); pl.um.resize(S * Dq); pl.Ec.resize(np * KK2); pl.gr.resize((size_t) K * m); pl.sw.resize(q); pl.res.resize((size_t) n * K);
   return ptr;
 }
 

@@ -477,7 +477,7 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     cfg$refine_steps <- .check_positive_integer(cfg$refine_steps, "refine_steps")
   }
   device    <- if (!gnn_off) get_device() else NULL
-  trait_map <- object$trait_map
+  trait_map <- .fit_trait_map(object)
   has_trait_map <- !is.null(trait_map)
 
   mps_cov_linear <- NULL
@@ -2050,7 +2050,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
 .fill_likely_zeros <- function(decoded, trait_map, matched = FALSE) {
   imputed <- decoded$imputed
   for (tm in trait_map) {
-    if (identical(tm$type, "zi_count")) {
+    if (identical(tm$type, "zi_count") && !isTRUE(tm$rule_013)) {
       p <- decoded$probabilities[[tm$name]]
       imputed[[tm$name]][which(p < 0.5)] <- 0L
       # (a donor of match_observed = "pmm" stays a measured value)
@@ -2058,6 +2058,15 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
     }
   }
   imputed
+}
+
+# The trait map of a fit. A fit made by 0.13.0 or earlier (it has no `interval_requested`) keeps the
+# rule of that time for a zero-heavy count: the rounded product of P(not zero) and the size.
+.fit_trait_map <- function(fit) {
+  if (is.null(fit$interval_requested)) for (k in seq_along(fit$trait_map)) {
+    if (identical(fit$trait_map[[k]]$type, "zi_count")) fit$trait_map[[k]]$rule_013 <- TRUE
+  }
+  fit$trait_map
 }
 
 

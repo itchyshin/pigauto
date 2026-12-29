@@ -3,6 +3,7 @@
 #include <RcppEigen.h>
 #include <vector>
 #include <cmath>
+#include "row_size.h"
 using Eigen::MatrixXd;
 using Eigen::VectorXd;
 
@@ -108,6 +109,7 @@ Rcpp::List row_gibbs_cpp(Rcpp::NumericMatrix Y, const Eigen::Map<Eigen::MatrixXd
                          Rcpp::IntegerVector cell, Rcpp::IntegerVector trait, Rcpp::NumericVector lo, Rcpp::NumericVector hi, int sweeps) {
   const int n = Y.nrow(), K = Y.ncol(), J = cell.size();
   if (K > 24) Rcpp::stop("too many traits for this model");
+  row_size(n, K, X.cols(), 0, false, S, child.size() + 1.0);
   if (X.rows() != n || use.size() != n || sp.size() != n || prior.size() != X.cols() || SP.rows() != K || SS.rows() != K || W.rows() != K || depth.size() < S ||
       parent.size() != child.size() || len.size() != child.size() || trait.size() != J || lo.size() != J || hi.size() != J) Rcpp::stop("sizes do not match");
   for (int r = 0; r < n; ++r) if (sp[r] < 0 || sp[r] >= S) Rcpp::stop("species out of range");

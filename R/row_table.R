@@ -227,6 +227,30 @@
   }
 }
 
+# The best fit (f) and the mean and variance of every cell (q); with `chains` over draws (ch) of the variances.
+.rt_fill <- function(data, d, chains) {
+  f <- .rm_fit(d); q <- .rm_predict(d, f); ch <- NULL
+  if (chains) {
+    # The variances are estimates too: their spread over the draws goes into the SE.
+    ch <- .rt_chains(data, d, f); P <- .rm_pick(ch, .rt_n_draws(d, ch))
+    if (!ch$ok) {
+      warning("The draws of the variances did not settle, so standard errors and intervals are less sure. ",
+              "These data say too little about some variance; try fewer traits or covariates.", call. = FALSE)
+    }
+    each <- lapply(seq_len(nrow(P)), function(i) {
+      m <- f$pr$mats(P[i, ]); .rm_predict(d, c(list(mats = m), .rm_pass(d, m, 1L)))[c("mu", "var", "fit")]
+    })
+    over <- function(v) Reduce(`+`, lapply(each, v)) / length(each)
+    # The fill is the mean over the draws, as in multi_impute(), not the value at the best fit: with
+    # variances that are poorly known (one value per species, a species without one) the two differ.
+    # Draws that did not settle (multi_impute() then stops) are used for the standard errors only.
+    mu <- if (ch$ok) over(function(e) e$mu) else q$mu
+    q$var <- pmax(q$var, over(function(e) e$var + (e$mu - mu)^2))
+    if (ch$ok) { q$mu <- mu; q$fit <- over(function(e) e$fit) }
+  }
+  list(f = f, q = q, ch = ch)
+}
+
 # The fit in the form of .fit_baseline_latent(). `chains`: also draw, for the
 # interval of the common slope.
 .rt_baseline <- function(data, tree, splits = NULL, chains = FALSE) {
@@ -258,25 +282,7 @@
   }
   .rt_enough(seen, data); fx <- .rt_fixed(seen, data)
   if (!is.null(fx)) { data$X_scaled <- fx$X; data$row_fixed <- fx$k }
-  d <- .rt_data(data, tree, splits, tell = chains); f <- .rm_fit(d); q <- .rm_predict(d, f)
-  if (chains) {
-    # The variances are estimates too: their spread over the draws goes into the SE.
-    ch <- .rt_chains(data, d, f); P <- .rm_pick(ch, .rt_n_draws(d, ch))
-    if (!ch$ok) {
-      warning("The draws of the variances did not settle, so standard errors and intervals are less sure. ",
-              "These data say too little about some variance; try fewer traits or covariates.", call. = FALSE)
-    }
-    each <- lapply(seq_len(nrow(P)), function(i) {
-      m <- f$pr$mats(P[i, ]); .rm_predict(d, c(list(mats = m), .rm_pass(d, m, 1L)))[c("mu", "var", "fit")]
-    })
-    over <- function(v) Reduce(`+`, lapply(each, v)) / length(each)
-    # The fill is the mean over the draws, as in multi_impute(), not the value at the best fit: with
-    # variances that are poorly known (one value per species, a species without one) the two differ.
-    # Draws that did not settle (multi_impute() then stops) are used for the standard errors only.
-    mu <- if (ch$ok) over(function(e) e$mu) else q$mu
-    q$var <- pmax(q$var, over(function(e) e$var + (e$mu - mu)^2))
-    if (ch$ok) { q$mu <- mu; q$fit <- over(function(e) e$fit) }
-  }
+  d <- .rt_data(data, tree, splits, tell = chains); r <- .rt_fill(data, d, chains); f <- r$f; q <- r$q; ch <- r$ch
   p <- ncol(d$Y); nm <- colnames(data$X_scaled); multi <- isTRUE(data$multi_obs); sp <- d$sp_row
   if (!is.null(fx)) {
     q$mu <- fx$spread(q$mu); q$var <- fx$spread(q$var); q$fit[, fx$k] <- q$mu[, fx$k]
@@ -321,6 +327,8 @@
 
 .rt_enough <- function(X, data) {
   thin <- colSums(!is.na(X)) < 3L
+  # (a zero-heavy count that is 0 in all measured rows has no sizes to model: its gaps are filled with 0)
+  for (tm in data$trait_map) if (tm$type == "zi_count" && !any(X[, tm$latent_cols[1L]] > 0, na.rm = TRUE)) thin[tm$latent_cols[2L]] <- FALSE
   if (any(thin)) {
     stop("The model for several rows per species needs 3 or more measured values of every trait. Too few: ",
          paste(unique(.rt_column_names(data)[thin]), collapse = ", "), ". Leave these traits out.", call. = FALSE)
@@ -455,7 +463,7 @@
   whole <- data
   if (!is.null(cm)) data <- cm$data
   data <- .rt_mark(data, ask, rows = TRUE); X <- data$X_scaled; attr(X, "row_labels") <- NULL
-  if (!anyNA(X[!is.na(data$input_row_order), , drop = FALSE])) {
+  if (!.any_gap(data)) {
     stop("multi_impute(): no missing cells to impute; every trait cell in `traits` is observed.", call. = FALSE)
   }
   if (length(ignored_args)) {
@@ -471,9 +479,10 @@
   cls <- .cl_has(data)                # classes: the same model, with latent values (R/row_classes.R)
   d <- if (cls) .cl_data(data, tree, tell = TRUE) else .rt_data(data, tree, tell = TRUE)
   need <- max(200L, m)
-  if (cls) { run <- .cl_run(d, m); f <- run$f; ch <- run$ch } else { f <- .rm_fit(d); ch <- .rt_sampler()(d, f, need = need, keep = m) }
+  drawn <- cls && length(d$cells)     # (class traits with one value only leave nothing to draw)
+  if (drawn) { run <- .cl_run(d, m); f <- run$f; ch <- run$ch } else { f <- .rm_fit(d); ch <- .rt_sampler()(d, f, need = need, keep = m) }
   if (!isTRUE(ch$ok)) {
-    stop("multi_impute(): the draws did not settle", if (!cls && !is.null(ch$ess)) sprintf(
+    stop("multi_impute(): the draws did not settle", if (!drawn && !is.null(ch$ess)) sprintf(
            " (R-hat %.3f, worth %.0f independent draws)", max(ch$rhat, ch$rest$rhat), min(ch$ess, ch$rest$ess)),
          ", so no tables were made. ", .rt_apart(X), "These data say too little about some variance. Try fewer traits or covariates",
          if (d$slopes) ", or leave out `species_slopes`", ".", call. = FALSE)
@@ -485,7 +494,7 @@
     warning("The best fit of the variances did not fully converge. The tables come from draws that settled and can be pooled, but the ",
             "variances and species slopes in `$posterior$row_model` are less sure.", call. = FALSE)
   }
-  P <- if (!cls) .rm_pick(ch, m)
+  P <- if (!drawn) .rm_pick(ch, m)
   out_X <- whole$X_scaled; attr(out_X, "row_labels") <- NULL
   kept <- .joint_keep(out_X, whole, traits, species_col, m)
   add <- function(Y) {
@@ -497,7 +506,8 @@
     }
     kept$add(Y)
   }
-  if (cls) .cl_tables(data, d, f, ch$v, add) else for (i in seq_len(m)) add(.rm_complete(d, P[i, ], f$pr))
+  back <- if (cls) .cl_back(data, d) else identity
+  if (drawn) .cl_tables(data, d, f, ch$v, add) else for (i in seq_len(m)) add(back(.rm_complete(d, P[i, ], f$pr)))
   .table_notes(traits, whole, kept$datasets)
   fit <- if (cls) .cl_wide(d, f, colnames(X)) else .rt_params(f, colnames(X))
   posterior <- list(converged = isTRUE(f$converged), sampling = .rt_sampling(ch),
