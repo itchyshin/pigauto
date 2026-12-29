@@ -38,7 +38,7 @@
 #' refused.
 #'
 #' Covariates given to [multi_impute()] may also be in the regression, as linear terms. The test results above are
-#' for tables without covariates. Tables made from several
+#' for tables without covariates. Completed data sets made from several
 #' rows per species come from the joint model for rows; see "Repeated rows and covariates" in the help of
 #' [multi_impute()].
 #'

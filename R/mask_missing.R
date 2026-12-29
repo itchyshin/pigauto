@@ -39,7 +39,7 @@ mask_missing <- function(X) {
 #'   \code{\link{preprocess_traits}}). Existing missing values are excluded
 #'   from the eligible holdout units. Values also determine weights for
 #'   \code{"MAR_trait"} and \code{"MNAR"}.
-#' @param missing_frac numeric. Fraction of all (species, trait) cells to
+#' @param missing_frac numeric. Fraction of the measured (species, trait) cells to
 #'   designate as missing (default \code{0.25}); the realised count is fixed
 #'   from the eligible observed cells.
 #' @param val_frac numeric. Fraction of missing cells for validation

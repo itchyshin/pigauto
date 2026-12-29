@@ -126,8 +126,8 @@ How sure is pigauto about this mass? One number does not say, so we also ask for
 prediction <- result$prediction
 interval <- data.frame(
   value = "Imputed",
-  lower_g = prediction$conformal_lower[bird, "Mass"],
-  upper_g = prediction$conformal_upper[bird, "Mass"]
+  lower_g = prediction$interval_lower[bird, "Mass"],
+  upper_g = prediction$interval_upper[bird, "Mass"]
 )
 interval
 ```
@@ -206,7 +206,9 @@ Before you run the code, please check whether your table needs one more step:
   pigauto logs every continuous trait whose values are all positive.
 - With **several rows per species**, keep the species column, read the file with
   `read.csv()`, and pass `species_col = "species"` to `check_pigauto()` and
-  `impute()`.
+  `impute()`. In the saving code further down, write `data.frame(my_completed, filled)`
+  without `species = rownames(my_completed)`, because `my_completed` already has the
+  species column.
 - pigauto fills only the rows you supply, so a **species without any data** needs its
   own row (the tip label, and `NA` for every trait).
 
@@ -221,7 +223,7 @@ check$species$data_only$names
 The last line lists species that are in the CSV but not on the tree. If it is
 empty, every species matches. The tree needs branch lengths, but it does not have
 to be rooted or fully resolved, and the check tells you if something is wrong.
-Once the check says `ready`, we fill the gaps and save the table under a new file
+Once the check says `ready`, or `ready_with_warnings` and you have read the warnings, we fill the gaps and save the table under a new file
 name, with columns that mark the filled cells.
 
 ```{r save-own-files, eval=FALSE}

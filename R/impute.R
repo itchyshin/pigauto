@@ -84,7 +84,7 @@
 #'   element names a group and gives the K trait columns that form a
 #'   simplex (rows summing to 1). Encoded via CLR + per-component z-score.
 #'   Multi_proportion traits \emph{cannot} be declared through
-#'   \code{trait_types} — use this argument instead. Default \code{NULL}
+#'   \code{trait_types}. Use this argument instead. Default \code{NULL}
 #'   (no multi_proportion groups). In the joint model for all traits a
 #'   composition of K parts is K - 1 log-ratio columns, so its parts and the
 #'   other traits inform each other, and the order of the parts does not
@@ -118,7 +118,7 @@
 #'   use \code{\link{multi_impute}} and set \code{m}. Check whether the
 #'   chosen method supports your downstream analysis.
 #' @param covariates data.frame or matrix of environmental covariates
-#'   (fully observed — no NAs).  Covariates are conditioners: they inform
+#'   (fully observed, with no NAs).  Covariates are conditioners: they inform
 #'   imputation but are not themselves imputed.  Numeric/integer columns are
 #'   z-scored; factor/ordered columns are one-hot encoded automatically.
 #'   If a variable has missing values, include it in \code{traits} instead.
@@ -302,7 +302,7 @@
 #' @param pool_method character. How to pool stochastic prediction-diagnostic
 #'   draws (\code{n_imputations > 1}) for count, proportion, and zi_count
 #'   magnitude traits: \code{"median"} (default) takes the per-cell
-#'   median of the \code{M} decoded draws — robust to dropout-noisy
+#'   median of the \code{M} decoded draws. This is robust to dropout-noisy
 #'   latents amplified by \code{expm1()} / \code{plogis()} decoders.
 #'   \code{"mean"} takes the arithmetic mean.
 #'   \code{"mode"} is intended for ordinal
@@ -465,7 +465,7 @@
 #'       uncertainty (\code{$se} -- see \code{\link{predict.pigauto_fit}}'s
 #'       "What \code{$se} means per trait type" section; it is
 #'       \strong{not} uniformly a standard error), class probabilities, and
-#'       95\% intervals (\code{$interval_lower} and \code{$interval_upper}; the
+#'       95% intervals (\code{$interval_lower} and \code{$interval_upper}; the
 #'       \code{conformal_*} names hold the same numbers). By default each gap
 #'       has its own interval width. \code{$interval_method} names the traits
 #'       that have one width for all gaps (\code{"conformal"}).
@@ -523,7 +523,7 @@
 #' by the older model, one trait at a time). A message says so.
 #'
 #' @section Trait type auto-detection:
-#' pigauto infers each trait's type from its R class — no \code{trait_types}
+#' pigauto infers each trait's type from its R class, so no \code{trait_types}
 #' argument is needed for most data:
 #' The defaults are:
 #' \itemize{
@@ -791,13 +791,13 @@
 #'
 #'   \strong{Imbalanced K-class traits.}  At default settings
 #'   (\code{n_imputations = 1L}, \code{pool_method = "median"}), a
-#'   small ordinal / categorical trait whose marginal distribution is
-#'   heavily skewed (e.g. AVONET \code{Migration} is about 78 percent Resident,
-#'   11 percent Partial, and 12 percent Full at n=300) can have its calibrated gate
-#'   collapse onto a corner that predicts the majority class
-#'   everywhere. Compare candidate settings, including
-#'   \code{pool_method = "mode"}, with \code{cross_validate()} on the
-#'   intended trait table rather than applying a generic setting.
+#'   small ordered or unordered trait with one very common class
+#'   (e.g. AVONET \code{Migration} is about 78 percent Resident,
+#'   11 percent Partial, and 12 percent Full at n=300) can be filled with
+#'   the common class almost everywhere. Look at the filled classes with
+#'   \code{table()}. To check them class by class, hide some measured values,
+#'   run \code{impute()}, and compare the fills with the hidden values
+#'   (\code{cross_validate()} gives overall scores only).
 #'
 #' @section Which species and traits to include:
 #'   \strong{Species.} Keep every species that has a measured value in one of the

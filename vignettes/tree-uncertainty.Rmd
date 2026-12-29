@@ -52,9 +52,9 @@ The choice of tree can matter at both steps of the work.
 | Step | What you do | What the spread across trees tells you |
 |:--|:--|:--|
 | 1. Impute | Fill the gaps once on each tree, with `multi_impute_trees()` | How much a filled value depends on the tree |
-| 2. Analyse | Refit your model to each completed table, with the *same* tree that filled it | How much your estimate depends on the tree |
+| 2. Analyse | Refit your model to each completed data set, with the *same* tree that filled it | How much your estimate depends on the tree |
 
-In step 2, always use the tree that filled the table (pigauto records it in
+In step 2, always use the tree that filled the data set (pigauto records it in
 `mi$tree_index`). Otherwise the filled values assume one history and the regression
 assumes another.
 
@@ -95,7 +95,7 @@ df$Mass[target_rows] <- NA_real_
 
 ### Predict them on every tree
 
-Filling on every tree gives one completed table per tree (to try it quickly, use
+Filling on every tree gives one completed data set per tree (to try it quickly, use
 `trees300[1:5]`). Expect many warnings, which we explain after the code.
 
 ```{r canonical-predict, eval = FALSE}
@@ -109,7 +109,7 @@ With `gnn = FALSE`, pigauto's optional neural network stays off, and each predic
 from the tree and the other traits (start here, because it needs no extra software).
 `share_gnn = FALSE` fits every tree separately (see
 [the options](#a-neural-network-on-each-tree)). With `m_per_tree = 1L`, each missing mass
-gets one fixed prediction per tree, so any difference in mass between tables comes from the
+gets one fixed prediction per tree, so any difference in mass between data sets comes from the
 trees. (Predicted categories can also change with the random seed.)
 
 R gives 50 or more warnings here, of two kinds, and neither changes the predicted masses
@@ -218,7 +218,7 @@ ggplot(ticks, aes(percent, bird)) +
 ## Step 2: refit your analysis on the same tree
 
 Now we come to what you probably care about, that is, whether the slope of log wing length on
-log body mass depends on the tree. For each completed table, we pick the tree that filled it and use
+log body mass depends on the tree. For each completed data set, we pick the tree that filled it and use
 that tree in the regression.
 
 ```{r refit-same-tree, eval = FALSE}
@@ -262,7 +262,7 @@ prediction-sensitivity diagnostic, that is, the completed data sets show how muc
 matters. Do not use them for downstream inference (e.g., a pooled standard error or a
 P value), and do not pass them to `pool_mi()`.
 
-The reason is that each table above holds one fixed prediction per gap. The filled values vary
+The reason is that each completed data set above holds one fixed prediction per gap. The filled values vary
 with the tree, but not with what we do not know about each missing value on a given tree, so
 a pooled standard error could be too small. We have not tested any downstream standard error or
 interval from this workflow.
@@ -298,7 +298,7 @@ objects). Then change four things in the code above.
 
 With `share_gnn = FALSE`, the trees do not need to have the same species, and a tree may also
 contain species that are not in your table. If one of your species is not in a tree, it keeps
-its original row in that tree's table (gaps included). The regression in step 2 then stops with an
+its original row in that tree's data set (gaps included). The regression in step 2 then stops with an
 error, so add `dat <- dat[dat$species %in% same_tree$tip.label, ]` after the line that defines
 `same_tree`.
 
@@ -322,13 +322,13 @@ The bundled `trees300` holds 50 trees from this set of 100, cut down to the 300 
 
 ## Options
 
-### Several tables per tree
+### Several completed data sets per tree
 
-So far we have made one table per tree. `m_per_tree` asks for more, and `draws_method` sets how
+So far we have made one completed data set per tree. `m_per_tree` asks for more, and `draws_method` sets how
 they differ: `"mc_dropout"` (the default) or `"conformal"`. Both add random noise to the
 predictions, so they are useful only for looking at variation within a tree
-([why not to pool](#what-you-can-and-cannot-pool)). Five tables from one tree are not five
-trees. Group the tables by `mi$tree_index` before you summarise them. The
+([why not to pool](#what-you-can-and-cannot-pool)). Five data sets from one tree are not five
+trees. Group the data sets by `mi$tree_index` before you summarise them. The
 [`multi_impute_trees()` reference](../reference/multi_impute_trees.html) describes both
 methods.
 

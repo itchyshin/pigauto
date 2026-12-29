@@ -431,7 +431,8 @@ whole groups the average was `r pct(by_pattern["Whole groups", "coverage"])`, an
 worst repeat only `r pct(worst_run["Whole groups"])` of the hidden masses were inside.
 
 The reason lies in how pigauto makes an interval. With the default, each gap gets its own: the
-filled value plus or minus 1.96 standard errors. The width grows where less is measured near the gap,
+filled value plus or minus 1.96 standard errors, on the scale the model works on (for body mass, the
+log scale, so in grams the interval reaches further up than down). The width grows where less is measured near the gap,
 so a missing family gets wider intervals. In simulations with 100 species, 95% intervals for whole
 missing clades held 95% of the values (74% with the default up to 0.13).
 
@@ -440,8 +441,12 @@ intervals held 75% there and 98% elsewhere. A missing clade that had evolved 4 t
 covered about 70% of the time (41% to 58% up to 0.13). So 95% is a target and not a guarantee, and
 `impute()` gives a message when a whole group of relatives has no measured value.
 
-With `interval_method = "conformal"`, all gaps of a trait get the same width,
-set from errors on measured values that pigauto set aside (a **conformal interval**). Its promise
+The rule up to version 0.13.0 gives all gaps of a trait the same width,
+set from errors on measured values that pigauto set aside (a **conformal interval**). pigauto still
+uses it in some cases, for example for a trait with several rows per species that the neural network
+helps to fill. You can also ask for it with `interval_method = "conformal"`, and pigauto may then say
+that one width was too narrow for groups of species without measured relatives. The promise of a
+conformal interval
 holds only when your gaps and the set-aside values are **exchangeable**, that is, when either could
 have been the missing one.
 
@@ -690,7 +695,7 @@ Leave the gap empty when:
 - It says nothing about gaps unlike the ones you hid.
 - It judges single values. A regression on filled values needs a
   [separate check of the slope](multiple-imputation.html#check-a-known-slope). If you have several completed
-  tables, read [what to score](multiple-imputation.html#what-to-score).
+  data sets, read [what to score](multiple-imputation.html#what-to-score).
 - Our numbers come from 300 birds and a few traits, so yours will differ.
 
 ## Where to go next

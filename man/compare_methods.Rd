@@ -44,7 +44,7 @@ See \code{\link[=impute]{impute()}} for what it limits and how the default is ch
 }
 \value{
 A \code{data.frame} with columns: \code{method}, \code{trait},
-\code{type}, \code{metric}, \code{value}, \code{rep}.
+\code{type}, \code{metric}, \code{value}, \code{n_test}, \code{rep}.
 }
 \description{
 Compares the baseline alone with pigauto's neural network on top of it (with

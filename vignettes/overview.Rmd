@@ -54,8 +54,8 @@ stopifnot(all(same))
 tinamou <- "Nothoprocta_pentlandii"
 hummer <- "Hylocharis_chrysura"
 mass_hat <- completed[tinamou, "Mass"]
-mass_lim <- c(result$prediction$conformal_lower[tinamou, "Mass"],
-              result$prediction$conformal_upper[tinamou, "Mass"])
+mass_lim <- c(result$prediction$interval_lower[tinamou, "Mass"],
+              result$prediction$interval_upper[tinamou, "Mass"])
 mass_true <- measured[tinamou, "Mass"]
 diet_prob <- result$prediction$probabilities$Trophic.Level[hummer, ]
 diet_hat <- as.character(completed[hummer, "Trophic.Level"])
@@ -241,8 +241,8 @@ intervals too narrow (see the limits in `?impute`).
 The interval and the probabilities are in `result$prediction`:
 
 ```{r show-output, collapse=TRUE}
-result$prediction$conformal_lower["Nothoprocta_pentlandii", "Mass"]
-result$prediction$conformal_upper["Nothoprocta_pentlandii", "Mass"]
+result$prediction$interval_lower["Nothoprocta_pentlandii", "Mass"]
+result$prediction$interval_upper["Nothoprocta_pentlandii", "Mass"]
 round(result$prediction$probabilities$Trophic.Level["Hylocharis_chrysura", ], 2)
 ```
 
@@ -350,8 +350,8 @@ has more sizes and tells you what to do if a table is too slow.
 
 Other jobs take longer:
 
-- **Several completed data sets for a regression:** the default took 0.6 seconds for 20 tables of 300 species and four traits on one
-  core of a Linux server. The number of tables changes this little. The older Markov chain
+- **Several completed data sets for a regression:** the default took 0.6 seconds for 20 completed data sets of 300 species and four traits on one
+  core of a Linux server. The number of data sets changes this little. The older Markov chain
   (`draws_method = "posterior"`) took about ten minutes for the same table.
 - **The neural network:** about 40 to 80 seconds per fit for 100 to 1,000 species and two to seven traits on one
   processor core, against 1 to 15 seconds without it.
@@ -380,12 +380,11 @@ have not compared accuracy, except for
 What the others do better:
 
 - **Rphylopars** lets you choose among several models of evolution, such as Brownian motion
-  (random change along the tree) and Ornstein-Uhlenbeck (change pulled towards an optimum). pigauto uses Brownian motion with an estimated signal. Rphylopars
-  also estimates variation within species directly
-  ([its help page](https://github.com/cran/Rphylopars/blob/master/man/phylopars.Rd)).
-- **BACE** draws every filled value from a Bayesian phylogenetic model, so you can pool a
-  regression with counts and categories too. It accepts covariates and can use a different
-  tree for each filled table. Its authors say that it is still under active development
+  (random change along the tree) and Ornstein-Uhlenbeck (change pulled towards an optimum). pigauto uses Brownian motion with an estimated signal. See
+  [the Rphylopars help page](https://github.com/cran/Rphylopars/blob/master/man/phylopars.Rd) for its models.
+- **BACE** can take a sample of trees and use a different one for each completed data set, so a
+  pooled result also includes the uncertainty about the tree. pigauto does not pool results
+  across trees. Its authors say that it is still under active development
   ([its README](https://github.com/daniel1noble/BACE#readme)).
 - **mice** is the long-established choice for multiple imputation. It needs no tree and works
   with almost any regression, so start there if your rows are not species
@@ -436,8 +435,8 @@ Multiple imputation
     you do not know.
 
 Posterior draw
-:   One plausible value for a gap, sampled from a Bayesian model (`draws_method = "posterior"`). In pigauto only these
-    draws, and the draws of the joint model (the default of `multi_impute()`), may be pooled.
+:   One plausible value for a gap, sampled from a Bayesian model (`draws_method = "posterior"`). Of the draws of
+    `multi_impute()`, only these and those of the joint model (its default) may be pooled.
 
 Pooling
 :   Combining the results from several completed data sets into one estimate with one standard

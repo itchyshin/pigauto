@@ -373,7 +373,8 @@ class lies between two cut points, and an unordered trait has one such column pe
 classes), with exactly one above 0. A count with many zeros has a yes/no column for "not zero" and the log
 count. The SD of $e_{ijk}$ of a class column is fixed at 1. The covariances come from a normal distribution
 fitted around the best fit, with expectation propagation for the classes, and the latent values from Gibbs
-sampling. This takes at most 24 columns, and no `species_slopes` or `row_group`. A class that never differs
+sampling. Class traits cannot be used with `species_slopes` or `row_group`. Any table with several rows per
+species takes at most 24 trait columns, or 12 with `species_slopes`. A class that never differs
 within a species is used once per species (with at least 20 species with two or more measured rows).
 
 With `gnn = TRUE`, several rows per species and a class trait or a count with many zeros, the model under the

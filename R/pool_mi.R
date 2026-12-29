@@ -1,7 +1,7 @@
 #' Pool downstream model fits across multiple imputations (Rubin's rules)
 #'
-#' Combine regression coefficients from `M` model fits -- one per imputed
-#' dataset -- into a single pooled table using Rubin's rules. The pooled
+#' Combine regression coefficients from `M` model fits (one per imputed
+#' dataset) into a single pooled table using Rubin's rules. The pooled
 #' standard errors combine within-imputation sampling variance and
 #' between-imputation variance. Correct Rubin arithmetic does not make an
 #' incompatible imputation model inferentially valid. To pool an analysis,

@@ -4,7 +4,7 @@
 #' By default (`draws_method = "auto"`), tables with one row per species are drawn from the joint model
 #' that [impute()] uses, with or without `covariates`. With several rows per
 #' species, all trait types are drawn from the joint model
-#' for rows (see "Repeated rows and covariates"). When no tables can be made, it stops with the reason.
+#' for rows (see "Repeated rows and covariates"). When no completed data sets can be made, it stops with the reason.
 #' Some filled trait types gave slopes too close to zero in our simulations; a note names them.
 #'
 #' Use this function when filled traits go into a regression. Put the response
@@ -16,7 +16,7 @@
 #'
 #' The explicit `"conformal"` and `"mc_dropout"` methods produce
 #' completed data sets for prediction diagnostics only. Do not fit and pool
-#' downstream estimates from those tables.
+#' downstream estimates from those data sets.
 #'
 #' For what we tested with these draws, see "Draws from one joint model" below.
 #'
@@ -61,7 +61,7 @@
 #'       `result$draws_method`. For prediction diagnostics only, explicitly set
 #'       `draws_method = "conformal"` or `"mc_dropout"`.}
 #'     \item{`"joint"`}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
-#'       datasets as `"auto"`. A trait of which only one value was measured is filled with that value.
+#'       datasets as `"auto"`. A trait whose measured values are all the same (three or more of them) is filled with that value.
 #'       See "Draws from one joint model".}
 #'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
@@ -213,8 +213,9 @@
 #'   a per-trait Pagel's lambda on each continuous-family (BM-eligible)
 #'   latent column. Discrete traits estimate their own lambda by default
 #'   (`discrete_lambda = "estimate"`, passed through `...` to [impute()]);
-#'   set `discrete_lambda = "fixed_1"` to retain lambda = 1 for their
-#'   baseline. Joint exact prediction can also use a shared `lambda_block`
+#'   with a yes/no, class (ordered or not) or zero-inflated count trait,
+#'   `discrete_lambda = "fixed_1"` selects the older model, which is
+#'   deprecated. In that model, exact prediction can also use a shared `lambda_block`
 #'   for its cross-trait conditional. `"fixed_1"`
 #'   preserves the pre-lambda Brownian correlation matrix everywhere;
 #'   `"cv"` and `"bayes"` are alternative per-column estimators. See
@@ -463,7 +464,7 @@
 #' probability vector. For \code{zi_count} the gate is Bernoulli from
 #' P(nonzero) and the conditional magnitude is drawn on the log1p-z
 #' latent using the conformal score (or the magnitude latent SE when
-#' scores are unavailable) — not the reported SE of expected count. For
+#' scores are unavailable), not the reported SE of expected count. For
 #' \code{multi_proportion} groups it draws the
 #' K CLR latent columns with their BM latent SEs, projects back to
 #' sum-zero CLR space, and decodes to the simplex. In a partly observed
@@ -690,10 +691,10 @@
 #' slopes on a filled yes/no or ordered trait that followed the tree closely. When such a trait has gaps,
 #' `multi_impute()` says so in a note (`verbose = FALSE` turns it off).
 #' `posterior_control` belongs to the chain and
-#' is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values or only one distinct value, `multi_impute()`
-#' stops; it never starts the chain by itself. If the joint model did not converge, printing
+#' is not used here. If the joint model cannot be fitted, or a trait has fewer than three measured values, `multi_impute()`
+#' stops; it never starts the chain by itself. A trait whose three or more measured values are all the same does not stop it: every gap gets that value, and a message says so. (A `zi_count` trait with the same count above 0 everywhere does stop it: use the type "count" for it.) If the joint model did not converge, printing
 #' the object says so instead of recommending to pool, and [with_imputations()]
-#' warns. (With several rows per species, no tables are made if the draws do not settle.)
+#' warns. (With several rows per species, no completed data sets are made if the draws do not settle.)
 #' The draws keep the spread of the model itself: the widening of the standard
 #' errors that [impute()] does is not used, because it pulls slopes on a filled
 #' trait towards zero.
@@ -820,11 +821,11 @@
 #' The variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
 #' for models with few variances, and otherwise independent draws with a few exact steps each. The common slopes of the
 #' covariates are drawn in the same steps, so more covariates add little time. Markov chains run only if these fail their checks. If the draws do not settle, `multi_impute()`
-#' stops and makes no tables. Without `species_slopes` no common slope is reported.
+#' stops and makes no completed data sets. Without `species_slopes` no common slope is reported.
 #'
 #' Two rules for the regression that follows:
 #' * Fill with at least the terms of the regression. If the regression has species slopes, use
-#'   `species_slopes`: tables filled with one common slope make the slopes look too much alike.
+#'   `species_slopes`: data sets filled with one common slope make the slopes look too much alike.
 #' * If only the outcome has gaps and the covariates are complete, completed data sets add nothing about the slope to what
 #'   the measured rows say. They help when another trait, measured in the same rows, is not in the regression.
 #'
@@ -1564,11 +1565,11 @@ print.pigauto_mi <- function(x, ...) {
                      " belongs to one species only, so it looks like a column of names and not like a trait")
   }
   if (!is.null(reason)) {
-    stop("multi_impute() cannot make tables for a regression here, because ",
+    stop("multi_impute() cannot make completed data sets for a regression here, because ",
          reason, ". No diagnostic fallback was used. ",
          "If your regression does not use the columns that are in the way, leave ",
          "them out. To see only how much the predictions vary, set ",
-         "draws_method = \"conformal\"; those tables are not for a regression. ",
+         "draws_method = \"conformal\"; those data sets are not for a regression. ",
          "For one filled table, use impute(). Other routes are in the article ",
          "'Regression with filled traits'.", call. = FALSE)
   }

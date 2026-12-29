@@ -121,7 +121,8 @@ baseline settings, the network of version 0.13.0 did not lower the error and too
 for that study). These results do not establish performance on new data.}
 
 \item{baseline_full}{list (output of \code{\link{fit_baseline}} with
-\code{splits = NULL}) or \code{NULL}. Not used with \code{network = "legacy"}:
+\code{splits = NULL}) or \code{NULL}. Not used with \code{gnn = TRUE} and
+\code{network = "legacy"}. It is
 the production-mode baseline, fit on ALL observed cells (no val/test
 hold-out), used by \code{predict.pigauto_fit()} for ordinary
 (non-evaluation) predictions. \code{baseline} itself always stays the
@@ -144,7 +145,7 @@ layers. \code{NULL} (default) means \code{2} with
 without a layer the network reads the row itself, and related species enter
 through the baseline only. With one row per species and 300 species in
 simulated data, a layer made the error slightly larger. With 1000 species
-one layer made it 2 to 7\\% smaller and took 9 times as long, so
+one layer made it 2 to 7\% smaller and took 9 times as long, so
 \code{n_gnn_layers = 1} may be worth trying on large trees.
 In the legacy network each layer has its own learnable alpha gate, layer
 normalisation, and ResNet-style skip connection.}
@@ -160,12 +161,10 @@ for all others.}
 \code{TRUE}).}
 
 \item{use_transformer_blocks}{logical. Replace the legacy attention
-stack with pre-norm transformer-encoder blocks (multi-head attention
-\itemize{
-\item FFN + two residual skips). Default \code{TRUE}. Set \code{FALSE}
+stack with pre-norm transformer-encoder blocks (multi-head attention, a
+feed-forward layer and two residual skips). Default \code{TRUE}. Set \code{FALSE}
 to reconstruct pre-v0.9.0 fits (single-head attention with a
-learnable alpha gate per layer).
-}}
+learnable alpha gate per layer).}
 
 \item{n_heads}{integer. Number of attention heads when
 \code{use_transformer_blocks = TRUE} (default \code{4}). Each head
@@ -330,7 +329,7 @@ corner otherwise.}
 \item{phylo_signal_method}{character, currently only \code{"lambda"}
 is fully implemented.  Reserved \code{"blomberg_k"} path returns
 Blomberg's K via \code{phytools::phylosig()} but uses the same
-threshold --- which is NOT dimensionally comparable; users
+threshold, which is NOT dimensionally comparable; users
 selecting K must supply a K-appropriate threshold.}
 
 \item{min_val_cells}{integer. Warn at fit time if any trait has fewer

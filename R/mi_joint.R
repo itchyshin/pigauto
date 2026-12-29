@@ -159,7 +159,7 @@
   name <- vapply(trait_map, function(tm) as.character(tm$name), character(1))
   out <- vapply(trait_map, function(tm) !all(tm$latent_cols %in% lat$cols), NA)
   if (is.null(lat) || !any(out)) {
-    stop("The joint model for all traits could not be fitted to these data, so no tables were made. ",
+    stop("The joint model for all traits could not be fitted to these data, so no completed data sets were made. ",
          "Try fewer traits, or leave out traits with few measured values.", other, call. = FALSE)
   }
   why <- vapply(trait_map[out], function(tm) {
@@ -339,7 +339,7 @@
 .print_joint_mi <- function(x, n_sp, traits, p, n_imp_cells, total_cells, pct) {
   post <- x$posterior
   cat("pigauto multiple imputation (one joint model for all traits, REML)\n")
-  cat(sprintf("  M        : %d completed datasets (all gaps drawn together)\n", x$m))
+  cat(sprintf("  M        : %d completed data sets (all gaps drawn together)\n", x$m))
   cat(sprintf("  Species  : %d\n", n_sp))
   cat(sprintf("  Traits   : %d -- %s\n", p, paste(traits, collapse = ", ")))
   cat(sprintf("  Cells    : %d targeted / %d total (%s)\n",
@@ -354,7 +354,7 @@
   cat(sprintf("  Converged: %s\n", if (isTRUE(post$converged)) "yes" else if (converged) "the draws yes, the best fit not fully" else
     if (isFALSE(post$converged)) "NO" else "not recorded"))
   if (!is.null(post$sampling$khat)) {
-    cat(sprintf("  Covariances: independent draws along the REML profile, worth %.0f\n", post$sampling$ess))
+    cat(sprintf("  Covariances: weighted draws around the REML fit, worth %.0f independent draws\n", post$sampling$ess))
   } else if (identical(post$sampling$way, "fitted")) {
     cat("  Covariances: independent draws from the REML fit\n")
   } else if (!is.null(post$sampling$rhat)) {

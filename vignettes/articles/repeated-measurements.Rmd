@@ -262,9 +262,9 @@ which case you have, so compare with the interval in `tables$posterior$row_model
 into account. If the two differ much, use that one, or a mixed model with tree slopes.
 
 Ask yourself first whether you need completed data sets. If only the outcome has gaps, as here, the measured rows
-alone say as much about the slope. The tables help when another trait, measured in the same rows, is
+alone say as much about the slope. Completed data sets help when another trait, measured in the same rows, is
 not in your regression (e.g., body mass for rows without wing length). Fill with at least the terms of your regression:
-tables filled with one common slope make species look too much alike.
+data sets filled with one common slope make species look too much alike.
 
 ## Try the neural network {#network}
 
@@ -438,10 +438,13 @@ to the cross at 15 °C, which is unusually low even for this species.
 
 ## What is not available for repeated rows
 
-- **More than one covariate with species slopes.**
+- **Species slopes on more than one covariate.** You can give several covariates, but only one of them
+  can have species slopes. The others keep one common slope.
 - **Species slopes or `row_group` with yes/no, ordered, unordered or zero-heavy traits**, or with
   compositions. Without these two arguments, pigauto fills such traits from repeated rows, and
   `multi_impute()` makes [completed data sets](#filled-tables) for them.
+- **Very many traits.** The model takes at most 24 columns, or 12 with `species_slopes`. A number is one
+  column, and an unordered trait with three or more classes is one column for each class.
 - **Hiding whole studies.** `cross_validate()` can hide single cells, whole species or
   whole groups of relatives. It cannot hide all rows of one study or laboratory. If your
   rows come from several studies, hide them yourself by row number, as we did here.

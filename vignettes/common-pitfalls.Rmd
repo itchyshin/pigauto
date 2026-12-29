@@ -133,10 +133,10 @@ birds in an older version.
 
 ### The commonest class is the safest guess {#why-the-commonest-class-is-the-safest-guess}
 
-pigauto returns the single most likely class, and in these birds about 78% are
-residents, 11% partial and 12% full migrants. Resident is therefore the safest
-guess unless close relatives point clearly to another class, and the rare classes
-lose out. With several draws (i.e., `n_imputations` above 1), the default also
+For an ordered trait, pigauto fills the median class: going up the order, it is the first class at which the
+probabilities add up to one half or more. In these birds about 78% are residents, 11% partial and 12% full
+migrants. A bird is therefore filled as Resident unless relatives and the other traits put more than half of
+the probability on Partial and Full together, and the rare classes lose out. With several draws (i.e., `n_imputations` above 1), the default also
 averages the class positions and rounds, which pulls predictions towards the
 middle class.
 
@@ -372,8 +372,8 @@ factor you can defend for your organisms and report it (see also `?impute`,
 
 ## 5. "All rows of a species get the same prediction" {#repeated-observations-seeds-and-interval-widths}
 
-This happens with `trait_model = "older"` and with versions
-up to 0.13. The default now can give rows of one species different predictions, for numbers and for classes,
+This happens with versions up to 0.13, and it can happen with `trait_model = "older"`, which asks for that
+older model (it is deprecated, so pigauto warns). The default now can give rows of one species different predictions, for numbers and for classes,
 if you supply covariates that differ among the rows, or if other traits were measured in the same
 rows. If nothing differs among the rows, all gaps in a species still get the same value. A class that never
 differs within a species also gets one value per species, and so do classes and zero-heavy counts with

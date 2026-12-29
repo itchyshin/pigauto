@@ -121,7 +121,7 @@ are under [How we tested posterior draws](#posterior-tests).
 
 :::
 
-## Create the completed datasets {#impute}
+## Create the completed data sets {#impute}
 
 The bundled bird data have no gaps in these four traits, so we hide 60 body
 masses and 45 wing lengths. Then we ask for 20 completed data sets.
@@ -148,7 +148,7 @@ mi
 ```
 #> The gaps are drawn from the joint model that impute() uses. This does not show that your pooled regression is valid; see ?multi_impute. For the Markov chain, set draws_method = "posterior".
 #> pigauto multiple imputation (one joint model for all traits, REML)
-#>   M        : 20 completed datasets (all gaps drawn together)
+#>   M        : 20 completed data sets (all gaps drawn together)
 #>   Species  : 300
 #>   Traits   : 4 -- Mass, Wing.Length, Beak.Length_Culmen, Tarsus.Length
 #>   Cells    : 105 targeted / 1200 total (8.8%)
@@ -505,7 +505,7 @@ and need no MCMC. Use them to look at predictions only.
   accepts more designs, and these differ by method; see `?multi_impute` in that build.
 - `"auto"` picks `"reml_profile"` only for the default Classic engine, two continuous
   traits, `log_transform = FALSE`, one row for every tip of the tree, and gaps in one
-  trait only, in at most 30% of species. It makes 200 tables, and stops if you ask for
+  trait only, in at most 30% of species. It makes 200 completed data sets, and stops if you ask for
   fewer.
 - You can reuse a REML fit from `impute()`:
   `multi_impute(fit = fit, draws_method = "reml_profile", m = 100L)`. With `fit`, you
@@ -690,7 +690,8 @@ From version 0.14.0 `multi_impute()` makes completed data sets from several rows
 covariates, species slopes and a group effect
 ([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)). Yes/no, ordered,
 class and zero-heavy traits are taken too, but not with species slopes or a group effect, which are for numeric
-traits only. If your table
+traits only. The model for rows takes at most 24 columns (a category trait counts
+as one column for each class, and a zero-heavy count as two). If your table
 cannot be filled this way, you could average to one row per species, but you then lose the
 variation within species. When you need that variation, use a model that includes the
 repeated measurements, the covariates and the phylogeny. You can often fit such a model to

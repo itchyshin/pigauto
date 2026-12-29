@@ -170,8 +170,8 @@ place without checking the signal.
 
 The two pigauto solvers mostly gave similar accuracy, but the Rphylopars solver was less stable. It
 returned an absurd value on 50 of 3,600 core fits; pigauto's own solver did so on none. At lambda = 1
-the Rphylopars solver's error was also higher by 0.04 to 0.07. This is why pigauto uses its own solver
-by default in the versions of that time.
+the Rphylopars solver's error was also higher by 0.04 to 0.07. This is why pigauto's own solver was the
+default in the versions of that time.
 
 ## Accuracy for discrete traits
 

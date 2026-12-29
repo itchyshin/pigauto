@@ -1115,7 +1115,7 @@
             "intervals too narrow where species lie outside the measured range of the other ",
             "traits. Plot these traits against the others, and try a transformation such as a log",
             if (is.null(weight)) ", or `gnn = TRUE`, a network that can learn a curve",
-            ". See the section on limits in ?impute.")
+            ". See \"One joint model for all traits\" in ?impute.")
     warning(structure(class = c("pigauto_curve_warning", "simpleWarning", "warning", "condition"),
                       list(message = text, call = NULL)))
   }
