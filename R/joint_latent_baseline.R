@@ -196,7 +196,7 @@
   # (the covariances of one species between columns: for zero-inflated counts
   # and compositions)
   any_zi <- !for_draws && (isTRUE(data$composition) ||
-    any(vapply(owner[own], function(tm) tm$type == "zi_count", NA)))
+    any(vapply(owner[own], function(tm) tm$type == "zi_count", NA)) || sum(kind == "class") > length(steps))
   # `covariances`: Sigma_phy and Sigma_res of an earlier fit of these columns,
   # given for the folds of the network. With threshold traits a new search in
   # each fold takes most of the time of a call, so they are used as they are.
@@ -285,14 +285,15 @@
   # Unordered classes: the probability of a class is that of all steps before it being "no", and its own "yes".
   for (tm in data$trait_map) {
     if (tm$type != "categorical" || is.null(st <- steps[[tm$name]])) next
-    lc <- tm$latent_cols; here <- match(lc[st$order], col)
-    if (all(is.na(here))) next
-    probs <- matrix(0, n, length(lc)); left <- rep(1, n)
-    for (i in seq_along(st$share)) {
-      q <- if (is.na(here[i])) st$share[i] else fit$prob[[colnames(L)[here[i]]]][, 2L]
-      probs[, st$order[i]] <- left * q; left <- left * (1 - q)
-    }
-    probs[, st$order[length(st$order)]] <- left
+    lc <- tm$latent_cols; here <- match(lc[st$order[seq_along(st$share)]], col); on <- which(!is.na(here)); h <- here[on]
+    if (!length(on)) next
+    K <- length(kind); v <- sweep(fit$var[, h, drop = FALSE], 2L, within[h], "+")
+    C <- array(0, c(n, length(h), length(h)))
+    if (length(h) > 1L && !is.null(fit$species_cov)) for (a in seq_along(h)) C[, , a] <- fit$species_cov[, h + K * (h[a] - 1L)]
+    for (a in seq_along(h)) C[, a, a] <- v[, a]
+    # (the mean that gives the probability of the fit for this step alone)
+    m <- vapply(seq_along(h), function(a) stats::qnorm(clip(fit$prob[[colnames(L)[h[a]]]][, 2L])) * sqrt(pmax(v[, a], 1e-12)), numeric(n))
+    probs <- .step_probs(matrix(m, n), C, on, st, length(lc))
     probs <- pmax(probs, 1e-4)
     mu[, lc] <- log(probs / rowSums(probs)); se[, lc] <- 0
     done[lc] <- TRUE
@@ -407,6 +408,35 @@
   step <- vapply(seq_len(k), function(i) ifelse(at < i, NA, as.numeric(at == i)), numeric(length(cls)))
   step <- matrix(step, length(cls), k)
   list(class = cls, order = o, step = step, share = colMeans(step, na.rm = TRUE))
+}
+
+# Probability of each class (rows x classes) from the means m (rows x steps) and covariances C (rows x steps x steps)
+# of the latent values of its steps. After each step the later ones are conditioned on its "no", with the mean and variance
+# of a normal distribution cut at 0 (Mendell & Elston 1974); without covariance this is the product of the steps.
+# at: which steps these are; the others have too few species for the model and get their share.
+.step_probs <- function(m, C, at, st, classes) {
+  n <- nrow(m); out <- matrix(0, n, classes); left <- rep(1, n)
+  for (i in seq_along(st$share)) {
+    a <- match(i, at)
+    if (is.na(a)) q <- rep(st$share[i], n) else {
+      s <- sqrt(pmax(C[, a, a], 1e-12)); z <- m[, a] / s; q <- stats::pnorm(z)
+      r <- exp(stats::dnorm(z, log = TRUE) - stats::pnorm(-z, log.p = TRUE)); shrink <- r * (r - z)
+      for (b in seq_len(ncol(m))[-seq_len(a)]) {
+        c_b <- C[, b, a] / s; m[, b] <- m[, b] - c_b * r
+        for (d in seq_len(ncol(m))[-seq_len(a)]) C[, b, d] <- C[, b, d] - c_b * C[, d, a] / s * shrink
+      }
+    }
+    out[, st$order[i]] <- left * q; left <- left * (1 - q)
+  }
+  out[, st$order[length(st$order)]] <- left
+  out
+}
+
+# The class of each row from its steps (yes: rows x steps): that of the first "yes", else the last class.
+.step_class <- function(yes, order) {
+  cls <- rep(if (length(order)) order[length(order)] else 1L, nrow(yes))
+  for (i in rev(seq_len(ncol(yes)))) cls[yes[, i]] <- order[i]
+  cls
 }
 
 # Weights of the measured traits of a row in the fill of its hidden ones: one

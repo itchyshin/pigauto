@@ -4,8 +4,9 @@
 #
 #   yes/no        yes when its latent value is above 0
 #   ordered       the class between two cut points; the first cut is 0, the others are free
-#   unordered     one yes/no column per class against the rest; exactly one is yes
-#                 (with two classes, one column does)
+#   unordered     K classes take K - 1 yes/no columns, in steps: the commonest class or
+#                 not; if not, the second or not; and so on (.class_steps()), as for one
+#                 row per species
 #   zero-heavy    a yes/no column for "not zero" and the log count, not measured at zero
 #
 # The SD of the rest of the row of a class column is 1; its variances among species
@@ -26,12 +27,16 @@
   X <- data$X_scaled; attr(X, "row_labels") <- NULL
   if (!is.null(splits)) { X[splits$val_idx] <- NA; X[splits$test_idx] <- NA }
   p <- ncol(X); code <- X; level <- vector("list", p)
-  class <- logical(p); use <- rep(TRUE, p); mate <- rep(NA_integer_, p); group <- list()
+  class <- logical(p); use <- rep(TRUE, p); group <- steps <- list()
   for (tm in data$trait_map) {
     lc <- tm$latent_cols
     at <- if (tm$type %in% c("binary", "categorical")) lc else if (tm$type == "zi_count") lc[1L]
     if (length(at)) { code[, at] <- X[, at] + 1; class[at] <- TRUE }
     if (tm$type == "ordinal") { code[, lc] <- ordinal_class(X[, lc], tm)$lower; class[lc] <- TRUE }
+    if (tm$type == "categorical") {
+      st <- .class_steps(X[, lc, drop = FALSE], tm$levels); steps[[tm$name]] <- st; code[, lc] <- NA
+      code[, lc[st$order[seq_len(ncol(st$step))]]] <- st$step + 1
+    }
   }
   unordered <- unlist(lapply(data$trait_map, function(tm) if (tm$type == "categorical") tm$latent_cols))
   for (k in seq_len(p)) {
@@ -46,24 +51,16 @@
     }
     level[[k]] <- u; code[, k] <- match(code[, k], u)
   }
-  for (tm in data$trait_map) {
-    if (tm$type != "categorical") next
-    # (the columns of an unordered trait in the order in which their classes turn up)
-    on <- tm$latent_cols[use[tm$latent_cols]]
-    on <- on[order(vapply(on, function(k) which(X[, k] == 1)[1L], 1L))]
-    # (of two classes, one is the other not being there)
-    if (length(on) == 2L) { mate[on[2L]] <- on[1L]; use[on[2L]] <- FALSE } else if (length(on)) group[[tm$name]] <- on
-  }
   m <- which(use)
   for (tm in data$trait_map) if (tm$type == "categorical") {
-    at <- which(m %in% tm$latent_cols)
-    if (length(at)) m[at] <- m[at][order(vapply(m[at], function(k) which(X[, k] == 1)[1L], 1L))]
+    st <- steps[[tm$name]]; on <- tm$latent_cols[st$order[seq_along(st$share)]]          # (in the order of the steps)
+    m[m %in% on] <- on; if (length(on)) group[[tm$name]] <- on
   }
   if (!length(m)) stop("Every trait has one value only, so there is nothing to model.", call. = FALSE)
   if (length(m) > 24L) {
     n <- vapply(data$trait_map, function(tm) sum(tm$latent_cols %in% m), 1L); big <- data$trait_map[[which.max(n)]]
     stop("The model for several rows per species takes at most 24 columns, and these traits need ", length(m), ". '",
-         big$name, "' alone has ", max(n), " classes: merge its rare classes, or leave out traits.", call. = FALSE)
+         big$name, "' alone needs ", max(n), ": merge its rare classes, or leave out traits.", call. = FALSE)
   }
   part <- data; part$X_scaled <- code[, m, drop = FALSE]; part$row_fixed <- which(m %in% data$row_fixed)
   d <- .rt_data(part, tree, tell = tell)
@@ -75,7 +72,7 @@
   d$gate <- Filter(Negate(anyNA), lapply(Filter(function(tm) tm$type == "zi_count", data$trait_map),
                                          function(tm) c(match(tm$latent_cols, m), match(2, level[[tm$latent_cols[1L]]]))))
   d$cells <- which(!is.na(d$obs) & col(d$obs) %in% d$cls); d$ck <- col(d$obs)[d$cells]; d$cy <- d$obs[d$cells]
-  d$m <- m; d$level <- level; d$mate <- mate
+  d$m <- m; d$level <- level; d$steps <- steps
   d
 }
 
@@ -306,17 +303,15 @@
       B <- solve(W[o, o, drop = FALSE], W[o, h, drop = FALSE])
       mean <- mean + (Z[r, o, drop = FALSE] - fit[r, o, drop = FALSE]) %*% B; cov <- cov - W[h, o, drop = FALSE] %*% B
     }
-    list(rows = r, h = h, mean = mean, cov = (cov + t(cov)) / 2,
-         group = Filter(length, lapply(d$group, function(g) which(h %in% g))))
+    list(rows = r, h = h, mean = mean, cov = (cov + t(cov)) / 2)
   })
 }
 .cl_root <- function(S) { e <- eigen(S, symmetric = TRUE); e$vectors %*% (t(e$vectors) * sqrt(pmax(e$values, 0))) }
-# (of each row of x, whether exactly one column of every unordered trait is above 0)
-.cl_one <- function(x, group) Reduce(`&`, lapply(group, function(g) rowSums(x[, g, drop = FALSE] > 0) == 1), rep(TRUE, nrow(x)))
 
 # Distributions of every cell at one state: mean and variance of the latent value
-# given the rest of its row, and the probabilities of the classes. For gaps of
-# unordered traits they come from `S` draws of the row with exactly one class.
+# given the rest of its row, and the probabilities of the classes. The "yes" of a step
+# of an unordered trait gets the probability of its class: all steps before it "no". For
+# gaps with two steps or more it comes from `S` draws of the row.
 .cl_cells <- function(d, m, cuts, Z, fit, S = 400L) {
   n <- nrow(Z); K <- ncol(Z); mu <- va <- matrix(0, n, K); prob <- vector("list", K)
   for (k in seq_len(K)) {
@@ -325,6 +320,10 @@
       P <- stats::pnorm((rep(c(cuts[[k]], Inf), each = n) - cd$mean) / sqrt(cd$var)); dim(P) <- c(n, d$ncls[k])
       prob[[k]] <- P - cbind(0, P[, -ncol(P), drop = FALSE])
     }
+  }
+  for (gr in d$group) {
+    left <- rep(1, n)
+    for (k in gr) { q <- prob[[k]][, 2L]; prob[[k]] <- cbind(1 - left * q, left * q); left <- left * (1 - q) }
   }
   for (g in .cl_gaps(d, Z, fit, m$W)) {
     r <- g$rows; h <- g$h
@@ -336,43 +335,28 @@
       mu[r, z[2L]] <- g$mean[, a[2L]] + c_s * lam
       va[r, z[2L]] <- g$cov[a[2L], a[2L]] - c_s^2 * lam * (lam + x)
     }
-    if (!length(g$group)) next
+    # (the first step is missing only where the class is)
+    todo <- Filter(function(gr) length(gr) > 1L && gr[1L] %in% h, d$group)
+    if (!length(todo)) next
     E <- matrix(stats::rnorm(S * length(h)), S) %*% .cl_root(g$cov)
-    x <- lapply(seq_along(h), function(j) outer(g$mean[, j], E[, j], `+`) > 0)   # rows x draws
-    ok <- matrix(TRUE, length(r), S)
-    for (gr in g$group) ok <- ok & Reduce(`+`, x[gr]) == 1
-    none <- rowSums(ok) == 0
-    for (j in unlist(g$group)) {
-      p <- ifelse(none, stats::pnorm(g$mean[, j] / sqrt(g$cov[j, j])), rowSums(x[[j]] & ok) / pmax(rowSums(ok), 1L))
-      prob[[h[j]]][r, ] <- cbind(1 - p, p)
-    }
-    # (without any such draw: the classes one by one, scaled to sum to 1; on the log
-    # scale, as all of them can be next to 0)
-    for (gr in g$group) if (any(none)) {
-      l <- matrix(vapply(h[gr], function(k) stats::pnorm(g$mean[none, match(k, h)] / sqrt(g$cov[match(k, h), match(k, h)]), log.p = TRUE),
-                         numeric(sum(none))), sum(none))
-      q <- exp(l - apply(l, 1L, max)); q <- q / rowSums(q)
-      for (a in seq_along(gr)) prob[[h[gr[a]]]][r[none], ] <- cbind(1 - q[, a], q[, a])
+    for (gr in todo) {
+      left <- matrix(TRUE, length(r), S)                                            # rows x draws
+      for (k in gr) {
+        yes <- outer(g$mean[, match(k, h)], E[, match(k, h)], `+`) > 0
+        q <- rowMeans(left & yes); prob[[k]][r, ] <- cbind(1 - q, q); left <- left & !yes
+      }
     }
   }
   list(mean = mu, var = va, prob = prob)
 }
 
-# One completed table: the gaps of every row drawn together, with exactly one class
-# for every unordered trait. Class columns come back as class numbers.
+# One completed table: the gaps of every row drawn together. Class columns come back as
+# class numbers.
 .cl_complete <- function(d, m, cuts, Z, fit) {
   out <- d$obs
   for (g in .cl_gaps(d, Z, fit, m$W)) {
-    r <- g$rows; h <- g$h; R <- .cl_root(g$cov)
-    draw <- function(i) g$mean[i, , drop = FALSE] + matrix(stats::rnorm(length(i) * length(h)), length(i)) %*% R
-    x <- draw(seq_along(r))
-    if (length(g$group)) {
-      for (t in 1:500) {
-        bad <- which(!.cl_one(x, g$group)); if (!length(bad)) break
-        x[bad, ] <- draw(bad)
-      }
-      for (gr in g$group) for (i in which(!.cl_one(x, list(gr)))) x[i, gr] <- ifelse(seq_along(gr) == which.max(x[i, gr]), 1, -1)
-    }
+    r <- g$rows; h <- g$h
+    x <- g$mean + matrix(stats::rnorm(length(r) * length(h)), length(r)) %*% .cl_root(g$cov)
     for (j in seq_along(h)) {
       k <- h[j]
       out[r, k] <- if (k %in% d$cls) findInterval(x[, j], cuts[[k]], left.open = TRUE) + 1L else x[, j]
@@ -444,7 +428,6 @@
   # P(yes) of a class column, also of one that is left out of the model
   yes <- function(k) {
     if (!is.na(at[k])) return(q$prob[[at[k]]][, match(2, d$level[[k]])])
-    if (!is.na(d$mate[k])) return(1 - yes(d$mate[k]))
     rep(if (length(d$level[[k]])) d$level[[k]][1L] - 1 else 0, n)
   }
   mu <- va <- matrix(0, n, p); row_se <- matrix(NA_real_, n, p); shift <- NULL
@@ -452,7 +435,9 @@
     lc <- tm$latent_cols
     if (tm$type == "binary") mu[, lc] <- stats::qlogis(clip(yes(lc)))
     if (tm$type == "categorical") {
-      P <- matrix(vapply(lc, yes, numeric(n)), n); P <- pmax(P / pmax(rowSums(P), 1e-12), 1e-4)
+      st <- d$steps[[tm$name]]; P <- matrix(0, n, length(lc)); last <- st$order[length(st$order)]
+      for (i in seq_along(st$share)) P[, st$order[i]] <- yes(lc[st$order[i]])
+      P[, if (length(last)) last else 1L] <- 1 - rowSums(P); P <- pmax(P, 1e-4)
       mu[, lc] <- log(P / rowSums(P))
     }
     if (tm$type == "ordinal") {
@@ -514,13 +499,18 @@
     # (class of column k as the data code it: 0/1 for yes/no, 1..K for ordered)
     value <- function(k) {
       if (!is.na(at[k])) return(if (at[k] %in% d$cls) d$level[[k]][C[, at[k]]] - 1 else C[, at[k]])
-      if (!is.na(d$mate[k])) return(1 - value(d$mate[k]))
       rep(if (length(d$level[[k]])) d$level[[k]][1L] - 1 else 0, nrow(Y))
     }
     for (tm in data$trait_map) {
+      if (tm$type == "categorical") {
+        st <- d$steps[[tm$name]]; lc <- tm$latent_cols
+        yes <- vapply(lc[st$order[seq_along(st$share)]], function(k) value(k) > 0.5, logical(nrow(Y)))
+        Y[, lc] <- -sure; Y[cbind(seq_len(nrow(Y)), lc[.step_class(matrix(yes, nrow(Y)), st$order)])] <- sure
+        next
+      }
       for (j in seq_along(tm$latent_cols)) {
         k <- tm$latent_cols[j]
-        Y[, k] <- if (tm$type %in% c("binary", "categorical") || (tm$type == "zi_count" && j == 1L)) {
+        Y[, k] <- if (tm$type == "binary" || (tm$type == "zi_count" && j == 1L)) {
           ifelse(value(k) > 0.5, sure, -sure)
         } else if (tm$type == "ordinal") {
           # (value() counts classes from 0 here)

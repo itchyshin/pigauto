@@ -121,11 +121,11 @@
       Z[, lc] <- (Z[, lc] - 1 - tm$mean) / tm$sd
     } else if (tm$type == "categorical") {
       st <- lat$steps[[tm$name]]; if (is.null(st) || !length(st$share)) next
-      at <- match(lc[st$order], lat$latent_cols); cls <- rep(st$order[length(st$order)], nrow(X))
-      for (i in rev(seq_along(st$share))) {                        # (a step with too few species for the model: its share)
-        yes <- if (is.na(at[i])) stats::runif(nrow(X)) < st$share[i] else latent[, at[i]] > 0
-        cls[yes] <- st$order[i]
-      }
+      at <- match(lc[st$order], lat$latent_cols)       # (a step with too few species for the model: its share)
+      yes <- vapply(seq_along(st$share), function(i) {
+        if (is.na(at[i])) stats::runif(nrow(X)) < st$share[i] else latent[, at[i]] > 0
+      }, logical(nrow(X)))
+      cls <- .step_class(matrix(yes, nrow(X)), st$order)
       Z[, lc] <- -sure; Z[cbind(seq_len(nrow(X)), lc[cls])] <- sure
     }
   }
