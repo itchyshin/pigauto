@@ -6,7 +6,7 @@ test_that("unknown arguments stop before any fit starts", {
   local_mocked_bindings(preprocess_traits = function(...) { fitted <<- TRUE; stop("a fit started") })
   expect_error(impute(d, tree, engine = "sparse_joint", targets = "t1"), "no argument `engine`, `targets`.*leave them out")
   expect_error(multi_impute(d, tree, engine = "sparse_joint"), "no argument `engine`.*leave them out")
-  expect_error(multi_impute_trees(d, list(tree, tree), engine = "x"), "no argument `engine`")
+  expect_error(multi_impute_trees(d, list(tree, tree), engine = "x", draws_method = "mc_dropout"), "no argument `engine`")
   expect_error(impute(d, tree, thread = 1), "no argument `thread`")
   err <- expect_error(impute(d, tree, bogus = 1), "impute\\(\\) has no argument `bogus`\\.")
   expect_no_match(conditionMessage(err), "engine")

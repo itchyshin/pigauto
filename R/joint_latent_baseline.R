@@ -196,16 +196,19 @@
   # (the covariances of one species between columns: for zero-inflated counts
   # and compositions)
   any_zi <- !for_draws && (isTRUE(data$composition) ||
-    any(vapply(owner[own], function(tm) tm$type == "zi_count", NA)) || sum(kind == "class") > length(steps))
+    any(vapply(owner[own], function(tm) tm$type == "zi_count", NA)) || anyDuplicated(vapply(owner[kind == "class"], function(tm) tm$name, "")) > 0L)
   # `covariances`: Sigma_phy and Sigma_res of an earlier fit of these columns,
   # given for the folds of the network. With threshold traits a new search in
   # each fold takes most of the time of a call, so they are used as they are.
   # They were fitted with the fold, which makes its errors a little small
   # (coverage 0 to 1 point lower). Measured traits alone are fitted anew.
   start <- NULL; iter_max <- 500L
-  if (setequal(colnames(L), colnames(covariances$Sigma_phy)) &&
+  # (not where the steps of an unordered trait stand for other classes than in that fit: another order, or a class
+  # that no species of this fold has)
+  same_steps <- identical(lapply(steps, `[[`, "order"), covariances$step_order %||% lapply(steps, `[[`, "order"))
+  if (same_steps && setequal(colnames(L), colnames(covariances$Sigma_phy)) &&
       !all(vapply(cuts, is.null, TRUE))) {
-    start <- lapply(covariances, function(S) S[colnames(L), colnames(L), drop = FALSE])
+    start <- lapply(covariances[c("Sigma_phy", "Sigma_res")], function(S) S[colnames(L), colnames(L), drop = FALSE])
     iter_max <- 0L
   }
   fit <- tryCatch(
@@ -289,6 +292,9 @@
     if (!length(on)) next
     K <- length(kind); v <- sweep(fit$var[, h, drop = FALSE], 2L, within[h], "+")
     C <- array(0, c(n, length(h), length(h)))
+    if (length(h) > 1L && is.null(fit$species_cov) && !for_draws) {      # (the draws give the shares themselves)
+      warning("The covariance between the classes of '", tm$name, "' could not be worked out, so their probabilities are less sure.", call. = FALSE)
+    }
     if (length(h) > 1L && !is.null(fit$species_cov)) for (a in seq_along(h)) C[, , a] <- fit$species_cov[, h + K * (h[a] - 1L)]
     for (a in seq_along(h)) C[, a, a] <- v[, a]
     # (the mean that gives the probability of the fit for this step alone)
@@ -430,6 +436,21 @@
   }
   out[, st$order[length(st$order)]] <- left
   out
+}
+
+# The table with the steps in the columns of the unordered traits (NA in the columns that no step has).
+.step_columns <- function(X, trait_map) {
+  for (tm in trait_map) if (tm$type == "categorical") {
+    lc <- tm$latent_cols; st <- .class_steps(X[, lc, drop = FALSE], tm$levels)
+    X[, lc] <- NA; X[, lc[st$order[seq_len(ncol(st$step))]]] <- st$step
+  }
+  X
+}
+
+# The most likely class (number of the level) of each row of P; ties by label, whatever the order of the levels.
+.top_class <- function(P, levels) {
+  o <- order(levels, method = "radix")
+  o[max.col(P[, o, drop = FALSE], ties.method = "first")]
 }
 
 # The class of each row from its steps (yes: rows x steps): that of the first "yes", else the last class.
@@ -1313,9 +1334,11 @@
   out$row_class_shift <- lat$row_class_shift
   out$row_model <- lat$row_model
   out$joint_model <- "two_part"
+  out$by_row <- !is.null(data$row_spec)          # (the model for several rows per species, which the network cannot use with classes)
   out$joint_latent <- .latent_params(
     lat$fit, colnames(data$X_scaled),
     c("lambda", "mean", "prior", "converged", "n_outer", "n_iter", "score"))
+  out$joint_latent$step_order <- lapply(lat$steps, `[[`, "order")
   # Species in which each pair of columns was measured: with none, the
   # non-tree covariance of the pair comes from the prior.
   seen <- !is.na(lat$fit$engine$L[, names(out$joint_latent$lambda), drop = FALSE])
@@ -1324,7 +1347,8 @@
     cm <- .composition_in(data, splits)
     X <- if (is.null(cm)) data$X_scaled else cm$data$X_scaled
     if (is.null(cm)) X[c(splits$val_idx, splits$test_idx)] <- NA
-    .rt_pair_counts(X[, colnames(seen), drop = FALSE], data)
+    trait_map <- if (is.null(cm)) data$trait_map else cm$data$trait_map
+    .rt_pair_counts(.step_columns(X, trait_map)[, colnames(seen), drop = FALSE], data)
   } else crossprod(seen)
   # A zero-inflated count can have one of its two parts in the model.
   part <- vapply(data$trait_map, function(tm) {

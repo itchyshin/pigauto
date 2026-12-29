@@ -795,7 +795,7 @@ test_that("fit summary presents mixed held-out metrics for both methods", {
   printed <- capture.output(scores <- summary(result$fit, data = result$data))
   text <- paste(printed, collapse = "\n")
   expect_match(text, "rho.*Acc.*Brier")
-  expect_match(text, "Baseline \\(BM\\) for comparison")
+  expect_match(text, "Baseline only, for comparison")
   expect_setequal(unique(scores$trait), c("x", "grade", "flag"))
   expect_setequal(unique(scores$method), c("pigauto", "baseline"))
   expect_true(all(c("spearman_rho", "accuracy", "brier") %in% scores$metric))

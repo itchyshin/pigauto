@@ -509,10 +509,10 @@
   back <- if (cls) .cl_back(data, d) else identity
   if (drawn) .cl_tables(data, d, f, ch$v, add) else for (i in seq_len(m)) add(back(.rm_complete(d, P[i, ], f$pr)))
   .table_notes(traits, whole, kept$datasets)
-  fit <- if (cls) .cl_wide(d, f, colnames(X)) else .rt_params(f, colnames(X))
+  fit <- if (cls) .cl_fitted(.cl_wide(d, f, colnames(X)), if (is.null(cm)) d$m else seq_len(ncol(X))) else .rt_params(f, colnames(X))
   posterior <- list(converged = isTRUE(f$converged), sampling = .rt_sampling(ch),
                     params = .composition_params(.latent_params(fit, colnames(X), c("lambda", "mean")), fit, cm),
-                    pair_counts = .rt_pair_counts(X, data),
+                    pair_counts = .rt_pair_counts(if (cls && is.null(cm)) .step_columns(X, data$trait_map)[, d$m, drop = FALSE] else X, data),
                     row_model = .rt_summary(data, d, f, ch))
   .joint_mi_object(kept, out_X, whole, traits, tree, species_col, posterior, t0)
 }

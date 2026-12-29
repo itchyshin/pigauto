@@ -93,11 +93,14 @@
             if (numeric_only) "`draws_method = \"posterior\"` or ", "fewer traits",
             if (!is.null(cm)) " (a composition of K parts counts as K - 1; merge rare parts)", ".", call. = FALSE)
   }
+  # (an unordered trait: the species that each fitted step has)
+  unordered <- unlist(lapply(fit_data$trait_map, function(tm) if (tm$type == "categorical") tm$latent_cols))
+  own <- setdiff(seq_len(ncol(Xf)), setdiff(unordered, match(names(lat$fit$lambda), colnames(Xf))))
   .joint_mi_object(kept, X, data, traits, tree, species_col, t0 = t0, posterior = list(
     converged     = isTRUE(lat$fit$converged),
     sampling      = sampling,
     params        = .composition_params(.latent_params(lat$fit, colnames(Xf), c("lambda", "mean", "prior")), lat$fit, cm),
-    pair_counts   = .mip_pair_counts(Xf)))
+    pair_counts   = .mip_pair_counts(.step_columns(Xf, fit_data$trait_map)[, own, drop = FALSE])))
 }
 
 # One draw of the joint model as a latent matrix in the columns of `X`, in the
@@ -285,7 +288,7 @@
     if (tm$type %in% c("binary", "categorical", "ordinal")) {
       share <- vapply(seq_along(tm$levels), function(k) rowMeans(v == k), numeric(length(hid)))
       share <- matrix(share, nrow = length(hid))
-      best <- if (tm$type == "ordinal") .low_median(v) else max.col(share, ties.method = "first")
+      best <- if (tm$type == "ordinal") .low_median(v) else .top_class(share, tm$levels)
       middle[[nm]][hid] <- tm$levels[best]
       se[at] <- if (tm$type == "ordinal") apply(v, 1L, .column_sd) else 1 - apply(share, 1L, max)
       cell_probability[[nm]] <- data.frame(

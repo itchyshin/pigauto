@@ -92,7 +92,7 @@ test_that("multi_impute_trees() repeats no technical covariate warning", {
   d <- surface_data(24L)
   got <- catch_warnings(multi_impute_trees(
     d$traits, trees = list(d$tree, d$tree), m_per_tree = 2L, gnn = FALSE,
-    share_gnn = TRUE, covariates = d$covs, verbose = FALSE, seed = 1L))
+    share_gnn = TRUE, covariates = d$covs, verbose = FALSE, seed = 1L, draws_method = "mc_dropout"))
   expect_length(grep("`covariates` were not used", got$warnings), 1L)
   expect_false(any(grepl("baseline route", got$warnings)))
 })

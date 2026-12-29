@@ -538,7 +538,8 @@ test_that("every type enters the latent fit and the fills keep their conventions
   expect_true(all(is.finite(f$mu)) && all(is.finite(f$se)))
   kc <- pd$trait_map[[which(vapply(pd$trait_map, function(t) t$name, "") == "k")]]$latent_cols
   expect_equal(rowSums(exp(f$mu[, kc])), rep(1, n), ignore_attr = TRUE)
-  expect_true(all(f$lambda >= 0 & f$lambda <= 1))
+  expect_true(all(f$lambda >= 0 & f$lambda <= 1, na.rm = TRUE))
+  expect_identical(which(is.na(f$lambda)), stats::setNames(kc[f$steps$k$order[3L]], names(f$lambda)[kc[f$steps$k$order[3L]]]))     # (the last class has no column)
   # same answer whatever the order of the rows
   p <- sample(n)
   pd2 <- preprocess_traits(d[p, ], g$tree, trait_types = c(zc = "zi_count"))

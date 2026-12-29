@@ -4,8 +4,8 @@
 #' complete datasets stored in an analysis-aware MI object and return the list
 #' of fits. This is the documented software fitting entry for
 #' [multi_impute_analysis()] and for
-#' [multi_impute()] with its default draws or `draws_method = "posterior"`. Prediction-diagnostic
-#' (`"conformal"`, `"mc_dropout"`) and posterior-tree sensitivity completions
+#' [multi_impute()] and [multi_impute_trees()] with their default draws or `draws_method = "posterior"`. Prediction-diagnostic
+#' (`"conformal"`, `"mc_dropout"`) completions, also those of [multi_impute_trees()],
 #' stop with an actionable error before any model is fitted. The workflow is
 #' experimental and limited to fixed-effect coefficients and their covariance
 #' matrices. Passing software eligibility checks means the package permits
@@ -77,7 +77,8 @@
 #'   completions, plug-in posterior draws, and bare dataset lists are not
 #'   supported fitting inputs.
 #' @param .f A function of the form `function(dataset, ...)` that fits
-#'   a model to one complete data.frame and returns a model object.
+#'   a model to one complete data.frame and returns a model object. With data sets of [multi_impute_trees()], a function
+#'   that has an argument `tree` gets the tree of its data set.
 #'   [pool_mi()] supplies automatic fixed-effect adapters for its documented
 #'   model classes. Other classes require `coef()` and `vcov()` methods that
 #'   return compatible fixed-effect quantities, or explicit extractor
@@ -139,10 +140,9 @@ with_imputations <- function(mi, .f, ...,
   }
   if (identical(workflow, "pigauto_tree_sensitivity_diagnostic") ||
       inherits(mi, "pigauto_tree_sensitivity_diagnostic") ||
-      inherits(mi, "pigauto_mi_trees")) {
-    stop("`multi_impute_trees()` returns tree-sensitivity diagnostics, not ",
-         "analysis-aware MI. Tree-aware downstream pooling is unsupported; ",
-         "use `multi_impute_analysis()` for the supported narrow workflow.",
+      (inherits(mi, "pigauto_mi_trees") && !inherits(mi, "pigauto_posterior_mi"))) {
+    stop("These data sets of `multi_impute_trees()` are tree-sensitivity diagnostics, which ",
+         "cannot be pooled. Use its default draws (draws_method = \"joint\").",
          call. = FALSE)
   }
   if (identical(workflow, "pigauto_posterior_plugin_diagnostic")) {
@@ -199,6 +199,8 @@ with_imputations <- function(mi, .f, ...,
   }
 
   dots <- list(...)
+  # (a function with an argument `tree` gets the tree on which its data set was filled)
+  with_tree <- !is.null(mi$tree_index) && "tree" %in% names(formals(args(.f))) && !"tree" %in% names(dots)
 
   fits <- vector("list", M)
   failures <- integer(0)
@@ -211,6 +213,7 @@ with_imputations <- function(mi, .f, ...,
 
     dataset_i <- datasets[[i]]
     call_args <- c(list(dataset_i), dots)
+    if (with_tree) call_args$tree <- mi$trees[[mi$tree_index[i]]]
 
     result <- tryCatch(
       # (storing a NULL would drop its place in the list)
@@ -249,6 +252,7 @@ with_imputations <- function(mi, .f, ...,
   attr(fits, "n_failed") <- length(failures)
   attr(fits, "failed")   <- failures
   attr(fits, "mi_workflow") <- workflow
+  for (what in c("tree_index", "n_trees", "m_per_tree")) attr(fits, what) <- mi[[what]]
   class(fits) <- c("pigauto_mi_fits", "list")
   fits
 }

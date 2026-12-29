@@ -23,34 +23,36 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
   trees[[1]]
 }
 
-#' Posterior-tree prediction sensitivity
+#' Multiple imputation over a set of trees
 #'
-#' How much does the predicted value for a missing trait change across
-#' plausible phylogenies? Start with one point prediction per supplied
-#' tree (`m_per_tree = 1L`, `gnn = FALSE`, and `draws_method = "mc_dropout"`).
-#' Compare the predictions for the same species and trait across trees.
-#'
-#' The posterior trees come from a separate phylogenetic analysis. Pigauto
-#' fits the trait model on the supplied trees without MCMC in this workflow.
-#' This is an experimental prediction-sensitivity check. The spread across
-#' trees does not quantify uncertainty in a regression coefficient. See
-#' `vignette("tree-uncertainty")` for the worked tutorial.
+#' A phylogeny is never known exactly. Give this function a sample of plausible trees (for example from the
+#' posterior of a Bayesian tree analysis). It runs [multi_impute()] on each tree, so that every completed data set
+#' belongs to one tree. The data sets then differ because the gaps are uncertain and because the tree is, and a
+#' regression pooled over them with [with_imputations()] and [pool_mi()] carries both.
 #'
 #' @param threads The most threads the call asks for, or `NULL` (default).
 #'   See [impute()] for what it limits and how the default is chosen.
-#' @section When to use this:
+#' @section The default draws:
+#' With `draws_method = "joint"` each tree gets the joint model of [multi_impute()], with its own fit: all types of
+#' traits, covariates, compositions and several rows per species work as they do there. The time is that of one
+#' [multi_impute()] call for each tree.
 #'
-#' * **One tree and one completed data set:** use [impute()].
-#' * **One tree and multiple completed data sets:** use [multi_impute()].
-#' * **Several plausible trees:** use this function to compare point
-#'   predictions across trees. Choose `m_per_tree > 1L` only to explore
-#'   within-tree variation with the diagnostic methods below.
+#' A tree is treated as a missing value, as in Nakagawa and de Villemereuil (2019): each data set is one draw of the tree and
+#' of the gaps given that tree, and Rubin's rules combine them. They recommend 50 trees or more, so the default is 50 trees with
+#' one data set each. Of a longer sample, 50 trees spread evenly over it are used (`n_trees` sets the number). With fewer
+#' trees, all are used and each gets several data sets, so that there are at least 50. [pool_mi()] treats all data
+#' sets as independent, so with few trees standard errors can be too small.
 #'
-#' This function accepts `"mc_dropout"` and `"conformal"`. The default here is not that of
-#' [multi_impute()]: with one completed data set per tree, the data sets differ only because the trees differ. The draws of
-#' [multi_impute()] are a separate workflow.
-#' Tree-sensitivity results from this function are rejected by the
-#' downstream fitting and pooling helpers.
+#' **Analyse each data set with its own tree.** [with_imputations()] passes the tree to your function when that
+#' has an argument called `tree`; `mi$trees[[mi$tree_index[i]]]` is the tree of data set `i`.
+#'
+#' The trees are taken as given: traits do not change how likely each tree is.
+#'
+#' @section Point predictions on each tree:
+#' To see only how far a prediction depends on the tree, use `draws_method = "mc_dropout"` with
+#' `m_per_tree = 1`. Each gap then gets one fixed prediction per tree. These data sets leave out the uncertainty of
+#' the gaps, so [with_imputations()] and [pool_mi()] refuse them. See `vignette("tree-uncertainty")`.
+#' The arguments `share_gnn`, `reference_tree` and `gnn` work with this choice only.
 #'
 #' @importFrom utils head
 #'
@@ -64,8 +66,10 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   represented internally as all-missing rows. Posterior samples from BirdTree.org
 #'   (Jetz et al. 2012) are an example; the bundled
 #'   [trees300] dataset provides 50 posterior trees for [avonet300].
-#' @param m_per_tree integer. Number of completed datasets returned per
-#'   tree (default `1`). Total datasets = `length(trees) * m_per_tree`.
+#' @param n_trees The number of trees to use with the default draws (default 50). See "The default draws".
+#' @param m_per_tree Number of completed datasets returned per
+#'   tree. The default `NULL` is one with 50 trees or more, and otherwise as many as give at least `n_trees` data sets
+#'   in all. With the other `draws_method`s the default is one, and all trees are used.
 #'   With `draws_method = "mc_dropout"` and the default of one, the
 #'   prediction is deterministic conditional on each fitted model; this
 #'   setting does not estimate within-tree variation.
@@ -116,8 +120,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   `share_gnn = TRUE`. Default `NULL` selects the maximum-clade-credibility
 #'   tree via `phangorn::maxCladeCred(trees)`. If `phangorn` is not
 #'   installed, falls back to `trees[[1]]` with a warning.
-#' @param draws_method character. How missing cells are completed. One of
-#'   `"mc_dropout"` (default) or `"conformal"`. The methods differ in
+#' @param draws_method character. How missing cells are completed: `"joint"` (default; draws that can be pooled),
+#'   `"mc_dropout"` (one prediction per tree) or `"conformal"` (deprecated). The last two differ in
 #'   whether they add stochastic variation; see the section below. A single
 #'   `mc_dropout` completion is a deterministic prediction, while
 #'   `"conformal"` runs its sampling step even when `m_per_tree = 1`.
@@ -168,11 +172,13 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'       `FALSE` even where later trees imputed it, so use `is.na(traits)` to
 #'       find the originally missing cells.}
 #'     \item{`share_gnn`}{Logical; `TRUE` if the shared-GNN path was used.}
-#'     \item{`draws_method`}{Character; `"mc_dropout"` or `"conformal"`,
-#'       echoing the argument this call used.}
+#'     \item{`draws_method`}{The argument this call used.}
 #'     \item{`mi_workflow`}{`"pigauto_tree_sensitivity_diagnostic"`,
 #'       recording that these are prediction-sensitivity completions and
-#'       cannot be passed to [with_imputations()] or [pool_mi()].}
+#'       cannot be passed to [with_imputations()] or [pool_mi()]. With `draws_method = "joint"` it is
+#'       `"pigauto_posterior_mi_v1"`, and they can.}
+#'     \item{`posterior`}{With `draws_method = "joint"`: `converged` (all trees), `bad_trees` (numbers of the trees whose fit
+#'       or draws are not reliable) and `by_tree` (for each tree what [multi_impute()] returns there, without the values per cell).}
 #'     \item{`fit`}{Single \code{pigauto_fit} fitted on the reference
 #'       tree when `share_gnn = TRUE`; `NULL` otherwise.}
 #'     \item{`fits`}{List of `T` \code{pigauto_fit} objects (one per tree)
@@ -231,8 +237,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' tree.
 #'
 #' The returned datasets may be compared descriptively to assess sensitivity
-#' of point imputations to the tree sample. No calibrated downstream standard
-#' error or Rubin-pooling claim is made for this path.
+#' of point imputations to the tree sample. This holds for `"mc_dropout"` and `"conformal"`, which cannot be pooled.
 #'
 #' **Computation time.** The following historical planning estimates apply
 #' to `gnn = TRUE`, with one shared GNN fit plus T baseline passes when
@@ -257,8 +262,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' }
 #' }
 #'
-#' @section How the completion methods vary (and their limitations):
-#' With `draws_method = "mc_dropout"` (the default), one completion per
+#' @section The other completion methods:
+#' With `draws_method = "mc_dropout"`, one completion per
 #' tree is a deterministic prediction conditional on that tree's fitted
 #' model. When `m_per_tree > 1`, pigauto adds independent Gaussian
 #' perturbations to latent cells, scaled by their baseline standard
@@ -266,8 +271,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' perturbations are not joint Brownian-motion posterior draws. A yes/no trait,
 #' an unordered trait and the zero or not-zero part of a zero-heavy count get
 #' no perturbation, so with `gnn = FALSE` all completions from one tree have
-#' the same class there. To draw classes from their probabilities, use
-#' `draws_method = "conformal"`. For other traits, variation can also be zero
+#' the same class there. The default draws do draw classes. For other traits, variation can also be zero
 #' when a source has no uncertainty.
 #'
 #' With `draws_method = "conformal"`, missing-value sampling occurs even
@@ -328,18 +332,30 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' traits[bird, "Mass"] <- NA_real_
 #'
 #' # One point prediction per tree, with the GNN off.
-#' mi <- multi_impute_trees(traits, tree_sample, m_per_tree = 1L,
-#'                          share_gnn = FALSE, gnn = FALSE, seed = 7L,
-#'                          verbose = FALSE)
+#' mi <- multi_impute_trees(traits, tree_sample, draws_method = "mc_dropout",
+#'                          share_gnn = FALSE, seed = 7L, verbose = FALSE)
 #' predicted_g <- vapply(mi$datasets, function(d) d[bird, "Mass"], numeric(1))
 #' data.frame(tree = mi$tree_index, predicted_g = round(predicted_g, 1),
 #'            measured_g = measured_g)
 #' # The range describes sensitivity to these three trees.
 #' range(predicted_g)
+#'
+#' # A regression that carries the uncertainty of the gaps and of the tree.
+#' # (three trees keep the example short; use 50 or more)
+#' birds <- avonet300[match(species, avonet300$Species_Key), c("Mass", "Wing.Length")]
+#' rownames(birds) <- species
+#' birds$Mass[1:15] <- NA
+#' draws <- multi_impute_trees(birds, tree_sample, seed = 7L, verbose = FALSE)
+#' fits <- with_imputations(draws, function(d, tree) {
+#'   d$species <- rownames(d)
+#'   nlme::gls(log(Wing.Length) ~ log(Mass), data = d,
+#'             correlation = ape::corPagel(0.9, tree, form = ~species))
+#' })
+#' pool_mi(fits)
 #' }
 #'
 #' @export
-multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
+multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
                                species_col = NULL,
                                trait_types = NULL,
                                            multi_proportion_groups = NULL,
@@ -350,20 +366,28 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
                                seed = NULL,
                                share_gnn = TRUE,
                                reference_tree = NULL,
-                               draws_method = c("mc_dropout", "conformal"),
+                               draws_method = c("joint", "mc_dropout", "conformal"),
                                gnn = FALSE,
-                               ..., ordinal_levels = NULL, threads = NULL) {
+                               ..., n_trees = 50L, ordinal_levels = NULL, threads = NULL) {
   .check_dots(names(list(...)), "multi_impute_trees", impute, fit_pigauto)
   force(traits)
   .local_threads(threads)
 
   if (!is.null(seed)) withr::local_preserve_seed()
   draws_method <- match.arg(draws_method)
-  .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn, network = list(...)$network))
+  joint <- identical(draws_method, "joint")
+  not_used <- if (joint) c(if (!missing(share_gnn)) "share_gnn", if (!is.null(reference_tree)) "reference_tree")
+  if (joint) share_gnn <- FALSE
+  if (identical(draws_method, "conformal")) {
+    .warn_deprecated_once("draws_conformal_trees", "draws_method = \"conformal\" of multi_impute_trees() is deprecated and will be ",
+                          "removed in the next version. Its draws are for looking at predictions only. The default draws come from the joint model on each tree.")
+  }
+  if (!joint) .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn, network = list(...)$network))
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
 
   # ---- Validate inputs -------------------------------------------------------
-  m_per_tree <- .check_positive_integer(m_per_tree, "m_per_tree")
+  n_trees <- .check_positive_integer(n_trees, "n_trees")
+  if (!is.null(m_per_tree) || !joint) m_per_tree <- .check_positive_integer(m_per_tree %||% 1L, "m_per_tree")
   epochs <- .check_positive_integer(
     epochs %||% .default_epochs(list(...)$network, legacy = 2000L), "epochs")
   if (!is.null(seed)) {
@@ -406,6 +430,24 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
     for (i in seq.int(2L, T_trees)) check_tips(trees[[i]], paste0("trees[[", i, "]]"))
     reference_tree <- resolve_reference_tree(trees, reference_tree)
     check_tips(reference_tree, "reference_tree")
+  }
+
+  # All gaps drawn together from the joint model on each tree: multi_impute() for every tree.
+  if (joint) {
+    # Of a longer sample `n_trees`, spread evenly over it (neighbours in a Markov chain are alike). With fewer trees,
+    # more data sets per tree, so that there are `n_trees` data sets or more.
+    if (n_trees < 2L) stop("`n_trees` must be 2 or more.", call. = FALSE)
+    use <- if (T_trees > n_trees) unique(round(seq(1, T_trees, length.out = n_trees))) else seq_len(T_trees)
+    if (T_trees > n_trees) message("Used ", n_trees, " of the ", T_trees, " trees, spread evenly over them. Set `n_trees` to use more.")
+    if (T_trees < 50L) message("Only ", T_trees, " trees: 50 or more are recommended (Nakagawa and de Villemereuil 2019).")
+    trees <- trees[use]
+    m_per_tree <- m_per_tree %||% as.integer(ceiling(n_trees / length(trees)))
+    return(.run_joint_trees(c(
+      list(traits = traits, species_col = species_col, trait_types = trait_types,
+           multi_proportion_groups = multi_proportion_groups, log_transform = log_transform,
+           covariates = covariates, gnn = gnn),
+      if (!missing(missing_frac)) list(missing_frac = missing_frac), list(...)),
+      trees, m_per_tree, seed, verbose, not_used))
   }
 
   # Warn when a tree-sensitivity summary is based on very few datasets.
@@ -457,6 +499,61 @@ multi_impute_trees <- function(traits, trees, m_per_tree = 1L,
   class(out) <- c("pigauto_tree_sensitivity_diagnostic", "pigauto_mi_trees",
                   "pigauto_mi")
   out
+}
+
+# multi_impute() on each tree (draws_method = "joint"). `args`: its other arguments.
+# Each data set holds one tree and one draw of all gaps given that tree, so together they carry the uncertainty
+# of both, and Rubin's rules apply (Nakagawa & de Villemereuil 2019).
+.run_joint_trees <- function(args, trees, m_per_tree, seed, verbose, not_used = NULL) {
+  n <- length(trees); traits <- args$traits
+  if (length(not_used)) {
+    message("Not used with draws_method = \"joint\", which fits the joint model on each tree: ", paste(not_used, collapse = ", "), ".")
+  }
+  said <- character(0)             # (each message and warning once, not once per tree)
+  once <- function(expr) withCallingHandlers(expr,
+    message = function(m) if (conditionMessage(m) %in% said) invokeRestart("muffleMessage") else said <<- c(said, conditionMessage(m)),
+    warning = function(w) if (conditionMessage(w) %in% said) invokeRestart("muffleWarning") else said <<- c(said, conditionMessage(w)))
+  datasets <- list(); posterior <- vector("list", n); mask <- NULL; data <- NULL
+  for (t in seq_len(n)) {
+    t0 <- proc.time()[[3L]]
+    # (multi_impute() makes two or more data sets; the fit takes the time, not the draws)
+    one <- once(do.call(multi_impute, c(args, list(tree = trees[[t]], m = max(m_per_tree, 2L), seed = .offset_seed(seed, t - 1L),
+                                                   draws_method = "joint", verbose = verbose && t == 1L))))
+    datasets <- c(datasets, one$datasets[seq_len(m_per_tree)])
+    posterior[[t]] <- one$posterior[setdiff(names(one$posterior), c("cell_interval", "cell_probability"))]
+    mask <- if (is.null(mask)) one$imputed_mask else mask | one$imputed_mask
+    if (is.null(data)) data <- one$data
+    if (verbose) cat(sprintf("  Tree %d of %d: %.1f s\n", t, n, proc.time()[[3L]] - t0))
+  }
+  # One filled table: the mean of a number, the most frequent class (ties by label).
+  pooled <- datasets[[1L]]
+  for (nm in colnames(mask)) {
+    gap <- which(mask[, nm]); if (!length(gap)) next
+    x <- pooled[[nm]]
+    if (is.numeric(x)) {
+      v <- matrix(vapply(datasets, function(d) as.numeric(d[[nm]][gap]), numeric(length(gap))), length(gap))
+      x <- as.numeric(x); x[gap] <- rowMeans(v, na.rm = TRUE); x[is.nan(x)] <- NA
+    } else {
+      v <- matrix(vapply(datasets, function(d) as.character(d[[nm]][gap]), character(length(gap))), length(gap))
+      of <- if (is.factor(x)) levels(x) else sort(unique(as.vector(v)))
+      n_of <- matrix(vapply(of, function(k) rowSums(v == k, na.rm = TRUE), numeric(length(gap))), length(gap))
+      best <- of[.top_class(n_of, of)]
+      best[rowSums(!is.na(v)) == 0L] <- NA
+      x[gap] <- if (is.logical(x)) as.logical(best) else best
+    }
+    pooled[[nm]] <- x
+  }
+  usable <- vapply(posterior, .joint_usable, NA)
+  ok <- vapply(posterior, function(p) if (is.null(p$sampling$ok)) NA else p$sampling$ok, NA)
+  structure(
+    list(datasets = datasets, m = length(datasets), n_trees = n, m_per_tree = m_per_tree,
+         tree_index = rep(seq_len(n), each = m_per_tree), pooled_point = pooled, se = NULL, imputed_mask = mask,
+         fits = NULL, fit = NULL, draws_method = "joint", share_gnn = FALSE, reference_tree = NULL, trees = trees,
+         species_col = args$species_col, data = data,
+         posterior = list(converged = all(usable), sampling = list(ok = if (any(ok %in% FALSE)) FALSE else TRUE),
+                          row_model = posterior[[1L]]$row_model, bad_trees = which(!usable | ok %in% FALSE), by_tree = posterior),
+         mi_workflow = "pigauto_posterior_mi_v1"),
+    class = c("pigauto_mi_trees", "pigauto_posterior_mi", "pigauto_mi"))
 }
 
 # Internal: per-tree loop (pre-v0.9.1 behaviour, opt-in via share_gnn=FALSE)
@@ -872,6 +969,18 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
 #' @return The print method returns `x` invisibly.
 #' @export
 print.pigauto_mi_trees <- function(x, ...) {
+  if (identical(x$draws_method, "joint")) {
+    cat("pigauto multiple imputation over trees (one joint model on each tree, REML)\n")
+    cat(sprintf("  Trees    : %d\n  Data sets: %d (%d for each tree)\n", x$n_trees, x$m, x$m_per_tree))
+    cat(sprintf("  Cells    : %d targeted / %d total (%s)\n", sum(x$imputed_mask), length(x$imputed_mask),
+                .fmt_pct(100 * mean(x$imputed_mask))))
+    bad <- x$posterior$bad_trees
+    cat("  Fits     : ", if (length(bad)) paste0("not reliable on tree ", paste(utils::head(bad, 10L), collapse = ", "),
+                                               if (length(bad) > 10L) ", ...") else "converged on all trees", "\n", sep = "")
+    cat("\n  Tree of data set i: mi$trees[[mi$tree_index[i]]]\n")
+    cat("  Next: with_imputations(mi, function(d, tree) ...), then pool_mi()\n")
+    return(invisible(x))
+  }
   T_trees    <- x$n_trees
   m_per_tree <- x$m_per_tree
   M_total    <- x$m

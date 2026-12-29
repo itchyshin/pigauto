@@ -78,7 +78,7 @@ test_that("measured values stay as they are in the mean over trees", {
   tr <- tree8(); d <- data.frame(x = c(NA, seq(.92, 1.02, .01) * 1e308), row.names = tr$tip.label)
   for (h in c(FALSE, TRUE)) {
     m <- quiet8(multi_impute_trees(d, list(tr, tr, tr), m_per_tree = 1, share_gnn = h, verbose = FALSE, seed = 5,
-                                   log_transform = FALSE, gnn = FALSE))
+                                   log_transform = FALSE, gnn = FALSE, draws_method = "mc_dropout"))
     expect_identical(m$pooled_point$x[-1], d$x[-1])
     expect_equal(m$pooled_point$x[1] / 1e308, mean(vapply(m$datasets, function(q) q$x[1] / 1e308, 0)))
   }

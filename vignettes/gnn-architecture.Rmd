@@ -366,8 +366,8 @@ missing data in ecology, see Nakagawa and Freckleton (2008, 2011).
 ### Uncertainty in the tree
 
 Up to here we have used a single tree. If you have a sample of trees, `multi_impute_trees()` repeats the imputation over
-them and shows how much the predictions change. It describes sensitivity only, and is not a substitute for the pooled analyses discussed by Nakagawa and de Villemereuil
-(2019). The [tree-sensitivity guide](tree-uncertainty.html) has an example.
+them. By default it runs `multi_impute()` on each tree, and you can pool a regression over all trees, as in Nakagawa and de Villemereuil
+(2019). The [guide on trees](tree-uncertainty.html) has an example.
 
 ## Technical details
 

@@ -196,10 +196,10 @@ test_that("tree inputs and pooling reject unsupported cases", {
   f <- mi_cov_tree_data(); tr <- f$tree
   expect_error(resolve_reference_tree(list(tr, tr), reference_tree = 1), "phylo")
   expect_identical(resolve_reference_tree(list(tr, tr), reference_tree = tr), tr)
-  expect_error(multi_impute_trees(f$data, list(tr, tr), m_per_tree = 0), "positive integer")
-  expect_error(multi_impute_trees(f$data, 1), "list of phylo")
-  expect_error(multi_impute_trees(f$data, list(tr)), "at least 2")
-  expect_error(multi_impute_trees(f$data, list(tr, 1)), "Non-phylo")
+  expect_error(multi_impute_trees(f$data, list(tr, tr), m_per_tree = 0, draws_method = "mc_dropout"), "positive integer")
+  expect_error(multi_impute_trees(f$data, 1, draws_method = "mc_dropout"), "list of phylo")
+  expect_error(multi_impute_trees(f$data, list(tr), draws_method = "mc_dropout"), "at least 2")
+  expect_error(multi_impute_trees(f$data, list(tr, 1), draws_method = "mc_dropout"), "Non-phylo")
 })
 
 test_that("conformal transformed draws honor scale and preserve other cells", {
@@ -260,7 +260,7 @@ test_that("tree completions remain descriptive when fitted without a GNN", {
     invokeRestart("muffleWarning")
   })
   expect_true(any(grepl("Few tree-sensitivity", warnings)))
-  expect_true(all(grepl("Few tree-sensitivity|Small validation set", warnings)))
+  expect_true(all(grepl("Few tree-sensitivity|Small validation set|draws_method = \"conformal\"", warnings)))
   expect_equal(length(tree_mi$datasets), 4L)
   expect_identical(tree_mi$tree_index, c(1L, 1L, 2L, 2L))
   for (one in tree_mi$datasets) {

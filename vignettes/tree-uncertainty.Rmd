@@ -1,8 +1,8 @@
 ---
-title: "Does my tree matter? Sensitivity to the tree"
+title: "Does my tree matter? Imputation over many trees"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Does my tree matter? Sensitivity to the tree}
+  %\VignetteIndexEntry{Does my tree matter? Imputation over many trees}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
   %\VignetteResource{figures/tree-sensitivity-overview.svg}
@@ -26,17 +26,16 @@ MrBayes) gives you a *posterior sample*, that is, a set of trees that all remain
 plausible given the data. If you fill gaps in your traits with one of these trees,
 would another tree have given a different answer?
 
-In this tutorial we fill the same gaps with 50 plausible bird trees and look at how much
-the filled values, and then a regression slope, change. All the data and trees come with
+In this tutorial we do two things with 50 plausible bird trees. First we fit one regression whose standard error carries
+both the gaps and the choice of tree. Then we look at how much single filled values change from tree to tree. All the data and trees come with
 pigauto.
 
 For nine of ten birds, the filled masses differed less across the trees than they
 differed from the measured mass, and the slope of wing length on body mass ran only from
-0.353 to 0.361 across the trees. Agreement among trees does not make a prediction right,
-and the spread across trees is not an uncertainty that you can pool.
+0.353 to 0.361 across the trees. Agreement among trees does not make a prediction right.
 
 *For readers who have already [filled a first gap](getting-started.html) and have a set of
-trees. Works with pigauto 0.11.1 or later (see the warning below) and needs the package
+trees. The pooled regression needs pigauto 0.14.0 or later, and the package
 `nlme`. The main example takes about 9 minutes on one core of a Linux server. The output and figure
 shown here were saved with version 0.14.0.*
 
@@ -45,22 +44,84 @@ shown here were saved with version 0.14.0.*
 could give predictions to the wrong species when the trees list their tips in different
 orders, as the bundled trees do. It happened even without the optional neural network. Version 0.13.0 matches species by name.
 
-## The two steps
+## A regression over many trees {#what-you-can-and-cannot-pool}
 
-The choice of tree can matter at both steps of the work.
+This is what most readers need. `multi_impute_trees()` runs `multi_impute()` on each tree, so each completed data set belongs to one
+tree. We fit the same regression to each data set, with its own tree, and pool the results with Rubin's rules. This is the method of Nakagawa and de Villemereuil (2019),
+who treat the true tree as one more missing value.
 
-| Step | What you do | What the spread across trees tells you |
+```{r pooled-trees, eval = FALSE}
+library(pigauto)
+data(avonet300, trees300)
+
+df <- avonet300
+rownames(df) <- df$Species_Key
+df$Species_Key <- NULL
+common_species <- Reduce(intersect, lapply(trees300, function(tree) tree$tip.label))
+set.seed(2026L)
+hidden <- sample(which(!is.na(df$Mass) & rownames(df) %in% common_species), 10)
+df$Mass[hidden] <- NA                      # ten masses that we pretend not to know
+
+mi <- multi_impute_trees(df, trees = trees300, seed = 2026L)
+
+fits <- with_imputations(mi, function(d, tree) {
+  d$species <- rownames(d)
+  nlme::gls(log(Wing.Length) ~ log(Mass), data = d, method = "ML",
+            correlation = ape::corPagel(0.9, phy = tree, form = ~species))
+})
+pool_mi(fits)
+```
+
+```
+Pooled estimates from 50 multiply-imputed fits (Rubin's rules)
+Confidence level: 95%
+
+        term estimate std.error     df statistic    p.value conf.low conf.high
+ (Intercept)    3.145    0.1155 14864.     27.24 1.973e-159    2.918     3.371
+   log(Mass)   0.3552  0.009845 14726.     36.08 3.516e-273   0.3359    0.3745
+     fmi     riv
+ 0.05754 0.06091
+ 0.05781 0.06121
+```
+
+A wing gets longer by about 0.36 times the relative increase in mass (95% interval 0.336 to 0.375). The run took 6 minutes on one core, about 7 seconds for each
+tree. Only ten masses are missing here and these 50 trees are alike, so the interval is close to that from one tree (0.338 to 0.375).
+
+`with_imputations()` passes the right tree to your function because the function has an argument called `tree`. The filled values and
+the regression must use the same tree. Otherwise the filled values assume one history and the regression another.
+
+**How many trees?** Nakagawa and de Villemereuil (2019) recommend 50 or more, so pigauto uses 50. If your sample is longer, it takes
+50 trees spread evenly over it (set `n_trees` for more). If it is shorter, each tree gets several data sets, but few trees
+say little about how uncertain the tree is.
+
+**How good is it?** We simulated 400 tables of 120 species. The true tree was not among the 50 trees that we gave. The table shows how often a 95%
+interval held the true slope (0.5).
+
+| What was done | Slope of a number | Slope of a yes/no trait |
+|:--|--:|--:|
+| One of the 50 trees, `multi_impute()` | 81.0% | 91.8% |
+| **50 trees, one data set each (the default)** | **95.0%** | **95.2%** |
+| 5 trees, ten data sets each | 92.2% | 94.8% |
+| Species without gaps only, 50 trees | 95.2% | 95.2% |
+
+*400 tables. A true rate of 95% gives 93% to 97% here by chance. About 26% of the values of each predictor were missing, more often for high values of the
+response. Each tree was a changed copy of one base tree: branch lengths varied by a factor of about 1.6, and one in ten
+inner branches had swapped neighbours.*
+
+So with one tree that may be wrong, the intervals of the first slope were too narrow, and 50 trees repaired this. The slope of the filled yes/no trait was too close to zero (0.36 on
+average, not 0.5). That comes from filling classes, not from the trees, and we see it with one tree too (see
+"Draws from one joint model" in `?multi_impute`). We tested one kind of table and one amount of difference between trees.
+
+| Your question | Use | Can you pool? |
 |:--|:--|:--|
-| 1. Impute | Fill the gaps once on each tree, with `multi_impute_trees()` | How much a filled value depends on the tree |
-| 2. Analyse | Refit your model to each completed data set, with the *same* tree that filled it | How much your estimate depends on the tree |
+| How uncertain is a slope, given the gaps and the tree? | `multi_impute_trees()` | Yes |
+| How uncertain is a slope, given the gaps and one tree? | `multi_impute()` | Yes, for [eligible analyses](multiple-imputation.html#choose-a-route) |
+| How much does a filled value depend on the tree? | `multi_impute_trees(draws_method = "mc_dropout")`, below | No |
 
-In step 2, always use the tree that filled the data set (pigauto records it in
-`mi$tree_index`). Otherwise the filled values assume one history and the regression
-assumes another.
+## How much do filled values depend on the tree?
 
-Both spreads measure **sensitivity to the tree**. Neither is a standard error or a
-confidence interval, and pigauto does not pool results across trees (see
-[what you can and cannot pool](#what-you-can-and-cannot-pool)).
+The rest of this page looks at single predictions. It has two steps: fill the gaps once on each tree, and refit the
+regression on the same tree. Both spreads below measure **sensitivity to the tree**. Neither is a standard error or a confidence interval.
 
 ## Step 1: impute on each tree
 
@@ -100,13 +161,13 @@ Filling on every tree gives one completed data set per tree (to try it quickly, 
 
 ```{r canonical-predict, eval = FALSE}
 mi <- multi_impute_trees(
-  df, trees = trees300, share_gnn = FALSE, gnn = FALSE,
+  df, trees = trees300, draws_method = "mc_dropout", share_gnn = FALSE,
   m_per_tree = 1L, seed = 2026L
 )
 ```
 
-With `gnn = FALSE`, pigauto's optional neural network stays off, and each prediction comes
-from the tree and the other traits (start here, because it needs no extra software).
+With `draws_method = "mc_dropout"` and one data set per tree, each gap gets one fixed prediction. It comes
+from the tree and the other traits.
 `share_gnn = FALSE` fits every tree separately (see
 [the options](#a-neural-network-on-each-tree)). With `m_per_tree = 1L`, each missing mass
 gets one fixed prediction per tree, so any difference in mass between data sets comes from the
@@ -254,34 +315,9 @@ branches of almost zero length, and Brownian motion then expects them to be near
 identical. The slope was the same with no missing values, so the imputation was not to
 blame. With `corPagel()`, which does not fix lambda at 1, the problem went away.
 
-## What you can and cannot pool
-
-**Do not pool results across trees.** The spread across trees does not measure uncertainty
-in a downstream effect estimate. What we have done so far is a
-prediction-sensitivity diagnostic, that is, the completed data sets show how much the tree
-matters. Do not use them for downstream inference (e.g., a pooled standard error or a
-P value), and do not pass them to `pool_mi()`.
-
-The reason is that each completed data set above holds one fixed prediction per gap. The filled values vary
-with the tree, but not with what we do not know about each missing value on a given tree, so
-a pooled standard error could be too small. We have not tested any downstream standard error or
-interval from this workflow.
-
-pigauto stops you in most cases: `with_imputations()` and `pool_mi()` both refuse the result
-of `multi_impute_trees()`. If you keep the fits from your own loop, though, `pool_mi()` cannot
-tell where they came from. It warns you and pools them anyway.
-
-| Your question | Use | Can you pool? |
-|:--|:--|:--|
-| How much does a filled value or a slope depend on the tree? | `multi_impute_trees()`, then a range across trees | No |
-| How uncertain is a slope, given missing values and one tree? | `multi_impute()` with its default draws | Yes, for [eligible analyses](multiple-imputation.html#choose-a-route), and still experimental |
-| How uncertain is a slope, given missing values and many trees? | Not available in this build | No |
-
-Nakagawa and de Villemereuil (2019) explain how Rubin's rules can combine results over trees
-in general. pigauto does not yet provide the draws within each tree that the last row needs.
-Until then, you can report two results side by side: the pooled slope and interval from
-`multi_impute()` on your best tree, and the range of slopes across trees from step 2. Say that the
-first covers the missing values only and the second the choice of tree only.
+Do not pool these fits. Each data set of this section holds one fixed prediction per gap, so a pooled standard error would leave out
+how uncertain the predictions are. `with_imputations()` and `pool_mi()` refuse them. Use the
+[regression over many trees](#what-you-can-and-cannot-pool) above.
 
 ## Use your own trees and data
 
@@ -322,16 +358,6 @@ The bundled `trees300` holds 50 trees from this set of 100, cut down to the 300 
 
 ## Options
 
-### Several completed data sets per tree
-
-So far we have made one completed data set per tree. `m_per_tree` asks for more, and `draws_method` sets how
-they differ: `"mc_dropout"` (the default) or `"conformal"`. Both add random noise to the
-predictions, so they are useful only for looking at variation within a tree
-([why not to pool](#what-you-can-and-cannot-pool)). Five data sets from one tree are not five
-trees. Group the data sets by `mi$tree_index` before you summarise them. The
-[`multi_impute_trees()` reference](../reference/multi_impute_trees.html) describes both
-methods.
-
 ### A neural network on each tree
 
 The optional neural network (`gnn = TRUE`) needs extra software
@@ -340,16 +366,16 @@ takes longer, or fit it once and share it.
 
 ```{r opt_out, eval = FALSE}
 separate_fits <- multi_impute_trees(
-  df, trees = trees300[1:2], m_per_tree = 1L,
+  df, trees = trees300[1:2], draws_method = "mc_dropout",
   gnn = TRUE, share_gnn = FALSE, epochs = 30L, seed = 2026L
 )
 length(separate_fits$datasets)
 ```
 
-This short run only checks that everything works. It returns two tables, and warns that two
+This short run only checks that everything works. It returns two data sets, and warns that two
 are too few to describe sensitivity.
 
-With `share_gnn = TRUE` (the default), pigauto trains one network on a reference tree and
+With `share_gnn = TRUE`, pigauto trains one network on a reference tree and
 reuses it, while the part of the prediction that comes from the phylogeny is computed again for
 each tree. All trees then need the same species. (In release 0.12.0 and earlier, set
 `share_gnn = FALSE`, because this shared route could give predictions to the wrong species;

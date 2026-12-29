@@ -1818,7 +1818,7 @@ decode_from_latent <- function(latent_mat, trait_map, species_names,
       colnames(prob_mat) <- tm$levels
       rownames(prob_mat) <- species_names
       probs[[nm]] <- prob_mat
-      pred_idx <- apply(prob_mat, 1, which.max)
+      pred_idx <- .top_class(prob_mat, tm$levels)
       imputed[[nm]] <- factor(tm$levels[pred_idx], levels = tm$levels)
 
     } else if (tm$type == "proportion") {
@@ -2007,7 +2007,7 @@ pool_imputations <- function(decode_results, latent_runs, trait_map,
       avg_prob <- Reduce("+", prob_mats) / M
       colnames(avg_prob) <- tm$levels
       probs[[nm]] <- avg_prob
-      pred_idx <- apply(avg_prob, 1, which.max)
+      pred_idx <- .top_class(avg_prob, tm$levels)
       imputed[[nm]] <- factor(tm$levels[pred_idx], levels = tm$levels)
 
     } else if (tm$type == "proportion") {

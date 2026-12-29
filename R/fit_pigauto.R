@@ -714,6 +714,10 @@ fit_pigauto <- function(
   if (isTRUE(gnn)) .stop_row_spec(data)
   # (as in impute(): several rows per species are fitted by the model for rows)
   if (inherits(data, "pigauto_data") && !(isTRUE(gnn) && .cl_has(data))) data <- .rt_same(data)
+  if (isTRUE(gnn) && .cl_has(data) && any(isTRUE(baseline$by_row), isTRUE(baseline_full$by_row))) {
+    stop("With gnn = TRUE and classes or zero-heavy counts, several rows per species are fitted by another model than in `baseline`. ",
+         "Leave `baseline` out: fit_pigauto() then makes its own.", call. = FALSE)
+  }
   # The cap has to be above the values at which the gates of these traits start.
   start <- if (identical(network, "columns")) 0 else max(.gate_start(data$trait_map, ncol(data$X_scaled)))
   if (!isFALSE(gnn) && (!is.numeric(gate_cap) || length(gate_cap) != 1L ||

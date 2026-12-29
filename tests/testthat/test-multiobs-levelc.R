@@ -190,7 +190,9 @@ test_that("fit_baseline uses Level-C paths on multi-obs data", {
   expect_true(all(bl$mu[, "y"] >= qlogis(0.01) - 1e-6))
   expect_true(all(bl$mu[, "y"] <= qlogis(0.99) + 1e-6))
   cat_cols <- grep("^z=", colnames(pd$X_scaled), value = TRUE)
-  row_sums <- rowSums(exp(bl$mu[, cat_cols]))
+  # (the species value is the mean of its rows on the log scale; the probabilities are those of each row)
+  sp <- pd$obs_to_species
+  row_sums <- rowSums(exp(bl$mu[sp, cat_cols] + bl$row_shift[, match(cat_cols, colnames(pd$X_scaled))]))
   expect_true(all(abs(row_sums - 1) < 1e-6))
 })
 

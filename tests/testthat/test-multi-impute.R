@@ -563,7 +563,7 @@ test_that("multi_impute_trees returns pigauto_mi_trees with T*m datasets", {
     seed         = 200L,
     share_gnn    = FALSE,
     eval_every   = 10L,
-    patience     = 5L
+    patience     = 5L, draws_method = "mc_dropout"
   ))
 
   # Class hierarchy

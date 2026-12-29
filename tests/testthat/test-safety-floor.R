@@ -337,7 +337,7 @@ test_that("multi_impute_trees(share_gnn = TRUE, safety_floor = TRUE) reuses safe
   mit <- pigauto::multi_impute_trees(
     df, trees300[1:3], m_per_tree = 1L,
     share_gnn = TRUE, safety_floor = TRUE,
-    epochs = 50L, verbose = FALSE, seed = 2026L)
+    epochs = 50L, verbose = FALSE, seed = 2026L, draws_method = "mc_dropout")
   # The reference-tree fit carries safety-floor metadata.
   expect_true(isTRUE(mit$fit$safety_floor))
   expect_true(!is.null(mit$fit$mean_baseline_per_col))

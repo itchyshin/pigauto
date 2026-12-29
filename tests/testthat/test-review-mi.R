@@ -45,7 +45,7 @@ test_that("bad branch lengths stop the posterior, joint and many-tree routes", {
     t2 <- tr; t2$edge.length <- bad[[i]]
     expect_error(rv_post(d, t2), names(bad)[i])
     expect_error(rv_joint(d, t2), names(bad)[i])
-    expect_error(multi_impute_trees(d, list(tr, t2), verbose = FALSE), "trees\\[\\[2\\]\\]")
+    expect_error(multi_impute_trees(d, list(tr, t2), verbose = FALSE, draws_method = "mc_dropout"), "trees\\[\\[2\\]\\]")
   }
   t2 <- tr; t2$edge.length <- NULL
   expect_error(rv_post(d, t2), "one branch length")
@@ -90,8 +90,8 @@ test_that("arguments that count something must be whole numbers", {
   one <- .mip_resolve_control(list(n_chains = 2, n_iter = 100, keep_draws = 10, seed = -3), 2L)
   expect_identical(one[c("n_chains", "n_iter", "thin", "seed")],
                    list(n_chains = 2L, n_iter = 100L, thin = 20L, seed = -3L))
-  expect_error(multi_impute_trees(d, list(tr, tr), epochs = 2.5), "epochs")
-  expect_error(multi_impute_trees(d, list(tr, tr), seed = 1.5), "`seed` must be a whole")
+  expect_error(multi_impute_trees(d, list(tr, tr), epochs = 2.5, draws_method = "mc_dropout"), "epochs")
+  expect_error(multi_impute_trees(d, list(tr, tr), seed = 1.5, draws_method = "mc_dropout"), "`seed` must be a whole")
   expect_error(draw_conditional_bm(list(data = preprocess_traits(d, tr), tree = tr), m = 2.9),
                "'m' must be a positive integer")
   expect_error(pull_gbif_centroids("A b", occurrence_limit = 2.5), "occurrence_limit")

@@ -68,3 +68,38 @@ test_that("with several rows per species the steps of impute() are those of fit_
   expect_equal(b$mu, f$baseline$mu, tolerance = 1e-8)
   expect_equal(b$row_shift, f$baseline$row_shift, tolerance = 1e-8)
 })
+
+test_that("covariances of another fit are used again only for the same steps", {
+  set.seed(3); n <- 60L; tree <- ape::rcoal(n); z <- function() as.numeric(ape::rTraitCont(tree)[tree$tip.label])
+  k <- factor(rep(c("A", "B", "C"), c(25, 22, 13))[rank(z())]); d <- data.frame(x = z(), k = k, row.names = tree$tip.label)
+  fit <- function(d, ...) .fit_baseline_latent(suppressMessages(preprocess_traits(d, tree, log_transform = FALSE)), tree, ...)
+  f <- fit(d); cv <- c(.latent_params(f$fit, NULL, "lambda")[c("Sigma_phy", "Sigma_res")], list(step_order = lapply(f$steps, `[[`, "order")))
+  again <- fit(d, covariances = cv)
+  expect_equal(again$fit$Sigma_phy, f$fit$Sigma_phy, tolerance = 1e-6)
+  # B is now the commonest class: its column stands for something else, so the covariances are fitted anew
+  e <- d; e$k[which(d$k == "A")[1:8]] <- NA
+  expect_equal(fit(e, covariances = cv)$mu, fit(e)$mu, tolerance = 1e-8)
+})
+
+test_that("a trait with one class does not switch off the covariance of the steps of another", {
+  set.seed(8); n <- 80L; tree <- ape::rcoal(n); z <- function() as.numeric(ape::rTraitCont(tree)[tree$tip.label])
+  d <- data.frame(x = z(), k = factor(LETTERS[max.col(cbind(z(), z(), z()))]), row.names = tree$tip.label); d$k[1:15] <- NA
+  p <- function(d) suppressWarnings(suppressMessages(impute(d, tree, log_transform = FALSE, seed = 1L, verbose = FALSE)))$prediction$probabilities$k
+  expect_no_warning(suppressMessages(multi_impute(d, tree, m = 2L, log_transform = FALSE, seed = 1L, verbose = FALSE)), message = "could not be worked out")
+  expect_equal(p(cbind(d, one = factor("u", levels = c("u", "v", "w")))), p(d), tolerance = 1e-6)
+})
+
+test_that("a zero-heavy count with fixed zeros and varying sizes keeps the other traits free of NA", {
+  set.seed(6); n <- 40L; tree <- ape::rcoal(n); sp <- rep(tree$tip.label, each = 3L)
+  zero <- rep(rep(c(TRUE, FALSE), n / 2L), each = 3L)
+  d <- data.frame(species = sp, x = rnorm(3L * n), n = ifelse(zero, 0L, rep(c(1L, 3L, NA), n)), k = factor(sample(letters[1:3], 3L * n, TRUE)))
+  d$n[seq(3L, 3L * n, 3L)] <- NA; d$k[seq(2L, 60L, 7L)] <- NA
+  r <- suppressWarnings(suppressMessages(impute(d, tree, species_col = "species", trait_types = c(n = "zi_count"), seed = 1L, verbose = FALSE)))
+  expect_false(anyNA(r$completed))
+})
+
+test_that("ties between classes go by label, whatever the order of the levels", {
+  P <- rbind(c(0.4, 0.4, 0.2), c(0.2, 0.3, 0.5))
+  expect_identical(.top_class(P, c("b", "a", "c")), c(2L, 3L))
+  expect_identical(.top_class(P[, c(2, 1, 3)], c("a", "b", "c")), c(1L, 3L))
+})

@@ -125,8 +125,8 @@ bring this up to 95%. Until then, use the interval in `result$row_model$slopes`,
 
 ### Filling on several trees
 
-We never know a phylogeny exactly, so `multi_impute_trees()` shows how much a filled value or
-a slope moves from tree to tree. That spread is not a standard error, and you cannot pool it.
+We never know a phylogeny exactly, so `multi_impute_trees()` runs `multi_impute()` on each of 50 plausible trees, and
+you can pool a regression over them. This route is new in 0.14.0 and has one simulation behind it so far.
 In version 0.12.0 and earlier, set `share_gnn = FALSE`, because the default could give values
 to the wrong species (see [Does my tree matter?](tree-uncertainty.html)).
 

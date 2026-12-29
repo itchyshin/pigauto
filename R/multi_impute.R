@@ -37,17 +37,15 @@
 #' [multi_impute_analysis()] is the separate analysis-aware backend for its
 #' own documented regime.
 #'
-#' [multi_impute_trees()] provides an experimental posterior-tree sensitivity
-#' check. Its outputs are diagnostic and are not accepted by
-#' [with_imputations()] or [pool_mi()], so tree-aware downstream inference is
-#' not currently supported.
+#' [multi_impute_trees()] runs this function on each tree of a sample of trees, so that pooled results carry the
+#' uncertainty of the tree too.
 #'
 #' @param traits data.frame with species as rownames and trait columns.
 #'   Same input format as [impute()]. Supported column types are
 #'   numeric, integer, factor, ordered factor, and logical.
 #' @param tree object of class `phylo` aligned with `traits`.
 #' @param m integer. Number of stochastic completion datasets to generate
-#'   (default `100`). Observed cells are identical across all `M`
+#'   (default `50`). More data sets make pooled standard errors steadier when many values are missing. Observed cells are identical across all `M`
 #'   datasets; only originally-missing cells vary.
 #' @param draws_method character. How stochastic draws are generated for
 #'   missing cells. One of:
@@ -879,14 +877,14 @@
 #'                 c("Mass", "Wing.Length"), drop = FALSE]
 #' rownames(df) <- tree$tip.label
 #' df$Mass[seq_len(3L)] <- NA_real_
-#' # m = 2 keeps the example short; use more datasets (the default is 100).
+#' # m = 2 keeps the example short; use more datasets (the default is 50).
 #' mi <- multi_impute(df, tree, m = 2L, verbose = FALSE, seed = 1)
 #' print(mi)
 #' lapply(mi$datasets, head)
 #' }
 #'
 #' @export
-multi_impute <- function(traits, tree, m = 100L,
+multi_impute <- function(traits, tree, m = 50L,
                          draws_method = c("auto", "conformal", "mc_dropout",
                                           "posterior", "joint"),
                          species_col = NULL,

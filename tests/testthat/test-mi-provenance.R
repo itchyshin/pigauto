@@ -88,7 +88,7 @@ test_that("with_imputations refuses diagnostic, tree, and legacy MI inputs", {
   )
   expect_error(
     with_imputations(tree, stats::lm, .progress = FALSE),
-    "tree-sensitivity.*multi_impute_analysis"
+    "tree-sensitivity.*cannot be pooled"
   )
   expect_error(
     with_imputations(legacy, stats::lm, .progress = FALSE),

@@ -192,7 +192,7 @@
     r[c("lp", "g")]
   }
   passes <- 0
-  structure(at, slopes = slopes, passes = function() passes)
+  structure(at, cells = length(d$cells), slopes = slopes, passes = function() passes)
 }
 
 # The highest point of the EP target, with what .rt_params() needs of a fit.
@@ -225,8 +225,11 @@
   if (isTRUE(g$ok)) {
     # (a draw that the data rule out, or where the model has no value, is drawn again)
     v <- g$draw(m); low <- rep(TRUE, m); l <- numeric(m); band <- 2 * (f$mo$n / 2 + 5 * sqrt(f$mo$n / 2)) + 10
+    # (each set of coordinates needs two numbers per class cell: with many cells, some sets at a time)
+    some <- max(1L, as.integer(2.5e7 / max(attr(f$at, "cells"), 1)))
+    lp_of <- function(k) unlist(lapply(split(k, (seq_along(k) - 1L) %/% some), function(j) attr(f$at, "slopes")(t(v[j, , drop = FALSE]))$lp))
     for (i in 1:20) {
-      l[low] <- attr(f$at, "slopes")(t(v[low, , drop = FALSE]))$lp; l[!is.finite(l)] <- -Inf; low <- l == -Inf | l < max(l) - band
+      l[low] <- lp_of(which(low)); l[!is.finite(l)] <- -Inf; low <- l == -Inf | l < max(l) - band
       if (!any(low)) return(out(v, TRUE, "fitted", m))
       v[low, ] <- g$draw(sum(low))
     }
@@ -328,7 +331,8 @@
   for (g in .cl_gaps(d, Z, fit, m$W)) {
     r <- g$rows; h <- g$h
     for (z in d$gate) {
-      a <- match(z[1:2], h); if (is.na(a[1L])) next
+      # (a size without its zero part, or a zero part whose size counts as measured: nothing to condition on)
+      a <- match(z[1:2], h); if (anyNA(a)) next
       s <- sqrt(g$cov[a[1L], a[1L]]) * if (z[3L] == 2L) 1 else -1    # (not zero: the latent value above or below 0)
       x <- g$mean[, a[1L]] / s; c_s <- g$cov[a[2L], a[1L]] / s
       lam <- exp(stats::dnorm(x, log = TRUE) - stats::pnorm(x, log.p = TRUE))
@@ -395,6 +399,13 @@
   list(Sigma_phy = SP, Sigma_res = B, lambda = stats::setNames(diag(SP) / pmax(diag(SP) + diag(B), 1e-12), nm),
        mean = mean, prior = NULL, converged = f$converged,
        engine = list(L = matrix(0, 1L, p, dimnames = list(NULL, nm))))
+}
+
+# Without the columns that are not in the fit (`m`: those that are).
+.cl_fitted <- function(par, m) {
+  for (nm in c("Sigma_phy", "Sigma_res")) par[[nm]] <- par[[nm]][m, m, drop = FALSE]
+  for (nm in c("lambda", "mean")) par[[nm]] <- par[[nm]][m]
+  par
 }
 
 # The fit in the form of .fit_baseline_latent(), for impute(). `draws`: average over
@@ -471,10 +482,10 @@
     sqrt(f$uv[at[j] + D * (at[j] - 1L), d$tip])
   W <- matrix(0, p, p); W[d$m, d$m] <- f$mats$W
   par <- .cl_wide(d, f, nm)
-  par$species_cov <- matrix(0, S, p * p)
-  par$species_cov[, as.vector(outer(d$m, p * (d$m - 1L), `+`))] <- t(f$uv[, d$tip, drop = FALSE])
+  if (isTRUE(data$composition)) par$species_cov <- matrix(0, S, p * p)            # (only .composition_latent() needs it)
+  if (isTRUE(data$composition)) par$species_cov[, as.vector(outer(d$m, p * (d$m - 1L), `+`))] <- t(f$uv[, d$tip, drop = FALSE])
   dimnames(mu_sp) <- dimnames(se) <- list(data$species_names, nm); colnames(row_se) <- nm
-  out <- list(mu = mu_sp, se = se, se_model = se, cols = seq_len(p), lambda = par$lambda, fit = par,
+  out <- list(mu = mu_sp, se = se, se_model = se, cols = seq_len(p), lambda = par$lambda, fit = if (isTRUE(data$composition)) par else .cl_fitted(par, d$m),
               kind = rep("measured", p), meas = measured, within = diag(W), row_W = W[measured, measured, drop = FALSE],
               latent_cols = seq_len(p), row_shift = unname(mu - mu_sp[sp, , drop = FALSE]),
               row_se = row_se, row_se_model = row_se, covariates = !is.null(data$covariates),

@@ -2054,7 +2054,8 @@ NULL
     if (!is.null(direct)) {
       # (one more at a time when a draw has to be made again)
       taken <- 0L
-      draw_par <- function() { taken <<- taken + 1L; from_v(if (taken <= m) stock[taken, ] else direct$exact(1L)[1L, ]) }
+      again <- function() { v <- tryCatch(direct$exact(1L), error = function(e) NULL); if (is.null(v)) v0 else v[1L, ] }
+      draw_par <- function() { taken <<- taken + 1L; from_v(if (taken <= m) stock[taken, ] else again()) }
     } else if (!is.null(pool)) {
       pick <- if (!is.null(warm)) seq_len(nrow(pool)) else sample.int(nrow(pool), m + 20L, replace = TRUE, prob = prof$w)
       turn_p <- 0L
@@ -2130,6 +2131,7 @@ NULL
     }
     lat
   }
+  at_fit <- 0L                                        # (draws that had to use the fitted covariances)
   out <- lapply(seq_len(m), function(i) {
     lat <- NULL
     for (try in if (par_draw) 1:20) {
@@ -2145,6 +2147,7 @@ NULL
       assign(".Random.seed", rng, envir = globalenv())
     }
     if (is.null(lat)) {                               # the fit itself, with its own pseudo-values
+      at_fit <<- at_fit + 1L
       en$Y <<- Y0; en$noise <<- noise0
       lat <- conditional(en$mats(en$par))
       if (is.null(lat)) stop("no fill at the fitted covariances", call. = FALSE)
@@ -2163,6 +2166,9 @@ NULL
   attr(out, "sampling") <- if (!is.null(direct$info)) c(list(chains = 0L, ok = TRUE), direct$info) else if (!is.null(direct)) list(chains = 0L, ok = TRUE, way = "fitted", taken = round(direct$moved(), 2)) else if (!is.null(warm)) warm$agreement else
     # (without a pool: chains ran, or, with classes, a normal distribution that has nothing to check)
     if (!is.null(pool)) prof[c("khat", "ess", "ok")] else agreement()
+  if (par_draw && at_fit > m / 50 && !is.null(attr(out, "sampling"))) {
+    attr(out, "sampling")$ok <- FALSE; attr(out, "sampling")$at_fit <- at_fit
+  }
   attr(out, "par") <- pars
   if (!is.null(prof)) {
     attr(out, "profile") <- c(prof[c("khat", "ess", "ok", "evals", "setup", "rounds", "first")],

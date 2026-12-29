@@ -19,8 +19,23 @@
 - With several rows per species, `fit_pigauto()`, `fit_baseline()` and `cross_validate()` now use the model of `impute()`. They
   used a simpler one.
 - More covariates add little time to these draws in tables with several rows per species.
+- `multi_impute()` now makes 50 completed data sets by default, not 100, as `multi_impute_analysis()` and
+  `multi_impute_trees()` do (Nakagawa and de Villemereuil 2019 recommend at least 50 for trees). Set `m` for more.
 - The draws use the number of cores in `threads` (at most 2 unless you ask for more). The results are
   the same for any number.
+
+## `multi_impute_trees()` is now `multi_impute()` over many trees
+
+- By default `multi_impute_trees()` now runs `multi_impute()` on each tree, with the joint model for all trait types. The
+  completed data sets carry the uncertainty of the gaps and of the tree, and `with_imputations()` and `pool_mi()` take them
+  (Nakagawa and de Villemereuil 2019). Before, the data sets could not be pooled.
+- The default is 50 data sets: 50 trees with one each, spread evenly over a longer sample (new argument `n_trees`), or
+  several for each tree when there are fewer trees.
+- `with_imputations()` gives your function the tree of each data set when it has an argument `tree`.
+- In 400 simulated tables whose true tree was not among those given, 95% intervals of a slope held the truth in 95% of tables with
+  50 trees, and in 81% with one tree.
+- The predictions of before are there with `draws_method = "mc_dropout"`. `share_gnn` and `reference_tree` work with that
+  choice only. `draws_method = "conformal"` is deprecated here too.
 
 ## Repeated rows: `impute()` fills as `multi_impute()` does
 
@@ -54,7 +69,7 @@
   uses parts of the older model by itself for traits that the joint model cannot take, and when the joint
   model cannot be fitted. Nothing is removed now, and no filled value changes.
 - These choices now warn too, once in a session, and will be removed in the next version: `interval_method = "conformal"` and its
-  settings `conformal_method` and `conformal_split_val`, `draws_method = "conformal"` in `multi_impute()`, `network = "legacy"`,
+  settings `conformal_method` and `conformal_split_val`, `draws_method = "conformal"`, `network = "legacy"`,
   and `plot_history_gg()` (use `plot(fit, type = "history")`).
 
 ## Compositions in the joint model

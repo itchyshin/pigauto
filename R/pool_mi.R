@@ -206,10 +206,9 @@ pool_mi <- function(fits,
          "workflow, or the default draws of `multi_impute()`.", call. = FALSE)
   } else if (identical(workflow, "pigauto_tree_sensitivity_diagnostic") ||
              inherits(fits, "pigauto_tree_sensitivity_diagnostic") ||
-             inherits(fits, "pigauto_mi_trees")) {
+             (inherits(fits, "pigauto_mi_trees") && !inherits(fits, "pigauto_posterior_mi"))) {
     stop("Tree-sensitivity diagnostics from `multi_impute_trees()` cannot be ",
-         "pooled. Tree-aware downstream pooling is unsupported; use ",
-         "`multi_impute_analysis()` for the supported narrow workflow.",
+         "pooled. Use its default draws (draws_method = \"joint\") and `with_imputations()`.",
          call. = FALSE)
   } else if (identical(workflow, "pigauto_posterior_plugin_diagnostic") ||
              (inherits(fits, "pigauto_posterior_mi") &&

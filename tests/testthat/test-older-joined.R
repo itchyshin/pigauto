@@ -138,7 +138,7 @@ test_that("a supplied baseline keeps the rule on fewer than 5 measured values", 
   expect_match(q$se_note, "No SE for k")
   # the trees that share one fit supply a baseline too
   mi <- oj_quiet(multi_impute_trees(d, list(s$tree, s$tree), m_per_tree = 1L, missing_frac = 0,
-                                    share_gnn = TRUE, seed = 1L, verbose = FALSE))
+                                    share_gnn = TRUE, seed = 1L, verbose = FALSE, draws_method = "mc_dropout"))
   expect_true(all(is.na(mi$se[gap, "k"])))
 })
 

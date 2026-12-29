@@ -921,7 +921,7 @@ half, and uses the other half for the weights and intervals.
 | Network (`"columns"`) | `R/model_residual_dae.R`, `R/fit_pigauto.R`, `R/fit_helpers.R` |
 | Prediction and intervals | `R/predict_pigauto.R` |
 | Multiple imputation and pooling | `R/multi_impute.R`, `R/multi_impute_analysis.R`, `R/pool_mi.R` |
-| Tree sensitivity | `R/multi_impute_trees.R` |
+| Imputation over many trees | `R/multi_impute_trees.R` |
 | Older model: Brownian motion for one trait | `R/bm_internal.R` |
 | Older model: joint baseline | `R/joint_mvn_baseline.R`, `R/joint_mvn_solver.R` |
 | Older model: threshold model for binary and ordinal traits | `R/joint_threshold_baseline.R`, `R/liability.R` |

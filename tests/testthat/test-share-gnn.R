@@ -98,7 +98,7 @@ test_that("multi_impute_trees(share_gnn=TRUE) returns a single shared fit", {
   mi_shared <- suppressWarnings(pigauto::multi_impute_trees(
     df, trees, m_per_tree = 1L,
     share_gnn = TRUE, reference_tree = trees[[1]],
-    epochs = 30L, verbose = FALSE, seed = 1L
+    epochs = 30L, verbose = FALSE, seed = 1L, draws_method = "mc_dropout"
   ))
 
   expect_s3_class(mi_shared, "pigauto_mi_trees")
@@ -155,7 +155,7 @@ test_that("shared-GNN pooled_point stays in completed-data order", {
   mi <- suppressWarnings(pigauto::multi_impute_trees(
     df_obs, trees, species_col = "species", m_per_tree = 2L,
     share_gnn = TRUE, reference_tree = trees[[1]],
-    missing_frac = 0, epochs = 30L, verbose = FALSE, seed = 1L
+    missing_frac = 0, epochs = 30L, verbose = FALSE, seed = 1L, draws_method = "mc_dropout"
   ))
 
   expect_named(mi$pooled_point, names(df_obs))
@@ -231,7 +231,7 @@ test_that("multi_impute_trees(share_gnn=FALSE) keeps per-tree behaviour", {
   mi_legacy <- suppressWarnings(pigauto::multi_impute_trees(
     df, trees, m_per_tree = 1L,
     share_gnn = FALSE,
-    epochs = 30L, verbose = FALSE, seed = 1L
+    epochs = 30L, verbose = FALSE, seed = 1L, draws_method = "mc_dropout"
   ))
 
   expect_s3_class(mi_legacy, "pigauto_mi_trees")

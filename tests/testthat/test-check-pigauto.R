@@ -156,7 +156,7 @@ test_that("bounded numeric and zero-bearing integer hints are conditional", {
 
   named_prop <- data.frame(`body prop` = c(.1, NA_real_, .9), row.names = tree$tip.label, check.names = FALSE)
   declared <- check_pigauto(named_prop, tree, trait_types = c(`body prop` = "proportion"))
-  expect_identical(declared$traits$correction[[1L]], "trait_types = stats::setNames(\"proportion\", \"body prop\")")
+  expect_identical(declared$traits$correction[[1L]], "")   # (declared, so there is nothing to correct)
   expect_no_error(parse(text = declared$traits$correction[[1L]]))
 
   comp <- data.frame(`red blue` = c(.2, NA, .3), green = c(.8, NA, .7), row.names = tree$tip.label, check.names = FALSE)

@@ -1359,7 +1359,7 @@ pigauto_refine_forward <- function(
                                  list(val_idx = integer(0), test_idx = c(out, unseen))),
       predict_route = if (!is.null(data$trait_map)) baseline$predict_method_by_trait,
       seed = seed, earlier = baseline, final = FALSE,
-      covariances = baseline$joint_latent[c("Sigma_phy", "Sigma_res")], ...)))
+      covariances = baseline$joint_latent[c("Sigma_phy", "Sigma_res", "step_order")], ...)))
     mu[out] <- at_rows(fold_fit)[out]
     se[out] <- fold_fit$se[rows, , drop = FALSE][out]
   }

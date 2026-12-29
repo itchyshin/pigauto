@@ -266,7 +266,7 @@ test_that("multi_impute_trees() names the trees with trouble, once", {
   trees <- list(g$tree, g$tree, g$tree)
   run <- function(...) said(multi_impute_trees(g$d[1:3], trees, m_per_tree = 1L,
                                                species_col = "species", log_transform = FALSE,
-                                               verbose = FALSE, seed = 1L, ...))
+                                               verbose = FALSE, seed = 1L, ..., draws_method = "mc_dropout"))
   expect_length(grep("older model", run(joint_refine_iter = 2L)$m), 1L)
   expect_length(grep("older model", run(joint_refine_iter = 2L, share_gnn = FALSE)$m), 1L)
   real <- .fit_baseline_latent; calls <- 0L

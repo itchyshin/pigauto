@@ -163,9 +163,9 @@ test_that("requests that the model for rows cannot take stop with the same messa
                  "Species slopes and group effects work for numeric traits only")
   }
   many <- cl_table(60L)
-  big <- many$d[c("species", "x")]; big$lots <- factor(sample(sprintf("c%02d", 1:25), nrow(big), TRUE))
+  big <- many$d[c("species", "x")]; big$lots <- factor(sample(sprintf("c%02d", 1:26), nrow(big), TRUE))
   pd <- suppressMessages(preprocess_traits(big, many$tree, species_col = "species")); pd$row_spec <- list()
-  expect_error(.cl_data(pd, many$tree), "at most 24 columns.*'lots' alone has 25 classes: merge its rare classes")
+  expect_error(.cl_data(pd, many$tree), "at most 24 columns.*'lots' alone needs 25: merge its rare classes")
   few <- d; few$yes[-(1:2)] <- NA
   expect_error(suppressWarnings(suppressMessages(multi_impute(few, x$tree, species_col = "species"))),
                "3 or more measured values of every trait. Too few: yes")

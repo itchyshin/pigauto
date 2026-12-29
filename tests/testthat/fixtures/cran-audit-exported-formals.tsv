@@ -182,7 +182,7 @@ make_missing_splits	tree	NULL
 mask_missing	X	<required>
 multi_impute	traits	<required>
 multi_impute	tree	<required>
-multi_impute	m	100L
+multi_impute	m	50L
 multi_impute	draws_method	c("auto", "conformal", "mc_dropout", "posterior", "joint")
 multi_impute	species_col	NULL
 multi_impute	trait_types	NULL
@@ -213,7 +213,7 @@ multi_impute_analysis	control	list()
 multi_impute_analysis	threads	NULL
 multi_impute_trees	traits	<required>
 multi_impute_trees	trees	<required>
-multi_impute_trees	m_per_tree	1L
+multi_impute_trees	m_per_tree	NULL
 multi_impute_trees	species_col	NULL
 multi_impute_trees	trait_types	NULL
 multi_impute_trees	multi_proportion_groups	NULL
@@ -225,9 +225,10 @@ multi_impute_trees	verbose	TRUE
 multi_impute_trees	seed	NULL
 multi_impute_trees	share_gnn	TRUE
 multi_impute_trees	reference_tree	NULL
-multi_impute_trees	draws_method	c("mc_dropout", "conformal")
+multi_impute_trees	draws_method	c("joint", "mc_dropout", "conformal")
 multi_impute_trees	gnn	FALSE
 multi_impute_trees	...	<required>
+multi_impute_trees	n_trees	50L
 multi_impute_trees	ordinal_levels	NULL
 multi_impute_trees	threads	NULL
 pigauto_report	fit	<required>

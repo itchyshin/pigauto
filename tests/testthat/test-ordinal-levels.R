@@ -85,7 +85,7 @@ test_that("ordinal_levels declarations fail closed on every entry point", {
   expect_error(
     multi_impute_trees(fx$chr, list(fx$tree, fx$tree), m_per_tree = 1L,
                        ordinal_levels = list(status = c("low", "mid")),
-                       verbose = FALSE),
+                       verbose = FALSE, draws_method = "mc_dropout"),
     "not included in ordinal_levels")
 })
 
@@ -197,7 +197,7 @@ test_that("multi_impute_trees(ordinal_levels) coerces before each tree fit", {
   out <- suppressWarnings(multi_impute_trees(
     fx$chr, list(fx$tree, tree2), m_per_tree = 1L,
     ordinal_levels = list(status = fx$levels),
-    verbose = FALSE, seed = 5L))
+    verbose = FALSE, seed = 5L, draws_method = "mc_dropout"))
   datasets <- get_imputed_datasets(out)
   expect_s3_class(datasets[[1L]]$status, "ordered")
   expect_identical(levels(datasets[[1L]]$status), fx$levels)
@@ -211,7 +211,7 @@ test_that("new argument preserves the existing positional API", {
     list(fun = preprocess_traits, call = quote(preprocess_traits(d, tree, NULL, NULL, groups))),
     list(fun = check_pigauto, call = quote(check_pigauto(d, tree, NULL, NULL, groups))),
     list(fun = multi_impute, call = quote(multi_impute(d, tree, 2L, "conformal", NULL, NULL, groups))),
-    list(fun = multi_impute_trees, call = quote(multi_impute_trees(d, trees, 1L, NULL, NULL, groups)))
+    list(fun = multi_impute_trees, call = quote(multi_impute_trees(d, trees, 1L, NULL, NULL, groups, draws_method = "mc_dropout")))
   )
   for (case in legacy_calls) {
     matched <- match.call(definition = case$fun, call = case$call)
