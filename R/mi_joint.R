@@ -364,7 +364,7 @@
   cat(sprintf("  Traits   : %d -- %s\n", p, paste(traits, collapse = ", ")))
   cat(sprintf("  Cells    : %d targeted / %d total (%s)\n",
               n_imp_cells, total_cells, .fmt_pct(pct)))
-  lam <- post$params$lambda      # (a class trait has one for each class, a zero-heavy count one for each part)
+  lam <- post$params$lambda      # (an unordered trait has one for each step, a zero-heavy count one for each part)
   cat(sprintf("  Tree share of each trait: %s\n",
               paste(sprintf("%s = %.2f", names(lam), lam), collapse = ", ")))
   converged <- .joint_usable(post)

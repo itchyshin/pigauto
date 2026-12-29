@@ -444,7 +444,7 @@ to the cross at 15 °C, which is unusually low even for this species.
   compositions. Without these two arguments, pigauto fills such traits from repeated rows, and
   `multi_impute()` makes [completed data sets](#filled-tables) for them.
 - **Very many traits.** The model takes at most 24 columns, or 12 with `species_slopes`. A number is one
-  column, and an unordered trait with three or more classes is one column for each class.
+  column, and an unordered trait takes one column fewer than it has classes.
 - **Hiding whole studies.** `cross_validate()` can hide single cells, whole species or
   whole groups of relatives. It cannot hide all rows of one study or laboratory. If your
   rows come from several studies, hide them yourself by row number, as we did here.

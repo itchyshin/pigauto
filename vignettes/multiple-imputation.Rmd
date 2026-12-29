@@ -691,7 +691,7 @@ covariates, species slopes and a group effect
 ([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)). Yes/no, ordered,
 class and zero-heavy traits are taken too, but not with species slopes or a group effect, which are for numeric
 traits only. The model for rows takes at most 24 columns (a category trait counts
-as one column for each class, and a zero-heavy count as two). If your table
+as one column fewer than it has classes, and a zero-heavy count as two). If your table
 cannot be filled this way, you could average to one row per species, but you then lose the
 variation within species. When you need that variation, use a model that includes the
 repeated measurements, the covariates and the phylogeny. You can often fit such a model to

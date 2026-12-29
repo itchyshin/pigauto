@@ -673,6 +673,11 @@ fit_pigauto <- function(
     .warn_older('trait_model = "older"')
   }
   .hold_model(.pick_model(trait_model, gnn, baseline, network))
+  # (where this choice selects the older model, .pick_model() has warned already)
+  if (isTRUE(gnn) && identical(network, "legacy") && identical(.pigauto_shift_opt("model"), "two_part")) {
+    .warn_deprecated_once("network_legacy", "network = \"legacy\" is deprecated and will be removed in the next version. ",
+                          "Leave it out to use the present network.")
+  }
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)
   joint_solver        <- match.arg(joint_solver)
@@ -894,9 +899,11 @@ fit_pigauto <- function(
       if (!identical(conformal_method, "split")) "conformal_method",
       if (isTRUE(conformal_split_val)) "conformal_split_val")
     if (length(conformal_only) && se_ok) {
-      message(paste0("`", conformal_only, "`", collapse = ", "), " belongs to the older conformal ",
-              "intervals (one width for all gaps of a trait), so those are used. Leave it out to ",
-              "give each gap its own interval.")
+      .warn_deprecated_once("conformal_args",
+              paste0("`", conformal_only, "`", collapse = ", "), " belongs to the older conformal ",
+              "intervals (one width for all gaps of a trait), so those are used. This choice is ",
+              "deprecated and will be removed in the next version. Leave it out to give each gap ",
+              "its own interval.")
     }
     interval_method <- if (se_ok && !length(conformal_only)) "se" else "conformal"
   } else if (identical(interval_method, "se") && !se_ok) {
@@ -908,8 +915,9 @@ fit_pigauto <- function(
     )
     interval_method <- "conformal"
   } else if (identical(interval_method, "conformal") && se_ok) {
-    .say_once("conformal", "interval_method = \"conformal\" gives all gaps of a trait the same width, ",
-              "which was too narrow for groups of species without measured relatives. ",
+    .warn_deprecated_once("conformal", "interval_method = \"conformal\" gives all gaps of a trait the same width, ",
+              "which was too narrow for groups of species without measured relatives. Where a standard ",
+              "error is valid, this choice is deprecated and will be removed in the next version. ",
               "Leave it out to give each gap its own interval.")
   }
 

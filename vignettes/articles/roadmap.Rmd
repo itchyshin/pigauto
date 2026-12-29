@@ -191,7 +191,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Not available | What you can do |
 |:--|:--|
 | `species_slopes` or `row_group` with a composition | Leave the composition out of that call |
-| The full model for several rows per species with more than 24 columns (an unordered trait takes one for each class), or more than 12 with `species_slopes` | Use fewer traits, or merge rare classes |
+| The full model for several rows per species with more than 24 columns (an unordered trait takes one fewer than it has classes), or more than 12 with `species_slopes` | Use fewer traits, or merge rare classes |
 | A pooled slope you can rely on for a filled yes/no, category, ordered or zero-heavy count trait. `multi_impute()` makes the data sets, but slopes on such filled traits could come out too close to zero in our simulations | Drop the trait if your analysis does not need it, or use [a package that pools categories](overview.html#other-packages) |
 | Species slopes on more than one covariate, or on one with gaps | Choose the covariate that matters most, and leave out the rows without it ([species slopes](repeated-measurements.html#species-slopes)) |
 | Pooling over several trees | Report the pooled slope on one tree, and beside it the range of slopes across trees. See [what you can and cannot pool](tree-uncertainty.html#what-you-can-and-cannot-pool) |

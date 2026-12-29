@@ -160,7 +160,7 @@ reference:
   - title: "Fill missing traits"
     desc: >
       Read and check inputs, fill gaps with impute(), and get one completed
-      table with completed_data().
+      data set with completed_data().
     contents:
       - read_traits
       - read_tree
@@ -179,8 +179,14 @@ reference:
       - get_imputed_datasets
       - with_imputations
       - pool_mi
-      - multi_impute_analysis
+
+  - title: "Other routes (experimental)"
+    desc: >
+      How much predictions depend on the tree, and imputation of one covariate
+      for one regression. Neither uses the default draws of multi_impute().
+    contents:
       - multi_impute_trees
+      - multi_impute_analysis
 
   - title: "Inspect and report results"
     contents:
@@ -200,17 +206,9 @@ reference:
       - calibration_df
       - confusion_matrix
 
-  - title: "Deprecated compatibility functions"
-    desc: Existing scripts can still use these functions. For new code, follow the replacement on the help page.
-    contents:
-      - plot_history_gg
-
   - title: "Validate predictions"
     contents:
       - cross_validate
-      - compare_methods
-      - simulate_benchmark
-      - simulate_non_bm
       - evaluate
       - evaluate_imputation
 
@@ -227,6 +225,13 @@ reference:
       - fit_pigauto
       - predict.pigauto_fit
 
+  - title: "Tests of the neural network"
+    desc: Compare fits with and without the network (gnn = TRUE), on your data or on simulated tables.
+    contents:
+      - compare_methods
+      - simulate_benchmark
+      - simulate_non_bm
+
   - title: "Specialised helpers"
     contents:
       - suggest_next_observation
@@ -234,6 +239,11 @@ reference:
       - pull_worldclim_per_species
       - save_pigauto
       - load_pigauto
+
+  - title: "Deprecated compatibility functions"
+    desc: Existing scripts can still use these functions. For new code, follow the replacement on the help page.
+    contents:
+      - plot_history_gg
 
   - title: "Bundled data"
     contents:

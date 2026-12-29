@@ -302,7 +302,7 @@ If species respond differently, add `species_slopes = "year"` (with the name of 
 gets its own slope. `row_group = "study"` adds an effect of the study or observer. `multi_impute()` takes the same arguments and
 makes completed data sets for a regression ([how to](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#species-slopes)).
 These two arguments take numeric traits only. With several rows per species the model takes at most 24 columns
-(an unordered trait with three or more classes takes one for each class), or 12 columns with `species_slopes`.
+(an unordered trait takes one fewer than it has classes), or 12 columns with `species_slopes`.
 
 In a check with 200 species (200 simulated tables), 0.761 of the gaps in a yes/no trait were filled correctly,
 against 0.751 with the simpler route used before. In our timings, a table with 200 species, 600 rows and 3 traits

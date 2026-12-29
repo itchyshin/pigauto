@@ -63,7 +63,7 @@
 #'     \item{`"joint"`}{Draw all gaps from the joint model for all traits. With the same seed it gives the same
 #'       datasets as `"auto"`. A trait whose measured values are all the same (three or more of them) is filled with that value.
 #'       See "Draws from one joint model".}
-#'     \item{`"conformal"`}{Explicit opt-in for prediction diagnostics only.
+#'     \item{`"conformal"`}{Deprecated: to be removed in the next version. Explicit opt-in for prediction diagnostics only.
 #'       Run the model once, then sample each
 #'       originally-missing cell from a Normal distribution centred on the
 #'       point estimate with SD = conformal_score / 1.96. Converting a
@@ -774,8 +774,13 @@
 #' 95%), and so do counts with lambda 1, whose intervals still held more often than without gaps.
 #' The default takes them all the same. A note names filled yes/no, ordered, unordered and zero-heavy traits, not counts.
 #'
-#' A regression on a class is not the model that made
-#' the data, so the target is not a true effect. Unrelated traits gave slopes near zero (intervals held 0
+#' In these tables a regression on a class is not the model that made
+#' the data, so the target is not a true effect. In a second test it was: an outcome that depends on a number, a trait of three
+#' unordered classes and a yes/no trait, with gaps in all of them, and a regression of just that form (150 or 400 species, or
+#' 100 species with three rows each and a mixed model; gaps at random or depending on a complete trait; `m = 40`, @@TABLES@@
+#' tables per setting). The 95% intervals from Rubin's rules held the true slope in @@LOW@@% to @@HIGH@@% of tables, and without gaps in
+#' @@FLOW@@% to @@FHIGH@@%. Slopes of 0.4 to 0.5 for a class were too close to zero by up to 0.09 with 150 species and 0.05 with 400.
+#' Unrelated traits gave slopes near zero (intervals held 0
 #' in 89% to 100% of tables). The share of each class among the draws was within 3 percentage points of the true share on average, but
 #' up to 8 points off for unordered traits with lambda 0.5 when gaps depended on another trait. For
 #' single gaps, a class that came up in all 20 datasets was right in 94% to 98% of cases for yes/no and ordered traits, and in 86% (lambda 0.5) to 96%
@@ -787,11 +792,12 @@
 #' `probability`, the share of the `m` datasets with that class), `converged` (of the fit), `sampling` (the check of the draws of the
 #' covariances), `pair_counts`, `wall_s` and `params`: single estimates
 #' `Sigma_phy` and `Sigma_res` (`K x K` matrices), `lambda`, `mean` and `prior`,
-#' not draws. As above, no species shows the residual covariance of a pair of
+#' not draws. An unordered trait has one row and column for each of its steps, named after the class that the step asks about:
+#' that class against all rarer ones. The rarest class has none. As above, no species shows the residual covariance of a pair of
 #' traits with 0 in `pair_counts` directly.
 #'
 #' For draws around the REML fit, `sampling` has `ok`, `TRUE` when the fitted normal distribution had settled,
-#' and, with one row per species, `taken`, the share of the exact steps that were accepted. For
+#' and, where exact steps were made (one row per species, and numbers only or at most 100 species), `taken`, the share of them that was accepted. For
 #' weighted draws it has `khat`, which says how far the weights can be trusted (the shape of
 #' their largest values; smaller is better), `ess`, the number of independent draws that
 #' the weighted ones are worth, and `ok`, `TRUE` when `khat` is below a limit of at most 0.7 and `ess` is at least 200
@@ -910,6 +916,10 @@ multi_impute <- function(traits, tree, m = 100L,
   if (!is.null(seed)) withr::local_preserve_seed()
 
   draws_method <- match.arg(draws_method)
+  if (identical(draws_method, "conformal")) {
+    .warn_deprecated_once("draws_conformal", "draws_method = \"conformal\" of multi_impute() is deprecated and will be ",
+                          "removed in the next version. Its draws are for looking at predictions only. The default draws come from the joint model.")
+  }
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.

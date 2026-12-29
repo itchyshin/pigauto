@@ -49,7 +49,7 @@ with at most 2 threads.
 
 So the memory grows roughly in line with the number of species. The kind of trait matters more for
 the time: yes/no traits, ordered traits and unordered classes take much longer than numbers, and an
-unordered trait counts once for each of its classes. A table of 50,000 species with 11 traits (four numbers and
+unordered trait with K classes counts as K - 1 of them. A table of 50,000 species with 11 traits (four numbers and
 seven yes/no traits, 20% to 90% missing) took 6 minutes and 3.8 GB.
 
 Twenty completed data sets from `multi_impute()` for 100,000 species took 19 seconds for the two continuous

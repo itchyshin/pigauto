@@ -62,8 +62,8 @@ Notes:
 - A zero-heavy count (`zi_count`) has two parts: whether it is zero is treated as a class, and its size
   as a number.
 - With one row per species, numbers go into the mean too when the model has many columns for the
-  number of species. Count one column for each numeric, yes/no or ordered trait, one for each class of
-  an unordered trait, two for a zero-heavy count, K - 1 for a composition of K parts, and one for each
+  number of species. Count one column for each numeric, yes/no or ordered trait, K - 1 for an
+  unordered trait with K classes, two for a zero-heavy count, K - 1 for a composition of K parts, and one for each
   numeric covariate with 3 or more different values. Call the total $q$. If $q(q+1)$ is more than half
   the number of species, all covariates go into the mean.
 - `multi_impute()` takes every trait type, with or without covariates, with one or several rows per

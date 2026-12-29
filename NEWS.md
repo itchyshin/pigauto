@@ -53,6 +53,9 @@
   `deprecatedWarning`, once in a session. This choice will be removed in the next version. pigauto still
   uses parts of the older model by itself for traits that the joint model cannot take, and when the joint
   model cannot be fitted. Nothing is removed now, and no filled value changes.
+- These choices now warn too, once in a session, and will be removed in the next version: `interval_method = "conformal"` and its
+  settings `conformal_method` and `conformal_split_val`, `draws_method = "conformal"` in `multi_impute()`, `network = "legacy"`,
+  and `plot_history_gg()` (use `plot(fit, type = "history")`).
 
 ## Compositions in the joint model
 

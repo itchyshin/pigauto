@@ -104,6 +104,15 @@
   invisible(TRUE)
 }
 
+# The same for other choices that go in the next version: one warning per session for each `key`.
+.warn_deprecated_once <- function(key, ...) {
+  if (exists(key, envir = .said, inherits = FALSE)) return(invisible())
+  assign(key, TRUE, envir = .said)
+  warning(structure(class = c("deprecatedWarning", "simpleWarning", "warning", "condition"),
+                    list(message = paste0(...), call = NULL)))
+  invisible()
+}
+
 # Is trait `col` curved in the other numeric traits? GLS F test of their
 # squares, after whitening by R(lambda) of this trait. Rows with any of
 # these cells missing are left out. FALSE when it cannot be tested.
