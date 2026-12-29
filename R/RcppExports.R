@@ -101,6 +101,10 @@ tree_walk_cpp <- function(plan, free, m, C, Z, Q, e, L, G, d, B, threads) {
     .Call(`_pigauto_tree_walk_cpp`, plan, free, m, C, Z, Q, e, L, G, d, B, threads)
 }
 
+ep_sweeps_many_cpp <- function(y, A, E, noise, nfull, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp0, keep, near, threads) {
+    .Call(`_pigauto_ep_sweeps_many_cpp`, y, A, E, noise, nfull, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp0, keep, near, threads)
+}
+
 tree_target_curve_cpp <- function(plan, v, h = 1e-5) {
     .Call(`_pigauto_tree_target_curve_cpp`, plan, v, h)
 }

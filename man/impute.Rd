@@ -495,7 +495,8 @@ may use is lowered, with a warning. If that limit is detected wrongly, set
 \code{options(pigauto.max_threads = )}. The limit that R's package checks set
 still applies. A forked R process always uses 1 thread.
 
-More threads are often not faster. Without the neural network, results do
+More threads are often not faster (for the draws of
+\code{\link[=multi_impute]{multi_impute()}}, see its help). Without the neural network, results do
 not depend on the number of threads, apart from rounding. With the
 network, a result repeats only with the same \code{seed} and the same number of
 threads. When you run several R processes at once, the cores used are the

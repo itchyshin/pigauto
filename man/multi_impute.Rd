@@ -304,7 +304,12 @@ ordered factor. Observed values absent from the declared levels are an
 error. See \code{\link[=impute]{impute()}} / \code{\link[=read_traits]{read_traits()}}. Default \code{NULL}.}
 
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
-See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
+See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.
+With yes/no, ordered, unordered or zero-heavy traits, several short chains
+of the draws can run side by side (from version 0.14.0.9000). The first fit
+runs on one core, and so do the chains of tables with more than 16 model
+columns. We suggest 4 threads for a large table; 8 gave little
+more in our tests. The data sets for a seed do not depend on the number.}
 
 \item{profile_precision}{\code{"default"} or \code{"fast"}: how the variances and covariances are drawn in tables
 with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes as many points of the likelihood as

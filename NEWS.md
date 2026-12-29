@@ -1,3 +1,13 @@
+# pigauto 0.14.0.9000 (in development)
+
+- With `threads` above 1, `multi_impute()` now runs several short chains side by side for tables with yes/no,
+  ordered, unordered or zero-heavy traits. In our timings on a busy Linux server (50 data sets, 300 to 100,000 species),
+  4 threads were about 1.6 to 2.8 times as fast as 0.14.0, and 8 gave little more than 4. The first fit still runs on one
+  core, and so do the chains of tables with more than 16 model columns (an unordered trait with K classes takes K - 1).
+  `impute()` is unchanged.
+- Any number of threads gives the same data sets for a seed (tested with 1, 4 and 8). For such tables they differ slightly
+  from those of 0.14.0, because the random numbers are drawn in another order. Tables with numbers only give the same draws.
+
 # pigauto 0.14.0
 
 ## One model for `impute()` and `multi_impute()`, and faster

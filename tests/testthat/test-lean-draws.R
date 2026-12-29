@@ -226,6 +226,44 @@ test_that("the compiled sweeps of threshold traits take the steps of the R code"
   expect_match(bad$error, "Singular"); expect_null(bad$nll)
 })
 
+test_that("the sweeps of several covariances at once are those of one, with any number of threads", {
+  skip_on_cran()
+  s <- lean_table(seed = 2L); s$data$u <- factor(c("x", "y", "z")[1 + findInterval(as.numeric(s$data$b), 1.5) + (seq_len(80) %% 2)])
+  f <- quiet_lean(.fit_baseline_latent(quiet_lean(preprocess_traits(s$data, s$tree, log_transform = FALSE)), s$tree))$fit
+  en <- f$engine; top <- en$top; cl <- en$L[en$ord, ]
+  cell <- which(!is.na(cl) & en$thr[col(cl)]); cell <- cell[order(col(cl)[cell], cl[cell], cell)]; k <- col(cl)[cell]; S <- length(cell)
+  lo <- mapply(function(k, c) c(-Inf, en$cuts[[k]], Inf)[c], k, cl[cell]); hi <- mapply(function(k, c) c(-Inf, en$cuts[[k]], Inf)[c + 1], k, cl[cell])
+  set.seed(4); M <- lapply(1:5, function(i) en$mats(en$par + stats::rnorm(length(en$par), 0, 0.2)))
+  tau <- matrix(exp(stats::rnorm(5 * S, 0, 0.1)), S); nu <- matrix(stats::rnorm(5 * S, 0, 0.1), S); K <- ncol(en$Y); none <- matrix(0, 0L, 0L); X <- matrix(1, nrow(en$Y), 1L)
+  many <- function(threads, A = sapply(M, function(m) c(m$A)), E = sapply(M, function(m) c(m$Sr)), at = cell)
+    ep_sweeps_many_cpp(en$Y, A, E, en$noise, none, X, top$parent, top$child, top$edge_length, top$sqrt_depth, at, lo, hi, tau, nu, 40L, 1, 6L, 1e-7, threads)
+  a <- many(1L); expect_identical(many(2L), a); expect_identical(many(9L), a); expect_true(all(is.finite(a$nll)))
+  for (i in 1:5) {
+    b <- ep_sweeps_cpp(en$Y, M[[i]]$A, M[[i]]$Sr, en$noise, none, X, top$parent, top$child, top$edge_length, top$sqrt_depth, cell, lo, hi, tau[, i], nu[, i], 40L, 1, 6L, 1e-7)
+    expect_identical(a$passes[i], b$passes); expect_equal(a$nll[i], b$nll, tolerance = 1e-9)
+    expect_equal(a$grad_A[, i], c(b$grad_A), tolerance = 1e-6); expect_equal(a$grad_E[, i], c(b$grad_E), tolerance = 1e-6)
+    expect_equal(a$tau[, i], b$tau, tolerance = 1e-6); expect_equal(a$nu[, i], b$nu, tolerance = 1e-6)
+  }
+  # covariances where the fit fails give NA, and the others stay as they are
+  E <- sapply(M, function(m) c(m$Sr)); E[, 2L] <- -1e6; b <- many(3L, E = E)
+  expect_identical(is.na(b$nll), 1:5 == 2L); expect_identical(b$nll[-2L], a$nll[-2L])
+  expect_error(many(2L, A = matrix(0, 2L, 5L)), "Invalid tree"); expect_error(many(2L, at = replace(cell, 1L, 0L)), "Invalid sites")
+})
+
+test_that("tables with class traits get the same data sets with 1 and with 4 threads", {
+  skip_on_covr()
+  skip_on_cran()
+  withr::local_options(pigauto.max_threads = 8L)
+  set.seed(8); n <- 120L; tree <- ape::rcoal(n); f <- as.numeric(ape::rTraitCont(tree)); f <- f / stats::sd(f); v <- function() f + stats::rnorm(n)
+  d <- data.frame(x = v(), y = v(), b = factor(ifelse(v() > 0, "yes", "no")), k = factor(c("p", "q", "r")[findInterval(v(), c(-.7, .7)) + 1L]), row.names = tree$tip.label)
+  for (j in 1:4) d[sample(n, 30L), j] <- NA
+  seen <- NULL; many <- ep_sweeps_many_cpp
+  testthat::local_mocked_bindings(ep_sweeps_many_cpp = function(...) { a <- list(...); seen <<- c(seen, a[[length(a)]]); many(...) }, .package = "pigauto")
+  one <- quiet_lean(multi_impute(d, tree, m = 10L, seed = 5L, threads = 1L, verbose = FALSE)); expect_identical(unique(seen), 1L); calls <- length(seen); seen <- NULL
+  four <- quiet_lean(multi_impute(d, tree, m = 10L, seed = 5L, threads = 4L, verbose = FALSE)); expect_identical(unique(seen), 4L); expect_length(seen, calls)
+  expect_identical(one$posterior$sampling$from, "chains"); expect_identical(four$datasets, one$datasets)
+})
+
 test_that("draws at a seed are those of the R sweeps, also where the loose stop would blow up other rounding", {
   skip_on_covr()   # (minutes with the unoptimised code of a coverage run; the package checks run it)
   skip_on_cran()

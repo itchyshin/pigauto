@@ -500,6 +500,36 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// ep_sweeps_many_cpp
+Rcpp::List ep_sweeps_many_cpp(const Eigen::Map<Eigen::MatrixXd> y, const Eigen::Map<Eigen::MatrixXd> A, const Eigen::Map<Eigen::MatrixXd> E, const Eigen::Map<Eigen::MatrixXd> noise, const Eigen::Map<Eigen::MatrixXd> nfull, const Eigen::Map<Eigen::MatrixXd> X, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, Rcpp::IntegerVector cell, Rcpp::NumericVector lo, Rcpp::NumericVector hi, const Eigen::Map<Eigen::MatrixXd> tau, const Eigen::Map<Eigen::MatrixXd> nu, int sweeps, double damp0, int keep, double near, int threads);
+RcppExport SEXP _pigauto_ep_sweeps_many_cpp(SEXP ySEXP, SEXP ASEXP, SEXP ESEXP, SEXP noiseSEXP, SEXP nfullSEXP, SEXP XSEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP cellSEXP, SEXP loSEXP, SEXP hiSEXP, SEXP tauSEXP, SEXP nuSEXP, SEXP sweepsSEXP, SEXP damp0SEXP, SEXP keepSEXP, SEXP nearSEXP, SEXP threadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type A(ASEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type E(ESEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type nfull(nfullSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type parent(parentSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child(childSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type depth(depthSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type cell(cellSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type lo(loSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type hi(hiSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type tau(tauSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type nu(nuSEXP);
+    Rcpp::traits::input_parameter< int >::type sweeps(sweepsSEXP);
+    Rcpp::traits::input_parameter< double >::type damp0(damp0SEXP);
+    Rcpp::traits::input_parameter< int >::type keep(keepSEXP);
+    Rcpp::traits::input_parameter< double >::type near(nearSEXP);
+    Rcpp::traits::input_parameter< int >::type threads(threadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(ep_sweeps_many_cpp(y, A, E, noise, nfull, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp0, keep, near, threads));
+    return rcpp_result_gen;
+END_RCPP
+}
 // tree_target_curve_cpp
 Rcpp::List tree_target_curve_cpp(SEXP plan, Rcpp::NumericVector v, double h);
 RcppExport SEXP _pigauto_tree_target_curve_cpp(SEXP planSEXP, SEXP vSEXP, SEXP hSEXP) {
@@ -698,6 +728,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_pigauto_tree_target_cpp", (DL_FUNC) &_pigauto_tree_target_cpp, 3},
     {"_pigauto_tree_target_many_cpp", (DL_FUNC) &_pigauto_tree_target_many_cpp, 2},
     {"_pigauto_tree_walk_cpp", (DL_FUNC) &_pigauto_tree_walk_cpp, 12},
+    {"_pigauto_ep_sweeps_many_cpp", (DL_FUNC) &_pigauto_ep_sweeps_many_cpp, 20},
     {"_pigauto_tree_target_curve_cpp", (DL_FUNC) &_pigauto_tree_target_curve_cpp, 3},
     {"_pigauto_tree_reml2_cpp", (DL_FUNC) &_pigauto_tree_reml2_cpp, 8},
     {"_pigauto_tree_reml2_sites_cpp", (DL_FUNC) &_pigauto_tree_reml2_sites_cpp, 9},
