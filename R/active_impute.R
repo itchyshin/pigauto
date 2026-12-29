@@ -562,8 +562,8 @@ suggest_next_observation <- function(result, top_n = 10L,
   fit  <- result$fit
 
   if (isTRUE(data$multi_obs)) {
-    stop("suggest_next_observation: multi_obs input not yet supported. ",
-         "v1 ships single-obs only; multi-obs deferred to v2.",
+    stop("suggest_next_observation() needs one row per species; ",
+         "this result has several rows for some species.",
          call. = FALSE)
   }
 

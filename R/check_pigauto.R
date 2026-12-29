@@ -401,7 +401,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
     vals <- unlist(observed, use.names = FALSE)
     correction <- if (length(cols) == 1L && is.integer(traits[[cols]]) && source(tm$name, tm$type) == "auto") {
       .check_pigauto_trait_action(tm$name, "continuous")
-    } else if (tm$type %in% c("proportion", "zi_count")) {
+    } else if (tm$type %in% c("proportion", "zi_count") && source(tm$name, tm$type) == "auto") {
       .check_pigauto_trait_action(tm$name, tm$type)
     } else if (tm$type == "multi_proportion") {
       .check_pigauto_group_action(tm$name, cols)

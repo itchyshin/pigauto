@@ -162,3 +162,14 @@ test_that("a data.frame pred_se is checked like a matrix", {
   expect_error(evaluate_imputation(pred, truth, splits, se[, 1, drop = FALSE]), "dimensions")
   expect_error(evaluate_imputation(pred, truth, splits, c(1, 1, .1, .1)), "numeric matrix")
 })
+
+test_that("summary() and print() name a conformal score only where the intervals use it: zero-heavy counts with repeated rows", {
+  set.seed(3); tree <- ape::rcoal(40); sp <- rep(tree$tip.label, each = 2)
+  size <- as.numeric(scale(ape::rTraitCont(tree)[sp]))
+  d <- data.frame(species = sp, zi = ifelse(stats::rnorm(80, size) > -0.4, stats::rpois(80, exp(1 + 0.4 * size)) + 1L, 0L), x = size + stats::rnorm(80, sd = 0.5))
+  d$zi[c(5, 20, 33, 60)] <- NA; d$x[c(2, 40, 71)] <- NA
+  r <- suppressWarnings(suppressMessages(impute(d, tree, species_col = "species", trait_types = c(zi = "zi_count"), seed = 1, verbose = FALSE)))
+  skip_if_not(identical(unname(r$prediction$interval_method["zi"]), "se"))
+  expect_output(summary(r$fit), "Conformal scores: not used")
+  expect_false(any(grepl("Conformal scores", utils::capture.output(print(r$fit)))))
+})

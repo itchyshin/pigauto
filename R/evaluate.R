@@ -932,7 +932,7 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
       # Baseline comparison row (if available)
       bl_df <- eval_df[eval_df$method == "baseline", ]
       if (nrow(bl_df) > 0L) {
-        cat("\n  Baseline (BM) for comparison:\n")
+        cat("\n  Baseline only, for comparison:\n")
         cat("  ", strrep("-", nchar(hdr) - 2), "\n", sep = "")
 
         for (tnm in trait_names_unique) {

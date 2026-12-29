@@ -2296,7 +2296,8 @@ print.pigauto_fit <- function(x, ...) {
   }
   if (!is.null(x$conformal_scores)) {
     cs <- x$conformal_scores[!is.na(x$conformal_scores)]
-    cat("  Conformal scores:", length(cs), "traits\n")
+    cs <- cs[names(cs) %in% .conformal_score_traits(x)]     # only those that the intervals use
+    if (length(cs)) cat("  Conformal scores:", length(cs), "traits\n")
   }
   if (!is.null(x$phylo_gate_triggered) &&
       any(!is.na(x$phylo_signal_per_trait))) {

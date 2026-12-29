@@ -299,7 +299,8 @@ plot.pigauto_result <- function(x, ...) {
   if (length(se) && isTRUE(fit$multi_obs) && identical(fit$interval_requested, "auto")) {
     row_se <- (fit$baseline_full %||% fit$baseline)$row_se
     some <- vapply(fit$trait_map, function(tm) {
-      j <- tm$latent_cols[1L]
+      # (a zero-heavy count: the size, as in .se_interval_traits())
+      j <- tm$latent_cols[if (identical(tm$type, "zi_count")) 2L else 1L]
       gap <- if (is.null(fit$X_scaled)) TRUE else is.na(fit$X_scaled[, j])
       if (!any(gap)) gap <- TRUE
       tm$name %in% se && anyNA(row_se[gap, j])
