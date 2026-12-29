@@ -10,7 +10,7 @@
 - The completed data sets come from independent draws around the REML fit, and no longer from Markov chains. With
   numbers only, or 100 species or fewer, each draw is moved by a few exact steps. With classes and more species the draws
   come from the fit directly, which made `multi_impute()` about ten times faster there: 40 data sets of 50,000 species and 11
-  mixed traits took 7 minutes on one core, and `impute()` 6. The chains remain as the way out when the draws cannot be made.
+  mixed traits took 7 to 10 minutes on one core, and `impute()` 6. The chains remain as the way out when the draws cannot be made.
 - An unordered trait with K classes now takes K - 1 columns of the joint model, not K, in both functions and with one or
   several rows per species (Hadfield and Nakagawa 2010). Each species has exactly one class in this model, so the
   probabilities need no rescaling. In about 700 simulated tables the fills were as accurate as before, the
@@ -97,9 +97,9 @@
 - In 200 simulated tables with 200 species, 0.761 of the gaps in a yes/no trait were filled correctly by
   `impute()`, against 0.751 before. For zero-heavy counts, zero or not was right more often (0.776 against
   0.766), and the error of the log count was a little larger (0.855 against 0.841).
-- In our timings (three rows per species, two numbers and one class trait, 2 threads), 200 species took 2 s with a yes/no or
-  ordered trait and 8 s with an unordered trait of three classes in `impute()`, and 1,000 species took 10 s and 33 s.
-  `multi_impute()` was faster (40 completed data sets: 0.6 s and 2.5 s, and 2 s and 11 s).
+- In our timings (three rows per species, two numbers and one class trait, 2 threads), 200 species took 3 s with a yes/no or
+  ordered trait and 6 to 7 s with an unordered trait of three classes in `impute()`, and 1,000 species took 13 to 16 s and 27 s.
+  `multi_impute()` was faster (40 completed data sets: about 1 s and 1.4 s, and 4 s and 8 s).
 
 - With several rows per species, counts, proportions, ordered classes and the size of zero-heavy counts now also get an
   interval of their own for each gap. In 800 simulated tables the 95% intervals held for 94% to 95% of the proportions and for
