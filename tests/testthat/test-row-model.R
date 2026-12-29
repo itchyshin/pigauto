@@ -101,7 +101,7 @@ test_that("an interrupt stops the compiled draws before all of them are done", {
   d <- .rm_data(Y, matrix(1, 600L, 1L), sp, tree); pr <- .rm_par(d); co <- .rm_coord(d, pr)
   old <- .thread_state$budget; on.exit(.thread_state$budget <- old)
   for (threads in c(1L, 3L)) {
-    .thread_state$budget <- threads; at <- .rm_target(d, pr, co); V <- matrix(0, co$n, 1000L)
+    .thread_state$budget <- threads; at <- .rm_target(d, pr, co); V <- matrix(0, co$n, 10000L)   # (long enough to time: 1,000 draws take 0.1 s on a fast Mac)
     full <- system.time(attr(at, "slopes")(V))[["elapsed"]]
     system(sprintf("(sleep %.2f; kill -INT %d) &", full / 8, Sys.getpid()))
     began <- Sys.time()

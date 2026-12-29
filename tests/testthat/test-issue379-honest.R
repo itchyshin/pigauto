@@ -435,9 +435,9 @@ test_that("posterior_control is named when the chosen draws do not use it", {
 
 test_that("a very slow fit is announced, and only that", {
   expect_silent(.say_slow(1000, 20, TRUE, 2L))
-  expect_message(.say_slow(10000, 28, FALSE, 2L), "28 columns.*10,000 species.*roughly 7 minutes.*several times as long")
-  expect_message(.say_slow(100000, 11, FALSE, 2L), "roughly 13 minutes")
-  expect_message(.say_slow(100000, 60, FALSE, 2L), "roughly 4\\.4 hours")
+  expect_message(.say_slow(10000, 28, FALSE, 2L), "28 columns.*10,000 species.*roughly 7 minutes to 21 minutes")
+  expect_message(.say_slow(100000, 11, FALSE, 2L), "roughly 13 minutes to 2\\.6 hours")
+  expect_message(.say_slow(100000, 60, FALSE, 2L), "roughly 4\\.4 hours to")
   expect_silent(.say_slow(100000, 2, FALSE, 2L))
   expect_message(.say_slow(10000, 28, FALSE, 2L), class = "pigauto_model_note")
 })

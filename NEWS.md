@@ -10,7 +10,7 @@
 - The completed data sets come from independent draws around the REML fit, and no longer from Markov chains. With
   numbers only, or 100 species or fewer, each draw is moved by a few exact steps. With classes and more species the draws
   come from the fit directly, which made `multi_impute()` about ten times faster there: 40 data sets of 50,000 species and 11
-  mixed traits took 7 to 10 minutes on one core, and `impute()` 6. The chains remain as the way out when the draws cannot be made.
+  mixed traits took 6 to 10 minutes on one core, and `impute()` 6. A harder table of that size took 27 and 29 minutes. The chains remain as the way out when the draws cannot be made.
 - An unordered trait with K classes now takes K - 1 columns of the joint model, not K, in both functions and with one or
   several rows per species (Hadfield and Nakagawa 2010). Each species has exactly one class in this model, so the
   probabilities need no rescaling. In about 700 simulated tables the fills were as accurate as before, the

@@ -1088,17 +1088,20 @@
 # Said before the first of `fits` fits when they will take more than five
 # minutes. The rule is from impute() runs on one core (two fits each) with 0.14.0
 # on Totoro: 5 columns took 188 s with 100,000 species, and 11 mixed columns 376 s
-# with 50,000. Hard tables can take several times as long.
+# with 50,000. A harder table of 11 columns (traits that say almost the same, up to
+# 90% missing) took 207 s, 29 minutes and about 2.6 hours with 10,000, 50,000 and
+# 100,000 species: that is the upper end.
 .say_slow <- function(n, K, numeric, fits) {
   mins <- fits * 0.0009 * (n + 400) * (K / 5)^1.8 * (if (numeric) 0.7 else 1) / 60
-  if (mins <= 5) return(invisible())
+  most <- mins * max(3, n / 8000)
+  if (most <= 10) return(invisible())
+  say <- function(m) if (m > 120) paste(round(m / 60, 1), "hours") else paste(ceiling(m), if (m > 1) "minutes" else "minute")
   message(structure(class = c("pigauto_model_note", "simpleMessage", "message", "condition"),
     list(message = paste0(
       "The joint model for all traits has ", K, " columns here ",
       if (!numeric) "(an unordered trait with K classes counts as K - 1) ",
       "and ", format(n, big.mark = ","), " species. Expect roughly ",
-      if (mins > 120) paste(round(mins / 60, 1), "hours") else paste(ceiling(mins), "minutes"),
-      " on one core (a guess; it can take several times as long). Fewer traits or classes make it much faster.\n"),
+      say(mins), " to ", say(most), " on one core, depending on the data. Fewer traits or classes make it much faster.\n"),
       call = NULL)))
 }
 .muffle_model_notes <- function(expr) {
