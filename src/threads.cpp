@@ -3,6 +3,7 @@
 // The functions are looked up by name while R runs, because which library R uses is
 // known only then. A library that is not there is reported as absent, and nothing is set.
 
+#include "coverage_build.h"
 #include <Rcpp.h>
 #include <string>
 

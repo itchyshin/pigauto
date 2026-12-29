@@ -11,6 +11,85 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// tn_moments_cpp
+Rcpp::List tn_moments_cpp(Rcpp::NumericVector m, Rcpp::NumericVector s, Rcpp::NumericVector lo, Rcpp::NumericVector hi);
+RcppExport SEXP _pigauto_tn_moments_cpp(SEXP mSEXP, SEXP sSEXP, SEXP loSEXP, SEXP hiSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type m(mSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type s(sSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type lo(loSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type hi(hiSEXP);
+    rcpp_result_gen = Rcpp::wrap(tn_moments_cpp(m, s, lo, hi));
+    return rcpp_result_gen;
+END_RCPP
+}
+// site_cavity_cpp
+Rcpp::List site_cavity_cpp(Rcpp::NumericVector mu, Rcpp::NumericVector var, Rcpp::IntegerVector cell, Rcpp::NumericVector tau, Rcpp::NumericVector nu, Rcpp::NumericVector vw);
+RcppExport SEXP _pigauto_site_cavity_cpp(SEXP muSEXP, SEXP varSEXP, SEXP cellSEXP, SEXP tauSEXP, SEXP nuSEXP, SEXP vwSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type mu(muSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type var(varSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type cell(cellSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type tau(tauSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type nu(nuSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type vw(vwSEXP);
+    rcpp_result_gen = Rcpp::wrap(site_cavity_cpp(mu, var, cell, tau, nu, vw));
+    return rcpp_result_gen;
+END_RCPP
+}
+// site_sums_cpp
+Rcpp::List site_sums_cpp(Rcpp::NumericVector p, Rcpp::NumericVector q, Rcpp::IntegerVector at, int cells);
+RcppExport SEXP _pigauto_site_sums_cpp(SEXP pSEXP, SEXP qSEXP, SEXP atSEXP, SEXP cellsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type p(pSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type q(qSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type at(atSEXP);
+    Rcpp::traits::input_parameter< int >::type cells(cellsSEXP);
+    rcpp_result_gen = Rcpp::wrap(site_sums_cpp(p, q, at, cells));
+    return rcpp_result_gen;
+END_RCPP
+}
+// ep_damped_cpp
+Rcpp::List ep_damped_cpp(Rcpp::NumericMatrix y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E, Rcpp::NumericMatrix noise, Eigen::Map<Eigen::MatrixXd> nfull, Eigen::Map<Eigen::MatrixXd> X, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, Rcpp::IntegerVector cell, Rcpp::IntegerVector at, Rcpp::IntegerVector one, Rcpp::NumericVector lo, Rcpp::NumericVector hi, Rcpp::NumericVector mult, Rcpp::NumericVector vw, Rcpp::NumericVector tau, Rcpp::NumericVector nu, Rcpp::NumericVector mu, Rcpp::NumericVector var, int sweeps, double damp, double near, bool fast);
+RcppExport SEXP _pigauto_ep_damped_cpp(SEXP ySEXP, SEXP ASEXP, SEXP ESEXP, SEXP noiseSEXP, SEXP nfullSEXP, SEXP XSEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP cellSEXP, SEXP atSEXP, SEXP oneSEXP, SEXP loSEXP, SEXP hiSEXP, SEXP multSEXP, SEXP vwSEXP, SEXP tauSEXP, SEXP nuSEXP, SEXP muSEXP, SEXP varSEXP, SEXP sweepsSEXP, SEXP dampSEXP, SEXP nearSEXP, SEXP fastSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type A(ASEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type E(ESEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type noise(noiseSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type nfull(nfullSEXP);
+    Rcpp::traits::input_parameter< Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type parent(parentSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type child(childSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type edge(edgeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type depth(depthSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type cell(cellSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type at(atSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type one(oneSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type lo(loSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type hi(hiSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type mult(multSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type vw(vwSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type tau(tauSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type nu(nuSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type mu(muSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type var(varSEXP);
+    Rcpp::traits::input_parameter< int >::type sweeps(sweepsSEXP);
+    Rcpp::traits::input_parameter< double >::type damp(dampSEXP);
+    Rcpp::traits::input_parameter< double >::type near(nearSEXP);
+    Rcpp::traits::input_parameter< bool >::type fast(fastSEXP);
+    rcpp_result_gen = Rcpp::wrap(ep_damped_cpp(y, A, E, noise, nfull, X, parent, child, edge, depth, cell, at, one, lo, hi, mult, vw, tau, nu, mu, var, sweeps, damp, near, fast));
+    return rcpp_result_gen;
+END_RCPP
+}
 // ep_sweeps_cpp
 Rcpp::List ep_sweeps_cpp(Rcpp::NumericMatrix y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E, Rcpp::NumericMatrix noise, Eigen::Map<Eigen::MatrixXd> nfull, Eigen::Map<Eigen::MatrixXd> X, Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth, Rcpp::IntegerVector cell, Rcpp::NumericVector lo, Rcpp::NumericVector hi, Rcpp::NumericVector tau, Rcpp::NumericVector nu, int sweeps, double damp, int keep, double near);
 RcppExport SEXP _pigauto_ep_sweeps_cpp(SEXP ySEXP, SEXP ASEXP, SEXP ESEXP, SEXP noiseSEXP, SEXP nfullSEXP, SEXP XSEXP, SEXP parentSEXP, SEXP childSEXP, SEXP edgeSEXP, SEXP depthSEXP, SEXP cellSEXP, SEXP loSEXP, SEXP hiSEXP, SEXP tauSEXP, SEXP nuSEXP, SEXP sweepsSEXP, SEXP dampSEXP, SEXP keepSEXP, SEXP nearSEXP) {
@@ -594,6 +673,10 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_pigauto_tn_moments_cpp", (DL_FUNC) &_pigauto_tn_moments_cpp, 4},
+    {"_pigauto_site_cavity_cpp", (DL_FUNC) &_pigauto_site_cavity_cpp, 6},
+    {"_pigauto_site_sums_cpp", (DL_FUNC) &_pigauto_site_sums_cpp, 4},
+    {"_pigauto_ep_damped_cpp", (DL_FUNC) &_pigauto_ep_damped_cpp, 25},
     {"_pigauto_ep_sweeps_cpp", (DL_FUNC) &_pigauto_ep_sweeps_cpp, 19},
     {"_pigauto_row_ep_cpp", (DL_FUNC) &_pigauto_row_ep_cpp, 18},
     {"_pigauto_row_plan_cpp", (DL_FUNC) &_pigauto_row_plan_cpp, 13},

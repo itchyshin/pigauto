@@ -1,4 +1,5 @@
 // [[Rcpp::depends(RcppEigen)]]
+#include "coverage_build.h"
 #include <RcppEigen.h>
 #include <map>
 #include <vector>

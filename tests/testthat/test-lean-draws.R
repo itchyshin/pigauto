@@ -291,3 +291,48 @@ test_that("intervals and SDs of the chain come from all draws, over several bloc
   expect_identical(ci$upper, apply(v, 1L, stats::quantile, 0.975, names = FALSE))
   expect_identical(unname(mi$se[ci$row, "a"]), apply(v, 1L, stats::sd))
 })
+
+# The R code that src/ep_sweep.cpp replaces: the numbers have to be the same ones, not just close.
+tn_moments_r <- function(m, s, lo, hi) {
+  a <- (lo - m) / s; b <- (hi - m) / s
+  flip <- (a + b) > 0
+  a2 <- ifelse(flip, -b, a); b2 <- ifelse(flip, -a, b)
+  lpb <- stats::pnorm(b2, log.p = TRUE); lpa <- stats::pnorm(a2, log.p = TRUE)
+  logZ <- lpb + log1p(-pmin(exp(lpa - lpb), 1 - 1e-300))
+  ra <- ifelse(is.finite(a2), exp(stats::dnorm(a2, log = TRUE) - logZ), 0)
+  rb <- ifelse(is.finite(b2), exp(stats::dnorm(b2, log = TRUE) - logZ), 0)
+  d1 <- ra - rb
+  v <- 1 + ifelse(is.finite(a2), a2 * ra, 0) - ifelse(is.finite(b2), b2 * rb, 0) - d1^2
+  # far tail, one side open: the difference above cancels; use the limit
+  far <- !is.finite(a2) & b2 < -30
+  d1[far] <- b2[far] + 1 / b2[far]; v[far] <- 1 / b2[far]^2
+  bad <- !is.finite(d1) | !is.finite(v)
+  d1[bad] <- ((pmax(a2, -1e8) + pmin(b2, 1e8)) / 2)[bad]; v[bad] <- 1e-8
+  v <- pmin(pmax(v, 1e-8), 1)
+  list(logZ = logZ, mean = m + ifelse(flip, -1, 1) * s * d1, var = s^2 * v)
+}
+
+test_that("the compiled steps of threshold traits give the numbers of the R code", {
+  set.seed(1); n <- 5000L
+  m <- stats::rnorm(n, 0, 3); s <- exp(stats::rnorm(n, 0, 1)); k <- sample(3L, n, TRUE)
+  lo <- c(-Inf, -0.4, 0.9)[k]; hi <- c(-0.4, 0.9, Inf)[k]; m[1:40] <- m[1:40] * 60
+  expect_identical(.tn_moments(m, s, lo, hi), tn_moments_r(m, s, lo, hi))
+  expect_identical(.tn_moments(numeric(3), 2, lo[1:3], hi[1:3]), tn_moments_r(numeric(3), 2, lo[1:3], hi[1:3]))
+  cell <- sample(2000L, n, TRUE); p <- exp(stats::rnorm(n)); q <- stats::rnorm(n); one <- unique(cell)
+  a <- site_sums_cpp(p, q, match(cell, one), length(one))
+  P <- rowsum(p, cell); Q <- rowsum(q, cell); at <- match(one, as.integer(rownames(P)))
+  expect_equal(a$value, unname(Q[at, 1L] / P[at, 1L]), tolerance = 1e-13); expect_equal(a$noise, unname(1 / P[at, 1L]), tolerance = 1e-13)
+  mu <- stats::rnorm(2000L); var <- exp(stats::rnorm(2000L)); vw <- rep(c(0, 0.5), length.out = n); pr <- 1 / (1 / p + vw)
+  left <- 1 / var[cell] - pr; ok <- left > 1e-8; v <- ifelse(ok, 1 / left, 1)
+  expect_identical(site_cavity_cpp(mu, var, cell, p, q, vw), list(m = ifelse(ok, v * (mu[cell] / var[cell] - pr * q / p), 0), v = v))
+  expect_error(site_sums_cpp(p, q, rep(3L, n), 2L), "Invalid sites"); expect_error(site_cavity_cpp(mu, var, cell + 2000L, p, q, vw), "Invalid sites")
+})
+
+test_that("the compiled loop of the site updates gives the fit of the loop in R", {
+  skip_on_cran()
+  s <- lean_table(seed = 3L); d <- quiet_lean(preprocess_traits(s$data, s$tree, log_transform = FALSE))
+  fit <- function(compiled) withr::with_options(list(pigauto.ep_compiled = compiled), quiet_lean(.fit_baseline_latent(d, s$tree)))
+  a <- fit(FALSE); b <- fit(TRUE)
+  expect_identical(b$mu, a$mu); expect_identical(b$se, a$se)
+  expect_identical(b$fit$Sigma_phy, a$fit$Sigma_phy); expect_identical(b$fit$Sigma_res, a$fit$Sigma_res)
+})

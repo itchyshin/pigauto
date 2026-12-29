@@ -1,4 +1,5 @@
 // [[Rcpp::depends(RcppEigen)]]
+#include "coverage_build.h"
 #include "row_fast_par.h"
 
 // Expectation propagation for class traits with several rows per species, at many points at once: the target of

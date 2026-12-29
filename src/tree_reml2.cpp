@@ -1,6 +1,7 @@
 // [[Rcpp::depends(RcppEigen)]]
 // One thread: the tree pass is small dense algebra, and callers run many fits side by side.
 #define EIGEN_DONT_PARALLELIZE
+#include "coverage_build.h"
 #include <RcppEigen.h>
 #include <vector>
 #include <cmath>
@@ -356,6 +357,10 @@ Rcpp::List tree_reml2_block_cpp(Eigen::Map<Eigen::MatrixXd> y,
 // seen through an error (as in reml2_core()), and var, the conditional
 // variance of the cells seen through an error (0 at all others).
 // With `value` only nll, which needs no way down.
+//
+// The work space is kept between calls: a search makes thousands of passes, and asking the system for it
+// anew took a good part of each (300 MB with 100,000 species and 11 traits). R's own thread only.
+static std::vector<double> kept_store, kept_inv;
 template <int K, int Kmax>
 static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
                               const Eigen::Map<Eigen::MatrixXd>& A_,
@@ -385,7 +390,8 @@ static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
   const MatK A=A_, E=E_, Sp=A*A.transpose(), I=MatK::Identity(k,k);
   // One block per inner node, k x (p + k).
   const int w=p+k;
-  std::vector<double> store((size_t)(N-n)*k*w,0.0);
+  std::vector<double>& store=kept_store;
+  store.assign((size_t)(N-n)*k*w,0.0);
   auto node=[&](int a) {return Eigen::Map<MatM>(store.data()+(size_t)(a-n)*k*w,k,w);};
   std::vector<char> has(N,0);
   MatP G=MatP::Zero(p,p);
@@ -414,7 +420,8 @@ static Rcpp::List reml2_score(const Eigen::Map<Eigen::MatrixXd>& y,
   MatQ Z, R, FS;
   MatM T;
   Eigen::Matrix<double,Dy,1,0,Kmax,1> s, My;
-  std::vector<double> inv((size_t)n*k*k);
+  std::vector<double>& inv=kept_inv;
+  if(inv.size()<(size_t)n*k*k) inv.resize((size_t)n*k*k);
   for(int e=N-2;e>=0;--e) {
     if(e%4096==0) Rcpp::checkUserInterrupt();
     const int a=parent[e]-1, b=child[e]-1;
@@ -645,7 +652,7 @@ Rcpp::List tree_reml2_info_cpp(Eigen::Map<Eigen::MatrixXd> y,
   }
   // Solve for m right-hand sides. In: R, k x (m n), the cells of species b in
   // columns b m ... b m + m - 1. Out: W = V^-1 R at measured cells (0 at
-  // others) and C, the conditional mean of the hidden cells (0 at others).
+  // others) and, with `fills`, C, the conditional mean of the hidden cells (0 at others).
   std::vector<MatrixXd> h(N-n);
   auto solve=[&](const MatrixXd& R, int m, MatrixXd& W, MatrixXd& C) {
     std::vector<char> has(N-n,0);
@@ -668,7 +675,7 @@ Rcpp::List tree_reml2_info_cpp(Eigen::Map<Eigen::MatrixXd> y,
     }
     // Downward: h becomes the state of the node.
     h[0].setZero();
-    W.setZero(k,(Eigen::Index)m*n); C.setZero(k,(Eigen::Index)m*n);
+    W.setZero(k,(Eigen::Index)m*n); if(fills) C.setZero(k,(Eigen::Index)m*n);
     for(int e=0;e<N-1;++e) {
       const int a=parent[e]-1, b=child[e]-1;
       const double t=edge[e];
@@ -686,7 +693,7 @@ Rcpp::List tree_reml2_info_cpp(Eigen::Map<Eigen::MatrixXd> y,
         Wb.noalias()=Mi[b]*Rb; Wb.noalias()-=FS[b]*za;
         for(int j=0;j<m;++j) for(int i=0;i<q;++i) W(o[i],(Eigen::Index)b*m+j)=d*Wb(i,j);
       }
-      if(q==k) continue;
+      if(q==k || !fills) continue;
       zb=za; if(q) zb.noalias()+=t*(F[b].transpose()*Wb);
       tmp.noalias()=A*zb; tmp/=d;
       tmp.noalias()+=E*W.middleCols((Eigen::Index)b*m,m);
@@ -746,7 +753,7 @@ Rcpp::List tree_reml2_info_cpp(Eigen::Map<Eigen::MatrixXd> y,
       O(b+(Eigen::Index)n*j,c)=W(j,(Eigen::Index)b*m+c);
     return O;
   };
-  const MatrixXd Vx=by_cell(Wx,m1), Gx=by_cell(Cx,m1).rightCols(km);
+  const MatrixXd Vx=by_cell(Wx,m1), Gx=fills ? MatrixXd(by_cell(Cx,m1).rightCols(km)) : MatrixXd();
   MatrixXd XtV(km,(Eigen::Index)n*k);
   XtV=Vx.rightCols(km).transpose();
   MatrixXd Q=MatrixXd::Zero(km,km); VectorXd Qy=VectorXd::Zero(km);

@@ -1,5 +1,6 @@
 // [[Rcpp::depends(RcppEigen)]]
 #define EIGEN_DONT_PARALLELIZE
+#include "coverage_build.h"
 #include <RcppEigen.h>
 #include <vector>
 #include <stdexcept>

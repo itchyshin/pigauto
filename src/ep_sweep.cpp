@@ -1,5 +1,6 @@
 // [[Rcpp::depends(RcppEigen)]]
 #define EIGEN_DONT_PARALLELIZE
+#include "coverage_build.h"
 #include <RcppEigen.h>
 #include <vector>
 #include <cmath>
@@ -15,6 +16,12 @@ Rcpp::List tree_reml2_score_cpp(Eigen::Map<Eigen::MatrixXd> y, Eigen::Map<Eigen:
                                 Rcpp::IntegerVector parent, Rcpp::IntegerVector child,
                                 Rcpp::NumericVector edge, Rcpp::NumericVector depth, bool value);
 
+// (in tree_fast.cpp)
+Rcpp::List tree_score_fast_cpp(Eigen::Map<Eigen::MatrixXd> y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E,
+                               Eigen::Map<Eigen::MatrixXd> noise, Eigen::Map<Eigen::MatrixXd> nfull, Eigen::Map<Eigen::MatrixXd> X,
+                               Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth,
+                               bool value, bool full);
+
 // Moments of N(m, s^2) between lo and hi, as .tn_moments() in R/tree_reml2.R.
 static void tn_moments(double m, double s, double lo, double hi, double& logZ, double& mean, double& var) {
   const double a=(lo-m)/s, b=(hi-m)/s;
@@ -29,6 +36,106 @@ static void tn_moments(double m, double s, double lo, double hi, double& logZ, d
   if(!std::isfinite(d) || !std::isfinite(v)) {d=(std::max(a2,-1e8)+std::min(b2,1e8))/2; v=1e-8;}
   v=std::min(std::max(v,1e-8),1.0);
   mean=m+(flip ? -1 : 1)*s*d; var=s*s*v;
+}
+
+// The same for vectors, with the numbers of the R code. (m: length of the cells; s, lo, hi as long.)
+// [[Rcpp::export]]
+Rcpp::List tn_moments_cpp(Rcpp::NumericVector m, Rcpp::NumericVector s, Rcpp::NumericVector lo, Rcpp::NumericVector hi) {
+  const R_xlen_t n=m.size();
+  if(s.size()!=n || lo.size()!=n || hi.size()!=n) Rcpp::stop("Invalid cells");
+  Rcpp::NumericVector logZ(n), mean(n), var(n);
+  for(R_xlen_t i=0;i<n;++i) tn_moments(m[i],s[i],lo[i],hi[i],logZ[i],mean[i],var[i]);
+  return Rcpp::List::create(Rcpp::_["logZ"]=logZ,Rcpp::_["mean"]=mean,Rcpp::_["var"]=var);
+}
+
+// Mean m and variance v of each site's row without that site: `mu`, `var` of all cells from a tree pass,
+// cell: place of the site's cell (from 1), vw: variance within species.
+// [[Rcpp::export]]
+Rcpp::List site_cavity_cpp(Rcpp::NumericVector mu, Rcpp::NumericVector var, Rcpp::IntegerVector cell,
+                           Rcpp::NumericVector tau, Rcpp::NumericVector nu, Rcpp::NumericVector vw) {
+  const R_xlen_t n=cell.size(), cells=mu.size();
+  if(var.size()!=cells || tau.size()!=n || nu.size()!=n || vw.size()!=n) Rcpp::stop("Invalid sites");
+  Rcpp::NumericVector m(n), v(n);
+  for(R_xlen_t i=0;i<n;++i) {
+    if(cell[i]<1 || cell[i]>cells) Rcpp::stop("Invalid sites");
+    const double vi=var[cell[i]-1], pr=1/(1/tau[i]+vw[i]), tc=1/vi-pr;
+    const bool ok=std::isfinite(tc) && tc>1e-8;
+    v[i]=ok ? 1/tc : 1; m[i]=ok ? v[i]*(mu[cell[i]-1]/vi-pr*nu[i]/tau[i]) : 0;
+  }
+  return Rcpp::List::create(Rcpp::_["m"]=m,Rcpp::_["v"]=v);
+}
+
+// Sums of the precisions `p` and of `q` over the sites of each cell (from 1), as two calls of rowsum().
+// Returned: value (q / p) and noise (1 / p) of each cell in `cells`; `at`: place of each site's cell in it.
+// [[Rcpp::export]]
+Rcpp::List site_sums_cpp(Rcpp::NumericVector p, Rcpp::NumericVector q, Rcpp::IntegerVector at, int cells) {
+  const R_xlen_t n=p.size();
+  if(q.size()!=n || at.size()!=n || cells<0) Rcpp::stop("Invalid sites");
+  std::vector<long double> P(cells,0), Q(cells,0);
+  for(R_xlen_t i=0;i<n;++i) {
+    if(at[i]<1 || at[i]>cells) Rcpp::stop("Invalid sites");
+    P[at[i]-1]+=p[i]; Q[at[i]-1]+=q[i];
+  }
+  Rcpp::NumericVector value(cells), noise(cells);
+  for(int j=0;j<cells;++j) {const double a=(double)P[j]; value[j]=(double)Q[j]/a; noise[j]=1/a;}
+  return Rcpp::List::create(Rcpp::_["value"]=value,Rcpp::_["noise"]=noise);
+}
+
+// The loop of ep() in R/tree_reml2.R for fixed cut points: tree pass, each row without its own site, new site,
+// `damp` of the way to it, until no pseudo-value moves by more than `near` (relative). The same steps in the same order.
+// at, one: as in site_sums_cpp(), `one` the cells; mult, vw: rows behind a site, variance within species;
+// mu, var: of a pass at the start, or of length 0. ok: false when a tree pass failed; steps: site updates made.
+// [[Rcpp::export]]
+Rcpp::List ep_damped_cpp(Rcpp::NumericMatrix y, Eigen::Map<Eigen::MatrixXd> A, Eigen::Map<Eigen::MatrixXd> E, Rcpp::NumericMatrix noise,
+                         Eigen::Map<Eigen::MatrixXd> nfull, Eigen::Map<Eigen::MatrixXd> X,
+                         Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth,
+                         Rcpp::IntegerVector cell, Rcpp::IntegerVector at, Rcpp::IntegerVector one,
+                         Rcpp::NumericVector lo, Rcpp::NumericVector hi, Rcpp::NumericVector mult, Rcpp::NumericVector vw,
+                         Rcpp::NumericVector tau, Rcpp::NumericVector nu, Rcpp::NumericVector mu, Rcpp::NumericVector var,
+                         int sweeps, double damp, double near, bool fast) {
+  const int N=cell.size(), C=one.size(), cells=y.size();
+  if(at.size()!=N || lo.size()!=N || hi.size()!=N || mult.size()!=N || vw.size()!=N || tau.size()!=N || nu.size()!=N ||
+     noise.size()!=cells || mu.size()!=var.size() || (mu.size() && mu.size()!=cells)) Rcpp::stop("Invalid sites");
+  for(int i=0;i<N;++i) if(cell[i]<1 || cell[i]>cells || at[i]<1 || at[i]>C) Rcpp::stop("Invalid sites");
+  for(int j=0;j<C;++j) if(one[j]<1 || one[j]>cells) Rcpp::stop("Invalid sites");
+  Rcpp::NumericMatrix y_new=Rcpp::clone(y), noise_new=Rcpp::clone(noise);
+  Rcpp::NumericVector t_new=Rcpp::clone(tau), q_new=Rcpp::clone(nu);
+  Eigen::Map<MatrixXd> Y(y_new.begin(),y.nrow(),y.ncol()), S(noise_new.begin(),y.nrow(),y.ncol());
+  std::vector<long double> P(C), Q(C);
+  bool ok=true;
+  int steps=0;
+  for(int sweep=0;sweep<sweeps;++sweep) {
+    if(sweep || !mu.size()) {
+      Rcpp::List r;
+      try {
+        r=fast ? tree_score_fast_cpp(Y,A,E,S,nfull,X,parent,child,edge,depth,false,false)
+               : tree_reml2_score_cpp(Y,A,E,S,nfull,X,parent,child,edge,depth,false);
+      } catch(std::exception&) {ok=false; break;}
+      mu=r["mu"]; var=r["var"];
+    }
+    std::fill(P.begin(),P.end(),0.0L); std::fill(Q.begin(),Q.end(),0.0L);
+    for(int i=0;i<N;++i) {
+      const double t=t_new[i], q=q_new[i], vi=var[cell[i]-1], pr=1/(1/t+vw[i]), tc=1/vi-pr;
+      const bool in=std::isfinite(tc) && tc>1e-8;
+      const double v=in ? 1/tc : 1, m=in ? v*(mu[cell[i]-1]/vi-pr*q/t) : 0, vr=v+vw[i];
+      double z, mean, va;
+      tn_moments(m,std::sqrt(vr),lo[i],hi[i],z,mean,va);
+      const double by=1/va-1/vr, tn=by<1e-8 ? 1e-8 : by;
+      t_new[i]=(1-damp)*t+damp*tn; q_new[i]=(1-damp)*q+damp*(mean/va-m/vr);
+      const double p=mult[i]*(1/(1/t_new[i]+vw[i]));
+      P[at[i]-1]+=p; Q[at[i]-1]+=p*q_new[i]/t_new[i];
+    }
+    ++steps;
+    double size=0;
+    for(int j=0;j<C;++j) {
+      const double a=(double)P[j], to=(double)Q[j]/a, old=Y(one[j]-1), move=std::fabs(to-old)/(1+std::fabs(old));
+      if(std::isnan(move)) Rcpp::stop("Sites without a value");
+      size=std::max(size,move); Y(one[j]-1)=to; S(one[j]-1)=1/a;
+    }
+    if(size<near) break;
+  }
+  return Rcpp::List::create(Rcpp::_["ok"]=ok,Rcpp::_["steps"]=steps,Rcpp::_["tau"]=t_new,Rcpp::_["nu"]=q_new,
+    Rcpp::_["y"]=y_new,Rcpp::_["noise"]=noise_new);
 }
 
 // Least squares as qr.coef(qr(M), b), with the routine R itself calls. (Another way of computing it gives other

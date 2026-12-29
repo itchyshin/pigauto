@@ -29,22 +29,8 @@ NULL
 # interval, mean and variance. Works on the log scale and from the tail the
 # interval lies in, so it does not return NaN when the interval is far from m.
 .tn_moments <- function(m, s, lo, hi) {
-  a <- (lo - m) / s; b <- (hi - m) / s
-  flip <- (a + b) > 0
-  a2 <- ifelse(flip, -b, a); b2 <- ifelse(flip, -a, b)
-  lpb <- stats::pnorm(b2, log.p = TRUE); lpa <- stats::pnorm(a2, log.p = TRUE)
-  logZ <- lpb + log1p(-pmin(exp(lpa - lpb), 1 - 1e-300))
-  ra <- ifelse(is.finite(a2), exp(stats::dnorm(a2, log = TRUE) - logZ), 0)
-  rb <- ifelse(is.finite(b2), exp(stats::dnorm(b2, log = TRUE) - logZ), 0)
-  d1 <- ra - rb
-  v <- 1 + ifelse(is.finite(a2), a2 * ra, 0) - ifelse(is.finite(b2), b2 * rb, 0) - d1^2
-  # far tail, one side open: the difference above cancels; use the limit
-  far <- !is.finite(a2) & b2 < -30
-  d1[far] <- b2[far] + 1 / b2[far]; v[far] <- 1 / b2[far]^2
-  bad <- !is.finite(d1) | !is.finite(v)
-  d1[bad] <- ((pmax(a2, -1e8) + pmin(b2, 1e8)) / 2)[bad]; v[bad] <- 1e-8
-  v <- pmin(pmax(v, 1e-8), 1)
-  list(logZ = logZ, mean = m + ifelse(flip, -1, 1) * s * d1, var = s^2 * v)
+  n <- max(length(m), length(s), length(lo), length(hi))
+  tn_moments_cpp(rep_len(m, n), rep_len(s, n), rep_len(lo, n), rep_len(hi, n))      # (src/ep_sweep.cpp)
 }
 
 # The change in a covariate that its effect is for: from one value to the other
@@ -222,6 +208,7 @@ NULL
     u_mult <- c(u_mult, cm[w]); u_vw <- c(u_vw, rep(vw_col[j], nrow(w)))
   }
   any_site <- length(u_cell) > 0L
+  u_cell <- as.integer(u_cell); u_one <- unique(u_cell); u_at <- match(u_cell, u_one)
   u_lo0 <- u_lo; u_hi0 <- u_hi; cut_scale <- rep(1, K)
   # Cut points of a free-scale trait: given for a row of variance 1. With one
   # cut point the free mean of the trait takes care of it, so any scale will do and
@@ -246,9 +233,8 @@ NULL
   u_prec <- function() 1 / (1 / tau + u_vw)
   push_sites <- function() {
     pr <- u_mult * u_prec()
-    P <- rowsum(pr, u_cell); M <- rowsum(pr * nu_s / tau, u_cell)
-    cells <- as.integer(rownames(P))
-    Y[cells] <<- M[, 1L] / P[, 1L]; noise[cells] <<- 1 / P[, 1L]
+    v <- site_sums_cpp(pr, pr * nu_s / tau, u_at, length(u_one))
+    Y[u_one] <<- v$value; noise[u_one] <<- v$noise
     last <<- NULL
   }
   # One Newton step for cut_scale, on the likelihood of the classes with what the
@@ -291,14 +277,7 @@ NULL
   }
   # What the rest of the model says about each row: conditional mean and
   # variance of a tree pass with the row's own site taken out.
-  cavity <- function(r) {
-    v <- r$var[u_cell]; m <- r$mu[u_cell]
-    pr <- u_prec()
-    t_cav <- 1 / v - pr
-    okc <- is.finite(t_cav) & t_cav > 1e-8
-    v_cav <- ifelse(okc, 1 / t_cav, 1)
-    list(m = ifelse(okc, v_cav * (m / v - pr * nu_s / tau), 0), v = v_cav)
-  }
+  cavity <- function(r) site_cavity_cpp(r$mu, r$var, u_cell, tau, nu_s, u_vw)
   n_cell <- sum(!hidden)
   lam <- rep_len(pmin(pmax(ifelse(is.finite(lambda), lambda, 0.5), 0.05), 0.95), K)
   if (is.null(Sigma)) Sigma <- diag(s^2, K)
@@ -595,6 +574,15 @@ NULL
   # Site updates at fixed covariances (parallel, damped).
   ep <- function(par, sweeps = 40L, near = tol) {
     fc <- factors(par); A <- fc$A; Sr <- tcrossprod(fc$C)
+    # Fixed cut points: the loop below, compiled (src/ep_sweep.cpp)
+    if (!(any(own_scale) && cuts_set) && !isFALSE(getOption("pigauto.ep_compiled"))) {
+      seen <- !is.null(last$mu) && identical(last$par, par)
+      r <- ep_damped_cpp(Y, A, Sr, noise, if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off, X1,
+                         top$parent, top$child, top$edge_length, top$sqrt_depth, u_cell, u_at, u_one, u_lo, u_hi, u_mult, u_vw,
+                         tau, nu_s, if (seen) last$mu else numeric(), if (seen) last$var else numeric(), sweeps, 0.6, near, K <= 8L)
+      if (r$steps > 0L) { tau <<- r$tau; nu_s <<- r$nu; Y <<- r$y; noise <<- r$noise; last <<- NULL }
+      return(r$ok)
+    }
     for (i in seq_len(sweeps)) {
       # (the likelihood at par, with these sites, has just made this pass)
       r <- if (i == 1L && !is.null(last$mu) && identical(last$par, par)) last else

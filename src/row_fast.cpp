@@ -1,4 +1,5 @@
 // [[Rcpp::depends(RcppEigen)]]
+#include "coverage_build.h"
 #include "row_fast_par.h"
 #include "row_size.h"
 #include <map>
