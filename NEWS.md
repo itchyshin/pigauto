@@ -2,8 +2,8 @@
 
 ## One model for `impute()` and `multi_impute()`, and faster
 
-- `impute()` and `multi_impute()` now use the same model, settings and way of drawing for every table: one row or
-  several rows per species, with or without covariates. Before, some tables with several rows or covariates were filled by
+- `impute()` and `multi_impute()` now use the same model for every table: one row or several rows per species, with or
+  without covariates. (With one row per species, the draws of `multi_impute()` use weaker priors on the correlations; see the article "How it works".) Before, some tables with several rows or covariates were filled by
   different models in the two functions.
 - The REML search uses average information (AI-REML; Gilmour, Thompson and Cullis 1995) for several rows per
   species. With 5 or 8 traits the search is several times faster than before.

@@ -76,5 +76,5 @@ Before the compiled code of 28 December, the last row took 228 s and 155 s.
 - `impute()` and `multi_impute()` use the same model for every table.
 - Yes/no, ordered and unordered classes and zero-heavy counts work with several rows per species, in both functions.
 - Compositions are part of the joint model.
-- Each gap has its own 95% interval. Before, all gaps of a trait had the same width.
+- By default, each gap in a number, count, proportion or ordered class has its own 95% interval. Before, all gaps of a trait had the same width.
 - `threads` limits the processor cores (2 unless you ask for more).

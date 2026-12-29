@@ -295,7 +295,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
                   repeated = list(state = length(repeated) > 0L, count = length(repeated), names = repeated,
                                   examples = utils::head(repeated, 8L), max = if (length(ids)) max(tabulate(match(ids, unique(ids)))) else 0L))
   if (!is.null(species_col) && length(repeated)) messages <- .check_pigauto_add(messages, "info", "repeated_species_rows", species_col,
-                                                                                   sprintf("%d species have more than one row (%s). `species_col` supports this, but then multi_impute() makes tables for a regression only if all traits are continuous.",
+                                                                                   sprintf("%d species have more than one row (%s). `species_col` supports this, in impute() and in multi_impute().",
                                                                                            length(repeated), paste(utils::head(repeated, 3L), collapse = ", ")),
                                                                                    "Nothing to fix if the rows are separate measurements. Remove accidental duplicates.")
   branch_status <- if (is.null(edge_length) || length(edge_length) != nrow(edge %||% matrix(, 0, 2)) ||

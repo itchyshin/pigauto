@@ -22,6 +22,7 @@ test_that("check_pigauto names the repeated species and says it is allowed", {
   text <- paste(unlist(hit), collapse = " ")
   expect_match(text, "2 species have more than one row (sp1, sp2)", fixed = TRUE)
   expect_match(text, "separate measurements", fixed = TRUE)
+  expect_match(text, "in impute() and in multi_impute()", fixed = TRUE)   # (all trait types from 0.14.0)
 })
 
 test_that("read_traits says how to use repeated measurements", {

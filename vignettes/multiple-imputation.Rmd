@@ -146,6 +146,7 @@ mi
 ```
 
 ```
+#> The gaps are drawn from the joint model that impute() uses. This does not show that your pooled regression is valid; see ?multi_impute. For the Markov chain, set draws_method = "posterior".
 #> pigauto multiple imputation (one joint model for all traits, REML)
 #>   M        : 20 completed datasets (all gaps drawn together)
 #>   Species  : 300
@@ -406,7 +407,7 @@ one_check <- function(i) {
   sim <- data.frame(x = x, y = true_slope * x + ape::rTraitCont(tree300))
   sim$x[sample(nrow(sim), 60)] <- NA
 
-  mi <- multi_impute(sim, tree300, m = 20L, log_transform = FALSE, seed = i)
+  mi <- multi_impute(sim, tree300, m = 20L, log_transform = FALSE, seed = i, verbose = FALSE)
   fits <- with_imputations(mi, function(d) {
     d$species <- rownames(d)
     nlme::gls(y ~ x, data = d, method = "ML",

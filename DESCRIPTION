@@ -93,12 +93,14 @@ Suggests:
     brms,
     glmmTMB,
     lme4,
+    MASS,
     nlme,
     phangorn,
     phylolm,
     rgbif,
     smcfcs,
     terra,
+    tibble,
     phytools
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)

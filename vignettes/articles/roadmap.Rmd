@@ -57,7 +57,7 @@ only that, because accuracy depends on your data.
   yes/no traits (from version 0.13.0; needs the `phylolm` package).
 - Use one row or many rows per species (with many, the gaps of a species differ only if other traits
   or `covariates` differ between its rows).
-- Fill 100,000 species (from version 0.14.0). Measured with 0.13.0.9000, two continuous traits took about half a minute and
+- Fill 100,000 species (from version 0.14.0). Two continuous traits took 13 seconds and
   0.4 GB of memory in one run on a Linux server (see the
   [table of times](large-tree-imputation.html#classic-times)).
 - Repeat a run exactly. From version 0.12.0, `impute(seed = )` leaves the random numbers in
