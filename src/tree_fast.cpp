@@ -51,11 +51,12 @@ static double chol_inv_any(const double* M, double* Mi, int q) {
   }
 }
 
-struct Work { std::vector<double> store, inv, G, T, U, R, FS; std::vector<char> has; };
-static thread_local Work ws;
-// (R may be asked for a user's interrupt from its own thread only)
-static thread_local bool alone = true;
-static void look() { if (alone) Rcpp::checkUserInterrupt(); }
+// Work space, kept between passes: `home` for R's own thread; every other thread makes its own. (No thread_local:
+// on Windows, R can crash when a thread ends that has such an object to clean up.)
+// alone: R may be asked for a user's interrupt (from its own thread only).
+struct Work { std::vector<double> store, inv, G, T, U, R, FS; std::vector<char> has; bool alone = true;
+  void look() const { if (alone) Rcpp::checkUserInterrupt(); } };
+static Work home;
 
 struct Tree { int n, k, N, r_x; const double *y, *nz, *nf, *X, *edge, *depth; const int *parent, *child; };
 
@@ -63,7 +64,7 @@ struct Tree { int n, k, N, r_x; const double *y, *nz, *nf, *X, *edge, *depth; co
 // tree covariance and for the non-tree covariance E, and (mu, var not null) the means of the cells; with
 // full also the variances of the hidden cells, as reml2_core() with predict (errors of cells apart).
 template<int KK> static double core(const Tree& tr, const double* A, const double* E, bool value,
-                                    double* gradA, double* gradE_out, VectorXd& beta, double* mu, double* var, bool full = false) {
+                                    double* gradA, double* gradE_out, VectorXd& beta, double* mu, double* var, bool full, Work& ws) {
   const int n = tr.n, k = SZ(KK, tr.k), N = tr.N, r_x = tr.r_x, km = k * r_x, p = km + 1, w = p + k, kk = k * k, kw = k * w;
   const bool block = tr.nf != 0;
   const double* yp = tr.y; const double* nz = tr.nz; const double* nf = tr.nf; const double* Xp = tr.X;
@@ -76,9 +77,9 @@ template<int KK> static double core(const Tree& tr, const double* A, const doubl
   double logdet = 0, det = 1; int count = 0, q = 0, obs[MAXK], mis[MAXK];
   double M[MAXK * MAXK], Mi[MAXK * MAXK], FS[MAXK * MAXK], s[MAXK], My[MAXK], B[MAXK * MAXK], Bi[MAXK * MAXK];
   #define DET(x) { det *= (x); if (!(det > 1e-100 && det < 1e100)) { logdet += 2 * std::log(det); det = 1; } }
-  look();
+  ws.look();
   for (int e = N - 2; e >= 0; --e) {
-    if (e % 4096 == 0) look();
+    if (e % 4096 == 0) ws.look();
     const int a = parent[e] - 1, b = child[e] - 1;
     if (a < n || a >= N || b < 0 || b >= N || !(edge[e] >= 0)) throw std::runtime_error("Invalid tree edge");
     const double t = edge[e]; double* Ma = store + (size_t) (a - n) * kw;
@@ -153,7 +154,7 @@ template<int KK> static double core(const Tree& tr, const double* A, const doubl
   // Downward: each block becomes [responses, turned | conditional covariance].
   std::fill(store, store + kw, 0.0);
   for (int e = 0; e < N - 1; ++e) {
-    if (e % 4096 == 0) look();
+    if (e % 4096 == 0) ws.look();
     const int a = parent[e] - 1, b = child[e] - 1; const double t = edge[e];
     const double* Sa = store + (size_t) (a - n) * kw;
     if (b >= n) {
@@ -266,13 +267,13 @@ template<int KK> static double core(const Tree& tr, const double* A, const doubl
   std::copy(gradE, gradE + kk, gradE_out);
   return objective;
 }
-static double core_any(const Tree& tr, const double* A, const double* E, bool value, double* gradA, double* gradE, VectorXd& beta, double* mu, double* var, bool full = false) {
+static double core_any(const Tree& tr, const double* A, const double* E, bool value, double* gradA, double* gradE, VectorXd& beta, double* mu, double* var, bool full, Work& ws) {
   switch (tr.k) {
-    case 1: return core<1>(tr, A, E, value, gradA, gradE, beta, mu, var, full); case 2: return core<2>(tr, A, E, value, gradA, gradE, beta, mu, var, full);
-    case 3: return core<3>(tr, A, E, value, gradA, gradE, beta, mu, var, full); case 4: return core<4>(tr, A, E, value, gradA, gradE, beta, mu, var, full);
-    case 5: return core<5>(tr, A, E, value, gradA, gradE, beta, mu, var, full); case 6: return core<6>(tr, A, E, value, gradA, gradE, beta, mu, var, full);
-    case 7: return core<7>(tr, A, E, value, gradA, gradE, beta, mu, var, full); case 8: return core<8>(tr, A, E, value, gradA, gradE, beta, mu, var, full);
-    default: return core<0>(tr, A, E, value, gradA, gradE, beta, mu, var, full);
+    case 1: return core<1>(tr, A, E, value, gradA, gradE, beta, mu, var, full, ws); case 2: return core<2>(tr, A, E, value, gradA, gradE, beta, mu, var, full, ws);
+    case 3: return core<3>(tr, A, E, value, gradA, gradE, beta, mu, var, full, ws); case 4: return core<4>(tr, A, E, value, gradA, gradE, beta, mu, var, full, ws);
+    case 5: return core<5>(tr, A, E, value, gradA, gradE, beta, mu, var, full, ws); case 6: return core<6>(tr, A, E, value, gradA, gradE, beta, mu, var, full, ws);
+    case 7: return core<7>(tr, A, E, value, gradA, gradE, beta, mu, var, full, ws); case 8: return core<8>(tr, A, E, value, gradA, gradE, beta, mu, var, full, ws);
+    default: return core<0>(tr, A, E, value, gradA, gradE, beta, mu, var, full, ws);
   }
 }
 }  // namespace
@@ -292,9 +293,9 @@ Rcpp::List tree_score_fast_cpp(Eigen::Map<Eigen::MatrixXd> y, Eigen::Map<Eigen::
     Rcpp::stop("Invalid tree likelihood dimensions");
   const Tree tr = {n, k, N, (int) X.cols(), y.data(), noise.data(), block ? nfull.data() : 0, X.data(), edge.begin(), depth.begin(), parent.begin(), child.begin()};
   VectorXd beta;
-  if (value) return Rcpp::List::create(Rcpp::_["nll"] = core_any(tr, A.data(), E.data(), true, 0, 0, beta, 0, 0));
+  if (value) return Rcpp::List::create(Rcpp::_["nll"] = core_any(tr, A.data(), E.data(), true, 0, 0, beta, 0, 0, false, home));
   Rcpp::NumericMatrix gA(k, k), gE(k, k), mu(n, k), var(n, k);
-  const double nll = core_any(tr, A.data(), E.data(), false, gA.begin(), gE.begin(), beta, mu.begin(), var.begin(), full);
+  const double nll = core_any(tr, A.data(), E.data(), false, gA.begin(), gE.begin(), beta, mu.begin(), var.begin(), full, home);
   return Rcpp::List::create(Rcpp::_["nll"] = nll, Rcpp::_["grad_A"] = gA, Rcpp::_["grad_E"] = gE, Rcpp::_["beta"] = beta,
                             Rcpp::_["mu"] = mu, Rcpp::_["var"] = var);
 }
@@ -393,7 +394,7 @@ static bool prior(const Target& T, const MatrixXd& Sp, const MatrixXd& Sr, doubl
 // For the curvature: froz (not null) holds the scores of the likelihood for the two covariances (K x K each),
 // and the likelihood is then taken as linear in the covariances with these scores, without a tree pass;
 // cov (not null) receives the lower triangles of the two covariances, sc their scores from the tree pass.
-static double target(const Target& T, const double* v, double* g, const double* froz = 0, double* cov = 0, double* sc = 0) {
+static double target(const Target& T, const double* v, double* g, const double* froz = 0, double* cov = 0, double* sc = 0, Work& ws = home) {
   const int K = T.K, np = T.np, P = 2 * np; const double hp = 2 * std::atan(1.0);        // pi / 2
   double y[2 * MAXK * (MAXK + 1) / 2], x[2 * MAXK * (MAXK + 1) / 2], ls[MAXK], lc[MAXK], jac = 0;
   for (int i = 0; i < P; ++i) y[i] = v[i];
@@ -425,7 +426,7 @@ static double target(const Target& T, const double* v, double* g, const double* 
     Eigen::Map<const MatrixXd> GP(froz, K, K), GE(froz + K * K, K, K);
     nll = (GP.array() * Sp.array()).sum() + (GE.array() * Sr.array()).sum(); gA = 2 * GP * A; gE = GE;
   } else {
-    try { nll = core_any(T.tree(), A.data(), Sr.data(), g == 0, gA.data(), gE.data(), beta, 0, 0); } catch (std::exception& e) { return R_NegInf; }
+    try { nll = core_any(T.tree(), A.data(), Sr.data(), g == 0, gA.data(), gE.data(), beta, 0, 0, false, ws); } catch (std::exception& e) { return R_NegInf; }
   }
   if (!R_FINITE(nll)) return R_NegInf;
   if (sc && g) { Eigen::Map<MatrixXd> GP(sc, K, K), GE(sc + K * K, K, K);
@@ -541,10 +542,10 @@ Rcpp::List tree_walk_cpp(SEXP plan, Rcpp::IntegerVector free, const Eigen::Map<E
   const int* fr = free.begin(); const int* Lp = L.begin(); const double *z0 = Z.begin(), *q0 = Q.begin(), *g0 = G.ncol() ? G.begin() : 0, *ep = e.begin();
   double *zo = z1.begin(), *qo = q1.begin(), *go = g1.begin(), *lo = lp.begin();
   std::atomic<int> next(0); std::atomic<bool> failed(false), halt(false);
-  auto work = [&](bool own) { const bool was = alone; alone = false; try {
+  auto work = [&](bool own) { try { Work ws; ws.alone = false;
     std::vector<double> v(P, 0.0), h(P); VectorXd z, q, g(p), w(p), u(p);
     auto at = [&]() { w.noalias() = m + C * z; for (int i = 0; i < p; ++i) v[fr[i]] = w(i);
-      const double l = target(T, v.data(), h.data()); if (!std::isfinite(l)) { g.setZero(); return -std::numeric_limits<double>::infinity(); }
+      const double l = target(T, v.data(), h.data(), 0, 0, 0, ws); if (!std::isfinite(l)) { g.setZero(); return -std::numeric_limits<double>::infinity(); }
       for (int i = 0; i < p; ++i) u(i) = h[fr[i]]; g.noalias() = C.transpose() * u;
       if (!d.size()) return l;
       w.noalias() = B * z; g += d + w; return l + z.dot(d) + z.dot(w) / 2; };
@@ -554,7 +555,7 @@ Rcpp::List tree_walk_cpp(SEXP plan, Rcpp::IntegerVector free, const Eigen::Map<E
       if (g0) g = Eigen::Map<const VectorXd>(g0 + a, p); else l = at();
       for (int s = 0; s < Lp[i] && std::isfinite(l); ++s) { q += ep[i] / 2 * g; z += ep[i] * q; l = at(); q += ep[i] / 2 * g; }
       std::copy(z.data(), z.data() + p, zo + a); std::copy(q.data(), q.data() + p, qo + a); std::copy(g.data(), g.data() + p, go + a); lo[i] = l;
-    } } catch (...) { failed = true; } alone = was; };
+    } } catch (...) { failed = true; } };
   std::vector<std::thread> t; for (int k = 1; k < std::min(threads, N); ++k) { try { t.emplace_back(work, false); } catch (...) { break; } }
   work(true); for (auto& k : t) k.join();
   if (halt) throw Rcpp::internal::InterruptedException();

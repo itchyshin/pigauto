@@ -31,10 +31,10 @@ template<class Small> static Msg<Small> message(const Small& T, const Small& P) 
   o.ld = lu.matrixLU().diagonal().array().abs().log().sum();
   return o;
 }
-static MatrixXd root_of(const MatrixXd& S) {            // S = A A', S may be singular
+static MatrixXd root_of(const MatrixXd& S) {            // the symmetric A with S = A A (see row_gibbs.cpp); S may be singular
   if (!S.rows()) return S;
   Eigen::SelfAdjointEigenSolver<MatrixXd> e(S);
-  return e.eigenvectors() * e.eigenvalues().cwiseMax(0.0).cwiseSqrt().asDiagonal();
+  return e.eigenvectors() * e.eigenvalues().cwiseMax(0.0).cwiseSqrt().asDiagonal() * e.eigenvectors().transpose();
 }
 // Copy by element: for a block of one number some compilers warn about the usual copy.
 template<class Small> static MatrixXd plain(const Small& A) {
