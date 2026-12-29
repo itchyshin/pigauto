@@ -2009,7 +2009,7 @@ NULL
         turns <- 0L; tick <- .progress_bar(8L + ceiling(m / 4), "Covariances", verbose, wait = 5)
         stock <- if (!is.null(walk)) tryCatch(walk$chained(m, function() if (turns < 8L + ceiling(m / 4)) tick(turns <<- turns + 1L)), error = function(e) NULL)
         if (!is.null(stock)) direct <- list(exact = function(n) walk$chained(n), info = list(way = "fitted", from = "chains", moved = walk$moved()))
-        else { near_ep <- 1e-3; plain <- tryCatch(.fit_normal(at_v, v0, curve_v, draws = m, bar = NULL), error = function(e) NULL) }
+        else { near_ep <- 1e-3; message("The accurate draws of the covariances could not be made for this table. The quick ones of profile_precision = \"fast\" are used."); plain <- tryCatch(.fit_normal(at_v, v0, curve_v, draws = m, bar = NULL), error = function(e) NULL) }
       }
       if (is.null(stock) && !is.null(plain)) stock <- tryCatch(plain$checked(m), error = function(e) NULL)
       if (!is.null(stock) && is.null(direct)) direct <- list(exact = function(n) plain$checked(n), info = list(way = "fitted", from = "normal", points = plain$points(), redone = plain$redone()))
