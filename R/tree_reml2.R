@@ -1420,7 +1420,7 @@ NULL
     prior = function(par, ...) ep_at(par, ..., evidence = FALSE)$f,
     # Minus log evidence alone, and the pseudo-values with their variances.
     evidence = function(par, near = 1e-9) ep_settle(par, near),
-    sites = function(par) { if (is.null(ep_settle(par, 1e-4))) NULL else list(Y = Y, noise = noise) },
+    sites = function(par, near = 1e-4) { if (is.null(ep_settle(par, near))) NULL else list(Y = Y, noise = noise) },
     passes = function() ep_passes)
   # ---- the prior's centre and spread are estimates too ----------------------
   # The spreads of the total correlations are a mixture, estimated from the pairs
@@ -2109,7 +2109,8 @@ NULL
     mm <- en$mats(q)
     # (the classes say something else about the latent values at other covariances)
     if (!(is.null(pool) && is.null(direct)) && !is.null(en$ep)) {
-      st <- en$ep$sites(q); if (is.null(st)) return(NULL)
+      # (draws from the normal distribution at the fit were settled to 1e-3 when they were checked: no more sweeps)
+      st <- en$ep$sites(q, if (is.null(direct$info)) 1e-4 else 1e-3); if (is.null(st)) return(NULL)
       en$Y <<- st$Y; en$noise <<- st$noise
     }
     conditional(mm)
