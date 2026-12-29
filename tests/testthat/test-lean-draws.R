@@ -292,7 +292,13 @@ test_that("intervals and SDs of the chain come from all draws, over several bloc
   expect_identical(unname(mi$se[ci$row, "a"]), apply(v, 1L, stats::sd))
 })
 
-# The R code that src/ep_sweep.cpp replaces: the numbers have to be the same ones, not just close.
+# The R code that src/ep_sweep.cpp replaces. On most machines the numbers are the same to the last digit. Other compilers and
+# mathematics libraries can round the last digits differently (up to 1e-11 in a variance on GitHub's Ubuntu 26.04), so the limit is 1e-10.
+same_moments <- function(x, y, s) {
+  expect_identical(lapply(x, is.finite), lapply(y, is.finite))
+  far <- function(v, size) max(abs(x[[v]] - y[[v]]) / size)
+  expect_lt(far("mean", pmax(1, abs(y$mean))), 1e-10); expect_lt(far("var", pmax(1, s^2)), 1e-10); expect_lt(far("logZ", pmax(1, abs(y$logZ))), 1e-10)
+}
 tn_moments_r <- function(m, s, lo, hi) {
   a <- (lo - m) / s; b <- (hi - m) / s
   flip <- (a + b) > 0
@@ -316,15 +322,15 @@ test_that("the compiled steps of threshold traits give the numbers of the R code
   set.seed(1); n <- 5000L
   m <- stats::rnorm(n, 0, 3); s <- exp(stats::rnorm(n, 0, 1)); k <- sample(3L, n, TRUE)
   lo <- c(-Inf, -0.4, 0.9)[k]; hi <- c(-0.4, 0.9, Inf)[k]; m[1:40] <- m[1:40] * 60
-  expect_identical(.tn_moments(m, s, lo, hi), tn_moments_r(m, s, lo, hi))
-  expect_identical(.tn_moments(numeric(3), 2, lo[1:3], hi[1:3]), tn_moments_r(numeric(3), 2, lo[1:3], hi[1:3]))
+  same_moments(.tn_moments(m, s, lo, hi), tn_moments_r(m, s, lo, hi), s)
+  same_moments(.tn_moments(numeric(3), 2, lo[1:3], hi[1:3]), tn_moments_r(numeric(3), 2, lo[1:3], hi[1:3]), 2)
   cell <- sample(2000L, n, TRUE); p <- exp(stats::rnorm(n)); q <- stats::rnorm(n); one <- unique(cell)
   a <- site_sums_cpp(p, q, match(cell, one), length(one))
   P <- rowsum(p, cell); Q <- rowsum(q, cell); at <- match(one, as.integer(rownames(P)))
   expect_equal(a$value, unname(Q[at, 1L] / P[at, 1L]), tolerance = 1e-13); expect_equal(a$noise, unname(1 / P[at, 1L]), tolerance = 1e-13)
   mu <- stats::rnorm(2000L); var <- exp(stats::rnorm(2000L)); vw <- rep(c(0, 0.5), length.out = n); pr <- 1 / (1 / p + vw)
   left <- 1 / var[cell] - pr; ok <- left > 1e-8; v <- ifelse(ok, 1 / left, 1)
-  expect_identical(site_cavity_cpp(mu, var, cell, p, q, vw), list(m = ifelse(ok, v * (mu[cell] / var[cell] - pr * q / p), 0), v = v))
+  expect_equal(site_cavity_cpp(mu, var, cell, p, q, vw), list(m = ifelse(ok, v * (mu[cell] / var[cell] - pr * q / p), 0), v = v), tolerance = 1e-10)
   expect_error(site_sums_cpp(p, q, rep(3L, n), 2L), "Invalid sites"); expect_error(site_cavity_cpp(mu, var, cell + 2000L, p, q, vw), "Invalid sites")
 })
 
@@ -333,8 +339,9 @@ test_that("the compiled loop of the site updates gives the fit of the loop in R"
   s <- lean_table(seed = 3L); d <- quiet_lean(preprocess_traits(s$data, s$tree, log_transform = FALSE))
   fit <- function(compiled) withr::with_options(list(pigauto.ep_compiled = compiled), quiet_lean(.fit_baseline_latent(d, s$tree)))
   a <- fit(FALSE); b <- fit(TRUE)
-  expect_identical(b$mu, a$mu); expect_identical(b$se, a$se)
-  expect_identical(b$fit$Sigma_phy, a$fit$Sigma_phy); expect_identical(b$fit$Sigma_res, a$fit$Sigma_res)
+  # (last digits, see above: 3e-10 at most on GitHub's Ubuntu 26.04)
+  expect_equal(b$mu, a$mu, tolerance = 1e-7); expect_equal(b$se, a$se, tolerance = 1e-7)
+  expect_equal(b$fit$Sigma_phy, a$fit$Sigma_phy, tolerance = 1e-7); expect_equal(b$fit$Sigma_res, a$fit$Sigma_res, tolerance = 1e-7)
 })
 
 test_that("a very narrow class keeps a finite probability", {
