@@ -351,7 +351,8 @@ has more sizes and tells you what to do if a table is too slow.
 Other jobs take longer:
 
 - **Several completed data sets for a regression:** the default took 0.6 seconds for 20 completed data sets of 300 species and four traits on one
-  core of a Linux server. The number of data sets changes this little. The older Markov chain
+  core of a Linux server. With numbers only, the number of data sets changes this little. With
+  yes/no traits or classes it takes several times as long as `impute()`: about 1.5 minutes for 10,000 species and four mixed traits. The older Markov chain
   (`draws_method = "posterior"`) took about ten minutes for the same table.
 - **The neural network:** about 40 to 80 seconds per fit for 100 to 1,000 species and two to seven traits on one
   processor core, against 1 to 15 seconds without it.

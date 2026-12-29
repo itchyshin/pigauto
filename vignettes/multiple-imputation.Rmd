@@ -194,8 +194,8 @@ unlist(mi$posterior$sampling)
 values that agree with the data, and moves each draw a few exact steps, so that the draws follow the model itself. `ok` must be `TRUE`: that
 normal distribution had settled. `taken` is the share of the exact steps that were accepted. `chains` is 0, because no Markov chain ran.
 With a yes/no, ordered or unordered trait and more than 100 species (or several rows per species), `from = "chains"` and `moved` are shown in place of `taken`: a few short chains take these
-steps, which is quicker there. For a first look at a large table, `profile_precision = "fast"` leaves the steps out; its pooled standard errors
-can be a few percent too small.
+steps, which is quicker there. For a first look at a large table, `profile_precision = "fast"` leaves the steps out. Its pooled standard errors
+are less accurate: on average 7% smaller than those of the default with 150 species, and 11% larger with 10,000.
 
 A table with one or two traits can get weighted draws in their place (`way` is then `weighted`, or not shown). `khat` says how far those
 weights can be trusted (smaller is better, and the limit is at most 0.7), and `ess` how many independent draws they are worth. If
