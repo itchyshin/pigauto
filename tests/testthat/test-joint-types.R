@@ -220,6 +220,7 @@ test_that("what is asked of the weighted draws depends on the number of datasets
   jt_draw(s$d[c("y", "yes")], s$tree, m = 600L)
   expect_equal(got$aim, 2000)
   skip_on_cran()
+  withr::local_options(pigauto.class_draws = "exact")      # (else more than 100 species never get to weighted draws)
   big <- jt_table(2001L)
   jt_draw(big$d[c("y", "yes")], big$tree, m = 40L)
   expect_identical(got$design, "laplace"); expect_equal(got$need, 120); expect_lt(got$size, 500); expect_null(got$aim)

@@ -417,6 +417,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
     .check_whole_traits(splits[[part]], data$X_scaled, data$trait_map,
                         paste0("splits$", part))
   }
+  if (inherits(data, "pigauto_data")) data <- .rt_same(data)              # (the model that impute() uses)
   .note_trained(data, splits, .fit_baseline_dispatch(
     data = data, tree = tree, splits = splits, model = model, graph = graph,
     multi_obs_aggregation = multi_obs_aggregation, lambda_mode = lambda_mode,

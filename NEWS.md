@@ -7,8 +7,17 @@
   different models in the two functions.
 - The REML search uses average information (AI-REML; Gilmour, Thompson and Cullis 1995) for several rows per
   species. With 5 or 8 traits the search is several times faster than before.
-- The completed data sets come from independent draws around the REML fit, each moved by a few exact steps, and no
-  longer from Markov chains. The chains remain as the way out when the draws cannot be made.
+- The completed data sets come from independent draws around the REML fit, and no longer from Markov chains. With
+  numbers only, or 100 species or fewer, each draw is moved by a few exact steps. With classes and more species the draws
+  come from the fit directly, which made `multi_impute()` about ten times faster there: 40 data sets of 50,000 species and 11
+  mixed traits took 7 minutes on one core, and `impute()` 6. The chains remain as the way out when the draws cannot be made.
+- An unordered trait with K classes now takes K - 1 columns of the joint model, not K, in both functions and with one or
+  several rows per species (Hadfield and Nakagawa 2010). Each species has exactly one class in this model, so the
+  probabilities need no rescaling. In about 700 simulated tables the fills were as accurate as before, the
+  probabilities closer to the share of correct fills in most settings, and the time up to half. Fills of tables with
+  an unordered trait change a little.
+- With several rows per species, `fit_pigauto()`, `fit_baseline()` and `cross_validate()` now use the model of `impute()`. They
+  used a simpler one.
 - More covariates add little time to these draws in tables with several rows per species.
 - The draws use the number of cores in `threads` (at most 2 unless you ask for more). The results are
   the same for any number.

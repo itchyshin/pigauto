@@ -263,10 +263,12 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' model. When `m_per_tree > 1`, pigauto adds independent Gaussian
 #' perturbations to latent cells, scaled by their baseline standard
 #' deviations. If `gnn = TRUE`, dropout can add further variation. These
-#' perturbations are not joint Brownian-motion posterior draws. Variation
-#' can be zero when a source has no uncertainty or its contribution is
-#' weighted out; decoding can also map different latent values to the same
-#' category.
+#' perturbations are not joint Brownian-motion posterior draws. A yes/no trait,
+#' an unordered trait and the zero or not-zero part of a zero-heavy count get
+#' no perturbation, so with `gnn = FALSE` all completions from one tree have
+#' the same class there. To draw classes from their probabilities, use
+#' `draws_method = "conformal"`. For other traits, variation can also be zero
+#' when a source has no uncertainty.
 #'
 #' With `draws_method = "conformal"`, missing-value sampling occurs even
 #' when `m_per_tree = 1`. For continuous, count, ordinal and proportion

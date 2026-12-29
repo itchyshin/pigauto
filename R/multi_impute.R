@@ -323,8 +323,9 @@
 #'       posterior predictive draws, not necessarily the `m` returned datasets. For the joint
 #'       model they decode the mean latent value of the `m` datasets; a class is the most frequent
 #'       one, and an ordered class or zero-heavy count the median. For a zero-heavy
-#'       count this is the median of the draws, while [impute()] fills the gap with the
-#'       probability of not zero times the back-transformed centre of the size.}
+#'       count this is the median of the draws. [impute()] fills 0 when zero is more
+#'       likely than not, and otherwise the probability of not zero times the
+#'       back-transformed centre of the size, at least 1.}
 #'     \item{`se`}{Matrix of per-cell uncertainty summaries. For the
 #'       conformal and MC-dropout routes, these come from the prediction step;
 #'       for posterior draws, they are original-scale posterior predictive
@@ -700,8 +701,9 @@
 #'
 #' All traits of a dataset come from the same draw. Each trait that is not a number has a hidden
 #' value on a continuous scale, drawn together with all other traits, and that value decides
-#' the class: above or below a cut point (yes/no, ordered classes, zero or not zero), or the class
-#' with the highest value (three or more unordered classes). Counts are whole numbers of 0 or more.
+#' the class: above or below a cut point (yes/no, ordered classes, zero or not zero). An unordered trait with K
+#' classes has K - 1 such values, for K - 1 yes/no steps: the commonest class or not; if not, the second or not; and so on
+#' (see [impute()]). Counts are whole numbers of 0 or more.
 #'
 #' These datasets can also be fitted with [with_imputations()] and pooled with
 #' [pool_mi()], under the same conditions on the regression as posterior draws (for the trait types and the number of values see
@@ -709,17 +711,23 @@
 #' are not the same method. The joint model is fitted by REML
 #' with priors on the correlations. Its covariances are then drawn
 #' anew for each dataset, and all gaps are drawn given
-#' them. These are independent draws, not a chain. A normal distribution is fitted to the likelihood with its priors, and
-#' each draw starts at a random point of it. A few steps on the exact likelihood (Hamiltonian Monte Carlo) then take away
-#' what the normal distribution misses. With one or two continuous traits a table can get weighted draws in their place:
+#' them. These are independent draws, not a chain. A normal distribution is fitted to the likelihood with its priors, on
+#' the scale of log variances and Fisher z correlations, and each draw starts at a random point of it. With traits that are
+#' numbers, or with 100 species or fewer, a few steps on the exact likelihood (Hamiltonian Monte Carlo) then take away
+#' what the normal distribution misses. With classes and more than 100 species those steps took most of the time and changed
+#' little. There the draws come from the normal distribution itself, with its widths measured on the likelihood in
+#' directions about which the data say little. In our tests, standard errors of pooled slopes were then within 3%
+#' of those with exact steps. With one or two continuous traits a table can get weighted draws in their place:
 #' many candidates, each with a weight that corrects it to the model (importance sampling), and a check of the weights.
 #' When no normal distribution can be fitted, the way out is weighted draws, or short Markov chains with a message.
 #' With yes/no, ordered, unordered or zero-heavy traits and more than 5,000 species, or in the rare case that the fitting fails, a table with
-#' more than four columns in the model (an unordered trait has one column per class, a zero-heavy count has two) gets
+#' more than four columns in the model (an unordered trait with K classes has K - 1, a zero-heavy count has two) gets
 #' draws from a normal distribution around the fit, without a check.
 #'
 #' The draws have wider priors for the single correlations than the fit of [impute()]: those of the fit were too sure, and
-#' intervals of correlations held the true value too rarely. The filled values of [impute()] do not change. All priors, and why a
+#' intervals of correlations held the true value too rarely. The filled values of [impute()] do not change. So with one row per species, the class
+#' probabilities of [impute()] are not exactly the class shares among these data sets,
+#' and the most likely class can differ, mostly in small tables. All priors, and why a
 #' REML fit has them, are listed under
 #' [Why a REML fit has weak priors](https://itchyshin.github.io/pigauto/articles/how-it-works.html#weak-priors).
 #'
@@ -811,7 +819,7 @@
 #'
 #' Yes/no, ordered, unordered and zero-heavy count traits are in the same model, without `species_slopes` and
 #' `row_group`. A yes/no trait is yes when a latent value is above 0, an ordered class lies between two cut points,
-#' an unordered trait has one such column per class with exactly one class in every row, and a zero-heavy count is a
+#' an unordered trait with K classes has K - 1 yes/no columns (the steps described in [impute()]), and a zero-heavy count is a
 #' yes/no column for "not zero" and the log count. A class that never differs within a species is
 #' filled with one value per species, if 20 or more species have two or more measured rows of it. For these tables the variances come from a normal distribution fitted around the
 #' best fit (with expectation propagation for the classes) and the latent values from Gibbs sampling, not from the

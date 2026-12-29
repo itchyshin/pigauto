@@ -706,6 +706,8 @@ fit_pigauto <- function(
     stop("'data' must be a pigauto_data object.")
   }
   if (isTRUE(gnn)) .stop_row_spec(data)
+  # (as in impute(): several rows per species are fitted by the model for rows)
+  if (inherits(data, "pigauto_data") && !(isTRUE(gnn) && .cl_has(data))) data <- .rt_same(data)
   # The cap has to be above the values at which the gates of these traits start.
   start <- if (identical(network, "columns")) 0 else max(.gate_start(data$trait_map, ncol(data$X_scaled)))
   if (!isFALSE(gnn) && (!is.numeric(gate_cap) || length(gate_cap) != 1L ||

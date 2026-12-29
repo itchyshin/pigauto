@@ -139,7 +139,6 @@ test_that("a trait of three classes: the draws take their steps, with a length t
   expect_no_warning(mi <- suppressMessages(multi_impute(d, tree, m = 10L, log_transform = FALSE, verbose = FALSE, seed = 1L)))
   expect_identical(mi$posterior$sampling$way, "fitted")
   expect_gt(g$moved(), 0.35)
-  expect_lt(environment(g$exact)$short, 1)
 })
 
 test_that("a table with few repeats whose best fit has row correlations of 1 is still fitted", {

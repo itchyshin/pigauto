@@ -35,7 +35,7 @@ The table is complete apart from one bird without a migration score, because hid
 `preprocess_traits()` matches the species to the tree and puts every trait on
 a scale the model can work with (e.g., logs for body mass). These internal
 columns are called latent columns, and a trait can need more than one (trophic level, for
-example, uses one column per class).
+example, has one column per class here; the joint model uses one fewer).
 
 ```{r preprocess, message = FALSE}
 library(pigauto)
@@ -300,7 +300,7 @@ How each type of trait enters:
 | Continuous, count, proportion | The value itself, after the log (count) or logit (proportion), standardised |
 | Yes/no | A liability $\eta$ with a cut at 0: the class is "yes" when $\eta$ is above it |
 | Ordered classes | A liability with cuts taken from how common the classes are |
-| Unordered classes | One liability for each class (that class against the rest); the probabilities are rescaled to sum to one |
+| Unordered, $K$ classes | $K - 1$ liabilities, each with a cut at 0, for $K - 1$ steps: the commonest class or not; if not, the second or not; and so on |
 | Count with many zeros | A yes/no column for "not zero" and a number column for the size |
 | Composition of $K$ parts | $K - 1$ columns of log-ratios |
 
@@ -369,8 +369,8 @@ standard error includes their spread. `species_slopes` adds a slope for each spe
 for each group of rows ([repeated measurements](repeated-measurements.html#species-slopes)).
 
 For a class, $y_{ijk}$ is a latent value in the same model. A yes/no trait is yes when it is above 0, an ordered
-class lies between two cut points, and an unordered trait has one such column per class (one column for two
-classes), with exactly one above 0. A count with many zeros has a yes/no column for "not zero" and the log
+class lies between two cut points, and an unordered trait with $K$ classes has $K - 1$ yes/no columns, in the
+steps of the table above. A count with many zeros has a yes/no column for "not zero" and the log
 count. The SD of $e_{ijk}$ of a class column is fixed at 1. The covariances come from a normal distribution
 fitted around the best fit, with expectation propagation for the classes, and the latent values from Gibbs
 sampling. This takes at most 24 columns, and no `species_slopes` or `row_group`. A class that never differs
