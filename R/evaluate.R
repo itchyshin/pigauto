@@ -988,8 +988,6 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
 }
 
 
-# ---- Internal: format a metric value for display ----------------------------
-
 # One line of the table of summary.pigauto_fit() for each trait in `df`.
 .cat_trait_rows <- function(df, traits, metrics) {
   for (tnm in traits) {
@@ -1003,6 +1001,7 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
   }
 }
 
+# ---- Internal: format a metric value for display ----------------------------
 format_metric <- function(x) {
   if (is.na(x)) {
     sprintf(" %8s", "-")
