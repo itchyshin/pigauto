@@ -588,7 +588,7 @@ made yourself. Give it predictions from `predict(fit, evaluation = TRUE)`.
 
 ## Would the neural network help? {#network}
 
-Perhaps, if one trait follows a curve in another. In simulations with one row per species, the network then cut the error by 21% to 48%.
+Perhaps, if a trait follows a curve in another trait or in a covariate. In our simulations the network then cut the error by 21% to 58%.
 With straight or absent relations it gained nothing ([results and limits](gnn-architecture.html#new-network-results)).
 The network is optional, and
 off by default. You can ask the same question of your own data by hiding the same values twice. The network needs Torch

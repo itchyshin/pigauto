@@ -28,7 +28,7 @@ you need to run. The results are for version 0.14.0 and its last development ver
 | How close are the filled values? | Close when a trait follows the tree strongly. Related traits help too. With neither, no better than the mean or the commonest class. [Accuracy](#accuracy-results) |
 | Do 95% intervals hold 95% of the values? | On average, yes, also when whole groups are missing. Not in very small tables, or in a group that evolves faster than the rest. [Intervals](#prediction-interval-results) |
 | Can I trust a regression on the completed data sets? | For numbers, 95% intervals held the true slope about 95% of the time in our simulations. Slopes on filled classes come out too close to zero, above all when traits follow the tree very closely. [Regression](#inferential-results) |
-| Does the neural network help? | When one trait follows a curve in another. Otherwise no. [Network results](gnn-architecture.html#new-network-results) |
+| Does the neural network help? | When a trait follows a curve in another trait or in a covariate, or covariates act together. With straight relations, no. [Network results](gnn-architecture.html#new-network-results) |
 
 Nearly all of this comes from simulated traits that fit the model, on the same tree that we gave pigauto. Real traits are usually harder.
 So hide some of your own values, in the same pattern as your real gaps, and

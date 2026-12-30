@@ -257,8 +257,8 @@ filled <- impute(traits, tree300, covariates = climate, seed = 1)
 ```
 
 If you cannot guess the shape, or many covariates act together, try `gnn = TRUE`. It needs Torch
-(`torch::install_torch()`, once) and more time. See
-[the curved effect](repeated-measurements.html#curved-effect) for a small check.
+(`torch::install_torch()`, once) and more time. The page on the network has [an example with four
+covariates](gnn-architecture.html#example-covariates) and [our tests](gnn-architecture.html#new-network-results).
 
 ## Use your own data
 

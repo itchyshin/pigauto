@@ -86,8 +86,8 @@ the tree. How far can you trust it? We cannot say: our only test, with an earlie
 
 ### The neural network
 
-The network can learn a curve between traits. In simulations with one row per
-species it cut the error by 21% to 48% when one trait depended strongly on the square of another. It gained nothing when relations were
+The network can learn a curve between traits, or in the effect of a covariate. In simulations
+it cut the error by 21% to 58% when a trait followed a strong curve. It gained nothing when relations were
 straight or absent, and it takes longer, so it is off by default (see [the results and the limits](gnn-architecture.html#new-network-results)).
 
 When the network has weight, its fills can change with the random seed, so compare several seeds.
@@ -132,7 +132,7 @@ linked issues.
    know that some clades evolve faster: a missing clade that had evolved 4 times as fast was covered
    about 70% of the time. Allowing evolutionary rates to differ between clades is a next step.
 3. Curved relations between traits still shift the fills, and the network removes only part of the shift. How well does it
-   do with more than 1,000 species, with repeated rows and covariates, and with other shapes of curve?
+   do on real data, and with curves in classes and yes/no traits?
    How do we handle the dependence on the seed? ([issue 260](https://github.com/itchyshin/pigauto/issues/260),
    [issue 135 on evidence for the network](https://github.com/itchyshin/pigauto/issues/135))
 4. How accurate is pigauto beside other packages? We cannot tell you, because a wide comparison

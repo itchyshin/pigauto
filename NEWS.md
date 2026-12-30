@@ -18,6 +18,9 @@
 
 - `growth_sim` is a simulated table with four covariates, a peak and an interaction, where `gnn = TRUE` fills gaps
   better than the default. The article "The neural network: should you turn it on?" works through it.
+- We tested the network on 5,380 new simulated tables: other curves, one or five covariates, several rows per species, and up to
+  10,000 species. It cut the error by 21% to 58% where the relation was a strong curve or an interaction, and changed nothing where it was
+  straight. Adding the right squares or products to `covariates` was better still, when they described the effect exactly. Averaging five networks (`gnn_fits = 5`) gained at most 3%.
 
 ## Settings that do nothing now say so
 

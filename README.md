@@ -401,17 +401,17 @@ default ([results for both](https://itchyshin.github.io/pigauto/articles/validat
 
 ### Should you turn on the neural network?
 
-Try it when one trait follows a curve in another (`impute()` warns when it finds one), and leave it
-off otherwise. With `gnn = TRUE`, a graph neural network makes a second
+Try it when a trait follows a curve in another trait (`impute()` warns when it finds one) or in a covariate, or
+when covariates act together. Leave it off otherwise. With `gnn = TRUE`, a graph neural network makes a second
 prediction for each gap, and the hidden values then set its weight (the *gate*) for
 each trait. The weight can be zero, and with one row per species the fills are then the same as without the network.
 
-The default model draws straight lines between traits, and the network can learn a curve. In simulations with one
-row per species (200 tables per setting, 100 to 1,000 species), it cut the error by 21% to 48% when one trait
-depended strongly on the square of the other. When relations were straight or absent, and for our bird data, it gained nothing
-(the error changed by at most 0.3% on average) and took about 40 to 80 seconds, against 1 to 15 without it
+The default model draws straight lines between traits, and the network can learn a curve. In simulations
+with 100 to 10,000 species, it cut the error by 21% to 58% when a trait followed a strong curve in another trait or in a
+covariate. When relations were straight or absent, and for our bird data, it gained nothing
+(the error changed by at most 0.3% on average) and took half a minute to two minutes, against 0.3 to 15 seconds without it
 ([results and limits](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#new-network-results)).
-We have not tested it with more than 1,000 species, and these simulations had no repeated rows or covariates.
+We have not tried it with other real data. The data set `growth_sim` shows a simulated case where it does.
 
 To try the network, run `torch::install_torch()` once, then compare both options on the
 same hidden values. You do not need this step for the default model.

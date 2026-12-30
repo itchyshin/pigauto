@@ -343,17 +343,18 @@ The mean error over the ten tables was:
 
 The network was better than a straight line in all ten tables, but adding the square was better
 still in all ten, and it took far less time. So if you can guess the shape, add a squared column to `covariates`. If you cannot, or if
-many covariates act together, try the network. This is a small check of one shape. We have not tested
-the network in larger simulations with repeated rows.
+many covariates act together, try the network. In a larger test (400 tables of 100 species with five rows each) the network cut the error
+by 49% to 53% when the effect was a peak or a U shape, and it changed nothing when the effect was straight
+([results](gnn-architecture.html#new-network-results)). Each fit took almost two minutes.
 
 When the network has weight, its fills can change with the seed. So do not judge it from one fit. We
 recommend several seeds, compared on the same hidden rows.
 
 ### Does it help to average the seeds? {#average-seeds}
 
-It can, when the network has weight. `gnn_fits = 3` averages three networks inside one call to `impute()` (see
-`?fit_pigauto`). In our example the weight is 0, so averaging changes nothing. We have not tested averaging with this
-network on real data. An average that you calculate yourself has no interval of its own.
+Only a little. `gnn_fits = 5` averages five networks inside one call to `impute()` (see
+`?fit_pigauto`). In our simulations with one row per species it lowered the error by at most 3% and took nearly five times as long. In our example
+here the weight is 0, so averaging changes nothing. An average that you calculate yourself has no interval of its own.
 
 ## Compare the methods for one species {#compare-the-methods-for-one-species}
 
@@ -466,7 +467,7 @@ my_filled <- completed_data(my_result)
 For the mixed model, use the [block above](#start-with-a-mixed-model) with your own column names.
 
 Whatever you choose, hide some of your own values in the same pattern as your real gaps, and
-compare. Our simulated example is only one case. We have not compared the network with the default on real data.
+compare. Our simulated example is only one case. We have not compared the network with the default on real data with repeated rows.
 
 ## Where to go next
 
