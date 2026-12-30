@@ -57,7 +57,7 @@ Most of our examples go beyond what the imputation assumed.
 | [gllvmTMB](#latent-variable-model-gllvmtmb) | A hidden variable shared by the traits | No, the imputation did not include it |
 | [brms](#brms) and [MCMCglmm](#mcmcglmm) | Nothing, it is the same straight line | For the line, yes. But the model leaves out the tree. Stack the draws, and do not pool |
 
-**None of these examples uses the tree in the regression.** Related species then count as
+**None of the examples in this table uses the tree in the regression.** Related species then count as
 independent, so the standard errors tend to be too small. For the slope of wing length on
 body mass, the standard error was 0.011 in the
 [phylogenetic regression](multiple-imputation.html#fit-and-pool) and 0.007 in the lme4 model
@@ -339,9 +339,10 @@ priors, and do the same for every completed data set before stacking the draws. 
   intervals are right.
 - Most packages here change over time. We ran lme4 2.0.6, glmmTMB 1.1.15.2, drmTMB 0.7.0,
   gllvmTMB 0.8.0, brms 2.23.0 and MCMCglmm 2.36.
-- If your model needs a filled category, repeated rows (see [the other page](repeated-measurements.html#filled-tables)), or covariates that have gaps or were left out of the
+- If your model needs a filled category, or covariates that have gaps or were left out of the
   imputation, this route does not fit. See
-  [what to do instead](multiple-imputation.html#the-short-answer).
+  [what to do instead](multiple-imputation.html#the-short-answer). For repeated rows, see
+  [completed data sets for repeated rows](repeated-measurements.html#filled-tables).
 
 ## Where to go next
 

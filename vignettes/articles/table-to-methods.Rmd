@@ -408,14 +408,14 @@ Here is a paragraph to adapt. The numbers come from the run above.
 > phylogeny, wing length, tarsus length and migration (resident or migrant) with
 > the R package pigauto (version `r packageVersion("pigauto")`; neural network
 > off; seed 2026). The model was one joint multivariate normal model with a part
-> that follows the tree and a part that does not, fitted by restricted maximum likelihood (REML), with Pagel's lambda estimated for each trait. The three measurements were logged, and
+> that follows the tree and a part that does not, fitted by restricted maximum likelihood (REML) with weak priors, with Pagel's lambda estimated for each trait. The three measurements were logged, and
 > migration entered through a threshold. We matched one species name
 > to the tree by hand (*Symposiachrus loricatus*, listed in the tree as
 > *Monarcha loricatus*). To test the predictions, we hid the mass and
 > migration code of `r n_hidden` measured species, each the closest available
 > relative of a species with a gap. Half of the predicted masses were within
 > `r typical` times the measured mass, and the largest error was `r worst` times.
-> The nominal 95% prediction intervals held `r inside` of the
+> The 95% prediction intervals (predicted value plus or minus 1.96 standard errors, on the log scale) held `r inside` of the
 > `r n_hidden` hidden masses. We did not fill the 18 missing migration codes,
 > because the model identified only `r found` of `r n_migrants` hidden migrants.
 > Predicted masses are marked in the data file.

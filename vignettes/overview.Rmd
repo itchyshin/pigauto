@@ -20,8 +20,8 @@ birds, and then help you choose a page to read next.
 Ten minutes to read, a few seconds to run.*
 
 pigauto fills gaps with **predictions**. Its prediction intervals were tested mainly in
-simulations. In simulations, the pooled 95% interval of a regression slope held the true slope about 95% of the
-time, but slopes on filled classes came out somewhat too close to zero ([what we tested](validation-results.html)). So treat a filled value as a good guess with an error,
+simulations. There, with numeric traits, the pooled 95% interval of a regression slope held the true slope about 95% of the
+time. Slopes on filled classes came out too close to zero ([what we tested](validation-results.html)). So treat a filled value as a good guess with an error,
 and check that error on your own data.
 
 ## What goes in and what comes out
@@ -283,8 +283,8 @@ For multiple imputation, always keep the response in the table that you fill. Wi
 predictors know nothing about the relationship you want to estimate, and the slope tends to
 shrink towards zero.
 
-In pigauto this route is experimental. By default it takes all trait types and compositions, with a note about slopes for
-some. It takes them also with [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), where `species_slopes` and `row_group` are for numeric traits only.
+In pigauto this route is experimental. It fills all trait types and compositions, but we recommend pooling
+only when every trait is a measurement, a count or a proportion. It takes them also with [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), where `species_slopes` and `row_group` are for numeric traits only.
 For the tests of the default, see [the results so far](validation-results.html#present-default). Before you start, read
 [which imputations can be pooled](multiple-imputation.html#choose-a-route). That page also
 covers `multi_impute_analysis()`, an experimental function that fills one continuous predictor
@@ -344,7 +344,7 @@ have not compared accuracy, except for
 | Uses a tree | Yes, required | Yes, required | Yes, in every model | Not by default |
 | Trait types | Continuous, count, yes/no, ordered, categories, proportion, many zeros, composition | One column per trait; its help page names no special types | Continuous, count, yes/no, ordered, categories | Continuous, yes/no, ordered, categories; general methods for other columns |
 | Several rows per species | Yes; predictions differ between rows of a species only if other traits or `covariates` do | Yes, and it models the variation within species | Yes, with a separate species effect | Not by default; it also has methods for grouped rows |
-| Several completed data sets to pool | All trait types and compositions, with a note about slopes for some; experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
+| Several completed data sets to pool | Fills all trait types; pool only measurements, counts and proportions; experimental | No | Yes, for all its trait types | Yes, this is its main purpose |
 | Where to get it | [pigauto on GitHub](https://github.com/itchyshin/pigauto) (CRAN has 0.11.1) | [Rphylopars on CRAN](https://cran.r-project.org/package=Rphylopars) | [BACE on GitHub](https://github.com/daniel1noble/BACE) | [mice on CRAN](https://cran.r-project.org/package=mice) |
 
 :::
@@ -387,7 +387,7 @@ Prediction interval
 
 Conformal interval
 :   A prediction interval whose width comes from the errors made on hidden values, the same for
-    all gaps of a trait. pigauto uses it in a few cases (see `?impute`), or when you ask. It works
+    all gaps of a trait. pigauto uses it in a few cases (see `?impute`). It works
     when your gaps resemble those hidden values. It is not guaranteed for a whole group of relatives with no
     data.
 

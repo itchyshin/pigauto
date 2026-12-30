@@ -267,7 +267,7 @@ model uses $K - 1$ of them).
 5. `calibrate_gates()`, an internal function, chooses the weights from the values set aside.
 6. `predict()` combines the parts and returns to the original scale.
 
-`impute()` runs all six.
+`impute()` runs these for you. Step 4 happens only with `gnn = TRUE`.
 
 ### The phylogenetic baseline
 
@@ -297,7 +297,7 @@ How each type of trait enters:
 
 | Trait type | Columns of the model |
 |---|---|
-| Continuous, count, proportion | The value itself, after the log (count) or logit (proportion), standardised |
+| Continuous, count, proportion | The value itself, after log(1 + x) (count) or logit (proportion), standardised |
 | Yes/no | A liability $\eta$ with a cut at 0: the class is "yes" when $\eta$ is above it |
 | Ordered classes | A liability with cuts taken from how common the classes are |
 | Unordered, $K$ classes | $K - 1$ liabilities, each with a cut at 0, for $K - 1$ steps: the commonest class or not; if not, the second or not; and so on |
@@ -374,8 +374,8 @@ steps of the table above. A count with many zeros has a yes/no column for "not z
 count. The SD of $e_{ijk}$ of a class column is fixed at 1. The covariances come from a normal distribution fitted around
 the best fit, with expectation propagation for the classes, and the latent values from Gibbs sampling. (`multi_impute()`
 then moves the covariances with short chains. In our tests this changed the fills by only 0.03 standard errors, so
-`impute()` leaves it out.) Class traits cannot be used with `species_slopes` or `row_group`. Any table with several rows per
-species takes at most 24 trait columns, or 12 with `species_slopes`. A class that never differs
+`impute()` leaves it out.) Class traits cannot be used with `species_slopes` or `row_group`. The model for
+several rows per species takes at most 24 trait columns, or 12 with `species_slopes`. With more than 24, `impute()` warns and fits a simpler model to the species means. A class that never differs
 within a species is used once per species (with at least 20 species with two or more measured rows).
 
 With `gnn = TRUE`, several rows per species and a class trait or a count with many zeros, the model under the

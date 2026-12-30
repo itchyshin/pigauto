@@ -50,7 +50,7 @@ How does pigauto know which rows belong together? You tell it: keep the species 
 in `species_col`. The tree has one tip per species but the table has several rows, and row names
 cannot do this job because R does not allow the same row name twice.
 
-[Covariates](covariates.html#how-used) says how pigauto uses them, with the equations.
+[Covariates](covariates.html#how-used) says how pigauto uses them, and [the maths](covariates.html#the-maths) gives the equations.
 If you use covariates, there are two more rules. Keep the species column in the covariate table too, so
 that pigauto pairs the rows by species, in order within each species. Without that column it pairs them by
 position, and usually cannot tell whether the order is right. If the rows within a species are not in the
@@ -418,7 +418,7 @@ to the cross at 15 °C, which is unusually low even for this species.
   compositions. Without these two arguments, pigauto fills such traits from repeated rows, and
   `multi_impute()` makes [completed data sets](#filled-tables) for them.
 - **Very many traits.** The model takes at most 24 columns, or 12 with `species_slopes`. A number is one
-  column, and an unordered trait takes one column fewer than it has classes.
+  column, an unordered trait takes one column fewer than it has classes, and a zero-heavy count takes two.
 - **Hiding whole studies.** `cross_validate()` can hide single cells, whole species or
   whole groups of relatives. It cannot hide all rows of one study or laboratory. If your
   rows come from several studies, hide them yourself by row number, as we did here.

@@ -359,7 +359,7 @@ for example, one row per species, and only continuous, count and proportion trai
 yes/no, ordered, categorical and zero-heavy count traits, and prints a note when one of them has gaps, because
 slopes on such filled traits could come out too close to zero in our simulations. It takes compositions too, and
 several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
-The `"conformal"` and `"mc_dropout"` draws are only for looking at predictions. The
+The `"mc_dropout"` draws, and the `"conformal"` draws (which will be removed), are only for looking at predictions. The
 [multiple-imputation guide](multiple-imputation.html#choose-a-route) also gives the test results.
 
 ### One incomplete predictor in a known model {#experimental-analysis-aware-multiple-imputation}

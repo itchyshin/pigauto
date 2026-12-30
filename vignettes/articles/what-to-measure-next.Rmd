@@ -262,7 +262,8 @@ your file with its tip label and `NA` before you start.
 - Do not rely on it for **categories**. We hid 120 or more values of diet (trophic level) or lifestyle in the
   bird table, and picked ten birds one at a time. With whole groups missing, the predictions were better than after a
   random choice in only 8 of 30 sets for diet and 19 of 30 for lifestyle. With scattered gaps they were better in 18 and 20 of 30.
-  `method = "one_at_a_time"` leaves these traits out, so we filled each pick with its predicted class and asked again.
+  `method = "one_at_a_time"` does not work for categories, so in this test we picked one bird, entered its predicted class as if
+  it were measured, and asked again.
 - It needs one row per species. With [repeated rows](repeated-measurements.html), it stops.
 
 ## Where to go next

@@ -47,8 +47,8 @@ the same as others, took 16 minutes. With 100,000 species they took 15 minutes a
 Twenty completed data sets from `multi_impute()` for 100,000 species took 28 seconds for the two continuous
 traits and 23 minutes for four mixed ones (1.7 minutes for 10,000 species). With yes/no traits or classes the draws of the variances and
 covariances take most of the time: 50 data sets of the two tables with 11 traits and 50,000 species took 36 and 67 minutes, and the easier one with 100,000 species 73 minutes. For a first look,
-`profile_precision = "fast"` takes about a quarter of that, but its pooled standard errors are less accurate, also with many species (11% larger than with the default, on average in 16 tables of 10,000 species). More cores do not
-make these draws faster in this version.
+`profile_precision = "fast"` takes about a quarter of that, but its pooled standard errors are less accurate, also with many species (on average 11% larger than with the default for 10,000 species). With
+numbers only, `threads = 4` can halve the time of the draws. With yes/no traits or classes, more cores help little in this version.
 
 Let us try it on 1,000 species. Suppose we measured leaf thickness on every species, but leaf area
 on only 700. We simulate the data here, so we can hide 300 leaf areas and keep them in `truth` to
@@ -83,39 +83,15 @@ ignores the tree and leaf thickness missed by
 `r round(rmse(median(traits$leaf_area, na.rm = TRUE)), 2)`. (These simulated values need no logs,
 so we set `log_transform = FALSE`.)
 
-## What still needs a lot of memory {#memory}
+## What needs more memory or time {#memory}
 
-The default model keeps no table of all pairs of species. A few choices still do, so their memory
-grows with the *square* of the number of species (i.e., twice the species need four times the
-memory):
-
-- the neural network (`gnn = TRUE`) with several rows per species,
-- `conformal_method = "mondrian"`, and
-- `suggest_next_observation()` and `far_from_relatives()`.
+The default model keeps no table of all pairs of species. `suggest_next_observation()`, `far_from_relatives()` and some uses of the
+neural network (`gnn = TRUE`) do. Twice the species then need four times the memory, so above 30,000 species they stop with a message.
 
 Time, more than memory, can limit yes/no, ordered, class and zero-heavy traits with several rows per species.
 In our timings (three rows per species, two numbers and one class trait, 2 threads), `impute()` took 4 s for 200 species with an
 unordered trait of three classes. For 1,000 species it took 7 s with a yes/no trait and 14 s with three classes, and `multi_impute()`
 (50 data sets) 7 s and 9 s. More class traits take longer: 330 rows with three of them took one to two minutes.
-
-Above 30,000 species, the choices in the list above stop before the memory is taken. If you want one of them, ask
-`check_pigauto()` before a long run (it does not fit anything).
-
-```{r memory-check}
-check <- check_pigauto(traits, tree)
-signif(check$size$dense_lower_bound_gib, 2)
-```
-
-```{r memory-floor, include=FALSE}
-floor_gib <- function(n) 4 * 8 * n^2 / 1024^3
-stopifnot(isTRUE(all.equal(check$size$dense_lower_bound_gib, floor_gib(1000))))
-```
-
-This number is a floor in GiB (a GiB is about the same as a GB): the space for four tables with a
-value for every pair of species. **It does not apply to the default model**, which makes no such
-table. The floor is `r round(floor_gib(10000), 1)` GiB for 10,000 species and
-`r round(floor_gib(1e5))` GiB for 100,000, so these choices are out of the question for very large
-trees.
 
 ## You need a few species, and the tree is large {#few-targets}
 
@@ -187,7 +163,7 @@ much accuracy this costs.
 
 **How long will it take?** `impute()` prints each of its three steps as it starts. Steps 2 and 3
 both fit the model. If step 2 took ten seconds or more, pigauto prints its time, and you can expect
-step 3 to take about as long or somewhat longer. The argument `threads` sets how many threads the matrix library may use
+step 3 to take about as long or somewhat longer. The argument `threads` sets how many threads pigauto may use
 (by default at most 2). More threads do not always make a run faster: see [Processor cores and
 memory](processor-cores.html).
 

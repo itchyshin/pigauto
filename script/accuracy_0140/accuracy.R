@@ -20,7 +20,7 @@ one<-function(n,lambda,gaps,rho,i){
     if(g %in% c("yes","ord","cls")){ t0<-as.character(tr0[h,g]); er<-mean(as.character(f[h,g])==t0); ba<-mean(names(which.max(table(as.character(tr0[obs,g]))))==t0)
     } else if(g=="comp"){ T<-as.matrix(tr0[h,c("p1","p2","p3")]); P<-as.matrix(f[h,c("p1","p2","p3")]); M<-colMeans(tr0[obs,c("p1","p2","p3")]); er<-sum((P-T)^2); ba<-sum(sweep(T,2,M)^2)
     } else { tf<-switch(g,count=,zero=log1p,share=qlogis,identity); t0<-tf(tr0[h,g]); er<-sum((tf(f[h,g])-t0)^2); ba<-sum((mean(tf(tr0[obs,g]))-t0)^2) }
-    if(g %in% c("num","num2","count","share","ord","zero")&&!is.null(lo)){ v<-if(g=="ord") as.integer(tr0[h,g]) else tr0[h,g]; k<-if(g=="zero") which(v>0) else seq_along(h)
+    if(g %in% c("num","num2","count","share","ord","zero")&&!is.null(lo)){ v<-if(g=="ord") as.integer(tr0[h,g])-1L else tr0[h,g]; k<-if(g=="zero") which(v>0) else seq_along(h)
       l<-lo[nm[h],g]; u<-up[nm[h],g]; if(is.character(l)||is.factor(l)){l<-as.integer(factor(l,levels(tr0$ord)));u<-as.integer(factor(u,levels(tr0$ord)))}
       cov<-mean((v>=l-1e-8&v<=u+1e-8)[k],na.rm=TRUE) }
     data.frame(n,lambda,gaps,rho,i,trait=g,hidden=length(h),err=er,base=ba,cover=cov,sec=tt) }))

@@ -79,7 +79,7 @@ Confidence level: 95%
  0.05781 0.06121
 ```
 
-A wing gets longer by about 0.36 times the relative increase in mass (95% interval 0.336 to 0.375). The run took 6 minutes on one core, about 7 seconds for each
+A bird that is 1% heavier has wings about 0.36% longer (95% interval 0.336 to 0.375). The run took 6 minutes on one core, about 7 seconds for each
 tree. Only ten masses are missing here and these 50 trees are alike, so the interval is close to that from one tree (0.338 to 0.375).
 
 `with_imputations()` passes the right tree to your function because the function has an argument called `tree`. The filled values and
@@ -164,9 +164,8 @@ mi <- multi_impute_trees(
 With `draws_method = "mc_dropout"` and one data set per tree, each gap gets one fixed prediction. It comes
 from the tree and the other traits.
 `share_gnn = FALSE` fits every tree separately (see
-[the options](#a-neural-network-on-each-tree)). With `m_per_tree = 1L`, each missing mass
-gets one fixed prediction per tree, so any difference in mass between data sets comes from the
-trees. (Predicted categories can also change with the random seed.)
+[the options](#a-neural-network-on-each-tree)). So any difference in mass between data
+sets comes from the trees.
 
 R gives 50 or more warnings here, of two kinds, and neither changes the predicted masses
 below. One says that `Migration`, another trait in the table, has very uneven classes. The
@@ -311,7 +310,8 @@ identical. The slope was the same with no missing values, so the imputation was 
 blame. With `corPagel()`, which does not fix lambda at 1, the problem went away.
 
 Do not pool these fits. Each data set of this section holds one fixed prediction per gap, so a pooled standard error would leave out
-how uncertain the predictions are. `with_imputations()` and `pool_mi()` refuse them. Use the
+how uncertain the predictions are. `with_imputations()` refuses these data sets. `pool_mi()` cannot
+recognise fits from your own loop: it only warns, and pools them. Use the
 [regression over many trees](#what-you-can-and-cannot-pool) above.
 
 ## Use your own trees and data

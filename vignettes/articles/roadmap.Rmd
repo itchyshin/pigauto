@@ -41,8 +41,8 @@ only that, because accuracy depends on your data.
   study or observer, and make completed data sets for a regression
   ([how to](repeated-measurements.html#species-slopes)).
 - Get a 95% prediction interval for each gap in measurements, counts, ordered states and
-  proportions, wider where less is measured nearby. In the same kind of simulations, it held 95% of
-  the values of whole missing clades, and 95% for counts. It can be too narrow where a group of
+  proportions, wider where less is measured nearby. In [simulations](validation-results.html#prediction-interval-results), it held
+  about 95% of hidden numbers and proportions, also when whole groups were missing, and about 99% of counts. It can be too narrow where a group of
   species varies more than the rest ([how much](check-accuracy.html)).
 - Get a probability for each class of a yes/no trait or a category.
 - Check the predictions on your own data by hiding single values, whole species or whole
@@ -82,8 +82,7 @@ simulated settings, and were slightly too small when the traits followed the tre
 ### A regression with one incomplete predictor and no tree
 
 When only one continuous predictor has gaps, `multi_impute_analysis()` can fill them without
-the tree. How far can you trust it? We cannot say. One of our 24 test results failed and the
-other 23 were too imprecise to judge (the count includes 12 controls with no values missing).
+the tree. How far can you trust it? We cannot say: our only test, with an earlier version, was too small to tell.
 
 ### The neural network
 
@@ -145,12 +144,10 @@ linked issues.
    have a group effect ([repeated measurements](repeated-measurements.html#species-slopes)). Several such
    covariates, slopes for classes, and a covariate that has gaps itself are open
    ([issue 315 on repeated records](https://github.com/itchyshin/pigauto/issues/315)).
-7. How do you fill a few traits for a few thousand species when the tree is far larger? One
-   reader ran out of memory with this design in an earlier version
-   ([issue 320 on first use](https://github.com/itchyshin/pigauto/issues/320)). You can leave out
-   the species that have no measurement and that you do not need
-   ([how to do this](large-tree-imputation.html#few-targets)). The present default needs far
-   less memory for such a tree, but we have not yet tested it on that reader's table.
+7. How do you fill a few traits for a few thousand species when the tree is far larger? The default needs
+   little memory for such a tree, but we have not tested this design ([issue 320 on first use](https://github.com/itchyshin/pigauto/issues/320)).
+   You can leave out the species that have no measurement and that you do not need
+   ([how to do this](large-tree-imputation.html#few-targets)).
 8. Do these pages and the R messages make sense to a new reader? Two readers told us where
    they got lost ([issue 318 on the website](https://github.com/itchyshin/pigauto/issues/318),
    [issue 320](https://github.com/itchyshin/pigauto/issues/320)).
@@ -162,7 +159,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Not available | What you can do |
 |:--|:--|
 | `species_slopes` or `row_group` with a composition | Leave the composition out of that call |
-| The full model for several rows per species with more than 24 columns (an unordered trait takes one fewer than it has classes), or more than 12 with `species_slopes` | Use fewer traits, or merge rare classes |
+| The full model for several rows per species with more than 24 columns (an unordered trait takes one fewer than it has classes), or more than 12 with `species_slopes` | Use fewer traits, or merge rare classes. Otherwise `impute()` warns and uses species means (with `species_slopes` it stops) |
 | A pooled slope you can rely on for a filled yes/no, category, ordered or zero-heavy count trait. `multi_impute()` makes the data sets, but slopes on such filled traits could come out too close to zero in our simulations | Drop the trait if your analysis does not need it, or use [a package that pools categories](overview.html#other-packages) |
 | Species slopes on more than one covariate, or on one with gaps | Choose the covariate that matters most, and leave out the rows without it ([species slopes](repeated-measurements.html#species-slopes)) |
 | Pooling the other kinds of draw, `"conformal"` and `"mc_dropout"` | These draws show the spread of predictions. They are diagnostics and [must not be pooled](multiple-imputation.html#older-scripts) |

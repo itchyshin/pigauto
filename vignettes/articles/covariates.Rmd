@@ -54,7 +54,7 @@ Covariates go in their own table. A few rules:
 |:--|:--|:--|
 | One row per species | One more column of the joint model. Its link with each trait has a part that follows the tree and a part that does not | In the mean of every trait, with one slope for each trait (and each class) |
 | Several rows per species | Split in two: the mean of the species, and how far a row is from that mean. Each part has its own slope for every trait | The same split, on the 0/1 columns |
-| Several rows per species with a class trait or a zero-heavy count, and `gnn = TRUE` | Under the network, the species mean is used as with one row. The distance of a row from it adds one slope within species to each numeric trait. A class gets one prediction per species from this model | The same |
+| Several rows per species with a class trait or a zero-heavy count, and `gnn = TRUE` | The joint model beneath the network uses the mean covariate of each species. For numbers, a row then moves up or down as its covariate differs from that mean. For classes, this model gives all rows of a species the same prediction | The same |
 
 Notes:
 

@@ -103,7 +103,7 @@ correlation (`pearson_r`) of 0.97. The typical error (`rmse`) was 0.28 on the
 scale the model uses (standardised log mass), which is just over a quarter of a
 standard deviation and not 0.28 g. The intervals that you get held 22 of the 25
 masses (88%, `interval_coverage_95`), but 25 birds give only a rough check.
-`conformal_coverage_95` is for the older rule, with one width for all gaps.
+You can ignore `conformal_coverage_95`: it scores an older kind of interval that you do not get by default.
 
 The full table also has rows with the method `baseline`, which score the
 phylogenetic model alone. Here they repeat the `pigauto` scores, because the
@@ -316,7 +316,7 @@ See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/art
 Not all the way. By default each gap gets its own interval: the filled value plus or minus
 1.96 standard errors, made on the scale the model uses. It is wider where less is measured near
 the gap. In simulations with 100 species (120 to 200 tables per setting), 95% intervals
-for whole missing clades (a branch with all its species) held 95% of the hidden values, also for counts.
+for whole missing clades (a branch with all its species) held 95% of the hidden values. For counts they can hold more, because their limits are whole numbers.
 
 The width shows how much is known near a gap. It does not know that some clades vary more than
 others: with one clade twice as variable, the intervals held 75% there and 98% elsewhere. A
@@ -356,7 +356,7 @@ combine the estimates with Rubin's rules. The completed data sets that
 `multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
 the joint model that `impute()` uses, with new covariances for each data set. It takes every trait type,
 compositions included, but we recommend pooling only when every trait in the table is a measurement, a count or a proportion
-([why](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#the-short-answer)). With one row per species, give species names as row names. `multi_impute()` also takes
+([why](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#the-short-answer)). With one row per species, give species names as row names or in `species_col`. `multi_impute()` also takes
 [covariates](https://itchyshin.github.io/pigauto/articles/covariates.html). With several rows per species, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes every trait type too. When it cannot make them, it stops and tells you why.
 
 In our simulations, slopes on a filled category or zero-heavy count came out too close to zero, and so did
@@ -365,7 +365,7 @@ slopes on a filled yes/no or ordered trait that followed the tree closely. When 
 [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
 runs the whole route on its four measurements.
 
-Two other kinds of draw (`draws_method = "conformal"` and `"mc_dropout"`) are
+Two other kinds of draw (`draws_method = "mc_dropout"`, and `"conformal"`, which will be removed) are
 only for looking at the spread of predictions. In simulations of a phylogenetic
 regression, slopes pooled from conformal draws were pulled towards zero, and their 95% confidence
 intervals contained the true slope in at most 17% of data sets.
@@ -421,21 +421,8 @@ gives the equations for the phylogenetic model and the network.
 
 ## Advanced controls
 
-Start with the defaults. If you need to change how the model is fitted, look at
-these arguments first:
-
-```r
-result <- impute(
-  traits, tree,
-  safety_floor = TRUE,            # allow the trait mean as a fallback
-  calibrate_probabilities = TRUE  # rescale class probabilities
-)
-```
-
-See `?impute`, `?fit_baseline` and `?fit_pigauto` for what each one costs.
-
-`trait_model = "older"`, and the settings that only the older model has, are deprecated
-and will be removed in the next version, so leave them out. To repeat an old analysis, see `trait_model` in `?impute`.
+Most users can keep the defaults. See `?impute` before you change how the model is fitted. `trait_model = "older"`, and
+the settings that only the older model has, are deprecated and will be removed in the next version.
 
 pigauto asks for at most 2 processor threads by default. To change that, or to run several analyses on a
 shared server, see

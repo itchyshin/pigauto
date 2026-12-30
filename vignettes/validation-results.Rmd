@@ -25,7 +25,7 @@ you need to run. The results are for version 0.14.0 and its last development ver
 
 | Question | Answer |
 |:--|:--|
-| How close are the filled values? | Close when a trait follows the tree strongly or other traits predict it. With neither, little better than the mean or the commonest class. [Accuracy](#accuracy-results) |
+| How close are the filled values? | Close when a trait follows the tree strongly. Related traits help too. With neither, no better than the mean or the commonest class. [Accuracy](#accuracy-results) |
 | Do 95% intervals hold 95% of the values? | On average, yes, also when whole groups are missing. Not in very small tables, or in a group that evolves faster than the rest. [Intervals](#prediction-interval-results) |
 | Can I trust a regression on the completed data sets? | For numbers, 95% intervals held the true slope about 95% of the time in our simulations. Slopes on filled classes come out too close to zero, above all when traits follow the tree very closely. [Regression](#inferential-results) |
 | Does the neural network help? | When one trait follows a curve in another. Otherwise no. [Network results](gnn-architecture.html#new-network-results) |
@@ -40,7 +40,7 @@ It depends on two things: how closely a trait follows the tree, and how well the
 
 We simulated 7,500 tables with 100, 300 or 1,000 species. Each had two numbers, a count, a proportion, a yes/no trait, an ordered
 trait with four classes, an unordered trait with three, a count with many zeros and a composition of three parts. In half of the
-tables the traits were unrelated, and in the other half they had a correlation of 0.5. A third of the tables
+tables the traits were unrelated, and in the other half they had a correlation of 0.5. (The size of the count with many zeros always went with the count.) A third of the tables
 had 30% of the values of each trait missing at random, and the first results are for those. The rows of the table are the phylogenetic signal (Pagel's lambda): 0 means that relatives are no more alike than strangers,
 and 1 that similarity follows the tree.
 
@@ -49,13 +49,14 @@ and 1 that similarity follows the tree.
 | 0 (none) | 0.92 | 0.91 | 0.92 | 0.97 | 1.02 | 60% (50%) | 42% (36%) | 33% (25%) |
 | 0.1 | 0.89 | 0.91 | 0.90 | 0.97 | 1.00 | 65% (55%) | 49% (42%) | 35% (29%) |
 | 0.3 | 0.84 | 0.90 | 0.84 | 0.96 | 0.94 | 71% (61%) | 58% (48%) | 41% (34%) |
-| 0.7 | 0.65 | 0.86 | 0.65 | 0.88 | 0.73 | 81% (69%) | 73% (58%) | 57% (43%) |
+| 0.7 | 0.64 | 0.86 | 0.65 | 0.88 | 0.73 | 81% (69%) | 73% (58%) | 57% (43%) |
 | 1 (follows the tree fully) | 0.16 | 0.80 | 0.16 | 0.56 | 0.18 | 97% (75%) | 95% (66%) | 91% (54%) |
 
-The first five columns are errors (RMSE), where 1 is the error of filling every gap with the mean, so smaller is better. The last three
+The first five columns are errors (RMSE), where 1 is the error of filling every gap with the mean, so smaller is better. Counts are scored as log(1 + count), and proportions on the logit scale. The last three
 are the percentage of classes that were right, with the result of always guessing the commonest class in brackets.
 
-**With a weak signal, a filled value is little better than the mean or the commonest class.** Before you rely on one,
+**With a weak signal and unrelated traits, a filled value is little better than the mean or the commonest class.** Related traits help: the table
+averages both kinds. With no signal, the error for numbers was 1.02 with unrelated traits and 0.80 with a correlation of 0.5. Before you rely on a filled value,
 [estimate the signal](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal). Counts improve
 least, because a count also varies by chance around its expected value, and no model can predict that part.
 
@@ -65,7 +66,7 @@ the yes/no classes that were right fell from 97% to 89%. With a lambda of 0.3 or
 ## Do the 95% intervals hold 95%? {#prediction-interval-results}
 
 In all 7,500 tables we counted how many hidden values lay inside their 95% intervals. A third of the tables had gaps at random, a third had more
-gaps where another trait was high, and a third had whole groups of relatives missing (about 20% of the values).
+gaps where another trait was high, and a third had whole groups of relatives missing (about 23% of the values).
 
 | Trait | Scattered gaps | Gaps depend on another trait | Whole groups missing |
 |:--|--:|--:|--:|
@@ -192,7 +193,7 @@ filled traits of other types did worse: 5% to 8% too small for logged counts, 12
 ### What if mice fills the gaps instead? {#slopes-with-mice}
 
 [mice](https://amices.org/mice/) is the best-known R package for multiple imputation, but it
-treats rows as unrelated unless you tell it otherwise. Does that matter for species? We filled the same simulated tables with both packages. Each table had two continuous traits
+treats rows as unrelated unless you tell it otherwise. Does that matter for species? In December 2026, before version 0.14.0, we filled the same simulated tables with both packages. Each table had two continuous traits
 with 30% gaps in both, at random. We made 50 completed data sets per data set, fitted the same regression
 with lambda estimated, and pooled the slopes. The true slope is 0.7.
 
@@ -271,7 +272,7 @@ tables each (100 or 300 species, version 0.11.0) one of 24 results failed, a bin
 ## What we have not tested
 
 - Regressions on real data, where the true slope is not known.
-- Other models of evolution, and a wrong tree, for pooled slopes. (For filled values we tested other models only in earlier versions.)
+- Other models of evolution, for pooled slopes. A wrong tree was tested only with many trees, [as above](#inferential-results). (For filled values we tested other models only in earlier versions.)
 - How pigauto compares with other packages over many kinds of traits and gaps.
 
 ## Records
