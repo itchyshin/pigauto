@@ -146,6 +146,19 @@
       "the default (leave it out), where the model estimates how strongly each trait follows the tree")
   }
 }
+
+# The same for the settings in `...` of multi_impute(), whose default draws use none of them.
+.warn_old_dots <- function(dots) {
+  known <- dots[names(dots) %in% names(formals(.warn_old_settings)) & !vapply(dots, is.null, NA)]
+  do.call(.warn_old_settings, known)
+  old <- c("em_tol", "em_offdiag", "conformal_split_val", "conformal_method")
+  old <- c(old[old %in% names(dots)], if (identical(dots$interval_method, "conformal")) "interval_method",
+           if (identical(dots$network, "legacy")) "network")
+  for (nm in old) {
+    set <- if (nm %in% c("interval_method", "network")) paste0(" = \"", dots[[nm]], "\"")
+    .warn_deprecated_once(paste0("arg_", nm), paste0("`", nm, set, "`"), "the default (leave it out)")
+  }
+}
 # The old settings of multi_impute() and multi_impute_trees(): only their older draws use them.
 .warn_old_draw_settings <- function(gnn = FALSE, epochs = NULL, missing_frac = 0.25,
                                     share_gnn = TRUE, reference_tree = NULL) {

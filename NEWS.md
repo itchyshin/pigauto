@@ -30,7 +30,8 @@
 
 ## Old parts that will go in the next version
 
-Everything below still works and gives the same results. A function or setting that you use now says once per session
+Everything below still works and gives the same results (but `plot_history_gg()` needs a fit with `network = "legacy"`, because the default
+network records no validation loss). A function or setting that you use now says once per session
 that it is deprecated, and what to use. Nothing warns unless you use it. The old result names at the end give no message.
 
 | Old | Use instead |

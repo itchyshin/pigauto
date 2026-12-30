@@ -117,3 +117,17 @@ test_that("the limits have the names interval_, and the old names are copies", {
   expect_identical(mi$conformal_lower, mi$interval_lower)
   expect_identical(mi$conformal_upper, mi$interval_upper)
 })
+
+test_that("multi_impute() warns about old settings that its default draws do not use, once for each", {
+  new_session(); d <- old_data()
+  ask <- function(...) old_warnings(multi_impute(d$df, d$tree, m = 2, seed = 1, verbose = FALSE, ...))
+  got <- ask(safety_floor = TRUE, pmm_K = 3L, conformal_method = "bootstrap", conformal_split_val = TRUE,
+             interval_method = "conformal", network = "legacy")
+  for (nm in c("safety_floor", "pmm_K", "conformal_method", "conformal_split_val", "interval_method", "network")) {
+    expect_length(grep(paste0("^`", nm, ".*", common), got), 1L)
+  }
+  expect_length(ask(conformal_method = "bootstrap"), 0L)
+  new_session()
+  expect_length(ask(), 0L)
+  expect_length(ask(interval_method = "auto", safety_floor = FALSE, pmm_K = NULL), 0L)
+})

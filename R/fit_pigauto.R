@@ -861,7 +861,7 @@ fit_pigauto <- function(
       if (!identical(conformal_method, "split")) "conformal_method",
       if (isTRUE(conformal_split_val)) "conformal_split_val")
     if (length(conformal_only) && se_ok) {
-      .warn_deprecated_once("conformal_args", paste0("`", conformal_only, "`", collapse = ", "),
+      for (nm in conformal_only) .warn_deprecated_once(paste0("arg_", nm), paste0("`", nm, "`"),
               "the default (leave it out), which gives each gap its own interval",
               " It belongs to the older conformal intervals (one width for all gaps of a trait), so ",
               "those are used here.")

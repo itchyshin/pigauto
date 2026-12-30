@@ -864,6 +864,7 @@ multi_impute <- function(traits, tree, m = 50L,
     dots <- list(...)
     trait_model <- match.arg(dots$trait_model %||% "auto", c("auto", "joint", "older"))
     dots$trait_model <- NULL
+    .warn_old_dots(dots)
     ignored <- c(
       .set_args(list(gnn = gnn, epochs = epochs, missing_frac = missing_frac,
                      lambda_mode = lambda_mode)),
