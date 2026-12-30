@@ -13,14 +13,14 @@ package that way here, and say where to read or join the discussion. We describe
 is now, so we give no dates and promise no feature.
 
 *For anyone planning an analysis with pigauto. It describes version
-0.14.0, on 29 December 2026. Five minutes to read, nothing to run.*
+0.14.0, and says where the development version differs, on 30 December 2026. Five minutes to read, nothing to run.*
 
 | Your task | Which list | Where to go |
 |:--|:--|:--|
 | Fill a table, plot it, or make a map | [Works now](#works-now) | [Getting started](getting-started.html) |
 | Report a prediction interval | Works now, with limits | [Check your own predictions](check-accuracy.html) |
 | Fit a regression to filled traits | [Experimental](#experimental) | [Regression with filled traits](multiple-imputation.html) |
-| Predict single records from many rows per species | Experimental | [Repeated measurements](repeated-measurements.html) |
+| Predict single records from many rows per species | Works now, with limits | [Repeated measurements](repeated-measurements.html) |
 | Fit a regression that allows for gaps and for many possible trees at once | [Experimental](#experimental) | [Does my tree matter?](tree-uncertainty.html) |
 
 The whole package carries the label *experimental*, so the lists below say which parts have
@@ -44,7 +44,8 @@ only that, because accuracy depends on your data.
   proportions, wider where less is measured nearby. In [simulations](validation-results.html#prediction-interval-results), it held
   about 95% of hidden numbers and proportions, also when whole groups were missing, and about 99% of counts. It can be too narrow where a group of
   species varies more than the rest ([how much](check-accuracy.html)).
-- Get a probability for each class of a yes/no trait or a category.
+- Get a probability for each class of a yes/no trait or a category. In a test with birds, 80% to 88% of hidden diets and lifestyles were
+  right with scattered gaps in all 9,993 species, and fewer in small tables ([how many to expect](check-accuracy.html#how-many-right)).
 - Check the predictions on your own data by hiding single values, whole species or whole
   groups of relatives (see [Check your own predictions](check-accuracy.html)).
 - Plot where the gaps are, in four views (one of them ordered by the tree). We are still
@@ -148,6 +149,18 @@ linked issues.
    they got lost ([issue 318 on the website](https://github.com/itchyshin/pigauto/issues/318),
    [issue 320](https://github.com/itchyshin/pigauto/issues/320)).
 
+## Going in the next version {#deprecated}
+
+These old parts still work. In the development version, each one says once in a session what to use instead.
+
+- Functions: `multi_impute_analysis()`, `compare_methods()`, `simulate_benchmark()`, `simulate_non_bm()`, `mask_missing()`,
+  `build_phylo_graph()` and `plot_history_gg()`.
+- Settings: `trait_model = "older"`, `network = "legacy"`, `interval_method = "conformal"`, and `draws_method = "conformal"` or
+  `"mc_dropout"`.
+
+The [news](../news/index.html) has the full list. If your work needs one of them, please tell us in an
+[issue](https://github.com/itchyshin/pigauto/issues).
+
 ## Not available {#not-available}
 
 The table lists what pigauto does not do and, where we know of one, another way.
@@ -155,7 +168,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Not available | What you can do |
 |:--|:--|
 | `species_slopes` or `row_group` with a composition | Leave the composition out of that call |
-| The full model for several rows per species with more than 24 columns (an unordered trait takes one fewer than it has classes), or more than 12 with `species_slopes` | Use fewer traits, or merge rare classes. Otherwise `impute()` warns and uses species means (with `species_slopes` it stops) |
+| The full model for several rows per species with more than 24 columns (an unordered trait takes one fewer than it has classes), or more than 12 with `species_slopes` | Use fewer traits, or merge rare classes. Otherwise `impute()` warns and uses species means, and `multi_impute()` stops (with `species_slopes`, both stop) |
 | A pooled slope you can rely on for a filled yes/no, category, ordered or zero-heavy count trait. `multi_impute()` makes the data sets, but slopes on such filled traits could come out too close to zero in our simulations | Drop the trait if your analysis does not need it, or use [a package that pools categories](overview.html#other-packages) |
 | Species slopes on more than one covariate, or on one with gaps | Choose the covariate that matters most, and leave out the rows without it ([species slopes](repeated-measurements.html#species-slopes)) |
 | Pooling the other kinds of draw, `"conformal"` and `"mc_dropout"` (both deprecated) | These draws show the spread of predictions. They are diagnostics and [must not be pooled](multiple-imputation.html#older-scripts) |
@@ -163,7 +176,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | Different predictions for rows of one species when nothing differs among its rows | Predictions differ between rows when `covariates` or other traits of the row do. For other patterns, [use a mixed model, or turn the network on](repeated-measurements.html) |
 | A standard error for a single record when too few species have repeated rows | Use the prediction interval (see `?impute`) |
 | An interval from `impute()` for a yes/no trait, a category or a composition | For a yes/no trait or a category, use the class probabilities. For a composition, `multi_impute()` gives an interval for each missing part |
-| An Ornstein-Uhlenbeck model (`model = "OU"` is accepted, but it is fitted as Brownian motion) | [Rphylopars lets you choose the model](overview.html#other-packages) |
+| An Ornstein-Uhlenbeck model (pigauto fits Brownian motion with a tree signal for each trait) | [Rphylopars lets you choose the model](overview.html#other-packages) |
 | Hiding groups that you define yourself, such as one laboratory, in `cross_validate()` | Set those values to `NA`, run `impute()`, and compare |
 
 If one continuous predictor is the only column with gaps and you have no tree, use a general
