@@ -45,6 +45,8 @@
   k <- max(of); use <- logical(k); Y[!is.finite(Y)] <- NA
   rows <- stats::complete.cases(Y); test <- setdiff(seq_len(k), skip); found <- rep(1, k)
   if (sum(rows) < 20L || !length(test)) return(use)
+  # With one candidate there is nothing to choose, and with few rows the test would miss some curves.
+  if (length(test) == 1L) { use[test] <- TRUE; return(use) }
   spread <- apply(Y, 2L, function(y) abs(y - mean(y, na.rm = TRUE)))
   score <- matrix(NA_real_, nrow(X), ncol(X)); hint <- rep(1, ncol(X))
   for (s in test) {

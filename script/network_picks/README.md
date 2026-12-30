@@ -32,6 +32,17 @@ Cut in error (RMSE) against the default for the first trait, which follows a cur
 - The new network took longer: up to about 3 times as long with 1,000 species. The two versions did not run side by side
   under the same load, so the times are rough.
 
+## Small tables
+
+`few.R` compared rules on 1,100 more tables (numbers 701 to 800) with 100 or 300 species. With two traits and 100 species the test of the only other
+column missed some curves (cut 10.3%, the old network 11.1%), so a single other column is now always read (11.0%). Reading all of two or
+three other columns made the gain with unrelated traits smaller, and a looser test changed little. `confirm.R` ran before this change, which
+affects only its settings with two traits.
+
+The tables of `script/network_0140` were also filled again. With curves, one covariate and mixed trait types the new and the old network were alike,
+apart from curves with two traits and 100 species (before this change). With five covariates and 300 species the new one cut the error by 35% to 41%
+where the old one cut it by 29% to 39%.
+
 ## Limits
 
 - Simulated numeric traits, tree signal 0.7, a strong relation, gaps at random.

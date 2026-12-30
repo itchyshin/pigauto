@@ -1,5 +1,14 @@
 # pigauto 0.14.0.9000 (development version)
 
+## The neural network leaves out columns that do not help
+
+- With `gnn = TRUE` and one row per species, each trait now has a small network of its own. It reads only the columns that help to explain what
+  the default model missed. Before, one network read every column, and unrelated columns took its gain away.
+- In simulated tables with 16 traits, of which only one helped, the error of a trait with a curve was 12% lower than without the network for 300 species and
+  17% lower for 1,000. With the old network it was 1% and 7% lower. With two traits, or with traits related in straight lines, the two are alike.
+- Fits take longer in tables with many traits: up to about three times as long as with the old network for 1,000 species.
+- `fit$model_config$net_reads` shows which columns each network reads. With several rows per species nothing changed.
+
 ## The neural network is about ten times as fast for small tables
 
 - With `gnn = TRUE`, all networks of a fit are now trained together in one compiled torch function. On one processor core, 300 species with two

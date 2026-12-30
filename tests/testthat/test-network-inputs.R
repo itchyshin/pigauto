@@ -44,6 +44,12 @@ test_that("with many columns the products are tried for the most promising ones,
   expect_true(all(use[c(70, 110)])); expect_lt(sum(use), 10); expect_lt(took, 10)
 })
 
+test_that("a single other column is always read, unless there are too few rows", {
+  set.seed(8); X <- matrix(stats::rnorm(200), 100); y <- cbind(stats::rnorm(100))
+  expect_identical(.useful_columns(y, X, X < Inf, 1:2, skip = 1L), c(FALSE, TRUE))
+  expect_false(any(.useful_columns(y[1:15, , drop = FALSE], X[1:15, ], X[1:15, ] < Inf, 1:2, skip = 1L)))
+})
+
 test_that("classes, several latent columns, constant columns and few rows are handled", {
   set.seed(3); n <- 200L; g <- sample(3L, n, TRUE); X <- cbind(diag(3)[g, ], stats::rbinom(n, 1, .5), 7, stats::rnorm(n)); of <- c(1L, 1L, 1L, 2L, 3L, 4L)
   Y <- cbind(g == 2, g == 3) + matrix(stats::rnorm(2 * n), n)

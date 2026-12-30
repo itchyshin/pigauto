@@ -1,0 +1,2 @@
+r<-rbind(readRDS("few_new.rds"),readRDS("few_old.rds")); options(width=170); b<-r[r$m=="default",c("n","p","others","i","trait","rmse")]; names(b)[6]<-"b"; r<-merge(r,b); r$cut<-100*(1-r$rmse/r$b); r$g<-ifelse(r$trait=="y1","y1","rest"); r$worse<-100*(r$cut< -1); r$cover<-100*r$cover
+for(g in c("y1","rest")) for (y in c("cut","worse","cover")) {d<-r[r$g==g,]; cat("\n",g,y,"\n"); print(round(tapply(d[[y]],list(paste(d$others,d$p,d$n),factor(d$m,c("default","old","now","few1","few2","few3","l2","l3","few2l2"))),mean),2))}
