@@ -366,7 +366,7 @@ pigauto fits best when you have a tree and a table of mixed traits, above all if
 proportions, compositions or counts with many zeros. (The maintainer of pigauto
 is also an author of BACE.)
 
-## Twelve key words {#key-words}
+## Eleven key words {#key-words}
 
 Measured value
 :   A number or class that is in your table.
@@ -382,13 +382,8 @@ Phylogenetic signal
     (no more alike than strangers) to 1 (similarity follows the tree).
 
 Prediction interval
-:   A range that should hold the true value of one gap, for example 95 times in 100.
-
-Conformal interval
-:   A prediction interval whose width comes from the errors made on hidden values, the same for
-    all gaps of a trait. pigauto uses it in a few cases (see `?impute`). It works
-    when your gaps resemble those hidden values. It is not guaranteed for a whole group of relatives with no
-    data.
+:   A range that should hold the true value of one gap, for example 95 times in 100. Each gap has its own:
+    it is wider where fewer relatives were measured.
 
 Coverage
 :   The share of hidden values that fall inside their intervals. For a 95% interval you hope
@@ -397,8 +392,8 @@ Coverage
 Covariate
 :   Extra information that helps the prediction but is not filled itself, such as climate.
 
-Baseline
-:   The phylogenetic model that makes the default predictions, without the neural network.
+Joint model
+:   The default model of pigauto. It fits all traits and the tree together, without the neural network.
 
 Multiple imputation
 :   Making several completed data sets that differ in the gaps, so that a regression can allow for what
