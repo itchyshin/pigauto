@@ -545,7 +545,7 @@ given the other traits and one given the other traits and the tree.
 | 9,993 | lifestyle | whole groups | 59% | 76% | 82% | 82% |
 
 No method came near 90% with 300 birds, because close relatives often differ in diet or lifestyle. To get more reliable classes, keep only those
-that pigauto is sure of. With scattered gaps, the classes given a probability above 0.9 were right in 95% to 99% of cases; they were 16% to 25% of the
+that pigauto is sure of. With scattered gaps, the classes given a probability above 0.9 were right in about 92% to 99% of cases; they were about 15% to 25% of the
 gaps with 300 birds, and about 60% with all birds.
 
 **Do not trust a high probability when a whole group has no measured class.** In the table of 300 birds, we hid the diets of whole groups 60 times. When the diets of all 12
