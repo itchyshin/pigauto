@@ -26,3 +26,8 @@ Primary.Lifestyle scattered 30
 0.7550000 0.7799074 0.7986111 
 better   same 
     27      0 
+Primary.Lifestyle whole groups 30 
+   before    random       one 
+0.6303177 0.6842195 0.7011512 
+better   same 
+    18      1 

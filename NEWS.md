@@ -1,5 +1,19 @@
 # pigauto 0.14.0.9000 (development version)
 
+## `suggest_next_observation()` uses the fitted model
+
+- The scores now come from the joint model that filled the gaps: the tree signal of each trait, the links between traits,
+  the covariates, and what classes tell. Before, they took one trait at a time with full tree signal. A value of one trait now counts for the gaps of
+  related traits too, and all numeric traits count in units of their own variance.
+- In 200 simulated tables with three related traits, ten values picked one at a time removed 15% of the squared error in the gaps, against 8% with
+  the old scores and 7% for random picks. With unrelated traits the gain over the old scores was small. For diet in the bird table with whole
+  groups missing, ten picked birds gave 71% right classes, against 68% for random birds and 64% with the old scores. For
+  lifestyle in the same setting the old and new scores were alike (71% and 70%).
+- With `by = "species"`, the total is for measuring all missing numbers of a species together, which is less than the sum of the
+  single scores.
+- It no longer needs a table of all pairs of species, so it works for more than 30,000 species. Results of the older model
+  (`trait_model = "older"`) keep their old scores.
+
 ## `multi_impute()` can use more cores
 
 - With `threads` above 1, `multi_impute()` now runs several short chains side by side for tables of more than 100 species with yes/no,

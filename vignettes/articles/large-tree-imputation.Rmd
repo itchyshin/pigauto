@@ -86,7 +86,7 @@ so we set `log_transform = FALSE`.)
 
 ## What needs more memory or time {#memory}
 
-The default model keeps no table of all pairs of species. `suggest_next_observation()`, `far_from_relatives()` and some uses of the
+The default model keeps no table of all pairs of species. `far_from_relatives()` and some uses of the
 neural network (`gnn = TRUE`) do. Twice the species then need four times the memory, so above 30,000 species they stop with a message.
 
 Time, more than memory, can limit yes/no, ordered, class and zero-heavy traits with several rows per species.

@@ -3,7 +3,7 @@
 \name{suggest_next_observation}
 \alias{suggest_next_observation}
 \alias{print.pigauto_active}
-\title{Rank currently missing cells or species for follow-up observation}
+\title{Rank the gaps to measure next}
 \usage{
 suggest_next_observation(
   result,
@@ -25,9 +25,7 @@ data; multi-obs inputs error with a clear message.}
 return. With \code{by = "cell"}, rows are sorted globally by decreasing
 \code{delta} and truncated to the first \code{top_n} rows after applying
 the \code{types} filter. Set \code{top_n} large enough to retain the
-candidates you need before applying any further filters, then compare candidates within
-the same trait and metric; cross-trait or cross-metric scores do not
-represent a common biological sampling value. With \code{by = "species"},
+candidates you need before applying any further filters. With \code{by = "species"},
 species are ranked by summed variance reduction when positive, otherwise
 by summed entropy reduction.}
 
@@ -35,8 +33,7 @@ by summed entropy reduction.}
 \code{"species"}. \code{"cell"} returns individual
 \code{(species, trait)} pairs. \code{"species"} returns
 \code{species}, \code{delta_var_total},
-\code{delta_entropy_total}, and \code{n_traits_missing}, with the
-two reductions summed separately across currently missing traits.}
+\code{delta_entropy_total}, and \code{n_traits_missing}.}
 
 \item{types}{character vector of pigauto trait types to include.
 Default includes all eight supported types: \code{continuous},
@@ -48,8 +45,7 @@ once, as if it were the only one you measured, so the top rows can be close
 relatives that tell the model much the same thing. \code{"one_at_a_time"}
 takes the best candidate, treats it as measured, scores the rest again, and
 repeats, so rows are in the order to measure them (not re-sorted) and \code{delta} is the
-extra reduction expected from each. The variance estimate stays at its
-present value. It covers numeric, ordered and composition traits, also in
+extra reduction expected from each. The fitted model stays as it is. It covers numeric, ordered and composition traits, also in
 the totals of \code{by = "species"}. Other traits are left out, with a message, because their
 next score depends on the class you would find.}
 
@@ -80,140 +76,60 @@ longer has the \code{"pigauto_active"} class or its \code{"by"}
 attribute. An empty result returns the original object unchanged.
 }
 \description{
-Use this function with a fitted \code{pigauto_result} (returned by
-\code{\link{impute}}) to shortlist currently missing species-trait cells
-or species for follow-up measurement. It estimates expected BM variance
-reduction for continuous-family traits and label-propagation entropy
-reduction for discrete traits. These model-based scores can guide a
-shortlist, but they do not guarantee a gain in a field study or downstream
-analysis and have not been validated against field-sampling outcomes.
-They use the BM or label-propagation formulas for one trait at a time, not
-the fitted model, so other measured traits do not change a score.
+Which missing values, or which species, would help most to fill the other gaps of the table? This function
+scores every gap with the model that \code{\link{impute}} fitted: how much less uncertain would all gaps
+become if you measured this one? Use the scores for a shortlist. They have not been checked against fieldwork,
+and they know nothing about cost, permits or your question.
 }
 \details{
-Only species with a row in the table given to \code{\link{impute}} are
-suggested, and only their missing cells are counted in the totals. Tips of
-the tree without a row are left out. To include one, add a row with its tip
-name and missing traits.
+Only species with a row in the table given to \code{\link{impute}} are suggested, and only their gaps are
+counted. To include another tip of the tree, add a row with its name and missing traits.
 
-\strong{A practical reading guide}
-\enumerate{
-\item Choose \code{by = "cell"} for species-trait candidates or
-\code{by = "species"} for a species-level shortlist.
-\item For cell results, compare scores only within the same trait and
-metric. Variance and entropy use different units, and variance scores
-for different traits may use different transformed scales. Species
-totals are approximate across-trait rankings.
-\item Set \code{top_n} large enough before filtering; the function
-truncates the ranking first. Use the scores to shortlist candidates,
-then choose field measurements using feasibility and biological
-priorities. The scores have not been validated against field outcomes.
+\strong{How to use it.} Choose \code{by = "cell"} for single gaps or \code{by = "species"} when you measure
+everything on the animal in your hand. For a list of several measurements take \code{method = "one_at_a_time"}:
+the default scores each gap as if it were the only one, so its top rows can be close relatives that tell you
+much the same.
+
+\strong{The score.} In the joint model of \code{impute()} the gaps have, given all measured values, a normal
+distribution on the latent scale, with covariance \eqn{P}. Measuring gap \eqn{s} takes
+\eqn{P_{is}^2 / P_{ss}} from the variance of every gap \eqn{i}. So the score uses the tree signal of each trait, the
+links between traits, the covariates and what the classes tell, and a value of one trait also counts for the gaps
+of related traits. It does not depend on the value you will find. The optional neural network has no part in it.
+
+\itemize{
+\item \strong{Numbers, counts and proportions:} \code{delta} is the expected fall of the variance, summed over all gaps in numeric and
+ordered traits, compositions and the sizes of zero-heavy counts. Each trait counts in units of its own variance (on the scale of the model,
+for example the log), so that no trait dominates because of its unit.
+\item \strong{Ordered classes:} the same, for the number of the class. A class tells less than a number does: the
+score takes the share of the latent variance that knowing the class removes on average.
+\item \strong{Yes/no and unordered classes:} \code{delta} is the expected fall of the entropy (how unsure the
+class is, in natural-log units), summed over all gaps in such traits, averaged over the classes that you could find. The latent
+distribution given a class is taken as normal.
+\item \strong{Zero-heavy counts} (\code{zi_count}): one row with both scores, the entropy of zero or not
+and the variance of the sizes, the latter in proportion to the chance that the count is not zero.
+\item \strong{Compositions} (\code{multi_proportion}): the whole row is measured at once. The score is too high
+for a row with some components measured, and a row whose measured components fix the missing one is not suggested.
 }
 
-Two metrics are supported, dispatched by trait type:
+\strong{Variance and entropy cannot be compared.} Rows are sorted by \code{delta} over both, so look at them
+separately, and ask for enough rows (\code{top_n}) before you filter. With \code{by = "species"} all gaps of a species in numeric and
+ordered traits and compositions are measured together, so the total is less than the sum of the single scores;
+entropies are added up. Species are sorted by the first total where it is above 0, otherwise by the second.
 
-\strong{Continuous-family traits} (continuous, count, ordinal,
-proportion) use the BM variance-reduction formula. This formula is derived
-from a Sherman-Morrison rank-1 inverse
-update on the BM conditional MVN: adding species \eqn{s} to the
-observed set updates the inverse correlation matrix by a known
-closed form. The equation below gives the expected total variance
-reduction when candidate cell \eqn{(s, t)} is observed.
-\deqn{
-  \Delta V(s, t) = \sigma_t^2
-    \sum_{i \in \mathrm{miss}_t} \frac{D_{ik}^2}{\alpha_k}
-}
-where \eqn{D = R_{mm} - R_{mo} R_{oo}^{-1} R_{om}} is the residual
-matrix at currently-missing cells, \eqn{\alpha_k = D_{kk}} is the
-current relative leverage of cell \eqn{k}, and \eqn{\sigma_t^2} is
-the REML BM variance for trait \eqn{t}.
-Within one trait, a larger \eqn{\Delta V} means the model expects a
-greater reduction in the remaining BM prediction variance across missing
-cells if that candidate is measured.
+\strong{Traits outside the joint model.} A trait that the joint model could not take (see
+\code{traits_not_in_model} in \code{result$fit$baseline_full$joint_latent}), and every trait of a result made with
+\code{trait_model = "older"}, gets the score of versions up to 0.14.0: for one trait at a time,
+Brownian motion on the tree as given (Pagel's \eqn{\lambda = 1}) for numbers, from five measured values, and label
+propagation for classes. These formulas need a table of all pairs of species.
 
-These variance scores use the untransformed tree correlation (Pagel's
-\eqn{\lambda = 1}), even when the fitted baseline used another value, so
-their candidate ranking may differ from one calculated under the fitted
-baseline. Treat them as screening scores.
-
-\strong{Discrete traits} (binary, categorical) use a
-label-propagation expected-entropy-reduction formula. Here \code{sim} contains
-phylogenetic similarity weights between species; observed classes with
-larger weights contribute more to the LP probabilities. The current LP
-probability at species \eqn{i} is
-\eqn{p_i = \mathrm{sim}[i, \mathrm{obs}] y_{\mathrm{obs}} /
-\sum \mathrm{sim}[i, \mathrm{obs}]}, with entropy
-\eqn{H(p_i) = -\sum_k p_{i,k} \log p_{i,k}}.  After observing
-\eqn{s_{\mathrm{new}}} with unknown class \eqn{y_{\mathrm{new}}},
-the new LP probability has a closed form, and the expected entropy
-is averaged over \eqn{P(y_{\mathrm{new}})} = current LP estimate at
-\eqn{s_{\mathrm{new}}}.  Total expected entropy reduction sums
-across all currently-missing cells (the entropy at
-\eqn{s_{\mathrm{new}}} itself drops to 0).
-
-Scores require at least one missing cell. Continuous-family and
-multi-proportion variance scores require at least five observed cells.
-Binary and categorical entropy scores require at least one observed
-class. For \code{zi_count}, gate entropy requires at least one observed
-gate value; its magnitude variance contribution is zero when fewer than
-five non-zero magnitudes are observed. Traits that do not meet these
-conditions are omitted, so the result can be empty.
-
-\strong{Variance and entropy are not directly comparable.} For
-\code{by = "cell"} and the default \code{method = "ranked"}, rows are
-sorted globally by \code{delta} and then
-truncated to \code{top_n}, including across metrics. Compare candidates
-within the same trait and metric. If you plan to filter the returned rows,
-set \code{top_n} large enough to retain the candidates you want; filtering
-cannot recover rows already removed by the limit. For \code{by = "species"},
-output has four columns:
-\code{species}, \code{delta_var_total}, \code{delta_entropy_total}, and
-\code{n_traits_missing}; the two totals are summed separately across that
-species' included missing traits. Species are ranked by
-\code{delta_var_total} when it is positive, otherwise by
-\code{delta_entropy_total}; this is only an approximate cross-metric
-ranking because the measures have different units.
-
-Variance reductions across traits can also be measured on different
-transformed scales, so variance-only species totals are not a common
-measure of biological value. Treat these outputs as model-based screening
-scores: compare cell candidates within the same trait and metric, and use
-cross-trait species rankings to shortlist candidates rather than to claim
-equal sampling value. Choose among shortlisted candidates using field
-feasibility and biological priorities. The package does not validate these
-rankings against field-sampling outcomes.
-
-\code{zi_count}: observing a missing zi_count cell reveals
-the gate value (entropy reduction at the gate column, computed via
-the LP binary formula) AND, with probability \eqn{p_{\mathrm{gate}}}
-(current LP estimate at \eqn{s_{\mathrm{new}}}), reveals a
-magnitude (variance reduction at the magnitude column, computed
-via the BM Sherman-Morrison formula on the gate=1 subset).  Output
-rows for zi_count populate BOTH \code{delta_var_total} (= expected
-magnitude variance reduction = \eqn{p_{\mathrm{gate}} \times \Delta
-V_{\mathrm{mag}}}) AND \code{delta_entropy_total} (= gate entropy
-reduction).  \code{metric} is set to \code{"variance"} so the row
-sorts on the magnitude scale; \code{delta_entropy_total} is
-available for users who care about gate-uncertainty separately. The
-current magnitude calculation also treats structurally missing magnitudes
-for species with an observed zero gate as targets, although those values
-cannot be observed. Thus the total can overstate variance reduction across
-magnitudes that could actually be measured.
-
-\code{multi_proportion}: observing a row reveals all K
-simplex components simultaneously.  Per-component variance
-reductions are computed via BM Sherman-Morrison on each CLR-z
-latent column, summed across components.  \code{metric} is
-\code{"variance"}; \code{delta_var_total} is the K-component sum.
-The score takes the whole row as unknown, so it is too high for a row with
-some components measured. A row whose measured components already fix the
-missing one is not suggested.
+\strong{Time.} One pass along the tree for each gap. With one core, a table of 5,000 species with two numeric and two
+class traits and 4,000 gaps took about half a minute.
 }
 \section{Printing}{
 
 The print method always reports the ranking mode and number of rows.
 Nonempty rankings are printed as a plain data frame, with \code{...}
-forwarded to its print method, followed by the proxy-ranking caution.
+forwarded to its print method, followed by a caution.
 An empty result means no eligible candidates under the selected trait
 types and scoring requirements. Missing cells may remain when their trait
 does not meet a minimum-observation requirement. The console message reports

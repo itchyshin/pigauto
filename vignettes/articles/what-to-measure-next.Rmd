@@ -17,10 +17,9 @@ values for you, but its first answer is not the best list to take into the field
 show why, and make a better list of ten birds.
 
 *For planning fieldwork, museum visits or a literature search, with one row per
-species. You need version 0.14.0
-([how to install it](getting-started.html#install-from-github)). The code runs in under
-a minute, with no extra download. The scores suit numeric traits, so read
-[Limits](#limits) before you use them for categories.*
+species. The scores described here need the development version (0.14.0.9000 or later;
+[how to install it](getting-started.html#install-from-github)). The code runs in under
+a minute, with no extra download.*
 
 ## A table where whole groups are missing
 
@@ -62,7 +61,7 @@ top_ten[c("species", "trait", "delta")]
 
 Each row is one missing value: one species for one trait (`by = "cell"`, the default).
 `delta` is a score for how much the total uncertainty (the variance) of all the
-missing body masses should fall if you measured that bird. A species scores high when
+missing body masses should fall if you measured that bird, according to the model that filled the gaps. A species scores high when
 it has many unmeasured relatives and few measured ones, because one measurement then
 tells us about all of them. The score does not depend on the value you will find.
 
@@ -130,7 +129,7 @@ We know the hidden masses, so we can measure the ten birds for real and see how 
 the filled values become. We did this for two kinds of gap (120 birds scattered at random, or
 whole groups as above), with 60 different sets of gaps for each. The rival was a random
 choice of ten unmeasured birds, averaged over six draws. The full run took one
-to two minutes for each kind of gap, so the numbers below are saved (version 0.14.0).
+to two minutes for each kind of gap, so the numbers below are saved.
 
 The error is the typical ratio between the filled and the true mass, over all the birds that
 were missing at the start. It is a root mean square on the log scale, so large misses count most. A 2-fold error means the filled mass is about double or half the true one. A bird that has since been measured counts as no error.
@@ -139,21 +138,56 @@ were missing at the start. It is a root mean square on the log scale, so large m
 |---|--:|--:|
 | Error before | 2.58-fold | 4.03-fold |
 | After ten at random | 2.46-fold | 3.10-fold |
-| After the top ten at once | 2.22-fold | 2.99-fold |
-| After ten picked one at a time | 2.13-fold | 2.59-fold |
-| Top ten at once beat random | 54 of 60 | 34 of 60 |
+| After the top ten at once | 2.21-fold | 2.99-fold |
+| After ten picked one at a time | 2.13-fold | 2.61-fold |
+| Top ten at once beat random | 54 of 60 | 32 of 60 |
 | One at a time beat random | 59 of 60 | 58 of 60 |
 
 The last two rows count the sets of gaps in which the error after those ten birds was smaller than
 after ten random birds.
 
 Picking one at a time gave the smallest error for both kinds of gap. When whole groups were missing, it
-brought the typical error down from 4.03-fold to 2.59-fold, against 3.10-fold for ten birds at random.
+brought the typical error down from 4.03-fold to 2.61-fold, against 3.10-fold for ten birds at random.
 Taking the top ten at once was hardly better than chance there (2.99-fold), and this is the kind of gap
 where you need a plan most.
 
 These are results for one trait with a strong link to the tree (body mass, 300 birds, ten new
-measurements). We do not know yet how well it works for a trait where relatives differ more.
+measurements).
+
+## Traits that follow the tree less, related traits and categories {#other-traits}
+
+The scores use the fitted model: how strongly each trait follows the tree, and how the traits go together.
+Measuring one trait of a species can therefore count for its other gaps too. Up to version 0.14.0 the scores
+took one trait at a time and assumed that every trait follows the tree fully. We compared the two on 200 simulated tables of 200 species for
+each row below, with three numeric traits, 30% of each missing, and ten new values picked one at a time.
+The numbers show how much of the squared error in the gaps the ten new values removed.
+
+| Traits | Gaps | Ten at random | Old scores | New scores |
+|---|---|--:|--:|--:|
+| Unrelated, tree signal 0.9 | scattered | 6% | 9% | 11% |
+| Unrelated, tree signal 0.3 | scattered | 6% | 6% | 6% |
+| Related, tree signal 0.9, 0.5 and 0.2 | scattered | 7% | 8% | 15% |
+| Unrelated, tree signal 0.9 | whole groups | 19% | 32% | 33% |
+| Unrelated, tree signal 0.3 | whole groups | 6% | 7% | 7% |
+| Related, tree signal 0.9, 0.5 and 0.2 | whole groups | 11% | 14% | 20% |
+
+If your traits follow the tree weakly and are unrelated, no plan does much better than chance. When traits go together, the
+plan is worth the most.
+
+For categories we hid 120 or more values of diet (trophic level) or lifestyle in the bird table, 30 times for each row. We picked
+ten birds: ask for the best one, enter its predicted class as if it were measured, and ask again. The
+table gives the share of the hidden classes that were right in the end.
+
+| Trait | Gaps | Before | Ten at random | Ten picked | Picked beat random |
+|---|---|--:|--:|--:|--:|
+| Diet | scattered | 79% | 80% | 83% | 30 of 30 |
+| Diet | whole groups | 59% | 68% | 71% | 25 of 30 |
+| Lifestyle | scattered | 76% | 78% | 80% | 27 of 30 |
+| Lifestyle | whole groups | 63% | 68% | 70% | 18 of 30 |
+
+With the scores of version 0.14.0 the picked birds were worse than random ones for diet with whole groups missing (64%
+against 68%). For lifestyle with whole groups missing the old and new scores did about equally well (71% and 70%), and neither
+beat random picks reliably.
 
 <details>
 <summary>R code for the comparison</summary>
@@ -213,8 +247,8 @@ count, that is, a count with many zeros, adds to both.)
 suggest_next_observation(result, top_n = 10, by = "species")
 ```
 
-Treat this ranking as rough, because the scores of different traits are not on one
-scale. To compare values of one trait, ask for many rows first and then keep that trait:
+Numeric traits count in units of their own variance, so none dominates because of its unit, but
+the two totals are on different scales. To compare values of one trait, ask for many rows first and then keep that trait:
 
 ```{r filter, eval=FALSE, purl=FALSE}
 ranked <- suggest_next_observation(result, top_n = 1000)
@@ -249,21 +283,17 @@ your file with its tip label and `NA` before you start.
 
 - The scores have **not been checked against fieldwork**. We tested them on
   birds whose masses we already knew.
-- They use simple formulas for evolution along the tree, ignore the
-  other traits, the covariates and the optional neural network, and assume that
-  relatives resemble each other as strongly as the tree says. If your trait has weak
+- They are as good as the fitted model. It takes relations between traits as straight lines, and the optional neural network
+  has no part in the scores. If your trait has weak
   [phylogenetic signal](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal),
-  the plan means little.
+  and no related trait, the plan means little.
 - They know nothing about cost, permits or danger, nor about your question (e.g., for a
   regression, the best species to measure may be others).
-- Do not compare scores between traits or between types of trait. Numeric traits get a
+- Do not compare scores between types of trait. Numeric traits get a
   variance score, whereas categories and yes/no traits get a different one (entropy), which measures how
   unsure the prediction of the class is.
-- Do not rely on it for **categories**. We hid 120 or more values of diet (trophic level) or lifestyle in the
-  bird table, and picked ten birds one at a time. With whole groups missing, the predictions were better than after a
-  random choice in only 8 of 30 sets for diet and 19 of 30 for lifestyle. With scattered gaps they were better in 18 and 20 of 30.
-  `method = "one_at_a_time"` does not work for categories, so in this test we picked one bird, entered its predicted class as if
-  it were measured, and asked again.
+- `method = "one_at_a_time"` does not work for categories, because the next score depends on the class you find. Enter
+  the predicted class of each pick and ask again, as in [our test](#other-traits).
 - It needs one row per species. With [repeated rows](repeated-measurements.html), it stops.
 
 ## Where to go next
