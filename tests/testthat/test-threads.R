@@ -524,6 +524,10 @@ test_that("torch first used during the call is limited and put back", {
   withr::defer(torch::torch_set_num_threads(before))
   # as if torch were not loaded when the call starts, and came with 4 threads of its own
   # (set after the guard: on Windows torch can share its number with OpenMP, which the guard sets)
+  torch::torch_set_num_threads(3L)
+  shared <- identical(as.integer(.threads_get()$omp_threads), 3L)
+  torch::torch_set_num_threads(2L)
+  shared <- shared && identical(as.integer(.threads_get()$omp_threads), 2L)
   loaded <- FALSE
   testthat::local_mocked_bindings(.torch_loaded = function() loaded, .package = "pigauto")
   seen <- (function() {
@@ -534,7 +538,8 @@ test_that("torch first used during the call is limited and put back", {
     torch::torch_get_num_threads()
   })()
   expect_equal(seen, 1)
-  expect_equal(torch::torch_get_num_threads(), 4)
+  # one shared number goes back to what it was before the call, not to the 4 set during it
+  expect_equal(torch::torch_get_num_threads(), if (shared) 2 else 4)
   expect_null(.thread_state$torch)
 })
 
