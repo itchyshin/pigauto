@@ -7,6 +7,7 @@ test_that("wrong settings and trees are named in the message, without a warning 
   other <- tree; other$tip.label[1:3] <- c("x1", "x2", "x3")
   expect_no_warning(expect_error(fit_baseline(preprocess_traits(d, tree), other), "not in `tree`"))
   d$o <- factor(rep(c("low", "high"), 6), ordered = TRUE)
+  skip_if_not_installed("phylolm")
   expect_error(trait_signal(d["o"], tree), "ordered = FALSE", fixed = TRUE)
 })
 
