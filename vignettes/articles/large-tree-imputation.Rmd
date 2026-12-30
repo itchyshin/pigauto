@@ -48,7 +48,8 @@ Twenty completed data sets from `multi_impute()` for 100,000 species took 28 sec
 traits and 23 minutes for four mixed ones (1.7 minutes for 10,000 species). With yes/no traits or classes the draws of the variances and
 covariances take most of the time: 50 data sets of the two tables with 11 traits and 50,000 species took 36 and 67 minutes, and the easier one with 100,000 species 73 minutes. For a first look,
 `profile_precision = "fast"` takes about a quarter of that, but its pooled standard errors are less accurate, also with many species (on average 11% larger than with the default for 10,000 species). With
-numbers only, `threads = 4` can halve the time of the draws. With yes/no traits or classes, more cores help little in this version.
+numbers only, `threads = 4` can halve the time. From version 0.14.0.9000 (on GitHub after the release) it can also do so with yes/no traits or
+classes, in tables with up to 16 model columns ([times](processor-cores.html)).
 
 Let us try it on 1,000 species. Suppose we measured leaf thickness on every species, but leaf area
 on only 700. We simulate the data here, so we can hide 300 leaf areas and keep them in `truth` to
