@@ -61,6 +61,9 @@ that it is deprecated, and what to use. Nothing warns unless you use it. The old
 - The function list on the website is grouped by what you want to do, in the order you do it. Old functions have their
   own group at the end.
 - Help pages and articles say "completed data set" for a filled copy of your table that `multi_impute()` makes.
+- [Phylogenetic models for completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html) now fits one regression with the tree in nlme,
+  glmmTMB, drmTMB, phylolm and MCMCglmm, and several traits at once in gllvmTMB. It used to show models without the tree.
+- The help pages of the five main functions and the README are about a third shorter.
 - The pages on species names and processor cores now end with a next step. Results from earlier versions and notes
   on deprecated routes are in an "Older versions" section near the end of their page.
 
