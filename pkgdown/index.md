@@ -9,8 +9,8 @@ measurements, counts, yes/no traits and categories.
 You need a trait table and a tree with the same species names. The simplest
 table has one row per species, but
 [repeated measurements](articles/repeated-measurements.html)
-also work. Install the package once with `install.packages("pigauto")`, or
-[install a newer version from GitHub](https://github.com/itchyshin/pigauto#installation).
+also work. Install version 0.14.0 from GitHub with `pak::pak("itchyshin/pigauto@v0.14.0")`
+([details](https://github.com/itchyshin/pigauto#installation)). CRAN still has the older 0.11.1.
 
 This example hides one bird's body mass (300.7 g) and fills it from its
 relatives and its other traits:
@@ -28,9 +28,9 @@ completed_data(result)["Nothoprocta_pentlandii", "Mass"]
 #> [1] 311.4352
 ```
 
-The prediction (311 g, from version 0.14.0) is close to the measured mass, but one bird
+The prediction (311 g) is close to the measured mass, but one bird
 cannot tell us how accurate pigauto is, and the 95% prediction interval is wide (from 142 g
-to 683 g). Version 0.14.0 is on GitHub; CRAN has 0.11.1. `impute()` also prints its progress and warns about another trait,
+to 683 g). `impute()` also prints its progress and warns about another trait,
 `Migration`, which [Common pitfalls](articles/common-pitfalls.html) explains.
 
 **[Get started with one missing bird body mass](articles/getting-started.html)**

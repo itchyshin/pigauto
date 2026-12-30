@@ -17,23 +17,12 @@ here takes seconds.
 
 ## Install pigauto
 
-The numbers on this page are from version 0.14.0. The code also runs with 0.11.1 from CRAN, but that version uses an
-older model and gives other numbers and intervals. For 0.14.0, use [the next section](#install-from-github).
-
-```{r install, eval=FALSE, purl=FALSE}
-install.packages("pigauto")
-packageVersion("pigauto")
-```
+You need version 0.14.0 for this page. It is on GitHub; CRAN still has 0.11.1, which uses an older model and gives other
+numbers.
 
 ### Version 0.14.0 from GitHub {#install-from-github}
 
-Version 0.14.0 is on GitHub and not on CRAN, which has 0.11.1. Some pages use
-features that exist only in version 0.13.0 or 0.14.0, such as the
-[mixed-type tutorial](mixed-types.html), the
-[common problems page](common-pitfalls.html) and the
-[visualisation page](visualisation.html). Install 0.14.0 if you plan to follow
-them, or if CRAN gives you a version older than 0.11.1. It contains C++ code, so
-you need a C++ compiler: Rtools on Windows, the Command Line Tools on a Mac
+Version 0.14.0 contains C++ code, so you need a C++ compiler: Rtools on Windows, the Command Line Tools on a Mac
 (`xcode-select --install`).
 
 ```r
@@ -83,10 +72,8 @@ many values are missing, so it is worth running before every new analysis.
 check_pigauto(traits, tree300)
 ```
 
-The first line should say `ready`. From version 0.12.0, the report also shows the
-number of matched species and of missing values (version 0.11.1 prints only the
-first line when all is well). If names do not match, the report says how many, and
-you should correct them before you go on
+The first line should say `ready`. The report also shows the number of matched species and of missing values. If names do
+not match, the report says how many, and you should correct them before you go on
 ([match species names before imputation](species-names.html)).
 
 ## Fill the missing value
@@ -136,9 +123,7 @@ The interval is a range that should hold the true mass about 95 times in 100. It
 interval: the filled value plus or minus 1.96 standard errors, on the log scale for mass. So it is
 wider for a species with few measured relatives. It assumes that the group around the species
 evolved at the same rate as the rest of the tree, so treat 95% as a target and check it with your
-own hidden values ([how](check-accuracy.html)). (Up to 0.13, pigauto gave all gaps of a trait the
-same width, set from its errors on values it had set aside; see the
-[results for that version](validation-results.html#prediction-interval-results).)
+own hidden values ([how](check-accuracy.html)).
 
 ```{r compare-mass, echo=FALSE, fig.width=6, fig.height=2.6, fig.alt=paste0("Two labelled rows on a log scale of body mass in grams. The measured mass, ", round(measured_mass), " g, is a triangle. The imputed mass, ", round(completed$Mass[target]), " g, is a circle with a 95 percent interval from ", round(interval$lower_g), " to ", round(interval$upper_g), " g. The measured mass is ", if (measured_mass >= interval$lower_g && measured_mass <= interval$upper_g) "inside" else "outside", " that interval.")}
 comparison <- data.frame(

@@ -47,8 +47,8 @@ Description: Imputes missing species trait data for comparative analyses
     network can add curved relations through a per-trait gate that
     retains the joint model as a fallback. Multiple imputation draws
     completed data sets from the same joint model, for regressions pooled
-    with Rubin's rules. Completions over several trees are prediction
-    diagnostics.
+    with Rubin's rules. Completions over several trees also carry
+    the uncertainty of the tree and are pooled in the same way.
     Bundled datasets include 300-species and 9,993-species bird-trait subsets
     with matching example phylogenetic trees.
     Rubin (1987, ISBN:978-0-471-08705-2); Vovk et al. (2005,

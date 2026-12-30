@@ -182,8 +182,8 @@ zi_count), and encodes each trait into a continuous latent matrix.
 When each species has one observation (the default), output rows match
 \code{tree$tip.label} order.  When \code{species_col} is supplied,
 multiple observations per species are supported: the output matrix has
-one row per observation, plus an \code{obs_to_species} mapping for the
-GNN (which operates at species level).
+one row per observation, plus an \code{obs_to_species} mapping that gives
+the species of each row.
 
 \strong{Automatic type detection} (when \code{trait_types = NULL}) follows the
 R class of each column. No user input is required for most data:

@@ -25,9 +25,6 @@ We show here how to test it on your own data and how to read the output.
 (`pak::pak("itchyshin/pigauto@v0.14.0")`). The network also needs Torch, a separate library. The comparison on this page fits
 the network five times and took us about three minutes, and we show our results, so you can read without running it.*
 
-*This page is about the network that `gnn = TRUE` trains from version 0.14.0. Results for the network of earlier
-versions are in [Older versions](#older-versions).*
-
 ## When is the network worth trying? {#when-is-the-gnn-worth-trying}
 
 It depends mainly on the shape of the relations between your traits. The default model draws straight lines. The
@@ -68,11 +65,8 @@ processor core, against about 1 second or less without it. The bird table with s
 - Tables with more than 1,000 species.
 - Several rows per species, covariates, and the average of several networks (`gnn_fits` above 1). They were not part of these
   simulations. For repeated rows we have only a [small check](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#curved-effect).
-- The [95% intervals](#the-se-column) of traits that the network helps to fill. We know them mainly for this one kind of curve, because the
-  network rarely got weight in the other settings.
-- The width of those intervals. We compared two close ways to set it, and the rule that we had fixed before the run chose neither, so
-  our choice is a judgement. With 100 species, a curve and scattered gaps, the intervals held 97.53% of the hidden values. Our upper limit
-  was 97.5%, so they are slightly too wide there.
+- The [95% intervals](#the-se-column) of traits that the network helps to fill, beyond this one kind of curve. With 100 species, a curve and scattered gaps, they held 97.53% of the hidden values, so they are
+  slightly too wide there.
 - Small tables whose gaps depend on the other trait. With 100 species and a curve, the 95% intervals held 91.7% of the hidden values (78.9% without
   the network). In about a quarter of these tables the network got no weight, and then nothing improved.
 
@@ -293,7 +287,7 @@ with and without the network. Each one answers a different question, so it is be
 ### Conformal intervals
 
 By default most gaps get [their own interval from their standard error](#the-se-column), with and without the network. Conformal intervals
-remain for the cases listed there, and you can ask for them with `interval_method = "conformal"`.
+remain for the cases listed there. (You can ask for them with `interval_method = "conformal"`, but that choice is deprecated.)
 
 A **conformal interval** is built from past errors. pigauto predicts measured values that it set aside, and
 the size of those errors sets the width. If the cells you want to fill are like the
@@ -327,7 +321,7 @@ in these cases:
 3. an ordered trait with several rows per species and `gnn = TRUE`, even at a gate of 0,
 4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` gave weight to
    the trait mean, and
-5. `interval_method = "conformal"`, or the deprecated older model and `network = "legacy"`.
+5. `interval_method = "conformal"`, the older model or `network = "legacy"` (all three are deprecated).
 
 With `missing_frac = 0` the training values that each network left out set the width of a trait with network weight.
 
@@ -378,76 +372,6 @@ equations are now on a page of their own,
 [the network and how it learns](https://itchyshin.github.io/pigauto/articles/how-it-works.html#the-optional-graph-neural-network),
 [how the weights are chosen](https://itchyshin.github.io/pigauto/articles/how-it-works.html#validation-based-calibration)
 and [how the interval width is calculated](https://itchyshin.github.io/pigauto/articles/how-it-works.html#technical-details-conformal-calibration).
-
-## Older versions {#older-versions}
-
-Up to version 0.13.0, `gnn = TRUE` trained another network. It could not learn curves between traits. It is still
-there as `network = "legacy"`, which is deprecated and will be removed in the next version. For new work, leave
-`network` at its default. The results in this section are for that older network only.
-
-### Results up to version 0.13.0 {#old-network-results}
-
-We tested the old network with one row per species and no covariates. For each setting, we filled the same gaps with the network off and
-on.
-
-```{r ten-settings, echo = FALSE, dpi = 150, fig.width = 7, fig.height = 5, out.width = "100%", fig.alt = "Dot plot of ten settings with one row per species. Each square shows how much the error grew when the old network was turned on, and all ten lie to the right of a dashed line at zero. The growth was 23 percent for real birds, 13 to 16 percent for the three Brownian motion simulations, 12 to 17 percent for the three Ornstein-Uhlenbeck simulations, and 1 to 2 percent for the three with weak signal."}
-settings <- data.frame(
-  data = rep(c("Real birds", "Brownian motion", "Ornstein-Uhlenbeck", "Weak signal"),
-             times = c(1, 3, 3, 3)),
-  species = c("300", "100", "300", "1,000", "100", "300", "1,000", "100", "300", "1,000"),
-  extra = c(23, 15, 16, 13, 17, 13, 12, 1, 2, 2)
-)
-settings$label <- factor(paste0(settings$data, ", ", settings$species, " species"))
-settings$label <- factor(settings$label, levels = rev(as.character(settings$label)))
-ggplot2::ggplot(settings, ggplot2::aes(extra, label)) +
-  ggplot2::geom_vline(xintercept = 0, linetype = "dashed", colour = "#5F6368", linewidth = 0.7) +
-  ggplot2::geom_point(shape = 15, size = 3.5, colour = "#376DA0") +
-  ggplot2::geom_text(ggplot2::aes(label = paste0("+", extra, "%")), hjust = -0.3, size = 4.6) +
-  ggplot2::annotate("text", x = 0.6, y = 10.75, label = "Same error as without the network",
-                    hjust = 0, size = 4.6, colour = "#5F6368") +
-  ggplot2::scale_x_continuous(limits = c(0, 30), breaks = c(0, 10, 20)) +
-  ggplot2::scale_y_discrete(expand = ggplot2::expansion(add = c(0.6, 1.2))) +
-  ggplot2::labs(x = "Extra error with the old network (%)", y = NULL) +
-  ggplot2::theme_minimal(base_size = 15) +
-  ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
-                 panel.grid.major.y = ggplot2::element_blank(),
-                 plot.background = ggplot2::element_rect(fill = "white", colour = NA))
-```
-
-*Figure 3. The network of version 0.13.0 and earlier. With one row per species and no covariates, every setting was worse with it on. Error is the root mean
-squared error (RMSE) of the continuous traits. We hid 30% of the values at random, 20 times per setting. In the
-Brownian motion data, traits drift freely along the tree. In the Ornstein-Uhlenbeck data, they are also pulled back
-towards an average. "Weak signal" means that relatives resembled each other only a little.*
-
-We ran this test in October 2026 on version 0.11.0.9000, without covariates or repeated rows.
-A fit took 122 to 496 seconds with the network and 1.4 to 24 seconds without it (Brownian motion data, four processor
-threads). See [the numbers and the design](validation-results.html#gnn-one-row-per-species).
-
-The gains of 17% to 25% with several rows per species are also for the old network. They come from simulations with 500 species, about five rows each
-and one continuous trait. The errors with the network on and off came from the same fit, so they leave out a cost of the network that we
-[explain below](#why-was-it-worse-even-when-the-gate-was-0). A regression with the right covariate terms did better
-still in some of these simulations (error 0.60, against 0.91 for pigauto with the network). See
-[the covariate results](validation-results.html#repeated-measurements-with-covariates-the-simulated-data).
-
-The real dataset is the heat tolerance of amphibians. For species with other measurements, the average of three
-fits of the old network cut the error from 2.50 to 1.91 °C (52 hidden values). For species with no measurements the gain was smaller: 0.07 °C over all 339 hidden values, and 0.22 °C on the same 52. See
-[the amphibian comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax).
-
-With one row per species, several numeric traits and covariates that matter, the error of the older network was
-lower than that of the default up to 0.13 in 17 of 18 simulated comparisons (from 3% higher to 20% lower), because
-that default left covariates out of such tables. The joint model now uses them. With several rows per species and
-covariates that matter, the older network cut the error by 17% to 25% in simulations, and by 24% in one real
-dataset, against a default that used one summary per species. With covariates that did not matter, its error rose
-slightly (0.2%).
-
-### Why was it worse even when its gate was 0? {#why-was-it-worse-even-when-the-gate-was-0}
-
-In the comparison of 60 hidden bird masses above, the network of version 0.13.0 lost in all five sets, with errors of 1.61 to 2.02, although its gate was 0.
-The difference was in which measured values were used at the end. With the network off, pigauto sets some measured
-values aside, learns from its errors, and then fills the gaps again from *all* measured values. With the
-network on, it skipped that last step, so a quarter of the measured values never helped to fill the gaps. This is
-repaired: with a gate of 0 the fills are now the same as without the network (with one prediction run, the default;
-for the one exception, see [Turn it on for your table](#turn-on-the-gnn)).
 
 ## Where to go next
 

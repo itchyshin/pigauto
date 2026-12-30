@@ -39,19 +39,14 @@ For a table with one row per species, all of these must be true. The [full list]
   [a note about slopes](multiple-imputation.html#the-short-answer).) For several rows per species, see
   [completed data sets for repeated rows](repeated-measurements.html#filled-tables).
 - Your model uses only traits that were in that table, including the outcome, and
-  [`covariates`](covariates.html) that you gave to `multi_impute()`. You may give `covariates`
-  (from version 0.14.0), but the results for pooled slopes below are for tables without them.
+  [`covariates`](covariates.html) that you gave to `multi_impute()`. The results
+  for pooled slopes below are for tables without covariates.
 - Your model is linear in those traits, on the scale used for imputation (here, logs).
 
-Even then, pooling is experimental. For the default draws, see
-[the results so far](validation-results.html#present-default). In an earlier large test, of `draws_method = "posterior"`
-(the default of 0.12.0 and 0.13.0), pooled slopes met our criteria
-in four of six settings, failed in one and was too close to call in one
-([results](validation-results.html#pooled-slope-december)). The six had 300
-to 1,000 species, two continuous traits, 30% missing and Brownian-type evolution, and the
-regression estimated lambda (Pagel's lambda, how closely the traits follow the tree). The four
-that passed had a lambda of 0.5. With a lambda of 0.9 the slope was slightly too small. The
-regression in that test was a phylogenetic one, and none of the packages below.
+Even then, pooling is experimental. In simulated tables of 2 to 5 continuous traits with 30% gaps, made from the same model,
+95% intervals from the default draws held the true slope in 95% to 97% of tables on average (90% to 100% by setting), and
+slopes were 1% to 3% too small ([results](validation-results.html#present-default)). The regression in that test used the
+tree, and none of the packages below was tested in this way.
 
 Most of our examples go beyond what the imputation assumed.
 

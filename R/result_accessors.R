@@ -30,8 +30,8 @@ completed_data <- function(result) {
 #'   [with_imputations()] and [pool_mi()], while `"conformal"` and
 #'   `"mc_dropout"` draws are prediction diagnostics that describe the
 #'   spread of plausible imputed values and are refused by the pooling
-#'   functions. Datasets from [multi_impute_analysis()] have `"analysis_aware"`
-#'   and can also be pooled. So can the datasets that [multi_impute_trees()] makes by
+#'   functions. Datasets from [multi_impute_analysis()] have
+#'   \code{draws_method = "analysis_aware"} and can also be pooled. So can the datasets that [multi_impute_trees()] makes by
 #'   default (`"joint"`); `mi$tree_index` records the tree behind each one.
 #' @seealso [multi_impute()], [with_imputations()], [pool_mi()], and
 #'   [completed_data()] for the single completion returned by [impute()].

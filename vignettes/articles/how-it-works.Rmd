@@ -145,8 +145,7 @@ fit <- fit_pigauto(pd, tree300, splits = spl, verbose = FALSE, seed = 1)
 ```
 
 By default the 95% prediction intervals (ranges meant to hold the true value 95 times in 100) come from
-standard errors. If you ask for conformal intervals, pigauto warns when a trait has fewer than 19
-validation cells, which is too few to set their width.
+standard errors.
 
 This fit uses only the baseline. What if we also want the graph neural network (GNN)? We add
 `gnn = TRUE`. The network then predicts what to add to the baseline, and pigauto uses values that the network
@@ -234,7 +233,7 @@ Each symbol has one meaning on this page. Those we need only once are explained 
 | Symbol | Meaning |
 |:--|:--|
 | $n$, $S$, $J$ | Number of rows, species and latent columns |
-| $i$, $j$, $k$ | A species, a row of that species, a latent column or trait (a class in the older-model section) |
+| $i$, $j$, $k$ | A species, a row of that species, a latent column or trait |
 | $\mathbf{R}$ | Correlation between species implied by the tree ($S \times S$) |
 | $\boldsymbol{\Sigma}_P$ | Covariances between columns in the part that follows the tree |
 | $\boldsymbol{\Sigma}_E$, $\boldsymbol{\Sigma}_S$ | Covariances of the part of a species that does not follow the tree (one row, or several rows per species) |
@@ -244,14 +243,15 @@ Each symbol has one meaning on this page. Those we need only once are explained 
 | $\lambda$ | Pagel's lambda, from 0 to 1 |
 | $\eta$ | Liability, an unseen continuous value behind a class |
 | $\mu_{ik}$, $\delta_{ik}$ | Baseline prediction, and the prediction with the network's addition (`delta` in the code) |
-| $r$, $w$ | Gate during training, and weights used for the final prediction |
+| $w$ | Weights used for the final prediction |
 | $z$ | Final prediction on the latent scale |
 | $q$ | Half-width of an interval on the latent scale |
 
 ### Data flow
 
 The model works on transformed traits, and we call this the **latent scale**. A
-categorical trait with $K$ classes uses $K$ latent columns, so $J$ can be larger than the number of traits.
+categorical trait with $K$ classes has $K$ columns in `X_scaled`, so $J$ can be larger than the number of traits (the joint
+model uses $K - 1$ of them).
 
 1. `preprocess_traits()` transforms the table into `X_scaled` ($n \times J$) and
    records how to reverse this in `trait_map`.
@@ -372,9 +372,9 @@ For a class, $y_{ijk}$ is a latent value in the same model. A yes/no trait is ye
 class lies between two cut points, and an unordered trait with $K$ classes has $K - 1$ yes/no columns, in the
 steps of the table above. A count with many zeros has a yes/no column for "not zero" and the log
 count. The SD of $e_{ijk}$ of a class column is fixed at 1. The covariances come from a normal distribution fitted around
-the best fit, with expectation propagation for the classes (`multi_impute()` then moves them with short chains, which
-changed the fills of `impute()` by only 0.03 standard errors in our tests), and the latent values from Gibbs
-sampling. Class traits cannot be used with `species_slopes` or `row_group`. Any table with several rows per
+the best fit, with expectation propagation for the classes, and the latent values from Gibbs sampling. (`multi_impute()`
+then moves the covariances with short chains. In our tests this changed the fills by only 0.03 standard errors, so
+`impute()` leaves it out.) Class traits cannot be used with `species_slopes` or `row_group`. Any table with several rows per
 species takes at most 24 trait columns, or 12 with `species_slopes`. A class that never differs
 within a species is used once per species (with at least 20 species with two or more measured rows).
 
@@ -470,8 +470,8 @@ z_i = w_{\mathrm{BM}}\,\mu_i + w_{\mathrm{GNN}}\,\delta_i + w_{\mathrm{mean}}\,\
 $$
 
 The three weights are zero or positive and sum to one, and $w_{\mathrm{GNN}}$ is at most 0.8 (`gate_cap`).
-The overall mean $\bar{y}$ takes part only with `safety_floor = TRUE`. For the other two weights the error is the
-misclassification rate for binary and categorical traits and the mean squared error for the others.
+The overall mean $\bar{y}$ takes part only with `safety_floor = TRUE`. The weights are those with the smallest error: the
+misclassification rate for binary and categorical traits, and the mean squared error for the others.
 
 Small sets of values can favour the network by chance. pigauto therefore chooses the weights on four fifths of
 these values and checks them on the remaining fifth. It does this five times and takes the median. If the network
@@ -504,7 +504,7 @@ $$
 \bigl[g^{-1}\{s_0(z_i-q)+\bar{y}_0\},\ g^{-1}\{s_0(z_i+q)+\bar{y}_0\}\bigr].
 $$
 
-For binary and categorical traits, `calibrate_probabilities = TRUE` (from version 0.13.0) also rescales
+For binary and categorical traits, `calibrate_probabilities = TRUE` also rescales
 the probabilities on the set-aside values. It is off by default and needs at least
 10 of them for a trait.
 
@@ -518,9 +518,9 @@ standard error of the gap times one factor for the trait, taken from errors on v
 This also holds for counts, proportions, ordered classes and zero-heavy counts (their size when not zero), with
 one row or several rows per species.
 
-One width for all gaps of a trait (conformal) is used with `interval_method = "conformal"` (on request), and
-otherwise only with `network = "legacy"`, with the older model in some cases, for a trait without a valid standard
-error, and for some traits that the network helps to fill (e.g., with several rows per species).
+Some traits get one width for all their gaps instead (a conformal interval): a trait without a valid standard error, some
+traits that the network helps to fill (e.g., with several rows per species), and a trait whose mean gets weight with
+`safety_floor = TRUE`. You can also ask for it with `interval_method = "conformal"`, which is deprecated.
 
 A conformal interval takes its width from errors on values that were set aside. Let $n_\mathrm{val}$ be the number of set-aside values with a usable error for one
 trait, and let $1 - \alpha$ be the level you ask for (0.95 by default, so $\alpha = 0.05$). Sort the absolute errors from small to large.
@@ -530,7 +530,7 @@ $$
 \lceil(1-\alpha)(n_\mathrm{val}+1)\rceil .
 $$
 
-The brackets $\lceil\,\rceil$ round up. For general background, see Vovk et al. (2005).
+The brackets $\lceil\,\rceil$ round up.
 
 The number of set-aside values matters. At 95%, with 19 or more, this is the ordered error
 that split-conformal theory asks for (Lei et al., 2018, Theorem 2). With 18 or fewer, theory
@@ -540,378 +540,18 @@ is finite but the 95% guarantee is lost.
 The theorem has two further conditions: (1) exchangeable cells (loosely, either could have been the missing one) and (2) one fixed
 model that never saw the set-aside values. Gaps that cover a whole clade break the first. pigauto does not fully meet the
 second: the set-aside values also help to choose the weights of the network, and the final baseline is refitted to all
-measured values after the errors are calculated. `conformal_split_val = TRUE` keeps the values for weights and for
-intervals apart. So we do not promise 95% from either kind of interval. The
-[interval results](validation-results.html#prediction-interval-results) show where intervals fell short, and with which
-version.
+measured values after the errors are calculated. So we do not promise 95% from either kind of interval. The
+[interval results](validation-results.html#prediction-interval-results) show where intervals fell short.
 
-## Older versions: the older model and the older network {#older-versions}
+## The older method {#older-versions}
 
-This section is about versions up to 0.13.0. Their model and network are deprecated in 0.14.0 and will be removed in
-the next version. For new work, leave `trait_model` and `network` at their defaults, which give the
-[joint model](#the-phylogenetic-baseline). pigauto still uses parts of the older model by itself for traits that the
-joint model cannot take.
+A few traits cannot enter the joint model: a trait with one class only, a trait with too few measured values, and a
+composition with too few complete rows. pigauto fills these one at a time with an older method, and a message names them. It
+also uses the older method when the joint model cannot be fitted.
 
-The equations below describe the **older model** (`trait_model = "older"`). `fit_baseline()` picks a method for each
-trait type. In this section $m$ is the number of species, $\beta$ an overall mean, $\sigma^2$ a variance, and $O$ and
-$M$ the species whose value was measured or is missing.
-
-| Trait type | Transformation | Baseline |
-|---|---|---|
-| Continuous | Standardised, with an optional log | Brownian motion |
-| Count | log(1 + x), standardised | Brownian motion |
-| Proportion | Logit, standardised | Brownian motion |
-| Ordinal | Integer score, standardised | Brownian motion or threshold model |
-| Binary | 0/1 | Label propagation or threshold model |
-| Categorical | One column per class | Label propagation or one-vs-rest threshold models |
-| Zero-inflated count | A 0/1 column and a log(1 + x) column | As for binary and count |
-| Composition | Centred log-ratio, standardised | Brownian motion for each component |
-
-#### Brownian motion for numeric traits
-
-**Brownian motion** (BM) describes a trait that changes at random along the
-branches of the tree (Felsenstein, 1985). Two species that share a long history
-have had little time to diverge, so their values are correlated. For one trait
-$y$,
-
-$$
-y \sim \mathrm{Normal}(\beta \mathbf{1},\, \sigma^2 \mathbf{R}),
-$$
-
-where $\mathbf{1}$ is a column of ones. Split the species into those measured ($O$) and
-those missing ($M$). The prediction and its variance are
-
-<div class="math-overflow-region" role="region" aria-label="Brownian-motion conditional mean and variance">
-
-$$
-\begin{aligned}
-\mu_M &= \beta \mathbf{1}_M + \mathbf{R}_{MO} \mathbf{R}_{OO}^{-1} (y_O - \beta \mathbf{1}_O), \\
-\mathrm{Var}(y_M \mid y_O) &= \sigma^2\bigl(1 - \mathrm{diag}(\mathbf{R}_{MO} \mathbf{R}_{OO}^{-1} \mathbf{R}_{OM})\bigr).
-\end{aligned}
-$$
-
-</div>
-
-Here $\mathbf{R}_{MO}$ is the part of $\mathbf{R}$ with the missing species in its rows and the measured
-species in its columns, and so on.
-
-pigauto takes $\mathbf{R}$ from the tree as a correlation matrix, so every species has the same
-variance. This also applies to a tree that is not *ultrametric* (i.e., whose tips are not all the
-same distance from the root), where plain Brownian motion would give the longer paths more variance.
-
-In words: start from the overall mean, then move towards the relatives. If the
-close relatives of a species are larger than average, its prediction is larger
-than average too. The variance is small when close relatives were measured and
-approaches $\sigma^2$ when none were.
-
-`bm_impute_col()` (internal) estimates $\beta$ by generalised least squares and also
-estimates $\sigma^2$. The variance treats both as known, so it leaves out the
-uncertainty in the estimates. A small value is added to the diagonal of
-$\mathbf{R}_{OO}$ to keep the calculation stable. With fewer than five measured
-values, the baseline falls back to the mean and standard deviation of those values.
-
-#### How strongly a trait follows the tree
-
-The equations above are for a trait whose similarity follows the tree fully
-($\lambda = 1$; Pagel, 1999). For a weaker pattern, pigauto replaces $\mathbf{R}$ by
-
-$$
-\mathbf{R}(\lambda) = \lambda \mathbf{R} + (1 - \lambda)\mathbf{I},
-$$
-
-where $\mathbf{I}$ is the identity matrix. The correlations between species shrink, and at $\lambda = 0$ the relatives
-tell us nothing. By default pigauto estimates $\lambda$
-(`lambda_mode = "estimate"`). `lambda_mode = "fixed_1"` keeps it at 1 (for binary, ordinal and categorical traits,
-`discrete_lambda = "fixed_1"`), and `lambda_mode = "bayes"`
-averages over several values. Any setting other than the default selects the older model. With fewer than ten measured values, pigauto uses 1.
-
-#### Label propagation for classes
-
-For binary and categorical traits, label propagation lets the relatives vote, and
-closer relatives have more weight:
-
-$$
-\Pr(y_i = k) = \frac{\sum_{l \in O,\, l \ne i} a_{il} \, \mathbb{1}(y_l = k)}{\sum_{l \in O,\, l \ne i} a_{il}},
-\qquad a_{il} = \exp\Bigl(-\frac{d_{il}^2}{2 s^2}\Bigr).
-$$
-
-The indicator $\mathbb{1}(y_l = k)$ is 1 when species $l$ is in class $k$ and 0 otherwise, and $s$ is half the median distance between
-species. If most close relatives are carnivores, the
-missing species is probably a carnivore.
-
-#### Several traits at once
-
-In the older model, when at least two traits can be modelled together, pigauto can also use the
-correlation between traits. A bird with a large mass probably has long wings, even
-if its relatives were not measured. There, a composition in the same call switches this off
-for the other traits, except categories without an order. The joint model does not have this limit. For a matrix $\mathbf{Y}$ of $m$ species and
-$J$ columns,
-
-<div class="math-overflow-region" role="region" aria-label="Joint Brownian-motion distribution equation">
-
-$$
-\mathrm{vec}(\mathbf{Y}) \sim \mathrm{Normal}\bigl(\mathrm{vec}(\mathbf{1}\boldsymbol{\beta}^{\top}),\;
-  \mathbf{\Sigma} \otimes \mathbf{R}\bigr),
-$$
-
-</div>
-
-where $\mathrm{vec}$ stacks the columns into one long vector, $\boldsymbol{\beta}$ holds the mean of each column, and
-$\otimes$ (the Kronecker product) gives every pair of traits its own copy of $\mathbf{R}$, scaled by the covariance of
-that pair. By default pigauto
-estimates $\mathbf{\Sigma}$ with its own solver:
-
-<div class="math-overflow-region" role="region" aria-label="Estimate of the covariances between traits">
-
-$$
-\widehat{\mathbf{\Sigma}}
-= \frac{1}{m}\Bigl(
-   \widehat{\mathbf{Y}}^\top
-   \mathbf{R}^{-1}\widehat{\mathbf{Y}}
-   + \operatorname{diag}\bigl(
-   \textstyle\sum_i v_{i1},\ldots,\sum_i v_{iJ}
-   \bigr)\Bigr).
-$$
-
-</div>
-
-Here $\widehat{\mathbf{Y}}$ is the table with its gaps filled by the
-one-trait-at-a-time model, and $v_{ij}$ is the variance of each filled cell (zero
-where the value was measured). The second term adds back some of the variation that is lost
-when gaps are filled with predictions.
-
-This is only the starting value. When there
-are gaps, the `"exact"` way described below improves it in repeated steps (an *EM algorithm*:
-describe the gaps using the current estimate, update the estimate, and repeat until it stops
-changing). Write $\mathbf{y}_j$ for column $j$ with its mean taken away. Each step is
-
-<div class="math-overflow-region" role="region" aria-label="Update of the covariances between traits">
-
-$$
-\Sigma^{\text{new}}_{jk}
-= \frac{1}{m + \nu}\Bigl(
-   \mathrm{E}[\mathbf{y}_j]^\top \mathbf{R}^{-1} \mathrm{E}[\mathbf{y}_k]
-   + \sum_{a=1}^{m} \sum_{b=1}^{m} (\mathbf{R}^{-1})_{ab}\,
-     \mathrm{Cov}(y_{aj}, y_{bk})
-   + \nu\, s_j^2\, \mathbb{1}(j = k)
-   \Bigr).
-$$
-
-</div>
-
-Here $\mathrm{E}$ and $\mathrm{Cov}$ are the mean and covariance of the values given everything that
-was measured, under the current $\mathbf{\Sigma}$ (a measured value is its own mean and has no
-covariance), $a$ and $b$ are species, $\mathbf{R}$ is the matrix at the shared $\lambda$
-($\mathbf{R}(\lambda)$, defined above), $s_j^2$ is the variance of column $j$ estimated from its
-measured values alone, $\mathbb{1}(j = k)$ is 1 when $j = k$ and 0 otherwise, and $\nu = J + 2$.
-
-In words: the update counts how uncertain each pair of gaps is, and pulls the estimate slightly
-towards uncorrelated traits, as if $J + 2$ more species had been seen.
-
-The means of the columns are estimated again in each step, together with $\mathbf{\Sigma}$, and their
-uncertainty is added to the variance of each filled value.
-
-With no gaps, pigauto keeps the starting value. With the default settings, the `"per_column"` way
-does not use $\mathbf{\Sigma}$ to make its predictions.
-
-There are then two ways to predict. The `"exact"` way uses the two equations for one trait, now with
-$\mathbf{\Sigma} \otimes \mathbf{R}(\lambda)$ and all measured values of all traits, and one $\lambda$ shared by them. The
-`"per_column"` way uses only the trait itself. With the default `predict_method = "auto"`, pigauto compares
-the two on values set aside and keeps the better one for each trait. So a trait in the joint model does not always borrow from the
-others. `bl$predict_method_by_trait` shows the choice. For very large tables (roughly 4,000 species
-with five traits), pigauto falls back to `"per_column"`.
-
-`joint_solver = "rphylopars"` uses the Rphylopars package instead of our solver (Goolsby et
-al., 2017).
-
-#### Classes in the older joint model
-
-Yes/no and ordered traits can join the same model through a threshold. We imagine
-an unseen continuous value, the **liability** $\eta$, and we observe class 1 when it is
-above zero. Each observed class is replaced by the average liability that would
-produce it: $m_1$ for class 1 and $m_0$ for class 0. The joint model does the rest. A predicted
-liability with mean $\mu_\eta$ becomes a probability by its place between the two,
-
-$$
-\Pr(y = 1) = (\mu_\eta - m_0) / (m_1 - m_0),
-$$
-
-kept between 0.01 and 0.99. Without information from relatives or other traits, this gives
-about the share of class 1 among the measured species. An ordinal trait with $K$ levels uses $K-1$
-thresholds. They follow how common each class is among the measured species, and mirror when the
-levels are given in reverse order.
-
-A categorical trait with $K$ classes is treated as $K$ yes/no questions (class
-$k$ or any other class). The $K$ probabilities are then rescaled to sum to one.
-Fitting all $K$ columns together would be unstable because they carry redundant
-information.
-
-#### Several rows per species in the older model
-
-The baseline works on species, so repeated rows are first summarised: the mean for
-numeric and ordered traits, and the share of each class for binary and categorical
-traits. A species seen as class 1 in 6 of 10 rows therefore counts for less than one seen in
-10 of 10 when pigauto predicts its relatives.
-
-For the missing rows of a species that has measured rows, pigauto uses the species' own share,
-pulled towards the overall share of the table. If rows of one species nearly always agree, it is
-pulled a little. If they differ as much within species as between them, it is pulled
-almost all the way. pigauto learns this from species with at least two measured rows. If your
-table has no such species, it cannot learn it and assumes something in between. If you know that
-rows of one species always agree, copy the measured class to its other rows yourself.
-
-`multi_obs_aggregation = "soft"` is an older way to use the shares. It keeps the probabilities
-between about 0.21 and 0.79.
-
-#### The older network {#legacy-network}
-
-The older network (`network = "legacy"`) takes a table with some gaps, passes information between related
-species, and returns a prediction $\delta$ for every cell. This is a prediction in
-its own right and is not added to the baseline as a correction, even though the internal
-class is named `ResidualPhyloDAE` ("Residual" there refers to a wiring pattern inside the
-network).
-
-<details>
-<summary>What goes into the network</summary>
-
-- `x` ($n \times J$): the trait table on the latent scale, with gaps filled by the
-  baseline. During training, some measured cells are replaced by a learned "hidden"
-  marker, and the network has to recover them. A network trained in this way is
-  called a denoising autoencoder.
-- `coords`: the tree features. With repeated rows, each row takes
-  the features of its species.
-- `covs`: the baseline predictions, a flag for rows with hidden cells, and your
-  covariates.
-
-Two layers turn these into $\mathbf{h}$, a list of 64 numbers for each row:
-
-<div class="math-overflow-region" role="region" aria-label="Graph neural network encoder equation">
-
-$$
-\begin{aligned}
-\mathbf{x}^{\mathrm{in}} &= \mathrm{concat}(\texttt{x}, \texttt{coords}, \texttt{covs}),\\
-\mathbf{h} &= \mathrm{ReLU}(\mathbf{W}_2 \, \mathrm{Dropout}(\mathrm{ReLU}(\mathbf{W}_1 \mathbf{x}^{\mathrm{in}}))).
-\end{aligned}
-$$
-
-</div>
-
-$\mathbf{W}_1$ and $\mathbf{W}_2$ are learned weights. ReLU sets negative numbers to zero, and dropout switches off a random
-tenth of the numbers during training.
-
-With repeated rows, $\mathbf{h}$ is averaged within species before the next step and
-copied back to the rows afterwards. If you supply covariates, a small network then adds each
-row's own covariates to $\mathbf{h}$, so two rows of one species can get different predictions.
-
-</details>
-
-<details>
-<summary>How species share information</summary>
-
-This is the "graph" part. In each of two blocks (`n_gnn_layers`), each species
-takes a weighted average of the numbers of all species. The network
-learns the weights, a mechanism called attention (Vaswani et al., 2017). The tree
-enters as a penalty on distance, which is added to the attention scores:
-
-$$
-b_{il}^{(c)} = -\frac{d_{il}^2}{2\tau_c^2}.
-$$
-
-Attention runs four times in parallel (`n_heads`), and each run, called a head and numbered $c$, learns its own bandwidth
-$\tau_c$ (kept positive by a softplus function). A small bandwidth makes a
-head listen to close relatives only, and a large one lets it listen across the
-tree. Adding tree or graph structure to attention is an established idea (Ying et
-al., 2021), but this particular penalty is our own.
-
-Each block also has a small feed-forward network (`ffn_mult = 4`), layer
-normalisation before each part, and skip connections. The output of the
-feed-forward part starts at zero. If you supply covariates, each block sees them
-again through a learned projection. `fit_pigauto(use_transformer_blocks = FALSE)`
-gives a simpler single-head version.
-
-</details>
-
-**What comes out.** Two more layers turn $\mathbf{h}$ into $\delta$ ($n \times J$). It is combined with the
-baseline $\mu$ through the gate $r$, one value for each column:
-
-$$
-\begin{aligned}
-r &= \mathtt{gate\_cap} \cdot \frac{1}{1 + e^{-\rho}},\\
-z &= (1 - r) \, \mu + r \, \delta + f(\mathbf{u}).
-\end{aligned}
-$$
-
-$\rho$ is learned, and `gate_cap = 0.8` keeps the gate below 0.8 during training.
-The gate starts at 0.135 for numeric columns and at 0.10 for discrete columns
-(binary, categorical, ordinal and the zero/non-zero column of a `zi_count`).
-
-$f(\mathbf{u})$ is a straight-line effect of your covariates. It is zero
-without covariates, and it stays active even when the gate is closed.
-
-The joint model uses covariates for all its traits. The older model does not always do so. Its one-trait-at-a-time BM fit can
-include them, but its joint and one-vs-rest methods leave them out. When the network is
-off, pigauto names the traits that did not use them.
-
-**How it learns.** Training hides some measured cells and scores how well they are recovered. The
-quantity to minimise, $L$, has four parts:
-
-$$
-\begin{aligned}
-L ={}& L_\text{type}(\delta + f(\mathbf{u}),\, y) \\
-&+ 0.1\,L_\text{type}(z,\, y) \\
-&+ 0.03 \cdot \mathrm{mean}\{(\delta - \mu)^2\} \\
-&+ 0.01 \cdot \mathrm{mean}(r^2).
-\end{aligned}
-$$
-
-1. The network's prediction should match the hidden values.
-2. The combined prediction should match them too.
-3. The network's prediction should not move far from the baseline without a reason
-   (`lambda_shrink = 0.03`).
-4. The gate should stay small (`lambda_gate = 0.01`).
-
-$L_\text{type}$ is the squared error for numeric traits and compositions,
-and cross-entropy for binary and categorical traits. (The two arguments have "lambda" in their names, but
-they have nothing to do with Pagel's $\lambda$.)
-
-<details>
-<summary>An option that did not help: attention across traits</summary>
-
-`use_trait_attention = TRUE` lets each row weigh its own traits against each other
-before the first layer. The value $x_{ij}$ becomes a short vector,
-
-$$
-\mathbf{t}_{ij} = \mathbf{W}_v \, x_{ij} + \mathbf{e}_j,
-\qquad j = 1, \ldots, J,
-$$
-
-where $\mathbf{W}_v$ is learned and $\mathbf{e}_j$ is a learned label for column $j$ (`trait_embed_dim = 32`).
-One attention block (`n_trait_heads = 2`) mixes the vectors, and their average joins
-the input.
-
-It is off because it did not help in our tests. In simulations with 2,000 species
-and 60 replicates, standardised RMSE was 1.056 and 1.057 with trait attention and
-1.038 without, and conformal coverage was between 0.884 and 0.887. It also did not
-improve RMSE for plant traits from the BIEN database. We measured both before a
-correction to GNN training in August 2026 and have not repeated them. The design is in
-[issue #106](https://github.com/itchyshin/pigauto/issues/106) and
-[pull request #116](https://github.com/itchyshin/pigauto/pull/116), and the results are
-in the [changelog](https://itchyshin.github.io/pigauto/news/index.html).
-
-</details>
-
-**Weights and final values.** The older network's weights are chosen on the set-aside values as
-[above](#validation-based-calibration), without the standard-error rule. The final prediction adds $f(\mathbf{u}_i)$ to
-$z_i$. It comes from the fit that never saw the set-aside values (a quarter of the measured values, by default), even
-when the gate is 0. This is
-[the main reason why the older network lost](validation-results.html#gnn-one-row-per-species) in our tests with one row
-per species. It also used the set-aside values to stop training.
-
-In our simulations of the default up to 0.13, which used conformal intervals, the average coverage of the 95% intervals
-was 91% to 92%, and it was lower with few species or whole groups missing
-([interval results](validation-results.html#prediction-interval-results)). In the older model, if the `"exact"` and
-`"per_column"` predictions differ and a trait has 38 or more set-aside values, pigauto chooses between the two on one
-half, and uses the other half for the weights and intervals.
+`trait_model = "older"` uses that method for every trait, as version 0.13.0 did. It is deprecated, like
+`network = "legacy"`, and both will be removed in the next version. Their equations are in the
+[0.14.0 source of this page](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/articles/how-it-works.Rmd).
 
 ## Where to look in the code
 
@@ -923,10 +563,7 @@ half, and uses the other half for the weights and intervals.
 | Prediction and intervals | `R/predict_pigauto.R` |
 | Multiple imputation and pooling | `R/multi_impute.R`, `R/multi_impute_analysis.R`, `R/pool_mi.R` |
 | Imputation over many trees | `R/multi_impute_trees.R` |
-| Older model: Brownian motion for one trait | `R/bm_internal.R` |
-| Older model: joint baseline | `R/joint_mvn_baseline.R`, `R/joint_mvn_solver.R` |
-| Older model: threshold model for binary and ordinal traits | `R/joint_threshold_baseline.R`, `R/liability.R` |
-| Older model: one-vs-rest models for categorical traits | `R/ovr_categorical.R` |
+| Older method, for traits that the joint model cannot take | `R/fit_baseline.R`, `R/bm_internal.R`, `R/joint_threshold_baseline.R`, `R/ovr_categorical.R` |
 | Attention block | `R/graph_transformer_block.R` |
 
 ## Where to go next
@@ -954,16 +591,9 @@ The papers below describe the general methods. They did not test pigauto.
 - Clavel, J., Aristide, L., & Morlon, H. (2019). *A Penalized Likelihood Framework for High-Dimensional
   Phylogenetic Comparative Methods and an Application to New-World Monkeys Brain Evolution.* Systematic Biology.
   [https://doi.org/10.1093/sysbio/syy045](https://doi.org/10.1093/sysbio/syy045).
-- Felsenstein, J. (1985). *Phylogenies and the comparative method.*
-  The American Naturalist, 125(1), 1–15.
-  [https://doi.org/10.1086/284325](https://doi.org/10.1086/284325).
 - Gilmour, A. R., Thompson, R., & Cullis, B. R. (1995). *Average information REML: an efficient algorithm for
   variance parameter estimation in linear mixed models.* Biometrics, 51(4), 1440–1450.
   [https://doi.org/10.2307/2533274](https://doi.org/10.2307/2533274).
-- Goolsby, E. W., Bruggeman, J., & Ané, C. (2017). *Rphylopars: fast
-  multivariate phylogenetic comparative methods for missing data and
-  within-species variation.* Methods in Ecology and Evolution, 8(1), 22–27.
-  [https://doi.org/10.1111/2041-210X.12612](https://doi.org/10.1111/2041-210X.12612).
 - Lei, J., G'Sell, M., Rinaldo, A., Tibshirani, R. J., & Wasserman, L.
   (2018). *Distribution-Free Predictive Inference for Regression.*
   Journal of the American Statistical Association, 113(523), 1094–1111.
@@ -974,15 +604,3 @@ The papers below describe the general methods. They did not test pigauto.
 - Pagel, M. (1999). *Inferring the historical patterns of biological
   evolution.* Nature, 401, 877–884.
   [https://doi.org/10.1038/44766](https://doi.org/10.1038/44766).
-- Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez,
-  A. N., Kaiser, Ł., & Polosukhin, I. (2017). *Attention is all you need.*
-  Advances in Neural Information Processing Systems, 30.
-  [Author preprint](https://arxiv.org/abs/1706.03762).
-- Vovk, V., Gammerman, A., & Shafer, G. (2005). *Algorithmic Learning in
-  a Random World.* Springer.
-  [https://doi.org/10.1007/b106715](https://doi.org/10.1007/b106715).
-- Ying, C., Cai, T., Luo, S., Zheng, S., Ke, G., He, D., Shen, Y., & Liu,
-  T.-Y. (2021). *Do Transformers Really Perform Badly for Graph
-  Representation?* Advances in Neural Information Processing Systems, 34,
-  28877–28888.
-  [Author preprint](https://arxiv.org/abs/2106.05234).

@@ -38,23 +38,14 @@ to gaps like the ones you hid).
 | It depends on the missing value itself | Small, shy species are never weighed | [No check can fully repair this](#when-the-missing-value-itself-is-the-reason) |
 
 In the second row, filled values can also be shifted to one side: all a little too high, or
-all too low. This happens when related species are not much alike. From version 0.14.0 the default fits one
-joint model to all traits, which removes most of this shift when the related trait that drives the gaps is
-measured. In simulations (200 tables, 100 species), gaps that depended on a measured
-related trait gave fills 0.01 standard deviations too low, and 0.19 with the default up to 0.13.
+all too low. This happens when related species are not much alike. The joint model of all traits removes most of this
+shift when the related trait that drives the gaps is measured. In simulations (200 tables, 100 species), gaps that
+depended on a measured related trait gave fills 0.01 standard deviations too low.
 
 The shift stays in three cases: the related trait has gaps itself (fills were 0.17 to 0.20 standard
 deviations too low in one check), the relation between the traits is curved (`impute()` warns), and
 the gaps depend on the missing value itself. For a curved relation, the [neural network](#network) makes the shift
 smaller but does not remove it (from 0.75 to 0.30 standard deviations too low, in simulations with 300 species).
-
-<details>
-<summary>Older versions: the shift with the default up to 0.13</summary>
-
-In simulations with a weak tree signal, its fills were on average 0.09 standard deviations too low with 300
-species and 0.30 with 100. For new work, use the default call of version 0.14.0.
-
-</details>
 
 Real gaps are often not scattered. AVONET, a trait database for all birds, marks
 805 of its 9,993 body masses as estimates. Those species have small ranges (median
@@ -434,21 +425,16 @@ The reason lies in how pigauto makes an interval. With the default, each gap get
 filled value plus or minus 1.96 standard errors, on the scale the model works on (for body mass, the
 log scale, so in grams the interval reaches further up than down). The width grows where less is measured near the gap,
 so a missing family gets wider intervals. In simulations with 100 species, 95% intervals for whole
-missing clades held 95% of the values (74% with the default up to 0.13).
+missing clades held 95% of the values.
 
 The width does not know that some clades vary more than others. With one clade twice as variable,
 intervals held 75% there and 98% elsewhere. A missing clade that had evolved 4 times as fast was
-covered about 70% of the time (41% to 58% up to 0.13). So 95% is a target and not a guarantee, and
+covered about 70% of the time. So 95% is a target and not a guarantee, and
 `impute()` gives a message when a whole group of relatives has no measured value.
 
-The rule up to version 0.13.0 gives all gaps of a trait the same width,
-set from errors on measured values that pigauto set aside (a **conformal interval**). pigauto still
-uses it in some cases, for example for a trait with several rows per species that the neural network
-helps to fill. You can also ask for it with `interval_method = "conformal"`, and pigauto may then say
-that one width was too narrow for groups of species without measured relatives. The promise of a
-conformal interval
-holds only when your gaps and the set-aside values are **exchangeable**, that is, when either could
-have been the missing one.
+In a few cases, for example a trait with several rows per species that the neural network helps to fill, all gaps of a trait
+get the same width. It is set from errors on measured values that pigauto set aside (a **conformal interval**). Its promise
+holds only when your gaps and the set-aside values are **exchangeable**, that is, when either could have been the missing one.
 
 ### How many hidden values are enough? {#too-few-hidden-values}
 
@@ -465,9 +451,7 @@ uncertainty is larger. So
 hide as many as you can spare, and repeat with new draws. Hiding most of a small table
 makes the model worse than the one you will use, so for small tables hide fewer and repeat more.
 
-The same goes for conformal intervals: with fewer than 19 values in the validation set, a 95%
-interval cannot promise 95%, and pigauto warns you. The width matters as well, because an interval from 5 g to
-400 g for a 27 g bird covers the truth but tells you little.
+The width matters as well, because an interval from 5 g to 400 g for a 27 g bird covers the truth but tells you little.
 
 ## Let `cross_validate()` do the hiding {#cross-validate}
 
@@ -565,8 +549,7 @@ low <- bins[1, ]
 
 Compare `mean_pred` (what the model said) with `obs_freq` (what happened). In the first row it said
 `r pct(low$mean_pred)` on average for `r low$n` birds, and `r pct(low$obs_freq)` of them migrate. The other rows
-have few birds, so they say little. If your probabilities sit too close to the middle, try
-`calibrate_probabilities = TRUE` and make this table again on values that you hid yourself.
+have few birds, so they say little.
 
 </details>
 
@@ -595,8 +578,7 @@ come with an ordinary `predict(fit)`, because the model has already seen them.
 | Accuracy | Fraction of classes predicted correctly | Compare it with always guessing the commonest class. If that guess is right 90% of the time, 80% is poor. |
 | Brier score | Squared error of a yes/no probability | Smaller is better. Always saying 50% gives 0.25. |
 | Correlation | Whether predicted and hidden values rise together | It can be high when every prediction is shifted, so read the RMSE too. |
-| Conformal score | Half-width of a conformal interval on the model's scale (not used by the default) | Larger means wider intervals. It does not measure accuracy. |
-| Coverage | Fraction of hidden values inside their intervals (`interval_coverage_95` for the intervals you get, `conformal_coverage_95` for the older rule) | Read it with the number of hidden values and the interval width. Very wide intervals cover almost everything. |
+| Coverage | Fraction of hidden values inside their intervals (`interval_coverage_95`) | Read it with the number of hidden values and the interval width. Very wide intervals cover almost everything. |
 
 Zero-inflated counts and compositions have their own metrics; see
 [`evaluate_imputation()`](../reference/evaluate_imputation.html). That function also scores a split you
@@ -608,8 +590,7 @@ made yourself. Give it predictions from `predict(fit, evaluation = TRUE)`.
 
 Perhaps, if one trait follows a curve in another. In simulations with one row per species, the network then cut the error by 21% to 48%.
 With straight or absent relations it gained nothing ([results and limits](gnn-architecture.html#new-network-results)).
-The network of version 0.13.0 and earlier was worse in all ten
-[settings we tested](validation-results.html#gnn-one-row-per-species). The network is optional, and
+The network is optional, and
 off by default. You can ask the same question of your own data by hiding the same values twice. The network needs Torch
 (`torch::install_torch()`), so we did not run this block when building the page.
 

@@ -109,16 +109,10 @@ pure traditional-stats arm.
 GNN prediction surface that does not exist here) and raises an error.
 The joint model, the default, uses \code{covariates} for all its traits, and
 the network reads them too (with \code{network = "legacy"} also in an additive
-fixed-effect term). For covariates in the older model, see "Older versions of
-the model" in \code{\link{impute}}.
+fixed-effect term).
 Without a
 validation split (\code{splits = NULL}) the fit is pure baseline
-(\eqn{r_{BM} = 1}) and carries no conformal scores.
-In the reported simulated and real-data comparison at the evaluated
-baseline settings, the network of version 0.13.0 did not lower the error and took
-20 to 90 times longer to fit (see the
-\href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
-for that study). These results do not establish performance on new data.}
+(\eqn{r_{BM} = 1}) and carries no conformal scores.}
 
 \item{baseline_full}{list (output of \code{\link{fit_baseline}} with
 \code{splits = NULL}) or \code{NULL}. Not used with \code{gnn = TRUE} and
@@ -163,8 +157,7 @@ for all others.}
 \item{use_transformer_blocks}{logical. Replace the legacy attention
 stack with pre-norm transformer-encoder blocks (multi-head attention, a
 feed-forward layer and two residual skips). Default \code{TRUE}. Set \code{FALSE}
-to reconstruct pre-v0.9.0 fits (single-head attention with a
-learnable alpha gate per layer).}
+to use single-head attention with a learnable alpha gate per layer.}
 
 \item{n_heads}{integer. Number of attention heads when
 \code{use_transformer_blocks = TRUE} (default \code{4}). Each head
@@ -345,100 +338,18 @@ Recommended operational target is \code{n_val >= 20-30} per trait;
 achieve this by increasing \code{missing_frac} or collecting more
 species.  See \strong{Calibration at small n} below.}
 
-\item{lambda_mode}{character. A setting of the older model
-(\code{trait_model = "older"}): the joint model estimates the lambda of
-each trait, and a value other than the default selects the older model.
-Pagel-lambda mode for continuous-family
-baseline columns (continuous, count, proportion, and zi_count magnitude).
-\code{"estimate"} (default) estimates each eligible column's lambda
-within its selected joint or per-column fit. \code{"fixed_1"} uses
-lambda = 1. \code{"cv"} and \code{"bayes"} use alternative per-column
-estimators and cannot use the joint numeric route. Discrete-liability
-lambda is controlled separately by \code{discrete_lambda}. Exact joint
-prediction and optional cross-trait cell refinement also use a shared
-\code{lambda_block} for cross-trait computations, without replacing
-continuous-family column-specific lambdas. A covariate-aware per-column
-BM fit accepts \code{"estimate"} or fixed lambda; unsupported
-\code{"cv"}/\code{"bayes"} requests warn and use lambda = 1. See
-\code{\link{fit_baseline}} for route details and fixed-lambda controls.
-A value other than the default selects the older model, which is
-deprecated (see \code{trait_model}).}
+\item{lambda_mode, joint_solver, predict_method, joint_refine_iter}{Settings
+of the older model, which is deprecated. Leave them at their defaults. See
+\code{\link{fit_baseline}}.}
 
 \item{discrete_lambda}{character, \code{"estimate"} (default) or
 \code{"fixed_1"}. Controls lambda for binary, ordinal, and zi_count gate
 liabilities in threshold-joint fits and for each categorical one-vs-rest
 fit. Exact joint predictions share \code{lambda_block}; categorical
 class-fit lambdas are not reported in \code{$lambda_per_trait}. See
-\code{\link{fit_baseline}} for route-specific behavior and the evaluated
-benefits and costs. Stored in the fitted model configuration.
+\code{\link{fit_baseline}} for details. Stored in the fitted model configuration.
 With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
 the older model, which is deprecated (see \code{trait_model}).}
-
-\item{joint_solver}{character. Solver for the joint MVN,
-threshold-joint, and categorical one-vs-rest baselines.
-\code{"inhouse"} (default) uses pigauto's joint solver.
-\code{"rphylopars"} delegates to \code{Rphylopars::phylopars()},
-using its lambda model under \code{lambda_mode = "estimate"}, with
-automatic fallback to \code{"inhouse"} on failure or implausible
-output. This does not affect routes outside these joint fits.
-\code{"cv"}/\code{"bayes"} lambda modes instead use per-column
-numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
-A value other than the default selects the older model, which is
-deprecated (see \code{trait_model}).}
-
-\item{predict_method}{character. A setting of the older model
-(\code{trait_model = "older"}); in the joint model \code{"auto"} and
-\code{"exact"} mean the same, and \code{"per_column"} selects the older model. Prediction route for the in-house joint
-solver, passed to \code{\link{fit_baseline}}. \code{"auto"} (default)
-fits the baseline with both the \code{"exact"} and
-\code{"per_column"} routes and picks, per trait, whichever has the
-lower loss on that trait's validation cells (mean squared error on the
-z-scored latent scale for continuous/count/proportion/ordinal/zi_count
-magnitude; mean log-loss for binary/zi_count gate; mean multinomial
-log-loss for categorical), falling back to \code{"exact"} on a tie or
-when fewer than 5 validation cells belong to that trait. With no
-validation split, exact prediction is requested but route-specific
-per-column fallbacks remain possible. \code{"exact"} uses the
-full cross-trait conditional
-mean and variance of \code{vec(L) ~ MVN(0, Sigma \%x\% R(lambda_block))}
-(Hadfield & Nakagawa, 2010 sparse precision form), each column
-centred at a mean that is estimated together with those of the other
-traits; discrete
-liability columns share \code{lambda_block} under this route (see
-\code{lambda_mode} above). Falls back to \code{"per_column"} above
-roughly 20000 unknown cells (roughly 4000 species at 5 traits), on a
-singular/unusable Sigma, or when fewer than 2 joint columns or no
-Henderson sparse precision are available; prints a one-time
-\code{message()} per R session when \code{predict_method} was left at
-its default, or a \code{warning()} every time when \code{"exact"} was
-requested explicitly. \code{"per_column"} retains the original
-per-column conditional prediction route (no cross-trait borrowing in
-the prediction step). None of the three options change covariance
-estimation or the \code{"rphylopars"} solver. The route actually used
-is recorded in \code{$model_config$predict_method_used}
-(\code{"exact"}, \code{"per_column"}, or \code{"auto"}) and, per
-trait, in \code{$model_config$predict_method_by_trait}. Under
-\code{"auto"} with real validation cells, \code{$model_config
-  $route_val_n} / \code{$score_val_n} record, per trait, how many of
-its validation cells chose the route versus were reserved for gate
-calibration and conformal scoring (see \code{\link{fit_baseline}}'s
-\code{predict_method} docs); both are \code{NULL} under an explicit
-\code{"exact"}/\code{"per_column"} request.
-\code{"per_column"} selects the older model, which is deprecated
-(see \code{trait_model}).}
-
-\item{joint_refine_iter}{integer, default \code{0L}. Maximum passes of
-optional cross-trait refinement of joint-baseline cell imputations
-using the estimated covariance matrix. \code{0L} disables this
-refinement. The covariance step must shrink each iteration; otherwise
-the last accepted iterate is restored and \code{$diverged} is set.
-This has no effect on traits predicted by the \code{"exact"} route,
-which returns the analytic conditional directly. Under
-\code{predict_method = "auto"}, it can therefore affect only traits
-routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
-cells from the intended data.
-A value other than the default selects the older model, which is
-deprecated (see \code{trait_model}).}
 
 \item{verbose}{logical. Print training progress (default \code{TRUE}).}
 
@@ -467,7 +378,7 @@ probability calibration on separate holdouts.}
 gives each gap its own interval: the filled value plus or minus 1.96 of its standard errors
 on the model scale (the log scale for a logged trait). The width grows
 for species with few measured relatives. It assumes that the evolutionary model is
-right. \code{"conformal"}, the rule up to version 0.13.0, gives every
+right. \code{"conformal"} gives every
 value of a trait the same width, set by errors on held-out values.
 \code{"auto"} (default) uses \code{"se"} where the standard error is valid
 and \code{"conformal"} elsewhere. With both \code{"auto"} and \code{"se"}, a trait that the

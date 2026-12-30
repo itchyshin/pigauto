@@ -39,11 +39,6 @@ trees. The pooled regression needs pigauto 0.14.0 or later, and the package
 `nlme`. Each of the two examples takes several minutes on one core of a Linux server. The output and figure
 shown here were saved with version 0.14.0.*
 
-**If you use release 0.12.0 or earlier (`packageVersion("pigauto")` shows which you have), always set `share_gnn = FALSE` in
-`multi_impute_trees()`, the function we use on this page.** In those versions the default
-could give predictions to the wrong species when the trees list their tips in different
-orders, as the bundled trees do. It happened even without the optional neural network. Version 0.13.0 matches species by name.
-
 ## A regression over many trees {#what-you-can-and-cannot-pool}
 
 This is what most readers need. `multi_impute_trees()` runs `multi_impute()` on each tree, so each completed data set belongs to one
@@ -377,9 +372,7 @@ are too few to describe sensitivity.
 
 With `share_gnn = TRUE`, pigauto trains one network on a reference tree and
 reuses it, while the part of the prediction that comes from the phylogeny is computed again for
-each tree. All trees then need the same species. (In release 0.12.0 and earlier, set
-`share_gnn = FALSE`, because this shared route could give predictions to the wrong species;
-see the note at the top of this page.)
+each tree. All trees then need the same species.
 
 ## Where to go next
 
