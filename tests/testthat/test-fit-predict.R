@@ -94,7 +94,9 @@ test_that("predict with n_imputations > 1 returns multiple datasets", {
 })
 
 test_that("predict.pigauto_fit uses observed latent cells as DAE context", {
-  td  <- make_test_data(n = 16, p = 1, seed = 20260511)
+  # (noise: by itself no network would read anything; a trait never reads its own column)
+  local_mocked_bindings(.useful_columns = function(Y, X, seen, of, skip, ...) seq_len(max(of)) != skip)
+  td  <- make_test_data(n = 16, p = 2, seed = 20260511)
   td$df$tr1[c(3, 9, 12)] <- NA_real_
   pd  <- preprocess_traits(td$df, td$tree)
   spl <- make_missing_splits(pd$X_scaled, missing_frac = 0.1,

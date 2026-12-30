@@ -35,6 +35,7 @@ plot_history_gg <- function(x, ...) {
       stop("No training history available: this fit was produced with ",
            "gnn = FALSE (no GNN was trained).")
     }
+    if (!is.null(x$model_config$net_reads)) stop("No training history: no other trait or covariate helped to explain what the baseline missed, so no network was trained.")
     stop("No training history available.")
   }
 

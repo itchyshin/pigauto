@@ -1495,7 +1495,8 @@ pigauto_refine_forward <- function(
 #' @return List: `nets`, `delta` (n x p, NA outside `fold`), `scored` (n x p: at
 #'   each test cell the prediction of the network not trained on it, with all
 #'   held-out cells hidden, so that a hidden trait of the row cannot help) and `history`
-#'   (losses averaged over the networks), `reads` (which columns each network reads, or NULL) `hidden` (width of `nets`) and `blocks`.
+#'   (losses averaged over the networks), `reads` (which columns each network reads, or NULL) `hidden` (width of `nets`) and `blocks`; these
+#'   three are NULL for one network for all traits.
 #' @noRd
 .fit_column_nets <- function(new_model, t_X, t_loss, t_mu, fold, val,
                              t_mu_held = t_mu, test = NULL,
@@ -1560,5 +1561,5 @@ pigauto_refine_forward <- function(
     }
   }
   list(nets = nets, delta = delta_cv, scored = scored, history = history, reads = own$table,
-       hidden = as.integer(nets[[1L]]$enc1$weight$size(1)), blocks = nets[[1L]]$blocks)
+       hidden = if (!is.null(own)) as.integer(nets[[1L]]$enc1$weight$size(1)), blocks = if (!is.null(own)) nets[[1L]]$blocks)
 }

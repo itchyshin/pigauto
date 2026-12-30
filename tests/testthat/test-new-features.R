@@ -92,6 +92,10 @@ test_that("summary.pigauto_fit returns evaluation invisibly", {
 
 test_that("plot.pigauto_fit history produces plots without error", {
   obj <- build_quick_fit(seed = 106)
+  # these traits are noise, so no network is trained, and the message says why
+  expect_error(plot(obj$fit, type = "history"), "no network was trained")
+  local_mocked_bindings(.useful_columns = function(Y, X, seen, of, skip, ...) seq_len(max(of)) != skip)
+  obj <- build_quick_fit(seed = 106)
   tmp <- tempfile(fileext = ".pdf")
   pdf(tmp)
   expect_no_error(plot(obj$fit, type = "history"))
