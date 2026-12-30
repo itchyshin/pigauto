@@ -15,7 +15,7 @@ You know the climate or the habitat of your species, and you would like this to 
 gaps in a trait. Give pigauto that table as `covariates`. This page says how pigauto uses it, shows
 when it helps, and gives [the equations](#the-maths).
 
-`impute()` (one filled table) and `multi_impute()` (several completed data sets for a regression) use the
+`impute()` (one completed data set) and `multi_impute()` (several completed data sets for a regression) use the
 same model for the same table by default. (With one row per species, `multi_impute()` puts weaker
 [priors](how-it-works.html#weak-priors) on the correlations, so that its intervals are not too narrow.)
 

@@ -1,4 +1,4 @@
-#' Draw completed trait datasets
+#' Draw completed data sets
 #'
 #' Return `m` completed data sets in `$datasets`. Measured values are preserved.
 #' By default (`draws_method = "auto"`), tables with one row per species are drawn from the joint model

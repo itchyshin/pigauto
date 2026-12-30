@@ -265,7 +265,7 @@ default**, and you do not need it to start. It can help when a trait follows a c
 | plan which species to measure | [What to measure next](https://itchyshin.github.io/pigauto/articles/what-to-measure-next.html) | `suggest_next_observation()` |
 | fill a table with thousands of species | [Large trees](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html) | `impute()` |
 
-If you only want a table, a map or a plot, one filled table is enough. A regression needs
+If you only want a table, a map or a plot, one completed data set is enough. A regression needs
 more care, because one that takes filled values as measured is too sure of itself, whichever
 column has the gaps.
 
@@ -286,9 +286,7 @@ shrink towards zero.
 In pigauto this route is experimental. It fills all trait types and compositions, but we recommend pooling
 only when every trait is a measurement, a count or a proportion. It takes them also with [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), where `species_slopes` and `row_group` are for numeric traits only.
 For the tests of the default, see [the results so far](validation-results.html#present-default). Before you start, read
-[which imputations can be pooled](multiple-imputation.html#choose-a-route). That page also
-covers `multi_impute_analysis()`, which fills one continuous predictor
-without the tree (deprecated).
+[which imputations can be pooled](multiple-imputation.html#choose-a-route).
 
 ## Which version do you need? {#which-version}
 

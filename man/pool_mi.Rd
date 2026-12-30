@@ -3,7 +3,7 @@
 \name{pool_mi}
 \alias{pool_mi}
 \alias{print.pigauto_pooled}
-\title{Pool downstream model fits across multiple imputations (Rubin's rules)}
+\title{Pool downstream model fits across completed data sets (Rubin's rules)}
 \usage{
 pool_mi(
   fits,

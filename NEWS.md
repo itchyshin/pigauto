@@ -27,6 +27,14 @@ that it is deprecated, and what to use. Nothing warns unless you use it. The old
 | `conformal_lower`, `conformal_upper` in results | `interval_lower`, `interval_upper` |
 | `conformal_coverage` from `cross_validate()` | `interval_coverage` |
 
+## Easier to find your way
+
+- The function list on the website is grouped by what you want to do, in the order you do it. Old functions have their
+  own group at the end.
+- Help titles and pages say "completed data set" for a filled copy of your table.
+- The pages on species names and processor cores now end with a next step. Results from earlier versions and notes
+  on deprecated routes are in an "Older versions" section near the end of their page.
+
 ## One changed default: `trait_signal()`
 
 - `trait_signal()` now has `log_transform = TRUE`, as `impute()` does. A trait whose measured values are all positive is

@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_pigauto.R
 \name{plot_uncertainty}
 \alias{plot_uncertainty}
-\title{Plot predictions and uncertainty displays for imputed trait values}
+\title{Plot predictions and uncertainty displays for filled values}
 \usage{
 plot_uncertainty(pred_result, truth = NULL, trait_name)
 }

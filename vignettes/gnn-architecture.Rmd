@@ -402,7 +402,7 @@ While it runs, pigauto prints its progress. For one of our bird tables the last 
 ```text
 Calibrated gates: Mass=0, Wing.Length=0
 A gate is the weight of the neural network for one column of the prepared data.
-All gates are 0, so the gated GNN component has zero weight. This is not an error.
+All gates are 0, so the gated network has zero weight. This is not an error.
 ```
 
 A gate of 0 means that the network did not help on the values set aside. The fills of that trait are then the same as without the
@@ -487,7 +487,7 @@ are too narrow (see [Check your own predictions](check-accuracy.html)).
 
 ### Uncertainty for a later analysis
 
-If you want to use the filled traits in a regression, one completed table is not enough, because the regression would treat the
+If you want to use the filled traits in a regression, one completed data set is not enough, because the regression would treat the
 filled values as measured. Multiple imputation fits the regression to several completed data sets and pools the results with
 Rubin's rules (Rubin, 1987). Which draws may we pool in this way? From `multi_impute()`, the default draws of the joint model. The
 [long Markov chain](multiple-imputation.html#draw-methods-by-build) (`draws_method = "posterior"`, on request, for continuous traits)

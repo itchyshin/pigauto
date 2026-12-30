@@ -231,5 +231,5 @@ Or choose another page:
 - [Fix common problems](common-pitfalls.html) when a result looks wrong.
 - [Plot missing data and uncertainty](visualisation.html).
 - [Choose a multiple-imputation workflow](multiple-imputation.html) before you
-  use filled values in a regression. A single completed table treats guesses as
+  use filled values in a regression. A single completed data set treats guesses as
   if they were measurements.

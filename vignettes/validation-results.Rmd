@@ -93,8 +93,7 @@ These averages do not promise 95% for your data. We know of these weak points, f
 When a whole group has no measured value, nothing in the data can show how fast it evolved. `impute()` gives a message then.
 
 **A few traits get one width for all their gaps** (a conformal interval; [`?impute`](../reference/impute.html) says when). Its 95% rests on the gaps being like
-the values that pigauto set aside. In an earlier study (version 0.11.0), such intervals held 96.5% with 1,000 species and scattered
-gaps, but only 81.5% with 100 species and whole groups missing.
+the values that pigauto set aside.
 
 ## Can I trust a regression on the completed data sets? {#inferential-results}
 
@@ -126,9 +125,8 @@ zero; they were 3.8% too small with 60 species, 2.6% with 100 and 0.9% with 300.
 correlations that the model believes when it draws. They do not enter the regression directly. The weak point is
 two traits when one hardly follows the tree and the other follows it fully: there the model is a little too sure of the correlation.
 
-In 480 tables of the weak kind, the intervals of `draws_method = "posterior"` held 97% of the correlations, against 92% with an earlier
-version of the default draws, and the pooled slopes were as good with either. If you need the correlation itself and not a regression, use
-`"posterior"`. With more traits, the correlations are harder: with six traits, that earlier version held 89% of them.
+If you need the correlation itself and not a regression, use `"posterior"`: an [earlier test](#older-versions) suggests that it does
+better there.
 
 **Yes/no traits and counts, one row per species.** We made 16,000 tables with a yes/no trait or a count as `x2`, a measured `x1` and a measured
 outcome (32 settings: 100 or 300 species, equal or unequal lambda, correlation 0.3 or 0.6, 30% gaps at random or more often at high `x1`), and 20 completed data sets
@@ -264,20 +262,30 @@ limit, and by 0.3% with 1,000, which was too close to call. In smaller tests wit
 filled values are the likely cause. The
 [full record](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-12-22-pooled-slope/results.md) has every row.
 
-### One incomplete predictor, without the tree
-
-`multi_impute_analysis()` (now deprecated) fills one continuous predictor for one regression that you name, without the tree. In 12 settings with 500
-tables each (100 or 300 species, version 0.11.0) one of 24 results failed, a binomial regression, and the other 23 were too imprecise to judge.
-
 ## What we have not tested
 
 - Regressions on real data, where the true slope is not known.
-- Other models of evolution, for pooled slopes. A wrong tree was tested only with many trees, [as above](#inferential-results). (For filled values we tested other models only in earlier versions.)
+- Other models of evolution, for pooled slopes. A wrong tree was tested only with many trees, [as above](#inferential-results).
 - How pigauto compares with other packages over many kinds of traits and gaps.
 
 ## Records
 
 - [Script and results of the accuracy and interval tables above](https://github.com/itchyshin/pigauto/tree/main/script/accuracy_0140).
+
+## Older versions {#older-versions}
+
+These results come from earlier versions of pigauto. They may not hold for the current one.
+
+- **Intervals of one width** (version 0.11.0): they held 96.5% with 1,000 species and scattered gaps, but only
+  81.5% with 100 species and whole groups missing.
+- **Correlations**, in 480 tables of the weak kind (two traits, one that hardly follows the tree and one that
+  follows it fully): the intervals of `draws_method = "posterior"` held 97% of the correlations, against 92% with an
+  earlier version of the default draws, and the pooled slopes were as good with either. With six traits, that earlier
+  version held 89% of them.
+- **One incomplete predictor, without the tree**: `multi_impute_analysis()` (now deprecated) fills one continuous
+  predictor for one regression that you name. In 12 settings with 500 tables each (100 or 300 species, version
+  0.11.0) one of 24 results failed, a binomial regression, and the other 23 were too imprecise to judge.
+- Other models of evolution were tested for filled values only in earlier versions.
 - [Older results](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/validation-results.Rmd) of versions 0.11.0 to 0.13.0: a large
   simulation study, the older neural network, and heat tolerance of amphibians.
 

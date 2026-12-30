@@ -2,7 +2,7 @@
 % Please edit documentation in R/result_accessors.R
 \name{get_imputed_datasets}
 \alias{get_imputed_datasets}
-\title{Extract the imputed datasets from a multiple-imputation object}
+\title{Get the completed data sets from multiple imputation}
 \usage{
 get_imputed_datasets(mi)
 }

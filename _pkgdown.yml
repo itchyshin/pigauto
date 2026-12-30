@@ -41,7 +41,7 @@ navbar:
       text: Overview
       href: articles/overview.html
     articles:
-      text: Tutorials
+      text: Articles
       menu:
         - text: "Start"
         - text: "Overview"
@@ -154,95 +154,80 @@ articles:
       - articles/roadmap
 
 reference:
-  - title: "Fill missing traits"
-    desc: >
-      Read and check inputs, fill gaps with impute(), and get one completed
-      data set with completed_data().
+  - title: "Read and check your data"
+    desc: Read your trait table and tree, and check them before you fill anything.
     contents:
       - read_traits
       - read_tree
       - check_pigauto
+      - print.pigauto_check
+      - plot_missingness
+      - trait_signal
+
+  - title: "Fill gaps"
+    desc: Fill the gaps once and get the completed data set.
+    contents:
       - impute
       - completed_data
-      - far_from_relatives
+      - save_pigauto
+      - load_pigauto
 
-  - title: "Draw completed datasets and analyse them"
+  - title: "Look at and check the filled values"
+    desc: See each filled value and its interval, and find out how wrong filled values can be.
+    contents:
+      - summary.pigauto_result
+      - print.summary_pigauto_result
+      - plot.pigauto_result
+      - plot.pigauto_pred
+      - plot_uncertainty
+      - far_from_relatives
+      - evaluate
+      - cross_validate
+      - evaluate_imputation
+      - confusion_matrix
+      - calibration_df
+      - plot_comparison
+      - pigauto_report
+
+  - title: "Completed data sets and pooling"
     desc: >
-      Use multi_impute() to generate completed datasets. For eligible analyses,
-      fit the same model to each with with_imputations() and combine fixed
-      effects with pool_mi(). Check the documented scope for each method.
+      Make several completed data sets, fit your model to each and combine the
+      results. Experimental: read the conditions on each help page first.
     contents:
       - multi_impute
       - get_imputed_datasets
       - with_imputations
       - pool_mi
 
-  - title: "Other routes (experimental)"
-    desc: >
-      Carry the uncertainty of the tree into a pooled regression, or impute one
-      covariate for one regression.
+  - title: "Many trees"
+    desc: Make completed data sets over several trees, when you are unsure of the tree.
     contents:
       - multi_impute_trees
-      - multi_impute_analysis
 
-  - title: "Inspect and report results"
+  - title: "Plan new measurements"
+    desc: Ask which species or value to measure next.
     contents:
-      - trait_signal
-      - plot_missingness
-      - plot_uncertainty
-      - pigauto_report
-      - plot.pigauto_result
-      - summary.pigauto_result
-      - print.pigauto_check
-      - print.summary_pigauto_result
-      - plot.pigauto_fit
-      - plot.pigauto_pred
-      - plot.pigauto_benchmark
-      - plot_comparison
-      - summary.pigauto_fit
-      - calibration_df
-      - confusion_matrix
+      - suggest_next_observation
 
-  - title: "Validate predictions"
+  - title: "Covariates"
+    desc: Get location and climate data for your species, to use as covariates.
     contents:
-      - cross_validate
-      - evaluate
-      - evaluate_imputation
+      - pull_gbif_centroids
+      - pull_worldclim_per_species
 
-  - title: "Advanced pipeline controls"
-    desc: >
-      Use these functions when you need to run individual steps outside
-      the one-call impute() workflow.
+  - title: "Step by step"
+    desc: Run the parts of impute() one at a time, and look inside the fit.
     contents:
       - preprocess_traits
-      - build_phylo_graph
       - make_missing_splits
-      - mask_missing
       - fit_baseline
       - fit_pigauto
       - predict.pigauto_fit
+      - summary.pigauto_fit
+      - plot.pigauto_fit
 
-  - title: "Tests of the neural network"
-    desc: Compare fits with and without the network (gnn = TRUE), on your data or on simulated tables.
-    contents:
-      - compare_methods
-      - simulate_benchmark
-      - simulate_non_bm
-
-  - title: "Specialised helpers"
-    contents:
-      - suggest_next_observation
-      - pull_gbif_centroids
-      - pull_worldclim_per_species
-      - save_pigauto
-      - load_pigauto
-
-  - title: "Deprecated compatibility functions"
-    desc: Existing scripts can still use these functions. For new code, follow the replacement on the help page.
-    contents:
-      - plot_history_gg
-
-  - title: "Bundled data"
+  - title: "Data sets"
+    desc: Bird traits, trees and simulated tables that come with pigauto.
     contents:
       - avonet300
       - tree300
@@ -251,3 +236,17 @@ reference:
       - tree_full
       - ctmax_sim
       - growth_sim
+
+  - title: "Old functions (to be removed)"
+    desc: >
+      These still work, and will be removed in the next version (with the plot
+      for benchmark results). Each help page says what to use instead.
+    contents:
+      - multi_impute_analysis
+      - compare_methods
+      - simulate_benchmark
+      - plot.pigauto_benchmark
+      - simulate_non_bm
+      - build_phylo_graph
+      - mask_missing
+      - plot_history_gg

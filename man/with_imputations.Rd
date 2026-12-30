@@ -3,7 +3,7 @@
 \name{with_imputations}
 \alias{with_imputations}
 \alias{print.pigauto_mi_fits}
-\title{Fit a downstream model on every imputed dataset}
+\title{Fit a downstream model on every completed data set}
 \usage{
 with_imputations(
   mi,

@@ -3,7 +3,7 @@
 \name{multi_impute}
 \alias{multi_impute}
 \alias{print.pigauto_mi}
-\title{Draw completed trait datasets}
+\title{Draw completed data sets}
 \usage{
 multi_impute(
   traits,

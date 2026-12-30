@@ -209,3 +209,12 @@ if `threads` asks for more (unless you set `options(pigauto.max_threads = )`).
   so when it finds something else. Apple's matrix library (Accelerate) knows only "one thread" or
   "many", so there only `threads = 1` limits it. On a Mac, Torch accepts a number only once in a session, so
   pigauto leaves Torch's own number alone there. Other libraries may behave differently from what we describe.
+
+## Where to go next
+
+Next, see [how long large tables take and how much memory they need](large-tree-imputation.html).
+
+Other choices:
+
+- [Make completed data sets for a regression](multiple-imputation.html), where more threads can help.
+- [Find the page for your task](overview.html).
