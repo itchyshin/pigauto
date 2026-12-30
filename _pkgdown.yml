@@ -71,7 +71,7 @@ navbar:
           href: articles/table-to-methods.html
         - text: "Regression with filled traits"
           href: articles/multiple-imputation.html
-        - text: "More models for completed data sets"
+        - text: "Phylogenetic models for completed data sets"
           href: articles/downstream-models.html
         - text: "Does my tree matter?"
           href: articles/tree-uncertainty.html

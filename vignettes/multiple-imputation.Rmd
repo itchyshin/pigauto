@@ -571,13 +571,13 @@ slope](#check-a-known-slope).
 
 ## Try other models {#try-other-models}
 
-`pool_mi()` also takes fits from other packages. [More models for completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html)
+`pool_mi()` also takes fits from other packages. [Phylogenetic models for completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html)
 has the code. Most of those examples do not meet the [conditions for pooling](#choose-a-route), so do not report
 their pooled estimates.
 
-- [Mixed models with lme4 and glmmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#mixed-models-lme4-and-glmmtmb){#mixed-models-lme4-and-glmmtmb}
-- [A location-scale model with drmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#location-scale-model-drmtmb){#location-scale-model-drmtmb}
-- [A latent-variable model with gllvmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#latent-variable-model-gllvmtmb){#latent-variable-model-gllvmtmb}
+- [A phylogenetic mixed model with glmmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#mixed-models-lme4-and-glmmtmb){#mixed-models-lme4-and-glmmtmb}
+- [A phylogenetic model with drmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#location-scale-model-drmtmb){#location-scale-model-drmtmb}
+- [Many traits at once with gllvmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#latent-variable-model-gllvmtmb){#latent-variable-model-gllvmtmb}
 - [Any other model, with your own extractor](https://itchyshin.github.io/pigauto/articles/downstream-models.html#any-other-model){#any-other-model}
 
 ## Bayesian models: concatenate, do not pool
@@ -634,7 +634,7 @@ slope or an interval.
 
 Or choose what you need:
 
-- [Connect other models to your completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html), such as lme4, brms and MCMCglmm.
+- [Fit a phylogenetic model in another package](https://itchyshin.github.io/pigauto/articles/downstream-models.html), such as phylolm, glmmTMB, brms and MCMCglmm.
 - [Pool a regression over many trees](tree-uncertainty.html) if you are unsure
   about the phylogeny.
 - [Go from a table with gaps to a Methods paragraph](https://itchyshin.github.io/pigauto/articles/table-to-methods.html).
