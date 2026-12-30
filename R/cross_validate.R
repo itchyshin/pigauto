@@ -68,7 +68,7 @@
 #' Interpret each metric on its documented scale in
 #' \code{\link{evaluate_imputation}}; continuous and count RMSE use latent
 #' scales. The coverage of the 95\% intervals is calculated after predictions are
-#' decoded, and returned as \code{conformal_coverage} whichever rule made the intervals. Clade-structured holdouts need not be exchangeable with the
+#' decoded, and returned as \code{interval_coverage} whichever rule made the intervals. Clade-structured holdouts need not be exchangeable with the
 #' validation cells, so nominal interval coverage is not guaranteed.
 #' @return A list of class \code{"pigauto_cv"} with:
 #'   \describe{
@@ -76,13 +76,14 @@
 #'       metric, value.}
 #'     \item{summary}{Data.frame with mean and sd across folds/reps for
 #'       each trait + metric.}
-#'     \item{conformal_coverage}{Data.frame of coverage per trait across
+#'     \item{interval_coverage}{Data.frame of coverage per trait across
 #'       folds (if available). \code{n} counts the test cells with a finite
 #'       interval whose lower bound does not exceed its upper bound; only
 #'       these enter \code{coverage}. \code{interval_method} is the rule that
 #'       made the bounds in that fold: \code{"conformal"}, \code{"se"} for
 #'       value +/- 1.96 SE (on the log scale for a logged trait), or \code{"conformal_se"}
 #'       for a trait that the neural network helps to fill (see \code{\link{fit_pigauto}}).}
+#'     \item{conformal_coverage}{An old copy of \code{interval_coverage} that goes in the next version.}
 #'     \item{coverage_summary}{Data.frame with one row per trait and interval
 #'       method. With \code{interval_method = "se"} a trait can have both,
 #'       because each fold decides for itself whether the SE rule applies. In
@@ -254,7 +255,7 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
         all_results[[length(all_results) + 1L]] <- fold_results
       }
 
-      # Conformal coverage (if available)
+      # Coverage of the limits (if available)
       if (!is.null(trait_map)) {
         cov_df <- compute_conformal_coverage_fold(
           pred, fold_truth, splits$test_idx, fold_trait_map, fold_i, rep_i
@@ -281,19 +282,20 @@ cross_validate <- function(data, tree, k = 5L, seeds = NULL,
   # Aggregate: mean and sd per trait + metric
   summary_df <- aggregate_cv_results(results)
 
-  # Conformal coverage
-  conformal_coverage <- NULL
+  # Coverage of the limits
+  interval_coverage <- NULL
   if (length(all_conformal) > 0L) {
-    conformal_coverage <- do.call(rbind, all_conformal)
-    rownames(conformal_coverage) <- NULL
+    interval_coverage <- do.call(rbind, all_conformal)
+    rownames(interval_coverage) <- NULL
   }
 
   structure(
     list(
       results            = results,
       summary            = summary_df,
-      conformal_coverage = conformal_coverage,
-      coverage_summary   = .cv_coverage_summary(conformal_coverage),
+      interval_coverage  = interval_coverage,
+      conformal_coverage = interval_coverage,   # (old copy)
+      coverage_summary   = .cv_coverage_summary(interval_coverage),
       k                  = k,
       n_reps             = length(seeds),
       holdout            = holdout,
@@ -429,7 +431,9 @@ aggregate_cv_results <- function(results) {
 
 compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
                                             trait_map, fold, rep) {
-  if (is.null(pred$conformal_lower) || is.null(pred$conformal_upper)) {
+  lower_all <- pred$interval_lower %||% pred$conformal_lower   # (objects of older versions)
+  upper_all <- pred$interval_upper %||% pred$conformal_upper
+  if (is.null(lower_all) || is.null(upper_all)) {
     return(NULL)
   }
 
@@ -471,8 +475,8 @@ compute_conformal_coverage_fold <- function(pred, X_scaled, test_idx,
       truth_orig <- round(truth_latent[ok] * tm$sd + tm$mean)
     }
 
-    lower <- pred$conformal_lower[ri[ok], nm]
-    upper <- pred$conformal_upper[ri[ok], nm]
+    lower <- lower_all[ri[ok], nm]
+    upper <- upper_all[ri[ok], nm]
 
     # Only finite, ordered intervals count towards coverage and n
     valid <- is.finite(lower) & is.finite(upper) & lower <= upper
@@ -589,13 +593,14 @@ print.pigauto_cv <- function(x, ...) {
   }
 
   # Conformal coverage summary
-  if (!is.null(x$conformal_coverage) && nrow(x$conformal_coverage) > 0L) {
-    cat(if (any(c("se", "mixed") %in% x$conformal_coverage$interval_method)) {
+  covered <- x$interval_coverage %||% x$conformal_coverage   # (objects of older versions)
+  if (!is.null(covered) && nrow(covered) > 0L) {
+    cat(if (any(c("se", "mixed") %in% covered$interval_method)) {
       "\nInterval coverage (95% target; [se] = value +/- 1.96 SE, on the log scale for logged traits):\n"
     } else {
       "\nConformal coverage (95% target):\n"
     })
-    cov <- .cv_coverage_summary(x$conformal_coverage)
+    cov <- .cv_coverage_summary(covered)
     label <- if (any(c("se", "mixed") %in% cov$interval_method)) {
       sprintf("%s [%s]", cov$trait, cov$interval_method)
     } else cov$trait

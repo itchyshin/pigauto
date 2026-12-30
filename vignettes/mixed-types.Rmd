@@ -359,66 +359,15 @@ for example, one row per species, and only continuous, count and proportion trai
 yes/no, ordered, categorical and zero-heavy count traits, and prints a note when one of them has gaps, because
 slopes on such filled traits could come out too close to zero in our simulations. It takes compositions too, and
 several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
-The `"mc_dropout"` draws, and the `"conformal"` draws (which will be removed), are only for looking at predictions. The
+The `"mc_dropout"` and `"conformal"` draws are deprecated and will be removed in the next version. The
 [multiple-imputation guide](multiple-imputation.html#choose-a-route) also gives the test results.
 
 ### One incomplete predictor in a known model {#experimental-analysis-aware-multiple-imputation}
 
-There is one more route, `multi_impute_analysis()`, for a narrow case: a single
-continuous predictor has gaps, everything else in the model is complete, and
-whether a value is missing depends only on what you did measure (missing at
-random). You give it the model before it fills anything. It does not use the
-tree or the pigauto model.
-
-This route is experimental. In our
-[simulation tests](validation-results.html#inferential-results), none of the 24
-results (12 of them comparisons with complete data) met our criteria for
-support: 23 were too imprecise to call and one, a binomial regression, failed. Use it to explore, and check it on data simulated
-to look like yours.
-
-<details>
-<summary>Example: breeding success, body mass and habitat quality</summary>
-
-We ask how body mass relates to breeding success, given habitat quality. Some
-masses are missing. A binomial model needs one extra package, which you install
-with `install.packages("smcfcs")`.
-
-```{r mi_workflow, eval=FALSE}
-library(pigauto)
-
-set.seed(51)
-n <- 200L
-habitat <- rnorm(n)
-mass <- 0.4 * habitat + rnorm(n)
-success <- rbinom(n, size = 1, prob = plogis(0.6 * mass + 0.3 * habitat))
-analysis_data <- data.frame(success, mass, habitat)
-analysis_data$mass[sample.int(n, 40L)] <- NA_real_
-
-model_formula <- success ~ mass + habitat
-mi <- multi_impute_analysis(
-  data = analysis_data, formula = model_formula, missing = "mass",
-  model = "glm", m = 20L, seed = 1L
-)
-fits <- with_imputations(mi, function(d) {
-  glm(model_formula, data = d, family = binomial())
-})
-pooled <- pool_mi(fits)
-pooled[pooled$term == "mass", c("estimate", "std.error", "conf.low", "conf.high")]
-```
-
-With these seeds, the slope for mass is **0.42** (standard error **0.18**, 95%
-interval **0.07 to 0.77**): heavier animals breed more successfully at the same
-habitat quality. The slope we simulated was 0.60, which lies inside the
-interval. The table from `pool_mi()` also gives `fmi`, the share of information
-lost to the gaps.
-
-The route accepts `model = "lm"`, `"glm"` (binomial with a logit link) and
-`"lmer"` (one random intercept). It stops at interactions or transformed terms,
-random slopes, more than one incomplete column, and incomplete categorical
-predictors. It pools fixed effects only. See the
-[`multi_impute_analysis()` reference](../reference/multi_impute_analysis.html).
-
-</details>
+`multi_impute_analysis()` is deprecated and will be removed in the next version. It filled one continuous
+predictor for a regression that you named, without the tree. Use `multi_impute()`, which needs a tree.
+For data with no tree, use a general multiple-imputation package such as `smcfcs` or `jomo` directly.
+The [function's reference page](../reference/multi_impute_analysis.html) still describes it.
 
 ## Where to go next
 

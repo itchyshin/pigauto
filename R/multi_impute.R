@@ -14,8 +14,8 @@
 #' species and traits to include, and how to add a species without any
 #' measurement.
 #'
-#' The explicit `"conformal"` and `"mc_dropout"` methods produce
-#' completed data sets for prediction diagnostics only. Do not fit and pool
+#' The explicit `"conformal"` and `"mc_dropout"` methods are deprecated and will be removed in the next
+#' version. They produce completed data sets for prediction diagnostics only. Do not fit and pool
 #' downstream estimates from those data sets.
 #'
 #' For what we tested with these draws, see "Draws from one joint model" below.
@@ -45,9 +45,6 @@
 #' establish model compatibility or inferential performance across regimes.
 #' [with_imputations()] fits eligible analyses and
 #' [pool_mi()] pools those fits.
-#' [multi_impute_analysis()] is the separate analysis-aware backend for its
-#' own documented regime.
-#'
 #' [multi_impute_trees()] runs this function on each tree of a sample of trees, so that pooled results carry the
 #' uncertainty of the tree too.
 #'
@@ -95,7 +92,7 @@
 #'       unchanged. Binary and
 #'       categorical traits use Bernoulli /
 #'       categorical draws from predicted probabilities.}
-#'     \item{`"mc_dropout"`}{Add independent Gaussian perturbations per latent
+#'     \item{`"mc_dropout"`}{Deprecated: to be removed in the next version. Add independent Gaussian perturbations per latent
 #'       cell, scaled by selected baseline SD, or by the error at held-out
 #'       cells for a numeric trait to which the network contributes. This
 #'       returns `M` stochastic
@@ -156,7 +153,7 @@
 #'   Rubin-pooled regression slopes by up to 3.9 standard errors of the
 #'   complete-data slope, in a direction that depended on which values were
 #'   missing; with `FALSE` the largest shift was 1.8.
-#' @param missing_frac numeric. Fraction of observed cells held out for
+#' @param missing_frac numeric. \[Deprecated\] with any value but the default. Fraction of observed cells held out for
 #'   validation/test during training (default `0.25`). Only for `"conformal"` and `"mc_dropout"` draws; the default draws and
 #'   `"posterior"` do not use it.
 #' @param covariates data.frame or matrix of fully observed environmental
@@ -164,7 +161,7 @@
 #'   as [impute()] does (see "Repeated rows and covariates"). `draws_method = "posterior"`
 #'   does not take covariates. The `"conformal"` and `"mc_dropout"` diagnostics pass them
 #'   to [impute()]. Default `NULL`.
-#' @param epochs integer. Maximum GNN training epochs, passed to [impute()]. It needs `gnn = TRUE`.
+#' @param epochs integer. \[Deprecated\] Maximum GNN training epochs, passed to [impute()]. It needs `gnn = TRUE`.
 #'   The default `NULL` uses 500, or 2000 with `network = "legacy"` (deprecated).
 #'   Only for `"conformal"` and `"mc_dropout"` draws; the default draws and
 #'   `"posterior"` do not use it.
@@ -177,7 +174,7 @@
 #'   at least `m` apart. Posterior and joint draws start from
 #'   `seed` itself, so any two seeds give other draws. The same tree with its tips in another order
 #'   gives other draws from the same distribution.
-#' @param gnn logical. Passed through to [impute()] / [fit_pigauto()]. Only for `"conformal"` and `"mc_dropout"` draws; the default draws and
+#' @param gnn logical. \[Deprecated\] with `TRUE`. Passed through to [impute()] / [fit_pigauto()]. Only for `"conformal"` and `"mc_dropout"` draws; the default draws and
 #'   `"posterior"` do not use it. When
 #'   `TRUE`, the neural network is trained. When `FALSE` (default),
 #'   no network is used (see [fit_pigauto()]). With
@@ -325,11 +322,11 @@
 #'       and pull pooled slopes towards zero.}
 #'     \item{`draws_method`}{The method actually used, including the selected
 #'       method when `draws_method = "auto"`.}
-#'     \item{Diagnostic prediction outputs}{The `conformal_lower`,
-#'       `conformal_upper`, `probabilities`, and `evaluation` components are
+#'     \item{Diagnostic prediction outputs}{The `interval_lower`,
+#'       `interval_upper`, `probabilities`, and `evaluation` components are
 #'       returned for the conformal and MC-dropout routes, not for joint or posterior
 #'       draws.}
-#'     \item{`conformal_lower`, `conformal_upper`}{For diagnostic routes,
+#'     \item{`interval_lower`, `interval_upper`}{For diagnostic routes,
 #'       lower and upper prediction-bound matrices. By default they are made
 #'       from the standard error of each gap where it is valid, and otherwise
 #'       from conformal scores. `interval_method = "conformal"` (passed to
@@ -338,7 +335,8 @@
 #'       the conformal scores where there are any, whichever rule made the
 #'       bounds, so their spread can differ from the bounds. A bound matrix may contain
 #'       `NA`; both components are `NULL` when there are no bounds. See
-#'       [predict.pigauto_fit()] for scale and trait-specific interpretation.}
+#'       [predict.pigauto_fit()] for scale and trait-specific interpretation.
+#'       `conformal_lower` and `conformal_upper` are old copies that go in the next version.}
 #'     \item{`interval_method`}{For diagnostic routes, the rule behind the
 #'       bounds of each trait, as in [predict.pigauto_fit()].}
 #'     \item{`probabilities`}{For diagnostic routes, a named list of class
@@ -427,9 +425,7 @@
 #' The conformal and MC-dropout draws do not condition on a declared
 #' substantive analysis model.
 #' Consequently, stochastic variation alone does not make them proper or
-#' congenial multiple imputations. The analysis-aware backend requires the
-#' analysis model before generating draws and dispatches only across its
-#' documented supported model classes.
+#' congenial multiple imputations.
 #'
 #' **`draws_method = "posterior"`**: see the "Posterior draws" section.
 #'
@@ -768,8 +764,7 @@
 #'   3-way prediction and conformal scores remain calibrated on the
 #'   blended residuals.
 #'
-#' @seealso [impute()] for point imputation and [multi_impute_analysis()]
-#'   for the narrow analysis-aware inferential backend.
+#' @seealso [impute()] for point imputation.
 #'
 #' @examples
 #' \donttest{
@@ -820,9 +815,10 @@ multi_impute <- function(traits, tree, m = 50L,
 
   draws_method <- match.arg(draws_method)
   if (identical(draws_method, "conformal")) {
-    .warn_deprecated_once("draws_conformal", "draws_method = \"conformal\" of multi_impute() is deprecated and will be ",
-                          "removed in the next version. Its draws are for looking at predictions only. The default draws come from the joint model.")
+    .warn_deprecated_once("draws_conformal", "`draws_method = \"conformal\"`", "the default draws (leave it out)")
   }
+  if (identical(draws_method, "mc_dropout")) .warn_old_mc_dropout()
+  .warn_old_draw_settings(gnn = gnn, epochs = epochs, missing_frac = missing_frac)
   lambda_mode <- match.arg(lambda_mode)
   # Coerce once, before route resolution and the per-draw impute() calls,
   # so every downstream consumer sees the ordered factors.
@@ -918,7 +914,7 @@ multi_impute <- function(traits, tree, m = 50L,
     # Run the pipeline with n_imputations = m so predict() runs the model M
     # times with dropout active. Each pass yields a different latent matrix;
     # the M decoded data.frames are returned in pred$imputed_datasets.
-    res <- impute(
+    res <- .quietly_deprecated("arg_n_imputations", impute(
       traits        = traits,
       tree          = tree,
       species_col   = species_col,
@@ -934,7 +930,7 @@ multi_impute <- function(traits, tree, m = 50L,
       gnn           = gnn,
       lambda_mode   = lambda_mode,
       ...
-    )
+    ))
 
     pred <- res$prediction
     if (is.null(pred$imputed_datasets) || length(pred$imputed_datasets) != m) {
@@ -1026,8 +1022,10 @@ multi_impute <- function(traits, tree, m = 50L,
       # column matrix). See predict.pigauto_fit() for shape and scale
       # conventions. Either may be NULL when the underlying conformal
       # scores were unavailable (e.g. zero validation cells for a trait).
-      conformal_lower = pred$conformal_lower,
-      conformal_upper = pred$conformal_upper,
+      interval_lower  = pred$interval_lower,
+      interval_upper  = pred$interval_upper,
+      conformal_lower = pred$interval_lower,   # (old copies)
+      conformal_upper = pred$interval_upper,
       interval_method = pred$interval_method,
       probabilities   = pred$probabilities,
       imputed_mask    = res$imputed_mask,
@@ -1358,7 +1356,7 @@ print.pigauto_mi <- function(x, ...) {
 
   cat("\n  Access diagnostic draws:  mi$datasets[[i]]\n")
   cat("  Downstream inference:     unsupported for these draws\n")
-  cat("  Analysis-aware MI:        multi_impute_analysis(...)\n")
+  cat("  For inference:            use the default draws of multi_impute()\n")
   invisible(x)
 }
 
@@ -1455,9 +1453,14 @@ print.pigauto_mi <- function(x, ...) {
       "same input would use the older model of pigauto 0.13.0, because of ",
       paste(by, collapse = ", "), ". So these data sets come from another model than impute()'s fill.",
       if (trait_model == "older") " Here trait_model = \"older\" is not used.",
-      " The older model is deprecated and this choice will be removed in the next version: leave ",
-      if (one) "it" else "them", " out, so that both functions use the joint model."), call = NULL)))
+      " The older model is deprecated and will be removed in the next version. Use the default, the ",
+      "joint model, in both functions (leave ", if (one) "it" else "them", " out)."), call = NULL)))
   invisible()
+}
+
+.warn_old_mc_dropout <- function() {
+  .warn_deprecated_once("draws_mc_dropout", "`draws_method = \"mc_dropout\"`",
+                        "the default draws (for a prediction on each tree, impute() on each tree)")
 }
 
 # ---- Internal: resolve draws_method = "auto" --------------------------------

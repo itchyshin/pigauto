@@ -255,7 +255,7 @@ model uses $K - 1$ of them).
 
 1. `preprocess_traits()` transforms the table into `X_scaled` ($n \times J$) and
    records how to reverse this in `trait_map`.
-2. `build_phylo_graph()` describes the tree in three ways: `coords`
+2. `build_phylo_graph()` (called for you; calling it yourself is deprecated) describes the tree in three ways: `coords`
    (one row per species, with features that summarise broad and fine groupings of
    species), `adj` ($S \times S$, stronger links between closer relatives), and
    `D_sq` (squared distances). These tables of all pairs of species are made only when
@@ -470,7 +470,7 @@ z_i = w_{\mathrm{BM}}\,\mu_i + w_{\mathrm{GNN}}\,\delta_i + w_{\mathrm{mean}}\,\
 $$
 
 The three weights are zero or positive and sum to one, and $w_{\mathrm{GNN}}$ is at most 0.8 (`gate_cap`).
-The overall mean $\bar{y}$ takes part only with `safety_floor = TRUE`. The weights are those with the smallest error: the
+The overall mean $\bar{y}$ takes part only with `safety_floor = TRUE` (deprecated). The weights are those with the smallest error: the
 misclassification rate for binary and categorical traits, and the mean squared error for the others.
 
 Small sets of values can favour the network by chance. pigauto therefore chooses the weights on four fifths of
@@ -520,7 +520,7 @@ one row or several rows per species.
 
 Some traits get one width for all their gaps instead (a conformal interval): a trait without a valid standard error, some
 traits that the network helps to fill (e.g., with several rows per species), and a trait whose mean gets weight with
-`safety_floor = TRUE`. You can also ask for it with `interval_method = "conformal"`, which is deprecated.
+`safety_floor = TRUE` (deprecated). You can also ask for it with `interval_method = "conformal"`, which is deprecated.
 
 A conformal interval takes its width from errors on values that were set aside. Let $n_\mathrm{val}$ be the number of set-aside values with a usable error for one
 trait, and let $1 - \alpha$ be the level you ask for (0.95 by default, so $\alpha = 0.05$). Sort the absolute errors from small to large.
@@ -561,7 +561,7 @@ also uses the older method when the joint model cannot be fitted.
 | Several rows per species | `R/row_model.R`, `R/row_table.R`, `R/row_draws.R`, `R/row_classes.R` |
 | Network (`"columns"`) | `R/model_residual_dae.R`, `R/fit_pigauto.R`, `R/fit_helpers.R` |
 | Prediction and intervals | `R/predict_pigauto.R` |
-| Multiple imputation and pooling | `R/multi_impute.R`, `R/multi_impute_analysis.R`, `R/pool_mi.R` |
+| Multiple imputation and pooling | `R/multi_impute.R`, `R/multi_impute_analysis.R` (deprecated), `R/pool_mi.R` |
 | Imputation over many trees | `R/multi_impute_trees.R` |
 | Older method, for traits that the joint model cannot take | `R/fit_baseline.R`, `R/bm_internal.R`, `R/joint_threshold_baseline.R`, `R/ovr_categorical.R` |
 | Attention block | `R/graph_transformer_block.R` |

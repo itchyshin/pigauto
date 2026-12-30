@@ -1,7 +1,8 @@
 #' Plot training history (ggplot2, deprecated)
 #'
 #' @description
-#' Deprecated: gives a warning and will be removed in the next version. If the fit has GNN training history, use the base-R S3 method
+#' \[Deprecated\] `plot_history_gg()` is deprecated and will be removed in the next version. Use
+#' `plot(fit, type = "history")`. If the fit has GNN training history, use the base-R S3 method
 #' with \code{type = "history"}. The default \code{gnn = FALSE} fit has no
 #' training history; for that fit, use \code{plot(fit)} to show its gates or
 #' request \code{type = "gates"} explicitly.
@@ -24,8 +25,7 @@
 #' plot_history_gg(fit)
 #' @export
 plot_history_gg <- function(x, ...) {
-  .Deprecated(msg = paste0("plot_history_gg() is deprecated and will be removed in the next version. ",
-                           "Use plot(fit, type = \"history\")."))
+  .warn_deprecated_once("plot_history_gg", "plot_history_gg()", "plot(fit, type = \"history\")")
   if (!inherits(x, "pigauto_fit")) {
     stop("'x' must be a pigauto_fit object.")
   }

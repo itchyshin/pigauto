@@ -257,8 +257,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
          call. = FALSE)
   }
   if (model == "OU") {
-    .warn_deprecated_once("model_ou", "model = \"OU\" is deprecated: it fits Brownian motion, as \"BM\" does, ",
-                          "because pigauto has no OU model. Leave `model` out.")
+    .warn_deprecated_once("model_ou", "`model = \"OU\"`", "the default (leave `model` out)",
+                          " pigauto has no OU model: it fits Brownian motion, as \"BM\" does.")
   }
   if (inherits(data, "pigauto_data") && !is.null(names(predict_route))) {
     # A name that is no trait is dropped here, so that it does not select the older model.

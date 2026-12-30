@@ -45,6 +45,10 @@ subtracted from the other. It is not multiplied by a trait SD;
 A data.frame with species as rownames.
 }
 \description{
+[Deprecated] \code{simulate_non_bm()} is deprecated and will be removed in the next version. Use
+\code{\link[=cross_validate]{cross_validate()}}, with \code{gnn = TRUE} and \code{FALSE}. To simulate traits, see \code{\link[ape:rTraitCont]{ape::rTraitCont()}}.
+}
+\details{
 Generates species trait data under models that deviate from Brownian Motion.
 Supports OU (stabilising selection), regime shifts (clade-specific optima),
 and non-linear inter-trait correlations.

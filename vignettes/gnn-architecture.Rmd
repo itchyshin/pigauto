@@ -460,7 +460,7 @@ in these cases:
 1. a trait with network weight and several rows per species or fewer than 20 values left out,
 2. a trait outside the joint model that has no valid standard error,
 3. an ordered trait with several rows per species and `gnn = TRUE`, even at a gate of 0,
-4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` gave weight to
+4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` (deprecated) gave weight to
    the trait mean, and
 5. `interval_method = "conformal"`, the older model or `network = "legacy"` (all three are deprecated).
 
@@ -481,9 +481,7 @@ are too narrow (see [Check your own predictions](check-accuracy.html)).
   class. Use it to rank cells, never in Rubin's rules.
 - For ordinal traits, `se` is the standard deviation of the class position, and gaps get a value above zero.
   With several rows per species and `gnn = TRUE` it is `NA`, and the conformal interval is given.
-- With one prediction run (`n_imputations = 1`), log and logit transformations are handled by the delta
-  method (an approximation). With several runs, `se` also includes the variation that the
-  neural network adds. Without the network (the default), the number of runs does not change `se` for numeric traits.
+- Log and logit transformations are handled by the delta method (an approximation).
 
 </details>
 

@@ -81,7 +81,7 @@ simulated settings, and were slightly too small when the traits followed the tre
 
 ### A regression with one incomplete predictor and no tree
 
-When only one continuous predictor has gaps, `multi_impute_analysis()` can fill them without
+When only one continuous predictor has gaps, `multi_impute_analysis()` (deprecated) can fill them without
 the tree. How far can you trust it? We cannot say: our only test, with an earlier version, was too small to tell.
 
 ### The neural network
@@ -162,7 +162,7 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | The full model for several rows per species with more than 24 columns (an unordered trait takes one fewer than it has classes), or more than 12 with `species_slopes` | Use fewer traits, or merge rare classes. Otherwise `impute()` warns and uses species means (with `species_slopes` it stops) |
 | A pooled slope you can rely on for a filled yes/no, category, ordered or zero-heavy count trait. `multi_impute()` makes the data sets, but slopes on such filled traits could come out too close to zero in our simulations | Drop the trait if your analysis does not need it, or use [a package that pools categories](overview.html#other-packages) |
 | Species slopes on more than one covariate, or on one with gaps | Choose the covariate that matters most, and leave out the rows without it ([species slopes](repeated-measurements.html#species-slopes)) |
-| Pooling the other kinds of draw, `"conformal"` and `"mc_dropout"` | These draws show the spread of predictions. They are diagnostics and [must not be pooled](multiple-imputation.html#older-scripts) |
+| Pooling the other kinds of draw, `"conformal"` and `"mc_dropout"` (both deprecated) | These draws show the spread of predictions. They are diagnostics and [must not be pooled](multiple-imputation.html#older-scripts) |
 | Covariates with gaps | Put the variable in the trait table |
 | Different predictions for rows of one species when nothing differs among its rows | Predictions differ between rows when `covariates` or other traits of the row do. For other patterns, [use a mixed model, or turn the network on](repeated-measurements.html) |
 | A standard error for a single record when too few species have repeated rows | Use the prediction interval (see `?impute`) |
@@ -170,10 +170,8 @@ The table lists what pigauto does not do and, where we know of one, another way.
 | An Ornstein-Uhlenbeck model (`model = "OU"` is accepted, but it is fitted as Brownian motion) | [Rphylopars lets you choose the model](overview.html#other-packages) |
 | Hiding groups that you define yourself, such as one laboratory, in `cross_validate()` | Set those values to `NA`, run `impute()`, and compare |
 
-There is also a separate tool for a simpler case. If one continuous predictor is the only
-column with gaps, `multi_impute_analysis()` fills it without the tree, and its results can be
-pooled. It accepts a yes/no response, or repeated rows with a random effect for each group
-(but is [experimental](#experimental) too).
+If one continuous predictor is the only column with gaps and you have no tree, use a general
+multiple-imputation package such as `smcfcs` or `jomo`. (`multi_impute_analysis()`, which did this here, is deprecated.)
 
 Nor can we guarantee that an interval holds 95% of the true values for your data, because the
 95% rests on the model: for example, that groups of species evolve at the same rate.

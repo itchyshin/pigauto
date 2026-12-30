@@ -390,7 +390,7 @@ the gap, as the table shows.
 |:--|:--|:--|
 | A regression coefficient | `std.error`, `conf.low` and `conf.high` from `pool_mi()` | Pooled standard error and confidence interval |
 | One missing measurement, from `multi_impute()` | `mi$se` and `mi$posterior$cell_interval` | Standard deviation of the draws, and their 95% interval |
-| One missing measurement, from `impute()` | `interval_lower` and `interval_upper` in the `prediction` part of its result | Its own 95% interval from its standard error (in a few cases one width for all gaps of a trait; see `?impute`). `conformal_lower` and `conformal_upper` hold the same numbers |
+| One missing measurement, from `impute()` | `interval_lower` and `interval_upper` in the `prediction` part of its result | Its own 95% interval from its standard error (in a few cases one width for all gaps of a trait; see `?impute`). `conformal_lower` and `conformal_upper` are old copies of them that will be removed in the next version |
 
 The last two describe a single missing value and do not enter the pooling. Do not divide
 `mi$se` by the square root of `m`: more data sets describe the same uncertainty more
@@ -448,7 +448,7 @@ Only joint draws (the default) and posterior draws are meant for pooling.
 | `"joint"` | Draws from the joint model of all traits that `impute()` uses, fitted by REML | Predict missing values, and pool if the [conditions](#choose-a-route) hold |
 | `"posterior"` | Draws from a Bayesian phylogenetic model, fitted by Markov chain Monte Carlo (MCMC) | The same, for continuous traits only |
 | `"conformal"` (deprecated) | Random noise around each prediction, sized by errors on hidden values | Look at predictions only |
-| `"mc_dropout"` | Random noise around each prediction, sized by the baseline standard deviation | Look at predictions only |
+| `"mc_dropout"` (deprecated) | Random noise around each prediction, sized by the baseline standard deviation | Look at predictions only |
 
 The default, `"auto"`, uses `"joint"`, or stops and says why it cannot. With the same seed, the two give the same completed
 data sets. Both take yes/no, ordered, categorical and zero-heavy count traits, with a
@@ -625,23 +625,16 @@ several rows.
 <details id="one-incomplete-predictor-and-no-phylogeny">
 <summary>One incomplete predictor and no phylogeny</summary>
 
-`multi_impute_analysis()` is a separate, experimental route. One continuous predictor
-may have gaps, and everything else must be complete. If that predictor holds whole
-numbers stored as integers, convert it first with `as.numeric()`. The function handles `lm`,
-logistic `glm`, and `lmer` with one random intercept, and uses neither the tree nor the
-pigauto model. It assumes that missingness depends only on what you measured (*missing at
-random*) and that its own model for the missing values is right. None of its results in our
+`multi_impute_analysis()` is a separate route, deprecated and to be removed in the next version. It filled one
+continuous predictor for `lm`, logistic `glm` or `lmer` with one random intercept, without the tree. None of its results in our
 October 2026 simulations met our criteria for support (one failed and the rest were too imprecise to call).
-For `glm` and `lmer`, it calls the packages `smcfcs` and `jomo` and stops if they
-warn, but you must check their convergence yourself. See the
-[worked example with breeding success](mixed-types.html#experimental-analysis-aware-multiple-imputation)
-and the [`multi_impute_analysis()` reference](../reference/multi_impute_analysis.html).
+Use `multi_impute()`, which needs a tree, or for data with no tree a general package such as `smcfcs` or `jomo`.
 
 </details>
 
 ### Conformal and MC-dropout draws {#older-scripts}
 
-`draws_method = "conformal"` (deprecated) and `"mc_dropout"` add random noise to each prediction separately. They do not keep
+`draws_method = "conformal"` and `"mc_dropout"` (both deprecated) add random noise to each prediction separately. They do not keep
 the relationships among traits, so a slope fitted to them shrinks towards zero. In simulations, pooled 95% intervals from
 conformal draws held the true slope in only 0 to 17% of data sets.
 

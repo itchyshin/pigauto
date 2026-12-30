@@ -33,9 +33,7 @@
 #' Point estimates follow the type-specific "Pooling decoded draws" table
 #' below. The M complete datasets are returned in
 #' \code{imputed_datasets} for prediction diagnostics. These datasets are not
-#' supported for downstream inference. For that use the default draws of \code{multi_impute()}, or
-#' \code{multi_impute_analysis()} for the narrow analysis-aware backend, after consulting its supported-model and
-#' lifecycle documentation.
+#' supported for downstream inference. For that use the default draws of \code{multi_impute()}.
 #'
 #' **\code{gnn = FALSE} fits (traditional-stats mode):** when the fit was
 #' produced with \code{gnn = FALSE}, no GNN was ever trained, so this
@@ -118,7 +116,8 @@
 #'   Any non-NULL value is rejected; new-species prediction is not implemented.
 #' @param return_se logical. Return type-dependent uncertainty summaries?
 #'   Default \code{TRUE}; see the \code{se} return description below.
-#' @param n_imputations integer. Number of stochastic prediction-diagnostic
+#' @param n_imputations \[Deprecated\] Values above 1 are deprecated and will be removed in the next version; use [multi_impute()].
+#'   integer. Number of stochastic prediction-diagnostic
 #'   draws (default \code{1L}). With multiple draws, independent Gaussian
 #'   perturbations are added per latent cell using the selected baseline SD
 #'   (for a numeric trait that the default network helps to fill, the error at held-out values);
@@ -132,7 +131,8 @@
 #'   columns are matched by name when the matrices have names (each matrix by
 #'   its own), else by position. It must come from the same table. With it, intervals are conformal (one width per trait), or absent if the fit has no
 #'   conformal scores. Most users can ignore this. Default `NULL` (use the fit's own baseline).
-#' @param pool_method character. One of \code{"median"} (default),
+#' @param pool_method \[Deprecated\] Deprecated, to be removed in the next version; use [multi_impute()].
+#'   character. One of \code{"median"} (default),
 #'   \code{"mean"}, or \code{"mode"}. Controls pooling when
 #'   \code{n_imputations > 1}; see "Pooling decoded draws" below.
 #'   Some types use the same rule for every setting.
@@ -146,7 +146,8 @@
 #' @param clamp_factor numeric scalar (>= 1). User-selected multiplier
 #'   of the observed maximum for the upper cap when clamping is enabled.
 #'   Default \code{5}. Ignored when \code{clamp_outliers = FALSE}.
-#' @param match_observed character, one of \code{c("none", "pmm")}.
+#' @param match_observed \[Deprecated\] Deprecated, to be removed in the next version; leave it out.
+#'   character, one of \code{c("none", "pmm")}.
 #'   When \code{"pmm"}, uses predictive
 #'   Mean Matching (Little 1988; see References) on the at-risk types
 #'   (log-transformed continuous, count, zi_count magnitude,
@@ -175,7 +176,8 @@
 #'   Discrete-class types (binary / categorical / ordinal /
 #'   multi_proportion) and un-log continuous: no-op.  Default
 #'   \code{"none"} leaves predictions unmatched.
-#' @param pmm_K integer scalar (>= 1).  Donor pool size for PMM.
+#' @param pmm_K \[Deprecated\] Deprecated, to be removed in the next version; leave it out.
+#'   integer scalar (>= 1).  Donor pool size for PMM.
 #'   Default \code{5L} (mice convention).  Ignored when
 #'   \code{match_observed = "none"}.
 #' @param evaluation Logical. Use \code{TRUE} to predict validation and test
@@ -238,7 +240,7 @@
 #'       \code{NA} for
 #'       unsupported traits or when neither a standard error nor a conformal score is
 #'       available; both are \code{NULL} when no trait has limits.}
-#'     \item{conformal_lower, conformal_upper}{The same two matrices under their
+#'     \item{conformal_lower, conformal_upper}{Old copies that go in the next version: the same two matrices under their
 #'       names of version 0.13.0, whatever rule made the limits.}
 #'     \item{beyond_range}{With \code{gnn = TRUE}, a matrix with one column per
 #'       trait that marks gaps outside the measured range. 0: the other values
@@ -404,7 +406,7 @@
 #' Older saved fits without a \code{trait_map} use a separate continuous-only
 #' legacy prediction path and are not described by this table. For supported
 #' downstream multiple-imputation routes, consult
-#' \code{\link{multi_impute_analysis}} or the default draws of \code{\link{multi_impute}}, then use
+#' the default draws of \code{\link{multi_impute}}, then use
 #' \code{\link{with_imputations}} and \code{\link{pool_mi}} under their
 #' documented eligibility conditions.
 #' @examples
@@ -422,8 +424,6 @@
 #' pred$imputed
 #' pred$se
 #' pred$probabilities
-#' pred2 <- predict(fit, n_imputations = 2L)
-#' pred2$imputed_datasets
 #' }
 #' @export
 predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
@@ -474,6 +474,8 @@ predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
     mask_observed_idx <- unique(c(held, mask_observed_idx))
   }
   n_imp <- .check_positive_integer(n_imputations, "n_imputations")
+  .warn_old_settings(n_imputations = n_imp, pool_method = pool_method,
+                     match_observed = match_observed, pmm_K = pmm_K)
   cfg       <- object$model_config
   # gnn = FALSE fits (gnn-off contract, S2): the GNN was never constructed or
   # trained, so this function must make ZERO torch:: calls in that path --
@@ -2368,7 +2370,7 @@ print.pigauto_pred <- function(x, ...) {
     cat("  Probability traits:",
         paste(names(x$probabilities), collapse = ", "), "\n")
   }
-  if (!is.null(x$conformal_lower)) {
+  if (!is.null(x$interval_lower %||% x$conformal_lower)) {
     se_traits <- names(x$interval_method)[x$interval_method %in% c("se", "mixed")]
     if (length(se_traits) > 0L) {
       cat("  95% intervals from value +/- 1.96 SE (log scale for logged traits):",

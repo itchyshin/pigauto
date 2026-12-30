@@ -55,10 +55,12 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' The trees are taken as given: traits do not change how likely each tree is.
 #'
 #' @section Point predictions on each tree:
-#' To see only how far a prediction depends on the tree, use `draws_method = "mc_dropout"` with
-#' `m_per_tree = 1`. Each gap then gets one fixed prediction per tree. These data sets leave out the uncertainty of
-#' the gaps, so [with_imputations()] and [pool_mi()] refuse them. See `vignette("tree-uncertainty")`.
-#' The arguments `share_gnn`, `reference_tree` and `gnn` work with this choice only.
+#' To see only how far a prediction depends on the tree, run [impute()] on each tree, for example
+#' `lapply(trees, function(tree) impute(traits, tree, seed = 1)$completed)`. Each gap then gets one prediction
+#' per tree. These tables leave out the uncertainty of the gaps, so do not pool them. See
+#' `vignette("tree-uncertainty")`. `draws_method = "mc_dropout"` did this; it is deprecated and will be removed
+#' in the next version, as are `draws_method = "conformal"` and the arguments that only these two use
+#' (`share_gnn`, `reference_tree`, `gnn`, `epochs`, `missing_frac`).
 #'
 #' @importFrom utils head
 #'
@@ -103,7 +105,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   Rubin-pooled regression slopes by up to 3.9 standard errors of the
 #'   complete-data slope, in a direction that depended on which values were
 #'   missing; with `FALSE` the largest shift was 1.8.
-#' @param missing_frac numeric. Fraction held out for validation/test
+#' @param missing_frac numeric. \[Deprecated\] with any value but the default. Fraction held out for validation/test
 #'   during training (default `0.25`). Only for `"mc_dropout"` and `"conformal"`; the default draws do not use it.
 #' @param covariates data.frame or matrix of environmental covariates
 #'   (fully observed), passed through to [impute()]. Numeric and integer
@@ -111,7 +113,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   encoded. Follow the row-alignment rules in [impute()] and provide
 #'   covariates for modeled species or observations, including tree tips
 #'   without trait rows. Default `NULL` (no covariates).
-#' @param epochs integer. Maximum GNN training epochs per tree. The default
+#' @param epochs integer. \[Deprecated\] Maximum GNN training epochs per tree. The default
 #'   `NULL` uses 500, or 2000 with `network = "legacy"` (deprecated). It needs `gnn = TRUE`.
 #'   Only for `"mc_dropout"` and `"conformal"`; the default draws do not use it.
 #' @param verbose logical. Print progress (default `TRUE`). With the default draws this is a bar with the number of trees
@@ -119,20 +121,20 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' @param seed optional integer. Base random seed. How it is used depends on
 #'   `share_gnn` and `draws_method`; see the "Reproducibility" section.
 #'   The default `NULL` uses the current RNG stream.
-#' @param share_gnn logical. Only for \code{"mc_dropout"} and
+#' @param share_gnn \[Deprecated\] logical. Only for \code{"mc_dropout"} and
 #'   \code{"conformal"}. \code{TRUE} (default) needs the same tips in all trees
 #'   and, with \code{gnn = TRUE}, trains one network on a reference tree and
 #'   reuses it. \code{FALSE} fits each tree separately.
-#' @param reference_tree optional \code{phylo}. Only with \code{share_gnn}. The
+#' @param reference_tree \[Deprecated\] optional \code{phylo}. Only with \code{share_gnn}. The
 #'   tree for the reference fit. \code{NULL} uses the maximum clade credibility
 #'   tree (\pkg{phangorn}), or \code{trees[[1]]}.
 #' @param draws_method character. How missing cells are completed: `"joint"` (default; draws that can be pooled),
-#'   `"mc_dropout"` (one prediction per tree) or `"conformal"` (deprecated). The last two differ in
+#'   `"mc_dropout"` (one prediction per tree) or `"conformal"`. The last two are deprecated; they differ in
 #'   whether they add stochastic variation; see the section below. A single
 #'   `mc_dropout` completion is a deterministic prediction, while
 #'   `"conformal"` runs its sampling step even when `m_per_tree = 1`.
 #'   `"conformal"` can stop for a trait with fewer than 5 measured values.
-#' @param gnn logical. If \code{TRUE}, a network is trained. The default
+#' @param gnn logical. \[Deprecated\] with `TRUE`. If \code{TRUE}, a network is trained. The default
 #'   \code{FALSE} uses none. Only for \code{"mc_dropout"} and
 #'   \code{"conformal"}.
 #' @param ... Further arguments. With the default draws they go to [multi_impute()] on each
@@ -288,7 +290,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   establish downstream inferential validity.
 #'
 #' @seealso [multi_impute()] for several completed data sets on one tree, whose default draws may be
-#'   pooled; [multi_impute_analysis()] for analysis-aware MI; and [trees300]
+#'   pooled; and [trees300]
 #'
 #' @examples
 #' \donttest{
@@ -304,11 +306,11 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' measured_g <- traits[bird, "Mass"]
 #' traits[bird, "Mass"] <- NA_real_
 #'
-#' # One point prediction per tree, with the GNN off.
-#' mi <- multi_impute_trees(traits, tree_sample, draws_method = "mc_dropout",
-#'                          share_gnn = FALSE, seed = 7L, verbose = FALSE)
-#' predicted_g <- vapply(mi$datasets, function(d) d[bird, "Mass"], numeric(1))
-#' data.frame(tree = mi$tree_index, predicted_g = round(predicted_g, 1),
+#' # One point prediction per tree: impute() on each tree.
+#' predicted_g <- vapply(tree_sample, function(tree) {
+#'   impute(traits, tree, seed = 7L, verbose = FALSE)$completed[bird, "Mass"]
+#' }, numeric(1))
+#' data.frame(tree = seq_along(tree_sample), predicted_g = round(predicted_g, 1),
 #'            measured_g = measured_g)
 #' # The range describes sensitivity to these three trees.
 #' range(predicted_g)
@@ -351,12 +353,15 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
 
   if (!is.null(seed)) withr::local_preserve_seed()
   draws_method <- match.arg(draws_method)
+  if (identical(draws_method, "mc_dropout")) .warn_old_mc_dropout()
+  # (before the joint draws change `share_gnn`)
+  .warn_old_draw_settings(gnn = gnn, epochs = if (!missing(epochs)) epochs, missing_frac = missing_frac,
+                          share_gnn = share_gnn, reference_tree = reference_tree)
   joint <- identical(draws_method, "joint")
   not_used <- if (joint) c(if (!missing(share_gnn)) "share_gnn", if (!is.null(reference_tree)) "reference_tree")
   if (joint) share_gnn <- FALSE
   if (identical(draws_method, "conformal")) {
-    .warn_deprecated_once("draws_conformal_trees", "draws_method = \"conformal\" of multi_impute_trees() is deprecated and will be ",
-                          "removed in the next version. Its draws are for looking at predictions only. The default draws come from the joint model on each tree.")
+    .warn_deprecated_once("draws_conformal", "`draws_method = \"conformal\"`", "the default draws (leave it out)")
   }
   if (!joint) .hold_model(.pick_model(list(...)$trait_model %||% "auto", gnn, network = list(...)$network))
   traits <- .apply_ordinal_levels(traits, ordinal_levels)
@@ -444,7 +449,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
 
   # ---- Dispatch on share_gnn ------------------------------------------------
   if (isTRUE(share_gnn)) {
-    out <- run_shared_gnn(
+    out <- .quietly_deprecated("arg_n_imputations", run_shared_gnn(
       traits = traits, trees = trees, m_per_tree = m_per_tree,
       species_col = species_col, trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
@@ -455,9 +460,9 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
       draws_method = draws_method,
       gnn = gnn,
       ...
-    )
+    ))
   } else {
-    out <- run_per_tree(
+    out <- .quietly_deprecated("arg_n_imputations", run_per_tree(
       traits = traits, trees = trees, m_per_tree = m_per_tree,
       species_col = species_col, trait_types = trait_types,
       multi_proportion_groups = multi_proportion_groups,
@@ -465,7 +470,7 @@ multi_impute_trees <- function(traits, trees, m_per_tree = NULL,
       covariates = covariates, epochs = epochs,
       verbose = verbose, seed = seed, draws_method = draws_method,
       gnn = gnn, ...
-    )
+    ))
   }
 
   out$share_gnn      <- isTRUE(share_gnn)

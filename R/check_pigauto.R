@@ -503,7 +503,9 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   unlist(notes)
 }
 
-.log_blocked_note <- function(name, values, species) {
+.log_blocked_note <- function(name, values, species,
+                              effect = paste0("The filled values and intervals of the whole trait depend on this, ",
+                                              "and intervals can go below zero. ")) {
   ok <- !is.na(values)
   values <- values[ok]
   species <- species[ok]
@@ -515,11 +517,10 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   if (!.is_flat(high) && .is_flat(log(high))) return(NULL)
   one <- length(low) == 1L
   sprintf(paste0("Trait '%s' is not log-transformed because %d of its %d measured values %s zero or ",
-                 "negative (%s). Without %s it would be. The filled values and intervals of ",
-                 "the whole trait depend on this, and intervals can go below zero. ",
+                 "negative (%s). Without %s it would be. %s",
                  "If the trait is already on a log scale, this is right."),
           name, length(low), length(values), if (one) "is" else "are",
-          .first_names(unique(species[low])), if (one) "that value" else "those values")
+          .first_names(unique(species[low])), if (one) "that value" else "those values", effect)
 }
 
 .check_pigauto_syntactic_name <- function(x) {

@@ -1,5 +1,7 @@
 #' Create an observed/missing mask matrix
 #'
+#' \[Deprecated\] `mask_missing()` is deprecated and will be removed in the next version. Use `!is.na(X)`.
+#'
 #' Returns a logical matrix of the same dimensions as \code{X}. Here
 #' \code{TRUE} means the value in \code{X} is observed (non-missing), and
 #' \code{FALSE} means it is an existing \code{NA}. This is different from
@@ -15,6 +17,7 @@
 #' mask_missing(X)
 #' @export
 mask_missing <- function(X) {
+  .warn_deprecated_once("mask_missing", "mask_missing()", "!is.na(X)")
   !is.na(X)
 }
 

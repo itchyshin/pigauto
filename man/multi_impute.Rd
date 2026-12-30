@@ -81,7 +81,7 @@ Fitted point predictions are
 unchanged. Binary and
 categorical traits use Bernoulli /
 categorical draws from predicted probabilities.}
-\item{\code{"mc_dropout"}}{Add independent Gaussian perturbations per latent
+\item{\code{"mc_dropout"}}{Deprecated: to be removed in the next version. Add independent Gaussian perturbations per latent
 cell, scaled by selected baseline SD, or by the error at held-out
 cells for a numeric trait to which the network contributes. This
 returns \code{M} stochastic
@@ -130,7 +130,7 @@ Rubin-pooled regression slopes by up to 3.9 standard errors of the
 complete-data slope, in a direction that depended on which values were
 missing; with \code{FALSE} the largest shift was 1.8.}
 
-\item{missing_frac}{numeric. Fraction of observed cells held out for
+\item{missing_frac}{numeric. [Deprecated] with any value but the default. Fraction of observed cells held out for
 validation/test during training (default \code{0.25}). Only for \code{"conformal"} and \code{"mc_dropout"} draws; the default draws and
 \code{"posterior"} do not use it.}
 
@@ -140,7 +140,7 @@ as \code{\link[=impute]{impute()}} does (see "Repeated rows and covariates"). \c
 does not take covariates. The \code{"conformal"} and \code{"mc_dropout"} diagnostics pass them
 to \code{\link[=impute]{impute()}}. Default \code{NULL}.}
 
-\item{epochs}{integer. Maximum GNN training epochs, passed to \code{\link[=impute]{impute()}}. It needs \code{gnn = TRUE}.
+\item{epochs}{integer. [Deprecated] Maximum GNN training epochs, passed to \code{\link[=impute]{impute()}}. It needs \code{gnn = TRUE}.
 The default \code{NULL} uses 500, or 2000 with \code{network = "legacy"} (deprecated).
 Only for \code{"conformal"} and \code{"mc_dropout"} draws; the default draws and
 \code{"posterior"} do not use it.}
@@ -156,7 +156,7 @@ at least \code{m} apart. Posterior and joint draws start from
 \code{seed} itself, so any two seeds give other draws. The same tree with its tips in another order
 gives other draws from the same distribution.}
 
-\item{gnn}{logical. Passed through to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pigauto()}}. Only for \code{"conformal"} and \code{"mc_dropout"} draws; the default draws and
+\item{gnn}{logical. [Deprecated] with \code{TRUE}. Passed through to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pigauto()}}. Only for \code{"conformal"} and \code{"mc_dropout"} draws; the default draws and
 \code{"posterior"} do not use it. When
 \code{TRUE}, the neural network is trained. When \code{FALSE} (default),
 no network is used (see \code{\link[=fit_pigauto]{fit_pigauto()}}). With
@@ -345,11 +345,11 @@ about 1.3 to 4 times. Wider draws would add noise to the filled values
 and pull pooled slopes towards zero.}
 \item{\code{draws_method}}{The method actually used, including the selected
 method when \code{draws_method = "auto"}.}
-\item{Diagnostic prediction outputs}{The \code{conformal_lower},
-\code{conformal_upper}, \code{probabilities}, and \code{evaluation} components are
+\item{Diagnostic prediction outputs}{The \code{interval_lower},
+\code{interval_upper}, \code{probabilities}, and \code{evaluation} components are
 returned for the conformal and MC-dropout routes, not for joint or posterior
 draws.}
-\item{\code{conformal_lower}, \code{conformal_upper}}{For diagnostic routes,
+\item{\code{interval_lower}, \code{interval_upper}}{For diagnostic routes,
 lower and upper prediction-bound matrices. By default they are made
 from the standard error of each gap where it is valid, and otherwise
 from conformal scores. \code{interval_method = "conformal"} (passed to
@@ -358,7 +358,8 @@ error is valid. The \code{"conformal"} draws use
 the conformal scores where there are any, whichever rule made the
 bounds, so their spread can differ from the bounds. A bound matrix may contain
 \code{NA}; both components are \code{NULL} when there are no bounds. See
-\code{\link[=predict.pigauto_fit]{predict.pigauto_fit()}} for scale and trait-specific interpretation.}
+\code{\link[=predict.pigauto_fit]{predict.pigauto_fit()}} for scale and trait-specific interpretation.
+\code{conformal_lower} and \code{conformal_upper} are old copies that go in the next version.}
 \item{\code{interval_method}}{For diagnostic routes, the rule behind the
 bounds of each trait, as in \code{\link[=predict.pigauto_fit]{predict.pigauto_fit()}}.}
 \item{\code{probabilities}}{For diagnostic routes, a named list of class
@@ -452,8 +453,8 @@ example for a map or a plot, use \code{\link[=impute]{impute()}}. Its help page 
 species and traits to include, and how to add a species without any
 measurement.
 
-The explicit \code{"conformal"} and \code{"mc_dropout"} methods produce
-completed data sets for prediction diagnostics only. Do not fit and pool
+The explicit \code{"conformal"} and \code{"mc_dropout"} methods are deprecated and will be removed in the next
+version. They produce completed data sets for prediction diagnostics only. Do not fit and pool
 downstream estimates from those data sets.
 
 For what we tested with these draws, see "Draws from one joint model" below.
@@ -470,9 +471,7 @@ interval for a particular missing measurement. Check
 The conformal and MC-dropout draws do not condition on a declared
 substantive analysis model.
 Consequently, stochastic variation alone does not make them proper or
-congenial multiple imputations. The analysis-aware backend requires the
-analysis model before generating draws and dispatches only across its
-documented supported model classes.
+congenial multiple imputations.
 
 \strong{\code{draws_method = "posterior"}}: see the "Posterior draws" section.
 
@@ -492,9 +491,6 @@ conditions in "Draws from one joint model" and "Posterior draws". This software 
 establish model compatibility or inferential performance across regimes.
 \code{\link[=with_imputations]{with_imputations()}} fits eligible analyses and
 \code{\link[=pool_mi]{pool_mi()}} pools those fits.
-\code{\link[=multi_impute_analysis]{multi_impute_analysis()}} is the separate analysis-aware backend for its
-own documented regime.
-
 \code{\link[=multi_impute_trees]{multi_impute_trees()}} runs this function on each tree of a sample of trees, so that pooled results carry the
 uncertainty of the tree too.
 }
@@ -866,6 +862,5 @@ specification, sampler correctness or package-specific diagnostic
 thresholds. The "Posterior draws" section describes the implementation.
 }
 \seealso{
-\code{\link[=impute]{impute()}} for point imputation and \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}
-for the narrow analysis-aware inferential backend.
+\code{\link[=impute]{impute()}} for point imputation.
 }

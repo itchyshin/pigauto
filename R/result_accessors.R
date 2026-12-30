@@ -22,7 +22,7 @@ completed_data <- function(result) {
 #' object, equivalent to `mi$datasets`.
 #'
 #' @param mi A `pigauto_mi` object from [multi_impute()],
-#'   [multi_impute_analysis()], or [multi_impute_trees()].
+#'   [multi_impute_trees()], or the deprecated [multi_impute_analysis()].
 #' @return A list of `mi$m` input-shaped data frames. Observed cells are
 #'   preserved; missing trait cells vary across datasets according to the
 #'   draw mechanism. Check `mi$draws_method` before analysing them:
@@ -48,8 +48,8 @@ get_imputed_datasets <- function(mi) {
          "imputed datasets.", call. = FALSE)
   }
   if (!inherits(mi, "pigauto_mi")) {
-    stop("`mi` must be a pigauto_mi object from multi_impute(), ",
-         "multi_impute_analysis(), or multi_impute_trees().", call. = FALSE)
+    stop("`mi` must be a pigauto_mi object from multi_impute() ",
+         "or multi_impute_trees().", call. = FALSE)
   }
   mi$datasets
 }

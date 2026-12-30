@@ -52,3 +52,18 @@ test_that("Brownian log area has strong signal and numeric binary overrides work
   plants$herb <- as.integer(plants$herb)
   expect_equal(trait_signal(plants, tree, c(herb = "binary"), TRUE), out)
 })
+
+test_that("trait signal logs by the rule of impute() when log_transform is left out", {
+  skip_if_not_installed("phylolm")
+  set.seed(3)
+  tree <- ape::rtree(60)
+  x <- data.frame(mass = exp(rnorm(60)), centred = rnorm(60), row.names = tree$tip.label)
+  out <- suppressWarnings(trait_signal(x, tree))
+  expect_equal(out$scale, c("log", "original"))
+  expect_equal(out$estimate[1], suppressWarnings(trait_signal(x["mass"], tree, log_transform = TRUE))$estimate)
+  expect_equal(out$estimate[2], suppressWarnings(trait_signal(x["centred"], tree, log_transform = FALSE))$estimate)
+  expect_error(trait_signal(x, tree, log_transform = TRUE), "positive")
+  x$mass[1] <- 0
+  expect_message(out <- suppressWarnings(trait_signal(x["mass"], tree)), "not log-transformed because 1 of")
+  expect_equal(out$scale, "original")
+})

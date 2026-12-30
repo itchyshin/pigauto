@@ -1,5 +1,9 @@
 #' Analysis-aware multiple imputation for narrow regression models
 #'
+#' \[Deprecated\] `multi_impute_analysis()` is deprecated and will be removed in the next version. Use
+#' [multi_impute()], which draws the gaps with the tree, then [with_imputations()] and [pool_mi()]. For data
+#' without a tree, use the packages \pkg{smcfcs} or \pkg{jomo} directly.
+#'
 #' Generate multiple imputations conditional on a specified downstream
 #' regression model. All routes rely on missing at random (MAR) and a correctly
 #' specified conditional imputation model. The `glm` and `lmer` routes use
@@ -82,6 +86,7 @@ multi_impute_analysis <- function(data, formula, missing,
                                   model = c("lm", "glm", "lmer"),
                                   m = 50L, auxiliary = character(),
                                   seed = NULL, control = list(), threads = NULL) {
+  .warn_deprecated_once("multi_impute_analysis", "multi_impute_analysis()", "multi_impute()")
   force(data)
   .local_threads(threads)
   model <- match.arg(model)

@@ -66,13 +66,14 @@ A list of class \code{"pigauto_cv"} with:
 metric, value.}
 \item{summary}{Data.frame with mean and sd across folds/reps for
 each trait + metric.}
-\item{conformal_coverage}{Data.frame of coverage per trait across
+\item{interval_coverage}{Data.frame of coverage per trait across
 folds (if available). \code{n} counts the test cells with a finite
 interval whose lower bound does not exceed its upper bound; only
 these enter \code{coverage}. \code{interval_method} is the rule that
 made the bounds in that fold: \code{"conformal"}, \code{"se"} for
 value +/- 1.96 SE (on the log scale for a logged trait), or \code{"conformal_se"}
 for a trait that the neural network helps to fill (see \code{\link{fit_pigauto}}).}
+\item{conformal_coverage}{An old copy of \code{interval_coverage} that goes in the next version.}
 \item{coverage_summary}{Data.frame with one row per trait and interval
 method. With \code{interval_method = "se"} a trait can have both,
 because each fold decides for itself whether the SE rule applies. In
@@ -146,7 +147,7 @@ scored there, and a warning names it.
 Interpret each metric on its documented scale in
 \code{\link{evaluate_imputation}}; continuous and count RMSE use latent
 scales. The coverage of the 95\\% intervals is calculated after predictions are
-decoded, and returned as \code{conformal_coverage} whichever rule made the intervals. Clade-structured holdouts need not be exchangeable with the
+decoded, and returned as \code{interval_coverage} whichever rule made the intervals. Clade-structured holdouts need not be exchangeable with the
 validation cells, so nominal interval coverage is not guaranteed.
 }
 \section{Printing}{

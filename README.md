@@ -300,8 +300,8 @@ See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/art
   table, use `i <- match(seq_len(nrow(traits)), result$data$input_row_order)` and then
   `result$prediction$imputed[i, ]`, which gives `NA` for species that are not in the tree.
 - **`result$prediction$interval_lower` and `interval_upper`** are the 95%
-  prediction limits (`conformal_lower` and `conformal_upper` hold the same numbers
-  under the older names). You get them for measurements, counts, ordered states and
+  prediction limits (`conformal_lower` and `conformal_upper` are old copies of them that
+  will be removed in the next version). You get them for measurements, counts, ordered states and
   proportions. For `zi_count` traits they describe the count when it is not
   zero, so read them with the probability that it is not zero. There are none
   for binary, categorical or compositional traits.
@@ -339,7 +339,6 @@ To check your own data, hide whole species or clades with `cross_validate()`.
 | Score predictions of hidden known values | `evaluate(fit)`, or `pigauto_report(fit)` for an HTML report |
 | Score predictions for whole species or clades | `preprocess_traits()`, then `cross_validate()` with `holdout = "species"` or `"clade"` |
 | Make several completed data sets for a regression | `multi_impute()`, then `with_imputations()` and `pool_mi()` |
-| Allow for one incomplete continuous predictor in an `lm`, logistic `glm` or random-intercept `lmer` (experimental; it uses neither the tree nor the pigauto model, and assumes values are missing at random) | `multi_impute_analysis()` |
 
 The [function reference](https://itchyshin.github.io/pigauto/reference/index.html)
 lists everything else.
@@ -365,12 +364,12 @@ slopes on a filled yes/no or ordered trait that followed the tree closely. When 
 [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
 runs the whole route on its four measurements.
 
-Two other kinds of draw (`draws_method = "mc_dropout"`, and `"conformal"`, which will be removed) are
-only for looking at the spread of predictions. In simulations of a phylogenetic
+Two other kinds of draw (`draws_method = "mc_dropout"` and `"conformal"`) are deprecated and will be removed
+in the next version. In simulations of a phylogenetic
 regression, slopes pooled from conformal draws were pulled towards zero, and their 95% confidence
 intervals contained the true slope in at most 17% of data sets.
 `with_imputations()` refuses both kinds. Setting `n_imputations` in `impute()`
-does not help either, because you still get one table.
+(also deprecated) does not help either, because you still get one table.
 
 The default completed data sets have been tested mainly in simulations
 ([results](https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default)),
