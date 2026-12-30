@@ -15,7 +15,7 @@ How many processor cores will pigauto take, and can you change it? This matters 
 that you share with other people, or when you run several analyses at once.
 
 *For anyone who runs pigauto on a server or cluster. Version: 0.14.0.9000
-([how to install it](getting-started.html#install-from-github)).*
+([how to install it](getting-started.html#install-development)).*
 
 A **thread** is one stream of work, which keeps at most one core busy. R's matrix library (often
 OpenBLAS) and Torch (which runs the neural network) can each start many threads, by default about
