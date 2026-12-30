@@ -1463,7 +1463,7 @@ pigauto_refine_forward <- function(
   hide
 }
 
-#' Train one column network per fold
+#' Train the column networks of each fold
 #'
 #' Network k never sees the cells of fold k: they are hidden from its inputs and
 #' left out of its loss. Validation cells are never in the loss of any network,
@@ -1473,7 +1473,8 @@ pigauto_refine_forward <- function(
 #' `delta` holds predictions made as at a real gap, with the predicted cell
 #' hidden and most of its row to read: by network k for the training cells of
 #' fold k, and by the mean of the networks, fold k hidden, for the validation
-#' cells of fold k. In `impute()` test cells count as training cells here: one network
+#' cells of fold k. Without graph layers each trait has a small network of its own, see
+#' R/network_inputs.R; "network k" is then those of fold k together. In `impute()` test cells count as training cells here: one network
 #' never saw each of them, and its prediction is the one that is scored. In
 #' other fits they have no fold, and no network sees them. The gate
 #' compares the others with the baselines of
@@ -1494,7 +1495,7 @@ pigauto_refine_forward <- function(
 #' @return List: `nets`, `delta` (n x p, NA outside `fold`), `scored` (n x p: at
 #'   each test cell the prediction of the network not trained on it, with all
 #'   held-out cells hidden, so that a hidden trait of the row cannot help) and `history`
-#'   (losses averaged over the networks).
+#'   (losses averaged over the networks), `reads` (which columns each network reads, or NULL) and `hidden` (width of `nets`).
 #' @noRd
 .fit_column_nets <- function(new_model, t_X, t_loss, t_mu, fold, val,
                              t_mu_held = t_mu, test = NULL,
@@ -1519,11 +1520,18 @@ pigauto_refine_forward <- function(
   can_hide <- lapply(outside, function(x) x & !val)
   seen_by <- lapply(outside, function(x) x & measured)
   rates <- vapply(seq_len(epochs), cosine_lr, 0, warmup = warmup_epochs, total = epochs, lr_max = lr)
-  history <- .train_column_nets(
-    nets, t_X = t_X, t_loss = t_loss, t_mu = t_mu, t_covariates = t_covariates, can_hide = can_hide, seen = seen_by,
+  # (with graph layers one network reads all columns, as before)
+  own <- if (nets[[1L]]$n_gnn_layers == 0L) {
+    .own_networks(new_model, t_X, t_loss, t_mu, can_hide, seen_by, trait_map, t_covariates)
+  }
+  small <- nets
+  if (!is.null(own)) { small <- own$nets; can_hide <- own$can_hide; seen_small <- own$seen } else seen_small <- seen_by
+  history <- if (!length(small)) .no_losses() else .train_column_nets(
+    small, t_X = t_X, t_loss = t_loss, t_mu = t_mu, t_covariates = t_covariates, can_hide = can_hide, seen = seen_small, reads_cov = own$reads_cov,
     trait_map = trait_map, t_coords = t_coords, t_adj = t_adj, t_obs_to_sp = t_obs_to_sp, t_D_sq = t_D_sq, rates = rates,
     weight_decay = weight_decay, corruption_rate = corruption_rate, lambda_shrink = lambda_shrink, clip_norm = clip_norm,
     eval_every = eval_every, device = device, verbose = verbose)
+  if (!is.null(own)) nets <- own$join(ncol(fold), device)
   for (k in seq_along(ks)) {
     inside <- !is.na(fold) & fold == ks[k] & !val
     nets[[k]]$eval()
@@ -1551,5 +1559,6 @@ pigauto_refine_forward <- function(
       })
     }
   }
-  list(nets = nets, delta = delta_cv, scored = scored, history = history)
+  list(nets = nets, delta = delta_cv, scored = scored, history = history, reads = own$table,
+       hidden = as.integer(nets[[1L]]$enc2$weight$size(1)))
 }

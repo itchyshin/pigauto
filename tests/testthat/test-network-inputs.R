@@ -1,0 +1,122 @@
+# Which columns each network reads (R/network_inputs.R).
+
+test_that("a column that explains the misses through a curve is found, and unrelated ones are mostly left out", {
+  set.seed(1); n <- 250L; X <- matrix(stats::rnorm(n * 10L), n); seen <- matrix(stats::runif(n * 10L) < .8, n)
+  curves <- list(function(x) x^2, function(x) tanh(3 * x) - x, exp, function(x) exp(-(x - .5)^2))
+  for (f in curves) {
+    y <- as.numeric(scale(f(X[, 2]))) + stats::rnorm(n, sd = .7); y[1:60] <- NA
+    use <- .useful_columns(cbind(y), X, seen, 1:10, skip = 1L)
+    expect_true(use[2]); expect_false(use[1])
+  }
+  wrong <- replicate(60, sum(.useful_columns(cbind(stats::rnorm(n)), X, seen, 1:10, skip = 1L)))
+  # (any column by itself in about 10% of the tables, any pair in about 5%)
+  expect_lt(mean(wrong), .6)
+})
+
+test_that("two columns that matter only together are found", {
+  set.seed(2); n <- 250L; X <- matrix(stats::rnorm(n * 6L), n); y <- X[, 3] * X[, 5] + stats::rnorm(n, sd = .7)
+  use <- .useful_columns(cbind(y), X, X < Inf, 1:6, skip = 1L)
+  expect_true(all(use[c(3, 5)]))
+  expect_false(all(.useful_columns(cbind(y), X, X < Inf, 1:6, skip = 1L, level_pairs = 0)[c(3, 5)]))
+})
+
+test_that("classes, several latent columns, constant columns and few rows are handled", {
+  set.seed(3); n <- 200L; g <- sample(3L, n, TRUE); X <- cbind(diag(3)[g, ], stats::rbinom(n, 1, .5), 7, stats::rnorm(n)); of <- c(1L, 1L, 1L, 2L, 3L, 4L)
+  Y <- cbind(g == 2, g == 3) + matrix(stats::rnorm(2 * n), n)
+  expect_identical(.useful_columns(Y, X, X < Inf, of, skip = 4L, level = 1e-4, level_pairs = 1e-4), c(TRUE, FALSE, FALSE, FALSE))
+  Y[-(1:15), ] <- NA
+  expect_false(any(.useful_columns(Y, X, X < Inf, of, skip = 4L)))
+  expect_false(any(.useful_columns(Y * NA, X, X < Inf, of, skip = 4L)))
+})
+
+test_that("the misses are on the scale of the loss", {
+  mu <- matrix(c(-1, 0, 2, 1, 1, 0), 2L)
+  p <- exp(mu) / rowSums(exp(mu)); Y <- diag(3)[1:2, ]
+  expect_equal(.baseline_misses(Y, mu, list(type = "categorical")), Y - p)
+  expect_equal(.baseline_misses(Y[, 1, drop = FALSE], mu[, 1, drop = FALSE], list(type = "binary")), Y[, 1, drop = FALSE] - plogis(mu[, 1, drop = FALSE]))
+  expect_equal(.baseline_misses(Y, mu, list(type = "continuous")), Y - mu)
+  z <- .baseline_misses(cbind(c(1, 0), c(.4, NA)), mu[, 1:2], list(type = "zi_count"))
+  expect_equal(z, cbind(c(1, 0) - plogis(mu[, 1]), c(.4, NA) - mu[, 2]))
+})
+
+# A fit's worth of small networks: 120 rows, 5 traits of several types, 2 covariates.
+own_case <- function() {
+  set.seed(4); torch::torch_manual_seed(4); n <- 120L; p <- 7L
+  map <- list(list(name = "a", type = "continuous", latent_cols = 1L), list(name = "b", type = "binary", latent_cols = 2L),
+              list(name = "c", type = "categorical", latent_cols = 3:5), list(name = "d", type = "continuous", latent_cols = 6L),
+              list(name = "e", type = "continuous", latent_cols = 7L))
+  Y <- matrix(stats::rnorm(n * p), n); Y[, 2] <- stats::rbinom(n, 1, .5); Y[, 3:5] <- diag(3)[sample(3L, n, TRUE), ]; Y[, 7] <- Y[, 6]^2 + stats::rnorm(n, sd = .1)
+  number <- function(x) torch::torch_tensor(x, dtype = torch::torch_float())
+  fold <- .column_folds(matrix(TRUE, n, p), map, 3L); C <- matrix(stats::rnorm(2 * n), n)
+  Y[, 1] <- Y[, 1] * .2 + C[, 2]^2
+  outside <- lapply(1:3, function(k) fold != k)
+  list(new = function() ColumnGraphNet(input_dim = p, hidden_dim = 8L, n_user_cov = 2L, dropout = 0), X = number(Y), mu = number(Y * 0), C = number(C),
+       seen = outside, map = map, fold = fold, Y = Y, n = n, p = p)
+}
+
+test_that("the joined network answers as the small ones, and reads only what they read", {
+  skip_on_cran()
+  skip_if_no_libtorch()
+  s <- own_case(); own <- .own_networks(s$new, s$X, s$X, s$mu, s$seen, s$seen, s$map, s$C)
+  expect_true(all(own$table[, "e", "d"])); expect_true(all(own$table[, "a", 7]))
+  expect_false(any(vapply(1:5, function(j) own$table[, j, j], logical(3))))
+  torch::with_no_grad(for (net in own$nets) { net$column_out$weight$copy_(torch::torch_randn_like(net$column_out$weight)); net$column_out$bias$add_(.3) })
+  joined <- own$join(s$p, torch::torch_device("cpu")); jobs <- which(apply(own$table, 1:2, any), arr.ind = TRUE)
+  ask <- function(net, C, seen, X = s$X) { net$eval()
+    torch::with_no_grad(as.matrix(net(X, NULL, make_covs_tensor(s$mu, torch::torch_zeros(c(s$n, 1L)), C), NULL, visible = torch::torch_tensor(seen)))) }
+  for (k in 1:3) {
+    big <- ask(joined[[k]], s$C, s$seen[[k]])
+    for (j in 1:5) {
+      lc <- s$map[[j]]$latent_cols; m <- which(jobs[, 1] == k & jobs[, 2] == j)
+      if (!length(m)) { expect_equal(big[, lc], matrix(0, s$n, s$p)[, lc]); next }
+      alone <- ask(own$nets[[m]], s$C * torch::torch_tensor(own$reads_cov[[m]] + 0)$unsqueeze(1L), own$seen[[m]])
+      expect_equal(big[, lc], alone[, lc], tolerance = 1e-5)
+    }
+  }
+})
+
+test_that("the columns for a fold are chosen without the cells of that fold", {
+  skip_on_cran()
+  skip_if_no_libtorch()
+  s <- own_case(); first <- .own_networks(s$new, s$X, s$X, s$mu, s$seen, s$seen, s$map, s$C)$table
+  Y <- s$Y; Y[s$fold == 1L] <- 99; other <- torch::torch_tensor(Y, dtype = torch::torch_float())
+  expect_identical(.own_networks(s$new, other, other, s$mu, s$seen, s$seen, s$map, s$C)$table[1, , ], first[1, , ])
+})
+
+test_that("the compiled loop and the loop in R train the small networks alike", {
+  skip_on_cran()
+  skip_if_no_libtorch()
+  s <- own_case()
+  code <- sub("< 0.5, one, hide)", "< -1.0, one, hide)", .fast_network_code, fixed = TRUE); unit <- torch::jit_compile(code)
+  local_mocked_bindings(.fast_network = function() unit, .column_hide = function(n, p, ...) matrix(FALSE, n, p))
+  own <- .own_networks(s$new, s$X, s$X, s$mu, s$seen, s$seen, s$map, s$C)
+  slow <- lapply(own$nets, function(net) net$clone(deep = TRUE))
+  args <- list(t_X = s$X, t_loss = s$X, t_mu = s$mu, t_covariates = s$C, can_hide = own$can_hide, seen = own$seen, reads_cov = own$reads_cov,
+               trait_map = s$map, t_obs_to_sp = NULL, t_D_sq = NULL, rates = rep(.003, 20L), weight_decay = 1e-2, corruption_rate = 0,
+               lambda_shrink = .03, clip_norm = 1, eval_every = 10L, device = torch::torch_device("cpu"))
+  do.call(.train_in_parts, c(list(own$nets, together = 2L), args))
+  do.call(.train_column_nets_r, c(list(slow), args, list(t_coords = NULL, t_adj = NULL)))
+  for (i in seq_along(slow)) expect_equal(as.array(own$nets[[i]]$column_out$weight), as.array(slow[[i]]$column_out$weight), tolerance = 1e-3)
+  expect_gt(max(abs(as.array(slow[[1]]$column_out$weight))), 1e-3)
+})
+
+test_that("unrelated traits do not hide a curve, a saved fit predicts the same, and with nothing to find the default is kept", {
+  skip_on_cran()
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  set.seed(5); n <- 150L; tree <- ape::rcoal(n); d <- as.data.frame(matrix(stats::rnorm(n * 6L), n)); rownames(d) <- tree$tip.label
+  d$V2 <- as.numeric(scale(d$V1^2)) + stats::rnorm(n, sd = .4); full <- d
+  for (v in names(d)) d[[v]][sample.int(n, 30L)] <- NA
+  fill <- function(...) suppressWarnings(suppressMessages(impute(d, tree, log_transform = FALSE, seed = 1, verbose = FALSE, ...)))
+  r <- fill(gnn = TRUE); base <- fill(); gap <- is.na(d$V2)
+  err <- function(x) sqrt(mean((completed_data(x)$V2 - full$V2)[gap]^2))
+  expect_lt(err(r), .9 * err(base))
+  expect_true(all(r$fit$model_config$net_reads[, "V2", "V1"]))
+  expect_gt(r$fit$r_cal_gnn[["V2"]], 0)
+  file <- withr::local_tempfile(fileext = ".rds"); save_pigauto(r$fit, file)
+  expect_equal(predict(load_pigauto(file))$imputed, predict(r$fit)$imputed, tolerance = 1e-6)
+  local_mocked_bindings(.useful_columns = function(Y, X, seen, of, ...) logical(max(of)))
+  none <- fill(gnn = TRUE)
+  expect_equal(completed_data(none), completed_data(base), tolerance = 1e-6)
+  expect_true(all(none$fit$r_cal_gnn == 0))
+})

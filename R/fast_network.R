@@ -70,7 +70,7 @@ def math_sqrt(d: int):
 def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, seen: Tensor, has_truth: Tensor, trait_of: Tensor,
           first_col: Tensor, col_weight: Tensor, is_binary: Tensor, any_binary: bool, cat_start: List[int], cat_len: List[int],
           layers: int, species: Tensor, n_species: int, d2: Tensor, heads: int, par: List[Tensor], m1: List[Tensor], m2: List[Tensor],
-          step: Tensor, rates: List[float], decay: float, hide_share: float, shrink: float, clip: float, drop: float):
+          step: Tensor, rates: List[float], decay: float, hide_share: float, shrink: float, clip: float, drop: float, own: bool):
   M = seen.size(0)
   n = seen.size(1)
   p = seen.size(2)
@@ -83,11 +83,17 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
     if T > 1:
       one = torch.clamp(torch.floor(chance([M, n, 1], x) * T), max=T - 1.0) == torch.arange(T, device=x.device).view(1, 1, T)
       hide = torch.where(chance([M, n, 1], x) < 0.5, one, hide)
-    hide = hide.index_select(2, trait_of).logical_and(can_hide)
+    hide = hide.index_select(2, trait_of)
+    visible = seen.logical_and(hide.logical_not())
+    if own:
+      hide = can_hide
+    else:
+      hide = hide.logical_and(can_hide)
+      visible = seen.logical_and(hide.logical_not())
     w: List[Tensor] = []
     for q in par:
       w.append(q.detach().requires_grad_(True))
-    add = predict(x, seen.logical_and(hide.logical_not()), mu, cov, w, layers, species, n_species, d2, heads, drop)
+    add = predict(x, visible, mu, cov, w, layers, species, n_species, d2, heads, drop)
     pred = mu + add
     e = (pred - truth) ** 2
     if any_binary:
@@ -186,7 +192,7 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
 #'   their trained parameters.
 #' @noRd
 .train_column_nets_fast <- function(nets, t_X, t_loss, t_mu, t_covariates, can_hide, seen, trait_map, t_obs_to_sp, t_D_sq,
-                                    rates, weight_decay, corruption_rate, lambda_shrink, clip_norm, eval_every, device, verbose = FALSE) {
+                                    rates, weight_decay, corruption_rate, lambda_shrink, clip_norm, eval_every, device, verbose = FALSE, reads_cov = NULL) {
   # The fuser of torch would compile parts for the graphics card with a library that R's torch does not
   # always find. It gave no speed here, so it stays off.
   withr::local_envvar(PYTORCH_TENSOREXPR_FALLBACK = "1")
@@ -203,6 +209,7 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
   t_mu <- torch::torch_where(fine, t_mu, torch::torch_zeros_like(t_mu))
   empty <- torch::torch_zeros(c(1L, 1L), device = device)
   cov <- if (is.null(t_covariates)) torch::torch_zeros(c(1L, t_X$size(1), 0L), device = device) else t_covariates$unsqueeze(1L)
+  if (!is.null(reads_cov) && !is.null(t_covariates)) cov <- cov * number(do.call(rbind, reads_cov) + 0)$unsqueeze(2L)
   each <- lapply(nets, .net_parameters)
   kinds <- vapply(each[[1L]], `[[`, "", 2L)
   torch::with_no_grad({
@@ -222,7 +229,7 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
     # (a call cannot be interrupted, so it is kept to about 2 seconds, where a step is shorter than that)
     to <- min(total, done + steps, (done %/% eval_every + 1L) * eval_every); began <- proc.time()[[3L]]
     r <- do.call(code$train, c(args, list(par, m1, m2, step, rates[(done + 1L):to], one(weight_decay), one(corruption_rate),
-                                          one(lambda_shrink), one(clip_norm), one(nets[[1L]]$drop$p))))
+                                          one(lambda_shrink), one(clip_norm), one(nets[[1L]]$drop$p), one(!is.null(reads_cov)))))
     par <- r[[1L]]; m1 <- r[[2L]]; m2 <- r[[3L]]; step <- r[[4L]]
     steps <- as.integer(max(1, min(100, 2 * (to - done) / max(proc.time()[[3L]] - began, 1e-3)))); done <- to
     if (done %% eval_every == 0L) {
@@ -257,9 +264,9 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
 }
 
 # Trains the networks `together` at a time and gives them their parameters.
-.train_in_parts <- function(nets, together, can_hide, seen, ...) {
+.train_in_parts <- function(nets, together, can_hide, seen, reads_cov = NULL, ...) {
   parts <- split(seq_along(nets), (seq_along(nets) - 1L) %/% together)
-  done <- lapply(parts, function(i) .train_column_nets_fast(nets[i], can_hide = can_hide[i], seen = seen[i], ...))
+  done <- lapply(parts, function(i) .train_column_nets_fast(nets[i], can_hide = can_hide[i], seen = seen[i], reads_cov = reads_cov[i], ...))
   # (only now, so that a part that fails leaves all networks untrained for the loop in R)
   for (part in done) part$finish()
   do.call(rbind, lapply(done, `[[`, "history"))
@@ -267,21 +274,27 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
 
 # The same training in plain R, one network after the other.
 .train_column_nets_r <- function(nets, t_X, t_loss, t_mu, t_covariates, can_hide, seen, trait_map, t_coords, t_adj, t_obs_to_sp,
-                                 t_D_sq, rates, weight_decay, corruption_rate, lambda_shrink, clip_norm, eval_every, device, verbose = FALSE) {
+                                 t_D_sq, rates, weight_decay, corruption_rate, lambda_shrink, clip_norm, eval_every, device, verbose = FALSE, reads_cov = NULL) {
   flags <- function(x) torch::torch_tensor(x, dtype = torch::torch_bool(), device = device)
   covs <- make_covs_tensor(t_mu, torch::torch_zeros(c(t_X$size(1), 1L), device = device), t_covariates)
   history <- .no_losses()
   for (k in seq_along(nets)) {
     model <- nets[[k]]; visible <- flags(seen[[k]])
+    if (!is.null(reads_cov) && !is.null(t_covariates)) {
+      covs <- make_covs_tensor(t_mu, torch::torch_zeros(c(t_X$size(1), 1L), device = device),
+                               t_covariates * torch::torch_tensor(reads_cov[[k]] + 0, device = device)$unsqueeze(1L))
+    }
     opt <- torch::optim_adamw(model$parameters, lr = rates[1L], weight_decay = weight_decay)
     model$train()
     for (epoch in seq_along(rates)) {
-      hide <- .column_hide(nrow(can_hide[[k]]), ncol(can_hide[[k]]), trait_map, corruption_rate) & can_hide[[k]]
+      unread <- .column_hide(nrow(can_hide[[k]]), ncol(can_hide[[k]]), trait_map, corruption_rate)
+      hide <- if (is.null(reads_cov)) unread & can_hide[[k]] else can_hide[[k]]
+      if (is.null(reads_cov)) unread <- hide
       if (!any(hide)) next
-      hide <- flags(hide)
+      hide <- flags(hide); unread <- flags(unread)
       opt$param_groups[[1]]$lr <- rates[epoch]
       opt$zero_grad()
-      delta <- model(t_X, t_coords, covs, t_adj, t_obs_to_sp, D_sq = t_D_sq, visible = visible & !hide)
+      delta <- model(t_X, t_coords, covs, t_adj, t_obs_to_sp, D_sq = t_D_sq, visible = visible & !unread)
       loss_rec <- compute_mixed_loss(delta, t_loss, hide, trait_map)
       loss_shrink <- torch::torch_mean((delta - t_mu)[hide]$pow(2))
       (loss_rec + lambda_shrink * loss_shrink)$backward()

@@ -1148,7 +1148,7 @@ fit_pigauto <- function(
     column_order    = column_order,
     covariate_order = covariate_order,
     input_dim    = p,
-    hidden_dim   = as.integer(hidden_dim),
+    hidden_dim   = column_fit$hidden,
     n_user_cov   = as.integer(n_user_cov),
     n_gnn_layers = as.integer(n_gnn_layers),
     n_heads      = as.integer(n_heads),
@@ -1807,6 +1807,8 @@ fit_pigauto <- function(
   # ---- Build result object ---------------------------------------------------
   model_config <- list(
     hidden_dim             = hidden_dim,
+    net_hidden_dim         = if (columns) column_fit$hidden,
+    net_reads              = if (columns) column_fit$reads,
     k_eigen                = k_eigen,
     n_gnn_layers           = n_gnn_layers,
     gate_cap               = gate_cap,
