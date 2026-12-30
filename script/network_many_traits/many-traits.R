@@ -1,7 +1,7 @@
 # Does the neural network still help when a table has many traits and only some follow a curve?
 # Rscript many-traits.R <first table> <last table> <cores> <out.rds> [setting numbers, e.g. 1,5]
 #
-# x and all noise terms are tree traits (lambda 0.7, variance 1). A curved trait is y = 0.85 f(x) + 0.53 noise, so 72% of its
+# x and all noise terms are tree traits (lambda 0.7, variance 1). A curved trait is y = 0.85 f(x) + 0.53 noise, so about 80% of its
 # variance comes from the curve f: U, S, exp or an off-centre peak, a different one in each fourth table. The first trait is
 # always curved. The others are unrelated to x, straight in x, or half of them curved and half straight. 30% of every column is
 # hidden, at random and separately for each column; in the "x complete" settings x has no gaps.
