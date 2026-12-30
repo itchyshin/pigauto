@@ -29,3 +29,6 @@ benchmark <- structure(list(summary = data.frame(
 )), class = "pigauto_benchmark")
 plot(benchmark)
 }
+\seealso{
+\code{\link[=simulate_benchmark]{simulate_benchmark()}}.
+}

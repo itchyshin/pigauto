@@ -129,3 +129,6 @@ bad_tree <- tree
 bad_tree$edge.length <- NULL
 check_pigauto(traits, bad_tree)
 }
+\seealso{
+\code{\link[=impute]{impute()}}, the next step; \code{\link[=read_traits]{read_traits()}} and \code{\link[=read_tree]{read_tree()}} to read your files.
+}

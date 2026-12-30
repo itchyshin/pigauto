@@ -36,6 +36,7 @@
 #' observations can change which clades contribute to each estimate.
 #' The models use tree traversals. Runtime also depends on optimization and
 #' tree shape. Try a representative subset before fitting a very large tree.
+#' @seealso [check_pigauto()]; [impute()].
 #' @examples
 #' if (requireNamespace("phylolm", quietly = TRUE)) {
 #'   set.seed(12)

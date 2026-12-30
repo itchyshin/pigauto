@@ -28,3 +28,6 @@ cells that were already \code{NA}. Combine that split mask with
 X <- matrix(c(1, NA, 3, 4), nrow = 2)
 mask_missing(X)
 }
+\seealso{
+\code{\link[=make_missing_splits]{make_missing_splits()}}, which to use instead.
+}

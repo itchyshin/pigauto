@@ -23,6 +23,7 @@
 #' @param open Logical of length 1.  Open the report in a browser when done
 #'   (default \code{TRUE}).
 #' @return The output path (invisibly).
+#' @seealso [summary.pigauto_result()] for a short text summary; [evaluate()].
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)

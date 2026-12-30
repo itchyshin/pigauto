@@ -104,3 +104,6 @@ splits <- list(test_idx = 1L, val_idx = 2L, n = 2L, p = 2L)
 evaluate_imputation(truth, truth, splits)
 }
 }
+\seealso{
+\code{\link[=evaluate]{evaluate()}} for a fit; \code{\link[=predict.pigauto_fit]{predict.pigauto_fit()}} with \code{evaluation = TRUE}.
+}

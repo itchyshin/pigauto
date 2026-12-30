@@ -56,3 +56,6 @@ pred <- list(
 )
 plot_uncertainty(pred, trait_name = "mass")
 }
+\seealso{
+\code{\link[=plot.pigauto_pred]{plot.pigauto_pred()}}; \code{\link[=far_from_relatives]{far_from_relatives()}}.
+}

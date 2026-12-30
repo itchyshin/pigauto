@@ -26,3 +26,19 @@ not log-transformed because of a few zero or negative values or has only 3 to 9 
 message table.
 }
 
+\examples{
+\donttest{
+data(avonet300, tree300)
+tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+                    c("Mass", "Wing.Length"), drop = FALSE]
+rownames(traits) <- tree$tip.label
+traits$Mass[1:3] <- NA
+check <- check_pigauto(traits, tree)
+print(check)
+check$messages
+}
+}
+\seealso{
+\code{\link[=check_pigauto]{check_pigauto()}}.
+}

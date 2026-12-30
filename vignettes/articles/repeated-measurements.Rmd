@@ -131,7 +131,8 @@ The two errors are close, because most of these gaps are in species measured at 
 
 ## Species with no measurements at all {#species-with-no-measurements-at-all}
 
-The mixed model does not use the tree. For a species it has never seen, it has only the
+This mixed model does not use the tree, because lme4 has no option for one (other packages do: see
+[phylogenetic models](downstream-models.html)). For a species it has never seen, it has only the
 temperature slope and the average level of all species. pigauto also learns from the relatives of
 that species. To see the difference, we compare the two in both situations: 100 scattered values,
 or every value of 30 species, ten times each.
@@ -269,7 +270,8 @@ This regression leaves out the tree. That is fine here, because the slopes were 
 follow the tree, its interval is far too short**: in our simulations with such slopes, 95% intervals of `lmer()`
 held the true common slope in only 33% to 82% of tables, even without any filling. You cannot be sure
 which case you have, so compare with the interval in `tables$posterior$row_model$slopes`, which takes the tree
-into account. If the two differ much, use that one, or a mixed model with tree slopes.
+into account. If the two differ much, use that one, or a mixed model in which the slopes follow the tree. For species effects that follow the tree,
+add `propto(0 + species | one, A)` in glmmTMB ([how to](downstream-models.html#mixed-models-lme4-and-glmmtmb)).
 
 Ask yourself first whether you need completed data sets. If only the outcome has gaps, as here, the measured rows
 alone say as much about the slope. Completed data sets help when another trait, measured in the same rows, is

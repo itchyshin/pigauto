@@ -274,3 +274,6 @@ splits <- make_missing_splits(pd$X_scaled, trait_map = pd$trait_map)
 bl     <- fit_baseline(pd, tree, splits)
 }
 }
+\seealso{
+\code{\link[=fit_pigauto]{fit_pigauto()}}, the next step; \code{\link[=impute]{impute()}}, which runs all steps.
+}

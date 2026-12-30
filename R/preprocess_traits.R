@@ -236,6 +236,7 @@
 #'     \item{log_transform}{Logical (TRUE if any continuous
 #'       trait was log-transformed).}
 #'   }
+#' @seealso [make_missing_splits()], [fit_baseline()] and [fit_pigauto()], the next steps; [impute()], which runs all steps.
 #' @examples
 #' # Single-obs per species (backward compatible)
 #' data(avonet300, tree300, package = "pigauto")

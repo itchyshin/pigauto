@@ -48,3 +48,6 @@ x <- preprocess_traits(d, tree)
 plot_missingness(x, "summary")
 plot_missingness(x, "phylo", tree)
 }
+\seealso{
+\code{\link[=check_pigauto]{check_pigauto()}}; \code{\link[=impute]{impute()}}, the next step.
+}

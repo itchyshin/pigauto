@@ -99,6 +99,7 @@
 #'       In clade mode, species with the same number in \code{clade} (within
 #'       one replicate) were hidden as one clade.}
 #'   }
+#' @seealso [evaluate()] for one fit; [far_from_relatives()]; [impute()].
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300, package = "pigauto")

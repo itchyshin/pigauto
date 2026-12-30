@@ -113,3 +113,6 @@ length(splits$val_idx)
 splits_mar <- make_missing_splits(X, mechanism = "MAR_trait",
   mechanism_args = list(driver_col = 1, beta = 2))
 }
+\seealso{
+\code{\link[=fit_baseline]{fit_baseline()}} and \code{\link[=fit_pigauto]{fit_pigauto()}}, the next steps.
+}

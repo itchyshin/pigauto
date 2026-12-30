@@ -58,3 +58,6 @@ tree <- ape::rtree(12)
 traits <- simulate_non_bm(tree, n_traits = 2, scenario = "OU", seed = 1)
 head(traits)
 }
+\seealso{
+\code{\link[=simulate_benchmark]{simulate_benchmark()}}.
+}

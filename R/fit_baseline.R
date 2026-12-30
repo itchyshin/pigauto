@@ -210,6 +210,7 @@
 #'       forced \code{predict_route}), the per-trait validation choice (see
 #'       \code{predict_method}'s \code{"auto"} entry above).}
 #'   }
+#' @seealso [fit_pigauto()], the next step; [impute()], which runs all steps.
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300, package = "pigauto")

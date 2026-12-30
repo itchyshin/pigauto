@@ -49,3 +49,6 @@ confusion_matrix(
   predicted = c("a", "b", "b", "b")
 )
 }
+\seealso{
+\code{\link[=evaluate_imputation]{evaluate_imputation()}} for other scores; \code{\link[=cross_validate]{cross_validate()}}.
+}

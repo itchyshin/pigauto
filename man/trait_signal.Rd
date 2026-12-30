@@ -61,3 +61,6 @@ if (requireNamespace("phylolm", quietly = TRUE)) {
   trait_signal(plants, tree)
 }
 }
+\seealso{
+\code{\link[=check_pigauto]{check_pigauto()}}; \code{\link[=impute]{impute()}}.
+}

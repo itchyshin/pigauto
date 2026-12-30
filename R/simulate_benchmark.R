@@ -93,6 +93,7 @@
 #'   For scientific method comparisons, retain a separate attempt/failure
 #'   table and reconcile every requested replicate before interpreting the
 #'   returned summaries; this function alone does not preserve that denominator.
+#' @seealso [cross_validate()], which to use on your own data.
 #' @examples
 #' \donttest{
 #' bench <- simulate_benchmark(n_species = 20L, n_traits = 2L,
@@ -334,6 +335,7 @@ summary.pigauto_benchmark <- function(object, ...) {
 #' @return Invisible \code{NULL}.
 #' @importFrom graphics par barplot axis text legend mtext
 #' @importFrom grDevices adjustcolor
+#' @seealso [simulate_benchmark()].
 #' @examples
 #' benchmark <- structure(list(summary = data.frame(
 #'   scenario = rep("BM", 2), trait = rep("trait1", 2),

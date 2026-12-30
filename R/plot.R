@@ -51,6 +51,7 @@
 #'     below the plot, and when no trait uses a score the plot says so.
 #' @param ... Additional arguments passed to base plotting functions.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
+#' @seealso [summary.pigauto_fit()]; [plot_uncertainty()].
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -101,6 +102,18 @@ plot.pigauto_fit <- function(x, type = "history", ...) {
 #' @param x An object of class \code{"pigauto_result"}.
 #' @param ... Passed to \code{\link{plot.pigauto_fit}}.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
+#' @seealso [plot.pigauto_fit()]; [summary.pigauto_result()].
+#' @examples
+#' \donttest{
+#' data(avonet300, tree300)
+#' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+#' traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+#'                     c("Mass", "Wing.Length"), drop = FALSE]
+#' rownames(traits) <- tree$tip.label
+#' traits$Mass[1:3] <- NA
+#' result <- impute(traits, tree, verbose = FALSE, seed = 1)
+#' plot(result)   # the weights of the model, per trait
+#' }
 #' @export
 plot.pigauto_result <- function(x, ...) {
   if (!inherits(x, "pigauto_result") || is.null(x$fit)) {
@@ -402,6 +415,7 @@ plot.pigauto_result <- function(x, ...) {
 #'   species, is an error.
 #' @param ... Additional arguments passed to base plotting functions.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
+#' @seealso [plot_uncertainty()] and [calibration_df()]; [evaluate_imputation()].
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -1034,6 +1048,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 #'   \code{ylim}, \code{xlab}, \code{ylab}, \code{yaxt}, \code{main},
 #'   \code{las}, and \code{bty}. Supplying one again causes an error.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
+#' @seealso [evaluate_imputation()], which makes the scores to compare.
 #' @examples
 #' \donttest{
 #' # Illustrative holdout scores on a common standardised scale.

@@ -32,3 +32,6 @@ fit <- structure(
 )
 plot_history_gg(fit)
 }
+\seealso{
+\code{\link[=plot.pigauto_fit]{plot.pigauto_fit()}}, which to use instead.
+}

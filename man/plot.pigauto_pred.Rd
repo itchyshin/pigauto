@@ -114,3 +114,6 @@ heldout_truth[idx] <- truth[idx]
 plot(evaluation_pred, type = "scatter", data = heldout_truth)
 }
 }
+\seealso{
+\code{\link[=plot_uncertainty]{plot_uncertainty()}} and \code{\link[=calibration_df]{calibration_df()}}; \code{\link[=evaluate_imputation]{evaluate_imputation()}}.
+}

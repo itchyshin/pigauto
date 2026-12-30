@@ -64,3 +64,6 @@ etc.). Use \code{trait_cols} to select a subset.
 df <- data.frame(species = c("Sp_a", "Sp_b"), mass = c(10, 20))
 traits <- read_traits(df, species_col = "species")
 }
+\seealso{
+\code{\link[=read_tree]{read_tree()}}; \code{\link[=check_pigauto]{check_pigauto()}}, the next step.
+}

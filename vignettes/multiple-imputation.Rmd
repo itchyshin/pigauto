@@ -572,8 +572,7 @@ slope](#check-a-known-slope).
 ## Try other models {#try-other-models}
 
 `pool_mi()` also takes fits from other packages. [Phylogenetic models for completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html)
-has the code. Most of those examples do not meet the [conditions for pooling](#choose-a-route), so do not report
-their pooled estimates.
+has the code. There, the same regression in five packages gave the same slope and interval.
 
 - [A phylogenetic mixed model with glmmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#mixed-models-lme4-and-glmmtmb){#mixed-models-lme4-and-glmmtmb}
 - [A phylogenetic model with drmTMB](https://itchyshin.github.io/pigauto/articles/downstream-models.html#location-scale-model-drmtmb){#location-scale-model-drmtmb}
@@ -585,7 +584,7 @@ their pooled estimates.
 `pool_mi()` refuses `brms` and `MCMCglmm` fits, because a Bayesian model already returns
 draws. We stack the draws from all the completed data sets instead (Zhou and Reiter 2010),
 with the same number from each. The conditions for pooling still apply to the imputations. The code is on
-the page of other models, for [brms](https://itchyshin.github.io/pigauto/articles/downstream-models.html#brms){#brms} and for
+that page, for [brms](https://itchyshin.github.io/pigauto/articles/downstream-models.html#brms){#brms} and for
 [MCMCglmm](https://itchyshin.github.io/pigauto/articles/downstream-models.html#mcmcglmm){#mcmcglmm}.
 
 ## When this route does not fit your data
@@ -603,7 +602,7 @@ uncertainty in the means themselves.
 
 The prediction intervals from `impute()` are not for a pooled regression, but you can use them for single missing
 values. Their coverage can fall below 95%, for example in small trees or when a whole *clade* (a group of relatives)
-that lacks data evolved much faster than the rest (numbers in [`?impute`](../reference/impute.html)).
+that lacks data evolved much faster than the rest ([numbers](validation-results.html#prediction-interval-results)).
 
 ## Older versions {#older-versions}
 

@@ -1,287 +1,157 @@
-#' Impute missing traits using a fitted pigauto model
+#' Predict the missing values from a fitted pigauto model
 #'
-#' @description
-#' Returns imputed trait values on the original scale for data used to fit the
-#' model. Supports continuous, binary, categorical, ordinal, count, proportion,
-#' zero-inflated count, and multi-proportion traits.
+#' `predict()` gives the model's prediction, with uncertainty, for every row of the data that the model was fitted
+#' to (new species cannot be predicted). Use it after [fit_pigauto()]. [impute()] calls it for you and returns the
+#' filled table, so most users do not need it.
 #'
-#' **Multiple draws are diagnostic only.** With \code{n_imputations > 1},
-#' returned draws are not supported for downstream inference. For
-#' multi-proportion traits, the pooled composition is the mean of the decoded
-#' draws; it is non-negative and sums to 1.
+#' It predicts every cell, measured or not; it does not keep measured values. For the filled table use [impute()].
+#' Multiple draws (`n_imputations > 1`, deprecated) are diagnostics only, never for downstream inference.
 #'
-#' @param threads The most threads the call asks for, or `NULL` (default).
-#'   See [impute()] for what it limits and how the default is chosen.
-#' @details
-#' With \code{n_imputations > 1}, predictions include stochastic diagnostic
-#' draws, not joint phylogenetic BM posterior draws. On each run, independent
-#' Gaussian perturbations are added per latent cell to the selected baseline
-#' component, scaled by that component's standard deviation (the second
-#' parameter in \code{N(mu, sd)} is an SD, not a variance). A route that
-#' supplies zero uncertainty placeholders adds no Gaussian perturbation for
-#' those cells; a zero placeholder does not indicate certainty. When the GNN
-#' is enabled, dropout also varies across runs. Because predictions use the
-#' phylogenetic graph, predictions across species need not be independent.
-#' The calibrated latent prediction combines the selected baseline, GNN
-#' prediction and optional mean baseline using their calibrated weights;
-#' an applicable direct covariate contribution is then added. In stochastic
-#' runs the selected baseline term uses its perturbed value.
-#' A zero GNN weight removes only the neural contribution. The output equals
-#' the baseline draw only when the baseline weight is one and every other
-#' contribution is absent. Point predictions and these stochastic diagnostic
-#' draws are distinct outputs.
-#' Point estimates follow the type-specific "Pooling decoded draws" table
-#' below. The M complete datasets are returned in
-#' \code{imputed_datasets} for prediction diagnostics. These datasets are not
-#' supported for downstream inference. For that use the default draws of \code{multi_impute()}.
+#' @param object a `"pigauto_fit"`.
+#' @param newdata must be `NULL` (default): predictions use the fitted data.
+#' @param return_se logical (default `TRUE`): return the uncertainty in `se`.
+#' @param evaluation logical (default `FALSE`: all observed data are used). `TRUE` predicts the validation and
+#'   test cells from the held-out fit and masked inputs (needs stored splits); use it before
+#'   [evaluate_imputation()].
+#' @param clamp_outliers,clamp_factor With `clamp_outliers = TRUE`, predictions of logged continuous traits,
+#'   counts and zero-heavy count sizes are capped at `clamp_factor` (at least 1, default `5`) times the largest
+#'   measured value. This limits extrapolation on the original scale; it is not an uncertainty bound. Default
+#'   `FALSE`.
+#' @param baseline_override `NULL` (default), or `list(mu, se)` shaped like `object$baseline`, from the same
+#'   table (species and columns matched by name, else by position). Intervals are then conformal (one width per
+#'   trait), or absent without scores. Used by [multi_impute_trees()]; most users can ignore it.
+#' @param threads The most threads the call asks for, or `NULL` (default); see [impute()].
+#' @param ... Internal. Unknown arguments, also misspelled ones, are an error.
+#' @param n_imputations,pool_method \[Deprecated\] Values of `n_imputations` above 1 will be removed; use
+#'   [multi_impute()]. `n_imputations` (default `1L`) is the number of diagnostic draws; `pool_method`
+#'   (`"median"`, the default, `"mean"` or `"mode"`) is how they are pooled (see "Pooling decoded draws" in
+#'   [predict.pigauto_fit()]). The draws are in `imputed_datasets` of the prediction.
+#' @param match_observed,pmm_K \[Deprecated\] Leave them out; they will be removed. `match_observed = "pmm"`
+#'   uses predictive mean matching (Little 1988) for logged continuous traits, counts, zero-heavy count sizes
+#'   and proportions: each gap gets the value of one of the `pmm_K` (default `5L`) measured cells whose
+#'   predictions are closest, so it stays in the measured range; with several draws the pooled value is the draw
+#'   nearest the median or mean (the smaller of two equally near), so it is measured too. It is a no-op for
+#'   other traits. It replaces accurate predictions by donor values, so it is not a general gain in accuracy,
+#'   and it failed the downstream fixed-effect pilot: do not use it for inference. It may help to compare with
+#'   mice or when values must come from the measured pool; for tail safety prefer `clamp_outliers = TRUE`.
+#'   Default `"none"`. A matched fill can lie outside its own 95% interval.
 #'
-#' **\code{gnn = FALSE} fits (traditional-stats mode):** when the fit was
-#' produced with \code{gnn = FALSE}, no GNN was ever trained, so this
-#' function makes no \code{torch::} calls at all. Prediction is the
-#' calibrated baseline blend \code{r_cal_bm * baseline + r_cal_mean *
-#' mean_baseline_per_col} (\code{r_cal_gnn} is always zero) computed on
-#' plain R matrices. Two baselines are available: in production mode (the
-#' default, \code{evaluation = FALSE}) predictions use \code{baseline_full}
-#' (fitted with \code{splits = NULL}), so every observed cell can inform every
-#' other cell; in evaluation mode (\code{evaluation = TRUE}) predictions use the held-out
-#' \code{baseline} instead, so scored cells never see their own value.
-#' \code{n_imputations > 1} adds independent Gaussian perturbations per
-#' latent cell, scaled by the selected baseline standard deviation. Cells
-#' with zero selected baseline SD receive no Gaussian perturbation. These
-#' are stochastic prediction diagnostics, not joint phylogenetic BM posterior
-#' draws. The \code{gnn = FALSE} path has no GNN-dropout contribution.
+#' @return A `"pigauto_pred"` list. Rows follow the **order of the tree**, not of your table (with several rows
+#'   per species, species without a row come last). Match by row name, or with `species_col` by
+#'   `input_row_order` of the `pigauto_data` object.
+#'   \describe{
+#'     \item{imputed}{data.frame of predictions on the original scale with R types. Measured values are not kept
+#'       (except with `match_observed = "pmm"`). Counts are integers (double above `.Machine$integer.max`).}
+#'     \item{imputed_latent}{The same on the latent scale (rows by latent columns).}
+#'     \item{se}{Rows by traits: see "What `$se` means per trait type". Descriptive, not a calibrated total
+#'       predictive SD, never to be pooled. `NULL` with `return_se = FALSE`.}
+#'     \item{se_latent}{Latent-scale uncertainty, one column per latent column (`NA` for yes/no and classes; for
+#'       `zi_count` the size column only).}
+#'     \item{se_note}{Why some SEs are missing (single rows of repeated-row fits, traits that do not vary or,
+#'       with SE intervals, have fewer than 5 measured values, effects of covariates that do not vary among
+#'       measured rows, compositions), else `NULL`.}
+#'     \item{probabilities}{Named list: yes/no probability vector, class probabilities (rows by classes),
+#'       `zi_count` probability of not zero, compositions (rows by parts; with several draws their mean).}
+#'     \item{expected_counts}{For each `zi_count` trait, P(not zero) times the size of the count, not rounded
+#'       (mean over draws).}
+#'     \item{interval_lower, interval_upper}{95% limits on the original scale (see "Intervals"). Ordinal limits
+#'       are rounded zero-based class numbers (add 1 for the position among the levels). Counts are never below
+#'       0. `NA` where neither an SE nor a conformal score exists; both `NULL` when no trait has limits.
+#'       `conformal_lower` and `conformal_upper` are old copies that go in the next version.}
+#'     \item{interval_method}{Rule per trait: `"se"` (each gap its own), `"conformal_se"` (SE times a conformal
+#'       factor, for a trait the network helps to fill), `"conformal"` (one width), `"mixed"` or `NA`.}
+#'     \item{beyond_range}{With `gnn = TRUE`, per trait: `NA` measured, 0 the other values of the row are within
+#'       those of the measured rows, above 0 how many SDs outside. Such fills may be far off, and conformal
+#'       intervals there are `1 + 1.5 *` this wider. `NULL` without the network or for `network = "legacy"`.}
+#'     \item{imputed_datasets}{The `M` diagnostic draws with `n_imputations > 1`, else `NULL`.}
+#'     \item{conformal_scores, calibrated_gates, ordinal_baseline_routes, trait_map}{Stored scores, network
+#'       weights, ordinal baseline paths and trait descriptions.}
+#'     \item{imputed_mask}{Only in the `prediction` of an [impute()] result: `TRUE` for gaps.}
+#'     \item{species_names, trait_names, n_imputations, multi_obs, obs_species, obs_to_species,
+#'       evaluation_safe_idx, few_training}{Names, number of draws, the species of rows, cells excluded from
+#'       fitting and input, and traits with fewer than two training values (not scored).}
+#'   }
 #'
-#' **Decoding per type:**
+#' @section Decoding per type:
+#' Continuous: reverse z-score, `exp()` if logged (an estimate of the median; the mean is larger). Yes/no:
+#' probability, then 0/1. Count: reverse `log1p` z-score, `expm1()`, rounded, at least 0. Ordinal: nearest class;
+#' in the joint model the latent value is the expected class number and the filled class the median one.
+#' Categorical: softmax, most probable class.
+#'
+#' @section Intervals:
+#' By default each gap gets the prediction plus or minus 1.96 standard errors on the model scale, then
+#' back-transformed: see "Intervals from the standard error" in [fit_pigauto()] for when a trait gets one width,
+#' and "Intervals with the neural network" for `gnn = TRUE`. For ordered classes this is an approximation from the
+#' mean and spread of the class number. Limits of counts are moved outwards to whole numbers. A numeric trait with
+#' fewer than 5 measured values gets no SE and no limits (with `interval_method = "conformal"` it keeps its SE).
+#' The limits belong to the model's prediction, so a fill changed by `match_observed` or `clamp_outliers` can lie
+#' outside them. The older rule `interval_method = "conformal"` (deprecated where each gap can have its own
+#' interval) uses the fit's `conformal_method`; for `"mondrian"` each cell takes the near or far score by the mean
+#' distance to its 5 nearest training species (the far one need not be larger).
+#'
+#' **Proportions.** Measured 0 and 1 are stored as 0.001 and 0.999. A lower limit at or below 0.001 is reported
+#' as 0 and an upper one at or above 0.999 as 1; an interval wholly outside is widened to that value.
+#'
+#' **`zi_count` intervals are for the count when it is not zero**, not for the mean count. `imputed` is 0 where
+#' P(not zero) is below 0.5, else P(not zero) times the back-transformed centre of the non-zero counts (never
+#' below 1), rounded, at least 1. `expected_counts` is that product unrounded for every row, closer to a mean than
+#' `imputed`; the centre is a kind of median, so the product is too small as a mean count (much so for very skewed
+#' counts), and so are sums of it. Multiplying the limits by P(not zero) does not give a calibrated interval
+#' either; report the probability (`probabilities`) beside the interval.
+#'
+#' @section What `$se` means per trait type:
+#' `se` is a diagnostic summary that differs by type. It is not uniformly a Gaussian standard error, and it must
+#' not go into Rubin pooling. With several rows per species the joint model (default) gives SEs for single rows
+#' when `gnn = FALSE` or the network gives the trait no weight (see [impute()]), for numeric and ordinal traits
+#' and `zi_count`, unless too few species have several rows or the trait is the same in all rows of a species;
+#' compositions stay `NA`. Other repeated-row fits have `NA` for numeric `se` and all `se_latent` (their
+#' species-summary SEs omit variation within species and uncertainty of the species mean); yes/no and class
+#' scores are kept; `se_note` says so.
+#'
+#' \ifelse{html}{\out{
+#' <table>
+#' <thead><tr><th scope="col">Type</th><th scope="col">Single run</th><th scope="col">More than one draw</th></tr></thead>
+#' <tbody>
+#' <tr><td>continuous / count / ordinal / proportion</td><td>Latent SD of the selected baseline, carried to the original scale (delta method).</td><td>The same at the mean latent prediction; only extra spread from the network is added.</td></tr>
+#' <tr><td>binary</td><td><code>min(p, 1-p)</code></td><td>The same, with the probability averaged over draws.</td></tr>
+#' <tr><td>categorical</td><td><code>1 - max(p_k)</code></td><td>The same, with the probabilities averaged over draws.</td></tr>
+#' <tr><td>zi_count</td><td>Delta-method score for <code>expected_counts</code> (spread of the yes/no and of the size): a rough score, neither the SE of that product nor the SD of a new count.</td><td>SD of that product between draws.</td></tr>
+#' <tr><td>multi_proportion</td><td><code>NA</code></td><td><code>NA</code></td></tr>
+#' </tbody>
+#' </table>
+#' }}{
 #' \describe{
-#'   \item{continuous}{reverse z-score, then \code{exp()} if log-transformed
-#'     (the value then estimates the median on the original scale; the mean is
-#'     larger)}
-#'   \item{binary}{\code{sigmoid(latent)} to probability, round to 0/1}
-#'   \item{count}{reverse z-score of log1p, \code{expm1()}, round, clip >= 0}
-#'   \item{ordinal}{reverse z-score, round to nearest valid integer level. In
-#'     the joint model for all traits (the default) the latent value is the expected
-#'     class number, and the filled class is the median one, which can differ
-#'     from the rounded value}
-#'   \item{categorical}{\code{softmax()} over K latent columns, argmax}
+#'   \item{continuous/count/ordinal/proportion}{Latent SD of the selected baseline on the original scale (delta
+#'     method); with several draws the same at the mean latent prediction, plus extra spread from the network.}
+#'   \item{binary}{\code{min(p, 1-p)}, with the mean probability over draws.}
+#'   \item{categorical}{\code{1 - max(p_k)}, with the mean probabilities over draws.}
+#'   \item{zi_count}{Single run: a rough delta-method score for \code{expected_counts}, neither its SE nor the SD
+#'     of a new count. Several draws: SD of \code{expected_counts} between draws.}
+#'   \item{multi_proportion}{\code{NA}.}
+#' }
 #' }
 #'
-#' **Intervals:** by default each gap has its own limits, \code{interval_lower} and
-#' \code{interval_upper}: the predicted value plus or minus 1.96 standard errors, made on
-#' the scale of the model and then back-transformed. See "Intervals from the standard error" in
-#' \code{\link{fit_pigauto}} for the cases with one width for each trait, and "Intervals with the neural
-#' network" there for \code{gnn = TRUE}. For ordered
-#' classes this is an approximation from the mean and spread of the class number, not from
-#' the class probabilities. Limits of counts are moved outwards to whole numbers. A numeric
-#' trait with fewer than 5 measured values then gets no standard error and no limits, and
-#' \code{se_note} says so. (With \code{interval_method = "conformal"} it keeps its standard error.) The limits describe the prediction of the model, so a fill changed by
-#' \code{match_observed} or \code{clamp_outliers} can lie outside them.
+#' For a Brownian motion baseline the continuous-type SE is a model-dependent BM/joint conditional SD. It is not
+#' total final blended-prediction uncertainty: it describes the baseline, not the error of the blend of baseline
+#' and network. Discrete scores measure distance from a certain class, not a Gaussian SE; for compositions see
+#' `se_latent`. With several draws each source is counted once: `se_latent` is the baseline SD plus any extra
+#' network spread, not lowered by the blend weight, so without a network it does not depend on the number of draws
+#' and can differ much from the SD of the draws. Clamping and PMM do not change SEs. Old fits without a
+#' `trait_map` use a continuous-only path that this table does not describe.
 #'
-#' **Conformal intervals** (\code{interval_method = "conformal"}) are the older
-#' rule. pigauto still uses them for some traits and settings. Asking for them where each
-#' gap can have its own interval is \strong{deprecated} and will be removed in the next version. They
-#' use whatever \code{conformal_method} the fit was trained with
-#' (\code{\link{fit_pigauto}}). For \code{"mondrian"}, the half-width is not
-#' constant across rows: each target cell's phylogenetic locality (mean
-#' cophenetic distance to its 5 nearest training-observed species for that
-#' trait) picks the near- or far-stratum score stored on the fit.
-#' These are stratum-specific intervals; the far-stratum score is not
-#' necessarily larger than the near-stratum score. See
-#' \code{\link{fit_pigauto}}'s \code{conformal_method} argument for details.
+#' @section Stochastic draws:
+#' With `n_imputations > 1` each run adds independent Gaussian noise per latent cell to the selected baseline,
+#' scaled by its SD (none where the SD is zero, which does not mean certainty), and dropout varies if
+#' `gnn = TRUE`; with `gnn = FALSE` there is no torch and no dropout. The calibrated latent prediction combines
+#' baseline, network and optional mean with their weights, then adds any direct covariate term; a zero network
+#' weight removes only the network. Predictions of species are not independent (they share the tree). These are
+#' not joint Brownian posterior draws nor analysis-aware imputations; point predictions and draws are distinct.
+#' The data sets are in `imputed_datasets`; for inference use [multi_impute()]. In a `gnn = FALSE` fit the
+#' prediction is `r_cal_bm * baseline + r_cal_mean * mean_baseline_per_col`, with `baseline_full` (all measured
+#' values) by default and the held-out `baseline` with `evaluation = TRUE`.
 #'
-#' \strong{Proportion traits.} Measured values of 0 and 1 are stored as 0.001
-#' and 0.999. A lower limit at or below 0.001 is therefore reported as 0, and an
-#' upper limit at or above 0.999 as 1, so that the limits cover the measured
-#' values as they cover the stored ones. An interval lying wholly below 0.001
-#' (or above 0.999) is widened to that value. Predicted values do not change.
-#'
-#' \strong{Intervals of \code{zi_count} traits are for the count when it is not zero.}
-#' \code{interval_lower[, nm]} and \code{interval_upper[, nm]} are the predicted size of the
-#' count plus or minus 1.96 standard errors, on the scale of the model and then
-#' back-transformed. With the older conformal intervals, the conformal score of the
-#' size takes the place of 1.96 standard errors.
-#' They are \strong{not} an interval for the mean count. The value in
-#' \code{imputed} is 0 where zero is the more likely outcome
-#' (\code{P(nonzero)} below 0.5). Elsewhere, in a single run, it is
-#' \code{P(nonzero)} times the back-transformed centre of the count given that
-#' it is not zero (never below 1), rounded, and at least 1. \code{expected_counts} has this product for every
-#' row, without rounding: it is closer to a mean than \code{imputed} is, which is 0 in many rows.
-#' That centre is a kind of median and not the mean of the non-zero counts. The product
-#' is then too small as a mean count, by much when the counts are very skewed, so
-#' sums of it are too small as well. Multiplying the interval limits by \code{P(nonzero)} does
-#' not give a calibrated interval either. The probability is in
-#' \code{pred$probabilities[[nm]]}; report it beside the conditional interval.
-#'
-#' @param object object of class \code{"pigauto_fit"}.
-#' @param newdata Must be \code{NULL}: predictions use the fitted data.
-#'   Any non-NULL value is rejected; new-species prediction is not implemented.
-#' @param return_se logical. Return type-dependent uncertainty summaries?
-#'   Default \code{TRUE}; see the \code{se} return description below.
-#' @param n_imputations \[Deprecated\] Values above 1 are deprecated and will be removed in the next version; use [multi_impute()].
-#'   integer. Number of stochastic prediction-diagnostic
-#'   draws (default \code{1L}). With multiple draws, independent Gaussian
-#'   perturbations are added per latent cell using the selected baseline SD
-#'   (for a numeric trait that the default network helps to fill, the error at held-out values);
-#'   cells with zero selected baseline SD receive no perturbation. GNN dropout
-#'   also varies across runs when the GNN is enabled. These are not joint
-#'   phylogenetic BM posterior draws or validated analysis-aware imputations.
-#' @param baseline_override optional `list(mu, se)` with the same shape as
-#'   `object$baseline`. When supplied, predictions use this baseline instead
-#'   of the one saved in the fit. Used internally by [multi_impute_trees()]
-#'   to reuse a trained GNN across posterior trees. Species and latent
-#'   columns are matched by name when the matrices have names (each matrix by
-#'   its own), else by position. It must come from the same table. With it, intervals are conformal (one width per trait), or absent if the fit has no
-#'   conformal scores. Most users can ignore this. Default `NULL` (use the fit's own baseline).
-#' @param pool_method \[Deprecated\] Deprecated, to be removed in the next version; use [multi_impute()].
-#'   character. One of \code{"median"} (default),
-#'   \code{"mean"}, or \code{"mode"}. Controls pooling when
-#'   \code{n_imputations > 1}; see "Pooling decoded draws" below.
-#'   Some types use the same rule for every setting.
-#' @param clamp_outliers logical. When \code{TRUE}, cap back-transformed
-#'   predictions for log-transformed continuous, count, and zi_count
-#'   magnitude traits at \code{tm$obs_max * clamp_factor}, where
-#'   \code{tm$obs_max} is the observed maximum on the original scale,
-#'   recorded during preprocessing. This optional cap limits extrapolation
-#'   after \code{exp()} or \code{expm1()}; it is not an uncertainty bound.
-#'   Default \code{FALSE} leaves these predictions uncapped.
-#' @param clamp_factor numeric scalar (>= 1). User-selected multiplier
-#'   of the observed maximum for the upper cap when clamping is enabled.
-#'   Default \code{5}. Ignored when \code{clamp_outliers = FALSE}.
-#' @param match_observed \[Deprecated\] Deprecated, to be removed in the next version; leave it out.
-#'   character, one of \code{c("none", "pmm")}.
-#'   When \code{"pmm"}, uses predictive
-#'   Mean Matching (Little 1988; see References) on the at-risk types
-#'   (log-transformed continuous, count, zi_count magnitude,
-#'   proportion).  For each missing cell, finds the \code{pmm_K}
-#'   observed cells whose own predictions are closest to the missing
-#'   cell's prediction, samples one, and returns its observed
-#'   value.  Imputed values are guaranteed to lie in the observed
-#'   data range, so no extrapolation is possible.
-#'   With several draws, the pooled value is the draw nearest to the
-#'   median (or mean) of the draws, and the smaller of two equally near
-#'   draws, so it is an observed value too.
-#'
-#'   \strong{When to use:} PMM is a niche feature in pigauto.  The
-#'   package already provides 95% intervals (see "Intervals" above)
-#'   and stochastic prediction-diagnostic draws. PMM is
-#'   only worth enabling for: (a) methodological comparison against
-#'   mice / equivalent packages, or (b) workflows that specifically
-#'   require imputed values to come from the observed data pool.
-#'   For tail safety on single-imputation point estimates, prefer
-#'   \code{clamp_outliers = TRUE}. PMM failed the downstream fixed-effect
-#'   redesign pilot and is unsupported for inference.
-#'
-#'   Donor matching can reduce extrapolation but also replaces accurate
-#'   predictions with donor values, so it is not a general RMSE improvement.
-#'
-#'   Discrete-class types (binary / categorical / ordinal /
-#'   multi_proportion) and un-log continuous: no-op.  Default
-#'   \code{"none"} leaves predictions unmatched.
-#' @param pmm_K \[Deprecated\] Deprecated, to be removed in the next version; leave it out.
-#'   integer scalar (>= 1).  Donor pool size for PMM.
-#'   Default \code{5L} (mice convention).  Ignored when
-#'   \code{match_observed = "none"}.
-#' @param evaluation Logical. Use \code{TRUE} to predict validation and test
-#'   cells using the fit's held-out baseline and masked input context. Requires
-#'   stored splits and \code{newdata = NULL}. Default \code{FALSE} uses all
-#'   observed data for production imputation. Use \code{evaluation = TRUE}
-#'   before passing predictions to \code{\link{evaluate_imputation}}.
-#' @param ... Internal compatibility arguments. Unrecognised arguments are an
-#'   error, including misspelled argument names.
-#' @return A list of class \code{"pigauto_pred"} with:
-#'   \describe{
-#'     \item{imputed}{data.frame of model predictions for every fitted row
-#'       (observed and missing cells), on the original scale with proper R
-#'       types (numeric, integer, factor, ordered).
-#'       Rows here, and in \code{se}, \code{probabilities} and the conformal
-#'       limits, follow the order of the tree, not of your input table. (With several
-#'       rows per species, tree species without a row come last.) Match
-#'       them by row name (or by name, for a probability vector) if the species
-#'       are the row names of your table. With \code{species_col}, use
-#'       \code{input_row_order} from the
-#'       \code{pigauto_data} object, which gives the input row of each
-#'       prediction. Observed values are not
-#'       retained in this component (except with \code{match_observed = "pmm"}, for the matched traits). Counts are integers; a count column with a
-#'       prediction above \code{.Machine$integer.max} is stored as double.
-#'       Use \code{impute()} and its
-#'       \code{$completed} component for a data.frame that preserves observed
-#'       values and fills missing cells when predictions are available.}
-#'     \item{imputed_latent}{Numeric matrix (n x p_latent) of predictions in
-#'       latent scale.}
-#'     \item{se}{Numeric matrix (n x n_original_traits) of per-cell
-#'       uncertainty. See the "What \code{$se} means per trait type" section
-#'       below. Single-run and multi-draw constructions differ. These
-#'       are diagnostic summaries, not calibrated total predictive SDs or
-#'       valid inputs to downstream pooling. \code{NULL} if
-#'       \code{return_se = FALSE}.}
-#'     \item{se_latent}{Numeric matrix on the latent scale, with one column
-#'       per latent trait column. Returned when \code{return_se = TRUE} for
-#'       current trait-map fits; otherwise \code{NULL}. Binary and categorical
-#'       entries are \code{NA}; for \code{zi_count}, only the magnitude
-#'       column has a summary.}
-#'     \item{se_note}{Explanation of standard errors that are unavailable: for
-#'       single rows of repeated-observation fits, and for traits whose measured
-#'       values do not vary or, when the intervals come from the standard error,
-#'       fewer than 5 are measured. With several rows per species also for rows that need the effect of a covariate
-#'       which does not vary among the measured rows, and for compositions. Otherwise \code{NULL}.}
-#'     \item{probabilities}{Named list. Binary traits: numeric probability
-#'       vector; categorical traits: n x K class-probability matrix;
-#'       zi_count traits: probability of nonzero. A single-run
-#'       multi_proportion prediction includes its n x K simplex matrix; with
-#'       \code{n_imputations > 1} this is the mean of the decoded draws.}
-#'     \item{expected_counts}{Named list with one numeric vector per zi_count
-#'       trait: the probability of nonzero times the size of the count, not
-#'       rounded. With \code{n_imputations > 1}, the mean over the draws.}
-#'     \item{interval_lower, interval_upper}{Matrices of the lower and upper
-#'       95 percent limits; \code{interval_method} says which rule made them. Values
-#'       are on the original trait scale except for ordinal traits, whose
-#'       bounds are rounded zero-based indices between 0 and K - 1. Index + 1
-#'       gives the position in the ordered factor levels. Limits of counts are
-#'       never below 0. Entries can be
-#'       \code{NA} for
-#'       unsupported traits or when neither a standard error nor a conformal score is
-#'       available; both are \code{NULL} when no trait has limits.}
-#'     \item{conformal_lower, conformal_upper}{Old copies that go in the next version: the same two matrices under their
-#'       names of version 0.13.0, whatever rule made the limits.}
-#'     \item{beyond_range}{With \code{gnn = TRUE}, a matrix with one column per
-#'       trait that marks gaps outside the measured range. 0: the other values
-#'       of the row lie within those of the rows where the trait was measured.
-#'       Above 0: they lie outside, by this many standard deviations, one by
-#'       one or in combination. \code{NA}: the trait is measured. The data
-#'       cannot show the relation outside the range, so such fills may be far
-#'       off. Conformal intervals (\code{"conformal"} and \code{"conformal_se"}) there are
-#'       wider by the factor 1 + 1.5 times
-#'       this distance. \code{NULL} without the network and for
-#'       \code{network = "legacy"}.}
-#'     \item{conformal_scores}{Named numeric vector of the scores stored in
-#'       the fitted model, or \code{NULL} when the fit has no scores.}
-#'     \item{interval_method}{Named character vector, one entry per trait:
-#'       \code{"se"} (each gap has its own interval), \code{"conformal_se"} (the same, for
-#'       a trait that the neural network helps to fill: the standard error of the gap times a
-#'       conformal factor of the trait) or \code{"conformal"} (one width
-#'       for the trait) for the rule behind the limits of the gaps, \code{"mixed"} when
-#'       some gaps got the one and some the other, \code{NA} for a
-#'       trait whose gaps have no interval. \code{NULL} when there are no bounds.}
-#'     \item{imputed_datasets}{List of M stochastic prediction data.frames when
-#'       \code{n_imputations > 1}; \code{NULL} otherwise. Not supported for
-#'       downstream inference.}
-#'     \item{trait_map}{Trait map from the fitted model.}
-#'     \item{imputed_mask}{Only in the \code{prediction} of an \code{\link{impute}} result: \code{TRUE} for a value that was
-#'       missing, with the rows of \code{imputed}. The plots use it.}
-#'     \item{species_names}{Character vector.}
-#'     \item{trait_names}{Character vector.}
-#'     \item{n_imputations}{Integer, number of imputations performed.}
-#'     \item{ordinal_baseline_routes}{Named baseline paths for ordinal traits
-#'       used in this prediction call.}
-#'     \item{evaluation_safe_idx}{Latent indices excluded from fitting and
-#'       prediction input, used to check held-out scoring.}
-#'     \item{few_training}{Names of traits with fewer than two values left for
-#'       training, which are not scored.}
-#'     \item{calibrated_gates}{The gate weights used for this prediction.}
-#'     \item{multi_obs, obs_species, obs_to_species}{Whether there are several rows per
-#'       species, and the species of each row.}
-#'   }
 #' @section Pooling decoded draws:
-#' These rules apply to \code{n_imputations > 1}, on the decoded scale.
+#' These rules apply to `n_imputations > 1`, on the decoded scale.
 #'
 #' \ifelse{html}{\out{
 #' <table>
@@ -308,107 +178,24 @@
 #'   multi_proportion \tab mean composition \tab same \tab same
 #' }
 #' }
-#' Counts and zi_count values are rounded and clipped to nonnegative integers;
-#' the zi_count nonzero probability is always averaged separately, and the
-#' value is 0 where this average is below 0.5. A
-#' multi_proportion composition is pooled as the mean of the decoded
-#' compositions of the draws, whatever \code{pool_method} is, so the pooled
-#' rows stay non-negative and sum to 1. This is the arithmetic mean on the
-#' simplex, not the mean in CLR space; the individual decoded compositions are
-#' also returned in \code{imputed_datasets}.
+#' Counts and `zi_count` values are rounded and at least 0; the `zi_count` probability of not zero is averaged
+#' separately, and the value is 0 where it is below 0.5. A composition is pooled as the mean of the decoded
+#' compositions whatever `pool_method` is (the arithmetic mean on the simplex, not in CLR space), so rows stay
+#' non-negative and sum to 1.
 #'
 #' @references
-#' Little RJA (1988). "Missing-Data Adjustments in Large Surveys."
-#' \emph{Journal of Business & Economic Statistics} 6(3): 287-296.
-#' \doi{10.1080/07350015.1988.10509663}. This is a source for predictive
-#' mean matching, not validation of pigauto's implementation.
+#' Little RJA (1988). "Missing-Data Adjustments in Large Surveys." *Journal of Business & Economic Statistics*
+#' 6(3): 287-296. \doi{10.1080/07350015.1988.10509663}. A source for predictive mean matching, not a validation
+#' of pigauto's implementation.
 #'
-#' van Buuren S, Groothuis-Oudshoorn K (2011). "mice: Multivariate
-#' Imputation by Chained Equations in R." \emph{Journal of Statistical
-#' Software} 45(3), 1-67. \doi{10.18637/jss.v045.i03}. The
-#' \href{https://amices.org/mice/reference/mice.impute.pmm.html}{official mice PMM documentation}
-#' describes that software's method; it does not validate pigauto's PMM.
+#' van Buuren S, Groothuis-Oudshoorn K (2011). "mice: Multivariate Imputation by Chained Equations in R."
+#' *Journal of Statistical Software* 45(3), 1-67. \doi{10.18637/jss.v045.i03}. The
+#' \href{https://amices.org/mice/reference/mice.impute.pmm.html}{official mice PMM documentation} describes that
+#' software's method; it does not validate pigauto's PMM.
 #'
-#' @section What \code{$se} means per trait type:
-#' For fits with a \code{trait_map}, \code{pred$se} is an
-#' \code{n x n_original_traits} matrix of type-dependent diagnostic summaries.
-#' Its construction also depends on \code{n_imputations}. It is not a
-#' uniformly Gaussian standard error, a calibrated total predictive SD, or
-#' an input to Rubin pooling.
+#' @seealso [impute()] for the filled table; [evaluate_imputation()] to score predictions; [plot.pigauto_pred()];
+#'   [multi_impute()] for a regression.
 #'
-#' When species have repeated observations, the joint model for all traits (the
-#' default) gives standard errors for single rows, when
-#' \code{gnn = FALSE} or when the network gives the trait no weight
-#' (see \code{\link{impute}}). It models the spread of rows
-#' within species, so continuous, count, proportion, ordinal and zero-inflated count
-#' traits have SEs for single rows, unless too few species have several rows or the
-#' trait is the same in all rows of a species. Compositions stay \code{NA}.
-#' In other fits with repeated observations, numeric \code{se}
-#' entries and all \code{se_latent} entries are \code{NA}, for both single
-#' and multiple diagnostic draws. Species-summary SEs omit within-species
-#' variation and uncertainty in estimated species means. They cannot be used
-#' as record-level predictive SDs, including for wholly unobserved species.
-#' Binary/categorical probability-based uncertainty scores are retained.
-#' \code{se_note} explains this limitation. Interval limits can still be given,
-#' subject to their assumptions.
-#'
-#' \ifelse{html}{\out{
-#' <table>
-#' <thead><tr><th scope="col">Type</th><th scope="col">Single run</th><th scope="col">More than one draw</th></tr></thead>
-#' <tbody>
-#' <tr><td>continuous / count / ordinal / proportion</td><td>Selected-baseline latent uncertainty scaled to the original scale, using delta-method back-transformation where applicable.</td><td>As for a single run, at the mean latent prediction. The SD of the baseline is taken from the model, not from the draws; only extra spread from the network is.</td></tr>
-#' <tr><td>binary</td><td><code>min(p, 1-p)</code></td><td>The same score using the probability averaged across draws.</td></tr>
-#' <tr><td>categorical</td><td><code>1 - max(p_k)</code></td><td>The same score using the class-probability vector averaged across draws.</td></tr>
-#' <tr><td>zi_count</td><td>A delta-method summary for <code>expected_counts</code>, the product of <code>P(nonzero)</code> and the back-transformed centre of the non-zero counts (not their mean), combining the spread of a yes/no outcome with the uncertainty of the size. A rough score of how uncertain the cell is: neither the SE of that product nor the SD of a new count.</td><td>Between-draw SD of that product, without an additional baseline-variance term.</td></tr>
-#' <tr><td>multi_proportion</td><td><code>NA</code></td><td><code>NA</code></td></tr>
-#' </tbody>
-#' </table>
-#' }}{
-#' \describe{
-#'   \item{continuous/count/ordinal/proportion}{Single run: selected-baseline
-#'     latent uncertainty scaled/back-transformed to the original scale.
-#'     Multiple draws: as for a single run, at the mean latent prediction.
-#'     The SD of the baseline is taken from the model, not from the draws;
-#'     only extra spread from the network is.}
-#'   \item{binary}{\code{min(p, 1-p)}, using the mean probability across
-#'     draws when \code{n_imputations > 1}.}
-#'   \item{categorical}{\code{1 - max(p_k)}, using the mean class-probability
-#'     vector across draws when \code{n_imputations > 1}.}
-#'   \item{zi_count}{Single run: a delta-method summary that combines the spread
-#'     of a yes/no outcome with the uncertainty of the size. A rough score of how
-#'     uncertain the cell is: neither the SE of \code{expected_counts} nor the SD
-#'     of a new count. Multiple draws: between-draw SD of
-#'     \code{expected_counts}, with no additional baseline-variance term.}
-#'   \item{multi_proportion}{\code{NA} for either setting.}
-#' }
-#' }
-#'
-#' With more than one draw, each source of uncertainty is counted once:
-#' \code{se_latent} combines the baseline SD, as for a single run, with any extra
-#' spread that the network gives the draws. The blend weight of the baseline
-#' does not lower it, because a value pulled towards an average is not better
-#' known. Without a GNN it is therefore the same for any number of draws,
-#' and the SD of the draws themselves can differ much from it.
-#' As for a single run, clamping and PMM do not change
-#' these SEs.
-#'
-#' For a BM Gaussian baseline, the single-run continuous-family source is a
-#' model-dependent BM/joint conditional SD. It is not total final
-#' blended-prediction uncertainty: it describes uncertainty under the
-#' selected baseline, not prediction error in the final baseline--GNN blend.
-#' Other route summaries do not inherit that interpretation automatically.
-#' Discrete scores measure distance from a
-#' certain class prediction, not a Gaussian SE. For compositions, inspect
-#' the separate CLR latent summary in \code{se_latent}. The multi-draw
-#' construction can contain baseline-draw variation with \code{gnn = FALSE};
-#' it should not generally be described as an MC-dropout SE.
-#'
-#' Older saved fits without a \code{trait_map} use a separate continuous-only
-#' legacy prediction path and are not described by this table. For supported
-#' downstream multiple-imputation routes, consult
-#' the default draws of \code{\link{multi_impute}}, then use
-#' \code{\link{with_imputations}} and \code{\link{pool_mi}} under their
-#' documented eligibility conditions.
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -416,14 +203,15 @@
 #' traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
 #'                      c("Mass", "Wing.Length"), drop = FALSE]
 #' rownames(traits) <- tree$tip.label
+#' traits$Mass[1:3] <- NA
 #' data <- preprocess_traits(traits, tree)
 #' splits <- make_missing_splits(data$X_scaled, trait_map = data$trait_map)
 #' fit <- fit_pigauto(data, tree, splits = splits,
 #'                    verbose = FALSE)
 #' pred <- predict(fit, return_se = TRUE)
-#' pred$imputed
-#' pred$se
-#' pred$probabilities
+#' head(pred$imputed)
+#' head(pred$se)
+#' head(pred$interval_lower)
 #' }
 #' @export
 predict.pigauto_fit <- function(object, newdata = NULL, return_se = TRUE,
