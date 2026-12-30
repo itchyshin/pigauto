@@ -266,7 +266,7 @@ filled values are the likely cause. The
 
 ### One incomplete predictor, without the tree
 
-`multi_impute_analysis()` fills one continuous predictor for one regression that you name, without the tree. In 12 settings with 500
+`multi_impute_analysis()` (now deprecated) fills one continuous predictor for one regression that you name, without the tree. In 12 settings with 500
 tables each (100 or 300 species, version 0.11.0) one of 24 results failed, a binomial regression, and the other 23 were too imprecise to judge.
 
 ## What we have not tested
@@ -278,6 +278,8 @@ tables each (100 or 300 species, version 0.11.0) one of 24 results failed, a bin
 ## Records
 
 - [Script and results of the accuracy and interval tables above](https://github.com/itchyshin/pigauto/tree/main/script/accuracy_0140).
+- [Script of the comparison of `multi_impute()` with two to five traits](https://github.com/itchyshin/pigauto/blob/main/dev/reml_profile/coverage_run.R), and
+  [its summary](https://github.com/itchyshin/pigauto/blob/main/dev/reml_profile/coverage_compare.R).
 - [Older results](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/validation-results.Rmd) of versions 0.11.0 to 0.13.0: a large
   simulation study, the older neural network, and heat tolerance of amphibians.
 

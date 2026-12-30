@@ -287,12 +287,13 @@ In pigauto this route is experimental. It fills all trait types and compositions
 only when every trait is a measurement, a count or a proportion. It takes them also with [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), where `species_slopes` and `row_group` are for numeric traits only.
 For the tests of the default, see [the results so far](validation-results.html#present-default). Before you start, read
 [which imputations can be pooled](multiple-imputation.html#choose-a-route). That page also
-covers `multi_impute_analysis()`, an experimental function that fills one continuous predictor
-without the tree.
+covers `multi_impute_analysis()`, which fills one continuous predictor
+without the tree (deprecated).
 
 ## Which version do you need? {#which-version}
 
-Take version 0.14.0: these tutorials need it. `packageVersion("pigauto")` shows what you have. It is on GitHub, and you
+Take version 0.14.0, which most of these tutorials need. Three need the newest code: [what to measure next](what-to-measure-next.html),
+[plots](visualisation.html) and the `growth_sim` example of [the network page](gnn-architecture.html). `packageVersion("pigauto")` shows what you have. It is on GitHub, and you
 install it with the `pak` package (`install.packages("pak")`, once):
 
 ```r

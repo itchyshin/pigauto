@@ -1,5 +1,8 @@
 #' Run a simulation benchmark for pigauto
 #'
+#' \[Deprecated\] `simulate_benchmark()` is deprecated and will be removed in the next version. Use
+#' [cross_validate()], with `gnn = TRUE` and `FALSE`, on your own data.
+#'
 #' Generates trait data under various evolutionary models, introduces
 #' missing data, fits the phylogenetic baseline and a pigauto model,
 #' and compares performance. GNN training in the pigauto model is controlled
@@ -111,6 +114,7 @@ simulate_benchmark <- function(
     gnn        = TRUE,
     ..., threads = NULL
 ) {
+  .warn_deprecated_once("simulate_benchmark", "simulate_benchmark()", "cross_validate(), with gnn = TRUE and FALSE")
   .local_threads(threads)
   if (!is.null(seed)) withr::local_preserve_seed()
   .check_no_decimals(list(n_species = n_species, n_traits = n_traits,
@@ -144,7 +148,7 @@ simulate_benchmark <- function(
       } else if (scen == "BM") {
         df <- simulate_bm_traits(tree, n_traits, seed = rep_seed)
       } else {
-        df <- simulate_non_bm(tree, n_traits = n_traits,
+        df <- .simulate_non_bm(tree, n_traits = n_traits,
                               scenario = scen, seed = rep_seed)
       }
 

@@ -3,7 +3,7 @@
 #' Apply a user-supplied model-fitting function `.f` to each of the `M`
 #' complete datasets stored in an analysis-aware MI object and return the list
 #' of fits. This is the documented software fitting entry for
-#' [multi_impute_analysis()] and for
+#' the deprecated [multi_impute_analysis()] and for
 #' [multi_impute()] with its default draws or `draws_method = "posterior"`, and [multi_impute_trees()] with its default draws. Prediction-diagnostic
 #' (`"conformal"`, `"mc_dropout"`) completions, also those of [multi_impute_trees()],
 #' stop with an actionable error before any model is fitted. The workflow is
@@ -64,11 +64,11 @@
 #' `drmTMB` and `gllvmTMB` fits only when it gets the fits themselves. With small tables, check convergence
 #' inside `.f` and call `stop()` when a fit fails.
 #'
-#' @param mi A `pigauto_analysis_mi` object returned by
-#'   [multi_impute_analysis()], or a `pigauto_posterior_mi` object returned
+#' @param mi A `pigauto_posterior_mi` object returned
 #'   by [multi_impute()] from its joint model (the default) or with `draws_method = "posterior"` (and
 #'   `param_uncertainty = "full"`, the default, or `"both"`), or the object that
-#'   [multi_impute_trees()] returns with its default draws. Legacy
+#'   [multi_impute_trees()] returns with its default draws, or a `pigauto_analysis_mi` object of the
+#'   deprecated [multi_impute_analysis()]. Legacy
 #'   `pigauto_mi` objects, diagnostic completions, tree-sensitivity
 #'   completions, plug-in posterior draws, and bare dataset lists are not
 #'   supported fitting inputs.
@@ -94,21 +94,19 @@
 #'   `"pigauto_mi_error"` containing the captured condition. [pool_mi()]
 #'   filters error elements automatically.
 #'
-#' @seealso [multi_impute_analysis()], [pool_mi()]
+#' @seealso [multi_impute()], [pool_mi()]
 #'
 #' @examples
 #' \donttest{
-#' dat <- data.frame(y = stats::rnorm(30L), x = stats::rnorm(30L),
-#'                   z = stats::rnorm(30L))
-#' dat$x[seq(3L, 30L, by = 5L)] <- NA_real_
-#' # Workflow example only: m = 2L is not an analysis recommendation.
-#' # Choose enough imputations to make Monte Carlo error small relative to
-#' # the standard errors you report.
-#' mi <- multi_impute_analysis(
-#'   data = dat, formula = y ~ x + z, missing = "x",
-#'   model = "lm", m = 2L
-#' )
-#' fits <- with_imputations(mi, function(d) stats::lm(y ~ x + z, data = d))
+#' data(avonet300, tree300)
+#' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+#' df <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+#'                 c("Mass", "Wing.Length"), drop = FALSE]
+#' rownames(df) <- tree$tip.label
+#' df$Mass[seq(3L, 30L, by = 5L)] <- NA_real_
+#' # m = 2 keeps the example short; use more data sets (the default is 50).
+#' mi <- multi_impute(df, tree, m = 2L, verbose = FALSE, seed = 1)
+#' fits <- with_imputations(mi, function(d) stats::lm(log(Wing.Length) ~ log(Mass), data = d))
 #' pool_mi(fits)
 #' }
 #'
@@ -130,8 +128,8 @@ with_imputations <- function(mi, .f, ...,
   if (identical(workflow, "pigauto_diagnostic_mi") ||
       inherits(mi, "pigauto_diagnostic_mi")) {
     stop("`multi_impute()` returns prediction-diagnostic completions, not ",
-         "analysis-aware MI. Use `multi_impute_analysis()` before ",
-         "`with_imputations()`, or the default draws of `multi_impute()`.",
+         "analysis-aware MI. Use the default draws of `multi_impute()` before ",
+         "`with_imputations()`.",
          call. = FALSE)
   }
   if (identical(workflow, "pigauto_tree_sensitivity_diagnostic") ||
@@ -149,13 +147,13 @@ with_imputations <- function(mi, .f, ...,
   if (inherits(mi, "pigauto_mi") && !inherits(mi, "pigauto_analysis_mi") &&
       !is_posterior) {
     stop("Legacy `pigauto_mi` objects have no analysis-aware provenance. ",
-         "Create a new object with `multi_impute_analysis()` before ",
+         "Create a new object with `multi_impute()` before ",
          "`with_imputations()`.", call. = FALSE)
   }
   if (!is_posterior && (!inherits(mi, "pigauto_analysis_mi") ||
       !identical(workflow, "pigauto_analysis_mi_v1"))) {
     stop("`with_imputations()` requires an analysis-aware object from ",
-         "`multi_impute_analysis()`.", call. = FALSE)
+         "`multi_impute()`.", call. = FALSE)
   }
   # (the Markov chain takes only continuous traits and one row per species)
   chain <- if (identical(mi$draws_method, "joint") && is.null(mi$posterior$row_model) &&

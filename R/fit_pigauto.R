@@ -229,7 +229,8 @@
 #'   \code{>= 2}.  Capped at \code{n_val} per trait so each fold has at
 #'   least 1 cell.  When effective K \code{< 2} (e.g. \code{n_val = 1}),
 #'   the code falls back to a single split.
-#' @param safety_floor logical. Default \code{FALSE}. When \code{TRUE},
+#' @param safety_floor \[Deprecated\] `TRUE` is deprecated and will be removed in the next version; leave it out.
+#'   logical. Default \code{FALSE}. When \code{TRUE},
 #'   the trait average (the mean, or the class frequencies) can take part in
 #'   the fill. The weights of the baseline and the GNN are chosen as with
 #'   \code{FALSE}. The average then gets weight only if its mean loss on the
@@ -239,7 +240,8 @@
 #'   \code{multi_proportion} groups are excluded. This is a validation-set
 #'   safeguard, not a guarantee for future data. With \code{FALSE},
 #'   calibration uses the baseline/GNN line with \code{r_cal_mean = 0}.
-#' @param phylo_signal_gate logical. Default \code{FALSE}. When
+#' @param phylo_signal_gate \[Deprecated\] Deprecated, to be removed in the next version; leave it out.
+#'   logical. Default \code{FALSE}. When
 #'   \code{TRUE}, estimate each trait's Pagel's lambda from training-observed
 #'   cells, excluding validation and test cells. After model training and
 #'   calibration, traits with \code{lambda < phylo_signal_threshold} use the
@@ -255,11 +257,13 @@
 #'   each trait. With a yes/no, class (ordered or not) or zero-inflated count trait,
 #'   \code{"fixed_1"} selects the older model (see \code{trait_model}). See
 #'   \code{\link{fit_baseline}} for details.
-#' @param phylo_signal_threshold numeric, default \code{0.2}. Traits
+#' @param phylo_signal_threshold \[Deprecated\] Deprecated, to be removed in the next version; leave it out.
+#'   numeric, default \code{0.2}. Traits
 #'   with Pagel's \eqn{\lambda} below this value are routed to the mean
 #'   corner when the safety floor is enabled, or to the Brownian baseline
 #'   corner otherwise.
-#' @param phylo_signal_method character, currently only \code{"lambda"}
+#' @param phylo_signal_method \[Deprecated\] Deprecated, to be removed in the next version; leave it out.
+#'   character, currently only \code{"lambda"}
 #'   is fully implemented.  Reserved \code{"blomberg_k"} path returns
 #'   Blomberg's K via \code{phytools::phylosig()} but uses the same
 #'   threshold, which is NOT dimensionally comparable; users
@@ -303,8 +307,8 @@
 #'   for traits that the joint model cannot take, and when the joint model cannot be
 #'   fitted.
 #' @param interval_method character. Which rule makes the 95% intervals in
-#'   \code{interval_lower} and \code{interval_upper} (the same numbers are also in
-#'   \code{conformal_lower} and \code{conformal_upper}, their older names). \code{"se"}
+#'   \code{interval_lower} and \code{interval_upper} (\code{conformal_lower} and \code{conformal_upper}
+#'   are old copies of them that go in the next version). \code{"se"}
 #'   gives each gap its own interval: the filled value plus or minus 1.96 of its standard errors
 #'   on the model scale (the log scale for a logged trait). The width grows
 #'   for species with few measured relatives. It assumes that the evolutionary model is
@@ -607,8 +611,7 @@ fit_pigauto <- function(
   .hold_model(.pick_model(trait_model, gnn, baseline, network))
   # (where this choice selects the older model, .pick_model() has warned already)
   if (isTRUE(gnn) && identical(network, "legacy") && identical(.pigauto_shift_opt("model"), "two_part")) {
-    .warn_deprecated_once("network_legacy", "network = \"legacy\" is deprecated and will be removed in the next version. ",
-                          "Leave it out to use the present network.")
+    .warn_deprecated_once("network_legacy", "`network = \"legacy\"`", "the default network (leave it out)")
   }
   if (isTRUE(gnn) && identical(network, "columns")) {
     # (`k_eigen` is left out: impute() turns "auto" into a number)
@@ -618,16 +621,17 @@ fit_pigauto <- function(
     here <- environment()
     idle <- Filter(function(a) !isTRUE(all.equal(get(a, envir = here), eval(formals(fit_pigauto)[[a]]))), own)
     if (length(idle)) {
-      .warn_deprecated_once("network_settings", paste0("`", idle, "`", collapse = ", "),
-        if (length(idle) > 1L) " have" else " has",
+      .warn_deprecated_once("network_settings",
+        paste0(if (length(idle) > 1L) "Each of " else "", paste0("`", idle, "`", collapse = ", ")),
+        paste0("the default network (leave ", if (length(idle) > 1L) "them" else "it", " out)"),
+        " ", if (length(idle) > 1L) "They have" else "It has",
         " no effect: only the older network (network = \"legacy\") uses ",
-        if (length(idle) > 1L) "these settings" else "this setting",
-        ", and it is deprecated. Leave ", if (length(idle) > 1L) "them" else "it", " out.")
+        if (length(idle) > 1L) "these settings." else "this setting.")
     }
   }
   if (!isTRUE(em_iterations > 0) && (isTRUE(em_offdiag) || !isTRUE(all.equal(em_tol, 1e-3)))) {
-    .warn_deprecated_once("em_settings", "`em_tol` and `em_offdiag` have no effect without `em_iterations`, ",
-                          "which selects the older model and is deprecated. Leave them out.")
+    .warn_deprecated_once("em_settings", "`em_tol` or `em_offdiag` without `em_iterations`",
+                          "the default (leave them out)", " They have no effect.")
   }
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)
@@ -659,6 +663,9 @@ fit_pigauto <- function(
     }
   }
   gnn_fits <- .check_gnn_fits(gnn_fits, gnn, conformal_split_val)
+  .warn_old_settings(safety_floor = safety_floor, phylo_signal_gate = phylo_signal_gate,
+                     phylo_signal_threshold = phylo_signal_threshold,
+                     phylo_signal_method = phylo_signal_method)
   if (!inherits(data, "pigauto_data")) {
     stop("'data' must be a pigauto_data object.")
   }
@@ -854,11 +861,10 @@ fit_pigauto <- function(
       if (!identical(conformal_method, "split")) "conformal_method",
       if (isTRUE(conformal_split_val)) "conformal_split_val")
     if (length(conformal_only) && se_ok) {
-      .warn_deprecated_once("conformal_args",
-              paste0("`", conformal_only, "`", collapse = ", "), " belongs to the older conformal ",
-              "intervals (one width for all gaps of a trait), so those are used. This choice is ",
-              "deprecated and will be removed in the next version. Leave it out to give each gap ",
-              "its own interval.")
+      .warn_deprecated_once("conformal_args", paste0("`", conformal_only, "`", collapse = ", "),
+              "the default (leave it out), which gives each gap its own interval",
+              " It belongs to the older conformal intervals (one width for all gaps of a trait), so ",
+              "those are used here.")
     }
     interval_method <- if (se_ok && !length(conformal_only)) "se" else "conformal"
   } else if (identical(interval_method, "se") && !se_ok) {
@@ -870,10 +876,10 @@ fit_pigauto <- function(
     )
     interval_method <- "conformal"
   } else if (identical(interval_method, "conformal") && se_ok) {
-    .warn_deprecated_once("conformal", "interval_method = \"conformal\" gives all gaps of a trait the same width, ",
-              "which was too narrow for groups of species without measured relatives. Where a standard ",
-              "error is valid, this choice is deprecated and will be removed in the next version. ",
-              "Leave it out to give each gap its own interval.")
+    .warn_deprecated_once("conformal", "`interval_method = \"conformal\"` where a standard error is valid",
+              "the default (leave it out), which gives each gap its own interval",
+              " The older intervals give all gaps of a trait the same width, which was too narrow ",
+              "for groups of species without measured relatives.")
   }
 
   # ---- Data preparation ----------------------------------------------------

@@ -93,6 +93,10 @@ The print method returns \code{x} invisibly.
 The summary method returns \code{object$summary} invisibly.
 }
 \description{
+[Deprecated] \code{simulate_benchmark()} is deprecated and will be removed in the next version. Use
+\code{\link[=cross_validate]{cross_validate()}}, with \code{gnn = TRUE} and \code{FALSE}, on your own data.
+}
+\details{
 Generates trait data under various evolutionary models, introduces
 missing data, fits the phylogenetic baseline and a pigauto model,
 and compares performance. GNN training in the pigauto model is controlled
@@ -107,8 +111,7 @@ is fitted first. It is the joint model, or the older model of version
 (both deprecated). Arguments in \code{...}
 go to \code{fit_pigauto()}, and those that \code{fit_baseline()} has too,
 such as \code{trait_model} and \code{lambda_mode}, change both fits.
-}
-\details{
+
 \strong{Available scenarios:}
 \describe{
 \item{\code{"BM"}}{Independent-trait Brownian-motion control. Each

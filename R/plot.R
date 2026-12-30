@@ -546,6 +546,8 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
 
 .plot_scatter <- function(x, data = NULL, splits = NULL, traits = NULL, ...) {
+  lower_all <- x$interval_lower %||% x$conformal_lower   # (objects of older versions)
+  upper_all <- x$interval_upper %||% x$conformal_upper
   trait_map <- x$trait_map
 
   # Identify plottable traits (continuous, count, and proportion)
@@ -608,12 +610,12 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
         next
       }
 
-      has_int <- !is.null(x$conformal_lower) && !is.null(x$conformal_upper) &&
-        nm %in% colnames(x$conformal_lower) && any(is.finite(x$conformal_lower[, nm]))
+      has_int <- !is.null(lower_all) && !is.null(upper_all) &&
+        nm %in% colnames(lower_all) && any(is.finite(lower_all[, nm]))
       lo <- hi <- NULL
       if (has_int) {
-        lo <- x$conformal_lower[, nm]
-        hi <- x$conformal_upper[, nm]
+        lo <- lower_all[, nm]
+        hi <- upper_all[, nm]
       }
       wide <- .wide_range(c(obs_vals[ok], pred_vals[ok], lo[ok], hi[ok]), list(...))
       lim <- .padded(c(obs_vals[ok], pred_vals[ok]), wide)
@@ -702,6 +704,8 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 # -- Intervals: species sorted by prediction, one bar for each interval ------
 
 .plot_intervals <- function(x, data = NULL, traits = NULL, ...) {
+  lower_all <- x$interval_lower %||% x$conformal_lower   # (objects of older versions)
+  upper_all <- x$interval_upper %||% x$conformal_upper
   trait_map <- x$trait_map
 
   # Select traits with numeric predictions
@@ -722,7 +726,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
   }
 
   imp <- x$imputed
-  has_conformal <- !is.null(x$conformal_lower) && !is.null(x$conformal_upper)
+  has_conformal <- !is.null(lower_all) && !is.null(upper_all)
 
   nt <- length(avail_names)
   nc <- ceiling(sqrt(nt))
@@ -752,12 +756,12 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
     lo <- hi <- NULL
     # (a trait without a score has a column of NA there: no band)
-    has_band <- has_conformal && nm %in% colnames(x$conformal_lower) &&
-      any(is.finite(x$conformal_lower[, nm]))
+    has_band <- has_conformal && nm %in% colnames(lower_all) &&
+      any(is.finite(lower_all[, nm]))
     if (has_band) {
       # The bounds of an ordered trait count its classes from 0.
-      lo <- x$conformal_lower[ord, nm] + !is.null(classes)
-      hi <- x$conformal_upper[ord, nm] + !is.null(classes)
+      lo <- lower_all[ord, nm] + !is.null(classes)
+      hi <- upper_all[ord, nm] + !is.null(classes)
       measured <- which(ord %in% .was_measured(x, nm))
       lo[measured] <- hi[measured] <- NA_real_
     }

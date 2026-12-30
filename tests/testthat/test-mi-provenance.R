@@ -84,7 +84,7 @@ test_that("with_imputations refuses diagnostic, tree, and legacy MI inputs", {
 
   expect_error(
     with_imputations(diagnostic, stats::lm, .progress = FALSE),
-    "prediction-diagnostic.*multi_impute_analysis"
+    "prediction-diagnostic.*multi_impute\\(\\)"
   )
   expect_error(
     with_imputations(tree, stats::lm, .progress = FALSE),
@@ -92,11 +92,11 @@ test_that("with_imputations refuses diagnostic, tree, and legacy MI inputs", {
   )
   expect_error(
     with_imputations(legacy, stats::lm, .progress = FALSE),
-    "(?i)legacy.*multi_impute_analysis"
+    "(?i)legacy.*multi_impute\\(\\)"
   )
   expect_error(
     with_imputations(datasets, stats::lm, .progress = FALSE),
-    "multi_impute_analysis"
+    "multi_impute\\(\\)"
   )
 })
 
@@ -116,7 +116,7 @@ test_that("pool_mi checks known workflow provenance before extraction", {
 
   expect_error(pool_mi(diagnostic), "(?i)prediction-diagnostic")
   expect_error(pool_mi(tree), "(?i)tree-sensitivity")
-  expect_error(pool_mi(legacy), "(?i)legacy.*multi_impute_analysis")
+  expect_error(pool_mi(legacy), "(?i)legacy.*multi_impute\\(\\)")
 
   warnings <- character()
   pooled <- withCallingHandlers(

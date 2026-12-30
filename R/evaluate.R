@@ -652,6 +652,9 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 
 #' Compare the baseline and the network across replicates
 #'
+#' \[Deprecated\] `compare_methods()` is deprecated and will be removed in the next version. Use
+#' [cross_validate()], with `gnn = TRUE` and `FALSE` and the same `seeds`, so that both hide the same values.
+#'
 #' Compares the baseline alone with pigauto's neural network on top of it (with
 #' calibration).
 #' The default performs one run using the current random-number state; supply a
@@ -717,6 +720,7 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' @export
 compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
                             epochs = 500L, verbose = TRUE, gnn = TRUE, ..., threads = NULL) {
+  .warn_deprecated_once("compare_methods", "compare_methods()", "cross_validate(), with gnn = TRUE and FALSE")
   force(data)
   .local_threads(threads)
   if (!inherits(data, "pigauto_data")) {

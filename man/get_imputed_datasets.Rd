@@ -8,7 +8,7 @@ get_imputed_datasets(mi)
 }
 \arguments{
 \item{mi}{A \code{pigauto_mi} object from \code{\link[=multi_impute]{multi_impute()}},
-\code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, or \code{\link[=multi_impute_trees]{multi_impute_trees()}}.}
+\code{\link[=multi_impute_trees]{multi_impute_trees()}}, or the deprecated \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}.}
 }
 \value{
 A list of \code{mi$m} input-shaped data frames. Observed cells are

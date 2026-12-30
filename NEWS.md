@@ -14,6 +14,39 @@
 - It no longer needs a table of all pairs of species, so it works for more than 30,000 species when all traits are in the joint model. Results of the older model
   (`trait_model = "older"`) and of `row_group` or `species_slopes` keep the old scores, and a message names any other trait that does.
 
+## Old parts that will go in the next version
+
+Everything below still works and gives the same results. A function or setting that you use now says once per session
+that it is deprecated, and what to use. Nothing warns unless you use it. The old result names at the end give no message.
+
+| Old | Use instead |
+|:--|:--|
+| `plot_history_gg()` | `plot(fit, type = "history")` |
+| `mask_missing()` | `!is.na(X)` |
+| `simulate_non_bm()`, `simulate_benchmark()` | `cross_validate()` on your own data, with `gnn = TRUE` and `FALSE`. It does not simulate data; `ape::rTraitCont()` does |
+| `compare_methods()` | `cross_validate()`, with `gnn = TRUE` and `FALSE` |
+| `multi_impute_analysis()` | `multi_impute()`, which needs a tree. Without a tree, use a package such as `smcfcs` or `jomo` |
+| `build_phylo_graph()` | nothing: `fit_pigauto()` builds what it needs (there is no replacement for its `cache_path`) |
+| `draws_method = "mc_dropout"` | the default draws; for a prediction on each tree, `impute()` on each tree |
+| `draws_method = "conformal"` | the default draws |
+| `gnn`, `epochs`, `missing_frac`, `share_gnn`, `reference_tree` in `multi_impute()` and `multi_impute_trees()` | leave them out (only the two draw methods above use them) |
+| `n_imputations` above 1, `pool_method` | `multi_impute()` |
+| `match_observed`, `pmm_K` | leave them out |
+| `safety_floor = TRUE`, `phylo_signal_gate = TRUE`, `phylo_signal_threshold`, `phylo_signal_method` | leave them out |
+| `trait_model = "older"` and the settings that select the older model | the default |
+| `network = "legacy"` and the settings that only it uses | the default network |
+| `em_tol`, `em_offdiag` without `em_iterations` | leave them out |
+| `interval_method = "conformal"`, `conformal_split_val`, `conformal_method` | leave them out |
+| `model = "OU"` | leave `model` out |
+| `conformal_lower`, `conformal_upper` in results | `interval_lower`, `interval_upper` |
+| `conformal_coverage` from `cross_validate()` | `interval_coverage` |
+
+## One changed default: `trait_signal()`
+
+- `trait_signal()` now has `log_transform = TRUE`, as `impute()` does. A trait whose measured values are all positive is
+  logged, and other numeric traits are not. Before, the default was `FALSE`, so estimates for positive traits can differ.
+  Set `log_transform = FALSE` for the old result.
+
 ## `multi_impute()` can use more cores
 
 - With `threads` above 1, `multi_impute()` now runs several short chains side by side for tables of more than 100 species with yes/no,

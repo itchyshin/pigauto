@@ -32,7 +32,8 @@ Any non-NULL value is rejected; new-species prediction is not implemented.}
 \item{return_se}{logical. Return type-dependent uncertainty summaries?
 Default \code{TRUE}; see the \code{se} return description below.}
 
-\item{n_imputations}{integer. Number of stochastic prediction-diagnostic
+\item{n_imputations}{[Deprecated] Values above 1 are deprecated and will be removed in the next version; use \code{\link[=multi_impute]{multi_impute()}}.
+integer. Number of stochastic prediction-diagnostic
 draws (default \code{1L}). With multiple draws, independent Gaussian
 perturbations are added per latent cell using the selected baseline SD
 (for a numeric trait that the default network helps to fill, the error at held-out values);
@@ -48,7 +49,8 @@ columns are matched by name when the matrices have names (each matrix by
 its own), else by position. It must come from the same table. With it, intervals are conformal (one width per trait), or absent if the fit has no
 conformal scores. Most users can ignore this. Default \code{NULL} (use the fit's own baseline).}
 
-\item{pool_method}{character. One of \code{"median"} (default),
+\item{pool_method}{[Deprecated] Deprecated, to be removed in the next version; use \code{\link[=multi_impute]{multi_impute()}}.
+character. One of \code{"median"} (default),
 \code{"mean"}, or \code{"mode"}. Controls pooling when
 \code{n_imputations > 1}; see "Pooling decoded draws" below.
 Some types use the same rule for every setting.}
@@ -65,7 +67,8 @@ Default \code{FALSE} leaves these predictions uncapped.}
 of the observed maximum for the upper cap when clamping is enabled.
 Default \code{5}. Ignored when \code{clamp_outliers = FALSE}.}
 
-\item{match_observed}{character, one of \code{c("none", "pmm")}.
+\item{match_observed}{[Deprecated] Deprecated, to be removed in the next version; leave it out.
+character, one of \code{c("none", "pmm")}.
 When \code{"pmm"}, uses predictive
 Mean Matching (Little 1988; see References) on the at-risk types
 (log-transformed continuous, count, zi_count magnitude,
@@ -95,7 +98,8 @@ Discrete-class types (binary / categorical / ordinal /
 multi_proportion) and un-log continuous: no-op.  Default
 \code{"none"} leaves predictions unmatched.}
 
-\item{pmm_K}{integer scalar (>= 1).  Donor pool size for PMM.
+\item{pmm_K}{[Deprecated] Deprecated, to be removed in the next version; leave it out.
+integer scalar (>= 1).  Donor pool size for PMM.
 Default \code{5L} (mice convention).  Ignored when
 \code{match_observed = "none"}.}
 
@@ -167,7 +171,7 @@ never below 0. Entries can be
 \code{NA} for
 unsupported traits or when neither a standard error nor a conformal score is
 available; both are \code{NULL} when no trait has limits.}
-\item{conformal_lower, conformal_upper}{The same two matrices under their
+\item{conformal_lower, conformal_upper}{Old copies that go in the next version: the same two matrices under their
 names of version 0.13.0, whatever rule made the limits.}
 \item{beyond_range}{With \code{gnn = TRUE}, a matrix with one column per
 trait that marks gaps outside the measured range. 0: the other values
@@ -241,9 +245,7 @@ draws are distinct outputs.
 Point estimates follow the type-specific "Pooling decoded draws" table
 below. The M complete datasets are returned in
 \code{imputed_datasets} for prediction diagnostics. These datasets are not
-supported for downstream inference. For that use the default draws of \code{multi_impute()}, or
-\code{multi_impute_analysis()} for the narrow analysis-aware backend, after consulting its supported-model and
-lifecycle documentation.
+supported for downstream inference. For that use the default draws of \code{multi_impute()}.
 
 \strong{\code{gnn = FALSE} fits (traditional-stats mode):} when the fit was
 produced with \code{gnn = FALSE}, no GNN was ever trained, so this
@@ -438,7 +440,7 @@ it should not generally be described as an MC-dropout SE.
 Older saved fits without a \code{trait_map} use a separate continuous-only
 legacy prediction path and are not described by this table. For supported
 downstream multiple-imputation routes, consult
-\code{\link{multi_impute_analysis}} or the default draws of \code{\link{multi_impute}}, then use
+the default draws of \code{\link{multi_impute}}, then use
 \code{\link{with_imputations}} and \code{\link{pool_mi}} under their
 documented eligibility conditions.
 }
@@ -463,8 +465,6 @@ pred <- predict(fit, return_se = TRUE)
 pred$imputed
 pred$se
 pred$probabilities
-pred2 <- predict(fit, n_imputations = 2L)
-pred2$imputed_datasets
 }
 }
 \references{

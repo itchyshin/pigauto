@@ -257,8 +257,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
          call. = FALSE)
   }
   if (model == "OU") {
-    .warn_deprecated_once("model_ou", "model = \"OU\" is deprecated: it fits Brownian motion, as \"BM\" does, ",
-                          "because pigauto has no OU model. Leave `model` out.")
+    .warn_deprecated_once("model_ou", "`model = \"OU\"`", "the default (leave `model` out)",
+                          " pigauto has no OU model: it fits Brownian motion, as \"BM\" does.")
   }
   if (inherits(data, "pigauto_data") && !is.null(names(predict_route))) {
     # A name that is no trait is dropped here, so that it does not select the older model.
@@ -379,6 +379,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # fill the table? Messages about the model come from that fit only.
   # `covariances`: those of an earlier fit, see .fit_baseline_latent().
   # `curve_note`: FALSE when the caller warns about curved relations itself.
+  if (inherits(data, "pigauto_data") && inherits(tree, "phylo")) .check_species_in_tree(data, tree)
   graph <- .with_shared(graph)
   no_rows <- function() .stop_row_spec(data)
   if (!identical(.pigauto_shift_opt("model"), "two_part")) no_rows()
@@ -568,11 +569,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   if (is.null(tree$edge.length) || !all(is.finite(tree$edge.length) & tree$edge.length >= 0)) {
     stop("Tree branch lengths must be finite and non-negative.", call. = FALSE)
   }
-  absent <- setdiff(data$species_names, tree$tip.label)
-  if (length(absent)) {
-    stop("Species in `data` that are not in `tree`: ", .first_names(absent), ". Use the tree that ",
-         "preprocess_traits() was given.", call. = FALSE)
-  }
+  .check_species_in_tree(data, tree)
   empty <- vapply(data$trait_map, function(tm) all(is.na(data$X_scaled[, tm$latent_cols])), NA)
   if (any(empty)) {
     stop("All values are missing in: ", paste(vapply(data$trait_map[empty], `[[`, "", "name"), collapse = ", "),
@@ -1942,4 +1939,12 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   out$covariates_used <- covariates_used
   out$ordinal_path_chosen <- .ordinal_paths(trait_map, resolved, fits)
   out
+}
+
+.check_species_in_tree <- function(data, tree) {
+  absent <- setdiff(data$species_names, tree$tip.label)
+  if (length(absent)) {
+    stop("Species in `data` that are not in `tree`: ", .first_names(absent), ". Use the tree that ",
+         "preprocess_traits() was given.", call. = FALSE)
+  }
 }

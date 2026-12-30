@@ -23,8 +23,8 @@ follows a curve in another trait or in a covariate (e.g., growth that peaks at a
 act together. In our simulations it then cut the error by 21% to 58% when the curve was strong, and less when it was weak. When the relations are straight lines, or there are none, leave it off: it gains nothing and takes longer.
 We show here how to test it on your own data and how to read the output.
 
-*For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0 or later
-(`pak::pak("itchyshin/pigauto@v0.14.0")`). The network also needs Torch, a separate library. The comparison on this page fits
+*For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0 or later, and the
+[development version](getting-started.html#install-development) for the example with `growth_sim`. The network also needs Torch, a separate library. The comparison on this page fits
 the network five times and took us about three minutes, and we show our results, so you can read without running it.*
 
 ## When is the network worth trying? {#when-is-the-gnn-worth-trying}
@@ -152,7 +152,7 @@ came from the curve. The rest followed the tree quite closely (70% of it).
 |:--|--:|--:|--:|
 | 5% | 1% | 4% to 5% | 7% |
 | 10% | 5% to 6% | 12% | 13% |
-| 20% | 16% | 22% | 22% to 23% |
+| 20% | 16% | 22% | 23% |
 | 40% | 33% to 34% | 37% to 38% | 38% to 39% |
 
 *How much lower the error was with the network, on average.* So a weak curve helps too, if you have a few hundred species. With 100 species and a very weak curve, the network
@@ -197,7 +197,7 @@ times as long. The gain was largest with 100 species and gaps that depend on the
 
 ### Do the 95% intervals still hold?
 
-With the network, the 95% intervals held 94% to 97% of the hidden values in these new settings, with two exceptions:
+With the network, the 95% intervals held 94% to 98% of the hidden values in these new settings, with two exceptions:
 
 - When gaps depended on the other trait, the intervals held 92% to 96%, against 78% to 90% without the network.
 - When whole species with several rows were missing and the effect was a curve, they held 99.8% to 100%. They are too wide there, because all gaps of the trait get one width.
@@ -460,7 +460,7 @@ in these cases:
 1. a trait with network weight and several rows per species or fewer than 20 values left out,
 2. a trait outside the joint model that has no valid standard error,
 3. an ordered trait with several rows per species and `gnn = TRUE`, even at a gate of 0,
-4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` gave weight to
+4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` (deprecated) gave weight to
    the trait mean, and
 5. `interval_method = "conformal"`, the older model or `network = "legacy"` (all three are deprecated).
 
@@ -481,9 +481,7 @@ are too narrow (see [Check your own predictions](check-accuracy.html)).
   class. Use it to rank cells, never in Rubin's rules.
 - For ordinal traits, `se` is the standard deviation of the class position, and gaps get a value above zero.
   With several rows per species and `gnn = TRUE` it is `NA`, and the conformal interval is given.
-- With one prediction run (`n_imputations = 1`), log and logit transformations are handled by the delta
-  method (an approximation). With several runs, `se` also includes the variation that the
-  neural network adds. Without the network (the default), the number of runs does not change `se` for numeric traits.
+- Log and logit transformations are handled by the delta method (an approximation).
 
 </details>
 

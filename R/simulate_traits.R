@@ -8,6 +8,9 @@
 
 #' Simulate non-BM trait data for benchmarking
 #'
+#' \[Deprecated\] `simulate_non_bm()` is deprecated and will be removed in the next version. Use
+#' [cross_validate()], with `gnn = TRUE` and `FALSE`. To simulate traits, see [ape::rTraitCont()].
+#'
 #' Generates species trait data under models that deviate from Brownian Motion.
 #' Supports OU (stabilising selection), regime shifts (clade-specific optima),
 #' and non-linear inter-trait correlations.
@@ -37,6 +40,16 @@
 #' head(traits)
 #' @export
 simulate_non_bm <- function(tree, n_traits = 4,
+                            scenario = c("OU", "regime_shift", "nonlinear"),
+                            alpha = 2.0, theta = 0, sigma = 1.0,
+                            shift_magnitude = 2.0, seed = NULL) {
+  .warn_deprecated_once("simulate_non_bm", "simulate_non_bm()", "cross_validate(), with gnn = TRUE and FALSE",
+                        " To simulate traits, see ape::rTraitCont().")
+  .simulate_non_bm(tree = tree, n_traits = n_traits, scenario = scenario, alpha = alpha,
+                   theta = theta, sigma = sigma, shift_magnitude = shift_magnitude, seed = seed)
+}
+
+.simulate_non_bm <- function(tree, n_traits = 4,
                             scenario = c("OU", "regime_shift", "nonlinear"),
                             alpha = 2.0, theta = 0, sigma = 1.0,
                             shift_magnitude = 2.0, seed = NULL) {

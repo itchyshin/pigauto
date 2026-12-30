@@ -462,7 +462,7 @@ once. It is less work than our loop, and it reports coverage too.
 pd <- preprocess_traits(birds[c("Mass", "Wing.Length")], tree300)
 cv <- cross_validate(pd, tree300, k = 5L, seeds = 1L, verbose = FALSE, gnn = FALSE)
 cv$summary[cv$summary$metric == "rmse", c("trait", "metric", "mean", "sd")]
-aggregate(coverage ~ trait, data = cv$conformal_coverage, FUN = mean)
+aggregate(coverage ~ trait, data = cv$interval_coverage, FUN = mean)
 ```
 
 ```{r clade-folds, include=FALSE, message=FALSE, warning=FALSE}
@@ -632,9 +632,8 @@ leave it off. This is one set of 60 birds, so use several for a real decision. T
 [neural network page](gnn-architecture.html#compare-the-baseline-with-the-gnn) shows five sets, and says when the
 network is worth trying.
 
-`compare_methods()` trains the network unless you set `gnn = FALSE`, so it needs Torch and more time. Like
-`cross_validate()`, it leaves the validation set out of both fits, so its errors can be a little larger than those of
-`impute()`.
+`cross_validate()` also compares the two on folds: run it with `gnn = TRUE` and with `gnn = FALSE` and the same `seeds`.
+(`compare_methods()` is deprecated.)
 
 ## Use your own data
 

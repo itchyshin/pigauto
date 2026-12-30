@@ -316,7 +316,7 @@ suggest_next_observation	method	c("ranked", "one_at_a_time")
 trait_signal	traits	<required>
 trait_signal	tree	<required>
 trait_signal	trait_types	NULL
-trait_signal	log_transform	FALSE
+trait_signal	log_transform	TRUE
 with_imputations	mi	<required>
 with_imputations	.f	<required>
 with_imputations	...	<required>

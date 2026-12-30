@@ -76,7 +76,7 @@ Rubin-pooled regression slopes by up to 3.9 standard errors of the
 complete-data slope, in a direction that depended on which values were
 missing; with \code{FALSE} the largest shift was 1.8.}
 
-\item{missing_frac}{numeric. Fraction held out for validation/test
+\item{missing_frac}{numeric. [Deprecated] with any value but the default. Fraction held out for validation/test
 during training (default \code{0.25}). Only for \code{"mc_dropout"} and \code{"conformal"}; the default draws do not use it.}
 
 \item{covariates}{data.frame or matrix of environmental covariates
@@ -86,7 +86,7 @@ encoded. Follow the row-alignment rules in \code{\link[=impute]{impute()}} and p
 covariates for modeled species or observations, including tree tips
 without trait rows. Default \code{NULL} (no covariates).}
 
-\item{epochs}{integer. Maximum GNN training epochs per tree. The default
+\item{epochs}{integer. [Deprecated] Maximum GNN training epochs per tree. The default
 \code{NULL} uses 500, or 2000 with \code{network = "legacy"} (deprecated). It needs \code{gnn = TRUE}.
 Only for \code{"mc_dropout"} and \code{"conformal"}; the default draws do not use it.}
 
@@ -97,23 +97,23 @@ done and the time left; outside an interactive session it is a line after each t
 \code{share_gnn} and \code{draws_method}; see the "Reproducibility" section.
 The default \code{NULL} uses the current RNG stream.}
 
-\item{share_gnn}{logical. Only for \code{"mc_dropout"} and
+\item{share_gnn}{[Deprecated] logical. Only for \code{"mc_dropout"} and
 \code{"conformal"}. \code{TRUE} (default) needs the same tips in all trees
 and, with \code{gnn = TRUE}, trains one network on a reference tree and
 reuses it. \code{FALSE} fits each tree separately.}
 
-\item{reference_tree}{optional \code{phylo}. Only with \code{share_gnn}. The
+\item{reference_tree}{[Deprecated] optional \code{phylo}. Only with \code{share_gnn}. The
 tree for the reference fit. \code{NULL} uses the maximum clade credibility
 tree (\pkg{phangorn}), or \code{trees[[1]]}.}
 
 \item{draws_method}{character. How missing cells are completed: \code{"joint"} (default; draws that can be pooled),
-\code{"mc_dropout"} (one prediction per tree) or \code{"conformal"} (deprecated). The last two differ in
+\code{"mc_dropout"} (one prediction per tree) or \code{"conformal"}. The last two are deprecated; they differ in
 whether they add stochastic variation; see the section below. A single
 \code{mc_dropout} completion is a deterministic prediction, while
 \code{"conformal"} runs its sampling step even when \code{m_per_tree = 1}.
 \code{"conformal"} can stop for a trait with fewer than 5 measured values.}
 
-\item{gnn}{logical. If \code{TRUE}, a network is trained. The default
+\item{gnn}{logical. [Deprecated] with \code{TRUE}. If \code{TRUE}, a network is trained. The default
 \code{FALSE} uses none. Only for \code{"mc_dropout"} and
 \code{"conformal"}.}
 
@@ -229,10 +229,12 @@ The trees are taken as given: traits do not change how likely each tree is.
 
 \section{Point predictions on each tree}{
 
-To see only how far a prediction depends on the tree, use \code{draws_method = "mc_dropout"} with
-\code{m_per_tree = 1}. Each gap then gets one fixed prediction per tree. These data sets leave out the uncertainty of
-the gaps, so \code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}} refuse them. See \code{vignette("tree-uncertainty")}.
-The arguments \code{share_gnn}, \code{reference_tree} and \code{gnn} work with this choice only.
+To see only how far a prediction depends on the tree, run \code{\link[=impute]{impute()}} on each tree, for example
+\code{lapply(trees, function(tree) impute(traits, tree, seed = 1)$completed)}. Each gap then gets one prediction
+per tree. These tables leave out the uncertainty of the gaps, so do not pool them. See
+\code{vignette("tree-uncertainty")}. \code{draws_method = "mc_dropout"} did this; it is deprecated and will be removed
+in the next version, as are \code{draws_method = "conformal"} and the arguments that only these two use
+(\code{share_gnn}, \code{reference_tree}, \code{gnn}, \code{epochs}, \code{missing_frac}).
 }
 
 \section{Reproducibility}{
@@ -341,11 +343,11 @@ rownames(traits) <- species
 measured_g <- traits[bird, "Mass"]
 traits[bird, "Mass"] <- NA_real_
 
-# One point prediction per tree, with the GNN off.
-mi <- multi_impute_trees(traits, tree_sample, draws_method = "mc_dropout",
-                         share_gnn = FALSE, seed = 7L, verbose = FALSE)
-predicted_g <- vapply(mi$datasets, function(d) d[bird, "Mass"], numeric(1))
-data.frame(tree = mi$tree_index, predicted_g = round(predicted_g, 1),
+# One point prediction per tree: impute() on each tree.
+predicted_g <- vapply(tree_sample, function(tree) {
+  impute(traits, tree, seed = 7L, verbose = FALSE)$completed[bird, "Mass"]
+}, numeric(1))
+data.frame(tree = seq_along(tree_sample), predicted_g = round(predicted_g, 1),
            measured_g = measured_g)
 # The range describes sensitivity to these three trees.
 range(predicted_g)
@@ -378,5 +380,5 @@ global diversity of birds in space and time." \emph{Nature}
 }
 \seealso{
 \code{\link[=multi_impute]{multi_impute()}} for several completed data sets on one tree, whose default draws may be
-pooled; \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} for analysis-aware MI; and \link{trees300}
+pooled; and \link{trees300}
 }

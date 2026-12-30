@@ -8,6 +8,7 @@ destination: _site
 # Old addresses of pages that were taken off the site.
 redirects:
   - ["articles/large-tree-evidence.html", "articles/large-tree-imputation.html"]
+  - ["articles/simulation-study.html", "articles/validation-results.html"]
 
 template:
   bootstrap: 5

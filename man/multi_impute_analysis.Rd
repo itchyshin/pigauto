@@ -77,6 +77,11 @@ and checked by \code{\link[=pool_mi]{pool_mi()}}.
 The print method returns \code{x} invisibly.
 }
 \description{
+[Deprecated] \code{multi_impute_analysis()} is deprecated and will be removed in the next version. Use
+\code{\link[=multi_impute]{multi_impute()}}, which draws the gaps with the tree, then \code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}}. For data
+without a tree, use the packages \pkg{smcfcs} or \pkg{jomo} directly.
+}
+\details{
 Generate multiple imputations conditional on a specified downstream
 regression model. All routes rely on missing at random (MAR) and a correctly
 specified conditional imputation model. The \code{glm} and \code{lmer} routes use

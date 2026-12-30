@@ -359,7 +359,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
         }
       }
       if (any(trait_table$all_missing)) messages <- .check_pigauto_add(messages, "error", "trait_all_missing", "traits", paste0("All values are missing in: ", paste(trait_table$trait[trait_table$all_missing], collapse = ", "), "."), "Supply observed values for every trait or remove it.")
-      if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", paste0("All measured values are the same, or only one was measured, in: ", paste(trait_table$trait[trait_table$constant & !trait_table$all_missing], collapse = ", "), ".", if (!isTRUE(prepared$multi_obs)) " multi_impute() cannot draw it by default."), "Leave the trait out, or review whether it is informative.")
+      if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", paste0("All measured values are the same, or only one was measured, in: ", paste(trait_table$trait[trait_table$constant & !trait_table$all_missing], collapse = ", "), ".", if (!isTRUE(prepared$multi_obs)) " multi_impute() gives every gap in such a trait that value, so its draws have no spread. It stops if fewer than three values were measured, if all traits are like this, or for a `zi_count` trait with one count above zero."), "Leave the trait out, or review whether it is informative.")
       if (length(ids <- .name_columns(traits, prepared, species_col))) messages <- .check_pigauto_add(messages, "warning", "names_as_trait", "traits", .name_columns_note(ids), "Leave the column out of `traits`.")
       for (note in .few_values_notes(prepared)) messages <- .check_pigauto_add(messages, "info", "few_measured_values", note$trait, note$text, "Leave the trait out, or read its draws and intervals with care.")
     }
@@ -503,7 +503,9 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   unlist(notes)
 }
 
-.log_blocked_note <- function(name, values, species) {
+.log_blocked_note <- function(name, values, species,
+                              effect = paste0("The filled values and intervals of the whole trait depend on this, ",
+                                              "and intervals can go below zero. ")) {
   ok <- !is.na(values)
   values <- values[ok]
   species <- species[ok]
@@ -515,11 +517,10 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   if (!.is_flat(high) && .is_flat(log(high))) return(NULL)
   one <- length(low) == 1L
   sprintf(paste0("Trait '%s' is not log-transformed because %d of its %d measured values %s zero or ",
-                 "negative (%s). Without %s it would be. The filled values and intervals of ",
-                 "the whole trait depend on this, and intervals can go below zero. ",
+                 "negative (%s). Without %s it would be. %s",
                  "If the trait is already on a log scale, this is right."),
           name, length(low), length(values), if (one) "is" else "are",
-          .first_names(unique(species[low])), if (one) "that value" else "those values")
+          .first_names(unique(species[low])), if (one) "that value" else "those values", effect)
 }
 
 .check_pigauto_syntactic_name <- function(x) {

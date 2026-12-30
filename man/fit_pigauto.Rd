@@ -302,7 +302,8 @@ median is well-defined).}
 least 1 cell.  When effective K \code{< 2} (e.g. \code{n_val = 1}),
 the code falls back to a single split.}
 
-\item{safety_floor}{logical. Default \code{FALSE}. When \code{TRUE},
+\item{safety_floor}{[Deprecated] \code{TRUE} is deprecated and will be removed in the next version; leave it out.
+logical. Default \code{FALSE}. When \code{TRUE},
 the trait average (the mean, or the class frequencies) can take part in
 the fill. The weights of the baseline and the GNN are chosen as with
 \code{FALSE}. The average then gets weight only if its mean loss on the
@@ -313,7 +314,8 @@ remains when present, so the average is not always a pure grand mean;
 safeguard, not a guarantee for future data. With \code{FALSE},
 calibration uses the baseline/GNN line with \code{r_cal_mean = 0}.}
 
-\item{phylo_signal_gate}{logical. Default \code{FALSE}. When
+\item{phylo_signal_gate}{[Deprecated] Deprecated, to be removed in the next version; leave it out.
+logical. Default \code{FALSE}. When
 \code{TRUE}, estimate each trait's Pagel's lambda from training-observed
 cells, excluding validation and test cells. After model training and
 calibration, traits with \code{lambda < phylo_signal_threshold} use the
@@ -324,12 +326,14 @@ counts by its column with the highest lambda. The gate needs validation
 cells: without them (in \code{splits$val_idx}) it is not used, with a warning. Requires
 \pkg{phytools}; without it, no signal-based override is applied. Evaluate the choice on held-out data.}
 
-\item{phylo_signal_threshold}{numeric, default \code{0.2}. Traits
+\item{phylo_signal_threshold}{[Deprecated] Deprecated, to be removed in the next version; leave it out.
+numeric, default \code{0.2}. Traits
 with Pagel's \eqn{\lambda} below this value are routed to the mean
 corner when the safety floor is enabled, or to the Brownian baseline
 corner otherwise.}
 
-\item{phylo_signal_method}{character, currently only \code{"lambda"}
+\item{phylo_signal_method}{[Deprecated] Deprecated, to be removed in the next version; leave it out.
+character, currently only \code{"lambda"}
 is fully implemented.  Reserved \code{"blomberg_k"} path returns
 Blomberg's K via \code{phytools::phylosig()} but uses the same
 threshold, which is NOT dimensionally comparable; users
@@ -381,8 +385,8 @@ when this is on, because the slopes are fitted to those cells. Judge
 probability calibration on separate holdouts.}
 
 \item{interval_method}{character. Which rule makes the 95\% intervals in
-\code{interval_lower} and \code{interval_upper} (the same numbers are also in
-\code{conformal_lower} and \code{conformal_upper}, their older names). \code{"se"}
+\code{interval_lower} and \code{interval_upper} (\code{conformal_lower} and \code{conformal_upper}
+are old copies of them that go in the next version). \code{"se"}
 gives each gap its own interval: the filled value plus or minus 1.96 of its standard errors
 on the model scale (the log scale for a logged trait). The width grows
 for species with few measured relatives. It assumes that the evolutionary model is

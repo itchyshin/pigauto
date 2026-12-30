@@ -95,22 +95,67 @@
   assign("older_deprecated", TRUE, envir = .said)
   warning(structure(class = c("deprecatedWarning", "simpleWarning", "warning", "condition"),
     list(message = paste0(
-      "The older model of pigauto 0.13.0, selected here by ", paste(what, collapse = ", "),
-      ", is deprecated: this choice will be removed in the next version. For new work leave ",
-      if (length(what) > 1L) "these" else "this",
-      " out, so that the joint model for all traits is used. pigauto still uses parts of the ",
-      "older model by itself for traits that the joint model cannot take, and when the joint ",
-      "model cannot be fitted."), call = NULL)))
+      "The older model of pigauto 0.13.0 (selected by ", paste(what, collapse = ", "),
+      ") is deprecated and will be removed in the next version. Use the default, the joint model ",
+      "for all traits (leave ", if (length(what) > 1L) "these" else "this",
+      " out). pigauto still uses parts of the older model by itself for traits that the joint ",
+      "model cannot take, and when the joint model cannot be fitted."), call = NULL)))
   invisible(TRUE)
 }
 
-# The same for other choices that go in the next version: one warning per session for each `key`.
-.warn_deprecated_once <- function(key, ...) {
-  if (exists(key, envir = .said, inherits = FALSE)) return(invisible())
+# The same for other choices that go in the next version: one warning per session for each
+# `key`, all in one form. `...` is added after it.
+.warn_deprecated_once <- function(key, what, use, ...) {
+  if (key %in% .said$quiet || exists(key, envir = .said, inherits = FALSE)) return(invisible())
   assign(key, TRUE, envir = .said)
   warning(structure(class = c("deprecatedWarning", "simpleWarning", "warning", "condition"),
-                    list(message = paste0(...), call = NULL)))
+                    list(message = paste0(what, " is deprecated and will be removed in the next version. Use ",
+                                          use, ".", ...), call = NULL)))
   invisible()
+}
+# For pigauto's own calls that pass an old setting: no warning for these `keys` in `expr`.
+.quietly_deprecated <- function(keys, expr) {
+  old <- .said$quiet
+  .said$quiet <- c(old, keys)
+  on.exit(.said$quiet <- old)
+  expr
+}
+# The old settings of impute(), predict() and fit_pigauto(). The keys are shared, so that a
+# setting that impute() passes on is reported once.
+.warn_old_settings <- function(n_imputations = 1L, pool_method = "median", match_observed = "none",
+                               pmm_K = 5L, safety_floor = FALSE, phylo_signal_gate = FALSE,
+                               phylo_signal_threshold = 0.2, phylo_signal_method = "lambda") {
+  if (n_imputations > 1L) {
+    .warn_deprecated_once("arg_n_imputations", "`n_imputations` above 1", "multi_impute()")
+  }
+  if (!identical(pool_method, "median")) {
+    .warn_deprecated_once("arg_pool_method", "`pool_method`", "multi_impute()")
+  }
+  if (!identical(match_observed, "none")) {
+    .warn_deprecated_once("arg_match_observed", "`match_observed`", "the default (leave it out)")
+  }
+  if (pmm_K != 5L) .warn_deprecated_once("arg_pmm_K", "`pmm_K`", "the default (leave it out)")
+  if (isTRUE(safety_floor)) {
+    .warn_deprecated_once("arg_safety_floor", "`safety_floor = TRUE`", "the default (leave it out)")
+  }
+  signal <- c(phylo_signal_gate = isTRUE(phylo_signal_gate),
+              phylo_signal_threshold = !isTRUE(all.equal(phylo_signal_threshold, 0.2)),
+              phylo_signal_method = !identical(phylo_signal_method, "lambda"))
+  for (nm in names(signal)[signal]) {
+    .warn_deprecated_once(paste0("arg_", nm), paste0("`", nm, "`"),
+      "the default (leave it out), where the model estimates how strongly each trait follows the tree")
+  }
+}
+# The old settings of multi_impute() and multi_impute_trees(): only their older draws use them.
+.warn_old_draw_settings <- function(gnn = FALSE, epochs = NULL, missing_frac = 0.25,
+                                    share_gnn = TRUE, reference_tree = NULL) {
+  set <- c(gnn = !isFALSE(gnn), epochs = !is.null(epochs),
+           missing_frac = !isTRUE(all.equal(missing_frac, 0.25)),
+           share_gnn = !isTRUE(share_gnn), reference_tree = !is.null(reference_tree))
+  for (nm in names(set)[set]) {
+    .warn_deprecated_once(paste0("draws_arg_", nm), paste0("`", nm, "` in multi_impute() and multi_impute_trees()"),
+                          "the default draws (leave it out)")
+  }
 }
 
 # Is trait `col` curved in the other numeric traits? GLS F test of their

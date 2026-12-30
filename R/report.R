@@ -316,11 +316,13 @@ collect_report_metrics <- function(fit_obj, pred, data, splits) {
             entry$rmse_paired_gnn <- rmse_vec(truth[paired], gnn[paired])
           }
           entry$n_coverage <- 0L
-          if (!is.null(pred$conformal_lower) && !is.null(pred$conformal_upper) &&
-              nm %in% colnames(pred$conformal_lower) && nm %in% colnames(pred$conformal_upper)) {
+          lower_all <- pred$interval_lower %||% pred$conformal_lower   # (objects of older versions)
+          upper_all <- pred$interval_upper %||% pred$conformal_upper
+          if (!is.null(lower_all) && !is.null(upper_all) &&
+              nm %in% colnames(lower_all) && nm %in% colnames(upper_all)) {
             entry$interval_method <- if (nm %in% names(pred$interval_method)) pred$interval_method[[nm]]
-            low <- pred$conformal_lower[test_rows, nm]
-            high <- pred$conformal_upper[test_rows, nm]
+            low <- lower_all[test_rows, nm]
+            high <- upper_all[test_rows, nm]
             truth_orig <- truth * tm$sd + tm$mean
             if (tp == "continuous" && isTRUE(tm$log_transform)) truth_orig <- exp(truth_orig)
             if (tp == "count") truth_orig <- count_from_latent(truth, tm)

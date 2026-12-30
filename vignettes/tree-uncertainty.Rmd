@@ -35,7 +35,7 @@ differed from the measured mass, and the slope of wing length on body mass ran o
 0.353 to 0.361 across the trees. Agreement among trees does not make a prediction right.
 
 *For readers who have already [filled a first gap](getting-started.html) and have a set of
-trees. The pooled regression needs pigauto 0.14.0 or later, and the package
+trees. The pooled regression needs pigauto 0.14.0 or later ([how to install it](getting-started.html#install-from-github)), and the package
 `nlme`. Each of the two examples takes several minutes on one core of a Linux server. The output and figure
 shown here were saved with version 0.14.0.*
 
@@ -111,7 +111,7 @@ average, not 0.5). That comes from filling classes, not from the trees, and we s
 |:--|:--|:--|
 | How uncertain is a slope, given the gaps and the tree? | `multi_impute_trees()` | Yes |
 | How uncertain is a slope, given the gaps and one tree? | `multi_impute()` | Yes, for [eligible analyses](multiple-imputation.html#choose-a-route) |
-| How much does a filled value depend on the tree? | `multi_impute_trees(draws_method = "mc_dropout")`, below | No |
+| How much does a filled value depend on the tree? | `impute()` on each tree, below | No |
 
 ## How much do filled values depend on the tree?
 
@@ -151,21 +151,17 @@ df$Mass[target_rows] <- NA_real_
 
 ### Predict them on every tree
 
-Filling on every tree gives one completed data set per tree (to try it quickly, use
+Run `impute()` once for each tree. This gives one completed table per tree (to try it quickly, use
 `trees300[1:5]`). Expect many warnings, which we explain after the code.
 
 ```{r canonical-predict, eval = FALSE}
-mi <- multi_impute_trees(
-  df, trees = trees300, draws_method = "mc_dropout", share_gnn = FALSE,
-  m_per_tree = 1L, seed = 2026L
-)
+filled <- lapply(trees300, function(tree) {
+  completed_data(impute(df, tree, seed = 2026L, verbose = FALSE))
+})
 ```
 
-With `draws_method = "mc_dropout"` and one data set per tree, each gap gets one fixed prediction. It comes
-from the tree and the other traits.
-`share_gnn = FALSE` fits every tree separately (see
-[the options](#a-neural-network-on-each-tree)). So any difference in mass between data
-sets comes from the trees.
+Each gap gets one prediction on each tree. It comes from that tree and the other traits. The data and the
+seed are the same every time, so a difference in mass between tables comes from the trees.
 
 R gives 50 or more warnings here, of two kinds, and neither changes the predicted masses
 below. One says that `Migration`, another trait in the table, has very uneven classes. The
@@ -176,7 +172,7 @@ other says that the relation between mass and another trait is curved, so a fill
 How close did we get to the masses we hid?
 
 ```{r canonical-summarise, eval = FALSE}
-mass_by_tree <- sapply(mi$datasets, function(dat) dat$Mass[target_rows])
+mass_by_tree <- sapply(filled, function(dat) dat$Mass[target_rows])
 
 results <- data.frame(
   species     = rownames(df)[target_rows],
@@ -273,14 +269,14 @@ ggplot(ticks, aes(percent, bird)) +
 ## Step 2: refit your analysis on the same tree
 
 Now we come to what you probably care about, that is, whether the slope of log wing length on
-log body mass depends on the tree. For each completed data set, we pick the tree that filled it and use
+log body mass depends on the tree. For each completed table, we pick the tree that filled it and use
 that tree in the regression.
 
 ```{r refit-same-tree, eval = FALSE}
-slope_by_tree <- sapply(seq_along(mi$datasets), function(i) {
-  dat <- mi$datasets[[i]]
+slope_by_tree <- sapply(seq_along(filled), function(i) {
+  dat <- filled[[i]]
   dat$species <- rownames(dat)
-  same_tree <- trees300[[mi$tree_index[i]]]
+  same_tree <- trees300[[i]]
   fit <- nlme::gls(
     log(Wing.Length) ~ log(Mass), data = dat, method = "ML",
     correlation = ape::corPagel(0.9, phy = same_tree, form = ~species)
@@ -309,8 +305,8 @@ branches of almost zero length, and Brownian motion then expects them to be near
 identical. The slope was the same with no missing values, so the imputation was not to
 blame. With `corPagel()`, which does not fix lambda at 1, the problem went away.
 
-Do not pool these fits. Each data set of this section holds one fixed prediction per gap, so a pooled standard error would leave out
-how uncertain the predictions are. `with_imputations()` refuses these data sets. `pool_mi()` cannot
+Do not pool these fits. Each table of this section holds one fixed prediction per gap, so a pooled standard error would leave out
+how uncertain the predictions are. `pool_mi()` cannot
 recognise fits from your own loop: it only warns, and pools them. Use the
 [regression over many trees](#what-you-can-and-cannot-pool) above.
 
@@ -327,9 +323,9 @@ objects). Then change four things in the code above.
    proportion of correct classes.
 4. Choose how many measured values to hide.
 
-With `share_gnn = FALSE`, the trees do not need to have the same species, and a tree may also
+The loop with `impute()` does not need the trees to have the same species, and a tree may also
 contain species that are not in your table. If one of your species is not in a tree, it keeps
-its original row in that tree's data set (gaps included). The regression in step 2 then stops with an
+its original row in that tree's table (gaps included). The regression in step 2 then stops with an
 error, so add `dat <- dat[dat$species %in% same_tree$tip.label, ]` after the line that defines
 `same_tree`.
 
@@ -356,23 +352,18 @@ The bundled `trees300` holds 50 trees from this set of 100, cut down to the 300 
 ### A neural network on each tree
 
 The optional neural network (`gnn = TRUE`) needs extra software
-(run `torch::install_torch()` once; see [how the network works](gnn-architecture.html)). You can fit it separately on each tree, which
-takes longer, or fit it once and share it.
+(run `torch::install_torch()` once; see [how the network works](gnn-architecture.html)). It is fitted
+separately on each tree, which takes longer.
 
 ```{r opt_out, eval = FALSE}
-separate_fits <- multi_impute_trees(
-  df, trees = trees300[1:2], draws_method = "mc_dropout",
-  gnn = TRUE, share_gnn = FALSE, epochs = 30L, seed = 2026L
-)
-length(separate_fits$datasets)
+separate_fits <- lapply(trees300[1:2], function(tree) {
+  completed_data(impute(df, tree, gnn = TRUE, epochs = 30L, seed = 2026L))
+})
+length(separate_fits)
 ```
 
-This short run only checks that everything works. It returns two data sets, and warns that two
-are too few to describe sensitivity.
-
-With `share_gnn = TRUE`, pigauto trains one network on a reference tree and
-reuses it, while the part of the prediction that comes from the phylogeny is computed again for
-each tree. All trees then need the same species.
+This short run only checks that everything works. It returns two tables, too few to describe how much
+the trees matter.
 
 ## Where to go next
 

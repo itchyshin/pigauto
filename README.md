@@ -66,21 +66,21 @@ check_pigauto(traits, tree)
 result <- impute(traits, tree, seed = 42)
 completed <- completed_data(result)
 completed[bird, "Mass"]
-#> [1] 311.4352
+#> [1] 311.6261
 
 # A 95% prediction interval for that value, in grams
 c(result$prediction$interval_lower[bird, "Mass"],
   result$prediction$interval_upper[bird, "Mass"])
-#> [1] 141.9055 683.4959
+#> [1] 131.1680 740.3543
 ```
 
-pigauto fits one joint model to all traits and gives each gap its own interval. It predicts 311 g for a bird that weighs 301 g, using its wing, beak and leg
+pigauto fits one joint model to all traits and gives each gap its own interval. It predicts 312 g for a bird that weighs 301 g, using its wing, beak and leg
 lengths and the masses of its relatives. The
 [Getting started](https://itchyshin.github.io/pigauto/articles/getting-started.html) tutorial hides
 the same value but gives pigauto body mass alone, so it cannot use this bird's other measurements
 and predicts about 926 g. Is it always this close? One bird tells us
-little, and the interval is far less reassuring than the point (it runs from 142 g to
-683 g).
+little, and the interval is far less reassuring than the point (it runs from 131 g to
+740 g).
 
 To judge accuracy we need many hidden values. `impute()` already sets aside some
 measured values while it fits, and then predicts them:
@@ -89,19 +89,19 @@ measured values while it fits, and then predicts them:
 scores <- evaluate(result$fit) # one row per trait and score
 subset(scores, trait == "Mass" & method == "pigauto")
 #>    method trait       type                metric     value n_test
-#> 1  pigauto  Mass continuous                  rmse 0.2801034     25
-#> 2  pigauto  Mass continuous             pearson_r 0.9724227     25
-#> 3  pigauto  Mass continuous                   mae 0.1945529     25
-#> 4  pigauto  Mass continuous conformal_coverage_95 0.8000000     25
+#> 1  pigauto  Mass continuous                  rmse 0.2721101     25
+#> 2  pigauto  Mass continuous             pearson_r 0.9737145     25
+#> 3  pigauto  Mass continuous                   mae 0.1893130     25
+#> 4  pigauto  Mass continuous conformal_coverage_95 0.8400000     25
 #> 30 pigauto  Mass continuous  interval_coverage_95 0.8800000     25
 
 pigauto_report(result$fit)     # the scores and plots as an HTML report
 ```
 
 Across 25 hidden birds (`n_test`), predicted and measured body mass had a
-correlation (`pearson_r`) of 0.97. The typical error (`rmse`) was 0.28 on the
+correlation (`pearson_r`) of 0.97. The typical error (`rmse`) was 0.27 on the
 scale the model uses (standardised log mass), which is just over a quarter of a
-standard deviation and not 0.28 g. The intervals that you get held 22 of the 25
+standard deviation and not 0.27 g. The intervals that you get held 22 of the 25
 masses (88%, `interval_coverage_95`), but 25 birds give only a rough check.
 You can ignore `conformal_coverage_95`: it scores an older kind of interval that you do not get by default.
 
@@ -285,7 +285,7 @@ makes completed data sets for a regression ([how to](https://itchyshin.github.io
 These two arguments take numeric traits only. With several rows per species the model takes at most 24 columns
 (an unordered trait takes one fewer than it has classes), or 12 columns with `species_slopes`.
 
-In our timings, a table with 200 species, 600 rows and 3 traits
+In our timings, a table with 200 species, 600 rows and 3 traits, one of them a class,
 took 2 to 8 s with `impute()` and under 1 s to 3 s with `multi_impute()`, and one with 1,000 species 10 to 33 s and 2 to 11 s. More class traits
 take longer.
 See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
@@ -300,8 +300,8 @@ See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/art
   table, use `i <- match(seq_len(nrow(traits)), result$data$input_row_order)` and then
   `result$prediction$imputed[i, ]`, which gives `NA` for species that are not in the tree.
 - **`result$prediction$interval_lower` and `interval_upper`** are the 95%
-  prediction limits (`conformal_lower` and `conformal_upper` hold the same numbers
-  under the older names). You get them for measurements, counts, ordered states and
+  prediction limits (`conformal_lower` and `conformal_upper` are old copies of them that
+  will be removed in the next version). You get them for measurements, counts, ordered states and
   proportions. For `zi_count` traits they describe the count when it is not
   zero, so read them with the probability that it is not zero. There are none
   for binary, categorical or compositional traits.
@@ -339,7 +339,6 @@ To check your own data, hide whole species or clades with `cross_validate()`.
 | Score predictions of hidden known values | `evaluate(fit)`, or `pigauto_report(fit)` for an HTML report |
 | Score predictions for whole species or clades | `preprocess_traits()`, then `cross_validate()` with `holdout = "species"` or `"clade"` |
 | Make several completed data sets for a regression | `multi_impute()`, then `with_imputations()` and `pool_mi()` |
-| Allow for one incomplete continuous predictor in an `lm`, logistic `glm` or random-intercept `lmer` (experimental; it uses neither the tree nor the pigauto model, and assumes values are missing at random) | `multi_impute_analysis()` |
 
 The [function reference](https://itchyshin.github.io/pigauto/reference/index.html)
 lists everything else.
@@ -365,12 +364,12 @@ slopes on a filled yes/no or ordered trait that followed the tree closely. When 
 [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
 runs the whole route on its four measurements.
 
-Two other kinds of draw (`draws_method = "mc_dropout"`, and `"conformal"`, which will be removed) are
-only for looking at the spread of predictions. In simulations of a phylogenetic
+Two other kinds of draw (`draws_method = "mc_dropout"` and `"conformal"`) are deprecated and will be removed
+in the next version. In simulations of a phylogenetic
 regression, slopes pooled from conformal draws were pulled towards zero, and their 95% confidence
 intervals contained the true slope in at most 17% of data sets.
 `with_imputations()` refuses both kinds. Setting `n_imputations` in `impute()`
-does not help either, because you still get one table.
+(also deprecated) does not help either, because you still get one table.
 
 The default completed data sets have been tested mainly in simulations
 ([results](https://itchyshin.github.io/pigauto/articles/validation-results.html#present-default)),
@@ -411,7 +410,7 @@ with 100 to 10,000 species, it cut the error by 21% to 58% when a trait followed
 covariate. When relations were straight or absent, and for our bird data, it gained nothing
 (the error changed by at most 0.3% on average) and took half a minute to two minutes, against 0.3 to 15 seconds without it
 ([results and limits](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#new-network-results)).
-We have not tried it with other real data. The data set `growth_sim` shows a simulated case where it does.
+We have not tried it with other real data. The data set `growth_sim`, in the [development version](https://itchyshin.github.io/pigauto/articles/getting-started.html#install-development), shows a simulated case where it does.
 
 To try the network, run `torch::install_torch()` once, then compare both options on the
 same hidden values. You do not need this step for the default model.

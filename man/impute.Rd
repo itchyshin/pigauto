@@ -118,7 +118,8 @@ validation/test evaluation (default \code{0.25}). Must be in
 \code{[0, 1)}. \code{0} adds no extra missingness (no val/test
 hold-out).}
 
-\item{n_imputations}{Positive integer giving the number of prediction
+\item{n_imputations}{[Deprecated] Values above 1 are deprecated and will be removed in the next version; use \code{\link[=multi_impute]{multi_impute()}}.
+Positive integer giving the number of prediction
 diagnostic draws (default \code{1}). With multiple draws, pigauto
 perturbs each latent cell independently using its baseline SD.
 GNN dropout also varies across runs when \code{gnn = TRUE}. The
@@ -211,7 +212,8 @@ each trait. With a yes/no, class (ordered or not) or zero-inflated count trait,
 \code{"fixed_1"} selects the older model (see \code{trait_model}). See
 \code{\link{fit_baseline}} for details.}
 
-\item{pool_method}{character. How to pool stochastic prediction-diagnostic
+\item{pool_method}{[Deprecated] Deprecated, to be removed in the next version; use \code{\link[=multi_impute]{multi_impute()}}.
+character. How to pool stochastic prediction-diagnostic
 draws (\code{n_imputations > 1}) for count, proportion, and zi_count
 magnitude traits: \code{"median"} (default) takes the per-cell
 median of the \code{M} decoded draws. This is robust to dropout-noisy
@@ -239,7 +241,8 @@ Default \code{FALSE} leaves these predictions uncapped.}
 of the observed maximum for the upper cap when clamping is enabled.
 Default \code{5}. Ignored when \code{clamp_outliers = FALSE}.}
 
-\item{match_observed}{character, one of \code{c("none", "pmm")}.
+\item{match_observed}{[Deprecated] Deprecated, to be removed in the next version; leave it out.
+character, one of \code{c("none", "pmm")}.
 Pass-through to
 \code{\link{predict.pigauto_fit}}.  When \code{"pmm"}, uses
 Predictive Mean Matching for log-transformed continuous, count,
@@ -256,15 +259,17 @@ comparison against mice, or (b) workflows that specifically
 require imputed values to come from the observed data pool.
 For tail safety, prefer \code{clamp_outliers = TRUE}. PMM failed the
 downstream fixed-effect redesign pilot and is unsupported for inference;
-see \code{multi_impute_analysis()} for the analysis-aware backend.
+for inference use \code{multi_impute()}.
 
 Default \code{"none"} leaves predictions unmatched.}
 
-\item{pmm_K}{integer (>= 1).  Donor pool size for PMM.  Default
+\item{pmm_K}{[Deprecated] Deprecated, to be removed in the next version; leave it out.
+integer (>= 1).  Donor pool size for PMM.  Default
 \code{5L} (mice convention).  Ignored when
 \code{match_observed = "none"}.}
 
-\item{safety_floor}{logical. Default \code{FALSE}. When \code{TRUE},
+\item{safety_floor}{[Deprecated] \code{TRUE} is deprecated and will be removed in the next version; leave it out.
+logical. Default \code{FALSE}. When \code{TRUE},
 the trait average (the mean, or the class frequencies) can take part in
 the fill. The weights of the baseline and the GNN are chosen as with
 \code{FALSE}. The average then gets weight only if its mean loss on the
@@ -275,7 +280,8 @@ remains when present, so the average is not always a pure grand mean;
 safeguard, not a guarantee for future data. With \code{FALSE},
 calibration uses the baseline/GNN line with \code{r_cal_mean = 0}.}
 
-\item{phylo_signal_gate, phylo_signal_threshold, phylo_signal_method}{Pass-through to
+\item{phylo_signal_gate, phylo_signal_threshold, phylo_signal_method}{[Deprecated] Deprecated, to be removed in the next version; leave them out.
+Pass-through to
 \code{\link[=fit_pigauto]{fit_pigauto()}}. \code{phylo_signal_gate = FALSE} by default; enable it
 to apply the documented training-data signal override after calibration.
 With \code{gnn = FALSE} it changes nothing unless \code{safety_floor = TRUE}.
@@ -427,7 +433,7 @@ position. With species names as the row names of \code{traits}, find the
 rows with
 \code{i <- match(rownames(traits), rownames(result$prediction$imputed))}
 and use \code{result$prediction$imputed[i, ]} (the same works for
-\code{$se}, \code{$conformal_lower} and \code{$conformal_upper}). A
+\code{$se}, \code{$interval_lower} and \code{$interval_upper}). A
 species that is not in the tree gets \code{NA}.
 With \code{species_col}, which also works with one row per species, use
 \code{result$prediction$imputed[match(seq_len(nrow(traits)), result$data$input_row_order), ]}.}
@@ -659,6 +665,7 @@ a normal distribution around the best fit (as \code{profile_precision = "fast"}
 does in \code{\link[=multi_impute]{multi_impute()}}). In 12 simulated tables of 60 or 200 species, more accurate draws moved a number
 by 0.03 of its standard error and a class probability by 0.01 on average.
 With one row per species no draws are made: the fill comes from the best fit.
+Because of the draws, a different order of the rows within a species changes the fills slightly.
 \item On the latent scale an ordered trait gets its expected class, which
 can lie between two classes. The filled class is the median one, which is
 on average the fewest classes from the truth.
@@ -761,8 +768,7 @@ is nothing to impute. \code{impute()} stops before graph construction or
 training and directs you to \code{cross_validate()} for predictive
 assessment. To exercise imputation, supply a real missing target cell.
 
-\strong{Imbalanced K-class traits.}  At default settings
-(\code{n_imputations = 1L}, \code{pool_method = "median"}), a
+\strong{Imbalanced K-class traits.}  A
 small ordered or unordered trait with one very common class
 (e.g. AVONET \code{Migration} is about 78 percent Resident,
 11 percent Partial, and 12 percent Full at n=300) can be filled with
