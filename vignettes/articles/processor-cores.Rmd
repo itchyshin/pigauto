@@ -44,7 +44,8 @@ We timed 100,000 species (one run each, 50 completed data sets, on a server that
 | Two numbers, one count, one three-class trait | `multi_impute()` | 1,408 s | 690 s | 665 s |
 
 With 11 traits, `multi_impute()` took 61 s with 1 thread and 24 s with 4 for 1,000 species. For 5,000 species it took
-593 s with 1, 350 s with 4 and 341 s with 8. For 10,000 species it took 934 s with 1 and 485 s with 4. With 300 species and 4 mixed traits it took 3.4 s with 1 and 2.2 s with 4.
+593 s with 1, 350 s with 4 and 341 s with 8. For 10,000 species it took 934 s with 1 and 485 s with 4. For 50,000 species it took 7,846 s (2.2 hours) with 4 and 7,611 s with 8;
+with 1 thread it was not finished after 3 hours, when we stopped it. With 300 species and 4 mixed traits it took 3.4 s with 1 and 2.2 s with 4.
 
 More than 4 threads gave little or nothing more. The first fit goes step by step along the tree, and each step needs the
 one before, so it runs on one core, whatever number you give. That part does not get faster, and neither does the total
