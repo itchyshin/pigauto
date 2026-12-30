@@ -2322,7 +2322,6 @@ print.pigauto_fit <- function(x, ...) {
   }
   if (!is.null(x$phylo_gate_triggered) &&
       any(!is.na(x$phylo_signal_per_trait))) {
-    `%||%` <- function(a, b) if (is.null(a)) b else a
     thr <- x$phylo_signal_threshold %||% 0.2
     method <- x$phylo_signal_method %||% "lambda"
     sig <- x$phylo_signal_per_trait

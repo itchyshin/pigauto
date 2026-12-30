@@ -705,11 +705,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # ZI gates join binary for dispatch purposes.
   binary_cols <- c(binary_cols, zi_gate_cols)
 
-  # Phase 4 scope: threshold-joint fires when (binary) + BM are present.
-  # Categorical-only (no binary) datasets fall back to Phase 2 MVN + LP:
-  # Rphylopars has numerical instability with multi-categorical liability
-  # matrices (the rank-(K-1) drop + multiple cat groups combine badly).
-  # Phase 6 EM will refine this once Sigma is estimated stably.
+  # The threshold-joint model runs when there is a binary, ordinal or zero-
+  # inflation gate column, a column that Brownian motion can fill, and no
+  # composition. Categorical traits are not in it: further down, each class gets
+  # a joint fit of its own (that class against the rest).
   #
   # arc/lambda-per-type (2026-08) + S4 (feat/joint-lambda-default, 2026-09):
   # `lambda_mode` governs ONLY where CONTINUOUS-FAMILY columns get their

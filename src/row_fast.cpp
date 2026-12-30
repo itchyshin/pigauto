@@ -251,14 +251,6 @@ Rcpp::List row_theta_cpp(SEXP plan, const Rcpp::NumericVector& th, const Rcpp::I
   const double ll = theta(*ptr, th.begin(), dims.begin(), score, g.begin());
   return Rcpp::List::create(Rcpp::_["ll"] = ll, Rcpp::_["g"] = g);
 }
-// log-likelihood at every column of TH
-// [[Rcpp::export]]
-Rcpp::NumericVector row_many_cpp(SEXP plan, const Rcpp::NumericMatrix& TH, const Rcpp::IntegerVector& dims) {
-  Rcpp::XPtr<RowPlan> ptr(plan); Rcpp::NumericVector out(TH.ncol());
-  for (int j = 0; j < TH.ncol(); ++j) { if (j % 64 == 0) Rcpp::checkUserInterrupt(); out[j] = theta(*ptr, &TH(0, j), dims.begin(), false, 0); }
-  return out;
-}
-
 namespace {
 // (the rest of the row of a trait, given the other traits, must have an SD above 1/10,000 of the trait)
 static bool rows_apart(const MatrixXd& W, const double* sdy) {

@@ -332,7 +332,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       prep_messages <- prep_messages[!grepl("^Trait '.*' is not log-transformed because [0-9]+ of its ", prep_messages)]
       for (m in prep_messages) messages <- .check_pigauto_add(messages, "info", "preprocess_message", "traits", trimws(m),
                                                                       if (grepl("no row in `traits`", m, fixed = TRUE)) "Nothing to fix if you do not need these species." else "Review the declared input.")
-      trait_table <- .check_pigauto_traits_table(traits, prepared, species_col, trait_types, multi_proportion_groups, matched)
+      trait_table <- .check_pigauto_traits_table(traits, prepared, species_col, trait_types, matched)
       if (isTRUE(log_transform)) {
         for (note in .log_blocked_notes(traits, prepared, species_col, trait_types)) {
           messages <- .check_pigauto_add(
@@ -392,7 +392,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
                          fingerprint, prepared)
 }
 
-.check_pigauto_traits_table <- function(traits, pd, species_col, trait_types, groups, matched) {
+.check_pigauto_traits_table <- function(traits, pd, species_col, trait_types, matched) {
   source <- function(nm, type) if (type == "multi_proportion") "group" else if (!is.null(trait_types) && nm %in% names(trait_types)) "override" else "auto"
   target <- if (is.null(species_col)) .row_names_text(traits) %in% matched else .as_species_names(traits[[species_col]]) %in% matched
   # (unnamed: rbind() would take a trait called "deparse.level" for an option)

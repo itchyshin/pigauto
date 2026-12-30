@@ -1,5 +1,8 @@
 # Internal utility functions -- not exported
 
+# (base R has this only from 4.4, and pigauto supports 4.1)
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
 rmse_vec <- function(truth, pred) .rms(.difference(truth, pred))
 
 # a - b, as list(e, size) with the difference e * size: the difference of two

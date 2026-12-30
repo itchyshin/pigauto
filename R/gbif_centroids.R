@@ -368,7 +368,3 @@ pull_gbif_centroids <- function(species, cache_dir = NULL,
     row.names = species)
   out
 }
-
-# In-file %||% shim (pigauto defines one elsewhere, but making this file
-# self-contained helps testthat mock_bindings for rgbif).
-`%||%` <- function(a, b) if (is.null(a)) b else a

@@ -106,7 +106,6 @@ fit_ovr_categorical_fits <- function(data, tree, trait_name,
     # Reindex splits for the reduced X_scaled
     splits_k <- if (is.null(splits)) NULL else reindex_splits(
       splits, n_rows = n,
-      p_old = ncol(data$X_scaled),
       kept_cols = attr(pd_k, "kept_cols")
     )
 
@@ -246,7 +245,7 @@ build_ovr_pd <- function(data, tm_cat, k, soft_proportion = FALSE) {
 # Helper: reindex splits linear indices into a reduced column set
 # @keywords internal
 # @noRd
-reindex_splits <- function(splits, n_rows, p_old, kept_cols) {
+reindex_splits <- function(splits, n_rows, kept_cols) {
   col_map <- setNames(seq_along(kept_cols), as.character(kept_cols))
   reindex <- function(lin_idx) {
     if (length(lin_idx) == 0L) return(integer(0))

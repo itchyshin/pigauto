@@ -1021,7 +1021,7 @@ impute <- function(traits, tree, species_col = NULL,
     em_offdiag             = em_offdiag,
     ...
   ))
-  .say_no_mi(no_mi, pd, fit$baseline_full %||% fit$baseline)
+  .say_no_mi(no_mi, fit$baseline_full %||% fit$baseline)
 
   # Belt-and-braces GPU memory reclaim before predict().  fit_pigauto()
   # already moves its state_dict to CPU and calls cuda_empty_cache()
@@ -1142,7 +1142,7 @@ impute <- function(traits, tree, species_col = NULL,
 }
 
 # The one message about such a table. `baseline`: the fit that fills it.
-.say_no_mi <- function(no_mi, data, baseline) {
+.say_no_mi <- function(no_mi, baseline) {
   few <- no_mi$few
   if (!length(few)) return(invisible())
   quoted <- function(x) paste0("'", x, "'", collapse = ", ")
@@ -1517,7 +1517,7 @@ print.pigauto_result <- function(x, ...) {
     print(routes, row.names = FALSE)
   }
 
-  roles <- .describe_pigauto_result(x)
+  roles <- .describe_pigauto_result()
   cat("\n  Access the completed data.frame with  result$completed\n")
   cat("  Note:", roles$text[roles$role == "inference"], "\n")
   invisible(x)
