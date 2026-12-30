@@ -33,7 +33,9 @@ test_that("no distance table is made before the stop, whatever needs it", {
   p <- matrix(rexp(180), 60); p <- p / rowSums(p); colnames(p) <- c("p1", "p2", "p3")
   whole <- cbind(d, p); whole[30:35, 3:5] <- NA                                # a composition is in the joint model: no table
   expect_no_error(quiet(impute(whole, tree, multi_proportion_groups = list(p = colnames(p)), verbose = FALSE)))
-  stops(suggest_next_observation(fill, types = "binary"))
+  expect_no_error(quiet(suggest_next_observation(fill)))                       # scored along the tree: no table
+  older <- fill; older$fit$baseline_full$joint_model <- "fallback"             # the older formulas
+  stops(suggest_next_observation(older, types = "binary"))
   stops(far_from_relatives(fill))
   expect_identical(made, 0L)
 })

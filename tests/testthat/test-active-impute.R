@@ -199,10 +199,11 @@ test_that("[active] suggest_next_observation by = 'species' aggregates across tr
     if (nrow(row) > 0L) {
       expect_equal(row$n_traits_missing, 2L,
                    info = sprintf("species %s: n_traits_missing", sp))
-      # Aggregate equals sum of cell deltas for that species
+      # Measured together, the traits of a species take away less than the sum
+      # of what each takes away alone, and at least as much as the best of them
       cell_total <- sum(sug_cell$delta_var_total[sug_cell$species == sp])
-      expect_equal(row$delta_var_total, cell_total, tolerance = 1e-9,
-                   info = sprintf("species %s: by='species' total", sp))
+      expect_lte(row$delta_var_total, cell_total + 1e-9)
+      expect_gte(row$delta_var_total, max(sug_cell$delta_var_total[sug_cell$species == sp]) - 1e-9)
     }
   }
 })
@@ -497,6 +498,7 @@ test_that("[active v2] multi_proportion: delta equals K-component sum", {
   result <- pigauto::impute(df, tree,
                               multi_proportion_groups = list(
                                 colour = c("red", "green", "blue")),
+                              trait_model = "older",      # (the formula of the older model)
                               epochs = 10L, n_imputations = 1L,
                               verbose = FALSE, seed = 2203L)
   sug <- pigauto::suggest_next_observation(result, top_n = 10)

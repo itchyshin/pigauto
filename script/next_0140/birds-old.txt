@@ -1,0 +1,28 @@
+scattered 
+       before        random       top_ten one_at_a_time 
+     2.575622      2.458284      2.215259      2.132005 
+top one 
+ 54  59 
+s the best check.
+es, and their uncertainty assumes that the group evolved at the same rate as the others. Measuring a few species in each group is the best check.
+--
+whole groups 
+       before        random       top_ten one_at_a_time 
+     4.034314      3.104064      2.994075      2.590304 
+top one 
+ 34  58 
+Trophic.Level scattered 30 
+   before    random       one 
+0.7855556 0.8025463 0.8097222 
+better   same 
+    18      3 
+Trophic.Level whole groups 30 
+   before    random       one 
+0.5923956 0.6762699 0.6394087 
+better   same 
+     8      0 
+Primary.Lifestyle scattered 30 
+   before    random       one 
+0.7550000 0.7799074 0.7883333 
+better   same 
+    20      2 

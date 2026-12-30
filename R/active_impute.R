@@ -593,6 +593,53 @@ suggest_next_observation <- function(result, top_n = 10L,
 
   cont_types <- c("continuous", "count", "ordinal", "proportion")
   disc_types <- c("binary", "categorical")
+
+  # Traits in the fitted joint model get their scores from it (R/active_joint.R).
+  # The formulas below are for the others, and for results of the older model.
+  jt <- .active_joint(result)
+  joint <- vapply(trait_map, function(tm) !is.null(jt$at[[tm$name]]), logical(1))
+  joint_cells <- joint_species <- NULL
+  if (any(joint)) {
+    use <- trait_map[joint & vapply(trait_map, function(tm) tm$type %in% types, NA)]
+    if (method == "one_at_a_time") {
+      left_out <- vapply(trait_map, function(tm) tm$type %in% types && anyNA(X[listed, tm$latent_cols[1L]]), NA) &
+        (!joint | vapply(trait_map, function(tm) tm$type %in% c(disc_types, "zi_count"), NA))
+      if (any(left_out)) {
+        message("method = \"one_at_a_time\" left out: ",
+                paste(vapply(trait_map[left_out], `[[`, character(1), "name"), collapse = ", "),
+                ". It works only for numeric, ordered and composition traits in the joint model.")
+      }
+      use <- Filter(function(tm) !(tm$type %in% c(disc_types, "zi_count")), use)
+    }
+    # Rows of each trait, in the order of the fit, that are gaps to measure.
+    open <- lapply(use, function(tm) {
+      gap <- is.na(X[, tm$latent_cols[1L]]) & listed
+      if (tm$type == "multi_proportion") gap <- gap & !known(tm)
+      gap[jt$ord]
+    })
+    is_disc <- vapply(use, function(tm) tm$type %in% disc_types, NA)
+    is_zi <- vapply(use, function(tm) tm$type == "zi_count", NA)
+    v <- .active_variance(jt, use[!is_disc], open[!is_disc], top_n, by, method == "one_at_a_time")
+    if (method == "one_at_a_time") {
+      if (!is.null(v)) return(structure(v, class = c("pigauto_active", "data.frame"), by = by))
+      trait_map <- list()                       # no candidates: the empty table below
+    } else {
+      e <- .active_entropy(jt, use[is_disc | is_zi], open[is_disc | is_zi])
+      if (by == "species") {
+        joint_species <- v
+        if (!is.null(v)) v <- .active_variance_rows(use[!is_disc], open[!is_disc], spp[jt$ord])
+      }
+      # (a zero-heavy count has one row: the size and the zero part)
+      zi <- if (!is.null(e) && !is.null(v)) match(paste(e$species, e$trait, sep = "\r"), paste(v$species, v$trait, sep = "\r"))
+      if (any(!is.na(zi))) {
+        v$delta_entropy_total[zi[!is.na(zi)]] <- e$delta[!is.na(zi)]
+        e <- e[is.na(zi), , drop = FALSE]
+      }
+      joint_cells <- rbind(v, e)
+      trait_map <- trait_map[!joint]
+    }
+  }
+
   # v2 (2026-05-01): zi_count needs BOTH R_phy (magnitude) and sim_phylo
   # (gate); multi_proportion needs R_phy only (per-component BM).
   has_cont <- any(types %in% cont_types) &&
@@ -687,7 +734,7 @@ suggest_next_observation <- function(result, top_n = 10L,
   }
 
   # Per-trait loop: dispatch by type
-  cell_dfs <- list()
+  cell_dfs <- if (is.null(joint_cells)) list() else list(joint_cells)
   for (tm in trait_map) {
     if (!(tm$type %in% types)) next
 
@@ -893,6 +940,12 @@ suggest_next_observation <- function(result, top_n = 10L,
                         is.nan(agg$delta_var_total)]     <- 0
     agg$delta_entropy_total[is.na(agg$delta_entropy_total) |
                             is.nan(agg$delta_entropy_total)] <- 0
+    # The traits of a species in the joint model are measured together, so their
+    # reduction is less than the sum of the single ones.
+    if (!is.null(joint_species)) {
+      at <- match(joint_species$species, agg$species)
+      agg$delta_var_total[at] <- agg$delta_var_total[at] + joint_species$delta_var_total
+    }
     # For ranking: use delta_var_total when present, else delta_entropy_total
     rank_score <- ifelse(agg$delta_var_total > 0,
                          agg$delta_var_total,

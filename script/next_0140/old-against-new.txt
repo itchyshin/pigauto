@@ -1,0 +1,56 @@
+
+## signal .9, unrelated, scattered tables 200 
+ before  random old_top old_one new_top new_one 
+  59.86   56.26   54.56   54.37   53.77   53.51 
+top new - old: -0.79 +- 0.39  new better in 0.64 
+one new - old: -0.86 +- 0.43  new better in 0.64 
+
+## signal .3, unrelated, scattered tables 200 
+ before  random old_top old_one new_top new_one 
+ 161.44  152.29  152.56  152.27  151.35  151.56 
+top new - old: -1.22 +- 0.76  new better in 0.61 
+one new - old: -0.71 +- 0.74  new better in 0.54 
+
+## signal .9 .5 .2, related .7, scattered tables 200 
+ before  random old_top old_one new_top new_one 
+  66.20   61.68   60.98   61.03   57.38   56.01 
+top new - old: -3.6 +- 0.8  new better in 0.725 
+one new - old: -5.02 +- 0.77  new better in 0.83 
+
+## classes, signal .9, scattered tables 115 
+ before  random old_top new_top 
+  40.82   38.40   36.76   35.43 
+top new - old: -1.32 +- 0.32  new better in 0.8086957 
+
+## classes, signal .5, scattered tables 189 
+ before  random old_top new_top 
+  71.13   67.16   66.13   65.43 
+top new - old: -0.71 +- 0.17  new better in 0.7248677 
+
+## signal .9, unrelated, clade tables 200 
+ before  random old_top old_one new_top new_one 
+ 100.95   81.45   82.83   69.07   82.52   68.02 
+top new - old: -0.31 +- 2.18  new better in 0.28 
+one new - old: -1.05 +- 0.76  new better in 0.56 
+
+## signal .3, unrelated, clade tables 200 
+ before  random old_top old_one new_top new_one 
+ 178.17  167.38  167.14  165.82  166.50  165.37 
+top new - old: -0.64 +- 1.01  new better in 0.365 
+one new - old: -0.45 +- 0.96  new better in 0.495 
+
+## signal .9 .5 .2, related .7, clade tables 200 
+ before  random old_top old_one new_top new_one 
+  88.47   78.55   79.12   76.01   76.12   71.14 
+top new - old: -3 +- 1.54  new better in 0.59 
+one new - old: -4.87 +- 1.07  new better in 0.765 
+
+## classes, signal .9, clade tables 115 
+ before  random old_top new_top 
+  53.19   47.10   46.05   44.07 
+top new - old: -1.99 +- 0.93  new better in 0.7043478 
+
+## classes, signal .5, clade tables 189 
+ before  random old_top new_top 
+  77.97   73.24   72.62   71.46 
+top new - old: -1.17 +- 0.29  new better in 0.7671958 
