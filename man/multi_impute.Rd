@@ -277,11 +277,12 @@ error. See \code{\link[=impute]{impute()}} / \code{\link[=read_traits]{read_trai
 
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
 See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.
-With yes/no, ordered, unordered or zero-heavy traits, several short chains
+With yes/no, ordered, unordered or zero-heavy traits and more than 100 species, several short chains
 of the draws can run side by side (from version 0.14.0.9000). The first fit
 runs on one core, and so do the chains of tables with more than 16 model
 columns. We suggest 4 threads for a large table; 8 gave little
-more in our tests. Apart from tiny rounding differences, the data sets for a seed do not depend on the number.}
+more in our tests. In most tables the number changes the data sets for a seed only by rounding. In a very large table the rounding
+can grow into different, equally good draws, so use the same number to repeat a run exactly.}
 
 \item{profile_precision}{\code{"default"} or \code{"fast"}, for the default (\code{"joint"}) draws only: how the variances and covariances are drawn in tables
 with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes as many points of the likelihood as

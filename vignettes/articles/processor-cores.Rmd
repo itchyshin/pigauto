@@ -31,7 +31,7 @@ Why so few? More threads often do not help. In one test of
 the default model (1,000 species, five traits of mixed types, a Linux server, one
 run each), a fit took about 6 seconds with 1, 2 or 8 threads. On a busy computer, more threads can even make a run slower.
 
-For `multi_impute()` on a large table, we recommend `threads = 4`. From version 0.14.0.9000, tables with yes/no,
+For `multi_impute()` on a large table, we recommend `threads = 4`. From version 0.14.0.9000, tables of more than 100 species with yes/no,
 ordered, unordered or zero-heavy traits can also use it in their draws, by running several short chains side by side.
 We timed 100,000 species (one run each, 50 completed data sets, on a server that was also in use for other work):
 
@@ -44,10 +44,17 @@ We timed 100,000 species (one run each, 50 completed data sets, on a server that
 | Two numbers, one count, one three-class trait | `multi_impute()` | 1,408 s | 690 s | 665 s |
 
 With 11 traits, `multi_impute()` took 61 s with 1 thread and 24 s with 4 for 1,000 species. For 5,000 species it took
-593 s with 1, 350 s with 4 and 341 s with 8. For 10,000 species it took 934 s with 1 and 485 s with 4. For 50,000 species it took 7,846 s (2.2 hours) with 4 and 7,611 s with 8;
-with 1 thread it was not finished after 3 hours, when we stopped it. With 300 species and 4 mixed traits it took 3.4 s with 1 and 2.2 s with 4.
+593 s with 1, 350 s with 4 and 341 s with 8. For 10,000 species it took 934 s with 1 and 485 s with 4. With 300 species and 4 mixed traits it took 3.4 s with 1 and 2.2 s with 4.
 
-More than 4 threads gave little or nothing more. The first fit goes step by step along the tree, and each step needs the
+With 50,000 species the time depends much on the data. These are three simulated tables with 11 traits (four numbers and seven yes/no traits), 50 completed data sets each:
+
+| Table | Version 0.14.0, 1 thread | 1 thread | 4 threads | 8 threads |
+|:--|--:|--:|--:|--:|
+| Easier (20% to 90% missing) | 36 min | 33 min | 12 min | not run |
+| Harder (some traits say almost the same as others) | 67 min | 58 min | 32 min | not run |
+| Hardest (30% missing) | over 3 hours | over 3 hours | 131 min | 127 min |
+
+We stopped the runs that took over 3 hours. More than 4 threads gave little or nothing more. The first fit goes step by step along the tree, and each step needs the
 one before, so it runs on one core, whatever number you give. That part does not get faster, and neither does the total
 time in proportion to the threads. Tables with more than 16 model columns (an unordered trait with K classes takes K - 1) still
 run these chains on one core. `impute()` is not changed in this version.
@@ -195,6 +202,7 @@ if `threads` asks for more (unless you set `options(pigauto.max_threads = )`).
 - **It does not control a graphics card.**
 - **With the neural network, it can change the results.** Without the network (the default), filled
   values do not depend on the number of threads, apart from tiny rounding differences. With
+  many completed data sets of a very large table, the rounding can grow into different, equally good draws. With
   `gnn = TRUE`, a run repeats only with the same `seed` **and** the same number of threads. Report
   both.
 - **It has been tested with one setup only**, OpenBLAS with OpenMP on Linux. `check_pigauto()` says

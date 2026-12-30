@@ -2,14 +2,17 @@
 
 ## `multi_impute()` can use more cores
 
-- With `threads` above 1, `multi_impute()` now runs several short chains side by side for tables with yes/no,
+- With `threads` above 1, `multi_impute()` now runs several short chains side by side for tables of more than 100 species with yes/no,
   ordered, unordered or zero-heavy traits. In our timings on a busy Linux server (50 data sets, 300 to 100,000 species),
-  4 threads were about 1.6 to 2.8 times as fast as 0.14.0, and 8 gave little more than 4. The first fit still runs on one
+  4 threads were about 1.6 to 2.9 times as fast as 0.14.0, and 8 gave little more than 4. The first fit still runs on one
   core, and so do the chains of tables with more than 16 model columns (an unordered trait with K classes takes K - 1).
-  `impute()` is unchanged. With 50,000 species and 11 mixed traits, 4 threads took 131 minutes and 8 took 127; with 1 thread
-  the run was not finished after 3 hours, when we stopped it.
-- Any number of threads gives the same data sets for a seed (tested with 1, 4 and 8). For such tables they differ slightly
-  from those of 0.14.0, because the random numbers are drawn in another order. Tables with numbers only give the same draws.
+  `impute()` is unchanged. The two tables of 50,000 species and 11 mixed traits below, which took 36 and 67 minutes with 0.14.0,
+  took 12 and 32 minutes with 4 threads. A third, harder one took 131 minutes; on one core it was not finished after 3 hours, when we stopped it.
+- For a seed, the number of threads changes the data sets only by rounding in most tables (we tested 1, 4 and 8). In two
+  hard tables of 50,000 species the rounding grew into different draws. They were equally good: a pooled
+  slope and its standard error agreed to within 1% of that standard error. For exactly the same data sets, use the same `threads`.
+- Tables with yes/no traits or classes give slightly different data sets from 0.14.0 at the same seed, because points computed side by side start
+  from other earlier values. Tables with numbers only give the same draws.
 
 ## Clearer figures
 
