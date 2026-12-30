@@ -19,7 +19,8 @@ with_imputations(
 \item{mi}{A \code{pigauto_analysis_mi} object returned by
 \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, or a \code{pigauto_posterior_mi} object returned
 by \code{\link[=multi_impute]{multi_impute()}} from its joint model (the default) or with \code{draws_method = "posterior"} (and
-\code{param_uncertainty = "full"}, the default, or \code{"both"}). Legacy
+\code{param_uncertainty = "full"}, the default, or \code{"both"}), or the object that
+\code{\link[=multi_impute_trees]{multi_impute_trees()}} returns with its default draws. Legacy
 \code{pigauto_mi} objects, diagnostic completions, tree-sensitivity
 completions, plug-in posterior draws, and bare dataset lists are not
 supported fitting inputs.}

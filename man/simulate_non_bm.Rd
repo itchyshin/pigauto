@@ -30,7 +30,8 @@ always returns \code{trait1} and \code{trait2}, even if a smaller number is requ
 \item{theta}{Numeric. Base OU optimum (only for \code{"OU"}). Trait j
 uses \code{theta + 0.5 * (j - 1)} for both its optimum and root value.}
 
-\item{sigma}{Numeric. BM diffusion rate.}
+\item{sigma}{Numeric. Rate of Brownian motion: the change along a branch of length
+\code{t} has standard deviation \code{sigma * sqrt(t)}.}
 
 \item{shift_magnitude}{Numeric. Raw additive regime offset (only for
 \code{"regime_shift"}). Trait j uses

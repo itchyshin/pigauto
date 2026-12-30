@@ -57,7 +57,8 @@ test_that("the scatter plot draws each prediction's own interval", {
   expect_equal(unname(drawn$x0), c(1.5, 300))
   expect_equal(unname(drawn$y0), c(.5, 50))
   expect_equal(unname(drawn$y1), c(2, 200))
-  expect_true(graphics::par("usr")[4] >= 200)
+  expect_true(graphics::par("ylog"))                # (values from 0.5 to 300)
+  expect_true(10^graphics::par("usr")[4] >= 200)
 })
 
 test_that("falling back to the average because of covariates is said plainly", {

@@ -46,7 +46,7 @@ only by the imputation model. They cannot duplicate formula variables.
 Derived terms must be created explicitly in \code{data} before calling this
 function.}
 
-\item{seed}{Optional integer random seed. When supplied, makes the
+\item{seed}{Optional whole number, 0 or more. When supplied, makes the
 imputation draws reproducible; the default \code{NULL} uses the current
 RNG stream. An explicit seed preserves the caller's R RNG state.}
 
@@ -85,7 +85,8 @@ checked. The \code{lm} route uses a separate Bayesian Normal-regression sampler.
 This experimental interface is deliberately narrow: exactly one continuous
 covariate may contain missing values, while the outcome, all other
 predictors, auxiliary variables, and any grouping variable must be fully
-observed.
+observed. All predictors and auxiliary columns must be numeric, so code a two-level
+factor as 0 and 1 first.
 }
 \section{Experimental scope}{
 

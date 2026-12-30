@@ -14,7 +14,7 @@
 #' @param ... ignored.
 #' @return A \code{ggplot} object.
 #' @importFrom ggplot2 ggplot aes geom_point geom_abline facet_wrap
-#' @importFrom ggplot2 theme_minimal labs geom_line geom_ribbon
+#' @importFrom ggplot2 theme_minimal labs geom_line
 #' @importFrom rlang .data
 #' @examples
 #' fit <- structure(
@@ -39,6 +39,10 @@ plot_history_gg <- function(x, ...) {
 
   val_col <- if ("val_loss" %in% names(x$history)) "val_loss" else "val_rmse"
   df <- x$history[is.finite(x$history[[val_col]]), ]
+  if (nrow(df) == 0L) {
+    stop("This fit recorded no validation loss. Use plot(fit, type = \"history\") ",
+         "to see the losses that were recorded.", call. = FALSE)
+  }
 
   ggplot2::ggplot(df, ggplot2::aes(x = .data$epoch, y = .data[[val_col]])) +
     ggplot2::geom_line(colour = "#1f78b4") +
@@ -57,7 +61,9 @@ plot_history_gg <- function(x, ...) {
 #' For continuous, count, proportion and ordinal traits, and for zero-inflated
 #' counts (where it shows the count if it is not zero), plots the 95% prediction
 #' intervals when present; otherwise it shows an approximate
-#' \code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value. The axis of
+#' \code{prediction +/- 1.96 * SE} interval. Species are sorted by predicted value, and each has
+#' its own bar. The axis is on a log scale when all values are above 0 and span a factor of
+#' more than 50. The axis of
 #' an ordinal trait shows its ordered classes.
 #' If \code{truth} is supplied, observed values are overlaid as points.
 #' Binary and categorical predictions are refused because their uncertainty
@@ -85,7 +91,7 @@ plot_history_gg <- function(x, ...) {
 #'   bands use an analytic standard error and a Normal approximation; these
 #'   bands do not establish calibrated prediction coverage.
 #' @return A \code{ggplot} object.
-#' @importFrom ggplot2 ggplot aes geom_ribbon geom_line geom_point
+#' @importFrom ggplot2 ggplot aes geom_linerange geom_line geom_point scale_y_log10
 #' @importFrom ggplot2 theme_minimal labs geom_hline
 #' @importFrom rlang .data
 #' @examples
@@ -183,10 +189,12 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
   # Determine y-axis label
   y_label <- trait_name
 
+  # One bar for each interval: a joined ribbon would show intervals between
+  # neighbours that have none.
   p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$i)) +
-    ggplot2::geom_ribbon(
+    ggplot2::geom_linerange(
       ggplot2::aes(ymin = .data$lower, ymax = .data$upper),
-      fill = "#1f78b4", alpha = 0.25
+      colour = "#1f78b4", alpha = 0.35, linewidth = 0.8, na.rm = TRUE
     ) +
     ggplot2::geom_line(ggplot2::aes(y = .data$pred),
                        colour = "#1f78b4", linewidth = 0.8) +
@@ -282,6 +290,10 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
         colour = "grey30", size = 1.2, alpha = 0.6
       )
     }
+  }
+
+  if (is.null(classes) && .wide_range(c(df$pred, df$lower, df$upper, df$truth), list())) {
+    p <- p + ggplot2::scale_y_log10() + ggplot2::labs(y = paste(y_label, "(log scale)"))
   }
 
   p

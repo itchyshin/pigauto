@@ -359,7 +359,7 @@ network on real data. An average that you calculate yourself has no interval of 
 
 Here is *Bradypterus caudatus* again, with the default and the mixed model.
 
-```{r one-species, echo=FALSE, fig.width=8, fig.height=5.2, out.width="100%", fig.alt=one_alt}
+```{r one-species, echo=FALSE, fig.width=6.5, fig.height=5.2, out.width="100%", fig.alt=one_alt}
 rows_bird <- warbler[order(temperature$acclim_temp[warbler])]
 bird <- data.frame(temperature = temperature$acclim_temp[rows_bird],
                    measured = traits$CTmax[rows_bird],

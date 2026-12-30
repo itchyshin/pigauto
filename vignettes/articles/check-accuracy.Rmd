@@ -314,7 +314,7 @@ ggplot2::ggplot(big, ggplot2::aes(error, y, colour = method, shape = method)) +
   ggplot2::scale_colour_manual(values = c("#B85400", "#376DA0")) +
   ggplot2::scale_shape_manual(values = c(16, 15)) +
   ggplot2::scale_y_continuous(breaks = 1:2, labels = two, limits = c(0.6, 2.6)) +
-  ggplot2::scale_x_log10(breaks = c(2, 3, 4, 6, 8)) +
+  ggplot2::scale_x_log10(breaks = c(2, 3, 4, 6, 8, 12, 16)) +
   ggplot2::labs(x = "Typical error (factor, log scale; 1 is perfect)", y = NULL) +
   ggplot2::theme_minimal(base_size = 15) +
   ggplot2::theme(legend.position = "none",

@@ -51,7 +51,7 @@ a vertical line for the 95\% interval of each point where
 available. An interval covers the observed value when its line crosses
 the 1:1 line.
 \code{"intervals"}: for each trait, species sorted by predicted
-value with a ribbon for the 95\% intervals; observed values shown as
+value with a bar for the 95\% interval of each filled value; observed values shown as
 crosses where available. The axis of an ordinal trait shows its
 ordered classes.
 \code{"probabilities"}: for binary traits, the probability of the

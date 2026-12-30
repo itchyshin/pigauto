@@ -103,8 +103,8 @@ performance claims, pre-specify a design, use replication suited to the
 question, and account for every requested attempt, including failures.
 The result summary alone does not preserve that denominator. The baseline
 is fitted first. It is the joint model, or the older model of version
-0.13.0 with \code{trait_model = "older"} or \code{network = "legacy"}.
-Arguments in \code{...}
+0.13.0 with \code{trait_model = "older"} or \code{network = "legacy"}
+(both deprecated). Arguments in \code{...}
 go to \code{fit_pigauto()}, and those that \code{fit_baseline()} has too,
 such as \code{trait_model} and \code{lambda_mode}, change both fits.
 }

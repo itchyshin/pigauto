@@ -71,6 +71,7 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
   margins <- graphics::par("mar")
   margins[1] <- if (flat) max(margins[1], 4) else max(margins[1], label_lines)
   if (type == "co_missing") margins[2] <- max(margins[2], label_lines)
+  if (type == "co_missing") label_cex <- rep(min(label_cex), length(label_cex))
   graphics::par(mar = margins)
   if (type == "summary") {
     bars <- as.vector(graphics::barplot(
@@ -87,7 +88,7 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
   } else if (type == "co_missing") {
     joint <- crossprod(miss) / nrow(miss)
     graphics::image(seq_len(ncol(miss)), seq_len(ncol(miss)), joint,
-                    zlim = c(0, 1), col = grDevices::colorRampPalette(c("white", "#275d78"))(50),
+                    zlim = c(0, max(joint, 1e-9)), col = grDevices::colorRampPalette(c("white", "#275d78"))(50),
                     axes = FALSE, xlab = "", ylab = "")
     label_axis(1)
     label_axis(2)
@@ -95,7 +96,7 @@ plot_missingness <- function(x, type = c("summary", "matrix", "phylo", "co_missi
     n_joint <- crossprod(miss)
     if (max(graphics::strwidth(n_joint)) < 0.9 && graphics::strheight("0") < 0.9) {
       graphics::text(row(n_joint), col(n_joint), n_joint,
-                     col = ifelse(joint > 0.5, "white", "black"))
+                     col = ifelse(joint > 0.5 * max(joint), "white", "black"))
     }
     graphics::title(paste("Rows with both traits missing, of", nrow(miss)))
   } else {

@@ -89,7 +89,7 @@ picks
 The first pick is the same bird. After that the plan moves around the tree, and
 the ten birds belong to `r length(unique(genus(picks)))` genera.
 
-```{r picks-figure, echo=FALSE, fig.width=8, fig.height=3.4, out.width="100%", fig.alt=picks_alt}
+```{r picks-figure, echo=FALSE, fig.width=6.5, fig.height=3.4, out.width="100%", fig.alt=picks_alt}
 position <- function(x) match(x, tree300$tip.label)
 spread <- function(x) diff(range(position(x)))
 picks_alt <- sprintf(paste(

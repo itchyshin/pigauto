@@ -33,7 +33,9 @@ A \code{ggplot} object.
 For continuous, count, proportion and ordinal traits, and for zero-inflated
 counts (where it shows the count if it is not zero), plots the 95\% prediction
 intervals when present; otherwise it shows an approximate
-\code{prediction +/- 1.96 * SE} ribbon, sorted by predicted value. The axis of
+\code{prediction +/- 1.96 * SE} interval. Species are sorted by predicted value, and each has
+its own bar. The axis is on a log scale when all values are above 0 and span a factor of
+more than 50. The axis of
 an ordinal trait shows its ordered classes.
 If \code{truth} is supplied, observed values are overlaid as points.
 Binary and categorical predictions are refused because their uncertainty

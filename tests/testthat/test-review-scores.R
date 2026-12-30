@@ -234,13 +234,13 @@ test_that("an ordinal plot puts classes, bounds and truth on one labelled scale"
 test_that("the base R interval plot does the same", {
   seen <- list()
   local_mocked_bindings(
-    polygon = function(x, y, ...) seen$band <<- y,
+    segments = function(x0, y0, x1, y1, ...) seen$band <<- c(y0, y1),
     points = function(x, y, ...) seen$truth <<- y,
     axis = function(side, at, labels, ...) seen$labels <<- labels)
   withr::local_pdf(NULL)
   truth <- data.frame(x = factor(c("mid", "low", "high")), row.names = c("a", "b", "c"))
   plot(rs_ordinal(), data = truth, type = "intervals")
-  expect_equal(seen$band, c(1, 1, 2, 3, 3, 2))
+  expect_equal(seen$band, c(1, 1, 2, 2, 3, 3))
   expect_equal(seen$truth, c(1, 3, 2))
   expect_identical(seen$labels, c("low", "mid", "high"))
 })

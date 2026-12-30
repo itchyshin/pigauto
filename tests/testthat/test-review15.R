@@ -108,7 +108,8 @@ test_that("interval plots show every supplied value", {
   grDevices::pdf(NULL); on.exit(grDevices::dev.off())
   truth <- d; truth$x[1] <- 100
   plot(z$prediction, type = "intervals", data = truth, trait = "x")
-  expect_gt(graphics::par("usr")[4], 100)
+  top <- graphics::par("usr")[4]
+  expect_gt(if (graphics::par("ylog")) 10^top else top, 100)
   p <- z$prediction; p$conformal_upper[2, "x"] <- Inf
   expect_no_error(plot(p, type = "intervals", trait = "x"))
 })

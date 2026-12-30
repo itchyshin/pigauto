@@ -32,18 +32,18 @@
 #'
 #' @param x An object of class \code{"pigauto_fit"}.
 #' @param type Character.
-#'   \code{"history"} (default when a GNN was trained): 2x2 panel of
-#'     training loss components (reconstruction, shrinkage, gate
-#'     regularisation) and validation loss over epochs. The default network
-#'     (\code{network = "columns"}) records only the first two, so the other
-#'     two panels say "no data". A fit with
+#'   \code{"history"} (default when a GNN was trained): one panel for each
+#'     part of the training loss that was recorded, over epochs. The default
+#'     network (\code{network = "columns"}) records reconstruction and
+#'     shrinkage; the older network also records gate regularisation and
+#'     validation loss. A fit with
 #'     \code{gnn = FALSE} (the default) has no training history, so
 #'     \code{plot(fit)} then shows \code{"gates"} instead.
 #'   \code{"gates"}: bar plot of calibrated gate values per trait,
 #'     coloured by trait type (green = continuous, blue = count,
-#'     orange = ordinal, red = binary, purple = categorical). When
-#'     \code{gnn = FALSE}, every weight is zero, so there are no bars
-#'     and the plot says so.
+#'     orange = ordinal, red = binary, purple = categorical). With
+#'     \code{gnn = FALSE}, or when the network improved no trait, every
+#'     weight is zero, so there are no bars and the plot says so.
 #'   \code{"conformal"}: bar plot of conformal prediction scores per
 #'     trait with a dashed median line and its value labelled above the bars.
 #'     Only traits whose intervals use the score are shown. Traits with
@@ -71,7 +71,7 @@
 #' @importFrom graphics par plot plot.new points lines abline
 #' @importFrom graphics barplot axis text legend mtext segments arrows rect
 #' @importFrom graphics polygon boxplot hist
-#' @importFrom grDevices adjustcolor
+#' @importFrom grDevices adjustcolor dev.cur dev.new
 #' @importFrom stats predict setNames
 #' @export
 plot.pigauto_fit <- function(x, type = "history", ...) {
@@ -123,7 +123,18 @@ plot.pigauto_result <- function(x, ...) {
     stop("No training history available in this pigauto_fit object.")
   }
 
-  op <- par(mfrow = c(2, 2), mar = c(4, 4.5, 2.5, 1), cex.lab = 1.1,
+  # Support both old (val_rmse) and new (val_loss) columns
+  val_col <- if ("val_loss" %in% names(h)) "val_loss" else "val_rmse"
+  panels <- list(list(h$loss_rec, "Reconstruction loss", "Reconstruction"),
+                 list(h$loss_shrink, "Shrinkage loss", "Shrinkage"),
+                 list(h$loss_gate, "Gate penalty", "Gate regularisation"),
+                 list(h[[val_col]], "Validation loss", "Validation"))
+  # The default network records only the first two.
+  panels <- Filter(function(p) any(is.finite(p[[1L]])), panels)
+  if (!length(panels)) stop("The training history has no finite values to plot.", call. = FALSE)
+
+  op <- par(mfrow = if (length(panels) > 2L) c(2, 2) else c(1, length(panels)),
+            mar = c(4, 5.5, 2.5, 1), mgp = c(4, 0.8, 0), cex.lab = 1.1,
             cex.main = 1.1, family = "")
   on.exit(par(op), add = TRUE)
 
@@ -133,15 +144,11 @@ plot.pigauto_result <- function(x, ...) {
   # Helper for each panel
   .panel <- function(y, ylab, main) {
     ok <- is.finite(y)
-    if (sum(ok) == 0L) {
-      plot.new()
-      mtext(paste(main, "(no data)"), side = 3, line = 0.5, cex = 0.9)
-      return(invisible(NULL))
-    }
     ep <- h$epoch[ok]
     yy <- y[ok]
-    plot(ep, yy, type = "n", xlab = "Epoch", ylab = ylab, main = main,
+    plot(ep, yy, type = "n", xlab = "", ylab = ylab, main = main,
          las = 1, bty = "l", ...)
+    mtext("Epoch", side = 1, line = 2.5, cex = par("cex") * 1.1)
     # Light fill under line
     polygon(c(ep, rev(ep)),
             c(rep(par("usr")[3], length(ep)), rev(yy)),
@@ -149,13 +156,18 @@ plot.pigauto_result <- function(x, ...) {
     lines(ep, yy, col = col_line, lwd = 1.8)
   }
 
-  .panel(h$loss_rec,    "Reconstruction loss", "Reconstruction")
-  .panel(h$loss_shrink, "Shrinkage loss",      "Shrinkage")
-  .panel(h$loss_gate,   "Gate penalty",        "Gate regularisation")
+  for (p in panels) .panel(p[[1L]], p[[2L]], p[[3L]])
+}
 
-  # Validation loss -- support both old (val_rmse) and new (val_loss) columns
-  val_col <- if ("val_loss" %in% names(h)) "val_loss" else "val_rmse"
-  .panel(h[[val_col]],  "Validation loss",     "Validation")
+
+# Margins for bars with upright names: room for the longest name below and for
+# the axis title left of the numbers. `below`: lines for a note under the names.
+.bar_margins <- function(labels, below = 0) {
+  names_in <- max(graphics::strwidth(labels, units = "inches"))
+  lines <- names_in / par("csi") + 1.5
+  # (never more than half of the figure)
+  lines <- min(max(lines, 4), 0.5 * par("fin")[2L] / par("csi") - below)
+  par(mar = c(lines + below, 5.5, 3, 1), mgp = c(4, 0.8, 0), las = 2, cex.lab = 1.1)
 }
 
 
@@ -194,32 +206,42 @@ plot.pigauto_result <- function(x, ...) {
     .pigauto_colours[[tp]] %||% "#999999"
   }, character(1))
 
-  op <- par(mar = c(7, 4.5, 3, 1), las = 2, cex.lab = 1.1)
+  cap <- x$model_config$gate_cap %||% 0.8
+  none <- all(gate_vals == 0)
+  if (dev.cur() == 1L) dev.new()
+  op <- .bar_margins(trait_names)
   on.exit(par(op), add = TRUE)
 
   bp <- barplot(gate_vals, names.arg = trait_names, col = colours,
                 ylab = "Calibrated gate value", border = NA,
                 main = "Blend gate per trait",
-                ylim = c(0, max(gate_vals, 0.01) * 1.15), ...)
+                ylim = c(0, (if (none) cap else max(gate_vals)) * 1.15), ...)
 
-  if (isFALSE(x$model_config$gnn)) {
+  if (none) {
     text(mean(par("usr")[1:2]), mean(par("usr")[3:4]),
-         "No neural network was trained (gnn = FALSE),\nso every weight is zero.")
+         if (isFALSE(x$model_config$gnn)) {
+           "No neural network was trained (gnn = FALSE),\nso every weight is zero."
+         } else {
+           "The neural network did not improve any trait,\nso every weight is zero."
+         })
   }
 
-  # Reference line at gate_cap
-  cap <- x$model_config$gate_cap %||% 0.8
-  abline(h = cap, lty = 2, col = "#636363", lwd = 0.8)
-  mtext(paste0("cap = ", cap), side = 4, at = cap, las = 1,
-        cex = 0.7, col = "#636363", line = 0.3)
+  # Reference line at gate_cap, when it is on the plot
+  if (cap <= par("usr")[4L]) {
+    abline(h = cap, lty = 2, col = "#636363", lwd = 0.8)
+    text(par("usr")[1L] + 0.6 * par("cxy")[1L], cap, paste0("largest weight allowed: ", cap), adj = c(0, -0.4),
+         cex = 0.7, col = "#636363", xpd = NA)
+  }
 
-  # Legend
+  # Legend: no bars, no colours to explain
+  if (none) return(invisible(NULL))
   present_types <- unique(trait_types)
   legend_cols <- vapply(present_types, function(tp) {
     .pigauto_colours[[tp]] %||% "#999999"
   }, character(1))
-  legend("topright", legend = present_types, fill = legend_cols,
-         border = NA, bty = "n", cex = 0.85)
+  # (above the plot, so that it covers no bar)
+  legend("bottom", inset = c(0, 1), legend = present_types, fill = legend_cols,
+         horiz = TRUE, border = NA, bty = "n", cex = 0.85, xpd = NA)
 }
 
 
@@ -264,7 +286,8 @@ plot.pigauto_result <- function(x, ...) {
     colours <- rep(.pigauto_colours$gnn, length(cs))
   }
 
-  op <- par(mar = c(7, 4.5, 3, 1), las = 2, cex.lab = 1.1)
+  if (dev.cur() == 1L) dev.new()
+  op <- .bar_margins(names(cs), below = if (length(unused) || length(none)) 1.5 else 0)
   on.exit(par(op), add = TRUE)
 
   bp <- barplot(cs, names.arg = names(cs), col = colours,
@@ -276,7 +299,7 @@ plot.pigauto_result <- function(x, ...) {
     mtext(paste(c(if (length(unused)) paste("Not shown, intervals are value +/- 1.96 SE:",
                                             paste(unused, collapse = ", ")),
                   if (length(none)) .no_interval_note(none)), collapse = ". "),
-          side = 1, line = 5.8, cex = 0.7, las = 1)
+          side = 1, line = par("mar")[1L] - 1.2, cex = 0.7, las = 1)
   }
 
   # Reference line at median
@@ -355,7 +378,7 @@ plot.pigauto_result <- function(x, ...) {
 #'     available. An interval covers the observed value when its line crosses
 #'     the 1:1 line.
 #'   \code{"intervals"}: for each trait, species sorted by predicted
-#'     value with a ribbon for the 95% intervals; observed values shown as
+#'     value with a bar for the 95% interval of each filled value; observed values shown as
 #'     crosses where available. The axis of an ordinal trait shows its
 #'     ordered classes.
 #'   \code{"probabilities"}: for binary traits, the probability of the
@@ -583,17 +606,17 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
         next
       }
 
-      lim <- range(c(obs_vals[ok], pred_vals[ok]))
-      pad <- diff(lim) * 0.05
-      lim <- lim + c(-pad, pad)
-
       has_int <- !is.null(x$conformal_lower) && !is.null(x$conformal_upper) &&
         nm %in% colnames(x$conformal_lower) && any(is.finite(x$conformal_lower[, nm]))
-      ylim <- lim
+      lo <- hi <- NULL
       if (has_int) {
         lo <- x$conformal_lower[, nm]
         hi <- x$conformal_upper[, nm]
-        ylim <- range(c(lim, lo[ok], hi[ok]), finite = TRUE)
+      }
+      wide <- .wide_range(c(obs_vals[ok], pred_vals[ok], lo[ok], hi[ok]), list(...))
+      lim <- .padded(c(obs_vals[ok], pred_vals[ok]), wide)
+      ylim <- .padded(c(obs_vals[ok], pred_vals[ok], lo[ok], hi[ok]), wide)
+      if (has_int) {
         # An unbounded interval runs to the edge of the plot.
         lo[lo %in% -Inf] <- ylim[1L]
         hi[hi %in% Inf] <- ylim[2L]
@@ -602,10 +625,10 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       line <- .y_title_line(ylim)
       par(mar = c(4, line + 1.5, 2.5, 1))
       plot(obs_vals[ok], pred_vals[ok], type = "n",
-           xlim = lim, ylim = ylim,
-           xlab = "Observed", ylab = "", main = nm,
+           xlim = lim, ylim = ylim, log = if (wide) "xy" else list(...)[["log"]] %||% "",
+           xlab = paste0("Observed", if (wide) " (log scale)"), ylab = "", main = nm,
            las = 1, bty = "l", ...)
-      graphics::title(ylab = "Predicted", line = line)
+      graphics::title(ylab = paste0("Predicted", if (wide) " (log scale)"), line = line)
 
       # The conformal interval of each point
       if (has_int) {
@@ -637,7 +660,26 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 }
 
 
-# -- Intervals: species sorted by prediction with ribbon ---------------------
+# A log axis when all values are above 0 and the largest is more than 50 times the
+# smallest: on a plain axis most species would then lie on one flat line. A
+# `log` given by the user decides.
+.wide_range <- function(v, dots) {
+  v <- v[is.finite(v)]
+  is.null(dots[["log"]]) && length(v) > 1L && all(v > 0) && max(v) > 50 * min(v)
+}
+
+# A range with room at both ends, on the scale of the axis.
+.padded <- function(v, log = FALSE) {
+  v <- range(v, finite = TRUE)
+  if (log) v <- log10(v)
+  pad <- diff(v) * 0.05
+  if (pad == 0) pad <- if (log) 0.1 else 0.5
+  v <- v + c(-pad, pad)
+  if (log) 10^v else v
+}
+
+
+# -- Intervals: species sorted by prediction, one bar for each interval ------
 
 .plot_intervals <- function(x, data = NULL, traits = NULL, ...) {
   trait_map <- x$trait_map
@@ -671,7 +713,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
   on.exit(par(op), add = TRUE)
 
   col_line <- .pigauto_colours$gnn
-  col_band <- adjustcolor(col_line, alpha.f = 0.20)
+  col_band <- adjustcolor(col_line, alpha.f = 0.35)
 
   for (nm in avail_names) {
     pred_vals <- if (is.data.frame(imp)) as.numeric(imp[[nm]]) else imp[, nm]
@@ -688,10 +730,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     }
     obs_sorted <- if (length(obs_vals) == n) obs_vals[ord]
 
-    # (with the supplied values, so that a bad miss is on the plot)
-    ylim <- range(c(pred_sorted, obs_sorted), finite = TRUE)
-
-    # Expand y-limits for conformal intervals
+    lo <- hi <- NULL
     # (a trait without a score has a column of NA there: no band)
     has_band <- has_conformal && nm %in% colnames(x$conformal_lower) &&
       any(is.finite(x$conformal_lower[, nm]))
@@ -699,12 +738,13 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       # The bounds of an ordered trait count its classes from 0.
       lo <- x$conformal_lower[ord, nm] + !is.null(classes)
       hi <- x$conformal_upper[ord, nm] + !is.null(classes)
-      ylim <- range(c(ylim, lo, hi), finite = TRUE)
     }
-
-    pad <- diff(ylim) * 0.05
-    if (pad == 0) pad <- 0.5
-    ylim <- ylim + c(-pad, pad)
+    # (with the supplied values, so that a bad miss is on the plot)
+    values <- c(pred_sorted, obs_sorted, lo, hi)
+    wide <- is.null(classes) && .wide_range(values, list(...))
+    ylim <- .padded(values, wide)
+    # (the bars of classes often reach the highest one: room for the key above it)
+    if (!is.null(classes)) ylim[2L] <- ylim[2L] + 0.3 * diff(ylim)
     if (has_band) {
       # An unbounded interval runs to the edge of the plot.
       lo[lo %in% -Inf] <- ylim[1L]
@@ -716,18 +756,21 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     par(mar = c(4, line + 1.5, 2.5, 1))
     plot(xi, pred_sorted, type = "n",
          xlab = "Species (sorted by prediction)", ylab = "",
-         main = nm, ylim = ylim, las = 1, bty = "l",
+         main = nm, ylim = ylim, log = if (wide) "y" else list(...)[["log"]] %||% "",
+         las = 1, bty = "l",
          yaxt = if (is.null(classes)) "s" else "n", ...)
     if (!is.null(classes)) {
       axis(2, at = seq_along(classes), labels = classes, las = 1)
     }
-    graphics::title(ylab = nm, line = line)
+    graphics::title(ylab = paste0(nm, if (wide) " (log scale)"), line = line)
 
-    # Conformal ribbon
+    # One bar for each interval. (Joined shading would show intervals between
+    # neighbours that have none.)
     has_obs <- FALSE
     if (has_band) {
-      polygon(c(xi, rev(xi)), c(lo, rev(hi)),
-              col = col_band, border = NA)
+      own <- which(hi > lo)
+      segments(xi[own], lo[own], xi[own], hi[own], col = col_band, lend = 1,
+               lwd = min(6, max(1.5, 0.8 * 96 * par("pin")[1L] / n)))
     }
 
     lines(xi, pred_sorted, col = col_line, lwd = 1.5)
@@ -741,7 +784,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
     # Predictions rise from left to right, so the top left corner is free.
     key <- c(TRUE, has_band, has_obs)
-    legend("topleft", bty = "n", cex = 0.9,
+    legend("topleft", bty = "n", cex = 0.9, inset = c(0.03, 0),
            legend = c("Prediction",
                       if (identical(unname(x$interval_method[nm]), "se")) {
                         "95% interval (value +/- 1.96 SE)"
@@ -752,7 +795,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
                       },
                       "Supplied value")[key],
            col = c(col_line, col_band, "black")[key],
-           lty = c(1, 1, NA)[key], lwd = c(1.5, 8, 1.5)[key],
+           lty = c(1, 1, NA)[key], lwd = c(1.5, 5, 1.5)[key],
            pch = c(NA, NA, 4)[key])
   }
 }
@@ -870,9 +913,20 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
   # Generate K distinct colours
   pal <- if (K <= 5L) {
-    c("#2b8cbe", "#31a354", "#e6ab02", "#e34a33", "#7570b3")[seq_len(K)]
+    # (Okabe and Ito: distinct also with red-green colour blindness)
+    c("#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9")[seq_len(K)]
   } else {
     grDevices::hcl.colors(K, palette = "Dark 3")
+  }
+
+  # The key stands right of the bars, so that it covers none of them.
+  room <- max(graphics::strwidth(c(lvls, "Predicted"), units = "inches", cex = 0.75)) / par("csi") + 2.5
+  mar <- par("mar")
+  op <- par(mar = c(mar[1:3], room))
+  on.exit(par(op), add = TRUE)
+  key <- function(...) {
+    legend(par("usr")[2L], par("usr")[4L], legend = rev(lvls), fill = rev(pal),
+           border = NA, bty = "n", cex = 0.75, xpd = NA, ...)
   }
 
   # Group by true class if available
@@ -901,8 +955,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
               names.arg = lvls, ylab = "Mean predicted probability",
               xlab = "True class", main = nm, las = 1,
               border = NA, ...)
-      legend("topright", legend = rev(lvls), fill = rev(pal),
-             border = NA, bty = "n", cex = 0.75, title = "Predicted")
+      key(title = "Predicted")
       return(invisible(NULL))
     }
   }
@@ -916,11 +969,11 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
     ord <- ord[idx_sub]
   }
 
-  barplot(t(prob_mat[ord, ]), col = pal, border = NA,
-          ylab = "Predicted probability", xlab = "Species",
+  barplot(t(prob_mat[ord, , drop = FALSE]), col = pal, border = NA,
+          names.arg = rep("", length(ord)),
+          ylab = "Predicted probability", xlab = "Species, grouped by their most likely class",
           main = nm, las = 1, space = 0, ...)
-  legend("topright", legend = rev(lvls), fill = rev(pal),
-         border = NA, bty = "n", cex = 0.75)
+  key()
 }
 
 
@@ -1092,7 +1145,8 @@ plot_comparison <- function(results, metric = NULL,
   xlim <- xlim + c(-pad, pad)
 
   plot(NA, xlim = xlim, ylim = c(0.5, n_traits + 0.5),
-       xlab = "", ylab = "", yaxt = "n",
+       xlab = if (lower_is_better) "Lower is better" else "Higher is better",
+       ylab = "", yaxt = "n",
        main = toupper(metric),
        las = 1, bty = "l", ...)
 
@@ -1137,5 +1191,5 @@ plot_comparison <- function(results, metric = NULL,
          lty = c(NA, NA, 1, 2),
          lwd = c(NA, NA, 2, 2),
          col = c(col_base, col_gnn, col_better, col_worse),
-         bty = "n", cex = legend_cex, ncol = 2, x.intersp = 0.8, y.intersp = 1.65, xpd = NA)
+         bty = "n", cex = legend_cex, ncol = 2, x.intersp = 0.8, y.intersp = 1.4, xpd = NA)
 }

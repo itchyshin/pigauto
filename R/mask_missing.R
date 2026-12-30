@@ -54,7 +54,7 @@ mask_missing <- function(X) {
 #'   \code{"MCAR"} (default, uniform random),
 #'   \code{"MAR_trait"} (trait-dependent),
 #'   \code{"MAR_phylo"} (clade-structured), or
-#'   \code{"MNAR"} (value-dependent).
+#'   \code{"MNAR"} (values far from the mean, high or low, are hidden more often).
 #' @param mechanism_args named list of mechanism-specific parameters:
 #'   \describe{
 #'     \item{For \code{"MAR_trait"}:}{

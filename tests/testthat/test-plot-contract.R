@@ -119,11 +119,11 @@ test_that("scatter plots pair finite truth by position and filter trait types", 
 test_that("interval plots sort bounds and observed points together", {
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())
-  ribbon <- overlay <- NULL
+  bars <- overlay <- NULL
   testthat::local_mocked_bindings(
-    polygon = function(x, y, ...) {
-      ribbon <<- list(x = x, y = y)
-      graphics::polygon(x, y, ...)
+    segments = function(x0, y0, x1, y1, ...) {
+      bars <<- list(x = x0, low = y0, high = y1)
+      graphics::segments(x0, y0, x1, y1, ...)
     },
     points = function(x, y, ...) {
       overlay <<- list(x = x, y = y)
@@ -131,8 +131,7 @@ test_that("interval plots sort bounds and observed points together", {
     }, .package = "pigauto")
   pred <- .pc_pred()
   plot(pred, type = "intervals", data = data.frame(mass = c(9, 7, NA)))
-  expect_equal(ribbon, list(x = c(1L, 2L, 3L, 3L, 2L, 1L),
-                           y = c(0, 1, 2, 4, 3, 2)))
+  expect_equal(bars, list(x = 1:3, low = 0:2, high = 2:4), ignore_attr = TRUE)
   expect_equal(overlay, list(x = c(1L, 3L), y = c(7, 9)))
   expect_error(plot(pred, type = "intervals", trait = "bin"), "No traits with interval")
   pred$trait_map <- NULL

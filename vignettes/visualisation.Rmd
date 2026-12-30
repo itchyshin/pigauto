@@ -108,19 +108,20 @@ both_missing <- crossprod(missing_cells)
 Of the `r both_missing["Mass", "Mass"]` birds without a body mass,
 `r both_missing["Mass", "Wing_mm"]` also lack a wing length. For the other
 `r both_missing["Mass", "Mass"] - both_missing["Mass", "Wing_mm"]`, wing length can
-help. `plot_missingness(x, "co_missing")` prints the same counts on a shaded grid. Full shading
-means that every bird lacks both traits, so it is faint unless many values are missing.
+help. `plot_missingness(x, "co_missing")` prints the same counts on a shaded grid. The darkest
+shade is the largest count.
 
 ### Where in the tree are the gaps?
 
-You can also draw the tree itself and mark the gaps at its tips. Here an open circle is a bird
-without a body mass, and a filled circle is a measured one.
+You can also draw the tree itself and mark the gaps at its tips. Here a large orange circle is a
+bird without a body mass, and a small grey one is a measured bird.
 
-```{r missingness-tree, fig.height=8, fig.width=7, out.width="100%", fig.alt="Tree of 80 birds with a circle at each tip. The eight open circles, birds without a body mass, sit together at one end of the tree. All other circles are filled."}
+```{r missingness-tree, fig.height=8, fig.width=7, out.width="100%", fig.alt="Tree of 80 birds with a circle at each tip. The eight large orange circles, birds without a body mass, sit together at one end of the tree. All other circles are small and grey."}
 no_mass <- is.na(traits[tree$tip.label, "Mass"])
-plot(tree, cex = 0.5, label.offset = 2, no.margin = TRUE)
-ape::tiplabels(pch = ifelse(no_mass, 1, 16), col = ifelse(no_mass, "#B85400", "grey60"),
-               cex = 0.7)
+depth <- max(ape::node.depth.edgelength(tree))
+plot(tree, show.tip.label = FALSE, no.margin = TRUE, x.lim = c(0, 1.05 * depth))
+ape::tiplabels(pch = 16, offset = 0.02 * depth, col = ifelse(no_mass, "#B85400", "grey60"),
+               cex = ifelse(no_mass, 1.4, 0.7))
 ```
 
 ### Do birds with a gap differ in another trait?
@@ -168,14 +169,14 @@ wing_inside <- hidden_wing$Wing_mm >=
   hidden_wing$Wing_mm <=
   result$prediction$interval_upper[missing_wing, "Wing_mm"]
 wing_alt <- sprintf(paste(
-  "Wing length in millimetres for 80 birds sorted by prediction. A line",
-  "of predictions rises slowly, then steeply for the longest wings,",
-  "with shaded intervals only at the eight filled birds, three of them very tall.",
+  "Wing length in millimetres on a log scale for 80 birds sorted by prediction. A line",
+  "of predictions rises from left to right,",
+  "with interval bars only at the eight filled birds, two of them very tall.",
   "Crosses mark eight hidden measurements; %d of them fall",
   "inside their intervals."), sum(wing_inside))
 ```
 
-```{r wing-intervals, fig.width=8, fig.height=5, out.width="100%", fig.alt=wing_alt}
+```{r wing-intervals, fig.width=6.5, fig.height=5, out.width="100%", fig.alt=wing_alt}
 plot(result$prediction, type = "intervals", trait = "Wing_mm",
      data = hidden_wing)
 ```
@@ -183,14 +184,14 @@ plot(result$prediction, type = "intervals", trait = "Wing_mm",
 [Open the full-size wing-length interval plot](visualisation_files/figure-html/wing-intervals-1.png).
 
 Here `r sum(wing_inside)` of the `r length(wing_inside)` hidden wing lengths (the crosses,
-"Supplied value" in the key) fall inside their intervals. The line is the prediction, and the shading
-shows the intervals. The birds are sorted from the shortest to the longest predicted wing, in
+"Supplied value" in the key) fall inside their intervals. The line is the prediction, and the blue bars
+are the intervals. The birds are sorted from the shortest to the longest predicted wing, in
 millimetres, so two birds next to each other on the line need not be relatives.
 
 `plot()` matches `data` to the predictions by row name.
 
-The shading is the **95% interval** of each filled bird: the prediction plus or minus 1.96 standard
-errors, on a log scale. A measured bird has no error, so it has no shading. The interval is much wider for birds with few
+Each bar is the **95% interval** of each filled bird: the prediction plus or minus 1.96 standard
+errors, on a log scale. A measured bird has no error, so it has no bar. The interval is much wider for birds with few
 measured relatives.
 
 To compare the hidden values with their predictions directly, leave out `type`, as in

@@ -10,8 +10,8 @@
 #' question, and account for every requested attempt, including failures.
 #' The result summary alone does not preserve that denominator. The baseline
 #' is fitted first. It is the joint model, or the older model of version
-#' 0.13.0 with \code{trait_model = "older"} or \code{network = "legacy"}.
-#' Arguments in \code{...}
+#' 0.13.0 with \code{trait_model = "older"} or \code{network = "legacy"}
+#' (both deprecated). Arguments in \code{...}
 #' go to \code{fit_pigauto()}, and those that \code{fit_baseline()} has too,
 #' such as \code{trait_model} and \code{lambda_mode}, change both fits.
 #'
@@ -324,7 +324,8 @@ summary.pigauto_benchmark <- function(object, ...) {
 #' performance across all simulation scenarios.
 #'
 #' @param x pigauto_benchmark object.
-#' @param metric character. Which metric to plot (default \code{"rmse"}).
+#' @param metric character. Which metric to plot: \code{"rmse"} (default), \code{"pearson_r"},
+#'   \code{"mae"}, \code{"accuracy"}, \code{"spearman_rho"} or \code{"brier"}.
 #' @param ... passed to base plot functions.
 #' @return Invisible \code{NULL}.
 #' @importFrom graphics par barplot axis text legend mtext
@@ -357,6 +358,11 @@ plot.pigauto_benchmark <- function(x, metric = "rmse", ...) {
   col_bl <- "#636363"
   col_pa <- "#2b8cbe"
 
+  # One scale for all scenarios, so that their bars can be compared.
+  top <- max(0, sub$mean[sub$method %in% methods], na.rm = TRUE)
+  ylim <- c(min(0, sub$mean[sub$method %in% methods], na.rm = TRUE), if (top > 0) 1.25 * top else 1)
+  better <- if (metric %in% c("rmse", "mae", "brier")) "(lower is better)" else "(higher is better)"
+
   for (scen in scenarios) {
     ss <- sub[sub$scenario == scen, ]
     traits <- unique(ss$trait)
@@ -380,7 +386,7 @@ plot.pigauto_benchmark <- function(x, metric = "rmse", ...) {
     colnames(mat) <- traits
 
     barplot(mat, beside = TRUE, col = c(col_bl, col_pa),
-            main = scen, ylab = toupper(metric),
+            main = scen, ylab = paste(toupper(metric), better), ylim = ylim,
             las = 2, cex.names = 0.8, ...)
 
     if (scen == scenarios[1]) {

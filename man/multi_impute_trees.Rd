@@ -45,8 +45,8 @@ represented internally as all-missing rows. Posterior samples from BirdTree.org
 \link{trees300} dataset provides 50 posterior trees for \link{avonet300}.}
 
 \item{m_per_tree}{Number of completed datasets returned per
-tree. The default \code{NULL} is one with 50 trees or more, and otherwise as many as give at least \code{n_trees} data sets
-in all. With the other \code{draws_method}s the default is one, and all trees are used.
+tree. The default \code{NULL} is one when there are \code{n_trees} trees or more, and otherwise as many as give at
+least \code{n_trees} data sets in all. With the other \code{draws_method}s the default is one, and all trees are used.
 With \code{draws_method = "mc_dropout"} and the default of one, the
 prediction is deterministic conditional on each fitted model; this
 setting does not estimate within-tree variation.}
@@ -77,7 +77,7 @@ complete-data slope, in a direction that depended on which values were
 missing; with \code{FALSE} the largest shift was 1.8.}
 
 \item{missing_frac}{numeric. Fraction held out for validation/test
-during training (default \code{0.25}).}
+during training (default \code{0.25}). Only for \code{"mc_dropout"} and \code{"conformal"}; the default draws do not use it.}
 
 \item{covariates}{data.frame or matrix of environmental covariates
 (fully observed), passed through to \code{\link[=impute]{impute()}}. Numeric and integer
@@ -87,7 +87,8 @@ covariates for modeled species or observations, including tree tips
 without trait rows. Default \code{NULL} (no covariates).}
 
 \item{epochs}{integer. Maximum GNN training epochs per tree. The default
-\code{NULL} uses 500, or 2000 with \code{network = "legacy"}.}
+\code{NULL} uses 500, or 2000 with \code{network = "legacy"} (deprecated). It needs \code{gnn = TRUE}.
+Only for \code{"mc_dropout"} and \code{"conformal"}; the default draws do not use it.}
 
 \item{verbose}{logical. Print progress (default \code{TRUE}). With the default draws this is a bar with the number of trees
 done and the time left; outside an interactive session it is a line after each tenth of the trees.}
@@ -116,10 +117,11 @@ whether they add stochastic variation; see the section below. A single
 \code{FALSE} uses none. Only for \code{"mc_dropout"} and
 \code{"conformal"}.}
 
-\item{...}{additional arguments forwarded to \code{\link[=fit_pigauto]{fit_pigauto()}} via
-\code{\link[=impute]{impute()}}. With \code{share_gnn = TRUE} (the default), \code{clamp_outliers},
-\code{clamp_factor}, \code{match_observed} and \code{pmm_K} do not change the returned
-datasets; set \code{share_gnn = FALSE} to use them.}
+\item{...}{Further arguments. With the default draws they go to \code{\link[=multi_impute]{multi_impute()}} on each
+tree, so \code{species_slopes}, \code{slope_x} and \code{row_group} work there. Settings of the fit such
+as \code{clamp_outliers} or \code{safety_floor} are not used then, and a message names them. With
+\code{"mc_dropout"} and \code{"conformal"} they go to \code{\link[=impute]{impute()}}; \code{clamp_outliers},
+\code{clamp_factor}, \code{match_observed} and \code{pmm_K} then need \code{share_gnn = FALSE}.}
 
 \item{n_trees}{The number of trees to use with the default draws (default 50). See "The default draws".}
 
@@ -130,7 +132,7 @@ levels, coerced to ordered factors before fitting. See \code{\link[=impute]{impu
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
 See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
 
-\item{profile_precision}{\code{"default"} or \code{"fast"}: how the variances and covariances are drawn in tables
+\item{profile_precision}{\code{"default"} or \code{"fast"}, for the default draws only: how the variances and covariances are drawn in tables
 with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes as many points of the likelihood as
 accurate draws need (about 1,000 for 11 traits). \code{"fast"} takes 100 to 250, for a first look: in our tests with 11 traits it
 was about 4 times as quick. Against those of the default, its pooled standard errors were on average 7\% smaller with 150 species, within 2\% with
@@ -173,7 +175,8 @@ find the originally missing cells.}
 \code{\link[=with_imputations]{with_imputations()}} and \code{\link[=pool_mi]{pool_mi()}} take. With the other \code{draws_method}s
 \code{"pigauto_tree_sensitivity_diagnostic"}: these data sets cannot be pooled.}
 \item{\code{posterior}}{With \code{draws_method = "joint"}: \code{converged} (\code{TRUE} when the fits on all trees converged), \code{not_converged} (the trees where the fit did not), \code{bad_trees} (the trees whose
-draws are not reliable) and \code{by_tree} (for each tree what \code{\link[=multi_impute]{multi_impute()}} returns there, without the values per cell).}
+draws are not reliable), \code{sampling$ok} (\code{TRUE} when the draws are reliable on all trees), \code{row_model} (with several rows
+per species, the slopes and group variances from the first tree with gaps) and \code{by_tree} (for each tree what \code{\link[=multi_impute]{multi_impute()}} returns there, without the values per cell).}
 \item{\code{fit}}{Single \code{pigauto_fit} fitted on the reference
 tree when \code{share_gnn = TRUE}; \code{NULL} otherwise.}
 \item{\code{fits}}{List of \code{T} \code{pigauto_fit} objects (one per tree)
@@ -215,7 +218,7 @@ traits, covariates, compositions and several rows per species work as they do th
 A tree is treated as a missing value, as in Nakagawa and de Villemereuil (2019): each data set is one draw of the tree and
 of the gaps given that tree, and Rubin's rules combine them. They recommend 50 trees or more, so the default is 50 trees with
 one data set each. Of a longer sample, 50 trees spread evenly over it are used (\code{n_trees} sets the number). With fewer
-trees, all are used and each gets several data sets, so that there are at least 50. \code{\link[=pool_mi]{pool_mi()}} treats all data
+trees, all are used and each gets several data sets, so that there are at least \code{n_trees}. \code{\link[=pool_mi]{pool_mi()}} treats all data
 sets as independent, so with few trees standard errors can be too small.
 
 \strong{Analyse each data set with its own tree.} \code{\link[=with_imputations]{with_imputations()}} passes the tree to your function when that
@@ -303,6 +306,7 @@ come from the reference fit and are reused across trees. With
 
 \section{Safety floor with a shared fit}{
 
+This is for \code{"mc_dropout"} and \code{"conformal"} only; the default draws do not use it.
 When \code{share_gnn = TRUE} with \code{safety_floor = TRUE}, the
 grand-mean baseline \code{mean_baseline_per_col} and the three
 calibrated weights (\code{r_cal_bm}, \code{r_cal_gnn},
@@ -355,7 +359,8 @@ draws <- multi_impute_trees(birds, tree_sample, seed = 7L, verbose = FALSE)
 fits <- with_imputations(draws, function(d, tree) {
   d$species <- rownames(d)
   nlme::gls(log(Wing.Length) ~ log(Mass), data = d,
-            correlation = ape::corPagel(0.9, tree, form = ~species))
+            correlation = ape::corPagel(0.9, tree, form = ~species),
+            control = nlme::glsControl(opt = "optim"))
 })
 pool_mi(fits)
 }

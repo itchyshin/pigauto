@@ -1,3 +1,26 @@
+# pigauto 0.14.0.9000 (development version)
+
+## Clearer figures
+
+- `plot(prediction, type = "intervals")` and `plot_uncertainty()` draw one bar for the interval of each filled species.
+  They used to join the intervals of neighbours in one shaded area, which seemed to give measured species an interval.
+- These plots and the scatter plot use a log axis when all values are above 0 and the largest is more than 50 times the
+  smallest. Before, a few large species pushed all others onto a flat line.
+- `plot(result)` says why it is empty when no neural network was trained, or when the network improved no trait.
+- `plot_history_gg()` (deprecated) stops with a message for the default network, which records no validation loss, in place
+  of an empty plot. `plot(fit, type = "history")` shows the training loss.
+- Keys no longer cover bars or lines, the colours of classes can be told apart with red-green colour blindness, and
+  comparison plots say whether lower or higher is better.
+
+## Settings that do nothing now say so
+
+- With `gnn = TRUE`, settings that only the older network uses, such as `refine_steps` or `patience`, had no effect and no
+  message. They now give one warning in a session. So do `em_tol` and `em_offdiag` without `em_iterations`, and
+  `model = "OU"` of `fit_baseline()`, which has always fitted Brownian motion.
+- A name in `predict_route` that is no trait of the table is now ignored, as the help page says. It used to select the
+  older model.
+- The help pages now say for each argument when it has an effect and whether it is deprecated.
+
 # pigauto 0.14.0
 
 ## One model for `impute()` and `multi_impute()`, and faster
