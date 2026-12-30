@@ -126,9 +126,8 @@
 #' software licence for \pkg{megatrees} does not establish rights for the
 #' underlying BirdTree data; see the installed \file{NOTICE}.
 #'
-#' Use with \code{\link{multi_impute_trees}} to compare point predictions
-#' across posterior-tree choices. This is a prediction-sensitivity check only;
-#' the resulting datasets cannot be pooled for downstream inference.
+#' Use with \code{\link{multi_impute_trees}} to carry the uncertainty of the tree
+#' into a pooled regression.
 #'
 #' @format An object of class \code{multiPhylo} containing 50 \code{phylo}
 #'   objects, each with 300 tips.
@@ -176,11 +175,6 @@
 #' species, so the rows of a species get different predictions. See
 #' \code{\link{impute}}. The repeated-measurements
 #' article compares this with an ordinary mixed model.
-#'
-#' @section Older versions of the model:
-#' In the older model (\code{trait_model = "older"}, deprecated; leave it out in new
-#' work) the covariate is averaged for each species, and every row of a species
-#' gets the same prediction.
 #'
 #' @format A data frame with 1,464 rows and 3 variables:
 #' \describe{

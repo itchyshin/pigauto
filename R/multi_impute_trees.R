@@ -64,8 +64,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'
 #' @param traits data.frame. Same format as [multi_impute()] and [impute()].
 #' @param trees list of `phylo` objects (class `multiPhylo` or plain list).
-#'   For the default shared-reference workflow, supply trees with a common
-#'   tip set, including the reference tree if supplied. With `share_gnn = FALSE`,
+#'   With `"mc_dropout"` or `"conformal"` and `share_gnn = TRUE`, supply trees with a common
+#'   tip set, including the reference tree if supplied. Otherwise
 #'   tip sets may differ. Input species absent from the modeled tree, or from
 #'   the reference tree in the shared workflow, remain in returned datasets
 #'   but are not imputed there. Modeled tree tips without trait rows are
@@ -118,29 +118,22 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' @param seed optional integer. Base random seed. How it is used depends on
 #'   `share_gnn` and `draws_method`; see the "Reproducibility" section.
 #'   The default `NULL` uses the current RNG stream.
-#' @param share_gnn logical. With `gnn = TRUE`, `TRUE` (the default) trains
-#'   one GNN on a reference tree and reuses it while recomputing the
-#'   baseline for each posterior tree. Set `FALSE` to refit the GNN on each
-#'   tree. With the default `gnn = FALSE`, no GNN is trained in either mode.
-#'   See the "Share-GNN" section below.
-#' @param reference_tree optional `phylo` used for the reference fit when
-#'   `share_gnn = TRUE`. Default `NULL` selects the maximum-clade-credibility
-#'   tree via `phangorn::maxCladeCred(trees)`. If `phangorn` is not
-#'   installed, falls back to `trees[[1]]` with a warning.
+#' @param share_gnn logical. Only for \code{"mc_dropout"} and
+#'   \code{"conformal"}. \code{TRUE} (default) needs the same tips in all trees
+#'   and, with \code{gnn = TRUE}, trains one network on a reference tree and
+#'   reuses it. \code{FALSE} fits each tree separately.
+#' @param reference_tree optional \code{phylo}. Only with \code{share_gnn}. The
+#'   tree for the reference fit. \code{NULL} uses the maximum clade credibility
+#'   tree (\pkg{phangorn}), or \code{trees[[1]]}.
 #' @param draws_method character. How missing cells are completed: `"joint"` (default; draws that can be pooled),
 #'   `"mc_dropout"` (one prediction per tree) or `"conformal"` (deprecated). The last two differ in
 #'   whether they add stochastic variation; see the section below. A single
 #'   `mc_dropout` completion is a deterministic prediction, while
 #'   `"conformal"` runs its sampling step even when `m_per_tree = 1`.
 #'   `"conformal"` can stop for a trait with fewer than 5 measured values.
-#' @param gnn logical. Passed through to [impute()] / [fit_pigauto()] for
-#'   every tree. When `TRUE`, the usual GNN correction is trained
-#'   (once, on the reference tree, when `share_gnn = TRUE`). When `FALSE`,
-#'   no GNN is used anywhere in the pipeline: baseline-only fits
-#'   throughout (the default since 0.11.0.9001; see [impute()]). With
-#'   `share_gnn = TRUE`, each tree's baseline is fit without held-out
-#'   splits (`splits = NULL`), matching the production
-#'   `baseline_full` semantics [fit_pigauto()] uses.
+#' @param gnn logical. If \code{TRUE}, a network is trained. The default
+#'   \code{FALSE} uses none. Only for \code{"mc_dropout"} and
+#'   \code{"conformal"}.
 #' @param ... additional arguments forwarded to [fit_pigauto()] via
 #'   [impute()]. With `share_gnn = TRUE` (the default), `clamp_outliers`,
 #'   `clamp_factor`, `match_observed` and `pmm_K` do not change the returned
@@ -232,38 +225,11 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' tree. With the default `gnn = FALSE`, there is no GNN channel.
 #'
 #' @details
-#' For each tree the function runs preprocessing, baseline fitting and
-#' prediction. A GNN is also fitted only when `gnn = TRUE`; with
-#' `share_gnn = TRUE`, that GNN is trained once on a reference tree.
-#' Topologies and branch lengths vary across trees, so the phylogenetic
-#' baseline covariance differs for each
-#' tree.
+#' By default each tree gets its own \code{\link{multi_impute}} fit and draws.
+#' The rest of this section is about \code{"mc_dropout"} and \code{"conformal"}.
 #'
 #' The returned datasets may be compared descriptively to assess sensitivity
 #' of point imputations to the tree sample. This holds for `"mc_dropout"` and `"conformal"`, which cannot be pooled.
-#'
-#' **Computation time.** The following historical planning estimates apply
-#' to `gnn = TRUE`, with one shared GNN fit plus T baseline passes when
-#' `share_gnn = TRUE`. They are not timings for the current GNN-off default;
-#' estimate the intended tree and sample setting before a campaign.
-#'
-#' \ifelse{html}{\out{
-#' <table>
-#' <thead><tr><th scope="col">Species n</th><th scope="col">1 fit</th><th scope="col">T = 50 share_gnn=TRUE</th><th scope="col">T = 50 share_gnn=FALSE</th></tr></thead>
-#' <tbody>
-#' <tr><td>300</td><td>~30-60 s</td><td>~3-5 min</td><td>25-50 min</td></tr>
-#' <tr><td>5,000</td><td>~5-10 min</td><td>~10-20 min</td><td>4-8 hr</td></tr>
-#' <tr><td>10,000</td><td>~20-40 min</td><td>~30-60 min</td><td>17-33 hr</td></tr>
-#' </tbody>
-#' </table>
-#' }}{
-#' \tabular{rrrr}{
-#'   Species n \tab 1 fit \tab T = 50 share_gnn=TRUE \tab T = 50 share_gnn=FALSE \cr
-#'   300 \tab ~30-60 s \tab ~3-5 min \tab 25-50 min \cr
-#'   5,000 \tab ~5-10 min \tab ~10-20 min \tab 4-8 hr \cr
-#'   10,000 \tab ~20-40 min \tab ~30-60 min \tab 17-33 hr
-#' }
-#' }
 #'
 #' @section The other completion methods:
 #' With `draws_method = "mc_dropout"`, one completion per
@@ -998,12 +964,11 @@ run_shared_gnn <- function(traits, trees, m_per_tree,
 
 
 #' @rdname multi_impute_trees
-#' @param x A posterior-tree prediction-sensitivity object.
+#' @param x A \code{pigauto_mi_trees} object.
 #' @section Printing:
-#' Prints tree, row, trait, and targeted-cell counts and the diagnostic-only
-#' scope. A targeted cell can remain missing when the prediction is unavailable.
-#' The draw-method label does not imply dropout ran with GNN off or with one
-#' completion per tree. The `...` argument is currently unused.
+#' Prints the number of trees and data sets, the targeted cells and, for the
+#' default draws, whether the fits converged and the next step. The `...`
+#' argument is currently unused.
 #' @return The print method returns `x` invisibly.
 #' @export
 print.pigauto_mi_trees <- function(x, ...) {

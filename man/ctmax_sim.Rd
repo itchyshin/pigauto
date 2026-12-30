@@ -48,13 +48,6 @@ species, so the rows of a species get different predictions. See
 \code{\link{impute}}. The repeated-measurements
 article compares this with an ordinary mixed model.
 }
-\section{Older versions of the model}{
-
-In the older model (\code{trait_model = "older"}, deprecated; leave it out in new
-work) the covariate is averaged for each species, and every row of a species
-gets the same prediction.
-}
-
 \seealso{
 \code{\link{tree300}}, \code{\link{impute}}
 }

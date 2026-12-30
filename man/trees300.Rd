@@ -28,9 +28,8 @@ software licence for \pkg{megatrees} does not establish rights for the
 underlying BirdTree data; see the installed \file{NOTICE}.
 }
 \details{
-Use with \code{\link{multi_impute_trees}} to compare point predictions
-across posterior-tree choices. This is a prediction-sensitivity check only;
-the resulting datasets cannot be pooled for downstream inference.
+Use with \code{\link{multi_impute_trees}} to carry the uncertainty of the tree
+into a pooled regression.
 }
 \references{
 Ericson PGP, Anderson CL, Britton T, et al. (2006). Diversification

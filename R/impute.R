@@ -153,7 +153,7 @@
 #'   columns. With \code{gnn = TRUE} and a yes/no, ordered, unordered or zero-heavy trait in such a table, the model under the network
 #'   fits a straight line within species for each numeric trait, and classes get one prediction per species from it.
 #'   Only the joint model gives numeric standard errors of repeated rows.
-#'   For covariates in the older model, see "Older versions of the model". See also the article
+#'   See also the article
 #'   \href{https://itchyshin.github.io/pigauto/articles/covariates.html}{Covariates}.
 #'   Default \code{NULL} (no covariates).
 #' @param epochs integer. Maximum GNN training epochs. The default
@@ -182,125 +182,12 @@
 #'   these shares; \code{impute()} uses them with \code{gnn = TRUE} and in the older model.
 #'   With several rows per species, \code{"soft"} selects the older model,
 #'   which is deprecated (see \code{trait_model}).
-#' @param lambda_mode character. Pagel-lambda mode for continuous-family
-#'   baseline columns (continuous, count, proportion, and zi_count magnitude).
-#'   \code{"estimate"} (default) estimates each eligible column's lambda
-#'   within its selected joint or per-column fit. \code{"fixed_1"} uses
-#'   lambda = 1. \code{"cv"} and \code{"bayes"} use alternative per-column
-#'   estimators and cannot use the joint numeric route. Discrete-liability
-#'   lambda is controlled separately by \code{discrete_lambda}. Exact joint
-#'   prediction and optional cross-trait cell refinement also use a shared
-#'   \code{lambda_block} for cross-trait computations, without replacing
-#'   continuous-family column-specific lambdas. A covariate-aware per-column
-#'   BM fit accepts \code{"estimate"} or fixed lambda; unsupported
-#'   \code{"cv"}/\code{"bayes"} requests warn and use lambda = 1. See
-#'   \code{\link{fit_baseline}} for route details and fixed-lambda controls.
-#'   A value other than the default selects the older model, which is
-#'   deprecated (see \code{trait_model}).
-#' @param joint_solver character. Solver for the joint MVN,
-#'   threshold-joint, and categorical one-vs-rest baselines.
-#'   \code{"inhouse"} (default) uses pigauto's joint solver.
-#'   \code{"rphylopars"} delegates to \code{Rphylopars::phylopars()},
-#'   using its lambda model under \code{lambda_mode = "estimate"}, with
-#'   automatic fallback to \code{"inhouse"} on failure or implausible
-#'   output. This does not affect routes outside these joint fits.
-#'   \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
-#'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
-#'   A value other than the default selects the older model, which is
-#'   deprecated (see \code{trait_model}).
-#' @param predict_method character. A setting of the older model
-#'   (\code{trait_model = "older"}); in the joint model \code{"auto"} and \code{"exact"}
-#'   mean the same, and \code{"per_column"} selects the older model. Prediction route for the in-house joint
-#'   solver, passed to \code{\link{fit_baseline}}. \code{"auto"} (default)
-#'   fits the baseline with both the \code{"exact"} and
-#'   \code{"per_column"} routes and picks, per trait, whichever has the
-#'   lower loss on that trait's validation cells (mean squared error on the
-#'   z-scored latent scale for continuous/count/proportion/ordinal/zi_count
-#'   magnitude; mean log-loss for binary/zi_count gate; mean multinomial
-#'   log-loss for categorical), falling back to \code{"exact"} on a tie or
-#'   when fewer than 5 validation cells belong to that trait. With no
-#'   validation split, exact prediction is requested but route-specific
-#'   per-column fallbacks remain possible. \code{"exact"} uses the
-#'   full cross-trait conditional
-#'   mean and variance of \code{vec(L) ~ MVN(0, Sigma \%x\% R(lambda_block))}
-#'   (Hadfield & Nakagawa, 2010 sparse precision form), each column
-#'   centred at a mean that is estimated together with those of the other
-#'   traits. When the gaps in one trait depend on another trait and the
-#'   tree signal is weak, \code{"exact"} gives less shifted fills than
-#'   \code{"auto"}, which compares the two routes only on measured
-#'   cells. In simulations of this kind the default fills were on average 0.09
-#'   standard deviations too low with 300 species and 0.30 with 100. See the
-#'   article \href{https://itchyshin.github.io/pigauto/articles/check-accuracy.html}{Check
-#'   your own predictions}, and the joint model below. Discrete
-#'   liability columns share \code{lambda_block} under this route (see
-#'   \code{lambda_mode} above). Falls back to \code{"per_column"} above
-#'   roughly 20000 unknown cells (roughly 4000 species at 5 traits), on a
-#'   singular/unusable Sigma, or when fewer than 2 joint columns or no
-#'   Henderson sparse precision are available; prints a one-time
-#'   \code{message()} per R session when \code{predict_method} was left at
-#'   its default, or a \code{warning()} every time when \code{"exact"} was
-#'   requested explicitly. \code{"per_column"} retains the original
-#'   per-column conditional prediction route (no cross-trait borrowing in
-#'   the prediction step). None of the three options change covariance
-#'   estimation or the \code{"rphylopars"} solver. The route actually used
-#'   is recorded in \code{fit$model_config$predict_method_used}
-#'   (\code{"exact"}, \code{"per_column"}, or \code{"auto"}) and, per
-#'   trait, in \code{fit$model_config$predict_method_by_trait}. Under
-#'   \code{"auto"} with real validation cells, \code{fit$model_config
-#'   $route_val_n} / \code{$score_val_n} record, per trait, how many of
-#'   its validation cells chose the route versus were reserved for gate
-#'   calibration and conformal scoring (see \code{\link{fit_baseline}}'s
-#'   \code{predict_method} docs). Because \code{"per_column"} predicts each
-#'   trait independently, species with identical phylogenetic relationships
-#'   to the observed species can receive identical predictions for that trait,
-#'   even when another observed trait differs. The \code{"exact"} route uses
-#'   cross-trait conditional information when available, but does not guarantee
-#'   distinct predictions or better accuracy. Since \code{"auto"} can select
-#'   \code{"per_column"} from held-out loss, inspect
-#'   \code{fit$model_config$predict_method_by_trait} when this distinction
-#'   matters.
-#'   \code{"per_column"} selects the older model, which is deprecated
-#'   (see \code{trait_model}).
-#' @param joint_refine_iter integer, default \code{0L}. Maximum passes of
-#'   optional cross-trait refinement of joint-baseline cell imputations
-#'   using the estimated covariance matrix. \code{0L} disables this
-#'   refinement. The covariance step must shrink each iteration; otherwise
-#'   the last accepted iterate is restored.
-#'   This has no effect on traits predicted by the \code{"exact"} route,
-#'   which returns the analytic conditional directly. Under
-#'   \code{predict_method = "auto"}, it can therefore affect only traits
-#'   routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
-#'   cells from the intended data.
-#'   A value other than the default selects the older model, which is
-#'   deprecated (see \code{trait_model}).
-#' @param em_iterations integer. Maximum passes through each liability-prior
-#'   refinement loop for binary, ordinal, and one-vs-rest categorical
-#'   baselines. Default \code{0L} disables iterative refinement and uses a
-#'   single-pass baseline. \code{1L} also permits only the initial pass;
-#'   \code{2L} permits at most one feedback pass. The classes do not say how
-#'   large the liability variance is, so every pass keeps it at 1. Later
-#'   passes therefore repeat the first one, except for binary and ordinal
-#'   traits with \code{em_offdiag = TRUE}. A categorical pass may require
-#'   K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
-#'   candidates. Continuous-only joint MVN fits are unaffected.
-#'   Passed to \code{\link{fit_baseline}}.
-#'   A value other than the default selects the older model, which is
-#'   deprecated (see \code{trait_model}).
-#' @param em_tol numeric. Relative-Frobenius convergence tolerance for
-#'   liability-prior refinement (default \code{1e-3}). The binary/ordinal
-#'   threshold-joint loop compares the variance diagonal by default, or the
-#'   full covariance matrix when \code{em_offdiag = TRUE}. Categorical
-#'   one-vs-rest refinement compares the vector of class variances.
-#'   Passed to \code{\link{fit_baseline}}.
-#' @param em_offdiag logical. When \code{TRUE} and
-#'   \code{em_iterations >= 2L}, binary/ordinal liability priors use
-#'   conditional-MVN means and SDs based on the other traits and the full
-#'   covariance matrix from the preceding pass. If that matrix becomes
-#'   singular (some traits are copies of others), a warning is given and the last good pass is used. In 60
-#'   simulated data sets this option did not improve ordinal classes and
-#'   made binary probabilities worse (Brier score higher by about 0.03).
-#'   It does not change categorical one-vs-rest refinement.
-#'   Passed to \code{\link{fit_baseline}}.
+#' @param lambda_mode,joint_solver,predict_method,joint_refine_iter,em_iterations,em_tol,em_offdiag
+#'   Settings of the older model, which is deprecated. Leave them at their
+#'   defaults. Another value of \code{lambda_mode}, \code{joint_solver},
+#'   \code{joint_refine_iter} or \code{em_iterations}, or
+#'   \code{predict_method = "per_column"}, selects that model. See
+#'   \code{\link{fit_baseline}}.
 #' @param pool_method character. How to pool stochastic prediction-diagnostic
 #'   draws (\code{n_imputations > 1}) for count, proportion, and zi_count
 #'   magnitude traits: \code{"median"} (default) takes the per-cell
@@ -333,8 +220,7 @@
 #'   liabilities in threshold-joint fits and for each categorical one-vs-rest
 #'   fit. Exact joint predictions share \code{lambda_block}; categorical
 #'   class-fit lambdas are not reported in \code{$lambda_per_trait}. See
-#'   \code{\link{fit_baseline}} for route-specific behavior and the evaluated
-#'   benefits and costs. Stored in the fitted model configuration.
+#'   \code{\link{fit_baseline}} for details. Stored in the fitted model configuration.
 #'   With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
 #'   the older model, which is deprecated (see \code{trait_model}).
 #' @param gnn logical. When \code{TRUE}, trains the
@@ -352,16 +238,10 @@
 #'   held-out \code{baseline}, so evaluation never leaks test cells.
 #'   The joint model, the default, uses \code{covariates} for all its traits, and
 #'   the network reads them too. With \code{network = "legacy"} they enter the
-#'   network and its additive fixed-effect term. For covariates in the older
-#'   model, see "Older versions of the model". Without a
+#'   network and its additive fixed-effect term. Without a
 #'   validation split (\code{missing_frac = 0}) the fit carries no conformal
 #'   scores. The network can still contribute; the interval of a trait that it helps to fill then comes
 #'   from the training values that each network left out.
-#'   In the reported simulated and real-data comparison at the evaluated
-#'   baseline settings, the network of version 0.13.0 did not lower the error and took
-#'   20 to 90 times longer to fit (see the
-#'   \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}
-#'   for that study). These results do not establish performance on new data.
 #' @param gnn_fits positive integer. With \code{gnn = TRUE}, how many networks to
 #'   train and average. Default \code{1L}. Predictions with a network can depend
 #'   clearly on \code{seed}. An average of 3 networks depends on it a little less
@@ -626,11 +506,8 @@
 #'       all hidden proportions, but only 31 percent of the zeros and 17 percent of the ones.
 #'   }
 #'
-#'   \code{trait_model = "older"} gives the model of version 0.13.0, for example to
-#'   repeat old results. Asking for it is deprecated (see \code{trait_model}). With \code{interval_method = "conformal"} as
-#'   well, the intervals are also those of 0.13.0. The option \code{pigauto.mar_shift} switched
-#'   the joint model on in development versions: \code{TRUE} is no longer needed, and
-#'   \code{FALSE} still selects the older model, which is deprecated.
+#'   To repeat results of version 0.13.0, use \code{trait_model = "older"} with
+#'   \code{interval_method = "conformal"}. Both are deprecated.
 #'
 #'   More about the joint model:
 #'   \itemize{
@@ -690,15 +567,6 @@
 #'       (the strength of their tree signal can still come from several traits),
 #'       and a message names them. A warning says when the model could not be
 #'       fitted, or did not converge.
-#'     \item For the same \code{seed}, other cells are held out for the scores,
-#'       because they no longer depend on the order of species, tree tips and
-#'       columns. With several rows per species, a row is known by its species and
-#'       its place among the rows of that species, so another order of the rows
-#'       within a species still changes the held-out cells.
-#'       Do not compare the scores of one run with each model. The held-out
-#'       cells also decide the route of each trait in the older model, so a
-#'       setting that selects that model need not give the fills of 0.13.0.
-#'       Only \code{trait_model = "older"} does.
 #'     \item The standard errors of numeric fills, and so the 95 percent
 #'       intervals, are checked against the data. Some
 #'       measured cells are hidden the way the gaps are and predicted. Where
@@ -721,9 +589,7 @@
 #'     \item A trait with very few measured values says little about its links
 #'       with other traits. They are then pulled to zero and the gaps get
 #'       values near the mean of the trait. In simulated tables with 5 to 15
-#'       values among 60 species its errors were 0 to 5 percent larger than those of the
-#'       older model, and 1.96 SE held 82 to 94 percent of the hidden values (83 to
-#'       97 percent in the older model).
+#'       values among 60 species, 1.96 SE held 82 to 94 percent of the hidden values.
 #'     \item \code{\link{multi_impute}} draws from this model by default (with or without \code{covariates}),
 #'       and for several rows per species from the joint model for rows. These draws may be pooled. Its help
 #'       says what we found for each trait type.
@@ -753,33 +619,10 @@
 #'   numeric of length \code{p_latent}), and
 #'   \code{mean_baseline_per_col}.
 #'
-#'   Up to version 0.13.0 the average was chosen by a three-way search that
-#'   counted right and wrong classes and gave ties to the average.
-#'   \code{options(pigauto.safety_floor_rule = "old")} brings that rule back.
-#'
 #'   With the default \code{safety_floor = FALSE}, calibration uses no
 #'   mean term: \code{r_cal_mean = 0} and
 #'   \code{r_cal_bm = 1 - r_cal_gnn}.
 #'
-#' @section Older versions of the model:
-#' This section is only about the older model (\code{trait_model = "older"}), which is deprecated.
-#' For new work leave that argument out: the joint model uses the covariates for all its traits.
-#'
-#' In the older model covariate use depends on the
-#' selected route: a covariate-aware per-column BM path may use them. Joint MVN and threshold-joint baselines
-#' omit them and emit a separate baseline warning. One-versus-rest categorical
-#' baselines also omit them but do not trigger the separate baseline warning
-#' themselves. In a mixed fit, another selected joint route can still trigger
-#' it. With \code{gnn = TRUE}, the network reads the covariates too (the older network,
-#' \code{network = "legacy"}, also has an additive linear component for them). With \code{gnn = FALSE},
-#' \code{impute()} replaces these route warnings with one that names the
-#' traits that did not use the covariates and says how to use them.
-#' \code{predict_method = "per_column"}
-#' selects predictions within a joint fit; it does not activate
-#' covariate regression. In multi-observation data the older model aggregates
-#' observations and covariates to species level; with \code{gnn = FALSE}
-#' it does not predict observation-specific covariate effects within a
-#' species.
 #' @section What gets imputed (read this first):
 #'   pigauto only \emph{imputes} cells that are \code{NA} in the input.
 #'   Observed cells are preserved as-is in \code{result$completed}.  The

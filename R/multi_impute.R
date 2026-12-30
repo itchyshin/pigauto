@@ -41,9 +41,8 @@
 #' `draws_method = "posterior"`, it returns draws that the
 #' documented software route permits analysts to fit and pool under the
 #' conditions in "Draws from one joint model" and "Posterior draws". This software eligibility does not
-#' establish model compatibility or inferential performance across regimes;
-#' the registered validation of `"posterior"` had five tested slope regimes fail and three
-#' remain indeterminate. [with_imputations()] fits eligible analyses and
+#' establish model compatibility or inferential performance across regimes.
+#' [with_imputations()] fits eligible analyses and
 #' [pool_mi()] pools those fits.
 #' [multi_impute_analysis()] is the separate analysis-aware backend for its
 #' own documented regime.
@@ -103,54 +102,16 @@
 #'       training mode. These prediction-diagnostic draws are not joint
 #'       phylogenetic BM posterior draws and are unsupported for downstream
 #'       inference.}
-#'     \item{`"posterior"`}{The Markov chain, on request only. Continuous traits only, one row per species, no
-#'       covariates. Fit a Bayesian multivariate phylogenetic mixed model by
-#'       MCMC and return `m` completions drawn from the posterior predictive
-#'       distribution of the missing cells. No GNN is fitted. See "Posterior
-#'       draws" below. In simulation (continuous traits, 30% missing
-#'       completely at random, 200 datasets per cell, n = 100 to 1000,
-#'       lambda 0.3 to 1, trait correlation 0 or 0.5), a Rubin-pooled
-#'       downstream PGLS slope and phylogenetic correlation had 95% interval
-#'       coverage of 0.925 to 0.975 in every cell. At lambda = 1 with trait
-#'       correlation 0.5, slope coverage was 0.955, 0.940 and 0.965 at
-#'       n = 100, 300 and 1000 (reference frequentist MI:
-#'       0.955, 0.920, 0.935). At n = 100 with correlated traits the pooled
-#'       slope was biased by about -0.02 at lambda 0.3 and 0.7 (coverage
-#'       0.96) and by -0.037 at lambda 1 (coverage 0.955). These results concern only the stated simulation regimes and
-#'       do not establish inferential performance elsewhere. The registered
-#'       validation found five tested posterior slope regimes failed and
-#'       three indeterminate, and a larger December 2026 test met the
-#'       criteria in four of six settings; see the [December
-#'       results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
-#'       and the [registered inferential
-#'       results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
-#'       The previous residual prior (`posterior_control =
-#'       list(residual_prior = "iw")`) attenuated the relationship between
-#'       correlated traits at lambda near 1: coverage 0.96, 0.88 and 0.75 at
-#'       the same three n.}
+#'     \item{`"posterior"`}{A Markov chain, on request only. Continuous traits
+#'       only, one row per species, no covariates. It fits a Bayesian multivariate
+#'       phylogenetic mixed model and returns `m` draws of the missing cells. No
+#'       GNN is fitted. See "Posterior draws" below.}
 #'   }
-#'   Conformal and MC-dropout draws perturb missing cells around a point
-#'   prediction rather than drawing them jointly from their conditional
-#'   distribution given the observed data. In a 16-regime simulation of a
-#'   downstream phylogenetic regression (PGLS slope, two traits, 120
-#'   replicates per regime), conformal draws biased the pooled slope by
-#'   -0.20 to -0.46, and the pooled 95% intervals covered the truth in 0 to
-#'   17% of replicates, in all 16 regimes; MC-dropout draws biased it by
-#'   -0.03 to -0.38. The documented route permits
-#'   `"joint"` and eligible `"posterior"` draws to be fitted with
-#'   [with_imputations()] and pooled with [pool_mi()] under the conditions
-#'   below. Software eligibility does not show that the resulting estimates
-#'   and uncertainty are reliable. In the October registered validation of `"posterior"`, five
-#'   of eight tested posterior-slope regimes failed the prespecified
-#'   criteria and three were indeterminate; none was supported. In a larger
-#'   December test with lambda estimated in the regression, four of six
-#'   settings (all with lambda = 0.5) met the criteria, one failed and one
-#'   was undecided. These results apply to those tested regimes. Other
-#'   analyses need evidence for their model, data, and missingness process;
-#'   see the [December
-#'   results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
-#'   and the [registered inferential
-#'   results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
+#'   Conformal and MC-dropout draws are built around one prediction per
+#'   cell. In simulations they biased pooled slopes badly, so
+#'   [with_imputations()] and [pool_mi()] refuse them. `"joint"` and
+#'   `"posterior"` draws may be pooled. That does not show that the estimates
+#'   are reliable for your model and data.
 #' @param species_col character or `NULL`. If set, marks the column
 #'   in `traits` containing species identifiers and allows multiple
 #'   observations per species. One row per species works exactly like row
@@ -292,9 +253,9 @@
 #'       not give each pairwise correlation a uniform distribution when there
 #'       are more than two traits. The cutoff also narrows the prior support;
 #'       see the posterior-draw details. `"iw"`
-#'       selects the legacy inverse-Wishart prior
-#'       used before pigauto 0.11.0.9002; it is retained for reproducing
-#'       earlier results.}
+#'       selects an older inverse-Wishart prior, kept to repeat earlier
+#'       results. It weakens the relation between correlated traits when
+#'       lambda is near 1.}
 #'   }
 #' @param ... additional arguments forwarded to [fit_pigauto()] via
 #'   [impute()]. See [fit_pigauto()] for the full list, including the
@@ -461,35 +422,6 @@
 #' analysis model before generating draws and dispatches only across its
 #' documented supported model classes.
 #'
-#' **`draws_method = "conformal"`**: Run the model once. For a
-#' continuous latent column standardized to mean zero and unit variance,
-#' missing values are sampled as
-#' \eqn{z_{ij}^{(k)} \sim \mathrm{N}(\hat z_{ij},\; (q_{ij}/1.96)^2)}.
-#' Here \eqn{q_{ij}} is the available split-conformal score: the global
-#' trait score or, with Mondrian calibration, the near/far score for cell
-#' \eqn{i}. Other trait types use their type-specific latent representation
-#' and decoding described below. Dividing the score by 1.96 is a pragmatic
-#' Normal-scale construction,
-#' not an inference consequence of a nominal held-out conformal diagnostic. For discrete traits (binary,
-#' categorical) it uses Bernoulli / categorical draws from the estimated
-#' probability vector. For \code{zi_count} the gate is Bernoulli from
-#' P(nonzero) and the conditional magnitude is drawn on the log1p-z
-#' latent using the conformal score (or the magnitude latent SE when
-#' scores are unavailable), not the reported SE of expected count. For
-#' \code{multi_proportion} groups it draws the
-#' K CLR latent columns with their BM latent SEs, projects back to
-#' sum-zero CLR space, and decodes to the simplex. In a partly observed
-#' composition the observed components are kept and the drawn ones share the
-#' remainder, so a single missing component is the same in every dataset.
-#'
-#' **`draws_method = "mc_dropout"`**: Add independent Gaussian perturbations
-#' per latent cell, scaled by selected baseline SD. This returns `M` stochastic
-#' draws; when the GNN is enabled, its network runs use dropout in training
-#' mode. These are prediction-diagnostic draws, not joint phylogenetic
-#' BM posterior draws or validated downstream-inference imputations. A
-#' baseline perturbation can contribute variation when the GNN weight is zero,
-#' but this does not guarantee non-zero variation.
-#'
 #' **`draws_method = "posterior"`**: see the "Posterior draws" section.
 #'
 #' Nakagawa & Freckleton (2008, 2011) provide ecological missing-data context.
@@ -527,29 +459,14 @@
 #' The references provide methodological context for priors, phylogenetic
 #' models and MCMC diagnostics. They do not establish pigauto's exact prior
 #' specification, sampler correctness or package-specific diagnostic
-#' thresholds. The "Posterior draws" section describes the implementation
-#' and retained campaign evidence separately.
+#' thresholds. The "Posterior draws" section describes the implementation.
 #'
 #' @section Posterior draws:
-#' **Validation boundary:** the results in this paragraph are for `draws_method = "posterior"`,
-#' which was the default then, and not for the present default (for that, see "Draws from one joint
-#' model"). In October 2026 the registered validation found
-#' five of eight tested posterior-slope regimes failed and three were
-#' indeterminate; none met the support criteria, and in four the regression
-#' assumed lambda = 1 when it was 0.5. In December 2026 a larger test (4,000
-#' datasets in each of six settings, 300 or 1,000 species, two continuous
-#' traits, 30% missing, one predictor, lambda estimated in the regression) met
-#' the prespecified criteria in four settings (all with lambda = 0.5), failed
-#' in one (lambda = 0.9, 300 species; the pooled slope was 1.2% too small)
-#' and was undecided in one (lambda = 0.9, 1,000 species). At lambda = 1 the
-#' pooled slope is still slightly too small. These results are limited to the
-#' tested settings and do not establish performance for a new analysis. See
-#' [the December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
-#' and [the registered
-#' inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results)
-#' before using [with_imputations()] and [pool_mi()]. The separate
-#' analysis-aware backend,
-#' [multi_impute_analysis()], covers its own documented narrow regime.
+#' This section is about `draws_method = "posterior"`, not the default
+#' draws. In our largest test of its pooled slopes, four of six settings met our
+#' criteria; at lambda 0.9 the slope was slightly too small. Estimate lambda in
+#' your regression: fixing it at 1 failed in all six settings, even without gaps. See the
+#' [results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december).
 #'
 #' With `draws_method = "posterior"`, the latent (z-scored, optionally
 #' log-transformed) traits follow the multivariate phylogenetic mixed model
@@ -608,40 +525,6 @@
 #' unavailable. Passing this package-specific convergence rule does not
 #' establish calibrated downstream inference.
 #'
-#' **Evidence scope.** The earlier
-#' [Rubin-study campaign](https://github.com/itchyshin/pigauto/blob/abf1229417fea75478205c7f7dfd7e96a6de09b2/docs/dev-log/arc/2026-10-02-rubin-pigauto-campaign.md)
-#' used pigauto b565cad and subsequent separation-prior refits, 200 datasets
-#' per cell, n = 100, 300 or 1000, lambda = 0.3, 0.7 or 1, trait correlation
-#' 0 or 0.5, and 30% MCAR missingness. Its downstream targets were PGLS
-#' slopes and phylogenetic correlations; the coverage claims above belong
-#' to that study and distinguish the legacy IW from the separation prior.
-#' The separate
-#' [posterior acceptance sweep](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/mi-posterior/sep_validation/README.md)
-#' used 40 regimes and its own gate rules. The later
-#' [registered validation](https://github.com/itchyshin/pigauto/blob/da71711cdc6fcb587babaf4d5b323c4468cb4492/docs/dev-log/validation-20261018/scientific-report.md)
-#' froze a different source and used the default separation prior. Its eight
-#' posterior slope regimes used Brownian GLS, n = 300 or 1000, lambda = 0.5
-#' or 1, trait correlation 0.7, 30% missingness under MCAR or phylogenetic MAR,
-#' and 500 replicates per regime. Five failed and three were indeterminate;
-#' empirical 95% coverage ranged from 86.2% to 95.2%. No inferential scenario
-#' met all prespecified support criteria. In the four regimes with lambda = 0.5,
-#' Brownian GLS was misspecified, and it also failed on the complete data;
-#' estimating lambda restored near-nominal complete-data coverage in the three
-#' regimes that were refitted (see
-#' [why the controls failed](https://itchyshin.github.io/pigauto/articles/validation-results.html#why-the-controls-failed)).
-#' The December 2026 test then used 4,000 new datasets in each of six
-#' settings (300 or 1,000 species, lambda 0.5 or 0.9, 30% missingness,
-#' lambda estimated in the regression) and the same three criteria. Four
-#' settings (lambda = 0.5) met them; at lambda = 0.9 the pooled slope was
-#' 1.2% too small with 300 species (failed, on bias) and 0.3% too small with
-#' 1,000 (undecided). With no values missing the regression met the criteria
-#' in all six settings, and with lambda fixed at 1 it failed in all six (see
-#' [the December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)).
-#' These campaigns should be compared
-#' within their stated models, priors, missingness and acceptance rules.
-#' Bayesian properness under the stated model does not by itself establish
-#' that an applied analysis is calibrated.
-#'
 #' The `m` datasets are posterior predictive draws spaced evenly across the
 #' kept sweeps of all chains. Per-cell 95% intervals in
 #' `mi$posterior$cell_interval` come from all kept sweeps (`keep_draws` of
@@ -652,13 +535,7 @@
 #' log-transformed by `log_transform`). The documented software route permits
 #' downstream fitting only under the stated eligibility conditions: analyses
 #' must be linear in the imputed traits on that scale and use variables among
-#' the imputed traits. This fitting eligibility does not establish model
-#' compatibility or inferential performance across analyses or tested
-#' regimes. In the registered validation, five posterior slope regimes
-#' failed and three were indeterminate, and in December four of six
-#' settings with lambda estimated met the criteria; see
-#' [the December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
-#' and [the registered inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
+#' the imputed traits.
 #' Each imputed trait must also have at least two observed values among the
 #' rows being fitted; otherwise posterior mode stops and names the affected
 #' traits. This minimum is a software requirement, not evidence that two
@@ -844,10 +721,9 @@
 #' an unordered trait with K classes has K - 1 yes/no columns (the steps described in [impute()]), and a zero-heavy count is a
 #' yes/no column for "not zero" and the log count. A class that never differs within a species is
 #' filled with one value per species, if 20 or more species have two or more measured rows of it. For these tables the variances come from four short chains that start from a normal distribution fitted around the
-#' best fit (with expectation propagation for the classes; `profile_precision = "fast"` leaves the chains out) and the latent values from Gibbs sampling, not from the
-#' long chains below; if that does not settle, `multi_impute()` stops. The model takes at most 24 columns.
+#' best fit (with expectation propagation for the classes; `profile_precision = "fast"` leaves the chains out) and the latent values from Gibbs sampling; if that does not settle, `multi_impute()` stops. The model takes at most 24 columns.
 #'
-#' The variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
+#' With numbers only, the variances and correlations are drawn around their REML fit, as for one row per species: weighted draws
 #' for models with few variances, and otherwise independent draws with a few exact steps each. The common slopes of the
 #' covariates are drawn in the same steps, so more covariates add little time. Markov chains run only if these fail their checks. If the draws do not settle, `multi_impute()`
 #' stops and makes no completed data sets. Without `species_slopes` no common slope is reported.

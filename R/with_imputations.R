@@ -18,16 +18,11 @@
 #' they were imputed (the log scale for traits log-transformed by
 #' `log_transform`). The documented software route permits fitting analyses
 #' that are linear in the imputed traits on that scale and whose variables
-#' are among the imputed traits or the `covariates` given to [multi_impute()]. This eligibility does not establish that an
+#' are among the imputed traits. This eligibility does not establish that an
 #' analysis model is compatible with the imputation model or that inference
-#' is calibrated. The test results in this section are for `draws_method = "posterior"`, not for the
-#' default draws. In the October registered validation, five tested posterior
-#' slope regimes failed and three were indeterminate. In a larger December
-#' test with lambda estimated in the regression, four of six settings met
-#' the criteria; see the
-#' [December results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)
-#' and the
-#' [registered inferential results](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
+#' is calibrated. The tests of these draws are on the
+#' [validation results page](https://itchyshin.github.io/pigauto/articles/validation-results.html#inferential-results).
+#' They do not apply to the default draws.
 #' The route has not established support outside its measured regimes. Not
 #' covered: variables from outside the imputation, nonlinear terms
 #' (such as squares) or interactions among imputed traits, and analysing a
@@ -37,7 +32,7 @@
 #' `posterior_control$param_uncertainty = "none"` (validation only) are
 #' refused.
 #'
-#' Covariates given to [multi_impute()] may also be in the regression, as linear terms. The test results above are
+#' Covariates given to [multi_impute()] may also be in the regression, as linear terms. The tests above are
 #' for tables without covariates. Completed data sets made from several
 #' rows per species come from the joint model for rows; see "Repeated rows and covariates" in the help of
 #' [multi_impute()].

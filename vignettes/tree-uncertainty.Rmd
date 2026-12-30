@@ -39,11 +39,6 @@ trees. The pooled regression needs pigauto 0.14.0 or later, and the package
 `nlme`. Each of the two examples takes several minutes on one core of a Linux server. The output and figure
 shown here were saved with version 0.14.0.*
 
-**If you use release 0.12.0 or earlier (`packageVersion("pigauto")` shows which you have), always set `share_gnn = FALSE` in
-`multi_impute_trees()`, the function we use on this page.** In those versions the default
-could give predictions to the wrong species when the trees list their tips in different
-orders, as the bundled trees do. It happened even without the optional neural network. Version 0.13.0 matches species by name.
-
 ## A regression over many trees {#what-you-can-and-cannot-pool}
 
 This is what most readers need. `multi_impute_trees()` runs `multi_impute()` on each tree, so each completed data set belongs to one
@@ -84,7 +79,7 @@ Confidence level: 95%
  0.05781 0.06121
 ```
 
-A wing gets longer by about 0.36 times the relative increase in mass (95% interval 0.336 to 0.375). The run took 6 minutes on one core, about 7 seconds for each
+A bird that is 1% heavier has wings about 0.36% longer (95% interval 0.336 to 0.375). The run took 6 minutes on one core, about 7 seconds for each
 tree. Only ten masses are missing here and these 50 trees are alike, so the interval is close to that from one tree (0.338 to 0.375).
 
 `with_imputations()` passes the right tree to your function because the function has an argument called `tree`. The filled values and
@@ -169,9 +164,8 @@ mi <- multi_impute_trees(
 With `draws_method = "mc_dropout"` and one data set per tree, each gap gets one fixed prediction. It comes
 from the tree and the other traits.
 `share_gnn = FALSE` fits every tree separately (see
-[the options](#a-neural-network-on-each-tree)). With `m_per_tree = 1L`, each missing mass
-gets one fixed prediction per tree, so any difference in mass between data sets comes from the
-trees. (Predicted categories can also change with the random seed.)
+[the options](#a-neural-network-on-each-tree)). So any difference in mass between data
+sets comes from the trees.
 
 R gives 50 or more warnings here, of two kinds, and neither changes the predicted masses
 below. One says that `Migration`, another trait in the table, has very uneven classes. The
@@ -316,7 +310,8 @@ identical. The slope was the same with no missing values, so the imputation was 
 blame. With `corPagel()`, which does not fix lambda at 1, the problem went away.
 
 Do not pool these fits. Each data set of this section holds one fixed prediction per gap, so a pooled standard error would leave out
-how uncertain the predictions are. `with_imputations()` and `pool_mi()` refuse them. Use the
+how uncertain the predictions are. `with_imputations()` refuses these data sets. `pool_mi()` cannot
+recognise fits from your own loop: it only warns, and pools them. Use the
 [regression over many trees](#what-you-can-and-cannot-pool) above.
 
 ## Use your own trees and data
@@ -377,9 +372,7 @@ are too few to describe sensitivity.
 
 With `share_gnn = TRUE`, pigauto trains one network on a reference tree and
 reuses it, while the part of the prediction that comes from the phylogeny is computed again for
-each tree. All trees then need the same species. (In release 0.12.0 and earlier, set
-`share_gnn = FALSE`, because this shared route could give predictions to the wrong species;
-see the note at the top of this page.)
+each tree. All trees then need the same species.
 
 ## Where to go next
 

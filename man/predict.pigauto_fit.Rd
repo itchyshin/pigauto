@@ -280,8 +280,8 @@ trait with fewer than 5 measured values then gets no standard error and no limit
 \code{se_note} says so. (With \code{interval_method = "conformal"} it keeps its standard error.) The limits describe the prediction of the model, so a fill changed by
 \code{match_observed} or \code{clamp_outliers} can lie outside them.
 
-\strong{Conformal intervals} (\code{interval_method = "conformal"}) were the rule
-up to version 0.13.0. You get them on request, and for some traits and
+\strong{Conformal intervals} (\code{interval_method = "conformal"}) are the older
+rule. You get them on request, and for some traits and
 settings. They
 use whatever \code{conformal_method} the fit was trained with
 (\code{\link{fit_pigauto}}). For \code{"mondrian"}, the half-width is not

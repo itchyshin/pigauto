@@ -13,49 +13,9 @@
 #' By default (\code{trait_model = "auto"}) one joint model of all traits gives the
 #' baseline; see the section "One joint model for all traits".
 #'
-#' The rest of this help, where it speaks of routes, solvers and per-column fits,
-#' is about the older model, which is deprecated, and about the traits that the
-#' joint model cannot take. There, continuous-family columns use Brownian-motion conditional MVN baselines on
-#' the phylogenetic correlation matrix, either independently or through the
-#' joint MVN path when the data meet its route requirements. The default
-#' in-house joint solver does not require Rphylopars; that package is an
-#' optional alternative solver. Binary,
-#' ordinal, categorical, and zero-inflated gate columns use the appropriate
-#' label-propagation or threshold/liability baseline candidates, with
-#' per-column fallbacks when a joint path is not available.
-#'
-#' \strong{Covariates and baseline routes}: the joint model for all traits, the default, uses
-#' \code{data$covariates} for all its traits (see \code{\link{impute}}). The rest of this paragraph is about
-#' the older model (\code{trait_model = "older"}). There, \code{data$covariates} are
-#' used by the per-column BM path (a separate Brownian-motion fit for each
-#' eligible numeric trait). Joint MVN paths fit eligible numeric traits
-#' together; threshold-joint paths add discrete liabilities to a joint fit.
-#' Joint MVN and threshold-joint fits both omit the covariate design and emit
-#' a warning. One-versus-rest categorical fits omit covariates but do not
-#' trigger the separate baseline warning themselves. In a mixed fit, another
-#' selected joint route can still trigger it. Each category gets its own
-#' class-versus-rest fit.
-#' In a mixed fit, per-column numeric BM fallbacks can still use covariates
-#' for the columns they handle. The warning applies to the selected joint
-#' baseline only. GNN covariate use is separate and occurs only when a GNN
-#' correction is enabled in \code{fit_pigauto()}. These inputs do not
-#' guarantee improved predictions.
-#'
-#' \strong{Per-type lambda dispatch}: \code{lambda_mode} controls the
-#' continuous-family columns (continuous, count, proportion, and zi_count
-#' magnitude). Under \code{"estimate"}, the selected joint or per-column
-#' numeric route estimates each eligible column's lambda; \code{"cv"} and
-#' \code{"bayes"} use the per-column route and are unsupported by the
-#' covariate-aware per-column fallback, which uses lambda 1 and warns
-#' when no explicit \code{lambda_fixed} was supplied.
-#' Ordinal, binary, and zi_count gate liabilities are handled by the
-#' discrete-liability rules instead of this numeric-column setting.
-#' \code{discrete_lambda} controls their route-specific behavior: estimated
-#' values may be used in threshold-joint fits, while exact joint predictions
-#' share the fit's \code{lambda_block}. Label-propagation and categorical
-#' one-vs-rest routes have additional reporting limits. Covariance estimates
-#' alone do not imply that returned predictions used cross-trait conditioning;
-#' see \code{predict_method} below.
+#' Traits that the joint model cannot take, and the deprecated older model, use
+#' Brownian motion fits or label propagation. The settings for them are under
+#' Arguments.
 #'
 #' @param data object of class \code{"pigauto_data"}.
 #' @param tree object of class \code{"phylo"}.
@@ -82,35 +42,13 @@
 #'   towards the overall share, by an amount learned from how often rows of
 #'   one species agree. If no species has two measured rows, this cannot be
 #'   learned and a middle value is used. \code{"soft"} also uses the shares, but keeps the
-#'   probabilities between about 0.21 and 0.79. The name \code{"hard"} comes
-#'   from versions before 0.13.0, which used only the most frequent class.
+#'   probabilities between about 0.21 and 0.79.
 #'   With several rows per species, \code{"soft"} selects the older model,
 #'   which is deprecated (see \code{trait_model}).
-#' @param lambda_mode character. Pagel-lambda mode for the CONTINUOUS-FAMILY
-#'   baseline (continuous, count, proportion, zi_count magnitude columns;
-#'   NOT ordinal, which the threshold-joint path treats as a liability
-#'   column via \code{estep_liability_ordinal()} -- see \dQuote{Per-type
-#'   lambda dispatch} in Details). \code{"estimate"} (default) fits
-#'   each continuous-family column's own Pagel's lambda via profile REML;
-#'   when the joint MVN or threshold-joint baseline fires, this now runs
-#'   INSIDE that joint fit (\code{R/joint_mvn_solver.R}'s per-column
-#'   \code{lambda_cols}) rather than being discarded in favour of a
-#'   separate per-column re-fit. Estimates cannot go above 0.999.
-#'   \code{"fixed_1"} preserves the classic
-#'   Brownian correlation matrix (lambda = 1 everywhere). \code{"cv"} and
-#'   \code{"bayes"} have no joint analogue and force the per-column BM path
-#'   for continuous-family columns (as before); binary/ordinal/categorical/
-#'   zi_gate columns are unaffected by \code{lambda_mode} in every case;
-#'   their lambda is governed by \code{discrete_lambda} (below), and is 1
-#'   when \code{discrete_lambda = "fixed_1"}.
-#'   \strong{Covariate caveat}: when \code{data$covariates} is supplied,
-#'   the per-column path switches to \code{bm_impute_col_with_cov()},
-#'   which accepts a numeric lambda or \code{"estimate"} but not
-#'   \code{"cv"} / \code{"bayes"}. When \code{lambda_fixed = NULL},
-#'   requesting either unsupported mode issues a warning and fits these
-#'   columns at lambda = 1. An explicit \code{lambda_fixed} takes precedence.
-#'   A value other than the default selects the older model, which is
-#'   deprecated (see \code{trait_model}).
+#' @param lambda_mode character. Older model only (deprecated). How Pagel's
+#'   lambda of numeric traits is set: \code{"estimate"} (default),
+#'   \code{"fixed_1"}, \code{"cv"} or \code{"bayes"}. A value other than the
+#'   default selects the older model.
 #' @param lambda_fixed optional named numeric vector (names = latent column
 #'   names, i.e. \code{colnames(data$X_scaled)}) giving a FIXED lambda per
 #'   column, overriding \code{lambda_mode} and \code{discrete_lambda} for
@@ -126,132 +64,30 @@
 #'   Any value selects the older model, which is deprecated (see
 #'   \code{trait_model}).
 #' @param discrete_lambda character, \code{"estimate"} (default) or
-#'   \code{"fixed_1"}. With \code{"estimate"}, the binary, ordinal and
-#'   zero-inflated-count gate liability columns of the threshold-joint
-#'   baseline, and the one-vs-rest column of each categorical class, get
-#'   their own Pagel's lambda, so a weak-signal discrete trait shrinks toward
-#'   its prevalence instead of copying close relatives. \code{"fixed_1"}
-#'   restores the previous behaviour (binary and ordinal at lambda = 1, or at
-#'   the shared joint lambda on the "exact" route; categorical at 1).
-#'   In the reported simulated Brownian-motion and OU comparison (n = 100
-#'   to 1000, 30 percent missing; see the
-#'   \href{https://itchyshin.github.io/pigauto/news/index.html}{changelog}),
-#'   estimating
-#'   discrete lambda alone added about 0.01 to 0.04 discrete accuracy at Pagel's
-#'   lambda of 0.3 or below; together with \code{safety_floor = FALSE} and
-#'   \code{phylo_signal_gate = FALSE} (also the defaults) the gain was 0.04
-#'   to 0.12, and binary and categorical accuracy matched or beat BACE's.
-#'   Costs: with lambda near 1 and n >= 1000, accuracy -0.002 to -0.005 and
-#'   Brier score +0.010 to +0.016; on AVONET300's categorical traits, Brier
-#'   +0.014 to +0.020 with accuracy unchanged or better. Ordinal accuracy
-#'   still trails BACE's at lambda = 0.3. The categorical one-vs-rest lambdas
-#'   are not reported in \code{$lambda_per_trait}.
-#'   Recorded in the returned list and in a fit's \code{model_config};
-#'   binary and ordinal lambdas are replayed by \code{lambda_fixed}.
-#'   With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
-#'   the older model, which is deprecated (see \code{trait_model}).
-#' @param em_iterations integer. Maximum passes through each liability-prior
-#'   refinement loop for binary, ordinal, and one-vs-rest categorical
-#'   baselines. Default \code{0L} disables iterative refinement and uses a
-#'   single-pass baseline. \code{1L} also permits only the initial pass;
-#'   \code{2L} permits at most one feedback pass. The classes do not say how
-#'   large the liability variance is, so every pass keeps it at 1. Later
-#'   passes therefore repeat the first one, except for binary and ordinal
-#'   traits with \code{em_offdiag = TRUE}. A categorical pass may require
-#'   K one-vs-rest fits; \code{predict_method = "auto"} may fit two route
-#'   candidates. Continuous-only joint MVN fits are unaffected.
-#'   A value other than the default selects the older model, which is
+#'   \code{"fixed_1"}. Setting for the lambda of binary, ordinal, zero-inflated
+#'   count gate and categorical columns in the older model. With \code{"estimate"}
+#'   each gets its own Pagel's lambda, and \code{"fixed_1"} keeps it at 1; categorical ones are not reported in
+#'   \code{$lambda_per_trait}. With a yes/no, class (ordered or not) or
+#'   zero-inflated count trait, \code{"fixed_1"} selects the older model, which is
 #'   deprecated (see \code{trait_model}).
-#' @param em_tol numeric. Relative-Frobenius convergence tolerance for
-#'   liability-prior refinement (default \code{1e-3}). The binary/ordinal
-#'   threshold-joint loop compares the variance diagonal by default, or the
-#'   full covariance matrix when \code{em_offdiag = TRUE}. Categorical
-#'   one-vs-rest refinement compares the vector of class variances.
-#' @param em_offdiag logical. When \code{TRUE} and
-#'   \code{em_iterations >= 2L}, binary/ordinal liability priors use
-#'   conditional-MVN means and SDs based on the other traits and the full
-#'   covariance matrix from the preceding pass. If that matrix becomes
-#'   singular (some traits are copies of others), a warning is given and the last good pass is used. In 60
-#'   simulated data sets this option did not improve ordinal classes and
-#'   made binary probabilities worse (Brier score higher by about 0.03).
-#'   It does not change categorical one-vs-rest refinement.
-#' @param joint_solver character. Solver for the joint MVN,
-#'   threshold-joint, and categorical one-vs-rest baselines.
-#'   \code{"inhouse"} (default) uses pigauto's joint solver.
-#'   \code{"rphylopars"} delegates to \code{Rphylopars::phylopars()},
-#'   using its lambda model under \code{lambda_mode = "estimate"}, with
-#'   automatic fallback to \code{"inhouse"} on failure or implausible
-#'   output. This does not affect routes outside these joint fits.
-#'   \code{"cv"}/\code{"bayes"} lambda modes instead use per-column
-#'   numeric fits. See \code{\link{fit_baseline}} for dispatch and fallbacks.
-#'   A value other than the default selects the older model, which is
-#'   deprecated (see \code{trait_model}).
-#' @param predict_method character. A setting of the older model: in the joint
-#'   model \code{"auto"} and \code{"exact"} mean the same, and \code{"per_column"}
-#'   selects the older model. Prediction route for the in-house joint
-#'   solver. \code{"auto"} (default) fits the baseline once with
-#'   the \code{"exact"} route and once with the \code{"per_column"} route,
-#'   then for each TRAIT (each \code{trait_map} entry; a categorical
-#'   trait's K latent columns and a zi_count trait's gate + magnitude
-#'   columns are chosen together) picks whichever route has the lower loss
-#'   on that trait's cells: mean squared error on the z-scored latent
-#'   scale for continuous/count/proportion/ordinal/zi_count magnitude,
-#'   mean log-loss of \code{plogis(mu)} against the observed 0/1 truth for
-#'   binary/zi_count gate, and mean multinomial log-loss for categorical.
-#'   \strong{Which cells the choice sees}: a trait's held-out validation
-#'   rows (species in multi-observation data) are split into two halves
-#'   (seeded via \code{seed}, or the ambient RNG state when
-#'   \code{seed = NULL}) when the trait has at least 38 of them and the two
-#'   candidate fits predict it differently. The route choice sees only half
-#'   A for this outer exact-versus-per-column choice; half B is reserved
-#'   for gate calibration and conformal scoring. This separation applies
-#'   only to that outer choice. For ordinal traits, each candidate fit's
-#'   inner threshold-joint-versus-BM selector has already used the full
-#'   validation split, including half B. Below 38 rows each half would keep
-#'   fewer than the 19 cells needed for a 95 percent split-conformal interval,
-#'   so the same rows both choose the route
-#'   and calibrate; when both fits agree, no choice is made and all rows
-#'   calibrate. With fewer than 5 validation cells, or on a genuine tie, a
-#'   trait requests \code{"exact"}. With \code{splits = NULL}, no
-#'   validation comparison is possible, so every trait requests exact
-#'   prediction; unsupported or unusable exact fits may still fall back
-#'   to per-column prediction. The chosen route per trait is returned as
-#'   \code{$predict_method_by_trait}. \code{"exact"} uses the full
-#'   cross-trait conditional
-#'   mean and variance of \code{vec(L) ~ MVN(0, Sigma \%x\% R(lambda_block))}
-#'   in the sparse precision form (Hadfield & Nakagawa, 2010), with each
-#'   column centred at its own GLS phylogenetic mean at \code{lambda_block}
-#'   before the solve so the mean and covariance models use the same
-#'   phylogenetic correlation. Discrete liability columns
-#'   (binary, zi gate, ordinal-via-OVR synthetic columns) share
-#'   \code{lambda_block} under \code{"exact"} rather than staying fixed at
-#'   lambda = 1, so the whole joint fit uses one internally-consistent
-#'   \code{R(lambda_block)}. Falls back to \code{"per_column"} above
-#'   roughly 20000 unknown cells (roughly 4000 species at 5 traits), on a
-#'   singular/unusable Sigma, or when fewer than 2 joint columns or no
-#'   Henderson sparse precision are available; the fallback prints a
-#'   one-time \code{message()} (not a warning) per R session when
-#'   \code{predict_method} was left at its default, or a \code{warning()}
-#'   every time when \code{"exact"} was requested explicitly.
-#'   \code{"per_column"} retains the original per-column conditional
-#'   prediction route (each column's own posterior, no cross-trait
-#'   borrowing in the prediction step; \code{se} is that column's own
-#'   conditional SE). Neither option changes covariance estimation or the
-#'   \code{"rphylopars"} solver.
-#'   \code{"per_column"} selects the older model, which is deprecated
-#'   (see \code{trait_model}).
-#' @param joint_refine_iter integer, default \code{0L}. Maximum passes of
-#'   optional cross-trait refinement of joint-baseline cell imputations
-#'   using the estimated covariance matrix. \code{0L} disables this
-#'   refinement. The covariance step must shrink each iteration; otherwise
-#'   the last accepted iterate is restored.
-#'   This has no effect on traits predicted by the \code{"exact"} route,
-#'   which returns the analytic conditional directly. Under
-#'   \code{predict_method = "auto"}, it can therefore affect only traits
-#'   routed to \code{"per_column"}. Evaluate this opt-in setting on held-out
-#'   cells from the intended data.
-#'   A value other than the default selects the older model, which is
-#'   deprecated (see \code{trait_model}).
+#' @param em_iterations integer. Older model only (deprecated). Most passes of
+#'   the refinement of binary, ordinal and categorical priors. A value other than
+#'   the default \code{0L} selects the older model.
+#' @param em_tol numeric. Older model only (deprecated). Convergence tolerance of
+#'   that refinement (default \code{1e-3}).
+#' @param em_offdiag logical. Older model only (deprecated). If \code{TRUE} and
+#'   \code{em_iterations >= 2L}, binary and ordinal priors also use the other
+#'   traits. In our simulations this made yes/no probabilities worse.
+#' @param joint_solver character. Older model only (deprecated).
+#'   \code{"inhouse"} (default) or \code{"rphylopars"}, which needs that
+#'   package. A value other than the default selects the older model.
+#' @param predict_method character. Older model only (deprecated). \code{"auto"}
+#'   (default) and \code{"exact"} mean the same in the joint model.
+#'   \code{"per_column"} selects the older model. In the older model
+#'   \code{"auto"} picks the route of each trait by its loss on validation cells.
+#' @param joint_refine_iter integer, default \code{0L}. Older model only
+#'   (deprecated). Most passes of cross-trait refinement of the filled cells.
+#'   A value other than the default selects the older model.
 #' @param predict_route optional named character vector (names = trait
 #'   names, i.e. \code{vapply(data$trait_map, function(tm) tm$name,
 #'   character(1))}; values \code{"exact"} or \code{"per_column"}). Forces
@@ -272,7 +108,7 @@
 #'   choice) / half-B (reserved for \code{fit_pigauto()}/\code{impute()}'s
 #'   gate calibration and conformal scoring) split of each trait's
 #'   validation cells under \code{predict_method = "auto"} with real
-#'   validation cells (see \dQuote{"auto"} above). \code{NULL} (default)
+#'   validation cells. \code{NULL} (default)
 #'   leaves the split to whatever the ambient RNG state is at call time,
 #'   matching this package's other optional \code{seed} arguments.
 #'   Ignored when \code{predict_method} is \code{"exact"} /

@@ -99,9 +99,7 @@ declare them.
 | Zero-heavy (zero-inflated) count | `trait_types = c(parasites = "zi_count")` | `integer` | Parasite load, mostly zeros |
 | Composition (multi-proportion) | `multi_proportion_groups = list(eaten = c("plants", "insects", "fish"))` | Several `numeric` columns that sum to 1 | Share of plants, insects and fish in the diet |
 
-We cannot yet tell you how accurate the final predictions are for zero-inflated counts and compositions
-(see [the correction](validation-results.html#what-was-tested)), so check these two on values you
-hide yourself.
+How accurate is each type? See [the results](validation-results.html#accuracy-results), and check on values that you hide yourself.
 
 Let us declare all eight in one table. We simulate 120 species whose traits
 follow the tree, so that there is something to learn from relatives.
@@ -224,21 +222,14 @@ Undeclared, the species gets a fraction, which is neither yes nor no. Declared,
 it gets a 0 or 1, and you also get the probability of a 1. `check_pigauto()`
 may suggest `"proportion"` for an undeclared 0/1 column, but choose `"binary"`.
 
-In version 0.12.0 and earlier, a declared `numeric` 0/1 column came back as 1/2, and an
-`integer` one stopped with an error, so **declaring a 0/1 trait needs version 0.13.0**. If you
-have such results, rerun them with that version.
-
 ### Compositions
 
 The parts of a composition belong together: they are fractions of one whole
 and each row must sum to 1.
 
-From version 0.14.0 a composition is part of the joint model, so its parts and the other
-traits inform each other. (Version 0.13.0 filled each part on its own, from relatives and covariates.)
-
-Within a composition, you may know some parts and not others (this needs version
-0.13.0). Two species in our simulated table had missing parts, and here is what
-pigauto did with them.
+A composition is part of the joint model, so its parts and the other traits inform each other. Within a composition, you may
+know some parts and not others. Two species in our simulated table had missing parts, and here is what pigauto did with
+them.
 
 ```{r compositions}
 parts <- cbind(Species = rownames(gaps)[3:4], round(completed[3:4, groups$eaten], 3))
@@ -266,8 +257,8 @@ sum to 1 (within 1%).
 - An ordered factor with only two levels is treated as binary.
 - Continuous traits with all values above zero are logged by default. Set
   `log_transform = FALSE` if yours are already on a log scale. One zero or negative value switches
-  the logging off for the whole trait. If only a few values do so, version 0.14.0
-  names their species.
+  the logging off for the whole trait. If only a few values do so, a message names their
+  species.
 
 ## Read the results for each type
 
@@ -283,9 +274,7 @@ depends on the trait type.
 | Categorical | None | Uncertainty score, 1 minus the largest probability | One column per class |
 | Composition | None | `NA` | Predicted share of each part |
 
-The filled value is a best guess for one species, so be careful when you add filled values up. From version 0.14.0,
-a gap in a
-zero-inflated count is filled with 0 whenever zero is more likely than not, so filled counts are often too low on
+The filled value is a best guess for one species, so be careful when you add filled values up. A gap in a zero-inflated count is filled with 0 whenever zero is more likely than not, so filled counts are often too low on
 average. `filled$prediction$expected_counts` is closer to a mean, but it is also too low when the counts are very
 skewed. In the same way, counting filled classes (or filled zeros) can give a wrong share of species
 with a trait: a yes/no trait with a probability of 0.3 in every gap is filled with "no" each time. The average of the
@@ -293,9 +282,7 @@ probabilities is the better estimate.
 
 By default each gap has its own interval, made from its standard error, so it is wider where less
 is measured near the gap. It aims to be right 95% of the time if the group around the gap evolved
-like the rest of the tree. (Up to 0.13, all gaps of a trait had the same width. In simulations with
-that default, the average coverage was 91% to 92%, and lower with few species or whole groups
-missing; [interval results](validation-results.html#prediction-interval-results).)
+like the rest of the tree. In a group that varies more than the others, it can be too narrow.
 
 The scores for binary and categorical traits are not standard errors. You can use
 them to rank predictions from firm to doubtful, but not to build an interval.
@@ -319,30 +306,6 @@ so it holds `r if (positions[[1]] == positions[[2]]) "one class only" else "more
 interval from 1 to 2 would hold VU and EN. A single class can look like certainty, but it
 rests on the model and is not a guarantee.
 
-### Rescale the class probabilities
-
-<details>
-<summary>An option for probabilities that look too even</summary>
-
-If your own check shows that the class probabilities stay too far from 0 and 1, you can ask
-pigauto to rescale them (from version 0.13.0), using the values it set aside. Here it
-changes little:
-
-```{r calibrated-probs, warning = FALSE}
-rescaled <- impute(incomplete, tree300, seed = 2L, verbose = FALSE,
-                   calibrate_probabilities = TRUE)
-knitr::kable(data.frame(
-  Class = names(bird_probs), Default = round(bird_probs, 2),
-  Rescaled = round(rescaled$prediction$probabilities$Trophic.Level[target, ], 2)
-), row.names = FALSE)
-```
-
-The predicted class stays the same. One bird cannot
-show whether the rescaled probabilities are closer to the truth, so check that on values you have
-hidden yourself.
-
-</details>
-
 ## Use your own data
 
 The order is the same for your own table: we write the declarations down once, check
@@ -361,8 +324,8 @@ my_completed <- completed_data(my_result)
 ```
 
 The `seed` decides which measured values pigauto sets aside to judge its own errors. With the default,
-the filled values and their intervals hardly depend on it, but the scores from `evaluate()` do. With
-the older setting `interval_method = "conformal"` (one width for all gaps of a trait), or for a trait that the neural network helps to fill, the width of an interval can change a lot, so try a few seeds there.
+the filled values and their intervals hardly depend on it, but the scores from `evaluate()` do. For a trait that the
+neural network helps to fill, an interval can change a lot, so try a few seeds there.
 
 ## Step through the fit yourself {#preprocessing}
 
@@ -390,13 +353,13 @@ if you had measured them, and your standard errors are usually too small. Multip
 imputation is the usual answer: draw several completed data sets, fit the model
 to each, and combine the results with Rubin's rules.
 
-From version 0.14.0, `multi_impute()` makes completed data sets with draws from the joint model by default. Pool
+`multi_impute()` makes completed data sets with draws from the joint model by default. Pool
 your analyses of them only if your data meet the [conditions for pooling](multiple-imputation.html#choose-a-route):
 for example, one row per species, and only continuous, count and proportion traits. `multi_impute()` also fills
 yes/no, ordered, categorical and zero-heavy count traits, and prints a note when one of them has gaps, because
 slopes on such filled traits could come out too close to zero in our simulations. It takes compositions too, and
 several rows per species ([repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables)).
-The `"conformal"` and `"mc_dropout"` draws are only for looking at predictions. The
+The `"mc_dropout"` draws, and the `"conformal"` draws (which will be removed), are only for looking at predictions. The
 [multiple-imputation guide](multiple-imputation.html#choose-a-route) also gives the test results.
 
 ### One incomplete predictor in a known model {#experimental-analysis-aware-multiple-imputation}
@@ -468,6 +431,5 @@ Or choose what you need:
 - [Plot missing data and uncertainty](visualisation.html).
 - [Choose a multiple-imputation workflow](multiple-imputation.html) before you
   use filled values in a regression.
-- [Compare predictions and slopes across several trees](tree-uncertainty.html).
-  Do not pool them.
+- [Repeat the imputation over several trees](tree-uncertainty.html), if you are unsure about the tree.
 - [See the steps and the mathematics](https://itchyshin.github.io/pigauto/articles/how-it-works.html).
