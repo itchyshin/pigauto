@@ -30,17 +30,22 @@ test_that("the compiled loop trains the same networks as the loop in R, for ever
   code <- sub("< 0.5, one, hide)", "< -1.0, one, hide)", .fast_network_code, fixed = TRUE); expect_false(identical(code, .fast_network_code))
   unit <- torch::jit_compile(code)
   local_mocked_bindings(.fast_network = function() unit, .column_hide = function(n, p, ...) matrix(TRUE, n, p))
-  for (case in list(list(0L, FALSE), list(1L, TRUE), list(2L, FALSE))) {
-    s <- training_case(case[[1]], case[[2]]); start <- s$nets; slow <- lapply(start, function(net) net$clone(deep = TRUE)); fast <- start
+  for (case in list(list(0L, FALSE), list(1L, TRUE), list(2L, FALSE), list(0L, FALSE, 0), list(0L, FALSE, NaN))) {
+    s <- training_case(case[[1]], case[[2]])
+    if (length(case) == 3L && is.nan(case[[3]])) { s$args$t_mu[5, 1] <- NaN; for (i in 1:3) s$args$can_hide[[i]][5, 1] <- FALSE }
+    if (length(case) == 3L && !is.nan(case[[3]])) s$args$t_mu <- torch::torch_zeros_like(s$args$t_mu)
+    if (length(case) == 3L) torch::with_no_grad(for (net in s$nets) { net$column_out$weight$zero_(); net$column_out$bias$zero_() })
+    start <- s$nets; slow <- lapply(start, function(net) net$clone(deep = TRUE)); fast <- start
     before <- as.array(start[[1]]$enc1$weight)
-    h1 <- do.call(.train_column_nets_fast, c(list(fast), s$args))
+    # (one table has a baseline of exactly 0, one a baseline that is missing in a cell that is never hidden)
+    h1 <- do.call(.train_in_parts, c(list(fast, together = 2L), s$args)); h1 <- stats::aggregate(h1[-1L], h1["epoch"], mean)
     h2 <- do.call(.train_column_nets_r, c(list(slow), s$args, list(t_coords = NULL, t_adj = NULL)))
     h2 <- stats::aggregate(h2[-1L], h2["epoch"], mean)
     expect_equal(h1, h2, tolerance = 1e-4, info = paste(case))
     predict <- function(net) { net$eval(); a <- s$args
       as.array(torch::with_no_grad(net(a$t_X, NULL, make_covs_tensor(a$t_mu, torch::torch_zeros(c(60L, 1L)), a$t_covariates), NULL, a$t_obs_to_sp,
                                        D_sq = a$t_D_sq, visible = torch::torch_tensor(a$seen[[1]])))) }
-    for (i in 1:3) expect_equal(predict(fast[[i]]), predict(slow[[i]]), tolerance = 1e-3)
+    if (length(case) == 2L) for (i in 1:3) expect_equal(predict(fast[[i]]), predict(slow[[i]]), tolerance = 1e-3)
     expect_equal(as.array(fast[[2]]$enc1$weight), as.array(slow[[2]]$enc1$weight), tolerance = 1e-3)
     expect_gt(max(abs(as.array(fast[[1]]$enc1$weight) - before)), .01)
     expect_gt(max(abs(as.array(fast[[1]]$enc1$weight) - as.array(fast[[2]]$enc1$weight))), .01)
@@ -53,8 +58,9 @@ test_that("the compiled loop hides cells as the loop in R does", {
   # Half of the rows hide one trait, the others each trait with the given probability.
   set.seed(2); torch::torch_manual_seed(2); n <- 4000L; k <- 4L
   r <- .column_hide(n, k, lapply(seq_len(k), function(j) list(latent_cols = j)), .55)
-  a <- regexpr("    hide = torch.rand", .fast_network_code, fixed = TRUE); b <- regexpr("    hide = hide.index_select", .fast_network_code, fixed = TRUE)
-  f <- torch::jit_compile(paste0("def f(x: Tensor, M: int, n: int, T: int, hide_share: float):\n", gsub("(^|\n)    ", "\\1  ", substr(.fast_network_code, a, b - 1L)), "  return hide\n"))
+  a <- regexpr("    hide = chance(", .fast_network_code, fixed = TRUE); b <- regexpr("    hide = hide.index_select", .fast_network_code, fixed = TRUE)
+  chance <- regmatches(.fast_network_code, regexpr("(?s)def chance.*?(?=\ndef dropout)", .fast_network_code, perl = TRUE))
+  f <- torch::jit_compile(paste0(chance, "\ndef f(x: Tensor, M: int, n: int, T: int, hide_share: float):\n", gsub("(^|\n)    ", "\\1  ", substr(.fast_network_code, a, b - 1L)), "  return hide\n"))
   h <- as.array(f$f(torch::torch_zeros(1L), torch::jit_scalar(1L), torch::jit_scalar(n), torch::jit_scalar(k), torch::jit_scalar(.55)))[1, , ]
   share <- function(x) tabulate(rowSums(x) + 1L, k + 1L) / n
   expect_equal(share(h), share(r), tolerance = .1); expect_equal(colMeans(h), colMeans(r), tolerance = .1)
@@ -78,6 +84,29 @@ test_that("a computer on which the compiled loop fails still trains the network"
   before <- as.array(s$nets[[1]]$enc1$weight)
   expect_message(h <- run(TRUE), "no compiler"); expect_identical(h$epoch, c(10L, 20L))
   expect_gt(max(abs(as.array(s$nets[[1]]$enc1$weight) - before)), .001)
+})
+
+test_that("when a later part fails, the loop in R starts from networks that are not trained yet", {
+  skip_on_cran()
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  s <- training_case(1L); real <- .train_column_nets_fast; calls <- 0L; before <- lapply(s$nets, function(net) as.array(net$enc1$weight)); at_start <- NULL
+  parts <- .train_in_parts
+  local_mocked_bindings(.train_in_parts = function(nets, together, ...) parts(nets, 2L, ...),
+    .train_column_nets_fast = function(...) { calls <<- calls + 1L; if (calls == 2L) stop("out of memory"); real(...) },
+    .train_column_nets_r = function(nets, ...) { at_start <<- lapply(nets, function(net) as.array(net$enc1$weight)); .no_losses() })
+  do.call(.train_column_nets, c(list(s$nets), s$args, list(t_coords = NULL, t_adj = NULL, verbose = FALSE)))
+  expect_identical(calls, 2L); expect_identical(at_start, before)
+})
+
+test_that("dropout of 1 trains the output's constant, as in R, and the progress is told", {
+  skip_on_cran()
+  skip_if_no_libtorch()
+  withr::local_options(pigauto.device = "cpu")
+  s <- training_case(); for (net in s$nets) net$drop$p <- 1
+  before <- as.array(s$nets[[1]]$column_out$bias)
+  expect_message(do.call(.train_column_nets, c(list(s$nets), s$args, list(t_coords = NULL, t_adj = NULL, verbose = TRUE))), "3 networks | epoch   10", fixed = TRUE)
+  after <- as.array(s$nets[[1]]$column_out$bias); expect_true(all(is.finite(after))); expect_gt(max(abs(after - before)), .001)
 })
 
 test_that("impute() uses the compiled loop, repeats with a seed, and finds a curve", {

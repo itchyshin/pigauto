@@ -15,10 +15,18 @@ def norm(h: Tensor, w: List[Tensor], i: int):
   c = h - h.mean(2, True)
   return c / torch.sqrt((c * c).mean(2, True) + 1e-5) * w[i] + w[i + 1]
 
+def chance(size: List[int], x: Tensor):
+  # The seed does not reach the random numbers of a Mac graphics card, so they are drawn on the processor there.
+  if x.device.type == "mps":
+    return torch.rand(size).to(x.device)
+  return torch.rand(size, device=x.device)
+
 def dropout(h: Tensor, p: float):
   if p <= 0.0:
     return h
-  return h * (torch.rand_like(h) >= p).to(h.dtype) / (1.0 - p)
+  if p >= 1.0:
+    return h * 0.0
+  return h * (chance(h.size(), h) >= p).to(h.dtype) / (1.0 - p)
 
 def predict(x: Tensor, vis: Tensor, mu: Tensor, cov: Tensor, w: List[Tensor], layers: int, species: Tensor, n_species: int,
             d2: Tensor, heads: int, drop: float):
@@ -69,11 +77,12 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
   T = first_col.size(0)
   rec = torch.zeros([M], device=x.device)
   shr = torch.zeros([M], device=x.device)
+  any_hidden = torch.zeros([M], device=x.device)
   for now in rates:
-    hide = torch.rand([M, n, T], device=x.device) < hide_share
+    hide = chance([M, n, T], x) < hide_share
     if T > 1:
-      one = torch.randint(0, T, [M, n, 1], device=x.device) == torch.arange(T, device=x.device).view(1, 1, T)
-      hide = torch.where(torch.rand([M, n, 1], device=x.device) < 0.5, one, hide)
+      one = torch.clamp(torch.floor(chance([M, n, 1], x) * T), max=T - 1.0) == torch.arange(T, device=x.device).view(1, 1, T)
+      hide = torch.where(chance([M, n, 1], x) < 0.5, one, hide)
     hide = hide.index_select(2, trait_of).logical_and(can_hide)
     w: List[Tensor] = []
     for q in par:
@@ -82,7 +91,7 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
     pred = mu + add
     e = (pred - truth) ** 2
     if any_binary:
-      e = torch.where(is_binary, torch.clamp(pred, min=0.0) - pred * truth + torch.log1p(torch.exp(-torch.abs(pred))), e)
+      e = torch.where(is_binary, torch.binary_cross_entropy_with_logits(pred, truth.expand_as(pred), reduction=0), e)
     if len(cat_start) > 0:
       parts: List[Tensor] = []
       at = 0
@@ -124,7 +133,8 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
       par[i] = torch.where(ok, new, par[i])
     rec = r.detach()
     shr = s.detach()
-  return par, m1, m2, step, rec, shr
+    any_hidden = traits
+  return par, m1, m2, step, rec, shr, any_hidden
 '
 
 .fast_network <- local({
@@ -170,12 +180,13 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
 
 #' Train the column networks with the compiled loop
 #'
-#' @param nets Untrained ColumnGraphNets of one shape; their parameters are replaced.
+#' @param nets Untrained ColumnGraphNets of one shape. They are not changed here, see `.train_in_parts()`.
 #' @param can_hide,seen Lists with one logical matrix (n x p) for each network: training cells, and cells it may read.
-#' @return The losses at every `eval_every` epochs, averaged over the networks. See `.fit_column_nets()`.
+#' @return A list: `history`, the losses of each network at every `eval_every` epochs, and `finish()`, which gives the networks
+#'   their trained parameters.
 #' @noRd
 .train_column_nets_fast <- function(nets, t_X, t_loss, t_mu, t_covariates, can_hide, seen, trait_map, t_obs_to_sp, t_D_sq,
-                                    rates, weight_decay, corruption_rate, lambda_shrink, clip_norm, eval_every, device) {
+                                    rates, weight_decay, corruption_rate, lambda_shrink, clip_norm, eval_every, device, verbose = FALSE) {
   # The fuser of torch would compile parts for the graphics card with a library that R's torch does not
   # always find. It gave no speed here, so it stays off.
   withr::local_envvar(PYTORCH_TENSOREXPR_FALLBACK = "1")
@@ -187,7 +198,9 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
   flags <- function(x) torch::torch_tensor(x, dtype = torch::torch_bool(), device = device)
   cells <- function(x) torch::torch_stack(lapply(x, flags))
   plan <- .column_loss_plan(trait_map)
-  known <- torch::torch_isfinite(t_loss)
+  # (one number that is not finite would spoil every sum: a cell without a value or a baseline is not scored)
+  fine <- torch::torch_isfinite(t_mu); known <- torch::torch_isfinite(t_loss)$logical_and(fine)
+  t_mu <- torch::torch_where(fine, t_mu, torch::torch_zeros_like(t_mu))
   empty <- torch::torch_zeros(c(1L, 1L), device = device)
   cov <- if (is.null(t_covariates)) torch::torch_zeros(c(1L, t_X$size(1), 0L), device = device) else t_covariates$unsqueeze(1L)
   each <- lapply(nets, .net_parameters)
@@ -204,23 +217,24 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
     flags(plan$binary), one(any(plan$binary)), plan$cat_start, plan$cat_len, one(as.integer(layers)),
     if (is.null(t_obs_to_sp)) index(0L) else t_obs_to_sp - 1L,
     one(if (layers && !is.null(t_obs_to_sp)) as.integer(t_D_sq$size(1)) else 0L), if (layers) t_D_sq else empty, one(as.integer(heads)))
-  history <- .no_losses(); done <- 0L; total <- length(rates)
+  history <- .no_losses(); done <- 0L; total <- length(rates); steps <- 10L
   while (done < total) {
-    # (a call cannot be interrupted, so it is at most 100 steps)
-    to <- min(total, done + 100L, (done %/% eval_every + 1L) * eval_every)
+    # (a call cannot be interrupted, so it is kept to about 2 seconds, where a step is shorter than that)
+    to <- min(total, done + steps, (done %/% eval_every + 1L) * eval_every); began <- proc.time()[[3L]]
     r <- do.call(code$train, c(args, list(par, m1, m2, step, rates[(done + 1L):to], one(weight_decay), one(corruption_rate),
                                           one(lambda_shrink), one(clip_norm), one(nets[[1L]]$drop$p))))
-    par <- r[[1L]]; m1 <- r[[2L]]; m2 <- r[[3L]]; step <- r[[4L]]; done <- to
+    par <- r[[1L]]; m1 <- r[[2L]]; m2 <- r[[3L]]; step <- r[[4L]]
+    steps <- as.integer(max(1, min(100, 2 * (to - done) / max(proc.time()[[3L]] - began, 1e-3)))); done <- to
     if (done %% eval_every == 0L) {
-      history <- rbind(history, data.frame(epoch = done, loss_rec = mean(as.numeric(r[[5L]]$cpu())),
-                                           loss_shrink = mean(as.numeric(r[[6L]]$cpu())), lr = rates[done]))
+      new <- data.frame(epoch = done, loss_rec = as.numeric(r[[5L]]$cpu()), loss_shrink = as.numeric(r[[6L]]$cpu()), lr = rates[done])
+      history <- rbind(history, new[as.numeric(r[[7L]]$cpu()) > 0, ])
+      if (verbose) message(sprintf("%d networks | epoch %4d | rec %.4f | lr %.1e", slices, done, mean(new$loss_rec), rates[done]))
     }
   }
-  torch::with_no_grad(for (s in seq_len(slices)) for (i in seq_along(kinds)) {
+  list(history = history, finish = function() torch::with_no_grad(for (s in seq_len(slices)) for (i in seq_along(kinds)) {
     x <- par[[i]][s, , , drop = FALSE]$squeeze(1L)
     each[[s]][[i]][[1L]]$copy_(if (kinds[i] == "w") x$t() else x$squeeze(1L))
-  })
-  history
+  }))
 }
 
 # Trains `nets` with the compiled loop, or in R where that one does not run. Returns the losses averaged over the networks.
@@ -230,7 +244,7 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
   if (isTRUE(fast) && (!layers || !is.null(t_D_sq))) {
     # Attention needs species x species numbers for every head and network: with many species, fewer networks at once.
     together <- if (layers) max(1L, floor(5e7 / (nets[[1L]]$transformer_blocks[[1L]]$n_heads * as.numeric(t_D_sq$size(1))^2))) else length(nets)
-    history <- tryCatch(.train_in_parts(nets, together, ..., t_D_sq = t_D_sq, device = device), error = function(e) {
+    history <- tryCatch(.train_in_parts(nets, together, ..., t_D_sq = t_D_sq, device = device, verbose = verbose), error = function(e) {
       if (verbose) message("The compiled training loop did not run here (", conditionMessage(e), "), so the network is trained in R, which is slower.")
       NULL
     })
@@ -242,9 +256,13 @@ def train(x: Tensor, truth: Tensor, mu: Tensor, cov: Tensor, can_hide: Tensor, s
   stats::aggregate(history[-1L], history["epoch"], mean)
 }
 
+# Trains the networks `together` at a time and gives them their parameters.
 .train_in_parts <- function(nets, together, can_hide, seen, ...) {
   parts <- split(seq_along(nets), (seq_along(nets) - 1L) %/% together)
-  do.call(rbind, lapply(parts, function(i) .train_column_nets_fast(nets[i], can_hide = can_hide[i], seen = seen[i], ...)))
+  done <- lapply(parts, function(i) .train_column_nets_fast(nets[i], can_hide = can_hide[i], seen = seen[i], ...))
+  # (only now, so that a part that fails leaves all networks untrained for the loop in R)
+  for (part in done) part$finish()
+  do.call(rbind, lapply(done, `[[`, "history"))
 }
 
 # The same training in plain R, one network after the other.
