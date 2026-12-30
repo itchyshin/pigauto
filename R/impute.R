@@ -1050,6 +1050,9 @@ impute <- function(traits, tree, species_col = NULL,
                                      trait_map = pd$trait_map)
   completed      <- completed_info$completed
   imputed_mask   <- completed_info$imputed_mask
+  # (for the plots, in the row order of the prediction: with the network, the
+  # prediction of a measured value is not that value)
+  pred$imputed_mask <- imputed_mask[pd$input_row_order %||% seq_len(nrow(imputed_mask)), , drop = FALSE]
 
   for (note in .negative_limit_notes(traits, pd, pred$conformal_lower, imputed_mask,
                                      log_transform)) message(note)

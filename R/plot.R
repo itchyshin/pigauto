@@ -182,7 +182,7 @@ plot.pigauto_result <- function(x, ...) {
     on.exit(par(op), add = TRUE)
     nms <- x$latent_names %||% paste0("col", seq_along(gates))
     barplot(gates, names.arg = nms, col = .pigauto_colours$gnn,
-            ylab = "Calibrated gate", main = "Per-column blend gates",
+            ylab = "Weight (gate), from 0 to 1", main = "Weight of the neural network for each column",
             border = NA, ...)
     return(invisible(NULL))
   }
@@ -206,11 +206,13 @@ plot.pigauto_result <- function(x, ...) {
   if (dev.cur() == 1L) dev.new()
   op <- .bar_margins(trait_names)
   on.exit(par(op), add = TRUE)
+  par(mar = par("mar") + c(0, 0, 1, 0))   # room for the key under the title
 
   bp <- barplot(gate_vals, names.arg = trait_names, col = colours,
                 ylab = "Weight (gate), from 0 to 1", border = NA,
-                main = "Weight of the neural network for each trait",
                 ylim = c(0, (if (none) cap else max(gate_vals)) * 1.15), ...)
+
+  graphics::title(main = "Weight of the neural network for each trait", line = 2.4)
 
   if (none) {
     text(mean(par("usr")[1:2]), mean(par("usr")[3:4]),
@@ -608,6 +610,11 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
         lo <- x$conformal_lower[, nm]
         hi <- x$conformal_upper[, nm]
       }
+      # A measured value is kept as it is and has no interval.
+      measured <- .was_measured(x, nm)
+      pred_vals[measured] <- obs_vals[measured]
+      lo[measured] <- hi[measured] <- rep(NA_real_, length(measured))
+      ok <- is.finite(obs_vals) & is.finite(pred_vals)
       wide <- .wide_range(c(obs_vals[ok], pred_vals[ok], lo[ok], hi[ok]), list(...))
       lim <- .padded(c(obs_vals[ok], pred_vals[ok]), wide)
       ylim <- .padded(c(obs_vals[ok], pred_vals[ok], lo[ok], hi[ok]), wide)
@@ -637,13 +644,16 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       # Correlation annotation
       # (of the filled values alone where the plot can tell: a measured value comes
       # back unchanged and would raise r)
-      own <- if (has_int) ok & (hi > lo) %in% TRUE else ok
-      if (sum(own) <= 2L) own <- ok
+      own <- if (length(measured)) ok & !seq_along(ok) %in% measured else
+        if (has_int) ok & (hi > lo) %in% TRUE else ok
+      if (sum(own) <= 2L && !length(measured)) own <- ok
       if (sum(own) > 2L) {
-        r_val <- cor_for_scoring(obs_vals[own], pred_vals[own])
-        mtext(paste0("r = ", round(r_val, 3), if (sum(own) < sum(ok)) paste0(" (", sum(own), " filled values)")),
-              side = 3, adj = 1,
-              cex = 0.75, col = "#636363", line = 0.2)
+        # on the scale that is drawn
+        scale_of <- if (wide) log else identity
+        r_val <- cor_for_scoring(scale_of(obs_vals[own]), scale_of(pred_vals[own]))
+        legend("bottomright", bty = "n", cex = 0.8, text.col = "#636363", inset = 0.01,
+               legend = paste0("r = ", format(round(r_val, 2), nsmall = 2),
+                               if (sum(own) < sum(ok)) paste0(" (", sum(own), " filled values)")))
       }
     } else {
       # No observed data -- show predicted distribution as a ranked curve
@@ -666,6 +676,12 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 .wide_range <- function(v, dots) {
   v <- v[is.finite(v)]
   is.null(dots[["log"]]) && length(v) > 1L && all(v > 0) && max(v) > 50 * min(v)
+}
+
+# Rows whose value of the trait was measured; none when the prediction does not say.
+.was_measured <- function(x, nm) {
+  mask <- x$imputed_mask
+  if (nm %in% colnames(mask)) which(!mask[, nm]) else integer(0)
 }
 
 # A range with room at both ends, on the scale of the axis.
@@ -738,6 +754,8 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
       # The bounds of an ordered trait count its classes from 0.
       lo <- x$conformal_lower[ord, nm] + !is.null(classes)
       hi <- x$conformal_upper[ord, nm] + !is.null(classes)
+      measured <- which(ord %in% .was_measured(x, nm))
+      lo[measured] <- hi[measured] <- NA_real_
     }
     # (with the supplied values, so that a bad miss is on the plot)
     values <- c(pred_sorted, obs_sorted, lo, hi)

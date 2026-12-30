@@ -9,8 +9,15 @@
 - `plot(result)` says why it is empty when no neural network was trained, or when the network improved no trait.
 - `plot_history_gg()` (deprecated) stops with a message for the default network, which records no validation loss, in place
   of an empty plot. `plot(fit, type = "history")` shows the training loss.
+- With `gnn = TRUE`, the plots drew the network's own guess, and an interval, also for measured values. They now treat a
+  measured value as measured. The correlation in the scatter plot is that of the filled values alone.
 - Keys no longer cover bars or lines, the colours of classes can be told apart with red-green colour blindness, and
   comparison plots say whether lower or higher is better.
+
+## A data set for trying the neural network
+
+- `growth_sim` is a simulated table with four covariates, a peak and an interaction, where `gnn = TRUE` fills gaps
+  better than the default. The article "The neural network: should you turn it on?" works through it.
 
 ## Settings that do nothing now say so
 

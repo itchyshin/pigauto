@@ -177,6 +177,10 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     }
   }
 
+  # A measured value has no interval.
+  measured <- .was_measured(pred_result, trait_name)
+  lower_j[measured] <- upper_j[measured] <- NA_real_
+
   idx <- order(pred_j)
 
   df <- data.frame(

@@ -259,3 +259,29 @@ test_that("missingness plots print counts, not rounded fractions", {
   plot_missingness(x, "co_missing")
   expect_equal(shown, c(1, 1, 1, 2))
 })
+
+test_that("plots of a prediction that knows its gaps show measured values as measured", {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  pred <- .pc_pred()
+  pred$trait_map <- pred$trait_map[1]
+  pred$trait_names <- "mass"
+  pred$imputed <- data.frame(mass = c(3, 1, 2, 5))
+  pred$conformal_lower <- matrix(c(2, 0, 1, 4), dimnames = list(NULL, "mass"))
+  pred$conformal_upper <- matrix(c(4, 2, 3, 6), dimnames = list(NULL, "mass"))
+  pred$imputed_mask <- matrix(c(TRUE, TRUE, TRUE, FALSE), dimnames = list(NULL, "mass"))
+  drawn <- list()
+  testthat::local_mocked_bindings(
+    points = function(x, y, ...) drawn$points <<- cbind(x, y),
+    segments = function(x0, y0, x1, y1, ...) drawn$bars <<- cbind(y0, y1),
+    legend = function(..., legend) drawn$key <<- legend, .package = "pigauto")
+  truth <- data.frame(mass = c(2.5, 1, 2.2, 9))
+  suppressWarnings(plot(pred, type = "scatter", data = truth))
+  expect_equal(unname(drawn$points[4, ]), c(9, 9))
+  expect_equal(sum(stats::complete.cases(drawn$bars)), 3L)
+  expect_match(drawn$key, "3 filled values", fixed = TRUE)
+  plot(pred, type = "intervals")
+  expect_equal(nrow(drawn$bars), 3L)
+  shown <- plot_uncertainty(pred, trait_name = "mass")$data
+  expect_equal(sum(is.na(shown$lower)), 1L)
+})

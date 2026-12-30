@@ -192,6 +192,8 @@ trait whose gaps have no interval. \code{NULL} when there are no bounds.}
 \code{n_imputations > 1}; \code{NULL} otherwise. Not supported for
 downstream inference.}
 \item{trait_map}{Trait map from the fitted model.}
+\item{imputed_mask}{Only in the \code{prediction} of an \code{\link{impute}} result: \code{TRUE} for a value that was
+missing, with the rows of \code{imputed}. The plots use it.}
 \item{species_names}{Character vector.}
 \item{trait_names}{Character vector.}
 \item{n_imputations}{Integer, number of imputations performed.}
