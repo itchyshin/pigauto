@@ -113,12 +113,14 @@
     budget <- if (is.null(threads)) active else min(active, threads)
   }
   old <- .threads_get(); old_torch <- if (.torch_loaded()) .torch_get()
+  # torch first, both here and below: where it shares OpenMP with the matrix library (as on Windows), its number would
+  # replace the one just set.
   withr::defer({
-    .threads_set(old$omp_threads, old$blas_threads)
     if (.torch_loaded()) {
       back <- old_torch %||% (if (outer) state$torch else active)
       if (!is.null(back)) .torch_set(back)
     }
+    .threads_set(old$omp_threads, old$blas_threads)
     state$budget <- active
     state$one_matrix <- had_one
     if (outer) state$torch <- NULL
@@ -126,8 +128,8 @@
   state$budget <- budget
   state$one_matrix <- had_one || one_matrix
   both <- if (state$one_matrix) 1L else min(budget, .blas_most(old$config), na.rm = TRUE)
+  if (!is.null(old_torch)) .torch_set(if (state$one_matrix) 1L else budget)
   .threads_set(both, both)
-  if (!is.null(old_torch)) .torch_set(budget)
   invisible(budget)
 }
 
@@ -136,7 +138,7 @@
   state <- .thread_state
   if (is.null(state$budget)) return(invisible(NULL))
   if (is.null(state$torch)) state$torch <- .torch_get()
-  .torch_set(state$budget)
+  .torch_set(if (isTRUE(state$one_matrix)) 1L else state$budget)
   invisible(NULL)
 }
 

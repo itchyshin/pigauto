@@ -265,10 +265,13 @@ test_that("tables with class traits get the same data sets with 1 and with 4 thr
   # (with the matrix library on several threads, the numbers differed by up to 1e-3 here, and by more in larger tables;
   # OMP_NUM_THREADS = 1 before R starts hides that, so the next lines look at the number of threads itself)
   expect_identical(four$datasets, one$datasets)
-  seen_blas <- NULL; get <- .threads_get
-  testthat::local_mocked_bindings(.fit_baseline_latent = function(...) { seen_blas <<- c(seen_blas, get()$omp_threads); stop("far enough") }, .package = "pigauto")
+  # (torch is made to share OpenMP with the matrix library, as on Windows: its number must not undo the one)
+  seen_blas <- NULL; get <- .threads_get; set <- .threads_set; start <- get()$omp_threads
+  testthat::local_mocked_bindings(.fit_baseline_latent = function(...) { seen_blas <<- c(seen_blas, get()$omp_threads); stop("far enough") },
+    .torch_loaded = function() TRUE, .torch_get = function() 3L, .torch_set = function(n) set(n, NA_integer_), .package = "pigauto")
   try(quiet_lean(multi_impute(d, tree, m = 2L, seed = 5L, threads = 4L, verbose = FALSE)), silent = TRUE)
-  expect_true(length(seen_blas) > 0L && all(seen_blas %in% c(1L, NA)))
+  expect_gt(length(seen_blas), 0L); expect_identical(setdiff(seen_blas, c(1L, NA)), integer(0))
+  expect_identical(get()$omp_threads, start)
   expect_false(isTRUE(.thread_state$one_matrix))
 })
 
