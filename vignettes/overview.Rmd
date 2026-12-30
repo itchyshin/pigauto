@@ -403,7 +403,7 @@ interval, and then do the same with your own files.
 Other choices:
 
 - [Fix a result that looks wrong](common-pitfalls.html).
-- [Fit a phylogenetic model in phylolm, glmmTMB, brms and other packages to completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html).
+- [Fit a phylogenetic model in nlme, glmmTMB, drmTMB, gllvmTMB and other packages to completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html).
 - [Read what we tested and what failed](validation-results.html).
 - [See what works, what is experimental and what is open](https://itchyshin.github.io/pigauto/articles/roadmap.html).
 - [Follow the steps and the mathematics](https://itchyshin.github.io/pigauto/articles/how-it-works.html).

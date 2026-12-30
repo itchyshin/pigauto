@@ -16,49 +16,64 @@ knitr::opts_chunk$set(
 ```
 
 You have several completed data sets from `multi_impute()`, and you want to fit a regression that knows that species are
-related. This page fits **the same phylogenetic regression in five packages**, on the same 20 completed data sets. All five gave
-the same slope and the same interval, so choose the package that you know, or the one that fits your kind of data.
+related. This page fits **the same phylogenetic regression in several packages**, on the same 20 completed data sets. They all gave
+nearly the same slope and interval, so choose the package that fits your question.
 
 *For readers of [Regression with filled traits](multiple-imputation.html). You need pigauto 0.14.0 or later
-([how to install it](getting-started.html#install-from-github)) and the package for your model. The first four models take under a minute each, and the
-Bayesian one about 5 minutes with 10 cores.*
+([how to install it](getting-started.html#install-from-github)) and the package for your model. Each model takes under a minute, except the
+Bayesian one (about 5 minutes with 10 cores).*
 
 ## Which package? {#which-package}
 
-| Package | How it takes the tree | Choose it for | How to combine the fits |
-|:--|:--|:--|:--|
-| [phylolm](#phylolm) | `phy = tree` | One row per species. The fastest, and no fit failed here | `pool_mi()` |
-| [nlme](#nlme) | `correlation = ape::corPagel()` | One row per species, if you know `gls()` | `pool_mi()` |
-| [glmmTMB](#mixed-models-lme4-and-glmmtmb) | `propto(0 + species | one, A)` | Several rows per species, other random effects, counts and yes/no outcomes | `pool_mi()` |
-| [drmTMB](#location-scale-model-drmtmb) | `phylo(1 | species, tree = tree)` | A spread that also depends on a predictor | `pool_mi()` |
-| [MCMCglmm](#mcmcglmm) | `ginverse =` | A Bayesian analysis | Put the draws together |
-| [brms](#brms) | `gr(species, cov = A)` | A Bayesian analysis in Stan | Put the draws together |
+| Your question | Package | How it takes the tree |
+|:--|:--|:--|
+| One outcome, one row per species | [nlme](#nlme), in use for many years (or [phylolm](#phylolm), the fastest) | `correlation = ape::corPagel()` |
+| Several rows per species, other random effects, counts or yes/no outcomes | [glmmTMB](#mixed-models-lme4-and-glmmtmb) | `propto(0 + species | one, A)` |
+| The same, or a spread that depends on a predictor | [drmTMB](#location-scale-model-drmtmb) | `phylo(1 | species, tree = tree)` |
+| How several traits vary together | [gllvmTMB](#latent-variable-model-gllvmtmb) | `phylo_dep(0 + trait | species, tree = tree)` |
+| A Bayesian analysis | [MCMCglmm](#mcmcglmm) or [brms](#brms) | `ginverse =` or `gr(species, cov = A)` |
 
-**lme4 has no option for a tree.** Its random effect for species treats all species as equally related, so we do not use it here.
+**lme4 has no option for a tree.** Its random effect for species treats all species as equally related, so use one of the packages above.
 
-If you want to choose between the mixed-model packages, read Williams et al. (2025). They compare glmmTMB, phyr, MCMCglmm, brms and INLA in simulations, and
-[their website](https://coraliewilliams.github.io/phylo_glmm_sim/supp_information.html) has code for each.
+nlme and glmmTMB are the most widely used of the first four. drmTMB and gllvmTMB come from the same group as pigauto and can do more, but they are
+younger, and both are marked as experimental. So for an important result, fit one of the others too, where it can fit your model.
+
+For mixed models, Williams et al. (2025), a preprint, compared glmmTMB, phyr, MCMCglmm, brms and INLA in simulations. The estimates were similar, and
+glmmTMB was the fastest overall. [Their website](https://coraliewilliams.github.io/phylo_glmm_sim/supp_information.html) has code for each package.
 
 ## The model
 
 $$y_i = \beta_0 + \beta_1 x_i + p_i + e_i$$
 
 Here $y$ is log wing length and $x$ is log body mass of species $i$. The effect $p$ follows the tree: relatives have similar values. The rest, $e$, does not. The share of the
-variance that follows the tree is the *phylogenetic signal*, Pagel's lambda. Some packages estimate lambda (phylolm, nlme) and the others estimate the two
+variance that follows the tree is the *phylogenetic signal*, Pagel's lambda. nlme and phylolm estimate lambda, and the others estimate the two
 variances, but it is one model.
-
-These are the results, with 95% intervals.
 
 | Fit | Slope | Standard error | 95% interval |
 |:--|--:|--:|:--|
-| phylolm | 0.357 | 0.011 | 0.336 to 0.379 |
-| nlme | 0.357 | 0.011 | 0.336 to 0.379 |
+| nlme | 0.358 | 0.011 | 0.336 to 0.379 |
 | glmmTMB | 0.357 | 0.011 | 0.336 to 0.379 |
 | drmTMB | 0.357 | 0.011 | 0.336 to 0.379 |
+| phylolm | 0.357 | 0.011 | 0.336 to 0.379 |
 | MCMCglmm | 0.357 | 0.011 | 0.336 to 0.379 |
 | *`lm()`, without the tree* | *0.350* | *0.007* | *0.336 to 0.365* |
 
-Without the tree, every species counts as independent, so the standard error is too small.
+### Do they find a slope that we know? {#known-slope-packages}
+
+We simulated complete tables of 100 species with a true slope of 0.5, 400 for each setting. The numbers are the percentage of 95% intervals that held the true slope.
+
+| Package | One row, lambda 0.5 | One row, lambda 0.9 | Five rows, lambda 0.5 | Five rows, lambda 0.9 |
+|:--|--:|--:|--:|--:|
+| nlme | 91% | 94% | - | - |
+| glmmTMB | 92% | 95% | 94% | 95% |
+| drmTMB | 91% | 94% | 95% | 95% |
+| phylolm | 91% | 94% | - | - |
+| *Without the tree* | *74%* | *56%* | *92%* | *93%* |
+
+The average slope was within 0.01 of the truth for every model with a tree, and the packages gave almost the same slope for the same table. (By chance alone, a percentage here can be off by 2 to 5 points.) With one row per
+species and lambda 0.5, all of them are a little below 95%, because 100 species say little about lambda. Without the tree, the interval is far too short when each species has one row.
+
+*With five rows, we added differences among species that do not follow the tree, and `(1 | species)` to the model. gllvmTMB was not in this test.*
 
 ## What must hold before you report a pooled estimate {#conditions}
 
@@ -113,36 +128,25 @@ add_species <- function(d) {
 `with_imputations()` calls your function once for each completed data set (`d`) and collects the fits. `pool_mi()` combines them with
 *Rubin's rules*, which add the variation among the completed data sets to the usual standard error.
 
-### phylolm
+### nlme
 
-```{r phylolm}
+```{r nlme}
 fits <- with_imputations(mi, function(d) {
-  phylolm::phylolm(log(Wing.Length) ~ log(Mass), data = d,
-                   phy = tree300, model = "lambda")
+  nlme::gls(log(Wing.Length) ~ log(Mass), data = add_species(d),
+            correlation = ape::corPagel(0.5, phy = tree300, form = ~ species))
 })
 pool_mi(fits)
 ```
 
 ```
 #>         term estimate std.error conf.low conf.high
-#>  (Intercept)   3.1848   0.10367   2.9813     3.388
-#>    log(Mass)   0.3574   0.01096   0.3358     0.379
+#>  (Intercept)    3.185    0.1041    2.981     3.389
+#>    log(Mass)   0.3575    0.0111   0.3357    0.3793
 ```
 
-(We show the main columns of the output here.) `phylolm` finds the species by row name, so it needs neither the matrix nor the new column. For a yes/no
-or count outcome, the package has `phyloglm()`.
-
-### nlme
-
-```{r nlme}
-fits <- with_imputations(mi, function(d) {
-  nlme::gls(log(Wing.Length) ~ log(Mass), data = add_species(d), method = "ML",
-            correlation = ape::corPagel(0.9, phy = tree300, form = ~ species))
-})
-pool_mi(fits)
-```
-
-One of the 20 fits did not converge, and `pool_mi()` left it out with a warning. See [when the signal is near 1](#signal-near-one).
+(We show the main columns of the output here.) `gls()` uses restricted maximum likelihood (REML) unless you ask for `method = "ML"`. Keep REML: in our simulated
+tables with lambda 0.5, 1 of 400 fits failed with REML and 38 with ML. Here, 1 of the 20 fits stopped with an error. `with_imputations()` warned about it and `pool_mi()` left it out.
+For such a data set, try another first guess for lambda (here 0.5), so that you keep them all.
 
 ### glmmTMB {#mixed-models-lme4-and-glmmtmb}
 
@@ -182,11 +186,23 @@ almost nothing is left for the residual ([why](#signal-near-one)).
 [drmTMB](https://itchyshin.github.io/drmTMB/) can also let the spread depend on a predictor (`sigma ~ log(Mass)`). That model did not fit these birds together with the tree, for
 the same reason. And pigauto fills the gaps with a constant spread, so the filled values can weaken a real change in spread.
 
+### phylolm
+
+The same model as in nlme, and faster for a large tree. `phylolm` finds the species by row name.
+
+```{r phylolm}
+fits <- with_imputations(mi, function(d) {
+  phylolm::phylolm(log(Wing.Length) ~ log(Mass), data = d,
+                   phy = tree300, model = "lambda")
+})
+pool_mi(fits)
+```
+
 ### When the signal is near 1 {#signal-near-one}
 
 In these birds, lambda was 0.99 to 1: nearly all the variation that body mass does not explain follows the tree. The residual variance is then close to 0, the edge of what is possible,
-and some fits warn. In glmmTMB, 4 of 20 fits gave a convergence warning, and one more fit failed in `gls()`. The slope did not suffer: it agrees with `phylolm`, which had no such
-problem. So if you see these warnings, fit the model with `phylolm` too and compare the slopes.
+and some fits warn. In glmmTMB, 4 of 20 fits gave a convergence warning. The slope did not suffer: it agrees with nlme and phylolm. So if you see these warnings, fit the model in one
+of those too and compare the slopes.
 
 ## Bayesian models
 
@@ -259,10 +275,10 @@ Judge convergence from the separate fits. The combined summary can warn about hi
 With few completed data sets, intervals from stacked draws can be too narrow. Zhou and Reiter (2010) saw this with 5 data sets, and sometimes with 20, compared with 100. So
 raise `m` and check that your intervals stay the same.
 
-## Many traits at once: gllvmTMB {#latent-variable-model-gllvmtmb}
+## Several traits at once: gllvmTMB {#latent-variable-model-gllvmtmb}
 
-If you ask how several traits vary together, and not how one depends on another, [gllvmTMB](https://itchyshin.github.io/gllvmTMB/) fits all traits in one model. Here, the traits share one
-hidden variable that follows the tree. The package needs one row for each species and trait.
+If you ask how several traits vary together, fit them in one model with [gllvmTMB](https://itchyshin.github.io/gllvmTMB/). `phylo_dep()` estimates a variance for each
+trait and a covariance for each pair, all along the tree. This is close to the model that pigauto uses to fill the gaps. The package needs one row for each species and trait.
 
 ```{r gllvmtmb}
 to_long <- function(d) {
@@ -273,15 +289,32 @@ to_long <- function(d) {
 }
 
 fits <- with_imputations(mi, function(d) {
-  gllvmTMB::gllvmTMB(value ~ 0 + trait + phylo_latent(species, d = 1, tree = tree300),
+  gllvmTMB::gllvmTMB(value ~ 0 + trait + phylo_dep(0 + trait | species, tree = tree300),
                      data = to_long(d), trait = "trait", unit = "species", cluster = "species",
                      family = gaussian(), silent = TRUE)
 })
-pool_mi(fits)
+pool_mi(fits)      # the mean of each trait, on the log scale
+
+# Correlations along the tree, averaged over the completed data sets
+covariances <- lapply(fits, function(f) gllvmTMB::extract_Sigma(f, level = "phy")$Sigma)
+round(Reduce(`+`, lapply(covariances, cov2cor)) / length(covariances), 2)
+
+# The slope of wing length on body mass that these covariances imply
+mean(sapply(covariances, function(S) S["Wing.Length", "Mass"] / S["Mass", "Mass"]))
 ```
 
-`pool_mi()` combines the mean of each trait (on the log scale) and nothing else. The loadings, which say how the traits vary together, must not be pooled with Rubin's rules, so look at them
-fit by fit. pigauto's own model does not have one hidden variable, but a full matrix of covariances among the traits.
+```
+#>                    Mass Wing.Length Beak.Length_Culmen Tarsus.Length
+#> Mass               1.00        0.92               0.79          0.86
+#> Wing.Length        0.92        1.00               0.78          0.79
+#> Beak.Length_Culmen 0.79        0.78               1.00          0.72
+#> Tarsus.Length      0.86        0.79               0.72          1.00
+```
+
+The slope is 0.358, as in the regressions above. `pool_mi()` combines only the mean of each trait. The averages of the correlations and of the slope have no interval here, so report them as descriptions.
+
+With many traits, a full matrix has too many numbers to estimate. `phylo_latent(species, d = 1, tree = tree300, unique = TRUE)` then describes it with a few hidden variables. Keep `unique = TRUE`: without
+it, the model fitted these birds much worse (log-likelihood -671, against -121 with it and -114 for the full matrix, in the first completed data set).
 
 ## Any other model
 
@@ -300,7 +333,7 @@ If you are not sure about the tree, [fill and fit over many trees](tree-uncertai
 
 ## Limits
 
-- One data set shows that the packages agree. It does not show that their intervals are right. In simulations we tested only the regression with `gls()`.
+- We tested intervals after filling gaps only for the regression with `gls()`. The test of the packages above had no gaps.
 - We ran phylolm 2.6.5, nlme 3.1-171, glmmTMB 1.1.15.2, drmTMB 0.7.0, gllvmTMB 0.8.0 and MCMCglmm 2.36. Other versions may behave differently.
 - If your model needs covariates that have gaps, put them in the trait table.
 
