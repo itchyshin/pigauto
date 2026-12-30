@@ -25,7 +25,7 @@ or absent relations, leave it off.
 
 *For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0 or later, and the
 [development version](getting-started.html#install-development) for the `growth_sim` example. The network also needs
-Torch, a separate library. The comparison on this page took us about three minutes, and we show our results, so you
+Torch, a separate library. The comparison on this page took us about 10 seconds, and we show our results, so you
 can read without running it.*
 
 ## When is the network worth trying? {#when-is-the-gnn-worth-trying}
@@ -38,7 +38,7 @@ network can learn a curve.
 | One trait follows a curve in another (`impute()` warns when it finds one) | Error 21% to 56% lower with 100 to 10,000 species | Try it, and compare |
 | A trait follows a curve in a [covariate](https://itchyshin.github.io/pigauto/articles/covariates.html), or covariates act together | Error 54% to 58% lower with one covariate, 21% to 57% with five | If you know the shape, add a squared column or a product to the covariates. If you do not, try the network. Compare both |
 | Several rows per species, and a curve in a covariate that varies among the rows | Error 49% to 53% lower with 100 species of 5 rows | As above |
-| Relations are straight or absent | No gain: the error changed by at most 0.3% on average, and a fit took about half a minute to two minutes in place of 0.3 to 15 seconds | Leave it off |
+| Relations are straight or absent | No gain: the error changed by at most 0.3% on average, and a fit of 100 to 300 species took 3 to 20 seconds in place of 0.2 to 10 | Leave it off |
 
 ## An example where the network helps {#example-covariates}
 
@@ -85,7 +85,7 @@ on$fit$r_cal_gnn        # the weight of the network
 The default hardly beats the mean, because a straight line cannot describe a peak. With the network
 a fill is typically wrong by a factor of 1.33. (The code for the first and third rows is in
 [our script](https://github.com/itchyshin/pigauto/blob/main/script/network_0140/growth.R).) We did not have to tell it that there was a peak, or which covariates act together. It took
-35 seconds on one processor core, against about 1 second.
+about 5 seconds on one processor core, against about 1 second.
 
 We designed these data so that the network can help, so [test it on your own data](#compare-the-baseline-with-the-gnn).
 
@@ -189,8 +189,20 @@ less noise was left:
 
 ### How long it takes
 
-On one processor core a fit took 27 to 50 seconds for tables of two traits and up to 3,000 species, and about 1 minute for 10,000 species, against 1 second or less without
-the network. The bird table with seven traits took about 80 seconds, against 15. A table of 100 species with five rows each took almost 2 minutes, against 0.3 seconds.
+The development version trains the networks of a fit together, in compiled code. That made small tables about ten times as fast as in version 0.14.0. These are times for
+one fit on one computer. Most are single runs:
+
+| Table | Without the network | With the network, one processor core | With the network, graphics card |
+|:--|--:|--:|--:|
+| 300 species, two traits | 0.2 s | 3 s | 2 to 5 s |
+| 300 birds, seven traits | 9 s | 16 to 20 s | 17 s |
+| 100 species with five rows each, one trait and a covariate | 0.3 s | 11 s | 13 s |
+| 3,000 species, two traits | 0.6 s | 12 s | 4 s |
+| 10,000 species, two traits | 1 s or less | 65 s | 7 s |
+
+A graphics card (NVIDIA RTX PRO 6000 here) pays off for large trees. For a few hundred species one core is as good.
+
+The accuracy did not change. We filled 3,060 of the tables on this page again with the new code, and the error was on average the same to within 0.1%.
 
 Does it help to average several networks? Hardly. With `gnn_fits = 5` the error was at most 3% lower than with one network, and the fit took nearly five
 times as long. The gain was largest with 100 species and gaps that depend on the other trait, where more of the tables then got a network with weight (99% in place of 84%).
@@ -305,19 +317,19 @@ compare_once <- function(s) {
 t(sapply(1:5, compare_once))
 ```
 
-We ran this separately with version 0.14.0, because Torch is not available where these pages are built:
+We ran this separately, because Torch is not available where these pages are built:
 
 | Set of 60 hidden masses | Typical error, network off | Typical error, network on | Gate for mass |
 |---|--:|--:|--:|
-| 1 | 1.35 | 1.36 | 0.5 |
+| 1 | 1.35 | 1.37 | 0.7 |
 | 2 | 1.40 | 1.40 | 0 |
 | 3 | 1.49 | 1.49 | 0 |
 | 4 | 1.44 | 1.45 | 0.8 |
 | 5 | 1.52 | 1.52 | 0 |
 
 The network did not help in any of the five sets, although `impute()` warned about a curve in three of them. A typical error of 1.35 means that a prediction is typically wrong by a
-factor of 1.35 (e.g., about 135 g or 74 g for a bird of 100 g). The network was also slow: each fit took 29 to
-37 seconds on one processor core, against less than half a second without it.
+factor of 1.35 (e.g., about 135 g or 74 g for a bird of 100 g). The network also took longer: about 2 seconds for each fit
+on one processor core, against less than half a second without it.
 
 ### Hide what you will really be missing
 
