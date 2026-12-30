@@ -126,6 +126,22 @@ test_that("a tree without the species with gaps is handled as with 1 thread", {
   expect_identical(two$said, one$said)
 })
 
+# Is one of these processes still running? Waits up to 30 s: on a busy computer a stopped process takes a while to go.
+# (One that has ended, but that the system still lists, state Z, uses nothing.)
+still_there <- function(pids) {
+  running <- function(pid) {
+    if (!tools::pskill(pid, 0L)) return(FALSE)
+    state <- tryCatch(suppressWarnings(system2("ps", c("-o", "stat=", "-p", pid), stdout = TRUE, stderr = FALSE)), error = function(e) "?")
+    length(state) > 0L && !startsWith(trimws(state[1L]), "Z")
+  }
+  for (i in 1:60) {
+    pids <- Filter(running, pids)
+    if (!length(pids)) return(FALSE)
+    Sys.sleep(0.5)
+  }
+  TRUE
+}
+
 test_that("an error in one tree stops the call with the same message, and no process is left", {
   local_forking()
   d <- par_data(n = 40L, n_trees = 4L)
@@ -142,8 +158,7 @@ test_that("an error in one tree stops the call with the same message, and no pro
   }
   left <- setdiff(as.integer(list.files(dir)), Sys.getpid())
   expect_gt(length(left), 0L)
-  Sys.sleep(1)
-  expect_false(any(tools::pskill(left, 0L)))
+  expect_false(still_there(left))
 })
 
 test_that("stopping the call while the trees run stops their processes", {
@@ -158,8 +173,7 @@ test_that("stopping the call while the trees run stops their processes", {
   local_mocked_bindings(.still_running = function(...) if (length(list.files(dir)) == 2L) rlang::interrupt())
   got <- tryCatch(suppressMessages(run(d, 2)), interrupt = function(e) "stopped")
   expect_identical(got, "stopped")
-  Sys.sleep(1)
-  expect_false(any(tools::pskill(as.integer(list.files(dir)), 0L)))
+  expect_false(still_there(as.integer(list.files(dir))))
 })
 
 test_that("a process that dies is reported", {
