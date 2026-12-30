@@ -51,8 +51,8 @@ alone, so its prediction for the same bird is different (about 926 g).
 
 pigauto can also train a neural network and blend its predictions with those of
 the phylogenetic model (off by default, `gnn = FALSE`). It can learn a curve between
-traits. In simulations with one row per species it cut the error by 21% to 48% when one trait
-depended strongly on the square of another, and gained nothing when relations were straight or
+traits. In simulations with one row per species it cut the error by 21% to 58% when a trait
+followed a strong curve in another trait or in a covariate, and gained nothing when relations were straight or
 absent. To decide for your own data, see
 [when the network is worth trying](articles/gnn-architecture.html#when-is-the-gnn-worth-trying).
 
