@@ -276,7 +276,7 @@ With yes/no, ordered, unordered or zero-heavy traits, several short chains
 of the draws can run side by side (from version 0.14.0.9000). The first fit
 runs on one core, and so do the chains of tables with more than 16 model
 columns. We suggest 4 threads for a large table; 8 gave little
-more in our tests. The data sets for a seed do not depend on the number.}
+more in our tests. Apart from tiny rounding differences, the data sets for a seed do not depend on the number.}
 
 \item{profile_precision}{\code{"default"} or \code{"fast"}: how the variances and covariances are drawn in tables
 with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes as many points of the likelihood as
