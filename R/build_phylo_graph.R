@@ -122,6 +122,9 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
 
 #' Build a phylogenetic graph representation from a tree
 #'
+#' \[Deprecated\] `build_phylo_graph()` is deprecated and will be removed in the next version. Use
+#' [fit_pigauto()] without `graph`, which builds what it needs.
+#'
 #' Computes a symmetric-normalised Gaussian kernel adjacency matrix and
 #' Laplacian spectral node features from the cophenetic distance matrix.
 #' Results are optionally cached to an \code{.rds} file.
@@ -191,6 +194,7 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
 #'       \code{cov2cor(ape::vcv(tree))} (diagonal = 1). Used by
 #'       \code{\link{fit_baseline}} for BM conditional imputation.}
 #'   }
+#' @seealso [preprocess_traits()] and [fit_pigauto()], which make what the fit needs without it.
 #' @examples
 #' set.seed(1)
 #' tree <- ape::rtree(30)
@@ -202,6 +206,8 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
 #' @export
 build_phylo_graph <- function(tree, k_eigen = "auto", sigma_mult = 0.5,
                                cache_path = NULL) {
+  .warn_deprecated_once("build_phylo_graph", "build_phylo_graph()",
+                        "fit_pigauto() without `graph`, which builds what it needs")
   force(tree)
   .local_threads()
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")

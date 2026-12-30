@@ -23,7 +23,7 @@ Rcpp::List tree_score_fast_cpp(Eigen::Map<Eigen::MatrixXd> y, Eigen::Map<Eigen::
                                bool value, bool full);
 
 // Moments of N(m, s^2) between lo and hi, as .tn_moments() in R/tree_reml2.R.
-static void tn_moments(double m, double s, double lo, double hi, double& logZ, double& mean, double& var) {
+void tn_moments(double m, double s, double lo, double hi, double& logZ, double& mean, double& var) {
   const double a=(lo-m)/s, b=(hi-m)/s;
   const bool flip=(a+b)>0;
   const double a2=flip ? -b : a, b2=flip ? -a : b;

@@ -1,0 +1,155 @@
+species 300 
+              Mass Beak.Length_Culmen      Tarsus.Length        Wing.Length 
+                 0                  0                  0                  0 
+     Trophic.Level  Primary.Lifestyle          Migration 
+                 0                  0                  1 
+
+## 300 species, Trophic.Level scattered hidden 0.1 sets 30 min 0.3 
+             majority      nearest relative  forest, other traits 
+                0.520                 0.789                 0.629 
+forest, traits + tree               pigauto          pigauto says 
+                0.786                 0.794                 0.746 
+     share sure (>.9)       right when sure        right when <.9 
+                0.250                 0.988                 0.733 
+          older model 
+                0.787 
+
+## 300 species, Trophic.Level scattered hidden 0.4 sets 30 min 0.2 
+             majority      nearest relative  forest, other traits 
+                0.532                 0.775                 0.612 
+forest, traits + tree               pigauto          pigauto says 
+                0.763                 0.786                 0.715 
+     share sure (>.9)       right when sure        right when <.9 
+                0.170                 0.963                 0.749 
+          older model 
+                0.779 
+
+## 300 species, Trophic.Level groups hidden 0.1 sets 30 min 0.3 
+             majority      nearest relative  forest, other traits 
+                0.531                 0.476                 0.466 
+forest, traits + tree               pigauto          pigauto says 
+                0.514                 0.596                 0.616 
+     share sure (>.9)       right when sure        right when <.9 
+                0.087                 0.573                 0.638 
+          older model 
+                0.611 
+
+## 300 species, Trophic.Level groups hidden 0.4 sets 30 min 0.3 
+             majority      nearest relative  forest, other traits 
+                0.494                 0.436                 0.492 
+forest, traits + tree               pigauto          pigauto says 
+                0.427                 0.592                 0.573 
+     share sure (>.9)       right when sure        right when <.9 
+                0.048                 0.404                 0.604 
+          older model 
+                0.561 
+
+## 300 species, Primary.Lifestyle scattered hidden 0.1 sets 30 min 0.3 
+             majority      nearest relative  forest, other traits 
+                0.574                 0.757                 0.687 
+forest, traits + tree               pigauto          pigauto says 
+                0.801                 0.792                 0.733 
+     share sure (>.9)       right when sure        right when <.9 
+                0.164                 0.948                 0.762 
+          older model 
+                0.797 
+
+## 300 species, Primary.Lifestyle scattered hidden 0.4 sets 30 min 0.3 
+             majority      nearest relative  forest, other traits 
+                0.578                 0.738                 0.704 
+forest, traits + tree               pigauto          pigauto says 
+                0.757                 0.755                 0.704 
+     share sure (>.9)       right when sure        right when <.9 
+                0.109                 0.919                 0.736 
+          older model 
+                0.754 
+
+## 300 species, Primary.Lifestyle groups hidden 0.1 sets 30 min 0.3 
+             majority      nearest relative  forest, other traits 
+                0.593                 0.453                 0.634 
+forest, traits + tree               pigauto          pigauto says 
+                0.512                 0.598                 0.652 
+     share sure (>.9)       right when sure        right when <.9 
+                0.040                 0.143                 0.621 
+          older model 
+                0.606 
+
+## 300 species, Primary.Lifestyle groups hidden 0.4 sets 30 min 0.3 
+             majority      nearest relative  forest, other traits 
+                0.605                 0.460                 0.627 
+forest, traits + tree               pigauto          pigauto says 
+                0.529                 0.630                 0.645 
+     share sure (>.9)       right when sure        right when <.9 
+                0.014                 0.216                 0.636 
+          older model 
+                0.596 
+
+species 9993 
+              Mass Beak.Length_Culmen      Tarsus.Length        Wing.Length 
+                 0                  0                  0                  0 
+     Trophic.Level  Primary.Lifestyle          Migration 
+                 4                  0                 20 
+
+## 9993 species, Trophic.Level scattered hidden 0.1 sets 5 min 2.1 
+             majority      nearest relative  forest, other traits 
+                0.557                 0.838                 0.765 
+forest, traits + tree               pigauto          pigauto says 
+                0.855                 0.860                 0.858 
+     share sure (>.9)       right when sure        right when <.9 
+                0.599                 0.982                 0.677 
+
+## 9993 species, Trophic.Level scattered hidden 0.4 sets 5 min 1.9 
+             majority      nearest relative  forest, other traits 
+                0.561                 0.839                 0.757 
+forest, traits + tree               pigauto          pigauto says 
+                0.854                 0.859                 0.855 
+     share sure (>.9)       right when sure        right when <.9 
+                0.595                 0.981                 0.679 
+
+## 9993 species, Trophic.Level groups hidden 0.1 sets 5 min 1.9 
+             majority      nearest relative  forest, other traits 
+                0.523                 0.764                 0.718 
+forest, traits + tree               pigauto          pigauto says 
+                0.810                 0.808                 0.811 
+     share sure (>.9)       right when sure        right when <.9 
+                0.480                 0.971                 0.661 
+
+## 9993 species, Trophic.Level groups hidden 0.4 sets 5 min 1.7 
+             majority      nearest relative  forest, other traits 
+                0.542                 0.746                 0.710 
+forest, traits + tree               pigauto          pigauto says 
+                0.790                 0.808                 0.800 
+     share sure (>.9)       right when sure        right when <.9 
+                0.466                 0.977                 0.661 
+
+## 9993 species, Primary.Lifestyle scattered hidden 0.1 sets 5 min 1.6 
+             majority      nearest relative  forest, other traits 
+                0.586                 0.858                 0.780 
+forest, traits + tree               pigauto          pigauto says 
+                0.878                 0.874                 0.872 
+     share sure (>.9)       right when sure        right when <.9 
+                0.644                 0.985                 0.674 
+
+## 9993 species, Primary.Lifestyle scattered hidden 0.4 sets 5 min 1.8 
+             majority      nearest relative  forest, other traits 
+                0.584                 0.858                 0.784 
+forest, traits + tree               pigauto          pigauto says 
+                0.871                 0.874                 0.861 
+     share sure (>.9)       right when sure        right when <.9 
+                0.614                 0.986                 0.696 
+
+## 9993 species, Primary.Lifestyle groups hidden 0.1 sets 5 min 2.1 
+             majority      nearest relative  forest, other traits 
+                0.587                 0.764                 0.768 
+forest, traits + tree               pigauto          pigauto says 
+                0.815                 0.818                 0.798 
+     share sure (>.9)       right when sure        right when <.9 
+                0.491                 0.983                 0.659 
+
+## 9993 species, Primary.Lifestyle groups hidden 0.4 sets 5 min 1.6 
+             majority      nearest relative  forest, other traits 
+                0.568                 0.741                 0.742 
+forest, traits + tree               pigauto          pigauto says 
+                0.776                 0.803                 0.784 
+     share sure (>.9)       right when sure        right when <.9 
+                0.402                 0.975                 0.687 

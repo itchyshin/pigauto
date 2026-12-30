@@ -4,7 +4,7 @@
 \alias{trait_signal}
 \title{Estimate phylogenetic signal separately for each measured trait}
 \usage{
-trait_signal(traits, tree, trait_types = NULL, log_transform = FALSE)
+trait_signal(traits, tree, trait_types = NULL, log_transform = TRUE)
 }
 \arguments{
 \item{traits}{Data frame with one row per species and species names as row
@@ -17,8 +17,12 @@ names. Include only the traits of interest. Each species must be on the tree.}
 binary. Numeric measurements are continuous. Explicitly declare numeric
 0/1 indicators as binary.}
 
-\item{log_transform}{If TRUE, take the natural log of continuous measurements.
-These must then be positive. The default uses their supplied scale.}
+\item{log_transform}{Whether to take the natural log of continuous measurements. Left out, it follows
+the rule of \code{\link[=impute]{impute()}}: a trait whose measured values are all positive is logged, and any other
+numeric trait is not (a message says so when one or a few values stop it). Set it to \code{TRUE}
+yourself to log every continuous trait; they must then be positive. \code{FALSE} uses the supplied
+scale. Whole numbers are treated like other numbers here, whereas \code{\link[=impute]{impute()}} takes them as counts. Up to version
+0.14.0 the default was \code{FALSE}.}
 }
 \value{
 A data frame with the trait, number of measured species (\code{n_obs}),
@@ -54,6 +58,9 @@ if (requireNamespace("phylolm", quietly = TRUE)) {
   x <- ape::rTraitCont(tree)
   plants <- data.frame(leaf_area = exp(x), herbaceous = x > median(x),
                        row.names = names(x))
-  trait_signal(plants, tree, log_transform = TRUE)
+  trait_signal(plants, tree)
 }
+}
+\seealso{
+\code{\link[=check_pigauto]{check_pigauto()}}; \code{\link[=impute]{impute()}}.
 }

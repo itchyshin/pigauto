@@ -1,0 +1,3 @@
+x <- read.table(text = system("cat mq3/ru_*.txt | grep ^RUB", intern = TRUE)); names(x) <- c("r","lib","n","case","s","way","term","err","se","t"); x$hit <- abs(x$err) <= x$t * x$se
+a <- do.call(rbind, lapply(split(x, list(x$lib, x$case, x$n, x$term, x$way), drop = TRUE), function(q) data.frame(lib = q$lib[1], case = q$case[1], n = q$n[1], term = q$term[1], way = q$way[1], tables = nrow(q), bias = mean(q$err), bias_se = sd(q$err) / sqrt(nrow(q)), true_sd = sd(q$err), mean_se = mean(q$se), cover = 100 * mean(q$hit), mc = 100 * sqrt(mean(q$hit) * mean(!q$hit) / nrow(q)))))
+a[-(1:6)] <- round(a[-(1:6)], 3); print(a[order(a$lib, a$case, a$n, a$term, a$way), ], row.names = FALSE)

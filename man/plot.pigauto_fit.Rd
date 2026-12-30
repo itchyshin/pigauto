@@ -56,3 +56,6 @@ plot(fit, type = "gates")
 plot(fit, type = "conformal")
 }
 }
+\seealso{
+\code{\link[=summary.pigauto_fit]{summary.pigauto_fit()}}; \code{\link[=plot_uncertainty]{plot_uncertainty()}}.
+}

@@ -47,7 +47,7 @@ an earlier run with the same design):
 | 1,000 | 0.7 | 737 |
 | 5,000 | 3.5 | 4,545 |
 
-Twenty completed data sets for 100,000 species: two numbers 28 s; two numbers, a count and a three-class trait 3 minutes.
+Twenty completed data sets for 100,000 species: two numbers 28 s; two numbers, a count and a three-class trait 3 minutes (measured before the draws with classes used chains; 23 minutes in 0.14.0 as released).
 
 Class traits, AI-REML only (two numbers and one class trait, 2 threads, 40 completed data sets, final code):
 

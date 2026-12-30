@@ -1,4 +1,4 @@
-#' Extract completed trait data
+#' Get the completed data set
 #'
 #' @param result A `pigauto_result`.
 #' @return The input-shaped data frame returned by [impute()], with observed
@@ -16,13 +16,13 @@ completed_data <- function(result) {
   result$completed
 }
 
-#' Extract the imputed datasets from a multiple-imputation object
+#' Get the completed data sets from multiple imputation
 #'
-#' Returns the list of completed datasets stored in a multiple-imputation
+#' Returns the list of completed data sets stored in a multiple-imputation
 #' object, equivalent to `mi$datasets`.
 #'
 #' @param mi A `pigauto_mi` object from [multi_impute()],
-#'   [multi_impute_analysis()], or [multi_impute_trees()].
+#'   [multi_impute_trees()], or the deprecated [multi_impute_analysis()].
 #' @return A list of `mi$m` input-shaped data frames. Observed cells are
 #'   preserved; missing trait cells vary across datasets according to the
 #'   draw mechanism. Check `mi$draws_method` before analysing them:
@@ -48,17 +48,17 @@ get_imputed_datasets <- function(mi) {
          "imputed datasets.", call. = FALSE)
   }
   if (!inherits(mi, "pigauto_mi")) {
-    stop("`mi` must be a pigauto_mi object from multi_impute(), ",
-         "multi_impute_analysis(), or multi_impute_trees().", call. = FALSE)
+    stop("`mi` must be a pigauto_mi object from multi_impute() ",
+         "or multi_impute_trees().", call. = FALSE)
   }
   mi$datasets
 }
 
-.describe_pigauto_result <- function(result) {
+.describe_pigauto_result <- function() {
   data.frame(
     role = c("completed", "prediction", "uncertainty", "conformal", "inference"),
     text = c("Completed data preserve observed cells and fill only modeled missing cells.",
-             "Predictions are all-cell diagnostic outputs, not a second completed dataset.",
+             "Predictions are all-cell diagnostic outputs, not a second completed data set.",
              "Uncertainty is type-dependent; discrete values are not Gaussian standard errors.",
              "Each interval has a nominal 95% level, which holds as far as the model fits the data.",
              paste("This is one filled table. A regression on it treats filled values as measured,",
@@ -87,6 +87,18 @@ get_imputed_datasets <- function(mi) {
 #'   only the four aggregate counts and a generic role notice. Inspect the
 #'   corresponding fields for per-trait counts, check details, and evaluation
 #'   metrics; these are not printed. The dots argument is unused.
+#' @seealso [completed_data()] for the filled table; [plot.pigauto_result()]; [pigauto_report()].
+#' @examples
+#' \donttest{
+#' data(avonet300, tree300)
+#' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+#' traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+#'                     c("Mass", "Wing.Length"), drop = FALSE]
+#' rownames(traits) <- tree$tip.label
+#' traits$Mass[1:3] <- NA
+#' result <- impute(traits, tree, verbose = FALSE, seed = 1)
+#' summary(result)
+#' }
 #' @export
 summary.pigauto_result <- function(object, ...) {
   mask <- object$imputed_mask
@@ -117,7 +129,7 @@ summary.pigauto_result <- function(object, ...) {
                  counts = list(filled = filled, observed = observed,
                                unresolved = unresolved, not_modeled = not_modeled),
                  per_trait = data.frame(trait = names(per_trait), filled = unname(per_trait), stringsAsFactors = FALSE),
-                 output_roles = .describe_pigauto_result(object), evaluation = object$evaluation),
+                 output_roles = .describe_pigauto_result(), evaluation = object$evaluation),
             class = "summary_pigauto_result")
 }
 
@@ -130,6 +142,20 @@ summary.pigauto_result <- function(object, ...) {
 #'   output-role notice. It does not print the per-trait table, check details,
 #'   or evaluation metrics. Inspect \code{x$per_trait}, \code{x$check}, and
 #'   \code{x$evaluation} for those fields. The dots argument is unused.
+#' @seealso [summary.pigauto_result()].
+#' @examples
+#' \donttest{
+#' data(avonet300, tree300)
+#' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+#' traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+#'                     c("Mass", "Wing.Length"), drop = FALSE]
+#' rownames(traits) <- tree$tip.label
+#' traits$Mass[1:3] <- NA
+#' result <- impute(traits, tree, verbose = FALSE, seed = 1)
+#' out <- summary(result)
+#' print(out)
+#' out$per_trait
+#' }
 #' @export
 print.summary_pigauto_result <- function(x, ...) {
   cat("pigauto result summary\n")

@@ -25,13 +25,13 @@ traits["Nothoprocta_pentlandii", "Mass"] <- NA
 
 result <- impute(traits, tree300, seed = 42)
 completed_data(result)["Nothoprocta_pentlandii", "Mass"]
-#> [1] 311.4352
+#> [1] 311.6261
 ```
 
-The prediction (311 g) is close to the measured mass, but one bird
-cannot tell us how accurate pigauto is, and the 95% prediction interval is wide (from 142 g
-to 683 g). `impute()` also prints its progress and warns about another trait,
-`Migration`, which [Common pitfalls](articles/common-pitfalls.html) explains.
+The prediction (312 g) is close to the measured mass, but one bird
+cannot tell us how accurate pigauto is, and the 95% prediction interval is wide (from 131 g
+to 740 g). `impute()` also prints its progress and gives two warnings: the relation of mass with another
+trait is curved, and `Migration` has very uneven classes. [Common pitfalls](articles/common-pitfalls.html) explains the second.
 
 **[Get started with one missing bird body mass](articles/getting-started.html)**
 explains each step, checks the inputs and draws the prediction interval. It uses body mass
@@ -51,8 +51,8 @@ alone, so its prediction for the same bird is different (about 926 g).
 
 pigauto can also train a neural network and blend its predictions with those of
 the phylogenetic model (off by default, `gnn = FALSE`). It can learn a curve between
-traits. In simulations with one row per species it cut the error by 21% to 48% when one trait
-depended strongly on the square of another, and gained nothing when relations were straight or
+traits. In simulations with one row per species it cut the error by 21% to 58% when a trait
+followed a strong curve in another trait or in a covariate, and gained nothing when relations were straight or
 absent. To decide for your own data, see
 [when the network is worth trying](articles/gnn-architecture.html#when-is-the-gnn-worth-trying).
 

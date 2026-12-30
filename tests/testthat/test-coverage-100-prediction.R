@@ -339,7 +339,7 @@ test_that("active ranking distinguishes absent inputs, ineligible cells and ZI e
   expect_equal(z$species, spp[8])
   expect_equal(z$delta_var_total, 0)
   expect_true(is.finite(z$delta_entropy_total) && z$delta_entropy_total >= 0)
-  expect_output(print(z), "proxy rankings")
+  expect_output(print(z), "not been checked against fieldwork")
   unclassed_by <- z; attr(unclassed_by, "by") <- NULL
   expect_output(print(unclassed_by), "by = cell")
   cat_only <- suggest_next_observation(result, types = "categorical")

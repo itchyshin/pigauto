@@ -565,6 +565,79 @@ Rcpp::List tree_walk_cpp(SEXP plan, Rcpp::IntegerVector free, const Eigen::Map<E
   return Rcpp::List::create(Rcpp::_["z"] = z1, Rcpp::_["q"] = q1, Rcpp::_["g"] = g1, Rcpp::_["lp"] = lp);
 }
 
+// (in ep_sweep.cpp)
+void tn_moments(double m, double s, double lo, double hi, double& logZ, double& mean, double& var);
+
+// The sweeps of ep_sweeps_cpp() (src/ep_sweep.cpp: the same steps, and the meaning of the arguments) for several covariances
+// at once, each in a thread of its own: A, E: one matrix for each, column by column; tau, nu: a column of sites for each.
+// Nothing is shared between the points, so the number of threads does not change the result. Up to 16 traits.
+// Returned for each: nll (NA when the sites did not settle), grad_A and grad_E (a column each), tau, nu, passes.
+// [[Rcpp::export]]
+Rcpp::List ep_sweeps_many_cpp(const Eigen::Map<Eigen::MatrixXd> y, const Eigen::Map<Eigen::MatrixXd> A, const Eigen::Map<Eigen::MatrixXd> E,
+                              const Eigen::Map<Eigen::MatrixXd> noise, const Eigen::Map<Eigen::MatrixXd> nfull, const Eigen::Map<Eigen::MatrixXd> X,
+                              Rcpp::IntegerVector parent, Rcpp::IntegerVector child, Rcpp::NumericVector edge, Rcpp::NumericVector depth,
+                              Rcpp::IntegerVector cell, Rcpp::NumericVector lo, Rcpp::NumericVector hi,
+                              const Eigen::Map<Eigen::MatrixXd> tau, const Eigen::Map<Eigen::MatrixXd> nu,
+                              int sweeps, double damp0, int keep, double near, int threads) {
+  const int n = y.rows(), k = y.cols(), N = child.size() + 1, S = cell.size(), P = A.cols(); const bool block = nfull.rows() > 0;
+  if (k > MAXK) Rcpp::stop("too many traits");
+  if (n < 2 || k < 1 || N <= n || A.rows() != k * k || E.rows() != k * k || E.cols() != P || noise.rows() != n || noise.cols() != k ||
+      (block && (nfull.rows() != n || nfull.cols() != k * k)) || X.rows() != n || X.cols() < 1 || parent.size() != N - 1 || edge.size() != N - 1 || depth.size() != n)
+    Rcpp::stop("Invalid tree likelihood dimensions");
+  if (lo.size() != S || hi.size() != S || tau.rows() != S || nu.rows() != S || tau.cols() != P || nu.cols() != P) Rcpp::stop("Invalid sites");
+  for (int i = 0; i < S; ++i) if (cell[i] < 1 || cell[i] > n * (double) k) Rcpp::stop("Invalid sites");
+  const int *cl = cell.begin(), *pa = parent.begin(), *ch = child.begin(); const double *lw = lo.begin(), *up = hi.begin(), *ed = edge.begin(), *de = depth.begin();
+  Rcpp::NumericVector nll(P, NA_REAL); Rcpp::IntegerVector passes(P); Rcpp::NumericMatrix gA(k * k, P), gE(k * k, P), t_(S, P), q_(S, P);
+  double *nl = nll.begin(), *ga = gA.begin(), *ge = gE.begin(), *to = t_.begin(), *qo = q_.begin(); int* ps = passes.begin();
+  std::atomic<int> next(0); std::atomic<bool> failed(false), halt(false);
+  auto work = [&](bool own) { try {
+    Work ws; ws.alone = false; MatrixXd Y = y, V = noise, mu(n, k), var(n, k); VectorXd x(2 * S), fr(2 * S), w(2 * S), m(S), v(S), z(S), beta;
+    const Tree tr = {n, k, N, (int) X.cols(), Y.data(), V.data(), block ? nfull.data() : 0, X.data(), ed, de, pa, ch};
+    for (int h; !failed && !halt && (h = next++) < P; ) {
+      x.head(S) = tau.col(h); x.tail(S) = nu.col(h); double damp = damp0, best = std::numeric_limits<double>::infinity();
+      std::vector<VectorXd> Z, F;                      // the last sites and their steps
+      for (int sweep = 0; sweep < sweeps && !halt; ++sweep) {
+        if (own && stop_asked()) { halt = true; break; }
+        for (int i = 0; i < S; ++i) { Y(cl[i] - 1) = x(S + i) / x(i); V(cl[i] - 1) = 1 / x(i); }
+        ++ps[h]; double l;
+        try { l = core_any(tr, A.data() + (size_t) k * k * h, E.data() + (size_t) k * k * h, false, ga + (size_t) k * k * h, ge + (size_t) k * k * h, beta, mu.data(), var.data(), false, ws); }
+        catch (std::runtime_error&) { break; }
+        double size = 0; bool finite = true;
+        for (int i = 0; i < S; ++i) {
+          const double t = x(i), q = x(S + i), vi = var(cl[i] - 1), tc = 1 / vi - t; const bool ok = std::isfinite(tc) && tc > 1e-8;    // the cell without its own site
+          v(i) = ok ? 1 / tc : 1; m(i) = ok ? v(i) * (mu(cl[i] - 1) / vi - q) : 0;
+          double mean, va; w(i) = v(i); w(S + i) = std::sqrt(v(i)); tn_moments(m(i), w(S + i), lw[i], up[i], z(i), mean, va);
+          const double tn = 1 / va - 1 / v(i); fr(i) = (tn < 1e-8 ? 1e-8 : tn) - t; fr(S + i) = mean / va - m(i) / v(i) - q;
+          const double a = std::fabs(fr(i) * w(i)), b = std::fabs(fr(S + i) * w(S + i));
+          if (!std::isfinite(a) || !std::isfinite(b)) finite = false;
+          size = std::max(size, std::max(a, b));
+        }
+        if (!finite) break;
+        if (size < near) {
+          long double gain = 0; for (int i = 0; i < S; ++i) gain += z(i) - R::dnorm(x(S + i) / x(i), m(i), std::sqrt(v(i) + 1 / x(i)), 1);
+          nl[h] = l - (double) gain; break;
+        }
+        if (size > 2 * best) { Z.clear(); F.clear(); best = size; damp = std::max(damp / 2, 0.05); } else best = std::min(best, size);
+        Z.push_back(x); F.push_back(fr); if ((int) Z.size() > keep) { Z.erase(Z.begin()); F.erase(F.begin()); }
+        VectorXd step = damp * fr; const int c = (int) Z.size() - 1;
+        if (c > 0) {
+          MatrixXd dF(2 * S, c), dZ(2 * S, c); for (int j = 0; j < c; ++j) { dF.col(j) = F[j + 1] - F[j]; dZ.col(j) = Z[j + 1] - Z[j]; }
+          Eigen::ColPivHouseholderQR<MatrixXd> qr(w.asDiagonal() * dF); qr.setThreshold(1e-7);
+          const VectorXd a = qr.solve(fr.cwiseProduct(w)); step.noalias() -= (dZ + damp * dF) * a;
+        }
+        // (precisions stay positive: at least a tenth of the last one)
+        for (int i = 0; i < S; ++i) x(i) = std::max(std::max(x(i) + step(i), x(i) / 10), 1e-8);
+        x.tail(S) += step.tail(S);
+      }
+      std::copy(x.data(), x.data() + S, to + (size_t) S * h); std::copy(x.data() + S, x.data() + 2 * S, qo + (size_t) S * h);
+    } } catch (...) { failed = true; } };
+  std::vector<std::thread> t; for (int j = 1; j < std::min(threads, P); ++j) { try { t.emplace_back(work, false); } catch (...) { break; } }
+  work(true); for (auto& j : t) j.join();
+  if (halt) throw Rcpp::internal::InterruptedException();
+  if (failed) Rcpp::stop("the draws ran out of memory");
+  return Rcpp::List::create(Rcpp::_["nll"] = nll, Rcpp::_["grad_A"] = gA, Rcpp::_["grad_E"] = gE, Rcpp::_["tau"] = t_, Rcpp::_["nu"] = q_, Rcpp::_["passes"] = passes);
+}
+
 // What the curvature of the target at v is made of (see .tree_target_curve() in R/tree_reml2.R):
 //   D   how the two covariances (lower triangles, one below the other) move with each coordinate of v, the
 //       argument D of tree_reml2_info_cpp(), which then gives the average information of the likelihood in v;

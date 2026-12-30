@@ -1,7 +1,8 @@
 #' Plot training history (ggplot2, deprecated)
 #'
 #' @description
-#' Deprecated: gives a warning and will be removed in the next version. If the fit has GNN training history, use the base-R S3 method
+#' \[Deprecated\] `plot_history_gg()` is deprecated and will be removed in the next version. Use
+#' `plot(fit, type = "history")`. If the fit has GNN training history, use the base-R S3 method
 #' with \code{type = "history"}. The default \code{gnn = FALSE} fit has no
 #' training history; for that fit, use \code{plot(fit)} to show its gates or
 #' request \code{type = "gates"} explicitly.
@@ -16,6 +17,7 @@
 #' @importFrom ggplot2 ggplot aes geom_point geom_abline facet_wrap
 #' @importFrom ggplot2 theme_minimal labs geom_line
 #' @importFrom rlang .data
+#' @seealso [plot.pigauto_fit()], which to use instead.
 #' @examples
 #' fit <- structure(
 #'   list(history = data.frame(epoch = 1:3, val_loss = c(1, 0.7, 0.5))),
@@ -24,8 +26,7 @@
 #' plot_history_gg(fit)
 #' @export
 plot_history_gg <- function(x, ...) {
-  .Deprecated(msg = paste0("plot_history_gg() is deprecated and will be removed in the next version. ",
-                           "Use plot(fit, type = \"history\")."))
+  .warn_deprecated_once("plot_history_gg", "plot_history_gg()", "plot(fit, type = \"history\")")
   if (!inherits(x, "pigauto_fit")) {
     stop("'x' must be a pigauto_fit object.")
   }
@@ -55,7 +56,7 @@ plot_history_gg <- function(x, ...) {
 }
 
 
-#' Plot predictions and uncertainty displays for imputed trait values
+#' Plot predictions and uncertainty displays for filled values
 #'
 #' @description
 #' For continuous, count, proportion and ordinal traits, and for zero-inflated
@@ -94,6 +95,7 @@ plot_history_gg <- function(x, ...) {
 #' @importFrom ggplot2 ggplot aes geom_linerange geom_line geom_point scale_y_log10
 #' @importFrom ggplot2 theme_minimal labs geom_hline
 #' @importFrom rlang .data
+#' @seealso [plot.pigauto_pred()]; [far_from_relatives()].
 #' @examples
 #' pred <- list(
 #'   imputed = data.frame(mass = c(10, 12, 15)),
@@ -150,16 +152,16 @@ plot_uncertainty <- function(pred_result, truth = NULL, trait_name) {
     pred_j <- .zi_size(size, tm_info)
   }
 
-  has_conformal <- !is.null(pred_result$conformal_lower) &&
-    !is.null(pred_result$conformal_upper) &&
-    trait_name %in% colnames(pred_result$conformal_lower) &&
-    any(is.finite(pred_result$conformal_lower[, trait_name]))
+  lower <- pred_result$interval_lower %||% pred_result$conformal_lower
+  upper <- pred_result$interval_upper %||% pred_result$conformal_upper
+  has_interval <- !is.null(lower) && !is.null(upper) &&
+    trait_name %in% colnames(lower) && any(is.finite(lower[, trait_name]))
 
-  if (has_conformal) {
+  if (has_interval) {
     # The bounds of an ordered trait count its classes from 0.
     from0 <- as.numeric(identical(tm_info$type, "ordinal"))
-    lower_j <- pred_result$conformal_lower[, trait_name] + from0
-    upper_j <- pred_result$conformal_upper[, trait_name] + from0
+    lower_j <- lower[, trait_name] + from0
+    upper_j <- upper[, trait_name] + from0
   } else {
     if (is.null(pred_result$se) || is.null(dim(pred_result$se)) ||
         !trait_name %in% colnames(pred_result$se)) {

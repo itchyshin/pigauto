@@ -132,9 +132,7 @@ species as Resident, or with one rare class missing.
 For an ordered trait, pigauto fills the median class: going up the order, it is the first class at which the
 probabilities add up to one half or more. In these birds about 78% are residents, 11% partial and 12% full
 migrants. A bird is therefore filled as Resident unless relatives and the other traits put more than half of
-the probability on Partial and Full together, and the rare classes lose out. With several draws (i.e., `n_imputations` above 1), the default also
-averages the class positions and rounds, which pulls predictions towards the
-middle class.
+the probability on Partial and Full together, and the rare classes lose out.
 
 ### Count the errors class by class {#check-count-the-errors-class-by-class}
 
@@ -165,9 +163,9 @@ by_class(default)
 ```
 #>           measured
 #> predicted  Resident Partial Full
-#>   Resident       68       9    4
+#>   Resident       68       8    4
 #>   Partial         1       3    0
-#>   Full            2       1    2
+#>   Full            2       2    2
 ```
 
 Here 73 of the 90 birds were right, but only 3 of the 13 partial migrants and 2 of
@@ -179,10 +177,11 @@ Can we do better? That depends on the class you care about, so we try two
 alternatives on the same hidden values.
 
 ```{r section2-fix, eval = FALSE}
-# Alternative 1: take the most frequent class over 20 draws
-by_mode <- impute(df_obs, tree300, seed = 1L, n_imputations = 20L,
-                  pool_method = "mode", verbose = FALSE)
-by_class(by_mode)
+# Alternative 1: take the most frequent class over the 50 data sets of multi_impute()
+mi <- multi_impute(df_obs, tree300, seed = 1L, verbose = FALSE)
+draws <- sapply(mi$datasets, function(d) as.character(d$Migration[hide]))
+most <- apply(draws, 1, function(x) names(which.max(table(x))))
+table(predicted = factor(most, levels(df$Migration)), measured = df$Migration[hide])
 
 # Alternative 2: drop the order, which gives you a probability for each class
 df_unordered <- df_obs
@@ -197,28 +196,28 @@ round(head(probs[rownames(df)[hide], ]), 2)
 #> # Alternative 1
 #>           measured
 #> predicted  Resident Partial Full
-#>   Resident       68       9    4
-#>   Partial         1       2    0
-#>   Full            2       2    2
+#>   Resident       69      10    4
+#>   Partial         0       0    0
+#>   Full            2       3    2
 #> # Alternative 2
 #>           measured
 #> predicted  Resident Partial Full
 #>   Resident       68       8    4
-#>   Partial         0       3    0
-#>   Full            3       2    2
+#>   Partial         0       4    0
+#>   Full            3       1    2
 #>                       Resident Partial Full
-#> Zosterops_mayottensis     0.95    0.01 0.03
-#> Melidectes_torquatus      0.84    0.05 0.11
-#> Passer_montanus           0.89    0.06 0.05
-#> Cisticola_eximius         0.88    0.05 0.08
-#> Vini_ultramarina          0.85    0.06 0.09
-#> Bucorvus_cafer            0.81    0.16 0.03
+#> Zosterops_mayottensis     0.98    0.01 0.02
+#> Melidectes_torquatus      0.89    0.04 0.07
+#> Passer_montanus           0.90    0.05 0.05
+#> Cisticola_eximius         0.82    0.06 0.11
+#> Vini_ultramarina          0.87    0.05 0.07
+#> Bucorvus_cafer            0.78    0.15 0.07
 ```
 
-Here neither alternative helped. The first lost one partial migrant, and the second found the same
-numbers of partial and full migrants as the default (3 of 13 and 2 of 6), with 5 other birds wrongly
-called full migrants. Relatives and the other traits carry limited information about migration in
-these birds, and no setting can add it. If a rare class matters to your question, report its
+Neither alternative helped much. The first found none of the 13 partial migrants (the default found 3). The second found
+one partial migrant more than the default (4 of 13) and the same full migrants (2 of 6), with 3 residents wrongly
+called full migrants (the default, 2). Relatives and the other traits carry limited information about migration in
+these birds. If a rare class matters to your question, report its
 probability instead of the label, or add a trait that predicts it.
 
 Taking the most frequent class can help one trait and harm another, so test it on hidden values
@@ -245,7 +244,7 @@ data(avonet300, tree300)
 bird_mass <- avonet300["Mass"]
 rownames(bird_mass) <- avonet300$Species_Key
 
-trait_signal(bird_mass, tree300, log_transform = TRUE)
+trait_signal(bird_mass, tree300)
 ```
 
 ```
@@ -364,32 +363,21 @@ factor you can defend for your organisms and report it (see also `?impute`,
 
 ## 5. "All rows of a species get the same prediction" {#repeated-observations-seeds-and-interval-widths}
 
-Rows of one species can get different predictions, for numbers and for classes, if you supply covariates that differ among
-the rows, or if other traits were measured in the same rows. If nothing differs among the rows, all gaps in a species get
-the same value. A trait that never differs within a species also gets one value per species (for a class,
-this takes at least 20 species with two or more measured rows), and so do classes and
-zero-heavy counts with `gnn = TRUE` (before the network adds to them).
-
-### What the default does now {#why-the-default-predicts-one-value-per-species}
-
-The default is one joint model for all traits. It needs no network. It uses `covariates` with any
-number of traits, and their effect within species can differ from their effect between species. This holds for
-measurements, counts, proportions and classes. See "One joint model for all
-traits" in `?impute`. Each row also gets its own standard error if enough species
-have several rows. Measurements, counts, proportions, ordered classes and the size of zero-heavy counts
-get their own 95% interval from it. With `gnn = TRUE` and several
-rows, a trait that the network helps to fill, and any ordered class, has one width for all its gaps.
+Rows of one species get different predictions if you supply covariates that differ among the rows, or if other traits
+were measured in the same rows. If nothing differs among the rows, all gaps in a species get the same value. A trait
+that never differs within a species also gets one value per species (for a class, this takes at least 20 species with
+two or more measured rows), and so do classes and zero-heavy counts with `gnn = TRUE` (before the network adds to
+them).
 
 ### Use the covariates, or a mixed model {#fix-start-with-a-mixed-model}
 
-If you know which condition matters, give it to `impute()` as `covariates`. On our simulated heat-tolerance data, the typical
-error (RMSE) for 100 hidden values was 1.75 °C with the default, given the temperatures, and 1.7 °C with an ordinary mixed
-model. In five runs, the network got no weight and gave the same fills as the default, because the effect of temperature is
-a straight line there.
+[]{#why-what-the-default-does}If you know which condition matters, give it to `impute()` as `covariates`. On our
+simulated heat-tolerance data, the typical error (RMSE) for 100 hidden values was 1.75 °C with the default, given the
+temperatures, and 1.7 °C with an ordinary mixed model. In five runs the network got no weight, because the effect of
+temperature is a straight line there.
 
-See [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html)
-for the code, a plot of one species, and what to do with a species that you never measured. For an
-interval around a regression coefficient, see
+See [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html) for the code,
+intervals and standard errors, and species you never measured. For an interval around a regression coefficient, see
 [which imputations can be pooled](multiple-imputation.html#choose-a-route).
 
 ## 6. "My yes/no trait came back as 0.15" {#my-yesno-trait-came-back-as-0-16}
@@ -462,12 +450,10 @@ predictions are the same as without it.
 
 ### The network did not improve the predictions {#why-the-network-did-not-improve-the-predictions}
 
-The network makes its own full prediction for every cell. Is it better than the phylogenetic
-baseline? pigauto compares the two on measured values it has set aside (validation cells), and
-gives each a weight (the weight of the network is called the gate). If the network does not
-improve those predictions, its weight is 0 and you get the baseline. This protects you from a network that has learned noise. A
-weight of 0 is a common result, and it says nothing by itself about phylogenetic signal. With the
-default `gnn = FALSE`, no network is trained and its weight is always 0.
+pigauto compares the network with the phylogenetic baseline on measured values it has set aside, and gives each a
+weight (the weight of the network is called the gate). If the network does not improve those predictions, its weight
+is 0 and you get the baseline. A weight of 0 is a common result, and it says nothing by itself about phylogenetic
+signal. With the default `gnn = FALSE`, no network is trained.
 
 ### Look at the weights {#check-look-at-the-weights}
 
@@ -508,10 +494,10 @@ data.frame(
 ```
 
 The network got a weight of 0 for both traits (a 0 under `gnn` is a closed gate), so
-it has no say here. A weight above 0, chosen from few set-aside values, can still sit beside no
+it has no say here. pigauto also warns that mass follows a curve in wing length, and that the network does not improve these fills. A weight above 0, chosen from few set-aside values, can still sit beside no
 gain in cross-validation, which is why the comparison below is useful. The three weights in a row add up to 1. Each row is one internal column, and a categorical trait has one column
-per class. The `mean` column is 0 unless you set
-`safety_floor = TRUE`, which lets pigauto mix in the trait's overall mean.
+per class. The `mean` column is 0 by default.
+(`safety_floor = TRUE`, which lets pigauto mix in the trait's overall mean, is deprecated.)
 
 ### Score both versions on the same hidden values {#fix-score-both-versions-on-the-same-hidden-values}
 
@@ -549,7 +535,7 @@ change with another seed, so raise `missing_frac` or add species. Second,
 any covariates must vary, so `sapply(covariates, function(x) length(unique(x)))`
 should be above 1 for every column.
 
-See also the [full comparison code in the GNN guide](gnn-architecture.html#run-and-check-your-own-data).
+See also the [full comparison code in the neural network page](gnn-architecture.html#run-and-check-your-own-data).
 
 ## Where to go next
 

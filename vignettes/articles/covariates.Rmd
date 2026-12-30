@@ -12,15 +12,13 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 You know the climate or the habitat of your species, and you would like this to help fill the
-gaps in a trait. Give pigauto that table as `covariates`. This page says how pigauto uses it, shows
-when it helps, and gives [the equations](#the-maths).
+gaps in a trait. Give pigauto that table as `covariates`. This page shows how, and when it helps.
 
-`impute()` (one filled table) and `multi_impute()` (several completed data sets for a regression) use the
-same model for the same table by default. (With one row per species, `multi_impute()` puts weaker
-[priors](how-it-works.html#weak-priors) on the correlations, so that its intervals are not too narrow.)
+`impute()` and `multi_impute()` use the same model for the same table by default. (With one row per species,
+`multi_impute()` puts weaker [priors](how-it-works.html#weak-priors) on the correlations.)
 
-*You need version 0.14.0 or later (`pak::pak("itchyshin/pigauto@v0.14.0")`).
-The code runs in under a minute, with no extra download.*
+*You need version 0.14.0 or later (`pak::pak("itchyshin/pigauto@v0.14.0")`). The code runs in under a minute, with no
+extra download.*
 
 ## Covariate or trait?
 
@@ -31,8 +29,8 @@ The code runs in under a minute, with no extra download.*
 | Is it filled or changed? | the gaps are filled | never filled |
 | What is it for? | you want its values | you only want it to help |
 
-Climate, latitude, habitat and the temperature of an experiment are common covariates. The same
-variable can be a trait in one study and a covariate in another.
+Climate, latitude, habitat and the temperature of an experiment are common covariates. The same variable can be a
+trait in one study and a covariate in another.
 
 Covariates go in their own table. A few rules:
 
@@ -322,136 +320,12 @@ tables, check four things.
 
 ## The maths {#the-maths}
 
-You do not need this section to use covariates. All traits and covariates are first put on the model
-scale (traits are logged where needed, then everything numeric is standardised).
-
-### One row per species
-
-For species $i$, let $\mathbf{y}_i$ be its $p$ trait values and $\mathbf{x}_i$ the values of the $r$
-numeric covariates that enter as columns. Put them side by side in one row,
-$\mathbf{z}_i = (\mathbf{y}_i, \mathbf{x}_i)$, and stack the rows of all $S$ species into the matrix
-$\mathbf{Z}$. The model is
-
-$$
-\mathbf{Z} = \mathbf{1}\boldsymbol{\mu}^{\top} + \mathbf{A} + \mathbf{E},
-$$
-
-$$
-\mathrm{vec}(\mathbf{A}) \sim \mathrm{Normal}(\mathbf{0},\, \boldsymbol{\Sigma}_P \otimes \mathbf{R}),
-\qquad
-\mathrm{vec}(\mathbf{E}) \sim \mathrm{Normal}(\mathbf{0},\, \boldsymbol{\Sigma}_E \otimes \mathbf{I}).
-$$
-
-In words:
-
-- $\boldsymbol{\mu}$ holds the mean of each column, and $\mathbf{1}$ is a column of $S$ ones.
-- $\mathbf{A}$ is the part that follows the tree. $\mathbf{R}$ ($S \times S$) holds the correlations
-  between species that Brownian motion on the tree gives.
-- $\mathbf{E}$ is the part that does not follow the tree. $\mathbf{I}$ is the identity matrix, so
-  species are independent in this part.
-- $\boldsymbol{\Sigma}_P$ and $\boldsymbol{\Sigma}_E$ are the covariances between the columns, for the
-  tree part and the other part. Each is $(p+r) \times (p+r)$.
-- $\mathrm{vec}$ stacks the columns of a matrix into one long vector, and $\otimes$ (the Kronecker
-  product) gives every pair of columns its own copy of $\mathbf{R}$ or $\mathbf{I}$.
-
-A gap is filled by its expected value given everything measured (the other traits, the covariates and
-the relatives).
-
-**Why the slope can differ between the two parts.** Cut each covariance matrix into blocks for traits
-($y$) and covariates ($x$). For normal variables, the slope of the traits on the covariates follows
-from these blocks, separately for each part:
-
-$$
-\mathbf{B}_P = \boldsymbol{\Sigma}_{P,xx}^{-1} \boldsymbol{\Sigma}_{P,xy},
-\qquad
-\mathbf{B}_E = \boldsymbol{\Sigma}_{E,xx}^{-1} \boldsymbol{\Sigma}_{E,xy}.
-$$
-
-Write $\mathbf{a}_{i}$ and $\mathbf{e}_{i}$ for the two parts of the covariates of species $i$, so
-that $\mathbf{x}_i = \boldsymbol{\mu}_x + \mathbf{a}_{i} + \mathbf{e}_{i}$. Then
-
-$$
-\mathbf{y}_i = \boldsymbol{\mu}_y + \mathbf{B}_P^{\top} \mathbf{a}_{i}
-  + \mathbf{B}_E^{\top} \mathbf{e}_{i} + \mathbf{u}_i + \mathbf{v}_i .
-$$
-
-Here $\mathbf{u}$ and $\mathbf{v}$ are what the covariates do not explain, in the tree part and in the
-other part. Their covariances are
-$\boldsymbol{\Sigma}_{P,yy} - \boldsymbol{\Sigma}_{P,yx}\boldsymbol{\Sigma}_{P,xx}^{-1}\boldsymbol{\Sigma}_{P,xy}$
-(with $\mathbf{R}$ between species) and the same formula with $E$ (species independent).
-
-- $\mathbf{B}_P$ holds the slopes on the tree part of a covariate (e.g., whole lineages from warm
-  places have higher values).
-- $\mathbf{B}_E$ holds the slopes on the rest (e.g., one species lives in a warmer place than its
-  relatives).
-- If $\mathbf{B}_P = \mathbf{B}_E = \mathbf{B}$, then
-  $\mathbf{y}_i = \boldsymbol{\mu}_y + \mathbf{B}^{\top}(\mathbf{x}_i - \boldsymbol{\mu}_x) + \mathbf{u}_i + \mathbf{v}_i$,
-  an ordinary regression with errors that partly follow the tree.
-- Only the sum $\mathbf{a}_i + \mathbf{e}_i$ is measured. The covariate values of the relatives tell
-  the model how much of it belongs to each part.
-
-A covariate that goes into the mean (a factor, one with two values, or any covariate when $q$ is
-large, [see above](#how-used)) instead adds
-$\mathbf{C}^{\top}\mathbf{c}_i$ to the mean of species $i$, where $\mathbf{c}_i$ holds its covariate
-columns and $\mathbf{C}$ one slope for each column and trait, with a weak normal prior. This slope is
-the same for both parts.
-
-The covariance matrices are fitted by restricted maximum likelihood with weak priors. One prior takes
-the tree part and the other part of a correlation to be alike unless the data say otherwise
-([why](how-it-works.html#weak-priors)).
-
-### Several rows per species
-
-Let $y_{ijk}$ be trait $k$ in row $j$ of species $i$, and $\mathbf{x}_{ij}$ the covariates of that
-row. For a class trait, $y_{ijk}$ is a hidden number behind the class (e.g., "yes" when it is above 0).
-Then
-
-$$
-y_{ijk} = \mu_k
-  + \boldsymbol{\beta}_{B,k}^{\top} (\bar{\mathbf{x}}_i - \bar{\mathbf{x}})
-  + \boldsymbol{\beta}_{W,k}^{\top} (\mathbf{x}_{ij} - \bar{\mathbf{x}}_i)
-  + a_{ik} + s_{ik} + e_{ijk}.
-$$
-
-| Symbol | Meaning |
-|:--|:--|
-| $\mu_k$ | mean of trait $k$ |
-| $\bar{\mathbf{x}}_i$ | mean of the covariates over the rows of species $i$ |
-| $\bar{\mathbf{x}}$ | average of $\bar{\mathbf{x}}_i$ over all rows (it only moves the zero point) |
-| $\boldsymbol{\beta}_{B,k}$ | slopes between species: how species with higher average values differ |
-| $\boldsymbol{\beta}_{W,k}$ | slopes within species: how the trait changes from row to row |
-| $a_{ik}$ | species effect that follows the tree |
-| $s_{ik}$ | species effect that does not follow the tree |
-| $e_{ijk}$ | what is left in this row (scatter, measurement error) |
-
-The species effects and the row residual are normal. Write $\mathbf{a}$ for the $S \times p$ matrix of
-the $a_{ik}$, $\mathbf{s}_i$ for the $p$ values $s_{ik}$ of one species, and $\mathbf{e}_{ij}$ for the
-$p$ residuals of one row:
-
-$$
-\mathrm{vec}(\mathbf{a}) \sim \mathrm{Normal}(\mathbf{0},\, \boldsymbol{\Sigma}_P \otimes \mathbf{R}),
-\quad
-\mathbf{s}_i \sim \mathrm{Normal}(\mathbf{0},\, \boldsymbol{\Sigma}_S),
-\quad
-\mathbf{e}_{ij} \sim \mathrm{Normal}(\mathbf{0},\, \mathbf{W}).
-$$
-
-$\boldsymbol{\Sigma}_P$, $\boldsymbol{\Sigma}_S$ and $\mathbf{W}$ are covariances between the traits.
-Because of $\mathbf{W}$, a gap also learns from the other traits measured in the same row. The slopes
-have weak normal priors, and the covariances are fitted by restricted maximum likelihood.
-
-- With `species_slopes`, the model adds $b_{ik} z_{ij}$, where $z_{ij}$ is the chosen covariate (by
-  default its distance from the species mean) and $b_{ik}$ a slope of the species, again with a tree
-  part and another part.
-- With `row_group`, it adds an effect of the group of the row (e.g., the study).
-- A trait with one value per species (e.g., a species body mass repeated over rows) counts as one
-  measurement per species.
-- With fewer than 10 rows beyond the first of each species, the data can hardly tell $s_{ik}$ from
-  $e_{ijk}$. Both stay in the model, and a weak prior on the spread of $e_{ijk}$ pulls it a little towards zero.
-
-With `gnn = TRUE`, for tables with several rows per species and a class trait or a zero-heavy count, the
-model under the network works with one value per species: the model of one row per species, with the
-species mean of each covariate, plus a slope within species for each number.
+You do not need this to use covariates. pigauto fits one model with a part that follows the tree and a part that does
+not. With one row per species, a numeric covariate kept as a column can have a different slope on each part (e.g.,
+whole lineages from warm places, or one species in a warmer place than its relatives). With several rows per species,
+each covariate has a slope between species and a slope within species. The covariance matrices are fitted by
+restricted maximum likelihood with weak priors. The equations are on
+[How it works](how-it-works.html#how-covariates-enter).
 
 ## Where to go next
 

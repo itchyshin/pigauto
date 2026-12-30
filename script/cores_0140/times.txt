@@ -1,0 +1,16 @@
+CPC cpc1 100000 1 50 mix | elapsed 1407.7 cpu 1390.9 GB 1.7 chains moved 0.9 | 0.434554 0.003733 md5 6b78ab522ae07f23b8d53f072f338777 
+CPC cpc1 100000 1 50 two | elapsed 311.4 cpu 310.1 GB 0.7 chains moved 0.94 | 0.744649 0.007565 md5 737badbb7e244a415f2debe5cb039c0b 
+CPC cpc1 100000 4 50 mix | elapsed 690.4 cpu 1346.7 GB 1.7 chains moved 0.9 | 0.434554 0.003733 md5 eed4ed8e5615f50a36d4e0eecdee3be6 
+CPC cpc1 100000 4 50 two | elapsed 153.9 cpu 365.3 GB 0.8 chains moved 0.94 | 0.744649 0.007565 md5 e7748564632bf7151804ea0d2b8517bf 
+CPC cpc1 100000 8 50 mix | elapsed 665.4 cpu 1384.5 GB 2.3 chains moved 0.9 | 0.434554 0.003733 md5 02ee319d9f3c2eee6bce6aa5d284d656 
+CPC cpc1 10000 1 50 eleven | elapsed 934.1 cpu 918.6 GB 0.8 chains moved 0.65 | 0.613209 0.00837 md5 6a150046017b8dc20a1d8ce127beaddd 
+CPC cpc1 10000 4 50 eleven | elapsed 485.1 cpu 993.7 GB 0.8 chains moved 0.65 | 0.613209 0.00837 md5 8439d57ad5e20abc0dc112165913c9d8 
+CPC cpc1 50000 4 50 eleven | elapsed 7846.3 cpu 12217.3 GB 3.3 chains moved 0.5 | -0.0213619 0.006059 md5 1bdaa9953034f247bab8b294f8c8a13a 
+CPC cpc1 50000 8 50 eleven | elapsed 7610.5 cpu 12266.5 GB 4 chains moved 0.56 | -0.0213543 0.006098 md5 49d43c35fefe5058996ddad4d9bb3711 
+CPC steps37 100000 1 50 mix | elapsed 1859.6 cpu 1841.2 GB 1.7 chains moved 0.9 | 0.434554 0.003733 md5 c9a27d9449b4aa08596c3dc78c39611a 
+CPC steps37 100000 1 50 two | elapsed 437.7 cpu 436.9 GB 0.8 chains moved 0.98 | 0.744653 0.00751 md5 dfea9c9ae625852ca494fc1d68bba498 
+CPC steps37 10000 1 50 eleven | elapsed 889.2 cpu 873.5 GB 0.8 chains moved 0.65 | 0.613209 0.00837 md5 79c209ca13e77d39dd110e1058e393b5 
+FIFTY easy 1 50000 | elapsed 1989 cpu 1963 chains moved 0.865 | slope 0.6109645 se 0.0035258 
+FIFTY easy 4 50000 | elapsed 749 cpu 2022 chains moved 0.865 | slope 0.6109645 se 0.0035258 
+FIFTY hard 1 50000 | elapsed 3472 cpu 3363 chains moved 0.635 | slope 0.1908035 se 0.0074808 
+FIFTY hard 4 50000 | elapsed 1941 cpu 3466 chains moved 0.635 | slope 0.1908047 se 0.0074712 

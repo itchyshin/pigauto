@@ -229,9 +229,8 @@ estep_liability <- function(tm, observed, mu_prior, sd_prior) {
     estep_liability_categorical(k = k, mu_prior = mu_prior,
                                  sd_prior = sd_prior)
   } else if (tp %in% c("multi_proportion", "zi_count")) {
-    # Phase 5 handles these; for now return prior with zero variance
-    # (matches continuous semantics) - upstream callers should skip
-    # these types until Phase 5 lands.
+    # No latent scale of their own here: the observed values come back with zero
+    # variance, as for a continuous trait.
     list(mean = as.numeric(observed), var = rep(0, length(observed)))
   } else {
     stop("estep_liability: unsupported type '", tp, "'", call. = FALSE)

@@ -51,6 +51,7 @@
 #'   calibration, so their scores are not independent of the fit.
 #' @return A \code{data.frame} with columns: \code{method}, \code{trait},
 #'   \code{type}, \code{metric}, \code{value}, \code{n_test}.
+#' @seealso [cross_validate()] for scores over folds; [evaluate_imputation()] for predictions you made yourself.
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -320,7 +321,7 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
   # Legacy path: no trait_map (all continuous)
   if (is.null(trait_map)) {
     return(eval_test_cells_legacy(
-      pred_latent, truth_latent, row_i, col_j, n, method
+      pred_latent, truth_latent, row_i, col_j, method
     ))
   }
 
@@ -606,7 +607,7 @@ eval_test_cells <- function(pred_latent, pred_obj, truth_latent,
 # ---- Internal: legacy all-continuous evaluation ------------------------------
 
 eval_test_cells_legacy <- function(pred_latent, truth_latent,
-                                   row_i, col_j, n, method) {
+                                   row_i, col_j, method) {
   trait_names <- colnames(truth_latent)
   if (is.null(trait_names)) {
     trait_names <- paste0("trait", seq_len(ncol(truth_latent)))
@@ -652,6 +653,9 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 
 #' Compare the baseline and the network across replicates
 #'
+#' \[Deprecated\] `compare_methods()` is deprecated and will be removed in the next version. Use
+#' [cross_validate()], with `gnn = TRUE` and `FALSE` and the same `seeds`, so that both hide the same values.
+#'
 #' Compares the baseline alone with pigauto's neural network on top of it (with
 #' calibration).
 #' The default performs one run using the current random-number state; supply a
@@ -693,6 +697,7 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' @details The default comparison trains the optional torch GNN. The example
 #'   checks that torch can create a tensor before fitting; it reports a skip
 #'   when the Lantern runtime is unavailable.
+#' @seealso [cross_validate()], which to use instead.
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -717,6 +722,7 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' @export
 compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
                             epochs = 500L, verbose = TRUE, gnn = TRUE, ..., threads = NULL) {
+  .warn_deprecated_once("compare_methods", "compare_methods()", "cross_validate(), with gnn = TRUE and FALSE")
   force(data)
   .local_threads(threads)
   if (!inherits(data, "pigauto_data")) {
@@ -807,6 +813,7 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
 #'   \code{data} is not supplied, the fit has no test cells, or evaluation
 #'   fails. If evaluation fails, the method prints a message and returns
 #'   \code{NULL}.
+#' @seealso [plot.pigauto_fit()]; [evaluate()].
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -888,78 +895,24 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
       pigauto_df <- eval_df[eval_df$method == "pigauto", ]
       trait_names_unique <- unique(pigauto_df$trait)
 
-      # Determine which metric columns to show
-      has_rmse     <- any(pigauto_df$metric == "rmse")
-      has_pearson  <- any(pigauto_df$metric == "pearson_r")
-      has_accuracy <- any(pigauto_df$metric == "accuracy")
-      has_brier    <- any(pigauto_df$metric == "brier")
-      has_spearman <- any(pigauto_df$metric == "spearman_rho")
-      has_mae      <- any(pigauto_df$metric == "mae")
+      # Metric columns to show, with their headings
+      metrics <- c(rmse = "RMSE", pearson_r = "r", spearman_rho = "rho",
+                   accuracy = "Acc", brier = "Brier", mae = "MAE")
+      metrics <- metrics[names(metrics) %in% pigauto_df$metric]
 
       # Header
       hdr <- sprintf("  %-25s %-13s %6s", "Trait", "Type", "n")
-      if (has_rmse)     hdr <- paste0(hdr, sprintf(" %8s", "RMSE"))
-      if (has_pearson)  hdr <- paste0(hdr, sprintf(" %8s", "r"))
-      if (has_spearman) hdr <- paste0(hdr, sprintf(" %8s", "rho"))
-      if (has_accuracy) hdr <- paste0(hdr, sprintf(" %8s", "Acc"))
-      if (has_brier)    hdr <- paste0(hdr, sprintf(" %8s", "Brier"))
-      if (has_mae)      hdr <- paste0(hdr, sprintf(" %8s", "MAE"))
+      hdr <- paste0(hdr, paste(sprintf(" %8s", metrics), collapse = ""))
       cat(hdr, "\n")
       cat("  ", strrep("-", nchar(hdr) - 2), "\n", sep = "")
-
-      for (tnm in trait_names_unique) {
-        sub <- pigauto_df[pigauto_df$trait == tnm &
-                            !grepl("^accuracy_", pigauto_df$metric) &
-                            pigauto_df$metric != "conformal_coverage_95", ]
-        if (nrow(sub) == 0L) next
-
-        tp   <- sub$type[1]
-        n_t  <- sub$n_test[1]
-
-        get_val <- function(m) {
-          v <- sub$value[sub$metric == m]
-          if (length(v) == 0L) NA_real_ else v[1]
-        }
-
-        line <- sprintf("  %-25s %-13s %6d", tnm, tp, n_t)
-        if (has_rmse)     line <- paste0(line, format_metric(get_val("rmse")))
-        if (has_pearson)  line <- paste0(line, format_metric(get_val("pearson_r")))
-        if (has_spearman) line <- paste0(line, format_metric(get_val("spearman_rho")))
-        if (has_accuracy) line <- paste0(line, format_metric(get_val("accuracy")))
-        if (has_brier)    line <- paste0(line, format_metric(get_val("brier")))
-        if (has_mae)      line <- paste0(line, format_metric(get_val("mae")))
-        cat(line, "\n")
-      }
+      .cat_trait_rows(pigauto_df, trait_names_unique, names(metrics))
 
       # Baseline comparison row (if available)
       bl_df <- eval_df[eval_df$method == "baseline", ]
       if (nrow(bl_df) > 0L) {
         cat("\n  Baseline only, for comparison:\n")
         cat("  ", strrep("-", nchar(hdr) - 2), "\n", sep = "")
-
-        for (tnm in trait_names_unique) {
-          sub <- bl_df[bl_df$trait == tnm &
-                         !grepl("^accuracy_", bl_df$metric) &
-                         bl_df$metric != "conformal_coverage_95", ]
-          if (nrow(sub) == 0L) next
-
-          tp   <- sub$type[1]
-          n_t  <- sub$n_test[1]
-
-          get_val <- function(m) {
-            v <- sub$value[sub$metric == m]
-            if (length(v) == 0L) NA_real_ else v[1]
-          }
-
-          line <- sprintf("  %-25s %-13s %6d", tnm, tp, n_t)
-          if (has_rmse)     line <- paste0(line, format_metric(get_val("rmse")))
-          if (has_pearson)  line <- paste0(line, format_metric(get_val("pearson_r")))
-          if (has_spearman) line <- paste0(line, format_metric(get_val("spearman_rho")))
-          if (has_accuracy) line <- paste0(line, format_metric(get_val("accuracy")))
-          if (has_brier)    line <- paste0(line, format_metric(get_val("brier")))
-          if (has_mae)      line <- paste0(line, format_metric(get_val("mae")))
-          cat(line, "\n")
-        }
+        .cat_trait_rows(bl_df, trait_names_unique, names(metrics))
       }
       cat("\n")
     }
@@ -1035,8 +988,20 @@ summary.pigauto_fit <- function(object, ..., data = NULL) {
 }
 
 
-# ---- Internal: format a metric value for display ----------------------------
+# One line of the table of summary.pigauto_fit() for each trait in `df`.
+.cat_trait_rows <- function(df, traits, metrics) {
+  for (tnm in traits) {
+    sub <- df[df$trait == tnm & !grepl("^accuracy_", df$metric) &
+                df$metric != "conformal_coverage_95", ]
+    if (nrow(sub) == 0L) next
+    # (match() gives the first value of a metric, or NA when the trait has none)
+    values <- sub$value[match(metrics, sub$metric)]
+    cat(sprintf("  %-25s %-13s %6d", tnm, sub$type[1], sub$n_test[1]),
+        vapply(values, format_metric, character(1)), "\n", sep = "")
+  }
+}
 
+# ---- Internal: format a metric value for display ----------------------------
 format_metric <- function(x) {
   if (is.na(x)) {
     sprintf(" %8s", "-")

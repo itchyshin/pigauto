@@ -1,5 +1,8 @@
 # Internal utility functions -- not exported
 
+# (base R has this only from 4.4, and pigauto supports 4.1)
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
 rmse_vec <- function(truth, pred) .rms(.difference(truth, pred))
 
 # a - b, as list(e, size) with the difference e * size: the difference of two
@@ -228,6 +231,7 @@ count_from_latent <- function(latent, tm) {
 #'     \item{accuracy}{Overall accuracy.}
 #'     \item{per_class}{Data.frame with per-class precision, recall, F1.}
 #'   }
+#' @seealso [evaluate_imputation()] for other scores; [cross_validate()].
 #' @examples
 #' confusion_matrix(
 #'   truth = c("a", "a", "b", "b"),
@@ -297,6 +301,7 @@ confusion_matrix <- function(truth, predicted, levels = NULL) {
 #'   \code{mean_pred}, and \code{n}. Empty bins are omitted. For each
 #'   returned bin, \code{n} counts the complete \code{truth}/\code{prob}
 #'   pairs assigned to that bin.
+#' @seealso [plot.pigauto_pred()]; [evaluate_imputation()] for scores.
 #' @examples
 #' calibration_df(
 #'   truth = c(0, 0, 1, 1),

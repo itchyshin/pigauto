@@ -19,6 +19,7 @@
 #' @param tree A `phylo` tree, required for `type = "phylo"`. Rows are
 #'   ordered by its tip order; repeated observations appear together.
 #' @return Invisibly, a logical observation-by-trait missingness matrix.
+#' @seealso [check_pigauto()]; [impute()], the next step.
 #' @examples
 #' data(avonet300, tree300)
 #' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30)])

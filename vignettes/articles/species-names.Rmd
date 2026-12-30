@@ -179,19 +179,18 @@ completed_data(result)
 #> 2     Parus caeruleus   11.00000  65.0000
 #> 3   Passer domesticus   30.00000  79.0000
 #> 4    Passer montanuss   24.00000  70.0000
-#> 5       Turdus merula  100.00000 129.2573
+#> 5       Turdus merula  100.00000 128.5896
 #> 6       Turdus merula  105.00000 130.0000
-#> 7   Turdus philomelos   72.45001 115.0000
+#> 7   Turdus philomelos   71.80060 115.0000
 #> 8    Sturnus vulgaris   80.00000 130.0000
 #> 9        Corvus corax 1200.00000 430.0000
-#> 10          Pica pica  263.23915 190.0000
+#> 10          Pica pica  250.68220 190.0000
 #> 11 Erithacus rubecula   18.00000       NA
 ```
 
 Species that are not on the tree stay in the table, but the model does not use them: the
 wing length of *Erithacus rubecula* is still `NA`, and pigauto warns you and names the
-species. It also says that there are too few repeated rows, and warns that the model did
-not fully converge. The table is far too small for a model, so do not read anything into
+species. It also says that there are too few repeated rows. The table is far too small for a model, so do not read anything into
 these filled values.
 
 The two rows for `Turdus merula` are now treated as
@@ -211,3 +210,13 @@ class(trees) <- "multiPhylo"
 
 Then give `traits` and `trees` to `multi_impute_trees()`, with
 `species_col = "species"` ([does my tree matter?](tree-uncertainty.html)).
+
+## Where to go next
+
+Next, [fill your own table and write it up](table-to-methods.html), which starts from two files and
+ends with a Methods paragraph.
+
+Other choices:
+
+- [Fill one missing value step by step](getting-started.html).
+- [Fix a result that looks wrong](common-pitfalls.html).

@@ -81,6 +81,7 @@
 #' whether a model is scientifically suitable for your data separately.
 #' Inspect `check$species` and `check$traits` to confirm species matching
 #' and trait declarations.
+#' @seealso [impute()], the next step; [read_traits()] and [read_tree()] to read your files.
 #' @examples
 #' tree <- ape::read.tree(text = "((a:1,b:1):1,c:2);")
 #' traits <- data.frame(x = c(1, NA, 3), row.names = tree$tip.label)
@@ -332,7 +333,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
       prep_messages <- prep_messages[!grepl("^Trait '.*' is not log-transformed because [0-9]+ of its ", prep_messages)]
       for (m in prep_messages) messages <- .check_pigauto_add(messages, "info", "preprocess_message", "traits", trimws(m),
                                                                       if (grepl("no row in `traits`", m, fixed = TRUE)) "Nothing to fix if you do not need these species." else "Review the declared input.")
-      trait_table <- .check_pigauto_traits_table(traits, prepared, species_col, trait_types, multi_proportion_groups, matched)
+      trait_table <- .check_pigauto_traits_table(traits, prepared, species_col, trait_types, matched)
       if (isTRUE(log_transform)) {
         for (note in .log_blocked_notes(traits, prepared, species_col, trait_types)) {
           messages <- .check_pigauto_add(
@@ -359,7 +360,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
         }
       }
       if (any(trait_table$all_missing)) messages <- .check_pigauto_add(messages, "error", "trait_all_missing", "traits", paste0("All values are missing in: ", paste(trait_table$trait[trait_table$all_missing], collapse = ", "), "."), "Supply observed values for every trait or remove it.")
-      if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", paste0("All measured values are the same, or only one was measured, in: ", paste(trait_table$trait[trait_table$constant & !trait_table$all_missing], collapse = ", "), ".", if (!isTRUE(prepared$multi_obs)) " multi_impute() cannot draw it by default."), "Leave the trait out, or review whether it is informative.")
+      if (any(trait_table$constant & !trait_table$all_missing)) messages <- .check_pigauto_add(messages, "warning", "trait_constant", "traits", paste0("All measured values are the same, or only one was measured, in: ", paste(trait_table$trait[trait_table$constant & !trait_table$all_missing], collapse = ", "), ".", if (!isTRUE(prepared$multi_obs)) " multi_impute() gives every gap in such a trait that value, so its draws have no spread. It stops if fewer than three values were measured, if all traits are like this, or for a `zi_count` trait with no measured zero."), "Leave the trait out, or review whether it is informative.")
       if (length(ids <- .name_columns(traits, prepared, species_col))) messages <- .check_pigauto_add(messages, "warning", "names_as_trait", "traits", .name_columns_note(ids), "Leave the column out of `traits`.")
       for (note in .few_values_notes(prepared)) messages <- .check_pigauto_add(messages, "info", "few_measured_values", note$trait, note$text, "Leave the trait out, or read its draws and intervals with care.")
     }
@@ -392,7 +393,7 @@ check_pigauto <- function(traits, tree, species_col = NULL,
                          fingerprint, prepared)
 }
 
-.check_pigauto_traits_table <- function(traits, pd, species_col, trait_types, groups, matched) {
+.check_pigauto_traits_table <- function(traits, pd, species_col, trait_types, matched) {
   source <- function(nm, type) if (type == "multi_proportion") "group" else if (!is.null(trait_types) && nm %in% names(trait_types)) "override" else "auto"
   target <- if (is.null(species_col)) .row_names_text(traits) %in% matched else .as_species_names(traits[[species_col]]) %in% matched
   # (unnamed: rbind() would take a trait called "deparse.level" for an option)
@@ -503,7 +504,9 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   unlist(notes)
 }
 
-.log_blocked_note <- function(name, values, species) {
+.log_blocked_note <- function(name, values, species,
+                              effect = paste0("The filled values and intervals of the whole trait depend on this, ",
+                                              "and intervals can go below zero. ")) {
   ok <- !is.na(values)
   values <- values[ok]
   species <- species[ok]
@@ -515,11 +518,10 @@ check_pigauto <- function(traits, tree, species_col = NULL,
   if (!.is_flat(high) && .is_flat(log(high))) return(NULL)
   one <- length(low) == 1L
   sprintf(paste0("Trait '%s' is not log-transformed because %d of its %d measured values %s zero or ",
-                 "negative (%s). Without %s it would be. The filled values and intervals of ",
-                 "the whole trait depend on this, and intervals can go below zero. ",
+                 "negative (%s). Without %s it would be. %s",
                  "If the trait is already on a log scale, this is right."),
           name, length(low), length(values), if (one) "is" else "are",
-          .first_names(unique(species[low])), if (one) "that value" else "those values")
+          .first_names(unique(species[low])), if (one) "that value" else "those values", effect)
 }
 
 .check_pigauto_syntactic_name <- function(x) {
@@ -575,6 +577,19 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 #' three messages with suggested actions (more if there are more errors), and every message about a trait that is
 #' not log-transformed because of a few zero or negative values or has only 3 to 9 measured values. Inspect `x$messages` for the full
 #' message table.
+#' @seealso [check_pigauto()].
+#' @examples
+#' \donttest{
+#' data(avonet300, tree300)
+#' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+#' traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+#'                     c("Mass", "Wing.Length"), drop = FALSE]
+#' rownames(traits) <- tree$tip.label
+#' traits$Mass[1:3] <- NA
+#' check <- check_pigauto(traits, tree)
+#' print(check)
+#' check$messages
+#' }
 #' @export
 print.pigauto_check <- function(x, ...) {
   cat("pigauto input check:", x$status, "\n")

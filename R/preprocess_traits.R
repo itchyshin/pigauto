@@ -236,6 +236,7 @@
 #'     \item{log_transform}{Logical (TRUE if any continuous
 #'       trait was log-transformed).}
 #'   }
+#' @seealso [make_missing_splits()], [fit_baseline()] and [fit_pigauto()], the next steps; [impute()], which runs all steps.
 #' @examples
 #' # Single-obs per species (backward compatible)
 #' data(avonet300, tree300, package = "pigauto")
@@ -260,6 +261,9 @@ preprocess_traits <- function(traits, tree, species_col = NULL,
                               center = TRUE, scale = TRUE,
                               covariates = NULL,
                               ordinal_levels = NULL) {
+  if (!is.logical(log_transform) || length(log_transform) != 1L || is.na(log_transform)) {
+    stop("'log_transform' must be TRUE or FALSE.", call. = FALSE)
+  }
   if (!is.data.frame(traits)) stop("'traits' must be a data.frame.")
   if (!inherits(tree, "phylo")) stop("'tree' must be a phylo object.")
   if (anyDuplicated(names(traits))) {

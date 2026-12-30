@@ -49,11 +49,14 @@ builds a graph only when a part of the fit reads it.}
 }
 }
 \description{
+[Deprecated] \code{build_phylo_graph()} is deprecated and will be removed in the next version. Use
+\code{\link[=fit_pigauto]{fit_pigauto()}} without \code{graph}, which builds what it needs.
+}
+\details{
 Computes a symmetric-normalised Gaussian kernel adjacency matrix and
 Laplacian spectral node features from the cophenetic distance matrix.
 Results are optionally cached to an \code{.rds} file.
-}
-\details{
+
 The graph is built in three steps: (1) cophenetic distances between all
 pairs of tips; (2) Gaussian kernel \eqn{A_{ij} = \exp(-d_{ij}^2 /
 (2\sigma^2))} with \eqn{\sigma = \mathrm{median}(D) \times s} (where
@@ -92,4 +95,7 @@ g <- build_phylo_graph(tree, k_eigen = 4)
 dim(g$adj)    # 30 x 30
 dim(g$coords) # 30 x 4
 dim(g$D)      # 30 x 30
+}
+\seealso{
+\code{\link[=preprocess_traits]{preprocess_traits()}} and \code{\link[=fit_pigauto]{fit_pigauto()}}, which make what the fit needs without it.
 }

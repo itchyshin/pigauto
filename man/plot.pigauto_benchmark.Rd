@@ -18,8 +18,8 @@
 Invisible \code{NULL}.
 }
 \description{
-Creates a multi-panel comparison plot showing the baseline vs pigauto
-performance across all simulation scenarios.
+\strong{\link{Deprecated}} It plots the result of \code{\link[=simulate_benchmark]{simulate_benchmark()}}, and both will be removed in the next version. To
+compare settings on your own data, use \code{\link[=cross_validate]{cross_validate()}}.
 }
 \examples{
 benchmark <- structure(list(summary = data.frame(
@@ -28,4 +28,7 @@ benchmark <- structure(list(summary = data.frame(
   mean = c(1, 0.8)
 )), class = "pigauto_benchmark")
 plot(benchmark)
+}
+\seealso{
+\code{\link[=simulate_benchmark]{simulate_benchmark()}}.
 }

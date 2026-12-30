@@ -46,3 +46,6 @@ fit <- fit_pigauto(pd, tree, splits = splits,
 summary(fit, data = pd)
 }
 }
+\seealso{
+\code{\link[=plot.pigauto_fit]{plot.pigauto_fit()}}; \code{\link[=evaluate]{evaluate()}}.
+}

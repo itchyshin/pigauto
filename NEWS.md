@@ -1,5 +1,92 @@
 # pigauto 0.14.0.9000 (development version)
 
+## `suggest_next_observation()` uses the fitted model
+
+- The scores now come from the joint model that filled the gaps: the tree signal of each trait, the links between traits,
+  the covariates, and what classes tell. Before, they took one trait at a time with full tree signal. A number now counts for the gaps of
+  related numeric traits too, and all numeric traits count in units of their own variance.
+- In 200 simulated tables with three related traits and scattered gaps, ten values picked one at a time removed 15% of the squared error in the gaps, against 8% with
+  the old scores and 7% for ten chosen by chance. With unrelated traits the gain over the old scores was small. For diet in the bird table with whole
+  groups missing, ten picked birds gave 71% right classes, against 68% for ten birds chosen by chance and 64% with the old scores. For
+  lifestyle in the same setting the old and new scores were alike (71% and 70%).
+- With `by = "species"`, the total is for measuring all missing numbers of a species together, which is less than the sum of the
+  single scores.
+- It no longer needs a table of all pairs of species, so it works for more than 30,000 species when all traits are in the joint model. Results of the older model
+  (`trait_model = "older"`) and of `row_group` or `species_slopes` keep the old scores, and a message names any other trait that does.
+
+## `multi_impute_trees()` can fit several trees side by side
+
+- With `threads` above 1, `multi_impute_trees()` (with its default draws) now fits several trees at once, each in its
+  own forked R process. It used to run one tree after the other. In one run each on a busy Linux server,
+  50 trees of 300 birds took 465 seconds with 1 thread, 120 with 4 and 63 with 8. 20 trees of 2,000 species with
+  4 mixed traits took 273, 74 and 42 seconds. Peak memory rose from about 0.25 to 0.8 and 1.5 GB for the birds,
+  and from 0.4 to 1.3 and 2.2 GB for the larger table.
+- With the same `seed`, the results are the same as with 1 thread, apart from the recorded run times. With
+  `seed = NULL` they are not, because one seed for the trees is then drawn from the current random-number stream.
+- Each process holds its own fit, so memory grows with the number of processes. If you kill the main R process from outside (not with
+  Ctrl-C), stop the processes of the trees too.
+- Without `threads` (and without `options(pigauto.threads = )`), and on Windows, in RStudio, with Apple's matrix
+  library or once torch is loaded, the trees run one after the other as before.
+
+## Old parts that will go in the next version
+
+Everything below still works and gives the same results (but `plot_history_gg()` needs a fit with `network = "legacy"`, because the default
+network records no validation loss). A function or setting that you use now says once per session
+that it is deprecated, and what to use. Nothing warns unless you use it. The old result names at the end give no message.
+
+| Old | Use instead |
+|:--|:--|
+| `plot_history_gg()` | `plot(fit, type = "history")` |
+| `mask_missing()` | `!is.na(X)` |
+| `simulate_non_bm()`, `simulate_benchmark()` | `cross_validate()` on your own data, with `gnn = TRUE` and `FALSE`. It does not simulate data; `ape::rTraitCont()` does |
+| `compare_methods()` | `cross_validate()`, with `gnn = TRUE` and `FALSE` |
+| `multi_impute_analysis()` | `multi_impute()`, which needs a tree. Without a tree, use a package such as `smcfcs` or `jomo` |
+| `build_phylo_graph()` | nothing: `fit_pigauto()` builds what it needs (there is no replacement for its `cache_path`) |
+| `draws_method = "mc_dropout"` | the default draws; for a prediction on each tree, `impute()` on each tree |
+| `draws_method = "conformal"` | the default draws |
+| `gnn`, `epochs`, `missing_frac`, `share_gnn`, `reference_tree` in `multi_impute()` and `multi_impute_trees()` | leave them out (only the two draw methods above use them) |
+| `n_imputations` above 1, `pool_method` | `multi_impute()` |
+| `match_observed`, `pmm_K` | leave them out |
+| `safety_floor = TRUE`, `phylo_signal_gate = TRUE`, `phylo_signal_threshold`, `phylo_signal_method` | leave them out |
+| `trait_model = "older"` and the settings that select the older model | the default |
+| `network = "legacy"` and the settings that only it uses | the default network |
+| `em_tol`, `em_offdiag` without `em_iterations` | leave them out |
+| `interval_method = "conformal"`, `conformal_split_val`, `conformal_method` | leave them out |
+| `model = "OU"` | leave `model` out |
+| `conformal_lower`, `conformal_upper` in results | `interval_lower`, `interval_upper` |
+| `conformal_coverage` from `cross_validate()` | `interval_coverage` |
+
+## Easier to find your way
+
+- The function list on the website is grouped by what you want to do, in the order you do it. Old functions have their
+  own group at the end.
+- Help pages and articles say "completed data set" for a filled copy of your table that `multi_impute()` makes.
+- [Phylogenetic models for completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html) now fits one regression with the tree in nlme,
+  glmmTMB, drmTMB, phylolm and MCMCglmm, and several traits at once in gllvmTMB. It used to show models without the tree.
+- The help pages of the five main functions and the README are about a third shorter.
+- The pages on species names and processor cores now end with a next step. Results from earlier versions and notes
+  on deprecated routes are in an "Older versions" section near the end of their page.
+
+## One changed default: `trait_signal()`
+
+- `trait_signal()` now has `log_transform = TRUE`, as `impute()` does. A trait whose measured values are all positive is
+  logged, and other numeric traits are not. Before, the default was `FALSE`, so estimates for positive traits can differ.
+  Set `log_transform = FALSE` for the old result. If you write `TRUE` yourself, every numeric trait must be positive.
+
+## `multi_impute()` can use more cores
+
+- With `threads` above 1, `multi_impute()` now runs several short chains side by side for tables of more than 100 species with yes/no,
+  ordered, unordered or zero-heavy traits. In our timings on a busy Linux server (50 data sets, 300 to 100,000 species),
+  4 threads were about 1.6 to 2.9 times as fast as 0.14.0, and 8 gave little more than 4. The first fit still runs on one
+  core, and so do the chains of tables with more than 16 model columns (an unordered trait with K classes takes K - 1).
+  `impute()` is unchanged. The two tables of 50,000 species and 11 mixed traits below, which took 36 and 67 minutes with 0.14.0,
+  took 12 and 32 minutes with 4 threads. A third, harder one took 131 minutes; on one core it was not finished after 3 hours, when we stopped it.
+- For a seed, the number of threads no longer changes the data sets of the default draws. `multi_impute()` now keeps the matrix library on one thread, because
+  its rounding with more threads could grow into different draws (at 5,000 species with mixed traits it did). This cost no time in our tests:
+  the gain comes from the chains. We compared 1 and 4 threads on seven kinds of table, on Linux.
+- Tables with yes/no traits or classes give slightly different data sets from 0.14.0 at the same seed, because points computed side by side start
+  from other earlier values. Tables with numbers only give the same draws.
+
 ## Clearer figures
 
 - `plot(prediction, type = "intervals")` and `plot_uncertainty()` draw one bar for the interval of each filled species.

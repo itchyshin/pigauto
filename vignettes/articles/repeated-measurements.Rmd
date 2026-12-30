@@ -11,12 +11,10 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-You measured each species several times, under different conditions, and some
-measurements are missing. How should you fill them? We use
-pigauto's default, compare it with an ordinary mixed model on values we hid, and show when
-pigauto adds something. In short: give pigauto your covariates and keep its default settings. In our simulation this did as
-well as a mixed model for species measured under other conditions, and better for species you never
-measured. The [table near the end](#use-your-own-data) sorts out your case.
+You measured each species several times, under different conditions, and some measurements are missing. Give pigauto
+your covariates and keep its default settings. In our simulation this did as well as a mixed model for species measured
+under other conditions, and better for species you never measured. The [table near the end](#use-your-own-data) sorts
+out your case.
 
 *For tables with several rows per species. You need version 0.14.0 or later
 (`pak::pak("itchyshin/pigauto@v0.14.0")`), and the `lme4`
@@ -50,7 +48,7 @@ How does pigauto know which rows belong together? You tell it: keep the species 
 in `species_col`. The tree has one tip per species but the table has several rows, and row names
 cannot do this job because R does not allow the same row name twice.
 
-[Covariates](covariates.html#how-used) says how pigauto uses them, and [the maths](covariates.html#the-maths) gives the equations.
+[Covariates](covariates.html#how-used) says how pigauto uses them, and [How it works](how-it-works.html#how-covariates-enter) gives the equations.
 If you use covariates, there are two more rules. Keep the species column in the covariate table too, so
 that pigauto pairs the rows by species, in order within each species. Without that column it pairs them by
 position, and usually cannot tell whether the order is right. If the rows within a species are not in the
@@ -129,12 +127,12 @@ from_mixed <- predict(mixed, newdata = rows, allow.new.levels = TRUE)
 c(default = rmse(filled[hidden]), mixed_model = rmse(from_mixed[hidden]))
 ```
 
-The two errors are close. Most of these gaps are in species measured at other temperatures, and
-here the mixed model does about as well as pigauto.
+The two errors are close, because most of these gaps are in species measured at other temperatures.
 
 ## Species with no measurements at all {#species-with-no-measurements-at-all}
 
-The mixed model does not use the tree. For a species it has never seen, it has only the
+This mixed model does not use the tree, because lme4 has no option for one (other packages do: see
+[phylogenetic models](downstream-models.html)). For a species it has never seen, it has only the
 temperature slope and the average level of all species. pigauto also learns from the relatives of
 that species. To see the difference, we compare the two in both situations: 100 scattered values,
 or every value of 30 species, ten times each.
@@ -189,6 +187,19 @@ This is one simulation, in which all species share one slope and relatives have 
 tolerance. If the slope differs between species, see [below](#species-slopes). A phylogenetic mixed
 model (e.g., in `brms` or `MCMCglmm`) also estimates the slope, the species and the tree together,
 if you are happy to fit one.
+
+## Classes, standard errors and running time {#rows-classes}
+
+Each gap in a number or an ordered state gets its own 95% interval, and numeric traits get a standard error (`se`) for
+each row, if enough species have several rows. Yes/no, ordered, unordered-class and zero-heavy traits are part of the
+joint model too, in both `impute()` and `multi_impute()`, with or without covariates. A bird recorded as migratory in
+6 of 10 rows gets a less certain probability than one recorded so in all 10. How certain depends on how often rows of
+one species agree in your table. Under the network (`gnn = TRUE`), a trait that the network helps to fill has no
+numeric `se` and one interval width for all its gaps, and so does an ordered trait, even at a weight of 0.
+
+In our timings, a table with 200 species, 600 rows and 3 traits, one of them a class, took 2 to 8 s with `impute()`
+and under 1 s to 3 s with `multi_impute()`. One with 1,000 species took 10 to 33 s and 2 to 11 s. More class traits
+take longer.
 
 ## When slopes differ among species {#species-slopes}
 
@@ -259,7 +270,8 @@ This regression leaves out the tree. That is fine here, because the slopes were 
 follow the tree, its interval is far too short**: in our simulations with such slopes, 95% intervals of `lmer()`
 held the true common slope in only 33% to 82% of tables, even without any filling. You cannot be sure
 which case you have, so compare with the interval in `tables$posterior$row_model$slopes`, which takes the tree
-into account. If the two differ much, use that one, or a mixed model with tree slopes.
+into account. If the two differ much, use that one, or a mixed model in which the slopes follow the tree. For species effects that follow the tree,
+add `propto(0 + species | one, A)` in glmmTMB ([how to](downstream-models.html#mixed-models-lme4-and-glmmtmb)).
 
 Ask yourself first whether you need completed data sets. If only the outcome has gaps, as here, the measured rows
 alone say as much about the slope. Completed data sets help when another trait, measured in the same rows, is
@@ -352,9 +364,9 @@ recommend several seeds, compared on the same hidden rows.
 
 ### Does it help to average the seeds? {#average-seeds}
 
-Only a little. `gnn_fits = 5` averages five networks inside one call to `impute()` (see
-`?fit_pigauto`). In our simulations with one row per species it lowered the error by at most 3% and took nearly five times as long. In our example
-here the weight is 0, so averaging changes nothing. An average that you calculate yourself has no interval of its own.
+Only a little. `gnn_fits = 5` averages five networks inside one call to `impute()` (see `?fit_pigauto`). In our
+simulations with one row per species it lowered the error by at most 3% and took nearly five times as long. An average
+that you calculate yourself has no interval of its own.
 
 ## Compare the methods for one species {#compare-the-methods-for-one-species}
 

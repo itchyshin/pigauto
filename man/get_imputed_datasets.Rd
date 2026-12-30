@@ -2,13 +2,13 @@
 % Please edit documentation in R/result_accessors.R
 \name{get_imputed_datasets}
 \alias{get_imputed_datasets}
-\title{Extract the imputed datasets from a multiple-imputation object}
+\title{Get the completed data sets from multiple imputation}
 \usage{
 get_imputed_datasets(mi)
 }
 \arguments{
 \item{mi}{A \code{pigauto_mi} object from \code{\link[=multi_impute]{multi_impute()}},
-\code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, or \code{\link[=multi_impute_trees]{multi_impute_trees()}}.}
+\code{\link[=multi_impute_trees]{multi_impute_trees()}}, or the deprecated \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}.}
 }
 \value{
 A list of \code{mi$m} input-shaped data frames. Observed cells are
@@ -23,7 +23,7 @@ functions. Datasets from \code{\link[=multi_impute_analysis]{multi_impute_analys
 default (\code{"joint"}); \code{mi$tree_index} records the tree behind each one.
 }
 \description{
-Returns the list of completed datasets stored in a multiple-imputation
+Returns the list of completed data sets stored in a multiple-imputation
 object, equivalent to \code{mi$datasets}.
 }
 \examples{

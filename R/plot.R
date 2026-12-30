@@ -51,6 +51,7 @@
 #'     below the plot, and when no trait uses a score the plot says so.
 #' @param ... Additional arguments passed to base plotting functions.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
+#' @seealso [summary.pigauto_fit()]; [plot_uncertainty()].
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -101,6 +102,18 @@ plot.pigauto_fit <- function(x, type = "history", ...) {
 #' @param x An object of class \code{"pigauto_result"}.
 #' @param ... Passed to \code{\link{plot.pigauto_fit}}.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
+#' @seealso [plot.pigauto_fit()]; [summary.pigauto_result()].
+#' @examples
+#' \donttest{
+#' data(avonet300, tree300)
+#' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+#' traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+#'                     c("Mass", "Wing.Length"), drop = FALSE]
+#' rownames(traits) <- tree$tip.label
+#' traits$Mass[1:3] <- NA
+#' result <- impute(traits, tree, verbose = FALSE, seed = 1)
+#' plot(result)   # the weights of the model, per trait
+#' }
 #' @export
 plot.pigauto_result <- function(x, ...) {
   if (!inherits(x, "pigauto_result") || is.null(x$fit)) {
@@ -402,6 +415,7 @@ plot.pigauto_result <- function(x, ...) {
 #'   species, is an error.
 #' @param ... Additional arguments passed to base plotting functions.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
+#' @seealso [plot_uncertainty()] and [calibration_df()]; [evaluate_imputation()].
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -546,6 +560,8 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
 
 .plot_scatter <- function(x, data = NULL, splits = NULL, traits = NULL, ...) {
+  lower_all <- x$interval_lower %||% x$conformal_lower   # (objects of older versions)
+  upper_all <- x$interval_upper %||% x$conformal_upper
   trait_map <- x$trait_map
 
   # Identify plottable traits (continuous, count, and proportion)
@@ -608,12 +624,12 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
         next
       }
 
-      has_int <- !is.null(x$conformal_lower) && !is.null(x$conformal_upper) &&
-        nm %in% colnames(x$conformal_lower) && any(is.finite(x$conformal_lower[, nm]))
+      has_int <- !is.null(lower_all) && !is.null(upper_all) &&
+        nm %in% colnames(lower_all) && any(is.finite(lower_all[, nm]))
       lo <- hi <- NULL
       if (has_int) {
-        lo <- x$conformal_lower[, nm]
-        hi <- x$conformal_upper[, nm]
+        lo <- lower_all[, nm]
+        hi <- upper_all[, nm]
       }
       wide <- .wide_range(c(obs_vals[ok], pred_vals[ok], lo[ok], hi[ok]), list(...))
       lim <- .padded(c(obs_vals[ok], pred_vals[ok]), wide)
@@ -702,6 +718,8 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 # -- Intervals: species sorted by prediction, one bar for each interval ------
 
 .plot_intervals <- function(x, data = NULL, traits = NULL, ...) {
+  lower_all <- x$interval_lower %||% x$conformal_lower   # (objects of older versions)
+  upper_all <- x$interval_upper %||% x$conformal_upper
   trait_map <- x$trait_map
 
   # Select traits with numeric predictions
@@ -722,7 +740,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
   }
 
   imp <- x$imputed
-  has_conformal <- !is.null(x$conformal_lower) && !is.null(x$conformal_upper)
+  has_conformal <- !is.null(lower_all) && !is.null(upper_all)
 
   nt <- length(avail_names)
   nc <- ceiling(sqrt(nt))
@@ -752,12 +770,12 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 
     lo <- hi <- NULL
     # (a trait without a score has a column of NA there: no band)
-    has_band <- has_conformal && nm %in% colnames(x$conformal_lower) &&
-      any(is.finite(x$conformal_lower[, nm]))
+    has_band <- has_conformal && nm %in% colnames(lower_all) &&
+      any(is.finite(lower_all[, nm]))
     if (has_band) {
       # The bounds of an ordered trait count its classes from 0.
-      lo <- x$conformal_lower[ord, nm] + !is.null(classes)
-      hi <- x$conformal_upper[ord, nm] + !is.null(classes)
+      lo <- lower_all[ord, nm] + !is.null(classes)
+      hi <- upper_all[ord, nm] + !is.null(classes)
       measured <- which(ord %in% .was_measured(x, nm))
       lo[measured] <- hi[measured] <- NA_real_
     }
@@ -1014,7 +1032,7 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 #'
 #' @param results A data.frame with columns \code{trait}, \code{type},
 #'   \code{metric}, \code{method}, and \code{value}.  Typically the
-#'   output of \code{\link{compare_methods}}, \code{\link{evaluate}},
+#'   output of \code{\link{evaluate}},
 #'   or reshaped output from \code{\link{evaluate_imputation}}.
 #' @param metric Character.  Which metric to compare.
 #'   Default \code{NULL} auto-selects: \code{"rmse"} for
@@ -1024,12 +1042,13 @@ plot.pigauto_pred <- function(x, data = NULL, splits = NULL,
 #' @param methods Character vector of length 2: the baseline method
 #'   name and the pigauto method name.  Default
 #'   \code{c("baseline", "pigauto")}, matching the labels returned by
-#'   \code{\link{compare_methods}} and \code{\link{evaluate}}.
+#'   \code{\link{evaluate}}.
 #' @param ... Additional graphical arguments passed to \code{plot()}, such
 #'   as \code{cex.axis}. The function supplies its own \code{xlim},
 #'   \code{ylim}, \code{xlab}, \code{ylab}, \code{yaxt}, \code{main},
 #'   \code{las}, and \code{bty}. Supplying one again causes an error.
 #' @return Invisible \code{NULL}. Called for its side effect (plotting).
+#' @seealso [evaluate_imputation()], which makes the scores to compare.
 #' @examples
 #' \donttest{
 #' # Illustrative holdout scores on a common standardised scale.

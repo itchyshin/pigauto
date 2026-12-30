@@ -1,4 +1,4 @@
-#' Pool downstream model fits across multiple imputations (Rubin's rules)
+#' Pool downstream model fits across completed data sets (Rubin's rules)
 #'
 #' Combine regression coefficients from `M` model fits (one per imputed
 #' dataset) into a single pooled table using Rubin's rules. The pooled
@@ -6,9 +6,8 @@
 #' between-imputation variance. Correct Rubin arithmetic does not make an
 #' incompatible imputation model inferentially valid. To pool an analysis,
 #' first use [with_imputations()] to fit one eligible downstream model to each
-#' completed dataset, then pass those fits here. Start with the default draws of
-#' [multi_impute()], or with the analysis-aware [multi_impute_analysis()]
-#' workflow. Check those help topics
+#' completed data set, then pass those fits here. Start with the default draws of
+#' [multi_impute()]. Check its help topic
 #' for input restrictions and inferential limits. This pooling function is
 #' experimental and supports fixed-effect coefficients only. Variance
 #' components, correlations, random-effect predictions, BLUPs/conditional
@@ -164,21 +163,19 @@
 #' multiple imputation: a case study for behavioural ecology."
 #' *Behavioral Ecology and Sociobiology* 65(1): 103-116.
 #'
-#' @seealso [multi_impute_analysis()], [with_imputations()]
+#' @seealso [multi_impute()], [with_imputations()]
 #'
 #' @examples
 #' \donttest{
-#' dat <- data.frame(y = stats::rnorm(30L), x = stats::rnorm(30L),
-#'                   z = stats::rnorm(30L))
-#' dat$x[seq(3L, 30L, by = 5L)] <- NA_real_
-#' # Workflow example only: m = 2L is not an analysis recommendation.
-#' # Choose enough imputations to make Monte Carlo error small relative to
-#' # the standard errors you report.
-#' mi <- multi_impute_analysis(
-#'   data = dat, formula = y ~ x + z, missing = "x",
-#'   model = "lm", m = 2L
-#' )
-#' fits <- with_imputations(mi, function(d) lm(y ~ x + z, data = d))
+#' data(avonet300, tree300)
+#' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+#' df <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+#'                 c("Mass", "Wing.Length"), drop = FALSE]
+#' rownames(df) <- tree$tip.label
+#' df$Mass[seq(3L, 30L, by = 5L)] <- NA_real_
+#' # m = 2 keeps the example short; use more data sets (the default is 50).
+#' mi <- multi_impute(df, tree, m = 2L, verbose = FALSE, seed = 1)
+#' fits <- with_imputations(mi, function(d) stats::lm(log(Wing.Length) ~ log(Mass), data = d))
 #' pool_mi(fits)
 #' }
 #'
@@ -202,8 +199,7 @@ pool_mi <- function(fits,
   if (identical(workflow, "pigauto_diagnostic_mi") ||
       inherits(fits, "pigauto_diagnostic_mi")) {
     stop("Prediction-diagnostic completions from `multi_impute()` cannot be ",
-         "pooled. Use `multi_impute_analysis()` for the supported narrow ",
-         "workflow, or the default draws of `multi_impute()`.", call. = FALSE)
+         "pooled. Use the default draws of `multi_impute()`.", call. = FALSE)
   } else if (identical(workflow, "pigauto_tree_sensitivity_diagnostic") ||
              inherits(fits, "pigauto_tree_sensitivity_diagnostic") ||
              (inherits(fits, "pigauto_mi_trees") && !inherits(fits, "pigauto_posterior_mi"))) {
@@ -223,12 +219,12 @@ pool_mi <- function(fits,
          call. = FALSE)
   } else if (inherits(fits, "pigauto_mi")) {
     stop("Legacy `pigauto_mi` fit lists have no analysis-aware provenance. ",
-         "Refit with `multi_impute_analysis()` and `with_imputations()` ",
+         "Refit with `multi_impute()` and `with_imputations()` ",
          "before pooling.", call. = FALSE)
   } else if (inherits(fits, "pigauto_mi_fits")) {
     if (is.null(workflow)) {
       stop("Legacy `pigauto_mi_fits` objects have no analysis-aware ",
-           "provenance. Refit with `multi_impute_analysis()` and ",
+           "provenance. Refit with `multi_impute()` and ",
            "`with_imputations()` before pooling.", call. = FALSE)
     }
     if (!(workflow %in% c("pigauto_analysis_mi_v1",

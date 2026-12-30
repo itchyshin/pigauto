@@ -1,5 +1,8 @@
 #' Run a simulation benchmark for pigauto
 #'
+#' \[Deprecated\] `simulate_benchmark()` is deprecated and will be removed in the next version. Use
+#' [cross_validate()], with `gnn = TRUE` and `FALSE`, on your own data.
+#'
 #' Generates trait data under various evolutionary models, introduces
 #' missing data, fits the phylogenetic baseline and a pigauto model,
 #' and compares performance. GNN training in the pigauto model is controlled
@@ -90,6 +93,7 @@
 #'   For scientific method comparisons, retain a separate attempt/failure
 #'   table and reconcile every requested replicate before interpreting the
 #'   returned summaries; this function alone does not preserve that denominator.
+#' @seealso [cross_validate()], which to use on your own data.
 #' @examples
 #' \donttest{
 #' bench <- simulate_benchmark(n_species = 20L, n_traits = 2L,
@@ -111,6 +115,7 @@ simulate_benchmark <- function(
     gnn        = TRUE,
     ..., threads = NULL
 ) {
+  .warn_deprecated_once("simulate_benchmark", "simulate_benchmark()", "cross_validate(), with gnn = TRUE and FALSE")
   .local_threads(threads)
   if (!is.null(seed)) withr::local_preserve_seed()
   .check_no_decimals(list(n_species = n_species, n_traits = n_traits,
@@ -144,7 +149,7 @@ simulate_benchmark <- function(
       } else if (scen == "BM") {
         df <- simulate_bm_traits(tree, n_traits, seed = rep_seed)
       } else {
-        df <- simulate_non_bm(tree, n_traits = n_traits,
+        df <- .simulate_non_bm(tree, n_traits = n_traits,
                               scenario = scen, seed = rep_seed)
       }
 
@@ -320,8 +325,8 @@ summary.pigauto_benchmark <- function(object, ...) {
 
 #' Plot a pigauto benchmark
 #'
-#' Creates a multi-panel comparison plot showing the baseline vs pigauto
-#' performance across all simulation scenarios.
+#' \strong{[Deprecated]} It plots the result of [simulate_benchmark()], and both will be removed in the next version. To
+#' compare settings on your own data, use [cross_validate()].
 #'
 #' @param x pigauto_benchmark object.
 #' @param metric character. Which metric to plot: \code{"rmse"} (default), \code{"pearson_r"},
@@ -330,6 +335,7 @@ summary.pigauto_benchmark <- function(object, ...) {
 #' @return Invisible \code{NULL}.
 #' @importFrom graphics par barplot axis text legend mtext
 #' @importFrom grDevices adjustcolor
+#' @seealso [simulate_benchmark()].
 #' @examples
 #' benchmark <- structure(list(summary = data.frame(
 #'   scenario = rep("BM", 2), trait = rep("trait1", 2),

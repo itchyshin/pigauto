@@ -22,7 +22,7 @@ Before recommending changes or framing findings, hold yourself to these standard
    (b) a 95% interval of its own for each gap (conformal widths on request);
    (c) multiple imputation over a posterior sample of trees;
    (d) repeated rows and covariates in the same joint model;
-   (e) active-imputation guidance via `suggest_next_observation()` (added 2026-04-30 evening): closed-form expected variance reduction (continuous BM via Sherman-Morrison) and entropy reduction (binary/categorical via LP) over all currently-missing cells per candidate observation. To my knowledge no other phylogenetic-imputation package exposes a sampling-design helper.
+   (e) active-imputation guidance via `suggest_next_observation()` (added 2026-04-30 evening): expected variance reduction (numbers, ordered classes, compositions) and entropy reduction (yes/no and unordered classes) over all currently-missing cells per candidate observation, from the fitted joint model since 0.14.0.9000 (`R/active_joint.R`); the older one-trait formulas in `R/active_impute.R` serve results of the older model. To my knowledge no other phylogenetic-imputation package exposes a sampling-design helper.
    Recommendations that compromise any of these need an explicit case for why the trade-off is worth it. Suggesting "replace pigauto's joint model with phylolm" is wrong on its face because phylolm is monotype continuous and would dismantle (a). Suggesting "use Rphylopars" is similarly wrong unless you can show the proposal preserves all five.
 
 3. **The joint model is the default path.** Code: `R/joint_latent_baseline.R`, `R/tree_reml2.R`, `R/mi_joint.R`; repeated rows: `R/row_*.R`. `R/bm_internal.R` serves the older model and fallbacks. A change to the joint model reaches both `impute()` and `multi_impute()`, so estimate effort accordingly, and when in doubt scope the change as "add a parameter, default off" rather than "replace."
@@ -157,7 +157,7 @@ contract clauses checked by review, not by a test):
   `delta_cal = mu_cal`, then `r_cal_bm += r_cal_gnn; r_cal_gnn[] <- 0`.
   `safety_floor` / `phylo_signal_gate` semantics are shared. The pure
   traditional-stats arm is `gnn = FALSE, safety_floor = FALSE,
-  phylo_signal_gate = FALSE`.
+  phylo_signal_gate = FALSE` (the defaults; turning either on is deprecated).
 - [T] `fit$baseline` (val/test-masked) feeds every scorer — `evaluate()`,
   `cross_validate()`, `summary()` — never `fit$baseline_full`.
   `fit$baseline_full` (`splits = NULL`, computed in `impute()`) is used by `predict()` only in production mode
@@ -197,14 +197,14 @@ pigauto reports **four distinct uncertainty quantities**; do not conflate them:
 Source: the joint model (`R/tree_reml2.R`; repeated rows `R/row_*.R`). Each gap has its own SE, also with repeated rows for numeric traits (compositions can be NA there). Where `pred$se` is `NA`, `se_note` says why. Do not replace these missing scales with zero or pool diagnostic draws. It is model-dependent.
 
 ### 2. Prediction intervals
-`interval_method = "auto"` gives value +/- 1.96 SE on the model scale where the SE is valid, else a conformal width (`R/fit_helpers.R`). They are in `pred$interval_lower` / `pred$interval_upper`; the `conformal_*` names hold the same numbers. The package has not certified 95% coverage across its supported regimes. These are prediction bounds for single cells, not confidence intervals for model parameters.
+`interval_method = "auto"` gives value +/- 1.96 SE on the model scale where the SE is valid, else a conformal width (`R/fit_helpers.R`). They are in `pred$interval_lower` / `pred$interval_upper`; the `conformal_*` names are old copies that go in the next version. The package has not certified 95% coverage across its supported regimes. These are prediction bounds for single cells, not confidence intervals for model parameters.
 
 ### 3. Multiple-imputation draws (`multi_impute()`)
 The default `draws_method = "auto"` selects joint draws (the joint model fitted by REML) for every trait type with one row per species; with several rows per species it selects the joint model for rows, for every trait type. `impute()` uses the same model and routes. The covariances are independent draws around the AI-REML fit (`dev/random_slopes/reml_draws.md`), not a long chain; tables with class traits and more than 100 species use four short chains (`R/joint_profile_draws.R`). A note names filled yes/no, ordered, categorical and zero-heavy count traits, whose slopes came out too close to zero in simulations. Compositions go through both (as K - 1 log-ratio columns, `R/composition.R`); diagnostics require explicit opt-in. Check `mi$draws_method` before fitting a downstream model.
 - **`"joint"`**: The same draws as the default, by name. `with_imputations()` and `pool_mi()` admit them.
 - **`"posterior"`**: The Markov chain, on request. Posterior predictive imputations in the documented continuous-trait regime. Software eligibility does not establish inferential calibration; read the registered validation results. `with_imputations()` and `pool_mi()` admit these draws for the analyses described in the help page.
 - **`"conformal"`**: Prediction-diagnostic draws centred on the fitted values, using the conformal residual quantile divided by 1.96 as a Normal standard deviation when available. This conversion does not make them proper multiple imputations.
-- **`"mc_dropout"`**: Prediction-diagnostic independent latent-cell Gaussian perturbations scaled by baseline SD, combined with stochastic GNN passes when `gnn = TRUE`. These are not joint Brownian posterior draws. Conformal and MC-dropout draws are refused by `with_imputations()` and must not be pooled. The separate `multi_impute_analysis()` backend admits its own narrow analysis-aware regime.
+- **`"mc_dropout"`**: Prediction-diagnostic independent latent-cell Gaussian perturbations scaled by baseline SD, combined with stochastic GNN passes when `gnn = TRUE`. These are not joint Brownian posterior draws. Conformal and MC-dropout draws are refused by `with_imputations()` and must not be pooled. The separate `multi_impute_analysis()` backend (deprecated) admits its own narrow analysis-aware regime.
 
 ### 4. `pred$se` for discrete types — uncertainty scores, not SEs
 Binary: `min(p, 1-p)` — probability of being wrong (0 = certain, 0.5 = maximally uncertain).
@@ -216,11 +216,15 @@ Categorical: `1 - max(p_k)` — margin from certainty (0 = certain, (K-1)/K = ma
 - Do not back-calculate a "±1.96×SE" interval for discrete types.
 - Do not report a model SE as a confidence interval for a parameter. Intervals are prediction intervals for single cells.
 
+## Deprecated parts
+
+The list is in `NEWS.md`, "Old parts that will go in the next version". Use `.warn_deprecated_once()` (`R/joint_pmm.R`) for one message of one form per session, and `.quietly_deprecated()` where pigauto calls an old part itself. `tests/testthat/test-old-parts.R` checks each item; `helper-deprecated.R` silences them in older tests. Do not add new uses in code, help or pages.
+
 ## Tree uncertainty
 
 `multi_impute_trees(traits, trees)` runs `multi_impute()` on each tree (`draws_method = "joint"`, the default since 0.14.0): 50 trees with one data set each, or several per tree when there are fewer trees. The data sets are draws of the tree and of the gaps given the tree, so `with_imputations()` (which passes the matching tree to a function with an argument `tree`) and `pool_mi()` take them (Nakagawa & de Villemereuil 2019). Evidence: `dev/release-0.14.0/trees.md`.
 
-`draws_method = "mc_dropout"` keeps the older use, one prediction per tree to see how far predictions depend on the tree. Those data sets are refused by pooling. `share_gnn`, `reference_tree` and `gnn` work there only. `"conformal"` is deprecated.
+`draws_method = "mc_dropout"` and `"conformal"` are deprecated (for a prediction on each tree, run `impute()` on each tree). Those data sets are refused by pooling. `share_gnn`, `reference_tree` and `gnn` work there only.
 
 **Compute cost grows with the number of trees**: one fit of the joint model per tree.
 

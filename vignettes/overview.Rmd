@@ -265,7 +265,7 @@ default**, and you do not need it to start. It can help when a trait follows a c
 | plan which species to measure | [What to measure next](https://itchyshin.github.io/pigauto/articles/what-to-measure-next.html) | `suggest_next_observation()` |
 | fill a table with thousands of species | [Large trees](https://itchyshin.github.io/pigauto/articles/large-tree-imputation.html) | `impute()` |
 
-If you only want a table, a map or a plot, one filled table is enough. A regression needs
+If you only want a table, a map or a plot, one completed data set is enough. A regression needs
 more care, because one that takes filled values as measured is too sure of itself, whichever
 column has the gaps.
 
@@ -279,29 +279,16 @@ If you plan a regression, what to do depends on which column has the gaps.
 | a predictor only | Leaving out those species loses data, and it can bias the slope. *Multiple imputation* makes several completed data sets, fits your model to each and combines the results. |
 | both | Put the response and all predictors in the same table, and fill them together. |
 
-For multiple imputation, always keep the response in the table that you fill. Without it, the filled
-predictors know nothing about the relationship you want to estimate, and the slope tends to
-shrink towards zero.
-
-In pigauto this route is experimental. It fills all trait types and compositions, but we recommend pooling
-only when every trait is a measurement, a count or a proportion. It takes them also with [several rows per species](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), where `species_slopes` and `row_group` are for numeric traits only.
-For the tests of the default, see [the results so far](validation-results.html#present-default). Before you start, read
-[which imputations can be pooled](multiple-imputation.html#choose-a-route). That page also
-covers `multi_impute_analysis()`, an experimental function that fills one continuous predictor
-without the tree.
+For multiple imputation, always keep the response in the table that you fill. Without it, the slope tends to shrink
+towards zero. This route is experimental: [which imputations can be pooled](multiple-imputation.html#choose-a-route).
 
 ## Which version do you need? {#which-version}
 
-Take version 0.14.0: these tutorials need it. `packageVersion("pigauto")` shows what you have. It is on GitHub, and you
-install it with the `pak` package (`install.packages("pak")`, once):
-
-```r
-pak::pak("itchyshin/pigauto@v0.14.0")  # latest release
-pak::pak("itchyshin/pigauto")          # newest code
-```
-
-CRAN still has version 0.11.1, which uses older methods and gives other numbers. What changed is in the
-[changelog](https://itchyshin.github.io/pigauto/news/index.html).
+Take version 0.14.0, which most of these tutorials need
+([how to install it](getting-started.html#install-from-github)). Three need the newest code:
+[what to measure next](what-to-measure-next.html), [plots](visualisation.html) and the `growth_sim` example of
+[the network page](gnn-architecture.html). `packageVersion("pigauto")` shows what you have. CRAN still has version
+0.11.1, which uses older methods and gives other numbers ([changelog](https://itchyshin.github.io/pigauto/news/index.html)).
 
 ## How long will it take, and how much memory? {#time-and-memory}
 
@@ -367,7 +354,7 @@ pigauto fits best when you have a tree and a table of mixed traits, above all if
 proportions, compositions or counts with many zeros. (The maintainer of pigauto
 is also an author of BACE.)
 
-## Twelve key words {#key-words}
+## Eleven key words {#key-words}
 
 Measured value
 :   A number or class that is in your table.
@@ -383,13 +370,8 @@ Phylogenetic signal
     (no more alike than strangers) to 1 (similarity follows the tree).
 
 Prediction interval
-:   A range that should hold the true value of one gap, for example 95 times in 100.
-
-Conformal interval
-:   A prediction interval whose width comes from the errors made on hidden values, the same for
-    all gaps of a trait. pigauto uses it in a few cases (see `?impute`). It works
-    when your gaps resemble those hidden values. It is not guaranteed for a whole group of relatives with no
-    data.
+:   A range that should hold the true value of one gap, for example 95 times in 100. Each gap has its own:
+    it is wider where fewer relatives were measured.
 
 Coverage
 :   The share of hidden values that fall inside their intervals. For a 95% interval you hope
@@ -398,8 +380,8 @@ Coverage
 Covariate
 :   Extra information that helps the prediction but is not filled itself, such as climate.
 
-Baseline
-:   The phylogenetic model that makes the default predictions, without the neural network.
+Joint model
+:   The default model of pigauto. It fits all traits and the tree together, without the neural network.
 
 Multiple imputation
 :   Making several completed data sets that differ in the gaps, so that a regression can allow for what
@@ -421,7 +403,7 @@ interval, and then do the same with your own files.
 Other choices:
 
 - [Fix a result that looks wrong](common-pitfalls.html).
-- [Connect lme4, brms and other models to completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html).
+- [Fit a phylogenetic model in nlme, glmmTMB, drmTMB, gllvmTMB and other packages to completed data sets](https://itchyshin.github.io/pigauto/articles/downstream-models.html).
 - [Read what we tested and what failed](validation-results.html).
 - [See what works, what is experimental and what is open](https://itchyshin.github.io/pigauto/articles/roadmap.html).
 - [Follow the steps and the mathematics](https://itchyshin.github.io/pigauto/articles/how-it-works.html).

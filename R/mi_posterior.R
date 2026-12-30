@@ -1278,7 +1278,7 @@
   cell_trait <- match(miss[, 2L], latent_cols)
   in_row <- input_row_order[miss[, 1L]]
 
-  # Latent y_mis draws (n_mis x draws) -> m completed datasets (original
+  # Latent y_mis draws (n_mis x draws) -> m completed data sets (original
   # scale), per-cell 95% intervals from all draws, per-cell SD. The gaps are
   # decoded and summarised in blocks of one trait, so that no second table of
   # all draws is needed.

@@ -37,10 +37,6 @@ row_theta_cpp <- function(plan, th, dims, score) {
     .Call(`_pigauto_row_theta_cpp`, plan, th, dims, score)
 }
 
-row_many_cpp <- function(plan, TH, dims) {
-    .Call(`_pigauto_row_many_cpp`, plan, TH, dims)
-}
-
 row_target_cpp <- function(plan, v, dims, s0, A, B, one, sdy, hold, held, score) {
     .Call(`_pigauto_row_target_cpp`, plan, v, dims, s0, A, B, one, sdy, hold, held, score)
 }
@@ -99,6 +95,10 @@ tree_target_many_cpp <- function(plan, V) {
 
 tree_walk_cpp <- function(plan, free, m, C, Z, Q, e, L, G, d, B, threads) {
     .Call(`_pigauto_tree_walk_cpp`, plan, free, m, C, Z, Q, e, L, G, d, B, threads)
+}
+
+ep_sweeps_many_cpp <- function(y, A, E, noise, nfull, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp0, keep, near, threads) {
+    .Call(`_pigauto_ep_sweeps_many_cpp`, y, A, E, noise, nfull, X, parent, child, edge, depth, cell, lo, hi, tau, nu, sweeps, damp0, keep, near, threads)
 }
 
 tree_target_curve_cpp <- function(plan, v, h = 1e-5) {

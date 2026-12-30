@@ -79,6 +79,7 @@
 #'   \code{coverage_95}, \code{mae}, \code{spearman_rho}, \code{accuracy}, \code{brier},
 #'   \code{zero_accuracy}, \code{aitchison}, \code{rmse_clr} and \code{simplex_mae}. A score that
 #'   does not apply to a trait is \code{NA}.
+#' @seealso [evaluate()] for a fit; [predict.pigauto_fit()] with `evaluation = TRUE`.
 #' @examples
 #' \donttest{
 #' truth <- matrix(c(1, 2, 3, 4), nrow = 2L)

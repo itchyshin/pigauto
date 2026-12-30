@@ -49,3 +49,6 @@ suppressMessages(save_pigauto(fit, path))
 fit2 <- load_pigauto(path)
 }
 }
+\seealso{
+\code{\link[=load_pigauto]{load_pigauto()}}.
+}

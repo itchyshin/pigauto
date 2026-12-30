@@ -47,6 +47,10 @@ A \code{data.frame} with columns: \code{method}, \code{trait},
 \code{type}, \code{metric}, \code{value}, \code{n_test}, \code{rep}.
 }
 \description{
+[Deprecated] \code{compare_methods()} is deprecated and will be removed in the next version. Use
+\code{\link[=cross_validate]{cross_validate()}}, with \code{gnn = TRUE} and \code{FALSE} and the same \code{seeds}, so that both hide the same values.
+}
+\details{
 Compares the baseline alone with pigauto's neural network on top of it (with
 calibration).
 The default performs one run using the current random-number state; supply a
@@ -56,8 +60,7 @@ model, or the older model of version 0.13.0 with \code{trait_model = "older"} or
 \code{network = "legacy"} (both deprecated). Settings
 in \code{...} that \code{\link[=fit_baseline]{fit_baseline()}} has too, such as \code{trait_model} and
 \code{lambda_mode}, change both fits.
-}
-\details{
+
 For each seed the function:
 \enumerate{
 \item Creates train/val/test splits.
@@ -92,4 +95,7 @@ if (torch_ready) {
   message("Skipping GNN comparison: install torch and its Lantern runtime.")
 }
 }
+}
+\seealso{
+\code{\link[=cross_validate]{cross_validate()}}, which to use instead.
 }

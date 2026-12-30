@@ -1,507 +1,226 @@
-#' Fit a pigauto model for trait imputation
+#' Fit a pigauto model (a step of impute())
 #'
-#' Fits a phylogenetic baseline, with an optional neural network on top. The
-#' network is disabled by default (\code{gnn = FALSE}). By default the baseline
-#' is one joint model of all traits (see \code{\link{impute}}). See
-#' \code{\link{fit_baseline}} for the traits that this model cannot take and for
-#' the older model.
-#' All eight trait types share a latent representation.
+#' `fit_pigauto()` fits the model that fills gaps, from data that [preprocess_traits()] prepared. Most users do not
+#' need it: [impute()] runs all steps in one call. Use it to hide cells of your own choice, supply a baseline, or
+#' set the network. Then fill the gaps with [predict()][predict.pigauto_fit].
 #'
-#' @param threads The most threads the call asks for, or `NULL` (default).
-#'   See [impute()] for what it limits and how the default is chosen.
+#' By default the fit is the baseline alone (`gnn = FALSE`): one joint model of all traits (see "One joint model
+#' for all traits" in [impute()]; [fit_baseline()] says which traits it cannot take). `gnn = TRUE` adds a neural
+#' network.
+#'
+#' @param data object of class `"pigauto_data"`, from [preprocess_traits()].
+#' @param tree object of class `"phylo"`, the tree used in `data`.
+#' @param splits list from [make_missing_splits()], or `NULL` (default). The held-out cells that score and
+#'   calibrate the fit. In splits of your own, hold out all latent columns of a categorical, `zi_count` or
+#'   `multi_proportion` trait together, or the split is refused.
+#' @param graph `NULL` (default): only the parts that the network reads are made (none for `network = "columns"`
+#'   without graph layers), and the fit keeps only those. Or the output of the deprecated [build_phylo_graph()].
+#' @param baseline output of [fit_baseline()], or `NULL` (default). Its species and latent columns are matched
+#'   to `data` by name when its matrices have names (names that do not match are an error), else by position. With
+#'   several rows per species it must have the species and rows in the order of `data`: fit it to the same table.
+#' @param baseline_full output of [fit_baseline()] with `splits = NULL`, or `NULL` (default: made here). The
+#'   baseline fitted to all measured cells, which [predict()][predict.pigauto_fit] uses for ordinary
+#'   predictions. Every score uses the held-out `baseline`. It is never used for training, and not used with
+#'   `gnn = TRUE` and `network = "legacy"`.
+#' @param gnn logical. `FALSE` (default): no network is built or trained, and there are no `torch::` calls; the
+#'   fit is the baseline, optionally re-weighted against the trait mean (`safety_floor`, `phylo_signal_gate`; the
+#'   network's weight goes to the baseline; with both `FALSE` it is the pure statistical model).
+#'   `conformal_method = "mondrian"` is then an error. Without `splits` the fit is pure baseline and has no
+#'   conformal scores. `TRUE` trains the network. The joint model and the network both use `covariates`
+#'   (`network = "legacy"` also in an additive fixed-effect term).
+#' @param gate_cap numeric (default `0.8`): upper limit of the weight of the network. With `gnn = TRUE` above 0
+#'   and at most 1; with `network = "legacy"` also above the starting weights (0.10 for yes/no, class and ordered
+#'   traits and the zero part of zero-inflated counts, 0.135 for others).
+#' @param network character: which network is trained. `"columns"` (default), see "The network". `"legacy"` is the
+#'   network of version 0.13.0 and earlier, whose inputs contain the target through the baseline mean;
+#'   **deprecated**: it warns with `gnn = TRUE` and will be removed. With `trait_model = "auto"` it also starts
+#'   from the older model.
+#' @param gnn_fits positive integer (default `1L`): how many networks to train and average with `gnn = TRUE`. See
+#'   "Averaging several networks".
+#' @param hidden_dim integer (default `64`): width of the hidden layers; with graph layers a multiple of
+#'   `n_heads`.
+#' @param n_gnn_layers integer or `NULL` (default): graph layers. `NULL` is 2 with `network = "legacy"`;
+#'   with `"columns"`, 1 with several rows per species and 0 otherwise (the network reads the row itself and
+#'   relatives enter through the baseline). With 300 species, one row each, a layer made the error slightly
+#'   larger; with 1000 one layer made it 2 to 7% smaller and took 9 times as long, so `1` may be worth trying on
+#'   large trees. Legacy layers are transformer blocks, or attention layers with their own gate if
+#'   `use_transformer_blocks = FALSE`.
+#' @param n_heads,ffn_mult integers (default `4`): attention heads and feed-forward width multiplier of each graph
+#'   layer; no effect without one. Each head learns the width of a Gaussian distance bias (distances relative to
+#'   the median, so branch length units do not matter). Legacy `n_heads` needs `use_transformer_blocks = TRUE`.
+#' @param dropout numeric, or `NULL` (default): 0.1, or 0.3 for `"columns"` with several rows per species.
+#' @param lr,weight_decay numeric: AdamW learning rate (`0.003`) and weight decay (`1e-4`).
+#' @param epochs integer, or `NULL` (default): most training epochs, 500, or 3000 with `network = "legacy"`.
+#' @param warmup_epochs integer (default `200`): linear warm-up of the learning rate, then a cosine decay to
+#'   `1e-5`.
+#' @param corruption_rate numeric (default `0.55`): share of values hidden in each epoch (the final share with a
+#'   legacy ramp). `"columns"` hides one trait only in half of the rows.
+#' @param lambda_shrink numeric (default `0.03`): penalty on the squared difference between the network output and
+#'   the baseline.
+#' @param eval_every integer (default `100`): record the training losses every N epochs; the legacy network also
+#'   checks the validation cells then.
+#' @param clip_norm numeric (default `1.0`): gradient clip norm.
+#' @param gate_method character: how the weight of the network is chosen per trait (no effect with `gnn = FALSE`).
+#'   `"cv_folds"` (default): `gate_cv_folds` fixed folds of the validation cells, median of the winners.
+#'   `"median_splits"`: median over `gate_splits_B` random halves. `"single_split"`: one random half A / half B.
+#' @param gate_splits_B integer (default `31`, odd) for `"median_splits"`.
+#' @param gate_cv_folds integer (default `5`, at least 2) for `"cv_folds"`, at most the number of validation
+#'   cells of a trait; with fewer than 2 a single split is used.
+#' @param interval_method character: the rule for the 95% limits `interval_lower` and `interval_upper`.
+#'   `"auto"` (default): the standard error where it is valid, else conformal. `"se"`: each gap gets the fill
+#'   plus or minus 1.96 of its own SE on the model scale (log scale for a logged trait); wider with few measured
+#'   relatives, and it assumes the evolutionary model is right. `"conformal"`: one width for all gaps of a trait,
+#'   from held-out errors. See "Intervals from the standard error".
+#' @param min_val_cells integer (default `20`): warn when a trait has fewer validation cells (for `"columns"`,
+#'   training cells used for intervals count too). Aim for 20 to 30 per trait, by a higher `missing_frac` or
+#'   more species. See "Calibration at small n".
+#' @param calibrate_probabilities logical (default `FALSE`): rescale yes/no and class probabilities with one slope
+#'   per trait fitted on the validation cells (at least 10, else unchanged). One prediction keeps its most likely
+#'   class; averaging stochastic predictions can change it. It can help probabilities that are too close to
+#'   uniform, but in simulations with one row per species it made the default ones slightly worse. Validation
+#'   scores become optimistic, so judge calibration on separate holdouts. In [multi_impute()] it changes only the
+#'   conformal diagnostic draws.
+#' @param trait_model character: `"auto"` (default), `"joint"` or `"older"`; see [impute()]. With a `baseline`,
+#'   `"auto"` follows the model that made it. **Deprecated:** asking for the older model; it warns once per
+#'   session and will be removed.
+#' @param seed optional integer that makes training and calibration repeatable; default `NULL` uses the current
+#'   random numbers. On a graphics processor the network can differ a little between runs;
+#'   `options(pigauto.device = "cpu")` avoids that.
+#' @param verbose logical (default `TRUE`): print training progress.
+#' @param threads The most threads the call asks for, or `NULL` (default); see [impute()].
+#' @param multi_obs_aggregation,em_iterations,em_tol,em_offdiag Settings of the baseline, see [fit_baseline()].
+#'   They apply to every baseline fitted here, so give those of a supplied `baseline`. The `em_` ones are for the
+#'   older model; `em_iterations` above 0, or `"soft"` with several rows per species, selects it (deprecated).
+#' @param lambda_mode,joint_solver,predict_method,joint_refine_iter Settings of the older model (deprecated).
+#'   Leave them at their defaults; see [fit_baseline()].
+#' @param safety_floor,phylo_signal_gate,phylo_signal_threshold,phylo_signal_method,discrete_lambda
+#'   \[Deprecated\] As in [impute()]; leave them out. With `safety_floor = TRUE`, the average of a trait gets
+#'   weight only if its loss on the validation cells is smaller than that of the model (see "Safety floor" in
+#'   [impute()]); compositions are excluded and it does not promise anything for future data.
+#' @param conformal_method,conformal_bootstrap_B,conformal_split_val \[Deprecated\] where each gap can have its
+#'   own interval: then any value other than the default warns. `conformal_method = "split"` (default) takes the
+#'   absolute error of rank \eqn{\lceil 0.95 (n + 1) \rceil}{ceiling(0.95 * (n + 1))} among the `n` validation
+#'   cells (the largest with 38 or fewer); `"bootstrap"` averages it over `conformal_bootstrap_B` (`500`)
+#'   resamples; `"mondrian"` scores near and far species separately (one row per species only; a small group
+#'   uses `"split"`). `conformal_split_val = TRUE` (default `FALSE`) chooses the gate and estimates residuals on
+#'   separate validation cells where there are enough. None of these certifies coverage.
+#' @param k_eigen,use_attention,use_transformer_blocks,use_trait_attention,n_trait_heads,trait_embed_dim,corruption_start,corruption_ramp,refine_steps,lambda_gate,edge_dropout,patience
+#'   \[Deprecated\] For `network = "legacy"` only; the default network ignores them. `k_eigen`: spectral features
+#'   of the tree (`"auto"` scales with its size). `use_transformer_blocks` (`TRUE`): transformer blocks instead
+#'   of attention layers. `use_attention` (`TRUE`): attention in the latter. `use_trait_attention` (`FALSE`):
+#'   attention between the traits of a row, with `n_trait_heads` (`2`) heads and `trait_embed_dim` (`32`).
+#'   `corruption_start` (`0.20`) and `corruption_ramp` (`500` epochs, `0` for fixed) raise the hidden share to
+#'   `corruption_rate`. `refine_steps` (`8`): refinement steps, also used for calibration. `lambda_gate`
+#'   (`0.01`): penalty that pushes gates to zero. `edge_dropout` (`0.1`): share of species links dropped per
+#'   epoch with attention layers (with transformer blocks it only changes the random numbers). `patience`
+#'   (`10`): early stopping.
+#'
 #' @details
-#' **Blend:**
-#' A fill is \eqn{(1-r)\mu + r\delta}, where \eqn{\mu} is the baseline,
-#' \eqn{\delta} is the baseline plus what the network adds to it, and \eqn{r}
-#' is a weight (gate) per latent column between 0 and \code{gate_cap}. With
-#' \eqn{r = 0} the fill is the baseline.
+#' A fill is \eqn{(1-r)\mu + r\delta}: \eqn{\mu} the baseline, \eqn{\delta} the baseline plus what the network
+#' adds, and \eqn{r} a weight (gate) per latent column between 0 and `gate_cap`. With \eqn{r = 0} the fill is the
+#' baseline. Losses: mean squared error for continuous, count, ordinal, proportion (and in centred log-ratio
+#' space for compositions), binary cross-entropy for yes/no and the zero part of zero-inflated counts,
+#' cross-entropy for classes. See
+#' [The neural network](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html).
 #'
-#' **Training:**
-#' The network reads the other measured columns of the same row, traits and
-#' covariates, and for each trait a flag that says whether it is measured. In
-#' every epoch some measured values are hidden, together with their flag, and
-#' the network predicts them. The objective is the type-specific loss at the
-#' hidden values plus \code{lambda_shrink} times the mean square of what the
-#' network adds to the baseline. Five networks are trained, each without one
-#' fifth of the measured values, and their mean fills the gaps. The gate is
-#' chosen afterwards, on values that the network predicting them never saw. See
-#' \code{network} for details and for the older network
-#' (\code{network = "legacy"}).
+#' @section The network:
+#' `network = "columns"` reads the measured columns of a row, traits and covariates alike, with a flag for which
+#' traits are measured; the value being predicted is always hidden. The measured values are split into five folds,
+#' and for each one baseline and one network are fitted without it. The mean of the five networks, added to the
+#' baseline mean, fills the gaps. The gate is chosen on values the predicting network never saw and opens only if
+#' the gain is more than one standard error. At a gap the networks may move a fill from the baseline by at most
+#' 1.5 times the largest move seen at the left-out values, because they can go badly wrong outside the measured
+#' range; [predict()][predict.pigauto_fit] marks such gaps (`beyond_range`) and widens their intervals if the
+#' network has weight. Intervals use the validation cells, and for traits with fewer than 100 also the left-out
+#' training cells. Final fills use the baseline refitted to all measured values. In [impute()] the test cells
+#' train the networks too, and each is scored with the one network that did not see it, with all other held-out
+#' cells hidden. In [cross_validate()] and in a direct call with `splits`, no network and no internal baseline
+#' sees any test cell. The arguments listed as "legacy only" have no effect here.
 #'
-#' **Type-specific losses:**
-#' \describe{
-#'   \item{continuous, count, ordinal, and proportion}{MSE on the latent scale}
-#'   \item{multi-proportion}{MSE in centred log-ratio (CLR) space}
-#'   \item{binary}{binary cross-entropy with logits}
-#'   \item{zero-inflated count}{binary cross-entropy for the nonzero gate,
-#'     plus MSE for the conditional magnitude}
-#'   \item{categorical}{cross-entropy over the K class logits}
-#' }
-#'
-#' @param data object of class \code{"pigauto_data"}.
-#' @param tree object of class \code{"phylo"}.
-#' @param splits list (output of \code{\link{make_missing_splits}}) or
-#'   \code{NULL}. In splits of your own, hold out all latent columns of a
-#'   categorical, \code{zi_count} or \code{multi_proportion} trait together;
-#'   a split with only some of them is refused.
-#' @param graph list (output of \code{\link{build_phylo_graph}}) or
-#'   \code{NULL} (default): then only the parts that the network reads are
-#'   made, which for \code{network = "columns"} without graph layers are none.
-#'   The fit keeps only those parts.
-#' @param baseline list (output of \code{\link{fit_baseline}}) or \code{NULL}.
-#'   Its species and latent columns are matched to \code{data} by name when its
-#'   matrices have names (names that do not match are an error), else by position.
-#'   With several rows per species it must have the species in the order of
-#'   \code{data}, and the rows too, because values for single rows cannot be
-#'   matched by name. Fit it to the same table.
-#' @param gnn logical. When \code{TRUE}, trains the neural network
-#'   described above. When \code{FALSE} (default), no GNN is
-#'   constructed or trained and \code{fit_pigauto()} makes \strong{zero}
-#'   \code{torch::} calls -- the fit is the phylogenetic baseline alone,
-#'   optionally re-weighted against a grand-mean floor. \code{safety_floor}
-#'   and \code{phylo_signal_gate} keep their usual semantics: the blend
-#'   collapses to \eqn{r_{BM} \cdot \mu_{BM} + r_{MEAN} \cdot \mu_{MEAN}}
-#'   (the GNN corner degenerates to the baseline, so its calibrated weight
-#'   is folded into \eqn{r_{BM}}). With the defaults
-#'   (\code{safety_floor = FALSE, phylo_signal_gate = FALSE}) this is the
-#'   pure traditional-stats arm.
-#'   \code{conformal_method = "mondrian"} is not supported when
-#'   \code{gnn = FALSE} (its locality statistic conditions on a calibrated
-#'   GNN prediction surface that does not exist here) and raises an error.
-#'   The joint model, the default, uses \code{covariates} for all its traits, and
-#'   the network reads them too (with \code{network = "legacy"} also in an additive
-#'   fixed-effect term).
-#'   Without a
-#'   validation split (\code{splits = NULL}) the fit is pure baseline
-#'   (\eqn{r_{BM} = 1}) and carries no conformal scores.
-#' @param baseline_full list (output of \code{\link{fit_baseline}} with
-#'   \code{splits = NULL}) or \code{NULL}. Not used with \code{gnn = TRUE} and
-#'   \code{network = "legacy"}. It is
-#'   the production-mode baseline, fit on ALL observed cells (no val/test
-#'   hold-out), used by \code{predict.pigauto_fit()} for ordinary
-#'   (non-evaluation) predictions. \code{baseline} itself always stays the
-#'   held-out fit and is what every scorer (\code{val_rmse}, \code{test_rmse},
-#'   \code{conformal_scores}, \code{evaluate()}) reads. When \code{NULL}
-#'   (default) it is computed internally via
-#'   \code{fit_baseline(data, tree, splits = NULL, ...)}. It is never used for
-#'   training.
-#' @param hidden_dim integer. Hidden layer width (default \code{64}). With graph
-#'   layers it must be a multiple of \code{n_heads}.
-#' @param k_eigen integer or \code{"auto"}. Only for \code{network = "legacy"}:
-#'   number of spectral node features. The default \code{"auto"} scales with tree size; an integer
-#'   specifies the dimension directly.
-#' @param dropout numeric. Dropout rate. The default \code{NULL} uses 0.1, or
-#'   0.3 for \code{network = "columns"} with several rows per species.
-#' @param lr numeric. AdamW learning rate (default \code{0.003}).
-#' @param weight_decay numeric. AdamW weight decay (default \code{1e-4}).
-#' @param epochs integer. Maximum training epochs. The default \code{NULL}
-#'   uses 500, or 3000 with \code{network = "legacy"}.
-#' @param n_gnn_layers integer or \code{NULL}. Number of graph message-passing
-#'   layers. \code{NULL} (default) means \code{2} with
-#'   \code{network = "legacy"}. With \code{network = "columns"} it means
-#'   \code{1} for data with several rows per species and \code{0} otherwise:
-#'   without a layer the network reads the row itself, and related species enter
-#'   through the baseline only. With one row per species and 300 species in
-#'   simulated data, a layer made the error slightly larger. With 1000 species
-#'   one layer made it 2 to 7% smaller and took 9 times as long, so
-#'   \code{n_gnn_layers = 1} may be worth trying on large trees.
-#'   In the legacy network each layer is a transformer block, or with
-#'   \code{use_transformer_blocks = FALSE} an attention layer with its own alpha gate.
-#' @param gate_cap numeric. Upper bound for the per-column blend gate
-#'   (default \code{0.8}).  Safety comes from regularisation, not the cap.
-#'   With \code{gnn = TRUE} it must be above 0 and at most 1. With
-#'   \code{network = "legacy"} it must also be above the values at which
-#'   the gates start: 0.10 for binary, categorical and ordered traits and for the
-#'   zero or not column of zero-inflated counts, 0.135 for all others. No effect with \code{gnn = FALSE}.
-#' @param use_attention logical. Only for \code{network = "legacy"} with
-#'   \code{use_transformer_blocks = FALSE}: use attention in the graph layers
-#'   (default \code{TRUE}).
-#' @param use_transformer_blocks logical. Only for \code{network = "legacy"}. Replace the legacy attention
-#'   stack with pre-norm transformer-encoder blocks (multi-head attention, a
-#'   feed-forward layer and two residual skips). Default \code{TRUE}. Set \code{FALSE}
-#'   to use single-head attention with a learnable alpha gate per layer.
-#' @param n_heads integer. Number of attention heads in each graph layer
-#'   (default \code{4}). No effect without a graph layer, which is the default with
-#'   one row per species (see \code{n_gnn_layers}). In the legacy network it needs
-#'   \code{use_transformer_blocks = TRUE}. Each head
-#'   learns its own bandwidth for a Gaussian phylogenetic-distance bias
-#'   added to the attention scores. Distances are relative to the median
-#'   distance, so the unit of the branch lengths does not matter.
-#' @param ffn_mult integer. Feed-forward width multiplier inside each
-#'   graph layer (default \code{4}, giving \code{hidden_dim * 4}). It has an effect
-#'   in the same cases as \code{n_heads}.
-#' @param use_trait_attention logical. Only for \code{network = "legacy"}. Opt-in within-row cross-trait
-#'   self-attention. When \code{TRUE} (default \code{FALSE}),
-#'   the model builds per-trait tokens from each row's latent values
-#'   (linear projection + learnable positional embedding), applies one
-#'   multi-head self-attention block over the trait sequence, mean-pools
-#'   to a \code{trait_embed_dim} feature, and concatenates it alongside
-#'   \code{(x, coords, covs)} at the encoder input. Intended for trait
-#'   sets with within-row functional coupling not represented by the selected
-#'   baseline. Assess this opt-in architecture with held-out evaluation on the
-#'   intended data. Default \code{FALSE} omits this cross-trait block.
-#' @param n_trait_heads integer. Only for \code{network = "legacy"}. Number of attention heads in the within-row
-#'   self-attention block when \code{use_trait_attention = TRUE}. Default
-#'   \code{2}. Ignored when \code{use_trait_attention = FALSE}.
-#' @param trait_embed_dim integer. Only for \code{network = "legacy"}. Embedding dim per trait token in the
-#'   within-row self-attention block. Default \code{32}. Ignored when
-#'   \code{use_trait_attention = FALSE}.
-#' @param corruption_rate numeric. Final corruption fraction if
-#'   \code{corruption_ramp > 0}; otherwise the fixed corruption rate per
-#'   epoch (default \code{0.55}).
-#' @param corruption_start numeric. Only for \code{network = "legacy"}. Initial corruption fraction for the
-#'   curriculum schedule (default \code{0.20}).  Ignored if
-#'   \code{corruption_ramp = 0}.
-#' @param corruption_ramp integer. Only for \code{network = "legacy"}. Epochs over which corruption linearly
-#'   ramps from \code{corruption_start} to \code{corruption_rate}
-#'   (default \code{500}).  Set to \code{0} for fixed corruption.
-#'   \code{network = "columns"} uses \code{corruption_rate} throughout, and in
-#'   half of the rows hides one trait only.
-#' @param refine_steps integer. Only for \code{network = "legacy"}. Iterative refinement steps at inference
-#'   (default \code{8}). Gate calibration and conformal scoring use the
-#'   same number of steps so the calibrated surface matches predict.
-#' @param lambda_shrink numeric. Weight on the shrinkage penalty
-#'   \code{||delta - baseline||^2} that keeps the GNN correction close
-#'   to the phylogenetic baseline (default \code{0.03}).
-#' @param lambda_gate numeric. Only for \code{network = "legacy"}. Weight on the gate regularisation penalty
-#'   that pushes learnable gates toward zero.  Prevents gates from staying
-#'   open when the GNN provides no useful correction (default \code{0.01}).
-#' @param warmup_epochs integer. Linear learning-rate warmup over the first
-#'   N epochs (default \code{200}).  After warmup, a cosine schedule decays
-#'   the LR to \code{1e-5}.
-#' @param edge_dropout numeric. Only for \code{network = "legacy"} with
-#'   \code{use_transformer_blocks = FALSE}: fraction of the links between species
-#'   set to zero in each training epoch (default \code{0.1}; \code{0} for none).
-#'   With transformer blocks it removes no links and only changes the random numbers.
-#' @param eval_every integer. Record the training losses every N epochs (default
-#'   \code{100}). The legacy network also checks the validation cells then.
-#' @param patience integer. Only for \code{network = "legacy"}. Early-stopping patience in eval cycles (default
-#'   \code{10}).
-#' @param clip_norm numeric. Gradient clip norm (default \code{1.0}).
-#' @param conformal_method character. How the conformal residual score is
-#'   estimated from held-out validation cells. \code{"split"} (default,
-#'   backward-compatible) takes the absolute error of rank
-#'   \eqn{\lceil 0.95 (n + 1) \rceil}{ceiling(0.95 * (n + 1))} among the \eqn{n}
-#'   validation cells, which is the largest error with 38 or fewer cells;
-#'   \code{"bootstrap"} averages that error over \code{conformal_bootstrap_B}
-#'   bootstrap resamples;
-#'   and \code{"mondrian"} stratifies validation cells by phylogenetic
-#'   sampling locality before estimating a score per stratum. These choices
-#'   support nominal held-out diagnostics, not package-certified coverage.
-#'   \code{"mondrian"} is single-observation only because its locality is
-#'   species-level. If either stratum is too small, that trait uses the global
-#'   \code{"split"} score instead.
-#'   \strong{Deprecated} where each gap can have its own interval (see
-#'   \code{interval_method}): a value other than \code{"split"} then gives a warning.
-#' @param conformal_bootstrap_B integer. Bootstrap resamples used when
-#'   \code{conformal_method = "bootstrap"}; default \code{500}.  Ignored
-#'   otherwise, and deprecated with it.
-#' @param conformal_split_val logical. Default \code{FALSE}: gate selection
-#'   and residual-score estimation share validation cells. When \code{TRUE},
-#'   each eligible latent column separates those tasks into calibration and
-#'   residual-estimation subsets. This separation does not certify package-wide coverage.
-#'   Columns without enough validation cells retain the
-#'   shared-data path. With either setting, use \code{cross_validate()} and
-#'   report held-out diagnostics for the intended data.
-#'   \code{TRUE} is \strong{deprecated} where each gap can have its own interval (see
-#'   \code{interval_method}), and then gives a warning.
-#' @param gate_method character. How the per-trait calibrated gate (the weight of the
-#'   network) is chosen. No effect with \code{gnn = FALSE}.  \code{"single_split"} runs
-#'   the grid search on a single random half-A / half-B split of the val
-#'   rows; \code{"median_splits"} repeats the whole procedure for
-#'   \code{gate_splits_B} random splits and takes the median
-#'   \code{best_g}. \code{"cv_folds"} (default) partitions validation cells
-#'   into \code{gate_cv_folds} (default 5) deterministic non-overlapping
-#'   folds and runs the grid + half-B-verify procedure once per fold
-#'   (training set = K-1 folds, held-out = remaining fold), taking the
-#'   componentwise median of K winning weight vectors.  \code{"cv_folds"}
-#'   uses larger training sets per split (K-1/K vs 1/2 in
-#'   \code{median_splits}) and has a standard cross-validation
-#'   interpretation. Validation calibration remains distinct from assessment
-#'   on held-out test cells.
-#'   \code{"median_splits"} repeats the split procedure before taking a
-#'   componentwise median. Assess calibration settings on held-out data.
-#' @param gate_splits_B integer. Random splits used when
-#'   \code{gate_method = "median_splits"}; default \code{31} (odd so the
-#'   median is well-defined).
-#' @param gate_cv_folds integer. Number of CV folds when
-#'   \code{gate_method = "cv_folds"}; default \code{5}, must be
-#'   \code{>= 2}.  Capped at \code{n_val} per trait so each fold has at
-#'   least 1 cell.  When effective K \code{< 2} (e.g. \code{n_val = 1}),
-#'   the code falls back to a single split.
-#' @param safety_floor logical. Default \code{FALSE}. When \code{TRUE},
-#'   the trait average (the mean, or the class frequencies) can take part in
-#'   the fill. The weights of the baseline and the GNN are chosen as with
-#'   \code{FALSE}. The average then gets weight only if its mean loss on the
-#'   validation cells is smaller than that of the model; see the section
-#'   "Safety floor" in \code{\link{impute}}. An additive fixed-effect term
-#'   remains when present, so the average is not always a pure grand mean;
-#'   \code{multi_proportion} groups are excluded. This is a validation-set
-#'   safeguard, not a guarantee for future data. With \code{FALSE},
-#'   calibration uses the baseline/GNN line with \code{r_cal_mean = 0}.
-#' @param phylo_signal_gate logical. Default \code{FALSE}. When
-#'   \code{TRUE}, estimate each trait's Pagel's lambda from training-observed
-#'   cells, excluding validation and test cells. After model training and
-#'   calibration, traits with \code{lambda < phylo_signal_threshold} use the
-#'   mean corner when \code{safety_floor = TRUE}, or the Brownian baseline
-#'   corner otherwise. This changes the calibrated blend; it does not skip
-#'   GNN training. A trait with several latent columns (classes, a composition)
-#'   counts by its column with the highest lambda. The gate needs validation
-#'   cells: without them (in \code{splits$val_idx}) it is not used, with a warning. Requires
-#'   \pkg{phytools}; without it, no signal-based override is applied. Evaluate the choice on held-out data.
-#' @param discrete_lambda character. Older model only (\strong{deprecated}). With
-#'   \code{"estimate"} (default) yes/no traits, classes and zero-heavy counts get their own
-#'   lambda; \code{"fixed_1"} keeps it at 1. The joint model always estimates a lambda for
-#'   each trait. With a yes/no, class (ordered or not) or zero-inflated count trait,
-#'   \code{"fixed_1"} selects the older model (see \code{trait_model}). See
-#'   \code{\link{fit_baseline}} for details.
-#' @param phylo_signal_threshold numeric, default \code{0.2}. Traits
-#'   with Pagel's \eqn{\lambda} below this value are routed to the mean
-#'   corner when the safety floor is enabled, or to the Brownian baseline
-#'   corner otherwise.
-#' @param phylo_signal_method character, currently only \code{"lambda"}
-#'   is fully implemented.  Reserved \code{"blomberg_k"} path returns
-#'   Blomberg's K via \code{phytools::phylosig()} but uses the same
-#'   threshold, which is NOT dimensionally comparable; users
-#'   selecting K must supply a K-appropriate threshold.
-#' @param min_val_cells integer. Warn at fit time if any trait has fewer
-#'   than \code{min_val_cells} validation cells available for gate
-#'   calibration and conformal-score estimation. For \code{network =
-#'   "columns"} training cells used for the intervals count too.
-#'   Default \code{20}: with
-#'   fewer than 19 cells the split-conformal level \eqn{n/(n+1)} is below
-#'   0.95; with 38 or fewer cells the conformal score is the largest
-#'   validation residual; and with very few cells gate calibration becomes
-#'   essentially a coin flip between \code{0} and \code{gate_cap}.
-#'   Recommended operational target is \code{n_val >= 20-30} per trait;
-#'   achieve this by increasing \code{missing_frac} or collecting more
-#'   species.  See \strong{Calibration at small n} below.
-#' @param lambda_mode,joint_solver,predict_method,joint_refine_iter Settings
-#'   of the older model, which is deprecated. Leave them at their defaults. See
-#'   \code{\link{fit_baseline}}.
-#' @param verbose logical. Print training progress (default \code{TRUE}).
-#' @param calibrate_probabilities logical. If \code{TRUE}, rescale binary and
-#'   categorical probabilities with one slope per trait fitted on the
-#'   validation cells. Rescaling preserves the most probable class for a single
-#'   prediction. Averaging several stochastic predictions can change the final
-#'   class. Rescaling can improve probability calibration when the baseline
-#'   probabilities are too close to uniform. It is rarely needed: in our
-#'   simulations with one row per species it made the default probabilities
-#'   slightly worse. Needs at least 10 validation cells for a trait, otherwise that trait
-#'   is left as it is. Default \code{FALSE}. In \code{multi_impute()} it changes the
-#'   (diagnostic-only) conformal draws; it does not make discrete-trait draws
-#'   valid for downstream inference. Validation metrics are optimistic
-#'   when this is on, because the slopes are fitted to those cells. Judge
-#'   probability calibration on separate holdouts.
-#' @param trait_model character. \code{"joint"}, \code{"older"} or \code{"auto"} (default); see
-#'   \code{\link{impute}}. If you supply \code{baseline}, \code{"auto"} follows the model
-#'   that made it.
-#'   \strong{Deprecated:} asking for the older model. This choice will be removed in
-#'   the next version. pigauto warns once in a session when
-#'   \code{trait_model = "older"}, or a setting that selects that model, is asked for.
-#'   For new work leave them out. pigauto still uses parts of the older model by itself
-#'   for traits that the joint model cannot take, and when the joint model cannot be
-#'   fitted.
-#' @param interval_method character. Which rule makes the 95% intervals in
-#'   \code{interval_lower} and \code{interval_upper} (the same numbers are also in
-#'   \code{conformal_lower} and \code{conformal_upper}, their older names). \code{"se"}
-#'   gives each gap its own interval: the filled value plus or minus 1.96 of its standard errors
-#'   on the model scale (the log scale for a logged trait). The width grows
-#'   for species with few measured relatives. It assumes that the evolutionary model is
-#'   right. \code{"conformal"} gives every
-#'   value of a trait the same width, set by errors on held-out values.
-#'   \code{"auto"} (default) uses \code{"se"} where the standard error is valid
-#'   and \code{"conformal"} elsewhere. With both \code{"auto"} and \code{"se"}, a trait that the
-#'   neural network helps to fill gets, at each gap, the standard error times a factor taken from
-#'   held-out errors (\code{"conformal_se"}), if there is one row per species and at least 20
-#'   values were left out. See \strong{Intervals from the standard
-#'   error} below.
 #' @section Intervals from the standard error:
-#'   Each gap can have its own interval. In the
-#'   joint model for all traits (the default, see \code{\link{impute}}) this holds for
-#'   continuous traits, counts, proportions, ordered classes and the size of a
-#'   zero-heavy count, with one row or several rows per species, also with
-#'   covariates. In the older model it holds only for continuous
-#'   traits with one row per species and no covariates. One width for each trait
-#'   remains with \code{network = "legacy"}, for other traits of the older model, for
-#'   traits without a valid standard error, for traits whose calibrated prediction is
-#'   not the baseline alone, and on request. For traits that the default network helps to
-#'   fill, see \strong{Intervals with the neural network} below.
-#'   A \code{conformal_method} other than \code{"split"} or \code{conformal_split_val = TRUE} selects that rule too.
-#'   Where each gap can have its own interval, these choices and \code{interval_method = "conformal"} are
-#'   \strong{deprecated}, give a warning, and will be removed in the next version. \code{$interval_method} of the prediction
-#'   says which rule each trait got, and \code{print()} shows it. With one row per
-#'   species a measured value has a standard error of 0, so its interval has no
-#'   width. With several rows per species the interval of a measured value is
-#'   that for a further row of the species with the same covariates; a row without a
-#'   standard error gets the width of its trait. A gap has no interval when neither
-#'   rule can be used: no standard error, and no values set aside to find a width
-#'   (\code{missing_frac = 0} or too few of them).
+#' In the joint model each gap can have its own interval for continuous traits, counts, proportions, ordered
+#' classes and the size of a zero-heavy count, with one or several rows per species, also with covariates. In the
+#' older model only for continuous traits with one row per species and no covariates. One width per trait remains
+#' for `network = "legacy"`, other traits of the older model, traits without a valid SE, traits whose calibrated
+#' prediction is not the baseline alone, and on request (also via `conformal_method` or `conformal_split_val`;
+#' deprecated where each gap can have its own). `$interval_method` of the prediction, shown by `print()`, gives the
+#' rule per trait. With one row per species a measured value has SE 0, so its interval has no width; with several
+#' rows it is that of a further row with the same covariates (a row without SE gets the width of its trait). A gap
+#' has no interval when neither rule works: no SE and too few held-out values (e.g., `missing_frac = 0`).
 #'
-#'   In simulated tables of the joint model with 100 or 300 species and 30% gaps (scattered,
-#'   dependent on another trait, or whole clades), the intervals held 95 to 96% of the
-#'   hidden counts, 91 to 96% of the proportions, 93 to 96% of the sizes of
-#'   zero-heavy counts and 97 to 99.8% of the ordered classes. One width for each
-#'   trait held 78 to 96%, 68 to 98%, 73 to 94% and 93 to 99.9%. An
-#'   interval of whole classes nearly always holds more than 95%. The interval of a
-#'   zero-heavy count is for its size if it is not zero.
+#' In simulated tables of the joint model (100 or 300 species, 30% gaps) the SE intervals held 95 to 96% of hidden
+#' counts, 91 to 96% of proportions, 93 to 96% of sizes of zero-heavy counts and 97 to 99.8% of ordered classes,
+#' against 78 to 96%, 68 to 98%, 73 to 94% and 93 to 99.9% with one width. A whole-class interval nearly always
+#' holds more than 95%. In the older model on the 300-bird data (four continuous traits, 30% hidden, 200 sets of
+#' gaps of each kind), with scattered gaps `"se"` covered 96% and `"conformal"` 98%, with `"se"` about 40%
+#' narrower; with whole groups missing, 92% against 69%.
 #'
-#'   We compared the two rules, in the older model, on the bundled 300-species bird data (four
-#'   continuous traits, 30% of values hidden, 200 sets of gaps of each kind).
-#'   With scattered gaps, \code{"se"} covered 96% of the hidden values and
-#'   \code{"conformal"} 98%, and the \code{"se"} intervals were about 40%
-#'   narrower. When all traits were missing for whole groups of species,
-#'   \code{"se"} covered 92% and \code{"conformal"} 69%.
+#' **SE intervals can still be too narrow.** For species far from measured relatives in those whole-group gaps
+#' they covered 82% (`"conformal"` 46%); with lambda 1 and other groups missing per trait, 85% to 95%; when the
+#' missing groups had evolved twice as fast, 81% (`"conformal"` 59%). Use [far_from_relatives()] to find such
+#' species. The rule changes only the limits (and coverage in [cross_validate()] and [pigauto_report()]), not
+#' fills, `$se`, conformal scores or the draws of [multi_impute()]. In [evaluate()], `interval_coverage_95` is for
+#' the limits you get and `conformal_coverage_95` for the conformal score. The `coverage` column of
+#' `cross_validate()$interval_coverage` is the share inside the limits, and `interval_method` the rule. Both rules
+#' are centred on the prediction before `clamp_outliers` or `match_observed` change it.
 #'
-#'   The \code{"se"} intervals can still be too narrow. For species far from
-#'   measured relatives they covered 82% in those whole-group gaps
-#'   (\code{"conformal"}: 46%). In simulated data with a lambda of 1 and
-#'   different groups missing for each trait, they covered 85% to 95% of the
-#'   hidden values, depending on the number of species and the noise. When the
-#'   missing groups had evolved twice as fast as the rest, they covered 81%
-#'   (\code{"conformal"}: 59%). Use \code{\link{far_from_relatives}} to find such species.
-#'
-#'   The choice changes the bounds and any coverage calculated from them, in
-#'   \code{cross_validate()} and \code{pigauto_report()}. Filled values,
-#'   \code{$se}, conformal scores and the draws of \code{multi_impute()} stay the
-#'   same. In \code{evaluate()}, \code{interval_coverage_95} describes the
-#'   intervals that you get, and \code{conformal_coverage_95} always the conformal
-#'   score. In \code{cross_validate()} the
-#'   \code{coverage} column of the \code{$conformal_coverage} table is the
-#'   share of hidden values inside the bounds, and the
-#'   \code{interval_method} column says which rule each trait used. The intervals of both
-#'   rules are centred on the model's prediction before
-#'   \code{clamp_outliers} or \code{match_observed} change it.
 #' @section Intervals with the neural network:
-#'   With \code{gnn = TRUE} on the joint model, a trait to which the network gives no
-#'   weight has the fills of \code{gnn = FALSE}, and with the default settings the same intervals
-#'   where these come from the standard error. (Not with several rows per species and a yes/no, ordered, unordered or zero-heavy trait: there
-#'   the model under the network has one value per species.) For a trait with weight, the
-#'   half-width at a gap is the standard error of the joint model for that gap, times one factor for the
-#'   trait: the conformal quantile of error divided by standard error over the
-#'   values left out. This needs 20 such values and one row per
-#'   species; otherwise the trait has one width for all its gaps.
-#'   With several rows per species, rows of a species without any measured value of the trait get at least the width that
-#'   the joint model gives them (in 36 simulated tables the one width alone held only 84% of their values). This is
-#'   cautious: in 76 tables with weight these intervals held about 98%.
-#'   Without held-out values (\code{missing_frac = 0}) the training cells left out in turn set the width.
-#'   The errors at the values left out can be slightly too small: the networks learn from
-#'   baselines that were fitted to some of these values, and with yes/no, ordered or class
-#'   traits the covariances are not estimated anew without them.
+#' With `gnn = TRUE` on the joint model, a trait without network weight has the fills of `gnn = FALSE` and, with
+#' default settings and SE intervals, the same intervals (not with several rows per species and a yes/no,
+#' ordered, unordered or zero-heavy trait: the model under the network has one value per species there). A trait
+#' with weight gets at each gap the SE of the joint model times one conformal factor of error divided by SE over
+#' the left-out values (`"conformal_se"`). This needs 20 such values and one row per species; otherwise one width
+#' per trait. With several rows per species, rows of a species without any measured value of the trait get at
+#' least the joint model's width (in 36 simulated tables the one width held only 84% of them; cautious: in 76
+#' tables with weight these held about 98%). With `missing_frac = 0` the left-out training cells set the width.
+#' Errors at the left-out values can be slightly too small (baselines were fitted to some of them; with yes/no,
+#' ordered or class traits the covariances are not re-estimated).
 #'
-#'   In simulated tables (28 settings, 200 tables each, 100 to 1,000 species) the intervals held 91.7% to 97.5% of the hidden
-#'   values in the tables with a curved relation, 94.5% to 95.9% in those with straight or no relations, and for the
-#'   birds 95.5% with scattered gaps, 91.2% with gaps that depend on another trait and 93.3%
-#'   when whole groups of species were missing. Without the network the birds had 95.5%, 91.1% and 93.4%.
-#'   The lowest value, 91.7%, is for 100 species, a curved relation and gaps that depend on the other trait
-#'   (78.9% without the network). In a quarter of those tables the network got no weight, and the
-#'   intervals were then as much too narrow as without it. In the same setting with 1,000 species they held 92.7%.
+#' In simulated tables (28 settings, 200 tables each, 100 to 1,000 species) these intervals held 91.7% to 97.5%
+#' with a curved relation, 94.5% to 95.9% with straight or none, and for the birds 95.5%, 91.2% and 93.3%
+#' (scattered, gaps depending on a trait, whole groups; without the network 95.5%, 91.1%, 93.4%). The lowest,
+#' 91.7%, is for 100 species, a curve and dependent gaps (78.9% without the network); in a quarter of those the
+#' network got no weight and the intervals were as much too narrow as without it; with 1,000 species 92.7%.
+#' Limits of this evidence: at most 1,000 species, one row per species, no covariates, one network. Traits with
+#' weight were rare without a curve, so their intervals are known mainly for one kind of curve; the way to set the
+#' width was a judgement. With 100 species, a curve and scattered gaps they are slightly too wide (97.5%). See
+#' [The neural network](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html).
 #'
-#'   Limits of this evidence: at most 1,000 species, one row per species, no covariates and one
-#'   network fit (\code{gnn_fits = 1}). Traits with weight were rare without a curved relation, so
-#'   their intervals are known mainly for one kind of curve. The rule set before that study
-#'   chose neither of two ways to set the width; the one used here was a judgement. With 100 species, a
-#'   curved relation and scattered gaps its intervals are slightly too wide (97.5%).
-#' @param gnn_fits positive integer: how many networks to train and average
-#'   when \code{gnn = TRUE}. Default \code{1L}. See the section
-#'   \strong{Averaging several networks}.
-#' @param network character. Which network is trained when \code{gnn = TRUE}.
-#'   \code{"columns"} (default) reads the measured columns of a row, traits and
-#'   covariates alike, together with a flag that says which traits are measured.
-#'   The value being predicted is always hidden. The measured values are divided
-#'   into five folds, and for each fold one baseline and one network are fitted
-#'   without it. The output of a network is added to the baseline mean, and the
-#'   mean of the five networks fills the gaps. The gate compares network and
-#'   baseline on the values left out, and opens only when the gain exceeds one
-#'   standard error. At a gap the networks may move a fill away from the baseline
-#'   by at most 1.5 times the largest move seen at the values left out, because
-#'   they can go badly wrong where a predictor lies outside its measured range.
-#'   \code{predict()} marks such gaps (\code{beyond_range}) and widens their
-#'   intervals if the network has weight for the trait.
-#'   Prediction intervals use the validation cells, and for traits
-#'   with fewer than 100 of these also the training cells left out in turn.
-#'   Final fills use the baseline refitted to all measured values. In
-#'   \code{impute()} the test cells train the networks too, because they help to
-#'   fill the gaps, and each is scored with the one network that was not trained on
-#'   it, while all other held-out cells are hidden. In \code{\link{cross_validate}} and in a direct call with \code{splits},
-#'   no network and no internal baseline sees any test cell.
-#'   \code{refine_steps}, \code{patience}, \code{use_attention},
-#'   \code{use_transformer_blocks}, \code{use_trait_attention},
-#'   \code{n_trait_heads}, \code{trait_embed_dim}, \code{edge_dropout},
-#'   \code{corruption_start}, \code{corruption_ramp}, \code{lambda_gate} and
-#'   \code{k_eigen} have no effect on it.
-#'   \code{"legacy"} is the network of version 0.13.0 and earlier, whose
-#'   training inputs contain the target value through the baseline mean.
-#'   It is \strong{deprecated}: pigauto warns when you choose it with \code{gnn = TRUE}, and it
-#'   will be removed in the next version. With \code{trait_model = "auto"} it also starts from
-#'   the older model (see \code{trait_model}).
-#' @param multi_obs_aggregation,em_iterations,em_tol,em_offdiag Settings of the
-#'   baseline, see \code{\link{fit_baseline}}. They apply to every baseline fitted
-#'   here, so give the values that a supplied \code{baseline} was fitted with.
-#'   \code{em_iterations}, \code{em_tol} and \code{em_offdiag} are for the older model only.
-#'   \code{em_iterations} above 0, or \code{multi_obs_aggregation = "soft"} with
-#'   several rows per species, selects the older model, which is deprecated
-#'   (see \code{trait_model}).
 #' @section Averaging several networks:
-#'   Two networks trained on the same data with different seeds can differ
-#'   clearly in single predictions. With \code{gnn_fits = 3L} pigauto trains three
-#'   networks on the same data, with the same held-out cells and the same
-#'   baseline, and averages their predictions on the model scale (for classes, the
-#'   log-odds or the logarithms of the probabilities). The time grows with the
-#'   number of networks. The first network uses \code{seed}, the others seeds
-#'   derived from it.
+#' Networks with different seeds can differ clearly in single predictions. With `gnn_fits = 3L`, three networks
+#' are trained on the same data, held-out cells and baseline, and averaged on the model scale (log-odds or log
+#' probabilities for classes); time grows with the number. The first uses `seed`, the others seeds made from it.
+#' Conformal scores and probability slopes come from the averaged validation predictions; `$se` adds the variance
+#' between networks to that of the baseline; with `n_imputations > 1` each draw comes from one network in turn, so
+#' use at least as many draws as networks. Gates and losses in the fit are means over networks; `$history` is that
+#' of the first. Averaging removes only the seed effect of the networks: in [impute()] the seed also chooses the
+#' held-out cells, which all networks share, and that was the larger part in our simulations. To average it too,
+#' average the fills of several [impute()] runs yourself; that average has no intervals.
 #'
-#'   The conformal scores, and the slopes of \code{calibrate_probabilities}, come
-#'   from the averaged predictions of the validation cells. \code{$se} adds the
-#'   variance of the average between the networks to that of the baseline. With
-#'   \code{n_imputations} above 1, each draw comes from one of the networks in
-#'   turn, so use at least as many draws as networks. The gates and losses in the
-#'   fit are means over the networks, and \code{$history} is that of the first.
-#'
-#'   Averaging removes only the part of the seed effect that comes from the
-#'   networks. In \code{impute()} the seed also chooses the held-out cells, which
-#'   all the networks share, and in our simulations that part was the larger one.
-#'   To average over it as well, average the filled values of several
-#'   \code{impute()} runs yourself. Such an average has no intervals: those of a
-#'   run belong to the filled values of that run, and the average of several runs
-#'   is another set of filled values with other errors.
-#' @param seed optional integer. When supplied, makes stochastic training and
-#'   calibration reproducible; the default \code{NULL} uses the current RNG
-#'   stream. On a graphics processor the network can still differ a little between
-#'   runs, from rounding; \code{options(pigauto.device = "cpu")} avoids that.
 #' @section Calibration at small n:
+#' Conformal limits use the absolute held-out error of rank
+#' \eqn{\lceil (1 - \alpha)(n + 1) \rceil}{ceiling((1 - alpha) * (n + 1))} of `n` validation cells. They are a
+#' nominal held-out diagnostic and the package does not certify package-wide coverage. With fewer than 19 cells
+#' the level \eqn{n/(n+1)} is below 0.95; with 38 or fewer the score is the largest residual; with very few the
+#' gate is nearly a coin flip between 0 and `gate_cap`. `conformal_split_val = TRUE` separates gate choice from
+#' residual estimation but does not remove this limit. Use [cross_validate()] on your data and report its held-out
+#' results.
 #'
-#' Conformal bounds use the \eqn{|y - \hat y|} of rank
-#' \eqn{\lceil (1 - \alpha)(n + 1) \rceil}{ceiling((1 - alpha) * (n + 1))} among
-#' the \eqn{n} held-out validation cells. They are nominal
-#' held-out diagnostics and do not certify package-wide coverage.
-#'
-#' Small validation sets make both the residual quantile and gate selection
-#' unstable. The \code{min_val_cells} warning identifies traits where this is
-#' especially relevant. \code{conformal_split_val = TRUE} can separate gate
-#' selection from residual estimation for eligible columns, but it does not
-#' remove the small-sample limitation. Use \code{cross_validate()} on the
-#' intended data and report the resulting held-out diagnostics rather than
-#' treating an interval target as certified.
-#'
-#' @return An object of class \code{"pigauto_fit"}. Its elements
-#'   \code{val_rmse} and \code{test_rmse} sum up the errors on the validation
-#'   and test cells of \code{splits} in one number. With \code{gnn = FALSE} this
-#'   is a root mean squared error in which every hidden latent cell counts once.
-#'   Numeric traits are compared on the standardised latent scale. The yes/no
-#'   column of a binary or \code{zi_count} trait and the class columns of a
-#'   categorical trait are compared as probabilities with 0 and 1. In a table
-#'   of mixed types the number therefore combines two scales; use it to compare
-#'   fits of the same table and splits, and \code{\link{evaluate}()} for the
-#'   errors of each trait. With \code{gnn = TRUE} the two elements hold the loss
-#'   used in training instead, averaged over traits: the mean squared error of
-#'   numeric traits and the log loss of binary and categorical traits.
-#'
-#'   Other elements are \code{r_cal_gnn}, \code{r_cal_bm} and \code{r_cal_mean} (the weights of the
-#'   network, the baseline and the trait mean), \code{calibrated_gates}, \code{baseline} (fitted
-#'   without the held-out cells), \code{baseline_full} (fitted to all measured values),
-#'   \code{conformal_scores}, \code{interval_method}, \code{history} (the training losses),
-#'   \code{splits}, \code{trait_map} and \code{model_config} (the settings).
+#' @return A `"pigauto_fit"` with:
+#'   \describe{
+#'     \item{val_rmse, test_rmse}{One error number for the validation and test cells of `splits`. With
+#'       `gnn = FALSE`, a root mean squared error over hidden latent cells: numbers on the standardised scale,
+#'       yes/no, `zi_count` zero part and classes as probabilities against 0 and 1, so compare only fits of the
+#'       same table and splits. With `gnn = TRUE`, the training loss averaged over traits (mean squared error for
+#'       numbers, log loss for yes/no and classes). See [evaluate()] for each trait.}
+#'     \item{r_cal_gnn, r_cal_bm, r_cal_mean, calibrated_gates}{The weights of the network, the baseline and the
+#'       trait mean.}
+#'     \item{baseline, baseline_full}{Fitted without the held-out cells, and to all measured values.}
+#'     \item{conformal_scores, interval_method, history, splits, trait_map, model_config}{Scores and rule of the
+#'       intervals, training losses, held-out cells, trait descriptions and settings.}
+#'   }
+#' @seealso [predict.pigauto_fit()] to fill the gaps; [summary.pigauto_fit()], [plot.pigauto_fit()] and
+#'   [evaluate()] to check the fit; [save_pigauto()].
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -509,11 +228,14 @@
 #' traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
 #'                      c("Mass", "Wing.Length"), drop = FALSE]
 #' rownames(traits) <- tree$tip.label
+#' traits$Mass[1:3] <- NA
 #' data <- preprocess_traits(traits, tree)
 #' splits <- make_missing_splits(data$X_scaled, trait_map = data$trait_map,
 #'                               seed = 1)
 #' fit <- fit_pigauto(data, tree, splits = splits,
 #'                    verbose = FALSE, seed = 1)
+#' pred <- predict(fit)
+#' head(pred$imputed)
 #' }
 #' @export
 fit_pigauto <- function(
@@ -607,8 +329,7 @@ fit_pigauto <- function(
   .hold_model(.pick_model(trait_model, gnn, baseline, network))
   # (where this choice selects the older model, .pick_model() has warned already)
   if (isTRUE(gnn) && identical(network, "legacy") && identical(.pigauto_shift_opt("model"), "two_part")) {
-    .warn_deprecated_once("network_legacy", "network = \"legacy\" is deprecated and will be removed in the next version. ",
-                          "Leave it out to use the present network.")
+    .warn_deprecated_once("network_legacy", "`network = \"legacy\"`", "the default network (leave it out)")
   }
   if (isTRUE(gnn) && identical(network, "columns")) {
     # (`k_eigen` is left out: impute() turns "auto" into a number)
@@ -618,16 +339,17 @@ fit_pigauto <- function(
     here <- environment()
     idle <- Filter(function(a) !isTRUE(all.equal(get(a, envir = here), eval(formals(fit_pigauto)[[a]]))), own)
     if (length(idle)) {
-      .warn_deprecated_once("network_settings", paste0("`", idle, "`", collapse = ", "),
-        if (length(idle) > 1L) " have" else " has",
+      .warn_deprecated_once("network_settings",
+        paste0(if (length(idle) > 1L) "Each of " else "", paste0("`", idle, "`", collapse = ", ")),
+        paste0("the default network (leave ", if (length(idle) > 1L) "them" else "it", " out)"),
+        " ", if (length(idle) > 1L) "They have" else "It has",
         " no effect: only the older network (network = \"legacy\") uses ",
-        if (length(idle) > 1L) "these settings" else "this setting",
-        ", and it is deprecated. Leave ", if (length(idle) > 1L) "them" else "it", " out.")
+        if (length(idle) > 1L) "these settings." else "this setting.")
     }
   }
   if (!isTRUE(em_iterations > 0) && (isTRUE(em_offdiag) || !isTRUE(all.equal(em_tol, 1e-3)))) {
-    .warn_deprecated_once("em_settings", "`em_tol` and `em_offdiag` have no effect without `em_iterations`, ",
-                          "which selects the older model and is deprecated. Leave them out.")
+    .warn_deprecated_once("em_settings", "`em_tol` or `em_offdiag` without `em_iterations`",
+                          "the default (leave them out)", " They have no effect.")
   }
   lambda_mode         <- match.arg(lambda_mode)
   discrete_lambda     <- match.arg(discrete_lambda)
@@ -659,6 +381,9 @@ fit_pigauto <- function(
     }
   }
   gnn_fits <- .check_gnn_fits(gnn_fits, gnn, conformal_split_val)
+  .warn_old_settings(safety_floor = safety_floor, phylo_signal_gate = phylo_signal_gate,
+                     phylo_signal_threshold = phylo_signal_threshold,
+                     phylo_signal_method = phylo_signal_method)
   if (!inherits(data, "pigauto_data")) {
     stop("'data' must be a pigauto_data object.")
   }
@@ -854,11 +579,10 @@ fit_pigauto <- function(
       if (!identical(conformal_method, "split")) "conformal_method",
       if (isTRUE(conformal_split_val)) "conformal_split_val")
     if (length(conformal_only) && se_ok) {
-      .warn_deprecated_once("conformal_args",
-              paste0("`", conformal_only, "`", collapse = ", "), " belongs to the older conformal ",
-              "intervals (one width for all gaps of a trait), so those are used. This choice is ",
-              "deprecated and will be removed in the next version. Leave it out to give each gap ",
-              "its own interval.")
+      for (nm in conformal_only) .warn_deprecated_once(paste0("arg_", nm), paste0("`", nm, "`"),
+              "the default (leave it out), which gives each gap its own interval",
+              " It belongs to the older conformal intervals (one width for all gaps of a trait), so ",
+              "those are used here.")
     }
     interval_method <- if (se_ok && !length(conformal_only)) "se" else "conformal"
   } else if (identical(interval_method, "se") && !se_ok) {
@@ -870,10 +594,10 @@ fit_pigauto <- function(
     )
     interval_method <- "conformal"
   } else if (identical(interval_method, "conformal") && se_ok) {
-    .warn_deprecated_once("conformal", "interval_method = \"conformal\" gives all gaps of a trait the same width, ",
-              "which was too narrow for groups of species without measured relatives. Where a standard ",
-              "error is valid, this choice is deprecated and will be removed in the next version. ",
-              "Leave it out to give each gap its own interval.")
+    .warn_deprecated_once("conformal", "`interval_method = \"conformal\"` where a standard error is valid",
+              "the default (leave it out), which gives each gap its own interval",
+              " The older intervals give all gaps of a trait the same width, which was too narrow ",
+              "for groups of species without measured relatives.")
   }
 
   # ---- Data preparation ----------------------------------------------------
@@ -1043,27 +767,9 @@ fit_pigauto <- function(
       )
       calibrated_gates <- calibrated_gates_list$r_cal_gnn   # legacy scalar slot
 
-      # B2: phylo-signal override, identical to the GNN path.
-      if (length(gated_latent_cols) > 0L && !is.null(calibrated_gates_list)) {
-        if (isTRUE(safety_floor) && !is.null(mean_baseline_per_col)) {
-          calibrated_gates_list$r_cal_bm[gated_latent_cols]   <- 0
-          calibrated_gates_list$r_cal_gnn[gated_latent_cols]  <- 0
-          calibrated_gates_list$r_cal_mean[gated_latent_cols] <- 1
-        } else {
-          warning(
-            "phylo_signal_gate triggered for ",
-            length(gated_latent_cols),
-            " latent column(s) but safety_floor = FALSE (or mean baseline ",
-            "unavailable); falling back to BM (r_cal_bm = 1) instead of the ",
-            "mean corner, which would become latent 0 at predict time.",
-            call. = FALSE
-          )
-          calibrated_gates_list$r_cal_bm[gated_latent_cols]   <- 1
-          calibrated_gates_list$r_cal_gnn[gated_latent_cols]  <- 0
-          calibrated_gates_list$r_cal_mean[gated_latent_cols] <- 0
-        }
-        calibrated_gates <- calibrated_gates_list$r_cal_gnn
-      }
+      calibrated_gates_list <- .apply_phylo_gate(calibrated_gates_list, gated_latent_cols,
+                                                 safety_floor, mean_baseline_per_col)
+      calibrated_gates <- calibrated_gates_list$r_cal_gnn
 
       # Fold r_cal_gnn into r_cal_bm (contract "Semantics of gnn = FALSE"):
       # under gnn = FALSE the GNN corner IS the baseline, so any weight
@@ -1185,35 +891,18 @@ fit_pigauto <- function(
     )
 
     return(.pigauto_add_probability_calibration(build_pigauto_fit(
+      data           = data,
+      gates          = calibrated_gates_list,
       model_state    = list(),
       model_config   = model_config,
       graph          = graph,
       baseline       = baseline,
       baseline_full  = baseline_full,
-      norm           = list(
-        means         = data$means,
-        sds           = data$sds,
-        log_transform = data$log_transform
-      ),
-      species_names  = data$species_names,
-      obs_species    = data$obs_species,
-      obs_to_species = data$obs_to_species,
-      X_scaled       = data$X_scaled,
-      n_species      = n_species,
-      n_obs          = n_obs,
-      multi_obs      = multi_obs,
-      trait_names    = data$trait_names,
-      latent_names   = data$latent_names,
-      trait_map      = trait_map,
       splits         = splits,
       history        = history,
       val_rmse       = val_rmse,
       test_rmse      = test_rmse,
       calibrated_gates = calibrated_gates,
-      r_cal      = calibrated_gates_list$r_cal_gnn,
-      r_cal_bm   = calibrated_gates_list$r_cal_bm,
-      r_cal_gnn  = calibrated_gates_list$r_cal_gnn,
-      r_cal_mean = calibrated_gates_list$r_cal_mean,
       mean_baseline_per_col  = mean_baseline_per_col,
       safety_floor           = safety_floor,
       phylo_signal_per_trait = phylo_signal_per_trait,
@@ -1224,11 +913,7 @@ fit_pigauto <- function(
       conformal_method   = conformal_method,
       conformal_mondrian = conformal_mondrian,
       interval_method    = interval_method,
-      interval_requested = interval_requested,
-      covariates       = data$covariates,
-      cov_means        = data$cov_means,
-      cov_sds          = data$cov_sds,
-      cov_names        = data$cov_names
+      interval_requested = interval_requested
     ), calibrate_probabilities))
   }
 
@@ -1891,29 +1576,9 @@ fit_pigauto <- function(
     )
     calibrated_gates <- calibrated_gates_list$r_cal_gnn   # legacy scalar slot
 
-    # B2: phylo-signal override. Mean corner (0,0,1) is only valid when
-    # safety_floor computed a real mean_baseline_per_col. Otherwise the
-    # predict fallback is latent 0 — force BM (1,0,0) instead.
-    if (length(gated_latent_cols) > 0L && !is.null(calibrated_gates_list)) {
-      if (isTRUE(safety_floor) && !is.null(mean_baseline_per_col)) {
-        calibrated_gates_list$r_cal_bm[gated_latent_cols]   <- 0
-        calibrated_gates_list$r_cal_gnn[gated_latent_cols]  <- 0
-        calibrated_gates_list$r_cal_mean[gated_latent_cols] <- 1
-      } else {
-        warning(
-          "phylo_signal_gate triggered for ",
-          length(gated_latent_cols),
-          " latent column(s) but safety_floor = FALSE (or mean baseline ",
-          "unavailable); falling back to BM (r_cal_bm = 1) instead of the ",
-          "mean corner, which would become latent 0 at predict time.",
-          call. = FALSE
-        )
-        calibrated_gates_list$r_cal_bm[gated_latent_cols]   <- 1
-        calibrated_gates_list$r_cal_gnn[gated_latent_cols]  <- 0
-        calibrated_gates_list$r_cal_mean[gated_latent_cols] <- 0
-      }
-      calibrated_gates <- calibrated_gates_list$r_cal_gnn
-    }
+    calibrated_gates_list <- .apply_phylo_gate(calibrated_gates_list, gated_latent_cols,
+                                               safety_floor, mean_baseline_per_col)
+    calibrated_gates <- calibrated_gates_list$r_cal_gnn
 
     # B3 (conformal): re-refine with the calibrated blend so residual
     # quantiles match the surface predict() delivers.
@@ -2219,45 +1884,18 @@ fit_pigauto <- function(
     .warn_curved(data, tree, baseline_full$joint_latent$lambda, calibrated_gates_list$r_cal_gnn)
   }
   fit <- .pigauto_add_probability_calibration(build_pigauto_fit(
+    data           = data,
+    gates          = calibrated_gates_list,
     model_state    = model_state_cpu,
     model_config   = model_config,
     graph          = graph,
     baseline       = baseline,
     baseline_full  = baseline_full,
-    norm           = list(
-      means         = data$means,
-      sds           = data$sds,
-      log_transform = data$log_transform
-    ),
-    species_names  = data$species_names,
-    obs_species    = data$obs_species,
-    obs_to_species = data$obs_to_species,
-    # Phase G' (2026-05-01): retain X_scaled so predict.pigauto_fit
-    # can recover original-units observed values for PMM
-    # (match_observed = "pmm").  The matrix is n_obs x p_latent with
-    # NA at originally-missing cells; PMM uses non-NA cells as the
-    # donor pool.  Adds ~8 * n_obs * p_latent bytes to the fit object;
-    # at AVONET full (n=10k, p~7) that's ~600 KB -- negligible.
-    X_scaled       = data$X_scaled,
-    n_species      = n_species,
-    n_obs          = n_obs,
-    multi_obs      = multi_obs,
-    trait_names    = data$trait_names,
-    latent_names   = data$latent_names,
-    trait_map      = trait_map,
     splits         = splits,
     history        = history,
     val_rmse         = if (is.finite(best_val)) best_val else NA_real_,
     test_rmse        = NA_real_,
     calibrated_gates = calibrated_gates,
-    r_cal      = if (!is.null(calibrated_gates_list))
-                   calibrated_gates_list$r_cal_gnn else NULL,
-    r_cal_bm   = if (!is.null(calibrated_gates_list))
-                   calibrated_gates_list$r_cal_bm  else NULL,
-    r_cal_gnn  = if (!is.null(calibrated_gates_list))
-                   calibrated_gates_list$r_cal_gnn else NULL,
-    r_cal_mean = if (!is.null(calibrated_gates_list))
-                   calibrated_gates_list$r_cal_mean else NULL,
     mean_baseline_per_col  = mean_baseline_per_col,
     safety_floor           = safety_floor,
     phylo_signal_per_trait = phylo_signal_per_trait,
@@ -2269,11 +1907,7 @@ fit_pigauto <- function(
     conformal_mondrian = conformal_mondrian,
     interval_method    = interval_method,
     interval_requested = interval_requested,
-    conformal_per_se   = conformal_per_se,
-    covariates       = data$covariates,
-    cov_means        = data$cov_means,
-    cov_sds          = data$cov_sds,
-    cov_names        = data$cov_names
+    conformal_per_se   = conformal_per_se
   ), calibrate_probabilities)
   if (!is.null(test_pred)) fit$test_rmse <- .pigauto_test_loss(test_pred, fit)
   fit
@@ -2437,18 +2071,15 @@ fit_pigauto <- function(
 # cannot drift apart. Not exported; a thin, side-effect-free `structure()`
 # wrapper -- see fit_pigauto()'s roxygen for what each slot means.
 build_pigauto_fit <- function(
-    model_state, model_config, graph, baseline, baseline_full,
-    norm, species_names, obs_species, obs_to_species, X_scaled,
-    n_species, n_obs, multi_obs, trait_names, latent_names, trait_map,
-    splits, history, val_rmse, test_rmse,
-    calibrated_gates, r_cal, r_cal_bm, r_cal_gnn, r_cal_mean,
+    data, gates, model_state, model_config, graph, baseline, baseline_full,
+    splits, history, val_rmse, test_rmse, calibrated_gates,
     mean_baseline_per_col, safety_floor,
     phylo_signal_per_trait, phylo_gate_triggered, phylo_signal_method,
     phylo_signal_threshold,
     conformal_scores, conformal_method, conformal_mondrian, interval_method,
-    interval_requested, covariates, cov_means, cov_sds, cov_names,
-    conformal_per_se = NULL
+    interval_requested, conformal_per_se = NULL
 ) {
+  n_obs <- nrow(data$X_scaled)
   structure(
     list(
       model_state    = model_state,
@@ -2456,26 +2087,29 @@ build_pigauto_fit <- function(
       graph          = graph,
       baseline       = baseline,
       baseline_full  = baseline_full,
-      norm           = norm,
-      species_names  = species_names,
-      obs_species    = obs_species,
-      obs_to_species = obs_to_species,
-      X_scaled       = X_scaled,
-      n_species      = n_species,
+      norm           = list(means = data$means, sds = data$sds,
+                            log_transform = data$log_transform),
+      species_names  = data$species_names,
+      obs_species    = data$obs_species,
+      obs_to_species = data$obs_to_species,
+      # X_scaled (n_obs x p_latent, NA where missing) is kept so that predict()
+      # can recover observed values for match_observed = "pmm".
+      X_scaled       = data$X_scaled,
+      n_species      = data$n_species %||% n_obs,
       n_obs          = n_obs,
-      multi_obs      = multi_obs,
-      trait_names    = trait_names,
-      latent_names   = latent_names,
-      trait_map      = trait_map,
+      multi_obs      = isTRUE(data$multi_obs),
+      trait_names    = data$trait_names,
+      latent_names   = data$latent_names,
+      trait_map      = data$trait_map,
       splits         = splits,
       history        = history,
       val_rmse         = val_rmse,
       test_rmse        = test_rmse,
       calibrated_gates = calibrated_gates,
-      r_cal      = r_cal,
-      r_cal_bm   = r_cal_bm,
-      r_cal_gnn  = r_cal_gnn,
-      r_cal_mean = r_cal_mean,
+      r_cal      = gates$r_cal_gnn,
+      r_cal_bm   = gates$r_cal_bm,
+      r_cal_gnn  = gates$r_cal_gnn,
+      r_cal_mean = gates$r_cal_mean,
       mean_baseline_per_col  = mean_baseline_per_col,
       safety_floor           = safety_floor,
       phylo_signal_per_trait = phylo_signal_per_trait,
@@ -2488,13 +2122,35 @@ build_pigauto_fit <- function(
       interval_method    = interval_method,
       interval_requested = interval_requested,
       conformal_per_se   = conformal_per_se,
-      covariates       = covariates,
-      cov_means        = cov_means,
-      cov_sds          = cov_sds,
-      cov_names        = cov_names
+      covariates       = data$covariates,
+      cov_means        = data$cov_means,
+      cov_sds          = data$cov_sds,
+      cov_names        = data$cov_names
     ),
     class = "pigauto_fit"
   )
+}
+
+# Sets the columns that failed the phylogenetic-signal check to the mean. The mean
+# corner (0, 0, 1) needs a mean from the safety floor; without one, predict() would
+# fill latent 0 there, so those columns keep the baseline (1, 0, 0).
+.apply_phylo_gate <- function(gates, cols, safety_floor, mean_baseline_per_col) {
+  if (!length(cols) || is.null(gates)) return(gates)
+  to_mean <- isTRUE(safety_floor) && !is.null(mean_baseline_per_col)
+  if (!to_mean) {
+    warning(
+      "phylo_signal_gate triggered for ",
+      length(cols),
+      " latent column(s) but safety_floor = FALSE (or mean baseline ",
+      "unavailable); falling back to BM (r_cal_bm = 1) instead of the ",
+      "mean corner, which would become latent 0 at predict time.",
+      call. = FALSE
+    )
+  }
+  gates$r_cal_bm[cols]   <- if (to_mean) 0 else 1
+  gates$r_cal_gnn[cols]  <- 0
+  gates$r_cal_mean[cols] <- if (to_mean) 1 else 0
+  gates
 }
 
 # ---------------------------------------------------------------------------

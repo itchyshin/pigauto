@@ -1,0 +1,5 @@
+# The numbers of the 28 settings on the network page: Rscript summary.R (in this folder)
+R <- do.call(rbind, lapply(list.files(pattern = "^net2-.*rds$"), readRDS)); cat("rows", nrow(R), " errors", sum(R$trait == "ERROR"), "\n"); str(R[1, ])
+R <- R[R$trait != "ERROR", ]; key <- intersect(c("kind", "mech", "n", "p", "rho"), names(R))
+m <- aggregate(R[c("shift", "rmse", "cov")], c(R[key], R[c("arm")]), mean, na.rm = TRUE)
+w <- reshape(m, idvar = key, timevar = "arm", direction = "wide"); w$cut <- round(100 * (1 - w$rmse.B / w$rmse.none)); num <- sapply(w, is.double); w[num] <- round(w[num], 3); options(width = 200); print(w, row.names = FALSE)

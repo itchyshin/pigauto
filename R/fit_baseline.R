@@ -25,7 +25,7 @@
 #'   \code{"OU"}. Only Brownian motion is implemented. \code{"OU"} is
 #'   deprecated: it also fits Brownian motion, and gives a warning once in a
 #'   session. Any other value is an error.
-#' @param graph optional list returned by \code{\link{build_phylo_graph}}.
+#' @param graph optional list returned by \code{\link{build_phylo_graph}} (deprecated). Leave it out.
 #'   When supplied, \code{graph$D} (cophenetic distances) is reused for
 #'   label propagation and \code{graph$R_phy} (phylogenetic correlation
 #'   matrix) for fits with covariates. When \code{NULL} (default), each is
@@ -210,6 +210,7 @@
 #'       forced \code{predict_route}), the per-trait validation choice (see
 #'       \code{predict_method}'s \code{"auto"} entry above).}
 #'   }
+#' @seealso [fit_pigauto()], the next step; [impute()], which runs all steps.
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300, package = "pigauto")
@@ -257,8 +258,8 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
          call. = FALSE)
   }
   if (model == "OU") {
-    .warn_deprecated_once("model_ou", "model = \"OU\" is deprecated: it fits Brownian motion, as \"BM\" does, ",
-                          "because pigauto has no OU model. Leave `model` out.")
+    .warn_deprecated_once("model_ou", "`model = \"OU\"`", "the default (leave `model` out)",
+                          " pigauto has no OU model: it fits Brownian motion, as \"BM\" does.")
   }
   if (inherits(data, "pigauto_data") && !is.null(names(predict_route))) {
     # A name that is no trait is dropped here, so that it does not select the older model.
@@ -379,6 +380,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # fill the table? Messages about the model come from that fit only.
   # `covariances`: those of an earlier fit, see .fit_baseline_latent().
   # `curve_note`: FALSE when the caller warns about curved relations itself.
+  if (inherits(data, "pigauto_data") && inherits(tree, "phylo")) .check_species_in_tree(data, tree)
   graph <- .with_shared(graph)
   no_rows <- function() .stop_row_spec(data)
   if (!identical(.pigauto_shift_opt("model"), "two_part")) no_rows()
@@ -568,11 +570,7 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   if (is.null(tree$edge.length) || !all(is.finite(tree$edge.length) & tree$edge.length >= 0)) {
     stop("Tree branch lengths must be finite and non-negative.", call. = FALSE)
   }
-  absent <- setdiff(data$species_names, tree$tip.label)
-  if (length(absent)) {
-    stop("Species in `data` that are not in `tree`: ", .first_names(absent), ". Use the tree that ",
-         "preprocess_traits() was given.", call. = FALSE)
-  }
+  .check_species_in_tree(data, tree)
   empty <- vapply(data$trait_map, function(tm) all(is.na(data$X_scaled[, tm$latent_cols])), NA)
   if (any(empty)) {
     stop("All values are missing in: ", paste(vapply(data$trait_map[empty], `[[`, "", "name"), collapse = ", "),
@@ -708,11 +706,10 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   # ZI gates join binary for dispatch purposes.
   binary_cols <- c(binary_cols, zi_gate_cols)
 
-  # Phase 4 scope: threshold-joint fires when (binary) + BM are present.
-  # Categorical-only (no binary) datasets fall back to Phase 2 MVN + LP:
-  # Rphylopars has numerical instability with multi-categorical liability
-  # matrices (the rank-(K-1) drop + multiple cat groups combine badly).
-  # Phase 6 EM will refine this once Sigma is estimated stably.
+  # The threshold-joint model runs when there is a binary, ordinal or zero-
+  # inflation gate column, a column that Brownian motion can fill, and no
+  # composition. Categorical traits are not in it: further down, each class gets
+  # a joint fit of its own (that class against the rest).
   #
   # arc/lambda-per-type (2026-08) + S4 (feat/joint-lambda-default, 2026-09):
   # `lambda_mode` governs ONLY where CONTINUOUS-FAMILY columns get their
@@ -1942,4 +1939,12 @@ fit_baseline <- function(data, tree, splits = NULL, model = "BM",
   out$covariates_used <- covariates_used
   out$ordinal_path_chosen <- .ordinal_paths(trait_map, resolved, fits)
   out
+}
+
+.check_species_in_tree <- function(data, tree) {
+  absent <- setdiff(data$species_names, tree$tip.label)
+  if (length(absent)) {
+    stop("Species in `data` that are not in `tree`: ", .first_names(absent), ". Use the tree that ",
+         "preprocess_traits() was given.", call. = FALSE)
+  }
 }

@@ -1360,19 +1360,52 @@ NULL
   # disagree at a correlation near 1) swing to and fro when all move at once; then the
   # steps are made shorter.
   ep_settle <- function(par, near) {
-    for (way in 1:3) {
+    way1 <- 1L
+    for (r in ep_ready) if (r$near == near && identical(r$par, par)) {      # (ep_ahead() has been here)
+      if (is.null(r$e)) way1 <- 2L else {
+        tau <<- r$tau; nu_s <<- r$nu; Y[u_cell] <<- nu_s / tau; noise[u_cell] <<- 1 / tau
+        return(r$e)
+      }
+    }
+    for (way in way1:3) {
       e <- ep_sweeps(par, near, c(40L, 100L, 400L)[way], c(1, 0.3, 0.1)[way], c(6L, 3L, 1L)[way])
       if (!is.null(e)) return(e)
     }
     NULL
   }
+  # The first of these ways for several parameters at once, each on a core of its own, for ep_settle() to pick up. All of
+  # them start from sites seen before this call, so the number of cores does not change the result.
+  ep_ready <- list()
+  ep_ahead <- function(pars, near) {
+    ep_ready <<- list(); if (K > 16L) return(invisible(NULL))
+    ok <- vapply(pars, function(p) all(is.finite(p)) && all(p >= bound(-15, -100)) && all(p <= bound(6, 100)), NA)
+    pars <- pars[ok]; if (!length(pars)) return(invisible(NULL))
+    fcs <- lapply(pars, factors); Sr <- lapply(fcs, function(f) tcrossprod(f$C)); each <- function(x) vapply(x, as.numeric, numeric(K * K))
+    at <- Map(ep_place, fcs, Sr); from <- lapply(at, function(a) ep_nearest(a) %||% list(tau = tau, nu = nu_s))
+    .still_running()
+    r <- ep_sweeps_many_cpp(Y, matrix(each(lapply(fcs, `[[`, "A")), K * K), matrix(each(Sr), K * K), noise,
+                            if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off, X1, top$parent, top$child, top$edge_length, top$sqrt_depth,
+                            u_cell, u_lo, u_hi, do.call(cbind, lapply(from, `[[`, "tau")), do.call(cbind, lapply(from, `[[`, "nu")),
+                            40L, 1, 6L, near, .thread_state$budget %||% 1L)
+    ep_passes <<- ep_passes + sum(r$passes)
+    ep_ready <<- lapply(seq_along(pars), function(i) {
+      if (is.na(r$nll[i])) return(list(par = pars[[i]], near = near))
+      list(par = pars[[i]], near = near, tau = r$tau[, i], nu = r$nu[, i],
+           e = list(nll = r$nll[i], grad_A = matrix(r$grad_A[, i], K), grad_E = matrix(r$grad_E[, i], K)))
+    })
+    for (i in seq_along(pars)) if (!is.null(ep_ready[[i]]$e)) ep_keep(at[[i]], ep_ready[[i]]$tau, ep_ready[[i]]$nu)
+    invisible(NULL)
+  }
+  ep_place <- function(fc, Sr) c((fc$A %*% t(fc$A))[low], Sr[low])
+  ep_nearest <- function(at) if (length(ep_seen)) ep_seen[[which.min(vapply(ep_seen, function(e) sum((e$at - at)^2), 0))]]
+  ep_keep <- function(at, tau, nu) {
+    ep_seen <<- c(ep_seen, list(list(at = at, tau = tau, nu = nu)))
+    if (length(ep_seen) > 100L) ep_seen <<- ep_seen[-1L]
+  }
   ep_sweeps <- function(par, near, sweeps, damp, keep) {
     fc <- factors(par); Sr <- tcrossprod(fc$C)
-    at <- c((fc$A %*% t(fc$A))[low], Sr[low])
-    if (length(ep_seen)) {
-      d <- vapply(ep_seen, function(e) sum((e$at - at)^2), 0); e <- ep_seen[[which.min(d)]]
-      tau <<- e$tau; nu_s <<- e$nu
-    }
+    at <- ep_place(fc, Sr)
+    if (!is.null(e <- ep_nearest(at))) { tau <<- e$tau; nu_s <<- e$nu }
     # (the sweeps themselves: src/ep_sweep.cpp)
     .still_running()
     r <- ep_sweeps_cpp(Y, fc$A, Sr, noise, if (is.null(noise_off)) matrix(0, 0L, 0L) else noise_off, X1,
@@ -1381,8 +1414,7 @@ NULL
     tau <<- r$tau; nu_s <<- r$nu; Y <<- r$y; noise <<- r$noise; ep_passes <<- ep_passes + r$passes
     if (nzchar(r$error)) stop(r$error, call. = FALSE)
     if (is.null(r$nll)) return(NULL)
-    ep_seen <<- c(ep_seen, list(list(at = at, tau = tau, nu = nu_s)))
-    if (length(ep_seen) > 100L) ep_seen <<- ep_seen[-1L]
+    ep_keep(at, tau, nu_s)
     r[c("nll", "grad_A", "grad_E")]
   }
   # (skip: do not look further when the priors alone are above this)
@@ -1411,6 +1443,7 @@ NULL
     # Minus log evidence alone, and the pseudo-values with their variances.
     evidence = function(par, near = 1e-9) ep_settle(par, near),
     sites = function(par, near = 1e-4) { if (is.null(ep_settle(par, near))) NULL else list(Y = Y, noise = noise) },
+    ahead = ep_ahead,
     passes = function() ep_passes)
   # ---- the prior's centre and spread are estimates too ----------------------
   # The spreads of the total correlations are a mixture, estimated from the pairs
@@ -2004,6 +2037,8 @@ NULL
         tryCatch(.fit_normal(at_v, v0, curve_v, draws = m, bar = function(k) .progress_bar(k, "Covariances", verbose, wait = 5)), error = function(e) NULL)
       stock <- NULL
       if (way == "chains" && !is.null(top_prior) && !is.null(curve_v)) {
+        # (points that will be asked for one by one: their EP first, each on a core of its own)
+        attr(at_v, "ahead") <- function(v) en$ep$ahead(lapply(v, from_v), near_ep)
         walk <- tryCatch(.fit_sampler(at_v, v0, pairs = 30L, most = 3L, curve = curve_v), error = function(e) NULL)
         near_ep <- 0.01       # (for the chains: a quarter less time, and the same draws)
         turns <- shown <- 0L; bar_n <- as.integer(8L + ceiling(m / 4)); tick <- .progress_bar(bar_n, "Covariances", verbose, wait = 5)
@@ -2061,7 +2096,10 @@ NULL
       # (one more at a time when a draw has to be made again)
       taken <- 0L
       again <- function() { v <- tryCatch(direct$exact(1L), error = function(e) NULL); if (is.null(v)) v0 else v[1L, ] }
-      draw_par <- function() { taken <<- taken + 1L; from_v(if (taken <= m) stock[taken, ] else again()) }
+      # (the pseudo-values of the next eight draws, as latent_at() will ask for them)
+      soon <- if (is.null(attr(at_v, "ahead"))) function(i) NULL else
+        function(i) en$ep$ahead(lapply(i:min(i + 7L, m), function(i) from_v(stock[i, ])), if (is.null(direct$info)) 1e-4 else 1e-3)
+      draw_par <- function() { taken <<- taken + 1L; if (taken <= m && taken %% 8L == 1L) soon(taken); from_v(if (taken <= m) stock[taken, ] else again()) }
     } else if (!is.null(pool)) {
       pick <- if (!is.null(warm)) seq_len(nrow(pool)) else sample.int(nrow(pool), m + 20L, replace = TRUE, prob = prof$w)
       turn_p <- 0L

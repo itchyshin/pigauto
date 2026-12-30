@@ -15,3 +15,7 @@ Every table is filled twice, without and with `gnn = TRUE`, on one processor cor
 - `weaker-curves.R`, `weaker.rds`, `weaker.txt`: curves that make up 5% to 40% of the variation. `Rscript weaker-curves.R weaker.rds 100 60`.
 - `growth.R`, `growth_page.rds`, `growth_repeat.rds`, `growth_repeat.txt`: the worked example with `growth_sim`, and the same with 100
   new versions of its data. `growth-figure.R` draws the figure of the page.
+- `bird-and-28-settings/`: the first comparison of the page (28 settings: curves, straight lines, mixed tables and the birds, 200 tables each), run
+  on 27 December 2026 with a development version before 0.14.0. `net-sim2.R` reads `defaults-sim.R`. `net2-*.rds`: one row per
+  table, trait and `arm` (`none`: the default; `B`: the network as it is in 0.14.0; `B0`: the network with one width of interval for each trait).
+  `summary.R`, `summary.txt`: the means. `clade_y` is whole groups missing, `mar` gaps that depend on another trait, `mcar` scattered gaps.

@@ -12,10 +12,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 options(digits = 4)
 ```
 
-How wrong are the filled values in *your* table? No published score can tell you
-that, but your own measurements can. We hide values we know, let pigauto predict
-them, and compare the two. The comparison tells you how large the errors are, how
-often the intervals catch the truth, and whether to use the filled values at all.
+How wrong are the filled values in *your* table? Your own measurements can tell you. We hide values we know, let
+pigauto predict them, and compare. This shows how large the errors are, how often the intervals catch the truth, and
+whether to use the filled values at all.
 
 *For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0
 ([how to install it](getting-started.html#install-from-github)) and the `knitr` package for the
@@ -50,7 +49,7 @@ smaller but does not remove it (from 0.75 to 0.30 standard deviations too low, i
 Real gaps are often not scattered. AVONET, a trait database for all birds, marks
 805 of its 9,993 body masses as estimates. Those species have small ranges (median
 28,400 km^2^, against 624,090 km^2^ for the others). When one of them lacks a
-measured mass, its closest relative lacks one 16% of the time, twice the overall
+measured mass, its closest relative on the tree lacks one 19% of the time, more than twice the overall
 rate of 8%. To see the pattern in your own table,
 [plot the gaps](visualisation.html#see-where-the-gaps-are).
 
@@ -421,20 +420,16 @@ Each point is one repeat. For scattered gaps the intervals did what they promise
 whole groups the average was `r pct(by_pattern["Whole groups", "coverage"])`, and in the
 worst repeat only `r pct(worst_run["Whole groups"])` of the hidden masses were inside.
 
-The reason lies in how pigauto makes an interval. With the default, each gap gets its own: the
-filled value plus or minus 1.96 standard errors, on the scale the model works on (for body mass, the
-log scale, so in grams the interval reaches further up than down). The width grows where less is measured near the gap,
-so a missing family gets wider intervals. In simulations with 100 species, 95% intervals for whole
-missing clades held 95% of the values.
+The reason is how pigauto makes an interval. Each gap gets its own: the filled value plus or minus 1.96 standard
+errors, on the scale the model works on (for body mass the log scale, so in grams the interval reaches further up than
+down). It grows where less is measured near the gap, but it does not know that some clades vary more than others. So
+95% is a target and not a guarantee, and `impute()` gives a message when a whole group of relatives has no measured
+value. [The test results](validation-results.html#prediction-interval-results) give the sizes of this shortfall in
+simulations.
 
-The width does not know that some clades vary more than others. With one clade twice as variable,
-intervals held 75% there and 98% elsewhere. A missing clade that had evolved 4 times as fast was
-covered about 70% of the time. So 95% is a target and not a guarantee, and
-`impute()` gives a message when a whole group of relatives has no measured value.
-
-In a few cases, for example a trait with several rows per species that the neural network helps to fill, all gaps of a trait
-get the same width. It is set from errors on measured values that pigauto set aside (a **conformal interval**). Its promise
-holds only when your gaps and the set-aside values are **exchangeable**, that is, when either could have been the missing one.
+In a few cases all gaps of a trait get the same width, set from errors on measured values that pigauto set aside (a
+**conformal interval**, [when](how-it-works.html#technical-details-conformal-calibration)). Its promise holds only when
+your gaps and the set-aside values are **exchangeable**, that is, when either could have been the missing one.
 
 ### How many hidden values are enough? {#too-few-hidden-values}
 
@@ -462,7 +457,7 @@ once. It is less work than our loop, and it reports coverage too.
 pd <- preprocess_traits(birds[c("Mass", "Wing.Length")], tree300)
 cv <- cross_validate(pd, tree300, k = 5L, seeds = 1L, verbose = FALSE, gnn = FALSE)
 cv$summary[cv$summary$metric == "rmse", c("trait", "metric", "mean", "sd")]
-aggregate(coverage ~ trait, data = cv$conformal_coverage, FUN = mean)
+aggregate(coverage ~ trait, data = cv$interval_coverage, FUN = mean)
 ```
 
 ```{r clade-folds, include=FALSE, message=FALSE, warning=FALSE}
@@ -531,6 +526,36 @@ the omnivores: only `r omnivores_found` of `r omnivores` were found, and
 good enough, however good the overall figure looks. `diet$per_class` gives, for each class, the share found (`recall`) and the
 share of its labels that were right (`precision`).
 
+### How many right classes can you expect? {#how-many-right}
+
+It depends more on how many relatives you have measured than on the method. We hid 10% of the diets or lifestyles of the
+bundled birds (300 species, 30 sets of gaps) and of all birds in AVONET (9,993 species, 5 sets), and compared pigauto with
+the commonest class, the class of the nearest measured relative, and random forests. The table shows the better of two forests, one
+given the other traits and one given the other traits and the tree.
+
+| Species | Trait | Gaps | Commonest class | Nearest relative | Random forest | pigauto |
+|--:|---|---|--:|--:|--:|--:|
+| 300 | diet | scattered | 52% | 79% | 79% | 79% |
+| 300 | diet | whole groups | 53% | 48% | 51% | 60% |
+| 300 | lifestyle | scattered | 57% | 76% | 80% | 79% |
+| 300 | lifestyle | whole groups | 59% | 45% | 63% | 60% |
+| 9,993 | diet | scattered | 56% | 84% | 86% | 86% |
+| 9,993 | diet | whole groups | 52% | 76% | 81% | 81% |
+| 9,993 | lifestyle | scattered | 59% | 86% | 88% | 87% |
+| 9,993 | lifestyle | whole groups | 59% | 76% | 82% | 82% |
+
+No method came near 90% with 300 birds, because close relatives often differ in diet or lifestyle. To get more reliable classes, keep only those
+that pigauto is sure of. With scattered gaps, the classes given a probability above 0.9 were right in about 92% to 99% of cases; they were about 15% to 25% of the
+gaps with 300 birds, and about 60% with all birds.
+
+**Do not trust a high probability when a whole group has no measured class.** In the table of 300 birds, we hid the diets of whole groups 60 times. When the diets of all 12
+hummingbirds were hidden, pigauto gave 64% of them a probability above 0.9 of being a carnivore, the class that includes insect eaters. They are tiny and live in the air, like insect-eating
+birds, but they drink nectar, and no measured relative could show this. For all other birds, the classes above 0.9 were right in 39 of 40 cases. So measure at least one species in each group
+([which one helps most](what-to-measure-next.html)).
+
+We also tried neural networks, a regression on the traits and the tree, another program (missForest), and combinations of these with pigauto. None was clearly
+better than pigauto ([script and results](https://github.com/itchyshin/pigauto/tree/main/script/accuracy_0140)).
+
 <details id="are-the-probabilities-honest">
 <summary>Are the class probabilities honest?</summary>
 
@@ -588,11 +613,9 @@ made yourself. Give it predictions from `predict(fit, evaluation = TRUE)`.
 
 ## Would the neural network help? {#network}
 
-Perhaps, if a trait follows a curve in another trait or in a covariate. In our simulations the network then cut the error by 21% to 58%.
-With straight or absent relations it gained nothing ([results and limits](gnn-architecture.html#new-network-results)).
-The network is optional, and
-off by default. You can ask the same question of your own data by hiding the same values twice. The network needs Torch
-(`torch::install_torch()`), so we did not run this block when building the page.
+It can help when a trait follows a curve in another trait or in a covariate
+([when to try it](gnn-architecture.html#when-is-the-gnn-worth-trying)). To test it on your own data, hide the same
+values twice. The network needs Torch (`torch::install_torch()`), so we did not run this block when building the page.
 
 ```r
 two_traits <- birds[c("Mass", "Wing.Length")]
@@ -604,14 +627,10 @@ c(off = typical_error(off$predicted, off$hidden),
   on  = typical_error(on$predicted, on$hidden))
 ```
 
-We ran it separately on a CPU with version 0.14.0. The typical error was 1.35-fold with the network off and 1.36-fold with it on, so we
-leave it off. This is one set of 60 birds, so use several for a real decision. The
-[neural network page](gnn-architecture.html#compare-the-baseline-with-the-gnn) shows five sets, and says when the
-network is worth trying.
-
-`compare_methods()` trains the network unless you set `gnn = FALSE`, so it needs Torch and more time. Like
-`cross_validate()`, it leaves the validation set out of both fits, so its errors can be a little larger than those of
-`impute()`.
+We ran it separately on a CPU with version 0.14.0. The typical error was 1.35-fold with the network off and 1.36-fold
+with it on, so we leave it off. This is one set of 60 birds, so use several for a real decision
+([five sets](gnn-architecture.html#compare-the-baseline-with-the-gnn)). `cross_validate()` also compares the two on
+folds: run it with `gnn = TRUE` and `gnn = FALSE` and the same `seeds`. (`compare_methods()` is deprecated.)
 
 ## Use your own data
 

@@ -1,5 +1,7 @@
 #' Create an observed/missing mask matrix
 #'
+#' \[Deprecated\] `mask_missing()` is deprecated and will be removed in the next version. Use `!is.na(X)`.
+#'
 #' Returns a logical matrix of the same dimensions as \code{X}. Here
 #' \code{TRUE} means the value in \code{X} is observed (non-missing), and
 #' \code{FALSE} means it is an existing \code{NA}. This is different from
@@ -10,11 +12,13 @@
 #'
 #' @param X numeric matrix (species x traits or species x latent columns).
 #' @return Logical matrix, \code{TRUE} = observed (non-missing) in \code{X}.
+#' @seealso [make_missing_splits()], which to use instead.
 #' @examples
 #' X <- matrix(c(1, NA, 3, 4), nrow = 2)
 #' mask_missing(X)
 #' @export
 mask_missing <- function(X) {
+  .warn_deprecated_once("mask_missing", "mask_missing()", "!is.na(X)")
   !is.na(X)
 }
 
@@ -96,6 +100,7 @@ mask_missing <- function(X) {
 #'       observed training cells.}
 #'     \item{mechanism}{Character string of the mechanism used.}
 #'   }
+#' @seealso [fit_baseline()] and [fit_pigauto()], the next steps.
 #' @examples
 #' X <- matrix(rnorm(100), nrow = 20)
 #' splits <- make_missing_splits(X, missing_frac = 0.25, seed = 1)
@@ -115,10 +120,9 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
 
   mechanism <- match.arg(mechanism)
   if (!is.matrix(X)) stop("'X' must be a matrix.")
-  if (missing_frac <= 0 || missing_frac >= 1)
-    stop("'missing_frac' must be in (0, 1).")
-  if (val_frac <= 0 || val_frac >= 1)
-    stop("'val_frac' must be in (0, 1).")
+  between <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x > 0 && x < 1
+  if (!between(missing_frac)) stop("'missing_frac' must be in (0, 1).")
+  if (!between(val_frac)) stop("'val_frac' must be in (0, 1).")
 
   n <- nrow(X)
   p <- ncol(X)
@@ -142,8 +146,11 @@ make_missing_splits <- function(X, missing_frac = 0.25, val_frac = 0.25,
   if (mechanism == "MAR_trait") {
     # (without different values in the driver every cell would be equally likely, which is MCAR)
     driver <- mechanism_args$driver_col %||% 1L
-    v <- if (length(driver) == 1L && driver %in% seq_len(p)) X[, driver]
-    if (!is.null(v) && length(unique(v[is.finite(v)])) < 2L) {
+    if (length(driver) != 1L || !(if (is.character(driver)) driver %in% colnames(X) else driver %in% seq_len(p))) {
+      stop("'driver_col' must be the number or the name of one column of 'X'.", call. = FALSE)
+    }
+    v <- X[, driver]
+    if (length(unique(v[is.finite(v)])) < 2L) {
       stop("Column ", driver, " of 'X' cannot drive the gaps: it has fewer than two different measured values. ",
            "Choose another 'driver_col', or use mechanism = \"MCAR\".", call. = FALSE)
     }

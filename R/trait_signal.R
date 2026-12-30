@@ -11,8 +11,12 @@
 #'   `"continuous"` or `"binary"`. Logical and two-level unordered factors are
 #'   binary. Numeric measurements are continuous. Explicitly declare numeric
 #'   0/1 indicators as binary.
-#' @param log_transform If TRUE, take the natural log of continuous measurements.
-#'   These must then be positive. The default uses their supplied scale.
+#' @param log_transform Whether to take the natural log of continuous measurements. Left out, it follows
+#'   the rule of [impute()]: a trait whose measured values are all positive is logged, and any other
+#'   numeric trait is not (a message says so when one or a few values stop it). Set it to `TRUE`
+#'   yourself to log every continuous trait; they must then be positive. `FALSE` uses the supplied
+#'   scale. Whole numbers are treated like other numbers here, whereas [impute()] takes them as counts. Up to version
+#'   0.14.0 the default was `FALSE`.
 #' @return A data frame with the trait, number of measured species (`n_obs`),
 #'   fitted scale, parameter, estimate, status and any diagnostic message.
 #'   Traits with fewer than 20 observations, constant traits and failed fits
@@ -32,6 +36,7 @@
 #' observations can change which clades contribute to each estimate.
 #' The models use tree traversals. Runtime also depends on optimization and
 #' tree shape. Try a representative subset before fitting a very large tree.
+#' @seealso [check_pigauto()]; [impute()].
 #' @examples
 #' if (requireNamespace("phylolm", quietly = TRUE)) {
 #'   set.seed(12)
@@ -39,10 +44,12 @@
 #'   x <- ape::rTraitCont(tree)
 #'   plants <- data.frame(leaf_area = exp(x), herbaceous = x > median(x),
 #'                        row.names = names(x))
-#'   trait_signal(plants, tree, log_transform = TRUE)
+#'   trait_signal(plants, tree)
 #' }
 #' @export
-trait_signal <- function(traits, tree, trait_types = NULL, log_transform = FALSE) {
+trait_signal <- function(traits, tree, trait_types = NULL, log_transform = TRUE) {
+  # Left out, the rule of impute(): a trait is logged when its measured values are all positive.
+  auto_log <- missing(log_transform)
   force(traits)
   .local_threads()
   if (!requireNamespace("phylolm", quietly = TRUE)) {
@@ -87,19 +94,32 @@ trait_signal <- function(traits, tree, trait_types = NULL, log_transform = FALSE
       x <- as.integer(x) - 1L
     }
     if (is.object(x) || !is.null(dim(x)) || !(is.numeric(x) || (binary && is.logical(x)))) {
-      stop("Use numeric measurements, logical values or two-level factors for ", nm,
+      stop("Use numeric measurements, logical values or two-level factors without an order for ", nm,
+           " (for an ordered factor, use factor(x, ordered = FALSE))",
            call. = FALSE)
     }
     observed <- !is.na(x)
     values <- as.numeric(x[observed])
     if (any(!is.finite(values))) stop("Expected finite values for ", nm, call. = FALSE)
     if (binary && !all(values %in% 0:1)) stop("Expected 0 or 1 for ", nm, call. = FALSE)
-    if (!binary && log_transform) {
+    logged <- !binary && log_transform
+    if (logged && auto_log) {
+      logged <- length(values) > 0L && all(values > 0)
+      if (logged && !.is_flat(values) && .is_flat(log(values))) {   # (as preprocess_traits())
+        message("Not log-transformed, because different values have the same logarithm in ",
+                "double precision: ", nm, ".")
+        logged <- FALSE
+      } else if (!logged && !is.integer(x)) {
+        note <- .log_blocked_note(nm, x[observed], species[observed], "The estimate depends on this. ")
+        if (!is.null(note)) message(note)
+      }
+    }
+    if (logged) {
       if (any(values <= 0)) stop("Log transformation needs positive values for ", nm, call. = FALSE)
       values <- log(values)
     }
     result <- data.frame(trait = nm, n_obs = length(values),
-                         scale = if (binary) "binary" else if (log_transform) "log" else "original",
+                         scale = if (binary) "binary" else if (logged) "log" else "original",
                          parameter = if (binary) "alpha" else "lambda",
                          estimate = NA_real_, status = "ok", message = "")
     if (length(values) < 20L || length(unique(values)) < 2L) {

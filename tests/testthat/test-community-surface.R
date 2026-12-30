@@ -109,8 +109,8 @@ test_that("current public claim surfaces retain their stated boundaries", {
   expect_false(grepl("0\\.14-1\\.27|lower z-RMSE|~13%", read_text("R", "fit_baseline.R")))
   expect_false(grepl("\\+6\\.6|will outperform|materially outperforms|typically helps|λ > 0\\.7", read_text("vignettes", "common-pitfalls.Rmd"), ignore.case = TRUE))
   expect_false(grepl("confirmed .* beats|z-RMSE 1\\.038|giving \\>= 95", read_text("vignettes", "gnn-architecture.Rmd"), ignore.case = TRUE))
-  expect_match(read_text("R", "active_impute.R"), "These are model-based screening scores", fixed = TRUE)
-  expect_match(read_text("R", "active_impute.R"), "field-sampling or downstream-analysis gains", fixed = TRUE)
+  expect_match(read_text("R", "active_impute.R"), "They have not been checked against fieldwork", fixed = TRUE)
+  expect_match(read_text("R", "active_impute.R"), "they know nothing about cost, permits or your question", fixed = TRUE)
   expect_match(read_text("vignettes", "gnn-architecture.Rmd"), "nominal held-out diagnostic", fixed = TRUE)
 })
 
@@ -140,7 +140,7 @@ test_that("tree benchmark and interval help retain current boundaries", {
   expect_match(tree_vignette, "with_imputations(mi, function(d, tree)", fixed = TRUE)
   expect_match(tree_plain, "The true tree was not among the 50 trees that we gave", fixed = TRUE)
   expect_match(tree_plain, "Neither is a standard error or a confidence interval", fixed = TRUE)
-  expect_match(tree_plain, "`with_imputations()` refuses these data sets", fixed = TRUE)
+  expect_match(tree_plain, "Do not pool these fits", fixed = TRUE)
   # (a list of fits from the reader's own loop carries no mark, so pool_mi() can only warn)
   expect_match(tree_plain, "it only warns, and pools them", fixed = TRUE)
 

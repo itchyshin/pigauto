@@ -336,6 +336,7 @@
 # against very long chains its means were within 0.05 SD and its SDs within 2 % on average. Bending
 # every coordinate to its own profile was tried and was worse.
 .fit_sampler <- function(at, v, pairs = NULL, most = 12L, curve = NULL) {
+  soon <- attr(at, "ahead") %||% function(v) NULL
   p <- length(v); ai <- !is.null(curve); pairs <- pairs %||% if (ai) max(30L, p) else max(60L, 3L * p)
   # (the search asks for the value and the slope at the same point)
   last <- NULL; now <- function(v) { if (is.null(last) || !identical(last$v, v)) last <<- c(list(v = v), at(v)); last }
@@ -359,6 +360,8 @@
       U <- C %*% Z; a <- attr(at, "slopes")(cbind(m + U, m - U)); lp <- sum(a$lp) / 2; i <- seq_len(pairs)
       up <- rowSums(a$g) / 2; R <- tcrossprod((a$g[, i, drop = FALSE] - a$g[, -i, drop = FALSE]) / 2 + H %*% U, Z)
     } else for (j in seq_len(pairs)) {
+      # (points that cost EP over the whole tree: eight at a time, on several cores)
+      if (j %% 4L == 1L) soon(unlist(lapply(j:min(j + 3L, pairs), function(i) { u <- drop(C %*% Z[, i]); list(m + u, m - u) }), FALSE))
       u <- drop(C %*% Z[, j]); a <- at(m + u); b <- at(m - u); lp <- lp + (a$lp + b$lp) / 2
       if (!is.finite(lp)) break
       if (keep) seen[[length(seen) + 1L]] <- cbind(c(m + u, a$g), c(m - u, b$g))
@@ -414,16 +417,20 @@
   # the draws follow the true target. It needs `kicks` true slopes for a turn, not one for every step.
   turns_by <- function(leap, value, Z, Q, e, L, u) {
     n <- ncol(Z); go <- function(Z, Q, e, L, G = matrix(0, p, 0L)) leap(m, C, Z, Q, e, as.integer(L), G, off$d, off$B)
+    # job(j, v) for the places v of the columns i of z, eight at a time
+    visit <- function(z, i, job) for (k in split(i, (seq_along(i) - 1L) %/% 8L)) {
+      v <- lapply(k, function(j) m + drop(C %*% z[, j])); soon(v); for (h in seq_along(k)) job(k[h], v[[h]])
+    }
     lp_of <- function(x) if (is.null(value)) x$lp else {
-      l <- rep(-Inf, n); i <- which(is.finite(x$lp)); l[i] <- vapply(i, function(j) value(m + drop(C %*% x$z[, j])), 0); l
+      l <- rep(-Inf, n); visit(x$z, which(is.finite(x$lp)), function(j, v) l[j] <<- value(v)); l
     }
     # the true log target and what its slope has more than the quicker one
     true <- function(x) {
       x$more <- matrix(0, p, n)
-      for (j in which(is.finite(x$lp))) {
-        a <- at(m + drop(C %*% x$z[, j])); x$lp[j] <- if (all(is.finite(a$g))) a$lp else -Inf
-        if (is.finite(x$lp[j])) x$more[, j] <- drop(crossprod(C, a$g)) - x$g[, j]
-      }
+      visit(x$z, which(is.finite(x$lp)), function(j, v) {
+        a <- at(v); x$lp[j] <<- if (all(is.finite(a$g))) a$lp else -Inf
+        if (is.finite(x$lp[j])) x$more[, j] <<- drop(crossprod(C, a$g)) - x$g[, j]
+      })
       x
     }
     full <- if (kicks) true else function(x) { x$lp <- lp_of(x); x }

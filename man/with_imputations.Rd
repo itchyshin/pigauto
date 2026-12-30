@@ -3,7 +3,7 @@
 \name{with_imputations}
 \alias{with_imputations}
 \alias{print.pigauto_mi_fits}
-\title{Fit a downstream model on every imputed dataset}
+\title{Fit a downstream model on every completed data set}
 \usage{
 with_imputations(
   mi,
@@ -16,11 +16,11 @@ with_imputations(
 \method{print}{pigauto_mi_fits}(x, ...)
 }
 \arguments{
-\item{mi}{A \code{pigauto_analysis_mi} object returned by
-\code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, or a \code{pigauto_posterior_mi} object returned
+\item{mi}{A \code{pigauto_posterior_mi} object returned
 by \code{\link[=multi_impute]{multi_impute()}} from its joint model (the default) or with \code{draws_method = "posterior"} (and
 \code{param_uncertainty = "full"}, the default, or \code{"both"}), or the object that
-\code{\link[=multi_impute_trees]{multi_impute_trees()}} returns with its default draws. Legacy
+\code{\link[=multi_impute_trees]{multi_impute_trees()}} returns with its default draws, or a \code{pigauto_analysis_mi} object of the
+deprecated \code{\link[=multi_impute_analysis]{multi_impute_analysis()}}. Legacy
 \code{pigauto_mi} objects, diagnostic completions, tree-sensitivity
 completions, plug-in posterior draws, and bare dataset lists are not
 supported fitting inputs.}
@@ -59,7 +59,7 @@ The print method returns \code{x} invisibly.
 Apply a user-supplied model-fitting function \code{.f} to each of the \code{M}
 complete datasets stored in an analysis-aware MI object and return the list
 of fits. This is the documented software fitting entry for
-\code{\link[=multi_impute_analysis]{multi_impute_analysis()}} and for
+the deprecated \code{\link[=multi_impute_analysis]{multi_impute_analysis()}} and for
 \code{\link[=multi_impute]{multi_impute()}} with its default draws or \code{draws_method = "posterior"}, and \code{\link[=multi_impute_trees]{multi_impute_trees()}} with its default draws. Prediction-diagnostic
 (\code{"conformal"}, \code{"mc_dropout"}) completions, also those of \code{\link[=multi_impute_trees]{multi_impute_trees()}},
 stop with an actionable error before any model is fitted. The workflow is
@@ -131,21 +131,19 @@ Prints successful and failed fit counts and the first successful fit class. Fail
 
 \examples{
 \donttest{
-dat <- data.frame(y = stats::rnorm(30L), x = stats::rnorm(30L),
-                  z = stats::rnorm(30L))
-dat$x[seq(3L, 30L, by = 5L)] <- NA_real_
-# Workflow example only: m = 2L is not an analysis recommendation.
-# Choose enough imputations to make Monte Carlo error small relative to
-# the standard errors you report.
-mi <- multi_impute_analysis(
-  data = dat, formula = y ~ x + z, missing = "x",
-  model = "lm", m = 2L
-)
-fits <- with_imputations(mi, function(d) stats::lm(y ~ x + z, data = d))
+data(avonet300, tree300)
+tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+df <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+                c("Mass", "Wing.Length"), drop = FALSE]
+rownames(df) <- tree$tip.label
+df$Mass[seq(3L, 30L, by = 5L)] <- NA_real_
+# m = 2 keeps the example short; use more data sets (the default is 50).
+mi <- multi_impute(df, tree, m = 2L, verbose = FALSE, seed = 1)
+fits <- with_imputations(mi, function(d) stats::lm(log(Wing.Length) ~ log(Mass), data = d))
 pool_mi(fits)
 }
 
 }
 \seealso{
-\code{\link[=multi_impute_analysis]{multi_impute_analysis()}}, \code{\link[=pool_mi]{pool_mi()}}
+\code{\link[=multi_impute]{multi_impute()}}, \code{\link[=pool_mi]{pool_mi()}}
 }

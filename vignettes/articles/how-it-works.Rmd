@@ -194,13 +194,12 @@ For trophic level we use accuracy (the share of correct classes, higher is bette
 `r round(100 * max(table(birds$Trophic.Level)) / nrow(birds))`% of these birds are in the commonest class
 (`r tolower(names(which.max(table(birds$Trophic.Level))))`).
 
-Check the number of test cells before you trust a score. With
-`r min(main$n_test)` to `r max(main$n_test)` cells per trait and one split, these are rough.
+Check the number of test cells before you trust a score. With `r min(main$n_test)` to `r max(main$n_test)` cells per
+trait and one split, these are rough.
 
-Zero-inflated counts are scored in counts. Compositions get an Aitchison distance (a distance between
-compositions, lower is better). For a table with more metrics that also includes the validation cells, use
-`evaluate_imputation(predict(fit, evaluation = TRUE), pd$X_scaled, spl)`. Do not score a plain
-`predict(fit)`, because that prediction uses the test cells.
+Zero-inflated counts are scored in counts, and compositions get an Aitchison distance (lower is better). To include the
+validation cells and more metrics, use `evaluate_imputation(predict(fit, evaluation = TRUE), pd$X_scaled, spl)`. Do not
+score a plain `predict(fit)`, because that prediction uses the test cells.
 
 ### Save a fit and load it again {#save-and-load}
 
@@ -255,7 +254,7 @@ model uses $K - 1$ of them).
 
 1. `preprocess_traits()` transforms the table into `X_scaled` ($n \times J$) and
    records how to reverse this in `trait_map`.
-2. `build_phylo_graph()` describes the tree in three ways: `coords`
+2. `build_phylo_graph()` (called for you; calling it yourself is deprecated) describes the tree in three ways: `coords`
    (one row per species, with features that summarise broad and fine groupings of
    species), `adj` ($S \times S$, stronger links between closer relatives), and
    `D_sq` (squared distances). These tables of all pairs of species are made only when
@@ -316,7 +315,7 @@ the covariates and the relatives. The fit also gives its standard error, which i
 covariances exactly.
 
 A trait with one class only, a trait with too few measured values, and a composition with too few complete rows
-are not in this model. pigauto fills them by the [older method](#older-versions), and says so.
+are not in this model. pigauto fills them by the [older method](#older-method), and says so.
 
 #### How covariates enter the model {#how-covariates-enter}
 
@@ -344,8 +343,14 @@ $$
 \mathbf{B}_E = \boldsymbol{\Sigma}_{E,xx}^{-1}\boldsymbol{\Sigma}_{E,xy},
 $$
 
-where $\mathbf{u}$ (tree) and $\mathbf{v}$ (independent) are what the covariates do not explain. If the two
-slopes are equal, this is an ordinary regression whose errors partly follow the tree.
+where $\mathbf{u}$ (tree) and $\mathbf{v}$ (independent) are what the covariates do not explain. Their covariances
+are $\boldsymbol{\Sigma}_{P,yy} - \boldsymbol{\Sigma}_{P,yx}\boldsymbol{\Sigma}_{P,xx}^{-1}\boldsymbol{\Sigma}_{P,xy}$
+(with $\mathbf{R}$ between species) and the same formula with $E$ (species independent). $\mathbf{B}_P$ holds the
+slopes on the tree part of a covariate (e.g., whole lineages from warm places have higher values), and
+$\mathbf{B}_E$ the slopes on the rest (e.g., one species lives in a warmer place than its relatives). Only the sum
+$\mathbf{a}_i + \mathbf{e}_i$ is measured. The covariate values of the relatives tell the model how much of it
+belongs to each part. If the two slopes are equal, this is an ordinary regression whose errors partly follow the tree.
+A covariate in the mean has the same slope on both parts.
 
 **Several rows per species.** Every covariate enters as a fixed effect,
 split in two: the mean of the species, and how far a row is from that mean. For trait $k$ in row $j$ of
@@ -365,8 +370,13 @@ and $\boldsymbol{\beta}_{W,k}$ the slopes within species. The species effect has
 part that does not follow the tree ($\mathbf{s}_i \sim \mathrm{Normal}(\mathbf{0}, \boldsymbol{\Sigma}_S)$). The
 rest of the row is $\mathbf{e}_{ij} \sim \mathrm{Normal}(\mathbf{0}, \mathbf{W})$, so a gap also learns from the
 other traits measured in the same row. A filled value is the mean over draws of the covariances, and its
-standard error includes their spread. `species_slopes` adds a slope for each species, and `row_group` an effect
-for each group of rows ([repeated measurements](repeated-measurements.html#species-slopes)).
+standard error includes their spread. `species_slopes` adds $b_{ik} z_{ij}$, where $z_{ij}$ is the chosen covariate
+(by default its distance from the species mean) and $b_{ik}$ a slope of the species, again with a tree part and
+another part. `row_group` adds an effect for each group of rows, such as a study
+([repeated measurements](repeated-measurements.html#species-slopes)). A trait with one value per species (e.g., a
+body mass repeated over rows) counts as one measurement per species. With fewer than 10 rows beyond the first of each
+species, the data can hardly tell $s_{ik}$ from $e_{ijk}$: both stay in the model, and a weak prior on the spread of
+$e_{ijk}$ pulls it a little towards zero.
 
 For a class, $y_{ijk}$ is a latent value in the same model. A yes/no trait is yes when it is above 0, an ordered
 class lies between two cut points, and an unordered trait with $K$ classes has $K - 1$ yes/no columns, in the
@@ -470,7 +480,7 @@ z_i = w_{\mathrm{BM}}\,\mu_i + w_{\mathrm{GNN}}\,\delta_i + w_{\mathrm{mean}}\,\
 $$
 
 The three weights are zero or positive and sum to one, and $w_{\mathrm{GNN}}$ is at most 0.8 (`gate_cap`).
-The overall mean $\bar{y}$ takes part only with `safety_floor = TRUE`. The weights are those with the smallest error: the
+The overall mean $\bar{y}$ takes part only with `safety_floor = TRUE` (deprecated). The weights are those with the smallest error: the
 misclassification rate for binary and categorical traits, and the mean squared error for the others.
 
 Small sets of values can favour the network by chance. pigauto therefore chooses the weights on four fifths of
@@ -512,15 +522,21 @@ the probabilities on the set-aside values. It is off by default and needs at lea
 
 By default each gap gets its filled value plus or minus 1.96 of its standard errors
 (`interval_method = "auto"`), in `interval_lower` and `interval_upper` (`conformal_lower` and `conformal_upper`
-hold the same numbers). With `gnn = TRUE`, a trait that the network helps to fill (one row per species) gets the
+hold the same numbers). This covers numbers, counts, proportions, ordered classes and the size of zero-heavy counts,
+and the widths differ between species, with one row or several rows per species. With `gnn = TRUE`, a trait that the
+network gives no weight is treated the same way. A trait that the network helps to fill (one row per species) gets the
 standard error of the gap times one factor for the trait, taken from errors on values left out.
 
-This also holds for counts, proportions, ordered classes and zero-heavy counts (their size when not zero), with
-one row or several rows per species.
+One width for all gaps of a trait (a conformal interval) remains in these cases:
 
-Some traits get one width for all their gaps instead (a conformal interval): a trait without a valid standard error, some
-traits that the network helps to fill (e.g., with several rows per species), and a trait whose mean gets weight with
-`safety_floor = TRUE`. You can also ask for it with `interval_method = "conformal"`, which is deprecated.
+1. a trait with network weight and several rows per species or fewer than 20 values left out,
+2. a trait outside the joint model that has no valid standard error,
+3. an ordered trait with several rows per species and `gnn = TRUE`, even at a gate of 0,
+4. a trait whose prediction is not the baseline alone, because `safety_floor = TRUE` (deprecated) gave weight to
+   the trait mean, and
+5. `interval_method = "conformal"`, the older model or `network = "legacy"` (all three are deprecated).
+
+With `missing_frac = 0` the training values that each network left out set the width of a trait with network weight.
 
 A conformal interval takes its width from errors on values that were set aside. Let $n_\mathrm{val}$ be the number of set-aside values with a usable error for one
 trait, and let $1 - \alpha$ be the level you ask for (0.95 by default, so $\alpha = 0.05$). Sort the absolute errors from small to large.
@@ -543,15 +559,11 @@ second: the set-aside values also help to choose the weights of the network, and
 measured values after the errors are calculated. So we do not promise 95% from either kind of interval. The
 [interval results](validation-results.html#prediction-interval-results) show where intervals fell short.
 
-## The older method {#older-versions}
+## The older method {#older-method}
 
 A few traits cannot enter the joint model: a trait with one class only, a trait with too few measured values, and a
 composition with too few complete rows. pigauto fills these one at a time with an older method, and a message names them. It
 also uses the older method when the joint model cannot be fitted.
-
-`trait_model = "older"` uses that method for every trait, as version 0.13.0 did. It is deprecated, like
-`network = "legacy"`, and both will be removed in the next version. Their equations are in the
-[0.14.0 source of this page](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/articles/how-it-works.Rmd).
 
 ## Where to look in the code
 
@@ -561,10 +573,16 @@ also uses the older method when the joint model cannot be fitted.
 | Several rows per species | `R/row_model.R`, `R/row_table.R`, `R/row_draws.R`, `R/row_classes.R` |
 | Network (`"columns"`) | `R/model_residual_dae.R`, `R/fit_pigauto.R`, `R/fit_helpers.R` |
 | Prediction and intervals | `R/predict_pigauto.R` |
-| Multiple imputation and pooling | `R/multi_impute.R`, `R/multi_impute_analysis.R`, `R/pool_mi.R` |
+| Multiple imputation and pooling | `R/multi_impute.R`, `R/multi_impute_analysis.R` (deprecated), `R/pool_mi.R` |
 | Imputation over many trees | `R/multi_impute_trees.R` |
 | Older method, for traits that the joint model cannot take | `R/fit_baseline.R`, `R/bm_internal.R`, `R/joint_threshold_baseline.R`, `R/ovr_categorical.R` |
 | Attention block | `R/graph_transformer_block.R` |
+
+## Older versions {#older-versions}
+
+`trait_model = "older"` uses the [older method](#older-method) for every trait, as version 0.13.0 did. It is deprecated, like
+`network = "legacy"`, and both will be removed in the next version. Their equations are in the
+[0.14.0 source of this page](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/articles/how-it-works.Rmd).
 
 ## Where to go next
 

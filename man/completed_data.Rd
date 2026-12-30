@@ -2,7 +2,7 @@
 % Please edit documentation in R/result_accessors.R
 \name{completed_data}
 \alias{completed_data}
-\title{Extract completed trait data}
+\title{Get the completed data set}
 \usage{
 completed_data(result)
 }
@@ -16,7 +16,7 @@ missing trait cells when available; cells that could not be filled remain
 \code{NA}.
 }
 \description{
-Extract completed trait data
+Get the completed data set
 }
 \examples{
 \dontrun{completed_data(result)}

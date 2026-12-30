@@ -35,3 +35,6 @@ calibration_df(
   n_bins = 2
 )
 }
+\seealso{
+\code{\link[=plot.pigauto_pred]{plot.pigauto_pred()}}; \code{\link[=evaluate_imputation]{evaluate_imputation()}} for scores.
+}

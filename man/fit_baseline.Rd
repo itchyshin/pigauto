@@ -39,7 +39,7 @@ fit_baseline(
 deprecated: it also fits Brownian motion, and gives a warning once in a
 session. Any other value is an error.}
 
-\item{graph}{optional list returned by \code{\link{build_phylo_graph}}.
+\item{graph}{optional list returned by \code{\link{build_phylo_graph}} (deprecated). Leave it out.
 When supplied, \code{graph$D} (cophenetic distances) is reused for
 label propagation and \code{graph$R_phy} (phylogenetic correlation
 matrix) for fits with covariates. When \code{NULL} (default), each is
@@ -273,4 +273,7 @@ pd     <- preprocess_traits(traits, tree)
 splits <- make_missing_splits(pd$X_scaled, trait_map = pd$trait_map)
 bl     <- fit_baseline(pd, tree, splits)
 }
+}
+\seealso{
+\code{\link[=fit_pigauto]{fit_pigauto()}}, the next step; \code{\link[=impute]{impute()}}, which runs all steps.
 }

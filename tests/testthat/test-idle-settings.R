@@ -44,6 +44,6 @@ test_that("settings of the older network give one warning with the present one",
   }
   expect_length(run(), 0L)
   said <- run(refine_steps = 2L)      # (stored: expect_match() evaluates its argument twice)
-  expect_match(said, "`refine_steps` has no effect")
+  expect_match(said, "`refine_steps` is deprecated.*It has no effect")
   expect_length(run(patience = 3L), 0L)
 })

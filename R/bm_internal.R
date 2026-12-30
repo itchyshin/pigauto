@@ -104,6 +104,17 @@ phylo_cor_matrix <- function(tree, user = NULL) {
 
 # ---- bm_impute_col ----------------------------------------------------------
 
+# Upper Cholesky factor of R with a nugget on the diagonal; the nugget is doubled
+# after each failure, six tries in all. NULL when all of them fail.
+.chol_nugget <- function(R, nugget) {
+  for (attempt in seq_len(6L)) {
+    L <- tryCatch(chol(R + diag(nugget, nrow(R))), error = function(e) NULL)
+    if (!is.null(L)) return(L)
+    nugget <- nugget * 2
+  }
+  NULL
+}
+
 #' Univariate BM conditional imputation for one latent column
 #'
 #' Given a phylogenetic correlation matrix and a partially observed trait
@@ -219,15 +230,7 @@ bm_impute_col <- function(y, R, nugget = 1e-6, lambda = 1.0) {
   R_oo <- R[obs_idx, obs_idx, drop = FALSE]
   R_mo <- R[miss_idx, obs_idx, drop = FALSE]
 
-  # Cholesky with nugget back-off
-  L <- NULL
-  nug <- nugget
-  for (attempt in seq_len(6L)) {
-    R_oo_reg <- R_oo + diag(nug, n_o)
-    L <- tryCatch(chol(R_oo_reg), error = function(e) NULL)
-    if (!is.null(L)) break
-    nug <- nug * 2
-  }
+  L <- .chol_nugget(R_oo, nugget)
   if (is.null(L)) {
     # Last resort: fallback to global mean/sd
     warning("BM baseline: Cholesky of R_oo failed after nugget back-off; ",
@@ -498,15 +501,7 @@ bm_impute_col_with_cov <- function(y, X, R, nugget = 1e-6,
   R_oo <- R[obs_idx, obs_idx, drop = FALSE]
   R_mo <- R[miss_idx, obs_idx, drop = FALSE]
 
-  # Cholesky with nugget back-off
-  L <- NULL
-  nug <- nugget
-  for (attempt in seq_len(6L)) {
-    R_oo_reg <- R_oo + diag(nug, n_o)
-    L <- tryCatch(chol(R_oo_reg), error = function(e) NULL)
-    if (!is.null(L)) break
-    nug <- nug * 2
-  }
+  L <- .chol_nugget(R_oo, nugget)
   if (is.null(L)) {
     warning("BM cov baseline: Cholesky failed; falling back to global mean.",
             call. = FALSE)

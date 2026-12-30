@@ -19,7 +19,7 @@ whether the 95% intervals held the truth, and whether a regression on the comple
 shows where pigauto falls short.
 
 *For anyone who wants to report a filled value, an interval or a slope. Time: 10 minutes to read. There is nothing
-you need to run. The results are for version 0.14.0 and its last development versions, unless a section says otherwise.*
+you need to run. The results are for version 0.14.0 or a development version shortly before it. Older results stand [at the end](#older-versions).*
 
 ## The short answers
 
@@ -60,6 +60,9 @@ averages both kinds. With no signal, the error for numbers was 1.02 with unrelat
 [estimate the signal](common-pitfalls.html#how-do-i-know-if-my-dataset-has-enough-phylogenetic-signal). Counts improve
 least, because a count also varies by chance around its expected value, and no model can predict that part.
 
+These are simulated traits. For birds, see [how many right classes you can expect](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#how-many-right). To see
+which new measurement would help most, see [what to measure next](https://itchyshin.github.io/pigauto/articles/what-to-measure-next.html).
+
 Whole missing groups of relatives are harder when the signal is strong. At a lambda of 1 the error for numbers rose from 0.16 to about 0.5, and
 the yes/no classes that were right fell from 97% to 89%. With a lambda of 0.3 or less it made almost no difference.
 
@@ -93,8 +96,7 @@ These averages do not promise 95% for your data. We know of these weak points, f
 When a whole group has no measured value, nothing in the data can show how fast it evolved. `impute()` gives a message then.
 
 **A few traits get one width for all their gaps** (a conformal interval; [`?impute`](../reference/impute.html) says when). Its 95% rests on the gaps being like
-the values that pigauto set aside. In an earlier study (version 0.11.0), such intervals held 96.5% with 1,000 species and scattered
-gaps, but only 81.5% with 100 species and whole groups missing.
+the values that pigauto set aside.
 
 ## Can I trust a regression on the completed data sets? {#inferential-results}
 
@@ -126,9 +128,10 @@ zero; they were 3.8% too small with 60 species, 2.6% with 100 and 0.9% with 300.
 correlations that the model believes when it draws. They do not enter the regression directly. The weak point is
 two traits when one hardly follows the tree and the other follows it fully: there the model is a little too sure of the correlation.
 
-In 480 tables of the weak kind, the intervals of `draws_method = "posterior"` held 97% of the correlations, against 92% with an earlier
-version of the default draws, and the pooled slopes were as good with either. If you need the correlation itself and not a regression, use
-`"posterior"`. With more traits, the correlations are harder: with six traits, that earlier version held 89% of them.
+With more traits, when the tree and non-tree correlations could differ, the intervals of correlations held 95% with three traits, 92% with four and about 90% with five or six.
+
+If you need the correlation itself and not a regression, use `"posterior"`: an [earlier test](#older-versions) suggests that it does
+better there.
 
 **Yes/no traits and counts, one row per species.** We made 16,000 tables with a yes/no trait or a count as `x2`, a measured `x1` and a measured
 outcome (32 settings: 100 or 300 species, equal or unequal lambda, correlation 0.3 or 0.6, 30% gaps at random or more often at high `x1`), and 20 completed data sets
@@ -180,7 +183,8 @@ per setting, so a true 95% gives 93% to 97% by chance).
 |  | class C (-0.4) | 0.036 | 94.8% | 95.0% | 91.8% |
 |  | yes/no (0.4) | 0.021 | 95.5% | 95.8% | 94.8% |
 
-The intervals held 94% to 97% everywhere, as well as without gaps. The slopes of filled classes were too close to zero by up to 0.09 with 150 species, and by up to 0.06 with 400.
+These tables, and those with a yes/no trait above, were filled with a development version of 28 December, before the last change to how `multi_impute()` draws
+classes. We have not repeated them since. The intervals held 94% to 97% everywhere, as well as without gaps. The slopes of filled classes were too close to zero by up to 0.09 with 150 species, and by up to 0.06 with 400.
 The estimates still varied less from table to table than those from the species without gaps (for the number with 150 species, a standard deviation of 0.11 and not 0.17).
 
 **When every trait follows the tree fully (lambda 1),** slopes on filled numbers came out 3% to 4% too small, and their intervals held 93% to 96%. Slopes on
@@ -190,21 +194,60 @@ filled traits of other types did worse: 5% to 8% too small for logged counts, 12
 **Trees that may be wrong.** With 50 trees and one completed data set for each, the intervals of a slope held the truth in 95% of 400 tables, and in 81% with one tree. See
 [Does my tree matter?](tree-uncertainty.html#what-you-can-and-cannot-pool).
 
+### Estimate lambda in the regression {#why-the-controls-failed}
+
+A regression can fail even with no values missing. We simulated 500 complete tables with 300 species and a phylogenetic signal (Pagel's
+lambda) of 0.5, and fitted a regression that fixes lambda at 1, as `corBrownian()` does. Its 95% intervals held the true slope in only 79% to 81% of tables,
+because the standard errors were about 40% too small. When the regression estimated lambda, they held it in 93% to 96%. So estimate
+lambda, for example with `ape::corPagel()`, unless you have a good reason to fix it at 1.
+
+## What we have not tested
+
+- Regressions on real data, where the true slope is not known.
+- Other models of evolution, for pooled slopes. A wrong tree was tested only with many trees, [as above](#inferential-results).
+- How pigauto compares with other packages over many kinds of traits and gaps.
+
+## Records
+
+- [Script and results of the accuracy and interval tables above](https://github.com/itchyshin/pigauto/tree/main/script/accuracy_0140).
+- [Yes/no traits and counts](https://github.com/itchyshin/pigauto/tree/main/dev/reml_profile/classes_coverage), [several rows per
+  species](https://github.com/itchyshin/pigauto/tree/main/dev/random_slopes/draws_check) and
+  [unordered classes with a known slope](https://github.com/itchyshin/pigauto/tree/main/script/accuracy_0140/classes-known-slope): scripts and results.
+- [Script of the comparison of `multi_impute()` with two to five traits](https://github.com/itchyshin/pigauto/blob/main/dev/reml_profile/coverage_run.R), and
+  [its summary](https://github.com/itchyshin/pigauto/blob/main/dev/reml_profile/coverage_compare.R).
+
+## Older versions {#older-versions}
+
+These results come from earlier versions of pigauto. They may not hold for the current one.
+
+- **Intervals of one width** (version 0.11.0): they held 96.5% with 1,000 species and scattered gaps, but only
+  81.5% with 100 species and whole groups missing.
+- **Correlations**, in 480 tables of the weak kind (two traits, one that hardly follows the tree and one that
+  follows it fully): the intervals of `draws_method = "posterior"` held 97% of the correlations, against 92% with an
+  earlier version of the default draws, and the pooled slopes were as good with either. With six traits, that earlier
+  version held 89% of them.
+- **One incomplete predictor, without the tree**: `multi_impute_analysis()` (now deprecated) fills one continuous
+  predictor for one regression that you name. In 12 settings with 500 tables each (100 or 300 species, version
+  0.11.0) one of 24 results failed, a binomial regression, and the other 23 were too imprecise to judge.
+- Other models of evolution were tested for filled values only in earlier versions.
+- [Older results](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/validation-results.Rmd) of versions 0.11.0 to 0.13.0: a large
+  simulation study, the older neural network, and heat tolerance of amphibians.
+
 ### What if mice fills the gaps instead? {#slopes-with-mice}
 
 [mice](https://amices.org/mice/) is the best-known R package for multiple imputation, but it
-treats rows as unrelated unless you tell it otherwise. Does that matter for species? In December 2026, before version 0.14.0, we filled the same simulated tables with both packages. Each table had two continuous traits
+treats rows as unrelated unless you tell it otherwise. Does that matter for species? In December 2026, with version 0.12.0.9000 and the long Markov chain, we filled the same simulated tables with both packages. Each table had two continuous traits
 with 30% gaps in both, at random. We made 50 completed data sets per data set, fitted the same regression
 with lambda estimated, and pooled the slopes. The true slope is 0.7.
 
-| Species | True lambda | Data sets | mice, no tree | mice, with tree variables | pigauto, posterior draws |
+| Species | True lambda | Data sets | mice, no tree | mice, with tree variables | pigauto, long Markov chain (not the default) |
 |--:|--:|--:|--:|--:|--:|
 | 300 | 0.9 | 302 | -12.3% (65%) | -6.3% (89%) | -1.2% (97%) |
 | 300 | 1 | 304 | -15.7% (58%) | -9.1% (80%) | -1.6% (95%) |
 | 1,000 | 0.9 | 275 | -12.8% (41%) | -7.8% (64%) | +0.1% (94%) |
 | 1,000 | 1 | 288 | -16.7% (27%) | -11.9% (41%) | -0.5% (95%) |
 
-The first number is the error of the average slope. The number in brackets is how often the 95%
+We have not repeated this comparison with the present default. The first number is the error of the average slope. The number in brackets is how often the 95%
 interval contained the true slope. For comparison,
 [the mice book](https://stefvanbuuren.name/fimd/sec-evaluation.html) asks for an error below 5% and
 calls a coverage below 90% poor. "No tree" is mice's default method for numbers (predictive mean
@@ -227,22 +270,6 @@ with many traits, or with categories, where mice may do better. The data come fr
 and the script is
 [`compare_mice.R`](https://github.com/itchyshin/pigauto/blob/main/script/pooled_slope/compare_mice.R).
 
-### Estimate lambda in the regression {#why-the-controls-failed}
-
-A regression can fail even with no values missing. The traits in this test had a phylogenetic signal (Pagel's lambda) of
-0.5, but a regression with `corBrownian()` assumes a lambda of 1. We fitted 500 complete tables per setting both ways.
-
-| Species | True lambda | Setting | Coverage, lambda fixed at 1 | Coverage, lambda estimated | SE ratio, fixed | SE ratio, estimated |
-|--:|--:|:--|--:|--:|--:|--:|
-| 300 | 0.5 | Predictor, at random | 80.2% | 93.2% | 0.56 | 0.95 |
-| 300 | 0.5 | Both, at random | 79.4% | 96.2% | 0.58 | 1.01 |
-| 300 | 0.5 | Both, clustered on the tree | 80.8% | 94.4% | 0.64 | 0.95 |
-| 300 | 1 | Predictor, at random | 93.0% | 92.8% | 0.97 | 0.97 |
-
-Coverage is how often the 95% interval held the true slope. The SE ratio is the reported standard error divided by the real
-variation of the estimates, so 0.56 means a standard error that is far too small. If you fit a phylogenetic regression, estimate lambda
-(e.g., with `ape::corPagel()`) unless you have a good reason to fix it at 1.
-
 ### Draws from a long Markov chain, on request {#pooled-slope-december}
 
 `draws_method = "posterior"` runs only when you ask for it, and takes continuous traits only. We tested its pooled slopes with version
@@ -263,23 +290,6 @@ Four of six settings passed. At a lambda of 0.9 the slope was slightly too small
 limit, and by 0.3% with 1,000, which was too close to call. In smaller tests with a lambda of 1 it was 0.5% to 2.6% too small. With no values missing, the same regression passed in all six settings, so the
 filled values are the likely cause. The
 [full record](https://github.com/itchyshin/pigauto/blob/main/docs/dev-log/arc/2026-12-22-pooled-slope/results.md) has every row.
-
-### One incomplete predictor, without the tree
-
-`multi_impute_analysis()` fills one continuous predictor for one regression that you name, without the tree. In 12 settings with 500
-tables each (100 or 300 species, version 0.11.0) one of 24 results failed, a binomial regression, and the other 23 were too imprecise to judge.
-
-## What we have not tested
-
-- Regressions on real data, where the true slope is not known.
-- Other models of evolution, for pooled slopes. A wrong tree was tested only with many trees, [as above](#inferential-results). (For filled values we tested other models only in earlier versions.)
-- How pigauto compares with other packages over many kinds of traits and gaps.
-
-## Records
-
-- [Script and results of the accuracy and interval tables above](https://github.com/itchyshin/pigauto/tree/main/script/accuracy_0140).
-- [Older results](https://github.com/itchyshin/pigauto/blob/v0.14.0/vignettes/validation-results.Rmd) of versions 0.11.0 to 0.13.0: a large
-  simulation study, the older neural network, and heat tolerance of amphibians.
 
 ## Where to go next
 
