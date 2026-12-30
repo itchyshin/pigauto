@@ -29,9 +29,7 @@ page that has it.
 6. [My yes/no trait came back as 0.15](#my-yesno-trait-came-back-as-0-16)
 7. [I switched on the neural network and nothing changed](#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing)
 
-*Sections 3 and 6 need version 0.13.0
-([how to install it](getting-started.html#install-from-github)), and section 7 needs version
-0.12.0 or later. Each section runs in
+*These answers are for version 0.14.0 ([how to install it](getting-started.html#install-from-github)). Each section runs in
 seconds, except the comparison in section 7 (about 20 seconds).*
 
 The examples use data that come with pigauto. Run the blocks of a section in
@@ -127,9 +125,7 @@ A cell stays `NA` if pigauto could not predict it, so run `anyNA()` on each vect
 ## 2. "My ordered trait came back as one class" {#my-ordinal-trait-predicted-100-majority-class}
 
 A trait such as migration (Resident, Partial, Full) can come back with every
-species as Resident, or with one rare class missing. A user
-[reported this](https://github.com/itchyshin/pigauto/issues/68) for all 300
-birds in an older version.
+species as Resident, or with one rare class missing.
 
 ### The commonest class is the safest guess {#why-the-commonest-class-is-the-safest-guess}
 
@@ -225,9 +221,8 @@ called full migrants. Relatives and the other traits carry limited information a
 these birds, and no setting can add it. If a rare class matters to your question, report its
 probability instead of the label, or add a trait that predicts it.
 
-In earlier tests, taking the most frequent class helped for migration in a
-larger set of birds and did worse on average for simulated traits with five
-classes, so it is not the default (see also `?impute`, "Imbalanced K-class traits").
+Taking the most frequent class can help one trait and harm another, so test it on hidden values
+before you use it (see `?impute`, "Imbalanced K-class traits").
 
 ## 3. "How do I know if my dataset has enough phylogenetic signal?"
 
@@ -242,7 +237,7 @@ predict something close to the mean.
 ### Estimate the signal {#check-estimate-the-signal}
 
 `trait_signal()` estimates the signal for each trait from the measured values
-(it is new in version 0.13.0 and needs the `phylolm` package).
+(it needs the `phylolm` package).
 
 ```{r section3-diag, eval = FALSE}
 library(pigauto)
@@ -306,15 +301,12 @@ fold. If your unmeasured clades are larger, use a smaller `k` (at least 3). For 
 one sixth of the species, hide one yourself, as in
 [Check your own predictions](https://itchyshin.github.io/pigauto/articles/check-accuracy.html).
 
-See also [what we tested and what we found](validation-results.html), and an
-[older simulation across levels of signal](https://github.com/itchyshin/pigauto/blob/main/script/bench_signal_sweep.md)
-(300 species, 30% missing, three replicates).
+See also [what we tested and what we found](validation-results.html).
 
 ## 4. "Predictions are way bigger than anything I observed"
 
 A filled body mass, seed mass or count can be many times larger than your largest
-measurement (e.g., in a test of an older version, a cassowary weighing 35 kg was
-predicted at 538 kg).
+measurement.
 
 ### Errors on the log scale grow in grams {#why-errors-on-the-log-scale-grow-in-grams}
 
@@ -372,12 +364,11 @@ factor you can defend for your organisms and report it (see also `?impute`,
 
 ## 5. "All rows of a species get the same prediction" {#repeated-observations-seeds-and-interval-widths}
 
-This happens with versions up to 0.13, and it can happen with `trait_model = "older"`, which asks for that
-older model (it is deprecated, so pigauto warns). The default now can give rows of one species different predictions, for numbers and for classes,
-if you supply covariates that differ among the rows, or if other traits were measured in the same
-rows. If nothing differs among the rows, all gaps in a species still get the same value. A class that never
-differs within a species also gets one value per species, and so do classes and zero-heavy counts with
-`gnn = TRUE` (before the network adds to them).
+Rows of one species can get different predictions, for numbers and for classes, if you supply covariates that differ among
+the rows, or if other traits were measured in the same rows. If nothing differs among the rows, all gaps in a species get
+the same value. A trait that never differs within a species also gets one value per species (for a class,
+this takes at least 20 species with two or more measured rows), and so do classes and
+zero-heavy counts with `gnn = TRUE` (before the network adds to them).
 
 ### What the default does now {#why-the-default-predicts-one-value-per-species}
 
@@ -386,23 +377,15 @@ number of traits, and their effect within species can differ from their effect b
 measurements, counts, proportions and classes. See "One joint model for all
 traits" in `?impute`. Each row also gets its own standard error if enough species
 have several rows. Measurements, counts, proportions, ordered classes and the size of zero-heavy counts
-get their own 95% interval from it. With `gnn = TRUE`, an ordered class with several rows has one width for all its gaps.
-
-The older model (the default up to 0.13) averages the rows of a species and their covariates, so it
-cannot tell a measurement at 15 °C from one at 33 °C. With two or more numeric traits in the table,
-it leaves covariates out completely, and it gives all rows of a trait intervals of the same width
-(on the log scale, for a logged trait).
+get their own 95% interval from it. With `gnn = TRUE` and several
+rows, a trait that the network helps to fill, and any ordered class, has one width for all its gaps.
 
 ### Use the covariates, or a mixed model {#fix-start-with-a-mixed-model}
 
-If you know which condition matters, an ordinary mixed model can use it row by row,
-so we would start there. On our simulated heat-tolerance data, the
-typical error (RMSE) for 100 hidden values was 3.9 °C with the default up to 0.13, 1.7 °C with a
-mixed model, and between 2.9 and 3.8 °C over ten fits of the network of version 0.13.0 and earlier (in 3 of those 10
-fits it gained little). The new default, given the temperatures, had an error of 1.75 °C on the
-same 100 values, so in version 0.14.0 you can also start with `impute()` and `covariates`. In five runs with
-version 0.14.0, the network got no weight and gave the same fills as this default, because the effect of temperature
-is a straight line there.
+If you know which condition matters, give it to `impute()` as `covariates`. On our simulated heat-tolerance data, the typical
+error (RMSE) for 100 hidden values was 1.75 °C with the default, given the temperatures, and 1.7 °C with an ordinary mixed
+model. In five runs, the network got no weight and gave the same fills as the default, because the effect of temperature is
+a straight line there.
 
 See [repeated measurements](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html)
 for the code, a plot of one species, and what to do with a species that you never measured. For an
@@ -470,10 +453,7 @@ Now the filled values are 1, 0 and 0, all correct, with probabilities of 0.96, 0
 and 0.05. A 0 means that the probability of a 1 is below one half. It does not mean
 "certainly no", so report the probability too.
 
-You need version 0.13.0 for this, because versions up to 0.12.0 returned 1 and 2
-for a numeric column and stopped for an integer one; there, use
-`factor(herbivore)` instead (see also
-[how to declare each trait type](mixed-types.html#declare-each-trait-type)).
+See also [how to declare each trait type](mixed-types.html#declare-each-trait-type).
 
 ## 7. "I switched on the neural network and nothing changed" {#the-gate-stays-closed-and-the-gnn-seems-to-do-nothing}
 
@@ -569,10 +549,7 @@ change with another seed, so raise `missing_frac` or add species. Second,
 any covariates must vary, so `sapply(covariates, function(x) length(unique(x)))`
 should be above 1 for every column.
 
-See also the
-[amphibian CTmax comparison](validation-results.html#comparing-the-baseline-and-gnn-on-amphibian-ctmax),
-where the network of version 0.11.2 did help, and the
-[full comparison code in the GNN guide](gnn-architecture.html#run-and-check-your-own-data).
+See also the [full comparison code in the GNN guide](gnn-architecture.html#run-and-check-your-own-data).
 
 ## Where to go next
 

@@ -5,6 +5,10 @@ url: https://itchyshin.github.io/pigauto
 # every main build from at least 2026-09-19 to 2026-09-24.
 destination: _site
 
+# Old addresses of pages that were taken off the site.
+redirects:
+  - ["articles/large-tree-evidence.html", "articles/large-tree-imputation.html"]
+
 template:
   bootstrap: 5
   bootswatch: flatly    # gives a coloured (bg-primary) navbar, matching drmTMB/symbolizer
@@ -86,8 +90,6 @@ navbar:
           href: articles/common-pitfalls.html
         - text: "What we tested and what we found"
           href: articles/validation-results.html
-        - text: "Large trees: tests of an older method"
-          href: articles/large-tree-evidence.html
         - text: "How it works"
           href: articles/how-it-works.html
         - text: "Roadmap"
@@ -148,13 +150,8 @@ articles:
     contents:
       - common-pitfalls
       - validation-results
-      - articles/large-tree-evidence
       - articles/how-it-works
       - articles/roadmap
-
-  - title: internal
-    contents:
-      - articles/simulation-study
 
 reference:
   - title: "Fill missing traits"
@@ -182,8 +179,8 @@ reference:
 
   - title: "Other routes (experimental)"
     desc: >
-      How much predictions depend on the tree, and imputation of one covariate
-      for one regression. Neither uses the default draws of multi_impute().
+      Carry the uncertainty of the tree into a pooled regression, or impute one
+      covariate for one regression.
     contents:
       - multi_impute_trees
       - multi_impute_analysis

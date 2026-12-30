@@ -140,7 +140,9 @@ test_that("tree benchmark and interval help retain current boundaries", {
   expect_match(tree_vignette, "with_imputations(mi, function(d, tree)", fixed = TRUE)
   expect_match(tree_plain, "The true tree was not among the 50 trees that we gave", fixed = TRUE)
   expect_match(tree_plain, "Neither is a standard error or a confidence interval", fixed = TRUE)
-  expect_match(tree_plain, "`with_imputations()` and `pool_mi()` refuse them", fixed = TRUE)
+  expect_match(tree_plain, "`with_imputations()` refuses these data sets", fixed = TRUE)
+  # (a list of fits from the reader's own loop carries no mark, so pool_mi() can only warn)
+  expect_match(tree_plain, "it only warns, and pools them", fixed = TRUE)
 
   for (text in list(predict_source, predict_rd)) {
     plain <- gsub("[[:space:]]+", " ", gsub("#' ?", "", text))

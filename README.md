@@ -29,29 +29,16 @@ fractions).
 ## Installation
 
 ```r
-install.packages("pigauto")
+# install.packages("pak") # once, if needed
+pak::pak("itchyshin/pigauto@v0.14.0")
 packageVersion("pigauto")
 ```
 
-Compare the number that `packageVersion()` prints with this table:
-
-| Your version | What works |
-|---|---|
-| 0.11.1 or later | The first example, under Start here |
-| 0.12.0 or later | Everything on this page except what the next two rows add |
-| 0.13.0 or later | Also yes/no traits stored as 0/1 numbers, partly observed compositions, `calibrate_probabilities` and `trait_signal()` |
-| 0.14.0 or later | Also one joint model for all traits and a 95% interval for each gap in a number or ordered class, both by default, and the other changes at the top of the [changelog](https://itchyshin.github.io/pigauto/news/index.html) |
-
-If your number is too low, install from GitHub:
-
-```r
-# install.packages("pak") # once, if needed
-pak::pak("itchyshin/pigauto@v0.14.0") # version 0.14.0, a GitHub release
-pak::pak("itchyshin/pigauto")         # or the newest code
-```
-
-CRAN has version 0.11.1. Version 0.14.0 contains C++ code, so R needs a C++ compiler to install it: Rtools on Windows, the
-Command Line Tools on a Mac (`xcode-select --install`).
+This page is about version 0.14.0, which is on GitHub. It contains C++ code, so R needs a C++ compiler to
+install it: Rtools on Windows, the Command Line Tools on a Mac (`xcode-select --install`). CRAN
+(`install.packages("pigauto")`) still has version 0.11.1, which uses older methods and gives other numbers.
+For the newest code, use `pak::pak("itchyshin/pigauto")`. What changed is in the
+[changelog](https://itchyshin.github.io/pigauto/news/index.html).
 
 ## Start here
 
@@ -87,11 +74,7 @@ c(result$prediction$interval_lower[bird, "Mass"],
 #> [1] 141.9055 683.4959
 ```
 
-The numbers in this example came from version 0.14.0, which fits one joint model
-to all traits and gives each gap its own interval (in `interval_lower` and `interval_upper`).
-Version 0.13.0 gives 286 g, with an interval from 63 g to 1.3 kg.
-
-pigauto predicts 311 g for a bird that weighs 301 g, using its wing, beak and leg
+pigauto fits one joint model to all traits and gives each gap its own interval. It predicts 311 g for a bird that weighs 301 g, using its wing, beak and leg
 lengths and the masses of its relatives. The
 [Getting started](https://itchyshin.github.io/pigauto/articles/getting-started.html) tutorial hides
 the same value but gives pigauto body mass alone, so it cannot use this bird's other measurements
@@ -120,7 +103,7 @@ correlation (`pearson_r`) of 0.97. The typical error (`rmse`) was 0.28 on the
 scale the model uses (standardised log mass), which is just over a quarter of a
 standard deviation and not 0.28 g. The intervals that you get held 22 of the 25
 masses (88%, `interval_coverage_95`), but 25 birds give only a rough check.
-`conformal_coverage_95` is for the older rule, with one width for all gaps.
+You can ignore `conformal_coverage_95`: it scores an older kind of interval that you do not get by default.
 
 The full table also has rows with the method `baseline`, which score the
 phylogenetic model alone. Here they repeat the `pigauto` scores, because the
@@ -216,7 +199,7 @@ Measurements that are all positive are logged before fitting and converted back
 afterwards. A filled value for such a trait estimates the median of the plausible values,
 not their mean, which is larger. If yours are already logged, set `log_transform = FALSE`.
 One zero or negative value switches the logging off for the whole trait. If only a few values
-do so, version 0.14.0 names their species.
+do so, a message names their species.
 
 ### Ordered ecological states
 
@@ -259,8 +242,7 @@ result <- impute(traits, tree, multi_proportion_groups = list(
 
 If a row has some components and not others, the observed ones are kept and the
 missing ones share the remainder.
-From version 0.14.0 the composition is part of the joint model, so its parts and the other
-traits inform each other; version 0.13.0 filled each part on its own.
+The composition is part of the joint model, so its parts and the other traits inform each other.
 
 The [guide to trait types](https://itchyshin.github.io/pigauto/articles/mixed-types.html)
 works through each type.
@@ -279,12 +261,11 @@ result <- impute(traits_obs, tree, species_col = "species")
 
 pigauto estimates how much rows of one species scatter, and gives numeric traits a
 standard error (`se`) for each row, if enough species have several rows. Each gap in a number or an
-ordered state gets its own 95% prediction interval. (Up to 0.13, the default used one summary per species, and
-numeric `se` was `NA`.)
+ordered state gets its own 95% prediction interval.
 
 A bird recorded as migratory in 6 of 10 rows gets a less certain probability than
 one recorded so in all 10. How certain depends on how often rows of one species
-agree in your table. From version 0.14.0, yes/no, ordered, unordered-class and zero-heavy count traits
+agree in your table. Yes/no, ordered, unordered-class and zero-heavy count traits
 with several rows are part of the joint model too, in both `impute()` and `multi_impute()`, with or without
 covariates.
 
@@ -304,8 +285,7 @@ makes completed data sets for a regression ([how to](https://itchyshin.github.io
 These two arguments take numeric traits only. With several rows per species the model takes at most 24 columns
 (an unordered trait takes one fewer than it has classes), or 12 columns with `species_slopes`.
 
-In a check with 200 species (200 simulated tables), 0.761 of the gaps in a yes/no trait were filled correctly,
-against 0.751 with the simpler route used before. In our timings, a table with 200 species, 600 rows and 3 traits
+In our timings, a table with 200 species, 600 rows and 3 traits
 took 2 to 8 s with `impute()` and under 1 s to 3 s with `multi_impute()`, and one with 1,000 species 10 to 33 s and 2 to 11 s. More class traits
 take longer.
 See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html).
@@ -336,24 +316,16 @@ See [the repeated-measurements tutorial](https://itchyshin.github.io/pigauto/art
 Not all the way. By default each gap gets its own interval: the filled value plus or minus
 1.96 standard errors, made on the scale the model uses. It is wider where less is measured near
 the gap. In simulations with 100 species (120 to 200 tables per setting), 95% intervals
-for whole missing clades (a branch with all its species) held 95% of the hidden values (74% with
-the default up to 0.13), and 95% for counts (78% before).
+for whole missing clades (a branch with all its species) held 95% of the hidden values. For counts they can hold more, because their limits are whole numbers.
 
 The width shows how much is known near a gap. It does not know that some clades vary more than
 others: with one clade twice as variable, the intervals held 75% there and 98% elsewhere. A
-missing clade that had evolved 4 times as fast was covered about 70% of the time (41% to 58% up to 0.13).
+missing clade that had evolved 4 times as fast was covered about 70% of the time.
 
 This holds with several rows per species too, also for counts, proportions, ordered states and
-zero-heavy counts. pigauto still uses a *conformal* interval (one width for all gaps of a trait, set
-from errors on hidden values) for traits that the network (`gnn = TRUE`) helps to fill when species
-have several rows, for ordered states with several rows under `gnn = TRUE`, for the older model and
-its network, for a few cases without a valid standard error, and when you ask
-with `interval_method = "conformal"`.
+zero-heavy counts. In a few cases, pigauto uses one width for all gaps of a trait (a *conformal* interval);
+`?impute` lists them.
 
-Measured with the default up to 0.13, which used conformal intervals: across 82 simulated
-prediction scenarios, the limits held 91% to 92% of the hidden values on average, and 69.5% at the
-lowest
-([prediction-interval results](https://itchyshin.github.io/pigauto/articles/validation-results.html#prediction-interval-results)).
 To check your own data, hide whole species or clades with `cross_validate()`.
 
 ## Which function should I use?
@@ -380,11 +352,11 @@ and your estimates biased.
 
 *Multiple imputation* deals with this by making several completed data sets, each
 with different plausible values. You fit the same model to each data set, then
-combine the estimates with Rubin's rules. From version 0.14.0, the completed data sets that
+combine the estimates with Rubin's rules. The completed data sets that
 `multi_impute(traits, tree, m = 20)` makes by default may be combined this way. They are drawn from
 the joint model that `impute()` uses, with new covariances for each data set. It takes every trait type,
 compositions included, but we recommend pooling only when every trait in the table is a measurement, a count or a proportion
-([why](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#the-short-answer)). With one row per species, give species names as row names. `multi_impute()` also takes
+([why](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#the-short-answer)). With one row per species, give species names as row names or in `species_col`. `multi_impute()` also takes
 [covariates](https://itchyshin.github.io/pigauto/articles/covariates.html). With several rows per species, it uses a [joint model for rows](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#filled-tables), which takes every trait type too. When it cannot make them, it stops and tells you why.
 
 In our simulations, slopes on a filled category or zero-heavy count came out too close to zero, and so did
@@ -393,7 +365,7 @@ slopes on a filled yes/no or ordered trait that followed the tree closely. When 
 [multiple-imputation guide](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#impute)
 runs the whole route on its four measurements.
 
-Two other kinds of draw (`draws_method = "conformal"` and `"mc_dropout"`) are
+Two other kinds of draw (`draws_method = "mc_dropout"`, and `"conformal"`, which will be removed) are
 only for looking at the spread of predictions. In simulations of a phylogenetic
 regression, slopes pooled from conformal draws were pulled towards zero, and their 95% confidence
 intervals contained the true slope in at most 17% of data sets.
@@ -409,28 +381,9 @@ should enter the regression as its log). All the conditions are in
 [stack its posterior draws](https://itchyshin.github.io/pigauto/articles/multiple-imputation.html#bayesian-models-concatenate-do-not-pool)
 instead of using Rubin's rules.
 
-### Older versions: the Markov chain draws
-
-For new work, leave `draws_method` at its default. `multi_impute(..., draws_method = "posterior")`
-samples from a Bayesian phylogenetic model with a long Markov chain, for continuous traits only, one row per species
-and no covariates. It was the default in versions 0.12.0 and 0.13.0, and you can still ask for it. Its completed data sets may be
-combined too. The results here are for it, not for the present default.
-
-How good are slopes pooled from these posterior draws? It depends on the data. In October, none of eight settings met our criteria, but in four of them
-[our test used the wrong regression](https://itchyshin.github.io/pigauto/articles/validation-results.html#why-the-controls-failed).
-In December we ran a larger test, with the regression estimating Pagel's lambda (how closely
-the traits follow the tree, from 0 to 1): 4,000 new datasets in each of six settings, with two
-continuous traits (a predictor and an outcome) and 30% missing. Four settings, all with a lambda of 0.5, met our
-three criteria, and their 95% intervals held the true slope in 94.3% to 95.4% of datasets. With a
-lambda of 0.9 and 300 species the slope was 1.2% too small, which failed our limit on bias. With 1,000
-species it was 0.3% too small, and the result was too close to call. This covers 300 to
-1,000 species of simulated Brownian-type data only. It does not show that pooling works
-elsewhere, and at a lambda of 1 pooled slopes are still slightly too small (see the
-[results](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)).
-If you use this route, estimate
-lambda in your regression (fixing it at 1 failed even with no values missing), and
-check that the model converged
-(`mi$posterior$converged`, where `mi` is what `multi_impute()` returns).
+`multi_impute(..., draws_method = "posterior")` takes its draws from a long Markov chain instead. It is slower and takes
+continuous traits only, with one row per species and no covariates. For new work, leave `draws_method` at its
+default ([results for both](https://itchyshin.github.io/pigauto/articles/validation-results.html#pooled-slope-december)).
 
 ## How pigauto works
 
@@ -460,14 +413,6 @@ depended strongly on the square of the other. When relations were straight or ab
 ([results and limits](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#new-network-results)).
 We have not tested it with more than 1,000 species, and these simulations had no repeated rows or covariates.
 
-These results are for the network of version 0.14.0.
-
-Older versions: the network of version 0.13.0 and earlier could not learn curves. With one
-row per species and no covariates, it made predictions worse in all ten settings we compared, by about 1% to 23%
-([one row per species](https://itchyshin.github.io/pigauto/articles/validation-results.html#gnn-one-row-per-species)).
-It did help in simulations with repeated observations and informative covariates
-([results of the older network](https://itchyshin.github.io/pigauto/articles/validation-results.html#when-does-the-neural-component-add-predictive-value)).
-
 To try the network, run `torch::install_torch()` once, then compare both options on the
 same hidden values. You do not need this step for the default model.
 
@@ -476,22 +421,8 @@ gives the equations for the phylogenetic model and the network.
 
 ## Advanced controls
 
-Start with the defaults. If you need to change how the model is fitted, look at
-these arguments first:
-
-```r
-result <- impute(
-  traits, tree,
-  safety_floor = TRUE,            # allow the trait mean as a fallback
-  calibrate_probabilities = TRUE  # rescale class probabilities
-)
-```
-
-See `?impute`, `?fit_baseline` and `?fit_pigauto` for what each one costs.
-
-Older versions: `trait_model = "older"`, and the settings that only the older model has, are deprecated
-and will be removed in the next version. For new work leave them out. To repeat results of 0.13.0,
-see `trait_model` in `?impute`.
+Most users can keep the defaults. See `?impute` before you change how the model is fitted. `trait_model = "older"`, and
+the settings that only the older model has, are deprecated and will be removed in the next version.
 
 pigauto asks for at most 2 processor threads by default. To change that, or to run several analyses on a
 shared server, see

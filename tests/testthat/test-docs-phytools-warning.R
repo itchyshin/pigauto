@@ -78,15 +78,9 @@ test_that("Wave 2 coverage figures are not quoted as a new measurement", {
   }
 })
 
-test_that("large-tree article keeps its runnable Sparse Joint examples", {
+test_that("the large-tree article does not use arguments that pigauto lacks", {
   x <- paste(readLines(skip_if_no_pkg_src("vignettes", "articles",
                                           "large-tree-imputation.Rmd")),
              collapse = "\n")
-  for (label in c("sparse-point", "matched-rmse", "large-table",
-                  "read-large-table", "read-large-state")) {
-    expect_match(x, paste0("```{r ", label, ","), fixed = TRUE)
-  }
-  expect_match(x, 'engine = "sparse_joint"', fixed = TRUE)
-  expect_match(x, "qnorm(.975) * predictive_sd", fixed = TRUE)
-  expect_false(grepl("script/plant_sparse", x, fixed = TRUE))
+  expect_false(grepl("sparse_joint|script/plant_sparse", x))
 })

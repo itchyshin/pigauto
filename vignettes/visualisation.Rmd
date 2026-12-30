@@ -13,11 +13,8 @@ model was sure of it or not. On this page we (1) plot the gaps, (2) plot
 predictions with their intervals, and (3) read class probabilities.
 
 *For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0
-(see
-[how to install it](getting-started.html#install-from-github)), because versions up to 0.13.0
-gave all gaps of a trait the same interval width. You also need the
-`knitr` package for the tables. The code runs in a few seconds. The optional
-neural network stays off, so you do not need Torch.*
+([how to install it](getting-started.html#install-from-github)) and the `knitr` package for the tables. The code runs in a
+few seconds. The optional neural network stays off, so you do not need Torch.*
 
 ## Set up a small example
 
@@ -190,12 +187,11 @@ Here `r sum(wing_inside)` of the `r length(wing_inside)` hidden wing lengths (th
 shows the intervals. The birds are sorted from the shortest to the longest predicted wing, in
 millimetres, so two birds next to each other on the line need not be relatives.
 
-`plot()` matches `data` to the predictions by row name (new in version 0.13.0;
-earlier versions matched by row position).
+`plot()` matches `data` to the predictions by row name.
 
 The shading is the **95% interval** of each filled bird: the prediction plus or minus 1.96 standard
 errors, on a log scale. A measured bird has no error, so it has no shading. The interval is much wider for birds with few
-measured relatives. (Up to 0.13, the band had the same width for every bird on the log scale.)
+measured relatives.
 
 To compare the hidden values with their predictions directly, leave out `type`, as in
 `plot(result$prediction, trait = "Wing_mm", data = hidden_wing)`. Supply only hidden values, because a
@@ -331,11 +327,6 @@ For binary and categorical traits, `result$prediction$se` is an uncertainty
 score and not a standard error. For a categorical trait it is one minus the
 largest probability, so zero means certain.
 
-If the probabilities look too even for your data, compare a fit with
-`calibrate_probabilities = TRUE` on hidden values. This option is new in version
-0.13.0, is off by default, and needs at least 10 validation values for a
-trait.
-
 ## Check prediction accuracy
 
 `impute()` already hid some measured values before fitting, and
@@ -346,15 +337,6 @@ trait.
 [what each metric means](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#read-the-metrics) and
 [how to read the error in real units](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#read-the-error-in-real-units)
 (e.g., in grams).
-
-## Does the phylogeny improve both traits?
-
-In a separate test, it did. We hid both body mass and wing length for 30 of the 300
-bundled birds (one random draw), and compared pigauto with a simple guess, the median of the
-measured birds. For body mass the error was 0.65 with the median and 0.45 with pigauto. For wing
-length it was 1.22 with the median and 0.65 with pigauto. (Errors are in standard deviations of
-each trait.) See how to
-[compare several traits with the median](https://itchyshin.github.io/pigauto/articles/check-accuracy.html#does-the-tree-help-each-trait).
 
 ## Where to go next
 

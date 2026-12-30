@@ -245,133 +245,6 @@ for (path in reference_pages) {
 stems <- c("AGENTS", "CLAUDE", "goodagents", "VALIDATION_LEDGER")
 unlink(file.path(site, c(paste0(stems, ".html"), paste0(stems, ".md"))))
 
-# pkgdown renders this build-excluded historical article from the source tree
-# even though it is not listed in the article menu. Keep the source and its
-# campaign evidence in Git, but retire the rendered HTML and Markdown, plus
-# pkgdown's nested HTML redirect, from the public site.
-retired_routes <- c(
-  "articles/simulation-study.html",
-  "articles/simulation-study.md",
-  "articles/articles/simulation-study.html",
-  "articles/articles/simulation-study.md"
-)
-unlink(file.path(site, retired_routes))
-
-# Published pkgdown metadata feeds cross-package article links. Remove only
-# this retired article key, preserving every other metadata byte and field.
-metadata_path <- file.path(site, "pkgdown.yml")
-if (!file.exists(metadata_path)) stop("Candidate site is missing pkgdown.yml")
-metadata_bytes <- readBin(
-  metadata_path, what = "raw", n = file.info(metadata_path)$size
-)
-metadata <- yaml::yaml.load(rawToChar(metadata_bytes))
-retired_article_key <- "articles/simulation-study"
-if (retired_article_key %in% names(metadata$articles)) {
-  expected_metadata <- metadata
-  expected_metadata$articles[[retired_article_key]] <- NULL
-  # Locate complete lines in the original bytes, including their LF/CRLF
-  # terminators when present. No surviving byte is reserialized.
-  line_breaks <- which(metadata_bytes == as.raw(10L))
-  line_starts <- c(1L, line_breaks + 1L)
-  line_ends <- c(line_breaks, length(metadata_bytes))
-  nonempty <- line_starts <= line_ends
-  line_starts <- line_starts[nonempty]
-  line_ends <- line_ends[nonempty]
-  metadata_lines <- vapply(seq_along(line_starts), function(i) {
-    rawToChar(metadata_bytes[seq.int(line_starts[i], line_ends[i])])
-  }, character(1))
-  retired_line <- grep(
-    "^  articles/simulation-study:[[:space:]]", metadata_lines
-  )
-  if (length(retired_line) != 1L) {
-    stop("Could not identify the exact retired article metadata line")
-  }
-  retired_bytes <- seq.int(line_starts[retired_line], line_ends[retired_line])
-  cleaned_bytes <- metadata_bytes[-retired_bytes]
-  cleaned_metadata <- yaml::yaml.load(rawToChar(cleaned_bytes))
-  if (!identical(cleaned_metadata, expected_metadata)) {
-    stop("Retired article cleanup would change unrelated pkgdown metadata")
-  }
-  writeBin(cleaned_bytes, metadata_path)
-}
-
-article_index <- file.path(site, "articles", "index.html")
-if (file.exists(article_index)) {
-  index_html <- paste(readLines(article_index, warn = FALSE), collapse = "\n")
-  index_pattern <- paste0(
-    "<dt><a href=\"simulation-study\\.html\">[^<]*</a></dt>",
-    "\\s*<dd>\\s*</dd>"
-  )
-  index_html <- gsub(index_pattern, "", index_html, perl = TRUE)
-  if (grepl("href=\"simulation-study\\.html\"", index_html)) {
-    stop("Could not remove the retired simulation-study link from articles/index.html")
-  }
-  # pkgdown's generated article index starts its in-content list at h3 after
-  # the page h1. Raise it one level so the outline has no skipped heading.
-  index_html <- sub(
-    "<h3>All vignettes</h3>", "<h2>All vignettes</h2>", index_html,
-    fixed = TRUE
-  )
-  writeLines(index_html, article_index)
-}
-
-# The generated Markdown search aids have their own article lists. Remove the
-# retired entry there too, preserving all surrounding bytes and line endings.
-remove_markdown_entry <- function(path, target) {
-  if (!file.exists(path)) return(invisible(FALSE))
-  bytes <- readBin(path, what = "raw", n = file.info(path)$size)
-  breaks <- which(bytes == as.raw(10L))
-  starts <- c(1L, breaks + 1L)
-  ends <- c(breaks, length(bytes))
-  nonempty <- starts <= ends
-  starts <- starts[nonempty]
-  ends <- ends[nonempty]
-  lines <- vapply(seq_along(starts), function(i) {
-    line <- bytes[seq.int(starts[i], ends[i])]
-    if (length(line) && identical(line[[length(line)]], as.raw(10L))) {
-      line <- line[-length(line)]
-    }
-    if (length(line) && identical(line[[length(line)]], as.raw(13L))) {
-      line <- line[-length(line)]
-    }
-    rawToChar(line)
-  }, character(1))
-  hit <- which(grepl(target, lines, fixed = TRUE))
-  if (!length(hit)) return(invisible(FALSE))
-  if (length(hit) != 1L) stop("Expected one retired link in ", path)
-  first <- hit[[1]]
-  while (first > 1L && !grepl("^- ", lines[[first]], perl = TRUE)) {
-    first <- first - 1L
-  }
-  if (!grepl("^- ", lines[[first]], perl = TRUE)) {
-    stop("Could not identify the retired Markdown list item in ", path)
-  }
-  last <- hit[[1]]
-  while (last < length(lines) && !grepl("^- ", lines[[last + 1L]], perl = TRUE)) {
-    last <- last + 1L
-  }
-  if (!grepl("\\):[[:space:]]*$", lines[[last]], perl = TRUE)) {
-    stop("Could not identify the end of the retired Markdown link in ", path)
-  }
-  cleaned_lines <- lines[-seq.int(first, last)]
-  if (any(grepl(target, cleaned_lines, fixed = TRUE))) {
-    stop("Retired link remains in ", path)
-  }
-  remove_start <- starts[first]
-  remove_end <- ends[last]
-  cleaned_bytes <- bytes[-seq.int(remove_start, remove_end)]
-  writeBin(cleaned_bytes, path)
-  invisible(TRUE)
-}
-remove_markdown_entry(
-  file.path(site, "articles", "index.md"),
-  "articles/simulation-study.md"
-)
-remove_markdown_entry(
-  file.path(site, "llms.txt"),
-  "articles/simulation-study.md"
-)
-
 # The generated not-found page is served at the requested local route. Keep its
 # skip link on that page instead of sending keyboard users to the hosted site.
 not_found_page <- file.path(site, "404.html")
@@ -481,11 +354,8 @@ if (file.exists(sitemap)) {
   lines <- readLines(sitemap, warn = FALSE)
   pattern <- paste0("/(", paste(stems, collapse = "|"), ")\\.html")
   keep_internal <- !grepl(pattern, lines)
-  keep_retired <- !vapply(lines, function(line) {
-    any(vapply(retired_routes, grepl, logical(1), x = line, fixed = TRUE))
-  }, logical(1))
   keep_not_found <- !grepl("/404.html", lines, fixed = TRUE)
-  writeLines(lines[keep_internal & keep_retired & keep_not_found], sitemap)
+  writeLines(lines[keep_internal & keep_not_found], sitemap)
 }
 
 search <- file.path(site, "search.json")
@@ -494,10 +364,7 @@ if (file.exists(search)) {
   pattern <- paste0("/(", paste(stems, collapse = "|"), ")\\.html$")
   keep <- !vapply(entries, function(entry) {
     path <- entry$path %||% ""
-    length(path) == 1L && (
-      grepl(pattern, path) ||
-        any(vapply(retired_routes, grepl, logical(1), x = path, fixed = TRUE))
-    )
+    length(path) == 1L && grepl(pattern, path)
   }, logical(1))
   entries <- lapply(entries[keep], function(entry) {
     path <- entry$path

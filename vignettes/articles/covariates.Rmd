@@ -20,8 +20,7 @@ same model for the same table by default. (With one row per species, `multi_impu
 [priors](how-it-works.html#weak-priors) on the correlations, so that its intervals are not too narrow.)
 
 *You need version 0.14.0 or later (`pak::pak("itchyshin/pigauto@v0.14.0")`).
-The code runs in under a minute, with no extra download. Versions up to 0.13 treat covariates
-differently ([see the end](#older)).*
+The code runs in under a minute, with no extra download.*
 
 ## Covariate or trait?
 
@@ -55,7 +54,7 @@ Covariates go in their own table. A few rules:
 |:--|:--|:--|
 | One row per species | One more column of the joint model. Its link with each trait has a part that follows the tree and a part that does not | In the mean of every trait, with one slope for each trait (and each class) |
 | Several rows per species | Split in two: the mean of the species, and how far a row is from that mean. Each part has its own slope for every trait | The same split, on the 0/1 columns |
-| Several rows per species with a class trait or a zero-heavy count, and `gnn = TRUE` | Under the network, the species mean is used as with one row. The distance of a row from it adds one slope within species to each numeric trait. A class gets one prediction per species from this model | The same |
+| Several rows per species with a class trait or a zero-heavy count, and `gnn = TRUE` | The joint model beneath the network uses the mean covariate of each species. For numbers, a row then moves up or down as its covariate differs from that mean. For classes, this model gives all rows of a species the same prediction | The same |
 
 Notes:
 
@@ -219,20 +218,10 @@ the covariate. Also compare with a plain regression without the tree.
 
 ### What our simulations showed
 
-One row per species, two traits, one covariate, 30% of the values hidden at random and also one group
-of relatives, with 60, 200 or 600 species and 150 tables per setting. We compared the covariate as a
-column of the joint model (the default) with the covariate in the mean.
-
-- When the slope of the covariate differed between the tree part and the other part, the column had up
-  to 11% lower error (RMSE).
-- When the covariate did not matter, or both slopes were the same, the column had at most about 1%
-  higher error.
-- The 95% intervals with the column held 92.8% to 95.4% of the hidden values (the lowest values were
-  with 60 species).
-
-In a second simulation with several rows per species (60 or 200 species, two traits, 120 tables per
-setting), the 95% intervals held 94.6% to 95.2% of the hidden values. Both simulations used data that
-match the model: straight lines and normal scatter.
+We simulated tables with one row per species (60, 200 or 600 species, two traits, one covariate, 150 tables per setting). We
+hid 30% of the values at random, and also one group of relatives. The 95% intervals held 92.8% to 95.4% of the hidden
+values (the lowest with 60 species). With several rows per species (60 or 200 species, two traits, 120 tables per
+setting), they held 94.6% to 95.2%. These data match the model: straight lines and normal scatter.
 
 ## A covariate with gaps {#gaps}
 
@@ -463,23 +452,6 @@ have weak normal priors, and the covariances are fitted by restricted maximum li
 With `gnn = TRUE`, for tables with several rows per species and a class trait or a zero-heavy count, the
 model under the network works with one value per species: the model of one row per species, with the
 species mean of each covariate, plus a slope within species for each number.
-
-## Versions up to 0.13 {#older}
-
-Version 0.13.0 and earlier used another model. Version 0.14.0 still runs it with `trait_model = "older"`,
-with a deprecation warning, and the next version removes this choice. For new work, leave `trait_model`
-out. In the older model, the use of `covariates` depended on the other traits:
-
-| Your trait table | Were `covariates` used? |
-|:--|:--|
-| One number (a measurement, count or proportion) | Yes |
-| One number and one unordered category | Yes for the number, no for the category |
-| One number and one composition | Yes, for both |
-| Two or more numbers, or a number with a yes/no or ordered trait | No, with a warning |
-| Only yes/no traits or categories | No, with a warning |
-
-With several rows per species, it averaged the rows and covariates of a species. If you use such a
-version, fill one trait at a time, or add the variable as a trait column.
 
 ## Where to go next
 

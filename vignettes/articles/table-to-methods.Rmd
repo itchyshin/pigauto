@@ -312,9 +312,8 @@ times_wide <- exp(score_mass * sd_mass)
   has failed.
 - **`Model`** and **`95% intervals`** say which model filled the table and how the intervals were
   made. By default it is one joint model for all traits, and each gap has its own interval.
-- **`Conformal scores: mass_g=`** is a typical large error on measured values that pigauto set aside,
-  in standard deviations of the logged trait. It sets the width of the intervals only where a gap has no
-  interval of its own, for example with `interval_method = "conformal"` (see `?impute`).
+- **`Conformal scores (latent scale, ...)`** gives a typical large error on measured values that pigauto set aside,
+  in standard deviations of the logged trait. It sets the width only where a gap has no interval of its own.
 - **`Curved relation between traits`** says that mass does not follow wing or tarsus length
   in a straight line, even on the log scale. The filled masses of birds outside the usual range of
   the other traits can then be shifted, and their intervals too narrow. This is one more reason to
@@ -336,33 +335,7 @@ times_wide <- exp(score_mass * sd_mass)
   to this one table as if every value had been measured. The model would treat 33
   guesses as facts.
 
-## Check how steady the intervals are
-
-The `seed` decides which measured birds pigauto sets aside to check itself. With the default
-intervals it should matter little, but it is cheap to look. Let us try eight seeds.
-
-```{r seeds, warning = FALSE}
-by_seed <- sapply(1:8, function(s) {
-  p <- impute(birds, tree, trait_types = types, seed = s,
-              verbose = FALSE)$prediction
-  c(predicted_g = p$imputed["Columba_bollii", "mass_g"],
-    lower_g = p$interval_lower["Columba_bollii", "mass_g"],
-    upper_g = p$interval_upper["Columba_bollii", "mass_g"])
-})
-colnames(by_seed) <- paste("seed", 1:8)
-round(by_seed)
-```
-
-```{r seed-values, include = FALSE}
-ratio <- by_seed["upper_g", ] / by_seed["lower_g", ]
-
-ratio_high <- sprintf("%.0f", max(ratio))
-```
-
-All eight seeds give the same value and the same interval, whose upper limit is `r ratio_high` times the lower
-limit. The default makes each interval from the standard error of the filled value, fitted to all
-measured values. (Up to 0.13, the width came from the set-aside values and could change a lot with
-the seed.) Choose your seed before you see the result.
+With the default intervals, the `seed` should matter little, but choose it before you see the result.
 
 ## Decide which gaps to leave empty
 
@@ -435,16 +408,15 @@ Here is a paragraph to adapt. The numbers come from the run above.
 > phylogeny, wing length, tarsus length and migration (resident or migrant) with
 > the R package pigauto (version `r packageVersion("pigauto")`; neural network
 > off; seed 2026). The model was one joint multivariate normal model with a part
-> that follows the tree and a part that does not, fitted by restricted maximum likelihood (REML), with Pagel's lambda estimated for each trait. The three measurements were logged, and
+> that follows the tree and a part that does not, fitted by restricted maximum likelihood (REML) with weak priors, with Pagel's lambda estimated for each trait. The three measurements were logged, and
 > migration entered through a threshold. We matched one species name
 > to the tree by hand (*Symposiachrus loricatus*, listed in the tree as
 > *Monarcha loricatus*). To test the predictions, we hid the mass and
 > migration code of `r n_hidden` measured species, each the closest available
 > relative of a species with a gap. Half of the predicted masses were within
 > `r typical` times the measured mass, and the largest error was `r worst` times.
-> The nominal 95% prediction intervals held `r inside` of the
-> `r n_hidden` hidden masses. For one species, the filled value and its interval were
-> the same across eight seeds. We did not fill the 18 missing migration codes,
+> The 95% prediction intervals (predicted value plus or minus 1.96 standard errors, on the log scale) held `r inside` of the
+> `r n_hidden` hidden masses. We did not fill the 18 missing migration codes,
 > because the model identified only `r found` of `r n_migrants` hidden migrants.
 > Predicted masses are marked in the data file.
 
@@ -455,8 +427,7 @@ differ, because it depends on your trait types (see `result$baseline$path`).
 ## Use your own data
 
 Skip the block that makes the files, and give `read_traits()` and `read_tree()`
-your own file names. Replace `mass_g`, `migratory` and `Columba_bollii` in the later code with your own
-columns and one of your species that has a gap. Then change four things.
+your own file names. Replace `mass_g` and `migratory` in the later code with your own columns. Then change four things.
 
 1. **Names.** If your table has `Parus major` and the tree has `Parus_major`, run
    `rownames(birds) <- gsub(" ", "_", rownames(birds))` before you look for
