@@ -295,7 +295,7 @@ stopifnot(identical(sort(mass_predictions$species[!mass_inside]),
 ```
 
 A 95% interval should miss about one value in 20, and here three of eight missed. Is something wrong with the
-intervals? We repeated this example 480 times, each time with another block of eight neighbouring birds hidden (all 80 blocks of
+intervals? We repeated this example 480 times, each time with another block of eight neighbouring birds hidden (chosen by tree position: all 80 blocks of
 these 80 birds, and 400 new samples of 80 birds). **The intervals held 96% of the 3,840 hidden masses.** None missed in 378 of the
 480 repeats, and three or more missed in only 7. So this example is an unlucky one, and we keep it because it shows when intervals miss.
 

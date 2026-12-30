@@ -12,5 +12,6 @@ Every table is filled twice, without and with `gnn = TRUE`, on one processor cor
 - `several-covariates.R`, `several.rds`, `several.txt`: one trait and five covariates, with curves and interactions, after our
   simulations of April 2026 (`useful/phase1_lambda_sweep_verdict.md`). `regression` is an ordinary regression with the squares and products
   of the covariates, `squares` the default of pigauto with the same columns. `Rscript several-covariates.R several.rds 40 30`.
+- `weaker-curves.R`, `weaker.rds`, `weaker.txt`: curves that make up 5% to 40% of the variation. `Rscript weaker-curves.R weaker.rds 100 60`.
 - `growth.R`, `growth_page.rds`, `growth_repeat.rds`, `growth_repeat.txt`: the worked example with `growth_sim`, and the same with 100
   new versions of its data. `growth-figure.R` draws the figure of the page.
