@@ -87,6 +87,18 @@ get_imputed_datasets <- function(mi) {
 #'   only the four aggregate counts and a generic role notice. Inspect the
 #'   corresponding fields for per-trait counts, check details, and evaluation
 #'   metrics; these are not printed. The dots argument is unused.
+#' @seealso [completed_data()] for the filled table; [plot.pigauto_result()]; [pigauto_report()].
+#' @examples
+#' \donttest{
+#' data(avonet300, tree300)
+#' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+#' traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+#'                     c("Mass", "Wing.Length"), drop = FALSE]
+#' rownames(traits) <- tree$tip.label
+#' traits$Mass[1:3] <- NA
+#' result <- impute(traits, tree, verbose = FALSE, seed = 1)
+#' summary(result)
+#' }
 #' @export
 summary.pigauto_result <- function(object, ...) {
   mask <- object$imputed_mask
@@ -130,6 +142,20 @@ summary.pigauto_result <- function(object, ...) {
 #'   output-role notice. It does not print the per-trait table, check details,
 #'   or evaluation metrics. Inspect \code{x$per_trait}, \code{x$check}, and
 #'   \code{x$evaluation} for those fields. The dots argument is unused.
+#' @seealso [summary.pigauto_result()].
+#' @examples
+#' \donttest{
+#' data(avonet300, tree300)
+#' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+#' traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+#'                     c("Mass", "Wing.Length"), drop = FALSE]
+#' rownames(traits) <- tree$tip.label
+#' traits$Mass[1:3] <- NA
+#' result <- impute(traits, tree, verbose = FALSE, seed = 1)
+#' out <- summary(result)
+#' print(out)
+#' out$per_trait
+#' }
 #' @export
 print.summary_pigauto_result <- function(x, ...) {
   cat("pigauto result summary\n")

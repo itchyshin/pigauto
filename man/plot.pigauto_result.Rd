@@ -18,3 +18,18 @@ Invisible \code{NULL}. Called for its side effect (plotting).
 S3 \code{plot} method for \code{pigauto_result} objects. Delegates to
 \code{\link{plot.pigauto_fit}} on \code{x$fit}.
 }
+\examples{
+\donttest{
+data(avonet300, tree300)
+tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+                    c("Mass", "Wing.Length"), drop = FALSE]
+rownames(traits) <- tree$tip.label
+traits$Mass[1:3] <- NA
+result <- impute(traits, tree, verbose = FALSE, seed = 1)
+plot(result)   # the weights of the model, per trait
+}
+}
+\seealso{
+\code{\link[=plot.pigauto_fit]{plot.pigauto_fit()}}; \code{\link[=summary.pigauto_result]{summary.pigauto_result()}}.
+}

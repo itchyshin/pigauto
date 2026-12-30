@@ -76,3 +76,6 @@ plot_comparison(combined, metric = "accuracy")
 plot_comparison(combined)
 }
 }
+\seealso{
+\code{\link[=evaluate_imputation]{evaluate_imputation()}}, which makes the scores to compare.
+}

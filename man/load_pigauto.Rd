@@ -30,3 +30,6 @@ suppressMessages(save_pigauto(fit, path))
 pred <- predict(load_pigauto(path))
 }
 }
+\seealso{
+\code{\link[=save_pigauto]{save_pigauto()}}; \code{\link[=predict.pigauto_fit]{predict.pigauto_fit()}}, the next step.
+}

@@ -51,6 +51,7 @@
 #'   calibration, so their scores are not independent of the fit.
 #' @return A \code{data.frame} with columns: \code{method}, \code{trait},
 #'   \code{type}, \code{metric}, \code{value}, \code{n_test}.
+#' @seealso [cross_validate()] for scores over folds; [evaluate_imputation()] for predictions you made yourself.
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -696,6 +697,7 @@ eval_test_cells_legacy <- function(pred_latent, truth_latent,
 #' @details The default comparison trains the optional torch GNN. The example
 #'   checks that torch can create a tensor before fitting; it reports a skip
 #'   when the Lantern runtime is unavailable.
+#' @seealso [cross_validate()], which to use instead.
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -811,6 +813,7 @@ compare_methods <- function(data, tree, splits = NULL, seeds = NULL,
 #'   \code{data} is not supplied, the fit has no test cells, or evaluation
 #'   fails. If evaluation fails, the method prints a message and returns
 #'   \code{NULL}.
+#' @seealso [plot.pigauto_fit()]; [evaluate()].
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)

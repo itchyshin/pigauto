@@ -308,3 +308,6 @@ pd2$n_obs      # number of observations
 pd2$n_species  # number of unique species
 
 }
+\seealso{
+\code{\link[=make_missing_splits]{make_missing_splits()}}, \code{\link[=fit_baseline]{fit_baseline()}} and \code{\link[=fit_pigauto]{fit_pigauto()}}, the next steps; \code{\link[=impute]{impute()}}, which runs all steps.
+}

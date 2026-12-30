@@ -22,6 +22,7 @@
 #'   \code{.pigauto}).
 #' @param compress logical.  Use gzip compression (default \code{TRUE}).
 #' @return Invisible \code{path}.
+#' @seealso [load_pigauto()].
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)
@@ -78,6 +79,7 @@ save_pigauto <- function(fit, path, compress = TRUE) {
 #'
 #' @param path character.  File path to load from.
 #' @return An object of class \code{"pigauto_fit"}.
+#' @seealso [save_pigauto()]; [predict.pigauto_fit()], the next step.
 #' @examples
 #' \donttest{
 #' data(avonet300, tree300)

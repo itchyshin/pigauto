@@ -23,310 +23,143 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
   trees[[1]]
 }
 
-#' Multiple imputation over a set of trees
+#' Several completed data sets over a sample of trees
 #'
-#' A phylogeny is never known exactly. Give this function a sample of plausible trees (for example from the
-#' posterior of a Bayesian tree analysis). It runs [multi_impute()] on each tree, so that every completed data set
-#' belongs to one tree. The data sets then differ because the gaps are uncertain and because the tree is, and a
-#' regression pooled over them with [with_imputations()] and [pool_mi()] carries both.
+#' A phylogeny is never known exactly. Give `multi_impute_trees()` a sample of plausible trees (e.g., from the
+#' posterior of a Bayesian tree analysis). It runs [multi_impute()] on each, so every completed data set belongs to
+#' one tree, and a regression pooled with [with_imputations()] and [pool_mi()] carries the uncertainty of the gaps
+#' and of the tree. Use it when you are unsure of the tree; with one tree, use [multi_impute()].
 #'
-#' @param threads The most threads the call asks for, or `NULL` (default).
-#'   See [impute()] for what it limits and how the default is chosen.
+#' A tree is treated as a missing value, as in Nakagawa and de Villemereuil (2019): each data set is one draw of
+#' the tree and of the gaps given it, and Rubin's rules combine them. They recommend 50 trees or more, so the
+#' default takes 50 trees with one data set each.
 #'
-#'   With the default draws and a number above 1 (here or in `options(pigauto.threads = )`), several trees are
-#'   fitted side by side, each in its own forked R process with 1 thread. No more processes run at once than
-#'   `threads`, the number of trees or what this R process may use. With `NULL` and no option the trees run one
-#'   after the other, because each process holds its own fit: plan for memory to grow with the number of processes.
+#' @inheritParams multi_impute
+#' @param profile_precision `"default"` or `"fast"`, for the default draws only: how variances and covariances are
+#'   drawn in tables with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes about 1,000 points of the
+#'   likelihood for 11 traits; `"fast"` takes 100 to 250, for a first look (about 4 times as quick with 11 traits). Its
+#'   pooled standard errors were on average 7% smaller than the default's with 150 species, within 2% with 1,000 and
+#'   3,000, and 11% larger with 10,000, and a pooled slope was typically 0.2 standard errors away. Tables of numbers
+#'   only always get accurate draws.
+#' @param traits data.frame as in [multi_impute()] and [impute()].
+#' @param trees list of `phylo` objects (`multiPhylo` or a plain list). Tip sets may differ: input species not in
+#'   a tree stay in the data sets but are not filled there, and tips without trait rows count as all-missing rows.
+#'   (The deprecated methods with `share_gnn = TRUE` need a common tip set, with the reference tree if given; input
+#'   species absent from the reference tree are not filled.) Trees from BirdTree.org (Jetz et al. 2012) are one
+#'   example; [trees300] has 50 posterior trees for [avonet300].
+#' @param n_trees integer (default `50`): trees used with the default draws; of a longer sample, evenly spread
+#'   ones are taken. With fewer trees, all are used and each gets several data sets. [pool_mi()] treats all data
+#'   sets as independent, so with few trees standard errors can be too small.
+#' @param m_per_tree completed data sets per tree. Default `NULL`: one with `n_trees` trees or more, else as many
+#'   as give at least `n_trees` data sets. With the deprecated methods the default is one and all trees are used.
+#' @param draws_method character: `"joint"` (default; draws that can be pooled, see "The default draws").
+#'   `"mc_dropout"` and `"conformal"` are deprecated; see "Deprecated draw methods".
+#' @param covariates data.frame or matrix of environmental values with no `NA`, passed to [impute()]; rows are
+#'   matched as there, and cover the modelled species or rows, also tips without trait rows. Default `NULL`.
+#' @param verbose logical (default `TRUE`): print progress; with the default draws a bar with the trees done and
+#'   the time left (outside an interactive session, a line after each tenth).
+#' @param seed optional integer, the base random seed (see "Reproducibility"). Default `NULL` uses the current
+#'   random numbers.
+#' @param threads The most threads the call asks for, or `NULL` (default); see [impute()]. With the default draws
+#'   and a number above 1 (here or in `options(pigauto.threads = )`), several trees are fitted side by side, each
+#'   in its own forked R process with 1 thread, no more than `threads`, the number of trees or what this process
+#'   may use. With `NULL` and no option they run one after the other, because each process holds its own fit (plan
+#'   for memory that grows with processes). They also run one after the other on Windows, in RStudio, with
+#'   `options(parallelly.fork.enable = FALSE)`, with Apple's matrix library, inside a forked process, and once torch
+#'   was loaded (e.g., after `gnn = TRUE`; restart R). With the same `seed`, side by side gives the same results as
+#'   `threads = 1` apart from recorded times; with `seed = NULL`, side by side draws one seed from the current
+#'   stream, so data sets differ from a 1-thread run.
+#' @param ... Other arguments. With the default draws they go to [multi_impute()] on each tree, so
+#'   `species_slopes`, `slope_x` and `row_group` work; settings of the fit such as `clamp_outliers` or
+#'   `safety_floor` are not used, and a message names them. With the deprecated methods they go to [impute()], and
+#'   `clamp_outliers`, `clamp_factor`, `match_observed` and `pmm_K` need `share_gnn = FALSE`.
+#' @param share_gnn,reference_tree,gnn,epochs,missing_frac \[Deprecated\] Only for `"mc_dropout"` and
+#'   `"conformal"` (and `gnn = TRUE` is deprecated). `share_gnn = TRUE` (default) needs the same tips in all trees
+#'   and, with `gnn = TRUE`, trains one network on a reference tree and reuses it; `FALSE` fits each tree.
+#'   `reference_tree`: that tree (`NULL`: the maximum clade credibility tree from \pkg{phangorn}, else
+#'   `trees[[1]]`). `gnn` (default `FALSE`): train a network. `epochs` (`NULL`: 500, or 2000 with
+#'   `network = "legacy"`; needs `gnn = TRUE`). `missing_frac` (`0.25`): share held out.
 #'
-#'   Trees also run one after the other on Windows, in RStudio, with `options(parallelly.fork.enable = FALSE)`,
-#'   with Apple's matrix library, inside a forked process, and once torch has been loaded in the session (for
-#'   example after a fit with `gnn = TRUE`). Restart R to run trees side by side again.
+#' @return A `"pigauto_mi_trees"` object (also a `"pigauto_mi"`) with:
+#'   \describe{
+#'     \item{datasets}{`m` data.frames; measured values preserved, gaps filled with draws (default) or predictions
+#'       given the tree. A gap can stay `NA`, e.g. when its species is not in that tree.}
+#'     \item{m, n_trees, m_per_tree, tree_index, trees}{Number of data sets (`n_trees * m_per_tree`), trees used,
+#'       data sets per tree, the place in `trees` of the tree of each data set, and the trees used (the picked
+#'       ones from a longer sample).}
+#'     \item{pooled_point}{One filled data.frame for reporting, not inference: the mean over the data sets that
+#'       fill a number and the most frequent class (deprecated methods: mean over all data sets, `NA` if one is
+#'       `NA`; classes from the first data set).}
+#'     \item{se}{Only on the shared path: mean of the per-tree uncertainty summaries of [predict.pigauto_fit()],
+#'       descriptive, not a pooled SE. Else `NULL`.}
+#'     \item{imputed_mask}{Input rows by traits: `TRUE` for a gap in a fitted row (maybe still `NA`). With trees of
+#'       different tips the default draws mark a cell when some tree has its species; with `share_gnn = FALSE` the
+#'       mask is that of the first tree only, so use `is.na(traits)`.}
+#'     \item{mi_workflow}{`"pigauto_posterior_mi_v1"` (default draws): [with_imputations()] and [pool_mi()] take
+#'       them. `"pigauto_tree_sensitivity_diagnostic"` otherwise: not poolable.}
+#'     \item{posterior}{Default draws only: `converged` (all trees), `not_converged`, `bad_trees` (trees with
+#'       unreliable draws), `sampling$ok`, `row_model` (several rows per species; from the first tree with gaps)
+#'       and `by_tree` (what [multi_impute()] returns per tree, without the values per cell).}
+#'     \item{draws_method, species_col, share_gnn}{The argument used, the species column, and whether the shared
+#'       path was used.}
+#'     \item{fit, fits, reference_tree, lambda_per_trait_by_tree}{Shared path: the reference fit, its tree and,
+#'       for each tree, the `lambda_per_trait` of [fit_baseline()] (values can be fixed rather than estimated; in
+#'       the older model 1 for a categorical column is not an estimate). `share_gnn = FALSE`: `fits`, one per
+#'       tree. Else `NULL`.}
+#'   }
 #'
-#'   With the same `seed`, trees side by side give the same results as `threads = 1`, apart from the recorded run
-#'   times. With `seed = NULL`, side by side draws one seed from the current random-number stream and uses it as
-#'   above, so the data sets then differ from those of a run with 1 thread.
-#' @param profile_precision `"default"` or `"fast"`, for the default draws only: how the variances and covariances are drawn in tables
-#'   with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
-#'   accurate draws need (about 1,000 for 11 traits). `"fast"` takes 100 to 250, for a first look: in our tests with 11 traits it
-#'   was about 4 times as quick. Against those of the default, its pooled standard errors were on average 7% smaller with 150 species, within 2% with
-#'   1,000 and 3,000, and 11% larger with 10,000, so it does not get safer with more species. A single pooled
-#'   slope was typically 0.2 standard errors away. Tables of numbers only always get accurate draws.
 #' @section The default draws:
-#' With `draws_method = "joint"` each tree gets the joint model of [multi_impute()], with its own fit: all types of
-#' traits, covariates, compositions and several rows per species work as they do there. The time is that of one
-#' [multi_impute()] call for each tree.
+#' With `draws_method = "joint"` each tree gets the joint model of [multi_impute()] with its own fit: all trait
+#' types, covariates, compositions and several rows per species work as there, and the time is one
+#' [multi_impute()] call per tree. **Analyse each data set with its own tree:** [with_imputations()] passes it when
+#' your function has an argument `tree`; `mi$trees[[mi$tree_index[i]]]` is the tree of data set `i`. The trees are
+#' taken as given: traits do not change how likely a tree is. To see only how far a prediction depends on the tree,
+#' run [impute()] on each tree; those tables leave out the uncertainty of the gaps, so do not pool them (see
+#' [Does my tree matter?](https://itchyshin.github.io/pigauto/articles/tree-uncertainty.html)).
 #'
-#' A tree is treated as a missing value, as in Nakagawa and de Villemereuil (2019): each data set is one draw of the tree and
-#' of the gaps given that tree, and Rubin's rules combine them. They recommend 50 trees or more, so the default is 50 trees with
-#' one data set each. Of a longer sample, 50 trees spread evenly over it are used (`n_trees` sets the number). With fewer
-#' trees, all are used and each gets several data sets, so that there are at least `n_trees`. [pool_mi()] treats all data
-#' sets as independent, so with few trees standard errors can be too small.
+#' @section Reproducibility:
+#' With the default draws, the first tree used gets `seed`, the second `seed + 1`, and so on. With the deprecated
+#' methods, for tree \eqn{t} of the supplied list: `share_gnn = FALSE` fits it with `seed + t - 1`; with `TRUE`
+#' the reference fit gets `seed` and each tree's baseline `seed + t`. No tree and draw share random numbers:
+#' `"conformal"` draw \eqn{k} uses `seed + (t - 1) * m_per_tree + k`; `"mc_dropout"` with `m_per_tree > 1` has a
+#' stream per tree, set from its fit seed (`share_gnn = FALSE`) or from `seed + (t - 1) * m_per_tree` (`TRUE`).
+#' Single predictions set no new seed. Use a seed well below `.Machine$integer.max`. With `seed = NULL` the current
+#' stream is used.
 #'
-#' **Analyse each data set with its own tree.** [with_imputations()] passes the tree to your function when that
-#' has an argument called `tree`; `mi$trees[[mi$tree_index[i]]]` is the tree of data set `i`.
-#'
-#' The trees are taken as given: traits do not change how likely each tree is.
-#'
-#' @section Point predictions on each tree:
-#' To see only how far a prediction depends on the tree, run [impute()] on each tree, for example
-#' `lapply(trees, function(tree) impute(traits, tree, seed = 1)$completed)`. Each gap then gets one prediction
-#' per tree. These tables leave out the uncertainty of the gaps, so do not pool them. See
-#' `vignette("tree-uncertainty")`. `draws_method = "mc_dropout"` did this; it is deprecated and will be removed
-#' in the next version, as are `draws_method = "conformal"` and the arguments that only these two use
-#' (`share_gnn`, `reference_tree`, `gnn`, `epochs`, `missing_frac`).
+#' @section Deprecated draw methods:
+#' `"mc_dropout"` and `"conformal"` and the arguments only they use will be removed in the next version. Their data
+#' sets show how sensitive predictions are to the tree and must not be pooled. `"mc_dropout"`: one completion per
+#' tree is a deterministic prediction; with `m_per_tree > 1` independent noise on latent cells (baseline SD, plus
+#' dropout if `gnn = TRUE`) adds variation, not joint Brownian draws. Yes/no, unordered and the zero part of
+#' zero-heavy counts get no noise, so with `gnn = FALSE` they are the same in all completions of one tree.
+#' `"conformal"` samples even with `m_per_tree = 1`; continuous, count, ordinal and proportion traits fall back to
+#' `se_latent` without a finite score, scores are global (no per-cell Mondrian scores), yes/no and classes are
+#' drawn from probabilities, and it can stop for a trait with fewer than 5 measured values. With `share_gnn = TRUE`
+#' the network, reference graph, blend weights and conformal scores come from the reference fit and are reused,
+#' and only the baseline is recomputed per tree; the `"columns"` network adds to that baseline without reading it,
+#' the legacy one reads it. With `safety_floor = TRUE` the mean and its three weights (`r_cal_bm`, `r_cal_gnn`,
+#' `r_cal_mean`) are also computed once on the reference tree. No direction or size of bias in tree variance has
+#' been established, and none of this validates downstream inference.
 #'
 #' @importFrom utils head
 #'
-#' @param traits data.frame. Same format as [multi_impute()] and [impute()].
-#' @param trees list of `phylo` objects (class `multiPhylo` or plain list).
-#'   With `"mc_dropout"` or `"conformal"` and `share_gnn = TRUE`, supply trees with a common
-#'   tip set, including the reference tree if supplied. Otherwise
-#'   tip sets may differ. Input species absent from the modeled tree, or from
-#'   the reference tree in the shared workflow, remain in returned datasets
-#'   but are not imputed there. Modeled tree tips without trait rows are
-#'   represented internally as all-missing rows. Posterior samples from BirdTree.org
-#'   (Jetz et al. 2012) are an example; the bundled
-#'   [trees300] dataset provides 50 posterior trees for [avonet300].
-#' @param n_trees The number of trees to use with the default draws (default 50). See "The default draws".
-#' @param m_per_tree Number of completed data sets returned per
-#'   tree. The default `NULL` is one when there are `n_trees` trees or more, and otherwise as many as give at
-#'   least `n_trees` data sets in all. With the other `draws_method`s the default is one, and all trees are used.
-#'   With `draws_method = "mc_dropout"` and the default of one, the
-#'   prediction is deterministic conditional on each fitted model; this
-#'   setting does not estimate within-tree variation.
-#' @param species_col character or `NULL`. See [impute()].
-#' @param trait_types named character vector overriding auto-detected
-#'   trait types. Required for `"proportion"` and `"zi_count"`. See
-#'   [impute()] / [preprocess_traits()]. Default `NULL` (auto-detect).
-#' @param ordinal_levels named list giving the scientific order of ordinal
-#'   levels, coerced to ordered factors before fitting. See [impute()] /
-#'   [read_traits()]. Default `NULL`.
-#' @param multi_proportion_groups named list declaring compositional
-#'   trait groups (rows summing to 1), forwarded to [impute()] /
-#'   [preprocess_traits()]. Default `NULL`.
-#' @param log_transform logical. Log-transform every continuous trait whose
-#'   observed values are all positive
-#'   (default `TRUE`), then back-transform the imputations. One zero or negative
-#'   value switches this off for the whole trait; if only a few values do so, a
-#'   message names their species. Set it to
-#'   `FALSE` when traits are already on a log scale (for example log body
-#'   mass): otherwise they are logged a second time and imputed on a
-#'   log(log) scale, which can bias analyses done on the log scale. With a
-#'   mix of raw and already-logged traits, log the raw ones yourself and set
-#'   `FALSE`. In a real-data check (PanTHERIA, 4,027 mammal species, four
-#'   already-logged traits, posterior draws), the default shifted
-#'   Rubin-pooled regression slopes by up to 3.9 standard errors of the
-#'   complete-data slope, in a direction that depended on which values were
-#'   missing; with `FALSE` the largest shift was 1.8.
-#' @param missing_frac numeric. \[Deprecated\] with any value but the default. Fraction held out for validation/test
-#'   during training (default `0.25`). Only for `"mc_dropout"` and `"conformal"`; the default draws do not use it.
-#' @param covariates data.frame or matrix of environmental covariates
-#'   (fully observed), passed through to [impute()]. Numeric and integer
-#'   columns are standardized; factor and ordered columns are one-hot
-#'   encoded. Follow the row-alignment rules in [impute()] and provide
-#'   covariates for modeled species or observations, including tree tips
-#'   without trait rows. Default `NULL` (no covariates).
-#' @param epochs integer. \[Deprecated\] Maximum GNN training epochs per tree. The default
-#'   `NULL` uses 500, or 2000 with `network = "legacy"` (deprecated). It needs `gnn = TRUE`.
-#'   Only for `"mc_dropout"` and `"conformal"`; the default draws do not use it.
-#' @param verbose logical. Print progress (default `TRUE`). With the default draws this is a bar with the number of trees
-#'   done and the time left; outside an interactive session it is a line after each tenth of the trees.
-#' @param seed optional integer. Base random seed. How it is used depends on
-#'   `share_gnn` and `draws_method`; see the "Reproducibility" section.
-#'   The default `NULL` uses the current RNG stream.
-#' @param share_gnn \[Deprecated\] logical. Only for \code{"mc_dropout"} and
-#'   \code{"conformal"}. \code{TRUE} (default) needs the same tips in all trees
-#'   and, with \code{gnn = TRUE}, trains one network on a reference tree and
-#'   reuses it. \code{FALSE} fits each tree separately.
-#' @param reference_tree \[Deprecated\] optional \code{phylo}. Only with \code{share_gnn}. The
-#'   tree for the reference fit. \code{NULL} uses the maximum clade credibility
-#'   tree (\pkg{phangorn}), or \code{trees[[1]]}.
-#' @param draws_method character. How missing cells are completed: `"joint"` (default; draws that can be pooled),
-#'   `"mc_dropout"` (one prediction per tree) or `"conformal"`. The last two are deprecated; they differ in
-#'   whether they add stochastic variation; see the section below. A single
-#'   `mc_dropout` completion is a deterministic prediction, while
-#'   `"conformal"` runs its sampling step even when `m_per_tree = 1`.
-#'   `"conformal"` can stop for a trait with fewer than 5 measured values.
-#' @param gnn logical. \[Deprecated\] with `TRUE`. If \code{TRUE}, a network is trained. The default
-#'   \code{FALSE} uses none. Only for \code{"mc_dropout"} and
-#'   \code{"conformal"}.
-#' @param ... Further arguments. With the default draws they go to [multi_impute()] on each
-#'   tree, so `species_slopes`, `slope_x` and `row_group` work there. Settings of the fit such
-#'   as `clamp_outliers` or `safety_floor` are not used then, and a message names them. With
-#'   `"mc_dropout"` and `"conformal"` they go to [impute()]; `clamp_outliers`,
-#'   `clamp_factor`, `match_observed` and `pmm_K` then need `share_gnn = FALSE`.
-#'
-#' @return An object of class `"pigauto_mi_trees"`, inheriting from
-#'   `"pigauto_mi"`, with components:
-#'   \describe{
-#'     \item{`datasets`}{List of `T * m_per_tree` data.frames, with T the number of trees used. Observed
-#'       cells are preserved. Missing cells are filled with draws (the default) or
-#'       predictions given the tree. A cell marked for imputation
-#'       can remain `NA` if no prediction is available, for example when its species is not in that tree.}
-#'     \item{`m`}{Total number of datasets (`T * m_per_tree`).}
-#'     \item{`n_trees`}{Number of trees used.}
-#'     \item{`m_per_tree`}{Number of prediction or completion datasets per tree.}
-#'     \item{`tree_index`}{Integer vector of length `m`; element `i` gives
-#'       the place in `trees` (below, not in the sample you gave) of the tree of dataset `i`.}
-#'     \item{`pooled_point`}{One filled data.frame, for reporting and not for inference. With the default draws a gap in a number
-#'       holds the mean over the data sets that fill it, and a gap in a class the most frequent class. With the other
-#'       `draws_method`s numbers are averages over all data sets (`NA` if one of them is `NA`), and classes come from the first data set.}
-#'     \item{`se`}{On the shared-GNN path, the arithmetic average of the
-#'       per-tree prediction uncertainty summaries (see [predict.pigauto_fit()]).
-#'       Descriptive reporting only, not a pooled inferential SE. `NULL`
-#'       when unavailable, including the separate-fit path.}
-#'     \item{`imputed_mask`}{Logical matrix aligned to the input rows and
-#'       trait columns; `TRUE` marks an originally missing target in a row
-#'       included in the fit, not necessarily a successful fill. A marked
-#'       cell can remain `NA` if no prediction was available. When
-#'       `species_col` is supplied, its column is excluded. With trees that have different tips, the default draws
-#'       mark a cell when at least one tree has its species. With `share_gnn = FALSE` and the other `draws_method`s
-#'       the mask describes the first tree only, so use `is.na(traits)` to
-#'       find the originally missing cells.}
-#'     \item{`share_gnn`}{Logical; `TRUE` if the shared-GNN path was used.}
-#'     \item{`draws_method`}{The argument this call used.}
-#'     \item{`mi_workflow`}{`"pigauto_posterior_mi_v1"` with the default draws, which
-#'       [with_imputations()] and [pool_mi()] take. With the other `draws_method`s
-#'       `"pigauto_tree_sensitivity_diagnostic"`: these data sets cannot be pooled.}
-#'     \item{`posterior`}{With `draws_method = "joint"`: `converged` (`TRUE` when the fits on all trees converged), `not_converged` (the trees where the fit did not), `bad_trees` (the trees whose
-#'       draws are not reliable), `sampling$ok` (`TRUE` when the draws are reliable on all trees), `row_model` (with several rows
-#'       per species, the slopes and group variances from the first tree with gaps) and `by_tree` (for each tree what [multi_impute()] returns there, without the values per cell).}
-#'     \item{`fit`}{Single \code{pigauto_fit} fitted on the reference
-#'       tree when `share_gnn = TRUE`; `NULL` otherwise.}
-#'     \item{`fits`}{List of `T` \code{pigauto_fit} objects (one per tree)
-#'       when `share_gnn = FALSE` with `"mc_dropout"` or `"conformal"`; `NULL` otherwise.}
-#'     \item{`reference_tree`}{The reference `phylo` used for the shared fit
-#'       when `share_gnn = TRUE`; `NULL` otherwise.}
-#'     \item{`trees`}{The trees used, in the order of `tree_index`. From a longer sample these are the `n_trees` picked trees.}
-#'     \item{`species_col`}{Passed-through species column name.}
-#'     \item{`lambda_per_trait_by_tree`}{Returned only when
-#'       `share_gnn = TRUE`. A list indexed in the same order as `trees`;
-#'       element `i` is the named `lambda_per_trait` vector returned by
-#'       [fit_baseline()] for `trees[[i]]`. Values can be fixed rather than
-#'       estimated. In the joint model (the default) categorical columns have
-#'       estimated values too. In the older model they do not: a value of 1
-#'       for a categorical column is then not an estimate.}
-#'   }
-#'
-#' @section Reproducibility:
-#'
-#' With the default draws, the first tree used gets `seed`, the second `seed + 1`, and so on.
-#'
-#' With the other `draws_method`s, pigauto routes the base seed separately to tree fits and sampling steps,
-#' so the offset depends on the fitting mode. Here, \eqn{t} is a tree's
-#' position in the supplied list. With `share_gnn = FALSE`, the separate fit
-#' for tree \eqn{t} receives
-#' `seed + t - 1`. With `share_gnn = TRUE`, the reference-tree fit receives
-#' `seed`, and each tree's baseline refit receives `seed + t`.
-#'
-#' No two tree and draw combinations share random numbers. With
-#' `draws_method = "conformal"`, draw \eqn{k} of tree \eqn{t} uses
-#' `seed + (t - 1) * m_per_tree + k`. With `draws_method = "mc_dropout"` and
-#' `m_per_tree > 1`, each tree has its own random-number stream, set from the
-#' seed of its separate fit (`share_gnn = FALSE`) or from
-#' `seed + (t - 1) * m_per_tree` (`share_gnn = TRUE`). Single-pass
-#' predictions do not set a new seed. Use a seed well below
-#' `.Machine$integer.max`, because pigauto adds small numbers to it. With `seed = NULL`, these steps use the current
-#' random-number stream.
-#'
-#' @section Share-GNN (tree-sharing) mode:
-#'
-#' When `gnn = TRUE, share_gnn = TRUE`, neural weights, the reference
-#' graph, spectral features, and calibrated blend weights are reused from
-#' the reference fit (MCC by default). The baseline is recomputed for each
-#' posterior tree. The default network adds its correction to that baseline and does not
-#' read it. The older network (\code{network = "legacy"}) also reads the baseline, so its
-#' correction changes from tree to tree. No direction or magnitude of tree-variance bias
-#' has been established for this approximation.
-#'
-#' Set `share_gnn = FALSE` with `gnn = TRUE` to fit a separate GNN for each
-#' tree. With the default `gnn = FALSE`, there is no GNN channel.
-#'
-#' @details
-#' By default each tree gets its own \code{\link{multi_impute}} fit and draws.
-#' The rest of this section is about \code{"mc_dropout"} and \code{"conformal"}.
-#'
-#' The returned datasets may be compared descriptively to assess sensitivity
-#' of point imputations to the tree sample. This holds for `"mc_dropout"` and `"conformal"`, which cannot be pooled.
-#'
-#' @section The other completion methods:
-#' With `draws_method = "mc_dropout"`, one completion per
-#' tree is a deterministic prediction conditional on that tree's fitted
-#' model. When `m_per_tree > 1`, pigauto adds independent Gaussian
-#' perturbations to latent cells, scaled by their baseline standard
-#' deviations. If `gnn = TRUE`, dropout can add further variation. These
-#' perturbations are not joint Brownian-motion posterior draws. A yes/no trait,
-#' an unordered trait and the zero or not-zero part of a zero-heavy count get
-#' no perturbation, so with `gnn = FALSE` all completions from one tree have
-#' the same class there. The default draws do draw classes. For other traits, variation can also be zero
-#' when a source has no uncertainty.
-#'
-#' With `draws_method = "conformal"`, missing-value sampling occurs even
-#' when `m_per_tree = 1`. For continuous, count, ordinal and proportion
-#' traits, the fallback uses the latent-scale standard error
-#' (`pred$se_latent`) when no finite conformal score is available.
-#' These tree-based conformal
-#' completions use global trait scores; they do not carry
-#' per-cell near/far Mondrian scores into the draws, even when prediction
-#' intervals use Mondrian calibration. Binary
-#' and categorical traits are sampled from predicted probabilities;
-#' zero-inflated counts combine a Bernoulli gate with a magnitude draw;
-#' compositions use latent standard deviations. A fixed seed makes the
-#' draws reproducible. Neither method validates downstream inference.
-#'
-#' When `share_gnn = TRUE`, conformal scores and calibrated blend weights
-#' come from the reference fit and are reused across trees. With
-#' `share_gnn = FALSE`, each tree uses scores and weights from its own fit.
-#'
 #' @references
-#' Nakagawa S, de Villemereuil P (2019). "A general method for
-#' simultaneously accounting for phylogenetic and species sampling
-#' uncertainty via Rubin's rules in comparative analysis."
-#' \emph{Systematic Biology} 68(4): 632-641.
+#' Nakagawa S, de Villemereuil P (2019). "A general method for simultaneously accounting for phylogenetic and
+#' species sampling uncertainty via Rubin's rules in comparative analysis." *Systematic Biology* 68(4): 632-641.
 #'
-#' Jetz W, Thomas GH, Joy JB, Hartmann K, Mooers AO (2012). "The
-#' global diversity of birds in space and time." \emph{Nature}
-#' 491(7424): 444-448.
+#' Jetz W, Thomas GH, Joy JB, Hartmann K, Mooers AO (2012). "The global diversity of birds in space and time."
+#' *Nature* 491(7424): 444-448.
 #'
-#' @section Safety floor with a shared fit:
-#'   This is for \code{"mc_dropout"} and \code{"conformal"} only; the default draws do not use it.
-#'   When \code{share_gnn = TRUE} with \code{safety_floor = TRUE}, the
-#'   grand-mean baseline \code{mean_baseline_per_col} and the three
-#'   calibrated weights (\code{r_cal_bm}, \code{r_cal_gnn},
-#'   \code{r_cal_mean}) are computed ONCE on the reference tree and
-#'   reused across all posterior trees.  They are properties of the
-#'   reference fit and are not recalibrated for each topology. Each posterior
-#'   tree recomputes the baseline. The three weights stay fixed, while the
-#'   GNN delta can change with its per-tree baseline inputs. This preserves
-#'   prediction sensitivity to the
-#'   per-tree baseline without re-calibrating the safety floor; it does not
-#'   establish downstream inferential validity.
-#'
-#' @seealso [multi_impute()] for several completed data sets on one tree, whose default draws may be
-#'   pooled; and [trees300]
+#' @seealso [with_imputations()] and [pool_mi()], the next two steps; [multi_impute()] for one tree; [trees300].
 #'
 #' @examples
 #' \donttest{
-#' # Would the mass prediction change if we used a different tree?
 #' data(avonet300, trees300)
 #' tree_sample <- trees300[1:3]
 #' species <- Reduce(intersect, lapply(tree_sample, function(tree) tree$tip.label))
 #' bird <- intersect("Nothoprocta_pentlandii", species)
 #' species <- c(bird, head(setdiff(species, bird), 59L))
 #' tree_sample <- lapply(tree_sample, ape::keep.tip, tip = species)
-#' traits <- avonet300[match(species, avonet300$Species_Key), "Mass", drop = FALSE]
-#' rownames(traits) <- species
-#' measured_g <- traits[bird, "Mass"]
-#' traits[bird, "Mass"] <- NA_real_
-#'
-#' # One point prediction per tree: impute() on each tree.
-#' predicted_g <- vapply(tree_sample, function(tree) {
-#'   impute(traits, tree, seed = 7L, verbose = FALSE)$completed[bird, "Mass"]
-#' }, numeric(1))
-#' data.frame(tree = seq_along(tree_sample), predicted_g = round(predicted_g, 1),
-#'            measured_g = measured_g)
-#' # The range describes sensitivity to these three trees.
-#' range(predicted_g)
 #'
 #' # A regression that carries the uncertainty of the gaps and of the tree.
 #' # (three trees keep the example short; use 50 or more)
@@ -341,6 +174,14 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'             control = nlme::glsControl(opt = "optim"))
 #' })
 #' pool_mi(fits)
+#'
+#' # How far does one prediction depend on the tree? impute() on each tree.
+#' one <- birds[, "Mass", drop = FALSE]
+#' one[bird, "Mass"] <- NA
+#' predicted_g <- vapply(tree_sample, function(tree) {
+#'   impute(one, tree, seed = 7L, verbose = FALSE)$completed[bird, "Mass"]
+#' }, numeric(1))
+#' range(predicted_g)   # sensitivity to these three trees
 #' }
 #'
 #' @export

@@ -12,6 +12,7 @@
 #'
 #' @param X numeric matrix (species x traits or species x latent columns).
 #' @return Logical matrix, \code{TRUE} = observed (non-missing) in \code{X}.
+#' @seealso [make_missing_splits()], which to use instead.
 #' @examples
 #' X <- matrix(c(1, NA, 3, 4), nrow = 2)
 #' mask_missing(X)
@@ -99,6 +100,7 @@ mask_missing <- function(X) {
 #'       observed training cells.}
 #'     \item{mechanism}{Character string of the mechanism used.}
 #'   }
+#' @seealso [fit_baseline()] and [fit_pigauto()], the next steps.
 #' @examples
 #' X <- matrix(rnorm(100), nrow = 20)
 #' splits <- make_missing_splits(X, missing_frac = 0.25, seed = 1)

@@ -34,3 +34,18 @@ only the four aggregate counts and a generic role notice. Inspect the
 corresponding fields for per-trait counts, check details, and evaluation
 metrics; these are not printed. The dots argument is unused.
 }
+\examples{
+\donttest{
+data(avonet300, tree300)
+tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+                    c("Mass", "Wing.Length"), drop = FALSE]
+rownames(traits) <- tree$tip.label
+traits$Mass[1:3] <- NA
+result <- impute(traits, tree, verbose = FALSE, seed = 1)
+summary(result)
+}
+}
+\seealso{
+\code{\link[=completed_data]{completed_data()}} for the filled table; \code{\link[=plot.pigauto_result]{plot.pigauto_result()}}; \code{\link[=pigauto_report]{pigauto_report()}}.
+}

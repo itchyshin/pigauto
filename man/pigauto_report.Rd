@@ -59,3 +59,6 @@ pigauto_report(result, output_path = tempfile(fileext = ".html"),
                open = FALSE)
 }
 }
+\seealso{
+\code{\link[=summary.pigauto_result]{summary.pigauto_result()}} for a short text summary; \code{\link[=evaluate]{evaluate()}}.
+}

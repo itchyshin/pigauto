@@ -162,3 +162,6 @@ bench$summary
 plot(bench)
 }
 }
+\seealso{
+\code{\link[=cross_validate]{cross_validate()}}, which to use on your own data.
+}

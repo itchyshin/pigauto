@@ -194,6 +194,7 @@ adj_symnorm_from_D <- function(D, sigma_mult) {
 #'       \code{cov2cor(ape::vcv(tree))} (diagonal = 1). Used by
 #'       \code{\link{fit_baseline}} for BM conditional imputation.}
 #'   }
+#' @seealso [preprocess_traits()] and [fit_pigauto()], which make what the fit needs without it.
 #' @examples
 #' set.seed(1)
 #' tree <- ape::rtree(30)

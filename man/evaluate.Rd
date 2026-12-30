@@ -79,3 +79,6 @@ eval_df <- evaluate(fit)
 eval_df[eval_df$metric == "rmse", ]
 }
 }
+\seealso{
+\code{\link[=cross_validate]{cross_validate()}} for scores over folds; \code{\link[=evaluate_imputation]{evaluate_imputation()}} for predictions you made yourself.
+}

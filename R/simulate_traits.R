@@ -34,6 +34,7 @@
 #' @param seed Integer seed or \code{NULL}.
 #' @return A data.frame with species as rownames.
 #' @importFrom ape rtree rTraitCont
+#' @seealso [simulate_benchmark()].
 #' @examples
 #' tree <- ape::rtree(12)
 #' traits <- simulate_non_bm(tree, n_traits = 2, scenario = "OU", seed = 1)

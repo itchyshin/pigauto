@@ -35,6 +35,7 @@
 #' @param na.strings character. Cell contents that mean a missing value when \code{x} is a
 #'   file, as in \code{\link[utils]{read.csv}}. Not used for a \code{data.frame}.
 #' @return A \code{data.frame} with unique species names as row names.
+#' @seealso [read_tree()]; [check_pigauto()], the next step.
 #' @examples
 #' df <- data.frame(species = c("Sp_a", "Sp_b"), mass = c(10, 20))
 #' traits <- read_traits(df, species_col = "species")

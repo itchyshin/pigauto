@@ -195,3 +195,6 @@ cv_species <- cross_validate(preprocess_traits(traits, tree), tree,
 cv_species$fold_assignments
 }
 }
+\seealso{
+\code{\link[=evaluate]{evaluate()}} for one fit; \code{\link[=far_from_relatives]{far_from_relatives()}}; \code{\link[=impute]{impute()}}.
+}

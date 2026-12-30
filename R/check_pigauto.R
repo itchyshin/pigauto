@@ -81,6 +81,7 @@
 #' whether a model is scientifically suitable for your data separately.
 #' Inspect `check$species` and `check$traits` to confirm species matching
 #' and trait declarations.
+#' @seealso [impute()], the next step; [read_traits()] and [read_tree()] to read your files.
 #' @examples
 #' tree <- ape::read.tree(text = "((a:1,b:1):1,c:2);")
 #' traits <- data.frame(x = c(1, NA, 3), row.names = tree$tip.label)
@@ -576,6 +577,19 @@ check_pigauto <- function(traits, tree, species_col = NULL,
 #' three messages with suggested actions (more if there are more errors), and every message about a trait that is
 #' not log-transformed because of a few zero or negative values or has only 3 to 9 measured values. Inspect `x$messages` for the full
 #' message table.
+#' @seealso [check_pigauto()].
+#' @examples
+#' \donttest{
+#' data(avonet300, tree300)
+#' tree <- ape::keep.tip(tree300, tree300$tip.label[seq_len(30L)])
+#' traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
+#'                     c("Mass", "Wing.Length"), drop = FALSE]
+#' rownames(traits) <- tree$tip.label
+#' traits$Mass[1:3] <- NA
+#' check <- check_pigauto(traits, tree)
+#' print(check)
+#' check$messages
+#' }
 #' @export
 print.pigauto_check <- function(x, ...) {
   cat("pigauto input check:", x$status, "\n")

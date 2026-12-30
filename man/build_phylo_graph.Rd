@@ -96,3 +96,6 @@ dim(g$adj)    # 30 x 30
 dim(g$coords) # 30 x 4
 dim(g$D)      # 30 x 30
 }
+\seealso{
+\code{\link[=preprocess_traits]{preprocess_traits()}} and \code{\link[=fit_pigauto]{fit_pigauto()}}, which make what the fit needs without it.
+}

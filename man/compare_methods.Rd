@@ -96,3 +96,6 @@ if (torch_ready) {
 }
 }
 }
+\seealso{
+\code{\link[=cross_validate]{cross_validate()}}, which to use instead.
+}

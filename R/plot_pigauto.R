@@ -17,6 +17,7 @@
 #' @importFrom ggplot2 ggplot aes geom_point geom_abline facet_wrap
 #' @importFrom ggplot2 theme_minimal labs geom_line
 #' @importFrom rlang .data
+#' @seealso [plot.pigauto_fit()], which to use instead.
 #' @examples
 #' fit <- structure(
 #'   list(history = data.frame(epoch = 1:3, val_loss = c(1, 0.7, 0.5))),
@@ -94,6 +95,7 @@ plot_history_gg <- function(x, ...) {
 #' @importFrom ggplot2 ggplot aes geom_linerange geom_line geom_point scale_y_log10
 #' @importFrom ggplot2 theme_minimal labs geom_hline
 #' @importFrom rlang .data
+#' @seealso [plot.pigauto_pred()]; [far_from_relatives()].
 #' @examples
 #' pred <- list(
 #'   imputed = data.frame(mass = c(10, 12, 15)),
