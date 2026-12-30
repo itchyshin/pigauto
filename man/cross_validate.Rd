@@ -47,9 +47,9 @@ or \code{"clade"}. Species and clade modes mask every trait and
 every observation of each held-out species. They retain the full tree,
 including held-out tips.}
 
-\item{...}{Additional arguments forwarded by \code{cross_validate()} to \code{fit_pigauto()}; ignored by the print and summary methods.
-\code{baseline} and \code{baseline_full} are refused: each fold fits its
-own baseline without the hidden values.}
+\item{...}{Other arguments for \code{\link{fit_pigauto}}, for example \code{gnn = TRUE}. \code{baseline} and
+\code{baseline_full} are refused, because each fold fits its own baseline without the hidden
+values. The print and summary methods ignore \code{...}.}
 
 \item{threads}{The most threads the call asks for, or \code{NULL} (default).
 See \code{\link[=impute]{impute()}} for what it limits and how the default is chosen.}
@@ -95,7 +95,9 @@ Invisibly returns the summary data frame stored in
 \description{
 Evaluates trait-imputation performance by rotating held-out values through
 k test folds. Hold out trait cells, whole species, or rooted clades.
-Returns per-fold and aggregated metrics.
+Returns per-fold and aggregated metrics. By default each fold fits the joint model for all
+traits without the neural network, as \code{\link{impute}} does. Give \code{gnn = TRUE} to test
+the network.
 
 Displays the number of folds and replicates, then reports each trait's
 mean and standard deviation for every metric. Returns \code{x} invisibly.
@@ -143,8 +145,8 @@ numeric trait with fewer than two values left for training in a fold is not
 scored there, and a warning names it.
 Interpret each metric on its documented scale in
 \code{\link{evaluate_imputation}}; continuous and count RMSE use latent
-scales. Conformal coverage is calculated separately after predictions are
-decoded. Clade-structured holdouts need not be exchangeable with the
+scales. The coverage of the 95\\% intervals is calculated after predictions are
+decoded, and returned as \code{conformal_coverage} whichever rule made the intervals. Clade-structured holdouts need not be exchangeable with the
 validation cells, so nominal interval coverage is not guaranteed.
 }
 \section{Printing}{
@@ -182,9 +184,7 @@ traits <- avonet300[match(tree$tip.label, avonet300$Species_Key),
                      c("Mass", "Wing.Length"), drop = FALSE]
 rownames(traits) <- tree$tip.label
 cv <- cross_validate(preprocess_traits(traits, tree), tree, k = 3L,
-                     seeds = 1L, epochs = 1L, verbose = FALSE,
-                     k_eigen = 4L, hidden_dim = 8L,
-                     use_transformer_blocks = FALSE)
+                     seeds = 1L, verbose = FALSE)
 print(cv)
 summary(cv)
 # Whole-species validation, with the full tree retained:

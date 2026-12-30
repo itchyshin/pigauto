@@ -247,7 +247,7 @@ round(result$prediction$probabilities$Trophic.Level["Hylocharis_chrysura", ], 2)
 </details>
 
 pigauto can also train a neural network and mix in its predictions. It is **off by
-default**, and you do not need it to start. It can help when one trait follows a curve in another.
+default**, and you do not need it to start. It can help when a trait follows a curve in another trait or in a covariate.
 
 ## What do you want at the end?
 
@@ -325,8 +325,8 @@ Other jobs take longer:
 - **Several completed data sets for a regression:** 20 completed data sets of 300 species and four numeric traits took 0.6 seconds on one
   core of a Linux server. With numbers only, the number of data sets changes this little. With
   yes/no traits or classes it takes several times as long as `impute()`: about 1.7 minutes for 10,000 species and four mixed traits.
-- **The neural network:** about 40 to 80 seconds per fit for 100 to 1,000 species and two to seven traits on one
-  processor core, against 1 to 15 seconds without it.
+- **The neural network:** about 30 to 80 seconds per fit for 100 to 3,000 species and two to seven traits on one
+  processor core, against 0.3 to 15 seconds without it. With 10,000 species it took about 1 minute, and with 500 rows of 100 species almost 2 minutes.
 - **Several trees:** pigauto repeats the fit for every tree, so the time grows with the number
   of trees.
 

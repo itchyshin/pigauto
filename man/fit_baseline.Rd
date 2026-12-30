@@ -36,8 +36,8 @@ fit_baseline(
 
 \item{model}{character. Evolutionary model: \code{"BM"} (default) or
 \code{"OU"}. Only Brownian motion is implemented. \code{"OU"} is
-accepted, but the baseline is still fitted with BM and a message says
-so. Any other value is an error.}
+deprecated: it also fits Brownian motion, and gives a warning once in a
+session. Any other value is an error.}
 
 \item{graph}{optional list returned by \code{\link{build_phylo_graph}}.
 When supplied, \code{graph$D} (cophenetic distances) is reused for
@@ -130,7 +130,8 @@ rather than re-deciding with zero validation evidence. \code{NULL}
 A \code{"per_column"} entry selects the older model, which is deprecated
 (see \code{trait_model}).}
 
-\item{seed}{optional integer. Seeds the deterministic half-A (route
+\item{seed}{optional integer. Older model only (deprecated); the joint model draws no
+random numbers here. Seeds the deterministic half-A (route
 choice) / half-B (reserved for \code{fit_pigauto()}/\code{impute()}'s
 gate calibration and conformal scoring) split of each trait's
 validation cells under \code{predict_method = "auto"} with real
@@ -159,6 +160,9 @@ A list with:
 \describe{
 \item{mu}{Numeric matrix (n_species x p_latent), baseline means in
 latent scale.}
+\item{row_shift, row_se}{With several rows per species, matrices with one line for
+each row of the data. The mean of a row is \code{mu} of its species plus
+\code{row_shift}, and \code{row_se} is its standard error. \code{NULL} otherwise.}
 \item{se}{Numeric matrix (n_species x p_latent) with route-specific
 uncertainty values. Brownian-motion conditional-MVN routes return
 conditional standard deviations; the zero-inflated-count constant
@@ -216,7 +220,8 @@ forced \code{predict_route}), always \code{"auto"}; see
 \item{predict_method_by_trait}{Named character vector (names =
 trait names), one entry per \code{trait_map} entry, giving the
 route (\code{"exact"} or \code{"per_column"}) actually used for
-that trait's cells. Under a concrete \code{predict_method}, every
+that trait's cells. In the joint model (the default) every entry is
+\code{"exact"}. In the older model, under a concrete \code{predict_method}, every
 entry equals \code{predict_method_used}. Under \code{"auto"} (or a
 forced \code{predict_route}), the per-trait validation choice (see
 \code{predict_method}'s \code{"auto"} entry above).}

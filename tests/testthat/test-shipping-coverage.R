@@ -108,6 +108,11 @@ test_that("[T2A] plot_history_gg returns a ggplot for a fit with $history", {
   fit <- fit_pigauto(pd, td$tree, splits = spl,
                      epochs = 10L, eval_every = 5L, patience = 5L,
                      verbose = FALSE, seed = 1, gnn = TRUE)
+  # The default network records no validation loss; the older one does.
+  expect_error(suppressWarnings(plot_history_gg(fit)), "no validation loss")
+  fit <- suppressWarnings(fit_pigauto(pd, td$tree, splits = spl, network = "legacy",
+                     epochs = 10L, eval_every = 5L, patience = 5L,
+                     verbose = FALSE, seed = 1, gnn = TRUE))
   p <- tryCatch(plot_history_gg(fit), error = function(e) e)
   expect_s3_class(p, "ggplot")
 })

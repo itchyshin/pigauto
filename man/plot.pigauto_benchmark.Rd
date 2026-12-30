@@ -9,7 +9,8 @@
 \arguments{
 \item{x}{pigauto_benchmark object.}
 
-\item{metric}{character. Which metric to plot (default \code{"rmse"}).}
+\item{metric}{character. Which metric to plot: \code{"rmse"} (default), \code{"pearson_r"},
+\code{"mae"}, \code{"accuracy"}, \code{"spearman_rho"} or \code{"brier"}.}
 
 \item{...}{passed to base plot functions.}
 }

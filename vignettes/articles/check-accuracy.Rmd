@@ -314,7 +314,7 @@ ggplot2::ggplot(big, ggplot2::aes(error, y, colour = method, shape = method)) +
   ggplot2::scale_colour_manual(values = c("#B85400", "#376DA0")) +
   ggplot2::scale_shape_manual(values = c(16, 15)) +
   ggplot2::scale_y_continuous(breaks = 1:2, labels = two, limits = c(0.6, 2.6)) +
-  ggplot2::scale_x_log10(breaks = c(2, 3, 4, 6, 8)) +
+  ggplot2::scale_x_log10(breaks = c(2, 3, 4, 6, 8, 12, 16)) +
   ggplot2::labs(x = "Typical error (factor, log scale; 1 is perfect)", y = NULL) +
   ggplot2::theme_minimal(base_size = 15) +
   ggplot2::theme(legend.position = "none",
@@ -588,7 +588,7 @@ made yourself. Give it predictions from `predict(fit, evaluation = TRUE)`.
 
 ## Would the neural network help? {#network}
 
-Perhaps, if one trait follows a curve in another. In simulations with one row per species, the network then cut the error by 21% to 48%.
+Perhaps, if a trait follows a curve in another trait or in a covariate. In our simulations the network then cut the error by 21% to 58%.
 With straight or absent relations it gained nothing ([results and limits](gnn-architecture.html#new-network-results)).
 The network is optional, and
 off by default. You can ask the same question of your own data by hiding the same values twice. The network needs Torch

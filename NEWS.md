@@ -1,12 +1,46 @@
-# pigauto 0.14.0.9000 (in development)
+# pigauto 0.14.0.9000 (development version)
+
+## `multi_impute()` can use more cores
 
 - With `threads` above 1, `multi_impute()` now runs several short chains side by side for tables with yes/no,
   ordered, unordered or zero-heavy traits. In our timings on a busy Linux server (50 data sets, 300 to 100,000 species),
   4 threads were about 1.6 to 2.8 times as fast as 0.14.0, and 8 gave little more than 4. The first fit still runs on one
   core, and so do the chains of tables with more than 16 model columns (an unordered trait with K classes takes K - 1).
-  `impute()` is unchanged.
+  `impute()` is unchanged. With 50,000 species and 11 mixed traits, 4 threads took 131 minutes and 8 took 127; with 1 thread
+  the run was not finished after 3 hours, when we stopped it.
 - Any number of threads gives the same data sets for a seed (tested with 1, 4 and 8). For such tables they differ slightly
   from those of 0.14.0, because the random numbers are drawn in another order. Tables with numbers only give the same draws.
+
+## Clearer figures
+
+- `plot(prediction, type = "intervals")` and `plot_uncertainty()` draw one bar for the interval of each filled species.
+  They used to join the intervals of neighbours in one shaded area, which seemed to give measured species an interval.
+- These plots and the scatter plot use a log axis when all values are above 0 and the largest is more than 50 times the
+  smallest. Before, a few large species pushed all others onto a flat line.
+- `plot(result)` says why it is empty when no neural network was trained, or when the network improved no trait.
+- `plot_history_gg()` (deprecated) stops with a message for the default network, which records no validation loss, in place
+  of an empty plot. `plot(fit, type = "history")` shows the training loss.
+- With `gnn = TRUE`, the plots drew the network's own guess, and an interval, also for measured values. For the result of `impute()`, the scatter plot
+  and its correlation now use the filled values alone, and the interval plots draw no interval at a measured value.
+- Keys no longer cover bars or lines, the colours of up to five classes can be told apart with red-green colour blindness, and
+  comparison plots say whether lower or higher is better.
+
+## A data set for trying the neural network
+
+- `growth_sim` is a simulated table with four covariates, a peak and an interaction, where `gnn = TRUE` fills gaps
+  better than the default. The article "The neural network: should you turn it on?" works through it.
+- We tested the network on 7,780 new simulated tables: strong and weak curves of several shapes, one or five covariates, several rows per species, and up to
+  10,000 species. It cut the error by 21% to 58% where the relation was a strong curve or an interaction, and changed nothing where it was
+  straight. With 300 species, a curve that made up 10% of the variation cut it by 12%. Adding the right squares or products to `covariates` was better still, when they described the effect exactly. Averaging five networks (`gnn_fits = 5`) gained at most 3%.
+
+## Settings that do nothing now say so
+
+- With `gnn = TRUE`, settings that only the older network uses, such as `refine_steps` or `patience`, had no effect and no
+  message. They now give one warning in a session (except `k_eigen`). So do `em_tol` and `em_offdiag` of `impute()` without `em_iterations`, and
+  `model = "OU"` of `fit_baseline()`, which has always fitted Brownian motion.
+- A name in `predict_route` that is no trait of the table is now ignored, as the help page says. It used to select the
+  older model.
+- The help pages now say for each argument when it has an effect and whether it is deprecated.
 
 # pigauto 0.14.0
 

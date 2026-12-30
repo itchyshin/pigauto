@@ -36,7 +36,8 @@ evaluation does not refit the baseline or GNN for a new holdout design.
 \item{continuous}{RMSE, Pearson r, and MAE on the z-scored latent scale}
 \item{count}{RMSE, MAE, and Pearson r on the z-scored log1p latent scale}
 \item{binary}{Accuracy, Brier score}
-\item{categorical}{Accuracy (overall)}
+\item{categorical}{Accuracy over all test values (\code{accuracy}), and for each class
+among the values that belong to it (\code{accuracy_<class>})}
 \item{ordinal}{RMSE on the z-scored latent scale, Spearman rho}
 \item{proportion}{RMSE and MAE on the transformed latent scale, Pearson r}
 \item{zi_count}{RMSE, MAE, and Pearson r on the original count scale,

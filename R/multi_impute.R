@@ -27,7 +27,7 @@
 #'   runs on one core, and so do the chains of tables with more than 16 model
 #'   columns. We suggest 4 threads for a large table; 8 gave little
 #'   more in our tests. Apart from tiny rounding differences, the data sets for a seed do not depend on the number.
-#' @param profile_precision `"default"` or `"fast"`: how the variances and covariances are drawn in tables
+#' @param profile_precision `"default"` or `"fast"`, for the default (`"joint"`) draws only: how the variances and covariances are drawn in tables
 #'   with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
 #'   accurate draws need (about 1,000 to 2,500 for 50 data sets and 11 traits). `"fast"` takes 100 to 400, for a first look: in our tests with 11 traits it
 #'   was about 4 times as quick. Against those of the default, its pooled standard errors were on average 7% smaller with 150 species, within 2% with
@@ -128,13 +128,15 @@
 #'   error. See [impute()] / [read_traits()]. Default `NULL`.
 #' @param species_slopes character. Name of one numeric column of \code{covariates}, such as
 #'   \code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
-#'   gives all species the same slope. See "Species slopes and a group effect" in [impute()].
+#'   gives all species the same slope. It needs the default (`"joint"`) draws, `gnn = FALSE`, and traits
+#'   that are numbers, counts or proportions. See "Species slopes and a group effect" in [impute()].
 #' @param slope_x character. \code{"within"} (default): the species slope acts on the distance of a row
 #'   from the mean of its species. \code{"raw"}: it acts on the covariate itself, so species that were
 #'   measured at other values of it also differ in level because of their slope.
 #' @param row_group character. Name of a column of \code{covariates} that says which rows belong together
 #'   across species, such as the study, observer or museum. Each group shifts the values of its rows. The
 #'   column is then not used as a covariate. It needs 3 or more groups; with more than a few hundred the fit is very slow.
+#'   It needs the same draws and traits as `species_slopes`.
 #' @param multi_proportion_groups named list declaring compositional
 #'   trait groups (rows summing to 1), e.g.
 #'   `list(diet = c("plant", "invert", "vert"))`. Forwarded to
@@ -154,15 +156,17 @@
 #'   complete-data slope, in a direction that depended on which values were
 #'   missing; with `FALSE` the largest shift was 1.8.
 #' @param missing_frac numeric. Fraction of observed cells held out for
-#'   validation/test during training (default `0.25`). Passed through
-#'   to [impute()].
+#'   validation/test during training (default `0.25`). Only for `"conformal"` and `"mc_dropout"` draws; the default draws and
+#'   `"posterior"` do not use it.
 #' @param covariates data.frame or matrix of fully observed environmental
 #'   covariates, in the format of [impute()]. The default draws use them in the same way
 #'   as [impute()] does (see "Repeated rows and covariates"). `draws_method = "posterior"`
 #'   does not take covariates. The `"conformal"` and `"mc_dropout"` diagnostics pass them
 #'   to [impute()]. Default `NULL`.
-#' @param epochs integer. Maximum GNN training epochs, passed to [impute()].
-#'   The default `NULL` uses 500, or 2000 with `network = "legacy"`.
+#' @param epochs integer. Maximum GNN training epochs, passed to [impute()]. It needs `gnn = TRUE`.
+#'   The default `NULL` uses 500, or 2000 with `network = "legacy"` (deprecated).
+#'   Only for `"conformal"` and `"mc_dropout"` draws; the default draws and
+#'   `"posterior"` do not use it.
 #' @param verbose logical. Print progress (default `TRUE`): each step as it starts, and a bar with the
 #'   time left where a step can be counted and takes more than 5 seconds.
 #' @param seed optional integer. When supplied, makes fitting and imputation
@@ -172,7 +176,8 @@
 #'   at least `m` apart. Posterior and joint draws start from
 #'   `seed` itself, so any two seeds give other draws. The same tree with its tips in another order
 #'   gives other draws from the same distribution.
-#' @param gnn logical. Passed through to [impute()] / [fit_pigauto()]. When
+#' @param gnn logical. Passed through to [impute()] / [fit_pigauto()]. Only for `"conformal"` and `"mc_dropout"` draws; the default draws and
+#'   `"posterior"` do not use it. When
 #'   `TRUE`, the neural network is trained. When `FALSE` (default),
 #'   no network is used (see [fit_pigauto()]). With
 #'   `draws_method = "mc_dropout"` this uses independent latent-cell Gaussian
@@ -257,9 +262,9 @@
 #'       results. It weakens the relation between correlated traits when
 #'       lambda is near 1.}
 #'   }
-#' @param ... additional arguments forwarded to [fit_pigauto()] via
-#'   [impute()]. See [fit_pigauto()] for the full list, including the
-#'   optional `safety_floor` control described below.
+#' @param ... Further settings of [impute()] and [fit_pigauto()], such as `safety_floor` (see
+#'   below). Only the `"conformal"` and `"mc_dropout"` draws use them. The default draws
+#'   and `"posterior"` do not, and a message names those that you set.
 #'   With `draws_method = "conformal"`, `clamp_outliers` and `match_observed`
 #'   move the centre of each draw, but the draws themselves are not capped or
 #'   matched to measured values.
@@ -327,7 +332,8 @@
 #'       lower and upper prediction-bound matrices. By default they are made
 #'       from the standard error of each gap where it is valid, and otherwise
 #'       from conformal scores. `interval_method = "conformal"` (passed to
-#'       [fit_pigauto()]) asks for conformal scores. The `"conformal"` draws use
+#'       [fit_pigauto()]) asks for conformal scores, which is deprecated where a standard
+#'       error is valid. The `"conformal"` draws use
 #'       the conformal scores where there are any, whichever rule made the
 #'       bounds, so their spread can differ from the bounds. A bound matrix may contain
 #'       `NA`; both components are `NULL` when there are no bounds. See
@@ -372,7 +378,9 @@
 #'     \item{`species_col`}{Passed-through species-column name or
 #'       `NULL`.}
 #'     \item{`posterior`}{`draws_method = "posterior"`, and with fewer
-#'       elements the joint model (see "Draws from one joint model").
+#'       elements the joint model (see "Draws from one joint model"), which with several
+#'       rows per species, or a `row_group`, adds `row_model` (`slopes` of the covariate for each trait
+#'       with 95% limits, and the variances of `groups`).
 #'       A list with
 #'       `cell_interval` (data.frame: `row` (row of `traits`), `trait`,
 #'       `lower`, `upper`, `median`; 95% posterior predictive interval on
@@ -745,6 +753,7 @@
 #' `result$posterior$row_model$slopes` held the true slope in 93% to 99% (it is too wide when slopes do not follow the tree).
 #'
 #' @section Optional safety floor:
+#'   This is for \code{"conformal"} and \code{"mc_dropout"} draws only; the default draws do not use it.
 #'   When \code{fit_pigauto()} is called with \code{safety_floor = TRUE}
 #'   (opt-in; the default is \code{FALSE}), the 3-way blend
 #'   \code{r_BM * BM + r_GNN * GNN + r_MEAN * MEAN} propagates through

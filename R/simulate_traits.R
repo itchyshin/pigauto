@@ -21,7 +21,8 @@
 #' @param alpha Numeric. OU pull strength (only for \code{"OU"}).
 #' @param theta Numeric. Base OU optimum (only for \code{"OU"}). Trait j
 #'   uses \code{theta + 0.5 * (j - 1)} for both its optimum and root value.
-#' @param sigma Numeric. BM diffusion rate.
+#' @param sigma Numeric. Rate of Brownian motion: the change along a branch of length
+#'   \code{t} has standard deviation \code{sigma * sqrt(t)}.
 #' @param shift_magnitude Numeric. Raw additive regime offset (only for
 #'   \code{"regime_shift"}). Trait j uses
 #'   \code{shift_magnitude * (1 + 0.2 * (j - 1))}, added to one clade and

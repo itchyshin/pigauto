@@ -32,7 +32,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'
 #' @param threads The most threads the call asks for, or `NULL` (default).
 #'   See [impute()] for what it limits and how the default is chosen.
-#' @param profile_precision `"default"` or `"fast"`: how the variances and covariances are drawn in tables
+#' @param profile_precision `"default"` or `"fast"`, for the default draws only: how the variances and covariances are drawn in tables
 #'   with yes/no, ordered, unordered or zero-heavy traits. `"default"` takes as many points of the likelihood as
 #'   accurate draws need (about 1,000 for 11 traits). `"fast"` takes 100 to 250, for a first look: in our tests with 11 traits it
 #'   was about 4 times as quick. Against those of the default, its pooled standard errors were on average 7% smaller with 150 species, within 2% with
@@ -46,7 +46,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' A tree is treated as a missing value, as in Nakagawa and de Villemereuil (2019): each data set is one draw of the tree and
 #' of the gaps given that tree, and Rubin's rules combine them. They recommend 50 trees or more, so the default is 50 trees with
 #' one data set each. Of a longer sample, 50 trees spread evenly over it are used (`n_trees` sets the number). With fewer
-#' trees, all are used and each gets several data sets, so that there are at least 50. [pool_mi()] treats all data
+#' trees, all are used and each gets several data sets, so that there are at least `n_trees`. [pool_mi()] treats all data
 #' sets as independent, so with few trees standard errors can be too small.
 #'
 #' **Analyse each data set with its own tree.** [with_imputations()] passes the tree to your function when that
@@ -74,8 +74,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   [trees300] dataset provides 50 posterior trees for [avonet300].
 #' @param n_trees The number of trees to use with the default draws (default 50). See "The default draws".
 #' @param m_per_tree Number of completed datasets returned per
-#'   tree. The default `NULL` is one with 50 trees or more, and otherwise as many as give at least `n_trees` data sets
-#'   in all. With the other `draws_method`s the default is one, and all trees are used.
+#'   tree. The default `NULL` is one when there are `n_trees` trees or more, and otherwise as many as give at
+#'   least `n_trees` data sets in all. With the other `draws_method`s the default is one, and all trees are used.
 #'   With `draws_method = "mc_dropout"` and the default of one, the
 #'   prediction is deterministic conditional on each fitted model; this
 #'   setting does not estimate within-tree variation.
@@ -104,7 +104,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   complete-data slope, in a direction that depended on which values were
 #'   missing; with `FALSE` the largest shift was 1.8.
 #' @param missing_frac numeric. Fraction held out for validation/test
-#'   during training (default `0.25`).
+#'   during training (default `0.25`). Only for `"mc_dropout"` and `"conformal"`; the default draws do not use it.
 #' @param covariates data.frame or matrix of environmental covariates
 #'   (fully observed), passed through to [impute()]. Numeric and integer
 #'   columns are standardized; factor and ordered columns are one-hot
@@ -112,7 +112,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'   covariates for modeled species or observations, including tree tips
 #'   without trait rows. Default `NULL` (no covariates).
 #' @param epochs integer. Maximum GNN training epochs per tree. The default
-#'   `NULL` uses 500, or 2000 with `network = "legacy"`.
+#'   `NULL` uses 500, or 2000 with `network = "legacy"` (deprecated). It needs `gnn = TRUE`.
+#'   Only for `"mc_dropout"` and `"conformal"`; the default draws do not use it.
 #' @param verbose logical. Print progress (default `TRUE`). With the default draws this is a bar with the number of trees
 #'   done and the time left; outside an interactive session it is a line after each tenth of the trees.
 #' @param seed optional integer. Base random seed. How it is used depends on
@@ -134,10 +135,11 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' @param gnn logical. If \code{TRUE}, a network is trained. The default
 #'   \code{FALSE} uses none. Only for \code{"mc_dropout"} and
 #'   \code{"conformal"}.
-#' @param ... additional arguments forwarded to [fit_pigauto()] via
-#'   [impute()]. With `share_gnn = TRUE` (the default), `clamp_outliers`,
-#'   `clamp_factor`, `match_observed` and `pmm_K` do not change the returned
-#'   datasets; set `share_gnn = FALSE` to use them.
+#' @param ... Further arguments. With the default draws they go to [multi_impute()] on each
+#'   tree, so `species_slopes`, `slope_x` and `row_group` work there. Settings of the fit such
+#'   as `clamp_outliers` or `safety_floor` are not used then, and a message names them. With
+#'   `"mc_dropout"` and `"conformal"` they go to [impute()]; `clamp_outliers`,
+#'   `clamp_factor`, `match_observed` and `pmm_K` then need `share_gnn = FALSE`.
 #'
 #' @return An object of class `"pigauto_mi_trees"`, inheriting from
 #'   `"pigauto_mi"`, with components:
@@ -172,7 +174,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #'       [with_imputations()] and [pool_mi()] take. With the other `draws_method`s
 #'       `"pigauto_tree_sensitivity_diagnostic"`: these data sets cannot be pooled.}
 #'     \item{`posterior`}{With `draws_method = "joint"`: `converged` (`TRUE` when the fits on all trees converged), `not_converged` (the trees where the fit did not), `bad_trees` (the trees whose
-#'       draws are not reliable) and `by_tree` (for each tree what [multi_impute()] returns there, without the values per cell).}
+#'       draws are not reliable), `sampling$ok` (`TRUE` when the draws are reliable on all trees), `row_model` (with several rows
+#'       per species, the slopes and group variances from the first tree with gaps) and `by_tree` (for each tree what [multi_impute()] returns there, without the values per cell).}
 #'     \item{`fit`}{Single \code{pigauto_fit} fitted on the reference
 #'       tree when `share_gnn = TRUE`; `NULL` otherwise.}
 #'     \item{`fits`}{List of `T` \code{pigauto_fit} objects (one per tree)
@@ -271,6 +274,7 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' 491(7424): 444-448.
 #'
 #' @section Safety floor with a shared fit:
+#'   This is for \code{"mc_dropout"} and \code{"conformal"} only; the default draws do not use it.
 #'   When \code{share_gnn = TRUE} with \code{safety_floor = TRUE}, the
 #'   grand-mean baseline \code{mean_baseline_per_col} and the three
 #'   calibrated weights (\code{r_cal_bm}, \code{r_cal_gnn},
@@ -318,7 +322,8 @@ resolve_reference_tree <- function(trees, reference_tree = NULL) {
 #' fits <- with_imputations(draws, function(d, tree) {
 #'   d$species <- rownames(d)
 #'   nlme::gls(log(Wing.Length) ~ log(Mass), data = d,
-#'             correlation = ape::corPagel(0.9, tree, form = ~species))
+#'             correlation = ape::corPagel(0.9, tree, form = ~species),
+#'             control = nlme::glsControl(opt = "optim"))
 #' })
 #' pool_mi(fits)
 #' }

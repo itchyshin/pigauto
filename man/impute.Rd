@@ -93,9 +93,9 @@ composition of K parts is K - 1 log-ratio columns, so its parts and the
 other traits inform each other, and the order of the parts does not
 matter.}
 
-\item{k_eigen}{integer or \code{"auto"}. Number of spectral node
-features used to build the phylogenetic graph. The default \code{"auto"}
-scales the dimension to tree size; an integer overrides that choice.}
+\item{k_eigen}{integer or \code{"auto"}. Used only with \code{gnn = TRUE} and
+\code{network = "legacy"} (deprecated): number of spectral features of the tree.
+\code{"auto"} (default) scales it with tree size.}
 
 \item{log_transform}{logical. Log-transform every continuous trait whose
 observed values are all positive
@@ -204,14 +204,12 @@ defaults. Another value of \code{lambda_mode}, \code{joint_solver},
 \code{predict_method = "per_column"}, selects that model. See
 \code{\link{fit_baseline}}.}
 
-\item{discrete_lambda}{character, \code{"estimate"} (default) or
-\code{"fixed_1"}. Controls lambda for binary, ordinal, and zi_count gate
-liabilities in threshold-joint fits and for each categorical one-vs-rest
-fit. Exact joint predictions share \code{lambda_block}; categorical
-class-fit lambdas are not reported in \code{$lambda_per_trait}. See
-\code{\link{fit_baseline}} for details. Stored in the fitted model configuration.
-With a yes/no, class (ordered or not) or zero-inflated count trait, \code{"fixed_1"} selects
-the older model, which is deprecated (see \code{trait_model}).}
+\item{discrete_lambda}{character. Older model only (\strong{deprecated}). With
+\code{"estimate"} (default) yes/no traits, classes and zero-heavy counts get their own
+lambda; \code{"fixed_1"} keeps it at 1. The joint model always estimates a lambda for
+each trait. With a yes/no, class (ordered or not) or zero-inflated count trait,
+\code{"fixed_1"} selects the older model (see \code{trait_model}). See
+\code{\link{fit_baseline}} for details.}
 
 \item{pool_method}{character. How to pool stochastic prediction-diagnostic
 draws (\code{n_imputations > 1}) for count, proportion, and zi_count
@@ -221,9 +219,10 @@ latents amplified by \code{expm1()} / \code{plogis()} decoders.
 \code{"mean"} takes the arithmetic mean.
 \code{"mode"} is intended for ordinal
 traits: per-cell majority vote across the \code{M} draws,
-avoiding the integer-mean-round bias toward middle classes.  For
-continuous-family traits, \code{"mode"} falls back to
-\code{"median"}.  Binary / categorical / multi_proportion traits
+avoiding the integer-mean-round bias toward middle classes; the other two
+choices give an ordered trait its rounded mean class. Counts, proportions and
+zi_count sizes use the median with \code{"mode"}. Continuous traits ignore this
+argument: logged traits use the median and others the mean.  Binary / categorical / multi_proportion traits
 always pool by probability average; unaffected by this argument.  See
 \href{https://github.com/itchyshin/pigauto/issues/40}{issue #40}.}
 
@@ -279,6 +278,7 @@ calibration uses the baseline/GNN line with \code{r_cal_mean = 0}.}
 \item{phylo_signal_gate, phylo_signal_threshold, phylo_signal_method}{Pass-through to
 \code{\link[=fit_pigauto]{fit_pigauto()}}. \code{phylo_signal_gate = FALSE} by default; enable it
 to apply the documented training-data signal override after calibration.
+With \code{gnn = FALSE} it changes nothing unless \code{safety_floor = TRUE}.
 Assess the selected setting on held-out data.}
 
 \item{conformal_split_val}{logical. Default \code{FALSE}. When
@@ -286,10 +286,10 @@ Assess the selected setting on held-out data.}
 gate-calibration half and a conformal-scoring half, so the conformal
 quantile is not post-selected on the same cells the gate was tuned
 on. Costs interval width at small validation sizes; see
-\code{\link{fit_pigauto}} for details. Previously reachable only via
-\code{...}; exposed here for discoverability.
+\code{\link{fit_pigauto}} for details.
 With \code{TRUE}, each trait also gets one width for all its gaps, not an
-interval for each gap (see \code{\link{fit_pigauto}}).}
+interval for each gap. \strong{Deprecated}: where each gap can have its own
+interval, \code{TRUE} gives a warning and will be removed in the next version.}
 
 \item{gnn}{logical. When \code{TRUE}, trains the
 neural network correction (see \code{\link{fit_pigauto}}). When
@@ -344,7 +344,7 @@ column is then not used as a covariate. It needs 3 or more groups; with more tha
 
 \item{...}{Additional arguments passed by \code{impute()} to \code{fit_pigauto()},
 such as \code{calibrate_probabilities = TRUE}, or \code{interval_method = "conformal"}
-for the older intervals with one width for each trait; ignored by \code{print.pigauto_result()}.}
+for the older intervals with one width for each trait (deprecated where each gap can have its own); ignored by \code{print.pigauto_result()}.}
 
 \item{ordinal_levels}{named list giving the scientific order of ordinal
 levels, e.g. \code{list(status = c("LC", "NT", "VU", "EN", "CR"))}.
@@ -417,8 +417,9 @@ uncertainty (\code{$se} -- see \code{\link{predict.pigauto_fit}}'s
 \strong{not} uniformly a standard error), class probabilities, and
 95\% intervals (\code{$interval_lower} and \code{$interval_upper}; the
 \code{conformal_*} names hold the same numbers). By default each gap
-has its own interval width. \code{$interval_method} names the traits
-that have one width for all gaps (\code{"conformal"}). For
+has its own interval width. \code{$interval_method} gives the rule for each trait:
+\code{"se"} or \code{"conformal_se"} (each gap has its own width), \code{"conformal"}
+(one width for all gaps), \code{"mixed"} or \code{NA} (no interval). For
 \code{"zi_count"} traits the interval is for the count when it is not zero.
 The rows of \code{prediction} are in the order of the tree, not of \code{traits}, so do not
 combine them with your table or with \code{imputed_mask} by row
@@ -439,6 +440,10 @@ With \code{species_col}, which also works with one row per species, use
 one row per trait and split (or \code{NULL}). Use the rows with
 \code{split == "test"} to judge accuracy: the validation cells were
 also used to choose and calibrate the predictions.}
+\item{tree}{The tree that was used.}
+\item{ordinal_routes}{For ordered traits, a data.frame with the model behind the scores
+(\code{scored_route}) and behind the filled values (\code{prediction_route}); \code{NULL}
+without such traits.}
 \item{check}{A short summary of the input checks (see \code{\link{check_pigauto}}).}
 \item{row_model}{Only with \code{species_slopes} or \code{row_group}: slopes and variances; see
 "Species slopes and a group effect".}
@@ -471,7 +476,8 @@ optimistic. Use separate holdouts to assess calibration. See
 }
 \section{Species slopes and a group effect}{
 
-Two parts can be added to the joint model for tables with several rows per species. Both are
+Two parts can be added to the joint model. Species slopes need several rows per species; a
+group effect also works with one. Both are
 off by default, and only for numeric traits, without the network.
 
 \code{species_slopes = "year"} gives each species its own slope on year. Slopes are treated like
@@ -827,7 +833,7 @@ df <- avonet300[match(tree$tip.label, avonet300$Species_Key),
                 c("Mass", "Wing.Length"), drop = FALSE]
 rownames(df) <- tree$tip.label
 df$Mass[seq_len(3L)] <- NA_real_
-result <- impute(df, tree, epochs = 5L, verbose = FALSE)
+result <- impute(df, tree, verbose = FALSE)
 head(result$completed)
 
 # Two species that are in the tree but not in the table

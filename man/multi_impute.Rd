@@ -131,8 +131,8 @@ complete-data slope, in a direction that depended on which values were
 missing; with \code{FALSE} the largest shift was 1.8.}
 
 \item{missing_frac}{numeric. Fraction of observed cells held out for
-validation/test during training (default \code{0.25}). Passed through
-to \code{\link[=impute]{impute()}}.}
+validation/test during training (default \code{0.25}). Only for \code{"conformal"} and \code{"mc_dropout"} draws; the default draws and
+\code{"posterior"} do not use it.}
 
 \item{covariates}{data.frame or matrix of fully observed environmental
 covariates, in the format of \code{\link[=impute]{impute()}}. The default draws use them in the same way
@@ -140,8 +140,10 @@ as \code{\link[=impute]{impute()}} does (see "Repeated rows and covariates"). \c
 does not take covariates. The \code{"conformal"} and \code{"mc_dropout"} diagnostics pass them
 to \code{\link[=impute]{impute()}}. Default \code{NULL}.}
 
-\item{epochs}{integer. Maximum GNN training epochs, passed to \code{\link[=impute]{impute()}}.
-The default \code{NULL} uses 500, or 2000 with \code{network = "legacy"}.}
+\item{epochs}{integer. Maximum GNN training epochs, passed to \code{\link[=impute]{impute()}}. It needs \code{gnn = TRUE}.
+The default \code{NULL} uses 500, or 2000 with \code{network = "legacy"} (deprecated).
+Only for \code{"conformal"} and \code{"mc_dropout"} draws; the default draws and
+\code{"posterior"} do not use it.}
 
 \item{verbose}{logical. Print progress (default \code{TRUE}): each step as it starts, and a bar with the
 time left where a step can be counted and takes more than 5 seconds.}
@@ -154,7 +156,8 @@ at least \code{m} apart. Posterior and joint draws start from
 \code{seed} itself, so any two seeds give other draws. The same tree with its tips in another order
 gives other draws from the same distribution.}
 
-\item{gnn}{logical. Passed through to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pigauto()}}. When
+\item{gnn}{logical. Passed through to \code{\link[=impute]{impute()}} / \code{\link[=fit_pigauto]{fit_pigauto()}}. Only for \code{"conformal"} and \code{"mc_dropout"} draws; the default draws and
+\code{"posterior"} do not use it. When
 \code{TRUE}, the neural network is trained. When \code{FALSE} (default),
 no network is used (see \code{\link[=fit_pigauto]{fit_pigauto()}}). With
 \code{draws_method = "mc_dropout"} this uses independent latent-cell Gaussian
@@ -242,7 +245,8 @@ lambda is near 1.}
 
 \item{species_slopes}{character. Name of one numeric column of \code{covariates}, such as
 \code{"year"}. Each species then has its own slope on it, for every trait. The default \code{NULL}
-gives all species the same slope. See "Species slopes and a group effect" in \code{\link[=impute]{impute()}}.}
+gives all species the same slope. It needs the default (\code{"joint"}) draws, \code{gnn = FALSE}, and traits
+that are numbers, counts or proportions. See "Species slopes and a group effect" in \code{\link[=impute]{impute()}}.}
 
 \item{slope_x}{character. \code{"within"} (default): the species slope acts on the distance of a row
 from the mean of its species. \code{"raw"}: it acts on the covariate itself, so species that were
@@ -250,11 +254,12 @@ measured at other values of it also differ in level because of their slope.}
 
 \item{row_group}{character. Name of a column of \code{covariates} that says which rows belong together
 across species, such as the study, observer or museum. Each group shifts the values of its rows. The
-column is then not used as a covariate. It needs 3 or more groups; with more than a few hundred the fit is very slow.}
+column is then not used as a covariate. It needs 3 or more groups; with more than a few hundred the fit is very slow.
+It needs the same draws and traits as \code{species_slopes}.}
 
-\item{...}{additional arguments forwarded to \code{\link[=fit_pigauto]{fit_pigauto()}} via
-\code{\link[=impute]{impute()}}. See \code{\link[=fit_pigauto]{fit_pigauto()}} for the full list, including the
-optional \code{safety_floor} control described below.
+\item{...}{Further settings of \code{\link[=impute]{impute()}} and \code{\link[=fit_pigauto]{fit_pigauto()}}, such as \code{safety_floor} (see
+below). Only the \code{"conformal"} and \code{"mc_dropout"} draws use them. The default draws
+and \code{"posterior"} do not, and a message names those that you set.
 With \code{draws_method = "conformal"}, \code{clamp_outliers} and \code{match_observed}
 move the centre of each draw, but the draws themselves are not capped or
 matched to measured values.
@@ -278,7 +283,7 @@ runs on one core, and so do the chains of tables with more than 16 model
 columns. We suggest 4 threads for a large table; 8 gave little
 more in our tests. Apart from tiny rounding differences, the data sets for a seed do not depend on the number.}
 
-\item{profile_precision}{\code{"default"} or \code{"fast"}: how the variances and covariances are drawn in tables
+\item{profile_precision}{\code{"default"} or \code{"fast"}, for the default (\code{"joint"}) draws only: how the variances and covariances are drawn in tables
 with yes/no, ordered, unordered or zero-heavy traits. \code{"default"} takes as many points of the likelihood as
 accurate draws need (about 1,000 to 2,500 for 50 data sets and 11 traits). \code{"fast"} takes 100 to 400, for a first look: in our tests with 11 traits it
 was about 4 times as quick. Against those of the default, its pooled standard errors were on average 7\% smaller with 150 species, within 2\% with
@@ -347,7 +352,8 @@ draws.}
 lower and upper prediction-bound matrices. By default they are made
 from the standard error of each gap where it is valid, and otherwise
 from conformal scores. \code{interval_method = "conformal"} (passed to
-\code{\link[=fit_pigauto]{fit_pigauto()}}) asks for conformal scores. The \code{"conformal"} draws use
+\code{\link[=fit_pigauto]{fit_pigauto()}}) asks for conformal scores, which is deprecated where a standard
+error is valid. The \code{"conformal"} draws use
 the conformal scores where there are any, whichever rule made the
 bounds, so their spread can differ from the bounds. A bound matrix may contain
 \code{NA}; both components are \code{NULL} when there are no bounds. See
@@ -392,7 +398,9 @@ fitted data. New-species prediction is not implemented. \code{NULL} for joint an
 \item{\code{species_col}}{Passed-through species-column name or
 \code{NULL}.}
 \item{\code{posterior}}{\code{draws_method = "posterior"}, and with fewer
-elements the joint model (see "Draws from one joint model").
+elements the joint model (see "Draws from one joint model"), which with several
+rows per species, or a \code{row_group}, adds \code{row_model} (\code{slopes} of the covariate for each trait
+with 95\% limits, and the variances of \code{groups}).
 A list with
 \code{cell_interval} (data.frame: \code{row} (row of \code{traits}), \code{trait},
 \code{lower}, \code{upper}, \code{median}; 95\% posterior predictive interval on
@@ -784,6 +792,7 @@ the filling. The low values came with slopes that follow the tree, where this mo
 
 \section{Optional safety floor}{
 
+This is for \code{"conformal"} and \code{"mc_dropout"} draws only; the default draws do not use it.
 When \code{fit_pigauto()} is called with \code{safety_floor = TRUE}
 (opt-in; the default is \code{FALSE}), the 3-way blend
 \code{r_BM * BM + r_GNN * GNN + r_MEAN * MEAN} propagates through

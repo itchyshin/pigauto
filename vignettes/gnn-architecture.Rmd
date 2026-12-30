@@ -6,9 +6,11 @@ vignette: >
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
   %\VignetteResource{figures/pigauto-workflow-overview.svg}
+  %\VignetteResource{figures/growth-example.png}
   %\VignetteResource{figures/pigauto-workflow-overview-mobile.svg}
 resource_files:
   - figures/pigauto-workflow-overview.svg
+  - figures/growth-example.png
   - figures/pigauto-workflow-overview-mobile.svg
 ---
 
@@ -16,9 +18,9 @@ resource_files:
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-pigauto can add a graph neural network (GNN) to its predictions. Should you turn it on? Try it when one of
-your traits follows a curve in another. In our simulations it then cut the error by 21% to 48%. When the
-relations between your traits are straight lines, or there are none, leave it off: it gains nothing and takes longer.
+pigauto can add a graph neural network (GNN) to its predictions. Should you turn it on? Try it when a trait
+follows a curve in another trait or in a covariate (e.g., growth that peaks at a middle temperature), or when covariates
+act together. In our simulations it then cut the error by 21% to 58% when the curve was strong, and less when it was weak. When the relations are straight lines, or there are none, leave it off: it gains nothing and takes longer.
 We show here how to test it on your own data and how to read the output.
 
 *For anyone who has [filled a first gap](getting-started.html). You need version 0.14.0 or later
@@ -27,16 +29,73 @@ the network five times and took us about three minutes, and we show our results,
 
 ## When is the network worth trying? {#when-is-the-gnn-worth-trying}
 
-It depends mainly on the shape of the relations between your traits. The default model draws straight lines. The
+It depends mainly on the shape of the relations in your table. The default model draws straight lines. The
 network can learn a curve.
 
 | Your table | What we found | Our advice |
 |---|---|---|
-| One row per species, and one trait follows a curve in another (`impute()` warns when it finds one) | Error 21% to 48% lower in nine simulated settings | Try it, and compare |
-| One row per species, and relations are straight or absent | No gain (the error changed by at most 0.3% on average), and 40 to 80 seconds in place of 1 to 15 | Leave it off |
-| Covariates (e.g., temperature) that matter | Not part of the simulations of this network | First give pigauto your [covariates](https://itchyshin.github.io/pigauto/articles/covariates.html) with the network off. It fits a straight line. If you expect a curve, compare with the network and with a regression |
+| One trait follows a curve in another (`impute()` warns when it finds one) | Error 21% to 56% lower with 100 to 10,000 species | Try it, and compare |
+| A trait follows a curve in a [covariate](https://itchyshin.github.io/pigauto/articles/covariates.html), or covariates act together | Error 54% to 58% lower with one covariate, 21% to 57% with five | If you know the shape, add a squared column or a product to the covariates. If you do not, try the network. Compare both |
+| Several rows per species, and a curve in a covariate that varies among the rows | Error 49% to 53% lower with 100 species of 5 rows | As above |
+| Relations are straight or absent | No gain: the error changed by at most 0.3% on average, and a fit took about half a minute to two minutes in place of 0.3 to 15 seconds | Leave it off |
 
-### Results for one row per species {#new-network-results}
+## An example where the network helps {#example-covariates}
+
+The network is most useful when several covariates act through curves and together, and you do not know how. We
+made a small data set of this kind, `growth_sim` (simulated, so we know the truth). It has the growth rates of 300 species. Growth is
+highest near 26 °C, but only where it rains enough. Nitrogen helps up to a point, elevation does nothing, and only
+30% of what is left follows the tree.
+
+The data set came after version 0.14.0, so the example needs the development version: `pak::pak("itchyshin/pigauto")`. We hide 90 growth rates and fill them twice:
+
+```r
+library(pigauto)
+options(pigauto.device = "cpu")
+data(growth_sim, tree300)
+set.seed(1)
+hidden <- sample(300, 90)
+
+traits <- data.frame(growth = growth_sim$growth, row.names = growth_sim$species)
+traits$growth[hidden] <- NA
+climate <- growth_sim[c("temperature", "rainfall", "nitrogen", "elevation")]
+
+off <- impute(traits, tree300, covariates = climate, seed = 1)
+on  <- impute(traits, tree300, covariates = climate, seed = 1, gnn = TRUE)
+
+# 1 is perfect; 2 means typically wrong by a factor of two
+typical_error <- function(filled) {
+  exp(sqrt(mean(log(filled$growth[hidden] / growth_sim$growth[hidden])^2)))
+}
+c(off = typical_error(completed_data(off)), on = typical_error(completed_data(on)))
+on$fit$r_cal_gnn        # the weight of the network
+```
+
+![Two scatter plots of 90 filled growth rates against the hidden values, on log scales, with a dashed line where both are equal. Without the network the points form a flat cloud: fast growers are filled much too low and many slow growers too high. With the network the points lie along the line, although the fastest growers are still filled too low.](figures/growth-example.png){width=100%}
+
+*The same 90 hidden values, filled without and with the network. On the dashed line a fill is perfect.*
+
+| How the 90 values were filled | Typical error |
+|:--|--:|
+| One value for all: the mean of the measured values on the log scale | 1.85 |
+| Default, straight lines for the four covariates | 1.75 |
+| Default, with the square of each covariate and the product of each pair added | 1.47 |
+| **With the network** (weight 0.8) | **1.33** |
+
+The default hardly beats the mean, because a straight line cannot describe a peak. With the network
+a fill is typically wrong by a factor of 1.33. (The code for the first and third rows is in
+[our script](https://github.com/itchyshin/pigauto/blob/main/script/network_0140/growth.R).) We did not have to tell it that there was a peak, or which covariates act together. It took
+35 seconds on one processor core, against about 1 second.
+
+We designed these data so that the network can help. They show what it can do, and say nothing about your own table. So
+[test it on your own data](#compare-the-baseline-with-the-gnn).
+
+Was this a lucky set? We repeated the example with 100 new versions of the data (`growth_sim` is one draw from a recipe). The network was better than all
+the other methods in every one of them: a typical error of 1.37 on average, against 1.78 for the default, 1.56 with squares and
+products, and 1.92 for one value for all. Its 95% intervals held 96% of the hidden values.
+
+## What our simulations showed {#new-network-results}
+
+### A trait that follows a curve in another trait
 
 We simulated 28 settings with 200 tables each, and filled every table with the network off and on. In nine settings one trait
 depended strongly on the square of the other (a U shape), with 100, 300 or 1,000 species. The table shows how much lower the
@@ -51,24 +110,106 @@ error was with the network, on average:
 The last kind of gap also shifts the fills to one side. With 300 species they were 0.75 standard deviations too low
 without the network and 0.30 with it. So the network made the shift smaller but did not remove it.
 
+Does this hold for other curves and larger trees? We made 100 to 200 new tables for each of these settings (10 with 10,000 species):
+
+| Curve and number of species | Scattered gaps | Whole groups of relatives | Gaps depend on the other trait |
+|:--|--:|--:|--:|
+| Peak in the middle, 300 | 43% | 43% | 56% |
+| Levels off at both ends (S shape), 300 | 29% | 28% | 36% |
+| Rises ever faster (exponential), 300 | 27% | 26% | 31% |
+| U shape, 3,000 | 33% | 32% | not tested |
+| U shape, 10,000 | 32% | 37% | not tested |
+
+*How much lower the error was with the network, on average.* The network
+helped with every shape, with or without a turning point, and it helped as much in large trees as in small ones.
+
 The other 19 settings had straight relations, unrelated traits, a mixture of trait types, or the 300 birds that come with the package.
-There the mean error changed by 0.3% at most, although in the worst single table it was 23% higher.
+There the mean error changed by 0.3% at most, although in the worst single table it was 23% higher. With 3,000 species and a straight relation
+the network got no weight in any of 200 tables.
 
 Can you trust the warning of `impute()`? It came in 98% to 100% of the tables with this strong curve, and in at most 3% of those with straight or
 absent relations. But it also came in most of the bird tables, where the network did not help. So take it as a reason to compare, not as a promise.
 
-The network is slower. With two traits a fit took about 40 seconds for 100 or 300 species and 50 seconds for 1,000, on one
-processor core, against about 1 second or less without it. The bird table with seven traits took about 80 seconds, against 15.
+### A trait that follows a curve in a covariate
+
+Here one trait has gaps and follows one covariate, which has none. The effect is strong: about 72% of the variation in the trait comes from it.
+
+| Table | Shape of the effect | Scattered gaps | Whole groups or whole species missing |
+|:--|:--|--:|--:|
+| 300 species, one row each | Peak | 58% | 57% |
+| 300 species, one row each | U shape | 56% | 54% |
+| 300 species, one row each | Straight | 0% | 0% |
+| 100 species, five rows each | Peak | 53% | 49% |
+| 100 species, five rows each | U shape | 52% | 49% |
+| 100 species, five rows each | Straight | 0% | 0% |
+
+*How much lower the error was with the network, on average (200 tables for each setting with one row, 100 with five rows).*
+
+How strong must the curve be? We made another 2,400 tables (one row per species, scattered gaps, a peak or a U shape), and changed how much of the variation in the trait
+came from the curve. The rest followed the tree quite closely (70% of it).
+
+| Share of the variation that comes from the curve | 100 species | 300 species | 1,000 species |
+|:--|--:|--:|--:|
+| 5% | 1% | 4% to 5% | 7% |
+| 10% | 5% to 6% | 12% | 13% |
+| 20% | 16% | 22% | 22% to 23% |
+| 40% | 33% to 34% | 37% to 38% | 38% to 39% |
+
+*How much lower the error was with the network, on average.* So a weak curve helps too, if you have a few hundred species. With 100 species and a very weak curve, the network
+got a weight in only about a third of the tables, and in 6% to 9% of the tables the error rose by more than 1%.
+
+### Several covariates at once
+
+Next, one trait with five covariates (960 tables, 40 for each setting). In each table about 72% of the variation came from the covariates. The rest followed the tree not at all, weakly (30% of it) or strongly (80%).
+We compared the network with two things that you can do without it: the default with the square of each covariate and the
+product of each pair added, and an ordinary regression with the same columns and no tree. These are the mean errors (lower is better) for 300 species and weak
+phylogenetic signal:
+
+| Effect of the covariates | Default | Default with squares and products | Regression with squares and products | Network |
+|:--|--:|--:|--:|--:|
+| Straight lines | **0.47** | 0.49 | 0.52 | **0.47** |
+| Products of two covariates | 0.99 | **0.49** | 0.52 | 0.62 |
+| Curves, each covariate on its own | 0.79 | 0.65 | 0.67 | **0.58** |
+| A wave whose height depends on a second covariate | 0.91 | 0.96 | 0.96 | **0.67** |
+
+So if products or squares describe the effect exactly, add them, because this beats the network. The network wins when the shape is
+something else, which you may not know beforehand.
+
+Does the network need weak phylogenetic signal? No. It helped without any signal, and it helped more when the rest of the trait followed the tree closely, because
+less noise was left:
+
+| How much lower the error was than that of the default | No signal | Weak signal | Strong signal |
+|:--|--:|--:|--:|
+| Products, 300 species | 33% | 37% | 48% |
+| Curves, 300 species | 21% | 27% | 43% |
+| Wave, 300 species | 22% | 26% | 38% |
+| Products, 1,000 species | 39% | 44% | 57% |
+| Curves, 1,000 species | 29% | 35% | 53% |
+| Wave, 1,000 species | 32% | 38% | 52% |
+
+### How long it takes
+
+On one processor core a fit took 27 to 50 seconds for tables of two traits and up to 3,000 species, and about 1 minute for 10,000 species, against 1 second or less without
+the network. The bird table with seven traits took about 80 seconds, against 15. A table of 100 species with five rows each took almost 2 minutes, against 0.3 seconds.
+
+Does it help to average several networks? Hardly. With `gnn_fits = 5` the error was at most 3% lower than with one network, and the fit took nearly five
+times as long. The gain was largest with 100 species and gaps that depend on the other trait, where more of the tables then got a network with weight (99% in place of 84%).
+
+### Do the 95% intervals still hold?
+
+With the network, the 95% intervals held 94% to 97% of the hidden values in these new settings, with two exceptions:
+
+- When gaps depended on the other trait, the intervals held 92% to 96%, against 78% to 90% without the network.
+- When whole species with several rows were missing and the effect was a curve, they held 99.8% to 100%. They are too wide there, because all gaps of the trait get one width.
+
+With five covariates they held 95% to 98%.
 
 **What we have not tested, or know less well:**
 
-- Tables with more than 1,000 species.
-- Several rows per species, covariates, and the average of several networks (`gnn_fits` above 1). They were not part of these
-  simulations. For repeated rows we have only a [small check](https://itchyshin.github.io/pigauto/articles/repeated-measurements.html#curved-effect).
-- The [95% intervals](#the-se-column) of traits that the network helps to fill, beyond this one kind of curve. With 100 species, a curve and scattered gaps, they held 97.53% of the hidden values, so they are
-  slightly too wide there.
-- Small tables whose gaps depend on the other trait. With 100 species and a curve, the 95% intervals held 91.7% of the hidden values (78.9% without
-  the network). In about a quarter of these tables the network got no weight, and then nothing improved.
+- Real data other than our birds, where the network gained nothing. So the gains on this page all come from simulated tables.
+- Curves in yes/no traits, classes and ordered traits, and more than one curved trait in a table.
+- Small tables whose gaps depend on the other trait. With 100 species and a curve, the 95% intervals held 91.7% of the hidden values in our first 200 tables (78.9% without
+  the network) and 93.3% in 100 later ones. In 16% to about 25% of these tables the network got no weight, and then nothing improved.
 
 ## How pigauto fills one gap
 

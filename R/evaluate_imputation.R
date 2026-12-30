@@ -72,9 +72,13 @@
 #'   precedence; otherwise its \code{se_latent} is used when available.
 #' @param trait_map list of trait descriptors (from \code{pigauto_data}).
 #'   If \code{NULL} and \code{pred} is not a \code{pigauto_pred}, the
-#'   v0.1 all-continuous evaluation is used.
+#'   v0.1 all-continuous evaluation is used. Not used when \code{pred} is a
+#'   \code{pigauto_pred}, which has its own.
 #' @return A \code{data.frame} with columns \code{split}, \code{trait},
-#'   \code{type}, \code{n}, and type-specific metric columns.
+#'   \code{type}, \code{n}, and for each score one column: \code{rmse}, \code{pearson_r},
+#'   \code{coverage_95}, \code{mae}, \code{spearman_rho}, \code{accuracy}, \code{brier},
+#'   \code{zero_accuracy}, \code{aitchison}, \code{rmse_clr} and \code{simplex_mae}. A score that
+#'   does not apply to a trait is \code{NA}.
 #' @examples
 #' \donttest{
 #' truth <- matrix(c(1, 2, 3, 4), nrow = 2L)

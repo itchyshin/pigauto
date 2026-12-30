@@ -53,7 +53,7 @@ The default performs one run using the current random-number state; supply a
 vector of seeds for replicated runs. Returns a tidy data.frame
 suitable for plotting or downstream analysis. Both methods use the joint
 model, or the older model of version 0.13.0 with \code{trait_model = "older"} or
-\code{network = "legacy"}. Settings
+\code{network = "legacy"} (both deprecated). Settings
 in \code{...} that \code{\link[=fit_baseline]{fit_baseline()}} has too, such as \code{trait_model} and
 \code{lambda_mode}, change both fits.
 }

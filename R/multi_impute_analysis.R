@@ -8,7 +8,8 @@
 #' This experimental interface is deliberately narrow: exactly one continuous
 #' covariate may contain missing values, while the outcome, all other
 #' predictors, auxiliary variables, and any grouping variable must be fully
-#' observed.
+#' observed. All predictors and auxiliary columns must be numeric, so code a two-level
+#' factor as 0 and 1 first.
 #'
 #' @param data A data frame containing the analysis variables.
 #' @param formula A two-sided additive model formula. For `model = "lmer"`,
@@ -30,7 +31,7 @@
 #'   only by the imputation model. They cannot duplicate formula variables.
 #'   Derived terms must be created explicitly in `data` before calling this
 #'   function.
-#' @param seed Optional integer random seed. When supplied, makes the
+#' @param seed Optional whole number, 0 or more. When supplied, makes the
 #'   imputation draws reproducible; the default \code{NULL} uses the current
 #'   RNG stream. An explicit seed preserves the caller's R RNG state.
 #' @param control Named list of engine controls. The `"lm"` route accepts no

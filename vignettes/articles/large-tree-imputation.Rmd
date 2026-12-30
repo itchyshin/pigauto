@@ -188,7 +188,7 @@ on a smaller tree before scaling up.
 ## Limits {#limits}
 
 - The times and memory are single runs on one computer.
-- The neural network has not been tested above 1,000 species.
+- With the neural network, a table of two traits took about 1 minute for 10,000 species ([results](https://itchyshin.github.io/pigauto/articles/gnn-architecture.html#new-network-results)). We have not tested it with more.
 - The intervals can be too narrow for a missing group of relatives that evolved much faster than the
   rest of the tree. [Hide whole groups of your own species](check-accuracy.html#hide-whole-groups-and-score-them)
   to see how the model does there.

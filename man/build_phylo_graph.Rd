@@ -67,6 +67,8 @@ cluster structure of the phylogeny.
 }
 \section{Scaling}{
 
+It stops above 30,000 species, because of memory; \code{options(pigauto.max_all_pairs = Inf)}
+lifts that limit.
 The implementation stores the dense cophenetic-distance, adjacency,
 and Laplacian matrices, so memory use remains \eqn{O(n^2)}. For trees
 with more than 7500 tips, \pkg{RSpectra}'s iterative Lanczos eigensolver

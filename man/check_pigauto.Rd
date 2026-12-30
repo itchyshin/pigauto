@@ -35,7 +35,9 @@ frame that contains species identities.}
 \item{covariates}{Optional environmental covariates passed to
 \code{\link[=preprocess_traits]{preprocess_traits()}}. Non-finite values are an error. With one row per
 species, put the species names in the row names: a species in \code{traits} without
-a row of its name is an error, and rows of other species are ignored. A table
+a row of its name is an error, and rows of other species are ignored. A species of the
+tree needs a row too, also if it is not in \code{traits}; otherwise cut the tree first with
+\code{\link[ape:drop.tip]{ape::keep.tip()}}. A table
 without names, or with plain row numbers, is paired by position and needs one
 row for each row of \code{traits}.}
 
