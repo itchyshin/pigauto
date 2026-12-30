@@ -44,6 +44,18 @@ test_that("with many columns the products are tried for the most promising ones,
   expect_true(all(use[c(70, 110)])); expect_lt(sum(use), 10); expect_lt(took, 10)
 })
 
+test_that("whether a hidden count is zero does not change what a fold knows", {
+  map <- list(list(type = "zi_count", latent_cols = 1:2), list(type = "continuous", latent_cols = 3L))
+  seen <- cbind(c(TRUE, TRUE, FALSE, FALSE, FALSE), c(TRUE, FALSE, FALSE, FALSE, FALSE), TRUE)
+  # rows: a count that may be read, a zero that may be read, a hidden count, a hidden zero, a real gap
+  empty <- cbind(c(FALSE, FALSE, FALSE, FALSE, TRUE), c(FALSE, TRUE, FALSE, TRUE, TRUE), FALSE)
+  known <- .empty_for(empty, seen, map)
+  expect_identical(known[, 2L], c(FALSE, TRUE, FALSE, FALSE, TRUE))
+  flipped <- empty; flipped[3:4, 2L] <- c(TRUE, FALSE)
+  expect_identical(.empty_for(flipped, seen, map), known)
+  expect_identical(known[, c(1L, 3L)], empty[, c(1L, 3L)])
+})
+
 test_that("a single other column is always read, unless there are too few rows", {
   set.seed(8); X <- matrix(stats::rnorm(200), 100); y <- cbind(stats::rnorm(100))
   expect_identical(.useful_columns(y, X, X < Inf, 1:2, skip = 1L), c(FALSE, TRUE))

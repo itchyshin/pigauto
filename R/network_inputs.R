@@ -116,6 +116,16 @@
 #' @return List: `nets`, and for each `can_hide`, `seen` (as for `.train_column_nets()`) and `reads_cov`;
 #'   `table` (folds x traits x candidates, what was chosen) and `join()`, which gives one network for each fold.
 #' @noRd
+# Which cells are empty, as far as one fold may know. The size of a zero-heavy count is also empty where the count is 0, and
+# that gives the value away, so it only counts as empty where the fold may read the count, or where the count was not measured.
+.empty_for <- function(empty, seen, trait_map) {
+  for (tm in trait_map) if (identical(tm$type, "zi_count")) {
+    zero <- tm$latent_cols[1L]; size <- tm$latent_cols[2L]
+    empty[, size] <- empty[, zero] | (seen[, zero] & empty[, size])
+  }
+  empty
+}
+
 .own_networks <- function(new_model, t_X, t_loss, t_mu, can_hide, seen, trait_map, t_covariates, empty = NULL, covariate_names = NULL) {
   X <- as.matrix(t_X$cpu()); truth <- as.matrix(t_loss$cpu()); mu <- as.matrix(t_mu$cpu()); n <- nrow(X); p <- ncol(X)
   C <- if (!is.null(t_covariates)) as.matrix(t_covariates$cpu()); n_cov <- NCOL(C) * !is.null(C); traits <- length(trait_map)
@@ -123,8 +133,9 @@
   candidates <- cbind(X, C); of_all <- c(of, traits + seq_len(n_cov))
   known <- c(vapply(trait_map, function(tm) tm$name %||% "", ""), covariate_names %||% rep("", n_cov))
   chosen <- array(FALSE, c(length(seen), traits, traits + n_cov), list(NULL, known[seq_len(traits)], known))
-  always <- matrix(TRUE, n, n_cov); gone <- if (!is.null(empty)) cbind(empty, !always)
+  always <- matrix(TRUE, n, n_cov)
   for (k in seq_along(seen)) for (j in seq_len(traits)) {
+    gone <- if (!is.null(empty)) cbind(.empty_for(empty, seen[[k]], trait_map), !always)
     lc <- trait_map[[j]]$latent_cols; cells <- can_hide[[k]][, lc, drop = FALSE]
     Y <- .baseline_misses(truth[, lc, drop = FALSE], mu[, lc, drop = FALSE], trait_map[[j]])
     Y[!cells] <- NA
